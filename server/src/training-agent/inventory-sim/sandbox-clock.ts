@@ -20,7 +20,7 @@
  * `simulated`, which the response schema leaves open, so a run records which
  * season and engine produced its results.
  */
-import { loadSandbox, sandboxNowIso, sandboxNowMs, type LoadedSandbox } from '../account-sandbox.js';
+import { loadSandbox, sandboxNowIso, sandboxNowMs, sandboxWallClockMs, type LoadedSandbox } from '../account-sandbox.js';
 import { runSandboxClockAdvanceHooks } from '../subscription-probe.js';
 import type { TrainingContext } from '../types.js';
 import { DAY_MS, ENGINE_VERSION, type SeasonSeed } from './engine/index.js';
@@ -31,6 +31,9 @@ export const SANDBOX_CLOCK_SCENARIO = 'sandbox_clock';
 
 type Json = Record<string, unknown>;
 
+/** A full date, `T`, a time with optional fractional seconds, and a `Z` or
+ * ±hh:mm offset. */
+const RFC_3339_RE = /^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/;
 const DURATION_RE = /^P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/;
 /** Ten years: far past any season, short of overflowing a Date. */
 const MAX_ADVANCE_MS = 10 * 366 * 24 * 60 * 60 * 1000;
@@ -57,25 +60,21 @@ export type UnusedSandboxClaim = (sandbox: LoadedSandbox) => Promise<string | un
 async function startClock(
   params: Json,
   ctx: TrainingContext,
-  market: { tenantId: string; seed: SeasonSeed },
   sandbox: LoadedSandbox,
   nowMs: number,
   claimUnusedSandbox: UnusedSandboxClaim,
 ): Promise<Json> {
   if (params.by !== undefined) return failure('INVALID_PARAMS', 'start takes params.to (an RFC 3339 date-time), not params.by');
-  const target = typeof params.to === 'string' ? Date.parse(params.to) : Number.NaN;
+  const target = typeof params.to === 'string' && RFC_3339_RE.test(params.to) ? Date.parse(params.to) : Number.NaN;
   if (!Number.isFinite(target)) return failure('INVALID_PARAMS', 'start requires params.to, an RFC 3339 date-time');
-  if (Math.abs(target - nowMs) > MAX_ADVANCE_MS) return failure('INVALID_PARAMS', 'start sets the clock at most ten years from now');
+  if (Math.abs(target - sandboxWallClockMs()) > MAX_ADVANCE_MS) return failure('INVALID_PARAMS', 'start sets the clock at most ten years from now');
   const reason = await claimUnusedSandbox(sandbox);
   if (reason) {
     return failure('INVALID_TRANSITION', `start sets the clock of an unused sandbox only: ${reason}. Call reset_state on an inventory tenant, then start.`);
   }
   sandbox.doc.simulated_now = new Date(target).toISOString();
   sandbox.save();
-  if (target > nowMs) {
-    await advanceMarket(market.tenantId, market.seed, ctx.principal);
-    await runSandboxClockAdvanceHooks(ctx, target);
-  }
+  if (target > nowMs) await runSandboxClockAdvanceHooks(ctx, target);
   return {
     success: true,
     simulated: { simulated_now: sandbox.doc.simulated_now, previous_simulated_now: new Date(nowMs).toISOString(), pinned: true },
@@ -100,7 +99,7 @@ export async function handleSandboxClock(
       message: `simulated_now is ${sandboxNowIso(sandbox.doc)}`,
     };
   }
-  if (operation === 'start') return startClock(params, ctx, market, sandbox, nowMs, claimUnusedSandbox);
+  if (operation === 'start') return startClock(params, ctx, sandbox, nowMs, claimUnusedSandbox);
   if (operation !== 'advance_time') {
     return failure('INVALID_PARAMS', 'sandbox_clock requires params.operation: get, start or advance_time');
   }
