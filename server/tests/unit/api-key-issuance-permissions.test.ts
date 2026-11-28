@@ -1009,6 +1009,96 @@ describe('exact credential API key authorization', () => {
     expect(mocks.fetch).not.toHaveBeenCalled();
   });
 
+  // Shaped like the WorkOS SDK's BadRequestException / UnprocessableEntityException.
+  function workosRefusal(status: number) {
+    return Object.assign(new Error('Organization role does not grant widgets:api-keys:manage'), {
+      status, code: 'insufficient_permissions', requestID: 'req_workos_refusal',
+      rawData: { token: 'widget_token_leaked', email: 'caller@example.test' },
+      headers: { authorization: 'Bearer sk_test_api_key_issuance' },
+    });
+  }
+
+  it.each([
+    ['create', 400], ['create', 404], ['create', 422], ['revoke', 400], ['revoke', 422],
+  ] as const)('reports a WorkOS %s token refusal with %s as a clear 403, not an outage', async (operation, status) => {
+    setMembership('owner');
+    mocks.createToken.mockRejectedValue(workosRefusal(status));
+    const response = await perform(operation, 'org_target');
+    expect(response.status).toBe(403);
+    expect(response.body).toEqual({
+      error: "API key management isn't enabled for your role in this organization. Contact support.",
+    });
+    expect(response.text).not.toContain('widgets:api-keys:manage');
+    expect(mocks.fetch).not.toHaveBeenCalled();
+    expect(mocks.info).not.toHaveBeenCalled();
+    expect(mocks.warn).toHaveBeenCalledExactlyOnceWith({
+      userId: 'user_caller', authWorkosUserId: 'user_caller', identityId: undefined,
+      organizationId: 'org_target', action: operation,
+      workosStatus: status, workosErrorCode: 'insufficient_permissions',
+      workosErrorMessage: 'Organization role does not grant widgets:api-keys:manage',
+      workosRequestId: 'req_workos_refusal',
+    }, 'WorkOS widget token issuance failed');
+    const logged = JSON.stringify(mocks.warn.mock.calls);
+    for (const secret of ['widget_token_leaked', 'caller@example.test', 'sk_test_api_key_issuance']) {
+      expect(logged).not.toContain(secret);
+    }
+  });
+
+  it.each([
+    [401, 403, 'Access denied'], [403, 403, 'Access denied'],
+    [408, 503, 'Organization authorization unavailable'], [429, 503, 'Organization authorization unavailable'],
+    [500, 503, 'Organization authorization unavailable'], [503, 503, 'Organization authorization unavailable'],
+  ])('keeps the WorkOS %s token failure mapped to %s and logs it', async (status, expected, error) => {
+    setMembership('owner');
+    mocks.createToken.mockRejectedValue(workosRefusal(status));
+    const response = await perform('create', 'org_target');
+    expect(response.status).toBe(expected);
+    expect(response.body).toEqual({ error });
+    expect(mocks.fetch).not.toHaveBeenCalled();
+    expect(mocks.warn).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      organizationId: 'org_target', action: 'create', workosStatus: status, workosRequestId: 'req_workos_refusal',
+    }), 'WorkOS widget token issuance failed');
+  });
+
+  it('keeps a network failure during token issuance as 503 and logs it without a status', async () => {
+    setMembership('owner');
+    mocks.createToken.mockRejectedValue(new TypeError('fetch failed'));
+    const response = await perform('create', 'org_target');
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: 'Organization authorization unavailable' });
+    expect(mocks.warn).toHaveBeenCalledExactlyOnceWith({
+      userId: 'user_caller', authWorkosUserId: 'user_caller', identityId: undefined,
+      organizationId: 'org_target', action: 'create',
+      workosStatus: undefined, workosErrorCode: undefined, workosErrorMessage: 'fetch failed', workosRequestId: undefined,
+    }, 'WorkOS widget token issuance failed');
+  });
+
+  it('redacts emails and credentials from the logged WorkOS message', async () => {
+    setMembership('owner');
+    // Assembled at runtime so secret scanners do not flag a fixture as a real key.
+    const credential = ['sk', 'test', 'abcdefghijklmnopqrstuvwx'].join('_');
+    mocks.createToken.mockRejectedValue(Object.assign(
+      new Error(`User caller@example.test cannot use key ${credential} in this organization`),
+      { status: 422, requestID: 'req_workos_redaction' },
+    ));
+    const response = await perform('create', 'org_target');
+    expect(response.status).toBe(403);
+    const [[entry]] = mocks.warn.mock.calls;
+    expect(entry.workosErrorMessage).toBe('User [redacted-email] cannot use key [redacted-secret] in this organization');
+    const logged = JSON.stringify(mocks.warn.mock.calls);
+    expect(logged).not.toContain('caller@example.test');
+    expect(logged).not.toContain(credential);
+  });
+
+  it('lists keys without requesting a widget token, even when token issuance would be refused', async () => {
+    setMembership('owner');
+    mocks.createToken.mockRejectedValue(workosRefusal(422));
+    const response = await perform('list', 'org_target');
+    expect(response.status).toBe(200);
+    expect(mocks.createToken).not.toHaveBeenCalled();
+    expect(mocks.warn).not.toHaveBeenCalled();
+  });
+
   it.each(['create', 'revoke'] as const)('rechecks authority after %s token issuance', async (operation) => {
     setMembership('owner');
     mocks.createToken.mockImplementation(async () => {

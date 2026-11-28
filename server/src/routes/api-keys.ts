@@ -24,6 +24,7 @@ import {
   type AuthorizationSnapshot,
 } from "../db/user-authorization-snapshot-db.js";
 import { resolveUserRole } from "../utils/resolve-user-role.js";
+import { redactSupportSecrets } from "../services/support-redaction.js";
 
 const logger = createLogger("api-keys-routes");
 
@@ -225,6 +226,50 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
+// WorkOS refused to delegate API key management for this user and
+// organization (for example, the user's WorkOS role does not grant
+// widgets:api-keys:manage). Retrying will not help, so this is not an outage.
+const WIDGET_TOKEN_REFUSED_MESSAGE =
+  "API key management isn't enabled for your role in this organization. Contact support.";
+
+/**
+ * Map a failed widget-token request to a client response. 401/403 keep the
+ * generic denial; other 4xx refusals (except the transient 408/429) are a
+ * provider configuration refusal reported as a stable 403; 5xx, network and
+ * unexpected failures stay 503.
+ */
+function widgetTokenIssuanceError(status: number | undefined): Error {
+  if (status === 401 || status === 403) return new KeyManagementAuthorizationError(403);
+  if (status !== undefined && status >= 400 && status < 500 && status !== 408 && status !== 429) {
+    return new KeyMutationError(403, WIDGET_TOKEN_REFUSED_MESSAGE);
+  }
+  return new KeyManagementAuthorizationError(503);
+}
+
+/**
+ * Describe a widget-token failure for the server log from an allow-list of
+ * WorkOS exception fields. Never log the error object itself: SDK responses
+ * (raw bodies, headers) can contain credentials.
+ */
+function describeWidgetTokenFailure(error: unknown): {
+  workosStatus?: number; workosErrorCode?: string; workosErrorMessage?: string; workosRequestId?: string;
+} {
+  if (!isRecord(error)) return {};
+  const status = error.status ?? error.statusCode;
+  const text = (value: unknown, max: number) =>
+    typeof value === "string" && value ? value.slice(0, max) : undefined;
+  // Provider messages are free text: drop anything shaped like a credential
+  // or an email address before it reaches the log.
+  const message = text(error.message, 300);
+  return {
+    workosStatus: typeof status === "number" ? status : undefined,
+    workosErrorCode: text(error.code, 100) ?? text(error.error, 100),
+    workosErrorMessage: message && redactSupportSecrets(message)
+      ?.split(/(\s+)/).map((word) => word.includes("@") ? "[redacted-email]" : word).join(""),
+    workosRequestId: text(error.requestID, 100),
+  };
+}
+
 async function mutateWorkOSApiKey(
   authorization: ApiKeyManagementAuthorization,
   action: "create" | "revoke",
@@ -242,10 +287,14 @@ async function mutateWorkOSApiKey(
     }));
     if (!token || typeof token !== "string") throw new Error("Missing widget token");
   } catch (error) {
-    // Do not log SDK responses: they can contain credentials. No mutation has
-    // been dispatched when token issuance fails.
-    const status = isRecord(error) ? error.status ?? error.statusCode : undefined;
-    throw new KeyManagementAuthorizationError(status === 401 || status === 403 ? 403 : 503);
+    // Do not log SDK responses: they can contain credentials. Log only the
+    // allow-listed WorkOS fields so a configuration refusal is diagnosable.
+    // No mutation has been dispatched when token issuance fails.
+    const failure = describeWidgetTokenFailure(error);
+    logger.warn({
+      ...authorization.actor, organizationId: authorization.organizationId, action, ...failure,
+    }, "WorkOS widget token issuance failed");
+    throw widgetTokenIssuanceError(failure.workosStatus);
   }
   // Token issuance is an awaited provider boundary too. Revalidate the exact
   // credential and membership before sending the single, non-retried write.
