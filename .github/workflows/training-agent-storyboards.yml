@@ -955,21 +955,22 @@ jobs:
           # Floors are the CI result with the seed_* scenarios (#9150), the
           # re-cancel code (#9163), seeded reporting_capabilities (#9164), the
           # required_metrics filter (#9169), simulate_delivery and
-          # simulate_budget_spend (#9151) and seeded format options (#9152).
-          # Seeding runs storyboards that used to skip; those still failing
-          # are tenant gaps: a native creative with no seeded product
-          # (creative_reception), a past start_time (schema_validation),
-          # measurement terms, currency and targeting filters, total-budget
-          # redistribution, update-response assignment state, and an
-          # exclusive takeover booked twice in one buy. signed_requests is
-          # out of scope: it is graded on the /mcp-strict* routes, which these
-          # tenants do not mount.
+          # simulate_budget_spend (#9151) and seeded format options (#9152),
+          # on main with goal pacing by forecast traffic (#9221) and lead-time
+          # forecast errors (#9244). Seeding runs storyboards that used to
+          # skip; those still failing are tenant gaps: a native creative with
+          # no seeded product (creative_reception), a past start_time
+          # (schema_validation), measurement terms, currency and targeting
+          # filters, total-budget redistribution, update-response assignment
+          # state, and an exclusive takeover booked twice in one buy.
+          # signed_requests is out of scope: it is graded on the
+          # /mcp-strict* routes, which these tenants do not mount.
           - tenant: inventory-adserver
-            min_clean_storyboards: 169
-            min_passing_steps: 252
+            min_clean_storyboards: 171
+            min_passing_steps: 267
           - tenant: inventory-content
-            min_clean_storyboards: 169
-            min_passing_steps: 234
+            min_clean_storyboards: 171
+            min_passing_steps: 249
     steps:
       - name: Download /${{ matrix.tenant }} orchestrator artifacts
         uses: actions/download-artifact@v8.0.1
