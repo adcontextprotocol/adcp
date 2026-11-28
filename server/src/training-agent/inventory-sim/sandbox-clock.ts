@@ -15,8 +15,8 @@
  * Advancing runs the day steps for each day crossed in the market of the
  * tenant it is called on; the caller's other markets run the same days on
  * their next read, with the same results. Writing only that tenant's market
- * keeps the write under the router's lock for that tenant. Both operations
- * report `seed_id`, `season_fingerprint` and `engine_version` inside
+ * keeps the write under the router's lock for that tenant. Each operation
+ * reports `seed_id`, `season_fingerprint` and `engine_version` inside
  * `simulated`, which the response schema leaves open, so a run records which
  * season and engine produced its results.
  */
@@ -80,6 +80,7 @@ async function startClock(
   sandbox: LoadedSandbox,
   nowMs: number,
   claimUnusedSandbox: UnusedSandboxClaim,
+  provenance: Json,
 ): Promise<Json> {
   if (params.by !== undefined) return failure('INVALID_PARAMS', 'start takes params.to (an RFC 3339 date-time), not params.by');
   const target = parseRfc3339Instant(params.to);
@@ -94,7 +95,7 @@ async function startClock(
   if (target > nowMs) await runSandboxClockAdvanceHooks(ctx, target);
   return {
     success: true,
-    simulated: { simulated_now: sandbox.doc.simulated_now, previous_simulated_now: new Date(nowMs).toISOString(), pinned: true },
+    simulated: { simulated_now: sandbox.doc.simulated_now, previous_simulated_now: new Date(nowMs).toISOString(), pinned: true, ...provenance },
     message: `Sandbox clock started at ${sandbox.doc.simulated_now}`,
   };
 }
@@ -116,7 +117,7 @@ export async function handleSandboxClock(
       message: `simulated_now is ${sandboxNowIso(sandbox.doc)}`,
     };
   }
-  if (operation === 'start') return startClock(params, ctx, sandbox, nowMs, claimUnusedSandbox);
+  if (operation === 'start') return startClock(params, ctx, sandbox, nowMs, claimUnusedSandbox, provenance);
   if (operation !== 'advance_time') {
     return failure('INVALID_PARAMS', 'sandbox_clock requires params.operation: get, start or advance_time');
   }

@@ -549,12 +549,25 @@ describe('inventory tenants', () => {
       expect((await control(token, { operation: 'get' })).simulated.simulated_now).toBe('2026-12-06T00:00:00.000Z');
     });
 
+    it('reports the season and engine on a start reply', async () => {
+      const token = freshToken();
+      const started = await startAt(token, '2026-11-05T00:00:00Z');
+      expect(started.success, JSON.stringify(started)).toBe(true);
+      const read = await control(token, { operation: 'get' });
+      expect(started.simulated.seed_id).toBe(read.simulated.seed_id);
+      expect(started.simulated.season_fingerprint).toBe(read.simulated.season_fingerprint);
+      expect(started.simulated.engine_version).toBe(read.simulated.engine_version);
+      expect(started.simulated.engine_version).toBe(ENGINE_VERSION);
+      expect(started.simulated.seed_id).toBe(INVENTORY_TENANT_PROFILES[tenant].seed.seed_id);
+    });
+
     it('refuses a second start', async () => {
       const token = freshToken();
       await startAt(token, '2026-11-05T00:00:00Z');
       const second = await startAt(token, '2026-11-06T00:00:00Z');
       expect(second.success).toBe(false);
       expect(second.error).toBe('INVALID_TRANSITION');
+      expect(second.simulated).toBeUndefined();
       expect(second.error_detail).toContain('2026-11-05T00:00:00.000Z');
       expect(second.error_detail).toContain('reset_state on an inventory tenant');
     });

@@ -208,7 +208,7 @@ To test how robust your agent is to the sizes, the sweep levels are ×0.5, ×1 a
 
 ### Versions and the market reset
 
-Results from these tenants depend on the engine and on the season. `sandbox_clock` `get` and `advance_time` report both, inside `simulated`:
+Results from these tenants depend on the engine and on the season. `sandbox_clock` `get`, `start` and `advance_time` report them, inside `simulated`:
 
 - `engine_version`: the version of the engine's behaviour.
 - `seed_id` and `season_fingerprint`: the season's name, and a hash of every value in it.
