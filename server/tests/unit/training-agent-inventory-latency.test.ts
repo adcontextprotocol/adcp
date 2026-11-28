@@ -11,9 +11,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import express from 'express';
 import http from 'node:http';
-import { writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 
 process.env.PUBLIC_TEST_AGENT_TOKEN = 'inventory-latency-test-public-token';
 
@@ -153,8 +150,6 @@ describe.skipIf(process.env.INVENTORY_LATENCY !== '1')('inventory get_products l
       rows.push(`| ${scenario} | ${bookings} | ${handlerMs.toFixed(1)} | ${engineMs.toFixed(1)} | ${dryRuns} |`);
     }
     const table = `\nget_products latency, ${ADSERVER_SEASON.seed_id} (${ADSERVER_SEASON.days} days), median of ${RUNS} after one warm-up\n| scenario | bookings | handler ms | engine ms | dry runs per product |\n|---|---|---|---|---|\n${rows.join('\n')}\n`;
-    const out = process.env.INVENTORY_LATENCY_OUT ?? join(tmpdir(), 'inventory-latency.md');
-    writeFileSync(out, table);
-    process.stderr.write(`${table}(also written to ${out})\n`);
+    process.stderr.write(table);
   }, 1_800_000);
 });
