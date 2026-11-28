@@ -13,7 +13,6 @@ import {
   type SeasonSeed,
   type SeedProduct,
 } from '../../src/training-agent/inventory-sim/engine/index.js';
-import { TRAINING_AGENT_HOSTED_PREVIEW } from '../../src/training-agent/candidate-version.js';
 import {
   PLACE_CATALOG_VERSION,
   TargetingError,
@@ -263,8 +262,8 @@ describe('parseOverlay: refusals', () => {
     expect(error.message.length).toBeGreaterThan(0);
   });
 
-  describe('the hosted preview targeting schema', () => {
-    const schema = JSON.parse(readFileSync(join(process.cwd(), 'node_modules/@adcp/sdk/dist/lib/schemas-data', TRAINING_AGENT_HOSTED_PREVIEW.bundle, 'core/targeting.json'), 'utf8'));
+  describe('the targeting schema', () => {
+    const schema = JSON.parse(readFileSync(join(process.cwd(), 'static/schemas/source/core/targeting.json'), 'utf8'));
     const covered = [...Object.keys(UNSUPPORTED_DIMENSIONS), ...PINNED_ELSEWHERE, ...SUPPORTED_DIMENSIONS];
 
     it('has a row for every dimension the parser does not take', () => {
@@ -567,8 +566,8 @@ describe('resolveGeoPlaces', () => {
     expect((result.body as { error: string }).error.length).toBeGreaterThan(0);
   });
 
-  describe.each(['3.2', '3.3.0-rc.3'])('against the %s response schema', version => {
-    const root = join(process.cwd(), 'node_modules/@adcp/sdk/dist/lib/schemas-data', version);
+  describe('against the response schema', () => {
+    const root = join(process.cwd(), 'static/schemas/source');
     const ajv = new Ajv({ strict: false, allErrors: true });
     addFormats(ajv);
     for (const dir of ['core', 'enums']) {
