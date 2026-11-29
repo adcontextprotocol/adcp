@@ -211,7 +211,7 @@
     "@google/genai": "^2.23.0",
     "@google/generative-ai": "^0.24.1",
     "@googleapis/calendar": "^16.0.0",
-    "@modelcontextprotocol/sdk": "^1.30.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@mozilla/readability": "^0.6.0",
     "@opentelemetry/api-logs": "^0.222.0",
     "@opentelemetry/exporter-logs-otlp-http": "^0.222.0",
@@ -320,7 +320,10 @@
     "sharp@0.33.5": true
   },
   "overrides": {
-    "@hono/node-server": "2.0.12",
+    "@hono/node-server": "2.1.9",
+    "@modelcontextprotocol/client": "2.3.1",
+    "@modelcontextprotocol/node": "2.1.1",
+    "@modelcontextprotocol/server": "2.3.1",
     "tar": "^7.5.22",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",

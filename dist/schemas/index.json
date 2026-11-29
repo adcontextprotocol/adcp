@@ -228,6 +228,14 @@
       "index": "/schemas/3.1.32/index.json"
     },
     {
+      "version": "3.1.31",
+      "stability": "stable",
+      "prerelease": false,
+      "deprecated": false,
+      "path": "/schemas/3.1.31/",
+      "index": "/schemas/3.1.31/index.json"
+    },
+    {
       "version": "3.1.30",
       "stability": "stable",
       "prerelease": false,
