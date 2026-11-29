@@ -492,24 +492,30 @@ export class InventorySimulation {
     }
     const day = this.today(nowMs);
     const spend = roundMoney(metrics.spend);
-    // Keep the unrounded total in step, so the next served day's spend is
-    // still the change in rounded cumulative spend.
-    booking.spend_exact = (booking.spend_exact ?? booking.delivered.spend) + spend;
-    const record: BookingDay = {
-      day,
-      date: this.traffic.calendar.dateOf(day),
-      impressions: Math.round(metrics.impressions),
-      spend,
-      clicks: Math.round(metrics.clicks),
-      viewable_impressions: Math.round(metrics.viewable_impressions),
-      completed_views: Math.round(metrics.completed_views),
-      conversions: Math.round(metrics.conversions),
-      cells: [],
-      simulated: true,
-    };
-    booking.days.push(record);
-    addMetrics(booking.delivered, record);
-    return structuredClone(record);
+    // Injection changes what a goal has left, so a memoised dry run is stale from here.
+    this.revision += 1;
+    try {
+      // Keep the unrounded total in step, so the next served day's spend is
+      // still the change in rounded cumulative spend.
+      booking.spend_exact = (booking.spend_exact ?? booking.delivered.spend) + spend;
+      const record: BookingDay = {
+        day,
+        date: this.traffic.calendar.dateOf(day),
+        impressions: Math.round(metrics.impressions),
+        spend,
+        clicks: Math.round(metrics.clicks),
+        viewable_impressions: Math.round(metrics.viewable_impressions),
+        completed_views: Math.round(metrics.completed_views),
+        conversions: Math.round(metrics.conversions),
+        cells: [],
+        simulated: true,
+      };
+      booking.days.push(record);
+      addMetrics(booking.delivered, record);
+      return structuredClone(record);
+    } finally {
+      this.revision += 1;
+    }
   }
 
   private runDay(day: number): void {

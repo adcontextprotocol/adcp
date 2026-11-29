@@ -2514,6 +2514,89 @@ describe('goal availability from a dry run of delivery', () => {
     });
   });
 
+  describe('delivery the host injects', () => {
+    const later = at('2027-01-05T12:00:00Z');
+    const injection = { impressions: 60_000, spend: 600, clicks: 0, viewable_impressions: 0, completed_views: 0, conversions: 0 };
+    const query = { product_id: 'banner_s1', ...january };
+    const seeded = () => {
+      const sim = layered();
+      book(sim, 'ros', 'banner_guaranteed', 150_000);
+      sim.advanceTo(later);
+      return sim;
+    };
+
+    it('counts as delivered in the dry run, so the room it frees is offered and booked', () => {
+      const sim = seeded();
+      const before = sim.forecast(query, later);
+      sim.injectDelivery('ros', injection, later);
+      const after = sim.forecast(query, later);
+      expect(after.available).toBeGreaterThan(before.available);
+      expect(after.booked).toBeLessThan(before.booked);
+      const bookS1 = (impression_goal: number) =>
+        sim.book({ booking_id: 's1', product_id: 'banner_s1', ...january, budget: 100_000, impression_goal }, later);
+      // The search stops within 0.05% of the largest goal that fits.
+      expectEngineError(() => bookS1(Math.ceil(after.available * 1.01)), 'INSUFFICIENT_INVENTORY');
+      bookS1(after.available);
+    });
+
+    it('moves the memoised base run, so a forecast made before the injection cannot be served after it', () => {
+      const sim = seeded();
+      const stale = sim.forecast(query, later);
+      expect(sim.forecast(query, later)).toEqual(stale);
+      sim.injectDelivery('ros', injection, later);
+      const warm = sim.forecast(query, later);
+      expect(warm).not.toEqual(stale);
+
+      const fresh = layered();
+      book(fresh, 'ros', 'banner_guaranteed', 150_000);
+      fresh.injectDelivery('ros', injection, later);
+      expect(warm).toEqual(fresh.forecast(query, later));
+      expect(sim.bookingAvailable('ros', later)).toBe(fresh.bookingAvailable('ros', later));
+    });
+
+    it('lets a goal end today once the injection meets it, and refuses it until then', () => {
+      const sim = layered();
+      book(sim, 'a', 'banner_guaranteed', 100_000);
+      sim.advanceTo(later);
+      const endToday = { flight_end_ms: at('2027-01-05T00:00:00Z') };
+      expectEngineError(() => sim.update('a', endToday, later), 'INSUFFICIENT_INVENTORY');
+      const owed = 100_000 - sim.booking('a').delivered.impressions;
+      sim.injectDelivery('a', { ...injection, impressions: owed - 1 }, later);
+      expectEngineError(() => sim.update('a', endToday, later), 'INSUFFICIENT_INVENTORY');
+      expect(sim.booking('a').flight_end_day).toBe(30);
+      sim.injectDelivery('a', { ...injection, impressions: 1, spend: 0 }, later);
+      sim.update('a', endToday, later);
+      expect(sim.booking('a').flight_end_day).toBe(4);
+    });
+
+    it('lets a takeover through that the goal it injected delivery on no longer blocks', () => {
+      const sim = layered();
+      // 200,000 over the month leaves 5,000 a day owed on day 5, and half the banner is 5,000.
+      book(sim, 'ros', 'banner_guaranteed', 200_000);
+      sim.advanceTo(later);
+      const takeover = () => sim.book({ booking_id: 'takeover', product_id: 'banner_takeover', flight_start_ms: at('2027-01-06T00:00:00Z'), flight_end_ms: january.flight_end_ms, budget: 100_000 }, later);
+      expectEngineError(takeover, 'INSUFFICIENT_INVENTORY');
+      sim.injectDelivery('ros', { ...injection, impressions: 90_000 }, later);
+      takeover();
+      expect(sim.booking('takeover').kind).toBe('share_of_voice');
+    });
+
+    it('lets a takeover extension through that an injected goal no longer blocks', () => {
+      const sim = layered();
+      const firstHalf = { flight_start_ms: january.flight_start_ms, flight_end_ms: at('2027-01-16T00:00:00Z') };
+      const secondHalf = { flight_start_ms: at('2027-01-16T00:00:00Z'), flight_end_ms: january.flight_end_ms };
+      sim.book({ booking_id: 'a', product_id: 'banner_takeover', ...firstHalf, budget: 100_000 }, now);
+      // 100,000 over the second half is 6,667 a day; the takeover would leave 5,000.
+      book(sim, 'goal', 'banner_guaranteed', 100_000, secondHalf);
+      sim.advanceTo(later);
+      const extend = () => sim.update('a', { flight_end_ms: at('2027-01-31T00:00:00Z') }, later);
+      expectEngineError(extend, 'INSUFFICIENT_INVENTORY');
+      sim.injectDelivery('goal', { ...injection, impressions: 60_000 }, later);
+      extend();
+      expect(sim.booking('a').flight_end_day).toBe(30);
+    });
+  });
+
   it('leaves share-of-voice and auction forecasts as they were with no bookings (10)', () => {
     const sim = InventorySimulation.create(ADSERVER_SEASON, now);
     const shape = (product_id: string, extra = {}) => {
