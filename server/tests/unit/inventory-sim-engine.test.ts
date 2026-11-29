@@ -2730,6 +2730,31 @@ describe('simulation truth', () => {
     expect(b.targeting).toEqual({ profile_ids: ['p2'] });
   });
 
+  it('reports delivery the host injected as `simulated`, so delivered is the cells plus simulated', () => {
+    const sim = run();
+    const before = simulationTruth(sim);
+    sim.injectDelivery('a', { impressions: 5_000, spend: 50.25, clicks: 20, viewable_impressions: 3_000, completed_views: 100, conversions: 3 }, at('2027-01-11T06:00:00Z'));
+    sim.injectDelivery('a', { impressions: 1_000, spend: 10.1, clicks: 4, viewable_impressions: 600, completed_views: 20, conversions: 1 }, at('2027-01-11T07:00:00Z'));
+    const truth = simulationTruth(sim, { dailyActuals: { startDay: 0, endDay: 40 } });
+    const [a, b] = truth.bookings;
+    expect(a.simulated).toEqual({ impressions: 6_000, spend: 60.35, clicks: 24, viewable_impressions: 3_600, completed_views: 120, conversions: 4 });
+    expect(a.delivered.impressions).toBe(before.bookings[0].delivered.impressions + 6_000);
+    expect(a.cells.reduce((sum, cell) => sum + cell.impressions, 0) + a.simulated!.impressions).toBe(a.delivered.impressions);
+    const served = sim.booking('a').days.filter(day => !day.simulated);
+    expect(Math.round((a.delivered.spend - a.simulated!.spend) * 100) / 100).toBe(Math.round(served.reduce((sum, day) => sum + day.spend, 0) * 100) / 100);
+    for (const key of ['clicks', 'viewable_impressions', 'completed_views', 'conversions'] as const) {
+      const cellSum = a.cells.reduce((acc, cell) => acc + cell[key], 0);
+      expect(Math.abs(cellSum + a.simulated![key] - a.delivered[key])).toBeLessThanOrEqual(0.5 * served.length);
+    }
+    expect(a.cells).toEqual(before.bookings[0].cells);
+    expect(b).not.toHaveProperty('simulated');
+    expect(truth.dailyActuals).toEqual(simulationTruth(run(), { dailyActuals: { startDay: 0, endDay: 40 } }).dailyActuals);
+  });
+
+  it('omits `simulated` when nothing was injected', () => {
+    for (const booking of simulationTruth(run()).bookings) expect(booking).not.toHaveProperty('simulated');
+  });
+
   it('reports expected rates and impression-weighted delivered rates per cell', () => {
     const sim = run();
     const cell = simulationTruth(sim).bookings[1].cells[0];

@@ -1422,6 +1422,46 @@ describe('inventory tenants', () => {
       expect(content.media_buy?.execution?.targeting?.geo_places).toBeUndefined();
     });
 
+    it('reports injected delivery as simulated, so the cells plus simulated reconcile to delivered', async () => {
+      const token = 'demo-truth-simulated-v1';
+      await provision(token);
+      const mid = await productMid(token, 'ros_display_guaranteed');
+      const goal = await book(token, 'simulated-goal-0001', [{
+        product_id: 'ros_display_guaranteed', pricing_option_id: 'ros_display_guaranteed_cpm', budget: 5000, impressions: Math.floor(mid / 2),
+      }]);
+      expectCanonicalAll('create_media_buy', goal);
+      const packageId = goal.packages[0].package_id;
+      const read = async () => {
+        const truth = await controller(token, 'simulation_truth', { media_buy_ids: [goal.media_buy_id] });
+        expect(truth.success, JSON.stringify(truth).slice(0, 500)).toBe(true);
+        return truth.packages.find((pkg: Structured) => pkg.package_id === packageId) as Structured;
+      };
+      const cellImpressions = (pkg: Structured) => pkg.cells.reduce((sum: number, cell: Structured) => sum + cell.impressions, 0);
+
+      expect((await advanceTo(token, new Date(truthStart.getTime() + 5 * DAY_MS).toISOString())).success).toBe(true);
+      const served = await read();
+      expect(served.delivered.impressions).toBeGreaterThan(0);
+      expect(served).not.toHaveProperty('simulated');
+      expect(cellImpressions(served)).toBe(served.delivered.impressions);
+
+      const injected = await controller(token, 'simulate_delivery', {
+        media_buy_id: goal.media_buy_id, impressions: 1001, clicks: 11, conversions: 3, reported_spend: { amount: 100.01, currency: 'USD' },
+      });
+      expect(injected.success, JSON.stringify(injected).slice(0, 500)).toBe(true);
+
+      const truth = await read();
+      expect(truth.simulated).toMatchObject({ impressions: 1001, clicks: 11, conversions: 3, spend: 100.01 });
+      expect(truth.delivered.impressions).toBe(served.delivered.impressions + 1001);
+      expect(cellImpressions(truth) + truth.simulated.impressions).toBe(truth.delivered.impressions);
+      expect(cellImpressions(truth)).toBe(cellImpressions(served));
+      expect(Math.round((truth.delivered.spend - truth.simulated.spend) * 100) / 100).toBe(served.delivered.spend);
+      expect(truth.cells).toEqual(served.cells);
+
+      const full = await controller(token, 'simulation_truth', { media_buy_ids: [goal.media_buy_id] });
+      expect(full.packages[0].simulated).toBeDefined();
+      expectCanonicalAll('comply_test_controller', full);
+    });
+
     it('serves a sports-fans package ahead of run-of-site demand, which then falls short of its goal', async () => {
       const token = 'demo-truth-tension-v1';
       await provision(token);
@@ -1636,6 +1676,33 @@ describe('inventory tenants', () => {
       await controller(tenant, 'reset_state', {});
       const reset = await products(tenant, SEED_TOKEN);
       expect(reset.products.map((product: Structured) => product.product_id)).not.toContain('seeded_rectangle');
+    });
+
+    it('offers and books targeting on a seeded product like any other full-targeting product', async () => {
+      const tenant = 'inventory-adserver';
+      expect((await controller(tenant, 'seed_product', { product_id: 'seeded_targetable', fixture: displayFixture })).success).toBe(true);
+      expect((await controller(tenant, 'seed_pricing_option', {
+        product_id: 'seeded_targetable', pricing_option_id: 'cpm_targetable', fixture: { pricing_model: 'cpm', currency: 'USD', floor_price: 8 },
+      })).success).toBe(true);
+      const offer = await products(tenant, SEED_TOKEN);
+      expectCanonical('get_products', offer);
+      const find = (id: string) => offer.products.find((product: Structured) => product.product_id === id);
+      const seeded = find('seeded_targetable');
+      const stock = find('ros_display_auction');
+      expect(seeded.overlay_support).toEqual(stock.overlay_support);
+      expect(seeded.overlay_support.geo_places).toBeDefined();
+      expect(seeded.signal_targeting_allowed).toBe(stock.signal_targeting_allowed);
+      expect(seeded.signal_targeting_options).toEqual(stock.signal_targeting_options);
+
+      const overlay = { geo_places: [{ country: 'US', system: placeSystem(), place_type: placeType(placeSystem()), values: ['us_west'] }] };
+      const buy = await call(tenant, 'create_media_buy', {
+        idempotency_key: 'inventory-seeds-targeting-01', account: ACCOUNT, brand: BRAND,
+        start_time: '2027-02-01T00:00:00Z', end_time: '2027-02-28T00:00:00Z',
+        packages: [{ product_id: 'seeded_targetable', pricing_option_id: 'cpm_targetable', budget: 1000, bid_price: 9, targeting_overlay: overlay }],
+      }, SEED_TOKEN);
+      expectCanonical('create_media_buy', buy);
+      expect(buy.packages[0].targeting_overlay.geo_places).toEqual([expect.objectContaining(overlay.geo_places[0])]);
+      await controller(tenant, 'reset_state', {});
     });
 
     it('sells a seeded product on the content platform\'s nearest placement', async () => {

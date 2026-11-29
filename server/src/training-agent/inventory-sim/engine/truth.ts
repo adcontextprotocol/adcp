@@ -41,7 +41,12 @@ export interface TruthBooking {
   impression_goal?: number;
   cpm: number;
   targeting: BookingTargeting;
+  /** Delivery reported so far, days still inside the reporting lag included: the cells' served delivery plus `simulated`. */
   delivered: DeliveryMetrics;
+  /** Delivery the host injected on the booking. It is part of `delivered` but
+   * has no cell. Absent when nothing was injected. */
+  simulated?: DeliveryMetrics;
+  /** Served days only. */
   cells: TruthCell[];
 }
 
@@ -87,7 +92,18 @@ export function simulationTruth(sim: InventorySimulation, options: SimulationTru
     .filter(booking => !wanted || wanted.has(booking.booking_id))
     .map(booking => {
       const sums = new Map<number, CellSums>();
+      let simulated: DeliveryMetrics | undefined;
       for (const day of booking.days) {
+        if (day.simulated) {
+          simulated ??= { impressions: 0, spend: 0, clicks: 0, viewable_impressions: 0, completed_views: 0, conversions: 0 };
+          simulated.impressions += day.impressions;
+          simulated.spend = Math.round((simulated.spend + day.spend) * 100) / 100;
+          simulated.clicks += day.clicks;
+          simulated.viewable_impressions += day.viewable_impressions;
+          simulated.completed_views += day.completed_views;
+          simulated.conversions += day.conversions;
+          continue;
+        }
         for (const [cell, count] of day.cells) {
           if (count <= 0) continue;
           const rates = traffic.rates(day.day, cell);
@@ -127,6 +143,7 @@ export function simulationTruth(sim: InventorySimulation, options: SimulationTru
         cpm: booking.cpm,
         targeting: structuredClone(booking.targeting),
         delivered: { ...booking.delivered },
+        ...(simulated && { simulated }),
         cells,
       };
     });
