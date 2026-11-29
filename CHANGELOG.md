@@ -1200,6 +1200,18 @@ This is the first stable 3.2 release. `3.2.0` is a permanently withdrawn version
 
 - fec2a80: Fix the `get_products_pagination_integrity` storyboard fixtures on 3.1.x: both seeded products' `publisher_properties` entries now declare `selection_type: "all"`, matching main and 3.2. `core/publisher-property-selector.json` is a discriminated `oneOf` on `selection_type` and every branch requires it, so an entry naming only `publisher_domain` matched no branch — a seller that echoed the seeded product verbatim failed the storyboard's own response-schema validation. Refs #8646.
 
+## 3.1.31
+
+### Patch Changes
+
+- eb9b943: Correct media-buy compliance fixtures for auction-only AdCP 3.1 sellers. Price-independent tests use non-guaranteed CPM floors and supply valid bids. Channel fixtures use the 3.1 enum, including `olv` for online video.
+
+  Optional metric and canonical-format scopes discover native support before seeding supported fixtures. Canonical compatibility requires explicit 3.1 `canonical_creatives` support; custom and experimental declarations have independent applicability. Currency checks use effective account pricing, preserve valid empty results, and avoid rate-card identity or ordering assumptions. Product-filter checks no longer seed unsupported guaranteed inventory.
+
+  The maintenance server retains its production SDK. Seller regression and manual compliance runners use an isolated modern test-only SDK and the immutable 3.1 schema snapshot; unrelated cohorts and frozen 3.0 compatibility runs retain their existing runner. The training agent now advertises the stable 3.1 contract it already serves, preventing exact 3.1 release requests from silently negotiating down to 3.0. Discover-before-seed and complete filter semantics require a compatible modern compliance runner; published versioned artifacts remain unchanged until the next patch release.
+
+- f1445df: Seed the sandbox account required by the three provenance storyboards and creative_reception on 3.1. Each scenario declares the same idempotent brand/operator sandbox fixture and uses an explicit sandbox AccountRef, so cold starts and rotated runs do not rely on another storyboard provisioning it. Register account seeding in the sales training tenant with a bounded replay cache scoped to the authenticated caller, preserving same-caller idempotency and the frozen 3.0 compatibility surface. Existing release artifacts and SDK pins are unchanged.
+
 ## 3.1.30
 
 ### Patch Changes
