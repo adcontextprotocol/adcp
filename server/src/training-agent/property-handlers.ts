@@ -13,6 +13,7 @@ import { ACCOUNT_REF_SCHEMA } from './account-handlers.js';
 import { encodeOffsetCursor, decodeOffsetCursor } from './pagination.js';
 import { isWebhookTestOrDevelopment, validateWebhookUrl } from './webhook-fetch.js';
 import { emitPropertyListChangedWebhook } from './webhooks.js';
+import { mintPropertyListReferenceToken } from './property-list-reference-credentials.js';
 
 export const MAX_PROPERTIES_PER_LIST = 10_000;
 
@@ -210,7 +211,8 @@ export async function handleCreatePropertyList(
     brand?: unknown;
   };
 
-  const session = await getSession(sessionKeyFromArgs(args, ctx.mode, ctx.userId, ctx.moduleId));
+  const sessionKey = sessionKeyFromArgs(args, ctx.mode, ctx.userId, ctx.moduleId);
+  const session = await getSession(sessionKey);
 
   if (session.propertyLists.size >= MAX_PROPERTY_LISTS_PER_SESSION) {
     return {
@@ -225,7 +227,9 @@ export async function handleCreatePropertyList(
 
   const now = new Date().toISOString();
   const listId = `pl_${randomUUID().slice(0, 8)}`;
-  const authToken = `pat_sandbox_${listId}_${randomUUID().replace(/-/g, '').slice(0, 24)}`;
+  // A read-only reference credential for this one list (spec: "Resolving a
+  // property list reference"); see property-list-reference-credentials.ts.
+  const authToken = mintPropertyListReferenceToken({ sessionKey, listId });
 
   const baseProperties = req.base_properties || [];
 
@@ -299,8 +303,17 @@ export async function handleGetPropertyList(
   args: ToolArgs,
   ctx: TrainingContext,
 ) {
-  const req = args as { list_id: string };
-  const session = await getSession(sessionKeyFromArgs(args, ctx.mode, ctx.userId, ctx.moduleId));
+  const req = args as { list_id: string; pagination?: { max_results?: number; cursor?: string } };
+  // A caller holding only the list's reference credential reads exactly that
+  // list, from the session that issued it, with no `account` argument. Any
+  // other list is indistinguishable from a missing one.
+  const reference = ctx.propertyListReference;
+  if (reference && req.list_id !== reference.listId) {
+    return { errors: [{ code: 'REFERENCE_NOT_FOUND', message: 'Property list not found', field: 'list_id' }] };
+  }
+  const session = await getSession(
+    reference ? reference.sessionKey : sessionKeyFromArgs(args, ctx.mode, ctx.userId, ctx.moduleId),
+  );
 
   const state = session.propertyLists.get(req.list_id);
   if (!state) {
@@ -309,12 +322,38 @@ export async function handleGetPropertyList(
 
   const domains = extractDomains(state.baseProperties);
   const identifiers = domains.map(d => ({ type: 'domain', value: d }));
-
-  return {
-    list: toListResponse(state),
-    identifiers,
+  const resolution = {
     resolved_at: new Date().toISOString(),
     cache_valid_until: new Date(Date.now() + state.cacheDurationHours * 3600_000).toISOString(),
+  };
+
+  // Without `pagination` the whole list is returned, as before.
+  if (req.pagination === undefined) {
+    return { list: toListResponse(state), identifiers, ...resolution };
+  }
+
+  // Receivers follow `pagination.cursor` while `has_more` is true and
+  // assemble the complete snapshot (spec: "Resolving a property list
+  // reference"). The request schema defaults max_results to 1000, max 10000.
+  const requestedMax = req.pagination.max_results;
+  const maxResults = typeof requestedMax === 'number' && Number.isInteger(requestedMax)
+    ? Math.min(Math.max(requestedMax, 1), 10_000)
+    : 1000;
+  const offset = decodeOffsetCursor('property_list_identifiers', req.pagination.cursor);
+  if (offset === null) {
+    return { errors: [{ code: 'INVALID_REQUEST', message: 'pagination.cursor is malformed', field: 'pagination.cursor' }] };
+  }
+  const pageEnd = Math.min(offset + maxResults, identifiers.length);
+  const hasMore = pageEnd < identifiers.length;
+  return {
+    list: toListResponse(state),
+    identifiers: identifiers.slice(offset, pageEnd),
+    pagination: {
+      has_more: hasMore,
+      total_count: identifiers.length,
+      ...(hasMore && { cursor: encodeOffsetCursor('property_list_identifiers', pageEnd) }),
+    },
+    ...resolution,
   };
 }
 

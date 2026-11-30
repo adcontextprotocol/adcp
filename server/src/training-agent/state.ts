@@ -824,6 +824,17 @@ export function getCachedSession(key: string): SessionState | undefined {
   return requestCtx.getStore()?.sessions.get(key);
 }
 
+/** Read a session that already exists, for authentication. Unlike getSession
+ * it never creates, caches, or tracks a session, so a key taken from a
+ * presented credential cannot leave state behind. Returns null when absent;
+ * a store failure throws. */
+export async function readExistingSession(key: string): Promise<SessionState | null> {
+  const cached = requestCtx.getStore()?.sessions.get(key);
+  if (cached) return cached;
+  const stored = await getStore().get<Record<string, unknown>>(SESSIONS_COLLECTION, key);
+  return stored ? deserializeSession(stored) : null;
+}
+
 
 const MAX_DOMAIN_LEN = 253; // RFC 1035 max hostname length
 const MAX_ACCOUNT_ID_LEN = 128;

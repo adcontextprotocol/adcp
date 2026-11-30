@@ -38,6 +38,13 @@ import {
 } from '../governance-agent-credentials.js';
 import { buildSignedRevocationList } from '../governance-revocations.js';
 import {
+  PROPERTY_LIST_REFERENCE_EXTRA_KEY,
+  isPropertyListReferencePrincipal,
+  isPropertyListReferenceRequestAllowed,
+  propertyListReferenceFromRequest,
+  type PropertyListReferenceExtra,
+} from '../property-list-reference-credentials.js';
+import {
   resolveTrainingSalesRequestContext,
   salesCapabilityProjection,
 } from '../v6-sales-platform.js';
@@ -467,6 +474,33 @@ function tenantMcpHandler(
       }
       hostedGraderCredential = { agent_url: claims.agentUrl, nonce: claims.nonce };
     }
+    // A property list's reference credential (create_property_list
+    // `auth_token`) authenticates only on the governance tenant and only for
+    // read-only get_property_list; the handler confines it to its own list.
+    // Re-resolve it here and stamp the grant on the trusted auth bridge.
+    let propertyListReference: PropertyListReferenceExtra | undefined;
+    if (isPropertyListReferencePrincipal(principal)) {
+      const grant = tenantId === 'governance' ? await propertyListReferenceFromRequest(req) : null;
+      if (!grant) {
+        setCORSHeaders(res);
+        res.status(401).json({
+          jsonrpc: '2.0',
+          id: null,
+          error: { code: -32001, message: 'This credential is not valid for this endpoint.' },
+        });
+        return;
+      }
+      if (!isPropertyListReferenceRequestAllowed(req.body)) {
+        // RFC 6750 shape: the token is valid but its scope does not cover
+        // this call (other tools, list enumeration, mutations).
+        const description = 'A property list reference credential may only call get_property_list for its own list.';
+        setCORSHeaders(res);
+        res.setHeader('WWW-Authenticate', `Bearer error="insufficient_scope", error_description="${description}"`);
+        res.status(403).json({ error: 'insufficient_scope', error_description: description });
+        return;
+      }
+      propertyListReference = { session_key: grant.sessionKey, list_id: grant.listId };
+    }
     if (principal && !(req as { auth?: unknown }).auth) {
       // Shape mirrors @adcp/sdk@6.7.0 server/serve.js attachAuthInfo —
       // `token: ''` matches the framework's no-token path verbatim, so any
@@ -493,6 +527,9 @@ function tenantMcpHandler(
           }),
           ...(hostedGraderCredential && {
             [HOSTED_GRADER_CREDENTIAL_EXTRA_KEY]: hostedGraderCredential,
+          }),
+          ...(propertyListReference && {
+            [PROPERTY_LIST_REFERENCE_EXTRA_KEY]: propertyListReference,
           }),
           credential: apiKeyCredential(req, principal),
         },

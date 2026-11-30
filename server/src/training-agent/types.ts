@@ -348,6 +348,12 @@ export interface TrainingContext {
    * Server-derived only.
    */
   hostedGraderCredential?: Readonly<{ agentUrl: string; nonce: string }>;
+  /**
+   * Set when the caller authenticated to the governance tenant with a
+   * property list's reference credential (property-list-reference-credentials.ts):
+   * the session holding the list and the one list it may read. Server-derived only.
+   */
+  propertyListReference?: Readonly<{ sessionKey: string; listId: string }>;
   /** Exact trusted partition used by the SDK task registry. */
   taskRegistryScope?: Readonly<{ registryNamespace: string; accountId: string; ownerScope: string }>;
   /** Validated wire input before SDK account extraction; used only to verify

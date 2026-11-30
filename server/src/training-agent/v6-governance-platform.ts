@@ -55,6 +55,7 @@ import { getAgentUrl } from './config.js';
 import { syncAccountsUpsert } from './v6-account-helpers.js';
 import { trainingBuyerAgentRegistry } from './buyer-agent-registry.js';
 import { governanceAgentCredentialFromExtra, hostedGraderCredentialFromExtra } from './governance-agent-credentials.js';
+import { propertyListReferenceFromExtra } from './property-list-reference-credentials.js';
 import type { ToolArgs, TrainingContext } from './types.js';
 import { projectTaskOutcomeForRelease } from './served-outcome-status.js';
 
@@ -221,7 +222,13 @@ export class TrainingGovernancePlatform
       return translateV5Result(result);
     },
     getPropertyList: async (req, ctx) => {
-      const result = await handleGetPropertyList(req as ToolArgs, buildTrainingCtx(ctx.account));
+      // Stamped by the tenant router only after it verified a list's
+      // reference credential; the handler confines the read to that list.
+      const propertyListReference = propertyListReferenceFromExtra(ctx?.authInfo?.extra);
+      const result = await handleGetPropertyList(req as ToolArgs, {
+        ...buildTrainingCtx(ctx.account),
+        ...(propertyListReference && { propertyListReference }),
+      });
       return translateV5Result(result);
     },
     listPropertyLists: async (req, ctx) => {
