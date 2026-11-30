@@ -309,7 +309,7 @@ export class InventorySimulation {
       if (cutParams(existing) === cutParams(cut)) return structuredClone(existing);
       throw new EngineError('WIN_SHARE_CUT_LOCKED', `Win share cut ${cut.cut_id} already exists with other params`);
     }
-    if (this.traffic.calendar.dayOfDate(cut.start_date) < this.state.processed_through_day) {
+    if (this.cutStarted(cut)) {
       throw new EngineError('WIN_SHARE_CUT_LOCKED',
         `start_date ${cut.start_date} is before the sandbox day ${this.traffic.calendar.dateOf(this.state.processed_through_day)}`);
     }
@@ -318,6 +318,11 @@ export class InventorySimulation {
     }
     this.state.win_share_cuts = [...cuts, cut].sort((a, b) => (a.cut_id < b.cut_id ? -1 : 1));
     return structuredClone(cut);
+  }
+
+  /** Whether a cut's first day has run: its start day is before the first day not yet run. */
+  private cutStarted(cut: Pick<WinShareCut, 'start_date'>): boolean {
+    return this.traffic.calendar.dayOfDate(cut.start_date) < this.state.processed_through_day;
   }
 
   /**
@@ -329,7 +334,7 @@ export class InventorySimulation {
     this.advanceTo(nowMs);
     const cuts = this.state.win_share_cuts ?? [];
     const doomed = cuts.filter(cut => cutId === undefined || cut.cut_id === cutId);
-    const started = doomed.find(cut => this.traffic.calendar.dayOfDate(cut.start_date) < this.state.processed_through_day);
+    const started = doomed.find(cut => this.cutStarted(cut));
     if (started) throw new EngineError('WIN_SHARE_CUT_LOCKED', `Win share cut ${started.cut_id} has started and cannot be cleared`);
     const left = cuts.filter(cut => !doomed.includes(cut));
     if (left.length > 0) this.state.win_share_cuts = left;

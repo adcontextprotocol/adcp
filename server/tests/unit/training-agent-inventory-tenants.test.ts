@@ -1607,6 +1607,12 @@ describe('inventory tenants', () => {
         await call(tenant, 'get_media_buy_delivery', { account: ACCOUNT, media_buy_ids: [booked.media_buy_id] }, token),
         await call(tenant, 'get_adcp_capabilities', {}, token),
       ];
+      const [products, buys, delivery, capabilities] = reads;
+      for (const read of reads) expect(read.adcp_error, JSON.stringify(read).slice(0, 400)).toBeUndefined();
+      expect(products.products.length).toBeGreaterThan(0);
+      expect(buys.media_buys).toHaveLength(1);
+      expect(delivery.media_buy_deliveries).toHaveLength(1);
+      expect(capabilities.compliance_testing.scenarios).toContain('win_share_cut');
       for (const read of reads) {
         // The scenario's name is listed in the capabilities; nothing else of it may appear.
         const text = JSON.stringify(read).replace('"win_share_cut"', '');
@@ -1678,6 +1684,31 @@ describe('inventory tenants', () => {
       expect((await control(token, 'simulation_truth', {}))).not.toHaveProperty('win_share_cuts');
     });
 
+    it('refuses a param outside the allowed set, naming it, so a typo never widens a cut', async () => {
+      const token = freshToken();
+      await provision(token);
+      await bookAuction(token);
+      const base = { operation: 'set', cut_id: 'outbid-1', win_share: 0.5, start_date: flightStartDate, end_date: flightEndDate };
+      const typo = await control(token, 'win_share_cut', { ...base, placement_id: ['leaderboard'] });
+      expect(typo).toMatchObject({ success: false, error: 'INVALID_PARAMS' });
+      expect(typo.error_detail).toContain('placement_id');
+      const extra = await control(token, 'win_share_cut', { ...base, window: 3 });
+      expect(extra).toMatchObject({ success: false, error: 'INVALID_PARAMS' });
+      expect(extra.error_detail).toContain('window');
+      // A key that belongs to the other operation is not allowed either.
+      const crossed = await control(token, 'win_share_cut', { operation: 'clear', cut_id: 'outbid-1', win_share: 0.5 });
+      expect(crossed).toMatchObject({ success: false, error: 'INVALID_PARAMS' });
+      expect(crossed.error_detail).toContain('win_share');
+      const misspelled = await control(token, 'win_share_cut', { operation: 'clear', cutid: 'outbid-1' });
+      expect(misspelled).toMatchObject({ success: false, error: 'INVALID_PARAMS' });
+      expect(misspelled.error_detail).toContain('cutid');
+      expect(await control(token, 'simulation_truth', {})).not.toHaveProperty('win_share_cuts');
+      // The same requests without the stray keys go through, and a clear that named a cut keeps it.
+      expect((await cut(token)).success).toBe(true);
+      expect((await control(token, 'win_share_cut', { operation: 'clear', cutid: 'outbid-1' })).success).toBe(false);
+      expect((await control(token, 'simulation_truth', {})).win_share_cuts).toHaveLength(1);
+    });
+
     it('refuses a start in the past and a changed duplicate with INVALID_TRANSITION, and treats an identical set as a retry', async () => {
       const token = freshToken();
       await provision(token);
@@ -1695,6 +1726,22 @@ describe('inventory tenants', () => {
       expect(changed.success).toBe(false);
       expect(changed.error).toBe('INVALID_TRANSITION');
       expect((await control(token, 'simulation_truth', {})).win_share_cuts).toEqual([first.win_share_cut]);
+    });
+
+    it('treats an identical set after the clock passed its start_date as a retry that changes nothing', async () => {
+      const token = freshToken();
+      await provision(token);
+      await bookAuction(token);
+      const first = await cut(token);
+      expect(first.success, JSON.stringify(first)).toBe(true);
+      expect((await advanceTo(token, afterFirstDay)).success).toBe(true);
+      const before = await control(token, 'simulation_truth', {});
+      expect(before.win_share_cuts[0].withheld_impressions).toBeGreaterThan(0);
+      const retry = await cut(token);
+      expect(retry.success, JSON.stringify(retry)).toBe(true);
+      expect(retry.win_share_cut).toEqual(before.win_share_cuts[0]);
+      expect(retry.win_share_cuts).toEqual(before.win_share_cuts);
+      expect(await control(token, 'simulation_truth', {})).toEqual(before);
     });
 
     it('clears a cut that has not started, and refuses one that has, keeping it', async () => {

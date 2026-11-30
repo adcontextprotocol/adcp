@@ -132,7 +132,11 @@ describe('win share cut: effect on an auction line', () => {
       const withCut = cut.delivery('n', instant).totals;
       const without = control.delivery('n', instant).totals;
       expect(withCut.impressions).toBeLessThan(without.impressions);
-      expect(withCut.spend).toBeLessThanOrEqual(6000);
+      for (const totals of [withCut, without]) {
+        expect(totals.spend).toBeLessThanOrEqual(6000);
+        // Spend is rounded to the cent: within half a cent of impressions × cpm / 1000.
+        expect(Math.abs(totals.spend - totals.impressions * 3 / 1000)).toBeLessThanOrEqual(0.005 + 1e-9);
+      }
     }
   });
 
@@ -386,6 +390,30 @@ describe('win share cut: retries and clearing', () => {
     expect(s.winShareCuts()[0].win_share).toBe(0.5);
   });
 
+  it('stores each id list sorted and without duplicates', () => {
+    const s = newSim();
+    const stored = s.setWinShareCut(cutInput({ placement_ids: ['medium_rectangle', 'leaderboard', 'medium_rectangle'] }), NOW);
+    expect(stored.placement_ids).toEqual(['leaderboard', 'medium_rectangle']);
+    expect(s.winShareCuts()[0].placement_ids).toEqual(['leaderboard', 'medium_rectangle']);
+  });
+
+  it('treats a retry with the ids reordered or repeated as a no-op, even after the clock moved', () => {
+    const s = newSim();
+    bookAuction(s);
+    const first = s.setWinShareCut(cutInput({ placement_ids: ['leaderboard', 'medium_rectangle'] }), NOW);
+    s.advanceTo(AFTER_DAY('2026-12-03'));
+    const retry = s.setWinShareCut(cutInput({ placement_ids: ['medium_rectangle', 'leaderboard', 'leaderboard'] }), AFTER_DAY('2026-12-03'));
+    expect(retry).toEqual(s.winShareCuts()[0]);
+    expect(retry.placement_ids).toEqual(first.placement_ids);
+    expect(s.winShareCuts()).toHaveLength(1);
+  });
+
+  it('still refuses a retry that names different ids', () => {
+    const s = newSim();
+    s.setWinShareCut(cutInput({ placement_ids: ['leaderboard', 'medium_rectangle'] }), NOW);
+    expectEngineError(() => s.setWinShareCut(cutInput({ placement_ids: ['leaderboard'] }), NOW), 'WIN_SHARE_CUT_LOCKED');
+  });
+
   it('removes a cut that has not started and drops the key with the last one', () => {
     const s = newSim();
     s.setWinShareCut(cutInput({ cut_id: 'a' }), NOW);
@@ -458,19 +486,31 @@ describe('win share cut: determinism and isolation', () => {
     expect([DAY_1, DAY_1 + 1, DAY_1 + 5].map(snapshot)).toEqual(before);
   });
 
-  it('never changes a forecast', () => {
-    const traffic = trafficFor(ADSERVER_SEASON);
-    const sample = () => {
-      const out: number[] = [];
-      for (const cell of [0, 7, 40, 120]) for (const day of [DAY_1, DAY_1 + 3, DAY_1 + 20]) out.push(traffic.forecastValue(day, cell, DAY_1 - 1));
-      return out;
+  it('never changes a forecast or a goal line\'s availability', () => {
+    const books = (sim: InventorySimulation) => {
+      sim.book({ booking_id: 'g', product_id: 'ros_display_guaranteed', ...FLIGHT, budget: 50_000, impression_goal: 3_000_000 }, NOW);
+      bookAuction(sim);
     };
-    const before = sample();
-    const s = newSim();
-    bookAuction(s);
-    s.setWinShareCut(cutInput({ win_share: 0.2 }), NOW);
-    s.advanceTo(AFTER_DAY('2026-12-08'));
-    expect(sample()).toEqual(before);
+    const control = newSim();
+    books(control);
+    const cut = newSim();
+    books(cut);
+    cut.setWinShareCut(cutInput({ win_share: 0.2 }), NOW);
+
+    // What a forecast and a goal line's availability read: dry runs skip auction
+    // lines, and the guaranteed line's own days do not depend on them, so an auction
+    // line that wins less moves none of it. The cut itself is never read.
+    const reads = (sim: InventorySimulation, nowMs: number) => ({
+      auction: sim.forecast({ product_id: 'ros_display_auction', ...FLIGHT, budget: 6000, bid_cpm: 3 }, nowMs),
+      guaranteed: sim.forecast({ product_id: 'ros_display_guaranteed', ...FLIGHT }, nowMs),
+      available: sim.bookingAvailable('g', nowMs),
+    });
+    // Before any day has run, mid flight, and after the cut's first week.
+    for (const nowMs of [NOW, AFTER_DAY('2026-12-03'), AFTER_DAY('2026-12-10')]) {
+      expect(reads(cut, nowMs)).toEqual(reads(control, nowMs));
+    }
+    expect(cut.booking('n').delivered.impressions).toBeLessThan(control.booking('n').delivered.impressions);
+    expect(cut.winShareCuts()[0].withheld_impressions).toBeGreaterThan(0);
   });
 });
 

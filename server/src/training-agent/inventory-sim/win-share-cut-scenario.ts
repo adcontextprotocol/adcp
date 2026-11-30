@@ -20,38 +20,62 @@ type Json = Record<string, unknown>;
 
 const SCOPE_FIELDS = ['placement_ids', 'property_ids', 'region_ids'] as const;
 
+/** The params each operation accepts; any other key is refused, so a misspelt scope never widens a cut. */
+const ALLOWED_PARAMS: Readonly<Record<'set' | 'clear', readonly string[]>> = {
+  set: ['operation', 'cut_id', 'win_share', 'start_date', 'end_date', ...SCOPE_FIELDS],
+  clear: ['operation', 'cut_id'],
+};
+
 const ENGINE_ERROR_CODES: Readonly<Record<string, string>> = {
   INVALID_WIN_SHARE_CUT: 'INVALID_PARAMS',
   WIN_SHARE_CUT_LOCKED: 'INVALID_TRANSITION',
 };
 
+type Request =
+  | { operation: 'set'; input: WinShareCutInput }
+  | { operation: 'clear'; cutId: string | undefined };
+
+/** What the params ask for, or the failure naming the param that is not the right shape. */
+type Parsed = { request: Request } | { failure: Json };
+
 function failure(error: string, detail: string): Json {
   return { success: false, error, error_detail: detail };
+}
+
+function invalidParams(detail: string): Parsed {
+  return { failure: failure('INVALID_PARAMS', detail) };
 }
 
 function stringList(value: unknown): string[] | undefined {
   return Array.isArray(value) && value.every(item => typeof item === 'string') ? value as string[] : undefined;
 }
 
-/** The cut a `set` describes, or the failure naming the field that is not the right shape. */
-function parseSet(params: Json): WinShareCutInput | Json {
-  for (const field of ['cut_id', 'start_date', 'end_date'] as const) {
-    if (typeof params[field] !== 'string') return failure('INVALID_PARAMS', `params.${field} must be a string`);
+function parseParams(params: Json): Parsed {
+  const operation = params.operation;
+  if (operation !== 'set' && operation !== 'clear') return invalidParams('params.operation must be "set" or "clear"');
+  const stray = Object.keys(params).find(key => !ALLOWED_PARAMS[operation].includes(key));
+  if (stray !== undefined) {
+    return invalidParams(`params.${stray} is not a param of the ${operation} operation; it takes ${ALLOWED_PARAMS[operation].join(', ')}`);
   }
-  if (typeof params.win_share !== 'number') return failure('INVALID_PARAMS', 'params.win_share must be a number');
-  const input: WinShareCutInput = {
-    cut_id: params.cut_id as string,
-    win_share: params.win_share,
-    start_date: params.start_date as string,
-    end_date: params.end_date as string,
-  };
+
+  if (operation === 'clear') {
+    if (params.cut_id !== undefined && typeof params.cut_id !== 'string') return invalidParams('params.cut_id must be a string');
+    return { request: { operation, cutId: params.cut_id } };
+  }
+
+  const { cut_id, win_share, start_date, end_date } = params;
+  if (typeof cut_id !== 'string') return invalidParams('params.cut_id must be a string');
+  if (typeof win_share !== 'number') return invalidParams('params.win_share must be a number');
+  if (typeof start_date !== 'string') return invalidParams('params.start_date must be a string');
+  if (typeof end_date !== 'string') return invalidParams('params.end_date must be a string');
+  const input: WinShareCutInput = { cut_id, win_share, start_date, end_date };
   for (const field of SCOPE_FIELDS) {
     if (params[field] === undefined) continue;
     const ids = stringList(params[field]);
-    if (!ids) return failure('INVALID_PARAMS', `params.${field} must be an array of ids`);
+    if (!ids) return invalidParams(`params.${field} must be an array of ids`);
     input[field] = ids;
   }
-  return input;
+  return { request: { operation, input } };
 }
 
 export async function handleWinShareCut(
@@ -59,23 +83,14 @@ export async function handleWinShareCut(
   market: { tenantId: string; seed: SeasonSeed },
   principal: string | undefined,
 ): Promise<Json> {
-  const operation = params.operation;
-  if (operation !== 'set' && operation !== 'clear') {
-    return failure('INVALID_PARAMS', 'params.operation must be "set" or "clear"');
-  }
-  let input: WinShareCutInput | undefined;
-  if (operation === 'set') {
-    const parsed = parseSet(params);
-    if ('success' in parsed) return parsed;
-    input = parsed as WinShareCutInput;
-  } else if (params.cut_id !== undefined && typeof params.cut_id !== 'string') {
-    return failure('INVALID_PARAMS', 'params.cut_id must be a string');
-  }
+  const parsed = parseParams(params);
+  if ('failure' in parsed) return parsed.failure;
+  const { request } = parsed;
 
   const open = await openMarket(market.tenantId, market.seed, principal);
   try {
-    if (input) {
-      const cut = open.sim.setWinShareCut(input, open.nowMs);
+    if (request.operation === 'set') {
+      const cut = open.sim.setWinShareCut(request.input, open.nowMs);
       open.save();
       return {
         success: true,
@@ -84,7 +99,7 @@ export async function handleWinShareCut(
         message: `Win share cut ${cut.cut_id} set: auction lines keep ${cut.win_share} of their wins from ${cut.start_date} to ${cut.end_date}`,
       };
     }
-    const cutId = params.cut_id as string | undefined;
+    const { cutId } = request;
     const left = open.sim.clearWinShareCuts(cutId, open.nowMs);
     open.save();
     return {

@@ -15,8 +15,13 @@ export const MAX_WIN_SHARE_CUTS = 20;
 const CUT_ID = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 const SCOPE_FIELDS = ['placement_ids', 'property_ids', 'region_ids'] as const;
 
-/** The cells each cut covers, computed on first use. */
-const scopeCells = new WeakMap<WinShareCut, Set<number>>();
+/** What a cut covers: its first and last season day and its cells, computed on first use. */
+interface CutScope {
+  first: number;
+  last: number;
+  cells: Set<number>;
+}
+const scopes = new WeakMap<WinShareCut, CutScope>();
 
 function invalid(message: string): never {
   throw new EngineError('INVALID_WIN_SHARE_CUT', message);
@@ -34,8 +39,10 @@ function dayOfField(traffic: SeasonTraffic, input: WinShareCutInput, field: 'sta
 }
 
 /**
- * The cut a valid input describes, with nothing withheld yet. Refuses with
- * `INVALID_WIN_SHARE_CUT`, naming the field or the unknown id.
+ * The cut a valid input describes, with nothing withheld yet. Each id list is
+ * stored sorted and without repeats, so two inputs naming the same ids describe
+ * the same cut. Refuses with `INVALID_WIN_SHARE_CUT`, naming the field or the
+ * unknown id.
  */
 export function validateWinShareCut(traffic: SeasonTraffic, input: WinShareCutInput): WinShareCut {
   if (typeof input.cut_id !== 'string' || !CUT_ID.test(input.cut_id)) {
@@ -70,18 +77,22 @@ export function validateWinShareCut(traffic: SeasonTraffic, input: WinShareCutIn
       invalid(`${field} must be a non-empty list of ids; omit it to cover every one`);
     }
     for (const id of ids) if (!known[field](id)) invalid(`Unknown id ${id} in ${field}`);
-    cut[field] = [...ids];
+    cut[field] = [...new Set(ids)].sort();
   }
   return cut;
 }
 
-function cellsOf(traffic: SeasonTraffic, cut: WinShareCut): Set<number> {
-  let cells = scopeCells.get(cut);
-  if (!cells) {
-    cells = new Set(traffic.slots.filter(slot => coversCell(cut, slot)).map(slot => slot.index));
-    scopeCells.set(cut, cells);
+function scopeOf(traffic: SeasonTraffic, cut: WinShareCut): CutScope {
+  let scope = scopes.get(cut);
+  if (!scope) {
+    scope = {
+      first: traffic.calendar.dayOfDate(cut.start_date),
+      last: traffic.calendar.dayOfDate(cut.end_date),
+      cells: new Set(traffic.slots.filter(slot => coversCell(cut, slot)).map(slot => slot.index)),
+    };
+    scopes.set(cut, scope);
   }
-  return cells;
+  return scope;
 }
 
 /**
@@ -95,10 +106,11 @@ function cellsOf(traffic: SeasonTraffic, cut: WinShareCut): Set<number> {
 export function cutWins(traffic: SeasonTraffic, cuts: readonly WinShareCut[], day: number, taken: CellCounts): number {
   let withheldToday = 0;
   for (const cut of cuts) {
-    if (day < traffic.calendar.dayOfDate(cut.start_date) || day > traffic.calendar.dayOfDate(cut.end_date)) continue;
+    const scope = scopeOf(traffic, cut);
+    if (day < scope.first || day > scope.last) continue;
     const scratch: CellCounts = new Map();
     let total = 0;
-    for (const cell of cellsOf(traffic, cut)) {
+    for (const cell of scope.cells) {
       const count = taken.get(cell) ?? 0;
       if (count <= 0) continue;
       scratch.set(cell, count);
