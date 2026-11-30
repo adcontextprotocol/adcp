@@ -1094,11 +1094,11 @@ describe('inventory tenants', () => {
     });
 
     it('refuses countries with no inventory on create and omits the product from get_products', async () => {
-      const token = 'demo-targeting-gb-v1';
+      const token = 'demo-targeting-fr-v1';
       await provision(token);
-      const created = await book(token, 'gb-0000000000001', 'ros_display_guaranteed', { geo_countries: ['GB'] });
+      const created = await book(token, 'fr-0000000000001', 'ros_display_guaranteed', { geo_countries: ['FR'] });
       expect(failure(created).code).toBe('PRODUCT_UNAVAILABLE');
-      const offered = await products(token, { targeting_overlay: { geo_countries: ['GB'] } });
+      const offered = await products(token, { targeting_overlay: { geo_countries: ['FR'] } });
       expectCanonicalAll('get_products', offered);
       expect(offered.products).toEqual([]);
     });
@@ -1198,7 +1198,7 @@ describe('inventory tenants', () => {
       const query = (countries: string[]) => call(tenant, 'get_products', {
         buying_mode: 'wholesale', account: ACCOUNT, brand: BRAND, filters: { countries },
       }, token);
-      const outside = await query(['GB']);
+      const outside = await query(['FR']);
       expect(outside.products).toEqual([]);
       const invalid = await query(['USA']);
       expect(failure(invalid).code).toBe('INVALID_REQUEST');
@@ -1414,7 +1414,7 @@ describe('inventory tenants', () => {
       const targeting = capabilities.media_buy.execution.targeting;
       expect(targeting.geo_countries).toBe(true);
       const system = placeSystem();
-      expect(targeting.geo_places[system].countries).toEqual({ US: [placeType(system)], CA: [placeType(system)] });
+      expect(targeting.geo_places[system].countries).toEqual({ US: [placeType(system)], CA: [placeType(system)], GB: [placeType(system)] });
       expect(targeting.geo_places[system].catalog).toEqual({
         current_version: '1',
         supported_versions: ['1'],
@@ -2099,8 +2099,8 @@ describe('inventory tenants', () => {
         // The first goal paces to expected traffic, so the remainder reads under `open - share`. The bisection stops within
         // 0.05% of the largest goal that fits, so it reads at most that far under the exact remainder.
         expect(left).toBeLessThan(open - share);
-        expect(left).toBeLessThanOrEqual(2_768_997);
-        expect(left).toBeGreaterThanOrEqual(2_768_997 - Math.max(1, Math.floor(0.0005 * open)));
+        expect(left).toBeLessThanOrEqual(3_460_753);
+        expect(left).toBeGreaterThanOrEqual(3_460_753 - Math.max(1, Math.floor(0.0005 * open)));
 
         const second = await book(tenant, TOKEN_GOAL, 'inventory-goal-adserver-b-0001', product, option, share);
         expect(errorOf(second)).toMatchObject({ code: 'PRODUCT_UNAVAILABLE', field: 'packages[0].impressions', recovery: 'correctable' });

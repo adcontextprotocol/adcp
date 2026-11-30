@@ -1,6 +1,8 @@
 /**
  * Season seed for a simulated ad server: two news and sports sites with
  * display, video and a homepage takeover, sold guaranteed and in auction.
+ * Five sales regions: the US Northeast, South and West and Canada split the
+ * base traffic, and the United Kingdom adds 25% of it on top.
  *
  * Scripted events:
  *  - `sports_hero_outage`: the sports hero unit serves a quarter of its
@@ -11,7 +13,7 @@
 import type { SeasonSeed } from '../types.js';
 
 export const ADSERVER_SEASON: SeasonSeed = {
-  seed_id: 'adserver-2027-lead-time',
+  seed_id: 'adserver-2027-lead-time-gb',
   rng_seed: 'adserver-2027-v1',
   start_date: '2026-11-01',
   days: 730,
@@ -21,6 +23,7 @@ export const ADSERVER_SEASON: SeasonSeed = {
     { region_id: 'us_south', country: 'US', name: 'US South', share: 0.3 },
     { region_id: 'us_west', country: 'US', name: 'US West', share: 0.25 },
     { region_id: 'ca', country: 'CA', name: 'Canada', share: 0.15 },
+    { region_id: 'gb', country: 'GB', name: 'United Kingdom', share: 0.25 },
   ],
   audience_profiles: [
     { profile_id: 'young_urban', name: 'Young urban', share: 0.3, rate_multipliers: { click_rate: 1.3, conversion_rate: 0.8 } },
@@ -165,7 +168,7 @@ export const ADSERVER_SEASON: SeasonSeed = {
     lead_time_tau_days: 14,
     lead_time_horizon_days: 60,
     log_clip: 0.6931471805599453,
-    // 0.05 × √3799, the median cell-day expected impressions
+    // 0.05 × √3799, set from the median cell-day expected impressions of the US and Canada regions
     cell_kappa: 3.08,
     cell_min_impressions: 100,
     publishers: [

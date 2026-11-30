@@ -478,7 +478,7 @@ describe('simulation', () => {
       const left = sim.forecast(ros, now).available;
       // One base run, then two runs for the upper end and for each bracket step; the tolerance leaves about 15 steps from 12 million.
       expect(sim.dryRuns - runs).toBeLessThanOrEqual(1 + 2 * (1 + 15));
-      expectWithinTolerance(left, 2_768_997, whole);
+      expectWithinTolerance(left, 3_460_753, whole);
       sim.book({ ...ros, booking_id: 'b', budget: 1_000_000, impression_goal: left }, now);
       expectEngineError(() => sim.book({ ...ros, booking_id: 'c', budget: 1_000_000, impression_goal: slack(whole) + 1 + (sim.forecast(ros, now).available) }, now), 'INSUFFICIENT_INVENTORY');
     });
@@ -493,9 +493,9 @@ describe('simulation', () => {
       const share = Math.floor(available * 0.75);
       sim.book({ ...ros, booking_id: 'a', budget: 1_000_000, impression_goal: share }, now);
       // The first goal paces to expected traffic and takes more than its forecast share on the days the forecast runs
-      // below expected, so the second is offered less than `available` less `share` (3,035,386).
+      // below expected, so the second is offered less than `available` less `share` (3,794,232).
       const left = sim.forecast(ros, now).available;
-      expectWithinTolerance(left, 2_768_997, available);
+      expectWithinTolerance(left, 3_460_753, available);
       expect(left).toBeLessThan(available - share);
       let caught: unknown;
       try {
@@ -1993,7 +1993,7 @@ describe('engine version', () => {
         { id: 'b', product: 'weekly_dispatch_sponsor', budget: 15_000 },
       ],
     );
-    expect(adserver).toBe('8f4dc416a63be962bb18e34904606a3701d45256826365deeb08ae34551c5bdd');
+    expect(adserver).toBe('611ba37e1172089079a269b1f298d22edf1f3567c5277b45f4f5ddda819d9245');
     expect(content).toBe('8159d846249783f49037f8b1e623f8366cea273ec47d1a61c68cc01f51105331');
   });
 });
@@ -2680,9 +2680,9 @@ describe('goal availability from a dry run of delivery', () => {
       const { available, booked, capacity, clicks, conversions, impressions } = sim.forecast({ product_id, ...february, ...extra }, now);
       return { available, booked, capacity, clicks, conversions, impressions };
     };
-    expect(shape('homepage_takeover_daily')).toEqual({ available: 1_643_609, booked: 0, capacity: 1_643_609, clicks: 6_870, conversions: 208, impressions: 1_643_609 });
-    expect(shape('ros_display_auction', { bid_cpm: 3 })).toEqual({ available: 12_141_542, booked: 0, capacity: 12_141_542, clicks: 17_340, conversions: 351, impressions: 12_141_542 });
-    expect(shape('preroll_auction', { bid_cpm: 3 })).toEqual({ available: 1_798_747, booked: 0, capacity: 1_798_747, clicks: 3_759, conversions: 76, impressions: 1_798_747 });
+    expect(shape('homepage_takeover_daily')).toEqual({ available: 2_054_511, booked: 0, capacity: 2_054_511, clicks: 8_588, conversions: 261, impressions: 2_054_511 });
+    expect(shape('ros_display_auction', { bid_cpm: 3 })).toEqual({ available: 15_176_928, booked: 0, capacity: 15_176_928, clicks: 21_675, conversions: 438, impressions: 15_176_928 });
+    expect(shape('preroll_auction', { bid_cpm: 3 })).toEqual({ available: 2_248_434, booked: 0, capacity: 2_248_434, clicks: 4_699, conversions: 95, impressions: 2_248_434 });
   });
 
   it('does not refuse a goal for what its budget buys (11)', () => {
