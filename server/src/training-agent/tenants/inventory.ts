@@ -12,11 +12,13 @@
  *   their dates, and each builds its audience over its channel's curve.
  *
  * Their `comply_test_controller` serves `sandbox_clock` (get, start and advance
- * the caller's sandbox clock; the router intercepts it, as the SDK's controller
- * config has no slot for it) and `reset_state` (unpin the clock and discard
- * the caller's markets on every inventory tenant). It also seeds accounts,
- * products and pricing options, and serves `simulate_delivery` and
- * `simulate_budget_spend` as delivery recorded in the engine.
+ * the caller's sandbox clock) and `simulation_truth` (a sandbox readout of what
+ * the caller's market actually did); the router intercepts both, as the SDK's
+ * controller config has no slot for them. It also serves `reset_state`
+ * (unpin the clock and discard the caller's markets on every inventory
+ * tenant), seeds accounts, products and pricing options, and serves
+ * `simulate_delivery` and `simulate_budget_spend` as delivery recorded in the
+ * engine.
  *
  * They speak the media-buy protocol as it is; no new tasks. They are not in
  * the host's brand.json or adagents.json tenant listings.
@@ -31,6 +33,7 @@ import { createLogger } from '../../logger.js';
 import { callerMarketContents, resetMarket, withCallerMarkets } from '../inventory-sim/market-store.js';
 import { SANDBOX_CLOCK_SCENARIO, handleSandboxClock } from '../inventory-sim/sandbox-clock.js';
 import type { GrantRecord, LoadedSandbox } from '../account-sandbox.js';
+import { SIMULATION_TRUTH_SCENARIO, handleSimulationTruth } from '../inventory-sim/truth-scenario.js';
 import { resetReportingSubscriptionProbe } from '../subscription-probe.js';
 import { getTenantSigningMaterial } from './signing.js';
 import { listAccountsTool } from './account-tools.js';
@@ -96,7 +99,7 @@ export function isInventoryTenant(tenantId: string): boolean {
 
 /** Controller scenarios an inventory tenant lists. */
 export const INVENTORY_COMPLY_SCENARIOS: readonly string[] = [
-  'reset_state', SANDBOX_CLOCK_SCENARIO, 'seed_account', 'seed_product', 'seed_pricing_option',
+  'reset_state', SANDBOX_CLOCK_SCENARIO, SIMULATION_TRUTH_SCENARIO, 'seed_account', 'seed_product', 'seed_pricing_option',
   'simulate_delivery', 'simulate_budget_spend',
 ];
 
@@ -146,6 +149,13 @@ export function handleInventorySandboxClock(tenantId: string, params: Record<str
     INVENTORY_TENANT_PROFILES[tenantId],
     sandbox => claimUnusedSandbox(sandbox, principal),
   ));
+}
+
+/** `simulation_truth` for a caller, called on one inventory tenant. Opening
+ * the market catches it up to the clock, so it is one of the caller's market
+ * requests; nothing is saved. */
+export function handleInventorySimulationTruth(tenantId: string, params: Record<string, unknown>, principal: string | undefined) {
+  return withCallerMarkets(principal, () => handleSimulationTruth(params, INVENTORY_TENANT_PROFILES[tenantId], principal));
 }
 
 /** `reset_state`: unpin the caller's clock, which every tenant shares, and
