@@ -14,6 +14,9 @@ import { flushDirtySessions, runWithSessionContext, stopSessionCleanup } from '.
 import { setSandboxWallClockForTesting } from '../../src/training-agent/account-sandbox.js';
 import { resetReportingSubscriptionProbe } from '../../src/training-agent/subscription-probe.js';
 import { getAgentUrl } from '../../src/training-agent/config.js';
+import { ENGINE_VERSION } from '../../src/training-agent/inventory-sim/engine/index.js';
+import { seasonFingerprint } from '../../src/training-agent/inventory-sim/season-file.js';
+import { INVENTORY_TENANT_PROFILES } from '../../src/training-agent/tenants/inventory.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Where an unpinned sandbox clock starts, so the seeds' scripted 2027
@@ -401,6 +404,9 @@ describe('inventory tenants', () => {
       expect(initial.success).toBe(true);
       expect(initial.simulated.simulated_now.slice(0, 10)).toBe(WALL_CLOCK.slice(0, 10));
       expect(initial.simulated.pinned).toBe(false);
+      expect(initial.simulated.seed_id).toBe(INVENTORY_TENANT_PROFILES[tenant].seed.seed_id);
+      expect(initial.simulated.season_fingerprint).toBe(seasonFingerprint(INVENTORY_TENANT_PROFILES[tenant].seed));
+      expect(initial.simulated.engine_version).toBe(ENGINE_VERSION);
 
       const pinned = await controller({ operation: 'advance_time', to: '2026-12-31T12:00:00Z' });
       expect(pinned.simulated.simulated_now).toBe('2026-12-31T12:00:00.000Z');
@@ -428,6 +434,7 @@ describe('inventory tenants', () => {
       expect(advanced.success).toBe(true);
       expect(advanced.simulated.simulated_now).toBe('2027-01-31T12:00:00.000Z');
       expect(advanced.simulated.days_crossed).toBe(31);
+      expect(advanced.simulated).toMatchObject({ seed_id: initial.simulated.seed_id, season_fingerprint: initial.simulated.season_fingerprint, engine_version: ENGINE_VERSION });
 
       const delivery = await call(tenant, 'get_media_buy_delivery', {
         account: ACCOUNT, media_buy_ids: [guaranteed.media_buy_id, auction.media_buy_id],
@@ -449,10 +456,29 @@ describe('inventory tenants', () => {
       expect(g.totals.impressions).toBeGreaterThan(180_000 * 0.97);
       expect(g.totals.impressions).toBeLessThanOrEqual(180_000);
 
-      // Actual traffic differs from the forecast, within the seeded error.
+      // Actual traffic differs from the forecast, within the model's error. The
+      // forecast is read on 2026-12-31 (day 60 of the season) for 30 January
+      // days, so lead times run 1 to 30 days. ln(actual / forecast) over the
+      // flight is:
+      //  - the publisher bias, -0.02 on both publishers;
+      //  - the election spike, a scripted truth-only event: 1.8x on Pinnacle
+      //    News for 3 of 30 days, and Pinnacle carries about 0.64 of the
+      //    pre-roll forecast (Summit Sports has traffic_multiplier 0.6), so
+      //    ln(1 + 0.8 * 0.064) = +0.049;
+      //  - the second-order mean of a log of a sum, 1/2 (sum w v - V) = +0.006,
+      //    with weights w = F / W and v the unknown variance of a cell-day;
+      //  - the error nobody can see yet, zero-mean with variance V = 0.00123
+      //    (sd 0.035): per publisher, the same-day AR(1) shock beyond what the
+      //    closed days reveal, with variance a^2 (1 - phi^(2(h+1))), plus the
+      //    revision shocks, a^2 min(h, 60) / 14, at a = 0.06 and phi = 0.85,
+      //    averaged over 30 days and over two independent publishers; the cell
+      //    shock (cell_kappa 3.08) and the daily wobble add about 0.00003 to V.
+      // The centre is -0.02 + 0.049 + 0.006 = +0.035 and the bound is three sd
+      // either side. The ln 2 log clip is far outside it, so it does not bind.
+      const logError = Math.log(a.totals.impressions / forecastMid);
       expect(a.totals.impressions).not.toBe(forecastMid);
-      expect(Math.abs(a.totals.impressions / forecastMid - 1)).toBeGreaterThan(0.001);
-      expect(Math.abs(a.totals.impressions / forecastMid - 1)).toBeLessThan(0.15);
+      expect(logError).toBeGreaterThan(0.035 - 3 * 0.035);
+      expect(logError).toBeLessThan(0.035 + 3 * 0.035);
       expect(a.totals.spend).toBeCloseTo((a.totals.impressions * 10) / 1000, 0);
     });
 
@@ -489,6 +515,260 @@ describe('inventory tenants', () => {
       });
       expect((await controller({ operation: 'get' })).simulated.pinned).toBe(false);
       expect((await call(tenant, 'get_media_buys', { account: ACCOUNT }, CLOCK_TOKEN)).media_buys).toHaveLength(0);
+    });
+  });
+
+  describe('sandbox_clock start on the inventory tenants', () => {
+    const tenant = 'inventory-adserver';
+    const PREVIEW = '3.3-rc.3';
+    let tokenCounter = 0;
+    const freshToken = () => `demo-inventory-clock-start-t${++tokenCounter}-v1`;
+    const control = (token: string, params: Record<string, unknown>, scenario = 'sandbox_clock', on = tenant) =>
+      call(on, 'comply_test_controller', { scenario, account: ACCOUNT, params }, token);
+    const startAt = (token: string, to: string, on = tenant) => control(token, { operation: 'start', to }, 'sandbox_clock', on);
+    const listAccounts = (token: string) => call(tenant, 'list_accounts', { adcp_version: PREVIEW }, token);
+
+    it('starts an unused sandbox at a past instant', async () => {
+      const token = freshToken();
+      const started = await startAt(token, '2026-11-05T00:00:00Z');
+      expect(started).toMatchObject({
+        success: true,
+        simulated: { simulated_now: '2026-11-05T00:00:00.000Z', pinned: true },
+        message: 'Sandbox clock started at 2026-11-05T00:00:00.000Z',
+      });
+      expect(Math.abs(Date.parse(started.simulated.previous_simulated_now) - Date.parse(WALL_CLOCK))).toBeLessThan(10 * 60_000);
+      const read = await control(token, { operation: 'get' });
+      expect(read.simulated).toMatchObject({ simulated_now: '2026-11-05T00:00:00.000Z', pinned: true });
+    });
+
+    it('starts an unused sandbox at a future instant', async () => {
+      const token = freshToken();
+      const started = await startAt(token, '2026-12-06T00:00:00Z');
+      expect(started.success, JSON.stringify(started)).toBe(true);
+      expect(started.simulated).toMatchObject({ simulated_now: '2026-12-06T00:00:00.000Z', pinned: true });
+      expect((await control(token, { operation: 'get' })).simulated.simulated_now).toBe('2026-12-06T00:00:00.000Z');
+    });
+
+    it('reports the season and engine on a start reply', async () => {
+      const token = freshToken();
+      const started = await startAt(token, '2026-11-05T00:00:00Z');
+      expect(started.success, JSON.stringify(started)).toBe(true);
+      const read = await control(token, { operation: 'get' });
+      expect(started.simulated.seed_id).toBe(read.simulated.seed_id);
+      expect(started.simulated.season_fingerprint).toBe(read.simulated.season_fingerprint);
+      expect(started.simulated.engine_version).toBe(read.simulated.engine_version);
+      expect(started.simulated.engine_version).toBe(ENGINE_VERSION);
+      expect(started.simulated.seed_id).toBe(INVENTORY_TENANT_PROFILES[tenant].seed.seed_id);
+    });
+
+    it('refuses a second start', async () => {
+      const token = freshToken();
+      await startAt(token, '2026-11-05T00:00:00Z');
+      const second = await startAt(token, '2026-11-06T00:00:00Z');
+      expect(second.success).toBe(false);
+      expect(second.error).toBe('INVALID_TRANSITION');
+      expect(second.simulated).toBeUndefined();
+      expect(second.error_detail).toContain('2026-11-05T00:00:00.000Z');
+      expect(second.error_detail).toContain('reset_state on an inventory tenant');
+    });
+
+    it('refuses start after advance_time', async () => {
+      const token = freshToken();
+      await control(token, { operation: 'advance_time', to: '2026-11-21T09:00:00Z' });
+      const refused = await startAt(token, '2026-11-05T00:00:00Z');
+      expect(refused.error).toBe('INVALID_TRANSITION');
+      expect(refused.error_detail).toContain('the clock is already pinned at 2026-11-21T09:00:00.000Z');
+    });
+
+    it('refuses start as already pinned when the clock is pinned beyond ten years from the wall clock', async () => {
+      const token = freshToken();
+      for (let i = 0; i < 2; i++) {
+        expect((await control(token, { operation: 'advance_time', by: 'P3000D' })).success).toBe(true);
+      }
+      const refused = await startAt(token, '2026-11-05T00:00:00Z');
+      expect(refused.error).toBe('INVALID_TRANSITION');
+      expect(refused.error_detail).toContain('the clock is already pinned at');
+    });
+
+    it('starts after an untouched 3.3 sync_accounts and re-stamps the grant', async () => {
+      const token = freshToken();
+      const synced = await call(tenant, 'sync_accounts', {
+        adcp_version: PREVIEW, idempotency_key: `inventory-clock-start-sync-${token}`, accounts: [{ ...ACCOUNT, billing: 'operator' }],
+      }, token);
+      expect(synced.adcp_error, JSON.stringify(synced).slice(0, 400)).toBeUndefined();
+      const before = (await listAccounts(token)).accounts[0].authorization.authorized_at;
+      expect(Math.abs(Date.parse(before) - Date.parse(WALL_CLOCK))).toBeLessThan(10 * 60_000);
+
+      const started = await startAt(token, '2026-11-05T00:00:00Z');
+      expect(started.success, JSON.stringify(started)).toBe(true);
+      expect((await listAccounts(token)).accounts[0].authorization.authorized_at).toBe('2026-11-05T00:00:00.000Z');
+    });
+
+    it('refuses start after a grant is revoked', async () => {
+      const token = freshToken();
+      const synced = await call(tenant, 'sync_accounts', {
+        adcp_version: PREVIEW, idempotency_key: `inventory-clock-start-revoke-${token}`, accounts: [{ ...ACCOUNT, billing: 'operator' }],
+      }, token);
+      expect(synced.adcp_error, JSON.stringify(synced).slice(0, 400)).toBeUndefined();
+      const account = (await listAccounts(token)).accounts[0];
+      const revoked = await call('sales', 'comply_test_controller', {
+        adcp_version: PREVIEW, scenario: 'reporting_subscription_probe', account: ACCOUNT, params: { operation: 'revoke_grant', account_id: account.account_id },
+      }, token);
+      expect(revoked.success, JSON.stringify(revoked).slice(0, 400)).toBe(true);
+      // The probe pinned nothing: a revocation records itself at the wall clock.
+      expect((await control(token, { operation: 'get' })).simulated.pinned).toBe(false);
+      const refused = await startAt(token, '2026-11-05T00:00:00Z');
+      expect(refused.error).toBe('INVALID_TRANSITION');
+      expect(refused.error_detail).toContain(`your grant on ${account.account_id} has changed since 2026-11-20T09:`);
+    });
+
+    it("refuses start while a tenant holds the caller's buys", async () => {
+      const token = freshToken();
+      await provision(token);
+      const booked = await call('inventory-content', 'create_media_buy', {
+        idempotency_key: `inventory-clock-start-buy-${token}`, account: ACCOUNT, brand: BRAND,
+        start_time: '2027-01-01T00:00:00Z', end_time: '2027-02-01T00:00:00Z',
+        packages: [{ product_id: 'morning_brief_midroll', pricing_option_id: 'morning_brief_midroll_cpm', budget: 5000 }],
+      }, token);
+      expect(booked.adcp_error, JSON.stringify(booked).slice(0, 400)).toBeUndefined();
+      const refused = await startAt(token, '2026-11-05T00:00:00Z', 'inventory-adserver');
+      expect(refused.error).toBe('INVALID_TRANSITION');
+      expect(refused.error_detail).toContain('inventory-content holds your media buys, creatives or seeded products');
+    });
+
+    it('refuses start after an account timezone change', async () => {
+      const token = freshToken();
+      const synced = await call(tenant, 'sync_accounts', {
+        adcp_version: PREVIEW, idempotency_key: `inventory-clock-start-tz-${token}`, accounts: [{ ...ACCOUNT, billing: 'operator' }],
+      }, token);
+      expect(synced.adcp_error, JSON.stringify(synced).slice(0, 400)).toBeUndefined();
+      const account = (await listAccounts(token)).accounts[0];
+      const changed = await call('sales', 'comply_test_controller', {
+        adcp_version: PREVIEW, scenario: 'reporting_subscription_probe', account: ACCOUNT,
+        params: { operation: 'set_account_timezone', account_id: account.account_id, timezone: 'America/Los_Angeles' },
+      }, token);
+      expect(changed.success, JSON.stringify(changed).slice(0, 400)).toBe(true);
+      const refused = await startAt(token, '2026-11-05T00:00:00Z');
+      expect(refused.error).toBe('INVALID_TRANSITION');
+      expect(refused.error_detail).toContain('account timezone changes are recorded');
+    });
+
+    it('refuses start while a tenant holds only seeded products', async () => {
+      const token = freshToken();
+      await provision(token);
+      const seeded = await control(token, {
+        product_id: 'seeded_rectangle',
+        fixture: {
+          delivery_type: 'non_guaranteed', channels: ['display'], name: 'Seeded rectangle',
+          format_options: [{ format_option_id: 'display_300x250', format_kind: 'image', params: { width: 300, height: 250 } }],
+        },
+      }, 'seed_product', 'inventory-content');
+      expect(seeded.success, JSON.stringify(seeded).slice(0, 400)).toBe(true);
+      const refused = await startAt(token, '2026-11-05T00:00:00Z', 'inventory-adserver');
+      expect(refused.error).toBe('INVALID_TRANSITION');
+      expect(refused.error_detail).toContain('inventory-content holds your media buys, creatives or seeded products');
+    });
+
+    it('starts after a plain get_products', async () => {
+      const token = freshToken();
+      await provision(token);
+      const products = await call(tenant, 'get_products', { buying_mode: 'wholesale', account: ACCOUNT, brand: BRAND }, token);
+      expect(products.products.length).toBeGreaterThan(0);
+      const started = await startAt(token, '2026-11-05T00:00:00Z');
+      expect(started.success, JSON.stringify(started)).toBe(true);
+    });
+
+    it('refuses start with by, or a missing, malformed or far-off to', async () => {
+      const token = freshToken();
+      for (const params of [
+        { operation: 'start', by: 'P1D' },
+        { operation: 'start', to: '2026-11-05T00:00:00Z', by: 'P1D' },
+        { operation: 'start' },
+        { operation: 'start', to: 'yesterday' },
+        { operation: 'start', to: '2026-12-06' },
+        { operation: 'start', to: '2026-12-06T00:00:00' },
+        { operation: 'start', to: 20261105 },
+        { operation: 'start', to: '2040-01-01T00:00:00Z' },
+        { operation: 'start', to: '2010-01-01T00:00:00Z' },
+        { operation: 'start', to: '2026-02-30T00:00:00Z' },
+        { operation: 'start', to: '2026-02-29T00:00:00Z' },
+        { operation: 'start', to: '2026-04-31T00:00:00Z' },
+        { operation: 'start', to: '2026-01-01T24:00:00Z' },
+        { operation: 'start', to: '2026-01-01T00:00:60Z' },
+      ]) {
+        const refused = await control(token, params);
+        expect(refused.success, JSON.stringify(params)).toBe(false);
+        expect(refused.error, JSON.stringify(params)).toBe('INVALID_PARAMS');
+      }
+      expect((await control(token, { operation: 'get' })).simulated.pinned).toBe(false);
+    });
+
+    it('accepts a valid leap day and pins an offset start at the right UTC instant', async () => {
+      const leap = await startAt(freshToken(), '2028-02-29T00:00:00Z');
+      expect(leap.success, JSON.stringify(leap)).toBe(true);
+      expect(leap.simulated.simulated_now).toBe('2028-02-29T00:00:00.000Z');
+      const offset = await startAt(freshToken(), '2026-11-05T05:30:00+05:30');
+      expect(offset.success, JSON.stringify(offset)).toBe(true);
+      expect(offset.simulated.simulated_now).toBe('2026-11-05T00:00:00.000Z');
+    });
+
+    const bookGuaranteed = (token: string, key: string, start_time: string, end_time: string, impressions = 180_000) =>
+      call(tenant, 'create_media_buy', {
+        idempotency_key: `inventory-clock-start-${key}-${token}`, account: ACCOUNT, brand: BRAND, start_time, end_time,
+        packages: [{ product_id: 'sports_hero_guaranteed', pricing_option_id: 'sports_hero_guaranteed_cpm', budget: impressions / 60, impressions }],
+      }, token);
+
+    it('runs a season from a started clock in the past', async () => {
+      const token = freshToken();
+      expect((await control(token, {}, 'reset_state')).success).toBe(true);
+      const started = await startAt(token, '2026-11-05T00:00:00Z');
+      expect(started.success, JSON.stringify(started)).toBe(true);
+      await provision(token);
+      const products = await call(tenant, 'get_products', {
+        buying_mode: 'wholesale', account: ACCOUNT, brand: BRAND, filters: { start_date: '2026-11-06', end_date: '2026-11-30' },
+      }, token);
+      expectCanonical('get_products', products);
+      expect(products.products.map((product: Structured) => product.product_id)).toContain('sports_hero_guaranteed');
+
+      const booked = await bookGuaranteed(token, 'season', '2026-11-06T00:00:00Z', '2026-11-30T00:00:00Z');
+      expectCanonical('create_media_buy', booked);
+      for (let i = 0; i < 3; i++) {
+        const advanced = await control(token, { operation: 'advance_time', by: 'P1D' });
+        expect(advanced.success, JSON.stringify(advanced)).toBe(true);
+      }
+      expect((await control(token, { operation: 'get' })).simulated.simulated_now).toBe('2026-11-08T00:00:00.000Z');
+
+      const delivery = await call(tenant, 'get_media_buy_delivery', { account: ACCOUNT, media_buy_ids: [booked.media_buy_id] }, token);
+      expectCanonical('get_media_buy_delivery', delivery);
+      expect(delivery.media_buy_deliveries[0].totals.impressions).toBeGreaterThan(0);
+
+      const second = await startAt(token, '2026-11-05T00:00:00Z');
+      expect(second.error).toBe('INVALID_TRANSITION');
+      expect(second.error_detail).toContain('the clock is already pinned at 2026-11-08T00:00:00.000Z');
+
+      expect((await control(token, {}, 'reset_state')).success).toBe(true);
+      const third = await startAt(token, '2026-11-05T00:00:00Z');
+      expect(third.success, JSON.stringify(third)).toBe(true);
+      expect(third.simulated.simulated_now).toBe('2026-11-05T00:00:00.000Z');
+    });
+
+    it('runs empty days when started before the season', async () => {
+      const token = freshToken();
+      const started = await startAt(token, '2026-10-25T00:00:00Z');
+      expect(started.success, JSON.stringify(started)).toBe(true);
+      await provision(token);
+      const booked = await bookGuaranteed(token, 'preseason', '2026-10-26T00:00:00Z', '2026-11-10T00:00:00Z', 50_000);
+      expectCanonical('create_media_buy', booked);
+      const advanced = await control(token, { operation: 'advance_time', to: '2026-11-03T00:00:00Z' });
+      expect(advanced.success, JSON.stringify(advanced)).toBe(true);
+
+      const delivery = await call(tenant, 'get_media_buy_delivery', { account: ACCOUNT, media_buy_ids: [booked.media_buy_id] }, token);
+      expectCanonical('get_media_buy_delivery', delivery);
+      const daily = delivery.media_buy_deliveries[0].daily_breakdown as Structured[];
+      const delivered = daily.filter(row => row.impressions > 0).map(row => row.date as string);
+      expect(delivered.length).toBeGreaterThan(0);
+      expect(delivered.filter(date => date < '2026-11-01')).toEqual([]);
+      expect(delivered.some(date => date >= '2026-11-01')).toBe(true);
     });
   });
 
@@ -766,7 +1046,12 @@ describe('inventory tenants', () => {
       const delivery = await call(tenant, 'get_media_buy_delivery', { account: ACCOUNT, media_buy_ids: [buy.media_buy_id] }, CONTENT_TOKEN);
       expectCanonical('get_media_buy_delivery', delivery);
       const delivered = delivery.media_buy_deliveries[0].totals.impressions as number;
-      // Three of the four forecast episodes ran.
+      // Forecasts never know a cancellation, so delivery is the three episodes
+      // that ran over the four forecast: 3 / 4 = 0.75, times the mean of three
+      // audience shocks A_i (audience_sigma 0.12, so sd 0.12 / sqrt(3) = 0.07).
+      // channel_sigma is 0, and per-cell noise (cell_kappa 0.4, about 0.04 per
+      // cell-day) and the daily truth variation average out or cancel. Three sd
+      // is 0.75 x (1 +/- 0.21) = 0.59 to 0.91; the bounds below, 0.6 and 0.9, sit just inside that.
       expect(delivered / forecastMid).toBeGreaterThan(0.6);
       expect(delivered / forecastMid).toBeLessThan(0.9);
       const daily = (delivery.media_buy_deliveries[0].daily_breakdown as Structured[]).filter(row => row.impressions > 0);
@@ -1049,6 +1334,176 @@ describe('inventory tenants', () => {
       });
     });
 
+    // A guaranteed product with several fixed prices books at the one chosen (#9208).
+    describe('/inventory-adserver selected pricing option', () => {
+      const tenant = 'inventory-adserver';
+      const TOKEN_PRICE = 'demo-inventory-goal-price-v1';
+      const controller = (scenario: string, params: Record<string, unknown>) =>
+        call(tenant, 'comply_test_controller', { scenario, account: ACCOUNT, params }, TOKEN_PRICE);
+      beforeAll(async () => {
+        await prepare(tenant, TOKEN_PRICE);
+        expect((await controller('seed_product', {
+          product_id: 'seeded_two_rates',
+          fixture: {
+            delivery_type: 'guaranteed',
+            channels: ['display'],
+            name: 'Seeded two rates',
+            format_options: [{ format_option_id: 'display_300x250', format_kind: 'image', params: { width: 300, height: 250 } }],
+          },
+        })).success).toBe(true);
+        for (const [id, fixed_price] of [['cpm_one', 1], ['cpm_ten', 10]] as const) {
+          expect((await controller('seed_pricing_option', {
+            product_id: 'seeded_two_rates', pricing_option_id: id, fixture: { pricing_model: 'cpm', currency: 'USD', fixed_price },
+          })).success).toBe(true);
+        }
+      });
+
+      const seedOne = async (productId: string, delivery_type: string, options: Record<string, unknown>) => {
+        expect((await controller('seed_product', {
+          product_id: productId,
+          fixture: {
+            delivery_type,
+            channels: ['display'],
+            name: productId,
+            format_options: [{ format_option_id: 'display_300x250', format_kind: 'image', params: { width: 300, height: 250 } }],
+          },
+        })).success).toBe(true);
+        for (const [id, price] of Object.entries(options)) {
+          expect((await controller('seed_pricing_option', {
+            product_id: productId, pricing_option_id: id, fixture: { pricing_model: 'cpm', currency: 'USD', ...(delivery_type === 'guaranteed' ? { fixed_price: price } : { floor_price: price }) },
+          })).success).toBe(true);
+        }
+      };
+      const forecastOf = async (productId: string, budget: number) => {
+        const offer = await call(tenant, 'get_products', {
+          buying_mode: 'wholesale', account: ACCOUNT, brand: BRAND, filters: { ...flight, budget_range: { max: budget } },
+        }, TOKEN_PRICE);
+        expectCanonical('get_products', offer);
+        return offer.products.find((product: Structured) => product.product_id === productId).forecast as Structured;
+      };
+      const bookAt = async (key: string, pricingOptionId: string, budget: number, productId = 'seeded_two_rates') => {
+        const buy = await call(tenant, 'create_media_buy', {
+          idempotency_key: key, account: ACCOUNT, brand: BRAND, ...times,
+          packages: [{ product_id: productId, pricing_option_id: pricingOptionId, budget }],
+        }, TOKEN_PRICE);
+        expectCanonical('create_media_buy', buy);
+        return buy;
+      };
+
+      it('prices a single-rate forecast without a label, and booking matches it', async () => {
+        await seedOne('seeded_one_rate', 'guaranteed', { cpm_only: 10 });
+        const forecast = await forecastOf('seeded_one_rate', 1000);
+        expect(forecast.forecast_range_unit).toBe('spend');
+        expect(forecast.points[0].budget).toBe(1000);
+        expect(forecast.points[0].label).toBeUndefined();
+        expect(forecast.points[0].metrics.impressions.mid).toBe(100_000);
+        expect(forecast.points[0].metrics.spend.mid).toBe(1000);
+        const buy = await bookAt('inventory-forecast-one-rate-001', 'cpm_only', 1000, 'seeded_one_rate');
+        expect(buy.packages[0].impressions).toBe(forecast.points[0].metrics.impressions.mid);
+      });
+
+      it('prices the forecast without a label when several options share one rate', async () => {
+        await seedOne('seeded_equal_rates', 'guaranteed', { cpm_a: 10, cpm_b: 10 });
+        const forecast = await forecastOf('seeded_equal_rates', 1000);
+        expect(forecast.forecast_range_unit).toBe('spend');
+        expect(forecast.points[0].budget).toBe(1000);
+        expect(forecast.points[0].label).toBeUndefined();
+        expect(forecast.points[0].metrics.spend.mid).toBe(1000);
+        const buy = await bookAt('inventory-forecast-equal-rates-1', 'cpm_b', 1000, 'seeded_equal_rates');
+        expect(buy.packages[0].impressions).toBe(forecast.points[0].metrics.impressions.mid);
+      });
+
+      it('labels an auction forecast with the first floor it is priced at', async () => {
+        await seedOne('seeded_two_floors', 'non_guaranteed', { floor_one: 1, floor_ten: 10 });
+        const forecast = await forecastOf('seeded_two_floors', 1000);
+        expect(forecast.forecast_range_unit).toBe('spend');
+        expect(forecast.points[0].budget).toBe(1000);
+        expect(forecast.points[0].label).toBe('Priced at pricing option floor_one');
+        expect(forecast.points[0].metrics.spend).toBeDefined();
+      });
+
+      it('labels the forecast with the full sentence when it is exactly 128 characters', async () => {
+        const firstId = 'p'.repeat(103);
+        await seedOne('seeded_label_103', 'guaranteed', { [firstId]: 1, cpm_ten_label: 10 });
+        const forecast = await forecastOf('seeded_label_103', 1000);
+        expect(forecast.points[0].label).toBe(`Priced at pricing option ${firstId}`);
+        expect(forecast.points[0].label).toHaveLength(128);
+        expect(forecast.points[0].metrics.impressions.mid).toBe(1_000_000);
+      });
+
+      it('falls back to the bare id when the sentence would pass 128 characters', async () => {
+        const firstId = 'q'.repeat(104);
+        await seedOne('seeded_label_104', 'guaranteed', { [firstId]: 1, cpm_ten_label: 10 });
+        const forecast = await forecastOf('seeded_label_104', 1000);
+        expect(forecast.points[0].label).toBe(firstId);
+        expect(forecast.points[0].metrics.impressions.mid).toBe(1_000_000);
+      });
+
+      it('labels the forecast by position when the first option\'s id is too long to name', async () => {
+        await seedOne('seeded_label_129', 'guaranteed', { ['r'.repeat(129)]: 1, ['s'.repeat(129)]: 10 });
+        const forecast = await forecastOf('seeded_label_129', 100);
+        expect(forecast.points[0].label).toBe('Priced at the first pricing option listed');
+        expect(forecast.points[0].metrics.impressions.mid).toBe(100_000);
+        expect(forecast.points[0].metrics.spend.mid).toBe(100);
+        const buy = await bookAt('inventory-forecast-long-id-0001', 'r'.repeat(129), 100, 'seeded_label_129');
+        expect(buy.packages[0].impressions).toBe(forecast.points[0].metrics.impressions.mid);
+      });
+
+      it('prices an auction forecast at the placements\' lowest floor when the first option has none', async () => {
+        expect((await controller('seed_product', {
+          product_id: 'seeded_no_floor',
+          fixture: {
+            delivery_type: 'non_guaranteed',
+            channels: ['display'],
+            name: 'seeded_no_floor',
+            format_options: [{ format_option_id: 'display_300x250', format_kind: 'image', params: { width: 300, height: 250 } }],
+          },
+        })).success).toBe(true);
+        for (const [id, fixture] of [
+          ['floor_none', { pricing_model: 'cpm', currency: 'USD' }],
+          ['floor_ten', { pricing_model: 'cpm', currency: 'USD', floor_price: 10 }],
+        ] as const) {
+          const seeded = await controller('seed_pricing_option', { product_id: 'seeded_no_floor', pricing_option_id: id, fixture });
+          expect(seeded.success, JSON.stringify(seeded).slice(0, 300)).toBe(true);
+        }
+        const forecast = await forecastOf('seeded_no_floor', 1000);
+        expect(forecast.points[0].label).toBe('Priced at pricing option floor_none');
+        expect(forecast.points[0].metrics.spend.mid).toBe(1000);
+        // A $10 floor would buy exactly 100,000 at most.
+        expect(forecast.points[0].metrics.impressions.mid).toBeGreaterThan(100_000);
+      });
+
+      const delivered = async (mediaBuyId: string) => {
+        const delivery = await call(tenant, 'get_media_buy_delivery', { account: ACCOUNT, media_buy_ids: [mediaBuyId] }, TOKEN_PRICE);
+        expectCanonical('get_media_buy_delivery', delivery);
+        return delivery.media_buy_deliveries[0].totals as Structured;
+      };
+
+      it('derives the goal and spend from the selected option, not the first', async () => {
+        const budget = 1000;
+        // Discovery prices the forecast at the first option and names it.
+        const forecast = await forecastOf('seeded_two_rates', budget);
+        expect(forecast.forecast_range_unit).toBe('spend');
+        expect(forecast.points[0].budget).toBe(budget);
+        expect(forecast.points[0].label).toBe('Priced at pricing option cpm_one');
+        expect(forecast.points[0].metrics.spend.mid).toBe(budget);
+        expect(forecast.points[0].metrics.impressions.mid).toBe(1_000_000);
+        const second = await bookAt('inventory-goal-price-second-1', 'cpm_ten', budget);
+        expect(second.packages[0].impressions).toBe(Math.floor((budget * 1000) / 10));
+        const first = await bookAt('inventory-goal-price-first-01', 'cpm_one', budget);
+        expect(first.packages[0].impressions).toBe(Math.floor((budget * 1000) / 1));
+        expect(first.packages[0].impressions).toBe(forecast.points[0].metrics.impressions.mid);
+
+        const clock = await controller('sandbox_clock', { operation: 'advance_time', by: 'P40D' });
+        expect(clock.success, JSON.stringify(clock).slice(0, 500)).toBe(true);
+        const priced = await delivered(second.media_buy_id);
+        expect(priced.impressions).toBeGreaterThan(0);
+        expect(priced.spend).toBeCloseTo((priced.impressions * 10) / 1000, 0);
+        const cheap = await delivered(first.media_buy_id);
+        expect(cheap.spend).toBeCloseTo((cheap.impressions * 1) / 1000, 0);
+      });
+    });
+
     describe('/inventory-adserver multi-package updates', () => {
       const tenant = 'inventory-adserver';
       const TOKEN_GOAL = 'demo-inventory-goal-update-v1';
@@ -1181,6 +1636,876 @@ describe('inventory tenants', () => {
         const second = await book(tenant, TOKEN_GOAL, 'inventory-goal-content-b-00001', product, option, share);
         expect(errorOf(second)).toMatchObject({ code: 'PRODUCT_UNAVAILABLE', field: 'packages[0].impressions' });
       });
+    });
+  });
+
+  describe('simulated delivery (#9151)', () => {
+    const tenant = 'inventory-adserver';
+    const SIM_TOKEN = 'demo-inventory-simulate-v1';
+    const flight = { start_time: '2027-01-01T00:00:00Z', end_time: '2027-01-31T00:00:00Z' };
+    const controller = (scenario: string, params: Record<string, unknown>, token = SIM_TOKEN) =>
+      call(tenant, 'comply_test_controller', { scenario, account: ACCOUNT, params }, token);
+    const advance = async (params: Record<string, unknown>) => {
+      const moved = await controller('sandbox_clock', { operation: 'advance_time', ...params });
+      expect(moved.success, JSON.stringify(moved).slice(0, 500)).toBe(true);
+    };
+    let n = 0;
+    const book = async (packages: Array<Record<string, unknown>>) => {
+      const buy = await call(tenant, 'create_media_buy', {
+        idempotency_key: `inventory-simulate-buy-${String(++n).padStart(8, '0')}`, account: ACCOUNT, brand: BRAND, ...flight, packages,
+      }, SIM_TOKEN);
+      expectCanonical('create_media_buy', buy);
+      return buy;
+    };
+    const twoPackages = () => book([
+      { product_id: 'sports_hero_guaranteed', pricing_option_id: 'sports_hero_guaranteed_cpm', budget: 3000, impressions: 5000 },
+      { product_id: 'ros_display_guaranteed', pricing_option_id: 'ros_display_guaranteed_cpm', budget: 1000, impressions: 2500 },
+    ]);
+    const delivery = async (...ids: string[]) => {
+      const result = await call(tenant, 'get_media_buy_delivery', { account: ACCOUNT, media_buy_ids: ids }, SIM_TOKEN);
+      expectCanonical('get_media_buy_delivery', result);
+      return result.media_buy_deliveries as Structured[];
+    };
+
+    beforeAll(async () => {
+      await provision(SIM_TOKEN);
+      await advance({ to: '2026-12-31T12:00:00Z' });
+    });
+
+    it('lists simulate_delivery and simulate_budget_spend in list_scenarios and the capabilities', async () => {
+      const listed = await controller('list_scenarios', {});
+      expect(listed.scenarios).toEqual(expect.arrayContaining(['simulate_delivery', 'simulate_budget_spend']));
+      const capabilities = await call(tenant, 'get_adcp_capabilities', {}, SIM_TOKEN);
+      expect(capabilities.compliance_testing.scenarios).toEqual(expect.arrayContaining(['simulate_delivery', 'simulate_budget_spend']));
+    });
+
+    it('splits delivery across the live packages by budget, exactly, and reports it at once', async () => {
+      const buy = await twoPackages();
+      const [hero, ros] = buy.packages.map((pkg: Structured) => pkg.package_id);
+      const result = await controller('simulate_delivery', {
+        media_buy_id: buy.media_buy_id, impressions: 1001, clicks: 11, conversions: 3, reported_spend: { amount: 100.01, currency: 'USD' },
+      });
+      expect(result.success, JSON.stringify(result).slice(0, 500)).toBe(true);
+      expect(result.simulated).toMatchObject({ impressions: 1001, clicks: 11, conversions: 3, reported_spend: { amount: 100.01, currency: 'USD' } });
+      expect(result.cumulative).toMatchObject({ impressions: 1001, reported_spend: { amount: 100.01, currency: 'USD' } });
+
+      const [row] = await delivery(buy.media_buy_id);
+      const byPackage = Object.fromEntries(row.by_package.map((entry: Structured) => [entry.package_id, entry]));
+      // 3000:1000, so 750.75 and 250.25; the largest remainder takes the odd one.
+      expect(byPackage[hero].impressions).toBe(751);
+      expect(byPackage[ros].impressions).toBe(250);
+      expect(byPackage[hero].spend).toBe(75.01);
+      expect(byPackage[ros].spend).toBe(25);
+      expect(row.totals.impressions).toBe(1001);
+      expect(row.totals.spend).toBe(100.01);
+      expect(row.totals.clicks).toBe(11);
+      expect(row.totals.conversions).toBe(3);
+
+      // A second call adds to what is there.
+      const again = await controller('simulate_delivery', { media_buy_id: buy.media_buy_id, impressions: 1000, reported_spend: { amount: 20, currency: 'USD' } });
+      expect(again.cumulative).toMatchObject({ impressions: 2001, reported_spend: { amount: 120.01, currency: 'USD' } });
+      expect((await delivery(buy.media_buy_id))[0].totals.impressions).toBe(2001);
+    });
+
+    it('prices impressions at each package rate when no reported_spend is given', async () => {
+      const buy = await twoPackages();
+      const result = await controller('simulate_delivery', { media_buy_id: buy.media_buy_id, impressions: 4000 });
+      expect(result.success, JSON.stringify(result).slice(0, 500)).toBe(true);
+      const [row] = await delivery(buy.media_buy_id);
+      for (const entry of row.by_package) {
+        expect(entry.spend).toBeCloseTo((entry.impressions * entry.rate) / 1000, 2);
+      }
+      expect(row.totals.spend).toBeCloseTo(row.by_package.reduce((sum: number, entry: Structured) => sum + entry.spend, 0), 2);
+    });
+
+    it('marks delivery final on the row and each package, and leaves provisional rows without finalized_at', async () => {
+      const buy = await twoPackages();
+      const id = buy.media_buy_id;
+      await controller('simulate_delivery', { media_buy_id: id, impressions: 1000 });
+      const [untouched] = await delivery(id);
+      expect(untouched.is_final).toBeUndefined();
+      expect(untouched.by_package[0].is_final).toBeUndefined();
+
+      const provisional = await controller('simulate_delivery', { media_buy_id: id, impressions: 10, is_final: false, measurement_window: 'c7' });
+      expect(provisional.success, JSON.stringify(provisional).slice(0, 500)).toBe(true);
+      const [open] = await delivery(id);
+      expect(open.is_final).toBe(false);
+      expect(open.finalized_at).toBeUndefined();
+      for (const entry of open.by_package) {
+        expect(entry.is_final).toBe(false);
+        expect(entry.finalized_at).toBeUndefined();
+        expect(entry.measurement_window).toBe('c7');
+      }
+
+      const final = await controller('simulate_delivery', { media_buy_id: id, impressions: 10, is_final: true });
+      expect(final.success).toBe(true);
+      const [closed] = await delivery(id);
+      expect(closed.is_final).toBe(true);
+      expect(Number.isFinite(Date.parse(closed.finalized_at))).toBe(true);
+      for (const entry of closed.by_package) {
+        expect(entry).toMatchObject({ is_final: true, finalized_at: closed.finalized_at, measurement_window: 'c7' });
+      }
+    });
+
+    it('takes finalized_at as final, and refuses it together with is_final false', async () => {
+      const buy = await twoPackages();
+      const id = buy.media_buy_id;
+      const finalizedAt = '2026-12-31T06:00:00Z';
+      const result = await controller('simulate_delivery', { media_buy_id: id, impressions: 10, finalized_at: finalizedAt });
+      expect(result.success, JSON.stringify(result).slice(0, 500)).toBe(true);
+      const [row] = await delivery(id);
+      expect(row.is_final).toBe(true);
+      expect(Date.parse(row.finalized_at)).toBe(Date.parse(finalizedAt));
+
+      const conflict = await controller('simulate_delivery', { media_buy_id: id, impressions: 10, finalized_at: finalizedAt, is_final: false });
+      expect(conflict.success).toBe(false);
+      expect(conflict.error).toBe('INVALID_PARAMS');
+    });
+
+    it('refuses a currency mismatch, an unknown buy and a canceled buy', async () => {
+      const buy = await twoPackages();
+      const mismatch = await controller('simulate_delivery', { media_buy_id: buy.media_buy_id, impressions: 10, reported_spend: { amount: 5, currency: 'EUR' } });
+      expect(mismatch.success).toBe(false);
+      expect(mismatch.error).toBe('INVALID_PARAMS');
+      expect((await delivery(buy.media_buy_id))[0].totals.impressions).toBe(0);
+
+      const unknown = await controller('simulate_delivery', { media_buy_id: 'mb_does_not_exist', impressions: 10 });
+      expect(unknown.success).toBe(false);
+      expect(unknown.error).toBe('NOT_FOUND');
+
+      const canceled = await call(tenant, 'update_media_buy', {
+        idempotency_key: `inventory-simulate-cancel-${String(++n).padStart(8, '0')}`, account: ACCOUNT, media_buy_id: buy.media_buy_id, canceled: true,
+      }, SIM_TOKEN);
+      expect(canceled.media_buy_status).toBe('canceled');
+      const refused = await controller('simulate_delivery', { media_buy_id: buy.media_buy_id, impressions: 10 });
+      expect(refused.success).toBe(false);
+      expect(refused.error).toBe('INVALID_STATE');
+    });
+
+    it('brings spend to exactly 95 then 100 percent of budget, and never lowers it', async () => {
+      const buy = await twoPackages();
+      const id = buy.media_buy_id;
+      const spent = async () => {
+        const [row] = await delivery(id);
+        return Object.fromEntries(row.by_package.map((entry: Structured) => [entry.package_id, entry.spend]));
+      };
+      const [hero, ros] = buy.packages.map((pkg: Structured) => pkg.package_id);
+
+      const at95 = await controller('simulate_budget_spend', { media_buy_id: id, spend_percentage: 95 });
+      expect(at95.success, JSON.stringify(at95).slice(0, 500)).toBe(true);
+      expect(at95.simulated).toMatchObject({ spend_percentage: 95, computed_spend: { amount: 3800, currency: 'USD' }, budget: { amount: 4000, currency: 'USD' } });
+      expect(await spent()).toEqual({ [hero]: 2850, [ros]: 950 });
+
+      const at100 = await controller('simulate_budget_spend', { media_buy_id: id, spend_percentage: 100 });
+      expect(at100.success).toBe(true);
+      expect(await spent()).toEqual({ [hero]: 3000, [ros]: 1000 });
+
+      const lower = await controller('simulate_budget_spend', { media_buy_id: id, spend_percentage: 50 });
+      expect(lower.success).toBe(true);
+      expect(await spent()).toEqual({ [hero]: 3000, [ros]: 1000 });
+      const [row] = await delivery(id);
+      const impressions = row.totals.impressions;
+      await controller('simulate_budget_spend', { media_buy_id: id, spend_percentage: 10 });
+      expect((await delivery(id))[0].totals.impressions).toBe(impressions);
+    });
+
+    it('refuses a spend_percentage outside 0 to 100', async () => {
+      const buy = await twoPackages();
+      for (const spend_percentage of [-1, 100.5, 101]) {
+        const result = await controller('simulate_budget_spend', { media_buy_id: buy.media_buy_id, spend_percentage });
+        expect(result.success, String(spend_percentage)).toBe(false);
+        expect(result.error).toBe('INVALID_PARAMS');
+      }
+      expect((await delivery(buy.media_buy_id))[0].totals.spend).toBe(0);
+    });
+
+    it('spends every live buy on an account when given account_id', async () => {
+      const first = await twoPackages();
+      const second = await book([{ product_id: 'ros_display_guaranteed', pricing_option_id: 'ros_display_guaranteed_cpm', budget: 500, impressions: 1000 }]);
+      // A natural-key account resolves to a synthetic id on the brand domain.
+      const result = await controller('simulate_budget_spend', { account_id: `synthetic_${BRAND.domain}`, spend_percentage: 100 });
+      expect(result.success, JSON.stringify(result).slice(0, 500)).toBe(true);
+      const rows = await delivery(first.media_buy_id, second.media_buy_id);
+      expect(rows.map(row => row.totals.spend)).toEqual([4000, 500]);
+    });
+
+    it('never pushes an auction package past its budget as the clock advances after an injection', async () => {
+      const buy = await book([{ product_id: 'preroll_auction', pricing_option_id: 'preroll_auction_cpm', budget: 1000, bid_price: 10 }]);
+      const id = buy.media_buy_id;
+      const injected = await controller('simulate_budget_spend', { media_buy_id: id, spend_percentage: 60 });
+      expect(injected.success, JSON.stringify(injected).slice(0, 500)).toBe(true);
+      await advance({ to: '2027-02-05T12:00:00Z' });
+      const [row] = await delivery(id);
+      expect(row.totals.spend).toBeGreaterThanOrEqual(600);
+      expect(row.totals.spend).toBeLessThanOrEqual(1000);
+      for (const entry of row.by_package) expect(entry.spend).toBeLessThanOrEqual(1000);
+      // Spend is the change in rounded cumulative spend, so the days add up to the total.
+      const days = row.daily_breakdown.reduce((sum: number, day: Structured) => sum + day.spend, 0);
+      expect(days).toBeCloseTo(row.totals.spend, 2);
+    });
+
+    it('discards simulated delivery with the market on reset_state', async () => {
+      const RESET_TOKEN = 'demo-inventory-simulate-reset-v1';
+      await provision(RESET_TOKEN);
+      const run = (scenario: string, params: Record<string, unknown>) =>
+        call(tenant, 'comply_test_controller', { scenario, account: ACCOUNT, params }, RESET_TOKEN);
+      expect((await run('sandbox_clock', { operation: 'advance_time', to: '2026-12-31T12:00:00Z' })).success).toBe(true);
+      const buy = await call(tenant, 'create_media_buy', {
+        idempotency_key: 'inventory-simulate-reset-buy-001', account: ACCOUNT, brand: BRAND, ...flight,
+        packages: [{ product_id: 'ros_display_guaranteed', pricing_option_id: 'ros_display_guaranteed_cpm', budget: 1000, impressions: 50_000 }],
+      }, RESET_TOKEN);
+      expect((await run('simulate_delivery', { media_buy_id: buy.media_buy_id, impressions: 500 })).success).toBe(true);
+      const reported = await call(tenant, 'get_media_buy_delivery', { account: ACCOUNT, media_buy_ids: [buy.media_buy_id] }, RESET_TOKEN);
+      expect(reported.media_buy_deliveries[0].totals.impressions).toBe(500);
+
+      expect((await run('reset_state', {})).success).toBe(true);
+      expect((await call(tenant, 'get_media_buys', { account: ACCOUNT }, RESET_TOKEN)).media_buys).toHaveLength(0);
+      expect((await run('simulate_delivery', { media_buy_id: buy.media_buy_id, impressions: 500 })).error).toBe('NOT_FOUND');
+    });
+  });
+
+  describe('seeded format options (#9152)', () => {
+    const FORMAT_TOKEN = 'demo-inventory-seeded-formats-v1';
+    const PLAIN_TOKEN = 'demo-inventory-seeded-formats-plain-v1';
+    const formatId = (id: string) => ({ agent_url: getAgentUrl(), id });
+    const CTAS = ['SHOP_NOW', 'LEARN_MORE'];
+    const fixture = {
+      delivery_type: 'non_guaranteed',
+      channels: ['display'],
+      name: 'Seeded feed and carousel',
+      format_options: [
+        { format_option_id: 'seeded_carousel', format_kind: 'image_carousel', params: { cta_values: CTAS } },
+        { format_option_id: 'seeded_native', format_kind: 'native_in_feed', params: { title_max_chars: 20, cta_values: CTAS } },
+        { format_option_id: 'seeded_rect', format_kind: 'image', params: { width: 300, height: 250 } },
+        { format_option_id: 'seeded_pub_carousel', format_kind: 'image_carousel', publisher_domain: 'pub.example', params: {} },
+      ],
+    };
+    const controller = (tenant: string, scenario: string, params: Record<string, unknown>, token = FORMAT_TOKEN) =>
+      call(tenant, 'comply_test_controller', { scenario, account: ACCOUNT, params }, token);
+    let key = 0;
+    const sync = (tenant: string, creatives: Structured[], token = FORMAT_TOKEN, extra: Record<string, unknown> = {}) =>
+      call(tenant, 'sync_creatives', { idempotency_key: `inventory-seeded-formats-${String(++key).padStart(8, '0')}`, account: ACCOUNT, creatives, ...extra }, token);
+    const carousel = (id: string, ctas: string[], option = 'seeded_carousel') => ({
+      creative_id: id, name: id, format_kind: 'image_carousel', format_option_ref: { scope: 'product', format_option_id: option },
+      assets: {
+        cards: ctas.map((cta, index) => ({
+          asset_type: 'card', headline: `Card ${index + 1}`, cta,
+          media: { asset_type: 'image', url: `https://cdn.inventory-buyer.example/${id}-${index}.jpg`, width: 1080, height: 1080 },
+        })),
+      },
+    });
+    const native = (id: string, title = 'Short title') => ({
+      creative_id: id, name: id, format_kind: 'native_in_feed', format_option_ref: { scope: 'product', format_option_id: 'seeded_native' },
+      assets: {
+        title: { asset_type: 'text', content: title },
+        cta: { asset_type: 'text', content: 'SHOP_NOW' },
+        landing_page_url: { asset_type: 'url', url: 'https://inventory-buyer.example/landing' },
+      },
+    });
+    const image300 = (id: string) => ({
+      creative_id: id, name: id, format_kind: 'image',
+      assets: {
+        image: { asset_type: 'image', url: `https://cdn.inventory-buyer.example/${id}.png`, width: 300, height: 250 },
+        click_url: { asset_type: 'url', url: 'https://inventory-buyer.example/landing' },
+      },
+    });
+
+    beforeAll(async () => {
+      await provision(FORMAT_TOKEN);
+      await provision(PLAIN_TOKEN);
+      for (const tenant of ['inventory-adserver', 'inventory-content']) {
+        const seeded = await controller(tenant, 'seed_product', { product_id: 'seeded_formats', fixture });
+        expect(seeded.success, JSON.stringify(seeded).slice(0, 500)).toBe(true);
+        expect((await controller(tenant, 'seed_pricing_option', {
+          product_id: 'seeded_formats', pricing_option_id: 'cpm_formats', fixture: { pricing_model: 'cpm', currency: 'USD', floor_price: 4 },
+        })).success).toBe(true);
+      }
+    });
+
+    it('refuses a carousel card cta outside cta_values, naming the field and the allowed values', async () => {
+      const result = await sync('inventory-adserver', [carousel('carousel_bad', ['SHOP_NOW', 'SHOP_NOW', 'BUY_ME'])]);
+      const error = result.errors?.[0] ?? result.adcp_error;
+      expect(error, JSON.stringify(result).slice(0, 800)).toMatchObject({ code: 'CREATIVE_VALUE_NOT_ALLOWED', field: 'creatives[0].assets.cards[2].cta' });
+      expect(error.details.allowed_values).toEqual(CTAS);
+    });
+
+    it('accepts a carousel with declared ctas and lists it by format_kind and format_option_ref', async () => {
+      const result = await sync('inventory-adserver', [carousel('carousel_good', ['SHOP_NOW', 'LEARN_MORE'])]);
+      expect(result.errors, JSON.stringify(result).slice(0, 800)).toBeUndefined();
+      expect(result.creatives[0]).toMatchObject({ creative_id: 'carousel_good', action: 'created' });
+      const listed = await call('inventory-adserver', 'list_creatives', { account: ACCOUNT, filters: { creative_ids: ['carousel_good'] } }, FORMAT_TOKEN);
+      expectCanonical('list_creatives', listed);
+      expect(listed.creatives[0]).toMatchObject({ format_kind: 'image_carousel', format_option_ref: { scope: 'product', format_option_id: 'seeded_carousel' } });
+      expect(listed.creatives[0].format_id).toBeUndefined();
+    });
+
+    it('lists a publisher-catalog option with scope publisher', async () => {
+      const ref = { scope: 'publisher', publisher_domain: 'pub.example', format_option_id: 'seeded_pub_carousel' };
+      const creative = { ...carousel('carousel_pub', ['ANYTHING']), format_option_ref: ref };
+      const result = await sync('inventory-adserver', [creative]);
+      expect(result.errors, JSON.stringify(result).slice(0, 800)).toBeUndefined();
+      const listed = await call('inventory-adserver', 'list_creatives', { account: ACCOUNT, filters: { creative_ids: ['carousel_pub'] } }, FORMAT_TOKEN);
+      expect(listed.creatives[0].format_option_ref).toEqual(ref);
+    });
+
+    it('holds a native creative to the declared params, and accepts a conforming one on both tenants', async () => {
+      for (const tenant of ['inventory-adserver', 'inventory-content']) {
+        const ok = await sync(tenant, [native('native_ok')]);
+        expect(ok.errors, `${tenant}: ${JSON.stringify(ok).slice(0, 800)}`).toBeUndefined();
+        expect(ok.creatives[0]).toMatchObject({ creative_id: 'native_ok', action: 'created' });
+        const listed = await call(tenant, 'list_creatives', { account: ACCOUNT, filters: { creative_ids: ['native_ok'] } }, FORMAT_TOKEN);
+        expect(listed.creatives[0]).toMatchObject({ format_kind: 'native_in_feed', format_option_ref: { scope: 'product', format_option_id: 'seeded_native' } });
+
+        const long = await sync(tenant, [native('native_long', 'A title well over twenty characters')]);
+        expect((long.errors?.[0] ?? long.adcp_error)?.field, tenant).toBe('creatives[0].assets.title.content');
+      }
+    });
+
+    it('lets a creative in a seeded option be assigned to the seeded product package', async () => {
+      const tenant = 'inventory-adserver';
+      const buy = await call(tenant, 'create_media_buy', {
+        idempotency_key: 'inventory-seeded-formats-buy-001', account: ACCOUNT, brand: BRAND,
+        start_time: '2027-02-01T00:00:00Z', end_time: '2027-02-28T00:00:00Z',
+        packages: [{ product_id: 'seeded_formats', pricing_option_id: 'cpm_formats', budget: 1000, bid_price: 5 }],
+      }, FORMAT_TOKEN);
+      expectCanonical('create_media_buy', buy);
+      const result = await sync(tenant, [carousel('carousel_assigned', ['SHOP_NOW'])], FORMAT_TOKEN, {
+        assignment_operations: [{ operation: 'assign', creative_id: 'carousel_assigned', package_id: buy.packages[0].package_id }],
+      });
+      expect(result.errors, JSON.stringify(result).slice(0, 800)).toBeUndefined();
+      expect(result.creatives[0].assigned_to).toEqual([buy.packages[0].package_id]);
+    });
+
+    it('still refuses a format outside the season for a caller that seeded nothing', async () => {
+      const formatted = {
+        creative_id: 'audio_plain', name: 'audio', format_id: formatId('audio_spot'),
+        assets: { audio: { asset_type: 'audio', url: 'https://cdn.inventory-buyer.example/a.mp3' } },
+      };
+      const plain = await sync('inventory-adserver', [formatted], PLAIN_TOKEN);
+      expect(plain.errors[0]).toMatchObject({ code: 'FORMAT_NOT_SUPPORTED', field: 'creatives[0].format_id' });
+      const carouselPlain = await sync('inventory-adserver', [carousel('carousel_plain', ['SHOP_NOW'])], PLAIN_TOKEN);
+      expect((carouselPlain.errors?.[0] ?? carouselPlain.adcp_error)?.code).toBe('FORMAT_NOT_SUPPORTED');
+    });
+
+    it('keeps a plain 300x250 image on the season format even though a seeded option is also 300x250', async () => {
+      const result = await sync('inventory-adserver', [image300('rect_plain')]);
+      expect(result.errors, JSON.stringify(result).slice(0, 800)).toBeUndefined();
+      expect(result.creatives[0].action).toBe('created');
+      const listed = await call('inventory-adserver', 'list_creatives', { account: ACCOUNT, filters: { creative_ids: ['rect_plain'] } }, FORMAT_TOKEN);
+      expect(listed.creatives[0].format_id.id).toBe('display_300x250');
+      expect(listed.creatives[0].format_option_ref).toBeUndefined();
+    });
+  });
+
+  describe('review regressions: simulated finality (#9151)', () => {
+    const tenant = 'inventory-adserver';
+    const TOKEN_FIN = 'demo-inventory-simulate-finality-v1';
+    const flight = { start_time: '2027-01-01T00:00:00Z', end_time: '2027-01-31T00:00:00Z' };
+    const controller = (scenario: string, params: Record<string, unknown>) =>
+      call(tenant, 'comply_test_controller', { scenario, account: ACCOUNT, params }, TOKEN_FIN);
+    const billing = (window: string) => ({
+      billing_measurement: { vendor: { domain: 'measurementvendor.example' }, measurement_window: window, max_variance_percent: 5 },
+    });
+    let n = 0;
+    const book = async (packages: Array<Record<string, unknown>>) => {
+      const buy = await call(tenant, 'create_media_buy', {
+        idempotency_key: `inventory-simulate-finality-buy-${String(++n).padStart(8, '0')}`, account: ACCOUNT, brand: BRAND, ...flight, packages,
+      }, TOKEN_FIN);
+      expectCanonical('create_media_buy', buy);
+      return buy;
+    };
+    const finalityPackage = (extra: Record<string, unknown> = {}) => ({
+      product_id: 'billing_finality_video', pricing_option_id: 'cpm_billing_finality', budget: 1000, bid_price: 20, ...extra,
+    });
+    const row = async (id: string) => {
+      const result = await call(tenant, 'get_media_buy_delivery', { account: ACCOUNT, media_buy_ids: [id] }, TOKEN_FIN);
+      expectCanonical('get_media_buy_delivery', result);
+      return result.media_buy_deliveries[0] as Structured;
+    };
+
+    beforeAll(async () => {
+      await provision(TOKEN_FIN);
+      expect((await controller('sandbox_clock', { operation: 'advance_time', to: '2026-12-31T12:00:00Z' })).success).toBe(true);
+      const seeded = await controller('seed_product', {
+        product_id: 'billing_finality_video',
+        fixture: {
+          delivery_type: 'non_guaranteed', channels: ['olv'], name: 'Billing finality video',
+          format_options: [{ format_option_id: 'video_15s', format_kind: 'video_hosted', params: { duration_ms_exact: 15000 } }],
+          reporting_capabilities: {
+            available_metrics: ['impressions', 'clicks', 'spend'],
+            measurement_windows: [
+              { window_id: 'post_givt', description: 'After GIVT filtering', duration_days: 0, expected_availability_days: 1, is_guarantee_basis: false },
+              { window_id: 'post_sivt', description: 'After SIVT filtering', duration_days: 0, expected_availability_days: 3, is_guarantee_basis: true },
+            ],
+          },
+        },
+      });
+      expect(seeded.success, JSON.stringify(seeded).slice(0, 500)).toBe(true);
+      expect((await controller('seed_pricing_option', {
+        product_id: 'billing_finality_video', pricing_option_id: 'cpm_billing_finality', fixture: { pricing_model: 'cpm', currency: 'USD', floor_price: 18 },
+      })).success).toBe(true);
+    });
+
+    it('leaves the row provisional while the buy is final for a window other than the package billing window', async () => {
+      const buy = await book([finalityPackage({ measurement_terms: billing('post_sivt') })]);
+      const id = buy.media_buy_id;
+
+      const early = await controller('simulate_delivery', { media_buy_id: id, impressions: 100, is_final: true, measurement_window: 'post_givt' });
+      expect(early.success, JSON.stringify(early).slice(0, 500)).toBe(true);
+      const provisional = await row(id);
+      // The package row shows the finality as set, the buy row is not final.
+      expect(provisional.by_package[0]).toMatchObject({ is_final: true, measurement_window: 'post_givt' });
+      expect(provisional.by_package[0].finalized_at).toBeDefined();
+      expect(provisional.is_final).toBe(false);
+      expect(provisional.finalized_at).toBeUndefined();
+
+      const billed = await controller('simulate_delivery', { media_buy_id: id, impressions: 10, is_final: true, measurement_window: 'post_sivt' });
+      expect(billed.success, JSON.stringify(billed).slice(0, 500)).toBe(true);
+      const final = await row(id);
+      expect(final.is_final).toBe(true);
+      expect(Number.isFinite(Date.parse(final.finalized_at))).toBe(true);
+      expect(final.by_package[0]).toMatchObject({ is_final: true, measurement_window: 'post_sivt' });
+    });
+
+    it('does not let a package without a billing window hold the row back', async () => {
+      const buy = await book([finalityPackage()]);
+      const result = await controller('simulate_delivery', { media_buy_id: buy.media_buy_id, impressions: 50, is_final: true, measurement_window: 'post_givt' });
+      expect(result.success, JSON.stringify(result).slice(0, 500)).toBe(true);
+      const final = await row(buy.media_buy_id);
+      expect(final.is_final).toBe(true);
+      expect(final.finalized_at).toBeDefined();
+    });
+
+    it('holds the row to every package billing window, ignoring packages that name none', async () => {
+      const buy = await book([
+        finalityPackage({ measurement_terms: billing('post_sivt') }),
+        finalityPackage({ measurement_terms: billing('post_givt') }),
+        finalityPackage(),
+      ]);
+      await controller('simulate_delivery', { media_buy_id: buy.media_buy_id, impressions: 90, is_final: true, measurement_window: 'post_sivt' });
+      expect((await row(buy.media_buy_id)).is_final).toBe(false);
+    });
+
+    it('refuses a finalized_at that is not a date-time with an offset', async () => {
+      const buy = await book([finalityPackage()]);
+      for (const finalized_at of ['2027-01-04', '2027-01-04T12:00:00', 'Jan 4 2027', '20270104T120000Z', 7]) {
+        const result = await controller('simulate_delivery', { media_buy_id: buy.media_buy_id, impressions: 10, finalized_at });
+        expect(result.success, String(finalized_at)).toBe(false);
+        expect(result.error, String(finalized_at)).toBe('INVALID_PARAMS');
+      }
+      expect((await row(buy.media_buy_id)).totals.impressions).toBe(0);
+    });
+
+    it('emits finalized_at normalized to UTC', async () => {
+      const buy = await book([finalityPackage()]);
+      const result = await controller('simulate_delivery', { media_buy_id: buy.media_buy_id, impressions: 10, finalized_at: '2027-01-04T12:00:00+02:00' });
+      expect(result.success, JSON.stringify(result).slice(0, 500)).toBe(true);
+      const final = await row(buy.media_buy_id);
+      expect(final.finalized_at).toBe('2027-01-04T10:00:00.000Z');
+      expect(final.by_package[0].finalized_at).toBe('2027-01-04T10:00:00.000Z');
+    });
+  });
+
+  describe('review regressions: simulated delivery on a canceled package (#9151)', () => {
+    const tenant = 'inventory-adserver';
+    const TOKEN_CANCEL = 'demo-inventory-simulate-canceled-package-v1';
+
+    it('apportions simulated delivery to the live package only', async () => {
+      await provision(TOKEN_CANCEL);
+      const run = (scenario: string, params: Record<string, unknown>) =>
+        call(tenant, 'comply_test_controller', { scenario, account: ACCOUNT, params }, TOKEN_CANCEL);
+      expect((await run('sandbox_clock', { operation: 'advance_time', to: '2026-12-31T12:00:00Z' })).success).toBe(true);
+      const buy = await call(tenant, 'create_media_buy', {
+        idempotency_key: 'inventory-simulate-canceled-package-01', account: ACCOUNT, brand: BRAND,
+        start_time: '2027-01-01T00:00:00Z', end_time: '2027-01-31T00:00:00Z',
+        packages: [
+          { product_id: 'sports_hero_guaranteed', pricing_option_id: 'sports_hero_guaranteed_cpm', budget: 3000, impressions: 5000 },
+          { product_id: 'ros_display_guaranteed', pricing_option_id: 'ros_display_guaranteed_cpm', budget: 1000, impressions: 2500 },
+        ],
+      }, TOKEN_CANCEL);
+      expectCanonical('create_media_buy', buy);
+      const [hero, ros] = buy.packages.map((pkg: Structured) => pkg.package_id);
+      const canceled = await call(tenant, 'update_media_buy', {
+        idempotency_key: 'inventory-simulate-canceled-package-02', account: ACCOUNT, media_buy_id: buy.media_buy_id,
+        packages: [{ package_id: hero, canceled: true }],
+      }, TOKEN_CANCEL);
+      expectCanonical('update_media_buy', canceled);
+
+      const result = await run('simulate_delivery', { media_buy_id: buy.media_buy_id, impressions: 1000, clicks: 10 });
+      expect(result.success, JSON.stringify(result).slice(0, 500)).toBe(true);
+      const delivered = await call(tenant, 'get_media_buy_delivery', { account: ACCOUNT, media_buy_ids: [buy.media_buy_id] }, TOKEN_CANCEL);
+      const entries = Object.fromEntries(delivered.media_buy_deliveries[0].by_package.map((entry: Structured) => [entry.package_id, entry]));
+      expect(entries[ros].impressions).toBe(1000);
+      expect(entries[hero]?.impressions ?? 0).toBe(0);
+      expect(delivered.media_buy_deliveries[0].totals.impressions).toBe(1000);
+    });
+  });
+
+  describe('review regressions: seeded format options (#9152)', () => {
+    const tenant = 'inventory-adserver';
+    const TOKEN_FMT = 'demo-inventory-seeded-regressions-v1';
+    const TOKEN_NATIVE = 'demo-inventory-seeded-regressions-native-v1';
+    const TOKEN_AMBIGUOUS = 'demo-inventory-seeded-regressions-ambiguous-v1';
+    const controller = (token: string, scenario: string, params: Record<string, unknown>) =>
+      call(tenant, 'comply_test_controller', { scenario, account: ACCOUNT, params }, token);
+    const seed = async (token: string, productId: string, formatOptions: Structured[]) => {
+      const seeded = await controller(token, 'seed_product', {
+        product_id: productId,
+        fixture: { delivery_type: 'non_guaranteed', channels: ['display'], name: productId, format_options: formatOptions },
+      });
+      expect(seeded.success, `${productId}: ${JSON.stringify(seeded).slice(0, 500)}`).toBe(true);
+      const priced = await controller(token, 'seed_pricing_option', {
+        product_id: productId, pricing_option_id: `${productId}_cpm`, fixture: { pricing_model: 'cpm', currency: 'USD', floor_price: 4 },
+      });
+      expect(priced.success, `${productId}: ${JSON.stringify(priced).slice(0, 500)}`).toBe(true);
+    };
+    let key = 0;
+    const sync = (token: string, creatives: Structured[], extra: Record<string, unknown> = {}) =>
+      call(tenant, 'sync_creatives', { idempotency_key: `inventory-seeded-regress-${String(++key).padStart(8, '0')}`, account: ACCOUNT, creatives, ...extra }, token);
+    const errorOf = (result: Structured) => result.errors?.[0] ?? result.adcp_error;
+    const listed = async (token: string, id: string) =>
+      (await call(tenant, 'list_creatives', { account: ACCOUNT, filters: { creative_ids: [id] } }, token)).creatives[0] as Structured;
+    const image = (id: string, ref: Structured, width: number, height: number) => ({
+      creative_id: id, name: id, format_kind: 'image', format_option_ref: ref,
+      assets: {
+        image: { asset_type: 'image', url: `https://cdn.inventory-buyer.example/${id}.png`, width, height },
+        click_url: { asset_type: 'url', url: 'https://inventory-buyer.example/landing' },
+      },
+    });
+    const video = (id: string, ref: Structured, durationMs: number) => ({
+      creative_id: id, name: id, format_kind: 'video_hosted', format_option_ref: ref,
+      assets: { video: { asset_type: 'video', url: `https://cdn.inventory-buyer.example/${id}.mp4`, duration_ms: durationMs } },
+    });
+    const publisher = (domain: string, id: string) => ({ scope: 'publisher', publisher_domain: domain, format_option_id: id });
+    const product = (id: string) => ({ scope: 'product', format_option_id: id });
+    const buyOf = (token: string, productId: string, keySuffix: string, extra: Record<string, unknown> = {}) =>
+      call(tenant, 'create_media_buy', {
+        idempotency_key: `inventory-seeded-regress-buy-${keySuffix}`, account: ACCOUNT, brand: BRAND,
+        start_time: '2027-02-01T00:00:00Z', end_time: '2027-02-28T00:00:00Z',
+        packages: [{ product_id: productId, pricing_option_id: `${productId}_cpm`, budget: 1000, bid_price: 5, ...extra }],
+      }, token);
+
+    beforeAll(async () => {
+      await provision(TOKEN_FMT);
+      await provision(TOKEN_NATIVE);
+      await provision(TOKEN_AMBIGUOUS);
+      await seed(TOKEN_FMT, 'pub_a', [{ format_option_id: 'banner', format_kind: 'image', publisher_domain: 'a.example', params: { width: 300, height: 250 } }]);
+      await seed(TOKEN_FMT, 'pub_b', [{ format_option_id: 'banner', format_kind: 'image', publisher_domain: 'b.example', params: { width: 728, height: 90 } }]);
+      await seed(TOKEN_FMT, 'tile_a', [{ format_option_id: 'tile', format_kind: 'image', params: { width: 320, height: 50 } }]);
+      await seed(TOKEN_FMT, 'tile_b', [{ format_option_id: 'tile', format_kind: 'image', params: { width: 160, height: 600 } }]);
+      await seed(TOKEN_FMT, 'twin_a', [{ format_option_id: 'twin', format_kind: 'image', params: { width: 120, height: 600 } }]);
+      await seed(TOKEN_FMT, 'twin_b', [{ format_option_id: 'twin', format_kind: 'image', params: { width: 120, height: 600 } }]);
+      await seed(TOKEN_FMT, 'clips', [
+        { format_option_id: 'clip_15s', format_kind: 'video_hosted', params: { duration_ms_exact: 15000 } },
+        { format_option_id: 'clip_short', format_kind: 'video_hosted', params: { duration_ms_range: [null, 30000] } },
+      ]);
+      await seed(TOKEN_NATIVE, 'idless_native', [{ format_kind: 'native_in_feed', params: { title_max_chars: 20 } }]);
+      await seed(TOKEN_AMBIGUOUS, 'native_one', [{ format_option_id: 'feed_one', format_kind: 'native_in_feed', params: { title_max_chars: 20 } }]);
+      await seed(TOKEN_AMBIGUOUS, 'native_two', [{ format_option_id: 'feed_two', format_kind: 'native_in_feed', params: { title_max_chars: 40 } }]);
+    });
+
+    it('resolves a publisher ref to the option that publisher declares, and lists it back under that publisher', async () => {
+      const ref = publisher('b.example', 'banner');
+      const result = await sync(TOKEN_FMT, [image('banner_b', ref, 728, 90)]);
+      expect(result.errors, JSON.stringify(result).slice(0, 800)).toBeUndefined();
+      expect((await listed(TOKEN_FMT, 'banner_b')).format_option_ref).toEqual(ref);
+      const other = publisher('a.example', 'banner');
+      expect((await sync(TOKEN_FMT, [image('banner_a', other, 300, 250)])).errors).toBeUndefined();
+      expect((await listed(TOKEN_FMT, 'banner_a')).format_option_ref).toEqual(other);
+    });
+
+    it('refuses a publisher ref for a publisher that declares no such option', async () => {
+      const result = await sync(TOKEN_FMT, [image('banner_c', publisher('c.example', 'banner'), 300, 250)]);
+      expect(errorOf(result), JSON.stringify(result).slice(0, 800)).toMatchObject({ code: 'FORMAT_NOT_SUPPORTED', field: 'creatives[0].format_option_ref' });
+    });
+
+    it('refuses a product-scope ref to an id only a publisher option has', async () => {
+      const result = await sync(TOKEN_FMT, [image('banner_product', product('banner'), 300, 250)]);
+      expect(errorOf(result), JSON.stringify(result).slice(0, 800)).toMatchObject({ code: 'FORMAT_NOT_SUPPORTED', field: 'creatives[0].format_option_ref' });
+    });
+
+    it('calls a library creative ambiguous when two products declare different product-local options by one id', async () => {
+      const result = await sync(TOKEN_FMT, [image('tile_library', product('tile'), 320, 50)]);
+      expect(errorOf(result), JSON.stringify(result).slice(0, 800)).toMatchObject({ code: 'INVALID_REQUEST', field: 'creatives[0].format_option_ref' });
+    });
+
+    it('resolves the same ref inline to the option of the package product, on create_media_buy and update_media_buy', async () => {
+      const created = await buyOf(TOKEN_FMT, 'tile_a', 'tile-a-01', { creatives: [image('tile_inline_a', product('tile'), 320, 50)] });
+      expectCanonical('create_media_buy', created);
+      expect(created.packages[0].package_id).toBeDefined();
+      expect(await listed(TOKEN_FMT, 'tile_inline_a')).toMatchObject({ format_kind: 'image', format_option_ref: product('tile') });
+
+      // Product B's tile is 160x600, so A's size is refused in B's package.
+      const refused = await buyOf(TOKEN_FMT, 'tile_b', 'tile-b-01', { creatives: [image('tile_inline_wrong', product('tile'), 320, 50)] });
+      expect(errorOf(refused) ?? refused, JSON.stringify(refused).slice(0, 800)).toMatchObject({ code: 'CREATIVE_SIZE_MISMATCH' });
+      const accepted = await buyOf(TOKEN_FMT, 'tile_b', 'tile-b-02', { creatives: [image('tile_inline_b', product('tile'), 160, 600)] });
+      expectCanonical('create_media_buy', accepted);
+
+      const updated = await call(tenant, 'update_media_buy', {
+        idempotency_key: 'inventory-seeded-regress-update-01', account: ACCOUNT, media_buy_id: created.media_buy_id,
+        packages: [{ package_id: created.packages[0].package_id, creatives: [image('tile_update_a', product('tile'), 320, 50)] }],
+      }, TOKEN_FMT);
+      expectCanonical('update_media_buy', updated);
+      expect(await listed(TOKEN_FMT, 'tile_update_a')).toMatchObject({ format_option_ref: product('tile') });
+
+      const wrong = await call(tenant, 'update_media_buy', {
+        idempotency_key: 'inventory-seeded-regress-update-02', account: ACCOUNT, media_buy_id: created.media_buy_id,
+        packages: [{ package_id: created.packages[0].package_id, creatives: [image('tile_update_wrong', product('tile'), 160, 600)] }],
+      }, TOKEN_FMT);
+      expect(JSON.stringify(wrong)).toContain('CREATIVE_SIZE_MISMATCH');
+    });
+
+    it('treats an option two products declare identically as one format, assignable to either package', async () => {
+      const first = await buyOf(TOKEN_FMT, 'twin_a', 'twin-a');
+      const second = await buyOf(TOKEN_FMT, 'twin_b', 'twin-b');
+      expectCanonical('create_media_buy', first);
+      expectCanonical('create_media_buy', second);
+      const synced = await sync(TOKEN_FMT, [image('twin_creative', product('twin'), 120, 600)]);
+      expect(synced.errors, JSON.stringify(synced).slice(0, 800)).toBeUndefined();
+      for (const buy of [first, second]) {
+        const assigned = await sync(TOKEN_FMT, [], {
+          assignment_operations: [{ operation: 'assign', creative_id: 'twin_creative', package_id: buy.packages[0].package_id }],
+        });
+        expect(assigned.errors, JSON.stringify(assigned).slice(0, 800)).toBeUndefined();
+      }
+      const check = await call(tenant, 'get_media_buys', { account: ACCOUNT, media_buy_ids: [first.media_buy_id, second.media_buy_id] }, TOKEN_FMT);
+      for (const buy of check.media_buys) {
+        expect(buy.packages[0].creative_approvals.map((approval: Structured) => approval.creative_id)).toEqual(['twin_creative']);
+      }
+    });
+
+    it('serves an option without a format_option_id by kind, and lists it with a format_kind but no format_option_ref', async () => {
+      const creative = {
+        creative_id: 'idless_ok', name: 'idless_ok', format_kind: 'native_in_feed',
+        assets: {
+          title: { asset_type: 'text', content: 'Short title' },
+          cta: { asset_type: 'text', content: 'SHOP_NOW' },
+          landing_page_url: { asset_type: 'url', url: 'https://inventory-buyer.example/landing' },
+        },
+      };
+      const result = await sync(TOKEN_NATIVE, [creative]);
+      expect(result.errors, JSON.stringify(result).slice(0, 800)).toBeUndefined();
+      const read = await listed(TOKEN_NATIVE, 'idless_ok');
+      expect(read.format_kind).toBe('native_in_feed');
+      expect(read.format_option_ref).toBeUndefined();
+      expect(read.format_id).toBeUndefined();
+    });
+
+    it('refuses an image in a seeded option of another size, naming the allowed size', async () => {
+      const ref = publisher('a.example', 'banner');
+      const wrong = await sync(TOKEN_FMT, [image('size_wrong', ref, 728, 90)]);
+      expect(errorOf(wrong), JSON.stringify(wrong).slice(0, 800)).toMatchObject({
+        code: 'CREATIVE_SIZE_MISMATCH', field: 'creatives[0].assets.image',
+      });
+      expect(errorOf(wrong).details.allowed_sizes).toEqual([{ width: 300, height: 250 }]);
+      const right = await sync(TOKEN_FMT, [image('size_right', ref, 300, 250)]);
+      expect(right.errors, JSON.stringify(right).slice(0, 800)).toBeUndefined();
+    });
+
+    it('refuses a size stated in params, on the params field', async () => {
+      const creative = { ...image('size_params', publisher('a.example', 'banner'), 300, 250), params: { width: 728, height: 90 } };
+      const result = await sync(TOKEN_FMT, [creative]);
+      expect(errorOf(result), JSON.stringify(result).slice(0, 800)).toMatchObject({ code: 'CREATIVE_SIZE_MISMATCH', field: 'creatives[0].params' });
+    });
+
+    it('does not refuse a creative that states no size', async () => {
+      const bare = image('size_unstated', publisher('a.example', 'banner'), 300, 250);
+      const { width: _width, height: _height, ...unsized } = bare.assets.image;
+      const result = await sync(TOKEN_FMT, [{ ...bare, assets: { ...bare.assets, image: unsized } }]);
+      expect(result.errors, JSON.stringify(result).slice(0, 800)).toBeUndefined();
+    });
+
+    it('holds a video to the option duration: exactly, or inside a range with an open end', async () => {
+      const exact = product('clip_15s');
+      expect((await sync(TOKEN_FMT, [video('clip_15_ok', exact, 15000)])).errors).toBeUndefined();
+      const long = await sync(TOKEN_FMT, [video('clip_15_long', exact, 30000)]);
+      expect(errorOf(long), JSON.stringify(long).slice(0, 800)).toMatchObject({ code: 'VALIDATION_ERROR', field: 'creatives[0].assets.video.duration_ms' });
+
+      const range = product('clip_short');
+      expect((await sync(TOKEN_FMT, [video('clip_short_ok', range, 15000)])).errors).toBeUndefined();
+      const over = await sync(TOKEN_FMT, [video('clip_short_over', range, 45000)]);
+      expect(errorOf(over), JSON.stringify(over).slice(0, 800)).toMatchObject({ code: 'VALIDATION_ERROR', field: 'creatives[0].assets.video.duration_ms' });
+    });
+
+    it('returns the seeded ambiguity, naming both options, when the season has no format of the kind', async () => {
+      const creative = {
+        creative_id: 'native_unnamed', name: 'native_unnamed', format_kind: 'native_in_feed',
+        assets: {
+          title: { asset_type: 'text', content: 'Short title' },
+          cta: { asset_type: 'text', content: 'SHOP_NOW' },
+          landing_page_url: { asset_type: 'url', url: 'https://inventory-buyer.example/landing' },
+        },
+      };
+      const result = await sync(TOKEN_AMBIGUOUS, [creative]);
+      const error = errorOf(result);
+      expect(error, JSON.stringify(result).slice(0, 800)).toMatchObject({ code: 'INVALID_REQUEST' });
+      expect(JSON.stringify(error)).toContain('feed_one');
+      expect(JSON.stringify(error)).toContain('feed_two');
+    });
+  });
+
+  describe('second-round review regressions: seeded format options (#9152)', () => {
+    const tenant = 'inventory-adserver';
+    const TOKEN_TYPO = 'demo-inventory-seeded-round2-typo-v1';
+    const TOKEN_COLLIDE = 'demo-inventory-seeded-round2-collide-v1';
+    const TOKEN_SIZES = 'demo-inventory-seeded-round2-sizes-v1';
+    const TOKEN_ORDER = 'demo-inventory-seeded-round2-order-v1';
+    const TOKEN_ARRAYS = 'demo-inventory-seeded-round2-arrays-v1';
+    const TOKEN_NATIVE = 'demo-inventory-seeded-round2-native-arrays-v1';
+    const controller = (token: string, scenario: string, params: Record<string, unknown>) =>
+      call(tenant, 'comply_test_controller', { scenario, account: ACCOUNT, params }, token);
+    const seed = async (token: string, productId: string, formatOptions: Structured[]) => {
+      const seeded = await controller(token, 'seed_product', {
+        product_id: productId,
+        fixture: { delivery_type: 'non_guaranteed', channels: ['display'], name: productId, format_options: formatOptions },
+      });
+      expect(seeded.success, `${productId}: ${JSON.stringify(seeded).slice(0, 500)}`).toBe(true);
+      const priced = await controller(token, 'seed_pricing_option', {
+        product_id: productId, pricing_option_id: `${productId}_cpm`, fixture: { pricing_model: 'cpm', currency: 'USD', floor_price: 4 },
+      });
+      expect(priced.success, `${productId}: ${JSON.stringify(priced).slice(0, 500)}`).toBe(true);
+    };
+    let key = 0;
+    const sync = (token: string, creatives: Structured[], extra: Record<string, unknown> = {}) =>
+      call(tenant, 'sync_creatives', { idempotency_key: `inventory-seeded-round2-${String(++key).padStart(8, '0')}`, account: ACCOUNT, creatives, ...extra }, token);
+    const errorOf = (result: Structured) => result.errors?.[0] ?? result.adcp_error;
+    const listed = async (token: string, id: string) =>
+      (await call(tenant, 'list_creatives', { account: ACCOUNT, filters: { creative_ids: [id] } }, token)).creatives[0] as Structured;
+    const image = (id: string, ref: Structured | undefined, width: number, height: number, extra: Record<string, unknown> = {}) => ({
+      creative_id: id, name: id, format_kind: 'image', ...(ref ? { format_option_ref: ref } : {}), ...extra,
+      assets: {
+        image: { asset_type: 'image', url: `https://cdn.inventory-buyer.example/${id}.png`, width, height },
+        click_url: { asset_type: 'url', url: 'https://inventory-buyer.example/landing' },
+      },
+    });
+    const native = (id: string, ref?: Structured) => ({
+      creative_id: id, name: id, format_kind: 'native_in_feed', ...(ref ? { format_option_ref: ref } : {}),
+      assets: {
+        title: { asset_type: 'text', content: 'Short title' },
+        cta: { asset_type: 'text', content: 'SHOP_NOW' },
+        landing_page_url: { asset_type: 'url', url: 'https://inventory-buyer.example/landing' },
+      },
+    });
+    const product = (id: string) => ({ scope: 'product', format_option_id: id });
+    const buyOf = (token: string, productId: string, keySuffix: string) =>
+      call(tenant, 'create_media_buy', {
+        idempotency_key: `inventory-seeded-round2-buy-${keySuffix}`, account: ACCOUNT, brand: BRAND,
+        start_time: '2027-02-01T00:00:00Z', end_time: '2027-02-28T00:00:00Z',
+        packages: [{ product_id: productId, pricing_option_id: `${productId}_cpm`, budget: 1000, bid_price: 5 }],
+      }, token);
+
+    beforeAll(async () => {
+      for (const token of [TOKEN_TYPO, TOKEN_COLLIDE, TOKEN_SIZES, TOKEN_ORDER, TOKEN_ARRAYS, TOKEN_NATIVE]) await provision(token);
+      await seed(TOKEN_TYPO, 'only_feed', [{ format_option_id: 'real_feed', format_kind: 'native_in_feed', params: { title_max_chars: 20 } }]);
+      await seed(TOKEN_COLLIDE, 'collide', [{
+        format_option_id: 'display_300x250_image', format_kind: 'image', publisher_domain: 'b.example', params: { width: 300, height: 250 },
+      }]);
+      await seed(TOKEN_SIZES, 'sized', [{ format_option_id: 'sized_rect', format_kind: 'image', params: { width: 300, height: 250 } }]);
+      await seed(TOKEN_ARRAYS, 'arrays', [
+        { format_option_id: 'rect', format_kind: 'image', params: { width: 300, height: 250 } },
+        { format_option_id: 'clip_15s', format_kind: 'video_hosted', params: { duration_ms_exact: 15000 } },
+      ]);
+      await seed(TOKEN_NATIVE, 'native_arrays', [
+        { format_option_id: 'native', format_kind: 'native_in_feed', params: { title_max_chars: 10, cta_values: ['SHOP_NOW'] } },
+      ]);
+      await seed(TOKEN_ORDER, 'order_a', [{ format_option_id: 'rect', format_kind: 'image', params: { width: 300, height: 250, extra: { a: 1, b: 2 } } }]);
+      await seed(TOKEN_ORDER, 'order_b', [{ format_option_id: 'rect', format_kind: 'image', params: { extra: { b: 2, a: 1 }, height: 250, width: 300 } }]);
+    });
+
+    it('does not pick the only seeded option by kind for an explicit ref that names none', async () => {
+      const typo = await sync(TOKEN_TYPO, [native('typo_ref', product('typo'))]);
+      expect(errorOf(typo), JSON.stringify(typo).slice(0, 800)).toMatchObject({ code: 'FORMAT_NOT_SUPPORTED' });
+      const bare = await sync(TOKEN_TYPO, [native('typo_bare')]);
+      expect(bare.errors, JSON.stringify(bare).slice(0, 800)).toBeUndefined();
+    });
+
+    it('keeps a publisher ref apart from a season option id, and a product ref on the season format', async () => {
+      const ref = { scope: 'publisher', publisher_domain: 'b.example', format_option_id: 'display_300x250_image' };
+      const result = await sync(TOKEN_COLLIDE, [image('collide_pub', ref, 300, 250)]);
+      expect(result.errors, JSON.stringify(result).slice(0, 800)).toBeUndefined();
+      const publisherListed = await listed(TOKEN_COLLIDE, 'collide_pub');
+      expect(publisherListed).toMatchObject({ format_kind: 'image', format_option_ref: ref });
+      expect(publisherListed.format_id).toBeUndefined();
+
+      const own = await sync(TOKEN_COLLIDE, [image('collide_own', product('display_300x250_image'), 300, 250)]);
+      expect(own.errors, JSON.stringify(own).slice(0, 800)).toBeUndefined();
+      expect((await listed(TOKEN_COLLIDE, 'collide_own')).format_id).toBeDefined();
+    });
+
+    it('refuses an asset of another size even when the params match the seeded option', async () => {
+      const creative = image('sized_conflict', product('sized_rect'), 728, 90, { params: { width: 300, height: 250 } });
+      const result = await sync(TOKEN_SIZES, [creative]);
+      expect(errorOf(result), JSON.stringify(result).slice(0, 800)).toMatchObject({
+        code: 'CREATIVE_SIZE_MISMATCH', field: 'creatives[0].assets.image',
+      });
+    });
+
+    it('treats the same params in another key order as one option, assignable to either package', async () => {
+      const first = await buyOf(TOKEN_ORDER, 'order_a', 'a');
+      const second = await buyOf(TOKEN_ORDER, 'order_b', 'b');
+      expectCanonical('create_media_buy', first);
+      expectCanonical('create_media_buy', second);
+      const synced = await sync(TOKEN_ORDER, [image('order_creative', product('rect'), 300, 250)]);
+      expect(synced.errors, JSON.stringify(synced).slice(0, 800)).toBeUndefined();
+      for (const buy of [first, second]) {
+        const assigned = await sync(TOKEN_ORDER, [], {
+          assignment_operations: [{ operation: 'assign', creative_id: 'order_creative', package_id: buy.packages[0].package_id }],
+        });
+        expect(assigned.errors, JSON.stringify(assigned).slice(0, 800)).toBeUndefined();
+      }
+    });
+
+    it('checks the seeded size on an array-valued asset slot and reports the element index', async () => {
+      const arrayImage = (id: string, width: number, height: number, extra: Record<string, unknown> = {}) => {
+        const base = image(id, product('rect'), width, height, extra);
+        return { ...base, assets: { ...base.assets, image: [base.assets.image] } };
+      };
+      const wrong = await sync(TOKEN_ARRAYS, [arrayImage('arr_wrong', 728, 90)]);
+      expect(errorOf(wrong), JSON.stringify(wrong).slice(0, 800)).toMatchObject({
+        code: 'CREATIVE_SIZE_MISMATCH', field: 'creatives[0].assets.image[0]',
+      });
+      const withParams = await sync(TOKEN_ARRAYS, [arrayImage('arr_params', 728, 90, { params: { width: 300, height: 250 } })]);
+      expect(errorOf(withParams), JSON.stringify(withParams).slice(0, 800)).toMatchObject({
+        code: 'CREATIVE_SIZE_MISMATCH', field: 'creatives[0].assets.image[0]',
+      });
+      const ok = await sync(TOKEN_ARRAYS, [arrayImage('arr_ok', 300, 250)]);
+      expect(ok.errors, JSON.stringify(ok).slice(0, 800)).toBeUndefined();
+    });
+
+    it('checks the seeded duration on an array-valued video slot', async () => {
+      const arrayVideo = (id: string, durationMs: number) => ({
+        creative_id: id, name: id, format_kind: 'video_hosted', format_option_ref: product('clip_15s'),
+        assets: {
+          video: [{ asset_type: 'video', url: `https://cdn.example/${id}.mp4`, width: 1920, height: 1080, duration_ms: durationMs }],
+        },
+      });
+      const long = await sync(TOKEN_ARRAYS, [arrayVideo('arr_long', 30000)]);
+      expect(errorOf(long), JSON.stringify(long).slice(0, 800)).toMatchObject({
+        code: 'VALIDATION_ERROR', field: 'creatives[0].assets.video[0].duration_ms',
+      });
+      const ok = await sync(TOKEN_ARRAYS, [arrayVideo('arr_exact', 15000)]);
+      expect(ok.errors, JSON.stringify(ok).slice(0, 800)).toBeUndefined();
+    });
+
+    it('checks declared native_in_feed cta_values and title limit on array-valued text slots', async () => {
+      const arrayNative = (id: string, title: string, cta: string) => ({
+        creative_id: id, name: id, format_kind: 'native_in_feed', format_option_ref: product('native'),
+        assets: {
+          title: [{ asset_type: 'text', content: title }],
+          cta: [{ asset_type: 'text', content: cta }],
+          landing_page_url: { asset_type: 'url', url: 'https://inventory-buyer.example/landing' },
+        },
+      });
+      const badCta = await sync(TOKEN_NATIVE, [arrayNative('arr_bad_cta', 'Short', 'BUY_ME')]);
+      expect(errorOf(badCta), JSON.stringify(badCta).slice(0, 800)).toMatchObject({
+        code: 'CREATIVE_VALUE_NOT_ALLOWED', field: 'creatives[0].assets.cta[0].content',
+      });
+      const longTitle = await sync(TOKEN_NATIVE, [arrayNative('arr_long_title', 'Far too long a title', 'SHOP_NOW')]);
+      expect(errorOf(longTitle), JSON.stringify(longTitle).slice(0, 800)).toMatchObject({
+        code: 'VALIDATION_ERROR', field: 'creatives[0].assets.title[0].content',
+      });
+      const ok = await sync(TOKEN_NATIVE, [arrayNative('arr_native_ok', 'Short', 'SHOP_NOW')]);
+      expect(ok.errors, JSON.stringify(ok).slice(0, 800)).toBeUndefined();
     });
   });
 });
