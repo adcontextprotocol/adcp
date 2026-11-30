@@ -1975,16 +1975,18 @@ describe('engine version', () => {
   }
 
   it('pins the engine outputs to the engine version', () => {
-    // A change that moves either hash must bump ENGINE_VERSION and update all three literals.
+    // A change that moves the pinned engine outputs for a fixed season must bump ENGINE_VERSION and update
+    // the literals. A season edit changes the shipped-season pin and the season_fingerprint instead.
     expect(ENGINE_VERSION).toBe('3');
-    const adserver = outputHash(
-      ADSERVER_SEASON,
-      ADSERVER_SEASON.products.map(product => product.product_id),
-      [
-        { id: 'g', product: 'ros_display_guaranteed', budget: 50_000, goal: 3_000_000 },
-        { id: 'n', product: 'ros_display_auction', budget: 20_000, bid: 3.5 },
-      ],
-    );
+    const adserverScript = [
+      { id: 'g', product: 'ros_display_guaranteed', budget: 50_000, goal: 3_000_000 },
+      { id: 'n', product: 'ros_display_auction', budget: 20_000, bid: 3.5 },
+    ];
+    const adserverProducts = ADSERVER_SEASON.products.map(product => product.product_id);
+    // The original four regions: the engine and those regions' traffic are unchanged.
+    const withoutGb: SeasonSeed = { ...ADSERVER_SEASON, regions: ADSERVER_SEASON.regions.filter(region => region.region_id !== 'gb') };
+    const adserverOriginalRegions = outputHash(withoutGb, adserverProducts, adserverScript);
+    const adserver = outputHash(ADSERVER_SEASON, adserverProducts, adserverScript);
     const content = outputHash(
       CONTENT_SEASON,
       CONTENT_SEASON.products.map(product => product.product_id),
@@ -1993,6 +1995,7 @@ describe('engine version', () => {
         { id: 'b', product: 'weekly_dispatch_sponsor', budget: 15_000 },
       ],
     );
+    expect(adserverOriginalRegions).toBe('8f4dc416a63be962bb18e34904606a3701d45256826365deeb08ae34551c5bdd');
     expect(adserver).toBe('611ba37e1172089079a269b1f298d22edf1f3567c5277b45f4f5ddda819d9245');
     expect(content).toBe('8159d846249783f49037f8b1e623f8366cea273ec47d1a61c68cc01f51105331');
   });
