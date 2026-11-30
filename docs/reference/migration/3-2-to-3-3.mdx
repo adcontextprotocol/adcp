@@ -992,6 +992,8 @@ After: once that snapshot has been compacted, the same read returns the nondiscl
 
 ([#9006](https://github.com/adcontextprotocol/adcp/pull/9006), rc.2; the aggregation key is [#8931](https://github.com/adcontextprotocol/adcp/pull/8931), beta.6.) Applies to governance agents that implement the experimental `governance.campaign` surface, and to the buyers and sellers that call them. No wire field, enum value, or `plan_hash` rule changes. What changes is what a governance agent returns, in cases where the 3.2 pages disagreed with each other or said nothing.
 
+These changes settle points where the 3.2 pages contradicted each other or said nothing, so the six-week [experimental breaking-change notice](/docs/reference/experimental-status#contract-for-experimental-surfaces) does not apply; the one exception is the trailing-window aggregation key ([#8931](https://github.com/adcontextprotocol/adcp/pull/8931)), which replaces a key 3.2 stated and was confirmed for 3.3 on [#8733](https://github.com/adcontextprotocol/adcp/issues/8733).
+
 | Case | Before (3.2) | After (3.3) |
 |---|---|---|
 | A caller fails the `approved_sellers` or `delegations` evaluation on `check_governance` | The task page listed `PERMISSION_DENIED`; the audit-trail page showed a `denied` verdict | `verdict: "denied"` with a finding and a `check_id`, in every governance mode. The attempt appears in the audit log |
