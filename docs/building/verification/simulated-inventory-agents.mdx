@@ -165,7 +165,7 @@ Every time-dependent behaviour of these tenants reads your *sandbox clock*. Unti
 - `start` pins the clock at `to`, an RFC 3339 instant in the past or the future, within ten years of the wall clock. It returns `simulated_now`, `previous_simulated_now`, `pinned: true`, `seed_id`, `season_fingerprint` and `engine_version`, as `get` and `advance_time` do (see [Versions and the market reset](#versions-and-the-market-reset)). It takes `to` only: `by` is refused with `INVALID_PARAMS`, as is a missing, malformed or out-of-range `to`. A start in the future also runs the account-request work that falls due by that instant, as `advance_time` does. It runs no market days, because a start leaves no market to run.
 - `advance_time` takes either `to` (an RFC 3339 instant) or `by` (an ISO 8601 duration in weeks, days, hours, minutes or seconds). It returns the new `simulated_now` and `days_crossed`, the number of UTC days the clock moved across. The tenant you call runs those days at once; the other runs them on your next call to it, with the same results.
 - `advance_time` only moves the clock forward: an earlier instant is refused with `INVALID_TRANSITION`. Once the clock is pinned, `start` is refused too. To start again, reset the sandbox first with `reset_state`.
-- `reset_state` on either inventory tenant unpins the clock and discards your buys on both. A `reset_state` elsewhere that unpins the clock, such as `/sales/mcp`'s, also leaves your inventory buys behind: a market that has run days the clock has not reached starts fresh.
+- `reset_state` on either inventory tenant unpins the clock and discards your buys and win share cuts on both. A `reset_state` elsewhere that unpins the clock, such as `/sales/mcp`'s, also leaves your inventory buys and win share cuts behind: a market that has run days the clock has not reached starts fresh.
 - You have one clock per credential. It is the same clock that `reporting_subscription_probe` `advance_time` moves on `/sales/mcp`, so moving it on either tenant moves it for both.
 
 ### Start on an unused sandbox
@@ -175,11 +175,11 @@ Every time-dependent behaviour of these tenants reads your *sandbox clock*. Unti
 - The clock is unpinned.
 - You have recorded no account timezone changes.
 - Every grant on your accounts is untouched: never revoked, reduced or granted again.
-- Neither tenant holds media buys, creatives or seeded products for you.
+- Neither tenant holds media buys, creatives, seeded products or a win share cut for you.
 
 `start` removes your untouched grants, which are recreated at the started clock the next time you read your accounts. It also discards an empty market.
 
-Otherwise `start` returns `INVALID_TRANSITION` with the first reason, such as `the clock is already pinned at 2026-12-31T12:00:00.000Z` or `inventory-adserver holds your media buys, creatives or seeded products`. Reset either inventory tenant with `reset_state`, then `start` again.
+Otherwise `start` returns `INVALID_TRANSITION` with the first reason, such as `the clock is already pinned at 2026-12-31T12:00:00.000Z` or `inventory-adserver holds your media buys, creatives or seeded products, or a win share cut`. Reset either inventory tenant with `reset_state`, then `start` again.
 
 The rule covers the state that inventory `reset_state` clears. State on `/sales/mcp` keeps the stamps it already has, such as holds, account requests and reporting subscriptions.
 
@@ -196,7 +196,7 @@ A typical run:
 
 Use fresh idempotency keys on each run. The idempotency cache runs on the wall clock and survives `reset_state`, so a rerun with the same keys gets the old replies back and books nothing.
 
-Both tenants list `sandbox_clock`, `simulation_truth`, `reset_state` and the seeds and simulations below in `list_scenarios` and in `compliance_testing.scenarios`.
+Both tenants list `sandbox_clock`, `simulation_truth`, `win_share_cut`, `reset_state` and the seeds and simulations below in `list_scenarios` and in `compliance_testing.scenarios`.
 
 ### Test controller seeds
 
@@ -247,6 +247,67 @@ The response has:
 - With `cell_daily_actuals`: a `cell_index` that labels each cell by `cell_id`, and `cell_daily_actuals`, one entry per day: `[{ "date": "2027-01-01", "actuals": [[cell_id, impressions], ...] }]`.
 
 The cells are the simulation's own, so an oracle can compare a forecast, a delivery report or a buyer's own estimate to the rates that generated them.
+
+## Cut what your auction lines win
+
+The `win_share_cut` scenario makes your auction lines win only a fraction of what they would, over a window of days, as if a rival had outbid them. It is a [`comply_test_controller`](/docs/building/by-layer/L3/comply-test-controller) scenario on a sandbox account, never an AdCP read. Nothing on [`get_products`](/docs/media-buy/task-reference/get_products), [`get_media_buys`](/docs/media-buy/task-reference/get_media_buys), [`get_media_buy_delivery`](/docs/media-buy/task-reference/get_media_buy_delivery) or [`get_adcp_capabilities`](/docs/protocol/get_adcp_capabilities) shows a cut. Only `simulation_truth` reports it.
+
+```json
+{
+  "scenario": "win_share_cut",
+  "params": {
+    "operation": "set",
+    "cut_id": "outbid-1",
+    "win_share": 0.55,
+    "start_date": "2027-03-11",
+    "end_date": "2027-03-31",
+    "placement_ids": ["leaderboard", "medium_rectangle"]
+  }
+}
+```
+
+```json
+{ "scenario": "win_share_cut", "params": { "operation": "clear", "cut_id": "outbid-1" } }
+```
+
+`operation` is `set` or `clear`; anything else fails with `INVALID_PARAMS`. A `set` takes:
+
+- `cut_id`: 1 to 64 characters of lowercase letters, digits, `_` or `-`, starting with a letter or digit.
+- `win_share`: a number from 0 up to, but not including, 1. It is the fraction of its normal wins that an affected line keeps.
+- `start_date` and `end_date` (`YYYY-MM-DD`): the days the cut covers. Both are inclusive whole UTC days, `start_date` is not after `end_date`, and the window overlaps the season.
+- `placement_ids`, `property_ids` and `region_ids`, all optional: the cells the cut covers. A cell is covered when it falls inside every list you send, and an omitted list covers every one. An empty list fails with `INVALID_PARAMS`, and so does an unknown id, which the error names.
+
+A market holds at most 20 cuts.
+
+### What a cut does
+
+- It applies to your auction lines only. After each covered day's allocation, an affected line keeps `win_share` of what it won on the cells in scope, rounded down to whole impressions and spread over those cells as the allocation spreads them. Guaranteed lines, the takeover and the sponsorships are unchanged.
+- The impressions it withholds are unsold. No other line picks them up.
+- Cell traffic is unchanged: `cell_daily_actuals` shows the same impressions with or without a cut.
+- Overlapping cuts compound. In `cut_id` order, each keeps its share of what the earlier ones left.
+- Forecasts never carry it. [`get_products`](/docs/media-buy/task-reference/get_products) forecasts, the availability checks on booking and every dry run read the market as if no cut existed.
+- An auction line spreads what is left of its budget over the days left in its flight, so a line a cut underdelivers on one day asks for more the next. A cut that ends lets the line catch up. A cut that runs to the end of the flight keeps it behind.
+- A cut applies to your market on the tenant you set it on. The other tenant, and other credentials, are unaffected.
+
+### Set, retry and clear
+
+- The tenant runs the days the clock has crossed before it checks a `set`. `start_date` must be on or after the sandbox day, the first day that has not run. An earlier one fails with `INVALID_TRANSITION`, so a cut never changes a day that already ran. A cut has started once its `start_date` is before the sandbox day.
+- A `set` with the `cut_id` of an existing cut and identical params succeeds without changing anything, and returns the stored cut. Resend the id lists in the same order: a list in another order counts as other params. A `set` with the same `cut_id` and other params fails with `INVALID_TRANSITION`.
+- `clear` with a `cut_id` removes that cut. A `cut_id` that holds no cut succeeds. A cut that has started cannot be cleared: that fails with `INVALID_TRANSITION`.
+- `clear` with no `cut_id` removes every cut, all or nothing. While any cut has started it fails with `INVALID_TRANSITION` and removes none. With no cuts it succeeds.
+- A request on an account that is not a sandbox fails with `FORBIDDEN`. A missing or mistyped param, a value out of range and a 21st cut fail with `INVALID_PARAMS`.
+
+A `set` replies with `success`, `win_share_cut` (the stored cut), `win_share_cuts` (every cut in your market on this tenant, in `cut_id` order) and a `message`. A `clear` replies with `success`, `win_share_cuts` (the cuts left) and a `message`. A failure replies with `success: false`, `error` and `error_detail`.
+
+### What `simulation_truth` reports
+
+When your market holds any cut, the `simulation_truth` response has a top-level `win_share_cuts`, in `cut_id` order. It is absent otherwise. Each cut has its `cut_id`, `win_share`, `start_date`, `end_date`, the `placement_ids`, `property_ids` and `region_ids` you set, and `withheld_impressions`: the impressions it has taken from your lines, summed over the days that have run. It is 0 until a covered day runs.
+
+### Shared credentials and resets
+
+- The public sandbox credential is one caller for everyone who holds it. A cut on a shared token changes the market for everyone holding it, as the clock does.
+- `reset_state` discards your cuts with the rest of your market, as does a market the engine restarts. See [Versions and the market reset](#versions-and-the-market-reset).
+- `sandbox_clock` `start` is refused while a cut exists. See [Start on an unused sandbox](#start-on-an-unused-sandbox).
 
 ## What happens each simulated day
 
@@ -361,7 +422,7 @@ Results from these tenants depend on the engine and on the season. `sandbox_cloc
 - `engine_version`: the version of the engine's behaviour.
 - `seed_id` and `season_fingerprint`: the season's name, and a hash of every value in it.
 
-Record all three with every result, and compare only results that share them. A stored market restarts, discarding its bookings, seeded products and creatives, when the engine version, the season's `seed_id` or the season's fingerprint changes. Editing a local season file therefore restarts the stored market, even under the same `seed_id`. Give an edited season its own `seed_id` to name it. Hosted seasons are fixed. The engine version is `3` and the shipped seasons' ids are `adserver-2027-lead-time` and `content-2027-lead-time`, so a market stored under any other version or id on either tenant restarts once.
+Record all three with every result, and compare only results that share them. A stored market restarts, discarding its bookings, seeded products, creatives and win share cuts, when the engine version, the season's `seed_id` or the season's fingerprint changes. Editing a local season file therefore restarts the stored market, even under the same `seed_id`. Give an edited season its own `seed_id` to name it. Hosted seasons are fixed. The engine version is `3` and the shipped seasons' ids are `adserver-2027-lead-time` and `content-2027-lead-time`, so a market stored under any other version or id on either tenant restarts once.
 
 The guarantee that forecasts reveal none of the actual traffic holds within one timeline. Keep the test controller (the clock and `reset_state`) away from the agent under test.
 
