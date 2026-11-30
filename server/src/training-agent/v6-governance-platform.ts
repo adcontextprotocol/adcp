@@ -190,6 +190,7 @@ export class TrainingGovernancePlatform
     pricingModels: ['cpm', 'cpa'] as const,
     requireOperatorAuth: this.storyboardCompat?.version === '3.0' ? true : false,
     supportedBillings: ['agent', 'operator'] as const,
+    account: { sandbox: true },
     compliance_testing: {},
     overrides: {
       governance: { creative_features: TRAINING_CREATIVE_FEATURES.map(feature => ({ ...feature })) },

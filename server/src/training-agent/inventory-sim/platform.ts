@@ -270,6 +270,7 @@ export class InventoryPlatform implements DecisioningPlatform<{ strict: boolean 
       pricingModels: ['cpm'] as const,
       targeting: { geo_countries: true },
       supportedBillings: ['agent', 'operator'] as const,
+      account: { sandbox: true },
       // An inventory agent is read as a wholesale catalogue by the storefront
       // in front of it, as well as briefed directly.
       buyingModes: ['brief', 'wholesale'] as const,

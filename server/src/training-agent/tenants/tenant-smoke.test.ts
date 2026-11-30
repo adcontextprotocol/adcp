@@ -786,6 +786,7 @@ describe('tenant routing smoke', () => {
         const response = await callTenantTool(url, 40 + index, 'get_adcp_capabilities', {}) as {
           result?: { structuredContent?: {
             supported_protocols?: string[];
+            account?: { sandbox?: boolean };
             media_buy?: unknown;
             creative?: {
               supported_formats?: Array<{ capability_id?: string; operations?: string[] }>;
@@ -795,6 +796,8 @@ describe('tenant routing smoke', () => {
         };
         const capabilities = response.result?.structuredContent;
         expect(capabilities?.supported_protocols).toEqual(protocols);
+        // Every tenant resolves sandbox accounts, so each declares them.
+        expect(capabilities?.account?.sandbox, `${tenant} account.sandbox`).toBe(true);
         if (!protocols.includes('media_buy')) {
           expect(capabilities?.media_buy).toBeUndefined();
         }
