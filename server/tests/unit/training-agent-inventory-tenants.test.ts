@@ -108,6 +108,9 @@ describe('inventory tenants', () => {
       expect(capabilities.media_buy.buying_modes).toEqual(expect.arrayContaining(['brief', 'wholesale']));
       // false is the schema default, so the SDK may omit it.
       expect(capabilities.account.require_operator_auth ?? false).toBe(false);
+      // The tenant serves sandbox accounts, so it declares them: buyers that
+      // honour account.sandbox refuse a sandbox advertiser's buy otherwise.
+      expect(capabilities.account.sandbox).toBe(true);
     });
 
     it('returns products with forecasts for the requested flight', async () => {
@@ -1504,6 +1507,7 @@ describe('inventory tenants', () => {
     it('declares only the guaranteed specialism it sells', async () => {
       const capabilities = await call(tenant, 'get_adcp_capabilities', {}, CONTENT_TOKEN);
       expect(capabilities.specialisms).toEqual(['sales-guaranteed']);
+      expect(capabilities.account.sandbox).toBe(true);
     });
 
     it('sells episode sponsorships, cancels a seeded episode, and delivers listens as they build', async () => {
