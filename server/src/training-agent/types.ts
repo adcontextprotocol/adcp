@@ -1549,7 +1549,11 @@ export interface PropertyListState {
   webhookUrl?: string;
   cacheDurationHours: number;
   propertyCount: number;
-  authToken: string;
+  /** SHA-256 hex of the list's reference token
+   * (property-list-reference-credentials.ts). create_property_list returns
+   * the raw token once; it is never stored. Lists stored before this field
+   * carry a raw `authToken` instead, which never authenticated and is ignored. */
+  authTokenHash?: string;
   createdAt: string;
   updatedAt: string;
 }

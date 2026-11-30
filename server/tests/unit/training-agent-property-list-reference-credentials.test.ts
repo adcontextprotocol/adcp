@@ -28,12 +28,16 @@ vi.hoisted(() => {
 import {
   clearSession,
   clearSessions,
+  flushDirtySessions,
+  getSession,
   propertyListReferenceTokenHash,
   putPropertyListReferenceIndex,
+  runWithSessionContext,
   setStateStore,
   stopSessionCleanup,
 } from '../../src/training-agent/state.js';
 import { clearAccountStore } from '../../src/training-agent/account-handlers.js';
+import { TrainingGovernancePlatform } from '../../src/training-agent/v6-governance-platform.js';
 
 const INDEX_COLLECTION = 'training_property_list_references';
 const ACCOUNT = {
@@ -61,6 +65,14 @@ beforeAll(async () => {
   setStateStore(store);
   const { createTrainingAgentRouter } = await import('../../src/training-agent/index.js');
   const app = express();
+  // Simulates upstream middleware that already attached auth, so the tenant
+  // router cannot stamp a reference grant.
+  app.use((req, _res, next) => {
+    if (req.headers['x-test-preset-auth']) {
+      (req as unknown as { auth: unknown }).auth = { token: '', clientId: 'preset', scopes: [], extra: {} };
+    }
+    next();
+  });
   app.use(express.json({
     limit: '5mb',
     verify: (req, _res, buf) => {
@@ -88,13 +100,14 @@ afterEach(async () => {
 const governanceMcp = () => `${base}/governance/mcp`;
 
 let rpcId = 0;
-async function rpc(url: string, token: string, body: Record<string, unknown>) {
+async function rpc(url: string, token: string, body: Record<string, unknown>, extraHeaders: Record<string, string> = {}) {
   const response = await fetch(url, {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
       accept: 'application/json, text/event-stream',
       authorization: `Bearer ${token}`,
+      ...extraHeaders,
     },
     body: JSON.stringify({ jsonrpc: '2.0', id: ++rpcId, ...body }),
   });
@@ -363,6 +376,95 @@ describe('property list reference credentials', () => {
     // Another session's token survives.
     expect(await indexRow(foreign.token)).not.toBeNull();
     expect((await readPage(foreign.token, foreign.listId)).error).toBeUndefined();
+  });
+
+  it("returns the list without the owner's account, brand, or webhook", async () => {
+    const created = await callTool(PUBLIC_TOKEN, 'create_property_list', {
+      account: ACCOUNT,
+      name: 'Shared reference list',
+      brand: { domain: 'acmeoutdoor.example' },
+      base_properties: [{ selection_type: 'identifiers', identifiers: SHARED_IDENTIFIERS }],
+      idempotency_key: randomUUID(),
+    });
+    expect(created.error, JSON.stringify(created.json)).toBeUndefined();
+    const listId = (created.structured.list as { list_id: string }).list_id;
+    const token = created.structured.auth_token as string;
+    const updated = await callTool(PUBLIC_TOKEN, 'update_property_list', {
+      account: ACCOUNT,
+      list_id: listId,
+      webhook_url: 'http://127.0.0.1:9/property-list-changes',
+      idempotency_key: randomUUID(),
+    });
+    expect(updated.error, JSON.stringify(updated.json)).toBeUndefined();
+
+    // The owner sees all three.
+    const owner = await callTool(PUBLIC_TOKEN, 'get_property_list', { account: ACCOUNT, list_id: listId });
+    expect(owner.structured.list).toMatchObject({
+      account: ACCOUNT,
+      brand: { domain: 'acmeoutdoor.example' },
+      webhook_url: 'http://127.0.0.1:9/property-list-changes',
+    });
+
+    // The reference holder sees none of them, paged or not.
+    for (const args of [
+      { list_id: listId },
+      { list_id: listId, pagination: { max_results: 2 } },
+    ]) {
+      const read = await callTool(token, 'get_property_list', args);
+      expect(read.error, JSON.stringify(read.json)).toBeUndefined();
+      const list = read.structured.list as Record<string, unknown>;
+      expect(list).toMatchObject({ list_id: listId, name: 'Shared reference list' });
+      for (const field of ['account', 'brand', 'webhook_url']) expect(list, field).not.toHaveProperty(field);
+      const wire = JSON.stringify(read.json);
+      for (const identifying of ['pinnacle-agency.example', 'acmeoutdoor.example', 'property-list-changes']) {
+        expect(wire, identifying).not.toContain(identifying);
+      }
+    }
+  });
+
+  it('stores only the token hash on the list, and refuses lists that stored a raw token', async () => {
+    const { listId, token } = await createList('Shared reference list', SHARED_IDENTIFIERS);
+    const row = await indexRow(token);
+    const storedSession = JSON.stringify(await store.get('training_sessions', row!.session_key));
+    expect(storedSession).toContain(propertyListReferenceTokenHash(token));
+    expect(storedSession).not.toContain(token);
+
+    // A list stored before hashing carries the raw token and no hash. Even
+    // with an index row pointing at it, that token never authenticates.
+    await runWithSessionContext(async () => {
+      const session = await getSession(row!.session_key);
+      const list = session.propertyLists.get(listId) as unknown as Record<string, unknown>;
+      delete list.authTokenHash;
+      list.authToken = token;
+      await flushDirtySessions();
+    });
+    expect(await indexRow(token)).not.toBeNull();
+    expect((await readPage(token, listId)).status).toBe(401);
+  });
+
+  it('fails closed when the verified grant is missing', async () => {
+    const { listId, token } = await createList('Shared reference list', SHARED_IDENTIFIERS);
+
+    // The router refuses a reference token on a request that already carries auth.
+    const preset = await rpc(
+      governanceMcp(),
+      token,
+      { method: 'tools/call', params: { name: 'get_property_list', arguments: { list_id: listId } } },
+      { 'x-test-preset-auth': '1' },
+    );
+    expect(preset.status, JSON.stringify(preset.json)).toBe(401);
+
+    // The platform refuses a reference principal that arrives without its grant
+    // instead of falling back to account-keyed lookup.
+    const platform = new TrainingGovernancePlatform();
+    const ctx = {
+      authInfo: { clientId: 'property-list-reference:0123456789abcdef', extra: {} },
+      account: { id: 'public_sandbox', authInfo: { kind: 'public' } },
+    };
+    await expect(
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      platform.propertyLists.getPropertyList({ list_id: listId, account: ACCOUNT } as any, ctx as any),
+    ).rejects.toMatchObject({ code: 'PERMISSION_DENIED' });
   });
 
   it('rejects a malformed continuation cursor', async () => {

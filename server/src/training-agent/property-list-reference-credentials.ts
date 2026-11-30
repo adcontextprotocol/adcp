@@ -17,9 +17,13 @@
  * - The governance tenant finds the list through an index in the session
  *   store (state.ts), keyed by SHA-256 of the token, so every machine can
  *   resolve it and the raw token is never stored outside its list.
- * - The token is valid only while it equals the `authToken` stored on that
- *   list (constant-time compare). Deleting the list or clearing its session
- *   revokes it, and an orphaned index row resolves nothing.
+ * - The list stores only the token's SHA-256 (`authTokenHash`); the raw
+ *   token is returned once, by create_property_list. A token is valid only
+ *   while its hash equals the one stored on that list (constant-time
+ *   compare). Deleting the list or clearing its session revokes it, and an
+ *   orphaned index row resolves nothing.
+ * - A reference read returns the list without the owner's `account`, `brand`
+ *   or `webhook_url` (property-handlers.ts).
  * - It authenticates only on the governance tenant (index.ts), and the tenant
  *   router admits only `get_property_list` for it. The handler confines the
  *   read to the token's list.
@@ -54,37 +58,42 @@ export interface PropertyListReferenceGrant {
 
 /**
  * Mint the reference token for a list `sessionKey` holds and index it. The
- * caller stores the returned token on the list; until it does, the index row
- * resolves nothing.
+ * caller stores `tokenHash` on the list (never `token`) and returns `token`
+ * once; until the list carries the hash, the index row resolves nothing.
  */
-export async function issuePropertyListReferenceToken(grant: PropertyListReferenceGrant): Promise<string> {
+export async function issuePropertyListReferenceToken(
+  grant: PropertyListReferenceGrant,
+): Promise<{ token: string; tokenHash: string }> {
   const token = `${PROPERTY_LIST_REFERENCE_TOKEN_TAG}${randomBytes(TOKEN_BYTES).toString('base64url')}`;
-  await putPropertyListReferenceIndex(propertyListReferenceTokenHash(token), grant);
-  return token;
+  const tokenHash = propertyListReferenceTokenHash(token);
+  await putPropertyListReferenceIndex(tokenHash, grant);
+  return { token, tokenHash };
 }
 
 /** Remove a list's token from the index (the list is being deleted). */
-export async function revokePropertyListReferenceToken(token: string | undefined): Promise<void> {
-  if (typeof token !== 'string' || !token) return;
-  await deletePropertyListReferenceIndex(propertyListReferenceTokenHash(token));
+export async function revokePropertyListReferenceToken(tokenHash: string | undefined): Promise<void> {
+  if (typeof tokenHash !== 'string' || !tokenHash) return;
+  await deletePropertyListReferenceIndex(tokenHash);
 }
+
+const TOKEN_HASH_PATTERN = /^[0-9a-f]{64}$/;
 
 /**
  * Resolve a presented token to the list it grants. Null when the token is
  * malformed, unindexed, its list no longer exists, or it is not that list's
  * current token. A state-store failure throws (an authentication error, not a
- * miss). Earlier token formats are not accepted: none ever authenticated.
+ * miss). Earlier token formats, and lists that stored a raw token before
+ * hashing, are not accepted: none ever authenticated.
  */
 export async function resolvePropertyListReferenceToken(token: unknown): Promise<PropertyListReferenceGrant | null> {
   if (typeof token !== 'string' || !TOKEN_PATTERN.test(token)) return null;
-  const entry = await getPropertyListReferenceIndex(propertyListReferenceTokenHash(token));
+  const presentedHash = propertyListReferenceTokenHash(token);
+  const entry = await getPropertyListReferenceIndex(presentedHash);
   if (!entry) return null;
   const session = await readExistingSession(entry.sessionKey);
-  const stored = session?.propertyLists.get(entry.listId)?.authToken;
-  if (typeof stored !== 'string') return null;
-  const expected = Buffer.from(stored);
-  const presented = Buffer.from(token);
-  if (expected.length !== presented.length || !timingSafeEqual(expected, presented)) return null;
+  const storedHash = session?.propertyLists.get(entry.listId)?.authTokenHash;
+  if (typeof storedHash !== 'string' || !TOKEN_HASH_PATTERN.test(storedHash)) return null;
+  if (!timingSafeEqual(Buffer.from(storedHash, 'hex'), Buffer.from(presentedHash, 'hex'))) return null;
   return { sessionKey: entry.sessionKey, listId: entry.listId };
 }
 

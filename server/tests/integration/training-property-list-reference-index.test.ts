@@ -6,6 +6,7 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Pool } from 'pg';
+import { structuredSerialize } from '@adcp/sdk/server';
 import { initializeDatabase, closeDatabase } from '../../src/db/client.js';
 import { runMigrations } from '../../src/db/migrate.js';
 import {
@@ -39,10 +40,18 @@ describe('property list reference index cleanup', () => {
     await closeDatabase();
   });
 
-  it('drops rows whose session is gone and keeps rows of live sessions', async () => {
+  it('keeps only rows whose live session still holds their list under the same token hash', async () => {
+    // The live session holds pl_live under the live row's hash, and pl_rotated
+    // under a different hash. pl_deleted is not held at all.
+    const live = structuredSerialize({
+      propertyLists: new Map([
+        ['pl_live', { listId: 'pl_live', authTokenHash: `${prefix}live_row` }],
+        ['pl_rotated', { listId: 'pl_rotated', authTokenHash: `${prefix}current_hash` }],
+      ]),
+    });
     await pool.query(
       'INSERT INTO adcp_state(collection, id, data, updated_at) VALUES ($1, $2, $3::jsonb, now())',
-      [SESSIONS, `${prefix}live`, JSON.stringify({})],
+      [SESSIONS, `${prefix}live`, JSON.stringify(live)],
     );
     await pool.query(
       'INSERT INTO adcp_state(collection, id, data, updated_at) VALUES ($1, $2, $3::jsonb, now() - interval \'72 hours\')',
@@ -51,6 +60,8 @@ describe('property list reference index cleanup', () => {
     await putPropertyListReferenceIndex(`${prefix}live_row`, { sessionKey: `${prefix}live`, listId: 'pl_live' });
     await putPropertyListReferenceIndex(`${prefix}expired_row`, { sessionKey: `${prefix}expired`, listId: 'pl_expired' });
     await putPropertyListReferenceIndex(`${prefix}orphan_row`, { sessionKey: `${prefix}never_existed`, listId: 'pl_orphan' });
+    await putPropertyListReferenceIndex(`${prefix}deleted_row`, { sessionKey: `${prefix}live`, listId: 'pl_deleted' });
+    await putPropertyListReferenceIndex(`${prefix}rotated_row`, { sessionKey: `${prefix}live`, listId: 'pl_rotated' });
 
     await cleanupExpiredSessions();
 
@@ -60,5 +71,7 @@ describe('property list reference index cleanup', () => {
     });
     expect(await getPropertyListReferenceIndex(`${prefix}expired_row`)).toBeNull();
     expect(await getPropertyListReferenceIndex(`${prefix}orphan_row`)).toBeNull();
+    expect(await getPropertyListReferenceIndex(`${prefix}deleted_row`)).toBeNull();
+    expect(await getPropertyListReferenceIndex(`${prefix}rotated_row`)).toBeNull();
   });
 });

@@ -848,8 +848,9 @@ export async function readExistingSession(key: string): Promise<SessionState | n
 // Rows are removed with their list (delete_property_list), with their session
 // (clearSession, which reset_state uses), and by the expiry sweep.
 
-/** Index key for a reference token. Tokens carry 256 random bits, so an
- * unkeyed hash cannot be inverted or guessed. */
+/** Index key for a reference token, and the form stored on its list.
+ * Tokens carry 256 random bits, so an unkeyed hash cannot be inverted or
+ * guessed. */
 export function propertyListReferenceTokenHash(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
@@ -883,8 +884,8 @@ export async function deletePropertyListReferenceIndex(tokenHash: string): Promi
 async function deletePropertyListReferencesOf(session: SessionState | null | undefined): Promise<void> {
   if (!session) return;
   for (const list of session.propertyLists.values()) {
-    if (typeof list.authToken === 'string' && list.authToken) {
-      await deletePropertyListReferenceIndex(propertyListReferenceTokenHash(list.authToken));
+    if (typeof list.authTokenHash === 'string' && list.authTokenHash) {
+      await deletePropertyListReferenceIndex(list.authTokenHash);
     }
   }
 }
@@ -1165,7 +1166,10 @@ export async function cleanupExpiredSessions(): Promise<number> {
     `DELETE FROM adcp_state stored_session WHERE collection = $1 AND updated_at < $2${reportingProtection}`,
     [SESSIONS_COLLECTION, sessionRetentionCutoff()],
   );
-  // Reference index rows whose session is gone resolve nothing; drop them.
+  // Reference index rows resolve nothing unless their session still holds
+  // their list under the same token hash (the row id). Drop the rest: rows
+  // whose session expired or was cleared, whose list was deleted, or whose
+  // list no longer carries that token.
   await getPool().query(
     `DELETE FROM adcp_state ref
       WHERE ref.collection = $1
@@ -1173,6 +1177,12 @@ export async function cleanupExpiredSessions(): Promise<number> {
           SELECT 1 FROM adcp_state stored_session
            WHERE stored_session.collection = $2
              AND stored_session.id = ref.data->>'session_key'
+             AND jsonb_typeof(stored_session.data->'propertyLists'->'entries') = 'array'
+             AND EXISTS (
+               SELECT 1 FROM jsonb_array_elements(stored_session.data->'propertyLists'->'entries') AS list_entry(value)
+                WHERE list_entry.value->>0 = ref.data->>'list_id'
+                  AND list_entry.value->1->>'authTokenHash' = ref.id
+             )
         )`,
     [PROPERTY_LIST_REFERENCES_COLLECTION, SESSIONS_COLLECTION],
   );

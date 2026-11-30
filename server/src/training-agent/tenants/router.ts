@@ -480,7 +480,11 @@ function tenantMcpHandler(
     // Re-resolve it here and stamp the grant on the trusted auth bridge.
     let propertyListReference: PropertyListReferenceExtra | undefined;
     if (isPropertyListReferencePrincipal(principal)) {
-      const grant = tenantId === 'governance' ? await propertyListReferenceFromRequest(req) : null;
+      // The grant is stamped on the auth bridge below, which only this router
+      // builds. A request that already carries auth could not receive it, so
+      // refuse rather than dispatch without the grant.
+      const preAuthenticated = Boolean((req as { auth?: unknown }).auth);
+      const grant = tenantId === 'governance' && !preAuthenticated ? await propertyListReferenceFromRequest(req) : null;
       if (!grant) {
         setCORSHeaders(res);
         res.status(401).json({
