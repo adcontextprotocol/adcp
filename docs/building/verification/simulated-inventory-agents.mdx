@@ -302,7 +302,7 @@ A `set` replies with `success`, `win_share_cut` (the stored cut), `win_share_cut
 
 ### What `simulation_truth` reports
 
-When your market holds any cut, the `simulation_truth` response has a top-level `win_share_cuts`, in `cut_id` order. It is absent otherwise. Each cut has its `cut_id`, `win_share`, `start_date`, `end_date`, the `placement_ids`, `property_ids` and `region_ids` you set, and `withheld_impressions`: the impressions it has taken from your lines, summed over the days that have run. It is 0 until a covered day takes impressions from a line.
+When your market holds any cut, the `simulation_truth` response has a top-level `win_share_cuts`, in `cut_id` order. It is absent otherwise. Each cut has its `cut_id`, `win_share`, `start_date`, `end_date`, the `placement_ids`, `property_ids` and `region_ids` lists you set, sorted and without duplicates, and `withheld_impressions`: the impressions it has taken from your lines, summed over the days that have run. It is 0 until a covered day takes impressions from a line.
 
 ### Shared credentials and resets
 
