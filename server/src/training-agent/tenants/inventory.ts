@@ -12,9 +12,11 @@
  *   their dates, and each builds its audience over its channel's curve.
  *
  * Their `comply_test_controller` serves `sandbox_clock` (get, start and advance
- * the caller's sandbox clock) and `simulation_truth` (a sandbox readout of what
- * the caller's market actually did); the router intercepts both, as the SDK's
- * controller config has no slot for them. It also serves `reset_state`
+ * the caller's sandbox clock), `simulation_truth` (a sandbox readout of what
+ * the caller's market actually did) and `win_share_cut` (a sandbox fault that
+ * makes the caller's auction lines win a fraction of their normal wins over a
+ * window of days); the router intercepts all three, as the SDK's controller
+ * config has no slot for them. It also serves `reset_state`
  * (unpin the clock and discard the caller's markets on every inventory
  * tenant), seeds accounts, products and pricing options, and serves
  * `simulate_delivery` and `simulate_budget_spend` as delivery recorded in the
@@ -34,6 +36,7 @@ import { callerMarketContents, resetMarket, withCallerMarkets } from '../invento
 import { SANDBOX_CLOCK_SCENARIO, handleSandboxClock } from '../inventory-sim/sandbox-clock.js';
 import type { GrantRecord, LoadedSandbox } from '../account-sandbox.js';
 import { SIMULATION_TRUTH_SCENARIO, handleSimulationTruth } from '../inventory-sim/truth-scenario.js';
+import { WIN_SHARE_CUT_SCENARIO, handleWinShareCut } from '../inventory-sim/win-share-cut-scenario.js';
 import { resetReportingSubscriptionProbe } from '../subscription-probe.js';
 import { getTenantSigningMaterial } from './signing.js';
 import { listAccountsTool } from './account-tools.js';
@@ -99,7 +102,7 @@ export function isInventoryTenant(tenantId: string): boolean {
 
 /** Controller scenarios an inventory tenant lists. */
 export const INVENTORY_COMPLY_SCENARIOS: readonly string[] = [
-  'reset_state', SANDBOX_CLOCK_SCENARIO, SIMULATION_TRUTH_SCENARIO, 'seed_account', 'seed_product', 'seed_pricing_option',
+  'reset_state', SANDBOX_CLOCK_SCENARIO, SIMULATION_TRUTH_SCENARIO, WIN_SHARE_CUT_SCENARIO, 'seed_account', 'seed_product', 'seed_pricing_option',
   'simulate_delivery', 'simulate_budget_spend',
 ];
 
@@ -120,7 +123,8 @@ function grantUntouched(grant: GrantRecord): boolean {
  * Grants, timezone changes and markets are stamped from the clock, and a clock
  * moved behind a stamp leaves it in the future. A sandbox is unused while the
  * clock is unpinned, no timezone changed, every grant is untouched and no
- * inventory tenant holds the caller's buys, creatives or seeded products.
+ * inventory tenant holds the caller's buys, creatives, seeded products or win
+ * share cuts.
  *
  * Claiming it also clears state: the untouched grants (recreated at the
  * started clock on the next account read) and empty stored markets are removed
@@ -134,7 +138,7 @@ async function claimUnusedSandbox(sandbox: LoadedSandbox, principal: string | un
   if (changed) return `your grant on ${changed.account_id} has changed since ${changed.authorized_at}`;
   const markets = await callerMarketContents(principal, INVENTORY_TENANT_IDS);
   const holding = markets.find(market => market.hasContent);
-  if (holding) return `${holding.tenantId} holds your media buys, creatives or seeded products`;
+  if (holding) return `${holding.tenantId} holds your media buys, creatives or seeded products, or a win share cut`;
   doc.grants = [];
   for (const { tenantId } of markets) await resetMarket(tenantId, principal);
   return undefined;
@@ -156,6 +160,13 @@ export function handleInventorySandboxClock(tenantId: string, params: Record<str
  * requests; nothing is saved. */
 export function handleInventorySimulationTruth(tenantId: string, params: Record<string, unknown>, principal: string | undefined) {
   return withCallerMarkets(principal, () => handleSimulationTruth(params, INVENTORY_TENANT_PROFILES[tenantId], principal));
+}
+
+/** `win_share_cut` for a caller, called on one inventory tenant. Opening the
+ * market catches it up to the clock, so it is one of the caller's market
+ * requests; the engine's accepted change is saved. */
+export function handleInventoryWinShareCut(tenantId: string, params: Record<string, unknown>, principal: string | undefined) {
+  return withCallerMarkets(principal, () => handleWinShareCut(params, INVENTORY_TENANT_PROFILES[tenantId], principal));
 }
 
 /** `reset_state`: unpin the caller's clock, which every tenant shares, and

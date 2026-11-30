@@ -118,6 +118,7 @@ export async function handleSimulationTruth(
     ...(truth.processed_through_day > 0 && { processed_through_date: calendar.dateOf(truth.processed_through_day - 1) }),
     world: truth.world,
     packages,
+    ...(truth.win_share_cuts && { win_share_cuts: truth.win_share_cuts }),
     ...(truth.dailyActuals && {
       cell_index: truth.dailyActuals.cell_index,
       cell_daily_actuals: truth.dailyActuals.cell_daily_actuals,

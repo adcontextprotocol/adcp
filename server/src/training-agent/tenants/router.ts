@@ -88,10 +88,11 @@ import { grantFor, grantPermits, loadSandbox } from '../account-sandbox.js';
 import { projectCollectionCapabilities } from '../collections/capabilities.js';
 import { supportsCollections33 } from '../collections/card-catalog.js';
 import { SEED_COLLECTION_SCENARIO } from '../collections/seed-collection.js';
-import { INVENTORY_ADSERVER_TENANT_ID, INVENTORY_COMPLY_SCENARIOS, INVENTORY_TENANT_PROFILES, handleInventorySandboxClock, handleInventorySimulationTruth, isInventoryTenant } from './inventory.js';
+import { INVENTORY_ADSERVER_TENANT_ID, INVENTORY_COMPLY_SCENARIOS, INVENTORY_TENANT_PROFILES, handleInventorySandboxClock, handleInventorySimulationTruth, handleInventoryWinShareCut, isInventoryTenant } from './inventory.js';
 import { SIMULATION_TRUTH_SCENARIO } from '../inventory-sim/truth-scenario.js';
 import { PLACE_CATALOG_VERSION, placeSystem, placeType, resolveGeoPlaces } from '../inventory-sim/geo-places.js';
 import { SANDBOX_CLOCK_SCENARIO } from '../inventory-sim/sandbox-clock.js';
+import { WIN_SHARE_CUT_SCENARIO } from '../inventory-sim/win-share-cut-scenario.js';
 
 const logger = createLogger('training-agent-tenant-router');
 const PRODUCT_WHOLESALE_EVENTS = ['product.created', 'product.updated', 'product.priced', 'product.removed'] as const;
@@ -821,10 +822,10 @@ async function tryRefuseByAccountGrant(
 }
 
 /**
- * Inventory tenants (#9025): `sandbox_clock` and `simulation_truth`, and a
- * `list_scenarios` that names them, answered here because the SDK's
- * controller config has no slot for a scenario of our own. `reset_state` goes
- * through the SDK.
+ * Inventory tenants (#9025): `sandbox_clock`, `simulation_truth` and
+ * `win_share_cut`, and a `list_scenarios` that names them, answered here
+ * because the SDK's controller config has no slot for a scenario of our own.
+ * `reset_state` goes through the SDK.
  */
 async function tryHandleInventoryComplyScenario(
   req: Request,
@@ -837,7 +838,12 @@ async function tryHandleInventoryComplyScenario(
   if (req.body?.method !== 'tools/call' || req.body?.params?.name !== 'comply_test_controller') return false;
   const rawArgs = (req.body.params.arguments ?? {}) as Record<string, unknown>;
   const scenarioName = rawArgs.scenario;
-  if (scenarioName !== SANDBOX_CLOCK_SCENARIO && scenarioName !== SIMULATION_TRUTH_SCENARIO && scenarioName !== 'list_scenarios') return false;
+  if (
+    scenarioName !== SANDBOX_CLOCK_SCENARIO
+    && scenarioName !== SIMULATION_TRUTH_SCENARIO
+    && scenarioName !== WIN_SHARE_CUT_SCENARIO
+    && scenarioName !== 'list_scenarios'
+  ) return false;
   const { context, ...handlerArgs } = rawArgs;
   const versionResolution = resolveServedAdcpVersion(handlerArgs, routeVersions);
   if (!versionResolution.ok) {
@@ -863,7 +869,9 @@ async function tryHandleInventoryComplyScenario(
           : {};
         const body = scenarioName === SIMULATION_TRUTH_SCENARIO
           ? await handleInventorySimulationTruth(tenantId, params, principal)
-          : await handleInventorySandboxClock(tenantId, params, principal);
+          : scenarioName === WIN_SHARE_CUT_SCENARIO
+            ? await handleInventoryWinShareCut(tenantId, params, principal)
+            : await handleInventorySandboxClock(tenantId, params, principal);
         await flushDirtySessions();
         return body;
       });
