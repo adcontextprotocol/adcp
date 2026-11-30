@@ -10,7 +10,8 @@
  *  3. Guaranteed first: share-of-voice bookings take their cells, then
  *     impression-goal bookings are served by the high-water mark method.
  *  4. Non-guaranteed bookings bid for what is left, first-price, above the
- *     placement floor, until each one's daily budget is spent.
+ *     placement floor, until each one's daily budget is spent. A win share
+ *     cut then trims what auction lines won on the cells it covers.
  *  5. Installments scheduled for the day run, or are postponed or
  *     cancelled. One that runs builds its audience over its channel's
  *     curve, which the traffic tables already hold.
@@ -44,7 +45,10 @@ import type {
   SeasonSeed,
   SeedProduct,
   SimulationState,
+  WinShareCut,
+  WinShareCutInput,
 } from './types.js';
+import { MAX_WIN_SHARE_CUTS, cutWins, validateWinShareCut } from './win-share-cut.js';
 
 /** z for a 10th–90th percentile forecast range. */
 const RANGE_Z = 1.2816;
@@ -55,6 +59,9 @@ const MAX_BISECTION_STEPS = 32;
 /** The bisection stops when the bracket is this narrow: 1 impression, or 0.05% of the upper end. */
 const BISECTION_TOLERANCE = 0.0005;
 const bisectionTolerance = (high: number): number => Math.max(1, Math.floor(BISECTION_TOLERANCE * high));
+/** A cut's params, as one comparable string; what it has withheld is not a param. */
+const cutParams = (cut: WinShareCut): string =>
+  JSON.stringify([cut.win_share, cut.start_date, cut.end_date, cut.placement_ids ?? null, cut.property_ids ?? null, cut.region_ids ?? null]);
 /** Sorts after every real booking id. */
 const CANDIDATE_ID = '\uffffcandidate';
 
@@ -280,6 +287,54 @@ export class InventorySimulation {
       this.state.processed_through_day += 1;
     }
     return ran;
+  }
+
+  /** The win share cuts of this market, in `cut_id` order. */
+  winShareCuts(): readonly WinShareCut[] {
+    return this.state.win_share_cuts ?? [];
+  }
+
+  /**
+   * Add a win share cut, taking effect from the day its window opens. Setting
+   * a cut whose `cut_id` exists with the same params is a no-op, whatever the
+   * clock says; the same id with other params is refused, as is a window that
+   * opens before the first day not yet run. Returns a copy of the stored cut.
+   */
+  setWinShareCut(input: WinShareCutInput, nowMs: number): WinShareCut {
+    this.advanceTo(nowMs);
+    const cut = validateWinShareCut(this.traffic, input);
+    const cuts = this.state.win_share_cuts ?? [];
+    const existing = cuts.find(candidate => candidate.cut_id === cut.cut_id);
+    if (existing) {
+      if (cutParams(existing) === cutParams(cut)) return structuredClone(existing);
+      throw new EngineError('WIN_SHARE_CUT_LOCKED', `Win share cut ${cut.cut_id} already exists with other params`);
+    }
+    if (this.traffic.calendar.dayOfDate(cut.start_date) < this.state.processed_through_day) {
+      throw new EngineError('WIN_SHARE_CUT_LOCKED',
+        `start_date ${cut.start_date} is before the sandbox day ${this.traffic.calendar.dateOf(this.state.processed_through_day)}`);
+    }
+    if (cuts.length >= MAX_WIN_SHARE_CUTS) {
+      throw new EngineError('INVALID_WIN_SHARE_CUT', `A market holds at most ${MAX_WIN_SHARE_CUTS} win share cuts`);
+    }
+    this.state.win_share_cuts = [...cuts, cut].sort((a, b) => (a.cut_id < b.cut_id ? -1 : 1));
+    return structuredClone(cut);
+  }
+
+  /**
+   * Remove one cut, or every cut when `cutId` is undefined, and return the
+   * cuts left. A cut whose window has opened cannot be removed, and nothing is
+   * removed if any named cut has. An id with no cut is not an error.
+   */
+  clearWinShareCuts(cutId: string | undefined, nowMs: number): WinShareCut[] {
+    this.advanceTo(nowMs);
+    const cuts = this.state.win_share_cuts ?? [];
+    const doomed = cuts.filter(cut => cutId === undefined || cut.cut_id === cutId);
+    const started = doomed.find(cut => this.traffic.calendar.dayOfDate(cut.start_date) < this.state.processed_through_day);
+    if (started) throw new EngineError('WIN_SHARE_CUT_LOCKED', `Win share cut ${started.cut_id} has started and cannot be cleared`);
+    const left = cuts.filter(cut => !doomed.includes(cut));
+    if (left.length > 0) this.state.win_share_cuts = left;
+    else delete this.state.win_share_cuts;
+    return structuredClone(left);
   }
 
   booking(bookingId: string): Booking {
@@ -557,6 +612,16 @@ export class InventorySimulation {
       daily_budget: Math.max(0, booking.budget - booking.delivered.spend) / (booking.flight_end_day - day),
     }));
     for (const [id, taken] of allocateAuction(remaining, bids, cell => this.traffic.floorOf(cell))) allocations.set(id, taken);
+
+    // A win share cut takes from what auction lines won; the impressions it
+    // withholds stay unsold.
+    const cuts = this.state.win_share_cuts ?? [];
+    if (cuts.length > 0) {
+      for (const booking of serving) {
+        const taken = allocations.get(booking.booking_id);
+        if (booking.kind === 'auction' && taken) cutWins(this.traffic, cuts, day, taken);
+      }
+    }
 
     let sold = 0;
     for (const booking of serving) {
