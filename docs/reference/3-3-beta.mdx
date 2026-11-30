@@ -15,9 +15,13 @@ This page is the record of the 3.3 prerelease cycle. Every published prerelease 
 
 ## Changes between rc.3 and 3.3.0
 
-Adopters moving from `3.3.0-rc.3` to `3.3.0` should check these changes, which landed during the GA freeze:
+Adopters moving from `3.3.0-rc.3` to `3.3.0` should check these changes, which landed during the GA freeze. The first three are normative and ship without a further release candidate (decided at the freeze gates on 2026-11-30):
 
+- **The account operator is a registrable domain ([#8951](https://github.com/adcontextprotocol/adcp/pull/8951)).** `operator` in account references, `sync_accounts`, and `request_account` is the registrable domain of the organization operating for the brand, such as `pinnacle-media.com`, not `team.pinnacle-media.com`. A seller MAY refuse an operator that is neither a registrable domain nor the brand's domain, so a buyer that sent a subdomain under rc.3 may now be refused. Six storyboards now send registrable-domain operators.
+- **Bounds on new and experimental lists and strings ([#8512](https://github.com/adcontextprotocol/adcp/pull/8512)).** 657 `maxItems` and `maxLength` keywords on 158 schemas, only on fields that are experimental or new in 3.3. This is a named exception to the GA freeze: after GA, these fields could not be bounded until 4.0. Every bound sits well above realistic values, and generated types gain the limits. The two `targeting_kvs` bounds on the Trusted Match context-match responses are deferred until `@adcp/sdk` 17.0.1 can generate them.
 - **A repeated `format_kind` needs `format_option_ref` ([#8876](https://github.com/adcontextprotocol/adcp/pull/8876)).** When two or more of the target product's `format_options` share a creative manifest's `format_kind`, a seller MUST reject a manifest without `format_option_ref`, and MUST NOT infer the option from which declaration the assets fit. The `media_buy_seller/canonical_formats` storyboard (1.2.0) checks it, gated on `media_buy.features.inline_creative_management`.
+- **Clarifications.** `SIGNAL_NOT_FOUND` covers `signal_id` only; an unresolvable `signal_agent_segment_id` uses `REFERENCE_NOT_FOUND` ([#9166](https://github.com/adcontextprotocol/adcp/pull/9166)). `format_kind` projection to an older pin applies only to product format declarations ([#8977](https://github.com/adcontextprotocol/adcp/pull/8977)).
+- **Conformance.** Four storyboards grade the retained `get_products` facade against the legacy and compact lifecycle compatibility rules ([#8860](https://github.com/adcontextprotocol/adcp/pull/8860)).
 - **Bundled schemas ([#9167](https://github.com/adcontextprotocol/adcp/pull/9167)).** `/schemas/{version}/bundled/` keeps each field's own `description`, `default`, `deprecated`, and `x-*` annotations when the build hoists a repeated enum to root `$defs`, and hoists inside `definitions` entries too, so 29 of 124 bundles shrink. Source schemas and validation are unchanged, but a generator that reads bundled annotations may produce different comments or defaults.
 
 The wire pin moves from `"3.3-rc.3"` to `"3.3"`. A release pin never resolves onto a prerelease, so a peer that still advertises only `"3.3-rc.3"` must list `"3.3"` before stable 3.3 buyers can reach it.
@@ -102,7 +106,7 @@ The designs of every withdrawn feature are kept in [Planned for 4.0](/docs/refer
 | Schemas are open by default ([DR-0036](https://github.com/adcontextprotocol/adcp/blob/main/governance/decisions/DR-0036-closed-schemas-stay-closed-within-a-major.md)) | A schema stays closed only for a structural reason, and `commercial_terms` is held closed until 4.0. A minor adds to open schemas and adds nothing to closed ones. |
 | Verifiers bundle the Public Suffix List ([DR-0037](https://github.com/adcontextprotocol/adcp/blob/main/governance/decisions/DR-0037-psl-bundled-not-pinned.md)) | Verifiers compute eTLD+1 with a list bundled with the verifier, never fetched at runtime. |
 
-Proposals that did not merge before the GA freeze are not part of 3.3. Most moved to the 4.0 and 4.x milestones; see the [open milestones](https://github.com/adcontextprotocol/adcp/milestones?state=open).
+Proposals that did not merge before the GA freeze are not part of 3.3. Most moved to the 4.0 and 4.x milestones; see the [open milestones](https://github.com/adcontextprotocol/adcp/milestones?state=open). At the freeze gates on 2026-11-30, the open schema pull requests #8536, #8797, #9119 to #9122, #9124, #9174, #9180, #9193, #9194, #9202, and #9220 moved to 4.0.
 
 ## Artifact retention
 
