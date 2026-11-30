@@ -30,7 +30,7 @@ export interface SeedRegion {
   /** ISO 3166-2 subdivision, when the region is one. */
   subdivision?: string;
   name: string;
-  /** Share of traffic. Region shares sum to 1. */
+  /** The region's share of each placement's `base_daily_impressions`. Region shares need not sum to 1, so a region added to a season adds traffic. */
   share: number;
 }
 

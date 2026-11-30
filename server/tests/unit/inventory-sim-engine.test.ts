@@ -243,11 +243,34 @@ describe('traffic', () => {
   });
 
   it('refuses an inconsistent seed', () => {
-    expect(() => new SeasonTraffic(scarceSeed({ regions: [{ region_id: 'r1', country: 'US', name: 'R', share: 0.5 }] })))
-      .toThrow(EngineError);
+    expect(() => new SeasonTraffic(scarceSeed({ regions: [{ region_id: 'r1', country: 'US', name: 'R', share: 0 }] })))
+      .toThrow(/Every region share must be positive/);
+    expect(() => new SeasonTraffic(scarceSeed({ regions: [{ region_id: 'r1', country: 'US', name: 'R', share: -0.5 }] })))
+      .toThrow(/Every region share must be positive/);
+    expect(() => new SeasonTraffic(scarceSeed({ regions: [] }))).toThrow(/at least one region/);
     expect(() => new SeasonTraffic(scarceSeed({
       products: [{ product_id: 'x', name: 'x', description: 'x', delivery_type: 'guaranteed', placement_ids: ['missing'], rate_cpm: 1 }],
     }))).toThrow(/unknown placement/);
+  });
+});
+
+describe('share rules', () => {
+  it('accepts region shares that do not sum to 1', () => {
+    const regions = [
+      { region_id: 'r1', country: 'US', name: 'R1', share: 1 },
+      { region_id: 'r2', country: 'CA', name: 'R2', share: 0.25 },
+    ];
+    expect(regions.reduce((sum, region) => sum + region.share, 0)).toBe(1.25);
+    const traffic = new SeasonTraffic(scarceSeed({ regions }));
+    expect(new Set(traffic.slots.map(slot => slot.region_id))).toEqual(new Set(['r1', 'r2']));
+  });
+
+  it('refuses audience profile shares that do not sum to 1', () => {
+    const profiles = scarceSeed().audience_profiles;
+    expect(() => new SeasonTraffic(scarceSeed({ audience_profiles: profiles.map(profile => ({ ...profile, share: 0.6 })) })))
+      .toThrow(/audience profile shares sum to 1\.2, not 1/);
+    expect(() => new SeasonTraffic(scarceSeed({ audience_profiles: profiles.map(profile => ({ ...profile, share: 0 })) })))
+      .toThrow(/Every audience profile share must be positive/);
   });
 });
 

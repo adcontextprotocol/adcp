@@ -187,8 +187,8 @@ describe('season files', () => {
     expect(message).toContain('  days: ');
     expect(message).toContain('forecast_eror');
 
-    const badShares = write('bad-shares.yaml', MINIMAL_YAML.replace('share: 1 }\naudience', 'share: 1.2 }\naudience'));
-    expect(invalidSeedMessage(() => readSeasonFile(badShares))).toMatch(/region shares sum to 1\.2/);
+    const badShares = write('bad-shares.yaml', MINIMAL_YAML.replace('share: 1 }\naudience', 'share: 0 }\naudience'));
+    expect(invalidSeedMessage(() => readSeasonFile(badShares))).toMatch(/Every region share must be positive/);
   });
 
   it('indexes array paths and reports every zod issue', () => {
