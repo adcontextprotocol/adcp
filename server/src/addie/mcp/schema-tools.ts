@@ -157,6 +157,9 @@ const HISTORICAL_PRERELEASE_RANGES: Readonly<
   // Applies once the 3.2 channel selectors retire at GA; until then the live
   // 3.2-beta / 3.2-rc selectors own these documents.
   '3.2': Object.freeze({ beta: [0, 11] as const, rc: [0, 7] as const }),
+  // Applies once the v3.3.0 docs snapshot retires the 3.3-beta / 3.3-rc
+  // selectors. Widen rc if another release candidate ships before GA.
+  '3.3': Object.freeze({ beta: [0, 6] as const, rc: [0, 3] as const }),
 });
 
 /**
