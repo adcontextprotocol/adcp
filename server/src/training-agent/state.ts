@@ -58,6 +58,9 @@ const MAX_CONTENT_STANDARDS_PER_SESSION = 100;
 const MAX_RIGHTS_GRANTS_PER_SESSION = 100;
 const MAX_USAGE_RECORDS_PER_SESSION = 1000;
 const SESSIONS_COLLECTION = 'training_sessions';
+/** Property list reference index: SHA-256(token) -> { session_key, list_id }.
+ * See property-list-reference-credentials.ts. */
+const PROPERTY_LIST_REFERENCES_COLLECTION = 'training_property_list_references';
 
 export {
   MAX_MEDIA_BUYS_PER_SESSION,
@@ -835,6 +838,57 @@ export async function readExistingSession(key: string): Promise<SessionState | n
   return stored ? deserializeSession(stored) : null;
 }
 
+// ── Property list reference index ─────────────────────────────────
+//
+// A property list's reference token is opaque, so the governance tenant finds
+// its list through this index, kept in the same durable store as the sessions
+// so every machine resolves it. Rows are keyed by SHA-256 of the token, never
+// the token itself. A row only locates a list: resolution also requires the
+// token to equal the one stored on that list, so a stale row resolves nothing.
+// Rows are removed with their list (delete_property_list), with their session
+// (clearSession, which reset_state uses), and by the expiry sweep.
+
+/** Index key for a reference token. Tokens carry 256 random bits, so an
+ * unkeyed hash cannot be inverted or guessed. */
+export function propertyListReferenceTokenHash(token: string): string {
+  return createHash('sha256').update(token).digest('hex');
+}
+
+export interface PropertyListReferenceIndexEntry {
+  sessionKey: string;
+  listId: string;
+}
+
+export async function putPropertyListReferenceIndex(
+  tokenHash: string,
+  entry: PropertyListReferenceIndexEntry,
+): Promise<void> {
+  await getStore().put(PROPERTY_LIST_REFERENCES_COLLECTION, tokenHash, {
+    session_key: entry.sessionKey,
+    list_id: entry.listId,
+  });
+}
+
+export async function getPropertyListReferenceIndex(tokenHash: string): Promise<PropertyListReferenceIndexEntry | null> {
+  const row = await getStore().get<Record<string, unknown>>(PROPERTY_LIST_REFERENCES_COLLECTION, tokenHash);
+  if (!row || typeof row.session_key !== 'string' || typeof row.list_id !== 'string') return null;
+  return { sessionKey: row.session_key, listId: row.list_id };
+}
+
+export async function deletePropertyListReferenceIndex(tokenHash: string): Promise<void> {
+  await getStore().delete(PROPERTY_LIST_REFERENCES_COLLECTION, tokenHash);
+}
+
+/** Remove the index rows of every list a session holds (the session is being cleared). */
+async function deletePropertyListReferencesOf(session: SessionState | null | undefined): Promise<void> {
+  if (!session) return;
+  for (const list of session.propertyLists.values()) {
+    if (typeof list.authToken === 'string' && list.authToken) {
+      await deletePropertyListReferenceIndex(propertyListReferenceTokenHash(list.authToken));
+    }
+  }
+}
+
 
 const MAX_DOMAIN_LEN = 253; // RFC 1035 max hostname length
 const MAX_ACCOUNT_ID_LEN = 128;
@@ -1111,6 +1165,17 @@ export async function cleanupExpiredSessions(): Promise<number> {
     `DELETE FROM adcp_state stored_session WHERE collection = $1 AND updated_at < $2${reportingProtection}`,
     [SESSIONS_COLLECTION, sessionRetentionCutoff()],
   );
+  // Reference index rows whose session is gone resolve nothing; drop them.
+  await getPool().query(
+    `DELETE FROM adcp_state ref
+      WHERE ref.collection = $1
+        AND NOT EXISTS (
+          SELECT 1 FROM adcp_state stored_session
+           WHERE stored_session.collection = $2
+             AND stored_session.id = ref.data->>'session_key'
+        )`,
+    [PROPERTY_LIST_REFERENCES_COLLECTION, SESSIONS_COLLECTION],
+  );
   return rowCount ?? 0;
 }
 
@@ -1267,6 +1332,10 @@ export function findGovernancePlanAcrossSessions(planId: string): Promise<Sessio
 /** Delete one caller-owned session without disturbing concurrent sandboxes. */
 export async function clearSession(key: string): Promise<void> {
   const ctx = requestCtx.getStore();
+  // Revoke the session's property list reference tokens with it.
+  await deletePropertyListReferencesOf(ctx?.sessions.get(key));
+  const stored = await getStore().get<Record<string, unknown>>(SESSIONS_COLLECTION, key);
+  if (stored) await deletePropertyListReferencesOf(deserializeSession(stored));
   ctx?.sessions.delete(key);
   ctx?.snapshots.delete(key);
   knownSessionKeys.delete(key);
@@ -1287,6 +1356,7 @@ export async function clearSessions(): Promise<void> {
     store.clear();
   } else if (store instanceof PostgresStateStore) {
     await store.clearCollection(SESSIONS_COLLECTION);
+    await store.clearCollection(PROPERTY_LIST_REFERENCES_COLLECTION);
   }
   // Other AdcpStateStore implementations: no-op. Tests should inject a known store.
 }

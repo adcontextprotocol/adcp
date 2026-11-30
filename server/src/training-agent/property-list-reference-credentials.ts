@@ -10,34 +10,41 @@
  * continuation pages, never other lists, list enumeration, or mutations, and
  * needs no `account` argument.
  *
- *   pat_sandbox.v1.<base64url(JSON locator)>.<random secret>
+ *   pat_sandbox.v2.<43 base64url characters: 32 random bytes>
  *
- * - The locator names the session that holds the list and the list id, so
- *   any machine can find the list without an index or an `account`.
+ * - The token is opaque: nothing in it comes from the session, account, user
+ *   or list. The holder learns nothing about the issuer from it.
+ * - The governance tenant finds the list through an index in the session
+ *   store (state.ts), keyed by SHA-256 of the token, so every machine can
+ *   resolve it and the raw token is never stored outside its list.
  * - The token is valid only while it equals the `authToken` stored on that
- *   list (constant-time compare), so deleting the list revokes it and a
- *   forged locator authenticates nothing.
+ *   list (constant-time compare). Deleting the list or clearing its session
+ *   revokes it, and an orphaned index row resolves nothing.
  * - It authenticates only on the governance tenant (index.ts), and the tenant
  *   router admits only `get_property_list` for it. The handler confines the
  *   read to the token's list.
  */
 
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { Request } from 'express';
 import type { AuthPrincipal, Authenticator } from '@adcp/sdk/server';
-import { readExistingSession } from './state.js';
+import {
+  deletePropertyListReferenceIndex,
+  getPropertyListReferenceIndex,
+  propertyListReferenceTokenHash,
+  putPropertyListReferenceIndex,
+  readExistingSession,
+} from './state.js';
 
-export const PROPERTY_LIST_REFERENCE_TOKEN_TAG = 'pat_sandbox.v1.';
+export const PROPERTY_LIST_REFERENCE_TOKEN_TAG = 'pat_sandbox.v2.';
 /** Principal prefix for requests authenticated with a list reference token.
  * Deliberately not `static:`: that prefix carries sandbox-fixture privileges. */
 export const PROPERTY_LIST_REFERENCE_PRINCIPAL_TAG = 'property-list-reference:';
 export const PROPERTY_LIST_REFERENCE_EXTRA_KEY = 'property_list_reference';
 
-const MAX_TOKEN_LENGTH = 1024;
-// Session keys are `[A-Za-z0-9_.\-:]` and capped at 256 by the state store.
-const SESSION_KEY_PATTERN = /^[A-Za-z0-9_.:-]{1,256}$/;
-const LIST_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
-const SEGMENT_PATTERN = /^[A-Za-z0-9_-]+$/;
+const TOKEN_BYTES = 32;
+// 32 bytes are exactly 43 unpadded base64url characters.
+const TOKEN_PATTERN = /^pat_sandbox\.v2\.[A-Za-z0-9_-]{43}$/;
 
 export interface PropertyListReferenceGrant {
   /** Session that holds the list. */
@@ -45,49 +52,40 @@ export interface PropertyListReferenceGrant {
   listId: string;
 }
 
-/** Mint the token for a list that `sessionKey` holds. */
-export function mintPropertyListReferenceToken(grant: PropertyListReferenceGrant): string {
-  const locator = Buffer.from(JSON.stringify({ v: 1, s: grant.sessionKey, l: grant.listId })).toString('base64url');
-  return `${PROPERTY_LIST_REFERENCE_TOKEN_TAG}${locator}.${randomBytes(24).toString('base64url')}`;
+/**
+ * Mint the reference token for a list `sessionKey` holds and index it. The
+ * caller stores the returned token on the list; until it does, the index row
+ * resolves nothing.
+ */
+export async function issuePropertyListReferenceToken(grant: PropertyListReferenceGrant): Promise<string> {
+  const token = `${PROPERTY_LIST_REFERENCE_TOKEN_TAG}${randomBytes(TOKEN_BYTES).toString('base64url')}`;
+  await putPropertyListReferenceIndex(propertyListReferenceTokenHash(token), grant);
+  return token;
 }
 
-function parseLocator(token: string): PropertyListReferenceGrant | null {
-  const parts = token.slice(PROPERTY_LIST_REFERENCE_TOKEN_TAG.length).split('.');
-  if (parts.length !== 2 || !parts.every(part => SEGMENT_PATTERN.test(part))) return null;
-  let locator: { v?: unknown; s?: unknown; l?: unknown };
-  try {
-    locator = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8')) as typeof locator;
-  } catch {
-    return null;
-  }
-  if (
-    !locator || typeof locator !== 'object'
-    || locator.v !== 1
-    || typeof locator.s !== 'string' || !SESSION_KEY_PATTERN.test(locator.s)
-    || typeof locator.l !== 'string' || !LIST_ID_PATTERN.test(locator.l)
-  ) {
-    return null;
-  }
-  return { sessionKey: locator.s, listId: locator.l };
+/** Remove a list's token from the index (the list is being deleted). */
+export async function revokePropertyListReferenceToken(token: string | undefined): Promise<void> {
+  if (typeof token !== 'string' || !token) return;
+  await deletePropertyListReferenceIndex(propertyListReferenceTokenHash(token));
 }
 
 /**
  * Resolve a presented token to the list it grants. Null when the token is
- * malformed, its list no longer exists, or it is not that list's current
- * token. A state-store failure throws (an authentication error, not a miss).
+ * malformed, unindexed, its list no longer exists, or it is not that list's
+ * current token. A state-store failure throws (an authentication error, not a
+ * miss). Earlier token formats are not accepted: none ever authenticated.
  */
 export async function resolvePropertyListReferenceToken(token: unknown): Promise<PropertyListReferenceGrant | null> {
-  if (typeof token !== 'string' || token.length > MAX_TOKEN_LENGTH) return null;
-  if (!token.startsWith(PROPERTY_LIST_REFERENCE_TOKEN_TAG)) return null;
-  const grant = parseLocator(token);
-  if (!grant) return null;
-  const session = await readExistingSession(grant.sessionKey);
-  const stored = session?.propertyLists.get(grant.listId)?.authToken;
+  if (typeof token !== 'string' || !TOKEN_PATTERN.test(token)) return null;
+  const entry = await getPropertyListReferenceIndex(propertyListReferenceTokenHash(token));
+  if (!entry) return null;
+  const session = await readExistingSession(entry.sessionKey);
+  const stored = session?.propertyLists.get(entry.listId)?.authToken;
   if (typeof stored !== 'string') return null;
   const expected = Buffer.from(stored);
   const presented = Buffer.from(token);
   if (expected.length !== presented.length || !timingSafeEqual(expected, presented)) return null;
-  return grant;
+  return { sessionKey: entry.sessionKey, listId: entry.listId };
 }
 
 function bearerToken(req: Request): string | undefined {
@@ -100,7 +98,7 @@ function bearerToken(req: Request): string | undefined {
 function referencePrincipal(token: string): string {
   // Opaque and non-reversible: the principal feeds idempotency scoping and
   // logs, so it must not carry the credential.
-  return `${PROPERTY_LIST_REFERENCE_PRINCIPAL_TAG}${createHash('sha256').update(token).digest('hex').slice(0, 32)}`;
+  return `${PROPERTY_LIST_REFERENCE_PRINCIPAL_TAG}${propertyListReferenceTokenHash(token).slice(0, 32)}`;
 }
 
 /** Authenticator for the governance tenant's routes only. */

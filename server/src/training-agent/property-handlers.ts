@@ -13,7 +13,10 @@ import { ACCOUNT_REF_SCHEMA } from './account-handlers.js';
 import { encodeOffsetCursor, decodeOffsetCursor } from './pagination.js';
 import { isWebhookTestOrDevelopment, validateWebhookUrl } from './webhook-fetch.js';
 import { emitPropertyListChangedWebhook } from './webhooks.js';
-import { mintPropertyListReferenceToken } from './property-list-reference-credentials.js';
+import {
+  issuePropertyListReferenceToken,
+  revokePropertyListReferenceToken,
+} from './property-list-reference-credentials.js';
 
 export const MAX_PROPERTIES_PER_LIST = 10_000;
 
@@ -227,15 +230,15 @@ export async function handleCreatePropertyList(
 
   const now = new Date().toISOString();
   const listId = `pl_${randomUUID().slice(0, 8)}`;
-  // A read-only reference credential for this one list (spec: "Resolving a
-  // property list reference"); see property-list-reference-credentials.ts.
-  const authToken = mintPropertyListReferenceToken({ sessionKey, listId });
-
   const baseProperties = req.base_properties || [];
 
   if (baseProperties.length > MAX_PROPERTIES_PER_LIST) {
     return { errors: [tooManyPropertiesError(baseProperties.length)] };
   }
+
+  // A read-only reference credential for this one list (spec: "Resolving a
+  // property list reference"); see property-list-reference-credentials.ts.
+  const authToken = await issuePropertyListReferenceToken({ sessionKey, listId });
 
   const state: PropertyListState = {
     listId,
@@ -447,10 +450,13 @@ export async function handleDeletePropertyList(
   const req = args as { list_id: string };
   const session = await getSession(sessionKeyFromArgs(args, ctx.mode, ctx.userId, ctx.moduleId));
 
-  const existed = session.propertyLists.delete(req.list_id);
-  if (!existed) {
+  const state = session.propertyLists.get(req.list_id);
+  if (!state) {
     return { errors: [{ code: 'REFERENCE_NOT_FOUND', message: 'Property list not found', field: 'list_id' }] };
   }
+  session.propertyLists.delete(req.list_id);
+  // The list's reference token stops resolving with the list; drop its index row.
+  await revokePropertyListReferenceToken(state.authToken);
 
   return { list_id: req.list_id, deleted: true };
 }
