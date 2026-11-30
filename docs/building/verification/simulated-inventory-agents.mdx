@@ -286,16 +286,17 @@ A market holds at most 20 cuts.
 - Cell traffic is unchanged: `cell_daily_actuals` shows the same impressions with or without a cut.
 - Overlapping cuts compound. In `cut_id` order, each keeps its share of what the earlier ones left.
 - Forecasts never carry it. [`get_products`](/docs/media-buy/task-reference/get_products) forecasts, availability and every dry run read expected traffic, which a cut never changes.
-- An auction line spreads what is left of its budget over the days left in its flight, so a line a cut underdelivers on one day asks for more the next. A cut that ends lets the line catch up. A cut that runs to the end of the flight keeps it behind.
+- An auction line spreads what is left of its budget over the days left in its flight, so a line a cut underdelivers on one day asks for more the next. Its daily ask rises with its shortfall, so a cut that runs to the end of the flight lowers the line's total by less than the share it cuts, and the line stays behind pace for most of the flight. A cut that ends lets the line catch up.
+- `inventory-content` sells no auction packages in its shipped season, so a cut there acts only on a non-guaranteed product you [seed](#test-controller-seeds). On `inventory-adserver` it acts on `ros_display_auction`.
 - A cut applies to your market on the tenant you set it on. The other tenant, and other credentials, are unaffected.
 
 ### Set, retry and clear
 
 - The tenant runs the days the clock has crossed before it checks a `set`. `start_date` must be on or after the sandbox day, the first day that has not run. An earlier one fails with `INVALID_TRANSITION`, so a cut never changes a day that already ran. A cut has started once its `start_date` is before the sandbox day.
-- A `set` with the `cut_id` of an existing cut and identical params succeeds without changing anything, and returns the stored cut. Resend the id lists in the same order: a list in another order counts as other params. A `set` with the same `cut_id` and other params fails with `INVALID_TRANSITION`.
+- A `set` with the `cut_id` of an existing cut and identical params succeeds without changing anything, and returns the stored cut. A `set` with the same `cut_id` and other params fails with `INVALID_TRANSITION`.
 - `clear` with a `cut_id` removes that cut. A `cut_id` that holds no cut succeeds. A cut that has started cannot be cleared: that fails with `INVALID_TRANSITION`.
 - `clear` with no `cut_id` removes every cut, all or nothing. While any cut has started it fails with `INVALID_TRANSITION` and removes none. With no cuts it succeeds.
-- A request on an account with `sandbox: false` fails with `FORBIDDEN`. A missing or mistyped param, a value out of range and a 21st cut fail with `INVALID_PARAMS`.
+- A request on an account with `sandbox: false` fails with `FORBIDDEN`. A missing or mistyped param, a param the operation does not take, a value out of range and a 21st cut fail with `INVALID_PARAMS`.
 
 A `set` replies with `success`, `win_share_cut` (the stored cut), `win_share_cuts` (every cut in your market on this tenant, in `cut_id` order) and a `message`. A `clear` replies with `success`, `win_share_cuts` (the cuts left) and a `message`. A failure replies with `success: false`, `error` and `error_detail`.
 
