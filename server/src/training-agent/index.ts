@@ -62,6 +62,7 @@ import {
 } from './request-signing.js';
 import { isWorkOSApiKeyFormat } from '../middleware/api-key-format.js';
 import { buildGovernanceAgentCredentialAuthenticator } from './governance-agent-credentials.js';
+import { buildPropertyListReferenceAuthenticator } from './property-list-reference-credentials.js';
 import { createTrainingBuyerOAuthMiddleware, trainingBuyerOAuthConfig, trainingBuyerMetadata, trainingBuyerDocumentation, TRAINING_BUYER_METADATA_PATH } from './buyer-oauth.js';
 import { requestPinsPreview } from './candidate-version.js';
 import { collectionAuthorizationSelectors, declaredCollections } from './collections/card-catalog.js';
@@ -258,12 +259,18 @@ function buildRequireToken(authenticator: Authenticator | null) {
 
 const requireTokenDefault = buildRequireToken(defaultAuthenticator);
 // Governance tenant routes additionally accept minted sandbox
-// governance-agent credentials, checked first so a valid one never reaches
-// the WorkOS verifier (an invalid one falls through and fails that chain's
-// key-format checks). They authenticate on no other route.
+// governance-agent credentials and property list reference credentials (the
+// `auth_token` create_property_list issues), checked first so a valid one
+// never reaches the WorkOS verifier (an invalid one falls through and fails
+// that chain's key-format checks). They authenticate on no other route, and
+// the tenant router limits each to its own surface.
 const requireTokenGovernance = buildRequireToken(
   defaultAuthenticator
-    ? anyOf(buildGovernanceAgentCredentialAuthenticator(), defaultAuthenticator)
+    ? anyOf(
+      buildGovernanceAgentCredentialAuthenticator(),
+      buildPropertyListReferenceAuthenticator(),
+      defaultAuthenticator,
+    )
     : null,
 );
 const requireTokenStrict = buildRequireToken(strictAuthenticator);

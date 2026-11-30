@@ -348,6 +348,12 @@ export interface TrainingContext {
    * Server-derived only.
    */
   hostedGraderCredential?: Readonly<{ agentUrl: string; nonce: string }>;
+  /**
+   * Set when the caller authenticated to the governance tenant with a
+   * property list's reference credential (property-list-reference-credentials.ts):
+   * the session holding the list and the one list it may read. Server-derived only.
+   */
+  propertyListReference?: Readonly<{ sessionKey: string; listId: string }>;
   /** Exact trusted partition used by the SDK task registry. */
   taskRegistryScope?: Readonly<{ registryNamespace: string; accountId: string; ownerScope: string }>;
   /** Validated wire input before SDK account extraction; used only to verify
@@ -1543,7 +1549,11 @@ export interface PropertyListState {
   webhookUrl?: string;
   cacheDurationHours: number;
   propertyCount: number;
-  authToken: string;
+  /** SHA-256 hex of the list's reference token
+   * (property-list-reference-credentials.ts). create_property_list returns
+   * the raw token once; it is never stored. Lists stored before this field
+   * carry a raw `authToken` instead, which never authenticated and is ignored. */
+  authTokenHash?: string;
   createdAt: string;
   updatedAt: string;
 }
