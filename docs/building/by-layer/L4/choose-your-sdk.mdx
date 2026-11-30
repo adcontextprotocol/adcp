@@ -227,11 +227,11 @@ Both SDKs share the same positional shape: `adcp <agent> [tool] [payload]`. The 
 ### JavaScript CLI
 
 ```bash
-npx @adcp/sdk@16.5.0 --help
-npx @adcp/sdk@16.5.0 --save-auth my-agent https://sales.example.com/mcp
-npx @adcp/sdk@16.5.0 my-agent list_products '{"adcp_version":"3.2","account":{"account_id":"account_123"}}'
+npx @adcp/sdk@17.0.0 --help
+npx @adcp/sdk@17.0.0 --save-auth my-agent https://sales.example.com/mcp
+npx @adcp/sdk@17.0.0 my-agent list_products '{"adcp_version":"3.3","account":{"account_id":"account_123"}}'
 # or against the built-in public test agent:
-npx @adcp/sdk@16.5.0 test-mcp list_products '{"adcp_version":"3.2"}'
+npx @adcp/sdk@17.0.0 test-mcp list_products '{"adcp_version":"3.3"}'
 ```
 
 The `adcp_version` in the payload is a wire pin the CLI passes through, so it
