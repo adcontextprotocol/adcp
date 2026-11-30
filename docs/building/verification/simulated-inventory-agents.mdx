@@ -250,7 +250,7 @@ The cells are the simulation's own, so an oracle can compare a forecast, a deliv
 
 ## Cut what your auction lines win
 
-The `win_share_cut` scenario makes your auction lines win only a fraction of what they would, over a window of days, as if a rival had outbid them. It is a [`comply_test_controller`](/docs/building/by-layer/L3/comply-test-controller) scenario on a sandbox account, never an AdCP read. Nothing on [`get_products`](/docs/media-buy/task-reference/get_products), [`get_media_buys`](/docs/media-buy/task-reference/get_media_buys), [`get_media_buy_delivery`](/docs/media-buy/task-reference/get_media_buy_delivery) or [`get_adcp_capabilities`](/docs/protocol/get_adcp_capabilities) shows a cut. Only `simulation_truth` reports it.
+The `win_share_cut` controller scenario makes your auction lines win only a fraction of what they would, over a window of days, as if a rival had outbid them. It is a [`comply_test_controller`](/docs/building/by-layer/L3/comply-test-controller) scenario on a sandbox account, never an AdCP read. Nothing on [`get_products`](/docs/media-buy/task-reference/get_products), [`get_media_buys`](/docs/media-buy/task-reference/get_media_buys), [`get_media_buy_delivery`](/docs/media-buy/task-reference/get_media_buy_delivery) or [`get_adcp_capabilities`](/docs/protocol/get_adcp_capabilities) shows a cut. Only `simulation_truth` reports it.
 
 ```json
 {
@@ -285,7 +285,7 @@ A market holds at most 20 cuts.
 - The impressions it withholds are unsold. No other line picks them up.
 - Cell traffic is unchanged: `cell_daily_actuals` shows the same impressions with or without a cut.
 - Overlapping cuts compound. In `cut_id` order, each keeps its share of what the earlier ones left.
-- Forecasts never carry it. [`get_products`](/docs/media-buy/task-reference/get_products) forecasts, the availability checks on booking and every dry run read the market as if no cut existed.
+- Forecasts never carry it. [`get_products`](/docs/media-buy/task-reference/get_products) forecasts, availability and every dry run read expected traffic, which a cut never changes.
 - An auction line spreads what is left of its budget over the days left in its flight, so a line a cut underdelivers on one day asks for more the next. A cut that ends lets the line catch up. A cut that runs to the end of the flight keeps it behind.
 - A cut applies to your market on the tenant you set it on. The other tenant, and other credentials, are unaffected.
 
@@ -295,13 +295,13 @@ A market holds at most 20 cuts.
 - A `set` with the `cut_id` of an existing cut and identical params succeeds without changing anything, and returns the stored cut. Resend the id lists in the same order: a list in another order counts as other params. A `set` with the same `cut_id` and other params fails with `INVALID_TRANSITION`.
 - `clear` with a `cut_id` removes that cut. A `cut_id` that holds no cut succeeds. A cut that has started cannot be cleared: that fails with `INVALID_TRANSITION`.
 - `clear` with no `cut_id` removes every cut, all or nothing. While any cut has started it fails with `INVALID_TRANSITION` and removes none. With no cuts it succeeds.
-- A request on an account that is not a sandbox fails with `FORBIDDEN`. A missing or mistyped param, a value out of range and a 21st cut fail with `INVALID_PARAMS`.
+- A request on an account with `sandbox: false` fails with `FORBIDDEN`. A missing or mistyped param, a value out of range and a 21st cut fail with `INVALID_PARAMS`.
 
 A `set` replies with `success`, `win_share_cut` (the stored cut), `win_share_cuts` (every cut in your market on this tenant, in `cut_id` order) and a `message`. A `clear` replies with `success`, `win_share_cuts` (the cuts left) and a `message`. A failure replies with `success: false`, `error` and `error_detail`.
 
 ### What `simulation_truth` reports
 
-When your market holds any cut, the `simulation_truth` response has a top-level `win_share_cuts`, in `cut_id` order. It is absent otherwise. Each cut has its `cut_id`, `win_share`, `start_date`, `end_date`, the `placement_ids`, `property_ids` and `region_ids` you set, and `withheld_impressions`: the impressions it has taken from your lines, summed over the days that have run. It is 0 until a covered day runs.
+When your market holds any cut, the `simulation_truth` response has a top-level `win_share_cuts`, in `cut_id` order. It is absent otherwise. Each cut has its `cut_id`, `win_share`, `start_date`, `end_date`, the `placement_ids`, `property_ids` and `region_ids` you set, and `withheld_impressions`: the impressions it has taken from your lines, summed over the days that have run. It is 0 until a covered day takes impressions from a line.
 
 ### Shared credentials and resets
 
