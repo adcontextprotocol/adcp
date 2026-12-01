@@ -324,6 +324,7 @@
     "@modelcontextprotocol/client": "2.3.1",
     "@modelcontextprotocol/node": "2.1.1",
     "@modelcontextprotocol/server": "2.3.1",
+    "cross-spawn": "^7.1.0",
     "tar": "^7.5.22",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
