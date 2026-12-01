@@ -9508,6 +9508,184 @@ paths:
                 required:
                   - error
                   - message
+  /api/brands/{domain}/refresh:
+    post:
+      operationId: refreshBrandJson
+      summary: Re-read a brand's own brand.json now
+      description: |-
+        Fetches the domain's live `/.well-known/brand.json` through the same validation, persistence and relationship-trust path as the scheduled crawler, stores it when valid, drops the cached verdicts for the domain, and returns the stored record before and after. It only re-reads the document the brand itself publishes, so any authenticated caller may use it. Applies to records with `source: brand_json`; hosted, community, enriched and stub records return `status: not_applicable` with the reason. An unreachable or invalid origin leaves the stored record unchanged.
+
+        **Rate limits:** 5 minutes per domain, 30 requests per user per hour.
+      tags:
+        - Brand Discovery
+      security:
+        - bearerAuth: []
+        - oauth2: []
+      parameters:
+        - schema:
+            type: string
+            example: brand.example
+          required: true
+          name: domain
+          in: path
+      responses:
+        "200":
+          description: Refresh outcome
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  domain:
+                    type: string
+                  status:
+                    type: string
+                    enum:
+                      - refreshed
+                      - not_applicable
+                      - origin_unavailable
+                      - origin_invalid
+                    description: "`refreshed`: the origin's brand.json was accepted and stored. `origin_unavailable` / `origin_invalid`: the origin served no document or an invalid one, and the stored record was kept. `not_applicable`: the record is not sourced from the brand's own brand.json; see `reason`."
+                  changed:
+                    type: boolean
+                    description: True when the stored manifest hash or brand name differs after the refresh.
+                  reason:
+                    type: string
+                    enum:
+                      - no_registry_row
+                      - not_public
+                      - hosted
+                      - community
+                      - enriched
+                      - stub
+                  message:
+                    type: string
+                  source:
+                    type:
+                      - string
+                      - "null"
+                    description: Registry source of the record before the refresh.
+                  live_variant:
+                    type:
+                      - string
+                      - "null"
+                    enum:
+                      - authoritative_location
+                      - house_redirect
+                      - brand_agent
+                      - house_portfolio
+                      - brand_canonical
+                      - null
+                  before:
+                    type:
+                      - object
+                      - "null"
+                    properties:
+                      manifest_hash:
+                        type:
+                          - string
+                          - "null"
+                        description: sha256 of the stored manifest with object keys sorted; null when no manifest is stored.
+                      brand_name:
+                        type:
+                          - string
+                          - "null"
+                      logo_urls:
+                        type: array
+                        items:
+                          type: string
+                        description: Every `logos[].url` in the stored manifest, in document order, capped at 50.
+                      last_validated:
+                        type:
+                          - string
+                          - "null"
+                        format: date-time
+                    required:
+                      - manifest_hash
+                      - brand_name
+                      - logo_urls
+                      - last_validated
+                  after:
+                    type:
+                      - object
+                      - "null"
+                    properties:
+                      manifest_hash:
+                        type:
+                          - string
+                          - "null"
+                        description: sha256 of the stored manifest with object keys sorted; null when no manifest is stored.
+                      brand_name:
+                        type:
+                          - string
+                          - "null"
+                      logo_urls:
+                        type: array
+                        items:
+                          type: string
+                        description: Every `logos[].url` in the stored manifest, in document order, capped at 50.
+                      last_validated:
+                        type:
+                          - string
+                          - "null"
+                        format: date-time
+                    required:
+                      - manifest_hash
+                      - brand_name
+                      - logo_urls
+                      - last_validated
+                  cache_entries_evicted:
+                    type: integer
+                  checked_at:
+                    type: string
+                    format: date-time
+                required:
+                  - domain
+                  - status
+                  - changed
+                  - source
+                  - live_variant
+                  - before
+                  - after
+                  - cache_entries_evicted
+                  - checked_at
+        "400":
+          description: Invalid domain format, private IP, or unresolvable domain
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded
+          headers:
+            Retry-After:
+              schema:
+                type: string
+              required: true
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  retry_after:
+                    type: integer
+                required:
+                  - error
+                  - retry_after
+        "500":
+          description: Refresh failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/registry/publisher/authorization:
     get:
       operationId: lookupPublisherAgentAuthorization
