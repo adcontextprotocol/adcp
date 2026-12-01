@@ -2,6 +2,7 @@ import { PreparedFixturesDeniedError } from '@adcp/sdk/testing';
 import { getCachedComplianceStoryboardById } from "../compliance/storyboard-cache.js";
 import { withHostedReportingBudget, runCatalogReportingStoryboardStep as runStoryboardStep } from '../compliance/catalog-reporting-runner.js';
 import { supplyPathSnapshotEvidence } from '../services/supply-path-snapshot.js';
+import { refreshBrandFromOrigin, BRAND_REFRESH_COOLDOWN_MS } from '../services/brand-refresh.js';
 import { AgentService } from "../agent-service.js";
 import type { SupplyPathInput } from '../services/supply-path-contract.js';
 import { domain as supplyPathDomain, agentIdentity as supplyPathAgentIdentity } from '../services/supply-path-input.js';
@@ -53,7 +54,7 @@ import { isRegistryDomain } from "../services/registry-domain.js";
 import { AsyncSemaphore, SemaphoreOverloadedError } from "../utils/async-semaphore.js";
 import { annotateLogoBackgrounds } from "../services/logo-background.js";
 import { DEFAULT_LOGO_RENDITION_WIDTH, LOGO_RENDITION_WIDTHS } from "../services/logo-rendition.js";
-import { bulkResolveRateLimiter, brandBulkDomainRateLimiter, brandCreationRateLimiter, capabilityProbeRateLimiter, storyboardEvalRateLimiter, storyboardStepRateLimiter, agentReadRateLimiter, registryPublisherRateLimiter, registryReadRateLimiter } from "../middleware/rate-limit.js";
+import { bulkResolveRateLimiter, brandBulkDomainRateLimiter, brandCreationRateLimiter, brandRefreshRateLimiter, capabilityProbeRateLimiter, storyboardEvalRateLimiter, storyboardStepRateLimiter, agentReadRateLimiter, registryPublisherRateLimiter, registryReadRateLimiter } from "../middleware/rate-limit.js";
 import { compareAdcpVersions, listStoryboards, getStoryboard, getTestKitForStoryboard } from "../services/storyboards.js";
 import {
   hostedComplianceTarget,
@@ -2362,6 +2363,69 @@ registry.registerPath({
       headers: z.object({ "Retry-After": z.string() }),
       content: { "application/json": { schema: RegistryAdminAuthorizationUnavailableSchema } },
     },
+  },
+});
+
+const BrandRefreshSnapshotSchema = z.object({
+  manifest_hash: z.string().nullable().openapi({
+    description: "sha256 of the stored manifest with object keys sorted; null when no manifest is stored.",
+  }),
+  brand_name: z.string().nullable(),
+  logo_urls: z.array(z.string()).openapi({
+    description: "Every `logos[].url` in the stored manifest, in document order, capped at 50.",
+  }),
+  last_validated: z.string().datetime().nullable(),
+});
+
+const BrandRefreshResultSchema = z.object({
+  domain: z.string(),
+  status: z.enum(["refreshed", "not_applicable", "origin_unavailable", "origin_invalid"]).openapi({
+    description: "`refreshed`: the origin's brand.json was accepted and stored. `origin_unavailable` / `origin_invalid`: the origin served no document or an invalid one, and the stored record was kept. `not_applicable`: the record is not sourced from the brand's own brand.json; see `reason`.",
+  }),
+  changed: z.boolean().openapi({
+    description: "True when the stored manifest hash or brand name differs after the refresh.",
+  }),
+  reason: z.enum(["no_registry_row", "not_public", "hosted", "community", "enriched", "stub"]).optional(),
+  message: z.string().optional(),
+  source: z.string().nullable().openapi({ description: "Registry source of the record before the refresh." }),
+  live_variant: z.enum(["authoritative_location", "house_redirect", "brand_agent", "house_portfolio", "brand_canonical"]).nullable(),
+  before: BrandRefreshSnapshotSchema.nullable(),
+  after: BrandRefreshSnapshotSchema.nullable(),
+  cache_entries_evicted: z.number().int(),
+  checked_at: z.string().datetime(),
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/brands/{domain}/refresh",
+  operationId: "refreshBrandJson",
+  summary: "Re-read a brand's own brand.json now",
+  description:
+    "Fetches the domain's live `/.well-known/brand.json` through the same validation, persistence and relationship-trust path as the scheduled crawler, stores it when valid, drops the cached verdicts for the domain, and returns the stored record before and after. It only re-reads the document the brand itself publishes, so any authenticated caller may use it. Applies to records with `source: brand_json`; hosted, community, enriched and stub records return `status: not_applicable` with the reason. An unreachable or invalid origin leaves the stored record unchanged.\n\n**Rate limits:** 5 minutes per domain, 30 requests per user per hour.",
+  tags: ["Brand Discovery"],
+  security: [{ bearerAuth: [] }, { oauth2: [] }],
+  request: {
+    params: z.object({
+      domain: z.string().openapi({ example: "brand.example" }),
+    }),
+  },
+  responses: {
+    200: { description: "Refresh outcome", content: { "application/json": { schema: BrandRefreshResultSchema } } },
+    400: { description: "Invalid domain format, private IP, or unresolvable domain", content: { "application/json": { schema: ErrorSchema } } },
+    401: { description: "Authentication required", content: { "application/json": { schema: ErrorSchema } } },
+    429: {
+      description: "Rate limit exceeded",
+      headers: z.object({ "Retry-After": z.string() }),
+      content: {
+        "application/json": {
+          schema: z.object({
+            error: z.string(),
+            retry_after: z.number().int(),
+          }),
+        },
+      },
+    },
+    500: { description: "Refresh failed", content: { "application/json": { schema: ErrorSchema } } },
   },
 });
 
@@ -5843,7 +5907,11 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
 
       let liveValidation: Awaited<ReturnType<typeof brandManager.validateDomain>> | undefined;
 
-      // If fresh=true, fetch live from external domain and update DB cache
+      // If fresh=true, fetch the live document from the domain and return it.
+      // This anonymous, read-rate-limited GET deliberately does not write the
+      // registry: persistence runs the crawler's validation and trust passes,
+      // which an unauthenticated read must not be able to trigger. To store
+      // the live document, POST /api/brands/:domain/refresh.
       if (fresh) {
         const result = await brandManager.validateDomain(domain, { skipCache: true });
         liveValidation = result;
@@ -13623,6 +13691,47 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
       }
       logger.error({ error, path: req.path }, "Failed to revalidate publisher adagents.json");
       return res.status(500).json({ error: "Failed to revalidate publisher adagents.json" });
+    }
+  });
+
+  // Any authenticated caller may ask AAO to re-read a brand's own published
+  // brand.json: the crawler path only fetches what the origin serves, so the
+  // caller supplies no data. The per-domain cooldown lives in the service so
+  // the Addie tool shares it.
+  router.post("/brands/:domain/refresh", authMiddleware, brandRefreshRateLimiter, async (req, res) => {
+    try {
+      const principal = captureRegistryPrincipal(req);
+      if (!principal.user && !principal.staticAdmin) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+
+      const rawDomain = typeof req.params.domain === 'string'
+        ? extractDomain(req.params.domain)
+        : '';
+      if (!rawDomain || !isValidDomain(rawDomain)) {
+        return res.status(400).json({ error: "Invalid domain format" });
+      }
+      let normalizedDomain: string;
+      try {
+        normalizedDomain = await validateCrawlDomain(rawDomain);
+      } catch (err) {
+        return res.status(400).json({ error: err instanceof Error ? err.message : "Invalid domain" });
+      }
+
+      const result = await refreshBrandFromOrigin(normalizedDomain, { crawler, brandDb });
+      if (result.status === 'cooldown') {
+        const retryAfter = result.retry_after_seconds ?? Math.ceil(BRAND_REFRESH_COOLDOWN_MS / 1000);
+        res.setHeader('Retry-After', String(retryAfter));
+        return res.status(429).json({
+          error: "Rate limit exceeded for this domain",
+          retry_after: retryAfter,
+        });
+      }
+      res.setHeader('Cache-Control', 'no-store');
+      return res.json(result);
+    } catch (error) {
+      logger.error({ error, path: req.path }, "Failed to refresh brand.json");
+      return res.status(500).json({ error: "Failed to refresh brand.json" });
     }
   });
 
