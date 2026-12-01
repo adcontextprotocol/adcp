@@ -86,6 +86,7 @@ function indexBy<T, K extends keyof T>(items: readonly T[], key: K, label: strin
 
 function checkPositiveShares(items: ReadonlyArray<{ share: number }>, label: string): void {
   if (items.length === 0) invalid(`A seed needs at least one ${label}`);
+  if (items.some(item => item.share === Number.POSITIVE_INFINITY)) invalid(`Every ${label} share must be finite`);
   if (items.some(item => !(item.share > 0))) invalid(`Every ${label} share must be positive`);
 }
 

@@ -247,6 +247,10 @@ describe('traffic', () => {
       .toThrow(/Every region share must be positive/);
     expect(() => new SeasonTraffic(scarceSeed({ regions: [{ region_id: 'r1', country: 'US', name: 'R', share: -0.5 }] })))
       .toThrow(/Every region share must be positive/);
+    expect(() => new SeasonTraffic(scarceSeed({ regions: [{ region_id: 'r1', country: 'US', name: 'R', share: Number.NaN }] })))
+      .toThrow(/Every region share must be positive/);
+    expect(() => new SeasonTraffic(scarceSeed({ regions: [{ region_id: 'r1', country: 'US', name: 'R', share: Number.POSITIVE_INFINITY }] })))
+      .toThrow(/Every region share must be finite/);
     expect(() => new SeasonTraffic(scarceSeed({ regions: [] }))).toThrow(/at least one region/);
     expect(() => new SeasonTraffic(scarceSeed({
       products: [{ product_id: 'x', name: 'x', description: 'x', delivery_type: 'guaranteed', placement_ids: ['missing'], rate_cpm: 1 }],
@@ -271,6 +275,8 @@ describe('share rules', () => {
       .toThrow(/audience profile shares sum to 1\.2, not 1/);
     expect(() => new SeasonTraffic(scarceSeed({ audience_profiles: profiles.map(profile => ({ ...profile, share: 0 })) })))
       .toThrow(/Every audience profile share must be positive/);
+    expect(() => new SeasonTraffic(scarceSeed({ audience_profiles: profiles.map(profile => ({ ...profile, share: Number.POSITIVE_INFINITY })) })))
+      .toThrow(/Every audience profile share must be finite/);
   });
 });
 
@@ -1983,9 +1989,9 @@ describe('engine version', () => {
       { id: 'n', product: 'ros_display_auction', budget: 20_000, bid: 3.5 },
     ];
     const adserverProducts = ADSERVER_SEASON.products.map(product => product.product_id);
-    // The original four regions: the engine and those regions' traffic are unchanged.
+    // The ad server season without `gb`: its four other regions.
     const withoutGb: SeasonSeed = { ...ADSERVER_SEASON, regions: ADSERVER_SEASON.regions.filter(region => region.region_id !== 'gb') };
-    const adserverOriginalRegions = outputHash(withoutGb, adserverProducts, adserverScript);
+    const adserverWithoutGb = outputHash(withoutGb, adserverProducts, adserverScript);
     const adserver = outputHash(ADSERVER_SEASON, adserverProducts, adserverScript);
     const content = outputHash(
       CONTENT_SEASON,
@@ -1995,7 +2001,7 @@ describe('engine version', () => {
         { id: 'b', product: 'weekly_dispatch_sponsor', budget: 15_000 },
       ],
     );
-    expect(adserverOriginalRegions).toBe('8f4dc416a63be962bb18e34904606a3701d45256826365deeb08ae34551c5bdd');
+    expect(adserverWithoutGb).toBe('8f4dc416a63be962bb18e34904606a3701d45256826365deeb08ae34551c5bdd');
     expect(adserver).toBe('611ba37e1172089079a269b1f298d22edf1f3567c5277b45f4f5ddda819d9245');
     expect(content).toBe('8159d846249783f49037f8b1e623f8366cea273ec47d1a61c68cc01f51105331');
   });

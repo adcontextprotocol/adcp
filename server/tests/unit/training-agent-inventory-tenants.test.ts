@@ -1782,6 +1782,32 @@ describe('inventory tenants', () => {
       expect(capabilities.account.sandbox).toBe(true);
     });
 
+    it('has no GB region: a GB-targeted get_products returns no products and a GB buy is refused', async () => {
+      const token = 'demo-content-gb-v1';
+      await provision(token);
+      await call(tenant, 'comply_test_controller', {
+        scenario: 'sandbox_clock', account: ACCOUNT, params: { operation: 'advance_time', to: '2026-12-31T12:00:00Z' },
+      }, token);
+      const query = (extra: Record<string, unknown>) => call(tenant, 'get_products', {
+        buying_mode: 'wholesale', account: ACCOUNT, brand: BRAND,
+        filters: { start_date: '2027-01-01', end_date: '2027-01-31' }, ...extra,
+      }, token);
+      expect((await query({ targeting_overlay: { geo_countries: ['US'] } })).products.length).toBeGreaterThan(0);
+      const offered = await query({ targeting_overlay: { geo_countries: ['GB'] } });
+      expectCanonical('get_products', offered);
+      expect(offered.products).toEqual([]);
+
+      const refused = await call(tenant, 'create_media_buy', {
+        idempotency_key: 'inventory-content-gb-refused-001', account: ACCOUNT, brand: BRAND,
+        start_time: '2027-01-01T00:00:00Z', end_time: '2027-02-01T00:00:00Z',
+        packages: [{
+          product_id: 'morning_brief_midroll', pricing_option_id: 'morning_brief_midroll_cpm', budget: 5000,
+          targeting_overlay: { geo_countries: ['GB'] },
+        }],
+      }, token);
+      expect((refused.adcp_error ?? refused.errors?.[0] ?? refused).code).toBe('PRODUCT_UNAVAILABLE');
+    });
+
     it('sells episode sponsorships, cancels a seeded episode, and delivers listens as they build', async () => {
       await clock({ operation: 'advance_time', to: '2026-12-31T12:00:00Z' });
       const offer = await products('2027-01-01', '2027-01-31');

@@ -1,6 +1,6 @@
 /**
  * The GB region of the hosted ad server season. The engine tests below prove
- * the original US and Canada cells are bit-identical with and without `gb`;
+ * the US and Canada cells are bit-identical with and without `gb`;
  * the tenant tests drive a GB-targeted buy end to end. Cell indices shift
  * when a region is added, so every comparison is keyed by slot, never by
  * index.
@@ -58,13 +58,13 @@ describe('the GB region on the ad server season', () => {
     const base = trafficFor(withoutGb);
     const fullIndex = indexBySlot(full);
     const baseIndex = indexBySlot(base);
-    const original = [...fullIndex].filter(([key]) => !key.startsWith('gb/'));
+    const nonGb = [...fullIndex].filter(([key]) => !key.startsWith('gb/'));
 
-    it('has the original cells plus a block of GB cells, and nothing else', () => {
+    it('has the non-GB cells plus a block of GB cells, and nothing else', () => {
       const gbKeys = [...fullIndex.keys()].filter(key => key.startsWith('gb/'));
       expect(gbKeys.length).toBeGreaterThan(0);
-      expect(original).toHaveLength(baseIndex.size);
-      expect(new Set(original.map(([key]) => key))).toEqual(new Set(baseIndex.keys()));
+      expect(nonGb).toHaveLength(baseIndex.size);
+      expect(new Set(nonGb.map(([key]) => key))).toEqual(new Set(baseIndex.keys()));
       expect(fullIndex.size).toBe(baseIndex.size + gbKeys.length);
       expect(full.calendar.days).toBe(base.calendar.days);
     });
@@ -75,8 +75,8 @@ describe('the GB region on the ad server season', () => {
       for (let day = 0; day < days; day += 1) {
         const fullDay = full.day(day);
         const baseDay = base.day(day);
-        let originalEntries = 0;
-        for (const [key, fullCell] of original) {
+        let nonGbEntries = 0;
+        for (const [key, fullCell] of nonGb) {
           const baseCell = baseIndex.get(key)!;
           if (fullDay.expected.get(fullCell) !== baseDay.expected.get(baseCell)) {
             expect.fail(`expected differs on ${key} day ${day}: ${fullDay.expected.get(fullCell)} vs ${baseDay.expected.get(baseCell)}`);
@@ -84,13 +84,13 @@ describe('the GB region on the ad server season', () => {
           if (fullDay.actual.get(fullCell) !== baseDay.actual.get(baseCell)) {
             expect.fail(`actual differs on ${key} day ${day}: ${fullDay.actual.get(fullCell)} vs ${baseDay.actual.get(baseCell)}`);
           }
-          if (fullDay.expected.has(fullCell)) originalEntries += 1;
+          if (fullDay.expected.has(fullCell)) nonGbEntries += 1;
           compared += 1;
         }
-        // No original cell appears or disappears: the base day holds exactly the entries the full day holds outside GB.
-        expect(baseDay.expected.size).toBe(originalEntries);
+        // No non-GB cell appears or disappears: the base day holds exactly the entries the full day holds outside GB.
+        expect(baseDay.expected.size).toBe(nonGbEntries);
       }
-      expect(compared).toBe(days * original.length);
+      expect(compared).toBe(days * nonGb.length);
     });
 
     it('reads the same forecast on every cell and day, as known on several days', () => {
@@ -98,7 +98,7 @@ describe('the GB region on the ad server season', () => {
       let nonZero = 0;
       for (let day = 0; day < days; day += 1) {
         const asOfDays = [...new Set([0, 1, Math.max(0, day - 60), Math.max(0, day - 14), Math.max(0, day - 1), day, Math.min(days - 1, day + 3)])];
-        for (const [key, fullCell] of original) {
+        for (const [key, fullCell] of nonGb) {
           const baseCell = baseIndex.get(key)!;
           for (const asOf of asOfDays) {
             const a = full.forecastValue(day, fullCell, asOf);
@@ -114,12 +114,12 @@ describe('the GB region on the ad server season', () => {
     it('draws the same rates, floors and publisher parameters on every cell', () => {
       const days = full.calendar.days;
       for (let day = 0; day < days; day += 7) {
-        for (const [key, fullCell] of original) {
+        for (const [key, fullCell] of nonGb) {
           const baseCell = baseIndex.get(key)!;
           expect(full.rates(day, fullCell), `${key} day ${day}`).toEqual(base.rates(day, baseCell));
         }
       }
-      for (const [key, fullCell] of original) {
+      for (const [key, fullCell] of nonGb) {
         const baseCell = baseIndex.get(key)!;
         expect(full.expectedRates(fullCell), key).toEqual(base.expectedRates(baseCell));
         expect(full.floorOf(fullCell), key).toBe(base.floorOf(baseCell));
@@ -203,7 +203,7 @@ describe('the GB region on the ad server season', () => {
       }
     });
 
-    it('documents the one exception: an untargeted forecast now includes GB', () => {
+    it('documents the one exception: an untargeted forecast includes GB', () => {
       const query = { product_id: 'ros_display_auction', bid_cpm: 3.5, flight_start_ms: at('2027-01-10T00:00:00Z'), flight_end_ms: at('2027-02-09T00:00:00Z') };
       const a = full.forecast(query, later);
       const b = base.forecast(query, later);
@@ -312,6 +312,22 @@ describe('the GB region over the ad server tenant', () => {
     const guaranteed = offered.products.find((product: Structured) => product.product_id === 'ros_display_guaranteed');
     expect(guaranteed.overlay_support.geo_places.systems[system].countries.GB).toEqual([placeType(system)]);
     expect(guaranteed.overlay_support.geo_countries).toBe(true);
+    expect(guaranteed.pricing_options.length).toBeGreaterThan(0);
+    for (const option of guaranteed.pricing_options) expect(option.currency).toBe('USD');
+  });
+
+  it('offers GB-eligible products for the legacy filters.countries', async () => {
+    const legacy = await products({ filters: { ...filters, countries: ['GB'] } });
+    expect(legacy.adcp_error ?? legacy.__envelope).toBeUndefined();
+    const modern = await products({ targeting_overlay: { geo_countries: ['GB'] } });
+    expect(legacy.products.length).toBeGreaterThan(0);
+    expect(legacy.products.map((product: Structured) => product.product_id).sort())
+      .toEqual(modern.products.map((product: Structured) => product.product_id).sort());
+    const untargeted = await products();
+    const mid = (result: Structured, productId: string) =>
+      result.products.find((product: Structured) => product.product_id === productId).forecast.points[0].metrics.impressions.mid as number;
+    expect(mid(legacy, 'ros_display_auction')).toBe(mid(modern, 'ros_display_auction'));
+    expect(mid(legacy, 'ros_display_auction')).toBeLessThan(mid(untargeted, 'ros_display_auction'));
   });
 
   it('forecasts a GB-only overlay below the untargeted forecast, and above zero', async () => {
@@ -337,7 +353,7 @@ describe('the GB region over the ad server tenant', () => {
     expect(failure(wrongCountry).message).toContain('Place us_west is in US, not GB');
   });
 
-  it('still refuses a country with no inventory', async () => {
+  it('refuses a country with no inventory', async () => {
     const created = await book('fr-0000000000001', 'ros_display_guaranteed', { geo_countries: ['FR'] });
     expect(failure(created).code).toBe('PRODUCT_UNAVAILABLE');
     const offered = await products({ targeting_overlay: { geo_countries: ['FR'] } });

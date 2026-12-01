@@ -168,7 +168,7 @@ export const ADSERVER_SEASON: SeasonSeed = {
     lead_time_tau_days: 14,
     lead_time_horizon_days: 60,
     log_clip: 0.6931471805599453,
-    // 0.05 × √3799, set from the median cell-day expected impressions of the US and Canada regions
+    // 0.05 × √3799, the median cell-day expected impressions of the non-GB regions
     cell_kappa: 3.08,
     cell_min_impressions: 100,
     publishers: [
