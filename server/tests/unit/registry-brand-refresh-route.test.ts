@@ -165,7 +165,8 @@ describe('POST /api/brands/:domain/refresh', () => {
     validateCrawlDomainMock.mockRejectedValueOnce(new Error('Domain resolves to a private address'));
     const rejected = await request(app).post('/api/brands/internal.example/refresh').send();
     expect(rejected.status).toBe(400);
-    expect(rejected.body.error).toBe('Domain resolves to a private address');
+    expect(rejected.body.error).toMatch(/not a public, resolvable hostname/);
+    expect(JSON.stringify(rejected.body)).not.toContain('private address');
     expect(scanBrandForDomain).not.toHaveBeenCalled();
   });
 

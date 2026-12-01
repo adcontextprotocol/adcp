@@ -13715,7 +13715,8 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
       try {
         normalizedDomain = await validateCrawlDomain(rawDomain);
       } catch (err) {
-        return res.status(400).json({ error: err instanceof Error ? err.message : "Invalid domain" });
+        logger.debug({ err, domain: rawDomain }, "Brand refresh rejected domain");
+        return res.status(400).json({ error: "Domain cannot be refreshed: it is not a public, resolvable hostname" });
       }
 
       const result = await refreshBrandFromOrigin(normalizedDomain, { crawler, brandDb });
