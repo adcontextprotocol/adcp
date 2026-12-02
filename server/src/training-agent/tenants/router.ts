@@ -821,11 +821,25 @@ async function tryRefuseByAccountGrant(
   return true;
 }
 
+type InventoryScenarioHandler = (
+  tenantId: string,
+  params: Record<string, unknown>,
+  principal: string | undefined,
+) => Promise<Record<string, unknown>>;
+
+const INVENTORY_SCENARIO_HANDLERS: ReadonlyMap<string, InventoryScenarioHandler> = new Map([
+  [SIMULATION_TRUTH_SCENARIO, handleInventorySimulationTruth],
+  [WIN_SHARE_CUT_SCENARIO, handleInventoryWinShareCut],
+  [SANDBOX_CLOCK_SCENARIO, handleInventorySandboxClock],
+]);
+
 /**
- * Inventory tenants (#9025): `sandbox_clock`, `simulation_truth` and
- * `win_share_cut`, and a `list_scenarios` that names them, answered here
- * because the SDK's controller config has no slot for a scenario of our own.
- * `reset_state` goes through the SDK.
+ * Inventory tenants (#9025): the controller scenarios named in
+ * `INVENTORY_SCENARIO_HANDLERS` and a `list_scenarios` that names them,
+ * answered here because the SDK's controller config has no slot for a
+ * scenario of our own. A scenario name is one table entry from scenario name
+ * to handler; a name outside the table, other than `list_scenarios`, is left
+ * to the SDK, which also serves `reset_state`.
  */
 async function tryHandleInventoryComplyScenario(
   req: Request,
@@ -838,12 +852,8 @@ async function tryHandleInventoryComplyScenario(
   if (req.body?.method !== 'tools/call' || req.body?.params?.name !== 'comply_test_controller') return false;
   const rawArgs = (req.body.params.arguments ?? {}) as Record<string, unknown>;
   const scenarioName = rawArgs.scenario;
-  if (
-    scenarioName !== SANDBOX_CLOCK_SCENARIO
-    && scenarioName !== SIMULATION_TRUTH_SCENARIO
-    && scenarioName !== WIN_SHARE_CUT_SCENARIO
-    && scenarioName !== 'list_scenarios'
-  ) return false;
+  const scenarioHandler = typeof scenarioName === 'string' ? INVENTORY_SCENARIO_HANDLERS.get(scenarioName) : undefined;
+  if (!scenarioHandler && scenarioName !== 'list_scenarios') return false;
   const { context, ...handlerArgs } = rawArgs;
   const versionResolution = resolveServedAdcpVersion(handlerArgs, routeVersions);
   if (!versionResolution.ok) {
@@ -859,7 +869,7 @@ async function tryHandleInventoryComplyScenario(
     return true;
   }
   const account = rawArgs.account as { sandbox?: unknown } | undefined;
-  const result = rawArgs.scenario === 'list_scenarios'
+  const result = !scenarioHandler
     ? { success: true, scenarios: [...INVENTORY_COMPLY_SCENARIOS] }
     : account && typeof account === 'object' && account.sandbox === false
       ? { success: false, error: 'FORBIDDEN', error_detail: `${String(scenarioName)} is sandbox only` }
@@ -867,11 +877,7 @@ async function tryHandleInventoryComplyScenario(
         const params = rawArgs.params && typeof rawArgs.params === 'object' && !Array.isArray(rawArgs.params)
           ? rawArgs.params as Record<string, unknown>
           : {};
-        const body = scenarioName === SIMULATION_TRUTH_SCENARIO
-          ? await handleInventorySimulationTruth(tenantId, params, principal)
-          : scenarioName === WIN_SHARE_CUT_SCENARIO
-            ? await handleInventoryWinShareCut(tenantId, params, principal)
-            : await handleInventorySandboxClock(tenantId, params, principal);
+        const body = await scenarioHandler(tenantId, params, principal);
         await flushDirtySessions();
         return body;
       });
