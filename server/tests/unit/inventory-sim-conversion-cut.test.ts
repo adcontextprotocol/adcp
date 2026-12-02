@@ -62,14 +62,45 @@ function rawOf(sim: InventorySimulation, record: BookingDay): number {
   return raw;
 }
 
-const roundedChain = (raw: number, factors: number[]): number => {
-  let running = raw;
-  for (const factor of factors) running *= factor;
-  return Math.round(running);
-};
+interface ReplayedDay {
+  record: BookingDay;
+  raw: number;
+  expected: number;
+  /** What the carry rule records for the day. */
+  conversions: number;
+  /** The carry after the day. */
+  carry: number;
+  faulted: boolean;
+}
 
-const totalConversions = (sim: InventorySimulation): number =>
-  BOOKINGS.reduce((sum, id) => sum + sim.booking(id).days.reduce((daySum, record) => daySum + record.conversions, 0), 0);
+/**
+ * A booking's served days replayed with the carry rule from the cell rates alone: on a day `factorsOn`
+ * names factors for, expected = raw times each factor in turn, exact = expected + carry, recorded =
+ * max(0, round(exact)), carry = exact - recorded; any other day rounds raw and leaves the carry.
+ */
+function replay(sim: InventorySimulation, id: string, factorsOn: (day: number) => number[]): ReplayedDay[] {
+  let carry = 0;
+  return sim.booking(id).days.filter(record => !record.simulated).map(record => {
+    const raw = rawOf(sim, record);
+    const factors = factorsOn(record.day);
+    if (factors.length === 0) return { record, raw, expected: raw, conversions: Math.round(raw), carry, faulted: false };
+    let expected = raw;
+    for (const factor of factors) expected *= factor;
+    const exact = expected + carry;
+    const conversions = Math.max(0, Math.round(exact));
+    carry = exact - conversions;
+    return { record, raw, expected, conversions, carry, faulted: true };
+  });
+}
+
+const throughout = (...factors: number[]) => () => factors;
+const between = (first: string, last: string, ...factors: number[]) => (day: number) => (day >= dayOf(first) && day <= dayOf(last) ? factors : []);
+const hasAtMostTwoDecimals = (value: number) => Math.round(value * 100) / 100 === value;
+
+/** Raw minus expected conversions over every booking-day the replays hold: what the cuts together removed. */
+const removedBy = (replays: ReplayedDay[][]): number =>
+  replays.reduce((sum, days) => sum + days.reduce((daySum, day) => daySum + (day.raw - day.expected), 0), 0);
+const bookingDays = (replays: ReplayedDay[][]): number => replays.reduce((sum, days) => sum + days.length, 0);
 
 const withoutConversions = ({ conversions: _conversions, ...rest }: BookingDay) => rest;
 
@@ -93,6 +124,7 @@ describe('conversion cut: unused', () => {
     expect(sim.state.conversion_cuts).toBeUndefined();
     expect('conversion_cuts' in sim.state).toBe(false);
     expect(sim.conversionCuts()).toEqual([]);
+    for (const id of BOOKINGS) expect('conversion_carry' in sim.booking(id)).toBe(false);
   });
 
   it('delivers exactly what a market that never heard of cuts delivers when a cut is set and cleared before it starts', () => {
@@ -121,11 +153,21 @@ describe('conversion cut: effect on every line', () => {
   control.advanceTo(later);
   cut.advanceTo(later);
 
-  it.each(BOOKINGS)('scales the conversions of line %s on every served day to exactly round(raw * factor)', id => {
-    const days = cut.booking(id).days;
+  it.each(BOOKINGS)('records the conversions of line %s on every served day as the carry rule gives, and keeps its carry', id => {
+    const days = replay(cut, id, throughout(FACTOR));
     expect(days.length).toBeGreaterThanOrEqual(4);
-    for (const record of days) {
-      expect(record.conversions).toBe(Math.round(rawOf(cut, record) * FACTOR));
+    for (const day of days) expect(day.record.conversions).toBe(day.conversions);
+    expect(cut.booking(id).conversion_carry).toBe(days[days.length - 1].carry);
+    expect(Math.abs(cut.booking(id).conversion_carry!)).toBeLessThanOrEqual(0.5);
+  });
+
+  it.each(BOOKINGS)('keeps the cumulative conversions of line %s within half a conversion of the cumulative expected on every faulted day', id => {
+    let recorded = 0;
+    let expected = 0;
+    for (const day of replay(cut, id, throughout(FACTOR))) {
+      recorded += day.record.conversions;
+      expected += day.expected;
+      expect(Math.abs(recorded - expected)).toBeLessThanOrEqual(0.5 + 1e-9);
     }
   });
 
@@ -158,10 +200,41 @@ describe('conversion cut: effect on every line', () => {
     }
   });
 
-  it('records as lost_conversions exactly what it removed from all lines together', () => {
+  it('records as lost_conversions the unrounded conversions it removed from all lines together, to two decimals', () => {
+    const replays = BOOKINGS.map(id => replay(cut, id, throughout(FACTOR)));
     const lost = cut.conversionCuts()[0].lost_conversions;
-    expect(lost).toBe(totalConversions(control) - totalConversions(cut));
     expect(lost).toBeGreaterThan(0);
+    expect(hasAtMostTwoDecimals(lost)).toBe(true);
+    expect(Math.abs(lost - removedBy(replays))).toBeLessThanOrEqual(0.01 * bookingDays(replays));
+  });
+});
+
+describe('conversion cut: a small factor on a line that books a few conversions a day', () => {
+  const run = (factor: number, through: string) => {
+    const sim = newSim();
+    bookAuction(sim);
+    sim.setConversionCut(cutInput({ conversion_factor: factor }), NOW);
+    sim.advanceTo(AFTER_DAY(through));
+    return sim;
+  };
+
+  it.each([0.05, 0.15, 0.25])('totals within half a conversion of %s times the raw conversions over 14 days', factor => {
+    const sim = run(factor, '2026-12-14');
+    const days = replay(sim, 'n', throughout(factor));
+    expect(days).toHaveLength(14);
+    const rawTotal = days.reduce((sum, day) => sum + day.raw, 0);
+    const recorded = sim.booking('n').days.reduce((sum, record) => sum + record.conversions, 0);
+    expect(rawTotal * factor).toBeGreaterThan(0.5);
+    expect(Math.abs(recorded - rawTotal * factor)).toBeLessThanOrEqual(0.5 + 1e-9);
+    expect(recorded).toBeGreaterThan(0);
+    expect(sim.booking('n').delivered.conversions).toBe(recorded);
+  });
+
+  it('records no conversion on some days of a 0.15 cut, and still a total that is not zero', () => {
+    const sim = run(0.15, '2026-12-14');
+    const perDay = sim.booking('n').days.map(record => record.conversions);
+    expect(perDay.filter(count => count === 0).length).toBeGreaterThan(0);
+    expect(perDay.reduce((sum, count) => sum + count, 0)).toBeGreaterThan(0);
   });
 });
 
@@ -183,7 +256,7 @@ describe('conversion cut: window', () => {
       for (const record of cut.booking(id).days) {
         const controlRecord = control.booking(id).days.find(candidate => candidate.day === record.day)!;
         if (record.day >= dayOf('2026-12-03') && record.day <= dayOf('2026-12-05')) {
-          expect(record.conversions).toBe(Math.round(rawOf(cut, record) * 0.5));
+          expect(record.conversions).toBe(replay(cut, id, between('2026-12-03', '2026-12-05', 0.5)).find(day => day.record.day === record.day)!.conversions);
         } else {
           expect(record).toEqual(controlRecord);
         }
@@ -193,10 +266,30 @@ describe('conversion cut: window', () => {
     expect(inWindow).toHaveLength(3);
   });
 
-  it('changes nothing before its first day and records nothing lost yet', () => {
+  it('leaves the carry untouched on the days outside the window, before the first faulted day and after the last', () => {
+    const cut = newSim();
+    bookAll(cut);
+    cut.setConversionCut(cutInput({ conversion_factor: 0.5, start_date: '2026-12-03', end_date: '2026-12-05' }), NOW);
+    cut.advanceTo(AFTER_DAY('2026-12-02'));
+    for (const id of BOOKINGS) expect('conversion_carry' in cut.booking(id)).toBe(false);
+    cut.advanceTo(AFTER_DAY('2026-12-05'));
+    const atEnd = BOOKINGS.map(id => cut.booking(id).conversion_carry);
+    BOOKINGS.forEach((id, index) => {
+      const days = replay(cut, id, between('2026-12-03', '2026-12-05', 0.5));
+      expect(atEnd[index]).toBe(days[days.length - 1].carry);
+    });
+    cut.advanceTo(AFTER_DAY('2026-12-12'));
+    expect(BOOKINGS.map(id => cut.booking(id).conversion_carry)).toEqual(atEnd);
+    for (const id of BOOKINGS) {
+      for (const day of replay(cut, id, between('2026-12-03', '2026-12-05', 0.5))) expect(day.record.conversions).toBe(day.conversions);
+    }
+  });
+
+  it('changes nothing before its first day, records nothing lost yet and leaves no carry', () => {
     const { control, cut } = run({ start_date: '2026-12-10', end_date: '2026-12-20' }, '2026-12-09');
     expect(cut.state.bookings).toEqual(control.state.bookings);
     expect(cut.conversionCuts()[0].lost_conversions).toBe(0);
+    for (const id of BOOKINGS) expect('conversion_carry' in cut.booking(id)).toBe(false);
     control.advanceTo(AFTER_DAY('2026-12-10'));
     cut.advanceTo(AFTER_DAY('2026-12-10'));
     expect(cut.booking('n').delivered.conversions).toBeLessThan(control.booking('n').delivered.conversions);
@@ -207,7 +300,9 @@ describe('conversion cut: window', () => {
     const stored = cut.conversionCuts()[0];
     expect('end_date' in stored).toBe(false);
     for (const record of cut.booking('n').days) {
-      if (record.day >= dayOf('2026-12-03')) expect(record.conversions).toBe(Math.round(rawOf(cut, record) * 0.4));
+      if (record.day >= dayOf('2026-12-03')) {
+        expect(record.conversions).toBe(replay(cut, 'n', day => (day >= dayOf('2026-12-03') ? [0.4] : [])).find(day => day.record.day === record.day)!.conversions);
+      }
       else expect(record).toEqual(control.booking('n').days.find(candidate => candidate.day === record.day));
     }
     expect(cut.booking('n').days.filter(record => record.day >= dayOf('2026-12-03')).length).toBeGreaterThan(3);
@@ -228,45 +323,42 @@ describe('conversion cut: overlapping cuts', () => {
   const a = cutInput({ cut_id: 'a', conversion_factor: 0.5 });
   const b = cutInput({ cut_id: 'b', conversion_factor: 0.6 });
 
-  it('applies the factors one at a time in cut_id order to the running value, rounding once at the end', () => {
+  it('applies the factors one at a time in cut_id order to the running expected value, and carries the remainder once', () => {
     const two = run([a, b]);
     for (const id of BOOKINGS) {
-      for (const record of two.booking(id).days) {
-        expect(record.conversions).toBe(roundedChain(rawOf(two, record), [0.5, 0.6]));
-      }
+      const days = replay(two, id, throughout(0.5, 0.6));
+      for (const day of days) expect(day.record.conversions).toBe(day.conversions);
+      expect(two.booking(id).conversion_carry).toBe(days[days.length - 1].carry);
     }
   });
 
-  it('stays within 1 of a single cut of the product factor on every booking day', () => {
+  it('records what a single cut of the product factor records on every booking day', () => {
     const two = run([a, b]);
     const one = run([cutInput({ cut_id: 'a', conversion_factor: 0.5 * 0.6 })]);
     for (const id of BOOKINGS) {
-      const oneDays = one.booking(id).days;
-      two.booking(id).days.forEach((record, index) => {
-        expect(Math.abs(record.conversions - oneDays[index].conversions)).toBeLessThanOrEqual(1);
-      });
+      expect(two.booking(id).days.map(record => record.conversions)).toEqual(one.booking(id).days.map(record => record.conversions));
+      expect(two.booking(id).conversion_carry).toBeCloseTo(one.booking(id).conversion_carry!, 9);
     }
   });
 
-  it('gives each cut its own lost_conversions, which sum exactly to the total removed', () => {
-    const control = newSim();
-    bookAll(control);
-    control.advanceTo(AFTER_DAY('2026-12-05'));
+  it('gives each cut its own unrounded lost_conversions, which sum to raw minus expected within a cent per booking-day', () => {
     const two = run([a, b]);
+    const replays = BOOKINGS.map(id => replay(two, id, throughout(0.5, 0.6)));
+    const tolerance = 0.01 * bookingDays(replays);
     const [first, second] = two.conversionCuts();
-    expect(first.lost_conversions + second.lost_conversions).toBe(totalConversions(control) - totalConversions(two));
-    let expectedFirst = 0;
-    let expectedSecond = 0;
-    for (const id of BOOKINGS) {
-      for (const record of two.booking(id).days) {
-        const raw = rawOf(two, record);
-        expectedFirst += Math.round(raw) - Math.round(raw * 0.5);
-        expectedSecond += Math.round(raw * 0.5) - Math.round(raw * 0.5 * 0.6);
-      }
-    }
-    expect(first.lost_conversions).toBe(expectedFirst);
-    expect(second.lost_conversions).toBe(expectedSecond);
+    expect(first.lost_conversions + second.lost_conversions).toBeCloseTo(removedBy(replays), 1);
+    expect(Math.abs(first.lost_conversions + second.lost_conversions - removedBy(replays))).toBeLessThanOrEqual(tolerance);
+    const rawTotal = replays.reduce((sum, days) => sum + days.reduce((daySum, day) => daySum + day.raw, 0), 0);
+    expect(Math.abs(first.lost_conversions - rawTotal * 0.5)).toBeLessThanOrEqual(tolerance);
+    expect(Math.abs(second.lost_conversions - rawTotal * 0.5 * 0.4)).toBeLessThanOrEqual(tolerance);
+    expect(hasAtMostTwoDecimals(first.lost_conversions) && hasAtMostTwoDecimals(second.lost_conversions)).toBe(true);
     expect(second.lost_conversions).toBeGreaterThan(0);
+  });
+
+  it('sums to the same total whichever order the cuts were set in', () => {
+    const forward = run([a, b]).conversionCuts();
+    const backward = run([b, a]).conversionCuts();
+    expect(backward.map(cut => cut.lost_conversions)).toEqual(forward.map(cut => cut.lost_conversions));
   });
 
   it('does not depend on the order the cuts were set', () => {
@@ -294,11 +386,12 @@ describe('conversion cut: with a win share cut on the same auction line', () => 
     days.forEach((record, index) => {
       const reference = winOnly.booking('n').days[index];
       expect(withoutConversions(record)).toEqual(withoutConversions(reference));
-      expect(record.conversions).toBe(Math.round(rawOf(both, record) * 0.3));
       expect(reference.conversions).toBe(Math.round(rawOf(winOnly, reference)));
     });
+    const replayed = replay(both, 'n', throughout(0.3));
+    replayed.forEach(day => expect(day.record.conversions).toBe(day.conversions));
     expect(both.winShareCuts()[0].withheld_impressions).toBe(winOnly.winShareCuts()[0].withheld_impressions);
-    expect(both.conversionCuts()[0].lost_conversions).toBe(winOnly.booking('n').delivered.conversions - both.booking('n').delivered.conversions);
+    expect(Math.abs(both.conversionCuts()[0].lost_conversions - removedBy([replayed]))).toBeLessThanOrEqual(0.01 * replayed.length);
   });
 });
 
@@ -456,11 +549,11 @@ describe('conversion cut: cutConversions and conversionFactorOn', () => {
     cut_id: 'a', conversion_factor: 0.5, start_date: '2026-12-03', end_date: '2026-12-05', lost_conversions: 0, ...overrides,
   });
 
-  it('returns Math.round(raw) and touches nothing when no cut covers the day', () => {
+  it('returns Math.round(raw), the carry it was given and touches nothing when no cut covers the day', () => {
     const cuts = [cut({})];
-    expect(cutConversions(TRAFFIC, cuts, dayOf('2026-12-02'), 10.5)).toBe(Math.round(10.5));
-    expect(cutConversions(TRAFFIC, cuts, dayOf('2026-12-06'), 7.4)).toBe(7);
-    expect(cutConversions(TRAFFIC, [], dayOf('2026-12-04'), 7.5)).toBe(8);
+    expect(cutConversions(TRAFFIC, cuts, dayOf('2026-12-02'), 10.5, 0.3)).toEqual({ conversions: Math.round(10.5), carry: 0.3, applied: false });
+    expect(cutConversions(TRAFFIC, cuts, dayOf('2026-12-06'), 7.4, -0.2)).toEqual({ conversions: 7, carry: -0.2, applied: false });
+    expect(cutConversions(TRAFFIC, [], dayOf('2026-12-04'), 7.5, 0)).toEqual({ conversions: 8, carry: 0, applied: false });
     expect(cuts[0].lost_conversions).toBe(0);
   });
 
@@ -470,6 +563,8 @@ describe('conversion cut: cutConversions and conversionFactorOn', () => {
     expect(conversionFactorOn(TRAFFIC, cuts, dayOf('2026-12-03'))).toBe(0.5);
     expect(conversionFactorOn(TRAFFIC, cuts, dayOf('2026-12-05'))).toBe(0.5);
     expect(conversionFactorOn(TRAFFIC, cuts, dayOf('2026-12-06'))).toBe(1);
+    expect(cutConversions(TRAFFIC, cuts, dayOf('2026-12-03'), 4, 0).applied).toBe(true);
+    expect(cutConversions(TRAFFIC, cuts, dayOf('2026-12-05'), 4, 0).applied).toBe(true);
   });
 
   it('multiplies the covering factors without changing any cut', () => {
@@ -479,13 +574,39 @@ describe('conversion cut: cutConversions and conversionFactorOn', () => {
     expect(cuts.map(candidate => candidate.lost_conversions)).toEqual([0, 0]);
   });
 
-  it('accumulates each cut\'s lost_conversions from the running value', () => {
+  it('records round(expected + carry) and keeps the remainder as the new carry', () => {
+    const cuts = [cut({ conversion_factor: 0.2 })];
+    const day = dayOf('2026-12-03');
+    // Expected 0.4 a day: nothing recorded until the carry reaches half a conversion.
+    const first = cutConversions(TRAFFIC, cuts, day, 2, 0);
+    expect(first.conversions).toBe(0);
+    expect(first.carry).toBeCloseTo(0.4, 12);
+    const second = cutConversions(TRAFFIC, cuts, day, 2, first.carry);
+    expect(second.conversions).toBe(1);
+    expect(second.carry).toBeCloseTo(-0.2, 12);
+    const third = cutConversions(TRAFFIC, cuts, day, 2, second.carry);
+    expect(third.conversions).toBe(0);
+    expect(third.carry).toBeCloseTo(0.2, 12);
+    expect(first.conversions + second.conversions + third.conversions).toBe(1);
+  });
+
+  it('floors the recorded conversions at zero and keeps a negative carry', () => {
+    const cuts = [cut({ conversion_factor: 0.1 })];
+    const result = cutConversions(TRAFFIC, cuts, dayOf('2026-12-03'), 1, -0.45);
+    expect(result.conversions).toBe(0);
+    expect(result.carry).toBeCloseTo(0.1 - 0.45, 12);
+  });
+
+  it('accumulates each cut\'s lost_conversions unrounded from the running expected value, to two decimals', () => {
     const cuts = [cut({ cut_id: 'a', conversion_factor: 0.5 }), cut({ cut_id: 'b', conversion_factor: 0.6 })];
-    const result = cutConversions(TRAFFIC, cuts, dayOf('2026-12-04'), 10.4);
-    expect(result).toBe(Math.round(10.4 * 0.5 * 0.6));
-    expect(cuts[0].lost_conversions).toBe(Math.round(10.4) - Math.round(10.4 * 0.5));
-    expect(cuts[1].lost_conversions).toBe(Math.round(10.4 * 0.5) - Math.round(10.4 * 0.5 * 0.6));
-    expect(cuts[0].lost_conversions + cuts[1].lost_conversions).toBe(Math.round(10.4) - result);
+    const result = cutConversions(TRAFFIC, cuts, dayOf('2026-12-04'), 10.4, 0);
+    expect(result.conversions).toBe(Math.round(10.4 * 0.5 * 0.6));
+    expect(cuts[0].lost_conversions).toBe(5.2);
+    expect(cuts[1].lost_conversions).toBe(2.08);
+    expect(cuts[0].lost_conversions + cuts[1].lost_conversions).toBeCloseTo(10.4 - 10.4 * 0.5 * 0.6, 9);
+    cutConversions(TRAFFIC, cuts, dayOf('2026-12-04'), 1.111, 0);
+    expect(cuts[0].lost_conversions).toBe(Math.round((5.2 + 1.111 * 0.5) * 100) / 100);
+    expect(hasAtMostTwoDecimals(cuts[0].lost_conversions) && hasAtMostTwoDecimals(cuts[1].lost_conversions)).toBe(true);
   });
 });
 
@@ -569,11 +690,24 @@ describe('conversion cut: simulation truth', () => {
 
   it('reports each cut with its lost conversions, as copies', () => {
     expect(truthOf.conversion_cuts).toEqual(cut.conversionCuts());
-    expect(truthOf.conversion_cuts![0].lost_conversions).toBe(totalConversions(control) - totalConversions(cut));
-    expect(truthOf.conversion_cuts![0].lost_conversions).toBeGreaterThan(0);
+    const replays = BOOKINGS.map(id => replay(cut, id, between(window.start_date, window.end_date, FACTOR)));
+    const lost = truthOf.conversion_cuts![0].lost_conversions;
+    expect(Math.abs(lost - removedBy(replays))).toBeLessThanOrEqual(0.01 * bookingDays(replays));
+    expect(lost).toBeGreaterThan(0);
+    expect(hasAtMostTwoDecimals(lost)).toBe(true);
     const copy = simulationTruth(cut);
     copy.conversion_cuts![0].conversion_factor = 0.99;
     expect(cut.conversionCuts()[0].conversion_factor).toBe(FACTOR);
+  });
+
+  it('never carries the booking\'s conversion carry, and neither does a delivery read', () => {
+    expect(cut.booking('n').conversion_carry).toBeDefined();
+    expect(JSON.stringify(truthOf)).not.toContain('carry');
+    for (const id of BOOKINGS) {
+      const report = cut.delivery(id, later);
+      expect('conversion_carry' in report.booking).toBe(false);
+      expect(JSON.stringify(report)).not.toContain('carry');
+    }
   });
 
   it('omits the key when no cut exists, or none remains', () => {

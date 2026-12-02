@@ -3,6 +3,12 @@
  * day are scaled by the cut's factor, as if a landing page had broken. Only
  * conversions move; the delivery that produced them, cell traffic and forecasts
  * never see a cut.
+ *
+ * A line books only a few conversions a day, so rounding each faulted day on its
+ * own would flatten a small factor to zero. Each booking carries the rounding
+ * remainder (expected minus recorded conversions) from one faulted day to the
+ * next, so the recorded total over any run of faulted days stays within half a
+ * conversion of the expected total.
  */
 import { parseDate } from './calendar.js';
 import { EngineError } from './errors.js';
@@ -92,23 +98,49 @@ const covers = (traffic: SeasonTraffic, cut: ConversionCut, day: number): boolea
   return day >= first && day <= last;
 };
 
+/** What `cutConversions` decides for one booking-day. */
+export interface CutConversions {
+  /** The integer conversions the day records. */
+  conversions: number;
+  /** The booking's carry after the day: expected minus recorded conversions not yet recorded, within about half a conversion either way. */
+  carry: number;
+  /** Whether a cut covered the day. When false, `carry` is the carry passed in. */
+  applied: boolean;
+}
+
+const roundCents = (value: number): number => Math.round(value * 100) / 100;
+
 /**
  * One booking-day's conversions after the cuts that cover `day`, given the
- * unrounded `raw` the day's cells produced. The cuts apply one at a time, in
- * the order given, to the running value, and the result is rounded once at the
- * end. Each cut's `lost_conversions` grows by the whole conversions its step
- * removed, so the cuts' totals add up to everything removed. Returns
- * `Math.round(raw)` when no cut covers the day.
+ * unrounded `raw` the day's cells produced and the `carry` the booking holds
+ * from earlier faulted days. The cuts apply one at a time, in the order given,
+ * to the running expected value. The recorded count is the expected value plus
+ * the carry, rounded and floored at zero, and the part rounded away becomes the
+ * new carry. Each cut's `lost_conversions` grows by the unrounded conversions
+ * its step removed, rounded to two decimals at each addition, so the cuts'
+ * totals add up to `raw` minus the expected value. When no cut covers the day
+ * the result is `Math.round(raw)` and the carry is left as it was.
  */
-export function cutConversions(traffic: SeasonTraffic, cuts: readonly ConversionCut[], day: number, raw: number): number {
-  let running = raw;
+export function cutConversions(
+  traffic: SeasonTraffic,
+  cuts: readonly ConversionCut[],
+  day: number,
+  raw: number,
+  carry: number,
+): CutConversions {
+  let expected = raw;
+  let applied = false;
   for (const cut of cuts) {
     if (!covers(traffic, cut, day)) continue;
-    const next = running * cut.conversion_factor;
-    cut.lost_conversions += Math.round(running) - Math.round(next);
-    running = next;
+    applied = true;
+    const next = expected * cut.conversion_factor;
+    cut.lost_conversions = roundCents(cut.lost_conversions + (expected - next));
+    expected = next;
   }
-  return Math.round(running);
+  if (!applied) return { conversions: Math.round(raw), carry, applied };
+  const exact = expected + carry;
+  const conversions = Math.max(0, Math.round(exact));
+  return { conversions, carry: exact - conversions, applied };
 }
 
 /** The product of the factors of the cuts covering `day`; 1 when none does. Changes nothing. */

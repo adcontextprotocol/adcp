@@ -1801,11 +1801,11 @@ describe('inventory tenants', () => {
       return read.media_buy_deliveries[0] as Structured;
     };
     /** A fresh principal's two lines after `through`, with a cut from the first flight day when `withCut` is set. */
-    const run = async (withCut: boolean, through = afterTenDays) => {
+    const run = async (withCut: boolean, through = afterTenDays, factor = FACTOR) => {
       const token = freshToken();
       await provision(token);
       const booked = await bookBoth(token);
-      if (withCut) expect((await cut(token)).success).toBe(true);
+      if (withCut) expect((await cut(token, { conversion_factor: factor })).success).toBe(true);
       expect((await advanceTo(token, through)).success).toBe(true);
       const delivery = await deliveryOf(token, booked.media_buy_id);
       const truth = await control(token, 'simulation_truth', {});
@@ -1815,6 +1815,12 @@ describe('inventory tenants', () => {
     const metrics = (row: Structured) => ({
       impressions: row.impressions, spend: row.spend, clicks: row.clicks, viewable_impressions: row.viewable_impressions,
     });
+    const servedDaysOf = (delivery: Structured) => (delivery.daily_breakdown as Structured[]).filter(row => row.impressions > 0).length;
+    /** The unrounded conversions a truth package's cells carry: what the package would convert with every cut applied but nothing rounded. */
+    const cellConversions = (truth: Structured, productId: string) =>
+      ((truth.packages as Structured[]).find(pkg => pkg.product_id === productId)!.cells as Structured[])
+        .reduce((sum, cell) => sum + (cell.conversions as number), 0);
+    const hasAtMostTwoDecimals = (value: number) => Math.round(value * 100) / 100 === value;
 
     it('is listed on both tenants and refuses a non-sandbox account', async () => {
       const token = freshToken();
@@ -1830,11 +1836,11 @@ describe('inventory tenants', () => {
       expect(refused.error).toBe('FORBIDDEN');
     });
 
-    it('scales the conversions of both lines and nothing else, leaving other principals untouched', async () => {
+    it('scales the conversions of both lines to within the carried remainder, leaving other principals untouched', async () => {
       const control1 = await run(false);
       const cutRun = await run(true);
       const control2 = await run(false);
-      const servedDays = (cutRun.delivery.daily_breakdown as Structured[]).filter(row => row.impressions > 0).length;
+      const servedDays = servedDaysOf(cutRun.delivery);
       expect(servedDays).toBeGreaterThanOrEqual(10);
 
       const rows = (delivery: Structured) => delivery.by_package as Structured[];
@@ -1846,7 +1852,8 @@ describe('inventory tenants', () => {
         const cutRow = rows(cutRun.delivery)[i];
         expect(plainRow.impressions).toBeGreaterThan(0);
         expect(metrics(cutRow)).toEqual(metrics(plainRow));
-        expect(Math.abs(cutRow.conversions - FACTOR * plainRow.conversions)).toBeLessThanOrEqual(((1 + FACTOR) / 2) * servedDays);
+        // The cut records within half a conversion of its expected total; the control's per-day rounding moves its own total by at most half a conversion a day.
+        expect(Math.abs(cutRow.conversions - FACTOR * plainRow.conversions)).toBeLessThanOrEqual(0.5 + 0.5 * FACTOR * servedDays);
         // The delivery a buyer reads is the market's own record of it.
         const truthRow = (cutRun.truth.packages as Structured[]).find(pkg => pkg.package_id === cutRow.package_id)!;
         expect(cutRow.conversions).toBe(truthRow.delivered.conversions);
@@ -1858,6 +1865,28 @@ describe('inventory tenants', () => {
       });
     });
 
+    it.each([0.05, 0.15, 0.25])('keeps a factor of %s on the auction line from rounding to nothing over 14 days', async factor => {
+      const through = new Date(flightStart.getTime() + 14 * DAY_MS).toISOString();
+      const plain = await run(false, through);
+      const cutRun = await run(true, through, factor);
+      const auction = (delivery: Structured, truth: Structured) => {
+        const id = (truth.packages as Structured[]).find(pkg => pkg.product_id === 'ros_display_auction')!.package_id;
+        return (delivery.by_package as Structured[]).find(row => row.package_id === id)!;
+      };
+      const plainRow = auction(plain.delivery, plain.truth);
+      const cutRow = auction(cutRun.delivery, cutRun.truth);
+      const expectedTotal = cellConversions(cutRun.truth, 'ros_display_auction');
+      expect(expectedTotal).toBeCloseTo(factor * cellConversions(plain.truth, 'ros_display_auction'), 9);
+      expect(expectedTotal).toBeGreaterThan(0.5);
+      expect(Math.abs(cutRow.conversions - expectedTotal)).toBeLessThanOrEqual(0.5);
+      expect(cutRow.conversions).toBeGreaterThan(0);
+      expect(Math.abs(cutRow.conversions - factor * plainRow.conversions)).toBeLessThanOrEqual(0.5 + 0.5 * factor * servedDaysOf(cutRun.delivery));
+      const truthRow = (cutRun.truth.packages as Structured[]).find(pkg => pkg.product_id === 'ros_display_auction')!;
+      expect(cutRow.conversions).toBe(truthRow.delivered.conversions);
+      expect(hasAtMostTwoDecimals(cutRun.truth.conversion_cuts[0].lost_conversions)).toBe(true);
+      expect(cutRun.truth.conversion_cuts[0].lost_conversions).toBeGreaterThan(0);
+    });
+
     it('reports the cut and what it removed on simulation_truth, and changes nothing else', async () => {
       const plain = await run(false);
       const cutRun = await run(true);
@@ -1866,9 +1895,12 @@ describe('inventory tenants', () => {
         cut_id: 'landing-1', conversion_factor: FACTOR, start_date: flightStartDate, end_date: flightEndDate,
         lost_conversions: cutRun.truth.conversion_cuts[0].lost_conversions,
       }]);
-      const removed = (plain.delivery.totals.conversions as number) - (cutRun.delivery.totals.conversions as number);
-      expect(cutRun.truth.conversion_cuts[0].lost_conversions).toBeGreaterThan(0);
-      expect(cutRun.truth.conversion_cuts[0].lost_conversions).toBe(removed);
+      const lost = cutRun.truth.conversion_cuts[0].lost_conversions as number;
+      expect(lost).toBeGreaterThan(0);
+      expect(hasAtMostTwoDecimals(lost)).toBe(true);
+      // The cut removes the unrounded difference between what the lines would convert and what the cut leaves them.
+      const unrounded = (truth: Structured) => cellConversions(truth, 'ros_display_auction') + cellConversions(truth, 'ros_display_guaranteed');
+      expect(Math.abs(lost - (unrounded(plain.truth) - unrounded(cutRun.truth)))).toBeLessThanOrEqual(0.01 * 2 * servedDaysOf(cutRun.delivery));
       const { conversion_cuts: _cuts, packages: cutPackages, ...cutRest } = cutRun.truth;
       const { packages: plainPackages, ...plainRest } = plain.truth;
       expect(cutRest).toEqual(plainRest);
@@ -1877,10 +1909,12 @@ describe('inventory tenants', () => {
       expect(cutPackages.map(undelivered)).toEqual(plainPackages.map(undelivered));
       for (let i = 0; i < 2; i++) {
         const { conversions: cutConversions, ...cutOthers } = cutPackages[i].delivered;
-        const { conversions: plainConversions, ...plainOthers } = plainPackages[i].delivered;
+        const { conversions: _plainConversions, ...plainOthers } = plainPackages[i].delivered;
         expect(cutOthers).toEqual(plainOthers);
-        expect(cutConversions).toBeLessThanOrEqual(plainConversions);
+        // A package that rounds to nothing every day without the cut can still record a conversion with it: the carry pays out what the cut expects.
+        expect(Math.abs(cutConversions - cutPackages[i].cells.reduce((sum: number, cell: Structured) => sum + cell.conversions, 0))).toBeLessThanOrEqual(0.5);
       }
+      expect(JSON.stringify(cutRun.truth)).not.toContain('conversion_carry');
       expectCanonicalAll('comply_test_controller', cutRun.truth);
     });
 
@@ -1939,6 +1973,7 @@ describe('inventory tenants', () => {
         expect(text).not.toContain('conversion_cut');
         expect(text).not.toContain('conversion_factor');
         expect(text).not.toContain('lost_conversions');
+        expect(text).not.toContain('conversion_carry');
       }
     });
 

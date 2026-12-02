@@ -308,6 +308,11 @@ export interface Booking {
    * value, so daily rounding never drifts the total. Absent in states saved
    * before it existed; `delivered.spend` stands in. */
   spend_exact?: number;
+  /** Conversions a conversion cut has left unrecorded on this line: expected
+   * minus recorded over its faulted days, within about half a conversion
+   * either way. Absent until a cut first covers a day the line serves. Engine
+   * state only: no read or truth reply carries it. */
+  conversion_carry?: number;
   days: BookingDay[];
 }
 
@@ -345,8 +350,10 @@ export type WinShareCutInput = Omit<WinShareCut, 'withheld_impressions'>;
  * A sandbox fault on everything a caller's lines convert: for the dates
  * `start_date` to `end_date` inclusive, each serving line's conversions on a
  * day are scaled by `conversion_factor`, as if a landing page had broken.
- * Impressions, spend and clicks are untouched. An omitted `end_date` runs to
- * the season's last day.
+ * Each line carries the rounding remainder from one faulted day to the next,
+ * so the conversions it records over the window stay within half a conversion
+ * of the scaled total. Impressions, spend and clicks are untouched. An omitted
+ * `end_date` runs to the season's last day.
  */
 export interface ConversionCut {
   cut_id: string;
@@ -354,7 +361,10 @@ export interface ConversionCut {
   conversion_factor: number;
   start_date: string;
   end_date?: string;
-  /** Conversions this cut has removed from the lines on the days that ran. */
+  /** Conversions this cut's step has removed from the lines on the days that
+   * ran, unrounded and summed to two decimals. Not an integer: overlapping cuts
+   * apply one after another, so their totals add up to the expected
+   * conversions without the cuts minus the expected conversions with them. */
   lost_conversions: number;
 }
 

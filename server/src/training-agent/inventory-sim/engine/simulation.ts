@@ -185,8 +185,8 @@ export interface ForecastResult extends DeliveryMetrics {
 }
 
 export interface DeliveryReport {
-  /** The booking as it really stands: its `delivered` and `spend_exact` include days a reporting gap holds back, so a wire reader uses `days` only. */
-  booking: Omit<Booking, 'days'>;
+  /** The booking as it really stands: its `delivered` and `spend_exact` include days a reporting gap holds back, so a wire reader uses `days` only. It never carries the booking's `conversion_carry`. */
+  booking: Omit<Booking, 'days' | 'conversion_carry'>;
   /** Last day whose delivery is reported, inclusive. */
   reported_through_day?: number;
   totals: DeliveryMetrics;
@@ -766,6 +766,10 @@ export class InventorySimulation {
       conversions += count * rates.click_rate * rates.conversion_rate;
       cells.push([cell, count]);
     }
+    // A day a cut covers records the conversions its expected value and the booking's carry
+    // round to, and the carry moves on; any other day rounds on its own and leaves the carry alone.
+    const faulted = conversionCuts.length > 0 ? cutConversions(this.traffic, conversionCuts, day, conversions, booking.conversion_carry ?? 0) : undefined;
+    if (faulted?.applied) booking.conversion_carry = faulted.carry;
     // Spend is the change in rounded cumulative spend, so the total is
     // always exact: 180,000 impressions at $14 CPM come to $2,520.00 however
     // they split across days, and a bid change mid-flight is priced from then.
@@ -782,7 +786,7 @@ export class InventorySimulation {
       clicks: Math.round(clicks),
       viewable_impressions: Math.round(viewable),
       completed_views: Math.round(completed),
-      conversions: conversionCuts.length > 0 ? cutConversions(this.traffic, conversionCuts, day, conversions) : Math.round(conversions),
+      conversions: faulted ? faulted.conversions : Math.round(conversions),
       ...(target !== undefined && { target }),
       cells,
     };
@@ -1466,7 +1470,7 @@ export class InventorySimulation {
       : booking.days.filter(record => record.simulated || record.day + lag < today);
     const totals = zeroMetrics();
     for (const record of days) addMetrics(totals, record);
-    const { days: _all, ...summary } = booking;
+    const { days: _all, conversion_carry: _carry, ...summary } = booking;
     // Pacing runs to the last served day reported.
     const served = days.filter(record => !record.simulated);
     const reportedThrough = served.length > 0 ? served[served.length - 1].day : undefined;
