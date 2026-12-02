@@ -1,0 +1,623 @@
+/**
+ * The reporting gap: a sandbox fault that holds back a caller's delivery
+ * reports for a date window. Delivery, spend and pacing carry on; the reports
+ * skip the gap days and the first report after the gap carries everything held.
+ */
+import { describe, expect, it } from 'vitest';
+import {
+  ADSERVER_SEASON,
+  CONTENT_SEASON,
+  EngineError,
+  InventorySimulation,
+  simulationTruth,
+  trafficFor,
+  validateReportingGap,
+  type DeliveryReport,
+  type SeasonSeed,
+} from '../../src/training-agent/inventory-sim/engine/index.js';
+import { MAX_GAP_DAYS, MAX_REPORTING_GAPS, releaseDay } from '../../src/training-agent/inventory-sim/engine/reporting-gap.js';
+import type { ConversionCutInput, ReportingGap, ReportingGapInput } from '../../src/training-agent/inventory-sim/engine/types.js';
+
+const at = (iso: string) => Date.parse(iso);
+const NOW = at('2026-11-30T12:00:00Z');
+const FLIGHT = { flight_start_ms: at('2026-12-01T00:00:00Z'), flight_end_ms: at('2026-12-30T00:00:00Z') };
+const TRAFFIC = trafficFor(ADSERVER_SEASON);
+const LAST_DATE = TRAFFIC.calendar.dateOf(TRAFFIC.calendar.days - 1);
+const DAY_MS = 24 * 3_600_000;
+/** Noon on a date: the sandbox day is that date. */
+const noon = (date: string) => at(`${date}T12:00:00Z`);
+const AFTER_DAY = (date: string) => at(`${date}T00:00:00Z`) + DAY_MS;
+const dateAfter = (date: string, days: number) => new Date(at(`${date}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+const dateRange = (from: string, count: number) => Array.from({ length: count }, (_, index) => dateAfter(from, index));
+
+const gapInput = (overrides: Partial<ReportingGapInput> = {}): ReportingGapInput => ({
+  gap_id: 'outage-1',
+  start_date: '2026-12-05',
+  end_date: '2026-12-07',
+  ...overrides,
+});
+
+const newSim = (seed: SeasonSeed = ADSERVER_SEASON, nowMs = NOW): InventorySimulation => InventorySimulation.create(seed, nowMs);
+
+/** One line of each kind: auction, guaranteed goal and share of voice. */
+function bookAll(sim: InventorySimulation): void {
+  sim.book({ booking_id: 'n', product_id: 'ros_display_auction', ...FLIGHT, budget: 6000, bid_cpm: 3 }, NOW);
+  sim.book({ booking_id: 'g', product_id: 'ros_display_guaranteed', ...FLIGHT, budget: 50_000, impression_goal: 3_000_000 }, NOW);
+  sim.book({
+    booking_id: 't', product_id: 'homepage_takeover_daily',
+    flight_start_ms: at('2026-12-02T00:00:00Z'), flight_end_ms: at('2026-12-06T00:00:00Z'), budget: 2000,
+  }, NOW);
+}
+const BOOKINGS = ['n', 'g', 't'] as const;
+
+/** What a buyer reads from a report: everything but the booking summary, which holds the real delivery. */
+const reportedOf = ({ totals, days, reported_through_day, expected_impressions }: DeliveryReport) =>
+  ({ totals, days, reported_through_day, expected_impressions });
+
+function expectEngineError(fn: () => unknown, code: string, messagePart?: string): void {
+  let caught: unknown;
+  try {
+    fn();
+  } catch (error) {
+    caught = error;
+  }
+  expect(caught).toBeInstanceOf(EngineError);
+  expect((caught as EngineError).code).toBe(code);
+  if (messagePart !== undefined) expect((caught as EngineError).message).toContain(messagePart);
+}
+
+describe('reporting gap: unused', () => {
+  it('leaves no trace on a market that never had a gap', () => {
+    const sim = newSim();
+    bookAll(sim);
+    sim.advanceTo(AFTER_DAY('2026-12-03'));
+    expect(sim.state.reporting_gaps).toBeUndefined();
+    expect('reporting_gaps' in sim.state).toBe(false);
+    expect(sim.reportingGaps()).toEqual([]);
+  });
+
+  it('reports exactly what a market that never heard of gaps reports when a gap is set and cleared before it starts', () => {
+    const control = newSim();
+    bookAll(control);
+    const touched = newSim();
+    bookAll(touched);
+    touched.setReportingGap(gapInput(), NOW);
+    touched.clearReportingGaps('outage-1', NOW);
+    expect('reporting_gaps' in touched.state).toBe(false);
+    for (const date of dateRange('2026-12-02', 10)) {
+      for (const id of BOOKINGS) expect(touched.delivery(id, noon(date))).toEqual(control.delivery(id, noon(date)));
+    }
+    expect(touched.state).toEqual(control.state);
+  });
+
+  it('reports the same with a gap that has not opened yet', () => {
+    const control = newSim();
+    bookAll(control);
+    const gapped = newSim();
+    bookAll(gapped);
+    gapped.setReportingGap(gapInput({ start_date: '2026-12-20', end_date: '2026-12-22' }), NOW);
+    for (const date of dateRange('2026-12-02', 18)) {
+      for (const id of BOOKINGS) expect(gapped.delivery(id, noon(date))).toEqual(control.delivery(id, noon(date)));
+    }
+  });
+});
+
+describe('releaseDay', () => {
+  const gap = (gap_id: string, first: number, last: number): ReportingGap => ({
+    gap_id, start_date: TRAFFIC.calendar.dateOf(first), end_date: TRAFFIC.calendar.dateOf(last),
+  });
+  const FIRST = 100;
+
+  it('returns the release day untouched with no gaps', () => {
+    expect(releaseDay(TRAFFIC, [], FIRST)).toBe(FIRST);
+  });
+
+  it('moves a release day inside a gap to the day after it, first and last day included', () => {
+    const gaps = [gap('a', FIRST + 5, FIRST + 7)];
+    expect(releaseDay(TRAFFIC, gaps, FIRST + 4)).toBe(FIRST + 4);
+    expect(releaseDay(TRAFFIC, gaps, FIRST + 5)).toBe(FIRST + 8);
+    expect(releaseDay(TRAFFIC, gaps, FIRST + 6)).toBe(FIRST + 8);
+    expect(releaseDay(TRAFFIC, gaps, FIRST + 7)).toBe(FIRST + 8);
+    expect(releaseDay(TRAFFIC, gaps, FIRST + 8)).toBe(FIRST + 8);
+  });
+
+  it('holds a served day of a lag 0 product when the day after it falls in the gap', () => {
+    const gaps = [gap('a', FIRST + 5, FIRST + 7)];
+    const lag = 0;
+    const releases = [3, 4, 7, 8].map(offset => releaseDay(TRAFFIC, gaps, FIRST + offset + lag + 1));
+    expect(releases).toEqual([FIRST + 4, FIRST + 8, FIRST + 8, FIRST + 9]);
+  });
+
+  it('holds a served day of a lag 1 product when two days after it fall in the gap', () => {
+    const gaps = [gap('a', FIRST + 5, FIRST + 7)];
+    const lag = 1;
+    const releases = [2, 3, 6, 7].map(offset => releaseDay(TRAFFIC, gaps, FIRST + offset + lag + 1));
+    expect(releases).toEqual([FIRST + 4, FIRST + 8, FIRST + 8, FIRST + 9]);
+  });
+
+  it('waits for both of two overlapping gaps', () => {
+    const gaps = [gap('a', FIRST + 5, FIRST + 8), gap('b', FIRST + 7, FIRST + 10)];
+    expect(releaseDay(TRAFFIC, gaps, FIRST + 6)).toBe(FIRST + 11);
+    expect(releaseDay(TRAFFIC, gaps, FIRST + 9)).toBe(FIRST + 11);
+    expect(releaseDay(TRAFFIC, gaps, FIRST + 11)).toBe(FIRST + 11);
+  });
+
+  it('waits for both of two adjacent gaps, whatever order they are listed in', () => {
+    const a = gap('a', FIRST + 5, FIRST + 7);
+    const b = gap('b', FIRST + 8, FIRST + 9);
+    expect(releaseDay(TRAFFIC, [a, b], FIRST + 6)).toBe(FIRST + 10);
+    expect(releaseDay(TRAFFIC, [b, a], FIRST + 6)).toBe(FIRST + 10);
+    expect(releaseDay(TRAFFIC, [b, a], FIRST + 9)).toBe(FIRST + 10);
+  });
+
+  it('releases on the day between two separated gaps and after the later one', () => {
+    const gaps = [gap('a', FIRST + 5, FIRST + 6), gap('b', FIRST + 8, FIRST + 9)];
+    expect(releaseDay(TRAFFIC, gaps, FIRST + 5)).toBe(FIRST + 7);
+    expect(releaseDay(TRAFFIC, gaps, FIRST + 7)).toBe(FIRST + 7);
+    expect(releaseDay(TRAFFIC, gaps, FIRST + 8)).toBe(FIRST + 10);
+  });
+});
+
+describe('reporting gap: reports held and backfilled', () => {
+  const GAP = { start_date: '2026-12-05', end_date: '2026-12-07' };
+  const READS = dateRange('2026-12-02', 12);
+
+  const control = newSim();
+  const gapped = newSim();
+  bookAll(control);
+  bookAll(gapped);
+  gapped.setReportingGap(gapInput(GAP), NOW);
+  const reads = new Map<string, { gapped: Record<string, DeliveryReport>; control: Record<string, DeliveryReport> }>();
+  for (const date of READS) {
+    const entry = { gapped: {} as Record<string, DeliveryReport>, control: {} as Record<string, DeliveryReport> };
+    for (const id of BOOKINGS) {
+      entry.gapped[id] = gapped.delivery(id, noon(date));
+      entry.control[id] = control.delivery(id, noon(date));
+    }
+    reads.set(date, entry);
+  }
+  const readOn = (date: string) => reads.get(date)!;
+  const gapDates = dateRange(GAP.start_date, 3);
+
+  it.each(BOOKINGS)('reports line %s as the control does on every day before the gap', id => {
+    for (const date of READS.filter(candidate => candidate < GAP.start_date)) {
+      expect(readOn(date).gapped[id]).toEqual(readOn(date).control[id]);
+    }
+  });
+
+  it.each(BOOKINGS)('repeats the report of the day before the gap on every gap day for line %s', id => {
+    const held = readOn('2026-12-04').gapped[id];
+    for (const date of gapDates) {
+      expect(reportedOf(readOn(date).gapped[id])).toEqual(reportedOf(held));
+    }
+  });
+
+  it('repeats the totals, days, reported_through_day and expected_impressions of the day before the gap', () => {
+    const held = readOn('2026-12-04').gapped.g;
+    expect(held.days.length).toBeGreaterThan(0);
+    expect(held.reported_through_day).toBeDefined();
+    expect(held.expected_impressions).toBeGreaterThan(0);
+    for (const date of gapDates) {
+      const report = readOn(date).gapped.g;
+      expect(report.totals).toEqual(held.totals);
+      expect(report.days).toEqual(held.days);
+      expect(report.reported_through_day).toBe(held.reported_through_day);
+      expect(report.expected_impressions).toBe(held.expected_impressions);
+    }
+  });
+
+  it('keeps delivering through the gap, in the control, in the held booking and in the truth', () => {
+    const held = readOn('2026-12-04').gapped.g.totals.impressions;
+    for (const date of gapDates) {
+      const control = readOn(date).control.g;
+      expect(control.totals.impressions).toBeGreaterThan(held);
+      expect(readOn(date).gapped.g.booking.delivered).toEqual(control.booking.delivered);
+    }
+    const last = readOn('2026-12-07');
+    expect(last.control.g.totals.impressions).toBeGreaterThan(readOn('2026-12-06').control.g.totals.impressions);
+    const truth = simulationTruth(gapped, { bookingIds: ['g'] }).bookings[0];
+    expect(truth.delivered).toEqual(simulationTruth(control, { bookingIds: ['g'] }).bookings[0].delivered);
+    expect(truth.delivered.impressions).toBeGreaterThan(readOn('2026-12-07').gapped.g.totals.impressions);
+  });
+
+  it('reports less expected pacing during the gap than the control does', () => {
+    for (const date of gapDates) {
+      expect(readOn(date).gapped.g.expected_impressions!).toBeLessThan(readOn(date).control.g.expected_impressions!);
+    }
+  });
+
+  it.each(BOOKINGS)('backfills line %s in full the day after the gap, every day with its original numbers', id => {
+    for (const date of READS.filter(candidate => candidate > GAP.end_date)) {
+      expect(readOn(date).gapped[id]).toEqual(readOn(date).control[id]);
+    }
+    const backfill = readOn('2026-12-08');
+    const heldDays = readOn('2026-12-04').gapped[id].days;
+    expect(backfill.gapped[id].days.length).toBeGreaterThanOrEqual(heldDays.length + 2);
+    expect(backfill.gapped[id].days.slice(0, heldDays.length)).toEqual(heldDays);
+    for (const record of backfill.gapped[id].days) {
+      expect(record).toEqual(gapped.booking(id).days.find(candidate => candidate.day === record.day));
+    }
+    const dates = backfill.gapped[id].days.map(record => record.date);
+    expect(dates).toEqual([...dates].sort());
+  });
+
+  it('moves delivery, spend and pacing exactly as a market without the gap does, on every day', () => {
+    const plain = newSim();
+    const withGap = newSim();
+    bookAll(plain);
+    bookAll(withGap);
+    withGap.setReportingGap(gapInput(GAP), NOW);
+    for (const date of READS) {
+      plain.advanceTo(noon(date));
+      withGap.advanceTo(noon(date));
+      expect(withGap.state.bookings).toEqual(plain.state.bookings);
+      expect(withGap.state.log).toEqual(plain.state.log);
+      expect(withGap.state.processed_through_day).toBe(plain.state.processed_through_day);
+    }
+  });
+});
+
+describe('reporting gap: a product with a reporting lag', () => {
+  const NOW_CONTENT = at('2026-12-31T12:00:00Z');
+  const PRODUCT = 'morning_brief_midroll';
+  const GAP = { start_date: '2027-01-15', end_date: '2027-01-17' };
+  const READS = dateRange('2027-01-12', 12);
+  const book = (sim: InventorySimulation) =>
+    sim.book({
+      booking_id: 'ran', product_id: PRODUCT, targeting: { installment_ids: ['morning_brief_011'] },
+      flight_start_ms: at('2027-01-01T00:00:00Z'), flight_end_ms: at('2027-03-01T00:00:00Z'), budget: 5000,
+    }, NOW_CONTENT);
+
+  const control = newSim(CONTENT_SEASON, NOW_CONTENT);
+  const gapped = newSim(CONTENT_SEASON, NOW_CONTENT);
+  book(control);
+  book(gapped);
+  gapped.setReportingGap(gapInput({ gap_id: 'outage-1', ...GAP }), NOW_CONTENT);
+  const lag = gapped.traffic.reportingLagDays(PRODUCT);
+  const reads = READS.map(date => ({ date, gapped: gapped.delivery('ran', noon(date)), control: control.delivery('ran', noon(date)) }));
+
+  it('sells a product whose report lags the day by one', () => {
+    expect(lag).toBe(1);
+  });
+
+  it('reports each served day on its release day, or the day after the gap that covers it', () => {
+    const { calendar } = gapped.traffic;
+    const first = calendar.dayOfDate(GAP.start_date);
+    const last = calendar.dayOfDate(GAP.end_date);
+    for (const { date, gapped: report } of reads) {
+      const today = calendar.dayOfDate(date);
+      const expected = gapped.booking('ran').days
+        .filter(record => {
+          const release = record.day + lag + 1;
+          return (release >= first && release <= last ? last + 1 : release) <= today;
+        })
+        .map(record => record.date);
+      expect(report.days.map(record => record.date)).toEqual(expected);
+    }
+    expect(reads.some(read => read.gapped.days.length > 0)).toBe(true);
+  });
+
+  it('repeats the report of the day before the gap on every gap day', () => {
+    const held = reads.find(read => read.date === '2027-01-14')!.gapped;
+    expect(held.days.length).toBeGreaterThan(0);
+    for (const read of reads.filter(candidate => candidate.date >= GAP.start_date && candidate.date <= GAP.end_date)) {
+      expect(reportedOf(read.gapped)).toEqual(reportedOf(held));
+      expect(read.control.totals.impressions).toBeGreaterThan(held.totals.impressions);
+    }
+  });
+
+  it('equals the control before the gap and from the day after it', () => {
+    for (const read of reads.filter(candidate => candidate.date < GAP.start_date || candidate.date > GAP.end_date)) {
+      expect(read.gapped).toEqual(read.control);
+    }
+  });
+});
+
+describe('reporting gap: several gaps', () => {
+  const run = (gaps: ReportingGapInput[]) => {
+    const control = newSim();
+    const gapped = newSim();
+    bookAll(control);
+    bookAll(gapped);
+    for (const gap of gaps) gapped.setReportingGap(gap, NOW);
+    return { control, gapped };
+  };
+  const reportsOn = (sim: InventorySimulation, date: string) => BOOKINGS.map(id => reportedOf(sim.delivery(id, noon(date))));
+
+  it('holds the report across two overlapping gaps and backfills the day after both', () => {
+    const { control, gapped } = run([
+      gapInput({ gap_id: 'a', start_date: '2026-12-05', end_date: '2026-12-07' }),
+      gapInput({ gap_id: 'b', start_date: '2026-12-06', end_date: '2026-12-09' }),
+    ]);
+    const held = reportsOn(gapped, '2026-12-04');
+    expect(held).toEqual(reportsOn(control, '2026-12-04'));
+    for (const date of dateRange('2026-12-05', 5)) expect(reportsOn(gapped, date)).toEqual(held);
+    expect(reportsOn(control, '2026-12-09')).not.toEqual(held);
+    expect(reportsOn(gapped, '2026-12-10')).toEqual(reportsOn(control, '2026-12-10'));
+  });
+
+  it('holds the report across two adjacent gaps and backfills the day after both', () => {
+    const { control, gapped } = run([
+      gapInput({ gap_id: 'a', start_date: '2026-12-05', end_date: '2026-12-06' }),
+      gapInput({ gap_id: 'b', start_date: '2026-12-07', end_date: '2026-12-08' }),
+    ]);
+    const held = reportsOn(gapped, '2026-12-04');
+    for (const date of dateRange('2026-12-05', 4)) expect(reportsOn(gapped, date)).toEqual(held);
+    expect(reportsOn(gapped, '2026-12-09')).toEqual(reportsOn(control, '2026-12-09'));
+  });
+
+  it('reports again on the day between two separated gaps', () => {
+    const { control, gapped } = run([
+      gapInput({ gap_id: 'a', start_date: '2026-12-05', end_date: '2026-12-06' }),
+      gapInput({ gap_id: 'b', start_date: '2026-12-08', end_date: '2026-12-09' }),
+    ]);
+    const held = reportsOn(gapped, '2026-12-04');
+    expect(reportsOn(gapped, '2026-12-05')).toEqual(held);
+    expect(reportsOn(gapped, '2026-12-06')).toEqual(held);
+    expect(reportsOn(gapped, '2026-12-07')).toEqual(reportsOn(control, '2026-12-07'));
+    const between = reportsOn(gapped, '2026-12-07');
+    expect(between).not.toEqual(held);
+    expect(reportsOn(gapped, '2026-12-08')).toEqual(between);
+    expect(reportsOn(gapped, '2026-12-09')).toEqual(between);
+    expect(reportsOn(gapped, '2026-12-10')).toEqual(reportsOn(control, '2026-12-10'));
+  });
+});
+
+describe('reporting gap: injected delivery', () => {
+  const metrics = { impressions: 40_000, spend: 120, clicks: 800, viewable_impressions: 30_000, completed_views: 0, conversions: 100 };
+
+  it('is reported at once on a gap day while the served days stay held', () => {
+    const sim = newSim();
+    bookAll(sim);
+    sim.setReportingGap(gapInput(), NOW);
+    const held = sim.delivery('g', noon('2026-12-04'));
+    const day = noon('2026-12-06');
+    sim.injectDelivery('g', metrics, day);
+    const report = sim.delivery('g', day);
+    expect(report.days.filter(record => !record.simulated)).toEqual(held.days);
+    const injected = report.days.filter(record => record.simulated);
+    expect(injected).toHaveLength(1);
+    expect(injected[0]).toMatchObject({ impressions: 40_000, spend: 120, conversions: 100, simulated: true });
+    expect(report.totals.impressions).toBe(held.totals.impressions + 40_000);
+    expect(report.totals.conversions).toBe(held.totals.conversions + 100);
+    expect(report.reported_through_day).toBe(held.reported_through_day);
+  });
+});
+
+describe('reporting gap: validation', () => {
+  it.each([
+    ['8 days', { start_date: '2026-12-05', end_date: '2026-12-12' }, 'at most'],
+    ['a month', { start_date: '2026-12-05', end_date: '2027-01-05' }, 'at most'],
+    ['start after end', { start_date: '2026-12-10', end_date: '2026-12-09' }, 'start_date'],
+    ['bad start date', { start_date: '2026-13-01' }, 'start_date'],
+    ['malformed end date', { end_date: 'tomorrow' }, 'end_date'],
+    ['missing end date', { end_date: undefined as unknown as string }, 'end_date'],
+    ['null end date', { end_date: null as unknown as string }, 'end_date'],
+    ['numeric end date', { end_date: 20261207 as unknown as string }, 'end_date'],
+    ['missing start date', { start_date: undefined as unknown as string }, 'start_date'],
+    ['window before the season', { start_date: '2026-01-01', end_date: '2026-01-03' }, 'season'],
+    ['window after the season', { start_date: '2030-01-01', end_date: '2030-01-03' }, 'season'],
+    ['uppercase gap_id', { gap_id: 'Outage' }, 'gap_id'],
+    ['empty gap_id', { gap_id: '' }, 'gap_id'],
+    ['leading dash gap_id', { gap_id: '-x' }, 'gap_id'],
+    ['65-character gap_id', { gap_id: 'a'.repeat(65) }, 'gap_id'],
+    ['non-string gap_id', { gap_id: 7 as unknown as string }, 'gap_id'],
+  ] as Array<[string, Partial<ReportingGapInput>, string]>)('refuses %s', (_label, overrides, part) => {
+    expectEngineError(() => newSim().setReportingGap(gapInput(overrides), NOW), 'INVALID_REPORTING_GAP', part);
+    expectEngineError(() => validateReportingGap(TRAFFIC, gapInput(overrides)), 'INVALID_REPORTING_GAP', part);
+  });
+
+  it('accepts a gap of 1 day and of 7 days, and holds the limit in a constant', () => {
+    expect(MAX_GAP_DAYS).toBe(7);
+    const sim = newSim();
+    expect(sim.setReportingGap(gapInput({ gap_id: 'one', start_date: '2026-12-05', end_date: '2026-12-05' }), NOW).gap_id).toBe('one');
+    expect(sim.setReportingGap(gapInput({ gap_id: 'seven', start_date: '2026-12-10', end_date: '2026-12-16' }), NOW).gap_id).toBe('seven');
+  });
+
+  it('accepts a window that runs past the end of the season', () => {
+    const sim = newSim();
+    const lastTwo = dateAfter(LAST_DATE, -1);
+    expect(sim.setReportingGap(gapInput({ gap_id: 'edge', start_date: lastTwo, end_date: dateAfter(LAST_DATE, 3) }), NOW).gap_id).toBe('edge');
+  });
+
+  it('refuses an 11th gap and holds exactly ten', () => {
+    expect(MAX_REPORTING_GAPS).toBe(10);
+    const sim = newSim();
+    for (let i = 0; i < 10; i++) sim.setReportingGap(gapInput({ gap_id: `g${String(i).padStart(2, '0')}` }), NOW);
+    expect(sim.reportingGaps()).toHaveLength(10);
+    expectEngineError(() => sim.setReportingGap(gapInput({ gap_id: 'one-too-many' }), NOW), 'INVALID_REPORTING_GAP', '10');
+    expect(sim.reportingGaps()).toHaveLength(10);
+  });
+
+  it('refuses a start before the sandbox day as locked', () => {
+    expectEngineError(() => newSim().setReportingGap(gapInput({ start_date: '2026-11-29', end_date: '2026-12-02' }), NOW), 'REPORTING_GAP_LOCKED', 'sandbox day');
+    expectEngineError(() => newSim().setReportingGap(gapInput({ start_date: '2026-11-01', end_date: '2026-11-03' }), NOW), 'REPORTING_GAP_LOCKED');
+  });
+
+  it('stores a normalised record, without the fields it does not define', () => {
+    const stored = newSim().setReportingGap({ ...gapInput(), extra: 'ignored' } as ReportingGapInput, NOW);
+    expect(stored).toStrictEqual({ gap_id: 'outage-1', start_date: '2026-12-05', end_date: '2026-12-07' });
+  });
+});
+
+describe('reporting gap: retries and clearing', () => {
+  it('treats the same set again as a no-op, even after the clock moved past the start', () => {
+    const sim = newSim();
+    const first = sim.setReportingGap(gapInput({ start_date: '2026-12-02', end_date: '2026-12-03' }), NOW);
+    const later = noon('2026-12-10');
+    sim.advanceTo(later);
+    const again = sim.setReportingGap(gapInput({ start_date: '2026-12-02', end_date: '2026-12-03' }), later);
+    expect(again).toEqual(first);
+    expect(sim.reportingGaps()).toEqual([first]);
+  });
+
+  it('refuses the same id with different params as locked, before and after the clock moves', () => {
+    const sim = newSim();
+    sim.setReportingGap(gapInput(), NOW);
+    expectEngineError(() => sim.setReportingGap(gapInput({ end_date: '2026-12-08' }), NOW), 'REPORTING_GAP_LOCKED', 'already exists');
+    expectEngineError(() => sim.setReportingGap(gapInput({ start_date: '2026-12-04' }), NOW), 'REPORTING_GAP_LOCKED');
+    const later = noon('2026-12-10');
+    expectEngineError(() => sim.setReportingGap(gapInput({ end_date: '2026-12-08' }), later), 'REPORTING_GAP_LOCKED', 'already exists');
+    expect(sim.reportingGaps()).toEqual([gapInput()]);
+  });
+
+  it('keeps the gaps in gap_id order', () => {
+    const sim = newSim();
+    for (const gap_id of ['b', 'c', 'a']) sim.setReportingGap(gapInput({ gap_id }), NOW);
+    expect(sim.reportingGaps().map(gap => gap.gap_id)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('removes a gap that has not started and drops the key with the last one', () => {
+    const sim = newSim();
+    sim.setReportingGap(gapInput({ gap_id: 'a' }), NOW);
+    sim.setReportingGap(gapInput({ gap_id: 'b' }), NOW);
+    expect(sim.clearReportingGaps('a', NOW).map(gap => gap.gap_id)).toEqual(['b']);
+    expect(sim.clearReportingGaps('b', NOW)).toEqual([]);
+    expect('reporting_gaps' in sim.state).toBe(false);
+  });
+
+  it('refuses to clear a gap that has started', () => {
+    const sim = newSim();
+    bookAll(sim);
+    sim.setReportingGap(gapInput({ start_date: '2026-12-02', end_date: '2026-12-03' }), NOW);
+    const later = noon('2026-12-05');
+    sim.advanceTo(later);
+    expectEngineError(() => sim.clearReportingGaps('outage-1', later), 'REPORTING_GAP_LOCKED', 'has started');
+    expect(sim.reportingGaps()).toHaveLength(1);
+  });
+
+  it('clears an absent id, or an empty market, without complaint', () => {
+    const sim = newSim();
+    expect(sim.clearReportingGaps('nothing', NOW)).toEqual([]);
+    expect(sim.clearReportingGaps(undefined, NOW)).toEqual([]);
+    sim.setReportingGap(gapInput({ gap_id: 'a' }), NOW);
+    expect(sim.clearReportingGaps('nothing', NOW).map(gap => gap.gap_id)).toEqual(['a']);
+  });
+
+  it('clears every gap when no id is given, or refuses all of it if one has started', () => {
+    const sim = newSim();
+    sim.setReportingGap(gapInput({ gap_id: 'a', start_date: '2026-12-02', end_date: '2026-12-03' }), NOW);
+    sim.setReportingGap(gapInput({ gap_id: 'b', start_date: '2026-12-20', end_date: '2026-12-21' }), NOW);
+    expect(sim.clearReportingGaps(undefined, NOW)).toEqual([]);
+    sim.setReportingGap(gapInput({ gap_id: 'a', start_date: '2026-12-02', end_date: '2026-12-03' }), NOW);
+    sim.setReportingGap(gapInput({ gap_id: 'b', start_date: '2026-12-20', end_date: '2026-12-21' }), NOW);
+    const later = noon('2026-12-05');
+    sim.advanceTo(later);
+    expectEngineError(() => sim.clearReportingGaps(undefined, later), 'REPORTING_GAP_LOCKED');
+    expect(sim.reportingGaps().map(gap => gap.gap_id)).toEqual(['a', 'b']);
+  });
+
+  it('returns copies: editing a returned gap does not touch the market', () => {
+    const sim = newSim();
+    const stored = sim.setReportingGap(gapInput(), NOW);
+    stored.end_date = '2026-12-30';
+    expect(sim.reportingGaps()[0].end_date).toBe('2026-12-07');
+    const left = sim.clearReportingGaps('nothing', NOW);
+    left[0].end_date = '2026-12-30';
+    expect(sim.reportingGaps()[0].end_date).toBe('2026-12-07');
+  });
+});
+
+describe('reporting gap: determinism', () => {
+  it('gives the same state and the same reports for the same seed and calls', () => {
+    const run = () => {
+      const sim = newSim();
+      bookAll(sim);
+      sim.setReportingGap(gapInput({ gap_id: 'a' }), NOW);
+      sim.setReportingGap(gapInput({ gap_id: 'b', start_date: '2026-12-09', end_date: '2026-12-10' }), NOW);
+      const reports = dateRange('2026-12-02', 12).map(date => BOOKINGS.map(id => sim.delivery(id, noon(date))));
+      return { state: sim.state, reports };
+    };
+    expect(run()).toEqual(run());
+  });
+
+  it('never touches the shared season traffic, a forecast or a goal line\'s availability', () => {
+    const snapshot = (day: number) => JSON.stringify([...TRAFFIC.day(day).actual].sort((a, b) => a[0] - b[0]));
+    const days = [TRAFFIC.calendar.dayOfDate('2026-12-01'), TRAFFIC.calendar.dayOfDate('2026-12-06')];
+    const before = days.map(snapshot);
+    const control = newSim();
+    const gapped = newSim();
+    bookAll(control);
+    bookAll(gapped);
+    gapped.setReportingGap(gapInput(), NOW);
+    const reads = (sim: InventorySimulation, nowMs: number) => ({
+      auction: sim.forecast({ product_id: 'ros_display_auction', ...FLIGHT, budget: 6000, bid_cpm: 3 }, nowMs),
+      available: sim.bookingAvailable('g', nowMs),
+    });
+    for (const date of ['2026-12-03', '2026-12-06', '2026-12-10']) expect(reads(gapped, noon(date))).toEqual(reads(control, noon(date)));
+    expect(days.map(snapshot)).toEqual(before);
+  });
+});
+
+describe('reporting gap: together with a conversion cut', () => {
+  const CUT: ConversionCutInput = { cut_id: 'landing-1', conversion_factor: 0.3, start_date: '2026-12-01', end_date: '2026-12-30' };
+  const READS = dateRange('2026-12-02', 10);
+
+  it('reports the cut conversions, held through the gap and backfilled after it', () => {
+    const cutOnly = newSim();
+    const both = newSim();
+    const gapOnly = newSim();
+    for (const sim of [cutOnly, both, gapOnly]) bookAll(sim);
+    cutOnly.setConversionCut(CUT, NOW);
+    both.setConversionCut(CUT, NOW);
+    both.setReportingGap(gapInput(), NOW);
+    gapOnly.setReportingGap(gapInput(), NOW);
+    for (const date of READS) {
+      for (const id of BOOKINGS) {
+        const report = both.delivery(id, noon(date));
+        const reference = cutOnly.delivery(id, noon(date));
+        const plain = gapOnly.delivery(id, noon(date));
+        const held = date >= '2026-12-05' && date <= '2026-12-07';
+        if (held) {
+          const dayBefore = both.delivery(id, noon('2026-12-04'));
+          expect(reportedOf(report)).toEqual(reportedOf(dayBefore));
+        } else {
+          expect(report).toEqual(reference);
+        }
+        expect(report.days.map(record => record.date)).toEqual(plain.days.map(record => record.date));
+      }
+    }
+    const backfilled = both.delivery('g', noon('2026-12-08'));
+    const uncut = gapOnly.delivery('g', noon('2026-12-08'));
+    expect(backfilled.totals.conversions).toBeLessThan(uncut.totals.conversions);
+    expect(backfilled.totals.impressions).toBe(uncut.totals.impressions);
+    expect(backfilled.totals.conversions).toBe(backfilled.days.reduce((sum, record) => sum + record.conversions, 0));
+  });
+});
+
+describe('reporting gap: simulation truth', () => {
+  const run = () => {
+    const control = newSim();
+    const gapped = newSim();
+    bookAll(control);
+    bookAll(gapped);
+    gapped.setReportingGap(gapInput(), NOW);
+    const later = noon('2026-12-06');
+    control.advanceTo(later);
+    gapped.advanceTo(later);
+    return { control, gapped };
+  };
+
+  it('reports each gap, as copies', () => {
+    const { gapped } = run();
+    const truth = simulationTruth(gapped);
+    expect(truth.reporting_gaps).toEqual(gapped.reportingGaps());
+    truth.reporting_gaps![0].end_date = '2026-12-30';
+    expect(gapped.reportingGaps()[0].end_date).toBe('2026-12-07');
+  });
+
+  it('omits the key when no gap exists, or none remains', () => {
+    const { control } = run();
+    expect('reporting_gaps' in simulationTruth(control)).toBe(false);
+    const sim = newSim();
+    sim.setReportingGap(gapInput(), NOW);
+    sim.clearReportingGaps('outage-1', NOW);
+    expect('reporting_gaps' in simulationTruth(sim)).toBe(false);
+  });
+
+  it('reports the real delivery, as a market without the gap does, apart from the key', () => {
+    const { control, gapped } = run();
+    const { reporting_gaps: _gaps, ...truth } = simulationTruth(gapped);
+    expect(truth).toEqual(simulationTruth(control));
+  });
+});

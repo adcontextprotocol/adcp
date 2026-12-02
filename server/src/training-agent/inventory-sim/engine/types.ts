@@ -361,6 +361,21 @@ export interface ConversionCut {
 /** What a caller supplies to set a conversion cut. */
 export type ConversionCutInput = Omit<ConversionCut, 'lost_conversions'>;
 
+/**
+ * A sandbox fault on a caller's delivery reports: for the sandbox days
+ * `start_date` to `end_date` inclusive, the report does not advance. Delivery
+ * itself carries on; the days the gap holds back are reported in full once it
+ * ends.
+ */
+export interface ReportingGap {
+  gap_id: string;
+  start_date: string;
+  end_date: string;
+}
+
+/** What a caller supplies to set a reporting gap. */
+export type ReportingGapInput = ReportingGap;
+
 /** Everything a host persists for one simulated market. */
 export interface SimulationState {
   seed_id: string;
@@ -372,4 +387,6 @@ export interface SimulationState {
   win_share_cuts?: WinShareCut[];
   /** In `cut_id` order. Absent when the market has none. */
   conversion_cuts?: ConversionCut[];
+  /** In `gap_id` order. Absent when the market has none. */
+  reporting_gaps?: ReportingGap[];
 }

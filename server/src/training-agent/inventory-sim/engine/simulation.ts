@@ -44,6 +44,8 @@ import type {
   DayLog,
   DeliveryMetrics,
   Installment,
+  ReportingGap,
+  ReportingGapInput,
   SeasonSeed,
   SeedProduct,
   SimulationState,
@@ -52,6 +54,7 @@ import type {
 } from './types.js';
 import { MAX_WIN_SHARE_CUTS, cutWins, validateWinShareCut } from './win-share-cut.js';
 import { CONVERSION_CUT_FAULT, cutConversions, validateConversionCut } from './conversion-cut.js';
+import { REPORTING_GAP_FAULT, releaseDay, validateReportingGap } from './reporting-gap.js';
 import { addFault, removeFaults, type FaultClock } from './faults.js';
 
 /** z for a 10th–90th percentile forecast range. */
@@ -182,6 +185,7 @@ export interface ForecastResult extends DeliveryMetrics {
 }
 
 export interface DeliveryReport {
+  /** The booking as it really stands: its `delivered` and `spend_exact` include days a reporting gap holds back, so a wire reader uses `days` only. */
   booking: Omit<Booking, 'days'>;
   /** Last day whose delivery is reported, inclusive. */
   reported_through_day?: number;
@@ -376,6 +380,42 @@ export class InventorySimulation {
     if (left.length > 0) this.state.conversion_cuts = left;
     else delete this.state.conversion_cuts;
     return structuredClone(left);
+  }
+
+  /** The reporting gaps of this market, in `gap_id` order. */
+  reportingGaps(): readonly ReportingGap[] {
+    return this.state.reporting_gaps ?? [];
+  }
+
+  /**
+   * Add a reporting gap, taking effect from the day its window opens. Setting
+   * a gap whose `gap_id` exists with the same params is a no-op, whatever the
+   * clock says; the same id with other params is refused, as is a window that
+   * opens before the sandbox day. Returns a copy of the stored gap.
+   */
+  setReportingGap(input: ReportingGapInput, nowMs: number): ReportingGap {
+    this.advanceTo(nowMs);
+    const gap = validateReportingGap(this.traffic, input);
+    const { list, fault } = addFault(this.state.reporting_gaps ?? [], gap, REPORTING_GAP_FAULT, this.gapClock());
+    this.state.reporting_gaps = list;
+    return structuredClone(fault);
+  }
+
+  /**
+   * Remove one reporting gap, or every gap when `gapId` is undefined, and
+   * return the gaps left. A gap that has started cannot be removed, and
+   * nothing is removed if any named gap has. An id with no gap is not an error.
+   */
+  clearReportingGaps(gapId: string | undefined, nowMs: number): ReportingGap[] {
+    this.advanceTo(nowMs);
+    const left = removeFaults(this.state.reporting_gaps ?? [], gapId, REPORTING_GAP_FAULT, this.gapClock());
+    if (left.length > 0) this.state.reporting_gaps = left;
+    else delete this.state.reporting_gaps;
+    return structuredClone(left);
+  }
+
+  private gapClock(): FaultClock<ReportingGap> {
+    return this.faultClock<ReportingGap>();
   }
 
   /** Whether a fault's first day has run: its start day is before the first day not yet run. */
@@ -1402,15 +1442,19 @@ export class InventorySimulation {
 
   /**
    * Delivery as reported at `nowMs`: each served day is released once it has
-   * closed and the product's reporting lag has passed; injected delivery is
-   * reported as soon as it is recorded.
+   * closed and the product's reporting lag has passed, or on the day after a
+   * reporting gap that covers that release day; injected delivery is reported
+   * as soon as it is recorded.
    */
   delivery(bookingId: string, nowMs: number): DeliveryReport {
     this.advanceTo(nowMs);
     const booking = this.booking(bookingId);
     const lag = this.traffic.reportingLagDays(booking.product_id);
     const today = this.today(nowMs);
-    const days = booking.days.filter(record => record.simulated || record.day + lag < today);
+    const gaps = this.state.reporting_gaps ?? [];
+    const days = gaps.length > 0
+      ? booking.days.filter(record => record.simulated || releaseDay(this.traffic, gaps, record.day + lag + 1) <= today)
+      : booking.days.filter(record => record.simulated || record.day + lag < today);
     const totals = zeroMetrics();
     for (const record of days) addMetrics(totals, record);
     const { days: _all, ...summary } = booking;

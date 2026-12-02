@@ -6,7 +6,7 @@
  */
 import type { InventorySimulation } from './simulation.js';
 import { conversionFactorOn } from './conversion-cut.js';
-import type { BookingKind, BookingStatus, BookingTargeting, CellRates, ConversionCut, DeliveryMetrics, WinShareCut } from './types.js';
+import type { BookingKind, BookingStatus, BookingTargeting, CellRates, ConversionCut, DeliveryMetrics, ReportingGap, WinShareCut } from './types.js';
 
 export interface SimulationTruthOptions {
   /** Only these bookings. Default: all of them. */
@@ -42,7 +42,7 @@ export interface TruthBooking {
   impression_goal?: number;
   cpm: number;
   targeting: BookingTargeting;
-  /** Delivery reported so far, days still inside the reporting lag included: the cells' served delivery plus `simulated`. */
+  /** Delivery reported so far, days still inside the reporting lag and days a reporting gap holds back included: the cells' served delivery plus `simulated`. */
   delivered: DeliveryMetrics;
   /** Delivery the host injected on the booking. It is part of `delivered` but
    * has no cell. Absent when nothing was injected. */
@@ -64,6 +64,8 @@ export interface SimulationTruth {
   win_share_cuts?: WinShareCut[];
   /** The market's conversion cuts with what each has removed. Absent when there are none. */
   conversion_cuts?: ConversionCut[];
+  /** The market's reporting gaps. Absent when there are none. */
+  reporting_gaps?: ReportingGap[];
   dailyActuals?: {
     cell_index: Array<{
       cell_id: number;
@@ -176,6 +178,7 @@ export function simulationTruth(sim: InventorySimulation, options: SimulationTru
 
   if (state.win_share_cuts?.length) truth.win_share_cuts = structuredClone(state.win_share_cuts);
   if (conversionCuts.length > 0) truth.conversion_cuts = structuredClone(conversionCuts);
+  if (state.reporting_gaps?.length) truth.reporting_gaps = structuredClone(state.reporting_gaps);
 
   if (options.dailyActuals) {
     const first = Math.max(0, options.dailyActuals.startDay);
