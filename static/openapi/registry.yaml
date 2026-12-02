@@ -5780,22 +5780,22 @@ components:
           type:
             - string
             - "null"
-          description: First root failing or actionable skipped step id, when captured Populated only for members of the organization that owns the agent and AAO operators; null for other callers.
+          description: First root failing or actionable skipped step id, when captured. Populated only for members of the organization that owns the agent and AAO operators; null for other callers.
         first_failed_step_title:
           type:
             - string
             - "null"
-          description: First root failing or actionable skipped step title, when captured Populated only for members of the organization that owns the agent and AAO operators; null for other callers.
+          description: First root failing or actionable skipped step title, when captured. Populated only for members of the organization that owns the agent and AAO operators; null for other callers.
         first_failed_step_task:
           type:
             - string
             - "null"
-          description: Task/tool name for the first root failing or actionable skipped step, when captured Populated only for members of the organization that owns the agent and AAO operators; null for other callers.
+          description: Task/tool name for the first root failing or actionable skipped step, when captured. Populated only for members of the organization that owns the agent and AAO operators; null for other callers.
         first_failure_message:
           type:
             - string
             - "null"
-          description: Runner error/detail text for the first root failing or actionable skipped step, when captured Populated only for members of the organization that owns the agent and AAO operators; null for other callers.
+          description: Runner error/detail text for the first root failing or actionable skipped step, when captured. Populated only for members of the organization that owns the agent and AAO operators; null for other callers.
         skipped_steps:
           type: array
           items:
