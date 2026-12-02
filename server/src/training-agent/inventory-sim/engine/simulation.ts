@@ -39,6 +39,8 @@ import type {
   BookingStatus,
   BookingTargeting,
   CellRates,
+  ConversionCut,
+  ConversionCutInput,
   DayLog,
   DeliveryMetrics,
   Installment,
@@ -49,6 +51,8 @@ import type {
   WinShareCutInput,
 } from './types.js';
 import { MAX_WIN_SHARE_CUTS, cutWins, validateWinShareCut } from './win-share-cut.js';
+import { CONVERSION_CUT_FAULT, cutConversions, validateConversionCut } from './conversion-cut.js';
+import { addFault, removeFaults, type FaultClock } from './faults.js';
 
 /** z for a 10th–90th percentile forecast range. */
 const RANGE_Z = 1.2816;
@@ -340,6 +344,48 @@ export class InventorySimulation {
     if (left.length > 0) this.state.win_share_cuts = left;
     else delete this.state.win_share_cuts;
     return structuredClone(left);
+  }
+
+  /** The conversion cuts of this market, in `cut_id` order. */
+  conversionCuts(): readonly ConversionCut[] {
+    return this.state.conversion_cuts ?? [];
+  }
+
+  /**
+   * Add a conversion cut, taking effect from the day its window opens. Setting
+   * a cut whose `cut_id` exists with the same params is a no-op, whatever the
+   * clock says; the same id with other params is refused, as is a window that
+   * opens before the first day not yet run. Returns a copy of the stored cut.
+   */
+  setConversionCut(input: ConversionCutInput, nowMs: number): ConversionCut {
+    this.advanceTo(nowMs);
+    const cut = validateConversionCut(this.traffic, input);
+    const { list, fault } = addFault(this.state.conversion_cuts ?? [], cut, CONVERSION_CUT_FAULT, this.faultClock());
+    this.state.conversion_cuts = list;
+    return structuredClone(fault);
+  }
+
+  /**
+   * Remove one conversion cut, or every cut when `cutId` is undefined, and
+   * return the cuts left. A cut whose window has opened cannot be removed, and
+   * nothing is removed if any named cut has. An id with no cut is not an error.
+   */
+  clearConversionCuts(cutId: string | undefined, nowMs: number): ConversionCut[] {
+    this.advanceTo(nowMs);
+    const left = removeFaults(this.state.conversion_cuts ?? [], cutId, CONVERSION_CUT_FAULT, this.faultClock());
+    if (left.length > 0) this.state.conversion_cuts = left;
+    else delete this.state.conversion_cuts;
+    return structuredClone(left);
+  }
+
+  /** Whether a fault's first day has run: its start day is before the first day not yet run. */
+  private faultClock<F extends { start_date: string }>(): FaultClock<F> {
+    const { calendar } = this.traffic;
+    const sandboxDay = this.state.processed_through_day;
+    return {
+      hasStarted: fault => calendar.dayOfDate(fault.start_date) < sandboxDay,
+      sandboxDate: calendar.dateOf(sandboxDay),
+    };
   }
 
   booking(bookingId: string): Booking {
@@ -659,6 +705,7 @@ export class InventorySimulation {
     let completed = 0;
     let conversions = 0;
     let impressions = 0;
+    const conversionCuts = this.state.conversion_cuts ?? [];
     const cells: Array<[number, number]> = [];
     for (const [cell, count] of [...taken].sort((a, b) => a[0] - b[0])) {
       if (count <= 0) continue;
@@ -686,7 +733,7 @@ export class InventorySimulation {
       clicks: Math.round(clicks),
       viewable_impressions: Math.round(viewable),
       completed_views: Math.round(completed),
-      conversions: Math.round(conversions),
+      conversions: conversionCuts.length > 0 ? cutConversions(this.traffic, conversionCuts, day, conversions) : Math.round(conversions),
       ...(target !== undefined && { target }),
       cells,
     };

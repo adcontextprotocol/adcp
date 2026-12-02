@@ -46,6 +46,7 @@ export {
   type InstallmentStatus,
 } from './simulation.js';
 export { validateWinShareCut } from './win-share-cut.js';
+export { validateConversionCut } from './conversion-cut.js';
 export { simulationTruth, type SimulationTruth, type SimulationTruthOptions, type TruthBooking, type TruthCell } from './truth.js';
 export { toAdcpForecast, type AdcpDeliveryForecast, type ForecastRange } from './forecast-shape.js';
 export { ENGINE_VERSION } from './version.js';

@@ -341,6 +341,26 @@ export interface WinShareCut {
 /** What a caller supplies to set a cut. */
 export type WinShareCutInput = Omit<WinShareCut, 'withheld_impressions'>;
 
+/**
+ * A sandbox fault on everything a caller's lines convert: for the dates
+ * `start_date` to `end_date` inclusive, each serving line's conversions on a
+ * day are scaled by `conversion_factor`, as if a landing page had broken.
+ * Impressions, spend and clicks are untouched. An omitted `end_date` runs to
+ * the season's last day.
+ */
+export interface ConversionCut {
+  cut_id: string;
+  /** The fraction of its conversions an affected line keeps: `0 < conversion_factor <= 1`. */
+  conversion_factor: number;
+  start_date: string;
+  end_date?: string;
+  /** Conversions this cut has removed from the lines on the days that ran. */
+  lost_conversions: number;
+}
+
+/** What a caller supplies to set a conversion cut. */
+export type ConversionCutInput = Omit<ConversionCut, 'lost_conversions'>;
+
 /** Everything a host persists for one simulated market. */
 export interface SimulationState {
   seed_id: string;
@@ -350,4 +370,6 @@ export interface SimulationState {
   log: DayLog[];
   /** In `cut_id` order. Absent when the market has none. */
   win_share_cuts?: WinShareCut[];
+  /** In `cut_id` order. Absent when the market has none. */
+  conversion_cuts?: ConversionCut[];
 }

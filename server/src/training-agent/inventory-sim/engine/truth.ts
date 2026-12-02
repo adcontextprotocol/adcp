@@ -5,7 +5,8 @@
  * and never forecasts, so it reveals nothing about days still to come.
  */
 import type { InventorySimulation } from './simulation.js';
-import type { BookingKind, BookingStatus, BookingTargeting, CellRates, DeliveryMetrics, WinShareCut } from './types.js';
+import { conversionFactorOn } from './conversion-cut.js';
+import type { BookingKind, BookingStatus, BookingTargeting, CellRates, ConversionCut, DeliveryMetrics, WinShareCut } from './types.js';
 
 export interface SimulationTruthOptions {
   /** Only these bookings. Default: all of them. */
@@ -61,6 +62,8 @@ export interface SimulationTruth {
   bookings: TruthBooking[];
   /** The market's win share cuts with what each has withheld. Absent when there are none. */
   win_share_cuts?: WinShareCut[];
+  /** The market's conversion cuts with what each has removed. Absent when there are none. */
+  conversion_cuts?: ConversionCut[];
   dailyActuals?: {
     cell_index: Array<{
       cell_id: number;
@@ -89,6 +92,10 @@ export function simulationTruth(sim: InventorySimulation, options: SimulationTru
     return { region_id, property_id, placement_id, profile_id, ...(installment_id !== undefined && { installment_id }) };
   };
 
+  // A cut covering a day that has run can be neither added (a window opening before the
+  // sandbox day is refused) nor removed (a started cut is locked), so the cuts held now are
+  // the cuts that shaped every day already run.
+  const conversionCuts = state.conversion_cuts ?? [];
   const wanted = options.bookingIds ? new Set(options.bookingIds) : undefined;
   const bookings: TruthBooking[] = state.bookings
     .filter(booking => !wanted || wanted.has(booking.booking_id))
@@ -106,6 +113,7 @@ export function simulationTruth(sim: InventorySimulation, options: SimulationTru
           simulated.conversions += day.conversions;
           continue;
         }
+        const conversionFactor = conversionCuts.length > 0 ? conversionFactorOn(traffic, conversionCuts, day.day) : 1;
         for (const [cell, count] of day.cells) {
           if (count <= 0) continue;
           const rates = traffic.rates(day.day, cell);
@@ -114,7 +122,8 @@ export function simulationTruth(sim: InventorySimulation, options: SimulationTru
           sum.clicks += count * rates.click_rate;
           sum.viewable += count * rates.viewability;
           sum.completed += count * rates.completion_rate;
-          sum.conversions += count * rates.click_rate * rates.conversion_rate;
+          const conversions = count * rates.click_rate * rates.conversion_rate;
+          sum.conversions += conversionCuts.length > 0 ? conversions * conversionFactor : conversions;
           sums.set(cell, sum);
         }
       }
@@ -166,6 +175,7 @@ export function simulationTruth(sim: InventorySimulation, options: SimulationTru
   };
 
   if (state.win_share_cuts?.length) truth.win_share_cuts = structuredClone(state.win_share_cuts);
+  if (conversionCuts.length > 0) truth.conversion_cuts = structuredClone(conversionCuts);
 
   if (options.dailyActuals) {
     const first = Math.max(0, options.dailyActuals.startDay);
