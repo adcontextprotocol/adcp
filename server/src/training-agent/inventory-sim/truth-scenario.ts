@@ -120,6 +120,7 @@ export async function handleSimulationTruth(
     packages,
     ...(truth.win_share_cuts && { win_share_cuts: truth.win_share_cuts }),
     ...(truth.conversion_cuts && { conversion_cuts: truth.conversion_cuts }),
+    ...(truth.reporting_gaps && { reporting_gaps: truth.reporting_gaps }),
     ...(truth.dailyActuals && {
       cell_index: truth.dailyActuals.cell_index,
       cell_daily_actuals: truth.dailyActuals.cell_daily_actuals,

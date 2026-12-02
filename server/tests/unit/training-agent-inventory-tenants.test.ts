@@ -2087,6 +2087,353 @@ describe('inventory tenants', () => {
     });
   });
 
+  describe('reporting_gap on the inventory tenants', () => {
+    const tenant = 'inventory-adserver';
+    const flightStart = new Date(Date.parse(WALL_CLOCK.slice(0, 10)) + 2 * DAY_MS);
+    const flightEnd = new Date(flightStart.getTime() + 30 * DAY_MS);
+    const dayOfFlight = (index: number) => new Date(flightStart.getTime() + index * DAY_MS);
+    const dateOfFlight = (index: number) => dayOfFlight(index).toISOString().slice(0, 10);
+    /** A three-day gap on flight days 4 to 6. */
+    const GAP_START = dateOfFlight(4);
+    const GAP_END = dateOfFlight(6);
+    let tokenCounter = 0;
+    const freshToken = () => `demo-reporting-gap-t${++tokenCounter}-v1`;
+    const control = (token: string, scenario: string, params: Record<string, unknown>, on = tenant, account: Record<string, unknown> = ACCOUNT) =>
+      call(on, 'comply_test_controller', { scenario, account, params }, token);
+    const gap = (token: string, params: Record<string, unknown> = {}, on = tenant) =>
+      control(token, 'reporting_gap', { operation: 'set', gap_id: 'outage-1', start_date: GAP_START, end_date: GAP_END, ...params }, on);
+    const clear = (token: string, params: Record<string, unknown> = {}, on = tenant) =>
+      control(token, 'reporting_gap', { operation: 'clear', ...params }, on);
+    const advanceTo = (token: string, to: string) => control(token, 'sandbox_clock', { operation: 'advance_time', to });
+    const advanceToFlightDay = (token: string, index: number) => advanceTo(token, dayOfFlight(index).toISOString());
+    let keyCounter = 0;
+    /** The M2 buyer's auction line and guaranteed line, booked as one buy. */
+    const bookBoth = async (token: string) => {
+      const booked = await call(tenant, 'create_media_buy', {
+        idempotency_key: `inventory-reporting-gap-${token}-${++keyCounter}`, account: ACCOUNT, brand: BRAND,
+        start_time: flightStart.toISOString(), end_time: flightEnd.toISOString(),
+        packages: [
+          { product_id: 'ros_display_auction', pricing_option_id: 'ros_display_auction_cpm', budget: 6000, bid_price: 3 },
+          { product_id: 'ros_display_guaranteed', pricing_option_id: 'ros_display_guaranteed_cpm', budget: 3600, impressions: 400_000 },
+        ],
+      }, token);
+      expect(booked.adcp_error, JSON.stringify(booked).slice(0, 400)).toBeUndefined();
+      return booked;
+    };
+    const deliveryOf = async (token: string, mediaBuyId: string) => {
+      const read = await call(tenant, 'get_media_buy_delivery', { account: ACCOUNT, media_buy_ids: [mediaBuyId] }, token);
+      expectCanonical('get_media_buy_delivery', read);
+      return read.media_buy_deliveries[0] as Structured;
+    };
+    /** What a gap changes in a read; `reporting_period.end` and `status` keep moving with the clock. */
+    const reported = (delivery: Structured) => ({
+      by_package: delivery.by_package, totals: delivery.totals, daily_breakdown: delivery.daily_breakdown,
+    });
+    const truthPackages = async (token: string) => {
+      const truth = await control(token, 'simulation_truth', {});
+      expect(truth.success, JSON.stringify(truth).slice(0, 400)).toBe(true);
+      return (truth.packages as Structured[]).map(({ account_id: _account, ...rest }) => rest);
+    };
+    const principalWithBuy = async () => {
+      const token = freshToken();
+      await provision(token);
+      const booked = await bookBoth(token);
+      return { token, mediaBuyId: booked.media_buy_id as string };
+    };
+    /** A fresh principal's two lines read at flight day `through`, with a gap from flight day 4 when `withGap` is set. */
+    const run = async (withGap: boolean, through = 10) => {
+      const { token, mediaBuyId } = await principalWithBuy();
+      if (withGap) expect((await gap(token)).success).toBe(true);
+      expect((await advanceToFlightDay(token, through)).success).toBe(true);
+      const delivery = await deliveryOf(token, mediaBuyId);
+      const truth = await control(token, 'simulation_truth', {});
+      expect(truth.success, JSON.stringify(truth).slice(0, 400)).toBe(true);
+      return { token, mediaBuyId, delivery, truth };
+    };
+
+    it('is listed on both tenants and refuses a non-sandbox account', async () => {
+      const token = freshToken();
+      await provision(token);
+      for (const on of ['inventory-adserver', 'inventory-content']) {
+        const listed = await call(on, 'comply_test_controller', { scenario: 'list_scenarios', account: ACCOUNT }, token);
+        expect(listed.scenarios).toContain('reporting_gap');
+        const capabilities = await call(on, 'get_adcp_capabilities', {}, token);
+        expect(capabilities.compliance_testing.scenarios).toContain('reporting_gap');
+      }
+      const refused = await control(token, 'reporting_gap', { operation: 'clear' }, tenant, { ...ACCOUNT, sandbox: false });
+      expect(refused.success).toBe(false);
+      expect(refused.error).toBe('FORBIDDEN');
+    });
+
+    it('freezes the reports on the gap days, then backfills them in full, while an untouched principal reads normally', async () => {
+      const gapped = await principalWithBuy();
+      const untouched = await principalWithBuy();
+      expect((await gap(gapped.token)).success).toBe(true);
+
+      let beforeGap: Structured | undefined;
+      let truthBefore: Structured[] | undefined;
+      for (let index = 1; index <= 8; index++) {
+        for (const who of [gapped, untouched]) expect((await advanceToFlightDay(who.token, index)).success).toBe(true);
+        const mine = reported(await deliveryOf(gapped.token, gapped.mediaBuyId));
+        const theirs = reported(await deliveryOf(untouched.token, untouched.mediaBuyId));
+        const rows = mine.by_package as Structured[];
+        const rowImpressions = rows.reduce((sum, row) => sum + row.impressions, 0);
+        const dailyImpressions = (mine.daily_breakdown as Structured[]).reduce((sum, row) => sum + row.impressions, 0);
+        expect(dailyImpressions, `flight day ${index}`).toBe(rowImpressions);
+        expect(mine.totals.impressions).toBe(rowImpressions);
+
+        if (index <= 3) {
+          expect(mine, `flight day ${index}`).toEqual(theirs);
+          if (index === 3) {
+            beforeGap = mine;
+            truthBefore = await truthPackages(gapped.token);
+            expect(rowImpressions).toBeGreaterThan(0);
+          }
+        } else if (index <= 6) {
+          // The days the gap covers: the report holds at what the day before it showed, and delivery goes on.
+          expect(mine, `flight day ${index}`).toEqual(beforeGap);
+          expect(theirs.totals.impressions, `flight day ${index}`).toBeGreaterThan((beforeGap as Structured).totals.impressions);
+          const truthNow = await truthPackages(gapped.token);
+          expect(truthNow).toEqual(await truthPackages(untouched.token));
+          for (let i = 0; i < truthNow.length; i++) {
+            expect(truthNow[i].delivered.impressions).toBeGreaterThan((truthBefore as Structured[])[i].delivered.impressions);
+          }
+          truthBefore = truthNow;
+        } else {
+          // The first report after the gap carries every held day, as an untouched principal's does.
+          expect(mine, `flight day ${index}`).toEqual(theirs);
+        }
+      }
+    });
+
+    it('leaves an untouched principal identical to a run with no gap anywhere', async () => {
+      const first = await run(false);
+      const gapRun = await run(true);
+      const second = await run(false);
+      expect(reported(second.delivery)).toEqual(reported(first.delivery));
+      expect(second.truth.packages.map(({ account_id: _a, ...rest }: Structured) => rest))
+        .toEqual(first.truth.packages.map(({ account_id: _a, ...rest }: Structured) => rest));
+      // Past the gap the gapped principal reads what the others do.
+      expect(reported(gapRun.delivery)).toEqual(reported(first.delivery));
+    });
+
+    it('reports the gap on simulation_truth, and changes nothing else', async () => {
+      const plain = await run(false, 5);
+      const gapRun = await run(true, 5);
+      expect(plain.truth).not.toHaveProperty('reporting_gaps');
+      expect(gapRun.truth.reporting_gaps).toEqual([{ gap_id: 'outage-1', start_date: GAP_START, end_date: GAP_END }]);
+      const { reporting_gaps: _gaps, packages: gapPackages, ...gapRest } = gapRun.truth;
+      const { packages: plainPackages, ...plainRest } = plain.truth;
+      expect(gapRest).toEqual(plainRest);
+      const withoutAccount = ({ account_id: _account, ...rest }: Structured) => rest;
+      expect(gapPackages.map(withoutAccount)).toEqual(plainPackages.map(withoutAccount));
+      // The read is behind the truth while the gap holds.
+      expect(gapRun.delivery.totals.impressions).toBeLessThan(plain.delivery.totals.impressions);
+      expectCanonicalAll('comply_test_controller', gapRun.truth);
+    });
+
+    it('answers set and clear per the comply_test_controller schema', async () => {
+      const token = freshToken();
+      await provision(token);
+      const set = await gap(token);
+      expect(set.success, JSON.stringify(set)).toBe(true);
+      expect(set.reporting_gap).toEqual({ gap_id: 'outage-1', start_date: GAP_START, end_date: GAP_END });
+      expect(set.reporting_gaps).toEqual([set.reporting_gap]);
+      expect(set.message).toContain(`${GAP_START} to ${GAP_END}`);
+      expectCanonicalAll('comply_test_controller', set);
+      const cleared = await clear(token, { gap_id: 'outage-1' });
+      expect(cleared).toMatchObject({ success: true, reporting_gaps: [] });
+      expect(cleared).not.toHaveProperty('reporting_gap');
+      expectCanonicalAll('comply_test_controller', cleared);
+    });
+
+    it('never shows the gap on an AdCP read', async () => {
+      const { token, mediaBuyId } = await principalWithBuy();
+      expect((await gap(token, { gap_id: 'outage-seven' })).success).toBe(true);
+      expect((await advanceToFlightDay(token, 5)).success).toBe(true);
+      const reads = [
+        await call(tenant, 'get_products', { buying_mode: 'wholesale', account: ACCOUNT, brand: BRAND, filters: { start_date: dateOfFlight(0), end_date: dateOfFlight(30) } }, token),
+        await call(tenant, 'get_media_buys', { account: ACCOUNT }, token),
+        await call(tenant, 'get_media_buy_delivery', { account: ACCOUNT, media_buy_ids: [mediaBuyId] }, token),
+        await call(tenant, 'get_adcp_capabilities', {}, token),
+      ];
+      const [products, buys, delivery, capabilities] = reads;
+      for (const read of reads) expect(read.adcp_error, JSON.stringify(read).slice(0, 400)).toBeUndefined();
+      expect(products.products.length).toBeGreaterThan(0);
+      expect(buys.media_buys).toHaveLength(1);
+      expect(delivery.media_buy_deliveries).toHaveLength(1);
+      expect(capabilities.compliance_testing.scenarios).toContain('reporting_gap');
+      for (const read of reads) {
+        // The scenario's name is listed in the capabilities; nothing else of it may appear.
+        const text = JSON.stringify(read).replace('"reporting_gap"', '');
+        expect(text).not.toContain('outage-seven');
+        expect(text).not.toContain('reporting_gap');
+        expect(text).not.toContain('gap_id');
+      }
+    });
+
+    it('reset_state discards the gap, and a rebooked buy reports normally', async () => {
+      const plain = await run(false, 5);
+      const gapRun = await run(true, 5);
+      expect(gapRun.delivery.totals.impressions).toBeLessThan(plain.delivery.totals.impressions);
+      expect((await control(gapRun.token, 'reset_state', {})).success).toBe(true);
+      expect((await clear(gapRun.token)).reporting_gaps).toEqual([]);
+      const rebooked = await bookBoth(gapRun.token);
+      expect((await advanceToFlightDay(gapRun.token, 5)).success).toBe(true);
+      expect(reported(await deliveryOf(gapRun.token, rebooked.media_buy_id))).toEqual(reported(plain.delivery));
+      expect(await control(gapRun.token, 'simulation_truth', {})).not.toHaveProperty('reporting_gaps');
+    });
+
+    it('counts a gap as market content when the clock starts, and lets it start once cleared', async () => {
+      const token = freshToken();
+      expect((await gap(token)).success).toBe(true);
+      const refused = await control(token, 'sandbox_clock', { operation: 'start', to: '2026-11-05T00:00:00Z' });
+      expect(refused.success).toBe(false);
+      expect(refused.error).toBe('INVALID_TRANSITION');
+      expect(refused.error_detail).toContain('inventory-adserver holds your media buys, creatives or seeded products');
+      expect(refused.error_detail).toContain('win share cut');
+      expect(refused.error_detail).toContain('reporting gap');
+      expect((await clear(token)).success).toBe(true);
+      const started = await control(token, 'sandbox_clock', { operation: 'start', to: '2026-11-05T00:00:00Z' });
+      expect(started.success, JSON.stringify(started)).toBe(true);
+    });
+
+    it('keeps a gap on one tenant out of the other', async () => {
+      const token = freshToken();
+      await provision(token);
+      expect((await gap(token)).success).toBe(true);
+      const content = await clear(token, {}, 'inventory-content');
+      expect(content).toMatchObject({ success: true, reporting_gaps: [] });
+      expect(await control(token, 'simulation_truth', {}, 'inventory-content')).not.toHaveProperty('reporting_gaps');
+      expect((await control(token, 'simulation_truth', {})).reporting_gaps).toHaveLength(1);
+    });
+
+    it('refuses malformed params with INVALID_PARAMS naming the field', async () => {
+      const token = freshToken();
+      await provision(token);
+      const refusedWith = async (params: Record<string, unknown>) => {
+        const refused = await control(token, 'reporting_gap', params);
+        expect(refused.success, JSON.stringify(params)).toBe(false);
+        expect(refused.error, JSON.stringify(params)).toBe('INVALID_PARAMS');
+        return refused.error_detail as string;
+      };
+      const base = { operation: 'set', gap_id: 'outage-1', start_date: GAP_START, end_date: GAP_END };
+      expect(await refusedWith({ operation: 'pause' })).toContain('operation');
+      expect(await refusedWith({})).toContain('operation');
+      expect(await refusedWith({ ...base, gap_id: 7 })).toContain('gap_id');
+      expect(await refusedWith({ ...base, gap_id: 'Not Valid' })).toContain('gap_id');
+      expect(await refusedWith({ ...base, end_date: undefined })).toContain('end_date');
+      expect(await refusedWith({ ...base, end_date: null })).toContain('end_date');
+      expect(await refusedWith({ ...base, end_date: 20270101 })).toContain('end_date');
+      expect(await refusedWith({ ...base, start_date: undefined })).toContain('start_date');
+      expect(await refusedWith({ ...base, start_date: 20270101 })).toContain('start_date');
+      expect(await refusedWith({ ...base, start_date: '2026-02-30' })).toContain('start_date');
+      expect(await refusedWith({ ...base, end_date: '2026-13-01' })).toContain('end_date');
+      expect(await refusedWith({ ...base, start_date: GAP_END, end_date: GAP_START })).toContain('start_date');
+      expect(await refusedWith({ ...base, end_date: dateOfFlight(11) })).toContain('7');
+      expect(await refusedWith({ operation: 'clear', gap_id: 7 })).toContain('gap_id');
+      expect(await control(token, 'simulation_truth', {})).not.toHaveProperty('reporting_gaps');
+    });
+
+    it('refuses a gap of eight days but accepts seven', async () => {
+      const token = freshToken();
+      await provision(token);
+      const eight = await gap(token, { end_date: dateOfFlight(11) });
+      expect(eight).toMatchObject({ success: false, error: 'INVALID_PARAMS' });
+      const seven = await gap(token, { end_date: dateOfFlight(10) });
+      expect(seven.success, JSON.stringify(seven)).toBe(true);
+    });
+
+    it('refuses an eleventh gap with INVALID_PARAMS', async () => {
+      const token = freshToken();
+      await provision(token);
+      for (let index = 0; index < 10; index++) {
+        const set = await gap(token, { gap_id: `outage-${index}` });
+        expect(set.success, JSON.stringify(set)).toBe(true);
+      }
+      const eleventh = await gap(token, { gap_id: 'outage-10' });
+      expect(eleventh).toMatchObject({ success: false, error: 'INVALID_PARAMS' });
+      expect((await control(token, 'simulation_truth', {})).reporting_gaps).toHaveLength(10);
+    });
+
+    it('refuses a param outside the allowed set, naming it', async () => {
+      const token = freshToken();
+      await provision(token);
+      await bookBoth(token);
+      const base = { operation: 'set', gap_id: 'outage-1', start_date: GAP_START, end_date: GAP_END };
+      for (const stray of [
+        { placement_ids: ['leaderboard'] }, { property_ids: ['pinnacle_news'] }, { conversion_factor: 0.5 }, { window: 3 },
+      ]) {
+        const refused = await control(token, 'reporting_gap', { ...base, ...stray });
+        expect(refused, JSON.stringify(stray)).toMatchObject({ success: false, error: 'INVALID_PARAMS' });
+        expect(refused.error_detail).toContain(Object.keys(stray)[0]);
+      }
+      // A key that belongs to the other operation is not allowed either.
+      const crossed = await control(token, 'reporting_gap', { operation: 'clear', gap_id: 'outage-1', end_date: GAP_END });
+      expect(crossed).toMatchObject({ success: false, error: 'INVALID_PARAMS' });
+      expect(crossed.error_detail).toContain('end_date');
+      const misspelled = await control(token, 'reporting_gap', { operation: 'clear', gapid: 'outage-1' });
+      expect(misspelled).toMatchObject({ success: false, error: 'INVALID_PARAMS' });
+      expect(misspelled.error_detail).toContain('gapid');
+      expect(await control(token, 'simulation_truth', {})).not.toHaveProperty('reporting_gaps');
+      // The same requests without the stray keys go through, and a clear that named a gap keeps it.
+      expect((await gap(token)).success).toBe(true);
+      expect((await control(token, 'reporting_gap', { operation: 'clear', gapid: 'outage-1' })).success).toBe(false);
+      expect((await control(token, 'simulation_truth', {})).reporting_gaps).toHaveLength(1);
+    });
+
+    it('refuses a start before the sandbox day and a changed duplicate with INVALID_TRANSITION, and treats an identical set as a retry', async () => {
+      const token = freshToken();
+      await provision(token);
+      expect((await advanceToFlightDay(token, 8)).success).toBe(true);
+      const past = await gap(token);
+      expect(past.success).toBe(false);
+      expect(past.error).toBe('INVALID_TRANSITION');
+
+      const later = { start_date: dateOfFlight(12), end_date: dateOfFlight(13) };
+      const first = await gap(token, later);
+      expect(first.success, JSON.stringify(first)).toBe(true);
+      const retry = await gap(token, later);
+      expect(retry).toMatchObject({ success: true, reporting_gap: first.reporting_gap, reporting_gaps: first.reporting_gaps });
+      const changed = await gap(token, { ...later, end_date: dateOfFlight(14) });
+      expect(changed.success).toBe(false);
+      expect(changed.error).toBe('INVALID_TRANSITION');
+      expect((await control(token, 'simulation_truth', {})).reporting_gaps).toEqual([first.reporting_gap]);
+    });
+
+    it('treats an identical set after the clock passed its start_date as a retry that changes nothing', async () => {
+      const token = freshToken();
+      await provision(token);
+      await bookBoth(token);
+      const first = await gap(token);
+      expect(first.success, JSON.stringify(first)).toBe(true);
+      expect((await advanceToFlightDay(token, 7)).success).toBe(true);
+      const before = await control(token, 'simulation_truth', {});
+      const retry = await gap(token);
+      expect(retry.success, JSON.stringify(retry)).toBe(true);
+      expect(retry.reporting_gap).toEqual(before.reporting_gaps[0]);
+      expect(await control(token, 'simulation_truth', {})).toEqual(before);
+    });
+
+    it('clears a gap that has not started, and refuses one that has, keeping it', async () => {
+      const token = freshToken();
+      await provision(token);
+      await bookBoth(token);
+      expect((await gap(token)).success).toBe(true);
+      expect((await gap(token, { gap_id: 'outage-2', start_date: dateOfFlight(9), end_date: dateOfFlight(9) })).reporting_gaps).toHaveLength(2);
+      expect((await clear(token, { gap_id: 'outage-2' })).reporting_gaps).toHaveLength(1);
+      expect((await clear(token, { gap_id: 'never-set' })).success).toBe(true);
+
+      expect((await advanceToFlightDay(token, 5)).success).toBe(true);
+      const refused = await clear(token, { gap_id: 'outage-1' });
+      expect(refused.success).toBe(false);
+      expect(refused.error).toBe('INVALID_TRANSITION');
+      const refusedAll = await clear(token);
+      expect(refusedAll.error).toBe('INVALID_TRANSITION');
+      expect((await control(token, 'simulation_truth', {})).reporting_gaps).toHaveLength(1);
+    });
+  });
+
   describe('/inventory-content', () => {
     const tenant = 'inventory-content';
     const CONTENT_TOKEN = 'demo-inventory-content-v1';

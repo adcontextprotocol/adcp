@@ -88,12 +88,13 @@ import { grantFor, grantPermits, loadSandbox } from '../account-sandbox.js';
 import { projectCollectionCapabilities } from '../collections/capabilities.js';
 import { supportsCollections33 } from '../collections/card-catalog.js';
 import { SEED_COLLECTION_SCENARIO } from '../collections/seed-collection.js';
-import { INVENTORY_ADSERVER_TENANT_ID, INVENTORY_COMPLY_SCENARIOS, INVENTORY_TENANT_PROFILES, handleInventorySandboxClock, handleInventorySimulationTruth, handleInventoryWinShareCut, handleInventoryConversionCut, isInventoryTenant } from './inventory.js';
+import { INVENTORY_ADSERVER_TENANT_ID, INVENTORY_COMPLY_SCENARIOS, INVENTORY_TENANT_PROFILES, handleInventorySandboxClock, handleInventorySimulationTruth, handleInventoryWinShareCut, handleInventoryConversionCut, handleInventoryReportingGap, isInventoryTenant } from './inventory.js';
 import { SIMULATION_TRUTH_SCENARIO } from '../inventory-sim/truth-scenario.js';
 import { PLACE_CATALOG_VERSION, placeSystem, placeType, resolveGeoPlaces } from '../inventory-sim/geo-places.js';
 import { SANDBOX_CLOCK_SCENARIO } from '../inventory-sim/sandbox-clock.js';
 import { WIN_SHARE_CUT_SCENARIO } from '../inventory-sim/win-share-cut-scenario.js';
 import { CONVERSION_CUT_SCENARIO } from '../inventory-sim/conversion-cut-scenario.js';
+import { REPORTING_GAP_SCENARIO } from '../inventory-sim/reporting-gap-scenario.js';
 
 const logger = createLogger('training-agent-tenant-router');
 const PRODUCT_WHOLESALE_EVENTS = ['product.created', 'product.updated', 'product.priced', 'product.removed'] as const;
@@ -832,6 +833,7 @@ const INVENTORY_SCENARIO_HANDLERS: ReadonlyMap<string, InventoryScenarioHandler>
   [SIMULATION_TRUTH_SCENARIO, handleInventorySimulationTruth],
   [WIN_SHARE_CUT_SCENARIO, handleInventoryWinShareCut],
   [CONVERSION_CUT_SCENARIO, handleInventoryConversionCut],
+  [REPORTING_GAP_SCENARIO, handleInventoryReportingGap],
   [SANDBOX_CLOCK_SCENARIO, handleInventorySandboxClock],
 ]);
 

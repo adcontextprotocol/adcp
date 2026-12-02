@@ -15,9 +15,11 @@
  * the caller's sandbox clock), `simulation_truth` (a sandbox readout of what
  * the caller's market actually did), `win_share_cut` (a sandbox fault that
  * makes the caller's auction lines win a fraction of their normal wins over a
- * window of days) and `conversion_cut` (a sandbox fault that scales the
- * conversions of all the caller's lines over a window of days); the router
- * intercepts all four, as the SDK's controller config has no slot for them. It also serves `reset_state`
+ * window of days), `conversion_cut` (a sandbox fault that scales the
+ * conversions of all the caller's lines over a window of days) and
+ * `reporting_gap` (a sandbox fault that pauses the caller's delivery reports
+ * over a window of days); the router intercepts all five, as the SDK's
+ * controller config has no slot for them. It also serves `reset_state`
  * (unpin the clock and discard the caller's markets on every inventory
  * tenant), seeds accounts, products and pricing options, and serves
  * `simulate_delivery` and `simulate_budget_spend` as delivery recorded in the
@@ -39,6 +41,7 @@ import type { GrantRecord, LoadedSandbox } from '../account-sandbox.js';
 import { SIMULATION_TRUTH_SCENARIO, handleSimulationTruth } from '../inventory-sim/truth-scenario.js';
 import { WIN_SHARE_CUT_SCENARIO, handleWinShareCut } from '../inventory-sim/win-share-cut-scenario.js';
 import { CONVERSION_CUT_SCENARIO, handleConversionCut } from '../inventory-sim/conversion-cut-scenario.js';
+import { REPORTING_GAP_SCENARIO, handleReportingGap } from '../inventory-sim/reporting-gap-scenario.js';
 import { resetReportingSubscriptionProbe } from '../subscription-probe.js';
 import { getTenantSigningMaterial } from './signing.js';
 import { listAccountsTool } from './account-tools.js';
@@ -104,7 +107,7 @@ export function isInventoryTenant(tenantId: string): boolean {
 
 /** Controller scenarios an inventory tenant lists. */
 export const INVENTORY_COMPLY_SCENARIOS: readonly string[] = [
-  'reset_state', SANDBOX_CLOCK_SCENARIO, SIMULATION_TRUTH_SCENARIO, WIN_SHARE_CUT_SCENARIO, CONVERSION_CUT_SCENARIO, 'seed_account', 'seed_product', 'seed_pricing_option',
+  'reset_state', SANDBOX_CLOCK_SCENARIO, SIMULATION_TRUTH_SCENARIO, WIN_SHARE_CUT_SCENARIO, CONVERSION_CUT_SCENARIO, REPORTING_GAP_SCENARIO, 'seed_account', 'seed_product', 'seed_pricing_option',
   'simulate_delivery', 'simulate_budget_spend',
 ];
 
@@ -126,7 +129,7 @@ function grantUntouched(grant: GrantRecord): boolean {
  * moved behind a stamp leaves it in the future. A sandbox is unused while the
  * clock is unpinned, no timezone changed, every grant is untouched and no
  * inventory tenant holds the caller's buys, creatives, seeded products, win
- * share cuts or conversion cuts.
+ * share cuts, conversion cuts or reporting gaps.
  *
  * Claiming it also clears state: the untouched grants (recreated at the
  * started clock on the next account read) and empty stored markets are removed
@@ -176,6 +179,13 @@ export function handleInventoryWinShareCut(tenantId: string, params: Record<stri
  * requests; the engine's accepted change is saved. */
 export function handleInventoryConversionCut(tenantId: string, params: Record<string, unknown>, principal: string | undefined) {
   return withCallerMarkets(principal, () => handleConversionCut(params, INVENTORY_TENANT_PROFILES[tenantId], principal));
+}
+
+/** `reporting_gap` for a caller, called on one inventory tenant. Opening the
+ * market catches it up to the clock, so it is one of the caller's market
+ * requests; the engine's accepted change is saved. */
+export function handleInventoryReportingGap(tenantId: string, params: Record<string, unknown>, principal: string | undefined) {
+  return withCallerMarkets(principal, () => handleReportingGap(params, INVENTORY_TENANT_PROFILES[tenantId], principal));
 }
 
 /** `reset_state`: unpin the caller's clock, which every tenant shares, and
