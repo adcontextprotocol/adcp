@@ -285,6 +285,40 @@ describe('conversion cut: window', () => {
     }
   });
 
+  it('hands the carry a first window leaves to a second, non-overlapping window, and rounds the days between it', () => {
+    const FIRST = ['2026-12-03', '2026-12-05'] as const;
+    const SECOND = ['2026-12-09', '2026-12-11'] as const;
+    const factorsOn = (day: number) => [...between(...FIRST, 0.2)(day), ...between(...SECOND, 0.2)(day)];
+    const sim = newSim();
+    bookAuction(sim);
+    sim.setConversionCut(cutInput({ cut_id: 'first', conversion_factor: 0.2, start_date: FIRST[0], end_date: FIRST[1] }), NOW);
+    sim.setConversionCut(cutInput({ cut_id: 'second', conversion_factor: 0.2, start_date: SECOND[0], end_date: SECOND[1] }), NOW);
+    sim.advanceTo(AFTER_DAY('2026-12-14'));
+    const days = replay(sim, 'n', factorsOn);
+    expect(days).toHaveLength(14);
+    for (const day of days) expect(day.record.conversions).toBe(day.conversions);
+
+    const inWindow = (window: readonly [string, string]) => days.filter(day => day.faulted && day.record.day >= dayOf(window[0]) && day.record.day <= dayOf(window[1]));
+    const first = inWindow(FIRST);
+    const second = inWindow(SECOND);
+    expect(first).toHaveLength(3);
+    expect(second).toHaveLength(3);
+    const carryAfterFirst = first[first.length - 1].carry;
+    expect(carryAfterFirst).not.toBe(0);
+    const secondWindowStart = second[0];
+    expect(secondWindowStart.conversions).toBe(Math.max(0, Math.round(secondWindowStart.expected + carryAfterFirst)));
+    expect(secondWindowStart.conversions).not.toBe(Math.max(0, Math.round(secondWindowStart.expected)));
+
+    const daysBetween = days.filter(day => day.record.day > dayOf(FIRST[1]) && day.record.day < dayOf(SECOND[0]));
+    expect(daysBetween.length).toBeGreaterThan(0);
+    for (const day of daysBetween) {
+      expect(day.faulted).toBe(false);
+      expect(day.record.conversions).toBe(Math.round(day.raw));
+      expect(day.carry).toBe(carryAfterFirst);
+    }
+    expect(sim.booking('n').conversion_carry).toBe(second[second.length - 1].carry);
+  });
+
   it('changes nothing before its first day, records nothing lost yet and leaves no carry', () => {
     const { control, cut } = run({ start_date: '2026-12-10', end_date: '2026-12-20' }, '2026-12-09');
     expect(cut.state.bookings).toEqual(control.state.bookings);

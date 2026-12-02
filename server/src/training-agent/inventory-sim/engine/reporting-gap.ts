@@ -23,7 +23,6 @@ export const REPORTING_GAP_FAULT: FaultSpec<ReportingGap> = {
   plural: 'reporting gaps',
   max: MAX_REPORTING_GAPS,
   idOf: gap => gap.gap_id,
-  startDateOf: gap => gap.start_date,
   paramsOf: gap => JSON.stringify([gap.start_date, gap.end_date]),
   invalidCode: 'INVALID_REPORTING_GAP',
   lockedCode: 'REPORTING_GAP_LOCKED',

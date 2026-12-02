@@ -344,7 +344,7 @@ A market holds at most 10 conversion cuts.
 
 ### What a conversion cut does
 
-- From `start_date`, the conversions each of your lines records are scaled by `conversion_factor`. Clicks, impressions, spend, viewability, cell traffic, forecasts and availability are unchanged, so only conversions, and the conversion rate in the reports, fall.
+- From `start_date`, the conversions each of your lines records are scaled by `conversion_factor`. Clicks, impressions, spend, viewability, cell traffic, forecasts and availability are unchanged, so only conversions fall (and, in `simulation_truth`, each cell's delivered conversion rate).
 - A line books only a couple of conversions a day, and each day records a whole number. Each booking therefore carries the rounding remainder from one covered day to the next. A day can record none, and over many days a line's total is about the factor times its normal total, within half a conversion of what the factor expects.
 - Delivery you inject with `simulate_delivery` is untouched: it records the `conversions` you send.
 - Overlapping cuts multiply: on a day two cuts cover, a line records the product of their factors.
@@ -362,7 +362,7 @@ A `set` replies with `success`, `conversion_cut` (the stored cut), `conversion_c
 
 ### What `simulation_truth` reports about conversion cuts
 
-When your market holds any conversion cut, the `simulation_truth` response has a top-level `conversion_cuts`, in `cut_id` order. It is absent otherwise. Each cut has its `cut_id`, `conversion_factor`, `start_date`, `end_date` (absent when you set none) and `lost_conversions`: the conversions it has removed from your lines, summed over the days that have run before rounding, to 2 decimals. It is 0 until a covered day removes some, and it is not a whole number.
+When your market holds any conversion cut, the `simulation_truth` response has a top-level `conversion_cuts`, in `cut_id` order. It is absent otherwise. Each cut has its `cut_id`, `conversion_factor`, `start_date`, `end_date` (absent when you set none) and `lost_conversions`: the conversions it has removed from your lines, summed over the days that have run before rounding, to 2 decimals. It is 0 until a covered day removes some, and it need not be a whole number.
 
 A package's `delivered` totals and each cell's `conversions` and `delivered_rates.conversion_rate` include the break. The `rates` a cell is drawn around do not, so an oracle sees the conversion rate a line was expected to have next to the one it saw.
 

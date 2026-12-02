@@ -2120,6 +2120,18 @@ describe('inventory tenants', () => {
       expect(refusedAll.error).toBe('INVALID_TRANSITION');
       expect((await control(token, 'simulation_truth', {})).conversion_cuts).toHaveLength(1);
     });
+
+    it('refuses an eleventh cut with INVALID_PARAMS', async () => {
+      const token = freshToken();
+      await provision(token);
+      for (let index = 0; index < 10; index++) {
+        const set = await cut(token, { cut_id: `landing-${index}` });
+        expect(set.success, JSON.stringify(set)).toBe(true);
+      }
+      const eleventh = await cut(token, { cut_id: 'landing-10' });
+      expect(eleventh).toMatchObject({ success: false, error: 'INVALID_PARAMS' });
+      expect((await control(token, 'simulation_truth', {})).conversion_cuts).toHaveLength(10);
+    });
   });
 
   describe('reporting_gap on the inventory tenants', () => {

@@ -15,7 +15,6 @@ export interface FaultSpec<F> {
   /** Most faults of this kind a market holds. */
   max: number;
   idOf(fault: F): string;
-  startDateOf(fault: F): string;
   /** The fault's params as one comparable string; anything the engine fills in as it runs is not a param. */
   paramsOf(fault: F): string;
   /** Raised for a list that is full. */
@@ -27,7 +26,7 @@ export interface FaultSpec<F> {
 /** Where the market's clock stands: which faults have started, and what refusing a late start says. */
 export interface FaultClock<F> {
   hasStarted(fault: F): boolean;
-  /** The message for a fault whose start has started. */
+  /** The refusal message for a fault whose start the clock has passed. */
   lateStartMessage(fault: F): string;
 }
 

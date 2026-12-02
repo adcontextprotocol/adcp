@@ -25,7 +25,6 @@ export const CONVERSION_CUT_FAULT: FaultSpec<ConversionCut> = {
   plural: 'conversion cuts',
   max: MAX_CONVERSION_CUTS,
   idOf: cut => cut.cut_id,
-  startDateOf: cut => cut.start_date,
   paramsOf: cut => JSON.stringify([cut.conversion_factor, cut.start_date, cut.end_date ?? null]),
   invalidCode: 'INVALID_CONVERSION_CUT',
   lockedCode: 'CONVERSION_CUT_LOCKED',
