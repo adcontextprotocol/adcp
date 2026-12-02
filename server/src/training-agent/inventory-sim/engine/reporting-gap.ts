@@ -2,7 +2,8 @@
  * The reporting gap: on the sandbox days a gap covers, the delivery report does
  * not advance. Delivery, spend and pacing carry on untouched; the days a gap
  * holds back are reported in full on the first day after it. Only the reading
- * of delivery sees a gap.
+ * of delivery sees a gap. A gap starts strictly after the sandbox day when it
+ * is set, so it never holds back a report a buyer could already read.
  */
 import { parseDate } from './calendar.js';
 import { EngineError } from './errors.js';

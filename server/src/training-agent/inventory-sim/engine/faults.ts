@@ -1,6 +1,6 @@
 /**
  * Rules shared by the sandbox faults a market holds in an id-ordered list:
- * adding one, retrying it, refusing a start in the past, capping the list and
+ * adding one, retrying it, refusing a start the clock has passed, capping the list and
  * removing entries before they start. The lists are pure data; the caller
  * stores what these return.
  */
@@ -20,14 +20,15 @@ export interface FaultSpec<F> {
   paramsOf(fault: F): string;
   /** Raised for a list that is full. */
   invalidCode: EngineErrorCode;
-  /** Raised for a changed duplicate, a start in the past and clearing a started fault. */
+  /** Raised for a changed duplicate, a start the clock has passed and clearing a started fault. */
   lockedCode: EngineErrorCode;
 }
 
-/** Where the market's clock stands: which faults have started, and the sandbox date for messages. */
+/** Where the market's clock stands: which faults have started, and what refusing a late start says. */
 export interface FaultClock<F> {
   hasStarted(fault: F): boolean;
-  sandboxDate: string;
+  /** The message for a fault whose start has started. */
+  lateStartMessage(fault: F): string;
 }
 
 const byId = <F>(spec: FaultSpec<F>) => (a: F, b: F): number => (spec.idOf(a) < spec.idOf(b) ? -1 : 1);
@@ -36,7 +37,7 @@ const byId = <F>(spec: FaultSpec<F>) => (a: F, b: F): number => (spec.idOf(a) < 
  * The list with `fault` added, in id order, and the fault it holds. An id that
  * exists with the same params is a no-op and returns the held fault, whatever
  * the clock says; the same id with other params is refused, as is a fault that
- * starts before the sandbox day or a full list.
+ * starts too late for the clock (`lateStartMessage`) or a full list.
  */
 export function addFault<F>(
   list: readonly F[],
@@ -50,9 +51,7 @@ export function addFault<F>(
     if (spec.paramsOf(existing) === spec.paramsOf(fault)) return { list: [...list], fault: existing };
     throw new EngineError(spec.lockedCode, `${spec.name} ${id} already exists with other params`);
   }
-  if (clock.hasStarted(fault)) {
-    throw new EngineError(spec.lockedCode, `start_date ${spec.startDateOf(fault)} is before the sandbox day ${clock.sandboxDate}`);
-  }
+  if (clock.hasStarted(fault)) throw new EngineError(spec.lockedCode, clock.lateStartMessage(fault));
   if (list.length >= spec.max) {
     throw new EngineError(spec.invalidCode, `A market holds at most ${spec.max} ${spec.plural}`);
   }

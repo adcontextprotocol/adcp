@@ -2432,6 +2432,57 @@ describe('inventory tenants', () => {
       expect(refusedAll.error).toBe('INVALID_TRANSITION');
       expect((await control(token, 'simulation_truth', {})).reporting_gaps).toHaveLength(1);
     });
+
+    describe('a gap starts strictly after the sandbox day', () => {
+      const T = 6;
+      const window = (start: number, end = start + 1) => ({ start_date: dateOfFlight(start), end_date: dateOfFlight(end) });
+      /** A principal with both lines booked and read on flight day T. */
+      const readOnDayT = async () => {
+        const { token, mediaBuyId } = await principalWithBuy();
+        expect((await advanceToFlightDay(token, T)).success).toBe(true);
+        const dayT = reported(await deliveryOf(token, mediaBuyId));
+        return { token, mediaBuyId, dayT };
+      };
+
+      it('refuses a gap that starts on the sandbox day after a read on it, naming the day', async () => {
+        const { token } = await readOnDayT();
+        const refused = await gap(token, window(T));
+        expect(refused.success).toBe(false);
+        expect(refused.error).toBe('INVALID_TRANSITION');
+        expect(refused.error_detail).toContain(`start_date ${dateOfFlight(T)} is not after the sandbox day ${dateOfFlight(T)}`);
+        expect(await control(token, 'simulation_truth', {})).not.toHaveProperty('reporting_gaps');
+      });
+
+      it('accepts a gap that starts the day after and leaves the reports already read unchanged', async () => {
+        const { token, mediaBuyId, dayT } = await readOnDayT();
+        const set = await gap(token, window(T + 1));
+        expect(set.success, JSON.stringify(set)).toBe(true);
+        expect(reported(await deliveryOf(token, mediaBuyId))).toEqual(dayT);
+        expect((await advanceToFlightDay(token, T + 1)).success).toBe(true);
+        expect(reported(await deliveryOf(token, mediaBuyId))).toEqual(dayT);
+      });
+
+      it('treats an identical retry as a no-op once the clock has passed the start', async () => {
+        const { token } = await readOnDayT();
+        const first = await gap(token, window(T + 1));
+        expect(first.success).toBe(true);
+        expect((await advanceToFlightDay(token, T + 3)).success).toBe(true);
+        const retry = await gap(token, window(T + 1));
+        expect(retry).toMatchObject({ success: true, reporting_gap: first.reporting_gap, reporting_gaps: first.reporting_gaps });
+      });
+
+      it('clears a gap that starts the day after, and refuses to clear it once the sandbox day reaches its start', async () => {
+        const { token } = await readOnDayT();
+        expect((await gap(token, window(T + 1))).success).toBe(true);
+        expect((await clear(token, { gap_id: 'outage-1' })).reporting_gaps).toEqual([]);
+        expect((await gap(token, window(T + 1))).success).toBe(true);
+        expect((await advanceToFlightDay(token, T + 1)).success).toBe(true);
+        const refused = await clear(token, { gap_id: 'outage-1' });
+        expect(refused.success).toBe(false);
+        expect(refused.error).toBe('INVALID_TRANSITION');
+        expect((await control(token, 'simulation_truth', {})).reporting_gaps).toHaveLength(1);
+      });
+    });
   });
 
   describe('/inventory-content', () => {

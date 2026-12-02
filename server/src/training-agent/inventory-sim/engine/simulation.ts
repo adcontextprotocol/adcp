@@ -391,7 +391,8 @@ export class InventorySimulation {
    * Add a reporting gap, taking effect from the day its window opens. Setting
    * a gap whose `gap_id` exists with the same params is a no-op, whatever the
    * clock says; the same id with other params is refused, as is a window that
-   * opens before the sandbox day. Returns a copy of the stored gap.
+   * opens on or before the sandbox day, so a gap never holds back a report a
+   * buyer could already read. Returns a copy of the stored gap.
    */
   setReportingGap(input: ReportingGapInput, nowMs: number): ReportingGap {
     this.advanceTo(nowMs);
@@ -403,8 +404,8 @@ export class InventorySimulation {
 
   /**
    * Remove one reporting gap, or every gap when `gapId` is undefined, and
-   * return the gaps left. A gap that has started cannot be removed, and
-   * nothing is removed if any named gap has. An id with no gap is not an error.
+   * return the gaps left. A gap whose start is on or before the sandbox day
+   * cannot be removed, and nothing is removed if any named gap's is. An id with no gap is not an error.
    */
   clearReportingGaps(gapId: string | undefined, nowMs: number): ReportingGap[] {
     this.advanceTo(nowMs);
@@ -414,17 +415,25 @@ export class InventorySimulation {
     return structuredClone(left);
   }
 
+  /** A gap has started once its start day is the sandbox day or earlier: the sandbox day's report is already readable. */
   private gapClock(): FaultClock<ReportingGap> {
-    return this.faultClock<ReportingGap>();
+    const { calendar } = this.traffic;
+    const sandboxDay = this.state.processed_through_day;
+    const sandboxDate = calendar.dateOf(sandboxDay);
+    return {
+      hasStarted: gap => calendar.dayOfDate(gap.start_date) <= sandboxDay,
+      lateStartMessage: gap => `start_date ${gap.start_date} is not after the sandbox day ${sandboxDate}`,
+    };
   }
 
   /** Whether a fault's first day has run: its start day is before the first day not yet run. */
   private faultClock<F extends { start_date: string }>(): FaultClock<F> {
     const { calendar } = this.traffic;
     const sandboxDay = this.state.processed_through_day;
+    const sandboxDate = calendar.dateOf(sandboxDay);
     return {
       hasStarted: fault => calendar.dayOfDate(fault.start_date) < sandboxDay,
-      sandboxDate: calendar.dateOf(sandboxDay),
+      lateStartMessage: fault => `start_date ${fault.start_date} is before the sandbox day ${sandboxDate}`,
     };
   }
 

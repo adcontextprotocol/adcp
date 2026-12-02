@@ -10,10 +10,11 @@
  * sandbox days it covers the delivery a buyer reads stops advancing; delivery,
  * spend and pacing carry on, and the first read after the gap carries every
  * day it held back. It is sandbox-only and changes the caller's market on this
- * tenant only. A gap whose window opens on or after the sandbox day is
- * accepted, so a gap set on a day can freeze reports the buyer already read
- * that day. The gap shows up in `simulation_truth` and nowhere on the AdCP
- * reads.
+ * tenant only. A gap's `start_date` must be after the sandbox day (the first
+ * day not yet run), so a gap never holds back a report the buyer could already
+ * read; a start on or before the sandbox day is refused as INVALID_TRANSITION,
+ * and such a gap cannot be cleared once the sandbox day has reached its start.
+ * The gap shows up in `simulation_truth` and nowhere on the AdCP reads.
  */
 import type { ReportingGapInput, SeasonSeed } from './engine/index.js';
 import { handleFaultScenario, invalidParams, type FaultScenarioSpec, type Json } from './fault-scenario.js';

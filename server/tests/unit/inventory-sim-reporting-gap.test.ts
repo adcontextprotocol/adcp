@@ -518,6 +518,86 @@ describe('reporting gap: retries and clearing', () => {
   });
 });
 
+describe('reporting gap: starts strictly after the sandbox day', () => {
+  const T = '2026-12-05';
+  const NEXT = '2026-12-06';
+  const reportsOn = (sim: InventorySimulation, date: string) => BOOKINGS.map(id => reportedOf(sim.delivery(id, noon(date))));
+
+  /** A market with every line booked, read on the day before T and on T. */
+  const onDayT = () => {
+    const sim = newSim();
+    bookAll(sim);
+    const before = { dayBefore: reportsOn(sim, dateAfter(T, -1)), dayT: reportsOn(sim, T) };
+    return { sim, before };
+  };
+
+  it('refuses a start on the sandbox day after a read on it', () => {
+    const { sim } = onDayT();
+    expectEngineError(() => sim.setReportingGap(gapInput({ start_date: T, end_date: NEXT }), noon(T)), 'REPORTING_GAP_LOCKED', `start_date ${T} is not after the sandbox day ${T}`);
+    expect(sim.reportingGaps()).toEqual([]);
+    expect('reporting_gaps' in sim.state).toBe(false);
+  });
+
+  it('refuses a start the day before the sandbox day', () => {
+    const { sim } = onDayT();
+    expectEngineError(() => sim.setReportingGap(gapInput({ start_date: dateAfter(T, -1), end_date: T }), noon(T)), 'REPORTING_GAP_LOCKED', 'is not after the sandbox day');
+  });
+
+  it('accepts a start the day after the sandbox day and leaves the reports already readable unchanged', () => {
+    const { sim, before } = onDayT();
+    const set = sim.setReportingGap(gapInput({ start_date: NEXT, end_date: dateAfter(NEXT, 1) }), noon(T));
+    expect(set).toMatchObject({ gap_id: 'outage-1', start_date: NEXT });
+    expect(reportsOn(sim, dateAfter(T, -1))).toEqual(before.dayBefore);
+    expect(reportsOn(sim, T)).toEqual(before.dayT);
+  });
+
+  it('holds the report from the start day on, repeating the report of the sandbox day it was set on', () => {
+    const { sim, before } = onDayT();
+    sim.setReportingGap(gapInput({ start_date: NEXT, end_date: dateAfter(NEXT, 1) }), noon(T));
+    expect(reportsOn(sim, NEXT)).toEqual(before.dayT);
+    expect(reportsOn(sim, dateAfter(NEXT, 1))).toEqual(before.dayT);
+    expect(reportsOn(sim, dateAfter(NEXT, 2))).not.toEqual(before.dayT);
+  });
+
+  it('treats an identical retry of the accepted gap as a no-op once the clock has passed its start', () => {
+    const { sim } = onDayT();
+    const first = sim.setReportingGap(gapInput({ start_date: NEXT, end_date: dateAfter(NEXT, 1) }), noon(T));
+    for (const date of [NEXT, dateAfter(NEXT, 1), dateAfter(NEXT, 5)]) {
+      const again = sim.setReportingGap(gapInput({ start_date: NEXT, end_date: dateAfter(NEXT, 1) }), noon(date));
+      expect(again).toEqual(first);
+    }
+    expect(sim.reportingGaps()).toEqual([first]);
+  });
+
+  it('still refuses the same id with other params once the clock has passed the start', () => {
+    const { sim } = onDayT();
+    sim.setReportingGap(gapInput({ start_date: NEXT, end_date: dateAfter(NEXT, 1) }), noon(T));
+    expectEngineError(() => sim.setReportingGap(gapInput({ start_date: NEXT, end_date: dateAfter(NEXT, 2) }), noon(NEXT)), 'REPORTING_GAP_LOCKED', 'already exists');
+  });
+
+  it('clears a gap that starts the day after the sandbox day', () => {
+    const { sim, before } = onDayT();
+    sim.setReportingGap(gapInput({ start_date: NEXT, end_date: dateAfter(NEXT, 1) }), noon(T));
+    expect(sim.clearReportingGaps('outage-1', noon(T))).toEqual([]);
+    expect('reporting_gaps' in sim.state).toBe(false);
+    expect(reportsOn(sim, T)).toEqual(before.dayT);
+  });
+
+  it('refuses to clear a gap once the sandbox day has reached its start', () => {
+    const { sim } = onDayT();
+    sim.setReportingGap(gapInput({ start_date: NEXT, end_date: dateAfter(NEXT, 1) }), noon(T));
+    expectEngineError(() => sim.clearReportingGaps('outage-1', noon(NEXT)), 'REPORTING_GAP_LOCKED', 'has started');
+    expectEngineError(() => sim.clearReportingGaps(undefined, noon(dateAfter(NEXT, 3))), 'REPORTING_GAP_LOCKED', 'has started');
+    expect(sim.reportingGaps()).toHaveLength(1);
+  });
+
+  it('refuses a gap that starts on the sandbox day on the content season too', () => {
+    const sim = newSim(CONTENT_SEASON);
+    expectEngineError(() => sim.setReportingGap(gapInput({ start_date: '2026-12-05', end_date: '2026-12-06' }), noon('2026-12-05')), 'REPORTING_GAP_LOCKED', 'is not after the sandbox day');
+    expect(sim.setReportingGap(gapInput({ start_date: '2026-12-06', end_date: '2026-12-07' }), noon('2026-12-05'))).toMatchObject({ start_date: '2026-12-06' });
+  });
+});
+
 describe('reporting gap: determinism', () => {
   it('gives the same state and the same reports for the same seed and calls', () => {
     const run = () => {
