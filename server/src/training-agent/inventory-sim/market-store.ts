@@ -174,7 +174,7 @@ export async function advanceMarket(tenantId: string, seed: SeasonSeed, principa
 }
 
 /** Whether the caller's stored market on each tenant holds media buys,
- * creatives, seeded products or a win share cut. A tenant with no stored
+ * creatives, seeded products, a win share cut or a conversion cut. A tenant with no stored
  * market has none. */
 export async function callerMarketContents(
   principal: string | undefined,
@@ -188,7 +188,8 @@ export async function callerMarketContents(
         || (stored.creatives?.length ?? 0) > 0
         || (stored.seeded?.products?.length ?? 0) > 0
         || (stored.seeded?.pricing_options?.length ?? 0) > 0
-        || (stored.sim.win_share_cuts?.length ?? 0) > 0);
+        || (stored.sim.win_share_cuts?.length ?? 0) > 0
+        || (stored.sim.conversion_cuts?.length ?? 0) > 0);
     return { tenantId, hasContent };
   });
 }

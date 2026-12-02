@@ -1763,6 +1763,330 @@ describe('inventory tenants', () => {
     });
   });
 
+  describe('conversion_cut on the inventory tenants', () => {
+    const tenant = 'inventory-adserver';
+    const FACTOR = 0.5;
+    const flightStart = new Date(Date.parse(WALL_CLOCK.slice(0, 10)) + 2 * DAY_MS);
+    const flightEnd = new Date(flightStart.getTime() + 30 * DAY_MS);
+    const flightStartDate = flightStart.toISOString().slice(0, 10);
+    const flightEndDate = flightEnd.toISOString().slice(0, 10);
+    const afterFirstDay = new Date(flightStart.getTime() + DAY_MS).toISOString();
+    const afterTenDays = new Date(flightStart.getTime() + 10 * DAY_MS).toISOString();
+    let tokenCounter = 0;
+    const freshToken = () => `demo-conversion-cut-t${++tokenCounter}-v1`;
+    const control = (token: string, scenario: string, params: Record<string, unknown>, on = tenant, account: Record<string, unknown> = ACCOUNT) =>
+      call(on, 'comply_test_controller', { scenario, account, params }, token);
+    const cut = (token: string, params: Record<string, unknown> = {}, on = tenant) =>
+      control(token, 'conversion_cut', { operation: 'set', cut_id: 'landing-1', conversion_factor: FACTOR, start_date: flightStartDate, end_date: flightEndDate, ...params }, on);
+    const clear = (token: string, params: Record<string, unknown> = {}, on = tenant) =>
+      control(token, 'conversion_cut', { operation: 'clear', ...params }, on);
+    const advanceTo = (token: string, to: string) => control(token, 'sandbox_clock', { operation: 'advance_time', to });
+    let keyCounter = 0;
+    /** The M2 buyer's auction line and guaranteed line, booked as one buy. */
+    const bookBoth = async (token: string) => {
+      const booked = await call(tenant, 'create_media_buy', {
+        idempotency_key: `inventory-conversion-cut-${token}-${++keyCounter}`, account: ACCOUNT, brand: BRAND,
+        start_time: flightStart.toISOString(), end_time: flightEnd.toISOString(),
+        packages: [
+          { product_id: 'ros_display_auction', pricing_option_id: 'ros_display_auction_cpm', budget: 6000, bid_price: 3 },
+          { product_id: 'ros_display_guaranteed', pricing_option_id: 'ros_display_guaranteed_cpm', budget: 3600, impressions: 400_000 },
+        ],
+      }, token);
+      expect(booked.adcp_error, JSON.stringify(booked).slice(0, 400)).toBeUndefined();
+      return booked;
+    };
+    const deliveryOf = async (token: string, mediaBuyId: string) => {
+      const read = await call(tenant, 'get_media_buy_delivery', { account: ACCOUNT, media_buy_ids: [mediaBuyId] }, token);
+      expectCanonical('get_media_buy_delivery', read);
+      return read.media_buy_deliveries[0] as Structured;
+    };
+    /** A fresh principal's two lines after `through`, with a cut from the first flight day when `withCut` is set. */
+    const run = async (withCut: boolean, through = afterTenDays) => {
+      const token = freshToken();
+      await provision(token);
+      const booked = await bookBoth(token);
+      if (withCut) expect((await cut(token)).success).toBe(true);
+      expect((await advanceTo(token, through)).success).toBe(true);
+      const delivery = await deliveryOf(token, booked.media_buy_id);
+      const truth = await control(token, 'simulation_truth', {});
+      expect(truth.success, JSON.stringify(truth).slice(0, 400)).toBe(true);
+      return { token, booked, delivery, truth };
+    };
+    const metrics = (row: Structured) => ({
+      impressions: row.impressions, spend: row.spend, clicks: row.clicks, viewable_impressions: row.viewable_impressions,
+    });
+
+    it('is listed on both tenants and refuses a non-sandbox account', async () => {
+      const token = freshToken();
+      await provision(token);
+      for (const on of ['inventory-adserver', 'inventory-content']) {
+        const listed = await call(on, 'comply_test_controller', { scenario: 'list_scenarios', account: ACCOUNT }, token);
+        expect(listed.scenarios).toContain('conversion_cut');
+        const capabilities = await call(on, 'get_adcp_capabilities', {}, token);
+        expect(capabilities.compliance_testing.scenarios).toContain('conversion_cut');
+      }
+      const refused = await control(token, 'conversion_cut', { operation: 'clear' }, tenant, { ...ACCOUNT, sandbox: false });
+      expect(refused.success).toBe(false);
+      expect(refused.error).toBe('FORBIDDEN');
+    });
+
+    it('scales the conversions of both lines and nothing else, leaving other principals untouched', async () => {
+      const control1 = await run(false);
+      const cutRun = await run(true);
+      const control2 = await run(false);
+      const servedDays = (cutRun.delivery.daily_breakdown as Structured[]).filter(row => row.impressions > 0).length;
+      expect(servedDays).toBeGreaterThanOrEqual(10);
+
+      const rows = (delivery: Structured) => delivery.by_package as Structured[];
+      expect(rows(control1.delivery)).toHaveLength(2);
+      expect(control2.delivery.by_package).toEqual(control1.delivery.by_package);
+      expect(control2.delivery.totals).toEqual(control1.delivery.totals);
+      for (let i = 0; i < 2; i++) {
+        const plainRow = rows(control1.delivery)[i];
+        const cutRow = rows(cutRun.delivery)[i];
+        expect(plainRow.impressions).toBeGreaterThan(0);
+        expect(metrics(cutRow)).toEqual(metrics(plainRow));
+        expect(Math.abs(cutRow.conversions - FACTOR * plainRow.conversions)).toBeLessThanOrEqual(((1 + FACTOR) / 2) * servedDays);
+        // The delivery a buyer reads is the market's own record of it.
+        const truthRow = (cutRun.truth.packages as Structured[]).find(pkg => pkg.package_id === cutRow.package_id)!;
+        expect(cutRow.conversions).toBe(truthRow.delivered.conversions);
+      }
+      expect(control1.delivery.totals.conversions).toBeGreaterThan(10);
+      expect(cutRun.delivery.totals.conversions).toBeLessThan(control1.delivery.totals.conversions);
+      expect(cutRun.delivery.totals).toMatchObject({
+        impressions: control1.delivery.totals.impressions, spend: control1.delivery.totals.spend, clicks: control1.delivery.totals.clicks,
+      });
+    });
+
+    it('reports the cut and what it removed on simulation_truth, and changes nothing else', async () => {
+      const plain = await run(false);
+      const cutRun = await run(true);
+      expect(plain.truth).not.toHaveProperty('conversion_cuts');
+      expect(cutRun.truth.conversion_cuts).toEqual([{
+        cut_id: 'landing-1', conversion_factor: FACTOR, start_date: flightStartDate, end_date: flightEndDate,
+        lost_conversions: cutRun.truth.conversion_cuts[0].lost_conversions,
+      }]);
+      const removed = (plain.delivery.totals.conversions as number) - (cutRun.delivery.totals.conversions as number);
+      expect(cutRun.truth.conversion_cuts[0].lost_conversions).toBeGreaterThan(0);
+      expect(cutRun.truth.conversion_cuts[0].lost_conversions).toBe(removed);
+      const { conversion_cuts: _cuts, packages: cutPackages, ...cutRest } = cutRun.truth;
+      const { packages: plainPackages, ...plainRest } = plain.truth;
+      expect(cutRest).toEqual(plainRest);
+      // Only delivery differs between the two packages; the accounts are each principal's own.
+      const undelivered = ({ account_id: _account, delivered: _delivered, cells: _cells, ...rest }: Structured) => rest;
+      expect(cutPackages.map(undelivered)).toEqual(plainPackages.map(undelivered));
+      for (let i = 0; i < 2; i++) {
+        const { conversions: cutConversions, ...cutOthers } = cutPackages[i].delivered;
+        const { conversions: plainConversions, ...plainOthers } = plainPackages[i].delivered;
+        expect(cutOthers).toEqual(plainOthers);
+        expect(cutConversions).toBeLessThanOrEqual(plainConversions);
+      }
+      expectCanonicalAll('comply_test_controller', cutRun.truth);
+    });
+
+    it('answers set and clear per the comply_test_controller schema', async () => {
+      const token = freshToken();
+      await provision(token);
+      const set = await cut(token);
+      expect(set.success, JSON.stringify(set)).toBe(true);
+      expect(set.conversion_cut).toEqual({
+        cut_id: 'landing-1', conversion_factor: FACTOR, start_date: flightStartDate, end_date: flightEndDate, lost_conversions: 0,
+      });
+      expect(set.conversion_cuts).toEqual([set.conversion_cut]);
+      expect(set.message).toContain(`from ${flightStartDate} to ${flightEndDate}`);
+      expectCanonicalAll('comply_test_controller', set);
+      const cleared = await clear(token, { cut_id: 'landing-1' });
+      expect(cleared).toMatchObject({ success: true, conversion_cuts: [] });
+      expect(cleared).not.toHaveProperty('conversion_cut');
+      expectCanonicalAll('comply_test_controller', cleared);
+    });
+
+    it('runs a cut with no end_date to the end of the season and stores it without one', async () => {
+      const token = freshToken();
+      await provision(token);
+      const open = await control(token, 'conversion_cut', { operation: 'set', cut_id: 'landing-1', conversion_factor: FACTOR, start_date: flightStartDate });
+      expect(open.success, JSON.stringify(open)).toBe(true);
+      expect(open.conversion_cut).toEqual({ cut_id: 'landing-1', conversion_factor: FACTOR, start_date: flightStartDate, lost_conversions: 0 });
+      expect(open.conversion_cut).not.toHaveProperty('end_date');
+      expect(open.message).toContain('to the end of the season');
+      expectCanonicalAll('comply_test_controller', open);
+      expect((await control(token, 'simulation_truth', {})).conversion_cuts).toEqual([open.conversion_cut]);
+    });
+
+    it('never shows the cut on an AdCP read', async () => {
+      const token = freshToken();
+      await provision(token);
+      const booked = await bookBoth(token);
+      expect((await cut(token, { conversion_factor: 0.123456 })).success).toBe(true);
+      expect((await advanceTo(token, afterFirstDay)).success).toBe(true);
+      const reads = [
+        await call(tenant, 'get_products', { buying_mode: 'wholesale', account: ACCOUNT, brand: BRAND, filters: { start_date: flightStartDate, end_date: flightEndDate } }, token),
+        await call(tenant, 'get_media_buys', { account: ACCOUNT }, token),
+        await call(tenant, 'get_media_buy_delivery', { account: ACCOUNT, media_buy_ids: [booked.media_buy_id] }, token),
+        await call(tenant, 'get_adcp_capabilities', {}, token),
+      ];
+      const [products, buys, delivery, capabilities] = reads;
+      for (const read of reads) expect(read.adcp_error, JSON.stringify(read).slice(0, 400)).toBeUndefined();
+      expect(products.products.length).toBeGreaterThan(0);
+      expect(buys.media_buys).toHaveLength(1);
+      expect(delivery.media_buy_deliveries).toHaveLength(1);
+      expect(capabilities.compliance_testing.scenarios).toContain('conversion_cut');
+      for (const read of reads) {
+        // The scenario's name is listed in the capabilities; nothing else of it may appear.
+        const text = JSON.stringify(read).replace('"conversion_cut"', '');
+        expect(text).not.toContain('landing-1');
+        expect(text).not.toContain('0.123456');
+        expect(text).not.toContain('conversion_cut');
+        expect(text).not.toContain('conversion_factor');
+        expect(text).not.toContain('lost_conversions');
+      }
+    });
+
+    it('reset_state discards the cut, and a rebooked buy delivers normally', async () => {
+      const plain = await run(false);
+      const cutRun = await run(true);
+      expect((await control(cutRun.token, 'reset_state', {})).success).toBe(true);
+      expect((await clear(cutRun.token)).conversion_cuts).toEqual([]);
+      const rebooked = await bookBoth(cutRun.token);
+      expect((await advanceTo(cutRun.token, afterTenDays)).success).toBe(true);
+      expect((await deliveryOf(cutRun.token, rebooked.media_buy_id)).by_package).toEqual(plain.delivery.by_package);
+      expect(await control(cutRun.token, 'simulation_truth', {})).not.toHaveProperty('conversion_cuts');
+    });
+
+    it('counts a cut as market content when the clock starts, and lets it start once cleared', async () => {
+      const token = freshToken();
+      expect((await cut(token)).success).toBe(true);
+      const refused = await control(token, 'sandbox_clock', { operation: 'start', to: '2026-11-05T00:00:00Z' });
+      expect(refused.success).toBe(false);
+      expect(refused.error).toBe('INVALID_TRANSITION');
+      expect(refused.error_detail).toContain('inventory-adserver holds your media buys, creatives or seeded products');
+      expect(refused.error_detail).toContain('win share cut');
+      expect(refused.error_detail).toContain('conversion cut');
+      expect((await clear(token)).success).toBe(true);
+      const started = await control(token, 'sandbox_clock', { operation: 'start', to: '2026-11-05T00:00:00Z' });
+      expect(started.success, JSON.stringify(started)).toBe(true);
+    });
+
+    it('keeps a cut on one tenant out of the other', async () => {
+      const token = freshToken();
+      await provision(token);
+      expect((await cut(token)).success).toBe(true);
+      const content = await clear(token, {}, 'inventory-content');
+      expect(content).toMatchObject({ success: true, conversion_cuts: [] });
+      expect(await control(token, 'simulation_truth', {}, 'inventory-content')).not.toHaveProperty('conversion_cuts');
+      expect((await control(token, 'simulation_truth', {})).conversion_cuts).toHaveLength(1);
+    });
+
+    it('refuses malformed params with INVALID_PARAMS naming the field', async () => {
+      const token = freshToken();
+      await provision(token);
+      const refusedWith = async (params: Record<string, unknown>) => {
+        const refused = await control(token, 'conversion_cut', params);
+        expect(refused.success, JSON.stringify(params)).toBe(false);
+        expect(refused.error, JSON.stringify(params)).toBe('INVALID_PARAMS');
+        return refused.error_detail as string;
+      };
+      const base = { operation: 'set', cut_id: 'landing-1', conversion_factor: FACTOR, start_date: flightStartDate, end_date: flightEndDate };
+      expect(await refusedWith({ operation: 'pause' })).toContain('operation');
+      expect(await refusedWith({})).toContain('operation');
+      expect(await refusedWith({ ...base, conversion_factor: 0 })).toContain('conversion_factor');
+      expect(await refusedWith({ ...base, conversion_factor: 1.5 })).toContain('conversion_factor');
+      expect(await refusedWith({ ...base, conversion_factor: '0.2' })).toContain('conversion_factor');
+      expect(await refusedWith({ ...base, cut_id: 7 })).toContain('cut_id');
+      expect(await refusedWith({ ...base, cut_id: 'Not Valid' })).toContain('cut_id');
+      expect(await refusedWith({ ...base, start_date: '2026-02-30' })).toContain('start_date');
+      expect(await refusedWith({ ...base, start_date: undefined })).toContain('start_date');
+      expect(await refusedWith({ ...base, end_date: 20270101 })).toContain('end_date');
+      expect(await refusedWith({ ...base, end_date: null })).toContain('end_date');
+      expect(await refusedWith({ ...base, start_date: flightEndDate, end_date: flightStartDate })).toContain('start_date');
+      expect(await refusedWith({ operation: 'clear', cut_id: 7 })).toContain('cut_id');
+      expect((await control(token, 'simulation_truth', {}))).not.toHaveProperty('conversion_cuts');
+    });
+
+    it('refuses a param outside the allowed set, naming it, scope ids included', async () => {
+      const token = freshToken();
+      await provision(token);
+      await bookBoth(token);
+      const base = { operation: 'set', cut_id: 'landing-1', conversion_factor: FACTOR, start_date: flightStartDate, end_date: flightEndDate };
+      for (const stray of [
+        { placement_ids: ['leaderboard'] }, { property_ids: ['pinnacle_news'] }, { region_ids: [] }, { window: 3 }, { win_share: 0.5 },
+      ]) {
+        const refused = await control(token, 'conversion_cut', { ...base, ...stray });
+        expect(refused, JSON.stringify(stray)).toMatchObject({ success: false, error: 'INVALID_PARAMS' });
+        expect(refused.error_detail).toContain(Object.keys(stray)[0]);
+      }
+      // A key that belongs to the other operation is not allowed either.
+      const crossed = await control(token, 'conversion_cut', { operation: 'clear', cut_id: 'landing-1', conversion_factor: FACTOR });
+      expect(crossed).toMatchObject({ success: false, error: 'INVALID_PARAMS' });
+      expect(crossed.error_detail).toContain('conversion_factor');
+      const misspelled = await control(token, 'conversion_cut', { operation: 'clear', cutid: 'landing-1' });
+      expect(misspelled).toMatchObject({ success: false, error: 'INVALID_PARAMS' });
+      expect(misspelled.error_detail).toContain('cutid');
+      expect(await control(token, 'simulation_truth', {})).not.toHaveProperty('conversion_cuts');
+      // The same requests without the stray keys go through, and a clear that named a cut keeps it.
+      expect((await cut(token)).success).toBe(true);
+      expect((await control(token, 'conversion_cut', { operation: 'clear', cutid: 'landing-1' })).success).toBe(false);
+      expect((await control(token, 'simulation_truth', {})).conversion_cuts).toHaveLength(1);
+    });
+
+    it('refuses a start in the past and a changed duplicate with INVALID_TRANSITION, and treats an identical set as a retry', async () => {
+      const token = freshToken();
+      await provision(token);
+      expect((await advanceTo(token, new Date(flightStart.getTime() + 3 * DAY_MS).toISOString())).success).toBe(true);
+      const past = await cut(token);
+      expect(past.success).toBe(false);
+      expect(past.error).toBe('INVALID_TRANSITION');
+
+      const later = new Date(flightStart.getTime() + 10 * DAY_MS).toISOString().slice(0, 10);
+      const first = await cut(token, { start_date: later });
+      expect(first.success, JSON.stringify(first)).toBe(true);
+      const retry = await cut(token, { start_date: later });
+      expect(retry).toMatchObject({ success: true, conversion_cut: first.conversion_cut, conversion_cuts: first.conversion_cuts });
+      const changed = await cut(token, { start_date: later, conversion_factor: 0.4 });
+      expect(changed.success).toBe(false);
+      expect(changed.error).toBe('INVALID_TRANSITION');
+      // An omitted end_date and an explicit one are different params.
+      const open = await control(token, 'conversion_cut', { operation: 'set', cut_id: 'landing-1', conversion_factor: FACTOR, start_date: later });
+      expect(open.success).toBe(false);
+      expect(open.error).toBe('INVALID_TRANSITION');
+      expect((await control(token, 'simulation_truth', {})).conversion_cuts).toEqual([first.conversion_cut]);
+    });
+
+    it('treats an identical set after the clock passed its start_date as a retry that changes nothing', async () => {
+      const token = freshToken();
+      await provision(token);
+      await bookBoth(token);
+      const first = await cut(token);
+      expect(first.success, JSON.stringify(first)).toBe(true);
+      expect((await advanceTo(token, afterFirstDay)).success).toBe(true);
+      const before = await control(token, 'simulation_truth', {});
+      expect(before.conversion_cuts[0].lost_conversions).toBeGreaterThan(0);
+      const retry = await cut(token);
+      expect(retry.success, JSON.stringify(retry)).toBe(true);
+      expect(retry.conversion_cut).toEqual(before.conversion_cuts[0]);
+      expect(retry.conversion_cuts).toEqual(before.conversion_cuts);
+      expect(await control(token, 'simulation_truth', {})).toEqual(before);
+    });
+
+    it('clears a cut that has not started, and refuses one that has, keeping it', async () => {
+      const token = freshToken();
+      await provision(token);
+      await bookBoth(token);
+      expect((await cut(token)).success).toBe(true);
+      expect((await cut(token, { cut_id: 'landing-2', conversion_factor: 0.9 })).conversion_cuts).toHaveLength(2);
+      expect((await clear(token, { cut_id: 'landing-2' })).conversion_cuts).toHaveLength(1);
+      expect((await clear(token, { cut_id: 'never-set' })).success).toBe(true);
+
+      expect((await advanceTo(token, afterFirstDay)).success).toBe(true);
+      const refused = await clear(token, { cut_id: 'landing-1' });
+      expect(refused.success).toBe(false);
+      expect(refused.error).toBe('INVALID_TRANSITION');
+      const refusedAll = await clear(token);
+      expect(refusedAll.error).toBe('INVALID_TRANSITION');
+      expect((await control(token, 'simulation_truth', {})).conversion_cuts).toHaveLength(1);
+    });
+  });
+
   describe('/inventory-content', () => {
     const tenant = 'inventory-content';
     const CONTENT_TOKEN = 'demo-inventory-content-v1';
