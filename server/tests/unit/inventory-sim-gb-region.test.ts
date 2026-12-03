@@ -186,6 +186,39 @@ describe('the GB region on the ad server season', () => {
       }
     });
 
+    it('applies win share cuts on US and Canada cells identically', () => {
+      const cuts = [
+        { cut_id: 'a-regions', win_share: 0.5, start_date: '2026-12-05', end_date: '2026-12-20', region_ids: ['us_northeast', 'ca'] },
+        { cut_id: 'b-placement', win_share: 0.7, start_date: '2026-12-10', end_date: '2026-12-25', placement_ids: ['leaderboard', 'medium_rectangle'] },
+        { cut_id: 'c-all', win_share: 0.9, start_date: '2026-12-15', end_date: '2026-12-31' },
+      ];
+      const runWithCuts = (seed: SeasonSeed) => {
+        const sim = InventorySimulation.create(seed, now);
+        for (const cut of cuts) sim.setWinShareCut(cut, now);
+        for (const booking of script) sim.book({ ...booking, ...flight }, now);
+        sim.advanceTo(later);
+        return sim;
+      };
+      const cutFull = runWithCuts(ADSERVER_SEASON);
+      const cutBase = runWithCuts(withoutGb);
+      const uncut = runScript(ADSERVER_SEASON);
+      for (const { booking_id } of script) {
+        const a = cutFull.booking(booking_id);
+        const b = cutBase.booking(booking_id);
+        expect(a.delivered, booking_id).toEqual(b.delivered);
+        expect(a.days.length, booking_id).toBe(b.days.length);
+        for (const [position, day] of a.days.entries()) {
+          const other = b.days[position];
+          expect(day.impressions, `${booking_id} ${day.date}`).toBe(other.impressions);
+          expect(day.spend, `${booking_id} ${day.date}`).toBe(other.spend);
+          expect(cellsBySlot(cutFull.traffic, day), `${booking_id} ${day.date}`).toEqual(cellsBySlot(cutBase.traffic, other));
+        }
+      }
+      expect(cutFull.winShareCuts()).toEqual(cutBase.winShareCuts());
+      for (const cut of cutFull.winShareCuts()) expect(cut.withheld_impressions, cut.cut_id).toBeGreaterThan(0);
+      expect(cutFull.booking('auction').delivered.impressions).toBeLessThan(uncut.booking('auction').delivered.impressions);
+    });
+
     it('forecasts the same for the same US and Canada targeting', () => {
       const queries = [
         { product_id: 'ros_display_guaranteed', targeting: { region_ids: ['us_west', 'us_south', 'us_northeast'] } },
