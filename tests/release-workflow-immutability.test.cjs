@@ -616,7 +616,7 @@ assert.deepStrictEqual(
     name: 'Create Release Pull Request or Tag Release',
     if: "steps.release-artifacts.outputs.has_release_artifacts != 'true'",
     id: 'changesets',
-    'timeout-minutes': 40,
+    'timeout-minutes': 90,
     uses: `changesets/action@${changesetsActionSha}`,
     with: {
       'github-token': '${{ steps.changesets-token.outputs.token }}',

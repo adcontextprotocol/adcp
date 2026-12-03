@@ -412,7 +412,7 @@ push. Successful changes remain Draft (`pr-draft: always`) for a later human
 Ready transition and exact-head review.
 
 Changesets receives a fresh App token after setup, with preparation and action
-bounds of 10 and 40 minutes. An `always()` step mints a separate reconciliation
+bounds of 10 and 90 minutes. An `always()` step mints a separate reconciliation
 token. Each token mint has a two-minute bound so a hung request cannot prevent
 finalization. Git recovery uses that token through temporary command-scoped headers,
 never an expired checkout credential. Failed refresh leaves explicit unverified

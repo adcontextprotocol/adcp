@@ -358,15 +358,16 @@ jobs:
           # archived prerelease changeset (~335 for 3.2.1) and that burst kills
           # the runner, so bound concurrent `git log` calls to eight flock slots.
           # The lock fd is inherited by git and released when it exits.
+          # Block on the slot instead of polling it. The earlier `flock -n`
+          # retry loop left every waiter spinning in shell, sleeping only 0.05s
+          # per eight attempts, so ~260 waiting wrappers starved the eight real
+          # `git log` processes and the step ran out its budget (run
+          # 47059563020 attempt 3). A blocking `flock` parks each waiter in the
+          # kernel until its slot frees, leaving the runner to the eight.
           if [ "$1" = log ]; then
-            n=0
-            while :; do
-              exec 9>"$RUNNER_TEMP/release-hooks/git-log-slot-$((n % 8))"
-              if flock -n 9; then exec "$real_git" "$@"; fi
-              exec 9>&-
-              n=$((n + 1))
-              if [ $((n % 8)) -eq 0 ]; then sleep 0.05; fi
-            done
+            exec 9>"$RUNNER_TEMP/release-hooks/git-log-slot-$(( $$ % 8 ))"
+            flock 9
+            exec "$real_git" "$@"
           fi
           exec "$real_git" "$@"
           SH
@@ -376,7 +377,7 @@ jobs:
       - name: Create Release Pull Request or Tag Release
         if: steps.release-artifacts.outputs.has_release_artifacts != 'true'
         id: changesets
-        timeout-minutes: 40
+        timeout-minutes: 90
         # v2 understands the Changesets v3 `.changeset/pre/` archive. This is
         # v2.1.2, pinned to the contract verified at:
         # https://github.com/changesets/action/blob/ae32849d5ba541f9ae29e40e22a623bc13562f51/action.yml
