@@ -26,10 +26,12 @@ export {
 export {
   SeasonTraffic,
   trafficFor,
+  coversCell,
   isInstallmentChannel,
   forecastErrorProblems,
   MAX_REVISION_DRAWS,
   MAX_SPIKES_PER_PUBLISHER,
+  type CellScope,
   type DayTables,
   type SeedProblem,
 } from './traffic.js';
@@ -43,6 +45,7 @@ export {
   type InstallmentState,
   type InstallmentStatus,
 } from './simulation.js';
+export { validateWinShareCut } from './win-share-cut.js';
 export { simulationTruth, type SimulationTruth, type SimulationTruthOptions, type TruthBooking, type TruthCell } from './truth.js';
 export { toAdcpForecast, type AdcpDeliveryForecast, type ForecastRange } from './forecast-shape.js';
 export { ENGINE_VERSION } from './version.js';

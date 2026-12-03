@@ -5,7 +5,7 @@
  * and never forecasts, so it reveals nothing about days still to come.
  */
 import type { InventorySimulation } from './simulation.js';
-import type { BookingKind, BookingStatus, BookingTargeting, CellRates, DeliveryMetrics } from './types.js';
+import type { BookingKind, BookingStatus, BookingTargeting, CellRates, DeliveryMetrics, WinShareCut } from './types.js';
 
 export interface SimulationTruthOptions {
   /** Only these bookings. Default: all of them. */
@@ -59,6 +59,8 @@ export interface SimulationTruth {
     segments: Array<{ segment_id: string; profile_ids: string[] }>;
   };
   bookings: TruthBooking[];
+  /** The market's win share cuts with what each has withheld. Absent when there are none. */
+  win_share_cuts?: WinShareCut[];
   dailyActuals?: {
     cell_index: Array<{
       cell_id: number;
@@ -162,6 +164,8 @@ export function simulationTruth(sim: InventorySimulation, options: SimulationTru
     },
     bookings,
   };
+
+  if (state.win_share_cuts?.length) truth.win_share_cuts = structuredClone(state.win_share_cuts);
 
   if (options.dailyActuals) {
     const first = Math.max(0, options.dailyActuals.startDay);

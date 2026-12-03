@@ -41,6 +41,20 @@ export function isInstallmentChannel(channel: string): channel is InstallmentCha
   return INSTALLMENT_CHANNELS.includes(channel);
 }
 
+/** The cells a scope names: omitted lists name every placement, property or region. */
+export interface CellScope {
+  placement_ids?: readonly string[];
+  property_ids?: readonly string[];
+  region_ids?: readonly string[];
+}
+
+/** Whether a cell's slot falls inside every list the scope names. */
+export function coversCell(scope: CellScope, slot: CellSlot): boolean {
+  return (!scope.placement_ids || scope.placement_ids.includes(slot.placement_id))
+    && (!scope.property_ids || scope.property_ids.includes(slot.property_id))
+    && (!scope.region_ids || scope.region_ids.includes(slot.region_id));
+}
+
 export interface DayTables {
   /** Expected impressions per cell: rounded. */
   expected: CellCounts;
@@ -397,16 +411,10 @@ export class SeasonTraffic {
   private eventMultiplier(day: number, slot: CellSlot): number {
     let multiplier = 1;
     for (const { event, first, last } of this.trafficEvents) {
-      if (day < first || day > last || !this.eventCovers(event, slot)) continue;
+      if (day < first || day > last || !coversCell(event, slot)) continue;
       multiplier *= event.multiplier;
     }
     return multiplier;
-  }
-
-  private eventCovers(event: TrafficMultiplierEvent, slot: CellSlot): boolean {
-    return (!event.placement_ids || event.placement_ids.includes(slot.placement_id))
-      && (!event.property_ids || event.property_ids.includes(slot.property_id))
-      && (!event.region_ids || event.region_ids.includes(slot.region_id));
   }
 
   /** Publishers, their draws and spikes, and the error scale of every slot. */

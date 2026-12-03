@@ -319,6 +319,28 @@ export interface DayLog {
   installments: Array<{ installment_id: string; outcome: 'ran' | 'postponed' | 'cancelled'; to_date?: string }>;
 }
 
+/**
+ * A sandbox fault on the caller's auction lines: on the cells in scope, for
+ * the dates `start_date` to `end_date` inclusive, each auction line keeps only
+ * `win_share` of what it wins, as if it had been outbid. Omitted scope lists
+ * mean every placement, property or region.
+ */
+export interface WinShareCut {
+  cut_id: string;
+  /** The fraction of its wins an affected line keeps: `0 <= win_share < 1`. */
+  win_share: number;
+  start_date: string;
+  end_date: string;
+  placement_ids?: string[];
+  property_ids?: string[];
+  region_ids?: string[];
+  /** Impressions this cut has taken from auction lines on the days that ran. */
+  withheld_impressions: number;
+}
+
+/** What a caller supplies to set a cut. */
+export type WinShareCutInput = Omit<WinShareCut, 'withheld_impressions'>;
+
 /** Everything a host persists for one simulated market. */
 export interface SimulationState {
   seed_id: string;
@@ -326,4 +348,6 @@ export interface SimulationState {
   processed_through_day: number;
   bookings: Booking[];
   log: DayLog[];
+  /** In `cut_id` order. Absent when the market has none. */
+  win_share_cuts?: WinShareCut[];
 }

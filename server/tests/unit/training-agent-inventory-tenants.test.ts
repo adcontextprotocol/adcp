@@ -1491,6 +1491,278 @@ describe('inventory tenants', () => {
     });
   });
 
+  describe('win_share_cut on the inventory tenants', () => {
+    const tenant = 'inventory-adserver';
+    const flightStart = new Date(Date.parse(WALL_CLOCK.slice(0, 10)) + 2 * DAY_MS);
+    const flightEnd = new Date(flightStart.getTime() + 30 * DAY_MS);
+    const flightStartDate = flightStart.toISOString().slice(0, 10);
+    const flightEndDate = flightEnd.toISOString().slice(0, 10);
+    const afterFirstDay = new Date(flightStart.getTime() + DAY_MS).toISOString();
+    let tokenCounter = 0;
+    const freshToken = () => `demo-win-share-cut-t${++tokenCounter}-v1`;
+    const control = (token: string, scenario: string, params: Record<string, unknown>, on = tenant, account: Record<string, unknown> = ACCOUNT) =>
+      call(on, 'comply_test_controller', { scenario, account, params }, token);
+    const cut = (token: string, params: Record<string, unknown>, on = tenant) =>
+      control(token, 'win_share_cut', { operation: 'set', cut_id: 'outbid-1', win_share: 0.5, start_date: flightStartDate, end_date: flightEndDate, ...params }, on);
+    const clear = (token: string, params: Record<string, unknown> = {}, on = tenant) =>
+      control(token, 'win_share_cut', { operation: 'clear', ...params }, on);
+    const advanceTo = (token: string, to: string) => control(token, 'sandbox_clock', { operation: 'advance_time', to });
+    let keyCounter = 0;
+    const bookAuction = async (token: string) => {
+      const booked = await call(tenant, 'create_media_buy', {
+        idempotency_key: `inventory-win-share-cut-${token}-${++keyCounter}`, account: ACCOUNT, brand: BRAND,
+        start_time: flightStart.toISOString(), end_time: flightEnd.toISOString(),
+        packages: [{ product_id: 'ros_display_auction', pricing_option_id: 'ros_display_auction_cpm', budget: 6000, bid_price: 3 }],
+      }, token);
+      expect(booked.adcp_error, JSON.stringify(booked).slice(0, 400)).toBeUndefined();
+      return booked;
+    };
+    const delivered = async (token: string): Promise<number> => {
+      const truth = await control(token, 'simulation_truth', {});
+      expect(truth.success, JSON.stringify(truth).slice(0, 400)).toBe(true);
+      return truth.packages[0].delivered.impressions as number;
+    };
+    /** A fresh principal's auction buy after the first serving day, with a cut when `withCut` is set. */
+    const firstDay = async (withCut: boolean) => {
+      const token = freshToken();
+      await provision(token);
+      await bookAuction(token);
+      if (withCut) expect((await cut(token)).success).toBe(true);
+      expect((await advanceTo(token, afterFirstDay)).success).toBe(true);
+      return { token, impressions: await delivered(token) };
+    };
+
+    it('is listed on both tenants and refuses a non-sandbox account', async () => {
+      const token = freshToken();
+      await provision(token);
+      for (const on of ['inventory-adserver', 'inventory-content']) {
+        const listed = await call(on, 'comply_test_controller', { scenario: 'list_scenarios', account: ACCOUNT }, token);
+        expect(listed.scenarios).toContain('win_share_cut');
+        const capabilities = await call(on, 'get_adcp_capabilities', {}, token);
+        expect(capabilities.compliance_testing.scenarios).toContain('win_share_cut');
+      }
+      const refused = await control(token, 'win_share_cut', { operation: 'clear' }, tenant, { ...ACCOUNT, sandbox: false });
+      expect(refused.success).toBe(false);
+      expect(refused.error).toBe('FORBIDDEN');
+    });
+
+    it('halves what the auction line wins on a cut day, leaving other principals untouched', async () => {
+      const control1 = await firstDay(false);
+      const cutRun = await firstDay(true);
+      const control2 = await firstDay(false);
+      expect(control1.impressions).toBeGreaterThan(10_000);
+      expect(cutRun.impressions / control1.impressions).toBeGreaterThan(0.49);
+      expect(cutRun.impressions / control1.impressions).toBeLessThan(0.51);
+      expect(control2.impressions).toBe(control1.impressions);
+    });
+
+    it('reports the cut and what it withheld on simulation_truth, and changes nothing else', async () => {
+      const plain = await firstDay(false);
+      const cutRun = await firstDay(true);
+      const truthOf = (token: string) => control(token, 'simulation_truth', {});
+      const withCut = await truthOf(cutRun.token);
+      const without = await truthOf(plain.token);
+      expect(without).not.toHaveProperty('win_share_cuts');
+      expect(withCut.win_share_cuts).toEqual([{
+        cut_id: 'outbid-1', win_share: 0.5, start_date: flightStartDate, end_date: flightEndDate,
+        withheld_impressions: withCut.win_share_cuts[0].withheld_impressions,
+      }]);
+      expect(withCut.win_share_cuts[0].withheld_impressions).toBeGreaterThan(0);
+      expect(withCut.win_share_cuts[0].withheld_impressions).toBe(plain.impressions - cutRun.impressions);
+      const { win_share_cuts: _cuts, packages: cutPackages, ...cutRest } = withCut;
+      const { packages: plainPackages, ...plainRest } = without;
+      expect(cutRest).toEqual(plainRest);
+      // Only delivery differs between the two packages; the accounts are each principal's own.
+      const undelivered = ({ account_id: _account, delivered: _delivered, cells: _cells, ...rest }: Structured) => rest;
+      expect(undelivered(cutPackages[0])).toEqual(undelivered(plainPackages[0]));
+      expectCanonicalAll('comply_test_controller', withCut);
+    });
+
+    it('answers set and clear per the comply_test_controller schema', async () => {
+      const token = freshToken();
+      await provision(token);
+      const set = await cut(token, { placement_ids: ['leaderboard', 'medium_rectangle'] });
+      expect(set.success, JSON.stringify(set)).toBe(true);
+      expect(set.win_share_cut).toEqual({
+        cut_id: 'outbid-1', win_share: 0.5, start_date: flightStartDate, end_date: flightEndDate,
+        placement_ids: ['leaderboard', 'medium_rectangle'], withheld_impressions: 0,
+      });
+      expect(set.win_share_cuts).toEqual([set.win_share_cut]);
+      expectCanonicalAll('comply_test_controller', set);
+      const cleared = await clear(token, { cut_id: 'outbid-1' });
+      expect(cleared).toMatchObject({ success: true, win_share_cuts: [] });
+      expect(cleared).not.toHaveProperty('win_share_cut');
+      expectCanonicalAll('comply_test_controller', cleared);
+    });
+
+    it('never shows the cut on an AdCP read', async () => {
+      const token = freshToken();
+      await provision(token);
+      const booked = await bookAuction(token);
+      expect((await cut(token, { win_share: 0.123456 })).success).toBe(true);
+      expect((await advanceTo(token, afterFirstDay)).success).toBe(true);
+      const reads = [
+        await call(tenant, 'get_products', { buying_mode: 'wholesale', account: ACCOUNT, brand: BRAND, filters: { start_date: flightStartDate, end_date: flightEndDate } }, token),
+        await call(tenant, 'get_media_buys', { account: ACCOUNT }, token),
+        await call(tenant, 'get_media_buy_delivery', { account: ACCOUNT, media_buy_ids: [booked.media_buy_id] }, token),
+        await call(tenant, 'get_adcp_capabilities', {}, token),
+      ];
+      const [products, buys, delivery, capabilities] = reads;
+      for (const read of reads) expect(read.adcp_error, JSON.stringify(read).slice(0, 400)).toBeUndefined();
+      expect(products.products.length).toBeGreaterThan(0);
+      expect(buys.media_buys).toHaveLength(1);
+      expect(delivery.media_buy_deliveries).toHaveLength(1);
+      expect(capabilities.compliance_testing.scenarios).toContain('win_share_cut');
+      for (const read of reads) {
+        // The scenario's name is listed in the capabilities; nothing else of it may appear.
+        const text = JSON.stringify(read).replace('"win_share_cut"', '');
+        expect(text).not.toContain('outbid-1');
+        expect(text).not.toContain('0.123456');
+        expect(text).not.toContain('win_share');
+        expect(text).not.toContain('withheld');
+      }
+    });
+
+    it('reset_state discards the cut, and a rebooked buy delivers normally', async () => {
+      const plain = await firstDay(false);
+      const cutRun = await firstDay(true);
+      expect((await control(cutRun.token, 'reset_state', {})).success).toBe(true);
+      expect((await clear(cutRun.token)).win_share_cuts).toEqual([]);
+      await bookAuction(cutRun.token);
+      expect((await advanceTo(cutRun.token, afterFirstDay)).success).toBe(true);
+      expect(await delivered(cutRun.token)).toBe(plain.impressions);
+      expect(await control(cutRun.token, 'simulation_truth', {})).not.toHaveProperty('win_share_cuts');
+    });
+
+    it('counts a cut as market content when the clock starts, and lets it start once cleared', async () => {
+      const token = freshToken();
+      expect((await cut(token)).success).toBe(true);
+      const refused = await control(token, 'sandbox_clock', { operation: 'start', to: '2026-11-05T00:00:00Z' });
+      expect(refused.success).toBe(false);
+      expect(refused.error).toBe('INVALID_TRANSITION');
+      expect(refused.error_detail).toContain('inventory-adserver holds your media buys, creatives or seeded products');
+      expect(refused.error_detail).toContain('win share cut');
+      expect((await clear(token)).success).toBe(true);
+      const started = await control(token, 'sandbox_clock', { operation: 'start', to: '2026-11-05T00:00:00Z' });
+      expect(started.success, JSON.stringify(started)).toBe(true);
+    });
+
+    it('keeps a cut on one tenant out of the other', async () => {
+      const token = freshToken();
+      await provision(token);
+      expect((await cut(token)).success).toBe(true);
+      const content = await clear(token, {}, 'inventory-content');
+      expect(content).toMatchObject({ success: true, win_share_cuts: [] });
+      expect(await control(token, 'simulation_truth', {}, 'inventory-content')).not.toHaveProperty('win_share_cuts');
+      expect((await control(token, 'simulation_truth', {})).win_share_cuts).toHaveLength(1);
+    });
+
+    it('refuses malformed params with INVALID_PARAMS naming the field', async () => {
+      const token = freshToken();
+      await provision(token);
+      const refusedWith = async (params: Record<string, unknown>) => {
+        const refused = await control(token, 'win_share_cut', params);
+        expect(refused.success, JSON.stringify(params)).toBe(false);
+        expect(refused.error, JSON.stringify(params)).toBe('INVALID_PARAMS');
+        return refused.error_detail as string;
+      };
+      const base = { operation: 'set', cut_id: 'outbid-1', win_share: 0.5, start_date: flightStartDate, end_date: flightEndDate };
+      expect(await refusedWith({ operation: 'pause' })).toContain('operation');
+      expect(await refusedWith({})).toContain('operation');
+      expect(await refusedWith({ ...base, win_share: 1 })).toContain('win_share');
+      expect(await refusedWith({ ...base, win_share: '0.5' })).toContain('win_share');
+      expect(await refusedWith({ ...base, cut_id: 7 })).toContain('cut_id');
+      expect(await refusedWith({ ...base, cut_id: 'Not Valid' })).toContain('cut_id');
+      expect(await refusedWith({ ...base, start_date: '2026-02-30' })).toContain('start_date');
+      expect(await refusedWith({ ...base, end_date: 20270101 })).toContain('end_date');
+      expect(await refusedWith({ ...base, start_date: flightEndDate, end_date: flightStartDate })).toContain('start_date');
+      expect(await refusedWith({ ...base, placement_ids: 'leaderboard' })).toContain('placement_ids');
+      expect(await refusedWith({ ...base, property_ids: [3] })).toContain('property_ids');
+      expect(await refusedWith({ ...base, region_ids: [] })).toContain('region_ids');
+      expect(await refusedWith({ ...base, placement_ids: ['leaderboard', 'no_such_placement'] })).toContain('no_such_placement');
+      expect(await refusedWith({ operation: 'clear', cut_id: 7 })).toContain('cut_id');
+      expect((await control(token, 'simulation_truth', {}))).not.toHaveProperty('win_share_cuts');
+    });
+
+    it('refuses a param outside the allowed set, naming it, so a typo never widens a cut', async () => {
+      const token = freshToken();
+      await provision(token);
+      await bookAuction(token);
+      const base = { operation: 'set', cut_id: 'outbid-1', win_share: 0.5, start_date: flightStartDate, end_date: flightEndDate };
+      const typo = await control(token, 'win_share_cut', { ...base, placement_id: ['leaderboard'] });
+      expect(typo).toMatchObject({ success: false, error: 'INVALID_PARAMS' });
+      expect(typo.error_detail).toContain('placement_id');
+      const extra = await control(token, 'win_share_cut', { ...base, window: 3 });
+      expect(extra).toMatchObject({ success: false, error: 'INVALID_PARAMS' });
+      expect(extra.error_detail).toContain('window');
+      // A key that belongs to the other operation is not allowed either.
+      const crossed = await control(token, 'win_share_cut', { operation: 'clear', cut_id: 'outbid-1', win_share: 0.5 });
+      expect(crossed).toMatchObject({ success: false, error: 'INVALID_PARAMS' });
+      expect(crossed.error_detail).toContain('win_share');
+      const misspelled = await control(token, 'win_share_cut', { operation: 'clear', cutid: 'outbid-1' });
+      expect(misspelled).toMatchObject({ success: false, error: 'INVALID_PARAMS' });
+      expect(misspelled.error_detail).toContain('cutid');
+      expect(await control(token, 'simulation_truth', {})).not.toHaveProperty('win_share_cuts');
+      // The same requests without the stray keys go through, and a clear that named a cut keeps it.
+      expect((await cut(token)).success).toBe(true);
+      expect((await control(token, 'win_share_cut', { operation: 'clear', cutid: 'outbid-1' })).success).toBe(false);
+      expect((await control(token, 'simulation_truth', {})).win_share_cuts).toHaveLength(1);
+    });
+
+    it('refuses a start in the past and a changed duplicate with INVALID_TRANSITION, and treats an identical set as a retry', async () => {
+      const token = freshToken();
+      await provision(token);
+      expect((await advanceTo(token, new Date(flightStart.getTime() + 3 * DAY_MS).toISOString())).success).toBe(true);
+      const past = await cut(token);
+      expect(past.success).toBe(false);
+      expect(past.error).toBe('INVALID_TRANSITION');
+
+      const later = new Date(flightStart.getTime() + 10 * DAY_MS).toISOString().slice(0, 10);
+      const first = await cut(token, { start_date: later });
+      expect(first.success, JSON.stringify(first)).toBe(true);
+      const retry = await cut(token, { start_date: later });
+      expect(retry).toMatchObject({ success: true, win_share_cut: first.win_share_cut, win_share_cuts: first.win_share_cuts });
+      const changed = await cut(token, { start_date: later, win_share: 0.4 });
+      expect(changed.success).toBe(false);
+      expect(changed.error).toBe('INVALID_TRANSITION');
+      expect((await control(token, 'simulation_truth', {})).win_share_cuts).toEqual([first.win_share_cut]);
+    });
+
+    it('treats an identical set after the clock passed its start_date as a retry that changes nothing', async () => {
+      const token = freshToken();
+      await provision(token);
+      await bookAuction(token);
+      const first = await cut(token);
+      expect(first.success, JSON.stringify(first)).toBe(true);
+      expect((await advanceTo(token, afterFirstDay)).success).toBe(true);
+      const before = await control(token, 'simulation_truth', {});
+      expect(before.win_share_cuts[0].withheld_impressions).toBeGreaterThan(0);
+      const retry = await cut(token);
+      expect(retry.success, JSON.stringify(retry)).toBe(true);
+      expect(retry.win_share_cut).toEqual(before.win_share_cuts[0]);
+      expect(retry.win_share_cuts).toEqual(before.win_share_cuts);
+      expect(await control(token, 'simulation_truth', {})).toEqual(before);
+    });
+
+    it('clears a cut that has not started, and refuses one that has, keeping it', async () => {
+      const token = freshToken();
+      await provision(token);
+      await bookAuction(token);
+      expect((await cut(token)).success).toBe(true);
+      expect((await cut(token, { cut_id: 'outbid-2', win_share: 0.9 })).win_share_cuts).toHaveLength(2);
+      expect((await clear(token, { cut_id: 'outbid-2' })).win_share_cuts).toHaveLength(1);
+      expect((await clear(token, { cut_id: 'never-set' })).success).toBe(true);
+
+      expect((await advanceTo(token, afterFirstDay)).success).toBe(true);
+      const refused = await clear(token, { cut_id: 'outbid-1' });
+      expect(refused.success).toBe(false);
+      expect(refused.error).toBe('INVALID_TRANSITION');
+      const refusedAll = await clear(token);
+      expect(refusedAll.error).toBe('INVALID_TRANSITION');
+      expect((await control(token, 'simulation_truth', {})).win_share_cuts).toHaveLength(1);
+    });
+  });
+
   describe('/inventory-content', () => {
     const tenant = 'inventory-content';
     const CONTENT_TOKEN = 'demo-inventory-content-v1';
