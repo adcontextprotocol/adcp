@@ -7,7 +7,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import express from 'express';
 import http from 'node:http';
 import { createHash } from 'node:crypto';
-import { TRAINING_AGENT_CURRENT_ADCP_VERSION, type TrainingContext } from '../types.js';
+import { TRAINING_AGENT_CURRENT_ADCP_VERSION, TRAINING_AGENT_SUPPORTED_RELEASE_VERSIONS, type TrainingContext } from '../types.js';
+import { fieldsAddedAfterRelease } from '../served-release-fields.js';
 import { validateSourceSchema } from '../source-schema.js';
 import { clearAccountStore, handleSyncGovernance } from '../account-handlers.js';
 import { clearIdempotencyCache } from '../idempotency.js';
@@ -4158,6 +4159,107 @@ describe('tenant routing smoke', () => {
       await close();
     }
   }, 30000);
+
+  // #9307: /sales hosts a creative library — it exposes sync_creatives and
+  // list_creatives and retains creatives by creative_id — so it must declare
+  // creative.has_creative_library on every served release whose capabilities
+  // schema carries the field. The flag used to ride on the account change
+  // feed gate, which is off below 3.2 and in production, so buyers pinned to
+  // 3.0 or 3.1 read the schema default (false) and had to treat the seller as
+  // library-less.
+  it('declares creative.has_creative_library on /sales for every served release that defines it', async () => {
+    const { baseUrl, close } = await bootServer();
+    try {
+      const url = `${baseUrl}/sales/mcp`;
+      await initializeTenant(url);
+      let id = 500;
+      for (const adcpVersion of TRAINING_AGENT_SUPPORTED_RELEASE_VERSIONS) {
+        const body = await callTenantTool(url, id++, 'get_adcp_capabilities', {
+          adcp_version: adcpVersion,
+        }) as {
+          result?: {
+            structuredContent?: {
+              adcp_version?: string;
+              creative?: Record<string, unknown>;
+              account?: { change_feed?: unknown };
+            };
+          };
+        };
+        const structured = body.result?.structuredContent;
+        expect(structured?.adcp_version, adcpVersion).toBe(adcpVersion);
+
+        // Same source of truth the response filter uses: a release whose
+        // capabilities schema marks the field as added later must not carry
+        // it, whatever the tenant projection declared.
+        const schemaLacksField = fieldsAddedAfterRelease(
+          { creative: { has_creative_library: true } },
+          'protocol/get-adcp-capabilities-response.json',
+          adcpVersion,
+        ).length > 0;
+        if (schemaLacksField) {
+          expect(structured?.creative, adcpVersion).not.toHaveProperty('has_creative_library');
+        } else {
+          expect(structured?.creative?.has_creative_library, adcpVersion).toBe(true);
+        }
+
+      }
+
+      // Declaring the field keeps the response valid against the releases the
+      // SDK bundles exactly. Prerelease pins are left to
+      // served-release-shape.test.ts, which holds each one to its own bundle;
+      // the SDK resolves a pin like 3.2-beta.6 to the coarser 3.2 bundle.
+      for (const adcpVersion of ['3.0', '3.1', TRAINING_AGENT_CURRENT_ADCP_VERSION]) {
+        const validate = getCanonicalToolValidator('get_adcp_capabilities', 'sync', { adcpVersion });
+        expect(validate, adcpVersion).toBeDefined();
+        const body = await callTenantTool(url, id++, 'get_adcp_capabilities', {
+          adcp_version: adcpVersion,
+        }) as { result?: { structuredContent?: { creative?: Record<string, unknown> } } };
+        const structured = body.result?.structuredContent;
+        expect(structured?.creative?.has_creative_library, adcpVersion).toBe(true);
+        expect(validate!(structured), `${adcpVersion}: ${JSON.stringify(validate!.errors)}`).toBe(true);
+      }
+
+      // The declaration no longer rides on the account change feed: below 3.2
+      // the feed is withheld and the library is still declared. supports_provenance
+      // is a 3.3 field on the same creative block, so its absence here shows the
+      // block does go through the release-shape filter that would withhold
+      // has_creative_library from a release whose schema lacked it.
+      for (const adcpVersion of ['3.0', '3.1', '3.1-rc.15']) {
+        const body = await callTenantTool(url, id++, 'get_adcp_capabilities', {
+          adcp_version: adcpVersion,
+        }) as {
+          result?: {
+            structuredContent?: {
+              creative?: Record<string, unknown>;
+              account?: { change_feed?: unknown };
+              experimental_features?: string[];
+            };
+          };
+        };
+        const structured = body.result?.structuredContent;
+        expect(structured?.creative?.has_creative_library, adcpVersion).toBe(true);
+        expect(structured?.account?.change_feed, adcpVersion).toBeUndefined();
+        expect(structured?.experimental_features ?? [], adcpVersion).not.toContain('account.change_feed');
+        expect(structured?.creative, adcpVersion).not.toHaveProperty('supports_provenance');
+      }
+
+      // Where the feed is advertised, both still hold.
+      const withFeed = await callTenantTool(url, id++, 'get_adcp_capabilities', {
+        adcp_version: TRAINING_AGENT_CURRENT_ADCP_VERSION,
+      }) as {
+        result?: {
+          structuredContent?: {
+            creative?: Record<string, unknown>;
+            account?: { change_feed?: { supported?: boolean } };
+          };
+        };
+      };
+      expect(withFeed.result?.structuredContent?.creative?.has_creative_library).toBe(true);
+      expect(withFeed.result?.structuredContent?.account?.change_feed?.supported).toBe(true);
+    } finally {
+      await close();
+    }
+  }, 60000);
 
   it('advertises a schema-valid legacy compliance scenario on the 3.0 signals tenant', async () => {
     const { baseUrl, close } = await bootServer({ storyboardCompat: { version: '3.0' } });

@@ -1594,6 +1594,13 @@ function projectTenantCapabilities(
       structured.creative = {
         ...creative,
         bills_through_adcp: false,
+        // The seller hosts a creative library: it exposes sync_creatives and
+        // list_creatives and retains creatives by creative_id on every served
+        // release. The declaration is unconditional — it describes the tenant,
+        // not an optional surface built on top of it such as the account
+        // change feed — and omitFieldsAddedAfterRelease below withholds it
+        // from any release whose capabilities schema lacks the field.
+        has_creative_library: true,
         // The seller publishes creative policies, enforces provenance, and
         // rejects per registry policy during sync_creatives. Older release
         // shapes omit these 3.3 flags below.
@@ -1607,8 +1614,8 @@ function projectTenantCapabilities(
         canonical_catalog_version: '3.1',
       };
       if (supportsAccountChangeFeed(servedVersion)) {
-        // Account change invalidations are repaired through this creative library.
-        structured.creative.has_creative_library = true;
+        // Account change invalidations are repaired through the creative
+        // library declared above.
         const account = structured.account && typeof structured.account === 'object'
           ? structured.account
           : {};
