@@ -19669,9 +19669,10 @@ function nextPackageIndex(session: Pick<SessionState, 'mediaBuys'>): number {
 const EMPTY_FORMAT_IDENTITY = { formatId: undefined, formatKind: undefined, formatOptionRef: undefined } as const;
 
 /** Live creative updates ship with the creative library surfaces (3.2+ wire,
- * outside the frozen 3.0 facade). /sales declares has_creative_library only
- * where the account change feed is advertised (tenants/router.ts), and
- * live_updates requires the library, so the two share one gate. */
+ * outside the frozen 3.0 facade). /sales declares has_creative_library on
+ * every served release whose schema carries the field (tenants/router.ts);
+ * live_updates is the narrower surface, so it keeps the account change feed
+ * gate it shipped behind rather than following the library declaration. */
 function liveCreativeUpdatesEnabled(ctx: TrainingContext): boolean {
   const served = ctx.servedAdcpVersion ?? TRAINING_AGENT_CURRENT_ADCP_VERSION;
   // The capability is a 3.3 field, withheld below 3.3, so the behavior it
