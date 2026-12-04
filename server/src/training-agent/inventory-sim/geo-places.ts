@@ -10,20 +10,10 @@ export const PLACE_CATALOG_VERSION = '1';
 
 const DEFAULT_PLACE_SYSTEM = 'https://adcontextprotocol.org/training-agent/places';
 
-/** Place system each seed object runs under when it has its own. Keyed by the
- * object, so it follows the seed whichever season file produced it. */
-const SEED_PLACE_SYSTEMS = new WeakMap<object, string>();
-
-/** Records the default place system of a seed object. */
-export function registerSeedPlaceSystem(seed: object, systemUri: string): void {
-  SEED_PLACE_SYSTEMS.set(seed, systemUri);
-}
-
-/** Place system URI: `TRAINING_AGENT_INVENTORY_PLACE_SYSTEM` for every seed,
- * else the seed's registered default, else the shared one. */
-export function placeSystem(seed?: object): string {
+/** Place system URI, from `TRAINING_AGENT_INVENTORY_PLACE_SYSTEM`. */
+export function placeSystem(): string {
   const configured = process.env.TRAINING_AGENT_INVENTORY_PLACE_SYSTEM?.trim();
-  return configured || (seed && SEED_PLACE_SYSTEMS.get(seed)) || DEFAULT_PLACE_SYSTEM;
+  return configured || DEFAULT_PLACE_SYSTEM;
 }
 
 /** Place type of the seed's sales regions within a system. */
@@ -112,7 +102,7 @@ export function resolveGeoPlaces(seed: SeasonSeed, query: Record<string, unknown
     return badRequest('subdivision must be an ISO 3166-2 code');
   }
 
-  const system = placeSystem(seed);
+  const system = placeSystem();
   const type = placeType(system);
   const requestedType = optionalString(query, 'place_type');
   if (requestedType instanceof Error) return badRequest(requestedType.message);

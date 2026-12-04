@@ -33,7 +33,6 @@
 import type { TenantConfig } from '@adcp/sdk/server';
 import { ADSERVER_SEASON, ADSERVER_US_SEASON, CONTENT_SEASON, type SeasonSeed } from '../inventory-sim/engine/index.js';
 import { InventoryPlatform, type InventoryTenantProfile } from '../inventory-sim/platform.js';
-import { registerSeedPlaceSystem } from '../inventory-sim/geo-places.js';
 import { readSeasonFile } from '../inventory-sim/season-file.js';
 import { TRAINING_FORMAT_LABELS } from '../product-factory.js';
 import { createLogger } from '../../logger.js';
@@ -66,8 +65,6 @@ interface InventoryTenantEntry {
   serverName?: string;
   /** Prefix of the tenant's signing key id. Default: the platform's. */
   kidPrefix?: string;
-  /** Place system URI the tenant's season runs under. Default: the shared one. */
-  placeSystem?: string;
 }
 
 const INVENTORY_TENANTS: readonly InventoryTenantEntry[] = [
@@ -94,8 +91,6 @@ const INVENTORY_TENANTS: readonly InventoryTenantEntry[] = [
     label: 'Ad server: Northstar, Meridian and Harbor',
     serverName: 'northstar-meridian-harbor-adserver',
     kidPrefix: '',
-    // Placeholder: swap for a URI on the operator's own domain together with the publisher domains in the season file.
-    placeSystem: 'https://adcontextprotocol.org/places/us-regions',
   },
 ];
 
@@ -126,7 +121,6 @@ export function resolveInventoryTenantProfiles(env: NodeJS.ProcessEnv): Record<s
   const profiles: Record<string, InventoryTenantProfile> = {};
   for (const tenant of INVENTORY_TENANTS) {
     const seed = seasonFor(tenant, env);
-    if (tenant.placeSystem !== undefined) registerSeedPlaceSystem(seed, tenant.placeSystem);
     profiles[tenant.id] = { tenantId: tenant.id, seed };
   }
   return profiles;

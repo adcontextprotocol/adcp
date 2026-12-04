@@ -7,10 +7,10 @@
  */
 import type { SeasonSeed } from '../types.js';
 
-// The publishers' own domains. Placeholders: swap for the operator's domains, together with the place system URI in tenants/inventory.ts.
-const NORTHSTAR_DOMAIN = 'northstar.media';
-const MERIDIAN_DOMAIN = 'meridian.media';
-const HARBOR_DOMAIN = 'harbor.media';
+// The publishers' domains use the reserved .example suffix like the other ad server season.
+const NORTHSTAR_DOMAIN = 'northstar.example';
+const MERIDIAN_DOMAIN = 'meridian.example';
+const HARBOR_DOMAIN = 'harbor.example';
 
 export const ADSERVER_US_SEASON: SeasonSeed = {
   seed_id: 'adserver-us-2027',

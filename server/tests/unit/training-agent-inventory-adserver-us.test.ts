@@ -26,7 +26,6 @@ import {
   INVENTORY_TENANT_PROFILES,
   buildInventoryTenantConfig,
   isAdserverKindTenant,
-  resolveInventoryTenantProfiles,
 } from '../../src/training-agent/tenants/inventory.js';
 import {
   ADSERVER_SEASON,
@@ -62,6 +61,11 @@ function expectCanonical(tool: string, value: Structured, adcpVersion = '3.2'): 
 function expectCanonicalAll(tool: string, value: Structured): void {
   for (const version of ['3.2', '3.3.0-rc.3']) expectCanonical(tool, value, version);
 }
+
+/** The publishers' own domains, the only strings that may carry the word
+ * 'example', and only as whole strings. */
+const PUBLISHER_DOMAINS = ['northstar.example', 'meridian.example', 'harbor.example'];
+const PUBLISHER_DOMAIN_PATTERN = new RegExp(`(?<![\\w.-])(?:${PUBLISHER_DOMAINS.map(domain => domain.replace('.', '\\.')).join('|')})(?![\\w.-])`, 'g');
 
 const BANNED = /\b(sim\w*|test\w*|game\w*|scenario\w*|fault\w*|m2|draft\w*|demo\w*|example\w*|stand-in|milestone\w*)\b/i;
 
@@ -207,40 +211,6 @@ describe('adserver-us inventory tenant', () => {
     });
   });
 
-  describe('place system', () => {
-    const US_REGIONS = 'https://adcontextprotocol.org/places/us-regions';
-    const OLD_DEFAULT = 'https://adcontextprotocol.org/training-agent/places';
-    let dir: string;
-    const writeSeason = (name: string, season: unknown): string => {
-      const file = path.join(dir, name);
-      fs.writeFileSync(file, JSON.stringify(season));
-      return file;
-    };
-
-    beforeAll(() => {
-      dir = fs.mkdtempSync(path.join(os.tmpdir(), 'adserver-us-places-'));
-    });
-    afterAll(() => {
-      fs.rmSync(dir, { recursive: true, force: true });
-    });
-
-    it('follows the tenant when a season file with another seed_id replaces its season', () => {
-      const file = writeSeason('us.json', { ...ADSERVER_US_SEASON, seed_id: 'adserver-us-custom' });
-      const profiles = resolveInventoryTenantProfiles({ TRAINING_AGENT_INVENTORY_ADSERVER_US_SEASON_FILE: file });
-      expect(profiles[TENANT].seed).not.toBe(ADSERVER_US_SEASON);
-      expect(profiles[TENANT].seed.seed_id).toBe('adserver-us-custom');
-      expect(placeSystem(profiles[TENANT].seed)).toBe(US_REGIONS);
-    });
-
-    it('leaves the first ad server on the shared default when its season file reuses the other seed_id', () => {
-      const file = writeSeason('first.json', { ...ADSERVER_SEASON, seed_id: 'adserver-us-2027' });
-      const profiles = resolveInventoryTenantProfiles({ TRAINING_AGENT_INVENTORY_ADSERVER_SEASON_FILE: file });
-      expect(profiles[FIRST_TENANT].seed.seed_id).toBe('adserver-us-2027');
-      expect(placeSystem(profiles[FIRST_TENANT].seed)).toBe(OLD_DEFAULT);
-      expect(placeSystem(profiles[TENANT].seed)).toBe(US_REGIONS);
-    });
-  });
-
   describe('listing and serving', () => {
     const TOKEN = 'demo-adserver-us-serving-v1';
     beforeAll(() => provision(TOKEN));
@@ -260,7 +230,7 @@ describe('adserver-us inventory tenant', () => {
       expect(capabilities.supported_protocols).toContain('media_buy');
       expect(capabilities.compliance_testing.scenarios).toEqual(expect.arrayContaining([...INVENTORY_COMPLY_SCENARIOS]));
       const targeting = capabilities.media_buy.execution.targeting;
-      const system = placeSystem(ADSERVER_US_SEASON);
+      const system = placeSystem();
       expect(Object.keys(targeting.geo_places)).toEqual([system]);
       expect(targeting.geo_places[system].countries).toEqual({ US: [placeType(system)] });
       expect(targeting.geo_places[system].catalog.resolver).toEqual({
@@ -268,9 +238,19 @@ describe('adserver-us inventory tenant', () => {
       });
     });
 
+    it('advertises the same place system as the first ad server', async () => {
+      const us = await call(TENANT, 'get_adcp_capabilities', {}, TOKEN);
+      const first = await call(FIRST_TENANT, 'get_adcp_capabilities', {}, TOKEN);
+      expect(Object.keys(us.media_buy.execution.targeting.geo_places)).toEqual(Object.keys(first.media_buy.execution.targeting.geo_places));
+      expect(Object.keys(us.media_buy.execution.targeting.geo_places)).toEqual([placeSystem()]);
+      const usBody = await (await fetch(`${baseUrl}/${TENANT}/geo-places?q=us&country=US`)).json() as Structured;
+      const firstBody = await (await fetch(`${baseUrl}/${FIRST_TENANT}/geo-places?q=us&country=US`)).json() as Structured;
+      expect(usBody.system).toBe(firstBody.system);
+    });
+
     it('has each ad-server tenant name its own resolver', async () => {
       const first = await call(FIRST_TENANT, 'get_adcp_capabilities', {}, TOKEN);
-      const system = placeSystem(ADSERVER_SEASON);
+      const system = placeSystem();
       expect(first.media_buy.execution.targeting.geo_places[system].catalog.resolver.url).toMatch(/\/inventory-adserver\/geo-places$/);
       expect(first.media_buy.execution.targeting.geo_places[system].catalog.resolver.url).not.toContain('/adserver-us/');
     });
@@ -280,7 +260,7 @@ describe('adserver-us inventory tenant', () => {
       const all = await fetch(`${resolver}?q=us&country=US`);
       expect(all.status).toBe(200);
       const body = await all.json() as Structured;
-      expect(body.system).toBe(placeSystem(ADSERVER_US_SEASON));
+      expect(body.system).toBe(placeSystem());
       expect(body.matches.map((match: Structured) => match.value).sort()).toEqual(['us_northeast', 'us_south', 'us_west']);
       for (const match of body.matches) expect(match.country).toBe('US');
 
@@ -476,7 +456,7 @@ describe('adserver-us inventory tenant', () => {
       ['compliance_testing', 'comply_test_controller', ...INVENTORY_COMPLY_SCENARIOS].map(name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'),
       'g',
     );
-    const scrub = (text: string) => text.replace(HOST, '').replace(PLATFORM_NAMES, '');
+    const scrub = (text: string) => text.replace(HOST, '').replace(PLATFORM_NAMES, '').replace(PUBLISHER_DOMAIN_PATTERN, '');
     const hits = (text: string) => [...scrub(text).matchAll(new RegExp(BANNED.source, 'gi'))].map(match => match[0]);
 
     const initialize = async (): Promise<Structured> => {
@@ -501,9 +481,21 @@ describe('adserver-us inventory tenant', () => {
       expect(hits('a test of the tenant')).toEqual(['test']);
     });
 
+    it('allows the three publisher domains as whole strings and no other example', () => {
+      expect(hits('northstar.example meridian.example harbor.example')).toEqual([]);
+      expect(hits('"domain":"harbor.example"')).toEqual([]);
+      for (const other of ['other.example', 'northstar.example.com', 'www.northstar.example', 'xmeridian.example', 'harbor.examples', 'inventory-buyer.example', 'example']) {
+        expect(hits(other), other).not.toEqual([]);
+      }
+    });
+
     it('keeps the season, tenant id and label free of the banned words', () => {
       expect(hits(JSON.stringify(ADSERVER_US_SEASON))).toEqual([]);
-      for (const text of stringsOf(ADSERVER_US_SEASON)) expect(text, text).not.toMatch(BANNED);
+      for (const text of stringsOf(ADSERVER_US_SEASON)) {
+        if (PUBLISHER_DOMAINS.includes(text)) continue;
+        expect(text, text).not.toMatch(BANNED);
+      }
+      expect(ADSERVER_US_SEASON.properties.map(property => property.domain).sort()).toEqual([...PUBLISHER_DOMAINS].sort());
       for (const product of ADSERVER_US_SEASON.products) expect(product.product_id).not.toMatch(BANNED);
       expect(TENANT).not.toMatch(BANNED);
       expect(INVENTORY_ADSERVER_US_TENANT_ID).not.toMatch(BANNED);

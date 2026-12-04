@@ -1240,7 +1240,7 @@ function stripContentLengthOnWriteHead(res: Response): void {
  * beside whatever targeting the SDK declared. */
 function advertiseGeoPlaces(mediaBuy: Record<string, unknown>, tenantId: string): void {
   const seed = INVENTORY_TENANT_PROFILES[tenantId].seed;
-  const system = placeSystem(seed);
+  const system = placeSystem();
   const type = placeType(system);
   const countries: Record<string, string[]> = {};
   for (const region of seed.regions) countries[region.country] = [type];
