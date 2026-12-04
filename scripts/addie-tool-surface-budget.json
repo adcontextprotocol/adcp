@@ -1,7 +1,7 @@
 {
   "schema_version": 4,
   "profile_ids_sha256": "5c4b3378b3d01fbcf75aeb0a40a6b83f460060fbc3e7ec37dc8444647d804faa",
-  "profile_contract_sha256": "2b8b424cfc4c9bb076af05e6e9d09227fde0612c538d27b9e8147bf1a5ed8559",
+  "profile_contract_sha256": "53e6876e44a6b0fda50ae266bd5bcc6c7661e9183750b3ddc589ca1dee14f6ab",
   "baseline": {
     "id": "2026-08-26-pre-domain-consolidation",
     "metrics": {
