@@ -115,6 +115,7 @@ import {
   type ToolResultPresentation,
 } from './tool-result-contract.js';
 import { enforceFailedLookupEvidenceBoundary } from './failed-lookup-evidence.js';
+import { enforceUnverifiedPersonClaims } from './source-grounding.js';
 import {
   githubIssueReceiptFromStoredValue,
   isGithubIssueCreationRequested,
@@ -502,6 +503,7 @@ function finalizeAssistantText(
   clientRequestId: string | undefined,
   forceTruncation: boolean = false,
   conversationContext: string = question,
+  groundingContext: string = '',
 ): FinalizedAssistantText {
   // This list is supplied only by the same client-request retry path.
   const retryExecutions = rehydratedGithubIssueRetryExecutions(githubIssueRetryReceipts, clientRequestId);
@@ -530,9 +532,18 @@ function finalizeAssistantText(
   if (outcome.reason) {
     logger.warn({ event: 'addie_unconfirmed_outcome_replaced', reason: outcome.reason }, 'Addie: Replaced unsupported outcome claim');
   }
+  const personClaims = enforceUnverifiedPersonClaims(
+    outcome.text,
+    toolExecutions,
+    conversationContext,
+    groundingContext,
+  );
+  if (personClaims.reason) {
+    logger.warn({ event: 'addie_unverified_person_claim_replaced' }, 'Addie: Replaced an unverified person affiliation claim');
+  }
   const processed = applyResponsePipelineWithEmptyMonitoring(
     question,
-    outcome.text,
+    personClaims.text,
     toolExecutions,
   );
   // Match receipts to the final rendered candidate after all prose transforms.
@@ -553,7 +564,8 @@ function finalizeAssistantText(
   return {
     text: delivered.text,
     emptyReason: processed.reason,
-    localReplacementReason: githubIssueOutcome.reason ?? evidenceBoundary.reason ?? outcome.reason ?? validation.reason ?? delivered.reason,
+    localReplacementReason: githubIssueOutcome.reason ?? evidenceBoundary.reason ?? outcome.reason
+      ?? personClaims.reason ?? validation.reason ?? delivered.reason,
     lengthExceeded,
   };
 }
@@ -1147,6 +1159,8 @@ function grantGeminiDirectBoundaryOpportunity(input: Readonly<{
 interface TerminalAddieResponseCommon {
   userMessage: string;
   conversationContext?: string;
+  /** Trusted request context (member profile, Slack thread); evidence for named-person claims. */
+  groundingContext?: string;
   githubIssueCreationRequested: boolean;
   clientRequestId?: string;
   githubIssueRetryReceipts?: readonly GithubIssueRetryReceipt[];
@@ -1195,6 +1209,7 @@ function buildTerminalAddieResponse(input: TerminalAddieResponseInput): Terminal
     input.clientRequestId,
     input.kind === 'provider' && input.disposition === 'truncated',
     input.conversationContext,
+    input.groundingContext,
   );
   const terminalExecutions = [
     ...rehydratedGithubIssueRetryExecutions(input.githubIssueRetryReceipts ?? [], input.clientRequestId),
@@ -2398,6 +2413,7 @@ export class AddieClaudeClient {
           disposition: 'truncated',
           userMessage,
           conversationContext: outcomeClaimContext([userMessage, ...(threadContext ?? []).map(entry => entry.text)], options?.requestContext),
+          groundingContext: options?.requestContext,
           githubIssueCreationRequested,
           clientRequestId: options?.clientRequestId,
           githubIssueRetryReceipts: options?.githubIssueRetryReceipts,
@@ -2452,6 +2468,7 @@ export class AddieClaudeClient {
           disposition: 'complete',
           userMessage,
           conversationContext: outcomeClaimContext([userMessage, ...(threadContext ?? []).map(entry => entry.text)], options?.requestContext),
+          groundingContext: options?.requestContext,
           githubIssueCreationRequested,
           clientRequestId: options?.clientRequestId,
           githubIssueRetryReceipts: options?.githubIssueRetryReceipts,
@@ -2516,6 +2533,7 @@ export class AddieClaudeClient {
       kind: 'max_iterations',
       userMessage,
       conversationContext: outcomeClaimContext([userMessage, ...(threadContext ?? []).map(entry => entry.text)], options?.requestContext),
+      groundingContext: options?.requestContext,
       githubIssueCreationRequested,
       clientRequestId: options?.clientRequestId,
       githubIssueRetryReceipts: options?.githubIssueRetryReceipts,
@@ -3218,6 +3236,7 @@ export class AddieClaudeClient {
             disposition: 'truncated',
             userMessage,
             conversationContext: outcomeClaimContext([userMessage, ...(threadContext ?? []).map(entry => entry.text)], options?.requestContext),
+            groundingContext: options?.requestContext,
             githubIssueCreationRequested,
             clientRequestId: options?.clientRequestId,
             githubIssueRetryReceipts: options?.githubIssueRetryReceipts,
@@ -3275,6 +3294,7 @@ export class AddieClaudeClient {
             disposition: 'complete',
             userMessage,
             conversationContext: outcomeClaimContext([userMessage, ...(threadContext ?? []).map(entry => entry.text)], options?.requestContext),
+            groundingContext: options?.requestContext,
             githubIssueCreationRequested,
             clientRequestId: options?.clientRequestId,
             githubIssueRetryReceipts: options?.githubIssueRetryReceipts,
@@ -3336,6 +3356,7 @@ export class AddieClaudeClient {
         kind: 'max_iterations',
         userMessage,
         conversationContext: outcomeClaimContext([userMessage, ...(threadContext ?? []).map(entry => entry.text)], options?.requestContext),
+        groundingContext: options?.requestContext,
         githubIssueCreationRequested,
         clientRequestId: options?.clientRequestId,
         githubIssueRetryReceipts: options?.githubIssueRetryReceipts,

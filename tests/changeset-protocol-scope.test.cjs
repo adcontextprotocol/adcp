@@ -128,6 +128,39 @@ assert.strictEqual(
   true,
   'Both pull request and push trigger lists must be registered together'
 );
+const storyboardWorkflow32 = storyboardWorkflowRegistered;
+const registerLine = (base, line) => base.replaceAll('branches: [main, ', `branches: [main, '${line}', `);
+assert.strictEqual(
+  hasProtocolScopedChanges(
+    storyboardChange,
+    readFiles({ [storyboardWorkflowPath]: registerLine(storyboardWorkflow32, '3.3.x') }),
+    readFiles({ [storyboardWorkflowPath]: storyboardWorkflow32 })
+  ),
+  false,
+  'Registering the next maintenance line (3.3.x) in both triggers does not release the protocol'
+);
+assert.strictEqual(
+  isStoryboardBranchRegistrationOnly(
+    registerLine(registerLine(storyboardWorkflow32, '3.3.x'), '4.0.x'),
+    registerLine(storyboardWorkflow32, '3.3.x')
+  ),
+  true,
+  'A new major maintenance line registers the same way'
+);
+for (const [head, reason] of [
+  [registerLine(storyboardWorkflow32, '3.1.x'), 'an already registered line'],
+  [registerLine(storyboardWorkflow32, '3.0.x'), 'an older line'],
+  [registerLine(registerLine(storyboardWorkflow32, '3.3.x'), '3.4.x'), 'two lines at once'],
+  [storyboardWorkflow32.replaceAll("'3.2.x', ", "'3.2.x', '3.3.x', "), 'a line out of order'],
+  [storyboardWorkflow32.replaceAll("branches: [main, '3.2.x', '3.1.x', '3.0.x']", "branches: [main, '3.3.x', '3.2.x', '3.1.x']"), 'a dropped line'],
+  [storyboardWorkflow32.replace("branches: [main, ", "branches: [main, '3.3.x', ").replace("push:\n  branches: [main, ", "push:\n  branches: [main, '3.4.x', "), 'different lines per trigger'],
+]) {
+  assert.strictEqual(
+    isStoryboardBranchRegistrationOnly(head, storyboardWorkflow32),
+    false,
+    `Storyboard branch registration rejects ${reason}`
+  );
+}
 assert.strictEqual(
   findChangesetProtocolScopeViolations(
     [...storyboardChange, { status: 'A', paths: ['.changeset/empty-workflow.md'] }],
