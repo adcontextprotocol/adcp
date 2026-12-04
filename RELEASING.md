@@ -6,37 +6,26 @@ maintenance-line checklist, see `.agents/shortcuts/cut-patch.md`.
 
 ## Current topology
 
-AdCP 3.3 GA ships as `3.3.0` (tag `v3.3.0`, wire pin `"3.3"`). 3.3 is a normal
-line: there is no withdrawn number, so the withdrawn-release steps of the GA
-runbook do not apply. The branch topology changes on GA day, in the order in
-[`.agents/shortcuts/cut-minor-ga.md`](.agents/shortcuts/cut-minor-ga.md),
-substituting 3.3 for 3.2 and 3.2 for 3.1:
+AdCP 3.3 GA shipped as `3.3.0` (tag `v3.3.0`, wire pin `"3.3"`), followed by
+the docs-only `3.3.1`. 3.3 is a normal line with no withdrawn number. The
+branch topology changed after GA in the order in
+[`.agents/shortcuts/cut-minor-ga.md`](.agents/shortcuts/cut-minor-ga.md)
+Phase 10, substituting 3.3 for 3.2 and 3.2 for 3.1:
 
-**Until `v3.3.0` is tagged:**
-
-- `3.2.x` is the stable maintenance line, and `3.1.x` and `3.0.x` are
-  maintenance lines. Patch fixes are reviewed on `main` first, then
-  cherry-picked to a PR targeting the line.
-- `main` is the 3.3 line. It stays in Changesets RC pre mode
-  (`.changeset/pre.json` with `"tag": "rc"`) until the separately reviewed
-  pre-exit PR; the next Version Packages cut after that exit produces `3.3.0`.
-- Forward merges are one-way from each maintenance line to `main`
-  (`forward-merge-3.2.yml`, `forward-merge-3.1.yml`, `forward-merge-3.0.yml`).
-
-**After `v3.3.0` (GA runbook Phase 10):**
-
-- `3.3.x` is created from the `v3.3.0` Version Packages merge and becomes the
-  stable line, with full support for at least 12 months after 4.0 GA. Patches
-  continue as `3.3.1`, `3.3.2`, and so on. Fixes land on `main` first and are
-  cherry-picked to `3.3.x`.
-- `main` becomes the 4.0 line and re-enters Changesets **beta** pre mode the
-  same day (`npx changeset pre enter beta`), so the first 4.0 changeset can
-  never cut an accidental stable release. 3.3 is the last planned 3.x minor.
+- `3.3.x` is the stable line, with full support for at least 12 months after
+  4.0 GA. It was cut from the `v3.3.1` Version Packages merge (`33d64e66`),
+  not from `v3.3.0`, because `3.3.1` shipped from `main` before the branch
+  existed. Patches continue as `3.3.2`, `3.3.3`, and so on. Fixes land on
+  `main` first and are cherry-picked to a PR targeting `3.3.x`.
+- `main` is the 4.0 line. It is in Changesets **beta** pre mode
+  (`.changeset/pre.json` with `"tag": "beta"`, entered with
+  `npx changeset pre enter beta`), so no 4.0 changeset can cut an accidental
+  stable release. 3.3 is the last planned 3.x minor; there is no 3.4.
 - `3.2.x` takes security and critical fixes only; `3.1.x` and `3.0.x` take
   security fixes only.
-- Forward merges stay one-way from maintenance lines toward `main`
-  (`3.3.x → main` through `forward-merge-3.3.yml`). Never merge `main` into a
-  maintenance branch.
+- Forward merges are one-way from each maintenance line to `main`
+  (`forward-merge-3.3.yml`, `forward-merge-3.2.yml`, `forward-merge-3.1.yml`,
+  `forward-merge-3.0.yml`). Never merge `main` into a maintenance branch.
 
 The root `adcontextprotocol` package is private. Its version is release
 metadata for Changesets and the protocol artifacts; it is **not published to
@@ -57,7 +46,7 @@ stable protocol surface, and `major` for breaking stable changes. Addie,
 website, infrastructure, internal tooling, and non-normative docs do not get a
 protocol changeset.
 
-For a fix that must ship on a maintenance line (the examples use `3.1.x`; the same flow applies to `3.2.x`, `3.0.x`, and, after GA, `3.3.x`):
+For a fix that must ship on a maintenance line (the examples use `3.1.x`; the same flow applies to `3.3.x`, `3.2.x`, and `3.0.x`):
 
 1. Land the normal PR on `main`.
 2. Confirm every protocol changeset in the merged commit is `patch`.
