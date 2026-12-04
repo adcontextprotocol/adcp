@@ -349,6 +349,8 @@ const signingFetch = buildAgentSigningFetch({
 
 This avoids sending signatures to agents that don't expect them and caches capability lookups.
 
+Sign only for a seller whose `get_adcp_capabilities` advertises `request_signing.supported: true`. A seller without it ignores the signature, and some sellers advertising AdCP 3.0–3.2 answer a signed request with `request_signature_required` anyway, which looks like a missing signature. That answer is non-conformant; see [Signed requests to a seller that doesn't verify signatures](/docs/building/by-layer/L1/security#signed-requests-to-a-seller-that-doesnt-verify-signatures).
+
 ## Step 4: Verify inbound signatures (seller)
 
 ### Framework middleware
