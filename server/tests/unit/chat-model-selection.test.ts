@@ -97,7 +97,7 @@ describe('Web chat model selector', () => {
       addie_current_tab: 'test-thread',
       addie_active_tabs: JSON.stringify([{ id: 'test-thread', title: 'Test chat', channel: 'web', modelPreference: 'sonnet' }]),
     });
-    await vi.waitFor(() => expect(window.document.querySelector('.message-model')?.textContent).toBe('Gemini 3.8 → Sonnet · 3.0s'));
+    await vi.waitFor(() => expect(window.document.querySelector('.message-model')?.textContent).toBe('Gemini → Sonnet · 3.0s'));
     expect((window.document.getElementById('modelSelect') as HTMLSelectElement).value).toBe('sonnet');
   });
 
@@ -128,6 +128,18 @@ describe('Web chat model selector', () => {
       selected: 'gemini', source: 'provider', model: 'claude-sonnet-5', fallback: true,
       fallback_reason: 'primary_unavailable', latency_ms: 3000,
     });
-    expect(container.textContent).toBe('Gemini 3.8 → Sonnet · provider fallback · 3.0s');
+    expect(container.textContent).toBe('Gemini → Sonnet · provider fallback · 3.0s');
+  });
+
+  it('labels a fallback with the model the turn actually requested', () => {
+    const { window } = openChat();
+    for (const [requested, label] of [['gemini-3.8-flash', 'Gemini 3.8'], ['gemini-3.7-flash', 'Gemini 3.7']]) {
+      const container = window.document.createElement('div');
+      (window as any).AddieChatModels.appendInfo(container, {
+        selected: 'gemini', source: 'provider', requested_model: requested, model: 'claude-sonnet-5', fallback: true,
+        fallback_reason: 'primary_unavailable', latency_ms: 3000,
+      });
+      expect(container.textContent).toBe(`${label} → Sonnet · provider fallback · 3.0s`);
+    }
   });
 });

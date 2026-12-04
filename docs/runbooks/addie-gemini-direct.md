@@ -111,7 +111,10 @@ Production requests `gemini-3.8-flash` directly (#9320). Google retired
 production adapter now dispatches only `gemini-3.8-flash` and accepts only that
 exact identity back. A dated revision, another family, or a 3.7 identity fails
 closed. Frozen evaluation and shadow-replay adapters keep their original 3.7
-pins and checks.
+pins and checks so historical cohorts stay comparable. They are effectively
+offline against live Google: Google answers a 3.7 request as 3.8, which their
+identity check rejects, and the 3.7 price window ends on 2027-01-01. Moving
+shadow replay to 3.8 is a separate change.
 
 Cost admission (`checkCostCap`) refuses any non-Anthropic model without a
 current reviewed price. It does this before the anonymous, system and
