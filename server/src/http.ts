@@ -25,6 +25,7 @@ import type { ComplianceRefreshQueue } from "./services/compliance-refresh-queue
 import { createLogger, processRole } from "./logger.js";
 import { CapabilityDiscovery } from "./capabilities.js";
 import { inferDiagnosticAgentType } from "./lib/diagnostic-agent-type-inference.js";
+import { hasA2AAgentCard } from "./lib/a2a-agent-card.js";
 import { getPublicSigningJwks } from "./security/jwks.js";
 import { PublisherTracker } from "./publishers.js";
 import { PropertiesService } from "./properties.js";
@@ -35,7 +36,7 @@ import { closeDatabase, getPool, healthCheck, type HealthCheckDiagnostics } from
 import { ComplianceDatabase } from "./db/compliance-db.js";
 import { ComplianceRefreshRequestsDatabase } from "./db/compliance-refresh-requests-db.js";
 import { AuthenticationRequiredError, CreativeAgentClient, SingleAgentClient } from "@adcp/sdk";
-import { sdkSafeFetch, withSdkSafeTransport } from "./utils/sdk-safe-fetch.js";
+import { withSdkSafeTransport } from "./utils/sdk-safe-fetch.js";
 import { jsonBodyLimitForPath } from './utils/json-body-limit.js';
 import type { Agent, AgentType, AgentWithStats, Company } from "./types.js";
 import { isValidAgentType, VALID_MEMBER_OFFERINGS, VALID_LEGAL_DOCUMENT_TYPES } from "./types.js";
@@ -105,7 +106,7 @@ import { createAdminRouter } from "./routes/admin.js";
 import { createAdminInsightsRouter } from "./routes/admin-insights.js";
 import { createAddieAdminRouter } from "./routes/addie-admin.js";
 import { createSecretariatAdminRouter } from "./routes/secretariat-admin.js";
-import { createAddieChatRouter, isWebChatReady } from "./routes/addie-chat.js";
+import { createAddieChatRouter, isWebChatReady, webChatReadiness } from "./routes/addie-chat.js";
 import { createTavusRouter } from "./routes/tavus.js";
 import { createSiChatRoutes } from "./routes/si-chat.js";
 import { sendAccountLinkedMessage, invalidateMemberContextCache, isAddieBoltReady } from "./addie/index.js";
@@ -172,8 +173,7 @@ import { getPublicJwks } from "./services/verification-token.js";
 import { isManifestReferenceReachable } from "./services/manifest-reference-verifier.js";
 import { createCatalogApiRouter } from "./routes/catalog-api.js";
 import { createCommunityMirrorRouter } from "./routes/community-mirrors.js";
-import { extensionForLogoContentType, getBrandAssetUrl, getLogo, isAllowedLogoContentType } from "./services/logo-cdn.js";
-import { BrandLogoDatabase } from "./db/brand-logo-db.js";
+import { createBrandLogoAssetRouter } from "./routes/brand-logo-assets.js";
 import { createApiKeysRouter } from "./routes/api-keys.js";
 import { createAccountLinkingRouter, handleEmailLinkVerification } from "./routes/account-linking.js";
 import { createNetworkHealthApiRouter } from "./routes/network-health.js";
@@ -817,6 +817,11 @@ let consecutiveDbHealthFailures = 0;
 let dbHealthAlerted = false;
 const HEALTH_DB_ALERT_THRESHOLD = 3;
 const HEALTH_DB_SLOW_LOG_MS = 1000;
+/** How often an unchanged /ready failure is logged again. Fly hides probe
+ * bodies, so this log is how a stuck deploy names its blocker. */
+const READY_BLOCKED_LOG_INTERVAL_MS = 60_000;
+let lastReadyBlockers = '';
+let lastReadyBlockedLogAt = 0;
 
 /**
  * Validate slug format and check against reserved keywords
@@ -2013,122 +2018,9 @@ export class HTTPServer {
       }
     });
 
-    // Serve brand logos by UUID — public endpoint so agents can download them.
-    const logoDomainPattern = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/;
-    const brandLogoDb = new BrandLogoDatabase();
-
-    // LRU cache: bounded to ~100MB / ~200 entries, 5-minute TTL
-    const logoCache = new Map<string, { content_type: string; data: Buffer; cachedAt: number }>();
-    const LOGO_CACHE_MAX_BYTES = 100 * 1024 * 1024;
-    const LOGO_CACHE_TTL_MS = 5 * 60 * 1000;
-    let logoCacheTotalBytes = 0;
-
-    function evictLogoCache(): void {
-      const now = Date.now();
-      // Evict expired entries first
-      for (const [key, entry] of logoCache) {
-        if (now - entry.cachedAt > LOGO_CACHE_TTL_MS) {
-          logoCacheTotalBytes -= entry.data.length;
-          logoCache.delete(key);
-        }
-      }
-      // Evict oldest entries until under budget
-      while (logoCacheTotalBytes > LOGO_CACHE_MAX_BYTES && logoCache.size > 0) {
-        const firstKey = logoCache.keys().next().value!;
-        const entry = logoCache.get(firstKey)!;
-        logoCacheTotalBytes -= entry.data.length;
-        logoCache.delete(firstKey);
-      }
-    }
-
-    const serveApprovedLogoAsset = async (domain: string, id: string, res: express.Response, requestedExt?: string) => {
-      if (!logoDomainPattern.test(domain)) {
-        return res.status(400).json({ error: 'Invalid domain' });
-      }
-
-      try {
-        if (!isUuid(id)) {
-          return res.status(400).json({ error: 'Invalid logo ID' });
-        }
-
-        // Check LRU cache (with TTL)
-        const cacheKey = `${domain}/${id}`;
-        const cached = logoCache.get(cacheKey);
-        if (cached && (Date.now() - cached.cachedAt) < LOGO_CACHE_TTL_MS) {
-          // Move to end (most recently used)
-          logoCache.delete(cacheKey);
-          logoCache.set(cacheKey, cached);
-
-          const expectedExt = extensionForLogoContentType(cached.content_type);
-          if (requestedExt && requestedExt.toLowerCase() !== expectedExt) {
-            return res.redirect(301, getBrandAssetUrl(domain, id, cached.content_type));
-          }
-
-          res.setHeader('Content-Type', cached.content_type);
-          res.setHeader('Cache-Control', 'public, max-age=2592000');
-          res.setHeader('X-Content-Type-Options', 'nosniff');
-          res.setHeader('Content-Security-Policy', "default-src 'none'");
-          res.setHeader('Content-Disposition', 'inline');
-          return res.send(cached.data);
-        }
-
-        const logo = await getLogo(domain, id);
-        if (!logo) {
-          return res.status(404).json({ error: 'Logo not found' });
-        }
-        if (!isAllowedLogoContentType(logo.content_type)) {
-          logger.error({ domain, id, contentType: logo.content_type }, 'Logo has disallowed content-type');
-          return res.status(500).json({ error: 'Failed to retrieve logo' });
-        }
-        const expectedExt = extensionForLogoContentType(logo.content_type);
-        if (requestedExt && requestedExt.toLowerCase() !== expectedExt) {
-          return res.redirect(301, getBrandAssetUrl(domain, id, logo.content_type));
-        }
-
-        // Add to LRU cache
-        logoCacheTotalBytes += logo.data.length;
-        logoCache.set(cacheKey, { content_type: logo.content_type, data: logo.data, cachedAt: Date.now() });
-        evictLogoCache();
-
-        res.setHeader('Content-Type', logo.content_type);
-        res.setHeader('Cache-Control', 'public, max-age=2592000');
-        res.setHeader('X-Content-Type-Options', 'nosniff');
-        res.setHeader('Content-Security-Policy', "default-src 'none'");
-        res.setHeader('Content-Disposition', 'inline');
-        return res.send(logo.data);
-      } catch (error) {
-        logger.error({ err: error, domain, id }, 'Failed to serve logo');
-        return res.status(500).json({ error: 'Failed to retrieve logo' });
-      }
-    };
-
-    this.app.get('/assets/brands/:domain/:asset', async (req, res) => {
-      const domain = req.params.domain.toLowerCase();
-      const match = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.([a-z0-9]+)$/i.exec(req.params.asset);
-      if (!match) {
-        return res.status(400).json({ error: 'Invalid asset ID' });
-      }
-      return serveApprovedLogoAsset(domain, match[1], res, match[2]);
-    });
-
-    this.app.get('/logos/brands/:domain/:id', async (req, res) => {
-      const domain = req.params.domain.toLowerCase();
-      const id = req.params.id;
-
-      // Integer fallback: old /:idx URLs redirect to UUID.
-      if (/^\d+$/.test(id)) {
-        const oldIdx = parseInt(id, 10);
-        const newId = await brandLogoDb.getLogoRedirect(domain, oldIdx);
-        if (!newId) {
-          return res.status(404).json({ error: 'Logo not found' });
-        }
-        res.setHeader('Content-Security-Policy', "default-src 'none'");
-        res.setHeader('Content-Disposition', 'inline');
-        return res.redirect(301, `/logos/brands/${domain}/${newId}`);
-      }
-
-      return serveApprovedLogoAsset(domain, id, res);
-    });
+    // Serve approved brand logos by UUID, and PNG renditions of them — public
+    // so agents can download them.
+    this.app.use(createBrandLogoAssetRouter());
 
     // Brand-book import for the brand.json builder (stateless, anonymous-capable)
     this.app.use('/api', createBrandImportRouter());
@@ -3202,11 +3094,15 @@ export class HTTPServer {
       checks.addie = isAddieBoltReady();
       checks.mcp = isMCPServerReady();
       checks.chat = isWebChatReady();
+      let reportingError: string | null = null;
       if (req.path === '/ready') {
         try {
           const reporting = getTrainingGcsReporting();
           if (reporting) checks.reporting = await reporting.probe();
-        } catch { checks.reporting = false; }
+        } catch (reportingErr) {
+          checks.reporting = false;
+          reportingError = reportingErr instanceof Error ? reportingErr.message : String(reportingErr);
+        }
       }
 
       // A listening socket and a reachable database do not mean a new web
@@ -3217,6 +3113,30 @@ export class HTTPServer {
       const ready = checks.database && (req.path !== '/ready'
         || (checks.reporting !== false && (!chatRequired || checks.chat)));
       const status = ready ? "ok" : "unavailable";
+      if (req.path === '/ready') {
+        const blockers = [
+          ...(!checks.database ? ['database'] : []),
+          ...(checks.reporting === false ? ['reporting'] : []),
+          ...(chatRequired && !checks.chat ? ['chat'] : []),
+        ];
+        const key = blockers.join(',');
+        const now = Date.now();
+        if (blockers.length > 0 && (key !== lastReadyBlockers || now - lastReadyBlockedLogAt >= READY_BLOCKED_LOG_INTERVAL_MS)) {
+          logger.warn({
+            blockers,
+            checks,
+            ...(dbError && { dbError }),
+            ...(reportingError && { reportingError }),
+            ...(blockers.includes('chat') && { chat: webChatReadiness() }),
+            uptimeSec: Math.round(process.uptime()),
+            heapUsedMb: Math.round(process.memoryUsage().heapUsed / 1048576),
+          }, 'Readiness probe failing');
+          lastReadyBlockedLogAt = now;
+        } else if (blockers.length === 0 && lastReadyBlockers !== '') {
+          logger.info({ uptimeSec: Math.round(process.uptime()) }, 'Readiness probe passing');
+        }
+        lastReadyBlockers = key;
+      }
       const body: Record<string, unknown> = {
         status,
         checks,
@@ -5428,7 +5348,7 @@ export class HTTPServer {
             if (invoice.lines?.data && invoice.lines.data.length > 0) {
               const primaryLine = invoice.lines.data[0] as any;
               const productId = primaryLine.price?.product as string;
-              if (productId && stripe) {
+              if (productId) {
                 try {
                   const product = await stripe.products.retrieve(productId);
                   productName = product.name;
@@ -5780,7 +5700,7 @@ export class HTTPServer {
             if (invoice.lines?.data && invoice.lines.data.length > 0) {
               const primaryLine = invoice.lines.data[0] as any;
               const cachedProductId = primaryLine.price?.product as string;
-              if (cachedProductId && stripe) {
+              if (cachedProductId) {
                 try {
                   const product = await stripe.products.retrieve(cachedProductId);
                   cachedProductName = product.name;
@@ -10012,20 +9932,8 @@ ${p.category ? `<category>${p.category}</category>\n` : ''}<url>${publishedUrl}<
 
         // Detect protocols - check if both MCP and A2A are available
         const protocols: string[] = [agentInfo.protocol];
-        try {
-          // Check for A2A agent card if we detected MCP
-          if (agentInfo.protocol === 'mcp') {
-            const a2aUrl = new URL('/.well-known/agent.json', url).toString();
-            const a2aResponse = await sdkSafeFetch(a2aUrl, {
-              headers: { 'Accept': 'application/json' },
-              signal: AbortSignal.timeout(3000),
-            });
-            if (a2aResponse.ok) {
-              protocols.push('a2a');
-            }
-          }
-        } catch {
-          // Ignore A2A check failures
+        if (agentInfo.protocol === 'mcp' && await hasA2AAgentCard(url)) {
+          protocols.push('a2a');
         }
 
         // Fetch type-specific stats

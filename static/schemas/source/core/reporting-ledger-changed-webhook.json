@@ -11,7 +11,7 @@
     "notification_type": { "type": "string", "const": "reporting.ledger_changed" },
     "fired_at": { "type": "string", "format": "date-time" },
     "subscriber_id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[A-Za-z0-9_.:-]{1,64}$" },
-    "account_id": { "type": "string", "minLength": 1, "x-entity": "account" },
+    "account_id": { "type": "string", "maxLength": 255, "minLength": 1, "x-entity": "account" },
     "change_kind": { "type": "string", "enum": ["revision_published", "adjustment_published"] },
     "reporting_revision_id": { "type": "string", "minLength": 1, "maxLength": 255, "pattern": "^[A-Za-z0-9_.:-]{1,255}$", "x-entity": "reporting_revision" },
     "supersedes_reporting_revision_id": { "type": "string", "minLength": 1, "maxLength": 255, "pattern": "^[A-Za-z0-9_.:-]{1,255}$", "x-entity": "reporting_revision" },
@@ -37,5 +37,5 @@
   "x-adcp-validation": {
     "logical_record": "One destination-independent revision or adjustment produces one logical account event even when it fans out through multiple obligations or delivery configurations. Receivers use changes_after to resolve the affected obligations and deduplicate by the immutable record identity."
   },
-  "additionalProperties": false
+  "additionalProperties": true
 }

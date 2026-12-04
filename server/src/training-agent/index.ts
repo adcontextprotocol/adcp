@@ -33,6 +33,7 @@ import {
 } from '@adcp/sdk/server';
 import { createLogger } from '../logger.js';
 import { mountTenantRoutes } from './tenants/router.js';
+import { INVENTORY_TENANT_IDS } from './tenants/inventory.js';
 import { mountCreative33Sandbox } from './creative33/router.js';
 import { toolsForTenant } from './tenants/tool-catalog.js';
 import { createTrainingAgentServer } from './task-handlers.js';
@@ -61,6 +62,7 @@ import {
 } from './request-signing.js';
 import { isWorkOSApiKeyFormat } from '../middleware/api-key-format.js';
 import { buildGovernanceAgentCredentialAuthenticator } from './governance-agent-credentials.js';
+import { buildPropertyListReferenceAuthenticator } from './property-list-reference-credentials.js';
 import { createTrainingBuyerOAuthMiddleware, trainingBuyerOAuthConfig, trainingBuyerMetadata, trainingBuyerDocumentation, TRAINING_BUYER_METADATA_PATH } from './buyer-oauth.js';
 import { requestPinsPreview } from './candidate-version.js';
 import { collectionAuthorizationSelectors, declaredCollections } from './collections/card-catalog.js';
@@ -257,12 +259,18 @@ function buildRequireToken(authenticator: Authenticator | null) {
 
 const requireTokenDefault = buildRequireToken(defaultAuthenticator);
 // Governance tenant routes additionally accept minted sandbox
-// governance-agent credentials, checked first so a valid one never reaches
-// the WorkOS verifier (an invalid one falls through and fails that chain's
-// key-format checks). They authenticate on no other route.
+// governance-agent credentials and property list reference credentials (the
+// `auth_token` create_property_list issues), checked first so a valid one
+// never reaches the WorkOS verifier (an invalid one falls through and fails
+// that chain's key-format checks). They authenticate on no other route, and
+// the tenant router limits each to its own surface.
 const requireTokenGovernance = buildRequireToken(
   defaultAuthenticator
-    ? anyOf(buildGovernanceAgentCredentialAuthenticator(), defaultAuthenticator)
+    ? anyOf(
+      buildGovernanceAgentCredentialAuthenticator(),
+      buildPropertyListReferenceAuthenticator(),
+      defaultAuthenticator,
+    )
     : null,
 );
 const requireTokenStrict = buildRequireToken(strictAuthenticator);
@@ -375,7 +383,13 @@ export function createTrainingAgentRouter(options: {
   // Per-tenant MCP routes — each tenant gets POST /<tenant>/mcp with bearer
   // auth + rate limiting. The tenant registry handles dispatch via
   // resolveByRequest(host, pathname).
-  mountTenantRoutes(router, TENANT_IDS, {
+  // The inventory tenants (#9025) are mounted beside the others but stay out
+  // of TENANT_IDS, so the host's brand.json and adagents.json listings and
+  // the legacy /mcp-strict routes are unchanged.
+  mountTenantRoutes(router, [
+    ...TENANT_IDS,
+    ...(options.storyboardCompat?.version === '3.0' ? [] : INVENTORY_TENANT_IDS),
+  ], {
     ...(!options.disableRateLimit && { rateLimit: mcpRateLimiter }),
     requireAuth: requireTokenDefault,
     requireSalesAuth,

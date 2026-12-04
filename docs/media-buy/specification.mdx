@@ -111,9 +111,8 @@ boolean and array subset. Unrequested fields and numeric seller limits do not
 participate. Forecasts without concrete values describe the product's
 discovery/default scope; buyers rediscover with concrete `targeting_overlay`
 values for value-specific forecasts. Fixed prices and floors remain binding
-uniformly for supported selections, except for adjustments the selected fixed-price
-option declares in `price_adjustments`; price guidance remains non-binding.
-Sellers with other value-dependent rates return a concretely targeted configured
+uniformly for supported selections, while price guidance remains non-binding.
+Sellers with value-dependent rates return a concretely targeted configured
 product, split rate tiers into products, or withhold binding prices until
 concrete rediscovery; they never reuse a selected `pricing_option_id` at new
 terms.
@@ -279,8 +278,9 @@ Many products need account resources that live outside the media buy: a
 conversion product needs a pixel or dataset, an app-promotion product needs a
 registered app, a catalog-sales product needs a product catalog, and a product
 that runs as a page or profile needs that identity connected.
-`Product.execution_requirements` lists these needs so a buyer knows, before
-`create_media_buy`, what it must supply and where it goes on the request. A
+`Product.execution_requirements` lists these needs so a buyer knows, before it
+buys (`buy_products`, or the legacy `create_media_buy`), what it must supply and
+where it goes on the request. A
 seller using this experimental surface lists `media_buy.execution_requirements`
 in `experimental_features` on `get_adcp_capabilities`.
 
@@ -288,8 +288,8 @@ Each entry's `kind` determines where the resource is bound:
 
 | `kind` | Satisfied by | Established through |
 |---|---|---|
-| `event_source` | A package `optimization_goals[]` entry of `kind: "event"` that the seller will use (within `max_optimization_goals`, by priority) with a used `event_sources[]` entry (only the first one when the seller does not support `multi_source_event_dedup`) whose `event_source_id` names an event source available to the account and whose `event_type` is in `event_types` when that list is present | [`sync_event_sources`](/docs/media-buy/task-reference/sync_event_sources). When `conversion_tracking.platform_managed` is `true`, the seller-managed source's ID is the `sync_event_sources` response entry with `managed_by: "seller"` |
-| `catalog` | A `packages[].catalogs[]` entry whose `type` is in `catalog_types` | [`sync_catalogs`](/docs/media-buy/task-reference/sync_catalogs), an inline catalog, or a selector (`ids`, `gtins`) over the seller's own catalog |
+| `event_source` | A purchase or package `optimization_goals[]` entry (`purchases[].optimization_goals[]` on `buy_products`; `packages[].optimization_goals[]` on the legacy `create_media_buy`) of `kind: "event"` that the seller will use (within `max_optimization_goals`, by priority) with a used `event_sources[]` entry (only the first one when the seller does not support `multi_source_event_dedup`) whose `event_source_id` names an event source available to the account and whose `event_type` is in `event_types` when that list is present | [`sync_event_sources`](/docs/media-buy/task-reference/sync_event_sources). When `conversion_tracking.platform_managed` is `true`, the seller-managed source's ID is the `sync_event_sources` response entry with `managed_by: "seller"` |
+| `catalog` | On `buy_products`, a `purchases[].catalog_ids[]` entry naming a synced catalog whose `type` is in `catalog_types`. On the legacy `create_media_buy`, a `packages[].catalogs[]` entry whose `type` is in `catalog_types` | [`sync_catalogs`](/docs/media-buy/task-reference/sync_catalogs). The legacy package form also accepts an inline catalog or a selector (`ids`, `gtins`) over the seller's own catalog |
 | `downstream_connection` | A completed seller-side connection or grant of the declared `connection.connection_type` — not a request field | The seller's connection flow, as described for `AUTHORIZATION_REQUIRED` |
 
 ```json
@@ -384,14 +384,22 @@ seller using this experimental surface lists `media_buy.execution_readiness` in
 `experimental_features` on `get_adcp_capabilities`, and also lists
 `media_buy.execution_requirements`.
 
-A buyer sets `include_execution_readiness: true` on `get_products` together with
-an `account`. A seller that supports it returns a response-level
-`execution_readiness` map keyed by `product_id`:
+A buyer sets `include_execution_readiness: true` on
+[`list_products`](/docs/media-buy/task-reference/list_products#per-account-execution-readiness-experimental)
+together with an `account`. A seller that supports it returns a response-level
+`execution_readiness` map keyed by `product_id`. The 3.3 betas carried the map
+on the deprecated `get_products`; it moved to `list_products` before 3.3 GA
+([adcp#8501](https://github.com/adcontextprotocol/adcp/issues/8501)). Because
+the next step from `list_products` is `buy_products`, `binding_field` names the
+`buy_products` path: `purchases[].optimization_goals[].event_sources[].event_source_id`
+for an event source and `purchases[].catalog_ids[]` for a catalog. The
+`packages[]` paths of the legacy `create_media_buy` are not used here.
 
 ```json
 {
+  "outcome": "listed",
   "cache_scope": "public",
-  "wholesale_feed_version": "wf_2026_10_06",
+  "feed_version": "feed_2026_10_06",
   "execution_readiness": {
     "version": "er_7f3a",
     "evaluated_at": "2026-10-06T12:00:00Z",
@@ -402,7 +410,7 @@ an `account`. A seller that supports it returns a response-level
           {
             "requirement": { "kind": "event_source", "event_types": ["app_install"] },
             "readiness_status": "selection_required",
-            "binding_field": "packages[].optimization_goals[].event_sources[].event_source_id",
+            "binding_field": "purchases[].optimization_goals[].event_sources[].event_source_id",
             "candidates": [
               { "resource_id": "es_app_main", "name": "Main app SDK" },
               { "resource_id": "es_app_beta", "name": "Beta app SDK" }
@@ -411,7 +419,7 @@ an `account`. A seller that supports it returns a response-level
           {
             "requirement": { "kind": "catalog", "catalog_types": ["app"] },
             "readiness_status": "ready",
-            "binding_field": "packages[].catalogs[]",
+            "binding_field": "purchases[].catalog_ids[]",
             "resolved": { "resource_id": "cat_app_1", "name": "Acme app" }
           },
           {
@@ -444,8 +452,8 @@ Statuses, per requirement and rolled up per product:
 | `ready` | The account has exactly one suitable resource (for a connection, the one the seller would use is connected) | None beyond binding (below) |
 | `setup_required` | The account has none, or the connection is `missing`, `pending`, `expired`, or `revoked` | Create or restore it, for example with `sync_event_sources`, `sync_catalogs`, or `connection_state.authorization_url` |
 | `selection_required` | The account has several suitable resources | Choose one from `candidates[]` and bind it |
-| `input_required` | The seller cannot discover a suitable resource from the account | Supply one on the request, such as an inline catalog |
-| `unknown` | The seller could not read the account's resources | Depends on `unknown_reason`: `permission_denied` needs a human to fix the seller's grant on the account, `platform_unavailable` is worth retrying, `not_evaluated` means refetch fewer products. Meanwhile `create_media_buy` decides |
+| `input-required` | The seller cannot discover a suitable resource from the account | Supply one on the request, such as an inline catalog |
+| `unknown` | The seller could not read the account's resources | Depends on `unknown_reason`: `permission_denied` needs a human to fix the seller's grant on the account, `platform_unavailable` is worth retrying, `not_evaluated` means refetch fewer products. Meanwhile the purchase task decides |
 
 Rules:
 
@@ -456,7 +464,7 @@ Rules:
   `execution_requirements` get an entry. A missing entry means not evaluated,
   not ready.
 - **Rollup.** A product's `readiness_status` is the first of `setup_required`,
-  `input_required`, `selection_required`, `unknown` that any requirement
+  `input-required`, `selection_required`, `unknown` that any requirement
   reports, else `ready`: the most blocking state the seller could establish.
   Buyers needing more MUST read `requirements[]`.
 - **Could not check is not lacking.** `unknown` carries `unknown_reason`
@@ -466,8 +474,8 @@ Rules:
   that is `unknown`. A seller MAY report products beyond its evaluation budget
   as `unknown` with `not_evaluated`.
 - **`ready` does not waive binding.** For `event_source` and `catalog`, the
-  buyer still passes `resolved.resource_id` in `binding_field`; an unbound
-  requirement is `not_bound` per
+  buyer still passes `resolved.resource_id` in `binding_field`; on the legacy
+  `create_media_buy`, an unbound requirement is `not_bound` per
   [`execution-requirement-unmet.json`](https://adcontextprotocol.org/schemas/v3/error-details/execution-requirement-unmet.json).
   `resolved` is required when such a requirement is `ready`.
 - **Candidates are directly usable.** A `resource_id` MUST be a value the
@@ -486,26 +494,28 @@ Rules:
   `missing`, `expired`, or `revoked` connection SHOULD include
   `authorization_url` or `authorization_instructions`; `pending` MAY omit both. This
   slice does not list several identities or let the buyer choose among them.
-  `selection_required` and `input_required` never apply to connections.
+  `selection_required` and `input-required` never apply to connections.
 - **Account-scoped and advisory.** The map appears only when the request set
   `include_execution_readiness: true` and carried an `account` the caller is
   authorized for; otherwise the seller omits it (an `account` that does not
   resolve still returns `ACCOUNT_NOT_FOUND`). It covers only the products on the
-  response. `create_media_buy` still revalidates and rejects per
-  `execution-requirement-unmet.json` or `AUTHORIZATION_REQUIRED`, which echo the
-  same requirement.
+  page. The purchase decides: the legacy `create_media_buy` still revalidates and
+  rejects per `execution-requirement-unmet.json` or `AUTHORIZATION_REQUIRED`,
+  which echo the same requirement. A rejection rule for unmet `buy_products`
+  purchases is not yet specified; it is tracked with proposal bindings in
+  [adcp#7763](https://github.com/adcontextprotocol/adcp/issues/7763).
 - **Seller cost.** Whether an account has a pixel, catalog, or connection is the
   same answer for every product that needs it. Sellers SHOULD read it once per
   account and requirement kind and stamp every product on the page.
 
 **Caching.** The map is not part of the `cache_scope` layer. It does not change
-`cache_scope`, `wholesale_feed_version`, or `pricing_version`, so a public
+`cache_scope`, `feed_version`, or `pricing_version`, so a public
 wholesale catalog stays `cache_scope: "public"` when readiness is added.
 `execution_readiness.version` is an opaque token for the account's readiness,
 independent of both feed tokens. Buyers MUST NOT dedupe or cache the map under
 the public key; they key it by `(account, execution_readiness.version)`. Sellers
-MUST NOT put it in wholesale feed webhooks. It is omitted on `unchanged: true`
-responses, which carry no products, so refreshing readiness means refetching the
+MUST NOT put it in wholesale feed webhooks. It is omitted on an `unchanged`
+outcome, which carries no products, so refreshing readiness means refetching the
 page; conditional fetch of the map is not specified. `version` identifies the
 account's readiness state, not the page: equal versions MUST imply identical
 entries for any product present in both responses, and buyers merge pages by
@@ -553,6 +563,111 @@ every contributing package selected a product with
 product-specific identity claim. Sellers use package or product-bound
 breakdowns to report and verify reach or frequency for mixed buys.
 
+### Match keys and cross-publisher frequency capping (experimental)
+
+A match key declares one identifier a party can resolve, the entity scopes it
+resolves at, and what it is used for
+([`core/match-key.json`](https://adcontextprotocol.org/schemas/v3/core/match-key.json)).
+Buyers read match keys before committing addressable spend, to learn whether a
+seller can apply their suppression, retargeting, attribution, and frequency
+caps on a given product. Sellers using match keys list `media_buy.match_keys`
+in `experimental_features`.
+
+| Field | Meaning |
+|---|---|
+| `uid_type` | Identifier type from `enums/uid-type.json`. Match keys draw from this enum only. `supported_identifier_types` (`hashed_email`, `hashed_phone`) remains the list of PII-derived identifiers that `sync_audiences` accepts, and is not a source of match keys. |
+| `vendor` | BrandRef domain of the graph or resolution vendor that produces the key at the declared scopes. Required when `uid_type` is `other`, when `scopes` include `households`, and when a `maid` or `publisher_first_party` key lists `individuals`. Those scopes always come from a graph, so the graph is named. |
+| `scopes` | One or more values from `enums/reach-unit.json`, excluding `custom`. A key that resolves at more than one scope lists each. |
+| `uses` | `audience_include`, `audience_exclude`, `frequency_cap`, `identity_match`, `conversion_attribution`. Retargeting is `audience_include` with a `crm` audience. |
+| `property_types` | Seller-wide entries only. The property types (`website`, `mobile_app`, `ctv_app`, …) on which the key resolves. Omitted means every property type the seller sells. |
+
+Match keys appear in three places:
+
+- **Seller-wide:** `get_adcp_capabilities` → `media_buy.supported_match_keys[]`.
+- **Per product:** `Product.identity.match_keys[]`. When present, it is
+  authoritative for that product. Every entry MUST be covered by a seller-wide
+  entry with the same `uid_type` and `vendor` whose `scopes` and `uses` include
+  it. Product-level keys inherit the product's `channels` and the property
+  types of the properties it sells. A seller whose resolution of a key
+  differs across those property types MUST split the product or omit the key.
+  `Product.identity` requires `persistent_identifier`, so a seller declaring
+  product-level keys also declares that. Sellers declaring
+  `Product.identity` also list `media_buy.product_identity`.
+- **TMP provider registration:** `match_keys[]` in the same shape, with
+  `uses: ["identity_match"]`. These entries add scope and vendor to
+  `uid_types`. Every `uid_type` they list MUST appear in `uid_types`, which
+  stays the router's routing and filtering input.
+
+Existing lists stay as the fallback for buyers that predate match keys. A
+`uid_type` declared for `audience_include` or `audience_exclude` MUST also
+appear in `audience_targeting.supported_uid_types`, and one declared for
+`conversion_attribution` MUST appear in `conversion_tracking.supported_uid_types`,
+when those lists are present. For a key with `frequency_cap`, every scope MUST
+appear in `frequency_capping.supported_per_units` when that list is present.
+
+#### Who enforces a cap
+
+| Layer | Who counts | Spans | Match-key use |
+|---|---|---|---|
+| Package `frequency_cap` | Seller | One package | `frequency_cap` |
+| MediaBuy `frequency_cap` | Seller | Every package in one buy | `frequency_cap` |
+| Cross-MediaBuy grouping (planned, #7490) | Seller | Several buys with one seller | `frequency_cap` |
+| TMP Identity Match | Buyer: the impression tracker writes cap state keyed by identity, seller agent, and package | Every seller whose products forward a compatible key | `identity_match` |
+
+Seller-enforced caps apply within one seller. The only place an impression can
+be counted across sellers is buyer-side, through
+[Identity Match frequency capping](/docs/trusted-match/identity-match-implementation).
+Both can apply to the same package with AND semantics: an impression serves
+only when every applicable cap allows it.
+
+`frequency_cap` means the seller counts impressions against the key when it
+enforces its own caps. `identity_match` means that, for this product, the
+seller's TMP router forwards the key to buyer-side Identity Match, so the
+buyer's tracker can count the product's impressions against caps that span
+sellers. A product-level key with `identity_match` requires
+`trusted_match.identity_match: true` on the product, and its `uid_type` SHOULD
+appear in `uid_types` of an Identity Match provider the product lists. When
+`persistent_identifier` is `false`, the product MUST NOT declare a key with
+`frequency_cap` or `identity_match`.
+
+`pairid` and `hashed_email` keys MUST NOT list `identity_match`. PAIR is
+publisher-scoped and rotates every 30 days. Unsalted hashed email in TMP widens
+the identity-leak surface; this restriction stays until
+[#8449](https://github.com/adcontextprotocol/adcp/issues/8449) is resolved. Both remain valid for audience and attribution uses.
+
+#### Compatibility across sellers
+
+Two match keys are compatible at scope `S` when:
+
+1. they have the same `uid_type`,
+2. both list `S` in `scopes`, and
+3. when both declare `vendor`, the vendor domains are equal. Because `vendor`
+   is required for `other` and for every graph-derived scope, two keys at
+   `households`, or two `other` keys, are compatible only under the same
+   vendor.
+
+A buyer planning a cap per `households` across sellers counts it only on
+products whose `identity_match` keys are compatible at `households` with a
+key the buyer's Identity Match provider declares. The cap is only as wide as
+that set of products. Products without a compatible key are still capped by
+any seller-enforced cap, but their impressions don't count toward the buyer's
+cross-seller cap.
+
+#### Freshness and privacy
+
+Match keys describe what a party can resolve now. Resolution can change without
+a spec change, for example when a browser or OS release blocks a resolution
+vendor's domains. A change to `supported_match_keys` is a material capability
+change: the seller advances `adcp.capability_changes.capabilities_version` and
+`last_modified` and, for subscribers, fires `capabilities.changed` with
+`/media_buy/supported_match_keys` in `changed_paths`. Buyers SHOULD NOT rely
+on a cached declaration past `cache_ttl_seconds`. A product-level change is a
+product change and follows the catalog's revision rules.
+
+A match key describes capability only. It MUST NOT carry match rates, audience
+sizes, coverage, or any per-user or per-graph data, and it does not promise the
+identifier is present on every impression.
+
 - **`media_buy_id`**: Unique identifier for a media buy. Sales agents MUST return this on successful creation. Orchestrators MUST use this for all subsequent operations on the media buy. A `media_buy_id` is a stable handle to any order in the seller's ad server that the authenticated account owns — not only orders originally booked via AdCP.
 
 - **`package_id`**: Unique identifier for a package within a media buy. Sales agents MUST return this for each package created.
@@ -584,7 +699,7 @@ The account boundary is the AdCP primitive for access partitioning; `get_agent_c
 
 A media buy MAY declare the earlier buy it succeeds — a renewal onto a new flight, a replacement, a migration, or a sunset into a successor — so buyers do not rebuild spend continuity, pacing baselines, and dispute context out of band. `history[]` records one buy's own revisions; lineage links two different buys.
 
-- **Forward-only.** The successor carries `predecessor_media_buy_id` and `lineage_reason`, set once at creation on [`create_media_buy`](/docs/media-buy/task-reference/create_media_buy), [`buy_products`](/docs/media-buy/task-reference/buy_products), or [`accept_proposal`](/docs/media-buy/task-reference/accept_proposal) (when acceptance creates a new MediaBuy). There is no field on the predecessor and no update action: the fields are not part of `update_media_buy`, and a seller MUST NOT apply them if sent there. Creating a successor MUST NOT change the predecessor's AdCP-visible state, including `status`, `revision`, `updated_at`, and `history[]`, and MUST NOT add a reverse pointer to it. Canceled and completed buys are never mutated. Creating the successor does not cancel or complete a live predecessor; the buyer does that separately, and this section does not limit how many buys name the same predecessor.
+- **Forward-only.** The successor carries `predecessor_media_buy_id` and `lineage_reason`, set once at creation on [`buy_products`](/docs/media-buy/task-reference/buy_products) or [`accept_proposal`](/docs/media-buy/task-reference/accept_proposal) (when acceptance creates a new MediaBuy). There is no field on the predecessor and no update action: the fields are not part of the deprecated `create_media_buy` or `update_media_buy`, and a seller MUST NOT apply them if sent there. Creating a successor MUST NOT change the predecessor's AdCP-visible state, including `status`, `revision`, `updated_at`, and `history[]`, and MUST NOT add a reverse pointer to it. Canceled and completed buys are never mutated. Creating the successor does not cancel or complete a live predecessor; the buyer does that separately, and this section does not limit how many buys name the same predecessor.
 - **Same seller, same account.** The value MUST be the `media_buy_id` of an existing buy owned by the same seller and the same account as the request. `media_buy_id` is seller-namespaced, so cross-seller lineage is not expressible. The predecessor MAY be in any status; it need not be terminal.
 - **Invalid links are rejected.** The seller MUST reject the request with [`MEDIA_BUY_NOT_FOUND`](/docs/building/verification/compliance-catalog#error-code-media-buy-not-found) when no such buy is accessible to the caller in the request's account, and MUST NOT reveal whether the ID exists under another account. It MUST reject with [`INVALID_REQUEST`](/docs/building/verification/compliance-catalog#error-code-invalid-request) when `predecessor_media_buy_id` and `lineage_reason` are not supplied together, or when an `accept_proposal` request carries them for a proposal whose `proposal_kind` is `media_buy_update` or `media_buy_cancellation`. A rejected request creates no media buy. Because the link is set once and must name an already-existing buy, a cycle cannot form; there is no depth limit and no lineage-specific error code.
 - **No silent drop.** A seller that receives a schema-valid link it cannot record MUST reject the request with [`UNSUPPORTED_FEATURE`](/docs/building/verification/compliance-catalog#error-code-unsupported-feature) and MUST NOT create an unlinked buy. Because these schemas allow additional properties, a seller that predates lineage may ignore the fields; a buyer therefore reads the echo on [`get_media_buys`](/docs/media-buy/task-reference/get_media_buys) after creation and treats its absence as "link not recorded".
@@ -775,9 +890,10 @@ With the default policy, a `partially_approved` assignment may serve only its
 approved scopes; pending or rejected scopes remain ineligible.
 
 The package boolean `start_requires_all_creatives_approved` defaults to `false`.
-Buyers MAY set it to `true` on `create_media_buy.packages[]` or
-`update_media_buy.new_packages[]` when a sequential rotation, A/B split, or
-coordinated launch requires the whole creative set at first release for serving. The seller
+Buyers MAY set it to `true` through `control_media_buy.packages[]` when a
+sequential rotation, A/B split, or coordinated launch requires the whole
+creative set at first release for serving. The deprecated `create_media_buy`
+and `update_media_buy` do not carry it. The seller
 MUST still book the package and retain its existing inventory commitment, but MUST hold
 its initial delivery until **every current assignment** is approved for every
 scope where that assignment may serve. This includes assignments with zero
@@ -809,9 +925,8 @@ attach the complete intended launch set atomically, or keep delivery paused
 throughout staged assignment. Assigning approved A in one call and pending B in
 a later call without a pause can let A consume the gate before B is assigned.
 
-Buyers MAY change the boolean through `update_media_buy.packages[]` or
-`control_media_buy.packages[]`; omission preserves the policy and `false`
-clears the gate. This is an operational control under the structured
+Buyers MAY change the boolean through `control_media_buy.packages[]`;
+omission preserves the policy and `false` clears the gate. This is an operational control under the structured
 `update_creative_start_policy` available action, outside accepted commercial
 terms and their digest. A supporting seller MUST expose that package-scoped
 action before release so the buyer can set or clear the policy. A seller MUST
@@ -826,12 +941,17 @@ selection and impairment rules and do not re-arm the gate.
 Compact buyers check support before booking, commit through `buy_products` or
 `accept_proposal`, set the gate through `control_media_buy` using the returned
 package IDs and latest revision, then assign the complete set through one
-strict `sync_creatives.assignment_operations` batch. No creative assignment
+strict `sync_creatives.assignment_operations` batch, which needs `assign` in
+the seller's `creative.assignment_operations`. A seller that exposes
+`buy_products` or `accept_proposal` and declares
+`creative.has_creative_library: true` MUST list `assign` in
+`creative.assignment_operations` in every capabilities response served at
+3.3 or later, since this batch is the only way a compact buy gets its
+creatives. No creative assignment
 belongs in the purchase request. For staged supply, keep the buy or package
 paused until the intended set is assigned, then resume when review permits it.
 
 Sellers MUST echo the effective boolean, including a defaulted `false`, on
-created packages, `update_media_buy.affected_packages[]`, and
 `get_media_buys.packages[]`. Buyers MUST negotiate AdCP 3.3 or later and check
 `get_adcp_capabilities.media_buy.features.creative_start_policy: true` before
 opting in, including before committing a compact purchase. False or absent
@@ -945,7 +1065,6 @@ Each `get_products` request with `buying_mode: "refine"` is self-contained — s
 - Sales agents SHOULD fulfill the `ask` on proposal entries with `action: "include"`
 - Sales agents SHOULD include `refinement_applied` in the response, with one entry per change request matched by position
 - Sales agents that return `refinement_applied` MUST echo `scope` on each entry and MUST echo `product_id` / `proposal_id` for product and proposal scopes, so orchestrators can cross-validate alignment
-- In AdCP 3.3, product-scoped `include` entries MAY carry `package` with create-package field types, required `pricing_option_id` and numeric `budget`, and `product_id` supplied by the enclosing entry. Other scopes and actions MUST NOT carry `package`. Sales agents MUST follow the [exact-package forecast contract](/docs/media-buy/product-discovery/refinement#check-an-exact-package-before-booking): resolve the goal, flight, and targeting without guessing; return a complete `refinement_applied` array and either `applied` with an exact availability forecast, `result_product_id` referencing exactly one returned Product with unchanged selected pricing terms, and `resolved_start_time`/`resolved_end_time` to copy to the package at create, or `unable` with non-empty explanatory notes and no substitute forecast; forecast entries independently without subtracting other proposed packages; and perform no booking, hold, reservation, creative upload, or assignment. Insufficient inventory is an `applied` forecast with `availability_status: "unavailable"`. No separate capability flag is defined, and omitted outcomes do not confirm support.
 - Sales agents MAY return proposals alongside products in refine mode, even when the orchestrator did not include proposal entries
 
 ### Canonical creative-format discovery
@@ -979,7 +1098,6 @@ Create a media buy from selected packages or execute a proposal.
 **Requirements:**
 - Orchestrators MUST include either `packages` array or `proposal_id`
 - Orchestrators MUST include `start_time` and `end_time` for the campaign
-- Orchestrators MAY include `predecessor_media_buy_id` with `lineage_reason` to link the new buy to an earlier buy of the same seller and account; see [Media Buy Lineage](#media-buy-lineage)
 - Sales agents MUST return `media_buy_id` on successful creation
 - Sales agents MUST return `confirmed_at` on successful creation. The value is the seller commitment timestamp, or `null` when the response creates a provisional buy that is not yet committed.
 - Sales agents MUST return `revision` on successful creation
@@ -1175,7 +1293,9 @@ Manage first-party CRM audiences on a seller account. Upload hashed customer lis
 
 **Requirements:**
 - Orchestrators MUST include `account_id`
-- Orchestrators MUST include at least one audience with hashed member data
+- Orchestrators MUST include at least one audience with hashed member data when pushing members; a discovery-only call omits `audiences`
+- Sales agents that declare `media_buy.audience_targeting` MUST answer discovery-only calls
+- Sales agents whose `media_buy.audience_targeting.supported_activation_methods` omits the `sync_audiences` pattern MUST reject, with `UNSUPPORTED_FEATURE`, an audience entry that carries `add` or `remove` or that would create a new audience without a `source` reference ([Sellers without inline member push](/docs/media-buy/task-reference/sync_audiences#sellers-without-inline-member-push))
 - Sales agents MUST return per-audience outcomes with matching status
 - Sales agents SHOULD support `push_notification_config` for async matching completion
 - Sales agents MUST accept SHA-256 hashed identifiers and MUST reject cleartext email/phone in `hashed_email`/`hashed_phone` fields (PII minimization at the transport boundary; see [Privacy Considerations](/docs/reference/privacy-considerations#unsalted-hashed-identifiers-are-pseudonymous-not-anonymous) for the retention/consent obligations that hashing does not satisfy)

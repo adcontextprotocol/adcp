@@ -14,6 +14,7 @@ import {
   complianceResultToDbInput,
   deriveStoryboardStatuses,
 } from '../../server/src/addie/services/compliance-testing.js';
+import { resolveHostedComplianceVersion } from '../../server/src/services/hosted-compliance-version.js';
 
 // Hosted classification must use the exact edited metadata, rather than the
 // immutable released cache whose defect this patch fixes. Only that cache
@@ -30,6 +31,11 @@ const { buildTo } = require('../../scripts/build-compliance.cjs');
 const { canonicalizePublishedSchemaUris } = require('../../scripts/build-schemas.cjs');
 const { BUILT_DIR, builtSchemaFiles, ensureBuiltSchemas, readBuiltSchema } = require('../../scripts/built-schemas.cjs');
 const { version } = require('../../package.json');
+// Hosted grading resolves pinned metadata only for published versions, and
+// package.json can name a candidate superseded without publication (3.3.0-rc.1)
+// until the next Version Packages cut. Grade as the channel's newest published
+// version instead.
+const hostedVersion = resolveHostedComplianceVersion(version.replace(/^(\d+\.\d+)\.0-(beta|rc)\.\d+$/, '$1-$2'));
 const sourceDir = path.resolve('static/compliance/source');
 const url = 'https://agent.example/mcp';
 let bundleDir: string;
@@ -125,7 +131,7 @@ async function execute(storyboard: Storyboard, tools = allTools, raw = capabilit
 
 function hosted(storyboard: Storyboard, result: StoryboardResult, tools: string[]) {
   const run = {
-    agent_url: url, adcp_version: version, agent_profile: { tools },
+    agent_url: url, adcp_version: hostedVersion, agent_profile: { tools },
     overall_status: 'failing',
     tracks: [{ track: 'media_buy', status: 'fail', duration_ms: 0, skipped_scenarios: [], observations: [],
       scenarios: result.phases.map(phase => ({
@@ -284,17 +290,31 @@ describe.each(['source', 'published bundle'])('authored optional-tool applicabil
     expect(hosted(storyboard, result, tools).statuses[0]).toMatchObject({ status: 'failing', failure_count: 1 });
   });
 
-  it('product coverage skips only the absent compact tool and keeps the legacy path mandatory', async () => {
+  it('product coverage skips only the absent compact tool and keeps the legacy path mandatory for wholesale sellers', async () => {
     const storyboard = load('product_coverage_filters', surface);
     const tools = allTools.filter(tool => tool !== 'list_products');
     // required_tools is any-of: get_products/controller start this storyboard,
-    // and the mandatory legacy path still produces a real failure.
-    const { result, calls } = await execute(storyboard, tools);
+    // and the mandatory legacy path still produces a real failure. The legacy
+    // phase sends a wholesale read, so it applies only to wholesale sellers.
+    const raw = capabilities();
+    Object.assign(raw.media_buy, { buying_modes: ['brief', 'wholesale'] });
+    const { result, calls } = await execute(storyboard, tools, raw);
     expect(calls.map(call => call.task)).toEqual(['get_products']);
     const compact = result.phases.flatMap(phase => phase.steps).find(step => step.step_id === 'compact_country_and_metro');
     expect(compact?.skip_reason).toBe('missing_tool');
     const graded = hosted(storyboard, result, tools);
     expect(graded.statuses[0]).toMatchObject({ status: 'failing', steps_total: 1, failure_count: 1 });
+  });
+
+  it('product coverage skips the wholesale legacy path for a brief-only seller', async () => {
+    const storyboard = load('product_coverage_filters', surface);
+    const tools = allTools.filter(tool => tool !== 'list_products');
+    const raw = capabilities();
+    Object.assign(raw.media_buy, { buying_modes: ['brief'] });
+    const { result, calls } = await execute(storyboard, tools, raw);
+    expect(calls).toEqual([]);
+    expect(result.failed_count).toBe(0);
+    expect(hosted(storyboard, result, tools).statuses[0]).toMatchObject({ status: 'untested', steps_total: 0 });
   });
 
   it('product coverage fails a compact tool that is advertised but broken', async () => {

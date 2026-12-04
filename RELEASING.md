@@ -6,32 +6,36 @@ maintenance-line checklist, see `.agents/shortcuts/cut-patch.md`.
 
 ## Current topology
 
-AdCP 3.2 GA ships as `3.2.1` (tag `v3.2.1`, wire pin `"3.2"`); `3.2.0` is
-permanently withdrawn. The branch topology changes on GA day, in the order in
-[`.agents/shortcuts/cut-minor-ga.md`](.agents/shortcuts/cut-minor-ga.md):
+AdCP 3.3 GA ships as `3.3.0` (tag `v3.3.0`, wire pin `"3.3"`). 3.3 is a normal
+line: there is no withdrawn number, so the withdrawn-release steps of the GA
+runbook do not apply. The branch topology changes on GA day, in the order in
+[`.agents/shortcuts/cut-minor-ga.md`](.agents/shortcuts/cut-minor-ga.md),
+substituting 3.3 for 3.2 and 3.2 for 3.1:
 
-**Until `v3.2.1` is tagged:**
+**Until `v3.3.0` is tagged:**
 
-- `3.1.x` is the stable maintenance line. Patch fixes are reviewed on `main`
-  first, then cherry-picked to a PR targeting `3.1.x`.
-- `main` is the 3.2 line. It stays in Changesets RC pre mode
+- `3.2.x` is the stable maintenance line, and `3.1.x` and `3.0.x` are
+  maintenance lines. Patch fixes are reviewed on `main` first, then
+  cherry-picked to a PR targeting the line.
+- `main` is the 3.3 line. It stays in Changesets RC pre mode
   (`.changeset/pre.json` with `"tag": "rc"`) until the separately reviewed
-  pre-exit PR; the next Version Packages cut after that exit produces `3.2.1`.
-- Forward merges are one-way: `3.1.x → main`.
+  pre-exit PR; the next Version Packages cut after that exit produces `3.3.0`.
+- Forward merges are one-way from each maintenance line to `main`
+  (`forward-merge-3.2.yml`, `forward-merge-3.1.yml`, `forward-merge-3.0.yml`).
 
-**After `v3.2.1` (GA runbook Phase 10):**
+**After `v3.3.0` (GA runbook Phase 10):**
 
-- `3.2.x` is created from the `v3.2.1` Version Packages merge and becomes the
-  stable maintenance line. Patches continue as `3.2.2`, `3.2.3`, and so on.
-  Fixes land on `main` first and are cherry-picked to `3.2.x`.
-- `main` re-enters Changesets **beta** pre mode for 3.3 the same day
-  (`npx changeset pre enter beta`), so minor changesets can never cut an
-  accidental stable release.
-- `3.1.x` stays a security and critical-fix line for a maintainer-decided
-  window; the fix flow among `3.1.x`, `3.2.x`, and `main` is recorded when
-  `3.2.x` is created.
+- `3.3.x` is created from the `v3.3.0` Version Packages merge and becomes the
+  stable line, with full support for at least 12 months after 4.0 GA. Patches
+  continue as `3.3.1`, `3.3.2`, and so on. Fixes land on `main` first and are
+  cherry-picked to `3.3.x`.
+- `main` becomes the 4.0 line and re-enters Changesets **beta** pre mode the
+  same day (`npx changeset pre enter beta`), so the first 4.0 changeset can
+  never cut an accidental stable release. 3.3 is the last planned 3.x minor.
+- `3.2.x` takes security and critical fixes only; `3.1.x` and `3.0.x` take
+  security fixes only.
 - Forward merges stay one-way from maintenance lines toward `main`
-  (`3.2.x → main` through `forward-merge-3.2.yml`). Never merge `main` into a
+  (`3.3.x → main` through `forward-merge-3.3.yml`). Never merge `main` into a
   maintenance branch.
 
 The root `adcontextprotocol` package is private. Its version is release
@@ -53,7 +57,7 @@ stable protocol surface, and `major` for breaking stable changes. Addie,
 website, infrastructure, internal tooling, and non-normative docs do not get a
 protocol changeset.
 
-For a fix that must ship in 3.1.x (after GA, the same flow applies to `3.2.x`):
+For a fix that must ship on a maintenance line (the examples use `3.1.x`; the same flow applies to `3.2.x`, `3.0.x`, and, after GA, `3.3.x`):
 
 1. Land the normal PR on `main`.
 2. Confirm every protocol changeset in the merged commit is `patch`.
@@ -116,56 +120,81 @@ Then confirm:
 - the `3.1.x → main` forward-merge PR lands; and
 - `git log v3.1.5..origin/3.1.x` contains no stranded release work.
 
-## 3.2 beta pre mode
+## Beta pre mode
 
-Enter beta pre mode on `main` before accepting 3.2 release changes:
+Enter beta pre mode on `main` the same day the previous line's GA ships,
+before accepting release changes for the next line. 3.2 and 3.3 entered this
+way, and 4.0 entered after 3.3 GA:
 
 ```bash
-git switch main
-git pull --ff-only origin main
+git switch -c chore/enter-beta-pre-mode origin/main
 npx changeset pre enter beta
 git add .changeset/pre.json
-git commit -m "chore(release): enter pre mode for 3.2 beta"
+git commit -m "chore(release): enter beta pre mode for AdCP 4.0"
 ```
 
+When the next line is a **major**, the same PR adds one `major` changeset for
+`adcontextprotocol` (for 4.0, `.changeset/begin-adcp-4-0.md`). Changesets
+computes the prerelease version from the highest pending bump, so without it
+a pool of `minor` changesets on `main` resolves to `3.4.0-beta.N`, a line that
+does not exist. Confirm with `npx changeset status --verbose` that the next
+version is `X.0.0-beta.0`. The changeset scope check accepts a protocol
+changeset only beside a protocol-scoped change, so the PR also updates
+`docs/reference/versions.mdx` to list the line as pending beta. A minor line
+needs no extra changeset.
+
 Land that through a normal PR. While `.changeset/pre.json` exists, merge only
-Version Packages PRs that resolve to `3.2.0-beta.N`. Keep pre mode and its
-changeset pool on `main`; neither belongs on `3.1.x`. Exiting pre mode for 3.2
-GA is a separate, explicitly reviewed release operation.
+Version Packages PRs that resolve to `4.0.0-beta.N`. Keep pre mode and its
+changeset pool on `main`; neither belongs on a maintenance line such as
+`3.3.x`. Exiting pre mode for GA is a separate, explicitly reviewed release
+operation.
 
-## Cutting a 3.2 release candidate
+## Cutting a release candidate
 
-The first candidate is `3.2.0-rc.0`. Treat that promotion as a reviewed release
+A minor (or major) line's first candidate is `X.Y.0-rc.0`, promoted from the
+line's final accepted beta: `3.2.0-beta.11` became `3.2.0-rc.0`, and 3.3 goes
+from `3.3.0-beta.N` to `3.3.0-rc.0`. Treat that promotion as a reviewed release
 operation, not as an ordinary Changesets tag switch.
 Changesets increments the existing beta ordinal when its prerelease tag changes,
 which would turn `beta.10` into `rc.11`. The repository's guarded promotion
 script uses semver's phase-change behavior instead. It can fold a reviewed
 pending changeset pool directly into RC.0 without publishing another beta.
 
-After verifying the latest beta's immutable assets, close any superseded beta
-Version Packages PR. Then, from a clean branch based on the resulting `main`:
+After verifying the latest beta's immutable assets, deal with the open beta
+Version Packages PR on `changeset-release/main`. Either leave it open, and the
+release workflow regenerates it in place at `X.Y.0-rc.0` once the marker lands
+(3.2's #7196 was), or close it with `gh pr close <n> --delete-branch`. Closing
+it but leaving the branch stops the next release run ("PR and release ref
+disagree"). Then, from a clean branch based on the resulting `main`:
 
 ```bash
-git switch main
-git pull --ff-only origin main
+git fetch origin
+git switch -c chore/prepare-rc0 origin/main
 npm run promote:rc -- --check
 npm run promote:rc -- --prepare
 git diff --check
 git add .changeset/rc-promotion.json
-git commit -m "chore(release): prepare 3.2.0-rc.0"
+git commit -m "chore(release): prepare X.Y.0-rc.0"
 ```
 
-Open and merge that state-only commit as its own PR. The release workflow sees
-the marker, creates the Version Packages PR at `3.2.0-rc.0`, and generates and
+`--check` and `--prepare` print the target version and the pending changesets
+that fold into it. Open and merge that state-only commit as its own PR. Any
+changeset that reaches `main` after `--prepare`, including one in the same PR,
+invalidates the marker: delete it and run `--prepare` again on the new head.
+From the marker PR's merge until the RC release finishes publishing, merge
+nothing else into `main`. The release workflow sees
+the marker, creates the Version Packages PR at `X.Y.0-rc.0`, and generates and
 signs the normal schema, compliance, and protocol artifacts in GitHub Actions.
 That generated PR must receive human approval on its final head SHA. Do not run
 `changeset version` for this one phase-transition, and do not hand-edit the
 package version, lockfile, prerelease state, marker, or generated artifacts.
 
-The script is intentionally one-way and 3.2-specific: it requires `beta.N` and
-beta pre mode, computes `3.2.0-rc.0`, and records the exact pending changeset
-filenames and SHA-256 digests in the reviewed marker. The Version Packages
-workflow refuses any changed or additional changeset, consumes the reviewed
+The script is intentionally one-way: it reads the line from `package.json`,
+requires an `X.Y.0-beta.N` version and beta pre mode, computes `X.Y.0-rc.0`, and
+records the exact pending changeset filenames and SHA-256 digests in the
+reviewed marker. The Version Packages
+workflow refuses any changed, added or removed changeset, and any marker that
+does not name the current beta and its rc.0. It consumes the reviewed
 pool through Changesets, retitles that generated changelog section to RC.0,
 updates the package and lockfile through `npm version`, and switches pre mode to
 `rc` before building the release artifacts. With an empty pool it adds the
@@ -174,7 +203,7 @@ and the normal Version Packages flow to produce `rc.1`, `rc.2`, and so on.
 
 Before merging the RC Version Packages PR, confirm:
 
-- the package and lockfile resolve to `3.2.0-rc.N`, and `.changeset/pre.json`
+- the package and lockfile resolve to `X.Y.0-rc.N`, and `.changeset/pre.json`
   still has `"mode": "pre"` and `"tag": "rc"`;
 - the changelog contains only changes intended for the candidate;
 - versioned schemas, compliance bundles, protocol tarball, checksum,
@@ -182,13 +211,13 @@ Before merging the RC Version Packages PR, confirm:
 - the compact lifecycle storyboards and training-agent profile tests pass;
 - the TypeScript, Python, Go, and Java SDK disposition is recorded, with any
   unsupported SDK called out rather than silently implied ready; and
-- open 3.2 milestone items are either closed or explicitly moved out of the
+- open `X.Y.0` milestone items are either closed or explicitly moved out of the
   release by their decision owner.
 
 After merge, verify the exact immutable release rather than a moving alias:
 
 ```bash
-VERSION=3.2.0-rc.0
+VERSION=3.3.0-rc.0
 
 git fetch origin --tags
 git rev-parse "v$VERSION^{}"
@@ -199,23 +228,29 @@ curl -fsSI "https://adcontextprotocol.org/protocol/$VERSION.tgz"
 ```
 
 Also confirm the release is marked prerelease, has exactly the tarball and
-three sidecars, the `3.2-rc` docs snapshot lands, and the public training agent
-advertises and executes the exact RC version. Subsequent fixes get ordinary
+three sidecars, the `X.Y-rc` docs snapshot lands (`release-docs.yml` derives
+the label from the tag, so `v3.3.0-rc.0` adds a `3.3-rc` selector), and the
+public training agent advertises and executes the exact RC version. The hosted
+agent serves one pinned preview, `TRAINING_AGENT_HOSTED_PREVIEW` in
+`server/src/training-agent/candidate-version.ts`, and it must be the
+prerelease the installed `@adcp/sdk` negotiates. Move it to `X.Y-rc.N` in the
+PR that adopts an SDK that negotiates that RC. Subsequent fixes get ordinary
 changesets and advance to the next `rc.N` through the Version Packages PR.
 
-For 3.2 stable, use a separate reviewed state change:
+For the line's stable release, use a separate reviewed state change:
 
 ```bash
 npx changeset pre exit
 ```
 
 The resulting Version Packages PR removes the prerelease suffix. Do not
-re-enter another tag before that stable versioning step. 3.2 GA ships as
-**`3.2.1`**, not `3.2.0` (see the next section). Follow the ordered GA runbook
+re-enter another tag before that stable versioning step. 3.2 GA shipped as
+**`3.2.1`**, not `3.2.0` (see the next section); 3.3 GA ships as `3.3.0`. Follow the ordered GA runbook
 in [`.agents/shortcuts/cut-minor-ga.md`](.agents/shortcuts/cut-minor-ga.md):
 freeze gates, pre-exit PR contents, the Version Packages audit, CDN worker
 deploy and discovery refresh, docs snapshot, SDK stable releases, hosted
-surfaces, and the `3.2.x` branch and 3.3 pre-mode re-entry.
+surfaces, and the maintenance branch and pre-mode re-entry (for 3.3: the
+`3.3.x` branch and 4.0 beta pre mode on `main`).
 
 ## Shipping a stable release over a withdrawn version number
 
@@ -389,7 +424,7 @@ push. Successful changes remain Draft (`pr-draft: always`) for a later human
 Ready transition and exact-head review.
 
 Changesets receives a fresh App token after setup, with preparation and action
-bounds of 10 and 40 minutes. An `always()` step mints a separate reconciliation
+bounds of 10 and 90 minutes. An `always()` step mints a separate reconciliation
 token. Each token mint has a two-minute bound so a hung request cannot prevent
 finalization. Git recovery uses that token through temporary command-scoped headers,
 never an expired checkout credential. Failed refresh leaves explicit unverified
@@ -664,6 +699,17 @@ pending changeset set advances the candidate. The new Version Packages commit
 consumes the marker. Review that generated PR normally and require a non-author
 maintainer approval on its final head before merge; only the new candidate may
 publish.
+
+`3.2.0-rc.5` (#7663) and `3.3.0-rc.1` were superseded this way. `3.3.0-rc.1`
+(release merge `32a90ee0d0fd7d66505bb14277a84eeb6d15fb79`, #9073) was approved
+on head `b46ec2e1804fb9fae08b3a4aede4043c235bbe7f`, generated on
+`61a1638493297b2119a41e4cd918e00fc42a5811`. #9080 merged after that without a
+changeset, so the bot never regenerated the PR, and the squash merge's parent
+and tree differed from the reviewed head. Release run `44300240363` stopped at
+the provenance gate before any tag, GitHub Release or R2 write. A merge with no
+changeset still moves the base of an open Version Packages PR: keep `main`
+frozen from the moment a release PR is approved until it merges, or have the
+PR regenerated and re-reviewed on current `main` first.
 
 For the 2026-09-14 `3.2.0-rc.3` incident, the recovery target is
 `71f9cd5414454e94ccfef87ce25777ead6fad228` (#7485), whose final PR head

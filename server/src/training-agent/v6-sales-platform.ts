@@ -552,6 +552,7 @@ export const TRAINING_SALES_CAPABILITIES = {
   },
   requireOperatorAuth: false,
   supportedBillings: ['agent', 'operator'] as const,
+  account: { sandbox: true },
   // Auto-derives `compliance_testing.scenarios[]` from the adapters wired in
   // `serverOptions.complyTest`. Empty block opts in; the capability/adapter
   // consistency check at construction throws if adapters aren't supplied.

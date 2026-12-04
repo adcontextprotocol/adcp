@@ -230,6 +230,7 @@
   "properties": {
     "plan_id": {
       "type": "string",
+      "maxLength": 255,
       "description": "Campaign governance plan identifier. Required on the initial intent or availability check, before a governance_context exists. Optional on subsequent checks: the governance agent derives the plan from its own signed governance_context. If both are present, the governance agent MUST reject the request when plan_id does not match the token's plan binding. Services MUST treat governance_context as authoritative and MUST NOT require a buyer to disclose plan_id. A plan is owned by the authenticated buyer principal that synchronized it; plan_id is an identifier, not an account credential.",
       "x-entity": "governance_plan"
     },
@@ -265,7 +266,7 @@
         "currency": { "type": "string", "pattern": "^[A-Z]{3}$" }
       },
       "required": ["amount", "currency"],
-      "additionalProperties": false
+      "additionalProperties": true
     },
     "execution_commitment": {
       "type": "object",
@@ -275,10 +276,11 @@
         "currency": { "type": "string", "pattern": "^[A-Z]{3}$" }
       },
       "required": ["amount", "currency"],
-      "additionalProperties": false
+      "additionalProperties": true
     },
     "tool": {
       "type": "string",
+      "maxLength": 500,
       "description": "The AdCP tool being checked (e.g., 'create_media_buy', 'acquire_rights', 'activate_signal'). Present on intent checks (orchestrator). The governance agent uses the presence of tool+payload to identify an intent check."
     },
     "payload": {
@@ -289,7 +291,7 @@
     },
     "proposal": {
       "$ref": "/schemas/core/canonical-proposal.json",
-      "description": "Exact committed proposal being authorized for accept_proposal. The governance agent verifies proposal.terms_digest against commercial_terms and binds that digest into its decision state; the downstream payload carries the same digest without repeating the terms."
+      "description": "Exact committed proposal being authorized for accept_proposal. The governance agent verifies proposal.terms_digest against commercial_terms as received and binds that digest into its decision state; the downstream payload carries the same digest without repeating the terms. A governance agent that cannot interpret every member of commercial_terms, including ext, denies the check (see commercial-terms.json)."
     },
     "governance_context": {
       "type": "string",
@@ -357,7 +359,7 @@
             "start",
             "end"
           ],
-          "additionalProperties": false
+          "additionalProperties": true
         },
         "spend": {
           "type": "number",
@@ -426,6 +428,7 @@
             },
             "baseline_description": {
               "type": "string",
+              "maxLength": 2000,
               "description": "Description of the baseline when baseline is 'custom' (e.g., 'US adults 18+ with broadband access')."
             },
             "indices": {
@@ -455,13 +458,13 @@
             "baseline",
             "indices"
           ],
-          "additionalProperties": false
+          "additionalProperties": true
         }
       },
       "required": [
         "reporting_period"
       ],
-      "additionalProperties": false
+      "additionalProperties": true
     },
     "modification_summary": {
       "type": "string",

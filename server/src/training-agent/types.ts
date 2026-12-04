@@ -29,6 +29,9 @@ export type TalentRole = typeof TALENT_ROLES[number];
 export const COLLECTION_KINDS = ['series', 'publication', 'event_series', 'rotation', 'channel'] as const;
 export type CollectionKind = typeof COLLECTION_KINDS[number];
 
+/** Media-buy lifecycle statuses a buy never leaves. */
+export const TERMINAL_MEDIA_BUY_STATUSES: ReadonlySet<string> = new Set(['completed', 'rejected', 'canceled']);
+
 /** First wire release that carries the get_products business-rejection arm. */
 export const GET_PRODUCTS_REJECTED_ADCP_VERSION = '3.2-beta.2' as const;
 
@@ -345,6 +348,12 @@ export interface TrainingContext {
    * Server-derived only.
    */
   hostedGraderCredential?: Readonly<{ agentUrl: string; nonce: string }>;
+  /**
+   * Set when the caller authenticated to the governance tenant with a
+   * property list's reference credential (property-list-reference-credentials.ts):
+   * the session holding the list and the one list it may read. Server-derived only.
+   */
+  propertyListReference?: Readonly<{ sessionKey: string; listId: string }>;
   /** Exact trusted partition used by the SDK task registry. */
   taskRegistryScope?: Readonly<{ registryNamespace: string; accountId: string; ownerScope: string }>;
   /** Validated wire input before SDK account extraction; used only to verify
@@ -417,6 +426,20 @@ export interface EpisodeMaterialDeadline {
 }
 
 /**
+ * Where a product's inventory is, served as `ext.training.coverage` and read
+ * by the `countries` and `metros` discovery filters. Coverage is not
+ * targeting: a product can cover a market without offering geo targeting
+ * through `overlay_support`. `metros` is declared only for metro-scoped
+ * inventory; a national product lists countries alone and so does not match
+ * a metro filter.
+ */
+export interface InventoryCoverage {
+  /** ISO 3166-1 alpha-2 codes. */
+  countries: string[];
+  metros?: Array<{ system: 'nielsen_dma' | 'uk_itl1' | 'uk_itl2' | 'eurostat_nuts2'; code: string }>;
+}
+
+/**
  * Sellable offer a collection carries when the publisher sells it as its own
  * product (one product per collection, e.g. a creator-marketplace channel)
  * rather than bundling it into channel-level products.
@@ -443,6 +466,8 @@ export interface ShowOfferDefinition {
   audienceEvidence: Array<Record<string, unknown>>;
   /** Expected views per installment (forecast low/mid/high). */
   estimatedViews: { low: number; mid: number; high: number };
+  /** Where the creator's audience is; replaces the publisher's coverage. */
+  coverage: InventoryCoverage;
 }
 
 export interface ShowDefinition {
@@ -526,6 +551,8 @@ export interface PublisherProfile {
   audienceSummary?: string;
   /** Monthly volume estimate for product cards */
   estimatedVolume?: string;
+  /** Where this publisher's inventory is. */
+  coverage: InventoryCoverage;
 }
 
 export interface PropertyDefinition {
@@ -1522,7 +1549,11 @@ export interface PropertyListState {
   webhookUrl?: string;
   cacheDurationHours: number;
   propertyCount: number;
-  authToken: string;
+  /** SHA-256 hex of the list's reference token
+   * (property-list-reference-credentials.ts). create_property_list returns
+   * the raw token once; it is never stored. Lists stored before this field
+   * carry a raw `authToken` instead, which never authenticated and is ignored. */
+  authTokenHash?: string;
   createdAt: string;
   updatedAt: string;
 }

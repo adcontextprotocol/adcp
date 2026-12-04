@@ -17,6 +17,7 @@
         },
         "value": {
           "type": "string",
+          "maxLength": 255,
           "pattern": "^-?(?:0|[1-9][0-9]*)$",
           "description": "Canonical base-10 integer with no exponent, grouping separator, decimal point, or insignificant leading zeroes."
         },
@@ -29,7 +30,7 @@
         }
       },
       "required": ["name", "value", "value_type"],
-      "additionalProperties": false
+      "additionalProperties": true
     },
     {
       "title": "DecimalReportingControlTotal",
@@ -43,6 +44,7 @@
         },
         "value": {
           "type": "string",
+          "maxLength": 255,
           "pattern": "^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$",
           "description": "Canonical base-10 decimal with no exponent, grouping separator, or insignificant leading zeroes."
         },
@@ -55,7 +57,7 @@
         }
       },
       "required": ["name", "value", "value_type"],
-      "additionalProperties": false
+      "additionalProperties": true
     }
   ]
 }
