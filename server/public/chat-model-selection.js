@@ -20,7 +20,7 @@
     const badge = document.createElement('div');
     badge.className = 'message-model';
     const actual = info.source === 'local' ? 'System response' : modelName(info.model);
-    const requested = info.selected === 'gemini' ? 'Gemini 3.7' : modelName(info.requested_model);
+    const requested = info.selected === 'gemini' ? 'Gemini 3.8' : modelName(info.requested_model);
     let label = info.fallback && requested !== actual ? `${requested} → ${actual}` : actual;
     if (info.fallback && ['primary_unavailable', 'primary_rate_limited', 'primary_timeout'].includes(info.fallback_reason)) {
       label += ' · provider fallback';

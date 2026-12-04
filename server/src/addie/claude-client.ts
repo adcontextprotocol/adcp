@@ -69,7 +69,7 @@ import type {
 import { attemptSiblingModelFallback } from './model-providers/model-fallback.js';
 import { modelProviderAdapterFailure } from './model-providers/model-provider.js';
 import type { DirectToolSession } from './gemini-direct-tools.js';
-import { GOOGLE_ROUTER_MODEL } from './model-providers/google-generate-content-provider.js';
+import { GOOGLE_RESPONSE_MODEL } from './model-providers/google-generate-content-provider.js';
 import type { CostEvent } from './claude-cost-tracker.js';
 import {
   AnthropicModelProvider,
@@ -1709,7 +1709,7 @@ export class AddieClaudeClient {
   forkForGeminiDirect(provider: ModelProvider): AddieClaudeClient {
     if (provider.id !== 'google') throw new Error('Gemini Direct requires the Google provider');
     // Retain the channel's health controller across turns and provider forks.
-    const fork = new AddieClaudeClient('', GOOGLE_ROUTER_MODEL, this.providerHealth, { provider });
+    const fork = new AddieClaudeClient('', GOOGLE_RESPONSE_MODEL, this.providerHealth, { provider });
     fork.tools = [...this.tools];
     fork.toolHandlers = new Map(this.toolHandlers);
     fork.webSearchEnabled = false;
@@ -1719,7 +1719,7 @@ export class AddieClaudeClient {
 
   private assertProductionProvider(model: string, options?: ProcessMessageOptions): void {
     if (isIsolatedExecution(options) || this.modelProvider.id === 'anthropic') return;
-    if (this.productionGeminiDirect && model === GOOGLE_ROUTER_MODEL
+    if (this.productionGeminiDirect && model === GOOGLE_RESPONSE_MODEL
       && options?.directToolSession && options.allowedToolNames && (options.costScope || options.uncapped)) return;
     throw new Error('Alternate Addie model providers are restricted to isolated execution');
   }
@@ -1857,7 +1857,7 @@ export class AddieClaudeClient {
         maxOutputTokens ?? SONNET_5_MAX_NONSTREAMING_OUTPUT_TOKENS,
       )
       : maxOutputTokens;
-    const controls = this.productionGeminiDirect && effectiveModel === GOOGLE_ROUTER_MODEL
+    const controls = this.productionGeminiDirect && effectiveModel === GOOGLE_RESPONSE_MODEL
       ? {
           maxOutputTokens: safeMaxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS,
           reasoning: { effort: 'low' as const },
