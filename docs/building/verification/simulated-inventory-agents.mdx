@@ -352,7 +352,7 @@ The `conversion_cut` controller scenario makes the lines it covers record only a
 - `end_date` (`YYYY-MM-DD`), optional: the last day the cut covers. Without it, the cut runs to the last day of the season. Both dates are inclusive whole UTC days, `start_date` is not after `end_date`, and the window overlaps the season.
 - `delivery_types`, optional: the lines the cut covers, by the [`delivery_type`](/docs/media-buy/product-discovery/media-products) of each line's product. A non-empty array with no duplicates of `non_guaranteed` and `guaranteed`. Without it the cut covers `["non_guaranteed"]`, the auction lines a win share cut hits. Any other value, an empty array or a repeated value fails with `INVALID_PARAMS`. It is a param of `set`, not of `clear`.
 
-`non_guaranteed` covers auction lines. `guaranteed` covers guaranteed lines, including share of voice. A line the scope does not list behaves as with no cut. The content tenant's products are all guaranteed, so a cut there needs `guaranteed` in its `delivery_types` to cover anything.
+`non_guaranteed` covers auction lines. `guaranteed` covers guaranteed lines, including share of voice. A line the scope does not list behaves as with no cut. The content tenant's season has only guaranteed products, so a cut there needs `guaranteed` in its `delivery_types` to cover anything. A seeded product with a `non_guaranteed` delivery type becomes an auction line.
 
 A cut has no placement, property or region scope ids. Those params fail with `INVALID_PARAMS`, like any param the operation does not take. Its scope is the delivery type, and the default is auction only.
 
@@ -427,7 +427,7 @@ The `reporting_gap` controller scenario pauses the delivery reports of the lines
 - `start_date` and `end_date` (`YYYY-MM-DD`), both required: the sandbox days on which reports do not advance. Both are inclusive whole UTC days, and the gap covers 1 to 7 days. `start_date` is not after `end_date`, and the window overlaps the season.
 - `delivery_types`, optional: the lines whose reports the gap holds, by the [`delivery_type`](/docs/media-buy/product-discovery/media-products) of each line's product. A non-empty array with no duplicates of `non_guaranteed` and `guaranteed`. Without it the gap holds `["non_guaranteed"]`, the auction lines a win share cut hits. Any other value, an empty array or a repeated value fails with `INVALID_PARAMS`. It is a param of `set`, not of `clear`.
 
-`non_guaranteed` covers auction lines. `guaranteed` covers guaranteed lines, including share of voice. The content tenant's products are all guaranteed, so a gap there needs `guaranteed` in its `delivery_types` to hold anything. A gap has no placement, property or region scope ids. Those params fail with `INVALID_PARAMS`.
+`non_guaranteed` covers auction lines. `guaranteed` covers guaranteed lines, including share of voice. The content tenant's season has only guaranteed products, so a gap there needs `guaranteed` in its `delivery_types` to hold anything. A seeded product with a `non_guaranteed` delivery type becomes an auction line. A gap has no placement, property or region scope ids. Those params fail with `INVALID_PARAMS`.
 
 A market holds at most 10 reporting gaps.
 

@@ -15,6 +15,7 @@ import {
   type ConversionCutInput,
 } from '../../src/training-agent/inventory-sim/engine/index.js';
 import { conversionFactorOn, cutConversions } from '../../src/training-agent/inventory-sim/engine/conversion-cut.js';
+import type { FaultDeliveryType } from '../../src/training-agent/inventory-sim/engine/faults.js';
 import type { ConversionCut } from '../../src/training-agent/inventory-sim/engine/types.js';
 
 const at = (iso: string) => Date.parse(iso);
@@ -924,9 +925,26 @@ describe('conversion cut: delivery types', () => {
       ['a wrongly cased value in an array', ['Guaranteed']],
       ['an object', {}],
     ] as Array<[string, unknown]>)('refuses %s', (_label, value) => {
-      const input = cutInput({ delivery_types: value as ConversionCutInput['delivery_types'] });
+      const input = cutInput({ delivery_types: value });
       expectEngineError(() => newSim().setConversionCut(input, NOW), 'INVALID_CONVERSION_CUT', 'delivery_types');
       expectEngineError(() => validateConversionCut(TRAFFIC, input), 'INVALID_CONVERSION_CUT', 'delivery_types');
+    });
+
+    it('does not echo a long or structured entry back in the message', () => {
+      const long = 'x'.repeat(500);
+      for (const entry of [long, { nested: long }, [long]]) {
+        const message = (() => {
+          try {
+            validateConversionCut(TRAFFIC, cutInput({ delivery_types: [entry] }));
+          } catch (error) {
+            return (error as Error).message;
+          }
+          return '';
+        })();
+        expect(message).toContain('delivery_types');
+        expect(message.length).toBeLessThan(200);
+        expect(message).not.toContain(long);
+      }
     });
 
     it('stores the array as given and defaults it when omitted', () => {
@@ -935,10 +953,10 @@ describe('conversion cut: delivery types', () => {
     });
 
     it('does not hold the caller\'s array or the shared default', () => {
-      const given: ConversionCutInput['delivery_types'] = ['guaranteed'];
+      const given: FaultDeliveryType[] = ['guaranteed'];
       const sim = newSim();
       sim.setConversionCut(cutInput({ delivery_types: given }), NOW);
-      given!.push('non_guaranteed');
+      given.push('non_guaranteed');
       expect(sim.conversionCuts()[0].delivery_types).toEqual(['guaranteed']);
       const first = newSim().setConversionCut(cutInput({ delivery_types: undefined }), NOW);
       first.delivery_types.push('guaranteed');
@@ -963,6 +981,17 @@ describe('conversion cut: delivery types', () => {
       const again = sim.setConversionCut(cutInput({ delivery_types: ['guaranteed', 'non_guaranteed'] }), NOW);
       expect(again.delivery_types).toEqual(['non_guaranteed', 'guaranteed']);
       expect(sim.conversionCuts()[0].delivery_types).toEqual(['non_guaranteed', 'guaranteed']);
+    });
+
+    it('treats a stored cut with no delivery_types as the default scope: retrying it with the default set is a no-op', () => {
+      const sim = newSim();
+      const { delivery_types: _scope, ...legacy } = sim.setConversionCut(cutInput(), NOW);
+      sim.state.conversion_cuts = [legacy as ConversionCut];
+      const again = sim.setConversionCut(cutInput({ delivery_types: undefined }), NOW);
+      expect(again).toEqual(legacy);
+      expect(sim.state.conversion_cuts).toEqual([legacy]);
+      expect(sim.conversionCuts()).toHaveLength(1);
+      expectEngineError(() => sim.setConversionCut(cutInput({ delivery_types: ['guaranteed'] }), NOW), 'CONVERSION_CUT_LOCKED', 'already exists');
     });
 
     it('refuses a different set under the same id as locked', () => {

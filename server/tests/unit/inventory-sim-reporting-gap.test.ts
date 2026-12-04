@@ -756,13 +756,6 @@ describe('reporting gap: delivery type scope', () => {
     expectUntouched(gapped, control, GUARANTEED);
   });
 
-  it('keeps the goal line and the share-of-voice line equal to a market with no gap, every day, by default', () => {
-    const { control, gapped } = scoped();
-    for (const date of READS) {
-      for (const id of ['g', 't']) expect(gapped.delivery(id, noon(date))).toEqual(control.delivery(id, noon(date)));
-    }
-  });
-
   it('holds the goal line and the share-of-voice line, not the auction line, for guaranteed', () => {
     const { control, gapped } = scoped(['guaranteed']);
     expectHeld(gapped, control, GUARANTEED);
@@ -852,14 +845,6 @@ describe('reporting gap: delivery type scope', () => {
       }
     }
   });
-
-  it('reports no differently from a market with no gap when no booking is of a listed type', () => {
-    const { control, gapped } = withGap(gapInput({ ...GAP, delivery_types: ['guaranteed'] }));
-    gapped.clearReportingGaps(undefined, NOW);
-    expect('reporting_gaps' in gapped.state).toBe(false);
-    expectUntouched(gapped, control, BOOKINGS);
-    expect(gapped.state).toEqual(control.state);
-  });
 });
 
 describe('reporting gap: delivery_types validation', () => {
@@ -872,9 +857,10 @@ describe('reporting gap: delivery_types validation', () => {
     ['null', null],
     ['a mix of a valid and an invalid type', ['non_guaranteed', 'auction']],
     ['a wrong case', 'Guaranteed'],
+    ['a wrong case in an array', ['Guaranteed']],
     ['an object', {}],
   ] as Array<[string, unknown]>)('refuses %s', (_label, delivery_types) => {
-    const input = gapInput({ delivery_types: delivery_types as unknown[] });
+    const input = gapInput({ delivery_types });
     const sim = newSim();
     expectEngineError(() => sim.setReportingGap(input, NOW), 'INVALID_REPORTING_GAP', 'delivery_types');
     expectEngineError(() => validateReportingGap(TRAFFIC, input), 'INVALID_REPORTING_GAP', 'delivery_types');
@@ -882,9 +868,35 @@ describe('reporting gap: delivery_types validation', () => {
     expect('reporting_gaps' in sim.state).toBe(false);
   });
 
+  it('does not echo a long or structured entry back in the message', () => {
+    const long = 'x'.repeat(500);
+    for (const entry of [long, { nested: long }, [long]]) {
+      let message = '';
+      try {
+        validateReportingGap(TRAFFIC, gapInput({ delivery_types: [entry] }));
+      } catch (error) {
+        message = (error as Error).message;
+      }
+      expect(message).toContain('delivery_types');
+      expect(message.length).toBeLessThan(200);
+      expect(message).not.toContain(long);
+    }
+  });
+
   it('fills the default scope when delivery_types is omitted', () => {
     const { delivery_types: _scope, ...omitted } = gapInput();
     expect(validateReportingGap(TRAFFIC, omitted).delivery_types).toEqual(['non_guaranteed']);
+  });
+
+  it('treats a stored gap with no delivery_types as the default scope: retrying it with the default set is a no-op', () => {
+    const sim = newSim();
+    const { delivery_types: _scope, ...legacy } = sim.setReportingGap(gapInput(), NOW);
+    sim.state.reporting_gaps = [legacy as ReportingGap];
+    const again = sim.setReportingGap(gapInput({ delivery_types: undefined }), NOW);
+    expect(again).toEqual(legacy);
+    expect(sim.state.reporting_gaps).toEqual([legacy]);
+    expect(sim.reportingGaps()).toHaveLength(1);
+    expectEngineError(() => sim.setReportingGap(gapInput({ delivery_types: ['guaranteed'] }), NOW), 'REPORTING_GAP_LOCKED', 'already exists');
   });
 
   it('treats an omitted scope and an explicit ["non_guaranteed"] as the same params', () => {

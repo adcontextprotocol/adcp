@@ -16,11 +16,12 @@
  * delivery a buyer reads for the held lines stops advancing, and the totals
  * move with the lines that are not held; delivery, spend and pacing carry on,
  * and the first read after the gap carries every day it held back. A gap is
- * sandbox-only and changes the caller's market on this tenant only. A gap's `start_date` must be after the sandbox day (the first
- * day not yet run), so a gap never holds back a report the buyer could already
- * read; a start on or before the sandbox day is refused as INVALID_TRANSITION,
- * and such a gap cannot be cleared once the sandbox day has reached its start.
- * The gap shows up in `simulation_truth` and nowhere on the AdCP reads.
+ * sandbox-only and changes the caller's market on this tenant only. A gap's
+ * `start_date` must be after the sandbox day (the first day not yet run), so a
+ * gap never holds back a report the buyer could already read; a start on or
+ * before the sandbox day is refused as INVALID_TRANSITION, and such a gap
+ * cannot be cleared once the sandbox day has reached its start. The gap shows
+ * up in `simulation_truth` and nowhere on the AdCP reads.
  */
 import type { ReportingGapInput, SeasonSeed } from './engine/index.js';
 import { handleFaultScenario, invalidParams, type FaultScenarioSpec, type Json } from './fault-scenario.js';

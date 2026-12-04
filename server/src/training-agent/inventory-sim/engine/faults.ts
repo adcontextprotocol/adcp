@@ -16,6 +16,13 @@ const FAULT_DELIVERY_TYPES: readonly FaultDeliveryType[] = ['non_guaranteed', 'g
 /** The scope of a fault that names none. */
 export const DEFAULT_FAULT_DELIVERY_TYPES: readonly FaultDeliveryType[] = ['non_guaranteed'];
 
+/** How an entry is named in a refusal: a short string is quoted, anything else is named by its type, so a long or nested value is never echoed whole. */
+function describeEntry(entry: unknown): string {
+  if (typeof entry === 'string') return entry.length <= 40 ? JSON.stringify(entry) : `${JSON.stringify(entry.slice(0, 40))}...`;
+  if (entry === null) return 'null';
+  return Array.isArray(entry) ? 'an array' : `a ${typeof entry}`;
+}
+
 /**
  * The delivery types a caller's `delivery_types` names. An omitted value is the
  * default scope. Anything else must be a non-empty array of distinct delivery
@@ -31,17 +38,17 @@ export function parseDeliveryTypes(value: unknown): { types: FaultDeliveryType[]
   const seen = new Set<unknown>();
   for (const entry of value) {
     if (typeof entry !== 'string' || !(FAULT_DELIVERY_TYPES as readonly string[]).includes(entry)) {
-      return { error: `delivery_types must hold only ${allowed}, got ${JSON.stringify(entry)}` };
+      return { error: `delivery_types must hold only ${allowed}, got ${describeEntry(entry)}` };
     }
-    if (seen.has(entry)) return { error: `delivery_types must not repeat ${JSON.stringify(entry)}` };
+    if (seen.has(entry)) return { error: `delivery_types must not repeat ${describeEntry(entry)}` };
     seen.add(entry);
   }
   return { types: [...(value as FaultDeliveryType[])] };
 }
 
-/** A scope as one comparable string: the same set in any order is the same params. */
-export function deliveryTypesKey(types: readonly FaultDeliveryType[]): string {
-  return [...types].sort().join(',');
+/** A scope as one comparable string: the same set in any order is the same params. A fault with no scope has the default one. */
+export function deliveryTypesKey(types: readonly FaultDeliveryType[] | undefined): string {
+  return [...(types ?? DEFAULT_FAULT_DELIVERY_TYPES)].sort().join(',');
 }
 
 /** The delivery type a booking's product has. */

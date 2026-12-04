@@ -8,7 +8,6 @@
  */
 import type { FaultDeliveryType } from './faults.js';
 
-
 /** Channels whose audience builds up after an installment is published. */
 export type InstallmentChannel = 'podcast' | 'newsletter' | 'creator_video';
 
@@ -353,10 +352,11 @@ export type WinShareCutInput = Omit<WinShareCut, 'withheld_impressions'>;
  * delivery type in `delivery_types`: for the dates `start_date` to `end_date`
  * inclusive, each such line's conversions on a day are scaled by
  * `conversion_factor`, as if a landing page had broken. Lines of other
- * delivery types are not touched. Each line carries the rounding remainder from one faulted day to the next,
- * so the conversions it records over the window stay within half a conversion
- * of the scaled total. Impressions, spend and clicks are untouched. An omitted
- * `end_date` runs to the season's last day.
+ * delivery types are not touched. Each line carries the rounding remainder
+ * from one faulted day to the next, so the conversions it records over the
+ * window stay within half a conversion of the scaled total. Impressions, spend
+ * and clicks are untouched. An omitted `end_date` runs to the season's last
+ * day.
  */
 export interface ConversionCut {
   cut_id: string;
@@ -376,7 +376,7 @@ export interface ConversionCut {
 /** What a caller supplies to set a conversion cut. */
 export type ConversionCutInput = Omit<ConversionCut, 'lost_conversions' | 'delivery_types'> & {
   /** Checked by the engine; omitted means the default scope. */
-  delivery_types?: unknown[];
+  delivery_types?: unknown;
 };
 
 /**
@@ -400,7 +400,7 @@ export interface ReportingGap {
 /** What a caller supplies to set a reporting gap. */
 export type ReportingGapInput = Omit<ReportingGap, 'delivery_types'> & {
   /** Checked by the engine; omitted means the default scope. */
-  delivery_types?: unknown[];
+  delivery_types?: unknown;
 };
 
 /** Everything a host persists for one simulated market. */

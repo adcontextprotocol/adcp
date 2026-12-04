@@ -1849,7 +1849,7 @@ describe('inventory tenants', () => {
     const contentTenant = 'inventory-content';
     const podcastStart = '2027-01-01T00:00:00Z';
     const podcastEnd = '2027-02-01T00:00:00Z';
-    /** A podcast sponsorship on the content tenant, whose products are all guaranteed. */
+    /** A podcast sponsorship on the content tenant, whose season's products are all guaranteed. */
     const bookPodcast = async (token: string) => {
       const booked = await call(contentTenant, 'create_media_buy', {
         idempotency_key: `inventory-conversion-cut-content-${token}-${++keyCounter}`, account: ACCOUNT, brand: BRAND,
@@ -2343,7 +2343,7 @@ describe('inventory tenants', () => {
         }
       });
 
-      describe('on the content tenant, whose products are all guaranteed', () => {
+      describe('on the content tenant, whose season\'s products are all guaranteed', () => {
         it('hits nothing by default, yet the cut shows in the truth readout with nothing lost, and still blocks the clock start', async () => {
           const plain = await contentRun(undefined);
           const cutRun = await contentRun({});
@@ -2837,7 +2837,7 @@ describe('inventory tenants', () => {
         }
       });
 
-      describe('on the content tenant, whose products are all guaranteed', () => {
+      describe('on the content tenant, whose season\'s products are all guaranteed', () => {
         const contentTenant = 'inventory-content';
         const clockOn = (token: string, to: string) => control(token, 'sandbox_clock', { operation: 'advance_time', to }, contentTenant);
         /** A podcast sponsorship on the content tenant, read on `readOn` by a principal whose gap (or none) is set first. */

@@ -13,11 +13,12 @@
  * product's delivery type; without it the cut hits the `non_guaranteed`
  * (auction) lines only. It is stored and echoed in `simulation_truth` as given.
  * It is a param of `set` only; `clear` takes an id. The cut is sandbox-only and
- * changes the caller's market on this tenant only. Impressions, spend and clicks are unchanged. Each line carries the
- * rounding remainder from one faulted day to the next, so a small factor still
- * removes conversions from a line that books only a few a day. The cut shows
- * up in `simulation_truth`, with the unrounded `lost_conversions` it has
- * removed, and nowhere on the AdCP reads.
+ * changes the caller's market on this tenant only. Impressions, spend and
+ * clicks are unchanged. Each line carries the rounding remainder from one
+ * faulted day to the next, so a small factor still removes conversions from a
+ * line that books only a few a day. The cut shows up in `simulation_truth`,
+ * with the unrounded `lost_conversions` it has removed, and nowhere on the
+ * AdCP reads.
  */
 import type { ConversionCutInput, SeasonSeed } from './engine/index.js';
 import { handleFaultScenario, invalidParams, type FaultScenarioSpec, type Json } from './fault-scenario.js';
