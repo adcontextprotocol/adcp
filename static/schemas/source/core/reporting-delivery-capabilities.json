@@ -99,7 +99,7 @@
     "ledger_notification": {
       "type": "string",
       "const": "reporting.ledger_changed",
-      "description": "Optional tier-independent invalidation for every newly committed revision or post-official adjustment, even when health does not change. Receivers repair through get_reporting_status changes_after; polling remains authoritative."
+      "description": "Optional tier-independent invalidation for each newly committed revision or post-official adjustment, even when health does not change, except an empty first snapshot revision (no supersedes_reporting_revision_id, finality snapshot, no delivery), which never fires it. Receivers repair through get_reporting_status changes_after; polling remains authoritative."
     },
     "offerings": {
       "type": "array",

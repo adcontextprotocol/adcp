@@ -1734,6 +1734,53 @@ describe('managed reporting status contract', () => {
     assert.equal(validateLedgerWebhook(event), true, JSON.stringify(validateLedgerWebhook.errors));
   });
 
+  it('rings no ledger doorbell for an empty first snapshot revision', () => {
+    assert.match(
+      readSchema('/schemas/core/reporting-ledger-changed-webhook.json')['x-adcp-validation'].empty_first_snapshot,
+      /MUST NOT fire this event for a revision that meets all three conditions/,
+    );
+    // Reference statement of the rule, driven by schema-valid revisions.
+    const isZero = (total) => /^-?0(?:\.0+)?$/.test(total.value);
+    const ledgerDoorbellRequired = (record) => {
+      if (record.reporting_adjustment_id) return true;
+      const firstOfSlice = record.supersedes_reporting_revision_id === undefined;
+      const noDelivery = record.row_count === 0
+        || (record.control_totals.length > 0 && record.control_totals.every(isZero));
+      return !(firstOfSlice && record.finality === 'snapshot' && noDelivery);
+    };
+    const withDelivery = {
+      ...revision,
+      reporting_revision_id: 'rrv_20260827_rows',
+      row_count: 2,
+      control_totals: officialRevision.control_totals,
+    };
+    const restatedEmptySnapshot = {
+      ...revision,
+      reporting_revision_id: 'rrv_20260827_restated',
+      supersedes_reporting_revision_id: withDelivery.reporting_revision_id,
+    };
+    const { supersedes_reporting_revision_id: _omit, ...firstOfficial } = officialRevision;
+    const zeroRowOfficial = {
+      ...firstOfficial,
+      reporting_revision_id: 'rrv_20260827_zero_official',
+      row_count: 0,
+      control_totals: revision.control_totals,
+    };
+    const cases = [
+      [revision, false, 'empty first snapshot'],
+      [withDelivery, true, 'first snapshot with delivery'],
+      [restatedEmptySnapshot, true, 'superseding snapshot, even when empty'],
+      [officialRevision, true, 'official revision'],
+      [zeroRowOfficial, true, 'zero-row official revision'],
+      [{ ...withDelivery, control_totals: [] }, true, 'rows without control totals'],
+    ];
+    for (const [record, expected, label] of cases) {
+      assert.equal(validateRevision(record), true, `${label}: ${JSON.stringify(validateRevision.errors)}`);
+      assert.equal(ledgerDoorbellRequired(record), expected, label);
+    }
+    assert.equal(ledgerDoorbellRequired({ reporting_adjustment_id: 'radj_20260829_001' }), true, 'adjustment');
+  });
+
   it('uses readiness as a secret-free account doorbell repaired through status', () => {
     assert.equal(validateNotificationConfig({
       subscriber_id: 'reporting-ingest',

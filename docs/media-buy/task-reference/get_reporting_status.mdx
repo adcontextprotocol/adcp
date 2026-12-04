@@ -422,9 +422,22 @@ offered. Three doorbells exist, with different purposes:
   readiness for one materialization at a destination. Core configurations
   never fire it.
 - **`reporting.ledger_changed`** (any tier, including Core) — invalidation
-  for every new revision or adjustment, even when an already-healthy period
+  for each new revision or adjustment, even when an already-healthy period
   remains healthy. Its record identity lets receivers deduplicate; repair uses
   the receiver's own durable checkpoint rather than trusting event order.
+  It does not fire for an empty first snapshot (see below).
+
+A seller MUST NOT fire `reporting.ledger_changed` for a revision that is the
+first revision of its logical slice (no `supersedes_reporting_revision_id`),
+has finality `snapshot`, and carries no delivery: `row_count` is `0`, or
+`control_totals` is non-empty and every value is zero. A short-period pacing
+feed commits one of these for every quiet period, and a doorbell for each one
+announces nothing. The period still gets its obligation and its revision, and
+a `changes_after` read still returns that revision; receivers learn about
+empty periods by reading. Every other revision fires: one with delivery, a
+snapshot that supersedes another, and every `official` revision, including a
+zero-row one. Every adjustment fires. Late or missing periods are still
+announced by `reporting.status_changed`.
 
 When offered (advertised via `readiness_notification`),
 `reporting.delivery_ready` is an account-anchored doorbell registered through
