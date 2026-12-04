@@ -13,7 +13,9 @@ import {
   EXCLUDED_STORYBOARDS,
   FIXTURE_PUBLISHER_STORYBOARDS,
   applyAccountFixtureEdits,
+  declaredAccountPairs,
   findAccountFixtureEdits,
+  isDeclaredAccount,
 } from '../scripts/add-storyboard-account-fixtures.mjs';
 
 const require = createRequire(import.meta.url);
@@ -179,7 +181,6 @@ test('canonical map covers kit, self-operated signal, and both sandbox identitie
 
 test('separately owned account fixes remain explicit exclusions', () => {
   assert.deepEqual([...EXCLUDED_STORYBOARDS.keys()], [
-    'universal/idempotency.yaml',
     'protocols/media-buy/scenarios/package_correlation_legacy_fallback.yaml',
   ]);
 });
@@ -300,6 +301,70 @@ phases:
   assert.deepEqual(findAccountFixtureEdits(root), []);
 });
 
+// #9346: deterministic_testing synced test.example and then booked against the
+// kit account, so it passed only when an earlier storyboard in the run had
+// declared that account.
+test('a prior sync_accounts establishes only the accounts it declares', (t) => {
+  const root = temporaryRoot(t);
+  const storyboardPath = writeStoryboard(root, 'other-account', `
+id: other_account
+prerequisites:
+  description: Sync declares a different account than the buy uses
+phases:
+  - id: setup
+    steps:
+      - id: sync
+        task: sync_accounts
+        sample_request:
+          accounts:
+            - brand: { domain: test.example }
+              operator: test.example
+              billing: operator
+              sandbox: true
+      - id: force_status
+        task: comply_test_controller
+        sample_request:
+          account: { sandbox: true }
+          params: { account_id: $context.account_id }
+  - id: buy
+    steps:
+      - id: create
+        task: create_media_buy
+        sample_request:
+          account:
+            brand: { domain: acmeoutdoor.example }
+            operator: pinnacle-agency.example
+            sandbox: true
+`);
+  const edits = findAccountFixtureEdits(root);
+  assert.equal(edits.length, 1);
+  assert.deepEqual(edits[0].entries.map((entry) => entry.key.brand.domain), ['acmeoutdoor.example']);
+  applyAccountFixtureEdits(edits);
+
+  const generated = YAML.parse(fs.readFileSync(storyboardPath, 'utf8'));
+  const [fixture] = generated.fixtures.accounts;
+  assert.equal(generated.prerequisites.controller_seeding, true);
+  assert.equal(generated.phases[1].steps[0].sample_request.account.operator_unit.id, fixture.fixture.operator_unit.id);
+  assert.equal(generated.phases[0].steps[0].sample_request.accounts[0].operator_unit, undefined);
+  assert.deepEqual(findAccountFixtureEdits(root), []);
+});
+
+test('declared account pairs come from sync_accounts entries and request_account', () => {
+  const synced = new Set(declaredAccountPairs({
+    task: 'sync_accounts',
+    sample_request: { accounts: [{ brand: { domain: 'test.example' }, operator: 'test.example' }] },
+  }));
+  assert.equal(isDeclaredAccount({ brand: { domain: 'test.example' }, operator: 'test.example', sandbox: true }, synced), true);
+  assert.equal(isDeclaredAccount({ brand: { domain: 'acmeoutdoor.example' }, operator: 'pinnacle-agency.example' }, synced), false);
+
+  const requested = new Set(declaredAccountPairs({
+    task: 'request_account',
+    sample_request: { brand: { domain: 'acmeoutdoor.example' }, operator: 'pinnacle-agency.example' },
+  }));
+  assert.equal(isDeclaredAccount({ brand: { domain: 'acmeoutdoor.example' }, operator: 'pinnacle-agency.example' }, requested), true);
+  assert.equal(declaredAccountPairs({ task: 'create_media_buy', sample_request: {} }), undefined);
+});
+
 test('literal account_id references must resolve to a declared account fixture', (t) => {
   const root = temporaryRoot(t);
   writeStoryboard(root, 'dangling-id', `
@@ -354,19 +419,21 @@ test('rc.35 effective account requests exactly match isolated seeded fixtures', 
     const fixtureKeys = new Set((storyboard.fixtures?.accounts ?? [])
       .map((entry) => accountNaturalKey(accountFixtureBody(entry)))
       .filter(Boolean));
-    let accountEstablished = false;
+    const declared = new Set();
     for (const phase of storyboard.phases ?? []) {
       for (const step of phase.steps ?? []) {
-        if (step.task === 'sync_accounts' || step.task === 'request_account') {
-          accountEstablished = true;
+        const declaredHere = declaredAccountPairs(step);
+        if (declaredHere) {
+          declaredHere.forEach((pair) => declared.add(pair));
           continue;
         }
-        if (accountEstablished || !step.sample_request) continue;
+        if (!step.sample_request) continue;
         const enriched = enrichRequest(step, {}, {
           brand: step.sample_request.account?.brand ?? { domain: 'acmeoutdoor.example' },
           sandbox: true,
         });
         for (const account of canonicalAccounts(enriched)) {
+          if (isDeclaredAccount(account, declared)) continue;
           assert.ok(account.operator_unit?.id, `${relativePath}:${step.id} lacks an isolated operator_unit.id`);
           assert.ok(
             fixtureKeys.has(accountNaturalKey(account)),
