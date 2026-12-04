@@ -7,7 +7,7 @@
  */
 import type { SeasonSeed } from '../types.js';
 
-// The publishers' own domains.
+// The publishers' own domains. Placeholders: swap for the operator's domains, together with the place system URI in tenants/inventory.ts.
 const NORTHSTAR_DOMAIN = 'northstar.media';
 const MERIDIAN_DOMAIN = 'meridian.media';
 const HARBOR_DOMAIN = 'harbor.media';

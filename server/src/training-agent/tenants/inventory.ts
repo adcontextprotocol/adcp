@@ -86,6 +86,7 @@ const INVENTORY_TENANTS: readonly InventoryTenantEntry[] = [
     label: 'Training agent — inventory: content',
   },
   {
+    // The id is part of every stored market document's key; it is final once deployed.
     id: INVENTORY_ADSERVER_US_TENANT_ID,
     kind: 'adserver',
     seasonFileEnv: 'TRAINING_AGENT_INVENTORY_ADSERVER_US_SEASON_FILE',
@@ -93,6 +94,7 @@ const INVENTORY_TENANTS: readonly InventoryTenantEntry[] = [
     label: 'Ad server: Northstar, Meridian and Harbor',
     serverName: 'northstar-meridian-harbor-adserver',
     kidPrefix: '',
+    // Placeholder: swap for a URI on the operator's own domain together with the publisher domains in the season file.
     placeSystem: 'https://adcontextprotocol.org/places/us-regions',
   },
 ];
