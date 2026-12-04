@@ -16,10 +16,12 @@
  * the caller's market actually did), `win_share_cut` (a sandbox fault that
  * makes the caller's auction lines win a fraction of their normal wins over a
  * window of days), `conversion_cut` (a sandbox fault that scales the
- * conversions of all the caller's lines over a window of days) and
- * `reporting_gap` (a sandbox fault that pauses the caller's delivery reports
- * over a window of days); the router intercepts all five, as the SDK's
- * controller config has no slot for them. It also serves `reset_state`
+ * conversions of the caller's lines over a window of days) and
+ * `reporting_gap` (a sandbox fault that pauses the delivery reports of the
+ * caller's lines over a window of days). `conversion_cut` and `reporting_gap`
+ * act on the auction lines unless their `delivery_types` param names others.
+ * The router intercepts all five, as the SDK's controller config has no slot
+ * for them. It also serves `reset_state`
  * (unpin the clock and discard the caller's markets on every inventory
  * tenant), seeds accounts, products and pricing options, and serves
  * `simulate_delivery` and `simulate_budget_spend` as delivery recorded in the
