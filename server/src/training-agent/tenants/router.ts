@@ -837,6 +837,14 @@ const INVENTORY_SCENARIO_HANDLERS: ReadonlyMap<string, InventoryScenarioHandler>
   [SANDBOX_CLOCK_SCENARIO, handleInventorySandboxClock],
 ]);
 
+/** The handler for a scenario name the table holds, found by comparing the name against the table's own keys so no request-supplied string indexes the table. */
+function inventoryScenarioHandler(name: unknown): InventoryScenarioHandler | undefined {
+  for (const [known, handler] of INVENTORY_SCENARIO_HANDLERS) {
+    if (known === name) return handler;
+  }
+  return undefined;
+}
+
 /**
  * Inventory tenants (#9025): the controller scenarios named in
  * `INVENTORY_SCENARIO_HANDLERS` and a `list_scenarios` that names them,
@@ -856,7 +864,7 @@ async function tryHandleInventoryComplyScenario(
   if (req.body?.method !== 'tools/call' || req.body?.params?.name !== 'comply_test_controller') return false;
   const rawArgs = (req.body.params.arguments ?? {}) as Record<string, unknown>;
   const scenarioName = rawArgs.scenario;
-  const scenarioHandler = typeof scenarioName === 'string' ? INVENTORY_SCENARIO_HANDLERS.get(scenarioName) : undefined;
+  const scenarioHandler = inventoryScenarioHandler(scenarioName);
   if (!scenarioHandler && scenarioName !== 'list_scenarios') return false;
   const { context, ...handlerArgs } = rawArgs;
   const versionResolution = resolveServedAdcpVersion(handlerArgs, routeVersions);

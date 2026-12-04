@@ -1246,6 +1246,16 @@ describe('inventory tenants', () => {
       expect(refused.error).toBe('FORBIDDEN');
     });
 
+    it('leaves a scenario name outside its table to the SDK, whatever the name', async () => {
+      const token = 'demo-scenario-names-v1';
+      await provision(token);
+      for (const name of ['__proto__', 'constructor', 'toString', 'hasOwnProperty', 'valueOf', 'get', 'has', 'not_a_scenario']) {
+        const refused = await controller(token, name, {});
+        expect(refused.success, name).toBe(false);
+        expect(refused.error, name).toBe('UNKNOWN_SCENARIO');
+      }
+    });
+
     it('reads per-cell truth for targeted packages and nothing past the processed day', async () => {
       const token = 'demo-truth-cells-v1';
       await provision(token);
