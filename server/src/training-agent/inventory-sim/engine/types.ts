@@ -383,9 +383,11 @@ export type ConversionCutInput = Omit<ConversionCut, 'lost_conversions' | 'deliv
  * A sandbox fault on a caller's delivery reports: for the sandbox days
  * `start_date` to `end_date` inclusive, the report of each line whose product
  * has a delivery type in `delivery_types` does not advance. Delivery itself
- * carries on; the days the gap holds back are reported in full once it ends. `start_date` must be after the sandbox day when the gap is set, so a
- * gap never holds back a report that was already readable; a gap whose start
- * is on or before the sandbox day can no longer be cleared.
+ * carries on; the days the gap holds back are reported in full once it ends.
+ * Lines of other delivery types report as if the gap were not there.
+ * `start_date` must be after the sandbox day when the gap is set, so a gap
+ * never holds back a report that was already readable; a gap whose start is
+ * on or before the sandbox day can no longer be cleared.
  */
 export interface ReportingGap {
   gap_id: string;

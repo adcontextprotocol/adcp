@@ -34,6 +34,7 @@ const gapInput = (overrides: Partial<ReportingGapInput> = {}): ReportingGapInput
   gap_id: 'outage-1',
   start_date: '2026-12-05',
   end_date: '2026-12-07',
+  delivery_types: ['non_guaranteed', 'guaranteed'],
   ...overrides,
 });
 
@@ -104,7 +105,7 @@ describe('reporting gap: unused', () => {
 
 describe('releaseDay', () => {
   const gap = (gap_id: string, first: number, last: number): ReportingGap => ({
-    gap_id, start_date: TRAFFIC.calendar.dateOf(first), end_date: TRAFFIC.calendar.dateOf(last),
+    gap_id, start_date: TRAFFIC.calendar.dateOf(first), end_date: TRAFFIC.calendar.dateOf(last), delivery_types: ['non_guaranteed'],
   });
   const FIRST = 100;
 
@@ -436,7 +437,9 @@ describe('reporting gap: validation', () => {
 
   it('stores a normalised record, without the fields it does not define', () => {
     const stored = newSim().setReportingGap({ ...gapInput(), extra: 'ignored' } as ReportingGapInput, NOW);
-    expect(stored).toStrictEqual({ gap_id: 'outage-1', start_date: '2026-12-05', end_date: '2026-12-07' });
+    expect(stored).toStrictEqual({
+      gap_id: 'outage-1', start_date: '2026-12-05', end_date: '2026-12-07', delivery_types: ['non_guaranteed', 'guaranteed'],
+    });
   });
 });
 
@@ -630,7 +633,9 @@ describe('reporting gap: determinism', () => {
 });
 
 describe('reporting gap: together with a conversion cut', () => {
-  const CUT: ConversionCutInput = { cut_id: 'landing-1', conversion_factor: 0.3, start_date: '2026-12-01', end_date: '2026-12-30' };
+  const CUT: ConversionCutInput = {
+    cut_id: 'landing-1', conversion_factor: 0.3, start_date: '2026-12-01', end_date: '2026-12-30', delivery_types: ['non_guaranteed', 'guaranteed'],
+  };
   const READS = dateRange('2026-12-02', 10);
 
   it('reports the cut conversions, held through the gap and backfilled after it', () => {
@@ -699,5 +704,225 @@ describe('reporting gap: simulation truth', () => {
     const { control, gapped } = run();
     const { reporting_gaps: _gaps, ...truth } = simulationTruth(gapped);
     expect(truth).toEqual(simulationTruth(control));
+  });
+});
+
+describe('reporting gap: delivery type scope', () => {
+  const GAP = { start_date: '2026-12-05', end_date: '2026-12-07' };
+  const READS = dateRange('2026-12-02', 12);
+  const gapDates = dateRange(GAP.start_date, 3);
+  const AUCTION = ['n'] as const;
+  const GUARANTEED = ['g', 't'] as const;
+
+  const withGap = (...gaps: ReportingGapInput[]) => {
+    const control = newSim();
+    const gapped = newSim();
+    bookAll(control);
+    bookAll(gapped);
+    for (const gap of gaps) gapped.setReportingGap(gap, NOW);
+    return { control, gapped };
+  };
+  const scoped = (delivery_types?: unknown[]) => {
+    const { delivery_types: _scope, ...rest } = gapInput(GAP);
+    return withGap(delivery_types === undefined ? rest : { ...rest, delivery_types });
+  };
+
+  const expectHeld = (sim: InventorySimulation, control: InventorySimulation, ids: readonly string[]) => {
+    for (const id of ids) {
+      const held = sim.delivery(id, noon('2026-12-04'));
+      for (const date of gapDates) {
+        expect(reportedOf(sim.delivery(id, noon(date)))).toEqual(reportedOf(held));
+        expect(control.delivery(id, noon(date)).totals.impressions).toBeGreaterThan(held.totals.impressions);
+      }
+    }
+  };
+  const expectUntouched = (sim: InventorySimulation, control: InventorySimulation, ids: readonly string[]) => {
+    for (const id of ids) {
+      for (const date of READS) expect(sim.delivery(id, noon(date))).toEqual(control.delivery(id, noon(date)));
+    }
+  };
+  const expectBackfilled = (sim: InventorySimulation, control: InventorySimulation, ids: readonly string[]) => {
+    for (const id of ids) {
+      for (const date of READS.filter(candidate => candidate < GAP.start_date || candidate > GAP.end_date)) {
+        expect(sim.delivery(id, noon(date))).toEqual(control.delivery(id, noon(date)));
+      }
+    }
+  };
+
+  it('holds only the auction line when the scope is omitted', () => {
+    const { control, gapped } = scoped();
+    expectHeld(gapped, control, AUCTION);
+    expectBackfilled(gapped, control, AUCTION);
+    expectUntouched(gapped, control, GUARANTEED);
+  });
+
+  it('keeps the goal line and the share-of-voice line equal to a market with no gap, every day, by default', () => {
+    const { control, gapped } = scoped();
+    for (const date of READS) {
+      for (const id of ['g', 't']) expect(gapped.delivery(id, noon(date))).toEqual(control.delivery(id, noon(date)));
+    }
+  });
+
+  it('holds the goal line and the share-of-voice line, not the auction line, for guaranteed', () => {
+    const { control, gapped } = scoped(['guaranteed']);
+    expectHeld(gapped, control, GUARANTEED);
+    expectBackfilled(gapped, control, GUARANTEED);
+    expectUntouched(gapped, control, AUCTION);
+  });
+
+  it('holds every line for both delivery types, in either order', () => {
+    for (const types of [['non_guaranteed', 'guaranteed'], ['guaranteed', 'non_guaranteed']]) {
+      const { control, gapped } = scoped(types);
+      expectHeld(gapped, control, BOOKINGS);
+      expectBackfilled(gapped, control, BOOKINGS);
+    }
+  });
+
+  it('keeps the guaranteed line growing while the auction line is held, and backfills the auction line in full the day after', () => {
+    const { control, gapped } = scoped();
+    const frozen = gapped.delivery('n', noon('2026-12-04'));
+    let previous = gapped.delivery('g', noon('2026-12-04')).totals.impressions;
+    for (const date of gapDates) {
+      expect(gapped.delivery('n', noon(date)).totals).toEqual(frozen.totals);
+      const grown = gapped.delivery('g', noon(date)).totals.impressions;
+      expect(grown).toBeGreaterThan(previous);
+      previous = grown;
+    }
+    const backfill = gapped.delivery('n', noon('2026-12-08'));
+    expect(backfill).toEqual(control.delivery('n', noon('2026-12-08')));
+    expect(backfill.days.length).toBeGreaterThanOrEqual(frozen.days.length + 3);
+    expect(backfill.totals.impressions).toBeGreaterThan(frozen.totals.impressions);
+  });
+
+  it('shows a gap scoped to a delivery type with no booking of that type in truth, and holds nothing', () => {
+    const control = newSim();
+    const gapped = newSim();
+    for (const sim of [control, gapped]) {
+      sim.book({ booking_id: 'n', product_id: 'ros_display_auction', ...FLIGHT, budget: 6000, bid_cpm: 3 }, NOW);
+    }
+    gapped.setReportingGap(gapInput({ ...GAP, delivery_types: ['guaranteed'] }), NOW);
+    expect(simulationTruth(gapped).reporting_gaps).toEqual([expect.objectContaining({ gap_id: 'outage-1', delivery_types: ['guaranteed'] })]);
+    for (const date of READS) expect(gapped.delivery('n', noon(date))).toEqual(control.delivery('n', noon(date)));
+  });
+
+  it('computes the release day of each line from only the gaps that list its delivery type', () => {
+    const { control, gapped } = withGap(
+      gapInput({ gap_id: 'a', start_date: '2026-12-05', end_date: '2026-12-07', delivery_types: ['non_guaranteed'] }),
+      gapInput({ gap_id: 'b', start_date: '2026-12-06', end_date: '2026-12-09', delivery_types: ['guaranteed'] }),
+    );
+    const auctionHeld = gapped.delivery('n', noon('2026-12-04'));
+    for (const date of dateRange('2026-12-05', 3)) {
+      expect(reportedOf(gapped.delivery('n', noon(date)))).toEqual(reportedOf(auctionHeld));
+    }
+    expect(gapped.delivery('n', noon('2026-12-08'))).toEqual(control.delivery('n', noon('2026-12-08')));
+    expect(gapped.delivery('n', noon('2026-12-09'))).toEqual(control.delivery('n', noon('2026-12-09')));
+    for (const id of GUARANTEED) {
+      expect(gapped.delivery(id, noon('2026-12-05'))).toEqual(control.delivery(id, noon('2026-12-05')));
+      const held = gapped.delivery(id, noon('2026-12-05'));
+      for (const date of dateRange('2026-12-06', 4)) {
+        expect(reportedOf(gapped.delivery(id, noon(date)))).toEqual(reportedOf(held));
+      }
+      expect(gapped.delivery(id, noon('2026-12-10'))).toEqual(control.delivery(id, noon('2026-12-10')));
+    }
+  });
+
+  it('chains two overlapping gaps that list the same delivery type', () => {
+    const { control, gapped } = withGap(
+      gapInput({ gap_id: 'a', start_date: '2026-12-05', end_date: '2026-12-07', delivery_types: ['guaranteed'] }),
+      gapInput({ gap_id: 'b', start_date: '2026-12-06', end_date: '2026-12-09', delivery_types: ['non_guaranteed', 'guaranteed'] }),
+    );
+    const held = gapped.delivery('g', noon('2026-12-04'));
+    for (const date of dateRange('2026-12-05', 5)) expect(reportedOf(gapped.delivery('g', noon(date)))).toEqual(reportedOf(held));
+    expect(gapped.delivery('g', noon('2026-12-10'))).toEqual(control.delivery('g', noon('2026-12-10')));
+    const auctionHeld = gapped.delivery('n', noon('2026-12-05'));
+    expect(auctionHeld).toEqual(control.delivery('n', noon('2026-12-05')));
+    for (const date of dateRange('2026-12-06', 4)) expect(reportedOf(gapped.delivery('n', noon(date)))).toEqual(reportedOf(auctionHeld));
+  });
+
+  it('leaves delivery, spend and pacing in the market untouched whatever the scope', () => {
+    for (const delivery_types of [undefined, ['guaranteed'], ['non_guaranteed', 'guaranteed']]) {
+      const plain = newSim();
+      bookAll(plain);
+      const { gapped } = scoped(delivery_types);
+      for (const date of READS) {
+        plain.advanceTo(noon(date));
+        gapped.advanceTo(noon(date));
+        expect(gapped.state.bookings).toEqual(plain.state.bookings);
+        expect(gapped.state.log).toEqual(plain.state.log);
+      }
+    }
+  });
+
+  it('reports no differently from a market with no gap when no booking is of a listed type', () => {
+    const { control, gapped } = withGap(gapInput({ ...GAP, delivery_types: ['guaranteed'] }));
+    gapped.clearReportingGaps(undefined, NOW);
+    expect('reporting_gaps' in gapped.state).toBe(false);
+    expectUntouched(gapped, control, BOOKINGS);
+    expect(gapped.state).toEqual(control.state);
+  });
+});
+
+describe('reporting gap: delivery_types validation', () => {
+  it.each([
+    ['an empty array', []],
+    ['the auction booking kind', ['auction']],
+    ['a repeated type', ['guaranteed', 'guaranteed']],
+    ['a string', 'guaranteed'],
+    ['a number in an array', [1]],
+    ['null', null],
+    ['a mix of a valid and an invalid type', ['non_guaranteed', 'auction']],
+    ['a wrong case', 'Guaranteed'],
+    ['an object', {}],
+  ] as Array<[string, unknown]>)('refuses %s', (_label, delivery_types) => {
+    const input = gapInput({ delivery_types: delivery_types as unknown[] });
+    const sim = newSim();
+    expectEngineError(() => sim.setReportingGap(input, NOW), 'INVALID_REPORTING_GAP', 'delivery_types');
+    expectEngineError(() => validateReportingGap(TRAFFIC, input), 'INVALID_REPORTING_GAP', 'delivery_types');
+    expect(sim.reportingGaps()).toEqual([]);
+    expect('reporting_gaps' in sim.state).toBe(false);
+  });
+
+  it('fills the default scope when delivery_types is omitted', () => {
+    const { delivery_types: _scope, ...omitted } = gapInput();
+    expect(validateReportingGap(TRAFFIC, omitted).delivery_types).toEqual(['non_guaranteed']);
+  });
+
+  it('treats an omitted scope and an explicit ["non_guaranteed"] as the same params', () => {
+    const { delivery_types: _scope, ...omitted } = gapInput();
+    const sim = newSim();
+    const first = sim.setReportingGap(omitted, NOW);
+    const later = noon('2026-12-10');
+    sim.advanceTo(later);
+    expect(sim.setReportingGap(gapInput({ delivery_types: ['non_guaranteed'] }), later)).toEqual(first);
+    expect(sim.reportingGaps()).toEqual([first]);
+  });
+
+  it('treats the same set in another order as a no-op and keeps the order first given', () => {
+    const sim = newSim();
+    const first = sim.setReportingGap(gapInput({ delivery_types: ['non_guaranteed', 'guaranteed'] }), NOW);
+    const again = sim.setReportingGap(gapInput({ delivery_types: ['guaranteed', 'non_guaranteed'] }), NOW);
+    expect(again).toEqual(first);
+    expect(sim.reportingGaps()[0].delivery_types).toEqual(['non_guaranteed', 'guaranteed']);
+  });
+
+  it('refuses the same id with a different set as locked', () => {
+    const sim = newSim();
+    sim.setReportingGap(gapInput({ delivery_types: ['guaranteed'] }), NOW);
+    expectEngineError(() => sim.setReportingGap(gapInput({ delivery_types: ['non_guaranteed'] }), NOW), 'REPORTING_GAP_LOCKED', 'already exists');
+    expectEngineError(() => sim.setReportingGap(gapInput({ delivery_types: ['non_guaranteed', 'guaranteed'] }), NOW), 'REPORTING_GAP_LOCKED');
+    expect(sim.reportingGaps()[0].delivery_types).toEqual(['guaranteed']);
+  });
+
+  it('echoes the delivery types in truth in the order given, and the default when omitted', () => {
+    const sim = newSim();
+    const { delivery_types: _scope, ...omitted } = gapInput({ gap_id: 'a' });
+    sim.setReportingGap(omitted, NOW);
+    sim.setReportingGap(gapInput({ gap_id: 'b', delivery_types: ['guaranteed', 'non_guaranteed'] }), NOW);
+    sim.setReportingGap(gapInput({ gap_id: 'c', delivery_types: ['guaranteed'] }), NOW);
+    expect(simulationTruth(sim).reporting_gaps!.map(gap => [gap.gap_id, gap.delivery_types])).toEqual([
+      ['a', ['non_guaranteed']],
+      ['b', ['guaranteed', 'non_guaranteed']],
+      ['c', ['guaranteed']],
+    ]);
   });
 });

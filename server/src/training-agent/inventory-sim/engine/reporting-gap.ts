@@ -1,9 +1,11 @@
 /**
- * The reporting gap: on the sandbox days a gap covers, the delivery report does
- * not advance. Delivery, spend and pacing carry on untouched; the days a gap
- * holds back are reported in full on the first day after it. Only the reading
- * of delivery sees a gap. A gap starts strictly after the sandbox day when it
- * is set, so it never holds back a report a buyer could already read.
+ * The reporting gap: on the sandbox days a gap covers, the delivery report of
+ * each line whose product has a delivery type the gap lists does not advance.
+ * Delivery, spend and pacing carry on untouched; the days a gap holds back are
+ * reported in full on the first day after it. Lines of other delivery types
+ * report as if the gap were not there. Only the reading of delivery sees a
+ * gap. A gap starts strictly after the sandbox day when it is set, so it never
+ * holds back a report a buyer could already read.
  */
 import { parseDate } from './calendar.js';
 import { EngineError } from './errors.js';
@@ -53,8 +55,10 @@ function dayOfDate(traffic: SeasonTraffic, field: 'start_date' | 'end_date', val
 
 /**
  * The gap a valid input describes. Both dates are required and inclusive, the
- * window covers 1 to `MAX_GAP_DAYS` days and overlaps the season. Refuses with
- * `INVALID_REPORTING_GAP`, naming the field.
+ * window covers 1 to `MAX_GAP_DAYS` days and overlaps the season. An omitted
+ * `delivery_types` is the default scope; one given must be a non-empty array of
+ * distinct delivery types. Refuses with `INVALID_REPORTING_GAP`, naming the
+ * field.
  */
 export function validateReportingGap(traffic: SeasonTraffic, input: ReportingGapInput): ReportingGap {
   if (typeof input.gap_id !== 'string' || !GAP_ID.test(input.gap_id)) {
@@ -85,7 +89,8 @@ function windowOf(traffic: SeasonTraffic, gap: ReportingGap): GapWindow {
  * The sandbox day a served day is reported, given the day `release` it would
  * be reported with no gap (its day plus the product's lag plus one). While a
  * gap covers the release day it moves to the day after that gap, so a day held
- * past the end of one gap and into another waits for both.
+ * past the end of one gap and into another waits for both. `gaps` are the gaps
+ * that hold the line the day belongs to.
  */
 export function releaseDay(traffic: SeasonTraffic, gaps: readonly ReportingGap[], release: number): number {
   let day = release;

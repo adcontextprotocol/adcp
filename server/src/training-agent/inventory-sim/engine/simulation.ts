@@ -55,7 +55,7 @@ import type {
 import { MAX_WIN_SHARE_CUTS, cutWins, validateWinShareCut } from './win-share-cut.js';
 import { CONVERSION_CUT_FAULT, cutConversions, validateConversionCut } from './conversion-cut.js';
 import { REPORTING_GAP_FAULT, releaseDay, validateReportingGap } from './reporting-gap.js';
-import { addFault, bookingDeliveryType, removeFaults, type FaultClock } from './faults.js';
+import { addFault, bookingDeliveryType, faultHits, removeFaults, type FaultClock } from './faults.js';
 
 /** z for a 10th–90th percentile forecast range. */
 const RANGE_Z = 1.2816;
@@ -1457,14 +1457,15 @@ export class InventorySimulation {
    * Delivery as reported at `nowMs`: each served day is released once it has
    * closed and the product's reporting lag has passed, or on the day after a
    * reporting gap that covers that release day; injected delivery is reported
-   * as soon as it is recorded.
+   * as soon as it is recorded. A gap holds only the lines of the delivery types
+   * it lists; the release day of a line comes from those gaps alone.
    */
   delivery(bookingId: string, nowMs: number): DeliveryReport {
     this.advanceTo(nowMs);
     const booking = this.booking(bookingId);
     const lag = this.traffic.reportingLagDays(booking.product_id);
     const today = this.today(nowMs);
-    const gaps = this.state.reporting_gaps ?? [];
+    const gaps = (this.state.reporting_gaps ?? []).filter(gap => faultHits(gap, booking));
     const days = gaps.length > 0
       ? booking.days.filter(record => record.simulated || releaseDay(this.traffic, gaps, record.day + lag + 1) <= today)
       : booking.days.filter(record => record.simulated || record.day + lag < today);
