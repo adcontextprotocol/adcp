@@ -109,22 +109,34 @@ Then confirm:
 - the `3.1.x → main` forward-merge PR lands; and
 - `git log v3.1.5..origin/3.1.x` contains no stranded release work.
 
-## 3.2 beta pre mode
+## Beta pre mode
 
-Enter beta pre mode on `main` before accepting 3.2 release changes:
+Enter beta pre mode on `main` the same day the previous line's GA ships,
+before accepting release changes for the next line. 3.2 and 3.3 entered this
+way, and 4.0 entered after 3.3 GA:
 
 ```bash
-git switch main
-git pull --ff-only origin main
+git switch -c chore/enter-beta-pre-mode origin/main
 npx changeset pre enter beta
 git add .changeset/pre.json
-git commit -m "chore(release): enter pre mode for 3.2 beta"
+git commit -m "chore(release): enter beta pre mode for AdCP 4.0"
 ```
 
+When the next line is a **major**, the same PR adds one `major` changeset for
+`adcontextprotocol` (for 4.0, `.changeset/begin-adcp-4-0.md`). Changesets
+computes the prerelease version from the highest pending bump, so without it
+a pool of `minor` changesets on `main` resolves to `3.4.0-beta.N`, a line that
+does not exist. Confirm with `npx changeset status --verbose` that the next
+version is `X.0.0-beta.0`. The changeset scope check accepts a protocol
+changeset only beside a protocol-scoped change, so the PR also updates
+`docs/reference/versions.mdx` to list the line as pending beta. A minor line
+needs no extra changeset.
+
 Land that through a normal PR. While `.changeset/pre.json` exists, merge only
-Version Packages PRs that resolve to `3.2.0-beta.N`. Keep pre mode and its
-changeset pool on `main`; neither belongs on `3.1.x`. Exiting pre mode for 3.2
-GA is a separate, explicitly reviewed release operation.
+Version Packages PRs that resolve to `4.0.0-beta.N`. Keep pre mode and its
+changeset pool on `main`; neither belongs on a maintenance line such as
+`3.3.x`. Exiting pre mode for GA is a separate, explicitly reviewed release
+operation.
 
 ## Cutting a release candidate
 
