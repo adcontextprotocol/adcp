@@ -185,7 +185,7 @@ Assign specific creatives to specific placements within a product:
 When `placement_ids` is omitted, the creative runs on all placements in the package. `placement_ids` references `placement_id` values from the product's placements array.
 
 <Note>
-`sync_creatives` does not support `placement_ids`. Use `create_media_buy` or `update_media_buy` for placement-level targeting.
+`sync_creatives` carries `placement_ids` and `weight` on its deprecated `assignments[]` rows and on `assignment_operations` `assign` and `replace`. It does not carry `placement_refs`, `rotation_mode`, `group_id`, or `sequence_position`; set those through `create_media_buy` or `update_media_buy` `creative_assignments`. See [`sync_creatives`](/docs/creative/task-reference/sync_creatives).
 </Note>
 
 ### Creative assignment schema
@@ -383,7 +383,7 @@ v2's `preview_image` URL is replaced by `format_card`, which uses the creative r
     Add `placement_ids` if you need placement-level targeting.
   </Step>
   <Step title="Update sync_creatives calls">
-    These use `creative_assignments` too, but without `placement_ids`.
+    These use an `assignments` array of `{ creative_id, package_id }` objects, with optional `weight` and `placement_ids`.
   </Step>
 </Steps>
 
