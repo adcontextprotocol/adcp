@@ -529,13 +529,16 @@ describe('inventory tenants', () => {
 
   describe('sandbox_clock start on the inventory tenants', () => {
     const tenant = 'inventory-adserver';
-    const PREVIEW = '3.3-rc.3';
+    // The 3.3 line serves the account authorization stamps and the
+    // reporting-subscription probe (the retired hosted preview served them at
+    // 3.3-rc.3, which this tenant's registry does not negotiate).
+    const V33 = '3.3';
     let tokenCounter = 0;
     const freshToken = () => `demo-inventory-clock-start-t${++tokenCounter}-v1`;
     const control = (token: string, params: Record<string, unknown>, scenario = 'sandbox_clock', on = tenant) =>
       call(on, 'comply_test_controller', { scenario, account: ACCOUNT, params }, token);
     const startAt = (token: string, to: string, on = tenant) => control(token, { operation: 'start', to }, 'sandbox_clock', on);
-    const listAccounts = (token: string) => call(tenant, 'list_accounts', { adcp_version: PREVIEW }, token);
+    const listAccounts = (token: string) => call(tenant, 'list_accounts', { adcp_version: V33 }, token);
 
     it('starts an unused sandbox at a past instant', async () => {
       const token = freshToken();
@@ -602,7 +605,7 @@ describe('inventory tenants', () => {
     it('starts after an untouched 3.3 sync_accounts and re-stamps the grant', async () => {
       const token = freshToken();
       const synced = await call(tenant, 'sync_accounts', {
-        adcp_version: PREVIEW, idempotency_key: `inventory-clock-start-sync-${token}`, accounts: [{ ...ACCOUNT, billing: 'operator' }],
+        adcp_version: V33, idempotency_key: `inventory-clock-start-sync-${token}`, accounts: [{ ...ACCOUNT, billing: 'operator' }],
       }, token);
       expect(synced.adcp_error, JSON.stringify(synced).slice(0, 400)).toBeUndefined();
       const before = (await listAccounts(token)).accounts[0].authorization.authorized_at;
@@ -616,12 +619,12 @@ describe('inventory tenants', () => {
     it('refuses start after a grant is revoked', async () => {
       const token = freshToken();
       const synced = await call(tenant, 'sync_accounts', {
-        adcp_version: PREVIEW, idempotency_key: `inventory-clock-start-revoke-${token}`, accounts: [{ ...ACCOUNT, billing: 'operator' }],
+        adcp_version: V33, idempotency_key: `inventory-clock-start-revoke-${token}`, accounts: [{ ...ACCOUNT, billing: 'operator' }],
       }, token);
       expect(synced.adcp_error, JSON.stringify(synced).slice(0, 400)).toBeUndefined();
       const account = (await listAccounts(token)).accounts[0];
       const revoked = await call('sales', 'comply_test_controller', {
-        adcp_version: PREVIEW, scenario: 'reporting_subscription_probe', account: ACCOUNT, params: { operation: 'revoke_grant', account_id: account.account_id },
+        adcp_version: V33, scenario: 'reporting_subscription_probe', account: ACCOUNT, params: { operation: 'revoke_grant', account_id: account.account_id },
       }, token);
       expect(revoked.success, JSON.stringify(revoked).slice(0, 400)).toBe(true);
       // The probe pinned nothing: a revocation records itself at the wall clock.
@@ -648,12 +651,12 @@ describe('inventory tenants', () => {
     it('refuses start after an account timezone change', async () => {
       const token = freshToken();
       const synced = await call(tenant, 'sync_accounts', {
-        adcp_version: PREVIEW, idempotency_key: `inventory-clock-start-tz-${token}`, accounts: [{ ...ACCOUNT, billing: 'operator' }],
+        adcp_version: V33, idempotency_key: `inventory-clock-start-tz-${token}`, accounts: [{ ...ACCOUNT, billing: 'operator' }],
       }, token);
       expect(synced.adcp_error, JSON.stringify(synced).slice(0, 400)).toBeUndefined();
       const account = (await listAccounts(token)).accounts[0];
       const changed = await call('sales', 'comply_test_controller', {
-        adcp_version: PREVIEW, scenario: 'reporting_subscription_probe', account: ACCOUNT,
+        adcp_version: V33, scenario: 'reporting_subscription_probe', account: ACCOUNT,
         params: { operation: 'set_account_timezone', account_id: account.account_id, timezone: 'America/Los_Angeles' },
       }, token);
       expect(changed.success, JSON.stringify(changed).slice(0, 400)).toBe(true);
