@@ -87,8 +87,8 @@ function countryList(value: unknown, field: string): string[] {
 }
 
 /** Whether an entry names this catalogue's place system and region type. */
-function isOurCatalog(entry: Json): boolean {
-  const system = placeSystem();
+function isOurCatalog(entry: Json, seed: SeasonSeed): boolean {
+  const system = placeSystem(seed);
   return entry.system === system && entry.place_type === placeType(system);
 }
 
@@ -122,7 +122,7 @@ function checkPlaces(value: unknown, key: string, seed: SeasonSeed, prefix: stri
     if (entry.value_labels !== undefined) checkLabelKeys(entry.value_labels, `${at}.value_labels`, new Set(values));
     // Values of a foreign system or place type cannot be judged here; the
     // product-level check refuses them as unsupported.
-    if (!isOurCatalog(entry)) return;
+    if (!isOurCatalog(entry, seed)) return;
     if (entry.system_version !== undefined && entry.system_version !== PLACE_CATALOG_VERSION) {
       throw invalid(`${at}.system_version`, `Unsupported system_version ${String(entry.system_version)}; the catalogue serves ${PLACE_CATALOG_VERSION}`);
     }
@@ -216,7 +216,7 @@ export function validateOverlayGlobally(overlay: unknown, seed: SeasonSeed, fiel
 }
 
 function checkPlaceSupport(overlay: Json, seed: SeasonSeed, prefix: string): void {
-  const system = placeSystem();
+  const system = placeSystem(seed);
   const countriesOfSeed = seedCountries(seed);
   for (const key of PLACE_KEYS) {
     const entries = overlay[key];
@@ -347,7 +347,7 @@ export function productTargetingFields(seed: SeasonSeed, product: SeedProduct): 
   const overlaySupport: Record<string, unknown> = { geo_countries: true, geo_countries_exclude: true };
 
   if (targetableBy(product) === 'full') {
-    const system = placeSystem();
+    const system = placeSystem(seed);
     const placeSupport = () => ({
       systems: {
         [system]: {

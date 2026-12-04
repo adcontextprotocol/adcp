@@ -1,0 +1,571 @@
+/**
+ * The `/adserver-us` inventory tenant: a second ad-server-kind tenant with its
+ * own shipped season (three US publishers, one auction line and two guaranteed
+ * lines). Covers the season, that the first tenants are untouched, what the
+ * tenant serves, a booking round trip, the controller scenarios and what a
+ * buyer can read from it.
+ */
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import express from 'express';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { getCanonicalToolValidator } from '@adcp/sdk/schemas';
+
+process.env.PUBLIC_TEST_AGENT_TOKEN = 'adserver-us-test-public-token';
+
+import { stopSessionCleanup } from '../../src/training-agent/state.js';
+import { setSandboxWallClockForTesting } from '../../src/training-agent/account-sandbox.js';
+import { seasonFingerprint, readSeasonFile } from '../../src/training-agent/inventory-sim/season-file.js';
+import { TRAINING_FORMAT_LABELS } from '../../src/training-agent/product-factory.js';
+import {
+  INVENTORY_ADSERVER_US_TENANT_ID,
+  INVENTORY_COMPLY_SCENARIOS,
+  INVENTORY_TENANT_IDS,
+  INVENTORY_TENANT_PROFILES,
+  buildInventoryTenantConfig,
+  isAdserverKindTenant,
+  resolveInventoryTenantProfiles,
+} from '../../src/training-agent/tenants/inventory.js';
+import {
+  ADSERVER_SEASON,
+  ADSERVER_US_SEASON,
+  CONTENT_SEASON,
+  ENGINE_VERSION,
+} from '../../src/training-agent/inventory-sim/engine/index.js';
+import { placeSystem, placeType } from '../../src/training-agent/inventory-sim/geo-places.js';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** Where an unpinned sandbox clock starts. */
+const WALL_CLOCK = '2026-11-20T09:00:00Z';
+const TENANT = 'adserver-us';
+const FIRST_TENANT = 'inventory-adserver';
+const ACCOUNT = { brand: { domain: 'inventory-buyer.example' }, operator: 'inventory-buyer.example', sandbox: true };
+const BRAND = { domain: 'inventory-buyer.example' };
+/** The buyer used where responses are scanned for wording: its own strings
+ * must not trip the scan when a response echoes them. */
+const PLAIN_ACCOUNT = { brand: { domain: 'acme-buyer.com' }, operator: 'acme-buyer.com', sandbox: true };
+
+type Structured = Record<string, any>;
+
+function expectCanonical(tool: string, value: Structured, adcpVersion = '3.2'): void {
+  const validate = getCanonicalToolValidator(tool, 'sync', { adcpVersion }) as
+    | (((payload: unknown) => boolean) & { errors?: unknown })
+    | undefined;
+  expect(validate, `no canonical validator for ${tool}`).toBeDefined();
+  if (value.adcp_error || value.__envelope) throw new Error(`${tool} failed: ${JSON.stringify(value).slice(0, 1500)}`);
+  const ok = validate!(value);
+  expect(ok, `${tool}: ${JSON.stringify(validate!.errors)?.slice(0, 1500)}`).toBe(true);
+}
+
+function expectCanonicalAll(tool: string, value: Structured): void {
+  for (const version of ['3.2', '3.3.0-rc.3']) expectCanonical(tool, value, version);
+}
+
+const BANNED = /\b(sim\w*|test\w*|game\w*|scenario\w*|fault\w*|m2|draft\w*|demo\w*|example\w*|stand-in|milestone\w*)\b/i;
+
+function stringsOf(value: unknown, into: string[] = []): string[] {
+  if (typeof value === 'string') into.push(value);
+  else if (Array.isArray(value)) for (const item of value) stringsOf(item, into);
+  else if (value && typeof value === 'object') {
+    for (const [key, item] of Object.entries(value)) {
+      into.push(key);
+      stringsOf(item, into);
+    }
+  }
+  return into;
+}
+
+describe('adserver-us inventory tenant', () => {
+  let server: http.Server;
+  let baseUrl: string;
+  let rpcId = 0;
+  let keyCounter = 0;
+  const key = (label: string) => `adserver-us-${label}-${String(++keyCounter).padStart(6, '0')}`;
+
+  const call = async (tenant: string, name: string, args: Record<string, unknown>, token: string): Promise<Structured> => {
+    rpcId += 1;
+    const response = await fetch(`${baseUrl}/${tenant}/mcp`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', authorization: `Bearer ${token}` },
+      body: JSON.stringify({ jsonrpc: '2.0', id: rpcId, method: 'tools/call', params: { name, arguments: args } }),
+    });
+    const envelope = await response.json() as Record<string, any>;
+    return (envelope.result?.structuredContent ?? { __envelope: envelope }) as Structured;
+  };
+
+  const provision = async (token: string, account: Record<string, unknown> = ACCOUNT) => {
+    const synced = await call(TENANT, 'sync_accounts', {
+      idempotency_key: key('provision'),
+      accounts: [{ ...account, billing: 'operator' }],
+    }, token);
+    if (synced.adcp_error || synced.__envelope) throw new Error(`sync_accounts failed: ${JSON.stringify(synced).slice(0, 500)}`);
+  };
+
+  const control = (token: string, scenario: string, params: Record<string, unknown>, on = TENANT, account: Record<string, unknown> = ACCOUNT) =>
+    call(on, 'comply_test_controller', { scenario, account, params }, token);
+  const advanceTo = (token: string, to: string, on = TENANT) => control(token, 'sandbox_clock', { operation: 'advance_time', to }, on);
+
+  const flightStart = new Date(Date.parse(WALL_CLOCK.slice(0, 10)) + 2 * DAY_MS);
+  const flightEnd = new Date(flightStart.getTime() + 30 * DAY_MS);
+  const day = (date: Date) => date.toISOString().slice(0, 10);
+
+  const productsOf = (token: string, account: Record<string, unknown> = ACCOUNT, on = TENANT) => call(on, 'get_products', {
+    buying_mode: 'wholesale', account, brand: account.brand,
+    filters: { start_date: day(flightStart), end_date: day(new Date(flightEnd.getTime() - DAY_MS)) },
+  }, token);
+
+  const pricingOptionOf = (products: Structured, productId: string): string =>
+    products.products.find((product: Structured) => product.product_id === productId).pricing_options[0].pricing_option_id;
+
+  /** Books the Meridian guaranteed line and the Northstar auction line in one
+   * buy each, and returns both package ids. */
+  const bookBoth = async (token: string, account: Record<string, unknown> = ACCOUNT, on = TENANT) => {
+    const products = await productsOf(token, account, on);
+    const guaranteed = await call(on, 'create_media_buy', {
+      idempotency_key: key('guaranteed'), account, brand: account.brand,
+      start_time: flightStart.toISOString(), end_time: flightEnd.toISOString(),
+      packages: [{ product_id: 'meridian_guaranteed', pricing_option_id: pricingOptionOf(products, 'meridian_guaranteed'), budget: 1000, impressions: 100_000 }],
+    }, token);
+    expectCanonical('create_media_buy', guaranteed);
+    const auction = await call(on, 'create_media_buy', {
+      idempotency_key: key('auction'), account, brand: account.brand,
+      start_time: flightStart.toISOString(), end_time: flightEnd.toISOString(),
+      packages: [{ product_id: 'northstar_auction', pricing_option_id: pricingOptionOf(products, 'northstar_auction'), budget: 6000, bid_price: 3 }],
+    }, token);
+    expectCanonical('create_media_buy', auction);
+    return { guaranteed, auction };
+  };
+
+  beforeAll(async () => {
+    const { createTrainingAgentRouter } = await import('../../src/training-agent/index.js');
+    const app = express();
+    app.use(express.json({ limit: '5mb' }));
+    app.use('/api/training-agent', createTrainingAgentRouter({ disableRateLimit: true }));
+    server = http.createServer(app);
+    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+    const address = server.address();
+    if (!address || typeof address === 'string') throw new Error('Missing test server address');
+    baseUrl = `http://127.0.0.1:${address.port}/api/training-agent`;
+    const offset = Date.parse(WALL_CLOCK) - Date.now();
+    setSandboxWallClockForTesting(() => Date.now() + offset);
+  }, 90_000);
+
+  afterAll(async () => {
+    setSandboxWallClockForTesting();
+    stopSessionCleanup();
+    if (!server) return;
+    server.closeAllConnections();
+    await new Promise<void>(resolve => server.close(() => resolve()));
+  });
+
+  describe('season', () => {
+    it('round-trips through the strict season-file loader', () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'adserver-us-season-'));
+      const file = path.join(dir, 'season.json');
+      try {
+        fs.writeFileSync(file, JSON.stringify(ADSERVER_US_SEASON));
+        const loaded = readSeasonFile(file, { formats: TRAINING_FORMAT_LABELS });
+        expect(loaded).toEqual(ADSERVER_US_SEASON);
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
+    it('is US only, in USD', () => {
+      expect(ADSERVER_US_SEASON.seed_id).toBe('adserver-us-2027');
+      expect(ADSERVER_US_SEASON.currency).toBe('USD');
+      expect(ADSERVER_US_SEASON.regions).toHaveLength(3);
+      for (const region of ADSERVER_US_SEASON.regions) expect(region.country).toBe('US');
+    });
+
+    it('sells an auction line and two guaranteed lines at fixed rates', () => {
+      const byId = new Map(ADSERVER_US_SEASON.products.map(product => [product.product_id, product]));
+      expect([...byId.keys()].sort()).toEqual(['harbor_guaranteed', 'meridian_guaranteed', 'northstar_auction']);
+      const northstar = byId.get('northstar_auction')!;
+      expect(northstar.delivery_type).toBe('non_guaranteed');
+      expect(northstar).not.toHaveProperty('rate_cpm');
+      expect(byId.get('meridian_guaranteed')).toMatchObject({ delivery_type: 'guaranteed', rate_cpm: 5 });
+      expect(byId.get('harbor_guaranteed')).toMatchObject({ delivery_type: 'guaranteed', rate_cpm: 6 });
+      expect(ADSERVER_US_SEASON.placements.find(placement => placement.placement_id === 'northstar')!.floor_cpm).toBe(2);
+      expect(ADSERVER_US_SEASON.properties.map(property => property.publisher_id).sort()).toEqual(['harbor', 'meridian', 'northstar']);
+    });
+
+    it('has a fingerprint of its own', () => {
+      const own = seasonFingerprint(ADSERVER_US_SEASON);
+      expect(own).not.toBe(seasonFingerprint(ADSERVER_SEASON));
+      expect(own).not.toBe(seasonFingerprint(CONTENT_SEASON));
+    });
+  });
+
+  describe('the first inventory tenants', () => {
+    it('still run their own seasons on the same engine', () => {
+      expect(INVENTORY_TENANT_PROFILES[FIRST_TENANT].seed).toBe(ADSERVER_SEASON);
+      expect(INVENTORY_TENANT_PROFILES['inventory-content'].seed).toBe(CONTENT_SEASON);
+      expect(ENGINE_VERSION).toBe('3');
+    });
+  });
+
+  describe('place system', () => {
+    const US_REGIONS = 'https://adcontextprotocol.org/places/us-regions';
+    const OLD_DEFAULT = 'https://adcontextprotocol.org/training-agent/places';
+    let dir: string;
+    const writeSeason = (name: string, season: unknown): string => {
+      const file = path.join(dir, name);
+      fs.writeFileSync(file, JSON.stringify(season));
+      return file;
+    };
+
+    beforeAll(() => {
+      dir = fs.mkdtempSync(path.join(os.tmpdir(), 'adserver-us-places-'));
+    });
+    afterAll(() => {
+      fs.rmSync(dir, { recursive: true, force: true });
+    });
+
+    it('follows the tenant when a season file with another seed_id replaces its season', () => {
+      const file = writeSeason('us.json', { ...ADSERVER_US_SEASON, seed_id: 'adserver-us-custom' });
+      const profiles = resolveInventoryTenantProfiles({ TRAINING_AGENT_INVENTORY_ADSERVER_US_SEASON_FILE: file });
+      expect(profiles[TENANT].seed).not.toBe(ADSERVER_US_SEASON);
+      expect(profiles[TENANT].seed.seed_id).toBe('adserver-us-custom');
+      expect(placeSystem(profiles[TENANT].seed)).toBe(US_REGIONS);
+    });
+
+    it('leaves the first ad server on the shared default when its season file reuses the other seed_id', () => {
+      const file = writeSeason('first.json', { ...ADSERVER_SEASON, seed_id: 'adserver-us-2027' });
+      const profiles = resolveInventoryTenantProfiles({ TRAINING_AGENT_INVENTORY_ADSERVER_SEASON_FILE: file });
+      expect(profiles[FIRST_TENANT].seed.seed_id).toBe('adserver-us-2027');
+      expect(placeSystem(profiles[FIRST_TENANT].seed)).toBe(OLD_DEFAULT);
+      expect(placeSystem(profiles[TENANT].seed)).toBe(US_REGIONS);
+    });
+  });
+
+  describe('listing and serving', () => {
+    const TOKEN = 'demo-adserver-us-serving-v1';
+    beforeAll(() => provision(TOKEN));
+
+    it('lists the tenant and classes it as an ad server', () => {
+      expect(INVENTORY_TENANT_IDS).toContain(TENANT);
+      expect(INVENTORY_ADSERVER_US_TENANT_ID).toBe(TENANT);
+      expect(isAdserverKindTenant(TENANT)).toBe(true);
+      expect(isAdserverKindTenant(FIRST_TENANT)).toBe(true);
+      expect(isAdserverKindTenant('inventory-content')).toBe(false);
+      expect(INVENTORY_TENANT_PROFILES[TENANT].seed).toBe(ADSERVER_US_SEASON);
+    });
+
+    it('declares a media-buy seller with every controller scenario and its own resolver', async () => {
+      const capabilities = await call(TENANT, 'get_adcp_capabilities', {}, TOKEN);
+      expectCanonicalAll('get_adcp_capabilities', capabilities);
+      expect(capabilities.supported_protocols).toContain('media_buy');
+      expect(capabilities.compliance_testing.scenarios).toEqual(expect.arrayContaining([...INVENTORY_COMPLY_SCENARIOS]));
+      const targeting = capabilities.media_buy.execution.targeting;
+      const system = placeSystem(ADSERVER_US_SEASON);
+      expect(Object.keys(targeting.geo_places)).toEqual([system]);
+      expect(targeting.geo_places[system].countries).toEqual({ US: [placeType(system)] });
+      expect(targeting.geo_places[system].catalog.resolver).toEqual({
+        url: expect.stringMatching(/\/adserver-us\/geo-places$/), auth: 'none', protocol: 'adcp_geo_place_resolver_v1',
+      });
+    });
+
+    it('has each ad-server tenant name its own resolver', async () => {
+      const first = await call(FIRST_TENANT, 'get_adcp_capabilities', {}, TOKEN);
+      const system = placeSystem(ADSERVER_SEASON);
+      expect(first.media_buy.execution.targeting.geo_places[system].catalog.resolver.url).toMatch(/\/inventory-adserver\/geo-places$/);
+      expect(first.media_buy.execution.targeting.geo_places[system].catalog.resolver.url).not.toContain('/adserver-us/');
+    });
+
+    it('serves the three US regions from its resolver, and nothing for another country', async () => {
+      const resolver = `${baseUrl}/${TENANT}/geo-places`;
+      const all = await fetch(`${resolver}?q=us&country=US`);
+      expect(all.status).toBe(200);
+      const body = await all.json() as Structured;
+      expect(body.system).toBe(placeSystem(ADSERVER_US_SEASON));
+      expect(body.matches.map((match: Structured) => match.value).sort()).toEqual(['us_northeast', 'us_south', 'us_west']);
+      for (const match of body.matches) expect(match.country).toBe('US');
+
+      const byValue = await (await fetch(`${resolver}?value=us_west&country=US`)).json() as Structured;
+      expect(byValue.matches.map((match: Structured) => match.value)).toEqual(['us_west']);
+
+      // The resolver answers an unserved country with an empty page, not an error.
+      const canada = await fetch(`${resolver}?q=us&country=CA`);
+      expect(canada.status).toBe(200);
+      expect((await canada.json() as Structured).matches).toEqual([]);
+      const canadianValue = await (await fetch(`${resolver}?value=ca&country=CA`)).json() as Structured;
+      expect(canadianValue.matches).toEqual([]);
+
+      // A query needs q or value.
+      expect((await fetch(`${resolver}?country=US`)).status).toBe(400);
+    });
+
+    it('returns exactly three products, priced in USD', async () => {
+      const result = await productsOf(TOKEN);
+      expectCanonical('get_products', result);
+      expect(result.products.map((product: Structured) => product.product_id).sort()).toEqual(['harbor_guaranteed', 'meridian_guaranteed', 'northstar_auction']);
+      for (const product of result.products as Structured[]) {
+        for (const option of product.pricing_options) expect(option.currency).toBe('USD');
+      }
+      const byId = (id: string) => result.products.find((product: Structured) => product.product_id === id);
+      expect(byId('meridian_guaranteed').delivery_type).toBe('guaranteed');
+      expect(byId('meridian_guaranteed').pricing_options[0].fixed_price).toBe(5);
+      expect(byId('harbor_guaranteed').delivery_type).toBe('guaranteed');
+      expect(byId('harbor_guaranteed').pricing_options[0].fixed_price).toBe(6);
+      expect(byId('northstar_auction').delivery_type).toBe('non_guaranteed');
+      expect(byId('northstar_auction').pricing_options[0].floor_price).toBe(2);
+    });
+  });
+
+  describe('booking', () => {
+    const TOKEN = 'demo-adserver-us-booking-v1';
+    beforeAll(() => provision(TOKEN));
+
+    it('books a guaranteed and an auction package, runs the market forward and reads delivery', async () => {
+      const { guaranteed, auction } = await bookBoth(TOKEN);
+      expect(guaranteed.packages[0].impressions).toBe(100_000);
+      expect(guaranteed.packages[0].budget).toBe(1000);
+
+      const listed = await call(TENANT, 'get_media_buys', { account: ACCOUNT, media_buy_ids: [guaranteed.media_buy_id, auction.media_buy_id] }, TOKEN);
+      expectCanonical('get_media_buys', listed);
+      expect(listed.media_buys).toHaveLength(2);
+
+      const advanced = await advanceTo(TOKEN, new Date(flightStart.getTime() + 5 * DAY_MS).toISOString());
+      expect(advanced.success, JSON.stringify(advanced)).toBe(true);
+      expect(advanced.simulated.seed_id).toBe('adserver-us-2027');
+      expect(advanced.simulated.season_fingerprint).toBe(seasonFingerprint(ADSERVER_US_SEASON));
+
+      const delivery = await call(TENANT, 'get_media_buy_delivery', {
+        account: ACCOUNT, media_buy_ids: [guaranteed.media_buy_id, auction.media_buy_id],
+      }, TOKEN);
+      expectCanonical('get_media_buy_delivery', delivery);
+      const [g, a] = delivery.media_buy_deliveries;
+      expect(g.totals.impressions).toBeGreaterThan(0);
+      expect(g.totals.impressions).toBeLessThanOrEqual(100_000);
+      expect(a.totals.impressions).toBeGreaterThan(0);
+      // The guaranteed line bills at its fixed rate and the auction line at the bid.
+      expect(g.totals.spend).toBeCloseTo((g.totals.impressions * 5) / 1000, 0);
+      expect(a.totals.spend).toBeCloseTo((a.totals.impressions * 3) / 1000, 0);
+    });
+
+    it('wins nothing for a bid below the Northstar floor', async () => {
+      const token = 'demo-adserver-us-floor-v1';
+      await provision(token);
+      const products = await productsOf(token);
+      const low = await call(TENANT, 'create_media_buy', {
+        idempotency_key: key('low-bid'), account: ACCOUNT, brand: BRAND,
+        start_time: flightStart.toISOString(), end_time: flightEnd.toISOString(),
+        packages: [{ product_id: 'northstar_auction', pricing_option_id: pricingOptionOf(products, 'northstar_auction'), budget: 1000, bid_price: 1 }],
+      }, token);
+      expectCanonical('create_media_buy', low);
+      expect((await advanceTo(token, new Date(flightStart.getTime() + 3 * DAY_MS).toISOString())).success).toBe(true);
+      const delivery = await call(TENANT, 'get_media_buy_delivery', { account: ACCOUNT, media_buy_ids: [low.media_buy_id] }, token);
+      expectCanonical('get_media_buy_delivery', delivery);
+      expect(delivery.media_buy_deliveries[0].totals.impressions).toBe(0);
+    });
+  });
+
+  describe('controller scenarios', () => {
+    it('lists the same scenarios as the other inventory tenants', async () => {
+      const token = 'demo-adserver-us-scenarios-v1';
+      await provision(token);
+      const listed = await call(TENANT, 'comply_test_controller', { scenario: 'list_scenarios', account: ACCOUNT }, token);
+      expect([...listed.scenarios].sort()).toEqual([...INVENTORY_COMPLY_SCENARIOS].sort());
+      const first = await call(FIRST_TENANT, 'comply_test_controller', { scenario: 'list_scenarios', account: ACCOUNT }, token);
+      expect([...listed.scenarios].sort()).toEqual([...first.scenarios].sort());
+    });
+
+    describe('win_share_cut', () => {
+      let counter = 0;
+      const afterFirstDay = new Date(flightStart.getTime() + DAY_MS).toISOString();
+      const cut = (token: string, params: Record<string, unknown> = {}) =>
+        control(token, 'win_share_cut', {
+          operation: 'set', cut_id: 'outbid-1', win_share: 0.5, start_date: day(flightStart), end_date: day(flightEnd), ...params,
+        });
+      /** A fresh principal's two buys after the first serving day. */
+      const firstDay = async (withCut: boolean) => {
+        const token = `demo-adserver-us-cut-t${++counter}-v1`;
+        await provision(token);
+        const { guaranteed, auction } = await bookBoth(token);
+        if (withCut) expect((await cut(token)).success).toBe(true);
+        expect((await advanceTo(token, afterFirstDay)).success).toBe(true);
+        const truth = await control(token, 'simulation_truth', {});
+        expect(truth.success, JSON.stringify(truth).slice(0, 400)).toBe(true);
+        const delivered = (packageId: string) => truth.packages.find((pkg: Structured) => pkg.package_id === packageId).delivered.impressions as number;
+        return {
+          truth,
+          guaranteed: delivered(guaranteed.packages[0].package_id),
+          auction: delivered(auction.packages[0].package_id),
+        };
+      };
+
+      it('halves what the auction line wins and reports the cut, leaving the guaranteed line alone', async () => {
+        const plain = await firstDay(false);
+        const cutRun = await firstDay(true);
+        expect(plain.auction).toBeGreaterThan(10_000);
+        expect(cutRun.auction / plain.auction).toBeGreaterThan(0.49);
+        expect(cutRun.auction / plain.auction).toBeLessThan(0.51);
+        expect(cutRun.guaranteed).toBe(plain.guaranteed);
+
+        expect(plain.truth).not.toHaveProperty('win_share_cuts');
+        expect(cutRun.truth.win_share_cuts).toEqual([{
+          cut_id: 'outbid-1', win_share: 0.5, start_date: day(flightStart), end_date: day(flightEnd),
+          withheld_impressions: plain.auction - cutRun.auction,
+        }]);
+        expect(cutRun.truth.win_share_cuts[0].withheld_impressions).toBeGreaterThan(0);
+        expectCanonicalAll('comply_test_controller', cutRun.truth);
+      });
+    });
+
+    it('keeps its market apart from the first ad server, and reset_state clears both', async () => {
+      const token = 'demo-adserver-us-markets-v1';
+      await provision(token);
+      const { guaranteed } = await bookBoth(token);
+
+      const firstBuys = await call(FIRST_TENANT, 'get_media_buys', { account: ACCOUNT }, token);
+      expect(firstBuys.media_buys).toHaveLength(0);
+      const buys = await call(TENANT, 'get_media_buys', { account: ACCOUNT }, token);
+      expect(buys.media_buys).toHaveLength(2);
+      expect(buys.media_buys.map((buy: Structured) => buy.media_buy_id)).toContain(guaranteed.media_buy_id);
+
+      const firstProducts = await productsOf(token, ACCOUNT, FIRST_TENANT);
+      const booked = await call(FIRST_TENANT, 'create_media_buy', {
+        idempotency_key: key('first'), account: ACCOUNT, brand: BRAND,
+        start_time: flightStart.toISOString(), end_time: flightEnd.toISOString(),
+        packages: [{ product_id: 'ros_display_guaranteed', pricing_option_id: pricingOptionOf(firstProducts, 'ros_display_guaranteed'), budget: 1000, impressions: 40_000 }],
+      }, token);
+      expectCanonical('create_media_buy', booked);
+      const firstAfter = await call(FIRST_TENANT, 'get_media_buys', { account: ACCOUNT }, token);
+      expect(firstAfter.media_buys).toHaveLength(1);
+      const usAfter = await call(TENANT, 'get_media_buys', { account: ACCOUNT }, token);
+      const productsIn = (buys: Structured[]) => buys.flatMap(buy => buy.packages.map((pkg: Structured) => pkg.product_id)).sort();
+      expect(productsIn(usAfter.media_buys)).toEqual(['meridian_guaranteed', 'northstar_auction']);
+      expect(productsIn(firstAfter.media_buys)).toEqual(['ros_display_guaranteed']);
+
+      const reset = await call(TENANT, 'comply_test_controller', { scenario: 'reset_state', account: ACCOUNT }, token);
+      expect(reset.success, JSON.stringify(reset).slice(0, 500)).toBe(true);
+      expect((await call(TENANT, 'get_media_buys', { account: ACCOUNT }, token)).media_buys).toHaveLength(0);
+      expect((await call(FIRST_TENANT, 'get_media_buys', { account: ACCOUNT }, token)).media_buys).toHaveLength(0);
+    });
+
+    it('starts the clock of an unused sandbox on the tenant, then refuses while it holds a buy', async () => {
+      const fresh = 'demo-adserver-us-start-fresh-v1';
+      await provision(fresh);
+      const started = await control(fresh, 'sandbox_clock', { operation: 'start', to: '2026-11-05T00:00:00Z' });
+      expect(started).toMatchObject({ success: true, simulated: { simulated_now: '2026-11-05T00:00:00.000Z', pinned: true } });
+      expect(started.simulated.seed_id).toBe('adserver-us-2027');
+      expect(started.simulated.season_fingerprint).toBe(seasonFingerprint(ADSERVER_US_SEASON));
+      expect(started.simulated.engine_version).toBe(ENGINE_VERSION);
+
+      const held = 'demo-adserver-us-start-held-v1';
+      await provision(held);
+      await bookBoth(held);
+      for (const on of [TENANT, FIRST_TENANT]) {
+        const refused = await control(held, 'sandbox_clock', { operation: 'start', to: '2026-11-05T00:00:00Z' }, on);
+        expect(refused.success, on).toBe(false);
+        expect(refused.error, on).toBe('INVALID_TRANSITION');
+        expect(refused.error_detail, on).toContain('adserver-us holds your media buys, creatives or seeded products');
+      }
+    });
+  });
+
+  describe('what a buyer can read', () => {
+    const TOKEN = 'demo-adserver-us-wording-v1';
+    const HOST = /test-agent\.adcontextprotocol\.org/g;
+    /** Platform-owned names: the controller tool, its capability block and the
+     * scenario names every inventory tenant declares. */
+    const PLATFORM_NAMES = new RegExp(
+      ['compliance_testing', 'comply_test_controller', ...INVENTORY_COMPLY_SCENARIOS].map(name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'),
+      'g',
+    );
+    const scrub = (text: string) => text.replace(HOST, '').replace(PLATFORM_NAMES, '');
+    const hits = (text: string) => [...scrub(text).matchAll(new RegExp(BANNED.source, 'gi'))].map(match => match[0]);
+
+    const initialize = async (): Promise<Structured> => {
+      const response = await fetch(`${baseUrl}/${TENANT}/mcp`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', authorization: `Bearer ${TOKEN}` },
+        body: JSON.stringify({
+          jsonrpc: '2.0', id: 1, method: 'initialize',
+          params: { protocolVersion: '2025-03-26', clientInfo: { name: 'buyer-agent', version: '1.0.0' }, capabilities: {} },
+        }),
+      });
+      const text = await response.text();
+      const data = text.startsWith('{') ? text : text.split('\n').find(line => line.startsWith('data:'))?.slice(5) ?? '{}';
+      return JSON.parse(data) as Structured;
+    };
+
+    beforeAll(() => provision(TOKEN, PLAIN_ACCOUNT));
+
+    it('scans for what it should, and strips only the platform names', () => {
+      expect(hits('a simulated example, scenario one')).toEqual(['simulated', 'example', 'scenario']);
+      expect(hits('https://test-agent.adcontextprotocol.org/x comply_test_controller sandbox_clock simulation_truth')).toEqual([]);
+      expect(hits('a test of the tenant')).toEqual(['test']);
+    });
+
+    it('keeps the season, tenant id and label free of the banned words', () => {
+      expect(hits(JSON.stringify(ADSERVER_US_SEASON))).toEqual([]);
+      for (const text of stringsOf(ADSERVER_US_SEASON)) expect(text, text).not.toMatch(BANNED);
+      for (const product of ADSERVER_US_SEASON.products) expect(product.product_id).not.toMatch(BANNED);
+      expect(TENANT).not.toMatch(BANNED);
+      expect(INVENTORY_ADSERVER_US_TENANT_ID).not.toMatch(BANNED);
+      expect(INVENTORY_TENANT_PROFILES[TENANT].seed.seed_id).not.toMatch(BANNED);
+    });
+
+    it('keeps the label free of the banned words', () => {
+      // The label is configuration, not a response: read it through the tenant config builder.
+      const { config } = buildInventoryTenantConfig(TENANT, 'https://tenant.invalid');
+      expect(config.label).toBeDefined();
+      expect(config.label).not.toMatch(BANNED);
+    });
+
+    it('serves clean initialize, capabilities, products, formats and resolver bodies', async () => {
+      const init = await initialize();
+      expect(init.result?.serverInfo, JSON.stringify(init).slice(0, 400)).toBeDefined();
+      expect(init.result.serverInfo.name).not.toBe('adcp-training-agent');
+      expect(hits(JSON.stringify(init.result.serverInfo))).toEqual([]);
+
+      const capabilities = await call(TENANT, 'get_adcp_capabilities', {}, TOKEN);
+      // The controller's capability block is the platform's own: its key and
+      // the scenario names every inventory tenant declares.
+      const { compliance_testing: _controller, ...declared } = capabilities;
+      expect(hits(JSON.stringify(declared))).toEqual([]);
+
+      const products = await productsOf(TOKEN, PLAIN_ACCOUNT);
+      expectCanonical('get_products', products);
+      expect(hits(JSON.stringify(products))).toEqual([]);
+
+      const formats = await call(TENANT, 'list_creative_formats', {}, TOKEN);
+      expect(formats.adcp_error ?? formats.__envelope).toBeUndefined();
+      expect(hits(JSON.stringify(formats))).toEqual([]);
+
+      const resolver = await (await fetch(`${baseUrl}/${TENANT}/geo-places?q=us&country=US`)).text();
+      expect(hits(resolver)).toEqual([]);
+    });
+
+    it('serves clean booking, listing and delivery bodies', async () => {
+      // The buyer is the plain one: the main buyer's own strings would trip the scan when echoed.
+      const { guaranteed, auction } = await bookBoth(TOKEN, PLAIN_ACCOUNT);
+      const ids = [guaranteed.media_buy_id, auction.media_buy_id];
+      expect(hits(JSON.stringify(guaranteed))).toEqual([]);
+      expect(hits(JSON.stringify(auction))).toEqual([]);
+
+      const listed = await call(TENANT, 'get_media_buys', { account: PLAIN_ACCOUNT, media_buy_ids: ids }, TOKEN);
+      expectCanonical('get_media_buys', listed);
+      expect(hits(JSON.stringify(listed))).toEqual([]);
+
+      const advanced = await control(TOKEN, 'sandbox_clock', { operation: 'advance_time', to: new Date(flightStart.getTime() + 5 * DAY_MS).toISOString() }, TENANT, PLAIN_ACCOUNT);
+      expect(advanced.success, JSON.stringify(advanced)).toBe(true);
+      const delivery = await call(TENANT, 'get_media_buy_delivery', { account: PLAIN_ACCOUNT, media_buy_ids: ids }, TOKEN);
+      expectCanonical('get_media_buy_delivery', delivery);
+      expect(hits(JSON.stringify(delivery))).toEqual([]);
+    });
+
+    it('has a signing key id without the platform prefix', async () => {
+      const kid = buildInventoryTenantConfig(TENANT, 'http://localhost').config.signingKey.keyId;
+      expect(kid).toBeTruthy();
+      expect(kid).not.toContain('training');
+      expect(kid).not.toMatch(BANNED);
+      const jwks = await (await fetch(`${baseUrl}/.well-known/jwks.json`)).json() as { keys: Array<{ kid?: string }> };
+      expect(jwks.keys.map(entry => entry.kid)).toContain(kid);
+    });
+  });
+});

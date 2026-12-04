@@ -10,6 +10,10 @@
  *   sold as exclusive sponsorships of the installments scheduled in a
  *   package's flight. Installments run, are postponed or are cancelled on
  *   their dates, and each builds its audience over its channel's curve.
+ * - `/adserver-us` — an ad server of the same kind as `/inventory-adserver`
+ *   with its own season: run of site 300x250 display on three US publishers,
+ *   Northstar in an open auction, Meridian and Harbor guaranteed at a fixed
+ *   CPM, sold in US regions.
  *
  * Their `comply_test_controller` serves `sandbox_clock` (get, start and advance
  * the caller's sandbox clock), `simulation_truth` (a sandbox readout of what
@@ -27,8 +31,9 @@
  */
 
 import type { TenantConfig } from '@adcp/sdk/server';
-import { ADSERVER_SEASON, CONTENT_SEASON, type SeasonSeed } from '../inventory-sim/engine/index.js';
+import { ADSERVER_SEASON, ADSERVER_US_SEASON, CONTENT_SEASON, type SeasonSeed } from '../inventory-sim/engine/index.js';
 import { InventoryPlatform, type InventoryTenantProfile } from '../inventory-sim/platform.js';
+import { registerSeedPlaceSystem } from '../inventory-sim/geo-places.js';
 import { readSeasonFile } from '../inventory-sim/season-file.js';
 import { TRAINING_FORMAT_LABELS } from '../product-factory.js';
 import { createLogger } from '../../logger.js';
@@ -46,24 +51,61 @@ import { SALES_COMPLY_INPUT_SCHEMA, createPrincipalScopedSeedCache, seedAccountA
 
 export const INVENTORY_ADSERVER_TENANT_ID = 'inventory-adserver';
 export const INVENTORY_CONTENT_TENANT_ID = 'inventory-content';
+export const INVENTORY_ADSERVER_US_TENANT_ID = 'adserver-us';
 
 const logger = createLogger('training-agent-inventory-tenants');
 
+interface InventoryTenantEntry {
+  id: string;
+  kind: 'adserver' | 'content';
+  /** Env var naming the season file that replaces the tenant's shipped season. */
+  seasonFileEnv: string;
+  shipped: SeasonSeed;
+  label: string;
+  /** MCP server name reported on initialize. Default: the platform's. */
+  serverName?: string;
+  /** Prefix of the tenant's signing key id. Default: the platform's. */
+  kidPrefix?: string;
+  /** Place system URI the tenant's season runs under. Default: the shared one. */
+  placeSystem?: string;
+}
+
+const INVENTORY_TENANTS: readonly InventoryTenantEntry[] = [
+  {
+    id: INVENTORY_ADSERVER_TENANT_ID,
+    kind: 'adserver',
+    seasonFileEnv: 'TRAINING_AGENT_INVENTORY_ADSERVER_SEASON_FILE',
+    shipped: ADSERVER_SEASON,
+    label: 'Training agent — inventory: ad server',
+  },
+  {
+    id: INVENTORY_CONTENT_TENANT_ID,
+    kind: 'content',
+    seasonFileEnv: 'TRAINING_AGENT_INVENTORY_CONTENT_SEASON_FILE',
+    shipped: CONTENT_SEASON,
+    label: 'Training agent — inventory: content',
+  },
+  {
+    id: INVENTORY_ADSERVER_US_TENANT_ID,
+    kind: 'adserver',
+    seasonFileEnv: 'TRAINING_AGENT_INVENTORY_ADSERVER_US_SEASON_FILE',
+    shipped: ADSERVER_US_SEASON,
+    label: 'Ad server: Northstar, Meridian and Harbor',
+    serverName: 'northstar-meridian-harbor-adserver',
+    kidPrefix: '',
+    placeSystem: 'https://adcontextprotocol.org/places/us-regions',
+  },
+];
+
 /** Env var naming the season file that replaces a tenant's shipped season. */
-export const INVENTORY_SEASON_FILE_ENV: Readonly<Record<string, string>> = {
-  [INVENTORY_ADSERVER_TENANT_ID]: 'TRAINING_AGENT_INVENTORY_ADSERVER_SEASON_FILE',
-  [INVENTORY_CONTENT_TENANT_ID]: 'TRAINING_AGENT_INVENTORY_CONTENT_SEASON_FILE',
-};
+export const INVENTORY_SEASON_FILE_ENV: Readonly<Record<string, string>> = Object.fromEntries(
+  INVENTORY_TENANTS.map(tenant => [tenant.id, tenant.seasonFileEnv]),
+);
 
-const SHIPPED_SEASONS: Readonly<Record<string, SeasonSeed>> = {
-  [INVENTORY_ADSERVER_TENANT_ID]: ADSERVER_SEASON,
-  [INVENTORY_CONTENT_TENANT_ID]: CONTENT_SEASON,
-};
-
-function seasonFor(tenantId: string, env: NodeJS.ProcessEnv): SeasonSeed {
-  const envVar = INVENTORY_SEASON_FILE_ENV[tenantId];
+function seasonFor(tenant: InventoryTenantEntry, env: NodeJS.ProcessEnv): SeasonSeed {
+  const envVar = tenant.seasonFileEnv;
   const file = env[envVar]?.trim();
-  if (!file) return SHIPPED_SEASONS[tenantId];
+  if (!file) return tenant.shipped;
   let seed: SeasonSeed;
   try {
     seed = readSeasonFile(file, { formats: TRAINING_FORMAT_LABELS });
@@ -71,7 +113,7 @@ function seasonFor(tenantId: string, env: NodeJS.ProcessEnv): SeasonSeed {
     const reason = error instanceof Error ? error.message : String(error);
     throw new Error(`${envVar}=${file}: ${reason}`, { cause: error });
   }
-  logger.info(`${tenantId}: season ${seed.seed_id} from ${file}`);
+  logger.info(`${tenant.id}: season ${seed.seed_id} from ${file}`);
   return seed;
 }
 
@@ -80,8 +122,10 @@ function seasonFor(tenantId: string, env: NodeJS.ProcessEnv): SeasonSeed {
  * file throws, naming the env var and the path. */
 export function resolveInventoryTenantProfiles(env: NodeJS.ProcessEnv): Record<string, InventoryTenantProfile> {
   const profiles: Record<string, InventoryTenantProfile> = {};
-  for (const tenantId of Object.keys(SHIPPED_SEASONS)) {
-    profiles[tenantId] = { tenantId, seed: seasonFor(tenantId, env) };
+  for (const tenant of INVENTORY_TENANTS) {
+    const seed = seasonFor(tenant, env);
+    if (tenant.placeSystem !== undefined) registerSeedPlaceSystem(seed, tenant.placeSystem);
+    profiles[tenant.id] = { tenantId: tenant.id, seed };
   }
   return profiles;
 }
@@ -91,10 +135,17 @@ export const INVENTORY_TENANT_PROFILES: Readonly<Record<string, InventoryTenantP
 
 export const INVENTORY_TENANT_IDS: readonly string[] = Object.keys(INVENTORY_TENANT_PROFILES);
 
-const LABELS: Readonly<Record<string, string>> = {
-  [INVENTORY_ADSERVER_TENANT_ID]: 'Training agent — inventory: ad server',
-  [INVENTORY_CONTENT_TENANT_ID]: 'Training agent — inventory: content',
-};
+/** Inventory tenants that are ad servers, whichever season they run. */
+export const INVENTORY_ADSERVER_KIND_TENANT_IDS: readonly string[] =
+  INVENTORY_TENANTS.filter(tenant => tenant.kind === 'adserver').map(tenant => tenant.id);
+
+const TENANT_ENTRIES: Readonly<Record<string, InventoryTenantEntry>> = Object.fromEntries(
+  INVENTORY_TENANTS.map(tenant => [tenant.id, tenant]),
+);
+
+export function isAdserverKindTenant(tenantId: string): boolean {
+  return INVENTORY_ADSERVER_KIND_TENANT_IDS.includes(tenantId);
+}
 
 export function isInventoryTenant(tenantId: string): boolean {
   return INVENTORY_TENANT_IDS.includes(tenantId);
@@ -189,7 +240,8 @@ export function buildInventoryTenantConfig(
 ): { tenantId: string; config: TenantConfig } {
   const profile = INVENTORY_TENANT_PROFILES[tenantId];
   if (!profile) throw new Error(`Unknown inventory tenant ${tenantId}`);
-  const material = getTenantSigningMaterial(tenantId);
+  const entry = TENANT_ENTRIES[tenantId];
+  const material = getTenantSigningMaterial(tenantId, entry.kidPrefix);
   const platform = new InventoryPlatform(profile);
   // Project the seed's own formats too, so canonical creatives in them
   // (inline on create_media_buy) map to the formats this tenant serves.
@@ -199,10 +251,11 @@ export function buildInventoryTenantConfig(
     config: {
       agentUrl: `${host}/${tenantId}`,
       signingKey: material.signingKey,
-      label: LABELS[tenantId] ?? tenantId,
+      label: entry.label,
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       platform: platform as any,
       serverOptions: {
+        ...(entry.serverName === undefined ? {} : { name: entry.serverName }),
         legacyCreativeFormatConverter: projection.legacyFormatConverter,
         canonicalFormatLegacyResolver: projection.canonicalFormatLegacyResolver,
         legacyHandlers: {
