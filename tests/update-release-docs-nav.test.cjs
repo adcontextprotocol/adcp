@@ -1146,9 +1146,10 @@ function versionEntry(version, build, extra = {}) {
     assert.deepEqual(result.warnings, []);
   });
 
-  test('the first preview of a new major without a predecessor line still lands its story pages', () => {
+  test('the first preview of a new major with no stable line of the previous major lands only its own pages', () => {
     const config = storyFixture();
-    config.navigation.versions[0].version = '3.9';
+    config.navigation.versions[0].version = '2.9';
+    config.navigation.versions.splice(1, 1); // drop the 3.1 entry
     const stories = new Set([
       'dist/docs/4.0.0-beta.0/reference/whats-new-in-4-0',
       'dist/docs/4.0.0-beta.0/reference/4-0-beta',
@@ -1160,6 +1161,181 @@ function versionEntry(version, build, extra = {}) {
 
     assert.deepEqual(result.storyPagesAdded, ['reference/whats-new-in-4-0', 'reference/4-0-beta']);
     assert.deepEqual(result.warnings.filter((warning) => /story pages/.test(warning)), []);
+  });
+
+  // The 3.3 GA navigation keeps the 3.3 story in a "3.3 preview" group, as the
+  // repository docs.json does.
+  function story40Fixture() {
+    const build = '3.3.1';
+    const pages = (paths) => paths.map((page) => `dist/docs/${build}/${page}`);
+    return {
+      banner: { content: "AdCP 3.3 is generally available — [see what's new →](/3.3)" },
+      navigation: {
+        versions: [
+          {
+            version: '3.3',
+            tag: 'Latest',
+            default: true,
+            groups: [
+              { group: 'Getting Started', pages: pages(['intro', 'quickstart']) },
+              {
+                group: 'Building with AdCP',
+                pages: [
+                  ...pages(['building/index']),
+                  {
+                    group: 'Release notes & migration',
+                    pages: [
+                      ...pages(['reference/whats-new-in-3-2', 'reference/3-2-beta']),
+                      {
+                        group: '3.3 preview',
+                        pages: pages([
+                          'reference/whats-new-in-3-3',
+                          'reference/3-3-beta',
+                          'reference/migration/3-2-to-3-3',
+                        ]),
+                      },
+                      ...pages(['reference/migration/index', 'reference/migration/3-1-to-3-2']),
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+          versionEntry('3.2', '3.2.12'),
+          versionEntry('3.4-rc', '3.4.0-rc.0'), // a preview selector is never a predecessor
+          versionEntry('2.5 (archived)', '2.5.3'),
+        ],
+      },
+      redirects: [
+        { source: '/3.3', destination: `/dist/docs/${build}/reference/whats-new-in-3-3`, permanent: false },
+        { source: '/docs/reference/migration/3-2-to-3-3', destination: `/dist/docs/${build}/reference/migration/3-2-to-3-3`, permanent: false },
+        { source: '/4.0', destination: '/docs/reference/whats-new-in-4-0', permanent: false },
+        { source: '/4.0/migrate', destination: '/docs/reference/migration/3-3-to-4-0', permanent: false },
+        { source: '/4.0/sdk', destination: `/dist/docs/${build}/building/by-layer/L4/choose-your-sdk`, permanent: false },
+      ],
+    };
+  }
+
+  test('a 4.0 beta.0 snapshot takes 3.3 as its predecessor and adds the 3.3 to 4.0 migration guide', () => {
+    const config = story40Fixture();
+    const stories = new Set([
+      'dist/docs/4.0.0-beta.0/reference/whats-new-in-4-0',
+      'dist/docs/4.0.0-beta.0/reference/migration/3-3-to-4-0',
+    ]);
+
+    const result = updateDocsConfig(config, '4.0.0-beta.0', '4.0-beta', {
+      snapshotHasPage: (page) => stories.has(page),
+    });
+
+    assert.equal(result.action, 'added');
+    assert.equal(result.sourceVersion, '3.3');
+    assert.deepEqual(result.storyPagesAdded, [
+      'reference/whats-new-in-4-0',
+      'reference/migration/3-3-to-4-0',
+    ]);
+    // Only the 4.0 beta programme page is missing; the migration guide is found.
+    assert.deepEqual(result.warnings.filter((warning) => /story pages/.test(warning)), [
+      '4.0 release story pages are not in the 4.0-beta snapshot: reference/4-0-beta. ' +
+        'Publish them in docs/ before cutting the release.',
+    ]);
+
+    const added = config.navigation.versions.find((entry) => entry.version === '4.0-beta');
+    const releaseGroup = storyGroup(added);
+    assert.deepEqual(
+      releaseGroup.pages.map((page) => (typeof page === 'string' ? page : page.group)),
+      [
+        'dist/docs/4.0.0-beta.0/reference/whats-new-in-3-2',
+        'dist/docs/4.0.0-beta.0/reference/3-2-beta',
+        '3.3 preview',
+        '4.0 preview',
+        'dist/docs/4.0.0-beta.0/reference/migration/index',
+        'dist/docs/4.0.0-beta.0/reference/migration/3-1-to-3-2',
+      ]
+    );
+    assert.deepEqual(releaseGroup.pages[2].pages, [
+      'dist/docs/4.0.0-beta.0/reference/whats-new-in-3-3',
+      'dist/docs/4.0.0-beta.0/reference/3-3-beta',
+      'dist/docs/4.0.0-beta.0/reference/migration/3-2-to-3-3',
+    ]);
+    assert.deepEqual(releaseGroup.pages[3].pages, [
+      'dist/docs/4.0.0-beta.0/reference/whats-new-in-4-0',
+      'dist/docs/4.0.0-beta.0/reference/migration/3-3-to-4-0',
+    ]);
+
+    const after = destinations(config);
+    assert.equal(after['/4.0'], '/dist/docs/4.0.0-beta.0/reference/whats-new-in-4-0');
+    assert.equal(after['/4.0/migrate'], '/dist/docs/4.0.0-beta.0/reference/migration/3-3-to-4-0');
+    assert.equal(after['/4.0/sdk'], '/dist/docs/4.0.0-beta.0/building/by-layer/L4/choose-your-sdk');
+    assert.equal(after['/docs/reference/whats-new-in-4-0'], '/dist/docs/4.0.0-beta.0/reference/whats-new-in-4-0');
+    assert.equal(after['/docs/reference/migration/3-3-to-4-0'], '/dist/docs/4.0.0-beta.0/reference/migration/3-3-to-4-0');
+    // 3.3 keeps its own story and aliases.
+    assert.equal(after['/3.3'], '/dist/docs/3.3.1/reference/whats-new-in-3-3');
+    assert.equal(after['/docs/reference/migration/3-2-to-3-3'], '/dist/docs/3.3.1/reference/migration/3-2-to-3-3');
+    assert.ok(result.warnings.some((warning) => /banner does not link to the 4\.0 release story/.test(warning)));
+  });
+
+  test('a 4.0 beta checkpoint and the 4.0.0 GA keep the 3.3 to 4.0 guide on the new snapshot', () => {
+    const config = story40Fixture();
+    const has = (build) => (page) => [
+      `dist/docs/${build}/reference/whats-new-in-4-0`,
+      `dist/docs/${build}/reference/migration/3-3-to-4-0`,
+    ].includes(page);
+    updateDocsConfig(config, '4.0.0-beta.0', '4.0-beta', { snapshotHasPage: has('4.0.0-beta.0') });
+
+    updateDocsConfig(config, '4.0.0-beta.1', '4.0-beta', { snapshotHasPage: has('4.0.0-beta.1') });
+    assert.equal(
+      destinations(config)['/docs/reference/migration/3-3-to-4-0'],
+      '/dist/docs/4.0.0-beta.1/reference/migration/3-3-to-4-0'
+    );
+
+    const result = updateDocsConfig(config, '4.0.0', '4.0', { snapshotHasPage: has('4.0.0') });
+    assert.equal(result.action, 'promoted');
+    assert.equal(result.sourceVersion, '4.0-beta');
+    assert.equal(config.navigation.versions[0].version, '4.0');
+    assert.ok(collectStrings(config.navigation.versions[0].groups).includes(
+      'dist/docs/4.0.0/reference/migration/3-3-to-4-0'
+    ));
+    const after = destinations(config);
+    assert.equal(after['/4.0/migrate'], '/dist/docs/4.0.0/reference/migration/3-3-to-4-0');
+    assert.equal(after['/docs/reference/migration/3-3-to-4-0'], '/dist/docs/4.0.0/reference/migration/3-3-to-4-0');
+  });
+
+  test('a direct 4.0.0 GA with no preview adds the 3.3 to 4.0 guide to the promoted navigation', () => {
+    const config = story40Fixture();
+    config.navigation.versions.splice(2, 1); // no preview selectors at all
+
+    const result = updateDocsConfig(config, '4.0.0', '4.0', {
+      snapshotHasPage: (page) => page.startsWith('dist/docs/4.0.0/reference/'),
+    });
+
+    assert.equal(result.action, 'promoted');
+    const strings = collectStrings(config.navigation.versions[0].groups);
+    for (const page of ['whats-new-in-4-0', '4-0-beta', 'migration/3-3-to-4-0']) {
+      assert.ok(strings.includes(`dist/docs/4.0.0/reference/${page}`), `${page} is in the promoted navigation`);
+    }
+    assert.deepEqual(result.warnings, []);
+  });
+
+  test('a 4.1 line migrates from 4.0, and its story follows the 4.0 story', () => {
+    const config = story40Fixture();
+    const has40 = (page) => /\/reference\/(whats-new-in-4-0|migration\/3-3-to-4-0)$/.test(page);
+    updateDocsConfig(config, '4.0.0-beta.0', '4.0-beta', { snapshotHasPage: has40 });
+    updateDocsConfig(config, '4.0.0', '4.0', { snapshotHasPage: has40 });
+
+    const result = updateDocsConfig(config, '4.1.0-beta.0', '4.1-beta', {
+      snapshotHasPage: (page) => /\/reference\/(whats-new-in-4-1|migration\/4-0-to-4-1)$/.test(page),
+    });
+
+    assert.deepEqual(result.storyPagesAdded, ['reference/whats-new-in-4-1', 'reference/migration/4-0-to-4-1']);
+    const strings = collectStrings(config.navigation.versions.find((entry) => entry.version === '4.1-beta').groups);
+    // collectStrings lists each group's name before its pages.
+    const guide40 = strings.indexOf('dist/docs/4.1.0-beta.0/reference/migration/3-3-to-4-0');
+    assert.ok(guide40 >= 0);
+    assert.deepEqual(strings.slice(guide40 + 1, guide40 + 4), [
+      '4.1 preview',
+      'dist/docs/4.1.0-beta.0/reference/whats-new-in-4-1',
+      'dist/docs/4.1.0-beta.0/reference/migration/4-0-to-4-1',
+    ]);
   });
 
   test('story pages in the snapshot but without a nav home are reported separately from missing ones', () => {
@@ -1307,6 +1483,64 @@ function versionEntry(version, build, extra = {}) {
       }
       assert.equal(config.navigation.versions[0].version, '3.2');
       assert.match(fs.readFileSync(files.schemaTools, 'utf8'), /'3\.3-beta': '3\.3\.0-beta\.0',/);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test('CLI adds the 4.0 beta from a copy of the repository docs.json', (t) => {
+    const repoRoot = path.join(__dirname, '..');
+    const repoConfig = JSON.parse(fs.readFileSync(path.join(repoRoot, 'docs.json'), 'utf8'));
+    const repoDefault = repoConfig.navigation.versions.find((entry) => entry.default);
+    if (repoDefault.version !== '3.3') {
+      t.skip(`docs default ${repoDefault.version} is not the 3.3 line this scenario starts from`);
+      return;
+    }
+    // Start from the state before the first 4.0 snapshot, whatever main has since added.
+    repoConfig.navigation.versions = repoConfig.navigation.versions.filter(
+      (entry) => !/^4\.0(?:-|$)/.test(entry.version)
+    );
+
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'release-docs-40-'));
+    try {
+      const reference = path.join(root, 'dist/docs/4.0.0-beta.0/reference');
+      fs.mkdirSync(path.join(reference, 'migration'), { recursive: true });
+      for (const page of ['whats-new-in-4-0', 'migration/3-3-to-4-0']) {
+        fs.writeFileSync(path.join(reference, `${page}.mdx`), '---\ntitle: story\n---\n');
+      }
+      const files = {
+        docsJson: path.join(root, 'docs.json'),
+        dockerignore: path.join(root, '.dockerignore'),
+        schemaTools: path.join(root, 'schema-tools.ts'),
+        currentIndex: path.join(root, 'llms-current.md'),
+      };
+      fs.writeFileSync(files.docsJson, JSON.stringify(repoConfig));
+      fs.copyFileSync(path.join(repoRoot, '.dockerignore'), files.dockerignore);
+      fs.copyFileSync(path.join(repoRoot, 'server/src/addie/mcp/schema-tools.ts'), files.schemaTools);
+
+      execFileSync(process.execPath, [
+        path.join(repoRoot, 'scripts/update-release-docs-nav.mjs'),
+        '4.0.0-beta.0',
+        '4.0-beta',
+        files.docsJson,
+        files.dockerignore,
+        files.schemaTools,
+        files.currentIndex,
+      ], { cwd: root, encoding: 'utf8', stdio: 'pipe' });
+
+      const config = JSON.parse(fs.readFileSync(files.docsJson, 'utf8'));
+      const entry = config.navigation.versions.find((item) => item.version === '4.0-beta');
+      const strings = collectStrings(entry.groups);
+      for (const page of ['whats-new-in-4-0', 'migration/3-3-to-4-0']) {
+        assert.ok(strings.includes(`dist/docs/4.0.0-beta.0/reference/${page}`), `${page} is in the 4.0-beta navigation`);
+      }
+      const redirects = Object.fromEntries(config.redirects.map((redirect) => [redirect.source, redirect.destination]));
+      assert.equal(redirects['/docs/reference/migration/3-3-to-4-0'], '/dist/docs/4.0.0-beta.0/reference/migration/3-3-to-4-0');
+      if (repoConfig.redirects.some((redirect) => redirect.source === '/4.0/migrate')) {
+        assert.equal(redirects['/4.0/migrate'], '/dist/docs/4.0.0-beta.0/reference/migration/3-3-to-4-0');
+      }
+      assert.equal(config.navigation.versions[0].version, '3.3');
+      assert.match(fs.readFileSync(files.schemaTools, 'utf8'), /'4\.0-beta': '4\.0\.0-beta\.0',/);
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }
