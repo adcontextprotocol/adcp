@@ -1585,8 +1585,13 @@ function projectTenantCapabilities(
       // response is consistent with the release it echoes: from 3.3 the
       // reporting_subscriptions principal section requires
       // reporting_delivery.subscriptions, and reporting_delivery requires its
-      // feature id.
-      if (supportsReportingStatus(servedVersion) && structured.media_buy.reporting_delivery === undefined) {
+      // feature id. The frozen 3.0 projection declares neither the principal
+      // sections nor reporting_delivery, so it is left as it is.
+      if (
+        storyboardCompat?.version !== '3.0'
+        && supportsReportingStatus(servedVersion)
+        && structured.media_buy.reporting_delivery === undefined
+      ) {
         structured.media_buy.reporting_delivery = structuredClone(TRAINING_SALES_CAPABILITIES.overrides.media_buy.reporting_delivery);
         for (const feature of TRAINING_SALES_CAPABILITIES.overrides.experimental_features) {
           if (!experimentalFeatures.includes(feature)) experimentalFeatures.push(feature);
