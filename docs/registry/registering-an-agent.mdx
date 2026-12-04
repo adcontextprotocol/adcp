@@ -50,6 +50,32 @@ The path parameter on PATCH and DELETE is the agent's `url`, URL-encoded (e.g. `
 
 - An AAO member profile must already exist for your organization. Create one via the dashboard or `POST /api/me/member-profile` first; the agent endpoints return `404` until then.
 - For `visibility: "public"`, your organization needs a paid AAO tier (Professional, Builder, Member, or Leader) and a `primary_brand_domain` set on the profile so the agent can be added to your `brand.json`. See [Visibility](#visibility) below.
+- The hostname of the agent URL must be a domain your organization has verified, or a subdomain of one. Otherwise registration fails with `400 unverified_hostname`, on the dashboard path too. Verify the domain under **Settings → Organization → Domains** first.
+
+## Registering a buying agent
+
+A buying agent calls sellers' agents. It may serve no MCP or A2A endpoint of its own. You register it through the same path as any other agent, with `type: "buying"`. Three things work differently for it.
+
+**The URL identifies the agent.** Registration checks the form of the URL and its hostname (see [Prerequisites](#prerequisites)). It does not call the URL. A buying agent with no endpoint registers the HTTPS origin it uses as its identity, for example `https://buyer.yourcompany.com`. A buyer that signs with the [Web Bot Auth profile](/docs/building/by-layer/L1/wba-profile) registers the origin it lists in its trust record.
+
+**The declared type is kept.** A probe cannot tell a buying agent from an agent that exposes no tools, so the registry never infers `buying`. When the probe cannot classify the agent, the registry keeps the `buying` type you declared.
+
+**Health needs a fallback URL.** The registry checks an agent's health with a protocol handshake at its URL. An agent with no endpoint fails that handshake, so the catalog reports `health.online: false` and the agents page shows the listing with an **Issues** badge. To report liveness another way, set `health_check_url` to a URL that answers `GET` with a 2xx status, such as the agent's Web Bot Auth key directory. When the handshake fails and that URL answers, the catalog reports `health.online: true`, and `health.error` still records the failed handshake. The fallback applies to agents registered with the MCP protocol, which is the default. It shows liveness only: it does not establish the agent's type, tools, or compliance.
+
+A registration body for `POST /api/me/agents`:
+
+```json
+{
+  "url": "https://buyer.yourcompany.com",
+  "type": "buying",
+  "name": "Your Company buying agent",
+  "health_check_url": "https://buyer.yourcompany.com/.well-known/http-message-signatures-directory"
+}
+```
+
+On the dashboard path, give Addie the same values.
+
+The registry does not distinguish a buying agent with no endpoint from an agent whose endpoint is down. [#9287](https://github.com/adcontextprotocol/adcp/issues/9287) proposes a declared endpoint kind for that case.
 
 ## What this means if you are not an AAO member
 
