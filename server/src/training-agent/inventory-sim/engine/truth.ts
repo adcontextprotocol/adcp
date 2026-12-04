@@ -6,6 +6,7 @@
  */
 import type { InventorySimulation } from './simulation.js';
 import { conversionFactorOn } from './conversion-cut.js';
+import { bookingDeliveryType } from './faults.js';
 import type { BookingKind, BookingStatus, BookingTargeting, CellRates, ConversionCut, DeliveryMetrics, ReportingGap, WinShareCut } from './types.js';
 
 export interface SimulationTruthOptions {
@@ -103,6 +104,7 @@ export function simulationTruth(sim: InventorySimulation, options: SimulationTru
     .filter(booking => !wanted || wanted.has(booking.booking_id))
     .map(booking => {
       const sums = new Map<number, CellSums>();
+      const deliveryType = bookingDeliveryType(booking);
       let simulated: DeliveryMetrics | undefined;
       for (const day of booking.days) {
         if (day.simulated) {
@@ -115,7 +117,7 @@ export function simulationTruth(sim: InventorySimulation, options: SimulationTru
           simulated.conversions += day.conversions;
           continue;
         }
-        const conversionFactor = conversionCuts.length > 0 ? conversionFactorOn(traffic, conversionCuts, day.day) : 1;
+        const conversionFactor = conversionCuts.length > 0 ? conversionFactorOn(traffic, conversionCuts, day.day, deliveryType) : 1;
         for (const [cell, count] of day.cells) {
           if (count <= 0) continue;
           const rates = traffic.rates(day.day, cell);

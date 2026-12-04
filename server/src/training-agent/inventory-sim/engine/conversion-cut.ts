@@ -1,8 +1,9 @@
 /**
- * The conversion cut: on the days a cut covers, each line's conversions for the
- * day are scaled by the cut's factor, as if a landing page had broken. Only
- * conversions move; the delivery that produced them, cell traffic and forecasts
- * never see a cut.
+ * The conversion cut: on the days a cut covers, the conversions of each line
+ * whose product has a delivery type the cut lists are scaled by the cut's
+ * factor for the day, as if a landing page had broken. Lines of other delivery
+ * types are not touched. Only conversions move; the delivery that produced
+ * them, cell traffic and forecasts never see a cut.
  *
  * A line books only a few conversions a day, so rounding each faulted day on its
  * own would flatten a small factor to zero. Each booking carries the rounding
@@ -12,20 +13,23 @@
  */
 import { parseDate } from './calendar.js';
 import { EngineError } from './errors.js';
-import type { FaultSpec } from './faults.js';
+import { deliveryTypesKey, faultListsType, parseDeliveryTypes, type FaultDeliveryType, type FaultSpec } from './faults.js';
 import type { SeasonTraffic } from './traffic.js';
 import type { ConversionCut, ConversionCutInput } from './types.js';
 
 /** Conversion cuts a market holds at once. */
 export const MAX_CONVERSION_CUTS = 10;
 
-/** How a market's conversion cuts are listed, retried and capped. An omitted end date and an explicit one are different params. */
+/**
+ * How a market's conversion cuts are listed, retried and capped. An omitted end date and an explicit one are
+ * different params; the same delivery types in another order are the same params.
+ */
 export const CONVERSION_CUT_FAULT: FaultSpec<ConversionCut> = {
   name: 'Conversion cut',
   plural: 'conversion cuts',
   max: MAX_CONVERSION_CUTS,
   idOf: cut => cut.cut_id,
-  paramsOf: cut => JSON.stringify([cut.conversion_factor, cut.start_date, cut.end_date ?? null]),
+  paramsOf: cut => JSON.stringify([cut.conversion_factor, cut.start_date, cut.end_date ?? null, deliveryTypesKey(cut.delivery_types)]),
   invalidCode: 'INVALID_CONVERSION_CUT',
   lockedCode: 'CONVERSION_CUT_LOCKED',
 };
@@ -56,7 +60,8 @@ function dayOfDate(traffic: SeasonTraffic, field: 'start_date' | 'end_date', val
 /**
  * The cut a valid input describes, with nothing lost yet. An omitted
  * `end_date` stays omitted in the stored cut and covers every day to the end
- * of the season. Refuses with `INVALID_CONVERSION_CUT`, naming the field.
+ * of the season. An omitted `delivery_types` is the default scope; a given one
+ * is stored as given. Refuses with `INVALID_CONVERSION_CUT`, naming the field.
  */
 export function validateConversionCut(traffic: SeasonTraffic, input: ConversionCutInput): ConversionCut {
   if (typeof input.cut_id !== 'string' || !CUT_ID.test(input.cut_id)) {
@@ -71,11 +76,14 @@ export function validateConversionCut(traffic: SeasonTraffic, input: ConversionC
     invalid(`The window from ${input.start_date} to ${input.end_date ?? 'the end of the season'} does not overlap the season`);
   }
   if (last < first) invalid('start_date must not be after end_date');
+  const scope = parseDeliveryTypes(input.delivery_types);
+  if ('error' in scope) invalid(scope.error);
   return {
     cut_id: input.cut_id,
     conversion_factor: input.conversion_factor,
     start_date: input.start_date,
     ...(input.end_date !== undefined && { end_date: input.end_date }),
+    delivery_types: scope.types,
     lost_conversions: 0,
   };
 }
@@ -92,7 +100,8 @@ function windowOf(traffic: SeasonTraffic, cut: ConversionCut): CutWindow {
   return window;
 }
 
-const covers = (traffic: SeasonTraffic, cut: ConversionCut, day: number): boolean => {
+const covers = (traffic: SeasonTraffic, cut: ConversionCut, day: number, deliveryType: FaultDeliveryType): boolean => {
+  if (!faultListsType(cut, deliveryType)) return false;
   const { first, last } = windowOf(traffic, cut);
   return day >= first && day <= last;
 };
@@ -103,14 +112,15 @@ export interface CutConversions {
   conversions: number;
   /** The booking's carry after the day: expected minus recorded conversions not yet recorded, within about half a conversion either way. */
   carry: number;
-  /** Whether a cut covered the day. When false, `carry` is the carry passed in. */
+  /** Whether a cut that lists the booking's delivery type covered the day. When false, `carry` is the carry passed in. */
   applied: boolean;
 }
 
 const roundCents = (value: number): number => Math.round(value * 100) / 100;
 
 /**
- * One booking-day's conversions after the cuts that cover `day`, given the
+ * One booking-day's conversions after the cuts that cover `day` for a booking
+ * of `deliveryType` (cuts that do not list it are skipped), given the
  * unrounded `raw` the day's cells produced and the `carry` the booking holds
  * from earlier faulted days. The cuts apply one at a time, in the order given,
  * to the running expected value. The recorded count is the expected value plus
@@ -126,11 +136,12 @@ export function cutConversions(
   day: number,
   raw: number,
   carry: number,
+  deliveryType: FaultDeliveryType,
 ): CutConversions {
   let expected = raw;
   let applied = false;
   for (const cut of cuts) {
-    if (!covers(traffic, cut, day)) continue;
+    if (!covers(traffic, cut, day, deliveryType)) continue;
     applied = true;
     const next = expected * cut.conversion_factor;
     cut.lost_conversions = roundCents(cut.lost_conversions + (expected - next));
@@ -142,9 +153,9 @@ export function cutConversions(
   return { conversions, carry: exact - conversions, applied };
 }
 
-/** The product of the factors of the cuts covering `day`; 1 when none does. Changes nothing. */
-export function conversionFactorOn(traffic: SeasonTraffic, cuts: readonly ConversionCut[], day: number): number {
+/** The product of the factors of the cuts covering `day` for a booking of `deliveryType`; 1 when none does. Changes nothing. */
+export function conversionFactorOn(traffic: SeasonTraffic, cuts: readonly ConversionCut[], day: number, deliveryType: FaultDeliveryType): number {
   let factor = 1;
-  for (const cut of cuts) if (covers(traffic, cut, day)) factor *= cut.conversion_factor;
+  for (const cut of cuts) if (covers(traffic, cut, day, deliveryType)) factor *= cut.conversion_factor;
   return factor;
 }

@@ -6,6 +6,8 @@
  * is data a simulator can write by hand, and a simulation state is data a
  * host can persist between calls.
  */
+import type { FaultDeliveryType } from './faults.js';
+
 
 /** Channels whose audience builds up after an installment is published. */
 export type InstallmentChannel = 'podcast' | 'newsletter' | 'creator_video';
@@ -347,10 +349,11 @@ export interface WinShareCut {
 export type WinShareCutInput = Omit<WinShareCut, 'withheld_impressions'>;
 
 /**
- * A sandbox fault on everything a caller's lines convert: for the dates
- * `start_date` to `end_date` inclusive, each serving line's conversions on a
- * day are scaled by `conversion_factor`, as if a landing page had broken.
- * Each line carries the rounding remainder from one faulted day to the next,
+ * A sandbox fault on the conversions of the caller's lines whose product has a
+ * delivery type in `delivery_types`: for the dates `start_date` to `end_date`
+ * inclusive, each such line's conversions on a day are scaled by
+ * `conversion_factor`, as if a landing page had broken. Lines of other
+ * delivery types are not touched. Each line carries the rounding remainder from one faulted day to the next,
  * so the conversions it records over the window stay within half a conversion
  * of the scaled total. Impressions, spend and clicks are untouched. An omitted
  * `end_date` runs to the season's last day.
@@ -361,6 +364,8 @@ export interface ConversionCut {
   conversion_factor: number;
   start_date: string;
   end_date?: string;
+  /** The delivery types of the products whose lines the cut hits, as the caller gave them. */
+  delivery_types: FaultDeliveryType[];
   /** Conversions this cut's step has removed from the lines on the days that
    * ran, unrounded and summed to two decimals. Not an integer: overlapping cuts
    * apply one after another, so their totals add up to the expected
@@ -369,13 +374,16 @@ export interface ConversionCut {
 }
 
 /** What a caller supplies to set a conversion cut. */
-export type ConversionCutInput = Omit<ConversionCut, 'lost_conversions'>;
+export type ConversionCutInput = Omit<ConversionCut, 'lost_conversions' | 'delivery_types'> & {
+  /** Checked by the engine; omitted means the default scope. */
+  delivery_types?: unknown[];
+};
 
 /**
  * A sandbox fault on a caller's delivery reports: for the sandbox days
- * `start_date` to `end_date` inclusive, the report does not advance. Delivery
- * itself carries on; the days the gap holds back are reported in full once it
- * ends. `start_date` must be after the sandbox day when the gap is set, so a
+ * `start_date` to `end_date` inclusive, the report of each line whose product
+ * has a delivery type in `delivery_types` does not advance. Delivery itself
+ * carries on; the days the gap holds back are reported in full once it ends. `start_date` must be after the sandbox day when the gap is set, so a
  * gap never holds back a report that was already readable; a gap whose start
  * is on or before the sandbox day can no longer be cleared.
  */
@@ -383,10 +391,15 @@ export interface ReportingGap {
   gap_id: string;
   start_date: string;
   end_date: string;
+  /** The delivery types of the products whose reports the gap holds, as the caller gave them. */
+  delivery_types: FaultDeliveryType[];
 }
 
 /** What a caller supplies to set a reporting gap. */
-export type ReportingGapInput = ReportingGap;
+export type ReportingGapInput = Omit<ReportingGap, 'delivery_types'> & {
+  /** Checked by the engine; omitted means the default scope. */
+  delivery_types?: unknown[];
+};
 
 /** Everything a host persists for one simulated market. */
 export interface SimulationState {

@@ -55,7 +55,7 @@ import type {
 import { MAX_WIN_SHARE_CUTS, cutWins, validateWinShareCut } from './win-share-cut.js';
 import { CONVERSION_CUT_FAULT, cutConversions, validateConversionCut } from './conversion-cut.js';
 import { REPORTING_GAP_FAULT, releaseDay, validateReportingGap } from './reporting-gap.js';
-import { addFault, removeFaults, type FaultClock } from './faults.js';
+import { addFault, bookingDeliveryType, removeFaults, type FaultClock } from './faults.js';
 
 /** z for a 10th–90th percentile forecast range. */
 const RANGE_Z = 1.2816;
@@ -768,7 +768,7 @@ export class InventorySimulation {
     }
     // A day a cut covers records the conversions its expected value and the booking's carry
     // round to, and the carry moves on; any other day rounds on its own and leaves the carry alone.
-    const faulted = conversionCuts.length > 0 ? cutConversions(this.traffic, conversionCuts, day, conversions, booking.conversion_carry ?? 0) : undefined;
+    const faulted = conversionCuts.length > 0 ? cutConversions(this.traffic, conversionCuts, day, conversions, booking.conversion_carry ?? 0, bookingDeliveryType(booking)) : undefined;
     if (faulted?.applied) booking.conversion_carry = faulted.carry;
     // Spend is the change in rounded cumulative spend, so the total is
     // always exact: 180,000 impressions at $14 CPM come to $2,520.00 however

@@ -7,7 +7,7 @@
  */
 import { parseDate } from './calendar.js';
 import { EngineError } from './errors.js';
-import type { FaultSpec } from './faults.js';
+import { deliveryTypesKey, parseDeliveryTypes, type FaultSpec } from './faults.js';
 import type { SeasonTraffic } from './traffic.js';
 import type { ReportingGap, ReportingGapInput } from './types.js';
 
@@ -23,7 +23,7 @@ export const REPORTING_GAP_FAULT: FaultSpec<ReportingGap> = {
   plural: 'reporting gaps',
   max: MAX_REPORTING_GAPS,
   idOf: gap => gap.gap_id,
-  paramsOf: gap => JSON.stringify([gap.start_date, gap.end_date]),
+  paramsOf: gap => JSON.stringify([gap.start_date, gap.end_date, deliveryTypesKey(gap.delivery_types)]),
   invalidCode: 'INVALID_REPORTING_GAP',
   lockedCode: 'REPORTING_GAP_LOCKED',
 };
@@ -67,7 +67,9 @@ export function validateReportingGap(traffic: SeasonTraffic, input: ReportingGap
   if (last < 0 || first >= traffic.calendar.days) {
     invalid(`The window ${input.start_date} to ${input.end_date} does not overlap the season`);
   }
-  return { gap_id: input.gap_id, start_date: input.start_date, end_date: input.end_date };
+  const scope = parseDeliveryTypes(input.delivery_types);
+  if ('error' in scope) invalid(scope.error);
+  return { gap_id: input.gap_id, start_date: input.start_date, end_date: input.end_date, delivery_types: scope.types };
 }
 
 function windowOf(traffic: SeasonTraffic, gap: ReportingGap): GapWindow {

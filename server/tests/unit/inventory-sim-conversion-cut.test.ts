@@ -32,6 +32,7 @@ const cutInput = (overrides: Partial<ConversionCutInput> = {}): ConversionCutInp
   conversion_factor: 0.2,
   start_date: '2026-12-01',
   end_date: '2026-12-30',
+  delivery_types: ['non_guaranteed', 'guaranteed'],
   ...overrides,
 });
 
@@ -340,9 +341,9 @@ describe('conversion cut: window', () => {
       else expect(record).toEqual(control.booking('n').days.find(candidate => candidate.day === record.day));
     }
     expect(cut.booking('n').days.filter(record => record.day >= dayOf('2026-12-03')).length).toBeGreaterThan(3);
-    expect(conversionFactorOn(TRAFFIC, [stored], TRAFFIC.calendar.days - 1)).toBe(0.4);
-    expect(conversionFactorOn(TRAFFIC, [stored], TRAFFIC.calendar.days)).toBe(1);
-    expect(conversionFactorOn(TRAFFIC, [stored], dayOf('2026-12-02'))).toBe(1);
+    expect(conversionFactorOn(TRAFFIC, [stored], TRAFFIC.calendar.days - 1, 'non_guaranteed')).toBe(0.4);
+    expect(conversionFactorOn(TRAFFIC, [stored], TRAFFIC.calendar.days, 'non_guaranteed')).toBe(1);
+    expect(conversionFactorOn(TRAFFIC, [stored], dayOf('2026-12-02'), 'non_guaranteed')).toBe(1);
   });
 });
 
@@ -480,10 +481,13 @@ describe('conversion cut: validation', () => {
   it('stores a normalised record that carries nothing lost yet, with no end_date key when omitted', () => {
     const stored = newSim().setConversionCut({ ...cutInput(), extra: 'ignored' } as ConversionCutInput, NOW);
     expect(stored).toStrictEqual({
-      cut_id: 'landing-1', conversion_factor: 0.2, start_date: '2026-12-01', end_date: '2026-12-30', lost_conversions: 0,
+      cut_id: 'landing-1', conversion_factor: 0.2, start_date: '2026-12-01', end_date: '2026-12-30',
+      delivery_types: ['non_guaranteed', 'guaranteed'], lost_conversions: 0,
     });
     const open = newSim().setConversionCut(cutInput({ end_date: undefined }), NOW);
-    expect(open).toStrictEqual({ cut_id: 'landing-1', conversion_factor: 0.2, start_date: '2026-12-01', lost_conversions: 0 });
+    expect(open).toStrictEqual({
+      cut_id: 'landing-1', conversion_factor: 0.2, start_date: '2026-12-01', delivery_types: ['non_guaranteed', 'guaranteed'], lost_conversions: 0,
+    });
     expect(Object.keys(open)).not.toContain('end_date');
   });
 });
@@ -580,31 +584,31 @@ describe('conversion cut: retries and clearing', () => {
 
 describe('conversion cut: cutConversions and conversionFactorOn', () => {
   const cut = (overrides: Partial<ConversionCut>): ConversionCut => ({
-    cut_id: 'a', conversion_factor: 0.5, start_date: '2026-12-03', end_date: '2026-12-05', lost_conversions: 0, ...overrides,
+    cut_id: 'a', conversion_factor: 0.5, start_date: '2026-12-03', end_date: '2026-12-05', delivery_types: ['non_guaranteed', 'guaranteed'], lost_conversions: 0, ...overrides,
   });
 
   it('returns Math.round(raw), the carry it was given and touches nothing when no cut covers the day', () => {
     const cuts = [cut({})];
-    expect(cutConversions(TRAFFIC, cuts, dayOf('2026-12-02'), 10.5, 0.3)).toEqual({ conversions: Math.round(10.5), carry: 0.3, applied: false });
-    expect(cutConversions(TRAFFIC, cuts, dayOf('2026-12-06'), 7.4, -0.2)).toEqual({ conversions: 7, carry: -0.2, applied: false });
-    expect(cutConversions(TRAFFIC, [], dayOf('2026-12-04'), 7.5, 0)).toEqual({ conversions: 8, carry: 0, applied: false });
+    expect(cutConversions(TRAFFIC, cuts, dayOf('2026-12-02'), 10.5, 0.3, 'non_guaranteed')).toEqual({ conversions: Math.round(10.5), carry: 0.3, applied: false });
+    expect(cutConversions(TRAFFIC, cuts, dayOf('2026-12-06'), 7.4, -0.2, 'non_guaranteed')).toEqual({ conversions: 7, carry: -0.2, applied: false });
+    expect(cutConversions(TRAFFIC, [], dayOf('2026-12-04'), 7.5, 0, 'non_guaranteed')).toEqual({ conversions: 8, carry: 0, applied: false });
     expect(cuts[0].lost_conversions).toBe(0);
   });
 
   it('covers its first and last day inclusive', () => {
     const cuts = [cut({})];
-    expect(conversionFactorOn(TRAFFIC, cuts, dayOf('2026-12-02'))).toBe(1);
-    expect(conversionFactorOn(TRAFFIC, cuts, dayOf('2026-12-03'))).toBe(0.5);
-    expect(conversionFactorOn(TRAFFIC, cuts, dayOf('2026-12-05'))).toBe(0.5);
-    expect(conversionFactorOn(TRAFFIC, cuts, dayOf('2026-12-06'))).toBe(1);
-    expect(cutConversions(TRAFFIC, cuts, dayOf('2026-12-03'), 4, 0).applied).toBe(true);
-    expect(cutConversions(TRAFFIC, cuts, dayOf('2026-12-05'), 4, 0).applied).toBe(true);
+    expect(conversionFactorOn(TRAFFIC, cuts, dayOf('2026-12-02'), 'non_guaranteed')).toBe(1);
+    expect(conversionFactorOn(TRAFFIC, cuts, dayOf('2026-12-03'), 'non_guaranteed')).toBe(0.5);
+    expect(conversionFactorOn(TRAFFIC, cuts, dayOf('2026-12-05'), 'non_guaranteed')).toBe(0.5);
+    expect(conversionFactorOn(TRAFFIC, cuts, dayOf('2026-12-06'), 'non_guaranteed')).toBe(1);
+    expect(cutConversions(TRAFFIC, cuts, dayOf('2026-12-03'), 4, 0, 'non_guaranteed').applied).toBe(true);
+    expect(cutConversions(TRAFFIC, cuts, dayOf('2026-12-05'), 4, 0, 'non_guaranteed').applied).toBe(true);
   });
 
   it('multiplies the covering factors without changing any cut', () => {
     const cuts = [cut({ cut_id: 'a', conversion_factor: 0.5 }), cut({ cut_id: 'b', conversion_factor: 0.6, start_date: '2026-12-04' })];
-    expect(conversionFactorOn(TRAFFIC, cuts, dayOf('2026-12-03'))).toBe(0.5);
-    expect(conversionFactorOn(TRAFFIC, cuts, dayOf('2026-12-04'))).toBe(0.5 * 0.6);
+    expect(conversionFactorOn(TRAFFIC, cuts, dayOf('2026-12-03'), 'non_guaranteed')).toBe(0.5);
+    expect(conversionFactorOn(TRAFFIC, cuts, dayOf('2026-12-04'), 'non_guaranteed')).toBe(0.5 * 0.6);
     expect(cuts.map(candidate => candidate.lost_conversions)).toEqual([0, 0]);
   });
 
@@ -612,13 +616,13 @@ describe('conversion cut: cutConversions and conversionFactorOn', () => {
     const cuts = [cut({ conversion_factor: 0.2 })];
     const day = dayOf('2026-12-03');
     // Expected 0.4 a day: nothing recorded until the carry reaches half a conversion.
-    const first = cutConversions(TRAFFIC, cuts, day, 2, 0);
+    const first = cutConversions(TRAFFIC, cuts, day, 2, 0, 'non_guaranteed');
     expect(first.conversions).toBe(0);
     expect(first.carry).toBeCloseTo(0.4, 12);
-    const second = cutConversions(TRAFFIC, cuts, day, 2, first.carry);
+    const second = cutConversions(TRAFFIC, cuts, day, 2, first.carry, 'non_guaranteed');
     expect(second.conversions).toBe(1);
     expect(second.carry).toBeCloseTo(-0.2, 12);
-    const third = cutConversions(TRAFFIC, cuts, day, 2, second.carry);
+    const third = cutConversions(TRAFFIC, cuts, day, 2, second.carry, 'non_guaranteed');
     expect(third.conversions).toBe(0);
     expect(third.carry).toBeCloseTo(0.2, 12);
     expect(first.conversions + second.conversions + third.conversions).toBe(1);
@@ -626,19 +630,19 @@ describe('conversion cut: cutConversions and conversionFactorOn', () => {
 
   it('floors the recorded conversions at zero and keeps a negative carry', () => {
     const cuts = [cut({ conversion_factor: 0.1 })];
-    const result = cutConversions(TRAFFIC, cuts, dayOf('2026-12-03'), 1, -0.45);
+    const result = cutConversions(TRAFFIC, cuts, dayOf('2026-12-03'), 1, -0.45, 'non_guaranteed');
     expect(result.conversions).toBe(0);
     expect(result.carry).toBeCloseTo(0.1 - 0.45, 12);
   });
 
   it('accumulates each cut\'s lost_conversions unrounded from the running expected value, to two decimals', () => {
     const cuts = [cut({ cut_id: 'a', conversion_factor: 0.5 }), cut({ cut_id: 'b', conversion_factor: 0.6 })];
-    const result = cutConversions(TRAFFIC, cuts, dayOf('2026-12-04'), 10.4, 0);
+    const result = cutConversions(TRAFFIC, cuts, dayOf('2026-12-04'), 10.4, 0, 'non_guaranteed');
     expect(result.conversions).toBe(Math.round(10.4 * 0.5 * 0.6));
     expect(cuts[0].lost_conversions).toBe(5.2);
     expect(cuts[1].lost_conversions).toBe(2.08);
     expect(cuts[0].lost_conversions + cuts[1].lost_conversions).toBeCloseTo(10.4 - 10.4 * 0.5 * 0.6, 9);
-    cutConversions(TRAFFIC, cuts, dayOf('2026-12-04'), 1.111, 0);
+    cutConversions(TRAFFIC, cuts, dayOf('2026-12-04'), 1.111, 0, 'non_guaranteed');
     expect(cuts[0].lost_conversions).toBe(Math.round((5.2 + 1.111 * 0.5) * 100) / 100);
     expect(hasAtMostTwoDecimals(cuts[0].lost_conversions) && hasAtMostTwoDecimals(cuts[1].lost_conversions)).toBe(true);
   });
@@ -800,6 +804,197 @@ describe('conversion cut: simulation truth', () => {
       const { conversions: _conv, ...deliveredRest } = delivered;
       const { conversions: _controlConv, ...controlDeliveredRest } = controlDelivered;
       expect(deliveredRest).toEqual(controlDeliveredRest);
+    });
+  });
+});
+
+describe('conversion cut: delivery types', () => {
+  const FACTOR = 0.2;
+  const later = AFTER_DAY('2026-12-07');
+  const AUCTION = ['n'] as const;
+  const GUARANTEED = ['g', 't'] as const;
+  const run = (overrides: Partial<ConversionCutInput>) => {
+    const control = newSim();
+    const cut = newSim();
+    bookAll(control);
+    bookAll(cut);
+    cut.setConversionCut(cutInput({ conversion_factor: FACTOR, ...overrides }), NOW);
+    control.advanceTo(later);
+    cut.advanceTo(later);
+    return { control, cut };
+  };
+  const expectCut = (cut: InventorySimulation, ids: readonly string[]) => {
+    for (const id of ids) {
+      const days = replay(cut, id, throughout(FACTOR));
+      expect(days.length).toBeGreaterThanOrEqual(4);
+      for (const day of days) expect(day.record.conversions).toBe(day.conversions);
+      expect(cut.booking(id).conversion_carry).toBe(days[days.length - 1].carry);
+    }
+  };
+  const expectUntouched = (cut: InventorySimulation, control: InventorySimulation, ids: readonly string[]) => {
+    for (const id of ids) {
+      expect(cut.booking(id)).toEqual(control.booking(id));
+      expect('conversion_carry' in cut.booking(id)).toBe(false);
+    }
+  };
+
+  it('hits the auction line alone when delivery_types is omitted', () => {
+    const { control, cut } = run({ delivery_types: undefined });
+    expectCut(cut, AUCTION);
+    expect(cut.booking('n').delivered.conversions).toBeLessThan(control.booking('n').delivered.conversions);
+    expectUntouched(cut, control, GUARANTEED);
+  });
+
+  it('counts only the hit lines in lost_conversions under the default scope', () => {
+    const { cut } = run({ delivery_types: undefined });
+    const replays = AUCTION.map(id => replay(cut, id, throughout(FACTOR)));
+    const lost = cut.conversionCuts()[0].lost_conversions;
+    expect(lost).toBeGreaterThan(0);
+    expect(Math.abs(lost - removedBy(replays))).toBeLessThanOrEqual(0.01 * bookingDays(replays));
+  });
+
+  it('hits the goal and share of voice lines alone for ["guaranteed"]', () => {
+    const { control, cut } = run({ delivery_types: ['guaranteed'] });
+    expectCut(cut, GUARANTEED);
+    for (const id of GUARANTEED) expect(cut.booking(id).delivered.conversions).toBeLessThan(control.booking(id).delivered.conversions);
+    expectUntouched(cut, control, AUCTION);
+    const replays = GUARANTEED.map(id => replay(cut, id, throughout(FACTOR)));
+    expect(Math.abs(cut.conversionCuts()[0].lost_conversions - removedBy(replays))).toBeLessThanOrEqual(0.01 * bookingDays(replays));
+  });
+
+  it('hits every line for both delivery types, in either order', () => {
+    for (const delivery_types of [['non_guaranteed', 'guaranteed'], ['guaranteed', 'non_guaranteed']] as const) {
+      const { cut } = run({ delivery_types: [...delivery_types] });
+      expectCut(cut, BOOKINGS);
+    }
+  });
+
+  it('leaves lost_conversions at 0 and every carry unset when no booked line has a listed delivery type', () => {
+    const sim = newSim();
+    bookAuction(sim);
+    sim.setConversionCut(cutInput({ delivery_types: ['guaranteed'] }), NOW);
+    sim.advanceTo(later);
+    expect(sim.conversionCuts()[0].lost_conversions).toBe(0);
+    expect('conversion_carry' in sim.booking('n')).toBe(false);
+  });
+
+  it('records the same state as a market with no cut apart from the cut itself when the cut scopes out every line', () => {
+    const control = newSim();
+    const scoped = newSim();
+    bookAuction(control);
+    bookAuction(scoped);
+    scoped.setConversionCut(cutInput({ delivery_types: ['guaranteed'] }), NOW);
+    control.advanceTo(later);
+    scoped.advanceTo(later);
+    const { conversion_cuts: cuts, ...rest } = scoped.state;
+    expect(cuts).toHaveLength(1);
+    expect(rest).toEqual(control.state);
+  });
+
+  it('applies two overlapping cuts with different scopes per line type, with separate carries', () => {
+    const sim = newSim();
+    bookAll(sim);
+    sim.setConversionCut(cutInput({ cut_id: 'a', conversion_factor: 0.5, delivery_types: ['non_guaranteed'] }), NOW);
+    sim.setConversionCut(cutInput({ cut_id: 'b', conversion_factor: 0.6, delivery_types: ['guaranteed', 'non_guaranteed'] }), NOW);
+    sim.advanceTo(AFTER_DAY('2026-12-05'));
+    const expected: Record<string, number[]> = { n: [0.5, 0.6], g: [0.6], t: [0.6] };
+    const replays = BOOKINGS.map(id => replay(sim, id, throughout(...expected[id])));
+    BOOKINGS.forEach((id, index) => {
+      for (const day of replays[index]) expect(day.record.conversions).toBe(day.conversions);
+      expect(sim.booking(id).conversion_carry).toBe(replays[index][replays[index].length - 1].carry);
+    });
+    const [a, b] = sim.conversionCuts();
+    const tolerance = 0.01 * bookingDays(replays);
+    expect(Math.abs(a.lost_conversions + b.lost_conversions - removedBy(replays))).toBeLessThanOrEqual(tolerance);
+    const rawOf = (index: number) => replays[index].reduce((sum, day) => sum + day.raw, 0);
+    expect(Math.abs(a.lost_conversions - rawOf(0) * 0.5)).toBeLessThanOrEqual(tolerance);
+    expect(Math.abs(b.lost_conversions - (rawOf(0) * 0.5 * 0.4 + (rawOf(1) + rawOf(2)) * 0.4))).toBeLessThanOrEqual(tolerance);
+  });
+
+  describe('validation', () => {
+    it.each([
+      ['an empty array', []],
+      ['an unknown value', ['auction']],
+      ['a duplicate', ['guaranteed', 'guaranteed']],
+      ['a string', 'guaranteed'],
+      ['a number in an array', [1]],
+      ['null', null],
+      ['a valid and an unknown value', ['non_guaranteed', 'auction']],
+      ['a wrongly cased value', 'Guaranteed'],
+      ['a wrongly cased value in an array', ['Guaranteed']],
+      ['an object', {}],
+    ] as Array<[string, unknown]>)('refuses %s', (_label, value) => {
+      const input = cutInput({ delivery_types: value as ConversionCutInput['delivery_types'] });
+      expectEngineError(() => newSim().setConversionCut(input, NOW), 'INVALID_CONVERSION_CUT', 'delivery_types');
+      expectEngineError(() => validateConversionCut(TRAFFIC, input), 'INVALID_CONVERSION_CUT', 'delivery_types');
+    });
+
+    it('stores the array as given and defaults it when omitted', () => {
+      expect(newSim().setConversionCut(cutInput({ delivery_types: ['guaranteed', 'non_guaranteed'] }), NOW).delivery_types).toEqual(['guaranteed', 'non_guaranteed']);
+      expect(newSim().setConversionCut(cutInput({ delivery_types: undefined }), NOW).delivery_types).toEqual(['non_guaranteed']);
+    });
+
+    it('does not hold the caller\'s array or the shared default', () => {
+      const given: ConversionCutInput['delivery_types'] = ['guaranteed'];
+      const sim = newSim();
+      sim.setConversionCut(cutInput({ delivery_types: given }), NOW);
+      given!.push('non_guaranteed');
+      expect(sim.conversionCuts()[0].delivery_types).toEqual(['guaranteed']);
+      const first = newSim().setConversionCut(cutInput({ delivery_types: undefined }), NOW);
+      first.delivery_types.push('guaranteed');
+      expect(newSim().setConversionCut(cutInput({ delivery_types: undefined }), NOW).delivery_types).toEqual(['non_guaranteed']);
+    });
+  });
+
+  describe('retries', () => {
+    it('treats an omitted delivery_types and an explicit ["non_guaranteed"] as the same params', () => {
+      const omitted = newSim();
+      const held = omitted.setConversionCut(cutInput({ delivery_types: undefined }), NOW);
+      expect(omitted.setConversionCut(cutInput({ delivery_types: ['non_guaranteed'] }), NOW)).toEqual(held);
+      const explicit = newSim();
+      explicit.setConversionCut(cutInput({ delivery_types: ['non_guaranteed'] }), NOW);
+      expect(explicit.setConversionCut(cutInput({ delivery_types: undefined }), NOW).delivery_types).toEqual(['non_guaranteed']);
+      expect(explicit.conversionCuts()).toHaveLength(1);
+    });
+
+    it('treats the same set in another order as a no-op that keeps the order first given', () => {
+      const sim = newSim();
+      sim.setConversionCut(cutInput({ delivery_types: ['non_guaranteed', 'guaranteed'] }), NOW);
+      const again = sim.setConversionCut(cutInput({ delivery_types: ['guaranteed', 'non_guaranteed'] }), NOW);
+      expect(again.delivery_types).toEqual(['non_guaranteed', 'guaranteed']);
+      expect(sim.conversionCuts()[0].delivery_types).toEqual(['non_guaranteed', 'guaranteed']);
+    });
+
+    it('refuses a different set under the same id as locked', () => {
+      const sim = newSim();
+      sim.setConversionCut(cutInput({ delivery_types: undefined }), NOW);
+      expectEngineError(() => sim.setConversionCut(cutInput({ delivery_types: ['guaranteed'] }), NOW), 'CONVERSION_CUT_LOCKED', 'already exists');
+      expectEngineError(() => sim.setConversionCut(cutInput({ delivery_types: ['non_guaranteed', 'guaranteed'] }), NOW), 'CONVERSION_CUT_LOCKED');
+      expect(sim.conversionCuts()[0].delivery_types).toEqual(['non_guaranteed']);
+    });
+  });
+
+  describe('simulation truth', () => {
+    it('echoes delivery_types in the order given, and the default when omitted', () => {
+      const sim = newSim();
+      sim.setConversionCut(cutInput({ cut_id: 'a', delivery_types: ['guaranteed', 'non_guaranteed'] }), NOW);
+      sim.setConversionCut(cutInput({ cut_id: 'b', delivery_types: undefined }), NOW);
+      sim.setConversionCut(cutInput({ cut_id: 'c', delivery_types: ['guaranteed'] }), NOW);
+      expect(simulationTruth(sim).conversion_cuts!.map(cut => cut.delivery_types)).toEqual([
+        ['guaranteed', 'non_guaranteed'], ['non_guaranteed'], ['guaranteed'],
+      ]);
+    });
+
+    it('reports a hit line\'s cells scaled and an unhit line\'s cells as a no-fault run reports them', () => {
+      const { control, cut } = run({ delivery_types: undefined });
+      const truth = simulationTruth(cut);
+      const controlTruth = simulationTruth(control);
+      const conversionsOf = (cells: Array<{ conversions: number }>) => cells.reduce((sum, cell) => sum + cell.conversions, 0);
+      for (const booking of truth.bookings) {
+        const controlBooking = controlTruth.bookings.find(candidate => candidate.booking_id === booking.booking_id)!;
+        if (booking.booking_id === 'n') expect(conversionsOf(booking.cells)).toBeLessThan(conversionsOf(controlBooking.cells));
+        else expect(booking).toEqual(controlBooking);
+      }
     });
   });
 });
