@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { AddieModelConfig } from '../../../src/config/models.js';
 import { resolveModelCostPricing } from '../../../src/addie/model-cost-pricing.js';
+import {
+  GOOGLE_RESPONSE_REDIRECT_MODEL,
+  GOOGLE_ROUTER_MODEL,
+} from '../../../src/addie/model-providers/google-generate-content-provider.js';
 
 describe('live Luna router pricing', () => {
   const price = resolveModelCostPricing('openai', 'gpt-5.6-luna')!;
@@ -53,5 +58,36 @@ describe('live Gemini 3.8 response redirect pricing', () => {
 
   it.each(['gemini-3.8-pro', 'gemini-3.8-flash-20260801', 'gemini-3.9-flash'])('does not infer a price for %s', model => {
     expect(resolveModelCostPricing('google', model)).toBeNull();
+  });
+});
+
+// checkCostCap refuses every turn whose non-Anthropic price has lapsed, before
+// any user-tier exemption, and that refusal never falls back to Sonnet. A
+// lapsed production price is therefore a full response outage. This guard
+// runs on the real clock so CI turns red EXPIRY_WARNING_DAYS before the cliff,
+// not on the day itself (#9320).
+describe('production response model pricing stays reviewed ahead of expiry', () => {
+  const EXPIRY_WARNING_DAYS = 21;
+  const productionResponseModels = [
+    // Gemini policy: the cost pre-check prices the requested model.
+    { provider: 'google', model: GOOGLE_ROUTER_MODEL, role: 'Gemini primary (requested identity)' },
+    // Google serves deprecated 3.7 requests with 3.8; accounting prices the returned identity.
+    { provider: 'google', model: GOOGLE_RESPONSE_REDIRECT_MODEL, role: 'Gemini redirect (returned identity)' },
+    // Sonnet policy and emergency fallback.
+    { provider: 'anthropic', model: AddieModelConfig.chat, role: 'Sonnet policy / fallback' },
+  ] as const;
+
+  it.each(productionResponseModels)(`$role ($provider/$model) has a reviewed price valid for ${EXPIRY_WARNING_DAYS}+ days`, ({ provider, model }) => {
+    const price = resolveModelCostPricing(provider, model);
+    expect(price, `${provider}/${model} has no reviewed price; every turn would be refused`).not.toBeNull();
+    if (price!.validBefore === null) return;
+    const daysLeft = (price!.validBefore.getTime() - Date.now()) / 86_400_000;
+    expect(
+      daysLeft,
+      `${provider}/${model} pricing (${price!.version}) lapses at ${price!.validBefore.toISOString()}, `
+        + `${Math.floor(daysLeft)} days from now. After that checkCostCap refuses every turn on this model. `
+        + 'Review the provider\'s published rate and add a new entry in server/src/addie/model-cost-pricing.ts, '
+        + 'or switch ADDIE_RESPONSE_PROVIDER per docs/runbooks/addie-gemini-direct.md. See #9320.',
+    ).toBeGreaterThan(EXPIRY_WARNING_DAYS);
   });
 });
