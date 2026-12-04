@@ -468,7 +468,7 @@ The `result` field in MCP webhooks uses status-specific schemas:
 | `input-required` | `[task]-async-response-input-required.json` | Requirements, approval data |
 | `submitted` | `[task]-async-response-submitted.json` | Acknowledgment (usually minimal) |
 
-Schema reference: [`async-response-data.json`](https://adcontextprotocol.org/schemas/v3/core/async-response-data.json)
+Schema reference: [`async-response-data.json`](https://adcontextprotocol.org/schemas/v3/core/async-response-data.json). It is a validation union with no discriminator, so select the schema for a result by the task, never by matching it against the union's branches. See [Dispatching a result by `task_type`](/docs/building/by-layer/L3/webhooks#dispatching-a-result-by-task_type).
 
 #### Webhook Handler Example
 
