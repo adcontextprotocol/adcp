@@ -1,5 +1,21 @@
 # Changelog
 
+## 3.3.2
+
+### Patch Changes
+
+- 78e099a: Security docs (#9204): a seller that doesn't advertise request signing (`request_signing.supported` false or absent) ignores signature headers, so it must not answer a signed request with `request_signature_required`, a code that means an unsigned request needed a signature. Buyers sign only for sellers that advertise request signing. The signing guide, the transport error taxonomy and the `request_signature_required` description in `request-signing-error-code.json` now say so. Clarification only: the signature profile, error codes and wire shapes are unchanged. A distinct code for a seller that refuses signed requests is tracked for 4.0.
+- 2c870c1: Compliance storyboards (#9346): hosted grades no longer depend on the order storyboards run in. `universal/idempotency` and `universal/deterministic_testing` booked media buys against the test kit's account (`acmeoutdoor.example` through `pinnacle-agency.example`) without declaring or seeding it. A seller with buyer-declared accounts correctly answers `ACCOUNT_NOT_FOUND` for an account nobody declared, so these steps passed only when an earlier storyboard in the same run had already created the account, and the hosted runner starts from a different storyboard on every run. Both storyboards now seed that account through `fixtures.accounts` under their own storyboard-scoped `operator_unit`, the same way the other media-buy storyboards already do. `deterministic_testing` still provisions `test.example` with `sync_accounts` for its account state-machine phase. No seller change is needed: a seller that passes these storyboards today keeps passing, and a seller with buyer-declared accounts no longer fails them when they run first. The storyboard account-fixture check now also catches a storyboard that declares one account with `sync_accounts` and then books against a different one.
+- f723358: CI: training-agent storyboards on the `3.3.x` maintenance line now run in candidate-version mode, as they already do for `main`, so the branch's training agent serves the 3.3 release line from the branch's own bundle. No protocol, schema, or storyboard content changes.
+- 78e099a: Schema description and docs (#9224): the `creative-assignment.json` note said `sync_creatives` supports no rotation, `placement_refs` or `placement_ids`, which contradicted the `sync_creatives` request schema. It now says what the schema already accepts: the deprecated `assignments[]` shorthand and `assignment_operations` `assign` and `replace` carry `weight` and legacy `placement_ids`; none carry `rotation_mode`, `group_id`, `sequence_position` or `placement_refs`; and `replace` transfers the replaced assignment's rotation settings and placement routing, `placement_refs` included, unless it supplies `placement_ids`. The 3.0 creative migration guide gets the same correction. Description and docs text only: no schema keyword, field or wire behavior changes.
+- 78e099a: Brand schema (#8735): `brand.json#/definitions/data_subject_contestation` now carries `title: "Data Subject Contestation"`, so code generators have a stable name for this structure. Annotation only: no validation keyword changes, and no instance changes validity.
+
+## 3.3.1
+
+### Patch Changes
+
+- 78a2bb2: docs: lead the AdCP 3.3 launch copy with what 3.3 means for each constituency. What's new in 3.3 opens with "The whole buy. Every channel. Every time.", the story of the release in plain language, a "Why 3.3 matters" built on those three parts, and a table of what 3.3 means for brands and advertisers, agencies and buyers, publishers and sellers, social and creator platforms, and ad tech and agent builders. The page's existing technical overview, themes, and role table move under a "For implementers" heading unchanged. The Release Notes § Version 3.3.0 section and the committed GitHub release body (`.github/release-notes/v3.3.0.md`) gain the same lead. Non-normative documentation only; no schema, task, storyboard, or normative changes.
+
 ## 3.3.0
 
 ### Minor Changes

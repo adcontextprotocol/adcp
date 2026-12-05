@@ -16,10 +16,10 @@ vi.mock('../../../src/addie/claude-cost-tracker.js', () => ({
 }));
 
 import { AddieClaudeClient, type AddieResponse, type ProcessMessageOptions, type StreamEvent } from '../../../src/addie/claude-client.js';
-import { GoogleGenerateContentProvider, GOOGLE_ROUTER_MODEL } from '../../../src/addie/model-providers/google-generate-content-provider.js';
+import { GoogleGenerateContentProvider, GOOGLE_RESPONSE_MODEL } from '../../../src/addie/model-providers/google-generate-content-provider.js';
 import { ProviderHealthController } from '../../../src/addie/model-providers/provider-health.js';
 import { responseClient } from '../../../src/addie/response-client.js';
-import { getResponseProviderPolicy } from '../../../src/addie/response-provider-policy.js';
+import { getResponseProviderPolicy, responseProviderModel } from '../../../src/addie/response-provider-policy.js';
 import { AddieModelConfig } from '../../../src/config/models.js';
 
 const answer: AddieResponse = {
@@ -28,7 +28,7 @@ const answer: AddieResponse = {
     provider: 'anthropic', model: AddieModelConfig.chat, model_resolution: 'exact', fallback_reason: null },
 };
 function receipt(name?: string): GenerateContentResponse {
-  return { responseId: 'google-response', modelVersion: GOOGLE_ROUTER_MODEL,
+  return { responseId: 'google-response', modelVersion: GOOGLE_RESPONSE_MODEL,
     candidates: [{ content: { role: 'model', parts: name
       ? [{ functionCall: { id: 'call-1', name, args: {} }, thoughtSignature: 'signature' }]
       : [{ text: 'Verified answer.' }] }, finishReason: 'STOP' }],
@@ -87,14 +87,22 @@ describe('Global response provider policy', () => {
     expect(() => getResponseProviderPolicy({ ADDIE_RESPONSE_AUTOMATIC_FALLBACK: 'yes' })).toThrow('must be');
   });
 
+  it('requests gemini-3.8-flash directly under the Gemini policy and Sonnet on rollback (#9320)', () => {
+    expect(GOOGLE_RESPONSE_MODEL).toBe('gemini-3.8-flash');
+    expect(responseProviderModel()).toBe(GOOGLE_RESPONSE_MODEL);
+    vi.stubEnv('ADDIE_RESPONSE_PROVIDER', 'sonnet');
+    expect(responseProviderModel()).toBe(AddieModelConfig.chat);
+  });
+
   it.each(['web', 'slack', 'mcp', 'email', 'tavus'] as const)('%s uses the real Gemini loop and keeps scope, authority and provenance', async surface => {
     const f = fixture([receipt('search_docs'), receipt()]);
     const response = await responseClient(f.client, surface).processMessage('Find documentation', [], undefined, undefined, f.options);
     expect(f.read).toHaveBeenCalledOnce();
     expect(f.action).not.toHaveBeenCalled();
     expect(f.fallback).not.toHaveBeenCalled();
-    expect(response.model_execution).toMatchObject({ provider: 'google', requested_model: GOOGLE_ROUTER_MODEL, model_resolution: 'exact' });
-    expect(mocks.checkCostCap).toHaveBeenCalledWith('scoped-user', 'anonymous', expect.objectContaining({ selection: { provider: 'google', model: GOOGLE_ROUTER_MODEL } }));
+    expect(response.model_execution).toMatchObject({ provider: 'google', requested_model: GOOGLE_RESPONSE_MODEL, model: GOOGLE_RESPONSE_MODEL, model_resolution: 'exact' });
+    expect(mocks.checkCostCap).toHaveBeenCalledWith('scoped-user', 'anonymous', expect.objectContaining({ selection: { provider: 'google', model: GOOGLE_RESPONSE_MODEL } }));
+    expect(f.dispatch.mock.calls[0][0]).toMatchObject({ model: GOOGLE_RESPONSE_MODEL });
     expect(mocks.recordCost).toHaveBeenCalled();
     expect(mocks.log).toHaveBeenCalledWith(expect.objectContaining({ surface, model_execution: response.model_execution }), expect.any(String));
   });
@@ -110,17 +118,17 @@ describe('Global response provider policy', () => {
     expect(checkpointed).toBe(true);
   });
 
-  it.each(['stream', 'json'] as const)('preserves the actual redirected Google identity without falling back (%s)', async delivery => {
+  it.each(['stream', 'json'] as const)('records the directly requested Gemini 3.8 identity as exact, without falling back (%s)', async delivery => {
     vi.stubEnv('ADDIE_RESPONSE_AUTOMATIC_FALLBACK', 'true');
-    const f = fixture([{ ...receipt(), modelVersion: 'gemini-3.8-flash' } as GenerateContentResponse]);
+    const f = fixture([receipt()]);
     const selected = responseClient(f.client, 'web');
     const result = delivery === 'json'
       ? await selected.processMessage('Hello', [], undefined, undefined, f.options)
       : (await collect(selected.processMessageStream('Hello', [], undefined, f.options)))
         .find(event => event.type === 'done')?.response;
     expect(result?.model_execution).toMatchObject({
-      source: 'provider', requested_provider: 'google', requested_model: GOOGLE_ROUTER_MODEL,
-      provider: 'google', model: 'gemini-3.8-flash', model_resolution: 'provider_canonicalized', fallback_reason: null,
+      source: 'provider', requested_provider: 'google', requested_model: GOOGLE_RESPONSE_MODEL,
+      provider: 'google', model: GOOGLE_RESPONSE_MODEL, model_resolution: 'exact', fallback_reason: null,
     });
     expect(f.dispatch).toHaveBeenCalledOnce();
     expect(f.fallback).not.toHaveBeenCalled();

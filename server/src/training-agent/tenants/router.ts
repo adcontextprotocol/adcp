@@ -47,6 +47,7 @@ import {
 import {
   resolveTrainingSalesRequestContext,
   salesCapabilityProjection,
+  TRAINING_SALES_CAPABILITIES,
 } from '../v6-sales-platform.js';
 import {
   TRAINING_AGGREGATE_FREQUENCY_CAPPING,
@@ -1194,6 +1195,15 @@ function projectTenantToolDiscovery(
         const { include_collections: _flag, ...rest } = properties;
         tool.inputSchema = { ...tool.inputSchema, properties: rest };
       }
+      // The experimental 3.3 account and collection tools register on every
+      // sales registry once the current line is 3.3, but a listing served
+      // below 3.3 does not advertise them; their handlers refuse such callers.
+      parsed.result!.tools = tools.filter(tool => {
+        if (tool.name !== 'request_account' && tool.name !== 'list_collections') return true;
+        const listedAt = listingMeta?.adcp_version ?? (tool as { _meta?: { adcp_version?: unknown } })._meta?.adcp_version;
+        if (typeof listedAt !== 'string') return true;
+        return tool.name === 'request_account' ? supportsAccountSurfaces33(listedAt) : supportsCollections33(listedAt);
+      });
     }
     if (storyboardCompat?.version === '3.0') {
       parsed.result!.tools = tools.filter(tool => tool.name !== 'validate_input');
@@ -1569,6 +1579,24 @@ function projectTenantCapabilities(
           },
         }),
       };
+      // A major-only caller is shaped by @adcp/sdk at the oldest release of the
+      // major, which drops reporting_delivery and its feature id, while this
+      // projection serves (and echoes) the current line. Restore both so the
+      // response is consistent with the release it echoes: from 3.3 the
+      // reporting_subscriptions principal section requires
+      // reporting_delivery.subscriptions, and reporting_delivery requires its
+      // feature id. The frozen 3.0 projection declares neither the principal
+      // sections nor reporting_delivery, so it is left as it is.
+      if (
+        storyboardCompat?.version !== '3.0'
+        && supportsReportingStatus(servedVersion)
+        && structured.media_buy.reporting_delivery === undefined
+      ) {
+        structured.media_buy.reporting_delivery = structuredClone(TRAINING_SALES_CAPABILITIES.overrides.media_buy.reporting_delivery);
+        for (const feature of TRAINING_SALES_CAPABILITIES.overrides.experimental_features) {
+          if (!experimentalFeatures.includes(feature)) experimentalFeatures.push(feature);
+        }
+      }
       if (!supportsReportingStatus(servedVersion)) delete structured.media_buy.reporting_delivery;
       else if (!supportsReliableReporting(servedVersion) && structured.media_buy.reporting_delivery) {
         const legacyReporting = structured.media_buy.reporting_delivery as Record<string, unknown>;
