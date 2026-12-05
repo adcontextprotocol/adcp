@@ -1,7 +1,7 @@
 {
   "schema_version": 4,
   "profile_ids_sha256": "5c4b3378b3d01fbcf75aeb0a40a6b83f460060fbc3e7ec37dc8444647d804faa",
-  "profile_contract_sha256": "53e6876e44a6b0fda50ae266bd5bcc6c7661e9183750b3ddc589ca1dee14f6ab",
+  "profile_contract_sha256": "517f6d4f8554f2db8db9865e3f138911b49b5d116d6b8e099f287525fd98bc97",
   "baseline": {
     "id": "2026-08-26-pre-domain-consolidation",
     "metrics": {
@@ -35,7 +35,7 @@
     "prompt_catalog_tools_missing_runtime": 0,
     "always_available_tools": 6,
     "tool_reference_bytes": 40541,
-    "system_prompt_bytes": 205271,
+    "system_prompt_bytes": 208029,
     "maximum_slack_member_tools": 33,
     "maximum_slack_admin_tools": 35,
     "maximum_slack_public_tools": 205,
