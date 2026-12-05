@@ -77,6 +77,7 @@ const BEHAVIOR_SECTION_TOOL_SETS: Readonly<Record<string, readonly string[] | nu
   'Acknowledging Account Linking': GLOBAL_BEHAVIOR_SECTION,
   'Question-First Approach': GLOBAL_BEHAVIOR_SECTION,
   'URL Formatting in Replies': GLOBAL_BEHAVIOR_SECTION,
+  'Drafting Copy for People': GLOBAL_BEHAVIOR_SECTION,
   'GitHub Issue Drafting': ['github'],
   'Conversation Pivot - While I Have You': GLOBAL_BEHAVIOR_SECTION,
   'Opportunistic Information Gathering': GLOBAL_BEHAVIOR_SECTION,
