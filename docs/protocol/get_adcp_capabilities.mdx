@@ -938,7 +938,8 @@ tier-independent invalidation for health transitions in either direction —
 valid for Core, since it names no destination, and repaired through a full
 current status read; `ledger_notification`
 (`reporting.ledger_changed`) announces each new revision or adjustment even when
-health is unchanged; and `readiness_notification` (`reporting.delivery_ready`)
+health is unchanged, except an empty first snapshot revision, which is read
+rather than announced; and `readiness_notification` (`reporting.delivery_ready`)
 is managed-delivery-only positive readiness. Ledger changes repair through
 `changes_after`; health-only changes use a non-incremental summary or periods read.
 

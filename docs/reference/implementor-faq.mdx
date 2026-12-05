@@ -30,9 +30,15 @@ adjustment separately.
 
 ### Q: How does a buyer learn about a correction that does not change health?
 
-**A:** `reporting.ledger_changed` is the optional doorbell for every new
+**A:** `reporting.ledger_changed` is the optional doorbell for each new
 revision or adjustment. It is separate from `reporting.status_changed`, which
-only reports health transitions. Push remains optional and non-authoritative:
+only reports health transitions. A correction always rings it: a superseding
+snapshot, an `official` revision, and every adjustment fire. The one kind of
+revision that never fires it is an empty first snapshot (no
+`supersedes_reporting_revision_id`, finality `snapshot`, zero rows or every
+control total zero), so a short-period pacing feed does not ring once per quiet
+period. That revision is still committed and returned by `changes_after`.
+Push remains optional and non-authoritative:
 after fully consuming a periods read, persist `changes_checkpoint` and pass it
 as `changes_after` to repair missed, duplicate, or out-of-order events without
 re-reading the entire retained history.
