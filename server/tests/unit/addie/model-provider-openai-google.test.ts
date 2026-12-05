@@ -12,6 +12,7 @@ import {
 } from '../../../src/addie/model-providers/openai-responses-provider.js';
 import {
   GOOGLE_DIRECT_FULL_SUITE_MODEL,
+  GOOGLE_RESPONSE_MODEL,
   GOOGLE_ROUTER_MODEL,
   GoogleGenerateContentProvider,
   googleReturnedModelIdentityMatches,
@@ -428,35 +429,46 @@ describe('OpenAIResponsesProvider', () => {
       .rejects.toBeInstanceOf(UnexpectedModelIdentityError);
   });
 
-  it('keeps the runtime adapter pinned to Gemini 3.7 Flash', () => {
+  it('keeps the ordinary evaluator/replay adapter pinned to Gemini 3.7 Flash', () => {
     const provider = new GoogleGenerateContentProvider('unused', {} as GoogleGenerateContentTransport);
     expect(provider.prepare(request(GOOGLE_ROUTER_MODEL)).providerRequest).toMatchObject({ model: GOOGLE_ROUTER_MODEL });
     expect(() => provider.prepare(request(GOOGLE_DIRECT_FULL_SUITE_MODEL))).toThrow('Unsupported Google router model');
   });
 
-  it.each([false, true])('accepts the documented response redirect only for production (stream=%s)', async stream => {
+  it.each([false, true])('production requests gemini-3.8-flash directly and accepts it back exactly (stream=%s)', async stream => {
     const response = googleResponse({ modelVersion: 'gemini-3.8-flash' });
+    const generateContent = vi.fn().mockResolvedValue(response);
     const transport: GoogleGenerateContentTransport = { models: {
-      generateContent: vi.fn().mockResolvedValue(response),
+      generateContent,
       generateContentStream: async () => (async function* () { yield response; })(),
     } };
     const production = GoogleGenerateContentProvider.forProductionResponses('unused', transport);
-    await expect(collectModelResponse(production.respond(request(GOOGLE_ROUTER_MODEL), { stream })))
+    expect(GOOGLE_RESPONSE_MODEL).toBe('gemini-3.8-flash');
+    expect(production.prepare(request(GOOGLE_RESPONSE_MODEL)).providerRequest)
+      .toMatchObject({ model: GOOGLE_RESPONSE_MODEL });
+    await expect(collectModelResponse(production.respond(request(GOOGLE_RESPONSE_MODEL), { stream })))
       .resolves.toMatchObject({ provider: 'google', model: 'gemini-3.8-flash' });
-    expect(() => production.prepare(request(GOOGLE_DIRECT_FULL_SUITE_MODEL))).toThrow('Unsupported Google router model');
+    // Production no longer requests the retired 3.7 identity, so the old
+    // redirect-acceptance path is gone with it.
+    expect(() => production.prepare(request(GOOGLE_ROUTER_MODEL))).toThrow('Unsupported Google router model');
     const frozen = new GoogleGenerateContentProvider('unused', transport);
+    expect(() => frozen.prepare(request(GOOGLE_RESPONSE_MODEL))).toThrow('Unsupported Google router model');
     await expect(collectModelResponse(frozen.respond(request(GOOGLE_ROUTER_MODEL), { stream })))
       .rejects.toBeInstanceOf(UnexpectedModelIdentityError);
     expect(googleReturnedModelIdentityMatches(GOOGLE_ROUTER_MODEL, 'gemini-3.8-flash')).toBe(false);
+    expect(googleReturnedModelIdentityMatches(GOOGLE_RESPONSE_MODEL, 'gemini-3.8-flash')).toBe(true);
   });
 
-  it.each(['gemini-3.8-pro', 'gemini-3.8-flash-20260801', 'gemini-3.9-flash'])('rejects unreviewed production redirects to %s', async modelVersion => {
-    const provider = GoogleGenerateContentProvider.forProductionResponses('unused', { models: {
-      generateContent: vi.fn().mockResolvedValue(googleResponse({ modelVersion })),
-    } });
-    await expect(collectModelResponse(provider.respond(request(GOOGLE_ROUTER_MODEL))))
-      .rejects.toBeInstanceOf(UnexpectedModelIdentityError);
-  });
+  it.each(['gemini-3.7-flash', 'gemini-3.7-flash-20260801', 'gemini-3.8-pro', 'gemini-3.8-flash-20260801', 'gemini-3.9-flash'])(
+    'rejects an unreviewed production returned identity %s',
+    async modelVersion => {
+      const provider = GoogleGenerateContentProvider.forProductionResponses('unused', { models: {
+        generateContent: vi.fn().mockResolvedValue(googleResponse({ modelVersion })),
+      } });
+      await expect(collectModelResponse(provider.respond(request(GOOGLE_RESPONSE_MODEL))))
+        .rejects.toBeInstanceOf(UnexpectedModelIdentityError);
+    },
+  );
 
   it('allows Gemini 3.8 Flash only in the direct full-suite adapter scope', () => {
     expect(prepareGoogleGenerateContentEvaluationRequest(request(GOOGLE_DIRECT_FULL_SUITE_MODEL)))

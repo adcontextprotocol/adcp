@@ -63,20 +63,20 @@
     }
   },
   "registration_source_sha256": {
-    "server/src/addie/claude-client.ts": "694fb1186243aaebaa42c29889bbf93ca92b9b1a134bd6391d3a1175d01596d7",
+    "server/src/addie/claude-client.ts": "0fcfaccd743d283b43df31fcbde80a457a982379dd51066a1079492f9350d9c3",
     "server/src/addie/request-tool-assembly.ts": "cf4443d27ec69940f22aa9fcf46fdefd3f444762259c2700ac8fa01554ead4da",
     "server/src/addie/request-tool-replay-binding.ts": "3aed4c0bd18032e4418b8fff7e8deb263936b6c75b27941f9818a2a9a87287f2",
     "server/src/addie/prompts.ts": "3ec621f3e97eb9109fb561b94ff625a0639460c84506aa63aeebd57f683790f4",
     "server/src/addie/tool-wire-shape.ts": "4c5bcb95c32164b153c0f9d36648ea9f885e1df05e9796fdd71684c56162a81e",
     "server/src/addie/prompt-assembly.ts": "6c002ae5a52cdd26e13f424f6e00757dff163b3b273a1b4ab069fdb86f4f375f",
     "server/src/addie/register-baseline-tools.ts": "52893917fa19fa8904e1667857a7c4bfc2dc90bd3341e60d1ff45a40400d17aa",
-    "server/src/addie/bolt-app.ts": "8a191e23d02cc764a17e836ff1e5e47914b25d63fbf02159d54c151dfd8a077d",
+    "server/src/addie/bolt-app.ts": "0247d9d7a3771552ac28f986ba3148d1925d57ab830dc1bb8567ae9dbf98069c",
     "server/src/routes/addie-chat.ts": "8a129d21e8341586a8bdbbd7cfeae6ddbc8ae77bed0ff81f80164ec8d922256a",
     "server/src/routes/tavus.ts": "b0669bd8d6fb6caba858954a939fbd4330387c9b9f8bb8090cf8e294f7fa9773",
     "server/src/addie/email-conversation-handler.ts": "d4f5090d6f71937fff4ff8774ff516ca814be4bd7b23566b366fa037dcc642f3",
     "server/src/mcp/chat-tool.ts": "a55a9412eb57ce2560b3cdbf2a63c1c1e9fb71361ff1690fc70d5b37b8158258",
     "server/src/addie/jobs/shadow-replay-cohort.ts": "316d0764cd65e4c631d6efef7d090fd46a6a8fff22d4c917a40b44a7a69eee1f",
-    "server/src/addie/tool-sets.ts": "fc9118bf90dcc70235215f255397e99ab85f757ca6c4f02514736bd490285ddd"
+    "server/src/addie/tool-sets.ts": "3190d9805a22cd2e85ccd2631e264ada8c6d30debe30969c8f5df25dc18f9789"
   },
   "routed": {
     "tool_set_count": 69,
@@ -94,12 +94,12 @@
     "not_declared_to_router_scope": "Modern routed Slack Bolt profiles only"
   },
   "prompt": {
-    "rules_bytes": 155358,
+    "rules_bytes": 158154,
     "tool_reference_bytes": 40541,
     "complete_offline_tool_reference_bytes": 42589,
     "response_style_bytes": 9513,
-    "system_prompt_bytes": 205426,
-    "system_prompt_sha256": "7e2145d937e067905e960f51648cd1f4cf8bd90616911329bb64694c7fcd32bb"
+    "system_prompt_bytes": 208222,
+    "system_prompt_sha256": "815f9044dcdf1dd5dad15e705ab2d0ea35c4dbe67aaf3d6e02c94ac33ee9323e"
   },
   "catalog": {
     "missing_runtime_tool_count": 0,
@@ -39601,7 +39601,7 @@
       "prompt_catalog_tools_missing_runtime": -2,
       "always_available_tools": -13,
       "tool_reference_bytes": -3252,
-      "system_prompt_bytes": 3395,
+      "system_prompt_bytes": 6191,
       "maximum_slack_member_tools": -114,
       "maximum_slack_admin_tools": -181,
       "maximum_slack_public_tools": -3,
@@ -39623,7 +39623,7 @@
       "prompt_catalog_tools_missing_runtime": 0,
       "always_available_tools": 6,
       "tool_reference_bytes": 40541,
-      "system_prompt_bytes": 205426,
+      "system_prompt_bytes": 208222,
       "maximum_slack_member_tools": 33,
       "maximum_slack_admin_tools": 35,
       "maximum_slack_public_tools": 205,

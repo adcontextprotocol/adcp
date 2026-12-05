@@ -76,4 +76,4 @@ substitute listed or call `search_docs`. Do not emit the hallucinated path.
 CRITICAL: Do NOT cite these URLs in any response. They are recorded here only
 as an audit trail so future editors know the URL exists and its status.
 
-- https://testing.adcontextprotocol.org — Deprecated Feb 2026; now auto-redirects to /docs/building/verification/validate-your-agent. Use the redirect target instead. Note: `test-agent.adcontextprotocol.org` is a separate active service.
+- https://testing.adcontextprotocol.org — Retired Feb 2026; the hostname no longer resolves (no redirect). Cite /docs/building/verification/validate-your-agent instead. Note: `test-agent.adcontextprotocol.org` is a separate active service.
