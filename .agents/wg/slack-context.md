@@ -7,42 +7,40 @@ channels per `.agents/wg/constitution.md` §Information sources and the
 record: never quote or attribute this content in public output; Slack
 informs, GitHub decides.
 
-- Generated: 2026-11-16
+- Generated: 2026-12-05
 - Window: last 14 days
 - Channels: 22 public WG channels swept (4 private excluded)
 
 ---
 
-### 3.3 GA release readiness and versioning rules
+### 4.0 planning: cleanup-first major release
 - **Status:** active
-- **Summary:** The working group is closing out 3.3 against the GA criteria: SDKs are on beta.4, storyboards are green, and closed-schema triage PRs are up with a consent window closing Nov 13. A versioning discussion is underway on whether cross-release translation in SDKs should be normative. One proposal does this, a counter-proposal offers three rules instead (minors only add, and only to open schemas; replacing a field means adding the new one alongside), and a concession has been posted to reconcile them. Decisions on this were slated for the Nov 9 working group session, with 4.0 planning opening in the final minutes. Several 3.3 PRs (DOOH, enum replacements, reporting, 3.2.x governance backport) are waiting on maintainer approvals or review.
-- **Related:** #8519, #8704, #8600, #8501, #8736, #8915, #8793, #8149, #8980
-- **Thread:** https://agenticads.slack.com/archives/C09BK148CLU/p1794605247121259, https://agenticads.slack.com/archives/C09BK148CLU/p1793989289197729
+- **Summary:** With 3.3 now generally available, the working group's focus has moved to a 4.0 major release whose single goal is easier integration. The plan consolidates duplicated mechanisms (buying flows, format systems, signal identification, signing profiles, webhook auth schemes) into one way to do each thing, restructures the schemas, and commits to compatibility rules so that 4.x releases do not break working buyers. Buyers, sellers and SDK implementers should expect fewer code paths to build and test.
+- **Thread:** https://agenticads.slack.com/archives/C09BK148CLU/p1796423320998759
 
-### Campaign governance documentation coherence
+### Seller Optimised Budgets: signals and governance gaps
 - **Status:** active
-- **Summary:** A review of the campaign-governance docs found that task, audit-trail, and safety-model pages contradict the specification in several places, the spec contradicts its own schemas in a couple of spots, and a number of behaviors every governance agent must implement are undefined. Examples include inconsistent handling of budget cuts below committed spend, audit mode semantics versus mandatory escalation for plans requiring human review, and a schema that rejects a case the prose says is valid. Issues were filed against the spec repo and the Python SDK repo.
-- **Related:** #8733
-- **Thread:** https://agenticads.slack.com/archives/C09NUQS93DF/p1793805096456139
+- **Summary:** A contributor reviewed the Seller Optimised Budgets mode, where the buyer sets a single pooled budget and the seller reallocates across packages, and found that the buyer-visibility signals and governance rules were written for fixed package budgets and not revisited when the mode was introduced. Two issues and a comment on an existing discussion were filed to close these gaps, covering how the buyer and the plan stay informed while the seller shifts spend. A reply thread exists in the channel.
+- **Related:** #9247, #9248, #9083
+- **Thread:** https://agenticads.slack.com/archives/C09BK148CLU/p1795791006592089
 
-### Beta SDK version pinning and capabilities discovery
+### Proposed optional `register_interest` task for seller-initiated first contact
 - **Status:** active
-- **Summary:** A reader built on the 3.3 beta SDK pinned a prerelease version in its capabilities call and failed outright when the seller returned a version-unsupported error, rather than retrying unpinned. Beta guidance says prerelease pins should only be sent to peers advertising that exact value, never negotiate down, and that buyers should retry unpinned on version-unsupported errors; the stable SDK already behaves this way. A related point is that the capabilities task is expected to be readable without credentials, so sellers locking down auth should still allow anonymous probes.
-- **Thread:** https://agenticads.slack.com/archives/C09J28K9K29/p1794418915773829
+- **Summary:** A proposal would let a buying agent optionally expose a task through which a seller's agent announces itself, closing the gap that, as of 3.3, a buyer can publish how it evaluates sellers but sellers have no in-protocol way to signal their presence. The call would be signed (Web Bot Auth), carry the seller's role, organization and agent URL, confer no authority and create no relationship, and a buyer that declares nothing receives nothing. Open questions include whether this should be a task or a signed POST, and the thread drew substantial discussion.
+- **Related:** #9330
+- **Thread:** https://agenticads.slack.com/archives/C09NUQS93DF/p1796377229993369
 
-### Averaged daily budget targets and acceptance matrix
+### Buying agent capabilities declaration at compliance target 3.1
 - **Status:** active
-- **Summary:** A contributor proposed drafting a small acceptance matrix covering discovery through authorization and readback for replacing a hard daily cap with an averaged target. The proposal calls for preserving existing constraint-relaxation rules and making the accepted window and timezone explicit on readback.
-- **Related:** #8685
-- **Thread:** https://agenticads.slack.com/archives/C09BK148CLU/p1793645362619399
+- **Summary:** An implementer registering a buying-type agent asked what `get_adcp_capabilities.supported_protocols` should contain, since the field requires at least one value but every option denotes a protocol the agent serves and 3.1 defines no buyer specialisms. A second question was whether the agent type set at registration persists after the crawler reads the agent's capabilities or can be overwritten. The thread has extensive replies, indicating the spec gap for buyer-side agents is a live point of confusion.
+- **Thread:** https://agenticads.slack.com/archives/C09J28K9K29/p1796047743831259
 
-### Synthetic population-model approach to audience signals
-- **Status:** parked
-- **Summary:** A member proposed an alternative to ID-based audience matching: buyers plan reach and frequency on a large population model, pass virtual IDs to sellers, and sellers map their audiences to those IDs, sidestepping match-rate and consent-state problems. A neutral party would provide the model, with others enriching attributes. A follow-up agreed the topic merits its own working group and noted that buy-side planning already happens independently of media currency.
-- **Thread:** https://agenticads.slack.com/archives/C09BF378H8A/p1793902771260599, https://agenticads.slack.com/archives/C09BF378H8A/p1793913489046689
+### 3.3 release candidates and GA timing
+- **Status:** resolved
+- **Summary:** Release candidate 3.3.0-rc.3 was declared the last planned RC, with main restricted to non-normative fixes (storyboard and test-vector corrections, docs, experimental annotations, tooling) until the version was tagged. The GA date slipped from the originally planned cut to a few days later, and 3.3 then shipped generally available alongside new major versions of both the JavaScript and Python SDKs.
+- **Thread:** https://agenticads.slack.com/archives/C09BK148CLU/p1795428750679759, https://agenticads.slack.com/archives/C09BK148CLU/p1796136617862419, https://agenticads.slack.com/archives/C09BK148CLU/p1796423320998759
 
-### Website redesign proposals
+### Regional multi-local radio buys and creative adaptation per zone
 - **Status:** active
-- **Summary:** Several proposals for redesigning the project's website pages (main page, story page, and a related proposal) were posted for member review. These concern documentation and site presentation rather than protocol schemas.
-- **Related:** #8999, #8994, #8990
-- **Thread:** https://agenticads.slack.com/archives/C09PK59GUCB/p1794607683281879, https://agenticads.slack.com/archives/C09PK59GUCB/p1794605518294669, https://agenticads.slack.com/archives/C09PK59GUCB/p1794601322954509
+- **Summary:** A seller-side member building tooling for local radio described a use case of regional multi-local campaigns, where one buy spans a hand-picked set of local stations with creative adapted per zone, and noted that creative generation of this kind is already in production on their side. They also intend to contribute to an existing delivery-exception discussion from the perspective of local radio evidence. The thread is relevant to how `build_creative` and station-level availability and pricing map onto fragmented broadcast inventory.
+- **Thread:** https://agenticads.slack.com/archives/C0ACHCU5210/p1795794890462959
