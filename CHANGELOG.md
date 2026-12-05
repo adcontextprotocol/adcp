@@ -1,5 +1,28 @@
 # Changelog
 
+## 3.3.3
+
+### Patch Changes
+
+- 2929f9f: `get_products` response schema no longer refuses in-flight responses (#9353).
+  
+  `media-buy/get-products-response.json` refused two kinds of valid payload:
+  
+  - It forbade `reason` and `suggestions` on every status except `rejected`. That also caught `input-required`, whose own envelope (`media-buy/get-products-async-response-input-required.json`) declares both fields, and `canceled`, `auth-required`, `unknown` and the other in-flight statuses. The guard now applies only to `completed` and `failed`, the bodies this document defines.
+  - Its "standard response" arm required `products` and `cache_scope` for every status except `unchanged`, `rejected` and `failed`, including in-flight statuses that have no product result yet. That arm now applies only when `status` is `completed` (or absent). `submitted`, `working`, `input-required`, `auth-required`, `canceled` and `unknown` get no body requirements from this document; their status-specific schemas govern them.
+  
+  So a paused search such as `{"status": "input-required", "reason": "BUDGET_REQUIRED", "suggestions": [...], "partial_results": []}`, or `{"status": "canceled", "reason": "..."}`, now validates against the response schema `manifest.json` names for `get_products`.
+  
+  This change only loosens validation. Nothing that validated before is refused now: a `completed` response still needs `products` and `cache_scope` and still may not carry `reason` or `suggestions`, and the `failed`, `rejected` and wholesale `unchanged` arms are unchanged.
+- 2929f9f: `get_signals` response schema no longer refuses in-flight responses (sibling of #9353).
+  
+  `signals/get-signals-response.json` required `signals` and `cache_scope` for every status except `failed` (and the wholesale `unchanged` arm), including in-flight statuses that have no signal result yet. That "standard response" arm now applies only when `status` is `completed` (or absent). `submitted`, `working`, `input-required`, `auth-required`, `canceled` and `unknown` get no body requirements from this document; their status-specific schemas govern them. `get_signals` defines no `rejected` body, so `rejected` gets none either.
+  
+  So `{"status": "submitted", "task_id": "..."}` or `{"status": "working", "percentage": 40}` now validates against the response schema `manifest.json` names for `get_signals`, as well as against its per-status envelope.
+  
+  This change only loosens validation. Nothing that validated before is refused now: a `completed` response still needs `signals` and `cache_scope`, and the `failed` and wholesale `unchanged` arms are unchanged.
+- 2929f9f: Reporting-subscription test vectors (experimental `media_buy.reporting_subscriptions`): new case `account-timezone-change-on-a-billing-feed-owes-a-stub`. An account timezone change on a billing offering is a cutover, so the stretch from the `timezone_cutovers` entry's `effective_at` to the first new-timezone boundary is owed as one `stub: true` period, as `get_reporting_status` ("Account timezone change"), `reporting-subscription-coverage.json` `timezone_cutovers`, and `reporting-delivery-config.json` `billing_continuity` already say. The repository's reference coverage model (`scripts/reference/reporting-coverage/`) applied the billing stub only on version cutovers and now applies it on account timezone changes too; both SDKs already did. No spec text changes, and an implementation that follows the spec text needs no change.
+
 ## 3.3.2
 
 ### Patch Changes
