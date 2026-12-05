@@ -4,8 +4,7 @@ description: "Operate Addie's global Gemini response policy, emergency fallback,
 "og:title": "AdCP — Addie Gemini response provider"
 ---
 
-Addie requests Gemini with `gemini-3.7-flash`, which Google now routes to
-Gemini 3.8 Flash, for
+Addie requests Gemini 3.8 Flash (`gemini-3.8-flash`) directly for
 authenticated and anonymous web, Slack DMs, mentions, thread continuations,
 channel responses and reactions, MCP `chat_with_addie`, email conversations,
 and Tavus voice/video. This includes existing web threads, saved control
@@ -103,19 +102,52 @@ Google circuit. With automatic fallback enabled, eligible turns use Sonnet while
 the circuit is open. Confirm recovery with a successful generation request;
 listing models can succeed while generation remains blocked by billing.
 
-## Returned model redirects
+## Model identity and pricing
 
-Google automatically routes `gemini-3.7-flash` requests to `gemini-3.8-flash`
-following its [3.7 deprecation](https://aistudio.google.com/docs/deprecations).
-Production response adapters accept this exact redirect and retain the actual
-3.8 identity in response provenance and cost records. Its reviewed pricing entry
-expires January 1, 2027, when Google's published rates change. Other unreviewed
-returned identities still fail closed; frozen evaluation adapters retain their
-original model checks.
+Production requests `gemini-3.8-flash` directly (#9320). Google retired
+`gemini-3.7-flash` following its
+[3.7 deprecation](https://aistudio.google.com/docs/deprecations) and served
+3.7 requests with 3.8; production previously accepted that redirect. The
+production adapter now dispatches only `gemini-3.8-flash` and accepts only that
+exact identity back. A dated revision, another family, or a 3.7 identity fails
+closed. Frozen evaluation and shadow-replay adapters keep their original 3.7
+pins and checks so historical cohorts stay comparable. They are effectively
+offline against live Google: Google answers a 3.7 request as 3.8, which their
+identity check rejects, and the 3.7 price window ends on 2027-01-01. Moving
+shadow replay to 3.8 is a separate change.
+
+Cost admission (`checkCostCap`) refuses any non-Anthropic model without a
+current reviewed price. It does this before the anonymous, system and
+`aao_team` exemptions, and the refusal never falls back to Sonnet. A lapsed
+price is therefore a full response outage. Reviewed Gemini 3.8 Flash
+Standard-tier rates, from
+[Gemini API pricing](https://aistudio.google.com/docs/pricing#gemini-3.8-flash)
+(checked 2026-12-04):
+
+| Window | Input | Cached input | Output (incl. thinking) | Pricing version |
+| --- | --- | --- | --- | --- |
+| Through 2026-12-31 | USD 0.75/M | USD 0.075/M | USD 3.75/M | `google-gemini-3.8-flash-through-2026-12-31` |
+| From 2027-01-01 | USD 1.50/M | USD 0.15/M | USD 7.50/M | `google-gemini-3.8-flash-from-2027-01-01` |
+
+Google lists no long-context tier for this model. Explicit-cache storage also
+doubles (USD 0.50 to 1.00/M tokens/hour) but is not charged, since Addie uses
+implicit caching only. Each call is priced by the window in force when it is
+admitted and recorded; experiment estimates use the turn's start time. The
+2027 window has no end date, because Google publishes none. Because every rate
+doubles, the same turn costs twice as much from 2027-01-01: the audited p50
+Gemini turn moves from about USD 0.053 to about USD 0.107, still below the
+Sonnet control p50 of USD 0.183.
+
+`server/tests/unit/addie/model-cost-pricing.test.ts` walks the reviewed windows
+for every production response model on the real clock. It fails CI when any of
+them has less than 21 days of reviewed pricing ahead. When it fails, review the
+provider's published rate and add a dated window in
+`server/src/addie/model-cost-pricing.ts`. If that cannot land in time, roll
+back with `ADDIE_RESPONSE_PROVIDER=sonnet` (see above) before the price lapses.
 
 ## Treatment behavior
 
-- Exact model: `gemini-3.7-flash`, low thinking, and 8,192 output tokens. Ten
+- Exact model: `gemini-3.8-flash`, low thinking, and 8,192 output tokens. Ten
   provider turns is a progress checkpoint rather than a terminal wall. A turn
   at the active boundary can earn one more tool-capable turn only when it
   completes a new successful tool and accumulated model/tool time remains
@@ -224,10 +256,9 @@ need separate authority and lifecycle design. Google's guidance says implicit
 caching begins above a 4,096-token prefix and recommends putting repeated common
 content first; see [context caching](https://ai.google.dev/gemini-api/docs/caching).
 
-Google lists both 3.7 Flash and 3.8 Flash at introductory prices through
-2026-12-31 of USD 0.75/M input, USD 3.75/M output, USD 0.075/M cached input, and
-USD 0.50/M tokens/hour for explicit-cache storage; see
-[Gemini API pricing](https://ai.google.dev/gemini-api/docs/pricing). Gemini 3.8
+Google no longer lists 3.7 Flash on its pricing page. Gemini 3.8 Flash rates
+double on 2027-01-01; see [Model identity and pricing](#model-identity-and-pricing)
+and [Gemini API pricing](https://aistudio.google.com/docs/pricing). Gemini 3.8
 Flash became GA on 2026-09-02. The repository has an exact, stable
 `gemini-3.8-flash` evaluation cell; the model supports a 1,048,576-token input /
 65,536-token output window. Google's guide describes its greater token use,
@@ -245,8 +276,9 @@ follow-up requiring the protected runtime-attestation workflow, an exact clean
 reviewed head, one-use admission, immutable evidence custody, and spend-capped
 provider credentials described in the
 [matched-v4 authority runbook](./addie-matched-v4-private-authority.md). The
-current repository explicitly has no provisioned paid runner, so this PR does
-not switch production to 3.8.
+current repository explicitly has no provisioned paid runner. Production moved
+to requesting 3.8 directly in #9320 because Google was already serving 3.8 for
+every 3.7 request; that change did not depend on, or run, a paid comparison.
 
 ## Results and review
 
@@ -296,8 +328,11 @@ ambiguous unkeyed, and excessive Retry-After failures are never retried
 automatically.
 
 Historical experiment `gemini-3.7-direct-v2` remains separately reportable.
-Global-policy web turns use `gemini-3.7-primary-v1` with
+Global-policy web turns use `gemini-3.8-primary-v1` with
 `assignment_version=global_gemini_v1` (or `global_sonnet_v1` during rollback).
+Turns recorded before production requested 3.8 directly keep the
+`gemini-3.7-primary-v1` label; the admin results report them under
+`previous_global_policies`, and the two cohorts must not be pooled.
 They do not update thread assignment keys or historical manual choices and must
 not be pooled into randomized experiment estimates. Anonymous policy telemetry
 still uses the verified owner's HMAC, never the raw owner UUID or an IP address;

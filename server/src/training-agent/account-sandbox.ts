@@ -7,7 +7,9 @@
  *   storyboard moves it with `reporting_subscription_probe` `advance_time`, it
  *   reads the wall clock. Once moved it stays at the target instant, so every
  *   later timestamp the caller's sandbox issues is deterministic. It only moves
- *   forward. `reset_state` discards it with the rest of the caller's sandbox.
+ *   forward, except that an inventory `sandbox_clock` `start` on an unused
+ *   sandbox may set it to any instant. `reset_state` discards it with the rest
+ *   of the caller's sandbox.
  * - **Grants.** The caller's authorization on each account it holds: the
  *   chain start (`authorized_at`), the latest re-grant in the chain
  *   (`regranted_at`), a revocation (`unauthorized_at`), and an optional reduced
@@ -99,9 +101,15 @@ export function timezoneChangesFor(doc: SandboxDocument, accountId: string): Tim
   return doc.timezone_changes.find(entry => entry.account_id === accountId)?.changes ?? [];
 }
 
+/** The session that holds the caller's sandbox document and everything else
+ * kept beside it, such as the inventory tenants' markets. */
+export function sandboxSessionKey(principal: string | undefined): string {
+  return sessionKeyFromArgs({}, 'open', undefined, undefined, principalKey(principal));
+}
+
 export async function loadSandbox(principal: string | undefined): Promise<LoadedSandbox> {
   const caller = principalKey(principal);
-  const session = await getSession(sessionKeyFromArgs({}, 'open', undefined, undefined, caller));
+  const session = await getSession(sandboxSessionKey(principal));
   const key = `${SANDBOX_DOC_PREFIX}${caller}`;
   const stored = session.principalConfigurations.get(key) as SandboxDocument | undefined;
   const doc: SandboxDocument = stored
@@ -133,6 +141,11 @@ let wallClock: () => number = () => Date.now();
  * restore `Date.now`. */
 export function setSandboxWallClockForTesting(clock?: () => number): void {
   wallClock = clock ?? (() => Date.now());
+}
+
+/** The wall clock an unpinned sandbox clock reads. */
+export function sandboxWallClockMs(): number {
+  return wallClock();
 }
 
 export function sandboxNowMs(doc: SandboxDocument): number {

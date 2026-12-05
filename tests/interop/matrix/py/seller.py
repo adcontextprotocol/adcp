@@ -36,9 +36,10 @@ from starlette.requests import Request  # noqa: E402
 from starlette.responses import JSONResponse  # noqa: E402
 from starlette.routing import Route  # noqa: E402
 
+from adcp import get_adcp_spec_version  # noqa: E402
 from adcp.reporting import PrincipalRef, SubscriptionOptions  # noqa: E402
 from adcp.reporting.fixtures import OFFICIAL_OFFERING_ID, redacted_capabilities  # noqa: E402
-from adcp.reporting.ledger import ReportingDefinitionBinding  # noqa: E402
+from adcp.reporting.ledger import ReportingDefinitionBinding, ReportingSourceFinalPolicy  # noqa: E402
 from adcp.reporting.service import ReliableReportingService, ReportingAccountContext  # noqa: E402
 from adcp.reporting.testing import DeterministicReportingClock  # noqa: E402
 from adcp.server import ADCPHandler, serve  # noqa: E402
@@ -56,6 +57,9 @@ DEFINITION = ReportingDefinitionBinding(
     schema_version=_CONTRACT.schema_version,
     schema_uri=_CONTRACT.schema_uri,
     schema_sha256=_CONTRACT.schema_sha256,
+    # The SDK refuses official reporting without a selected finality policy: close on the
+    # source-final signal the fixture source declares as its evidence_ref.
+    finality_policy=ReportingSourceFinalPolicy("source-final", "source-evidence-redacted"),
 )
 
 
@@ -530,8 +534,20 @@ def main() -> None:
         context_factory=auth_context_factory,
         unauthenticated_routes=[Route("/_interop/control", control_route, methods=["POST"])],
         allowed_hosts=[f"127.0.0.1:{port}", "127.0.0.1", "localhost"],
-        supported_versions=("3.2", "3.3-beta.3"),
+        supported_versions=supported_versions(),
     )
+
+
+def supported_versions() -> tuple[str, ...]:
+    """3.2 and the 3.3 contract packaged with the installed SDK, at release precision.
+
+    The SDK accepts one 3.3 pre-release at a time (3.3-beta.6, then 3.3-rc.0, then
+    3.3-rc.3), and serve() refuses any other, so a literal goes stale with each SDK
+    release. "3.3.0-rc.3" -> "3.3-rc.3"; a GA "3.3.0" -> "3.3".
+    """
+    core, _, prerelease = get_adcp_spec_version().partition("-")
+    release = ".".join(core.split(".")[:2])
+    return ("3.2", f"{release}-{prerelease}" if prerelease else release)
 
 
 if __name__ == "__main__":

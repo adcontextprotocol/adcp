@@ -147,6 +147,7 @@ export class TrainingCreativeBuilderPlatform
     pricingModels: ['cpm', 'cpa'] as const,
     requireOperatorAuth: this.storyboardCompat?.version === '3.0' ? true : false,
     supportedBillings: ['agent', 'operator'] as const,
+    account: { sandbox: true },
     compliance_testing: {},
       config: { strict: false },
     };

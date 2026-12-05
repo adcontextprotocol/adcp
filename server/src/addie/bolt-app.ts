@@ -280,12 +280,14 @@ import {
   classifyActiveCertificationProgress,
   resolveRequiredSlackChannelContext,
   resolveSlackChannelPrivacy,
+  selectActiveThreadToolSets,
   selectBoundedRoutedToolSets,
   selectSlackToolSets,
   type ActiveCertificationKind,
   type SponsoredIntelligenceContextKind,
   type SystemChannelRole,
 } from './slack-tool-selection.js';
+import { requiresSourceGrounding } from './source-grounding.js';
 
 /**
  * Slack's built-in system bot user ID.
@@ -1055,9 +1057,7 @@ async function buildRequestContext(
             'The ONLY pre-module conversation allowed is helping the learner choose WHICH module to start.',
             'Once they indicate any module (or say "start certification" / "start A1" / "I want to learn"), call the tool FIRST.',
           ].join('\n');
-          certContextText = certContextText
-            ? `${noModuleWarning}\n\n${certContextText}`
-            : noModuleWarning;
+          certContextText = noModuleWarning;
         }
       } catch (error) {
         logger.warn({ error }, 'Addie Bolt: Failed to get certification progress for context');
@@ -1517,6 +1517,7 @@ export async function selectRoutedDirectSlackTools(input: {
       (requestDefinitionNames.has(name) && requestHandlerNames.has(name))
       || input.hasRegisteredTools?.([name]) === true
     ),
+    requiresSourceGrounding: requiresSourceGrounding(input.message, input.threadMessages),
   });
   const tools = filterToolsByAllowedNames(input.requestTools, selection.allowedToolNames);
   // Only a selection that survived the bounded-policy and availability checks
@@ -1652,18 +1653,16 @@ async function selectRoutedToolsForSlackResponse(
   };
 
   const plan = addieRouter.quickMatch(routingContext) ?? await addieRouter.route(routingContext);
-  const routerSelectedSets = plan.action === 'respond'
-    ? [...plan.tool_sets]
-    : [];
-  const selectedSets = selectSlackToolSets({
-    routerSelectedSets,
-    routerAvailable: true,
-    source,
+  // Only active channel-thread replies reach this branch; they respond
+  // whatever the router decides, so non-respond plans get a read-only floor.
+  const selectedSets = selectActiveThreadToolSets({
+    plan,
     isAdmin: userIsAdmin,
     workingGroupSlug: threadContext?.viewing_channel_working_group_slug,
     systemRole: threadContext?.viewing_channel_system_role as SystemChannelRole | undefined,
     activeCertificationKind: options?.activeCertificationKind,
     sponsoredIntelligenceContextKind: hasCachedSiSession(threadId) ? 'session' : null,
+    requiresSourceGrounding: requiresSourceGrounding(messageText, options?.threadMessages),
   });
 
   const { filteredTools, unavailableHint } = filterToolsBySet(
@@ -1673,7 +1672,9 @@ async function selectRoutedToolsForSlackResponse(
     threadContext?.viewing_channel_is_private === false
   );
 
-  logger.debug(
+  // Info, not debug: active thread replies do not persist router_decision, so
+  // this line is the only production record of the capability surface.
+  logger.info(
     {
       source,
       action: plan.action,

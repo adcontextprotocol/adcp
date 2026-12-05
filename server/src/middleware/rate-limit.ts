@@ -270,6 +270,34 @@ export const brandCreationRateLimiter = rateLimit({
 });
 
 /**
+ * Rate limiter for on-demand brand.json refreshes. Each call makes AAO fetch
+ * the brand's origin, so it is bounded per caller as well as per domain.
+ * Limits: 30 refreshes per hour per user/IP
+ */
+export const brandRefreshRateLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  store: new CachedPostgresStore('brand-refresh:'),
+  keyGenerator: generateKey,
+  validate: { keyGeneratorIpFallback: false },
+  handler: (req: Request, res: Response) => {
+    logger.warn({
+      userId: (req as any).user?.id,
+      ip: req.ip,
+      path: req.path,
+    }, 'Rate limit exceeded for brand refresh');
+
+    res.status(429).json({
+      error: 'Too many requests',
+      message: 'Brand refresh rate limit exceeded. Please try again later.',
+      retryAfter: Math.ceil(60 * 60),
+    });
+  },
+});
+
+/**
  * Rate limiter for notification endpoints (polled from nav bell)
  * Limits: 120 requests per minute per user (allows 30s polling across multiple tabs)
  *

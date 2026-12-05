@@ -49,13 +49,28 @@ function normalizationReason(error: unknown): NormalizationReason | 'unknown_str
 }
 
 
+/**
+ * Frozen evaluator and replay pin. Google retired Gemini 3.7 Flash and serves
+ * requests for it with 3.8, so production no longer requests it (#9320).
+ * Fixed-trace evaluators, dated-pricing cohorts and shadow replay keep this
+ * identity so their historical cohorts stay comparable.
+ */
 export const GOOGLE_ROUTER_MODEL = 'gemini-3.7-flash';
+/** Evaluator-only 3.8 pin, reachable only through the sealed full-suite scope. */
 export const GOOGLE_DIRECT_FULL_SUITE_MODEL = 'gemini-3.8-flash';
-/** Google's documented replacement returned for production 3.7 requests. */
-export const GOOGLE_RESPONSE_REDIRECT_MODEL = 'gemini-3.8-flash';
+/** Production response model, requested directly rather than by redirect (#9320). */
+export const GOOGLE_RESPONSE_MODEL = 'gemini-3.8-flash';
 const GOOGLE_ROUTER_REVIEWED_REVISIONS = new Set([
   'gemini-3.7-flash-20260801',
 ]);
+
+/**
+ * Which requested models an adapter instance may dispatch.
+ * - `router`: the ordinary constructor; the frozen 3.7 evaluator/replay identity.
+ * - `production_response`: `forProductionResponses`; exactly the production model.
+ * - `direct_full_suite`: the pure evaluator request projection; 3.7 and 3.8.
+ */
+export type GoogleModelScope = 'router' | 'production_response' | 'direct_full_suite';
 
 /** Provider-returned dated revisions accepted for the frozen router model. */
 export function isGoogleRouterModelRevision(model: string): boolean {
@@ -64,18 +79,28 @@ export function isGoogleRouterModelRevision(model: string): boolean {
 
 export function isGoogleGenerateContentAllowedModel(
   model: string,
-  directFullSuiteScope = false,
-): model is typeof GOOGLE_ROUTER_MODEL | typeof GOOGLE_DIRECT_FULL_SUITE_MODEL {
-  return model === GOOGLE_ROUTER_MODEL
-    || (directFullSuiteScope && model === GOOGLE_DIRECT_FULL_SUITE_MODEL);
+  scope: GoogleModelScope = 'router',
+): model is typeof GOOGLE_ROUTER_MODEL | typeof GOOGLE_DIRECT_FULL_SUITE_MODEL | typeof GOOGLE_RESPONSE_MODEL {
+  switch (scope) {
+    case 'router':
+      return model === GOOGLE_ROUTER_MODEL;
+    case 'production_response':
+      return model === GOOGLE_RESPONSE_MODEL;
+    case 'direct_full_suite':
+      return model === GOOGLE_ROUTER_MODEL || model === GOOGLE_DIRECT_FULL_SUITE_MODEL;
+  }
 }
 
-/** Gemini 3.7 has its existing dated-revision exception; 3.8 remains exact. */
+/**
+ * Gemini 3.7 keeps its existing reviewed dated-revision exception. Gemini 3.8,
+ * the production model and the evaluator pin, must come back as exactly
+ * itself: no dated revision of it has been reviewed, and no cross-family
+ * redirect is accepted.
+ */
 export function googleReturnedModelIdentityMatches(requestedModel: string, returnedModel: string): boolean {
-  return requestedModel === GOOGLE_ROUTER_MODEL
-    ? isGoogleRouterModelRevision(returnedModel)
-    : requestedModel === GOOGLE_DIRECT_FULL_SUITE_MODEL
-      && returnedModel === GOOGLE_DIRECT_FULL_SUITE_MODEL;
+  if (requestedModel === GOOGLE_ROUTER_MODEL) return isGoogleRouterModelRevision(returnedModel);
+  return (requestedModel === GOOGLE_RESPONSE_MODEL || requestedModel === GOOGLE_DIRECT_FULL_SUITE_MODEL)
+    && returnedModel === requestedModel;
 }
 
 export interface GoogleGenerateContentTransport {
@@ -283,10 +308,10 @@ function toGoogleContents(messages: ModelRequest['messages']): GenerateContentPa
 
 function toGoogleRequest(
   request: ModelRequest,
-  directFullSuiteScope: boolean,
+  scope: GoogleModelScope,
 ): GenerateContentParameters {
   validateModelCapabilities('google', GOOGLE_GENERATE_CONTENT_CAPABILITIES, request);
-  if (!isGoogleGenerateContentAllowedModel(request.model, directFullSuiteScope)) {
+  if (!isGoogleGenerateContentAllowedModel(request.model, scope)) {
     throw new Error(`Unsupported Google router model: ${request.model}`);
   }
   if (request.system.some((block) => block.cacheHint !== undefined)) {
@@ -534,21 +559,21 @@ export function normalizeGoogleResponse(response: GenerateContentResponse): Mode
 export function prepareGoogleGenerateContentEvaluationRequest(
   request: ModelRequest,
 ): Readonly<GenerateContentParameters> {
-  return deepFreeze(structuredClone(toGoogleRequest(request, true)));
+  return deepFreeze(structuredClone(toGoogleRequest(request, 'direct_full_suite')));
 }
 
 export class GoogleGenerateContentProvider implements ModelProvider {
   readonly id = 'google' as const;
   readonly capabilities = GOOGLE_GENERATE_CONTENT_CAPABILITIES;
   private readonly transport: GoogleGenerateContentTransport;
-  private readonly directFullSuiteScope: boolean;
-  private acceptResponseRedirect = false;
+  private scope: GoogleModelScope = 'router';
 
-  /** Accept only the documented 3.7 -> 3.8 redirect for live responses.
-   * Default/evaluation adapters retain their frozen identity contract. */
+  /** Production responses request exactly `GOOGLE_RESPONSE_MODEL` and accept
+   * only that identity back. Default/evaluation adapters retain their frozen
+   * 3.7 identity contract, and neither can reach the full-suite scope. */
   static forProductionResponses(apiKey: string, transport?: GoogleGenerateContentTransport): GoogleGenerateContentProvider {
     const provider = new GoogleGenerateContentProvider(apiKey, transport);
-    provider.acceptResponseRedirect = true;
+    provider.scope = 'production_response';
     return provider;
   }
 
@@ -556,11 +581,10 @@ export class GoogleGenerateContentProvider implements ModelProvider {
     apiKey: string,
     transport?: GoogleGenerateContentTransport,
   ) {
-    // The ordinary adapter accepts the reviewed Gemini 3.7 model. Gemini 3.8 request
-    // construction is a pure helper consumed inside the sealed authority;
-    // no public constructor or factory can opt an injected transport into the
-    // evaluator's paid model scope.
-    this.directFullSuiteScope = false;
+    // The ordinary adapter accepts the reviewed Gemini 3.7 model. Evaluator
+    // Gemini 3.8 request construction is a pure helper consumed inside the
+    // sealed authority; no public constructor or factory can opt an injected
+    // transport into the evaluator's full-suite scope.
     if (transport) {
       this.transport = transport;
     } else {
@@ -590,7 +614,7 @@ export class GoogleGenerateContentProvider implements ModelProvider {
 
   prepare(request: ModelRequest): PreparedModelInvocation {
     const providerRequest = (
-      deepFreeze(structuredClone(toGoogleRequest(request, this.directFullSuiteScope)))
+      deepFreeze(structuredClone(toGoogleRequest(request, this.scope)))
     ) as unknown as Readonly<Record<string, unknown>>;
     return deepFreeze({
       provider: this.id,
@@ -651,10 +675,7 @@ export class GoogleGenerateContentProvider implements ModelProvider {
         'Google response normalization failed');
       throw createModelProviderAdapterError('adapter_response_normalization');
     }
-    const productionRedirect = this.acceptResponseRedirect
-      && request.model === GOOGLE_ROUTER_MODEL
-      && normalized.model === GOOGLE_RESPONSE_REDIRECT_MODEL;
-    if (!productionRedirect && !googleReturnedModelIdentityMatches(request.model, normalized.model)) {
+    if (!googleReturnedModelIdentityMatches(request.model, normalized.model)) {
       throw new UnexpectedModelIdentityError('google', request.model, normalized.model);
     }
     yield { type: 'response_start', provider: this.id, model: normalized.model, id: normalized.id };
