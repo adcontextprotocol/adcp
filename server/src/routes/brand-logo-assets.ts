@@ -267,6 +267,13 @@ export function createBrandLogoAssetRouter(options: BrandLogoAssetRouterOptions 
 
     // Integer fallback: old /:idx URLs redirect to UUID.
     if (/^\d+$/.test(id)) {
+      // Validate the rendition query before redirecting, as the UUID routes do:
+      // dropping an invalid query would hand the client the original bytes
+      // instead of the 400 it asked for.
+      const parsed = parseLogoRenditionQuery(req.query);
+      if (!parsed.ok) {
+        return sendError(res, 400, parsed.error);
+      }
       const oldIdx = parseInt(id, 10);
       let newId: string | null;
       try {
@@ -278,8 +285,7 @@ export function createBrandLogoAssetRouter(options: BrandLogoAssetRouterOptions 
       if (!newId) {
         return sendError(res, 404, 'Logo not found');
       }
-      const parsed = parseLogoRenditionQuery(req.query);
-      const renditionQuery = parsed.ok && parsed.rendition ? `?format=png&w=${parsed.rendition.width}` : '';
+      const renditionQuery = parsed.rendition ? `?format=png&w=${parsed.rendition.width}` : '';
       res.setHeader('Content-Security-Policy', "default-src 'none'");
       res.setHeader('Content-Disposition', 'inline');
       return res.redirect(301, `/logos/brands/${domain}/${newId}${renditionQuery}`);
