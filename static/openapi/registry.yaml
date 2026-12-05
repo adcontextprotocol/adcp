@@ -810,6 +810,9 @@ components:
                 type: number
               has_coverage_gap_skip:
                 type: boolean
+              has_runner_gap_skip:
+                type: boolean
+                description: "Some steps in this track were not exercised because the hosted runner did not offer what they need, such as a webhook receiver or a test-kit contract. A runner-side gap, not the agent's: it does not set has_coverage_gap_skip or coverage_incomplete. Absent when there is none."
               skipped_by_reason:
                 type: object
                 additionalProperties:
@@ -821,10 +824,10 @@ components:
               - scenario_count
               - passed_count
               - duration_ms
-          description: Latest-run per-track summary. A track with has_coverage_gap_skip=true has steps that were not exercised for a setup reason, such as a runner fixture gap (fixture_unavailable) or a missing comply_test_controller. The track may still pass.
+          description: Latest-run per-track summary. A track with has_coverage_gap_skip=true has steps that were not exercised for a setup reason, such as a runner fixture gap (fixture_unavailable) or a missing comply_test_controller. The track may still pass. Steps the hosted runner could not exercise because it did not offer what they need are reported as has_runner_gap_skip, not as coverage gaps.
         coverage_incomplete:
           type: boolean
-          description: "True when any track in the latest run has a coverage-gap skip. Reported beside status, not folded into it: a passing run can have incomplete coverage, and storyboards that were not exercised do not count toward verification badges."
+          description: "True when any track in the latest run has a coverage-gap skip. Reported beside status, not folded into it: a passing run can have incomplete coverage, and storyboards that were not exercised do not count toward verification badges. Gaps the hosted runner owns, such as no webhook receiver or an unconfigured test-kit contract, do not set it."
         streak_days:
           type: integer
         last_checked_at:
@@ -903,6 +906,19 @@ components:
           items:
             type: string
           description: Declared specialisms the graded compliance release does not define. Capability resolution skipped them instead of voiding the run; they were not graded. Absent on ordinary runs.
+        runner_capabilities:
+          type: object
+          properties:
+            webhook_receiver:
+              type: boolean
+            contracts:
+              type: array
+              items:
+                type: string
+          required:
+            - webhook_receiver
+            - contracts
+          description: "What the hosted runner offered the agent on this run: whether a webhook receiver was attached and which test-kit contracts were configured. A step skipped for lack of one of these is a runner gap, not the agent's. Absent on runs recorded before it was captured."
       required:
         - grading_policy_version
         - compliance_bundle_version
@@ -4406,6 +4422,9 @@ components:
                 type: number
               has_coverage_gap_skip:
                 type: boolean
+              has_runner_gap_skip:
+                type: boolean
+                description: "Some steps in this track were not exercised because the hosted runner did not offer what they need, such as a webhook receiver or a test-kit contract. A runner-side gap, not the agent's: it does not set has_coverage_gap_skip or coverage_incomplete. Absent when there is none."
               skipped_by_reason:
                 type: object
                 additionalProperties:
@@ -4417,10 +4436,10 @@ components:
               - scenario_count
               - passed_count
               - duration_ms
-          description: Latest-run per-track summary. A track with has_coverage_gap_skip=true has steps that were not exercised for a setup reason, such as a runner fixture gap (fixture_unavailable) or a missing comply_test_controller. The track may still pass.
+          description: Latest-run per-track summary. A track with has_coverage_gap_skip=true has steps that were not exercised for a setup reason, such as a runner fixture gap (fixture_unavailable) or a missing comply_test_controller. The track may still pass. Steps the hosted runner could not exercise because it did not offer what they need are reported as has_runner_gap_skip, not as coverage gaps.
         coverage_incomplete:
           type: boolean
-          description: "True when any track in the latest run has a coverage-gap skip. Reported beside status, not folded into it: a passing run can have incomplete coverage, and storyboards that were not exercised do not count toward verification badges."
+          description: "True when any track in the latest run has a coverage-gap skip. Reported beside status, not folded into it: a passing run can have incomplete coverage, and storyboards that were not exercised do not count toward verification badges. Gaps the hosted runner owns, such as no webhook receiver or an unconfigured test-kit contract, do not set it."
         streak_days:
           type: integer
         last_checked_at:
@@ -5870,7 +5889,7 @@ components:
         tracks_json: {}
         coverage_incomplete:
           type: boolean
-          description: True when any track in this run has a coverage-gap skip (tracks_json[].has_coverage_gap_skip).
+          description: True when any track in this run has a coverage-gap skip (tracks_json[].has_coverage_gap_skip). Runner-owned gaps (tracks_json[].has_runner_gap_skip) do not set it.
         total_duration_ms:
           type:
             - number
