@@ -278,11 +278,23 @@
       ]
     },
     "else": {
-      "description": "Standard response: signals[] MUST be present and cache_scope MUST declare the response's cache layer. wholesale_feed_version is required by the wholesale-mode contract and verifier constraints, but is not schema-required here because this response schema is shared by non-wholesale reads.",
-      "required": [
-        "signals",
-        "cache_scope"
-      ]
+      "if": {
+        "properties": {
+          "status": {
+            "const": "completed"
+          }
+        }
+      },
+      "then": {
+        "description": "Standard response (status completed, or status absent): signals[] MUST be present and cache_scope MUST declare the response's cache layer. wholesale_feed_version is required by the wholesale-mode contract and verifier constraints, but is not schema-required here because this response schema is shared by non-wholesale reads.",
+        "required": [
+          "signals",
+          "cache_scope"
+        ]
+      },
+      "else": {
+        "description": "In-flight or non-result response (submitted, working, input-required, auth-required, canceled, unknown): no signal result exists yet, or none will be produced, so this document requires neither signals[] nor cache_scope. get_signals defines no rejected body, so a rejected status falls here too. These statuses are governed by their status-specific schemas (get_signals async_response_schemas, core/async-response-data.json)."
+      }
     }
   },
   "additionalProperties": true
