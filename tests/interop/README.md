@@ -13,7 +13,7 @@ SDKs agree on the wire, not only on the shared vectors in
 
 ```bash
 export ADCP_INTEROP_ENV=/tmp/adcp-interop-env
-tests/interop/setup-env.sh                       # @adcp/sdk@beta, adcp>=10.0.0b0
+tests/interop/setup-env.sh                       # @adcp/sdk@latest, adcp>=10.0.0b0
 tests/interop/setup-env.sh --ts git:main --py git:some-branch   # git refs
 ```
 
