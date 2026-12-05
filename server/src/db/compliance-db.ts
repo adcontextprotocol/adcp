@@ -175,8 +175,18 @@ export interface TrackSummaryEntry {
   scenario_count: number;
   passed_count: number;
   duration_ms: number;
-  /** A step in this track was not exercised for a setup reason (fixture, controller, contract). */
+  /**
+   * A step in this track was not exercised for a setup reason (fixture,
+   * controller, contract). Runner-owned gaps are excluded; see
+   * has_runner_gap_skip.
+   */
   has_coverage_gap_skip?: boolean;
+  /**
+   * A step in this track was not exercised because the hosted runner did not
+   * offer what it needs, e.g. a webhook receiver or a test-kit contract
+   * (adcp#9357). Not the seller's gap; absent when there is none.
+   */
+  has_runner_gap_skip?: boolean;
   /** Skipped steps per skip reason; absent when nothing was skipped. */
   skipped_by_reason?: Record<string, number>;
 }
