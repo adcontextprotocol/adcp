@@ -711,8 +711,8 @@ describe("Tavus session guidance route boundary", () => {
   it('delivers Gemini voice responses with existing cost scope, tools, lease and provenance', async () => {
     process.env.ADDIE_RESPONSE_PROVIDER = 'gemini';
     process.env.GEMINI_API_KEY = 'test-only';
-    const model_execution = { source: 'provider', requested_provider: 'google', requested_model: 'gemini-3.7-flash',
-      provider: 'google', model: 'gemini-3.7-flash', model_resolution: 'exact', fallback_reason: null };
+    const model_execution = { source: 'provider', requested_provider: 'google', requested_model: 'gemini-3.8-flash',
+      provider: 'google', model: 'gemini-3.8-flash', model_resolution: 'exact', fallback_reason: null };
     mocks.geminiStream.mockImplementation(async function* () {
       yield { type: 'text', text: 'Voice Gemini response.' };
       yield { type: 'done', response: { text: 'Voice Gemini response.', tools_used: [], tool_executions: [], model_execution } };
@@ -723,9 +723,9 @@ describe("Tavus session guidance route boundary", () => {
     expect(result.status).toBe(200);
     expect(result.text).toContain('Voice Gemini response.');
     expect(mocks.processMessageStream).not.toHaveBeenCalled();
-    expect(mocks.geminiStream.mock.calls[0][3]).toMatchObject({ modelOverride: 'gemini-3.7-flash',
+    expect(mocks.geminiStream.mock.calls[0][3]).toMatchObject({ modelOverride: 'gemini-3.8-flash',
       costScope: { userId: 'authenticated-session-user' }, allowedToolNames: expect.any(Array), reserveSideEffect: expect.any(Function) });
-    expect(mocks.checkCostCap).toHaveBeenCalledWith(expect.any(String), expect.any(String), { selection: { provider: 'google', model: 'gemini-3.7-flash' } });
+    expect(mocks.checkCostCap).toHaveBeenCalledWith(expect.any(String), expect.any(String), { selection: { provider: 'google', model: 'gemini-3.8-flash' } });
     expect(mocks.addMessage).toHaveBeenCalledWith(expect.objectContaining({ role: 'assistant', model_execution, finalize_client_turn_status: 'completed' }));
   });
 

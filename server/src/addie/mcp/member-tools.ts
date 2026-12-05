@@ -24,6 +24,7 @@ import {
   verifyAgentHostname,
   buildUnverifiedHostnameMessage,
   isHostnameOwnershipRejection,
+  AGENT_URL_QUERY_OR_FRAGMENT_MESSAGE,
 } from '../../services/agent-hostname-verification.js';
 import { PUBLIC_TEST_AGENT, PUBLIC_TEST_AGENT_URLS, INTERNAL_PATH_AGENT_URL } from '../../config/test-agent.js';
 import type { AddieTool } from '../types.js';
@@ -7613,7 +7614,7 @@ export function createMemberToolHandlers(
     // path (issue #3573). Query strings and fragments are rejected at the
     // boundary; canonicalizeAgentUrl itself preserves them.
     if (rawAgentUrl.includes('?') || rawAgentUrl.includes('#')) {
-      return 'Agent URL must not contain query strings or fragments.';
+      return AGENT_URL_QUERY_OR_FRAGMENT_MESSAGE;
     }
     const canonical = canonicalizeAgentUrl(rawAgentUrl);
     if (!canonical) {

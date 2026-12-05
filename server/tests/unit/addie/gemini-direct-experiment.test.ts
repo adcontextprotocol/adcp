@@ -27,7 +27,7 @@ vi.mock('../../../src/addie/claude-cost-tracker.js', () => ({
 }));
 
 import { AddieClaudeClient, type AddieResponse, type ProcessMessageOptions, type RequestTools, type StreamEvent } from '../../../src/addie/claude-client.js';
-import { GoogleGenerateContentProvider, GOOGLE_ROUTER_MODEL } from '../../../src/addie/model-providers/google-generate-content-provider.js';
+import { GoogleGenerateContentProvider, GOOGLE_RESPONSE_MODEL } from '../../../src/addie/model-providers/google-generate-content-provider.js';
 import { collectModelResponse } from '../../../src/addie/model-providers/events.js';
 import { createGeminiDirectTools } from '../../../src/addie/gemini-direct-tools.js';
 import {
@@ -44,7 +44,7 @@ import { MAX_OUTPUT_LENGTH } from '../../../src/addie/security.js';
 
 function receipt(parts: Part[], id = 'google-response'): GenerateContentResponse {
   return {
-    responseId: id, modelVersion: GOOGLE_ROUTER_MODEL,
+    responseId: id, modelVersion: GOOGLE_RESPONSE_MODEL,
     candidates: [{ content: { role: 'model', parts }, finishReason: 'STOP' }],
     usageMetadata: { promptTokenCount: 20, candidatesTokenCount: 10, thoughtsTokenCount: 5 },
   } as GenerateContentResponse;
@@ -65,7 +65,7 @@ function fixture(responses: (GenerateContentResponse | GenerateContentResponse[]
     if (!next) throw new Error('No response');
     yield* Array.isArray(next) ? next : [next];
   });
-  const provider = new GoogleGenerateContentProvider('unused', {
+  const provider = GoogleGenerateContentProvider.forProductionResponses('unused', {
     models: { generateContent: vi.fn(), generateContentStream: async (payload: GenerateContentParameters) => dispatch(payload) },
   });
   const client = new AddieClaudeClient('unused');
@@ -138,7 +138,7 @@ describe('Gemini Direct production integration', () => {
     expect(response?.text).toBe(answer.text);
     expect(f.control).toHaveBeenCalledOnce();
     expect(mocks.logError).toHaveBeenCalledWith(expect.objectContaining({
-      provider: 'google', model: GOOGLE_ROUTER_MODEL, kind: 'provider_transport', httpStatus: 400,
+      provider: 'google', model: GOOGLE_RESPONSE_MODEL, kind: 'provider_transport', httpStatus: 400,
     }), 'Addie Stream: Error during streaming');
     expect(JSON.stringify(mocks.logError.mock.calls)).not.toContain('private provider request payload');
   });
@@ -156,6 +156,34 @@ describe('Gemini Direct production integration', () => {
     expect(sql).toContain('SUM(tool_errors - recovered_tool_errors) FILTER (WHERE contained_tool_errors IS NULL)');
     expect(sql).toContain('tool_recovery_classified_turns');
     expect(results.tool_recovery_definitions.contained_tool_errors).toContain('not original-operation success');
+  });
+
+  it('reports 3.8 global-policy turns under their own cohort, apart from the 3.7 history (#9320)', async () => {
+    expect(GEMINI_PRIMARY_POLICY).toBe('gemini-3.8-primary-v1');
+    const results = await getGeminiDirectResults();
+    expect(results.global_policy.experiment).toBe('gemini-3.8-primary-v1');
+    expect(results.previous_global_policies).toEqual([
+      { experiment: 'gemini-3.7-primary-v1', cohorts: [] },
+    ]);
+    const reported = mocks.query.mock.calls.map(([, parameters]) => (parameters as unknown[] | undefined)?.[0]);
+    expect(reported).toEqual(expect.arrayContaining(['gemini-3.8-primary-v1', 'gemini-3.7-primary-v1']));
+  });
+
+  it.each([
+    // A turn that starts before the 2027 price change keeps the 2026 rate
+    // even when it is persisted afterwards; one that starts after gets 2027.
+    ['2026-12-31T23:59:59.000Z', 4_500_000],
+    ['2027-01-01T00:00:01.000Z', 9_000_000],
+  ] as const)('prices a Gemini 3.8 turn that started at %s at the rate in force then', async (startedAt, micros) => {
+    const f = fixture([]);
+    const turn = await prepareGeminiDirectTurn({ ...f.input, startedAt: Date.parse(startedAt) });
+    turn.experiment?.options().onUsageAccounted?.({
+      provider: 'google', model: GOOGLE_RESPONSE_MODEL, usage: { inputTokens: 1_000_000, outputTokens: 1_000_000 },
+    });
+    await turn.experiment?.finish(answer);
+    const finish = mocks.query.mock.calls.find(([sql]) => sql.startsWith('UPDATE addie_chat_experiment_turns SET\n        completed_at'))!;
+    expect(finish[1][5]).toBe(micros); // estimated_cost_micros
+    expect(finish[1][6]).toBe(true); // usage_complete
   });
 
   it.each([
@@ -410,7 +438,7 @@ describe('Gemini Direct production integration', () => {
   it('executes real shared-loop tools with production accounting and skips the router', async () => {
     const f = fixture([receipt([call('search_docs')]), receipt([{ text: 'A verified fact.' }], 'answer')]);
     const result = await run(f.input);
-    expect(result.response?.model_execution).toMatchObject({ source: 'provider', provider: 'google', model: GOOGLE_ROUTER_MODEL });
+    expect(result.response?.model_execution).toMatchObject({ source: 'provider', provider: 'google', model: GOOGLE_RESPONSE_MODEL });
     expect(f.handlers.get('search_docs')).toHaveBeenCalledOnce();
     expect(f.dispatch).toHaveBeenCalledTimes(2);
     expect(f.dispatch.mock.calls[0][0].config?.thinkingConfig?.thinkingLevel).toBe('LOW');
@@ -761,7 +789,7 @@ describe('Gemini Direct production integration', () => {
 
   it('keeps the ordinary alternate-provider guard and requires a bounded production session', async () => {
     const f = fixture([]);
-    const isolated = f.client.forkForIsolatedProvider(GOOGLE_ROUTER_MODEL, { provider: f.provider });
+    const isolated = f.client.forkForIsolatedProvider(GOOGLE_RESPONSE_MODEL, { provider: f.provider });
     await expect(isolated.processMessage('Hello', [], undefined, undefined, options)).rejects.toThrow('restricted to isolated');
     await expect(collect(f.fork.processMessageStream('Hello', [], undefined, options))).rejects.toThrow('restricted to isolated');
     expect(f.dispatch).not.toHaveBeenCalled();
@@ -875,7 +903,7 @@ describe('assignment and rollback', () => {
       ...f.input, userId: undefined, isAdmin: false, anonymousOwnerId: ownerId,
     });
 
-    expect(turn.model).toBe(GOOGLE_ROUTER_MODEL);
+    expect(turn.model).toBe(GOOGLE_RESPONSE_MODEL);
     expect(mocks.query.mock.calls.some(([sql]) => sql.startsWith('UPDATE addie_threads'))).toBe(false);
     const insert = mocks.query.mock.calls.find(([sql]) => sql.startsWith('INSERT INTO addie_chat_experiment_turns'))!;
     expect(insert[1][1]).toBe(GEMINI_PRIMARY_POLICY);
@@ -897,12 +925,12 @@ describe('assignment and rollback', () => {
     const [first, concurrent] = await Promise.all([
       prepareGeminiDirectTurn(input), prepareGeminiDirectTurn(input),
     ]);
-    expect(first.model).toBe(GOOGLE_ROUTER_MODEL);
-    expect(concurrent.model).toBe(GOOGLE_ROUTER_MODEL);
+    expect(first.model).toBe(GOOGLE_RESPONSE_MODEL);
+    expect(concurrent.model).toBe(GOOGLE_RESPONSE_MODEL);
 
     vi.stubEnv('ADDIE_GEMINI_DIRECT_ANONYMOUS_WEB_PERCENT', '0');
     const later = await prepareGeminiDirectTurn({ ...input, hasPriorAssistant: true });
-    expect(later.model).toBe(GOOGLE_ROUTER_MODEL);
+    expect(later.model).toBe(GOOGLE_RESPONSE_MODEL);
   });
 
   it('supersedes the old anonymous surface switch without erasing a stored assignment', async () => {
@@ -911,11 +939,11 @@ describe('assignment and rollback', () => {
     vi.stubEnv('ADDIE_GEMINI_DIRECT_ANONYMOUS_WEB_PERCENT', '100');
     const f = fixture([]);
     const input = { ...f.input, userId: undefined, isAdmin: false, anonymousOwnerId: 'anonymous-owner' };
-    expect((await prepareGeminiDirectTurn(input)).model).toBe(GOOGLE_ROUTER_MODEL);
+    expect((await prepareGeminiDirectTurn(input)).model).toBe(GOOGLE_RESPONSE_MODEL);
 
     vi.stubEnv('ADDIE_GEMINI_DIRECT_ANONYMOUS_WEB_ENABLED', 'false');
     const disabled = await prepareGeminiDirectTurn({ ...input, hasPriorAssistant: true });
-    expect(disabled.model).toBe(GOOGLE_ROUTER_MODEL);
+    expect(disabled.model).toBe(GOOGLE_RESPONSE_MODEL);
     const assignmentWrites = mocks.query.mock.calls.filter(([sql]) => sql.startsWith('UPDATE addie_threads'));
     expect(assignmentWrites).toHaveLength(0);
     const insert = mocks.query.mock.calls
@@ -938,7 +966,7 @@ describe('assignment and rollback', () => {
       anonymousOrigin: true, hasPriorAssistant: true,
     });
 
-    expect(transitioned.model).toBe(GOOGLE_ROUTER_MODEL);
+    expect(transitioned.model).toBe(GOOGLE_RESPONSE_MODEL);
     const insert = mocks.query.mock.calls
       .filter(([sql]) => sql.startsWith('INSERT INTO addie_chat_experiment_turns'))
       .at(-1)!;
@@ -957,7 +985,7 @@ describe('assignment and rollback', () => {
       ...f.input, userId: undefined, isAdmin: false,
       anonymousOwnerId: 'anonymous-owner', hasPriorAssistant: true,
     });
-    expect(turn.model).toBe(GOOGLE_ROUTER_MODEL);
+    expect(turn.model).toBe(GOOGLE_RESPONSE_MODEL);
     const insert = mocks.query.mock.calls.find(([sql]) => sql.startsWith('INSERT INTO addie_chat_experiment_turns'))!;
     expect(insert[1].slice(4, 6)).toEqual(['gemini', 'existing']);
   });
@@ -965,19 +993,19 @@ describe('assignment and rollback', () => {
   it('atomically retains an existing thread assignment during concurrent requests and rollout changes', async () => {
     const f = fixture([]);
     const [first, concurrent] = await Promise.all([prepareGeminiDirectTurn(f.input), prepareGeminiDirectTurn(f.input)]);
-    expect(first.model).toBe(GOOGLE_ROUTER_MODEL);
-    expect(concurrent.model).toBe(GOOGLE_ROUTER_MODEL);
+    expect(first.model).toBe(GOOGLE_RESPONSE_MODEL);
+    expect(concurrent.model).toBe(GOOGLE_RESPONSE_MODEL);
     vi.stubEnv('ADDIE_GEMINI_DIRECT_PERCENT', '0');
     vi.stubEnv('ADDIE_GEMINI_DIRECT_MODE', 'eligible');
     const later = await prepareGeminiDirectTurn({ ...f.input, hasPriorAssistant: true });
-    expect(later.model).toBe(GOOGLE_ROUTER_MODEL);
+    expect(later.model).toBe(GOOGLE_RESPONSE_MODEL);
     expect(mocks.query.mock.calls.some(([sql]) => sql.startsWith('UPDATE addie_threads'))).toBe(false);
   });
 
   it('ignores the old kill switch while leaving evaluation outside global policy accounting', async () => {
     const f = fixture([]);
     vi.stubEnv('ADDIE_GEMINI_DIRECT_MODE', 'off');
-    expect((await prepareGeminiDirectTurn(f.input)).model).toBe(GOOGLE_ROUTER_MODEL);
+    expect((await prepareGeminiDirectTurn(f.input)).model).toBe(GOOGLE_RESPONSE_MODEL);
     vi.stubEnv('ADDIE_GEMINI_DIRECT_MODE', 'staff');
     mocks.query.mockClear();
     expect((await prepareGeminiDirectTurn({ ...f.input, evaluation: true })).model).toBeUndefined();
@@ -986,9 +1014,9 @@ describe('assignment and rollback', () => {
 
   it('uses Gemini on pre-existing conversations even when telemetry persistence fails', async () => {
     const f = fixture([]);
-    expect((await prepareGeminiDirectTurn({ ...f.input, hasPriorAssistant: true })).model).toBe(GOOGLE_ROUTER_MODEL);
+    expect((await prepareGeminiDirectTurn({ ...f.input, hasPriorAssistant: true })).model).toBe(GOOGLE_RESPONSE_MODEL);
     mocks.query.mockRejectedValue(new Error('Database unavailable'));
-    expect((await prepareGeminiDirectTurn(f.input)).model).toBe(GOOGLE_ROUTER_MODEL);
+    expect((await prepareGeminiDirectTurn(f.input)).model).toBe(GOOGLE_RESPONSE_MODEL);
   });
 
   it('does not expose groups whose user-scoped handlers are absent', () => {
@@ -1014,17 +1042,17 @@ describe('native Google streaming', () => {
   it.each([false, true])('combines text and preserves signed empty continuation parts (stream=%s)', async stream => {
     const progress = vi.fn();
     const tools = [{ name: 'search_docs', description: 'Search docs', inputSchema: { type: 'object' as const } }];
-    const provider = new GoogleGenerateContentProvider('unused', { models: {
+    const provider = GoogleGenerateContentProvider.forProductionResponses('unused', { models: {
       generateContent: vi.fn().mockResolvedValue(receipt([{ text: 'Hello' }, { text: '', thoughtSignature: 'signed-empty' }], 'stream')),
       generateContentStream: async () => (async function* () {
-        yield { responseId: 'stream', modelVersion: GOOGLE_ROUTER_MODEL, candidates: [{ content: { role: 'model', parts: [{ text: 'Hello' }] } }] } as GenerateContentResponse;
+        yield { responseId: 'stream', modelVersion: GOOGLE_RESPONSE_MODEL, candidates: [{ content: { role: 'model', parts: [{ text: 'Hello' }] } }] } as GenerateContentResponse;
         yield receipt([{ text: '', thoughtSignature: 'signed-empty' }], 'stream');
       })(),
     } });
-    const response = await collectModelResponse(provider.respond({ model: GOOGLE_ROUTER_MODEL, system: [], tools, messages: [{ role: 'user', content: [{ type: 'text', text: 'Hello' }] }], maxOutputTokens: 100 }, { stream, onStreamProgress: progress }));
+    const response = await collectModelResponse(provider.respond({ model: GOOGLE_RESPONSE_MODEL, system: [], tools, messages: [{ role: 'user', content: [{ type: 'text', text: 'Hello' }] }], maxOutputTokens: 100 }, { stream, onStreamProgress: progress }));
     expect(response.content).toEqual([{ type: 'text', text: 'Hello' }]);
     for (const candidate of [response, provider.snapshotResponse(response)]) {
-      const continuation = provider.prepare({ model: GOOGLE_ROUTER_MODEL, system: [], tools,
+      const continuation = provider.prepare({ model: GOOGLE_RESPONSE_MODEL, system: [], tools,
         messages: [{ role: 'assistant', content: candidate.content }], maxOutputTokens: 100 });
       expect(continuation.providerRequest.contents).toEqual([
         { role: 'model', parts: [{ text: 'Hello' }, { text: '', thoughtSignature: 'signed-empty' }] },
@@ -1038,15 +1066,15 @@ describe('native Google streaming', () => {
     const response = receipt([call('search_docs')]);
     if (fault === 'missing_finish') delete response.candidates![0].finishReason;
     if (fault === 'missing_usage') delete response.usageMetadata;
-    const provider = new GoogleGenerateContentProvider('unused', { models: {
+    const provider = GoogleGenerateContentProvider.forProductionResponses('unused', { models: {
       generateContent: vi.fn(), generateContentStream: async () => (async function* () {
-        if (fault === 'changed_identity') yield { responseId: 'different', modelVersion: GOOGLE_ROUTER_MODEL } as GenerateContentResponse;
+        if (fault === 'changed_identity') yield { responseId: 'different', modelVersion: GOOGLE_RESPONSE_MODEL } as GenerateContentResponse;
         yield response;
       })(),
     } });
     const emitted: string[] = [];
     await expect((async () => {
-      for await (const event of provider.respond({ model: GOOGLE_ROUTER_MODEL, system: [], tools: [],
+      for await (const event of provider.respond({ model: GOOGLE_RESPONSE_MODEL, system: [], tools: [],
         messages: [{ role: 'user', content: [{ type: 'text', text: 'Search' }] }], maxOutputTokens: 100,
       }, { stream: true })) emitted.push(event.type);
     })()).rejects.toThrow();
