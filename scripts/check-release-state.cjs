@@ -14,7 +14,7 @@ const run = (command, args) =>
 const git = (...args) => run("git", args);
 const shaPattern = /^[a-f0-9]{40}$/;
 
-const supportedBranches = ["main", "3.2.x", "3.1.x", "3.0.x"];
+const supportedBranches = ["main", "3.3.x", "3.2.x", "3.1.x", "3.0.x"];
 const versionPattern = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 
 function publicationTarget() {
