@@ -63,7 +63,7 @@ import {
   supportedCanonicalFormatsCapability,
 } from '../task-handlers.js';
 import { sellerOptimizedDeclarationForVersion, sellerOptimizedFeatureFlags } from '../seller-optimized-budget.js';
-import { supportsAccountChangeFeed, supportsAccountSurfaces33, TRAINING_AGENT_REGISTERS_ACCOUNT_SURFACES_33, supportsBiddingPolicyCapability, TRAINING_BIDDING_POLICY_CAPABILITY, supportsGetProductsRejected, supportsReliableReporting, supportsReportingStatus, supportsSalesFixedRate, supportsSellerGovernanceDiscovery, TRAINING_AGENT_CURRENT_ADCP_VERSION, TRAINING_AGENT_DEFAULT_ADCP_VERSION, TRAINING_AGENT_STABLE_REGISTRY_VERSIONS, TRAINING_AGENT_SUPPORTED_RELEASE_VERSIONS, type TrainingContext } from '../types.js';
+import { supportsAccountChangeFeed, supportsAccountSurfaces33, TRAINING_AGENT_REGISTERS_ACCOUNT_SURFACES_33, supportsBiddingPolicyCapability, TRAINING_BIDDING_POLICY_CAPABILITY, supportsGetProductsRejected, supportsReliableReporting, supportsReportingStatus, supportsSalesFixedRate, supportsSellerGovernanceDiscovery, TRAINING_AGENT_CURRENT_ADCP_VERSION, TRAINING_AGENT_DEFAULT_ADCP_VERSION, TRAINING_AGENT_INVENTORY_SUPPORTED_RELEASE_VERSIONS, TRAINING_AGENT_STABLE_REGISTRY_VERSIONS, TRAINING_AGENT_SUPPORTED_RELEASE_VERSIONS, type TrainingContext } from '../types.js';
 import { TRAINING_AGENT_URL, getAgentUrl, getIdentityBaseUrl } from '../config.js';
 import { complianceScenariosForServedVersion } from '../compliance-scenarios.js';
 import { omitFieldsAddedAfterRelease, servedLifecycleTools, servedReleaseEnum } from '../served-release-fields.js';
@@ -390,9 +390,14 @@ function tenantMcpHandler(
   proposalNegotiationProfile?: TrainingContext['proposalNegotiationProfile'],
   previewHolder?: RegistryHolder,
 ) {
-  // Releases this route serves: with a preview registry, every advertised
-  // release; otherwise the stable registry's.
-  const routeVersions = previewHolder ? TRAINING_AGENT_SUPPORTED_RELEASE_VERSIONS : TRAINING_AGENT_STABLE_REGISTRY_VERSIONS;
+  // Releases this route serves: inventory registries accept bundled GA lines;
+  // a route with a preview registry serves every advertised release; every
+  // other route uses the stable registry's releases.
+  const routeVersions = isInventoryTenant(tenantId)
+    ? TRAINING_AGENT_INVENTORY_SUPPORTED_RELEASE_VERSIONS
+    : previewHolder
+      ? TRAINING_AGENT_SUPPORTED_RELEASE_VERSIONS
+      : TRAINING_AGENT_STABLE_REGISTRY_VERSIONS;
   return async (req: Request, res: Response): Promise<void> => {
     setCORSHeaders(res);
 
