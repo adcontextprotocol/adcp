@@ -480,6 +480,7 @@ jobs:
             "/brand/mcp"
             "/inventory-adserver/mcp"
             "/inventory-content/mcp"
+            "/adserver-us/mcp"
             "/mcp"
           )
           # Build curl args once. Omit the Authorization header when the secret

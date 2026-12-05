@@ -89,7 +89,7 @@ import { grantFor, grantPermits, loadSandbox } from '../account-sandbox.js';
 import { projectCollectionCapabilities } from '../collections/capabilities.js';
 import { supportsCollections33 } from '../collections/card-catalog.js';
 import { SEED_COLLECTION_SCENARIO } from '../collections/seed-collection.js';
-import { INVENTORY_ADSERVER_TENANT_ID, INVENTORY_COMPLY_SCENARIOS, INVENTORY_TENANT_PROFILES, handleInventorySandboxClock, handleInventorySimulationTruth, handleInventoryWinShareCut, isInventoryTenant } from './inventory.js';
+import { INVENTORY_COMPLY_SCENARIOS, INVENTORY_TENANT_IDS, INVENTORY_TENANT_PROFILES, handleInventorySandboxClock, handleInventorySimulationTruth, handleInventoryWinShareCut, isAdserverKindTenant, isInventoryTenant } from './inventory.js';
 import { SIMULATION_TRUTH_SCENARIO } from '../inventory-sim/truth-scenario.js';
 import { PLACE_CATALOG_VERSION, placeSystem, placeType, resolveGeoPlaces } from '../inventory-sim/geo-places.js';
 import { SANDBOX_CLOCK_SCENARIO } from '../inventory-sim/sandbox-clock.js';
@@ -114,8 +114,7 @@ const TENANT_PROTOCOLS: Readonly<Record<string, readonly string[]>> = {
   'creative-builder': ['creative'],
   brand: ['brand'],
   si: ['sponsored_intelligence'],
-  'inventory-adserver': ['media_buy'],
-  'inventory-content': ['media_buy'],
+  ...Object.fromEntries(INVENTORY_TENANT_IDS.map(id => [id, ['media_buy']])),
 };
 
 const OPERATOR_UNIT_BRIDGE_TENANTS = new Set([
@@ -1247,10 +1246,10 @@ function stripContentLengthOnWriteHead(res: Response): void {
   };
 }
 
-/** Declares the ad server's place system under `execution.targeting.geo_places`,
+/** Declares an ad server's place system under `execution.targeting.geo_places`,
  * beside whatever targeting the SDK declared. */
-function advertiseGeoPlaces(mediaBuy: Record<string, unknown>): void {
-  const seed = INVENTORY_TENANT_PROFILES[INVENTORY_ADSERVER_TENANT_ID].seed;
+function advertiseGeoPlaces(mediaBuy: Record<string, unknown>, tenantId: string): void {
+  const seed = INVENTORY_TENANT_PROFILES[tenantId].seed;
   const system = placeSystem();
   const type = placeType(system);
   const countries: Record<string, string[]> = {};
@@ -1270,7 +1269,7 @@ function advertiseGeoPlaces(mediaBuy: Record<string, unknown>): void {
             current_version: PLACE_CATALOG_VERSION,
             supported_versions: [PLACE_CATALOG_VERSION],
             resolver: {
-              url: `${base}/${INVENTORY_ADSERVER_TENANT_ID}/geo-places`,
+              url: `${base}/${tenantId}/geo-places`,
               auth: 'none',
               protocol: 'adcp_geo_place_resolver_v1',
             },
@@ -1712,8 +1711,8 @@ function projectTenantCapabilities(
         ...(structured.compliance_testing && typeof structured.compliance_testing === 'object' ? structured.compliance_testing : {}),
         scenarios: [...INVENTORY_COMPLY_SCENARIOS],
       };
-      if (tenantId === INVENTORY_ADSERVER_TENANT_ID && structured.media_buy && typeof structured.media_buy === 'object') {
-        advertiseGeoPlaces(structured.media_buy);
+      if (isAdserverKindTenant(tenantId) && structured.media_buy && typeof structured.media_buy === 'object') {
+        advertiseGeoPlaces(structured.media_buy, tenantId);
       }
     }
     // Every tenant: a release whose capabilities schema closes the scenario
@@ -1971,8 +1970,8 @@ export function mountTenantRoutes(
       ...(tenantId === 'governance' ? governanceMw : tenantId === 'sales' ? salesMw : mw),
       tenantMcpHandler(holder, tenantId, middleware.storyboardCompat, undefined, previewHolder),
     );
-    if (tenantId === INVENTORY_ADSERVER_TENANT_ID) {
-      // The place resolver the ad server's capabilities advertise. Public: it
+    if (isAdserverKindTenant(tenantId)) {
+      // The place resolver an ad server's capabilities advertise. Public: it
       // publishes the seed's region catalogue and nothing per caller.
       parent.get(`/${tenantId}/geo-places`, (req, res) => {
         setCORSHeaders(res);
