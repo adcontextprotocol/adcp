@@ -13,7 +13,7 @@ const semver = require('semver');
  * When `package.json` returns to a stable SDK, set this to that version;
  * `sdkCheckpoints()` refuses a stale value.
  */
-const STABLE_SDK_VERSION = '17.0.1';
+const STABLE_SDK_VERSION = '17.0.2';
 
 function installedSdkVersion() {
   const packageJson = JSON.parse(
