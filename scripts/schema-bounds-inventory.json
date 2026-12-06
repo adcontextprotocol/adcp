@@ -2,7 +2,7 @@
   "meta": {
     "schema_version": "3.3.2",
     "last_stable_release": "3.2.12",
-    "source_files": 1708,
+    "source_files": 1709,
     "already_bounded_arrays": 463,
     "skipped_strings": {
       "const": 574,

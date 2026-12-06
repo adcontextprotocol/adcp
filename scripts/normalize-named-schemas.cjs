@@ -39,6 +39,7 @@ const {
   findInlineCopies,
   indexNamedSchemas,
   loadDocuments,
+  loadSizeCaps,
   siteKey,
 } = require('./lint-schema-named-constraints.cjs');
 
@@ -168,7 +169,7 @@ function main() {
   }
   const edits = new Map();
   const blocked = [];
-  for (const { site, targets } of findInlineCopies(sites, named)) {
+  for (const { site, targets } of findInlineCopies(sites, named, loadSizeCaps())) {
     const key = siteKey(site);
     if (options.sites.size > 0 && !options.sites.has(key)) continue;
     const chosen = chosenEntry ? targets.filter((doc) => doc === chosenEntry) : targets;
