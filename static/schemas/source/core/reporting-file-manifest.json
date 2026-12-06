@@ -18,6 +18,7 @@
     "compression": { "$ref": "/schemas/core/reporting-file-compression.json" },
     "files": {
       "type": "array",
+      "maxItems": 100,
       "items": { "$ref": "/schemas/core/reporting-file-entry.json" },
       "minItems": 1
     },
@@ -25,6 +26,7 @@
     "row_count": { "type": "integer", "minimum": 0 },
     "control_totals": {
       "type": "array",
+      "maxItems": 100,
       "items": { "$ref": "/schemas/core/reporting-control-total.json" },
       "uniqueItems": true
     },

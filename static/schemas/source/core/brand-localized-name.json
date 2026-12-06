@@ -8,6 +8,7 @@
   "maxProperties": 1,
   "additionalProperties": {
     "type": "string",
+    "maxLength": 500,
     "minLength": 1
   }
 }

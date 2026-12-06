@@ -4,5 +4,6 @@
   "title": "Page Cursor",
   "description": "Opaque pagination cursor returned by a prior page of results.",
   "type": "string",
+  "maxLength": 4096,
   "minLength": 1
 }

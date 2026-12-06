@@ -105,6 +105,7 @@
     },
     "media_buy_ids": {
       "type": "array",
+      "maxItems": 1000,
       "items": {
         "$ref": "/schemas/core/reporting-media-buy-id.json"
       },
@@ -113,6 +114,7 @@
     },
     "package_ids": {
       "type": "array",
+      "maxItems": 1000,
       "items": {
         "$ref": "/schemas/core/reporting-package-id.json"
       },

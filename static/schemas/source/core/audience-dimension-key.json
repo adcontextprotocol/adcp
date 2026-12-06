@@ -4,5 +4,6 @@
   "title": "Audience Dimension Key",
   "description": "Key of an audience distribution index, written as dimension:value.",
   "type": "string",
+  "maxLength": 255,
   "pattern": "^[a-z_]+:.+$"
 }

@@ -22,12 +22,20 @@ changes:
       unbounded-label pattern. Witness: a 64-character label plus .com. No DNS name has a longer label.
   - location: core/iana-timezone.json#
     keyword: maxLength
-    new: 255
+    new: 64
     direction: tighten
     side: both
     note: >-
-      (a) commits 12 and 17: 32 timezone sites without a bound gain maxLength 255. Register: "A timezone identifier is 1
-      to 255 characters".
+      (a) commits 12 and 17, then the 4.0 merge: timezone sites without a bound gain maxLength 64, the bound main's
+      #8512 gives the new timezone sites and the 4.0 length this schema recorded. Register: "A timezone identifier is
+      1 to 64 characters".
+  - location: core/iana-timezone.json#
+    keyword: maxLength
+    old: 255
+    new: 64
+    direction: tighten
+    side: both
+    note: (c) Timezone sites that main bounds at 255 take the one timezone bound, 64.
   - location: core/media-buy-id.json#
     keyword: maxLength
     new: 255
@@ -232,8 +240,10 @@ changes:
     keyword: maxLength
     new: 255
     direction: tighten
-    side: both
-    note: (a) The named schema takes maxLength 255 from 3 account_id sites.
+    side: request
+    note: >-
+      (a) The named schema takes maxLength 255 from 3 account_id sites. Main's #8512 bounds the response sites, so the
+      remaining sites are requests.
   - location: core/reporting-delivery-offering-id.json#
     keyword: maxLength
     old: 255
@@ -347,3 +357,125 @@ changes:
     note: >-
       #8471: the experimental SI handoff price, now core/money.json, requires both fields, like every other money
       object. The sync_plans copies already required both. Witness: an empty price.
+  - location: core/adcp-release-version.json#
+    keyword: maxLength
+    new: 64
+    direction: tighten
+    side: both
+    note: >-
+      (c) Merging main (4.0 line): main's #8512 bounds this concept at its new and experimental sites; the named schema states the bound once, for every site.
+  - location: core/adcp-minor-version.json#
+    keyword: maxLength
+    new: 64
+    direction: tighten
+    side: none
+    note: >-
+      (c) Merging main (4.0 line): main's #8512 bounds this concept at its new and experimental sites; the named schema states the bound once, for every site.
+  - location: core/brand-id-or-wildcard.json#
+    keyword: maxLength
+    new: 255
+    direction: tighten
+    side: none
+    note: >-
+      (c) Merging main (4.0 line): main's #8512 bounds this concept at its new and experimental sites; the named schema states the bound once, for every site.
+  - location: core/creative-id.json#
+    keyword: maxLength
+    new: 255
+    direction: tighten
+    side: both
+    note: >-
+      (c) Merging main (4.0 line): main's #8512 bounds this concept at its new and experimental sites; the named schema states the bound once, for every site. 255 is the ID length this schema recorded for 4.0.
+  - location: core/custom-event-name.json#
+    keyword: maxLength
+    new: 255
+    direction: tighten
+    side: both
+    note: >-
+      (c) Merging main (4.0 line): main's #8512 bounds this concept at its new and experimental sites; the named schema states the bound once, for every site.
+  - location: core/installment-id.json#
+    keyword: maxLength
+    new: 255
+    direction: tighten
+    side: both
+    note: >-
+      (c) Merging main (4.0 line): main's #8512 bounds this concept at its new and experimental sites; the named schema states the bound once, for every site. 255 is the ID length this schema recorded for 4.0.
+  - location: core/mcp-compatibility-context-id.json#
+    keyword: maxLength
+    new: 255
+    direction: tighten
+    side: request
+    note: >-
+      (c) Merging main (4.0 line): main's #8512 bounds this concept at its new and experimental sites; the named schema states the bound once, for every site. 255 is the ID length this schema recorded for 4.0.
+  - location: core/package-id.json#
+    keyword: maxLength
+    new: 255
+    direction: tighten
+    side: both
+    note: >-
+      (c) Merging main (4.0 line): main's #8512 bounds this concept at its new and experimental sites; the named schema states the bound once, for every site. 255 is the ID length this schema recorded for 4.0.
+  - location: core/package-id.json#
+    keyword: maxLength
+    old: 500
+    new: 255
+    direction: tighten
+    side: both
+    note: >-
+      (c) Package ID sites that main's #8512 bounds at 500 take the one package ID bound, 255.
+  - location: core/media-buy-id.json#
+    keyword: maxLength
+    old: 500
+    new: 255
+    direction: tighten
+    side: both
+    note: >-
+      (c) Media buy ID sites that main's #8512 bounds at 500 take the one media buy ID bound, 255.
+  - location: core/product-id.json#
+    keyword: maxLength
+    new: 255
+    direction: tighten
+    side: both
+    note: >-
+      (c) Merging main (4.0 line): main's #8512 bounds this concept at its new and experimental sites; the named schema states the bound once, for every site. 255 is the ID length this schema recorded for 4.0.
+  - location: core/page-cursor.json#
+    keyword: maxLength
+    new: 4096
+    direction: tighten
+    side: both
+    note: >-
+      (c) Merging main (4.0 line): main's #8512 bounds this concept at its new and experimental sites; the named schema states the bound once, for every site.
+  - location: core/sla-duration.json#
+    keyword: maxLength
+    new: 255
+    direction: tighten
+    side: both
+    note: >-
+      (c) Merging main (4.0 line): main's #8512 bounds this concept at its new and experimental sites; the named schema states the bound once, for every site.
+  - location: core/demographic-targeting-resolution.json#/definitions/demographic_interval_id
+    keyword: maxLength
+    new: 255
+    direction: tighten
+    side: both
+    note: >-
+      (c) Merging main (4.0 line): main's #8512 bounds this concept at its new and experimental sites; the named schema states the bound once, for every site.
+  - location: governance/check-governance-request.json#/definitions/audience_dimension_key
+    keyword: maxLength
+    new: 255
+    direction: tighten
+    side: request
+    note: >-
+      (c) Merging main (4.0 line): main's #8512 bounds this concept at its new and experimental sites; the named schema states the bound once, for every site.
+  - location: core/domain-name.json#
+    keyword: maxLength
+    old: 255
+    new: 253
+    direction: tighten
+    side: both
+    note: >-
+      (c) Domain sites that main's #8512 bounds at 255 take the RFC 1035 bound, 253.
+  - location: core/currency-code.json#
+    keyword: maxLength
+    old: 64
+    direction: none
+    side: both
+    note: >-
+      (c) Main's #8512 puts maxLength 64 on three currency sites; the named schema's pattern ^[A-Z]{3}$ already admits only three characters.

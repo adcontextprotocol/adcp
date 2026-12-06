@@ -1,7 +1,7 @@
 import type { AddieClaudeClient, AddieResponse, ProcessMessageOptions, StreamEvent } from './claude-client.js';
 import { AddieModelConfig } from '../config/models.js';
 import { createLogger } from '../logger.js';
-import { GoogleGenerateContentProvider, GOOGLE_ROUTER_MODEL } from './model-providers/google-generate-content-provider.js';
+import { GoogleGenerateContentProvider, GOOGLE_RESPONSE_MODEL } from './model-providers/google-generate-content-provider.js';
 import { getResponseProviderPolicy } from './response-provider-policy.js';
 
 export type ResponseClient = Pick<AddieClaudeClient, 'processMessageStream'>
@@ -21,10 +21,10 @@ function fallbackResponse(response: AddieResponse): AddieResponse {
     ...response,
     model_execution: response.model_execution.source === 'provider' ? {
       ...response.model_execution,
-      requested_provider: 'google', requested_model: GOOGLE_ROUTER_MODEL,
+      requested_provider: 'google', requested_model: GOOGLE_RESPONSE_MODEL,
       model_resolution: 'fallback', fallback_reason: 'primary_unavailable',
     } : {
-      ...response.model_execution, requested_provider: 'google', requested_model: GOOGLE_ROUTER_MODEL,
+      ...response.model_execution, requested_provider: 'google', requested_model: GOOGLE_RESPONSE_MODEL,
     },
   };
 }
@@ -65,7 +65,7 @@ export function responseClient(client: ResponseClient, surface: Surface, hooks?:
       ...(client.getRegisteredTools?.() ?? []), ...(tools?.tools.map(tool => tool.name) ?? []),
     ];
     return {
-      ...options, modelOverride: GOOGLE_ROUTER_MODEL, disableServerTools: true, allowedToolNames: allowed,
+      ...options, modelOverride: GOOGLE_RESPONSE_MODEL, disableServerTools: true, allowedToolNames: allowed,
       directToolSession: options?.directToolSession ?? {
         visibleToolNames: () => new Set(allowed),
         selectedToolSetNames: () => [...(options?.selectedToolSetNames ?? [])],

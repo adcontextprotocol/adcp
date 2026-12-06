@@ -181,9 +181,10 @@ const ACTIVE_SURFACE_VERSION = semver.prerelease(PACKAGE_VERSION)
 // Referencing whole documents instead of another document's internals lets
 // buy_products reach the product purchase field documents without the rest of
 // media-buy/product-purchase.json: 597,524 → 596,494 bytes (582.51 KiB); the
-// bound stays.
+// bound stays. Merged with the 4.0 line (main's #8512 size caps): 599,368
+// bytes (585.32 KiB), within #9202's 587 KiB.
 const MODEL_CONTEXT_BUDGET_KIB = {
-  'media-buy': 584,
+  'media-buy': 587,
   // The further repeated scalar concepts of #8525 bring it to 434,267 bytes /
   // 424.09 KiB, repeated enums to 436,047 bytes / 425.83 KiB, and every remaining
   // repeat to 446,778 bytes / 436.31 KiB, and pointing every site at one
@@ -197,8 +198,9 @@ const MODEL_CONTEXT_BUDGET_KIB = {
   // Giving each cross-document reference target a document of its own
   // factors those documents into $defs entries, with the same content once
   // refs are expanded: 469,944 → 472,637 bytes (458.93 → 461.56 KiB); bound
-  // it at 462 KiB.
-  creative: 462,
+  // it at 462 KiB. Merged with the 4.0 line (main's #8512 size caps):
+  // 474,301 bytes (463.18 KiB); bound it at 464 KiB.
+  creative: 464,
 };
 // Keep parity compilation materially tighter than the 4 MiB protocol schema
 // bound while allowing example-bearing schemas to carry the complete Product
@@ -332,7 +334,9 @@ const MODEL_CONTEXT_BUDGET_KIB = {
 // at 1_489_000.
 // One definition per failed task response: 1_488_814 bytes. One definition per
 // submitted and working body: 1_489_519 bytes; bound at 1_490_000.
-const PARITY_COMPILE_LIMIT = 1_490_000;
+// Merged with the 4.0 line (main's #8512 size caps): 1_493_816 bytes; bound at
+// 1_494_000.
+const PARITY_COMPILE_LIMIT = 1_494_000;
 
 function readJson(filename) {
   return JSON.parse(fs.readFileSync(filename, 'utf8'));

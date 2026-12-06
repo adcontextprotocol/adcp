@@ -10,6 +10,7 @@
     },
     "reasons": {
       "type": "array",
+      "maxItems": 32,
       "items": {
         "$ref": "/schemas/enums/reporting-subscription-exclusion-reason.json"
       },

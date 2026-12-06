@@ -4,5 +4,6 @@
   "title": "AdCP Minor Version",
   "description": "AdCP version in MAJOR.MINOR form, such as 3.2.",
   "type": "string",
+  "maxLength": 64,
   "pattern": "^\\d+\\.\\d+$"
 }

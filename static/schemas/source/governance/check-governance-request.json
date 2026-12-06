@@ -262,6 +262,7 @@
     },
     "tool": {
       "type": "string",
+      "maxLength": 500,
       "description": "The AdCP tool being checked (e.g., 'create_media_buy', 'acquire_rights', 'activate_signal'). Present on intent checks (orchestrator). The governance agent uses the presence of tool+payload to identify an intent check."
     },
     "payload": {

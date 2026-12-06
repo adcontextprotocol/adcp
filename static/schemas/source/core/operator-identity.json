@@ -8,8 +8,8 @@
   "type": "object",
   "properties": {
     "operator": {
-      "$ref": "/schemas/core/domain-name.json",
-      "description": "Domain of the entity operating on the brand's behalf. When the brand operates directly, this is the brand's domain.",
+      "$ref": "/schemas/core/registrable-domain.json",
+      "description": "Registrable domain (eTLD+1 under the Public Suffix List, ICANN and private sections) of the organization operating on the brand's behalf. When the brand operates directly, this is the brand's domain.",
       "x-entity": "operator"
     },
     "operator_unit": {

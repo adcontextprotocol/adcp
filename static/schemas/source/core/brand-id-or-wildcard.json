@@ -4,5 +4,6 @@
   "title": "Brand ID or Wildcard",
   "description": "Brand identifier within a parent organization's portfolio, or * for every brand.",
   "type": "string",
+  "maxLength": 255,
   "pattern": "^([a-z0-9_]+|\\*)$"
 }

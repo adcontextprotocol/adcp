@@ -4,6 +4,7 @@
   "title": "Signal Age Determination Bases",
   "description": "User-level bases by which the ages of a signal's members were established.",
   "type": "array",
+  "maxItems": 32,
   "items": {
     "$ref": "/schemas/enums/age-determination-basis.json"
   },

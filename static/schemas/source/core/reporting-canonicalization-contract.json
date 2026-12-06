@@ -10,6 +10,7 @@
       "title": "Canonical Bytes Base64",
       "description": "Base64 encoding of the exact canonical UTF-8 bytes a golden vector expects.",
       "type": "string",
+      "maxLength": 1048576,
       "minLength": 1
     }
   },
@@ -20,6 +21,7 @@
     "schema_sha256": { "$ref": "/schemas/core/sha256-hex-digest.json", "description": "Digest of the exact row schema to which this contract applies." },
     "primary_keys": {
       "type": "array",
+      "maxItems": 32,
       "items": { "$ref": "/schemas/core/reporting-primary-key.json" },
       "minItems": 1,
       "uniqueItems": true,
@@ -47,7 +49,7 @@
           "properties": {
             "name": { "$ref": "/schemas/core/golden-vector-name.json" },
             "purpose": { "type": "string", "const": "ordering_encoding" },
-            "input_rows": { "type": "array", "items": { "$ref": "/schemas/core/golden-vector-input-row.json" }, "minItems": 2 },
+            "input_rows": { "type": "array", "maxItems": 10000, "items": { "$ref": "/schemas/core/golden-vector-input-row.json" }, "minItems": 2 },
             "canonical_utf8_base64": { "$ref": "#/definitions/canonical_utf8_base64", "description": "Base64 of the exact expected canonical UTF-8 bytes." },
             "sha256": { "$ref": "/schemas/core/sha256-hex-digest.json" }
           },
@@ -56,13 +58,14 @@
         },
         "additional": {
           "type": "array",
+          "maxItems": 100,
           "items": {
             "title": "AdditionalGoldenVector",
             "type": "object",
             "properties": {
               "name": { "$ref": "/schemas/core/golden-vector-name.json" },
               "purpose": { "type": "string", "const": "additional" },
-              "input_rows": { "type": "array", "items": { "$ref": "/schemas/core/golden-vector-input-row.json" } },
+              "input_rows": { "type": "array", "maxItems": 10000, "items": { "$ref": "/schemas/core/golden-vector-input-row.json" } },
               "canonical_utf8_base64": { "$ref": "#/definitions/canonical_utf8_base64", "description": "Base64 of the exact expected canonical UTF-8 bytes." },
               "sha256": { "$ref": "/schemas/core/sha256-hex-digest.json" }
             },

@@ -7,8 +7,8 @@
   "description": "An account that matches an account request or an ambiguous account reference, offered so a human can pick one. Only accounts the caller is already granted are ever offered.",
   "type": "object",
   "properties": {
-    "account_id": { "type": "string", "x-entity": "account" },
-    "name": { "type": "string" },
+    "account_id": { "type": "string", "maxLength": 255, "x-entity": "account" },
+    "name": { "type": "string", "maxLength": 255 },
     "brand": { "$ref": "/schemas/core/brand-key.json" },
     "operator": {
       "$ref": "/schemas/core/domain-name.json",
