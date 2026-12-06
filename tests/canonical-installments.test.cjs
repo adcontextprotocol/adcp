@@ -234,7 +234,10 @@ test('the documentation records the closed gap, the live boundaries, and the wit
   assert.match(guide, /buyers MUST reject a product whose installment names a collection its own selectors do not/);
   assert.match(guide, /### Buying a product that names installments/);
 
-  assert.match(readDoc('reference/whats-new-in-3-3.mdx'), /#{2,3} Installments on the compact product lifecycle/);
+  // The GA overview names the feature in its headline list and links the guide section.
+  const whatsNew = readDoc('reference/whats-new-in-3-3.mdx');
+  assert.match(whatsNew, /\*\*Installments on the compact lifecycle\.\*\*/);
+  assert.match(whatsNew, /\/docs\/media-buy\/product-discovery\/collections-and-installments#installments-in-the-compact-lifecycle/);
   assert.match(readDoc('media-buy/task-reference/list_products.mdx'), /only meaningful inside a projection that asked for the field/);
 
   const migration = readDoc('reference/migration/3-2-to-3-3.mdx');

@@ -2,7 +2,7 @@ name: Training Agent Storyboards
 
 on:
   pull_request:
-    branches: [main, '3.2.x', '3.1.x', '3.0.x']
+    branches: [main, '3.3.x', '3.2.x', '3.1.x', '3.0.x']
     # Draft PRs skip this matrix (see the job-level `if`s): it is ~22 jobs and
     # ~200 runner-minutes per push, about half of the repo's Actions minutes,
     # against an org-wide hosted-runner concurrency cap. `ready_for_review`
@@ -32,7 +32,7 @@ on:
       - 'dist/schemas/**'
       - '.github/workflows/training-agent-storyboards.yml'
   push:
-    branches: [main, '3.2.x', '3.1.x', '3.0.x']
+    branches: [main, '3.3.x', '3.2.x', '3.1.x', '3.0.x']
     paths:
       - 'server/src/training-agent/**'
       - 'server/src/services/hosted-compliance-version.ts'
@@ -306,7 +306,7 @@ jobs:
           PUBLIC_TEST_AGENT_TOKEN: storyboard-ci-token
           ADCP_COMPLIANCE_DIR: ${{ matrix.surface == 'current' && 'dist/compliance/latest' || steps.compat-bundle.outputs.dir }}
           ADCP_SCHEMA_ROOT: ${{ matrix.surface == 'current' && 'dist/schemas/latest' || steps.compat-bundle.outputs.schema_dir }}
-          ADCP_STORYBOARD_CANDIDATE_VERSION_MODE: ${{ matrix.surface == 'current' && ((github.event_name == 'pull_request' && github.base_ref == 'main') || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && '1' || '0' }}
+          ADCP_STORYBOARD_CANDIDATE_VERSION_MODE: ${{ matrix.surface == 'current' && ((github.event_name == 'pull_request' && (github.base_ref == 'main' || github.base_ref == '3.3.x')) || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/3.3.x'))) && '1' || '0' }}
         run: |
           set -uo pipefail
           # Creative-builder retains a large generated-schema graph after its
@@ -582,7 +582,7 @@ jobs:
       SALES_ORCHESTRATOR_COUNT: 8
       ADCP_COMPLIANCE_DIR: dist/compliance/latest
       ADCP_SCHEMA_ROOT: dist/schemas/latest
-      ADCP_STORYBOARD_CANDIDATE_VERSION_MODE: ${{ ((github.event_name == 'pull_request' && github.base_ref == 'main') || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && '1' || '0' }}
+      ADCP_STORYBOARD_CANDIDATE_VERSION_MODE: ${{ ((github.event_name == 'pull_request' && (github.base_ref == 'main' || github.base_ref == '3.3.x')) || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/3.3.x'))) && '1' || '0' }}
       # SDK beta.11 keeps each storyboard inside the 4 GiB RSS envelope, but
       # the heaviest lifecycle flows can approach two minutes on a loaded
       # runner. Preserve the hard memory bound and allow teardown headroom.
@@ -844,15 +844,14 @@ jobs:
             "media_buy_seller/reporting_subscription_capacity:16:0"
             # Experimental 3.3 holds over seeded hold policies. terms_only:
             # the 4 skips are the hold_semantics inventory_hold-declared and
-            # terms_only phases (this seller declares none). hold_extension:
-            # the 10 skips are the extend_hold steps, which the @adcp/sdk
-            # runner cannot send yet (adcontextprotocol/adcp-client#3601),
-            # and the steps that depend on them.
+            # terms_only phases (this seller declares none). hold_extension
+            # runs every step: the @adcp/sdk runner sends extend_hold from
+            # 17.0.0-beta.33 (adcontextprotocol/adcp-client#3601).
             "media_buy_seller/hold_policy_bounds:18:0"
             "media_buy_seller/hold_policy_terms_only:19:4"
             "media_buy_seller/hold_policy_version_gate:11:0"
             "media_buy_seller/hold_unavailable_batch:12:0"
-            "media_buy_seller/hold_extension:22:10"
+            "media_buy_seller/hold_extension:32:0"
             "media_buy_seller/hold_ranking:11:0"
           )
           for requirement in "${required_exact[@]}"; do
@@ -888,7 +887,7 @@ jobs:
     env:
       ADCP_COMPLIANCE_DIR: dist/compliance/latest
       ADCP_SCHEMA_ROOT: dist/schemas/latest
-      ADCP_STORYBOARD_CANDIDATE_VERSION_MODE: ${{ ((github.event_name == 'pull_request' && github.base_ref == 'main') || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && '1' || '0' }}
+      ADCP_STORYBOARD_CANDIDATE_VERSION_MODE: ${{ ((github.event_name == 'pull_request' && (github.base_ref == 'main' || github.base_ref == '3.3.x')) || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/3.3.x'))) && '1' || '0' }}
     steps:
       - uses: actions/checkout@v7.0.1
 
@@ -954,22 +953,24 @@ jobs:
       matrix:
         include:
           # Floors are the CI result with the seed_* scenarios (#9150), the
-          # re-cancel code (#9163), seeded reporting_capabilities (#9164) and
-          # the required_metrics filter (#9169). Seeding runs storyboards that
-          # used to skip; those still failing are tenant gaps:
-          # simulate_delivery/simulate_budget_spend (#9151), creative formats
-          # outside the season (#9152), a past start_time (schema_validation),
-          # measurement terms, currency and targeting filters, total-budget
-          # redistribution, update-response assignment state, and an
-          # exclusive takeover booked twice in one buy. signed_requests is
-          # out of scope: it is graded on the /mcp-strict* routes, which these
-          # tenants do not mount.
+          # re-cancel code (#9163), seeded reporting_capabilities (#9164), the
+          # required_metrics filter (#9169), simulate_delivery and
+          # simulate_budget_spend (#9151) and seeded format options (#9152),
+          # on main with goal pacing by forecast traffic (#9221) and lead-time
+          # forecast errors (#9244). Seeding runs storyboards that used to
+          # skip; those still failing are tenant gaps: a native creative with
+          # no seeded product (creative_reception), a past start_time
+          # (schema_validation), measurement terms, currency and targeting
+          # filters, total-budget redistribution, update-response assignment
+          # state, and an exclusive takeover booked twice in one buy.
+          # signed_requests is out of scope: it is graded on the
+          # /mcp-strict* routes, which these tenants do not mount.
           - tenant: inventory-adserver
-            min_clean_storyboards: 164
-            min_passing_steps: 238
+            min_clean_storyboards: 171
+            min_passing_steps: 267
           - tenant: inventory-content
-            min_clean_storyboards: 164
-            min_passing_steps: 220
+            min_clean_storyboards: 171
+            min_passing_steps: 249
     steps:
       - name: Download /${{ matrix.tenant }} orchestrator artifacts
         uses: actions/download-artifact@v8.0.1
