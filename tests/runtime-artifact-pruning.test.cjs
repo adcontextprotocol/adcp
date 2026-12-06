@@ -8,6 +8,7 @@ const {
   writeFileSync,
 } = require("node:fs");
 const { tmpdir } = require("node:os");
+const { readdirSync } = require("node:fs");
 const { join, resolve } = require("node:path");
 const test = require("node:test");
 const semver = require("semver");
@@ -16,6 +17,7 @@ const {
   pruneRuntimeArtifacts,
   retainedTrainingSchemaVersions,
   runtimeArtifactManifest,
+  runtimeSandboxSchemaVersions,
   verifyRequiredArtifacts,
   protocolOffloadCandidates,
   verifyProtocolOffloads,
@@ -50,6 +52,15 @@ function fixture() {
   writeFileSync(
     join(root, "server", "src", "training-agent", "schema-compat.ts"),
     "export const RETAINED_SCHEMA_BUNDLES = Object.freeze({ '3.1-beta.1': '3.1.0-beta.1' });\n",
+  );
+  mkdirSync(join(root, "server", "src", "training-agent", "creative33"), { recursive: true });
+  writeFileSync(
+    join(root, "server", "src", "training-agent", "creative33", "catalog.ts"),
+    "export const CREATIVE33_SCHEMA_VERSION = '3.1.0-beta.1';\n",
+  );
+  writeFileSync(
+    join(root, "server", "src", "training-agent", "candidate-version.ts"),
+    "export const TRAINING_AGENT_HOSTED_PREVIEW = undefined;\n",
   );
 
   for (const version of ["3.1.0-beta.1", "3.1.0-beta.2", "3.1.1", "3.1.2"]) {
@@ -533,5 +544,98 @@ test("an anchored superseded prerelease stays hosted with both of its trees", ()
     }
     rmSync(join(root, "dist", "compliance", "3.1.0-rc.2"), { recursive: true });
     assert.throws(() => verifyRequiredArtifacts(root), /dist\/compliance\/3\.1\.0-rc\.2\/index\.json/);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+// Independent of runtimeArtifactManifest(): find every server call that
+// resolves a committed dist/schemas tree by exact version, import the
+// constant each one passes, and require the runtime closure to keep it. A new
+// reader must be added here, and anchored in prune-runtime-artifacts.cjs,
+// before the image can ship without its tree.
+const EXACT_SCHEMA_READERS = new Map([
+  // resolveRetainedSchemaRoot() with no bundle: RETAINED_SCHEMA_BUNDLE.
+  ["server/src/scripts/verify-training-agent-runtime-assets.ts", 4],
+  // RETAINED_SCHEMA_BUNDLES entries, the candidate's built `latest` tree and
+  // PREVIEW_SCHEMA_BUNDLE.
+  ["server/src/training-agent/schema-compat.ts", 3],
+  ["server/src/training-agent/creative33/schema.ts", 1],
+]);
+
+function serverSourceFiles(dir) {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) return serverSourceFiles(path);
+    return entry.name.endsWith(".ts") && !entry.name.endsWith(".test.ts") ? [path] : [];
+  });
+}
+
+test("every runtime exact-version schema reader is in the runtime closure", () => {
+  const sites = new Map();
+  for (const file of serverSourceFiles(join(repoRoot, "server", "src"))) {
+    const source = readFileSync(file, "utf8");
+    const calls = source.match(/resolveRetainedSchemaRoot\(/g)?.length ?? 0;
+    const declarations = source.match(/export function resolveRetainedSchemaRoot\(/g)?.length ?? 0;
+    if (calls - declarations > 0) sites.set(file.slice(repoRoot.length + 1), calls - declarations);
+  }
+  assert.deepEqual(Object.fromEntries([...sites].sort()), Object.fromEntries([...EXACT_SCHEMA_READERS].sort()),
+    "a server path resolves a dist/schemas tree by exact version: anchor its version in "
+      + "scripts/prune-runtime-artifacts.cjs and list it in EXACT_SCHEMA_READERS");
+
+  const { require: requireTypeScript } = require("tsx/cjs/api");
+  const agent = join(repoRoot, "server", "src", "training-agent");
+  const { CREATIVE33_SCHEMA_VERSION } = requireTypeScript(join(agent, "creative33", "catalog.ts"), __filename);
+  const { RETAINED_SCHEMA_BUNDLE, RETAINED_SCHEMA_BUNDLES } = requireTypeScript(join(agent, "schema-compat.ts"), __filename);
+  const { TRAINING_AGENT_HOSTED_PREVIEW } = requireTypeScript(join(agent, "candidate-version.ts"), __filename);
+  const readers = new Set([
+    CREATIVE33_SCHEMA_VERSION,
+    RETAINED_SCHEMA_BUNDLE,
+    ...Object.values(RETAINED_SCHEMA_BUNDLES),
+    ...(TRAINING_AGENT_HOSTED_PREVIEW ? [TRAINING_AGENT_HOSTED_PREVIEW.bundle] : []),
+  ]);
+  assert.ok(readers.has("3.3.0-beta.1"), "the creative 3.3 sandbox reads 3.3.0-beta.1");
+  const manifest = runtimeArtifactManifest(repoRoot);
+  for (const version of readers) {
+    assert.ok(manifest.schemaVersions.has(version), `runtime closure drops ${version}, which the server reads`);
+    assert.equal(manifest.superseded.has(version), false, `${version} must not be dropped`);
+    assert.ok(existsSync(join(repoRoot, "dist", "schemas", version, "index.json")), `missing tree ${version}`);
+  }
+});
+
+test("the sandbox anchors fail closed and a configured preview is kept", () => {
+  // tsx caches each module by path, so every variant gets a fresh checkout.
+  const variant = (catalog, preview) => {
+    const root = fixture();
+    const agent = join(root, "server", "src", "training-agent");
+    if (catalog) writeFileSync(join(agent, "creative33", "catalog.ts"), catalog);
+    if (preview) writeFileSync(join(agent, "candidate-version.ts"), preview);
+    return root;
+  };
+  const roots = [
+    variant(),
+    variant(undefined, "export const TRAINING_AGENT_HOSTED_PREVIEW = { wireVersion: '3.1-rc.9', bundle: '3.1.0-rc.9' };\n"),
+    variant(undefined, "export const SOMETHING_ELSE = 1;\n"),
+    variant("export const CREATIVE33_SCHEMA_VERSION = undefined;\n"),
+  ];
+  try {
+    assert.deepEqual([...runtimeSandboxSchemaVersions(roots[0])], ["3.1.0-beta.1"]);
+    assert.deepEqual([...runtimeSandboxSchemaVersions(roots[1])].sort(), ["3.1.0-beta.1", "3.1.0-rc.9"]);
+    assert.throws(() => runtimeSandboxSchemaVersions(roots[2]), /must export TRAINING_AGENT_HOSTED_PREVIEW/);
+    assert.throws(() => runtimeSandboxSchemaVersions(roots[3]), /invalid release version/);
+  } finally {
+    for (const root of roots) rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a superseded prerelease the creative sandbox reads keeps both of its trees", () => {
+  const root = writeSupersessionFixture();
+  try {
+    writeFileSync(join(root, "server", "src", "training-agent", "creative33", "catalog.ts"),
+      "export const CREATIVE33_SCHEMA_VERSION = '3.1.0-beta.2';\n");
+    const result = pruneRuntimeArtifacts(root);
+    assert.equal(result.manifest.superseded.has("3.1.0-beta.2"), false);
+    assert.ok(result.manifest.hosted.has("3.1.0-beta.2"));
+    for (const kind of ["schemas", "compliance"]) {
+      assert.ok(existsSync(join(root, "dist", kind, "3.1.0-beta.2", "index.json")), kind);
+    }
   } finally { rmSync(root, { recursive: true, force: true }); }
 });

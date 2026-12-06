@@ -194,6 +194,26 @@ function retainedTrainingSchemaVersions(repoRoot) {
   return versions;
 }
 
+// Other exact-version schema trees the runtime resolves through
+// resolveRetainedSchemaRoot(): the frozen AdCP 3.3 creative sandbox and, when
+// one is configured, the training agent's hosted preview. Imported from the
+// same TypeScript constants the server reads.
+function runtimeSandboxSchemaVersions(repoRoot) {
+  const { require: requireTypeScript } = require("tsx/cjs/api");
+  const agentRoot = join(repoRoot, "server", "src", "training-agent");
+  const catalogPath = join(agentRoot, "creative33", "catalog.ts");
+  const previewPath = join(agentRoot, "candidate-version.ts");
+  const { CREATIVE33_SCHEMA_VERSION: creative33 } = requireTypeScript(catalogPath, __filename);
+  const previewModule = requireTypeScript(previewPath, __filename);
+  if (!Object.hasOwn(previewModule, "TRAINING_AGENT_HOSTED_PREVIEW")) {
+    throw new Error(`${previewPath} must export TRAINING_AGENT_HOSTED_PREVIEW`);
+  }
+  const preview = previewModule.TRAINING_AGENT_HOSTED_PREVIEW;
+  const versions = new Set([assertVersion(creative33, catalogPath)]);
+  if (preview !== undefined) versions.add(assertVersion(preview?.bundle, previewPath));
+  return versions;
+}
+
 function publishedComplianceVersions(repoRoot) {
   const manifestPath = join(
     repoRoot,
@@ -277,11 +297,13 @@ function runtimeArtifactManifest(repoRoot = resolve(__dirname, "..")) {
   const docs = docsSnapshotVersions(repoRoot);
   const schemaAliases = schemaDiscoveryAliasTargets(repoRoot);
   const trainingSchemas = retainedTrainingSchemaVersions(repoRoot);
+  const sandboxSchemas = runtimeSandboxSchemaVersions(repoRoot);
   // Every tree the runtime reads by exact version, whatever its release
-  // state: docs snapshots, schema discovery alias targets and the training
-  // agent's retained bundles. A superseded prerelease named here keeps both
-  // its schema and its compliance tree and stays hosted.
-  const anchors = new Set([...docs, ...schemaAliases, ...trainingSchemas]);
+  // state: docs snapshots, schema discovery alias targets, the training
+  // agent's retained bundles, the creative 3.3 sandbox and any hosted preview.
+  // A superseded prerelease named here keeps both its schema and its
+  // compliance tree and stays hosted.
+  const anchors = new Set([...docs, ...schemaAliases, ...trainingSchemas, ...sandboxSchemas]);
   const superseded = supersededRuntimeVersions(published, published, anchors);
   const hosted = new Set([...published].filter((version) => !superseded.has(version)));
 
@@ -292,6 +314,7 @@ function runtimeArtifactManifest(repoRoot = resolve(__dirname, "..")) {
     docs,
     schemaAliases,
     trainingSchemas,
+    sandboxSchemas,
     anchors,
     schemaVersions: new Set([...hosted, ...anchors]),
   };
@@ -478,6 +501,7 @@ module.exports = {
   pruneRuntimeArtifacts,
   retainedTrainingSchemaVersions,
   runtimeArtifactManifest,
+  runtimeSandboxSchemaVersions,
   verifyPrunedTree,
   verifyRequiredArtifacts,
   protocolOffloadCandidates,

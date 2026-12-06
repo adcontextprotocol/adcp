@@ -658,6 +658,25 @@ function versionMajor(version: string): string | undefined {
   return version.match(/^([1-9][0-9]*)\.[0-9]+/)?.[1];
 }
 
+/**
+ * Options for reading storyboard metadata (step ids, required tools) of a run
+ * already recorded against `version`. A run recorded against a superseded
+ * prerelease the image no longer carries reads its GA release's bundle
+ * instead: lookups that match steps by id or by an unambiguous title+task pair
+ * then resolve wherever the GA kept the step, and come out undefined where it
+ * did not, as they would for any bundle mismatch. Never use this to grade.
+ */
+export function hostedComplianceOptionsForRecordedVersion(version: string): HostedResolveOptions {
+  try {
+    return hostedComplianceOptions(hostedComplianceTarget(version));
+  } catch (error) {
+    if (!(error instanceof SupersededComplianceTargetError)) throw error;
+    const ga = gaReleaseForPrerelease(error.version);
+    if (!ga) throw error;
+    return hostedComplianceOptions(hostedComplianceTarget(ga));
+  }
+}
+
 export function hostedComplianceOptions(target: HostedComplianceTarget): HostedResolveOptions {
   assertHostedArtifacts(target.version);
   const hostedStableLineAlias = hostedStableLineAliasForVersion(target, target.version);

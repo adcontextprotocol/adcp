@@ -104,6 +104,19 @@ describe('hosted grading of superseded prereleases the image no longer carries',
     expect(hosted.isRetiredSupersededPrerelease('4.0.0-beta.2')).toBe(false);
   });
 
+  it('reads a recorded run on a retired checkpoint from its GA bundle, for metadata only', () => {
+    // compliance-testing, storyboard-skip-details and v4-readiness resolve a
+    // stored run's adcp_version to look up step ids and required tools.
+    const retired = hosted.hostedComplianceOptionsForRecordedVersion('3.3.0-beta.1');
+    expect(retired.version).toBe('3.3.0');
+    expect(retired.complianceDir).toBe(join(fixtureRoot, 'dist', 'compliance', '3.3.0'));
+    expect(retired.schemaRoot).toBe(join(fixtureRoot, 'dist', 'schemas', '3.3.0'));
+    expect(hosted.hostedComplianceOptionsForRecordedVersion('3.3.0-rc.3').version).toBe('3.3.0-rc.3');
+    expect(hosted.hostedComplianceOptionsForRecordedVersion('3.0.1').version).toBe('3.0.1');
+    // Anything else still fails as before; callers treat it as no metadata.
+    expect(() => hosted.hostedComplianceOptionsForRecordedVersion('3.9.9')).toThrow(/not available from a published/);
+  });
+
   it('leaves retired checkpoints out of automatic target selection', () => {
     expect(hosted.hostedComplianceTargetPreference().map(target => target.requested))
       .not.toContain('3.3-beta');
