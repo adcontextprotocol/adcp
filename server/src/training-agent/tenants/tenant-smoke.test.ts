@@ -7,7 +7,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import express from 'express';
 import http from 'node:http';
 import { createHash } from 'node:crypto';
-import { TRAINING_AGENT_CURRENT_ADCP_VERSION, type TrainingContext } from '../types.js';
+import { TRAINING_AGENT_CURRENT_ADCP_VERSION, TRAINING_AGENT_SUPPORTED_RELEASE_VERSIONS, type TrainingContext } from '../types.js';
+import { fieldsAddedAfterRelease } from '../served-release-fields.js';
 import { validateSourceSchema } from '../source-schema.js';
 import { clearAccountStore, handleSyncGovernance } from '../account-handlers.js';
 import { clearIdempotencyCache } from '../idempotency.js';
@@ -786,6 +787,7 @@ describe('tenant routing smoke', () => {
         const response = await callTenantTool(url, 40 + index, 'get_adcp_capabilities', {}) as {
           result?: { structuredContent?: {
             supported_protocols?: string[];
+            account?: { sandbox?: boolean };
             media_buy?: unknown;
             creative?: {
               supported_formats?: Array<{ capability_id?: string; operations?: string[] }>;
@@ -795,6 +797,8 @@ describe('tenant routing smoke', () => {
         };
         const capabilities = response.result?.structuredContent;
         expect(capabilities?.supported_protocols).toEqual(protocols);
+        // Every tenant resolves sandbox accounts, so each declares them.
+        expect(capabilities?.account?.sandbox, `${tenant} account.sandbox`).toBe(true);
         if (!protocols.includes('media_buy')) {
           expect(capabilities?.media_buy).toBeUndefined();
         }
@@ -1031,6 +1035,25 @@ describe('tenant routing smoke', () => {
       }) as { result?: { structuredContent?: { adcp_error?: { code?: string } } } };
       expect(crossAccountAccept.result?.structuredContent?.adcp_error?.code).toBe('PROPOSAL_NOT_FOUND');
 
+      // A digest that does not match the committed terms is refused with
+      // nothing booked; the accept below then succeeds with the real digest.
+      const staleDigest = 'sha256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
+      expect(committed!.terms_digest).not.toBe(staleDigest);
+      const staleDigestAccept = await callTenantTool(url, 81, 'accept_proposal', {
+        idempotency_key: 'tenant-profile-stale-digest-0001',
+        account: {
+          brand: { domain: 'buyer.example' },
+          operator: 'buyer.example',
+        },
+        proposal_id: committed!.proposal_id,
+        proposal_terms_digest: staleDigest,
+      }) as { result?: { structuredContent?: { adcp_error?: { code?: string; field?: string; recovery?: string } } } };
+      expect(staleDigestAccept.result?.structuredContent?.adcp_error).toMatchObject({
+        code: 'PROPOSAL_TERMS_CHANGED',
+        field: 'proposal_terms_digest',
+        recovery: 'correctable',
+      });
+
       const accepted = await callTenantTool(url, 9, 'accept_proposal', {
         idempotency_key: 'tenant-profile-accept-0000001',
         account: {
@@ -1058,6 +1081,21 @@ describe('tenant routing smoke', () => {
           proposal_id: committed!.proposal_id,
           proposal_status: 'accepted',
         },
+      });
+
+      // Already accepted under a different digest is the same refusal.
+      const acceptedStaleDigest = await callTenantTool(url, 82, 'accept_proposal', {
+        idempotency_key: 'tenant-profile-stale-digest-0002',
+        account: {
+          brand: { domain: 'buyer.example' },
+          operator: 'buyer.example',
+        },
+        proposal_id: committed!.proposal_id,
+        proposal_terms_digest: staleDigest,
+      }) as { result?: { structuredContent?: { adcp_error?: { code?: string; field?: string } } } };
+      expect(acceptedStaleDigest.result?.structuredContent?.adcp_error).toMatchObject({
+        code: 'PROPOSAL_TERMS_CHANGED',
+        field: 'proposal_terms_digest',
       });
 
       const account = {
@@ -2260,7 +2298,7 @@ describe('tenant routing smoke', () => {
           jsonrpc: '2.0',
           id: 2,
           method: 'tools/call',
-          params: { name: 'get_adcp_capabilities', arguments: {} },
+          params: { name: 'get_adcp_capabilities', arguments: { adcp_version: '3.2' } },
         }),
       });
       const body = await r.json() as {
@@ -2291,14 +2329,14 @@ describe('tenant routing smoke', () => {
       const previewRouteIds = creative?.preview?.routes?.map(route => route.capability_id) ?? [];
       expect(body.result?.structuredContent?.adcp_version).toBe('3.2');
       expect(body.result?.structuredContent?.adcp?.major_versions).toContain(3);
-      // The opt-in 3.3 preview (#8181) is advertised last, served to an exact pin only.
-      expect(body.result?.structuredContent?.adcp?.supported_versions).toEqual(['3.0', '3.1-beta.5', '3.1-beta.7', '3.1-rc.4', '3.1-rc.6', '3.1-rc.7', '3.1-rc.8', '3.1-rc.9', '3.1-rc.10', '3.1-rc.14', '3.1-rc.15', '3.1', '3.2-beta.6', '3.2-rc.0', '3.2-rc.7', '3.2', '3.3-rc.0']);
+      // 3.3 GA is advertised last; 3.3-rc.3, the retired preview, stays listed as
+      // an exact pin before it.
+      expect(body.result?.structuredContent?.adcp?.supported_versions).toEqual(['3.0', '3.1-beta.5', '3.1-beta.7', '3.1-rc.4', '3.1-rc.6', '3.1-rc.7', '3.1-rc.8', '3.1-rc.9', '3.1-rc.10', '3.1-rc.14', '3.1-rc.15', '3.1', '3.2-beta.6', '3.2-rc.0', '3.2-rc.7', '3.2', '3.3-rc.3', '3.3']);
       expect(mediaBuy?.features?.inline_creative_management).toBe(true);
       expect(mediaBuy?.supported_optimization_metrics).toContain('clicks');
       expect(mediaBuy?.vendor_metric_optimization?.supported_targets).toContain('threshold_rate');
       // The supported_metrics rollup is a 3.3 field (#8070), withheld from
-      // this 3.2 response (#8487); training-agent-candidate-version.test.ts
-      // covers it on 3.3.
+      // this 3.2 response (#8487) and served at 3.3 (checked below).
       expect(mediaBuy?.vendor_metric_optimization).not.toHaveProperty('supported_metrics');
       expect(mediaBuy?.conversion_tracking?.supported_targets).toEqual(['cost_per']);
       expect(previewCapabilityIds.length).toBeGreaterThan(0);
@@ -2311,6 +2349,30 @@ describe('tenant routing smoke', () => {
       );
       expect(body.result?.structuredContent?.compliance_testing?.scenarios)
         .toContain('reporting_core_lifecycle_probe');
+      // An unpinned caller on a tenant route is served the current 3.3 line,
+      // which adds the supported_metrics rollup the 3.2 response withholds.
+      const unpinnedResponse = await fetch(url, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 3,
+          method: 'tools/call',
+          params: { name: 'get_adcp_capabilities', arguments: {} },
+        }),
+      });
+      const unpinned = await unpinnedResponse.json() as {
+        result?: { structuredContent?: {
+          adcp_version?: string;
+          adcp?: { supported_versions?: string[] };
+          media_buy?: { vendor_metric_optimization?: Record<string, unknown> };
+        } };
+      };
+      expect(unpinned.result?.structuredContent?.adcp_version).toBe('3.3');
+      expect(unpinned.result?.structuredContent?.adcp?.supported_versions)
+        .toEqual(body.result?.structuredContent?.adcp?.supported_versions);
+      expect(unpinned.result?.structuredContent?.media_buy?.vendor_metric_optimization)
+        .toHaveProperty('supported_metrics');
       const validation = validateSourceSchema(
         'protocol/get-adcp-capabilities-response.json',
         body.result?.structuredContent,
@@ -2997,7 +3059,7 @@ describe('tenant routing smoke', () => {
 
       for (const [index, fields] of [undefined, ['format_options']].entries()) {
         const listed = await callTenantTool(url, 72 + index, 'list_products', {
-          account, criteria: { product_ids: [productId] }, ...(fields && { fields }),
+          adcp_version: '3.2', account, criteria: { product_ids: [productId] }, ...(fields && { fields }),
         }) as { result?: { structuredContent?: {
           products?: Array<{ product_id?: string; format_options?: Array<Record<string, unknown>> }>;
         } } };
@@ -3005,15 +3067,15 @@ describe('tenant routing smoke', () => {
         expect(result?.products, JSON.stringify(listed)).toHaveLength(1);
         expect(result?.products?.[0].product_id).toBe(productId);
         expect(result?.products?.[0].format_options).toEqual([format]);
-        // The response is served at the training agent's current line (3.2),
-        // so it is graded against that line's newest published schema, not
+        // The call pins 3.2, where the compact lifecycle first shipped, so the
+        // response is graded against that line's newest published schema, not
         // the 3.3 source: 3.2's list_products does not compose the protocol
         // envelope and rejects the `status` the 3.3 source requires, and the
         // SDK omits `status` for a served 3.2 (adcp-client#3493).
         const served = (result as { adcp_version?: unknown } | undefined)?.adcp_version;
-        expect(served).toBe(TRAINING_AGENT_CURRENT_ADCP_VERSION);
+        expect(served).toBe('3.2');
         const validation = validatePublishedSchema(
-          newestPublishedRelease(TRAINING_AGENT_CURRENT_ADCP_VERSION),
+          newestPublishedRelease('3.2'),
           'media-buy/list-products-response.json',
           result,
         );
@@ -3927,7 +3989,7 @@ describe('tenant routing smoke', () => {
         field: 'adcp_version',
         details: {
           adcp_version: '4.0',
-          supported_versions: ['3.0', '3.1-beta.5', '3.1-beta.7', '3.1-rc.4', '3.1-rc.6', '3.1-rc.7', '3.1-rc.8', '3.1-rc.9', '3.1-rc.10', '3.1-rc.14', '3.1-rc.15', '3.1', '3.2-beta.6', '3.2-rc.0', '3.2-rc.7', '3.2', '3.3-rc.0'],
+          supported_versions: ['3.0', '3.1-beta.5', '3.1-beta.7', '3.1-rc.4', '3.1-rc.6', '3.1-rc.7', '3.1-rc.8', '3.1-rc.9', '3.1-rc.10', '3.1-rc.14', '3.1-rc.15', '3.1', '3.2-beta.6', '3.2-rc.0', '3.2-rc.7', '3.2', '3.3-rc.3', '3.3'],
         },
       });
       expect(unsupportedBody.result?.structuredContent?.context?.correlation_id).toBe('tenant-local-version-unsupported');
@@ -4121,6 +4183,107 @@ describe('tenant routing smoke', () => {
       await close();
     }
   }, 30000);
+
+  // #9307: /sales hosts a creative library — it exposes sync_creatives and
+  // list_creatives and retains creatives by creative_id — so it must declare
+  // creative.has_creative_library on every served release whose capabilities
+  // schema carries the field. The flag used to ride on the account change
+  // feed gate, which is off below 3.2 and in production, so buyers pinned to
+  // 3.0 or 3.1 read the schema default (false) and had to treat the seller as
+  // library-less.
+  it('declares creative.has_creative_library on /sales for every served release that defines it', async () => {
+    const { baseUrl, close } = await bootServer();
+    try {
+      const url = `${baseUrl}/sales/mcp`;
+      await initializeTenant(url);
+      let id = 500;
+      for (const adcpVersion of TRAINING_AGENT_SUPPORTED_RELEASE_VERSIONS) {
+        const body = await callTenantTool(url, id++, 'get_adcp_capabilities', {
+          adcp_version: adcpVersion,
+        }) as {
+          result?: {
+            structuredContent?: {
+              adcp_version?: string;
+              creative?: Record<string, unknown>;
+              account?: { change_feed?: unknown };
+            };
+          };
+        };
+        const structured = body.result?.structuredContent;
+        expect(structured?.adcp_version, adcpVersion).toBe(adcpVersion);
+
+        // Same source of truth the response filter uses: a release whose
+        // capabilities schema marks the field as added later must not carry
+        // it, whatever the tenant projection declared.
+        const schemaLacksField = fieldsAddedAfterRelease(
+          { creative: { has_creative_library: true } },
+          'protocol/get-adcp-capabilities-response.json',
+          adcpVersion,
+        ).length > 0;
+        if (schemaLacksField) {
+          expect(structured?.creative, adcpVersion).not.toHaveProperty('has_creative_library');
+        } else {
+          expect(structured?.creative?.has_creative_library, adcpVersion).toBe(true);
+        }
+
+      }
+
+      // Declaring the field keeps the response valid against the releases the
+      // SDK bundles exactly. Prerelease pins are left to
+      // served-release-shape.test.ts, which holds each one to its own bundle;
+      // the SDK resolves a pin like 3.2-beta.6 to the coarser 3.2 bundle.
+      for (const adcpVersion of ['3.0', '3.1', TRAINING_AGENT_CURRENT_ADCP_VERSION]) {
+        const validate = getCanonicalToolValidator('get_adcp_capabilities', 'sync', { adcpVersion });
+        expect(validate, adcpVersion).toBeDefined();
+        const body = await callTenantTool(url, id++, 'get_adcp_capabilities', {
+          adcp_version: adcpVersion,
+        }) as { result?: { structuredContent?: { creative?: Record<string, unknown> } } };
+        const structured = body.result?.structuredContent;
+        expect(structured?.creative?.has_creative_library, adcpVersion).toBe(true);
+        expect(validate!(structured), `${adcpVersion}: ${JSON.stringify(validate!.errors)}`).toBe(true);
+      }
+
+      // The declaration no longer rides on the account change feed: below 3.2
+      // the feed is withheld and the library is still declared. supports_provenance
+      // is a 3.3 field on the same creative block, so its absence here shows the
+      // block does go through the release-shape filter that would withhold
+      // has_creative_library from a release whose schema lacked it.
+      for (const adcpVersion of ['3.0', '3.1', '3.1-rc.15']) {
+        const body = await callTenantTool(url, id++, 'get_adcp_capabilities', {
+          adcp_version: adcpVersion,
+        }) as {
+          result?: {
+            structuredContent?: {
+              creative?: Record<string, unknown>;
+              account?: { change_feed?: unknown };
+              experimental_features?: string[];
+            };
+          };
+        };
+        const structured = body.result?.structuredContent;
+        expect(structured?.creative?.has_creative_library, adcpVersion).toBe(true);
+        expect(structured?.account?.change_feed, adcpVersion).toBeUndefined();
+        expect(structured?.experimental_features ?? [], adcpVersion).not.toContain('account.change_feed');
+        expect(structured?.creative, adcpVersion).not.toHaveProperty('supports_provenance');
+      }
+
+      // Where the feed is advertised, both still hold.
+      const withFeed = await callTenantTool(url, id++, 'get_adcp_capabilities', {
+        adcp_version: TRAINING_AGENT_CURRENT_ADCP_VERSION,
+      }) as {
+        result?: {
+          structuredContent?: {
+            creative?: Record<string, unknown>;
+            account?: { change_feed?: { supported?: boolean } };
+          };
+        };
+      };
+      expect(withFeed.result?.structuredContent?.creative?.has_creative_library).toBe(true);
+      expect(withFeed.result?.structuredContent?.account?.change_feed?.supported).toBe(true);
+    } finally {
+      await close();
+    }
+  }, 60000);
 
   it('advertises a schema-valid legacy compliance scenario on the 3.0 signals tenant', async () => {
     const { baseUrl, close } = await bootServer({ storyboardCompat: { version: '3.0' } });

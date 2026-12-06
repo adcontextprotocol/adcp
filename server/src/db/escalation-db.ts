@@ -74,6 +74,25 @@ export interface Escalation {
   updated_at: Date;
 }
 
+/**
+ * Row shape returned by `listEscalationsForSlaEnforcement`: the escalation plus
+ * the history the SLA job needs to pace its re-surfaces.
+ */
+export interface EscalationSlaCandidate extends Escalation {
+  /** Latest admin-authored row in addie_escalation_updates, if any. */
+  sla_last_admin_update_at: Date | null;
+  /** Requester-visible "still open" notes the SLA job has posted so far. */
+  sla_requester_note_count: number;
+  /** When the most recent of those notes was posted. */
+  sla_requester_last_note_at: Date | null;
+}
+
+/**
+ * Opening sentence of the requester-visible SLA note. The SLA job counts prior
+ * notes by this prefix, so it must stay stable across copy edits.
+ */
+export const ESCALATION_SLA_REQUESTER_NOTE_PREFIX = 'This support request is still open';
+
 export interface EscalationUpdate {
   id: number;
   escalation_id: number;
@@ -529,39 +548,53 @@ export async function listPublicEscalationUpdates(
   return byEscalation;
 }
 
-export async function listEscalationsForSlaEnforcement(limit = 50): Promise<Escalation[]> {
-  const result = await query<Escalation>(
+/**
+ * Active escalations past their SLA (same thresholds as
+ * `describeEscalationSla`), with the history the SLA job paces on. Cadence
+ * decisions — first crossing, weekly repeats, the requester-note cap, admin
+ * updates resetting the clock — live in the job, so this returns every
+ * overdue row rather than pre-filtering on cooldowns.
+ */
+export async function listEscalationsForSlaEnforcement(
+  limit = 500,
+  now: Date = new Date(),
+): Promise<EscalationSlaCandidate[]> {
+  const result = await query<EscalationSlaCandidate>(
     `SELECT e.*,
             s.admin_last_notified_at AS sla_admin_last_notified_at,
             s.requester_last_notified_at AS sla_requester_last_notified_at,
-            COALESCE(s.follow_up_count, 0) AS sla_follow_up_count
+            COALESCE(s.follow_up_count, 0) AS sla_follow_up_count,
+            admin_updates.last_admin_update_at AS sla_last_admin_update_at,
+            COALESCE(requester_notes.note_count, 0) AS sla_requester_note_count,
+            requester_notes.last_note_at AS sla_requester_last_note_at
      FROM addie_escalations e
      LEFT JOIN addie_escalation_sla_notifications s ON s.escalation_id = e.id
+     LEFT JOIN LATERAL (
+       SELECT MAX(u.created_at) AS last_admin_update_at
+       FROM addie_escalation_updates u
+       WHERE u.escalation_id = e.id
+         AND u.author_type = 'admin'
+     ) admin_updates ON TRUE
+     LEFT JOIN LATERAL (
+       SELECT COUNT(*)::int AS note_count, MAX(u.created_at) AS last_note_at
+       FROM addie_escalation_updates u
+       WHERE u.escalation_id = e.id
+         AND u.author_type = 'system'
+         AND u.visible_to_requester = TRUE
+         AND left(u.body, length($3)) = $3
+     ) requester_notes ON TRUE
      WHERE e.status IN ('open', 'acknowledged', 'in_progress')
        AND (
          (
-           (
-             e.status = 'open'
-             AND (
-               (e.priority = 'urgent' AND e.created_at <= NOW() - INTERVAL '4 hours')
-               OR (e.priority <> 'urgent' AND e.created_at <= NOW() - INTERVAL '24 hours')
-             )
+           e.status = 'open'
+           AND (
+             (e.priority = 'urgent' AND e.created_at <= $2::timestamptz - INTERVAL '4 hours')
+             OR (e.priority <> 'urgent' AND e.created_at <= $2::timestamptz - INTERVAL '24 hours')
            )
-           OR (
-             e.status IN ('acknowledged', 'in_progress')
-             AND e.updated_at <= NOW() - INTERVAL '24 hours'
-           )
-         )
-         AND (
-           s.admin_last_notified_at IS NULL
-           OR s.admin_last_notified_at <= NOW() - INTERVAL '4 hours'
          )
          OR (
-           e.created_at <= NOW() - INTERVAL '24 hours'
-           AND (
-             s.requester_last_notified_at IS NULL
-             OR s.requester_last_notified_at <= NOW() - INTERVAL '24 hours'
-           )
+           e.status IN ('acknowledged', 'in_progress')
+           AND e.updated_at <= $2::timestamptz - INTERVAL '24 hours'
          )
        )
      ORDER BY
@@ -573,7 +606,7 @@ export async function listEscalationsForSlaEnforcement(limit = 50): Promise<Esca
        END,
        e.created_at ASC
      LIMIT $1`,
-    [limit],
+    [limit, now.toISOString(), ESCALATION_SLA_REQUESTER_NOTE_PREFIX],
   );
   return result.rows;
 }

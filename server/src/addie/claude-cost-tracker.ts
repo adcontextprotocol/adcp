@@ -66,7 +66,9 @@ import { TIER_PRESERVING_STATUSES } from '../db/organization-db.js';
 import { costUsdMicros, type ClaudeUsage } from './claude-pricing.js';
 import {
   hasCompleteModelUsage,
+  isPricingValidAt,
   resolveModelCostPricing,
+  type ModelCostPricing,
 } from './model-cost-pricing.js';
 import type { ModelProviderId, ModelUsage } from './model-providers/model-provider.js';
 import { SYSTEM_USER_IDS } from './system-identities.js';
@@ -294,11 +296,16 @@ export interface CostEvent {
   usage: ModelUsage;
 }
 
-function isCurrentPricing(
-  pricing: ReturnType<typeof resolveModelCostPricing>,
-): pricing is NonNullable<ReturnType<typeof resolveModelCostPricing>> {
-  return pricing !== null
-    && (pricing.validBefore === null || Date.now() < pricing.validBefore.getTime());
+/**
+ * The reviewed rate in force now, or null when none is. Dated windows are
+ * selected by the same instant validity is checked against, so a call
+ * admitted or recorded on 2027-01-01 gets that day's reviewed rate rather
+ * than the window that just lapsed.
+ */
+function currentPricing(provider: string, model: string): ModelCostPricing | null {
+  const now = Date.now();
+  const pricing = resolveModelCostPricing(provider, model, new Date(now));
+  return isPricingValidAt(pricing, now) ? pricing : null;
 }
 
 /**
@@ -319,14 +326,14 @@ export async function checkCostCap(
   },
 ): Promise<CostCheckResult> {
   const pricing = options?.selection
-    ? resolveModelCostPricing(options.selection.provider, options.selection.model)
+    ? currentPricing(options.selection.provider, options.selection.model)
     : null;
   // Preserve Anthropic's established conservative Fable fallback for an
   // unlisted model. Alternate providers never borrow that rate: they require
   // an exact, currently reviewed provider/model rate before live dispatch.
   if (options?.selection
     && options.selection.provider !== 'anthropic'
-    && !isCurrentPricing(pricing)) {
+    && !pricing) {
     return { ok: false, tier, pricingUnsupported: true };
   }
   if (!userId) return { ok: true };
@@ -399,8 +406,8 @@ export async function checkModelCostCap(
   selection: Pick<CostEvent, 'provider' | 'model'>,
   options?: { certificationReserveUsd?: number },
 ): Promise<CostCheckResult> {
-  const pricing = resolveModelCostPricing(selection.provider, selection.model);
-  if (!isCurrentPricing(pricing)) return { ok: false, tier, pricingUnsupported: true };
+  const pricing = currentPricing(selection.provider, selection.model);
+  if (!pricing) return { ok: false, tier, pricingUnsupported: true };
   return checkCostCap(userId, tier, options);
 }
 
@@ -439,8 +446,8 @@ export async function recordModelCost(
   userId: string | null | undefined,
   event: CostEvent,
 ): Promise<boolean> {
-  const pricing = resolveModelCostPricing(event.provider, event.model);
-  if (!hasCompleteModelUsage(event.usage) || (event.provider !== 'anthropic' && !isCurrentPricing(pricing))) {
+  const pricing = currentPricing(event.provider, event.model);
+  if (!hasCompleteModelUsage(event.usage) || (event.provider !== 'anthropic' && !pricing)) {
     logger.error(
       { provider: event.provider, model: event.model },
       'Refusing to record Addie model cost without exact pricing and complete normalized usage',
@@ -451,7 +458,7 @@ export async function recordModelCost(
   // The legacy Anthropic Fable fallback is intentionally retained for
   // unlisted Anthropic response models. It cannot be reached by any other
   // provider, which must have an exact reviewed rate above.
-  const micros = isCurrentPricing(pricing)
+  const micros = pricing
     ? pricing.estimateCostMicros(event.usage)
     : costUsdMicros(event.model, {
         input_tokens: event.usage.inputTokens,

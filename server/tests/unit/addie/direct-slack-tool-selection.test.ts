@@ -48,7 +48,7 @@ describe('Slack response provider integration', () => {
     ['gemini', false], ['gemini', true], ['sonnet', false], ['sonnet', true],
   ] as const)('uses %s for mentions (thread=%s) while preserving routing authority and delivery', async (provider, inThread) => {
     vi.stubEnv('ADDIE_RESPONSE_PROVIDER', provider); vi.stubEnv('GEMINI_API_KEY', 'unused');
-    const model = provider === 'gemini' ? 'gemini-3.7-flash' : ModelConfig.primary;
+    const model = provider === 'gemini' ? 'gemini-3.8-flash' : ModelConfig.primary;
     const model_execution = { source: 'provider', requested_provider: provider === 'gemini' ? 'google' : 'anthropic',
       requested_model: model, provider: provider === 'gemini' ? 'google' : 'anthropic', model, model_resolution: 'exact', fallback_reason: null };
     const answer = { text: 'Slack answer.', tools_used: [], tool_executions: [], model_execution };

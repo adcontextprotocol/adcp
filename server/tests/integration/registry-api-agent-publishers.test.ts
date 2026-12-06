@@ -140,6 +140,38 @@ describe('GET /v1 and /api/v1 agents/{agent_url}/publishers (HTTP)', () => {
     ]);
   });
 
+  // Escalation 561: the public agent pages render "Publishers & properties"
+  // from this route. It answers from the crawl-built index, so an agent whose
+  // gateway is down, or answers with an HTML error page, still gets its
+  // indexed publishers, and the route never calls the agent at all.
+  it('serves indexed publishers without contacting the agent', async () => {
+    await seedAuthorized(PUB_A);
+    const realFetch = globalThis.fetch;
+    const agentCalls: string[] = [];
+    globalThis.fetch = (async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
+      const target = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      if (target.startsWith(AGENT_URL)) {
+        agentCalls.push(target);
+        return new Response('<!DOCTYPE html><html><body>502 Bad Gateway</body></html>', {
+          status: 502,
+          headers: { 'Content-Type': 'text/html' },
+        });
+      }
+      return realFetch(input, init);
+    }) as typeof fetch;
+    try {
+      const res = await request(app).get(specUrl(AGENT_URL, '?status=authorized&status=revoked&limit=1000'));
+      expect(res.status).toBe(200);
+      expect(res.headers['content-type']).toMatch(/application\/json/);
+      expect(res.body.publishers).toEqual([
+        expect.objectContaining({ publisher_domain: PUB_A, status: 'authorized' }),
+      ]);
+      expect(agentCalls).toEqual([]);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+
   it('returns 200 + empty (not 404) when filters exclude all rows', async () => {
     await seedAuthorized(PUB_A);
     // Filter to only `revoked` — there are none, but the agent IS indexed.
