@@ -95,18 +95,18 @@ describe('signC2PA', () => {
     process.env.C2PA_PRIVATE_KEY_PEM_B64 = KEY_B64;
   });
 
-  it('throws a descriptive error when cert/key env vars are missing', () => {
+  it('rejects with a descriptive error when cert/key env vars are missing', async () => {
     delete process.env.C2PA_CERT_PEM_B64;
-    expect(() =>
+    await expect(
       signC2PA(testPng, {
         claimGenerator: 'AAO Test Generator/1.0',
         softwareAgent: { name: 'gemini-3.1-flash-image-preview', version: 'preview' },
       }),
-    ).toThrow(/C2PA_CERT_PEM_B64/);
+    ).rejects.toThrow(/C2PA_CERT_PEM_B64/);
   });
 
-  it('returns a signed buffer larger than the input and a digest hex string', () => {
-    const result = signC2PA(testPng, {
+  it('returns a signed buffer larger than the input and a digest hex string', async () => {
+    const result = await signC2PA(testPng, {
       claimGenerator: 'AAO Test Generator/1.0',
       softwareAgent: { name: 'gemini-3.1-flash-image-preview', version: 'preview' },
     });
@@ -117,7 +117,7 @@ describe('signC2PA', () => {
   });
 
   it('embeds a manifest a Reader can read back with the expected assertions', async () => {
-    const result = signC2PA(testPng, {
+    const result = await signC2PA(testPng, {
       claimGenerator: 'AAO Portrait Generator/1.0',
       title: 'Test portrait',
       softwareAgent: { name: 'gemini-3.1-flash-image-preview', version: 'preview' },
@@ -148,7 +148,7 @@ describe('signC2PA', () => {
   });
 
   it('marks the asset as AI-generated via the trainedAlgorithmicMedia digital source type', async () => {
-    const result = signC2PA(testPng, {
+    const result = await signC2PA(testPng, {
       claimGenerator: 'AAO Illustration Generator/1.0',
       softwareAgent: { name: 'gemini-3.1-flash-image-preview', version: 'preview' },
     });
@@ -163,7 +163,7 @@ describe('signC2PA', () => {
   });
 
   it('omits the custom AAO assertion when no attributes are supplied', async () => {
-    const result = signC2PA(testPng, {
+    const result = await signC2PA(testPng, {
       claimGenerator: 'AAO Test Generator/1.0',
       softwareAgent: { name: 'gemini-3.1-flash-image-preview', version: 'preview' },
     });
