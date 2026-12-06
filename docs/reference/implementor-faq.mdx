@@ -33,11 +33,13 @@ adjustment separately.
 **A:** `reporting.ledger_changed` is the optional doorbell for each new
 revision or adjustment. It is separate from `reporting.status_changed`, which
 only reports health transitions. A correction always rings it: a superseding
-snapshot, an `official` revision, and every adjustment fire. The one kind of
-revision that never fires it is an empty first snapshot (no
-`supersedes_reporting_revision_id`, finality `snapshot`, zero rows or every
-control total zero), so a short-period pacing feed does not ring once per quiet
-period. That revision is still committed and returned by `changes_after`.
+snapshot, an `official` revision, and every adjustment fire. A seller SHOULD NOT
+fire it for an empty first snapshot: a `snapshot` revision with `row_count` `0`
+when no earlier revision of the same logical slice was ever committed. Firstness
+comes from commit history, not the presence of `supersedes_reporting_revision_id`;
+control totals do not determine emptiness. This lets a short-period pacing feed
+avoid ringing once per quiet period. That revision is still committed and
+returned by `changes_after`.
 Push remains optional and non-authoritative:
 after fully consuming a periods read, persist `changes_checkpoint` and pass it
 as `changes_after` to repair missed, duplicate, or out-of-order events without

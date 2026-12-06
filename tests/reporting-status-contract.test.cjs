@@ -1734,51 +1734,31 @@ describe('managed reporting status contract', () => {
     assert.equal(validateLedgerWebhook(event), true, JSON.stringify(validateLedgerWebhook.errors));
   });
 
-  it('rings no ledger doorbell for an empty first snapshot revision', () => {
-    assert.match(
-      readSchema('/schemas/core/reporting-ledger-changed-webhook.json')['x-adcp-validation'].empty_first_snapshot,
-      /MUST NOT fire this event for a revision that meets all three conditions/,
-    );
-    // Reference statement of the rule, driven by schema-valid revisions.
-    const isZero = (total) => /^-?0(?:\.0+)?$/.test(total.value);
-    const ledgerDoorbellRequired = (record) => {
-      if (record.reporting_adjustment_id) return true;
-      const firstOfSlice = record.supersedes_reporting_revision_id === undefined;
-      const noDelivery = record.row_count === 0
-        || (record.control_totals.length > 0 && record.control_totals.every(isZero));
-      return !(firstOfSlice && record.finality === 'snapshot' && noDelivery);
+  it('drives the empty-first-snapshot ledger recommendation from conformance vectors', () => {
+    const validation = readSchema('/schemas/core/reporting-ledger-changed-webhook.json')['x-adcp-validation'].empty_first_snapshot;
+    assert.match(validation, /SHOULD NOT fire this event/);
+    assert.match(validation, /no earlier revision of the logical slice was ever committed/);
+    assert.match(validation, /row_count is 0/);
+    assert.doesNotMatch(validation, /control_totals.*zero/i);
+
+    const vectors = JSON.parse(fs.readFileSync(
+      path.join(__dirname, '..', 'static', 'compliance', 'source', 'test-vectors', 'reporting-subscriptions', 'vectors.json'),
+      'utf8',
+    )).ledger_notification_cases;
+    const recommendation = ({ slice_commit_count_before: priorCommits, record }) => {
+      if (record.kind === 'adjustment') return 'fire';
+      return priorCommits === 0 && record.finality === 'snapshot' && record.row_count === 0
+        ? 'should_not_fire'
+        : 'fire';
     };
-    const withDelivery = {
-      ...revision,
-      reporting_revision_id: 'rrv_20260827_rows',
-      row_count: 2,
-      control_totals: officialRevision.control_totals,
-    };
-    const restatedEmptySnapshot = {
-      ...revision,
-      reporting_revision_id: 'rrv_20260827_restated',
-      supersedes_reporting_revision_id: withDelivery.reporting_revision_id,
-    };
-    const { supersedes_reporting_revision_id: _omit, ...firstOfficial } = officialRevision;
-    const zeroRowOfficial = {
-      ...firstOfficial,
-      reporting_revision_id: 'rrv_20260827_zero_official',
-      row_count: 0,
-      control_totals: revision.control_totals,
-    };
-    const cases = [
-      [revision, false, 'empty first snapshot'],
-      [withDelivery, true, 'first snapshot with delivery'],
-      [restatedEmptySnapshot, true, 'superseding snapshot, even when empty'],
-      [officialRevision, true, 'official revision'],
-      [zeroRowOfficial, true, 'zero-row official revision'],
-      [{ ...withDelivery, control_totals: [] }, true, 'rows without control totals'],
-    ];
-    for (const [record, expected, label] of cases) {
-      assert.equal(validateRevision(record), true, `${label}: ${JSON.stringify(validateRevision.errors)}`);
-      assert.equal(ledgerDoorbellRequired(record), expected, label);
+    assert.equal(new Set(vectors.map(vector => vector.id)).size, vectors.length, 'vector ids are unique');
+    for (const vector of vectors) {
+      assert.ok(vector.rule, `${vector.id}: rule`);
+      assert.deepEqual(vector.spec_refs, [
+        'static/schemas/source/core/reporting-ledger-changed-webhook.json#/x-adcp-validation/empty_first_snapshot',
+      ], `${vector.id}: spec_refs`);
+      assert.equal(recommendation(vector), vector.expected, vector.id);
     }
-    assert.equal(ledgerDoorbellRequired({ reporting_adjustment_id: 'radj_20260829_001' }), true, 'adjustment');
   });
 
   it('uses readiness as a secret-free account doorbell repaired through status', () => {
