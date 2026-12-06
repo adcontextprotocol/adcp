@@ -21,6 +21,7 @@ import {
 import { TRAINING_AGENT_HOSTED_PREVIEW } from '../training-agent/candidate-version.js';
 import { SELLER_GOVERNANCE_DISCOVERY_ADCP_VERSION } from '../training-agent/types.js';
 import { coverageModelHasZone, resolveCoverageModelDir } from '../training-agent/reporting-coverage-model.js';
+import { loadCanonicalDefaultSlots, resolveCanonicalFormatDir } from '../creative-agent/canonical-formats.js';
 
 const schemaRoot = resolveRetainedSchemaRoot();
 const indexPath = path.join(schemaRoot, 'index.json');
@@ -96,3 +97,11 @@ if (!coverageModelHasZone('America/New_York')) {
   throw new Error(`Reporting coverage reference model at ${coverageModelDir} is missing its pinned tzdata`);
 }
 console.log(`Training-agent reporting coverage model verified: ${coverageModelDir}`);
+
+// The reference creative agent derives default slots, required-slot checks and
+// media size limits from static/schemas/source/formats/canonical. Resolve it
+// through the emitted module so a dist/static layout drift fails the build
+// instead of silently dropping those limits in production (#9242).
+const canonicalFormatDir = resolveCanonicalFormatDir();
+const canonicalFormatKinds = loadCanonicalDefaultSlots();
+console.log(`Creative-agent canonical formats verified: ${canonicalFormatKinds.size} kinds -> ${canonicalFormatDir}`);
