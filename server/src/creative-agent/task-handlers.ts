@@ -17,6 +17,7 @@ import {
 } from '@modelcontextprotocol/sdk/types.js';
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
+import { canonicalDefaultSlots } from './canonical-formats.js';
 import { renderPreviewWithMetadata } from './preview-renderer.js';
 import { MAX_PREVIEW_ASSET_BYTES, storePreview, storePreviewAsset } from './preview-store.js';
 
@@ -408,17 +409,6 @@ function manifestConstraintValue(
     return (params as Record<string, unknown>)[key];
   }
   return undefined;
-}
-
-function canonicalDefaultSlots(kind: string): unknown[] {
-  try {
-    const schema = require(`../../../static/schemas/source/formats/canonical/${kind}.json`) as {
-      properties?: { slots?: { default?: unknown[] } };
-    };
-    return Array.isArray(schema.properties?.slots?.default) ? schema.properties.slots.default : [];
-  } catch {
-    return [];
-  }
 }
 
 function requiredSlotIssue(value: unknown, slot: CanonicalSlot): string | undefined {
