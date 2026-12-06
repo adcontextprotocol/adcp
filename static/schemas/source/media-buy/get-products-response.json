@@ -9,12 +9,14 @@
       "$ref": "/schemas/core/protocol-envelope.json"
     },
     {
+      "description": "reason and suggestions are the GetProductsRejected explanation, so they MUST NOT appear on the completed or failed bodies this document defines. The guard names those statuses rather than every status except rejected: in-flight statuses (submitted, working, input-required, auth-required, canceled, unknown) are governed by their status-specific schemas, and get-products-async-response-input-required.json declares its own reason and suggestions.",
       "if": {
         "properties": {
           "status": {
-            "not": {
-              "const": "rejected"
-            }
+            "enum": [
+              "completed",
+              "failed"
+            ]
           }
         },
         "required": [
@@ -118,7 +120,7 @@
     },
     "suggestions": {
       "type": "array",
-      "description": "Actionable alternatives available only on the GetProductsRejected arm.",
+      "description": "Actionable alternatives available on the GetProductsRejected arm. MUST NOT appear on a completed or failed response; in-flight statuses (for example input-required) follow their status-specific schemas.",
       "maxItems": 20,
       "items": {
         "$ref": "/schemas/core/seller-suggestion.json"
@@ -430,11 +432,23 @@
         ]
       },
       "else": {
-        "description": "Standard response: products[] MUST be present and cache_scope MUST declare the response's cache layer. wholesale_feed_version is required by the wholesale-mode contract and verifier constraints, but is not schema-required here because this response schema is shared by non-wholesale reads.",
-        "required": [
-          "products",
-          "cache_scope"
-        ]
+        "if": {
+          "properties": {
+            "status": {
+              "const": "completed"
+            }
+          }
+        },
+        "then": {
+          "description": "Standard response (status completed, or status absent): products[] MUST be present and cache_scope MUST declare the response's cache layer. wholesale_feed_version is required by the wholesale-mode contract and verifier constraints, but is not schema-required here because this response schema is shared by non-wholesale reads.",
+          "required": [
+            "products",
+            "cache_scope"
+          ]
+        },
+        "else": {
+          "description": "In-flight or non-result response (submitted, working, input-required, auth-required, canceled, unknown): no product result exists yet, or none will be produced, so this document requires neither products[] nor cache_scope. These statuses are governed by their status-specific schemas (get_products async_response_schemas, core/async-response-data.json)."
+        }
       }
     }
   },

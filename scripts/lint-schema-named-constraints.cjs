@@ -30,6 +30,18 @@
  * Sites inside `if` and `not` are conditions, not declarations, so the lint
  * skips them.
  *
+ * Size caps. The `maxLength` and `maxItems` caps that
+ * scripts/audit-schema-bounds.cjs assigns by size class (#8512) are recorded
+ * in scripts/schema-bounds-3-3-slice.json and checked by
+ * `npm run lint:schema-bounds`. A shared size class says nothing about a shared
+ * concept, so repeat detection drops a cap that the slice records at that site
+ * before comparing: a string with only a slice `maxLength: 255` is an unbounded
+ * string there, and `minLength: 1` with a slice `maxLength: 255` compares as
+ * `minLength: 1`, as it did before the slice. A cap the slice did not assign is
+ * the site's own constraint and still counts. Copy detection compares every
+ * keyword, so a site identified as a named concept (by its x-entity or by a
+ * property name that references the named schema) carries the concept's cap.
+ *
  * Composed documents. A validator resolves `#/definitions/...` against the
  * document that holds it, whoever references that document. Code generators
  * resolve it against the document they are generating when they flatten a
@@ -57,6 +69,7 @@ const path = require('node:path');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 const DEFAULT_SCHEMAS_DIR = path.join(REPO_ROOT, 'static', 'schemas', 'source');
+const DEFAULT_SLICE_PATH = path.join(REPO_ROOT, 'scripts', 'schema-bounds-3-3-slice.json');
 const MIN_REPEAT_SITES = 2;
 
 const SCALAR_TYPES = new Set(['string', 'number', 'integer']);
@@ -311,12 +324,34 @@ function findInlineCopies(sites, named) {
   return copies;
 }
 
+// Size caps assigned by size class (#8512): repeat detection ignores them.
+const SIZE_CAP_KEYS = ['maxLength', 'maxItems'];
+const sizeCapKey = (file, pointer, keyword) => `${file}#${pointer}|${keyword}`;
+
+/** The caps the bounds slice assigned, as `file#pointer|keyword` keys. */
+function loadSizeCaps(slicePath = DEFAULT_SLICE_PATH) {
+  if (!fs.existsSync(slicePath)) return new Set();
+  const { applied = [] } = JSON.parse(fs.readFileSync(slicePath, 'utf8'));
+  return new Set(applied
+    .filter((record) => SIZE_CAP_KEYS.includes(record.keyword))
+    .map((record) => sizeCapKey(record.file, record.pointer, record.keyword)));
+}
+
+function withoutSizeCaps(constraints, site, sizeCaps) {
+  if (!constraints) return constraints;
+  const rest = { ...constraints };
+  for (const key of SIZE_CAP_KEYS) {
+    if (sizeCaps.has(sizeCapKey(site.file, site.pointer, key))) delete rest[key];
+  }
+  return rest;
+}
+
 /** Sites that state the same unnamed constraint, by group. */
-function findRepeats(sites, excluded) {
+function findRepeats(sites, excluded, sizeCaps = new Set()) {
   const groups = new Map();
   for (const site of sites) {
     if (site.pointer === '' || excluded.has(siteKey(site))) continue;
-    const constraints = constraintsOf(site.node, site.isKey);
+    const constraints = withoutSizeCaps(constraintsOf(site.node, site.isKey), site, sizeCaps);
     if (!constraints) continue;
     const strength = strengthOf(constraints);
     if (strength === 'none') continue;
@@ -412,7 +447,7 @@ function findComposedLocalRefs(documents, sites) {
 const groupLabel = (group) => `${JSON.stringify(group.constraints)}${group.property ? ` on ${group.property}` : ''}`;
 
 /** Holds the tree to the named schemas. Nothing opts a site out. */
-function checkTree(documents) {
+function checkTree(documents, { sizeCaps = new Set() } = {}) {
   const errors = [];
   const sites = collectSites(documents);
   const named = indexNamedSchemas(documents, sites);
@@ -434,7 +469,7 @@ function checkTree(documents) {
     ].join('\n'));
   }
 
-  const groups = findRepeats(sites, copyKeys);
+  const groups = findRepeats(sites, copyKeys, sizeCaps);
   for (const group of groups.values()) {
     if (group.sites.length < MIN_REPEAT_SITES) continue;
     const files = new Set(group.sites.map((site) => site.file));
@@ -468,7 +503,8 @@ function readArg(args, name, fallback) {
 function main() {
   const args = process.argv.slice(2);
   const schemasDir = path.resolve(readArg(args, '--schemas-dir', DEFAULT_SCHEMAS_DIR));
-  const { errors } = checkTree(loadDocuments(schemasDir));
+  const sizeCaps = loadSizeCaps(path.resolve(readArg(args, '--slice', DEFAULT_SLICE_PATH)));
+  const { errors } = checkTree(loadDocuments(schemasDir), { sizeCaps });
   if (errors.length > 0) {
     console.error(`Schema named-constraints lint: ${errors.length} problem(s)\n\n${errors.join('\n\n')}`);
     process.exit(1);
@@ -480,6 +516,7 @@ if (require.main === module) main();
 
 module.exports = {
   checkTree,
+  loadSizeCaps,
   collectSites,
   constraintsOf,
   findComposedLocalRefs,

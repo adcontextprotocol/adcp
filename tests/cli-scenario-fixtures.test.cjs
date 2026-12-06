@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { isDeepStrictEqual } = require('node:util');
 const test = require('node:test');
 const YAML = require('yaml');
 const Ajv = require('ajv').default;
@@ -748,6 +749,9 @@ test('inline creatives: narrowing legacy discovery by format_kinds costs a legac
 // fail-closed seeder has no single owner to write to. The installed SDK still seeds
 // under the run-scoped default; newer runners (verified on 17.0.0-beta.15) seed
 // under context.account, which the static test below pins to the consuming account.
+// That account is itself seeded through fixtures.accounts under a storyboard-scoped
+// operator_unit: sync_accounts declares only test.example, so without the seed the
+// buys pass only when an earlier storyboard declared Acme (#9346).
 const DETERMINISTIC_TESTING = path.join(
   __dirname,
   '../static/compliance/source/universal/deterministic-testing.yaml'
@@ -755,6 +759,7 @@ const DETERMINISTIC_TESTING = path.join(
 const FIXTURE_CONSUMER = {
   brand: { domain: 'acmeoutdoor.example' },
   operator: 'pinnacle-agency.example',
+  operator_unit: { id: 'compliance-deterministic_testing-99d94eea' },
 };
 const PROVISIONED = { brand: { domain: 'test.example' }, operator: 'test.example' };
 
@@ -786,6 +791,7 @@ async function runDeterministicTesting({ omitPhases = [] } = {}) {
         success: true,
         supported_protocols: ['media_buy', 'creative'],
         scenarios: [
+          'seed_account',
           'seed_product',
           'seed_pricing_option',
           'force_account_status',
@@ -840,6 +846,16 @@ test('deterministic_testing names the fixture-consuming account as its fixture o
   const validateAccountRef = ajv.getSchema('/schemas/core/account-ref.json');
   assert.equal(validateAccountRef(owner), true, ajv.errorsText(validateAccountRef.errors));
   assert.deepEqual(owner, { ...FIXTURE_CONSUMER, sandbox: true });
+
+  // The storyboard seeds the owner itself instead of relying on run order (#9346).
+  const seeded = storyboard.fixtures.accounts.map(entry => entry.fixture);
+  assert.ok(
+    seeded.some(account => isDeepStrictEqual(
+      { brand: account.brand, operator: account.operator, operator_unit: account.operator_unit, sandbox: account.sandbox },
+      owner
+    )),
+    'fixtures.accounts must seed the fixture owner'
+  );
 
   // The owner is the account that actually buys the seeded product.
   const productIds = new Set(storyboard.fixtures.products.map(product => product.product_id));
@@ -962,7 +978,7 @@ async function runDeterministicAccountIsolation({ removeResourceScope = false, r
   const calls = [];
   const schemas = { sync_accounts: 'account/sync-accounts', list_accounts: 'account/list-accounts', create_media_buy: 'media-buy/create-media-buy', comply_test_controller: 'compliance/comply-test-controller' };
   let accountStatus = 'active';
-  const scenarios = ['seed_product', 'seed_pricing_option', 'force_account_status', 'force_media_buy_status', 'simulate_delivery'];
+  const scenarios = ['seed_account', 'seed_product', 'seed_pricing_option', 'force_account_status', 'force_media_buy_status', 'simulate_delivery'];
   const client = {
     executeTask: async (task, request) => {
       const call = { task, request: structuredClone(request) };
@@ -997,7 +1013,7 @@ async function runDeterministicAccountIsolation({ removeResourceScope = false, r
         assert.equal(task, 'comply_test_controller');
         const params = request.params ?? {};
         if (request.scenario === 'list_scenarios') data = { success: true, scenarios };
-        else if (['seed_product', 'seed_pricing_option'].includes(request.scenario)) {
+        else if (['seed_account', 'seed_product', 'seed_pricing_option'].includes(request.scenario)) {
           // Fixture owner declaration is pinned above; this regression isolates
           // resource control scoping after sync_accounts selects another account.
           data = { success: true };

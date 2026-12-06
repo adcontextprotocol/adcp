@@ -18,6 +18,7 @@
     },
     "webhook_signing_algorithms": {
       "type": "array",
+      "maxItems": 32,
       "items": {
         "$ref": "/schemas/enums/webhook-signing-algorithm.json"
       },

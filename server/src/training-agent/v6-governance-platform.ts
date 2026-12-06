@@ -55,6 +55,7 @@ import { getAgentUrl } from './config.js';
 import { syncAccountsUpsert } from './v6-account-helpers.js';
 import { trainingBuyerAgentRegistry } from './buyer-agent-registry.js';
 import { governanceAgentCredentialFromExtra, hostedGraderCredentialFromExtra } from './governance-agent-credentials.js';
+import { isPropertyListReferencePrincipal, propertyListReferenceFromExtra } from './property-list-reference-credentials.js';
 import type { ToolArgs, TrainingContext } from './types.js';
 import { projectTaskOutcomeForRelease } from './served-outcome-status.js';
 
@@ -125,6 +126,15 @@ function translateV5Result<T extends object>(result: unknown): T {
   return result as T;
 }
 
+/** Whether the request authenticated with a property list reference token. */
+function isPropertyListReferenceCaller(ctx: {
+  account?: { authInfo?: { principal?: string } };
+  authInfo?: { clientId?: string };
+} | undefined): boolean {
+  return isPropertyListReferencePrincipal(ctx?.authInfo?.clientId)
+    || isPropertyListReferencePrincipal(ctx?.account?.authInfo?.principal);
+}
+
 const trainingGovernanceAccounts: AccountStore<TrainingGovernanceMeta> = {
   resolution: 'explicit',
   resolve: async (ref, _ctx) => {
@@ -180,6 +190,7 @@ export class TrainingGovernancePlatform
     pricingModels: ['cpm', 'cpa'] as const,
     requireOperatorAuth: this.storyboardCompat?.version === '3.0' ? true : false,
     supportedBillings: ['agent', 'operator'] as const,
+    account: { sandbox: true },
     compliance_testing: {},
     overrides: {
       governance: { creative_features: TRAINING_CREATIVE_FEATURES.map(feature => ({ ...feature })) },
@@ -221,7 +232,21 @@ export class TrainingGovernancePlatform
       return translateV5Result(result);
     },
     getPropertyList: async (req, ctx) => {
-      const result = await handleGetPropertyList(req as ToolArgs, buildTrainingCtx(ctx.account));
+      // Stamped by the tenant router only after it verified a list's
+      // reference credential; the handler confines the read to that list.
+      const propertyListReference = propertyListReferenceFromExtra(ctx?.authInfo?.extra);
+      // Fail closed: a reference-token caller without its verified grant must
+      // never fall through to account-keyed lookup.
+      if (!propertyListReference && isPropertyListReferenceCaller(ctx)) {
+        throw new AdcpError('PERMISSION_DENIED', {
+          recovery: 'terminal',
+          message: 'This property list reference credential could not be verified for this request.',
+        });
+      }
+      const result = await handleGetPropertyList(req as ToolArgs, {
+        ...buildTrainingCtx(ctx.account),
+        ...(propertyListReference && { propertyListReference }),
+      });
       return translateV5Result(result);
     },
     listPropertyLists: async (req, ctx) => {

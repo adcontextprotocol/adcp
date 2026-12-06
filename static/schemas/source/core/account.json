@@ -31,7 +31,7 @@
       "description": "Brand reference identifying the advertiser"
     },
     "operator": {
-      "$ref": "/schemas/core/domain-name.json",
+      "$ref": "/schemas/core/registrable-domain.json",
       "description": "Domain of the entity operating this account. When the brand operates directly, this is the brand's domain.",
       "x-entity": "operator"
     },

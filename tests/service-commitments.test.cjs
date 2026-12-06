@@ -64,13 +64,15 @@ test('SLA windows keep their 3.2.8 elapsed-time shape (#8501)', async () => {
   assert.equal(sourceId, '/schemas/core/sla-window.json');
   assert.match(releasedId, /\/3\.2\.8\/core\/sla-window\.json$/);
   // The durations reference core/sla-duration.json (#8525); resolved, they are the 3.2.8 text,
-  // except the duration pattern, which no longer accepts a bare T such as PT or P1DT (#8905).
-  const slaDurationPattern = readJson(path.join(SOURCE, 'core/sla-duration.json')).pattern;
+  // except the duration pattern, which no longer accepts a bare T such as PT or P1DT (#8905),
+  // and the 4.0 size cap that core/sla-duration.json states for every duration (#8512).
+  const { pattern: slaDurationPattern, maxLength: slaDurationMaxLength } = readJson(path.join(SOURCE, 'core/sla-duration.json'));
+  assert.equal(slaDurationMaxLength, 255);
   const resolvedProperties = Object.fromEntries(
     Object.entries(sourceRest.properties).map(([name, site]) => [name, resolveScalar(site, source)]),
   );
   const releasedProperties = Object.fromEntries(
-    Object.entries(releasedRest.properties).map(([name, site]) => [name, { ...site, pattern: slaDurationPattern }]),
+    Object.entries(releasedRest.properties).map(([name, site]) => [name, { ...site, pattern: slaDurationPattern, maxLength: slaDurationMaxLength }]),
   );
   assert.deepEqual(
     { ...sourceRest, properties: resolvedProperties },

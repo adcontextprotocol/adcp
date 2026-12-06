@@ -163,6 +163,32 @@ describe('hosted comply() with a specialism the graded release predates', () => 
     expect(observation?.evidence).toMatchObject({ specialisms: ['sponsored-intelligence'] });
   });
 
+  it('records what the runner offered, so runner-owned gaps are not the seller\'s (adcp#9357)', async () => {
+    const previous = process.env.HOSTED_COMPLIANCE_WEBHOOK_RECEIVER_ENABLED;
+    delete process.env.HOSTED_COMPLIANCE_WEBHOOK_RECEIVER_ENABLED;
+    try {
+      mocks.sdkComply.mockResolvedValueOnce(resultFor(['sales-guaranteed']));
+      const withoutReceiver = await comply(AGENT_URL, {}, target);
+      expect(withoutReceiver).toHaveProperty('hosted_provenance.runner_capabilities', {
+        webhook_receiver: false,
+        contracts: [],
+      });
+
+      mocks.sdkComply.mockResolvedValueOnce(resultFor(['sales-guaranteed']));
+      const withReceiver = await comply(AGENT_URL, {
+        webhook_receiver: { mode: 'proxy_url', public_url: 'https://receiver.example/hook' },
+        contracts: ['rate_limit_trip_runner'],
+      } as Parameters<typeof comply>[1], target);
+      expect(withReceiver).toHaveProperty('hosted_provenance.runner_capabilities', {
+        webhook_receiver: true,
+        contracts: ['rate_limit_trip_runner'],
+      });
+    } finally {
+      if (previous === undefined) delete process.env.HOSTED_COMPLIANCE_WEBHOOK_RECEIVER_ENABLED;
+      else process.env.HOSTED_COMPLIANCE_WEBHOOK_RECEIVER_ENABLED = previous;
+    }
+  });
+
   it('rewrites re-run commands back to the released bundle', async () => {
     mocks.sdkComply
       .mockRejectedValueOnce(unknownSpecialismError('sponsored-intelligence'))

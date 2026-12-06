@@ -6,6 +6,7 @@ import {
   PUBLIC_MENTION_READ_ONLY_TOOL_NAMES,
   resolveRequiredSlackChannelContext,
   resolveSlackChannelPrivacy,
+  selectActiveThreadToolSets,
   selectBoundedRoutedToolSets,
   selectSlackToolSets,
   SYSTEM_CHANNEL_TOOL_SETS,
@@ -777,4 +778,69 @@ describe('Slack tool-set selection policy', () => {
       async () => { throw new Error('private resolver detail'); },
     )).resolves.toBeNull();
   });
+});
+
+// 2026-12-03: an active channel-thread reply about a Prebid repository and a
+// named person ran with no lookup tool. The router's ignore (or empty) plan
+// became a tool-less, high-confidence answer, and Gemini has no provider web
+// search to fall back on.
+describe('source-bound questions keep a lookup surface', () => {
+  const alwaysAvailable = getToolsForSets([], false, false);
+  const knowledgeTools = getToolsForSets(['knowledge'], false, false)
+    .filter((name) => !alwaysAvailable.includes(name));
+
+  it.each([
+    ['an ignore plan', { action: 'ignore', reason: 'outside core expertise', decision_method: 'llm' }],
+    ['a react plan', { action: 'react', emoji: 'eyes', reason: 'social', decision_method: 'llm' }],
+    ['an empty respond plan', { action: 'respond', tool_sets: [], confidence: 'high', reason: 'general', decision_method: 'llm' }],
+  ] as const)('gives an active thread reply on %s the read-only fallback', (_label, plan) => {
+    const selected = selectActiveThreadToolSets({ plan, isAdmin: false });
+    expect(selected).toEqual(safeKnowledgeFallback);
+    expect(getToolsForSets(selected, false, true)).toEqual(expect.arrayContaining(['search_repos', 'search_docs', 'fetch_url']));
+  });
+
+  it('keeps a usable active-thread respond plan as routed', () => {
+    const selected = selectActiveThreadToolSets({
+      plan: { action: 'respond', tool_sets: ['partner_directory'], confidence: 'high', reason: 'directory', decision_method: 'llm' },
+      isAdmin: false,
+    });
+    expect(selected).toEqual(['partner_directory']);
+  });
+
+  it('adds knowledge to a narrow active-thread plan for a source-bound question', () => {
+    const selected = selectActiveThreadToolSets({
+      plan: { action: 'respond', tool_sets: ['industry_research'], confidence: 'high', reason: 'supplied URL', decision_method: 'llm' },
+      isAdmin: false,
+      requiresSourceGrounding: true,
+    });
+    expect(selected).toEqual(['industry_research', 'knowledge']);
+  });
+
+  it('adds knowledge to a legacy channel selection for a source-bound question', () => {
+    expect(selectSlackToolSets({
+      routerSelectedSets: ['community_discussions'],
+      routerAvailable: true,
+      source: 'channel',
+      isAdmin: false,
+      requiresSourceGrounding: true,
+    })).toEqual(['community_discussions', 'knowledge']);
+  });
+
+  it.each(['dm', 'mention'] as const)(
+    'keeps knowledge on a narrow bounded %s plan for a source-bound question',
+    (source) => {
+      const selection = selectBoundedRoutedToolSets({
+        plan: { action: 'respond', tool_sets: ['partner_directory'], confidence: 'high', reason: 'who is this person', decision_method: 'llm' },
+        routerAvailable: true,
+        source,
+        isAdmin: false,
+        isPublicChannel: source === 'mention',
+        isToolAvailable: () => true,
+        requiresSourceGrounding: true,
+      });
+      expect(selection.useSafeFallback).toBe(false);
+      expect(selection.selectedToolSets).toEqual(['partner_directory', 'knowledge']);
+      expect(selection.allowedToolNames).toEqual(expect.arrayContaining(knowledgeTools));
+    },
+  );
 });

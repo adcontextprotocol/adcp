@@ -493,11 +493,13 @@
               },
               "collection_id": {
                 "type": "string",
+                "maxLength": 255,
                 "description": "Collection identifier, scoped to publisher_domain",
                 "x-entity": "collection"
               },
               "name": {
                 "type": "string",
+                "maxLength": 255,
                 "description": "Human-readable collection name"
               },
               "role": {

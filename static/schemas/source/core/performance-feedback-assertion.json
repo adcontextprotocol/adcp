@@ -121,6 +121,7 @@
     },
     "supersedes_feedback_id": {
       "type": "string",
+      "maxLength": 255,
       "minLength": 1,
       "x-status": "experimental",
       "description": "Receiver-issued feedback_id of the earlier assertion this one replaces at the same hop."

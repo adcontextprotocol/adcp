@@ -4,5 +4,6 @@
   "title": "ISO 8601 Duration",
   "description": "ISO 8601 duration with at least one component, such as PT15M or P1D. PT0S is allowed.",
   "type": "string",
+  "maxLength": 255,
   "pattern": "^P(?=\\d|T)(?=.*\\d)(?:\\d+Y)?(?:\\d+M)?(?:\\d+D)?(?:T(?=\\d)(?:\\d+H)?(?:\\d+M)?(?:\\d+S)?)?$"
 }

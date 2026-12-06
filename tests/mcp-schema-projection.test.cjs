@@ -146,9 +146,11 @@ const ACTIVE_SURFACE_VERSION = semver.prerelease(PACKAGE_VERSION)
 // it to 551,679 bytes / 538.75 KiB. Pointing every site at one definition
 // brings it to 561,291 bytes / 548.14 KiB; bound it at 549 KiB.
 // Named rejections (DR-0036) are validation, so the model-context view omits
-// them with the bounds; the budget is unchanged.
+// them with the bounds; the budget is unchanged. Merged with the 4.0 line
+// (main's #8512 size caps), it measures 564,871 bytes / 551.63 KiB; bound it
+// at 552 KiB.
 const MODEL_CONTEXT_BUDGET_KIB = {
-  'media-buy': 549,
+  'media-buy': 552,
   // The further repeated scalar concepts of #8525 bring it to 434,267 bytes /
   // 424.09 KiB, repeated enums to 436,047 bytes / 425.83 KiB, and every remaining
   // repeat to 446,778 bytes / 436.31 KiB, and pointing every site at one
@@ -261,7 +263,9 @@ const MODEL_CONTEXT_BUDGET_KIB = {
 // 1_429_511 bytes; bound at 1_430_000. Main's single-value deprecations
 // (#9123) and PROPOSAL_TERMS_CHANGED (#9171) bring main's controller to
 // 1_351_064 bytes and the merge to 1_430_199; bound at 1_431_000.
-const PARITY_COMPILE_LIMIT = 1_431_000;
+// Merged with the 4.0 line (main's #8512 size caps), it measures 1_434_395
+// bytes; bound at 1_435_000.
+const PARITY_COMPILE_LIMIT = 1_435_000;
 
 function readJson(filename) {
   return JSON.parse(fs.readFileSync(filename, 'utf8'));
@@ -1339,8 +1343,9 @@ test('generated MCP projection covers every tool within AdCP safety bounds', () 
   // (#8525) brings it to 24,176,139 bytes, the further concepts to 25,034,871
   // bytes, naming every remaining repeat to 25,664,885 bytes (24.48 MiB), and
   // pointing every site at one definition to 25,961,497 bytes (24.76 MiB), so
-  // the cap moves to 25 MiB.
-  assert.ok(totalBytes < 25 * 1024 * 1024, `projection is unexpectedly large: ${totalBytes} bytes`);
+  // the cap moves to 25 MiB. Merged with the 4.0 line (main's #8512 size
+  // caps), it measures 26,261,083 bytes (25.04 MiB), so the cap moves to 26 MiB.
+  assert.ok(totalBytes < 26 * 1024 * 1024, `projection is unexpectedly large: ${totalBytes} bytes`);
 
   const draft07 = createValidator(AjvDraft07);
   const draft2020 = createValidator(Ajv2020);

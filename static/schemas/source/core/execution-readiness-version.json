@@ -4,5 +4,6 @@
   "title": "Execution Readiness Version",
   "description": "Opaque equality token for an account's execution-readiness state.",
   "type": "string",
+  "maxLength": 64,
   "minLength": 1
 }

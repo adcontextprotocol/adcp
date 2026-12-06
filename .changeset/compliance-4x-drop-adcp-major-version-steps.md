@@ -1,0 +1,5 @@
+---
+"adcontextprotocol": patch
+---
+
+Compliance storyboards (4.0): the 4.x bundle no longer probes `adcp_major_version`, which AdCP 4.0 removes. A 4.x agent correctly rejects `adcp_major_version: 3` sent next to its 4.x release pin, so the old probes would fail agents that follow the 4.0 wire. `universal/error_compliance` drops its `unsupported_major_version` and `supported_major_version` steps. `universal/error_compliance_signals` drops the same two steps and gains an `unsupported_release_version` step, the signals counterpart of the media-buy step. Both storyboards now grade version negotiation through `adcp_version` alone: an unsupported release pin (`"99.0"`) must return `VERSION_UNSUPPORTED`. Every other step is already sent with the negotiated `adcp_version`, which covers acceptance of a supported release. Agents need no change for this: an agent that already rejects unsupported `adcp_version` pins passes both storyboards. The 3.3.x line and released 3.x bundles keep their `adcp_major_version` probes.

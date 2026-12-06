@@ -144,6 +144,7 @@
                     },
                     "interval_ids": {
                       "type": "array",
+                      "maxItems": 1000,
                       "description": "Seller-scoped interval identifiers whose union produced applied.",
                       "items": {
                         "$ref": "#/definitions/demographic_interval_id"
@@ -176,6 +177,7 @@
                     },
                     "signal_refs": {
                       "type": "array",
+                      "maxItems": 1000,
                       "description": "Authoritative signal references whose demographic predicates were unioned to produce applied. Signal names alone never establish equivalence.",
                       "items": {
                         "$ref": "/schemas/core/signal-ref.json"
@@ -235,6 +237,7 @@
                     },
                     "signal_refs": {
                       "type": "array",
+                      "maxItems": 1000,
                       "description": "Authoritative signal references whose demographic predicates were unioned to produce applied. Signal names alone never establish equivalence.",
                       "items": {
                         "$ref": "/schemas/core/signal-ref.json"
@@ -528,6 +531,7 @@
       "title": "Demographic Interval ID",
       "description": "Seller-scoped identifier of one demographic interval used to execute an age or gender predicate.",
       "type": "string",
+      "maxLength": 255,
       "minLength": 1,
       "x-entity": "demographic_interval_id"
     }
