@@ -25,6 +25,7 @@ import {
   type TestOptions,
   type AgentCapabilities,
 } from '@adcp/sdk/testing';
+import { REQUEST_SIGNING_PROBE_TASK } from '@adcp/sdk/testing/storyboard/request-signing';
 import { getCachedComplianceStoryboardById } from '../../compliance/storyboard-cache.js';
 import {
   hostedComplianceTarget,
@@ -45,7 +46,13 @@ import {
   declaredSpecialismsNotApplicableForTarget,
   isForwardIntroducedSpecialism,
 } from '../../compliance/forward-introduced-specialisms.js';
-import { classifyComplianceStep } from '../../compliance/step-disposition.js';
+import {
+  classifyComplianceStep,
+  isRunnerOwnedGap,
+  NOT_APPLICABLE_WITHOUT_CONTRACT,
+  runnerCapabilitiesFromProvenance,
+  type RunnerCapabilities,
+} from '../../compliance/step-disposition.js';
 import {
   complianceDirWith3_0GovernanceScoping,
   HOSTED_3_0_GOVERNANCE_POLICY,
@@ -401,6 +408,12 @@ export async function comply(
   }
   const provenance = complianceRunProvenance(result, options, overlayComplianceDir ? notApplicableSpecialisms : undefined);
   if (governanceOverlayComplianceDir) provenance.grading_policy_version = HOSTED_3_0_GOVERNANCE_POLICY;
+  // Recorded so grading can tell a gap the runner caused from one the seller
+  // can close (adcp#9357).
+  provenance.runner_capabilities = {
+    webhook_receiver: receiverLease !== undefined || safeOptions.webhook_receiver !== undefined,
+    contracts: [...(safeOptions.contracts ?? [])],
+  };
   (result as ComplianceResult & { hosted_provenance: ComplianceRunProvenance }).hosted_provenance =
     provenance;
   (result as ComplianceResult & { requested_compliance_target?: string }).requested_compliance_target = target.requested;
@@ -1005,24 +1018,49 @@ function pinnedStoryboard(result: ComplianceResult, storyboardId: string) {
   return context.get(key);
 }
 
-function classifyRunStep(result: ComplianceResult, scenario: string, step: Parameters<typeof classifyComplianceStep>[0] & { step?: string }) {
+type RunStep = Parameters<typeof classifyComplianceStep>[0] & { step?: string };
+
+/**
+ * The pinned storyboard step a runner step came from, in the exact
+ * version/phase. rc.33 drops step IDs, so permit only an unambiguous
+ * title+task match. Never infer metadata from warning strings.
+ */
+function pinnedRunStep(result: ComplianceResult, scenario: string, step: RunStep) {
+  if (!result.adcp_version) return undefined;
+  const storyboardId = scenarioStoryboardIdForFallback(scenario);
+  if (!storyboardId) return undefined;
+  const phaseId = phaseIdFromScenario(scenario, storyboardId);
+  const phase = pinnedStoryboard(result, storyboardId)?.phases.find(candidate => candidate.id === phaseId);
+  const matches = phase?.steps.filter(candidate => step.step_id
+    ? candidate.id === step.step_id
+    : candidate.title === step.step && candidate.task === step.task) ?? [];
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
+/** The runner capabilities the hosted run recorded; undefined for results that predate them. */
+function runCapabilities(result: ComplianceResult): RunnerCapabilities | undefined {
+  return runnerCapabilitiesFromProvenance(
+    (result as ComplianceResult & { hosted_provenance?: ComplianceRunProvenance }).hosted_provenance,
+  );
+}
+
+function classifyRunStep(result: ComplianceResult, scenario: string, step: RunStep) {
   let optionalToolUnavailable = false;
   if (step.skipped && ['missing_tool', 'prerequisite_failed', 'missing_test_kit_contract'].includes(step.skip_reason ?? '') && result.adcp_version) {
     try {
-      const storyboardId = scenarioStoryboardIdForFallback(scenario);
-      if (!storyboardId) return classifyComplianceStep(step, scenario);
-      const phaseId = phaseIdFromScenario(scenario, storyboardId);
-      const storyboard = pinnedStoryboard(result, storyboardId);
-      const phase = storyboard?.phases.find(candidate => candidate.id === phaseId);
-      // rc.33 drops step IDs, so permit only an unambiguous title+task match in
-      // the exact version/phase. Never infer optionality from warning strings.
-      const matches = phase?.steps.filter(candidate => step.step_id
-        ? candidate.id === step.step_id
-        : candidate.title === step.step && candidate.task === step.task) ?? [];
-      if (step.skip_reason === 'missing_test_kit_contract' && matches.length === 1 && matches[0].requires_contract) {
+      if (!scenarioStoryboardIdForFallback(scenario)) return classifyComplianceStep(step, scenario);
+      const pinned = pinnedRunStep(result, scenario, step);
+      if (step.skip_reason === 'missing_test_kit_contract' && pinned?.requires_contract) {
+        // The storyboard's own disposition for a runner without the contract
+        // (adcp#9357). A run that recorded the contract as configured is not
+        // explained by its absence, so it stays a setup gap.
+        if (NOT_APPLICABLE_WITHOUT_CONTRACT.has(pinned.requires_contract) &&
+          !runCapabilities(result)?.contracts.includes(pinned.requires_contract)) {
+          return 'not_applicable';
+        }
         return 'setup_gap';
       }
-      const requiredTool = matches.length === 1 ? matches[0].requires_tool : undefined;
+      const requiredTool = pinned?.requires_tool;
       optionalToolUnavailable = typeof requiredTool === 'string' && Array.isArray(result.agent_profile?.tools) &&
         !result.agent_profile.tools.includes(requiredTool);
     } catch {
@@ -1068,6 +1106,29 @@ function isRunnerFixtureGap(result: ComplianceResult, scenario: string, step: Tr
   return step.skip_reason === 'prerequisite_failed' && followsFixtureAbort(result, scenario, step);
 }
 
+/**
+ * A skip the hosted runner caused by not offering something on this run (see
+ * isRunnerOwnedGap): no webhook receiver, or an unconfigured test-kit
+ * contract. As a setup gap it never marks the seller's coverage incomplete and
+ * never blocks promotion. A phase whose storyboard grades it not_applicable
+ * without the contract (rate_limit_trip_runner) is still the runner's skip.
+ * tracks_json reports either as has_runner_gap_skip (adcp#9357).
+ */
+function isRunnerOwnedRunGap(result: ComplianceResult, scenario: string, step: TrackStep): boolean {
+  if (!step.skipped) return false;
+  const disposition = classifyRunStep(result, scenario, step);
+  if (disposition !== 'setup_gap' && disposition !== 'not_applicable') return false;
+  let requiredContract: string | undefined;
+  if (step.skip_reason === 'missing_test_kit_contract') {
+    try {
+      requiredContract = pinnedRunStep(result, scenario, step)?.requires_contract;
+    } catch {
+      // Without pinned metadata the contract is unknown, so the gap stays the seller's.
+    }
+  }
+  return isRunnerOwnedGap(step, { runner: runCapabilities(result), requiredContract });
+}
+
 export function isNonExecutableCoverageGapScenario(scenario: {
   scenario?: unknown;
   steps?: Array<Parameters<typeof classifyComplianceStep>[0]>;
@@ -1084,16 +1145,59 @@ export function isNonExecutableCoverageGapScenario(scenario: {
 
 type TrackStep = NonNullable<TrackResult['scenarios'][number]['steps']>[number];
 
+/**
+ * Setup gaps that mark the seller's coverage incomplete. A runner-owned gap
+ * (no receiver, unconfigured contract) is excluded: the seller cannot close it.
+ */
 function trackHasCoverageGapSkip(result: ComplianceResult, track: TrackResult): boolean {
   return track.scenarios.some(scenario => scenario.steps?.some(step =>
-    classifyRunStep(result, String(scenario.scenario), step) === 'setup_gap'));
+    classifyRunStep(result, String(scenario.scenario), step) === 'setup_gap' &&
+    !isRunnerOwnedRunGap(result, String(scenario.scenario), step)));
+}
+
+/** Skips the hosted runner caused, reported to the owner as runner-side. */
+function trackHasRunnerGapSkip(result: ComplianceResult, track: TrackResult): boolean {
+  return track.scenarios.some(scenario => scenario.steps?.some(step =>
+    isRunnerOwnedRunGap(result, String(scenario.scenario), step)));
 }
 
 /** Coverage gaps the runner did not cause, e.g. a missing comply_test_controller. */
-function trackHasNonFixtureCoverageGapSkip(result: ComplianceResult, track: TrackResult): boolean {
+function trackHasSellerCoverageGapSkip(result: ComplianceResult, track: TrackResult): boolean {
   return track.scenarios.some(scenario => scenario.steps?.some(step =>
     classifyRunStep(result, String(scenario.scenario), step) === 'setup_gap' &&
-    !isRunnerFixtureGap(result, String(scenario.scenario), step)));
+    !isRunnerFixtureGap(result, String(scenario.scenario), step) &&
+    !isRunnerOwnedRunGap(result, String(scenario.scenario), step)));
+}
+
+/**
+ * Mirrors the SDK's signingCoverage "graded" test over the projected probe
+ * response (observation_data). An in-library self-check passes with status 0,
+ * so a non-skipped probe alone is no proof the agent's verifier was reached.
+ */
+function probeReachedVerifier(step: TrackStep): boolean {
+  const response = step.observation_data;
+  return step.skipped !== true && typeof response?.status === 'number' && response.status > 0 &&
+    response.probe_error !== true;
+}
+
+/**
+ * The SDK's signingCoverageUnverified, narrowed to the transport gap: probes ran,
+ * none reached the agent's verifier, and the run's transport could not carry
+ * them. Nothing was graded, so the storyboard neither passes nor fails.
+ */
+function signingCoverageUnverified(steps: readonly TrackStep[]): boolean {
+  const probes = steps.filter(step => step.task === REQUEST_SIGNING_PROBE_TASK);
+  return probes.some(step => step.skipped && step.skip_reason === 'signing_transport_unavailable') &&
+    !probes.some(probeReachedVerifier);
+}
+
+function trackHasUnverifiedSigningCoverage(track: TrackResult): boolean {
+  const stepsByStoryboard = new Map<string, TrackStep[]>();
+  for (const scenario of track.scenarios) {
+    const id = scenarioStoryboardIdForFallback(scenario.scenario) ?? String(scenario.scenario);
+    stepsByStoryboard.set(id, [...(stepsByStoryboard.get(id) ?? []), ...(scenario.steps ?? [])]);
+  }
+  return [...stepsByStoryboard.values()].some(signingCoverageUnverified);
 }
 
 function trackHasFixtureUnavailableSkip(track: TrackResult): boolean {
@@ -1228,7 +1332,10 @@ function normalizeGradedTracks(result: ComplianceResult): ComplianceResult {
     const hasFailed = gradedSteps.some(d => d === 'failed' || d === 'dependency_failed') ||
       [...(track.observations ?? []), ...(result.observations ?? []).filter(observation => observation.track === track.track)]
         .some(observation => observation.source?.code === 'storyboard-assertion-failed');
+    // Unverified signing ranks below failures and above everything else, as in
+    // the SDK's computeTrackStatus: it is neither a pass nor a skip.
     const status: TrackResult['status'] = hasFailed ? hasPassed ? 'partial' : 'fail'
+      : trackHasUnverifiedSigningCoverage(track) ? 'partial'
       : !hasPassed ? 'skip' : track.status === 'silent' ? 'silent' : 'pass';
     if (status === track.status && scenarios.every((scenario, index) =>
       scenario.overall_passed === track.scenarios[index].overall_passed)) return track;
@@ -1276,11 +1383,13 @@ function effectiveRunStatus(result: ComplianceResult): {
   // A runner fixture gap (fixture_unavailable and its cascade) never blocks
   // promotion: it is the test kit's missing coverage, not the agent's
   // (adcp-client#3596). tracks_json keeps it visible through
-  // has_coverage_gap_skip and skipped_by_reason.
+  // has_coverage_gap_skip and skipped_by_reason. Neither does a runner-owned
+  // gap such as a missing webhook receiver (adcp#9357), which tracks_json
+  // reports as has_runner_gap_skip.
   const hasFixtureUnavailable = result.tracks.some(trackHasFixtureUnavailableSkip);
   const hasCoverageGapSkip = result.tracks
     .filter((track: TrackResult) => track.status === 'skip')
-    .some(track => trackHasNonFixtureCoverageGapSkip(result, track));
+    .some(track => trackHasSellerCoverageGapSkip(result, track));
   const hasGenuineFailure = activeTracks.some((track: TrackResult) => track.status === 'fail') ||
     result.overall_status === 'failing' ||
     result.overall_status === 'auth_required' ||
@@ -1367,6 +1476,7 @@ export function deriveStoryboardStatuses(
     stepLessPhasesTotal: number;
     controllerSkipped: number;
     fixtureUnavailable: boolean;
+    steps: TrackStep[];
     failureCount: number;
     skippedCount: number;
     firstFailure: FirstFailure | null;
@@ -1391,6 +1501,7 @@ export function deriveStoryboardStatuses(
           stepLessPhasesTotal: 0,
           controllerSkipped: 0,
           fixtureUnavailable: false,
+          steps: [],
           failureCount: 0,
           skippedCount: 0,
           firstFailure: null,
@@ -1416,6 +1527,7 @@ export function deriveStoryboardStatuses(
         }
         continue;
       }
+      agg.steps.push(...s.steps);
       for (const step of s.steps) {
         const disposition = classifyRunStep(result, String(s.scenario), step);
         if (disposition === 'not_applicable') continue;
@@ -1466,7 +1578,10 @@ export function deriveStoryboardStatuses(
     // Fixture availability is a whole-storyboard preflight disposition. The
     // producer step that captured the format may already have passed, but that
     // partial execution is not evidence that the seller behavior was tested.
-    if (agg.fixtureUnavailable && agg.failureCount === 0 && agg.skippedCount === 0) {
+    // Likewise a passed capability probe in front of request-signing vectors
+    // that never reached the agent's verifier.
+    const untestedSubject = agg.fixtureUnavailable || signingCoverageUnverified(agg.steps);
+    if (untestedSubject && agg.failureCount === 0 && agg.skippedCount === 0) {
       entries.push({
         storyboard_id: sbId,
         status: 'untested',
@@ -1961,6 +2076,7 @@ export function complianceResultToDbInput(
       passed_count: t.scenarios.filter((s: { overall_passed: boolean }) => s.overall_passed).length,
       duration_ms: t.duration_ms,
       has_coverage_gap_skip: trackHasCoverageGapSkip(gradedResult, t),
+      ...(trackHasRunnerGapSkip(gradedResult, t) && { has_runner_gap_skip: true }),
       ...(skippedByReason && { skipped_by_reason: skippedByReason }),
     };
   });
