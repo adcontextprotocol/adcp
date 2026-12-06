@@ -1,0 +1,9 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/reporting-profile-version.json",
+  "title": "Reporting Profile Version",
+  "description": "Version of a reporting profile's semantic and validation contract, alongside its reporting profile ID.",
+  "type": "string",
+  "minLength": 1,
+  "maxLength": 64
+}

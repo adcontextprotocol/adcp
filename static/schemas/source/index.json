@@ -1636,6 +1636,10 @@
           "$ref": "/schemas/core/reporting-profile-id.json",
           "description": "Versioned semantic profile of an aggregate report, such as media_buy_delivery_v1."
         },
+        "reporting-profile-version": {
+          "$ref": "/schemas/core/reporting-profile-version.json",
+          "description": "Version of a reporting profile's semantic and validation contract, alongside its reporting profile ID."
+        },
         "reporting-transport": {
           "$ref": "/schemas/core/reporting-transport.json",
           "description": "Open name of a reporting delivery transport, such as s3, bigquery, or delta_sharing."
