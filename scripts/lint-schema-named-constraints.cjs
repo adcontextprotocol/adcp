@@ -41,6 +41,9 @@
  * the site's own constraint and still counts. Copy detection compares every
  * keyword, so a site identified as a named concept (by its x-entity or by a
  * property name that references the named schema) carries the concept's cap.
+ * A site whose only keyword beyond `type` is a slice cap states a size class,
+ * not a concept: its property name never identifies a named schema, and only
+ * its x-entity can.
  *
  * Composed documents. A validator resolves `#/definitions/...` against the
  * document that holds it, whoever references that document. Code generators
@@ -295,20 +298,23 @@ function indexNamedSchemas(documents, sites) {
 }
 
 /** The named schemas a site copies, narrowed by x-entity and then property name. */
-function targetsFor(site, candidates, strength) {
+function targetsFor(site, candidates, strength, { capOnly = false } = {}) {
   const reachable = candidates.filter((doc) => !doc.local || (doc.file === site.file && doc.pointer !== site.pointer));
   const siteEntity = site.node['x-entity'] || null;
   // A different x-entity states a different concept, whatever the constraints.
   const compatible = reachable.filter((doc) => !doc.xEntity || !siteEntity || doc.xEntity === siteEntity);
   const byEntity = compatible.filter((doc) => doc.xEntity && doc.xEntity === siteEntity);
   if (byEntity.length > 0) return byEntity;
+  // A slice size cap alone is a size class, not a concept, so a property name
+  // can't identify one; only x-entity can.
+  if (capOnly) return [];
   const byName = compatible.filter((doc) => site.property && doc.properties.has(site.property));
   if (byName.length > 0) return byName;
   return strength === 'strong' ? compatible : [];
 }
 
 /** Sites that state a named schema's constraints inline. */
-function findInlineCopies(sites, named) {
+function findInlineCopies(sites, named, sizeCaps = new Set()) {
   const copies = [];
   for (const site of sites) {
     if (site.pointer === '') continue;
@@ -318,7 +324,8 @@ function findInlineCopies(sites, named) {
     if (strength === 'none') continue;
     const candidates = named.get(fingerprint(constraints));
     if (!candidates) continue;
-    const targets = targetsFor(site, candidates, strength);
+    const capOnly = strengthOf(withoutSizeCaps(constraints, site, sizeCaps)) === 'none';
+    const targets = targetsFor(site, candidates, strength, { capOnly });
     if (targets.length > 0) copies.push({ site, targets });
   }
   return copies;
@@ -451,7 +458,7 @@ function checkTree(documents, { sizeCaps = new Set() } = {}) {
   const errors = [];
   const sites = collectSites(documents);
   const named = indexNamedSchemas(documents, sites);
-  const copies = findInlineCopies(sites, named);
+  const copies = findInlineCopies(sites, named, sizeCaps);
   const copyKeys = new Set(copies.map(({ site }) => siteKey(site)));
 
   for (const { site, targets } of copies) {
