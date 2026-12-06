@@ -1237,6 +1237,7 @@ export interface AgentCompliance {
     passed_count: number;
     duration_ms: number;
     has_coverage_gap_skip?: boolean;
+    has_runner_gap_skip?: boolean;
     skipped_by_reason?: Record<string, number>;
   }>;
   coverage_incomplete?: boolean;
