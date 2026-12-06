@@ -164,6 +164,26 @@ test('a site identified as a named concept must carry its size cap to be a copy'
   assert.deepEqual(errorsFor([thingId, uncapped]), []);
 });
 
+test('a slice size cap alone does not identify a named schema by property name', () => {
+  const documents = [
+    { file: 'core/note-text.json', schema: { title: 'Note Text', type: 'string', maxLength: 2000 } },
+    { file: 'a.json', schema: objectWith({ note: { $ref: '/schemas/core/note-text.json' } }) },
+    { file: 'b.json', schema: objectWith({ note: { type: 'string', maxLength: 2000 } }) },
+  ];
+  const sizeCaps = new Set(['b.json#/properties/note|maxLength']);
+  assert.deepEqual(checkTree(documents, { sizeCaps }).errors, []);
+  assertOneError(errorsFor(documents), /b\.json#\/properties\/note: inline copy/);
+});
+
+test('a slice size cap alone still identifies a named schema by x-entity', () => {
+  const documents = [
+    { file: 'core/note-id.json', schema: { title: 'Note ID', type: 'string', maxLength: 255, 'x-entity': 'note' } },
+    { file: 'b.json', schema: objectWith({ other: { type: 'string', maxLength: 255, 'x-entity': 'note' } }) },
+  ];
+  const sizeCaps = new Set(['b.json#/properties/other|maxLength']);
+  assertOneError(checkTree(documents, { sizeCaps }).errors, /b\.json#\/properties\/other: inline copy/);
+});
+
 test('an inline copy of a local definition fails with the local $ref', () => {
   const documents = [{
     file: 'a.json',

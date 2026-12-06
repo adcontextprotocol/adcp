@@ -60,7 +60,7 @@
       "description": "Machine-readable semantic and validation contract for delivered rows. The canonicalization_* fields describe the external-materialization canonical-digest contract and are required only for offerings under the reconciled_billing tier; Core and managed-delivery offerings omit those fields but every Core revision still carries the fixed RFC 8785/JCS revision-binding digest.",
       "properties": {
         "id": { "$ref": "/schemas/core/reporting-profile-id.json" },
-        "version": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "version": { "$ref": "/schemas/core/reporting-profile-version.json" },
         "schema_uri": { "$ref": "/schemas/core/https-url.json", "description": "Authenticated seller/provider or AdCP-registry HTTPS origin only; never a redirect target or mutable validation authority. Consumers fetch it under safe_schema_fetch, which rejects userinfo, IP literals, localhost, and private or reserved destinations." },
         "schema_sha256": { "$ref": "/schemas/core/sha256-hex-digest.json", "description": "Digest of the exact schema bytes. SDKs verify this before parsing and cache by digest." },
         "schema_dialect": { "type": "string", "const": "https://json-schema.org/draft/2020-12/schema", "description": "Closed SDK-bundled dialect. The SDK never resolves a metaschema over the network, and the fetched document's $schema MUST equal this value." },
