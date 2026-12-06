@@ -97,6 +97,7 @@ import {
 import {
   hostedComplianceTarget,
   hostedComplianceOptions,
+  SupersededComplianceTargetError,
   HOSTED_INTERACTIVE_COMPLIANCE_TIMEOUT_MS,
   hostedAuthProbeTaskForProfile,
   withHostedStoryboardRunOptions,
@@ -195,8 +196,9 @@ function targetFromInput(input: Record<string, unknown>): ReturnType<typeof host
     return typeof requested === 'string' && requested.trim()
       ? hostedComplianceTarget(requested.trim())
       : complianceTarget;
-  } catch {
-    throw new ToolError('Invalid compliance_target. Use 3.3, 3.2, 3.1, 3.0, 3.3-rc, 3.3-beta, or an exact bundled version.');
+  } catch (error) {
+    if (error instanceof SupersededComplianceTargetError) throw new ToolError(error.message);
+    throw new ToolError('Invalid compliance_target. Use 3.3, 3.2, 3.1, 3.0, 3.3-rc, or an exact bundled version.');
   }
 }
 

@@ -10,6 +10,7 @@ const {
 const { tmpdir } = require("node:os");
 const { join, resolve } = require("node:path");
 const test = require("node:test");
+const semver = require("semver");
 
 const {
   pruneRuntimeArtifacts,
@@ -87,7 +88,7 @@ function fixture() {
   return root;
 }
 
-test("runtime closure includes every published hosted compliance bundle and paired schema", () => {
+test("runtime closure includes every hosted compliance bundle and paired schema", () => {
   const manifest = runtimeArtifactManifest(repoRoot);
   const published = JSON.parse(
     readFileSync(join(repoRoot, "static", "compliance", "published-versions.json")),
@@ -95,6 +96,8 @@ test("runtime closure includes every published hosted compliance bundle and pair
 
   for (const version of published) {
     assert.ok(manifest.published.has(version), `missing compliance ${version}`);
+    assert.notEqual(manifest.hosted.has(version), manifest.superseded.has(version), version);
+    if (manifest.superseded.has(version)) continue;
     assert.ok(manifest.schemaVersions.has(version), `missing schema ${version}`);
     assert.ok(existsSync(join(repoRoot, "dist", "compliance", version, "index.json")));
     assert.ok(existsSync(join(repoRoot, "dist", "schemas", version, "index.json")));
@@ -400,5 +403,135 @@ test("malformed offload inventory and missing sidecars fail before any pruning",
     assert.throws(() => pruneRuntimeArtifacts(root, ["3.0.0.tgz"]), /Required protocol checksum is missing/);
     assert.ok(existsSync(join(root, "dist", "schemas", "3.1.0-beta.2")));
     assert.ok(existsSync(join(root, "dist", "protocol", "3.0.0.tgz")));
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("the repository keep set holds every GA, runtime anchor and 3.3.0-rc.3; only superseded prereleases leave", () => {
+  const manifest = runtimeArtifactManifest(repoRoot);
+  const schemaIndex = JSON.parse(readFileSync(join(repoRoot, "dist", "schemas", "index.json")));
+  const aliasTargets = [
+    ...Object.values(schemaIndex.aliases),
+    schemaIndex.latest,
+    schemaIndex.latest_stable,
+    ...Object.values(schemaIndex.latest_by_major ?? {}),
+    ...Object.values(schemaIndex.latest_by_minor ?? {}),
+  ];
+  const mustKeep = new Set([
+    ...[...manifest.published].filter((version) => semver.prerelease(version) === null),
+    ...aliasTargets,
+    ...manifest.docs,
+    ...manifest.trainingSchemas,
+    "3.3.0-rc.3",
+  ]);
+  for (const version of mustKeep) {
+    assert.ok(manifest.schemaVersions.has(version), `runtime schema closure dropped ${version}`);
+    assert.equal(manifest.superseded.has(version), false, `${version} must not be superseded`);
+    if (manifest.published.has(version)) assert.ok(manifest.hosted.has(version), `${version} must stay hosted`);
+  }
+  assert.ok(manifest.superseded.size > 0, "the 3.1 and 3.3 prereleases are superseded");
+  for (const version of manifest.superseded) {
+    const parsed = semver.parse(version);
+    assert.ok(parsed.prerelease.length > 0, `${version} is not a prerelease`);
+    assert.ok(manifest.hosted.has(`${parsed.major}.${parsed.minor}.${parsed.patch}`), `${version} has no hosted GA`);
+    assert.equal(manifest.schemaVersions.has(version), false, `${version} must leave the runtime schemas`);
+  }
+});
+
+function writeSupersessionFixture() {
+  const root = fixture();
+  // 3.1.0 has shipped. Its beta.2 is superseded with no anchor; rc.1 is a docs
+  // snapshot, rc.2 a schema alias target and beta.1 a training bundle. 3.1.0-rc.0
+  // was never hosted but is superseded too. 4.0 has no GA yet, and 3.2.0 was
+  // never published, so neither prerelease line is superseded.
+  writeJson(join(root, "static", "compliance", "published-versions.json"), {
+    schema_version: 1,
+    published_versions: ["3.1.0", "3.1.0-beta.2", "3.1.0-rc.1", "3.1.0-rc.2", "3.1.1", "4.0.0-beta.1"],
+  });
+  writeJson(join(root, "docs.json"), {
+    navigation: {
+      versions: [
+        { version: "3.1", default: true, groups: ["dist/docs/3.1.2/intro"] },
+        { version: "3.1 preview", groups: ["dist/docs/3.1.0-rc.1/intro"] },
+      ],
+    },
+  });
+  mkdirSync(join(root, "dist", "docs", "3.1.0-rc.1"), { recursive: true });
+  for (const version of ["3.1.0", "3.1.0-rc.1", "3.1.0-rc.2", "4.0.0-beta.1"]) {
+    writeArtifact(root, "schemas", version);
+  }
+  for (const version of ["3.1.0", "3.1.0-rc.0", "3.1.0-rc.1", "3.1.0-rc.2", "3.2.0-rc.5", "4.0.0-beta.1"]) {
+    writeArtifact(root, "compliance", version);
+  }
+  const indexPath = join(root, "dist", "schemas", "index.json");
+  const index = JSON.parse(readFileSync(indexPath));
+  index.aliases["v3.1-rc"] = "3.1.0-rc.2";
+  index.versions.push(
+    { version: "3.1.0" }, { version: "3.1.0-rc.1" }, { version: "3.1.0-rc.2" }, { version: "4.0.0-beta.1" },
+  );
+  writeJson(indexPath, index);
+  return root;
+}
+
+test("superseded prereleases leave the image; anchors, every GA and an unshipped line stay", () => {
+  const root = writeSupersessionFixture();
+  try {
+    const result = pruneRuntimeArtifacts(root);
+    assert.deepEqual([...result.manifest.superseded], ["3.1.0-beta.2"]);
+    assert.deepEqual(result.schemasRemoved, ["3.1.0-beta.2"]);
+    assert.deepEqual(result.complianceRemoved, ["3.1.0-beta.2", "3.1.0-rc.0"]);
+    for (const version of ["3.1.0", "3.1.0-beta.1", "3.1.0-rc.1", "3.1.0-rc.2", "3.1.1", "3.1.2", "4.0.0-beta.1"]) {
+      assert.ok(existsSync(join(root, "dist", "schemas", version, "index.json")), `schema ${version}`);
+    }
+    for (const version of ["3.1.0", "3.1.0-rc.1", "3.1.0-rc.2", "3.1.1", "3.1.2", "3.2.0-rc.5", "4.0.0-beta.1"]) {
+      assert.ok(existsSync(join(root, "dist", "compliance", version, "index.json")), `compliance ${version}`);
+    }
+    for (const kind of ["schemas", "compliance"]) {
+      assert.equal(existsSync(join(root, "dist", kind, "3.1.0-beta.2")), false, `${kind} 3.1.0-beta.2`);
+    }
+    assert.equal(existsSync(join(root, "dist", "compliance", "3.1.0-rc.0")), false);
+    assert.ok(!JSON.parse(readFileSync(join(root, "dist", "schemas", "index.json"))).versions
+      .some((entry) => entry.version === "3.1.0-beta.2"));
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("a future GA retires its prerelease line only once its own trees are in place", () => {
+  const root = writeSupersessionFixture();
+  try {
+    const manifestPath = join(root, "static", "compliance", "published-versions.json");
+    const manifest = JSON.parse(readFileSync(manifestPath));
+    manifest.published_versions.push("4.0.0");
+    writeJson(manifestPath, manifest);
+    // 4.0.0 registered without its bundles: fail before pruning 4.0.0-beta.1.
+    assert.throws(() => pruneRuntimeArtifacts(root), /Required runtime artifact is missing: .*4\.0\.0\//);
+    for (const kind of ["schemas", "compliance"]) {
+      assert.ok(existsSync(join(root, "dist", kind, "4.0.0-beta.1", "index.json")));
+    }
+
+    writeArtifact(root, "schemas", "4.0.0");
+    writeArtifact(root, "compliance", "4.0.0");
+    const indexPath = join(root, "dist", "schemas", "index.json");
+    const index = JSON.parse(readFileSync(indexPath));
+    index.versions.push({ version: "4.0.0" });
+    writeJson(indexPath, index);
+    const result = pruneRuntimeArtifacts(root);
+    assert.deepEqual([...result.manifest.superseded].sort(), ["3.1.0-beta.2", "4.0.0-beta.1"]);
+    assert.ok(existsSync(join(root, "dist", "schemas", "4.0.0", "index.json")));
+    assert.ok(existsSync(join(root, "dist", "compliance", "4.0.0", "index.json")));
+    for (const kind of ["schemas", "compliance"]) {
+      assert.equal(existsSync(join(root, "dist", kind, "4.0.0-beta.1")), false);
+    }
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("an anchored superseded prerelease stays hosted with both of its trees", () => {
+  const root = writeSupersessionFixture();
+  try {
+    const manifest = runtimeArtifactManifest(root);
+    for (const version of ["3.1.0-rc.1", "3.1.0-rc.2"]) {
+      assert.ok(manifest.hosted.has(version), `${version} must stay hosted`);
+      assert.equal(manifest.superseded.has(version), false);
+    }
+    rmSync(join(root, "dist", "compliance", "3.1.0-rc.2"), { recursive: true });
+    assert.throws(() => verifyRequiredArtifacts(root), /dist\/compliance\/3\.1\.0-rc\.2\/index\.json/);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });

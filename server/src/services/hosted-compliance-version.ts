@@ -198,6 +198,66 @@ function requirePublishedComplianceVersion(version: string): string {
   );
 }
 
+/** Public origin that serves every released schema and compliance bundle from R2. */
+export const ADCP_ARTIFACT_CDN_ORIGIN = 'https://adcontextprotocol.org';
+
+/** The GA release a `-beta.N`/`-rc.N` build leads to (3.3.0 for 3.3.0-rc.2). */
+function gaReleaseForPrerelease(version: string): string | undefined {
+  return version.match(/^([1-9][0-9]*\.[0-9]+\.[0-9]+)-(?:beta|rc)\.[0-9]+$/)?.[1];
+}
+
+/**
+ * Whether `version` is a prerelease the hosted service no longer grades: its
+ * GA release is published and the runtime image does not carry its bundles.
+ * scripts/prune-runtime-artifacts.cjs drops exactly these trees from the Fly
+ * image; they stay published on the artifact CDN. A checkout that still holds
+ * the bundles (local development, tests) keeps grading them.
+ */
+export function isRetiredSupersededPrerelease(version: string): boolean {
+  const ga = gaReleaseForPrerelease(version);
+  return ga !== undefined
+    && isPublishedComplianceVersion(ga)
+    && !existsSync(join(hostedComplianceDir(version), 'index.json'));
+}
+
+export function supersededPrereleaseRefusalMessage(requested: string, version: string): string {
+  const ga = gaReleaseForPrerelease(version) ?? version;
+  const line = complianceReleaseLine(ga) ?? ga;
+  const subject = requested === version ? `"${version}"` : `"${requested}" (${version})`;
+  return `AdCP compliance target ${subject} is a superseded prerelease: AdCP ${ga} has shipped, `
+    + `so ${version} is no longer graded on the hosted service. Use the GA line instead `
+    + `(compliance_target "${line}"). The ${version} bundles are still published at `
+    + `${ADCP_ARTIFACT_CDN_ORIGIN}/schemas/${version}/ and ${ADCP_ARTIFACT_CDN_ORIGIN}/compliance/${version}/.`;
+}
+
+/**
+ * A request pinned to a superseded prerelease the hosted service no longer
+ * grades (isRetiredSupersededPrerelease). Its message names the version, the
+ * GA line to use instead and the CDN URLs that still publish its bundles.
+ */
+export class SupersededComplianceTargetError extends Error {
+  readonly code = 'superseded_compliance_target' as const;
+  readonly releaseLine: string;
+  readonly schemasUrl: string;
+  readonly complianceUrl: string;
+
+  constructor(readonly requested: string, readonly version: string) {
+    super(supersededPrereleaseRefusalMessage(requested, version));
+    this.name = 'SupersededComplianceTargetError';
+    const ga = gaReleaseForPrerelease(version) ?? version;
+    this.releaseLine = complianceReleaseLine(ga) ?? ga;
+    this.schemasUrl = `${ADCP_ARTIFACT_CDN_ORIGIN}/schemas/${version}/`;
+    this.complianceUrl = `${ADCP_ARTIFACT_CDN_ORIGIN}/compliance/${version}/`;
+  }
+}
+
+function requireGradedComplianceVersion(requested: string, version: string): string {
+  if (isRetiredSupersededPrerelease(version)) {
+    throw new SupersededComplianceTargetError(requested, version);
+  }
+  return version;
+}
+
 function prereleaseComplianceLine(version: string): string | undefined {
   const fullSemver = version.match(/^([1-9][0-9]*)\.([0-9]+)\.[0-9]+-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*(?:\+[0-9A-Za-z.-]+)?$/);
   if (fullSemver) return `${fullSemver[1]}.${fullSemver[2]}`;
@@ -253,7 +313,13 @@ function latestStableComplianceVersionForLine(line: string): string {
 function latestPrereleaseComplianceVersionForLine(line: string, label: 'beta' | 'rc'): string {
   const complianceRoot = repoPath('dist', 'compliance');
   const prereleaseRe = new RegExp(`^${escapeRegex(line)}\\.0-${label}\\.\\d+$`);
-  const publishedCeiling = latestPublishedComplianceVersion(`${line}-${label}`);
+  // The channel alias names its newest published checkpoint. Once that
+  // checkpoint is superseded and no longer bundled, refuse the alias rather
+  // than silently grading an older checkpoint.
+  const publishedCeiling = requireGradedComplianceVersion(
+    `${line}-${label}`,
+    latestPublishedComplianceVersion(`${line}-${label}`),
+  );
   const versions = complianceVersions()
     .filter(name => prereleaseRe.test(name))
     .filter(isPublishedComplianceVersion)
@@ -332,15 +398,15 @@ export function resolveHostedComplianceVersion(target: string = DEFAULT_HOSTED_C
   }
   const wirePrereleaseMatch = target.match(/^([1-9][0-9]*\.[0-9]+)-(beta|rc)\.([0-9]+)$/);
   if (wirePrereleaseMatch) {
-    return requirePublishedComplianceVersion(
+    return requireGradedComplianceVersion(target, requirePublishedComplianceVersion(
       `${wirePrereleaseMatch[1]}.0-${wirePrereleaseMatch[2]}.${wirePrereleaseMatch[3]}`,
-    );
+    ));
   }
   if (/^[1-9][0-9]*\.[0-9]+\.[0-9]+(?:-(?:beta|rc)\.[0-9]+)?$/.test(target)) {
-    return requirePublishedComplianceVersion(target);
+    return requireGradedComplianceVersion(target, requirePublishedComplianceVersion(target));
   }
   throw new Error(
-    `Unsupported AdCP compliance target "${target}". Use a line alias like 3.0, a prerelease alias like 3.1-rc or 3.1-beta, or an exact bundled version like 3.0.12.`,
+    `Unsupported AdCP compliance target "${target}". Use a line alias like 3.0, a prerelease alias like 3.3-rc, or an exact bundled version like 3.0.12.`,
   );
 }
 
@@ -529,6 +595,7 @@ export function hostedSchemaArtifactsExist(version: string): boolean {
 function assertHostedArtifacts(version: string): void {
   const complianceDir = hostedComplianceDir(version);
   const schemaRoot = hostedSchemaRoot(version);
+  requireGradedComplianceVersion(version, version);
 
   if (!existsSync(join(complianceDir, 'index.json'))) {
     throw new Error(

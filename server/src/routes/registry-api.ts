@@ -59,6 +59,7 @@ import { compareAdcpVersions, listStoryboards, getStoryboard, getTestKitForStory
 import {
   hostedComplianceTarget,
   hostedComplianceOptions,
+  SupersededComplianceTargetError,
   HOSTED_EXTENDED_COMPLIANCE_TIMEOUT_MS,
   HOSTED_COMPLIANCE_OVERRUN_MS,
   hostedAuthProbeTaskForProfile,
@@ -693,7 +694,7 @@ const badgeEligibilityMetadata = (eligibleVersions: readonly string[]) => ({
   badge_eligible_adcp_versions: [...eligibleVersions],
 });
 const INVALID_COMPLIANCE_TARGET_MESSAGE =
-  "Invalid compliance_target. Use 3.3, 3.2, 3.1, 3.0, 3.3-rc, 3.3-beta, or an exact bundled version.";
+  "Invalid compliance_target. Use 3.3, 3.2, 3.1, 3.0, 3.3-rc, or an exact bundled version.";
 
 class InvalidComplianceTargetError extends Error {}
 
@@ -702,9 +703,33 @@ function targetFromRequestValue(value: unknown): ReturnType<typeof hostedComplia
   if (!requested) return complianceTarget;
   try {
     return hostedComplianceTarget(requested);
-  } catch {
+  } catch (error) {
+    // A superseded prerelease is a known target the hosted service retired;
+    // its refusal names the GA line and the CDN copy, so keep it.
+    if (error instanceof SupersededComplianceTargetError) throw error;
     throw new InvalidComplianceTargetError(INVALID_COMPLIANCE_TARGET_MESSAGE);
   }
+}
+
+/** Answer a rejected compliance_target with 400; false when `error` is not one. */
+function sendComplianceTargetRejection(res: Response, error: unknown): boolean {
+  if (error instanceof SupersededComplianceTargetError) {
+    res.status(400).json({
+      error: error.message,
+      error_kind: error.code,
+      requested_compliance_target: error.requested,
+      adcp_version: error.version,
+      ga_compliance_target: error.releaseLine,
+      schemas_url: error.schemasUrl,
+      compliance_url: error.complianceUrl,
+    });
+    return true;
+  }
+  if (error instanceof InvalidComplianceTargetError) {
+    res.status(400).json({ error: INVALID_COMPLIANCE_TARGET_MESSAGE });
+    return true;
+  }
+  return false;
 }
 
 function summarizeStoryboardsForTarget(
@@ -10204,9 +10229,7 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
         count: results.length,
       });
     } catch (error) {
-      if (error instanceof InvalidComplianceTargetError) {
-        return res.status(400).json({ error: INVALID_COMPLIANCE_TARGET_MESSAGE });
-      }
+      if (sendComplianceTargetRejection(res, error)) return;
       logger.error({ err: error, path: req.path }, "Failed to list storyboards");
       res.status(500).json({ error: "Failed to list storyboards" });
     }
@@ -10233,9 +10256,7 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
         test_kit: testKit || null,
       });
     } catch (error) {
-      if (error instanceof InvalidComplianceTargetError) {
-        return res.status(400).json({ error: INVALID_COMPLIANCE_TARGET_MESSAGE });
-      }
+      if (sendComplianceTargetRejection(res, error)) return;
       logger.error({ err: error, path: req.path }, "Failed to get storyboard");
       res.status(500).json({ error: "Failed to get storyboard" });
     }
@@ -10554,9 +10575,7 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
           step: preview,
         });
       } catch (error) {
-        if (error instanceof InvalidComplianceTargetError) {
-          return res.status(400).json({ error: INVALID_COMPLIANCE_TARGET_MESSAGE });
-        }
+        if (sendComplianceTargetRejection(res, error)) return;
         logger.error({ err: error, path: req.path }, "Failed to get first step preview");
         res.status(500).json({ error: "Failed to get first step preview" });
       }
