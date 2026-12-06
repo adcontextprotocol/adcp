@@ -11,15 +11,30 @@ export { audienceCurve } from './curves.js';
 export { hash32, uniform, standardNormal } from './rng.js';
 export {
   allocateAuction,
+  allocateFractionalHighWaterMark,
   allocateHighWaterMark,
   supplyOf,
   takeEqualShare,
+  takeFractionalShare,
+  takeFractionalShareOfVoice,
   takeShareOfVoice,
   type BidRequest,
   type CellCounts,
+  type FractionalGoalRequest,
   type GoalRequest,
 } from './allocation.js';
-export { SeasonTraffic, trafficFor, isInstallmentChannel, type DayTables } from './traffic.js';
+export {
+  SeasonTraffic,
+  trafficFor,
+  coversCell,
+  isInstallmentChannel,
+  forecastErrorProblems,
+  MAX_REVISION_DRAWS,
+  MAX_SPIKES_PER_PUBLISHER,
+  type CellScope,
+  type DayTables,
+  type SeedProblem,
+} from './traffic.js';
 export {
   InventorySimulation,
   type BookRequest,
@@ -30,6 +45,9 @@ export {
   type InstallmentState,
   type InstallmentStatus,
 } from './simulation.js';
+export { validateWinShareCut } from './win-share-cut.js';
+export { simulationTruth, type SimulationTruth, type SimulationTruthOptions, type TruthBooking, type TruthCell } from './truth.js';
 export { toAdcpForecast, type AdcpDeliveryForecast, type ForecastRange } from './forecast-shape.js';
+export { ENGINE_VERSION } from './version.js';
 export { ADSERVER_SEASON } from './seeds/adserver-season.js';
 export { CONTENT_SEASON } from './seeds/content-season.js';

@@ -18,7 +18,7 @@ import { clearSessions } from '../../src/training-agent/state.js';
 import { clearIdempotencyCache } from '../../src/training-agent/idempotency.js';
 import { validateSourceSchema } from '../../src/training-agent/source-schema.js';
 import { getCanonicalToolValidator } from '@adcp/sdk/schemas';
-import { TRAINING_AGENT_CURRENT_ADCP_VERSION, type TrainingContext } from '../../src/training-agent/types.js';
+import { type TrainingContext } from '../../src/training-agent/types.js';
 
 // list_products returns the closed core/canonical-product.json shape. The
 // default catalog is built as legacy Products, so the unprojected listing must
@@ -250,14 +250,14 @@ describe('list_products canonical product projection', () => {
     do {
       const page = await callTool(server, 'list_products', {
         account: ACCOUNT, max_results: 10, ...(cursor && { cursor }),
-      }, TRAINING_AGENT_CURRENT_ADCP_VERSION);
+      }, '3.2');
       // Root envelope keys are out of scope here: the adcp_version echo is
       // required on every response (versioning.mdx) although the closed 3.2
       // list_products root omits it (3.3 adds it), and this in-process
       // dispatcher stamps envelope status. SDK clients relax the response
       // root for both.
       const { adcp_version: echoed, status: _status, ...body } = page;
-      expect(echoed).toBe(TRAINING_AGENT_CURRENT_ADCP_VERSION);
+      expect(echoed).toBe('3.2');
       expect(validateThreeTwo!(body), JSON.stringify(validateThreeTwo!.errors)).toBe(true);
       threeTwo.push(...(page.products as Product[]));
       cursor = typeof page.next_cursor === 'string' ? page.next_cursor : undefined;
@@ -282,7 +282,7 @@ describe('list_products canonical product projection', () => {
     const [narrow] = await listAllProducts(server, {
       criteria: { product_ids: [slotProduct!.product_id] },
       fields: ['installments'],
-    }, TRAINING_AGENT_CURRENT_ADCP_VERSION);
+    }, '3.2');
     expect(narrow).toEqual({ product_id: slotProduct!.product_id, name: slotProduct!.name });
   });
 
