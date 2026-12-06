@@ -169,9 +169,13 @@ obligation appears in the first ledger snapshot strictly after `02:00Z`; with
   If you do offer push, Core's doorbell is `reporting.status_changed` — an
   invalidation for health transitions in either direction, with stable
   `issue_ids`. `reporting.ledger_changed` is the separate optional invalidation
-  for every new revision or adjustment, including changes that leave health
-  untouched. `reporting.delivery_ready` belongs to the managed-delivery tier
-  and never fires for Core configurations.
+  for each new revision or adjustment, including changes that leave health
+  untouched. It SHOULD NOT fire for an empty first snapshot: a `snapshot`
+  revision with `row_count` `0` when no earlier revision of the same logical
+  slice was ever committed. Firstness comes from that commit history, not from
+  whether `supersedes_reporting_revision_id` is present. The revision is still
+  committed and readable through `changes_after`. `reporting.delivery_ready`
+  belongs to the managed-delivery tier and never fires for Core configurations.
 - **No delivery machinery.** Core offerings omit `method`: the status ledger
   and its immutable revision metadata are required, while any existing
   `get_media_buy_delivery` read or legacy reporting webhook remains an
@@ -302,7 +306,9 @@ digest is intentionally retained).
 7. **Treat push as a wake-up.** `reporting.ledger_changed` starts a
    `changes_after` repair. Because a clock-only health transition may commit no
    ledger record, `reporting.status_changed` starts a non-incremental current
-   summary or periods read. Poll periodically even when notifications are enabled.
+   summary or periods read. Poll periodically even when notifications are enabled:
+   an empty first snapshot revision may ring no ledger doorbell, so your poll is
+   how you reliably see it.
 
 ## How to verify
 
