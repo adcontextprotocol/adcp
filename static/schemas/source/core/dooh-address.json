@@ -7,18 +7,22 @@
   "properties": {
     "line1": {
       "type": "string",
+      "maxLength": 200,
       "description": "Street address line (e.g., '89 E 42nd St')."
     },
     "city": {
       "type": "string",
+      "maxLength": 100,
       "description": "City name."
     },
     "region": {
       "type": "string",
+      "maxLength": 64,
       "description": "State, province, or region. ISO 3166-2 subdivision code preferred (e.g., 'US-NY')."
     },
     "postal_code": {
       "type": "string",
+      "maxLength": 64,
       "description": "Postal or ZIP code."
     },
     "country": {

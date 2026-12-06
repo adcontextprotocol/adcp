@@ -27,10 +27,12 @@
     },
     "request_id": {
       "type": "string",
+      "maxLength": 255,
       "description": "Echoed request identifier from the context match request."
     },
     "offers": {
       "type": "array",
+      "maxItems": 100,
       "description": "Offers from this provider, one per activated package. An empty array means no packages matched. For simple activation, each offer has just package_id. For richer responses, offers include brand, price, summary, and creative manifest.",
       "items": {
         "$ref": "/schemas/trusted-match/offer.json"
@@ -46,9 +48,11 @@
       "properties": {
         "segments": {
           "type": "array",
+          "maxItems": 100,
           "description": "Contextual segment identifiers.",
           "items": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 255
           }
         },
         "targeting_kvs": {

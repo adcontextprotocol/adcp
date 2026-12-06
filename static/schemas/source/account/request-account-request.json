@@ -17,6 +17,7 @@
     },
     "account_id": {
       "type": "string",
+      "maxLength": 255,
       "description": "Change, or select, an existing account. With other fields present, the request changes those attributes on this account; the account keeps its account_id, media buys, and history. With no other fields, it selects the account: a candidate from an ambiguous request, or, on a platform that owns its account namespace, an account the caller's credential does not reach yet. For an account_id the caller cannot reach, the seller MUST answer the same way whether or not the account exists: either always rejected with ACCOUNT_NOT_FOUND, or, for sellers that support access requests, always in_review with waiting_on: buyer and kind: grant. Mutually exclusive with operator; brand is allowed only to change countries.",
       "x-entity": "account"
     },
@@ -39,8 +40,8 @@
       "description": "Advertiser identity. Required to open an account. Sellers matching on brand use domain and brand_id; countries is an attribute. With account_id, send brand only to change countries; domain and brand_id must equal the account's."
     },
     "operator": {
-      "$ref": "/schemas/core/domain-name.json",
-      "description": "Domain of the entity operating on the brand's behalf. When the brand operates directly, the brand's domain. The seller verifies it against the brand's authorized_operators and, where grants are supported, the operator's grant to the calling agent. Required unless account_id is sent."
+      "$ref": "/schemas/core/registrable-domain.json",
+      "description": "Registrable domain (eTLD+1 under the Public Suffix List, ICANN and private sections) of the organization operating on the brand's behalf, not a subdomain of it. When the brand operates directly, the brand's domain. The seller verifies it against the brand's authorized_operators and, where grants are supported, the operator's grant to the calling agent, and MAY refuse an operator that is neither a registrable domain nor the brand's domain, treating reserved .example names as account-ref.json says. Required unless account_id is sent."
     },
     "operator_unit": {
       "$ref": "/schemas/core/operator-unit.json",

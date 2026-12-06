@@ -213,6 +213,8 @@ describe('product discovery MCP schema parity', () => {
     // that only one site references removes its $defs key and its pointer;
     // shared definitions stay in $defs, and the dereferenced schemas are
     // unchanged: 146,682 bytes / 143.24 KiB measured, bounded at 144 KiB.
+    // Merged with the 4.0 line (main's #8512 size caps), 146,958 bytes /
+    // 143.51 KiB measured.
     expect(totalBytes).toBeLessThanOrEqual(144 * 1024);
 
     const list = tools.find(tool => tool.name === 'list_products')!.inputSchema as JsonSchema;

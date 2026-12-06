@@ -4,5 +4,6 @@
   "title": "Signal Pricing Group",
   "description": "Seller-defined key that names a set of signals whose fees combine under one pricing group rule.",
   "type": "string",
+  "maxLength": 500,
   "minLength": 1
 }

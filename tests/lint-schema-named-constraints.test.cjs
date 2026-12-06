@@ -14,6 +14,7 @@ const path = require('node:path');
 const {
   checkTree,
   loadDocuments,
+  loadSizeCaps,
 } = require('../scripts/lint-schema-named-constraints.cjs');
 const { parseWithPositions, rewriteSite } = require('../scripts/normalize-named-schemas.cjs');
 
@@ -35,7 +36,7 @@ function assertOneError(errors, pattern) {
 
 test('the source tree passes', () => {
   const documents = loadDocuments(path.join(REPO_ROOT, 'static', 'schemas', 'source'));
-  assert.deepEqual(checkTree(documents).errors, []);
+  assert.deepEqual(checkTree(documents, { sizeCaps: loadSizeCaps() }).errors, []);
 });
 
 test('a $ref to the named schema passes', () => {
@@ -136,6 +137,31 @@ test('a constraint at one site passes', () => {
 test('a free-text length bound repeats only on one property name', () => {
   const documents = ['a', 'b'].map((name) => ({ file: `${name}.json`, schema: objectWith({ [name]: { type: 'string', maxLength: 500 } }) }));
   assert.deepEqual(errorsFor(documents), []);
+});
+
+const sliceCaps = (...files) => new Set(files.map((file) => `${file}#/properties/label|maxLength`));
+
+test('a slice size cap alone does not make a repeated constraint', () => {
+  const documents = ['a', 'b'].map((name) => ({ file: `${name}.json`, schema: objectWith({ label: { type: 'string', maxLength: 255 } }) }));
+  assert.deepEqual(checkTree(documents, { sizeCaps: sliceCaps('a.json', 'b.json') }).errors, []);
+  assertOneError(errorsFor(documents), /Repeated unnamed constraint \{"type":"string","maxLength":255\} on label/);
+});
+
+test('a slice size cap beside a weak bound compares as the weak bound alone', () => {
+  const documents = [
+    { file: 'a.json', schema: objectWith({ label: { type: 'string', minLength: 1, maxLength: 255 } }) },
+    { file: 'b.json', schema: objectWith({ label: { type: 'string', minLength: 1 } }) },
+  ];
+  assertOneError(checkTree(documents, { sizeCaps: sliceCaps('a.json') }).errors, /Repeated unnamed constraint \{"type":"string","minLength":1\} on label/);
+  assert.deepEqual(errorsFor(documents), []);
+});
+
+test('a site identified as a named concept must carry its size cap to be a copy', () => {
+  const thingId = { file: 'core/thing-id.json', schema: { title: 'Thing ID', type: 'string', minLength: 1, maxLength: 255, 'x-entity': 'thing' } };
+  const copy = { file: 'a.json', schema: objectWith({ other: { type: 'string', minLength: 1, maxLength: 255, 'x-entity': 'thing' } }) };
+  assertOneError(errorsFor([thingId, copy]), /a\.json#\/properties\/other/);
+  const uncapped = { file: 'a.json', schema: objectWith({ other: { type: 'string', minLength: 1, 'x-entity': 'thing' } }) };
+  assert.deepEqual(errorsFor([thingId, uncapped]), []);
 });
 
 test('an inline copy of a local definition fails with the local $ref', () => {

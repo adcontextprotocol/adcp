@@ -11,6 +11,7 @@
     },
     "feature_id": {
       "type": "string",
+      "maxLength": 255,
       "description": "Optional `feature_id` the buyer represents the seller should request via `get_creative_features` (e.g., `encypher.markers_present_v2`). SHOULD match the `feature_id` declared on the matching `accepted_verifiers[]` entry, or be omitted to defer the selector to the seller. When the seller's entry pins a `feature_id`, that value wins; when neither side pins, the seller selects from the agent's `governance.creative_features` catalog.",
       "x-max-length-4.0": 128
     }

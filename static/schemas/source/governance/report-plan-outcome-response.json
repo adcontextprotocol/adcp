@@ -13,6 +13,7 @@
   "properties": {
     "outcome_id": {
       "type": "string",
+      "maxLength": 255,
       "description": "Unique identifier for this outcome record.",
       "x-entity": "governance_outcome"
     },
@@ -38,6 +39,7 @@
     },
     "findings": {
       "type": "array",
+      "maxItems": 100,
       "description": "Issues detected. Present only when outcome_state is 'findings'.",
       "items": {
         "$ref": "/schemas/core/governance-finding.json"

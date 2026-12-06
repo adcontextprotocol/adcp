@@ -113,6 +113,7 @@
   "properties": {
     "check_id": {
       "type": "string",
+      "maxLength": 255,
       "description": "Unique identifier for this governance check record. Use in report_plan_outcome to link outcomes to the check that authorized them.",
       "x-entity": "governance_check"
     },
@@ -126,6 +127,7 @@
     },
     "plan_id": {
       "type": "string",
+      "maxLength": 255,
       "description": "Plan identifier echoed on an initial plan-addressed check. Optional on continuation checks addressed by governance_context; services do not need this value and MUST treat the token binding as authoritative.",
       "x-entity": "governance_plan"
     },
@@ -136,10 +138,12 @@
     },
     "explanation": {
       "type": "string",
+      "maxLength": 2000,
       "description": "Human-readable explanation of the governance decision."
     },
     "findings": {
       "type": "array",
+      "maxItems": 100,
       "description": "Specific issues found during the governance check. Present when verdict is 'denied' or 'conditions'. MAY also be present on 'approved' for informational findings (e.g., budget approaching limit).",
       "items": {
         "$ref": "/schemas/core/governance-finding.json"
@@ -147,12 +151,14 @@
     },
     "conditions": {
       "type": "array",
+      "maxItems": 100,
       "description": "Intent-phase counterproposal. Present only when verdict is 'conditions'. It does not authorize execution and MUST NOT be returned for execution or lifecycle checks. Each field path is rooted at the complete check_governance request arguments, so both payload.* and proposed_commitment.* can be addressed. After applying conditions, the caller MUST re-call check_governance with the adjusted parameters and receive approved before proceeding.",
       "items": {
         "type": "object",
         "properties": {
           "field": {
             "type": "string",
+            "maxLength": 500,
             "description": "Dot-path rooted at the complete check_governance request arguments (for example payload.total_budget.amount or proposed_commitment.amount). Conditions are not valid for committed execution checks."
           },
           "required_value": {
@@ -160,6 +166,7 @@
           },
           "reason": {
             "type": "string",
+            "maxLength": 2000,
             "description": "Why this condition is required."
           }
         },
@@ -190,15 +197,19 @@
     },
     "categories_evaluated": {
       "type": "array",
+      "maxItems": 100,
       "items": {
-        "type": "string"
+        "type": "string",
+        "maxLength": 500
       },
       "description": "Governance categories evaluated during this check. Each value is an **agent-internal** label (e.g., `budget_authority`, `regulatory_compliance`, or any internal-reviewer key the agent's policy model defines) — not a protocol-level enum. Since one governance agent per account composes all specialist review behind its single endpoint, `categories_evaluated` is how that internal decomposition surfaces to auditors. Consumers MUST treat values as opaque labels for display and audit, not as a machine-level contract."
     },
     "policies_evaluated": {
       "type": "array",
+      "maxItems": 100,
       "items": {
-        "type": "string"
+        "type": "string",
+        "maxLength": 2000
       },
       "description": "Policy IDs evaluated during this check. Includes registry policy IDs (resolved via the policy registry) and any inline `policy_id`s declared in the plan's `custom_policies`."
     },

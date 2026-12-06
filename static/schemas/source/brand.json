@@ -311,7 +311,8 @@
         },
         "prohibited_terms": {
           "type": "array",
-          "items": { "type": "string", "minLength": 1 },
+          "maxItems": 100,
+          "items": { "type": "string", "maxLength": 2000, "minLength": 1 },
           "description": "Words or phrases the brand never uses in copy, across all formats and sellers (e.g., 'binge', a competitor's name). Plain strings that apply regardless of copy language; case-insensitive whole-term matching is the receiver's choice, and enforcement is advisory. For a text slot the effective list is the union of this list and the slot's `text-asset-requirements.prohibited_terms`; neither weakens the other. Distinct from a creative brief's `compliance.prohibited_claims`, which restricts statements judged by meaning. Not overridable per call through `brand_kit_override`.",
           "x-added-in": "3.3.0"
         },
@@ -586,8 +587,8 @@
       "description": "An entity authorized to represent brands from this house. Verified by resolving the operator's domain. Optional validity fields let houses time-box agency-of-record and delegated-operator relationships without changing historical entries.",
       "properties": {
         "domain": {
-          "$ref": "#/definitions/domain",
-          "description": "Domain of the authorized operator (e.g., 'groupm.com')"
+          "$ref": "/schemas/core/registrable-domain.json",
+          "description": "Registrable domain (eTLD+1 under the Public Suffix List, ICANN and private sections) of the authorized operator, such as 'pinnacle-media.com', not a subdomain of it. It names the same organization as an account's operator."
         },
         "brands": {
           "type": "array",
@@ -816,7 +817,7 @@
         "contact": { "$ref": "#/definitions/contact" },
         "authorized_operators": {
           "type": "array",
-          "description": "Entities authorized to represent brands from this house. Third parties (sellers, platforms) can verify an operator's authorization by checking this list. Operators are identified by domain.",
+          "description": "Entities authorized to represent brands from this house. Third parties (sellers, platforms) can verify an operator's authorization by checking this list. Operators are identified by registrable domain.",
           "items": { "$ref": "#/definitions/authorized_operator" }
         },
         "trademarks": {

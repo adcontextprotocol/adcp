@@ -40,6 +40,7 @@
         },
         "accepted_formats": {
           "type": "array",
+          "maxItems": 32,
           "items": {
             "$ref": "/schemas/enums/reporting-file-format.json"
           },

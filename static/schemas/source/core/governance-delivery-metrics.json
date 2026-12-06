@@ -94,6 +94,7 @@
         },
         "baseline_description": {
           "type": "string",
+          "maxLength": 2000,
           "description": "Description of the baseline when baseline is 'custom' (e.g., 'US adults 18+ with broadband access')."
         },
         "indices": {

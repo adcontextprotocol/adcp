@@ -17,6 +17,7 @@
     },
     "reporting_revision_ids": {
       "type": "array",
+      "maxItems": 1000,
       "description": "Official reporting revisions this line bills from. Each MUST belong to this line's media_buy_id (and package_id when present) and MUST be an official revision (enums/reporting-finality.json); a snapshot revision is provisional and is not invoice-addressable. A line MAY carry both revisions and adjustments; reporting_revision_ids and reporting_adjustment_ids are opaque references from the media_buy.reporting_delivery surface, and the seller's billing system, not this schema, defines how they net into billed_quantity and amount.",
       "items": {
         "$ref": "/schemas/core/reporting-revision-id.json"
@@ -26,6 +27,7 @@
     },
     "reporting_adjustment_ids": {
       "type": "array",
+      "maxItems": 1000,
       "description": "Reporting adjustments this line applies (each MUST belong to this line's media_buy_id and package_id when present), for post-official corrections billed in a later period than the revision they adjust.",
       "items": {
         "$ref": "/schemas/core/reporting-adjustment-id.json"

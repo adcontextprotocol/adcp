@@ -12,6 +12,7 @@
     },
     "signal_refs": {
       "type": "array",
+      "maxItems": 1000,
       "description": "Authoritative signal references whose demographic predicates were unioned to produce applied. Signal names alone never establish equivalence.",
       "items": {
         "$ref": "/schemas/core/signal-ref.json"

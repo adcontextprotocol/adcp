@@ -13,6 +13,7 @@
   "properties": {
     "plans": {
       "type": "array",
+      "maxItems": 100,
       "description": "Audit data for each requested plan.",
       "items": {
         "title": "Plan Audit Record",
@@ -20,6 +21,7 @@
         "properties": {
           "plan_id": {
             "type": "string",
+            "maxLength": 255,
             "description": "Plan identifier.",
             "x-entity": "governance_plan"
           },
@@ -152,21 +154,25 @@
               },
               "escalations": {
                 "type": "array",
+                "maxItems": 100,
                 "description": "All escalations and their resolutions.",
                 "items": {
                   "type": "object",
                   "properties": {
                     "check_id": {
                       "type": "string",
+                      "maxLength": 255,
                       "description": "The escalated governance check.",
                       "x-entity": "governance_check"
                     },
                     "reason": {
                       "type": "string",
+                      "maxLength": 2000,
                       "description": "Why it was escalated."
                     },
                     "resolution": {
                       "type": "string",
+                      "maxLength": 500,
                       "description": "How it was resolved (e.g., 'approved_by_human', 'rejected_by_human')."
                     },
                     "resolved_at": {
@@ -242,12 +248,14 @@
           },
           "entries": {
             "type": "array",
+            "maxItems": 10000,
             "description": "Ordered audit trail. Only present when include_entries is true.",
             "items": {
               "type": "object",
               "properties": {
                 "id": {
                   "type": "string",
+                  "maxLength": 255,
                   "description": "Entry identifier."
                 },
                 "type": {
@@ -266,6 +274,7 @@
                 },
                 "plan_id": {
                   "type": "string",
+                  "maxLength": 255,
                   "description": "Plan this entry belongs to. Present when querying multiple plans or a portfolio.",
                   "x-entity": "governance_plan"
                 },
@@ -276,6 +285,7 @@
                 },
                 "tool": {
                   "type": "string",
+                  "maxLength": 500,
                   "description": "The AdCP tool (present for check entries)."
                 },
                 "verdict": {
@@ -292,24 +302,30 @@
                 },
                 "explanation": {
                   "type": "string",
+                  "maxLength": 2000,
                   "description": "Human-readable explanation of the governance decision (present for check entries)."
                 },
                 "policies_evaluated": {
                   "type": "array",
+                  "maxItems": 100,
                   "items": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 2000
                   },
                   "description": "Policy IDs evaluated during this check. Includes registry policy IDs (resolved via the policy registry) and any inline `policy_id`s declared in the plan's `custom_policies`. Present for check entries."
                 },
                 "categories_evaluated": {
                   "type": "array",
+                  "maxItems": 100,
                   "items": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 500
                   },
                   "description": "Governance categories evaluated (e.g., 'budget_authority', 'regulatory_compliance'). Present for check entries."
                 },
                 "findings": {
                   "type": "array",
+                  "maxItems": 100,
                   "description": "Findings from this check or outcome. Same structure as check_governance response findings.",
                   "items": {
                     "$ref": "/schemas/core/governance-finding.json"
@@ -329,11 +345,13 @@
                 },
                 "outcome_id": {
                   "type": "string",
+                  "maxLength": 255,
                   "description": "Source completed outcome (present for adjustment entries).",
                   "x-entity": "governance_outcome"
                 },
                 "seller_adjustment_id": {
                   "type": "string",
+                  "maxLength": 255,
                   "description": "Seller-issued source adjustment identifier (present for adjustment entries).",
                   "x-entity": "seller_adjustment"
                 },
@@ -352,6 +370,7 @@
                 },
                 "reason": {
                   "type": "string",
+                  "maxLength": 2000,
                   "description": "Seller-supplied adjustment reason."
                 },
                 "effective_at": {
@@ -370,6 +389,7 @@
                 },
                 "seller_reference": {
                   "type": "string",
+                  "maxLength": 255,
                   "description": "Seller resource identifier retained on an outcome entry."
                 },
                 "delivery": {
@@ -378,6 +398,7 @@
                 },
                 "governance_context": {
                   "type": "string",
+                  "maxLength": 4096,
                   "description": "Governance context for this entry (present for check and outcome entries)."
                 },
                 "plan_hash": {
@@ -404,6 +425,7 @@
                 },
                 "outcome_status": {
                   "type": "string",
+                  "maxLength": 500,
                   "description": "Outcome status (present for outcome entries)."
                 },
                 "delivery_reconciliation_status": {
@@ -422,7 +444,7 @@
                 },
                 "reviewed_by": { "type": "string", "format": "uri" },
                 "reviewed_at": { "type": "string", "format": "date-time" },
-                "review_reason": { "type": "string" }
+                "review_reason": { "type": "string", "maxLength": 2000 }
               },
               "required": [
                 "id",
@@ -444,12 +466,14 @@
           },
           "governed_actions": {
             "type": "array",
+            "maxItems": 100,
             "description": "Per-action breakdown joined by the governance agent's stable opaque action binding. governance_context is the original intent context exposed for correlation; lifecycle tokens may differ because each approval is freshly signed.",
             "items": {
               "type": "object",
               "properties": {
                 "governance_context": {
                   "type": "string",
+                  "maxLength": 4096,
                   "description": "Governance context correlating this action's lifecycle."
                 },
                 "purchase_type": {
@@ -508,6 +532,7 @@
                 },
                 "seller_reference": {
                   "type": "string",
+                  "maxLength": 255,
                   "description": "The seller's identifier for the resource (e.g., media_buy_id, rights_grant_id). Present when reported via report_plan_outcome."
                 }
               },

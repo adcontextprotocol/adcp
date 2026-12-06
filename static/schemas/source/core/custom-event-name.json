@@ -4,5 +4,6 @@
   "title": "Custom Event Name",
   "description": "Platform-specific name of a custom event.",
   "type": "string",
+  "maxLength": 255,
   "minLength": 1
 }

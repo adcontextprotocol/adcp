@@ -11,6 +11,7 @@
     },
     "message": {
       "type": "string",
+      "maxLength": 2000,
       "description": "Human-readable description of what's needed."
     },
     "expires_at": {
