@@ -7,10 +7,12 @@
   "properties": {
     "key": {
       "type": "string",
+      "maxLength": 255,
       "description": "Provider-local targeting key. Publishers resolve this together with provider_id; it is not a globally unique or publisher-owned ad-server key."
     },
     "value": {
       "type": "string",
+      "maxLength": 255,
       "description": "Targeting value preserved unchanged by the router."
     }
   },

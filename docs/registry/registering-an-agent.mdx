@@ -7,6 +7,27 @@ description: "How agents appear in the AAO registry — the single enrollment pa
 
 The AdCP registry catalog (`/api/registry/agents`, `/api/registry/publishers`) contains only AAO-attested, member-enrolled agents. To appear in the catalog, an AAO member must explicitly enroll the agent on their member profile.
 
+## Prerequisites
+
+Check these before you register. The dashboard, Addie, and `POST /api/me/agents` all apply the same rules.
+
+- **A signed-in account in an AAO member organization.** Registration saves the agent under that organization. If you belong to more than one, choose the organization when asked.
+- **A hostname your organization has verified.** The agent URL's hostname must be a domain your organization has verified, or a subdomain of one. Verifying `yourcompany.com` covers `agent.yourcompany.com`. Otherwise registration fails with `400 unverified_hostname`, on the dashboard path too. See [Verify your domain](#verify-your-domain).
+- **A clean endpoint URL.** Register the agent's endpoint as an `https://` or `http://` URL with no query string (`?...`), fragment (`#...`), or embedded credentials, for example `https://agent.yourcompany.com/mcp`. The registry identifies the agent by this URL. Send credentials through the agent's auth settings, not URL parameters.
+- **A member profile.** The agent is stored on your organization's member profile. If the organization has none, registration creates a private one. The profile does not need to be listed in the member directory: profile visibility and agent visibility are separate, and a hidden profile does not hide your agents.
+- **A visibility choice.** New agents start as `members_only`. You can change this later. `public` additionally needs a paid AAO tier (Professional, Builder, Member, or Leader) and a DNS-verified primary brand domain. See [Visibility](#visibility).
+
+### Verify your domain
+
+Domain verification is self-service for organization owners and admins:
+
+1. Open your [member profile](https://agenticadvertising.org/member-profile#linked-domains-section) and find **Linked domains**.
+2. Under **Add a domain**, enter the domain and click **Issue challenge**.
+3. Publish the DNS TXT record it shows at your DNS host, including the `verification_token=` prefix.
+4. Click **Verify DNS**. DNS changes can take 5–15 minutes to propagate; retry if the record is not found yet.
+
+If you are not an owner or admin of your organization, ask one to verify the domain. If the agent runs on a domain your organization cannot verify, such as an endpoint hosted by a vendor, email support@agenticadvertising.org to have an AAO admin register it for you.
+
 ## How agents end up in the registry
 
 There is one path: **an AAO member adds the agent to their member profile** via the dashboard or `PUT /api/me/member-profile`. End-to-end via the dashboard: under five minutes.
@@ -23,7 +44,7 @@ There is one path: **an AAO member adds the agent to their member profile** via 
     - **Protocol** — defaults to MCP; Addie asks only if your URL is ambiguous
 5. **Save the registration.** Addie calls `save_agent`. On success, your agent lands in the registry catalog with `visibility: "members_only"` (visible to other paying AgenticAdvertising.org members — Professional, Builder, Member, or Leader; not publicly listed). If credentials will be entered on the dashboard, Addie uses `configure_auth_in_dashboard: true` without credential fields and returns a link to the selected organization's agents dashboard. Existing credentials are preserved.
 6. **Configure authentication, if required.** On your agent's card, click **Connect agent** (or **Update auth**). For machine-to-machine OAuth, choose **OAuth client credentials (machine-to-machine)**, enter the token endpoint, client ID, and client secret, then click **Save credentials**. Bearer/basic credentials use the same form. Do not click **Register agent** again — that opens Addie's registration chat. Saving a registration alone does not verify authentication or compliance.
-7. **Optional — go public.** Back on `/dashboard/agents`, change the agent's visibility from **Members only** to **Public**. Public visibility requires a paid AAO tier (Professional, Builder, Member, or Leader) and a primary brand domain on your member profile so the agent can be added to your `brand.json`.
+7. **Optional — change visibility.** Back on `/dashboard/agents`, use the agent card's visibility selector: **Private**, **Members only**, or **Public**. Public visibility requires a paid AAO tier (Professional, Builder, Member, or Leader) and a DNS-verified primary brand domain on your member profile so the agent can be added to your `brand.json`.
 
 **Type is declared by the owner.** Addie requires your declared type when saving. Capability probes establish verified capabilities separately; a saved declaration alone is not evidence that the agent has been probed or verified.
 
@@ -46,10 +67,32 @@ Authenticate with a WorkOS API key (`Authorization: Bearer sk_…`) or an OAuth 
 
 The path parameter on PATCH and DELETE is the agent's `url`, URL-encoded (e.g. `https%3A%2F%2Fagent.example.com%2Fmcp`). `POST` is idempotent on `url`: new entries return `201`; re-posting the same `url` updates the existing entry and returns `200`. Each successful write returns `{ agent, warnings? }` — `warnings` lists any tier-driven visibility downgrades (e.g. an Explorer-tier caller asking for `public` is stored as `members_only` with a `visibility_downgraded` warning).
 
-### Prerequisites
+The [prerequisites](#prerequisites) apply to these endpoints too. `POST` creates a private member profile if your organization has none; `PATCH` and `DELETE` return `404` until a profile exists.
 
-- An AAO member profile must already exist for your organization. Create one via the dashboard or `POST /api/me/member-profile` first; the agent endpoints return `404` until then.
-- For `visibility: "public"`, your organization needs a paid AAO tier (Professional, Builder, Member, or Leader) and a `primary_brand_domain` set on the profile so the agent can be added to your `brand.json`. See [Visibility](#visibility) below.
+## Registering a buying agent
+
+A buying agent calls sellers' agents. It may serve no MCP or A2A endpoint of its own. You register it through the same path as any other agent, with `type: "buying"`. Three things work differently for it.
+
+**The URL identifies the agent.** Registration checks the form of the URL and its hostname (see [Prerequisites](#prerequisites)). It does not call the URL. A buying agent with no endpoint registers the HTTPS origin it uses as its identity, for example `https://buyer.yourcompany.com`. A buyer that signs with the [Web Bot Auth profile](/docs/building/by-layer/L1/wba-profile) registers the origin it lists in its trust record.
+
+**The declared type is kept.** A probe cannot tell a buying agent from an agent that exposes no tools, so the registry never infers `buying`. When the probe cannot classify the agent, the registry keeps the `buying` type you declared.
+
+**Health needs a fallback URL.** The registry checks an agent's health with a protocol handshake at its URL. An agent with no endpoint fails that handshake, so the catalog reports `health.online: false` and the agents page shows the listing with an **Issues** badge. To report liveness another way, set `health_check_url` to a URL that answers `GET` with a 2xx status, such as the agent's Web Bot Auth key directory. When the handshake fails and that URL answers, the catalog reports `health.online: true`, and `health.error` still records the failed handshake. The fallback applies to agents registered with the MCP protocol, which is the default. It shows liveness only: it does not establish the agent's type, tools, or compliance.
+
+A registration body for `POST /api/me/agents`:
+
+```json
+{
+  "url": "https://buyer.yourcompany.com",
+  "type": "buying",
+  "name": "Your Company buying agent",
+  "health_check_url": "https://buyer.yourcompany.com/.well-known/http-message-signatures-directory"
+}
+```
+
+On the dashboard path, give Addie the same values.
+
+The registry does not distinguish a buying agent with no endpoint from an agent whose endpoint is down. [#9287](https://github.com/adcontextprotocol/adcp/issues/9287) proposes a declared endpoint kind for that case.
 
 ## What this means if you are not an AAO member
 
@@ -68,6 +111,8 @@ Member-enrolled agents have one of three visibility levels:
 | `public` | Anyone — anonymous calls to `/api/registry/agents` and `/api/registry/operator?domain=X` |
 | `members_only` | AAO API-tier members on `/api/registry/operator?domain=X` |
 | `private` | Profile owner only |
+
+To list an agent as `public`, your organization needs a paid AAO tier (Professional, Builder, Member, or Leader) and a primary brand domain verified by DNS. When one is missing, the visibility endpoints return `tier_required`, `brand_domain_required`, or `brand_domain_unverified`, and the dashboard selector explains which.
 
 The `/api/registry/operator?domain=X` endpoint is auth-aware: anonymous callers see only `public` agents; authenticated AAO API-tier callers see `members_only` agents; profile owners additionally see `private` agents. Its `agent_visibility_summary` reports public and members-only registration counts to every caller, so an empty visibility-filtered `agents` array does not imply that the organization has no discoverable registrations. Private registrations are excluded so their existence remains visible only to the profile owner.
 

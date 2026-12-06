@@ -7,6 +7,7 @@
   "properties": {
     "message": {
       "type": "string",
+      "maxLength": 2000,
       "description": "Conversational message from brand agent"
     },
     "surface": {
@@ -15,6 +16,7 @@
     },
     "ui_elements": {
       "type": "array",
+      "maxItems": 100,
       "items": {
         "$ref": "/schemas/sponsored-intelligence/si-ui-element.json"
       },

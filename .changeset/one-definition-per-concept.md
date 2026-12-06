@@ -6,7 +6,7 @@ Sites that meant the same thing as a named schema, and stated a different constr
 
 **Tighter:**
 
-- 41 timezone sites reference `core/iana-timezone.json`, including every `budget_cap_timezone`, the reporting `timezone` in `reporting_capabilities` and `get_account_financials`, and `supported_timezones`. They reject a value longer than 255 characters, and the 10 that accepted an empty string no longer do. A value must resolve in the implementation's IANA Time Zone Database.
+- 41 timezone sites reference `core/iana-timezone.json`, including every `budget_cap_timezone`, the reporting `timezone` in `reporting_capabilities` and `get_account_financials`, and `supported_timezones`. They reject a value longer than 64 characters, and the 10 that accepted an empty string no longer do. The longest IANA timezone identifier is 32 characters. A value must resolve in the implementation's IANA Time Zone Database.
 - 10 `governance_context` request fields reference `core/governance-context.json`, so `governance_context` is printable ASCII at every site, as 3.2.8's `core/protocol-envelope.json` published it. This is a correction under DR-0036: it applies the rule that 3.2.8 already published for the concept. 7 of these fields were in 3.2.8 without the rule; the other 3 are new in 3.3.
 - 8 `proposal_id` sites, 2 `catalog_ids` lists, and the wholesale feed signal `name` and `description` gain a length limit: 255 characters through `core/signal-name.json` and 2,000 through `core/signal-description.json`. `core/reporting-delivery-offering-id.json` lowers 3 `offering_id` limits from 255 to 128 and adds a pattern.
 - `core/media-buy-id.json`, `core/account-id.json`, and `core/creative-evaluation-id.json` state `maxLength: 255`, so every site that references them gains it.
@@ -23,13 +23,20 @@ Sites that meant the same thing as a named schema, and stated a different constr
 
 **Looser, because the named schema drops a rule:**
 
-- `core/iana-timezone.json` drops its character pattern and its `not: {const: inventory_local}`. A timezone is a string of 1 to 255 characters that must resolve in the implementation's IANA Time Zone Database, and no value either rule rejected resolves there. The daypart `timezone` is the only site that accepts `inventory_local`, as a `const` branch beside the IANA identifier.
+- `core/iana-timezone.json` drops its character pattern and its `not: {const: inventory_local}`. A timezone is a string of 1 to 64 characters that must resolve in the implementation's IANA Time Zone Database, and no value either rule rejected resolves there. The daypart `timezone` is the only site that accepts `inventory_local`, as a `const` branch beside the IANA identifier.
 
 **Looser, so an origin survives a URL parser:**
 
 - `core/https-origin.json` and the disclosed `attempted_agent_origin` accept one trailing slash, `^https://[^/?#@]+/?$` (#8923). A URL serializer writes an empty path as `/`, so `https://issuer.example` round-trips to `https://issuer.example/`, which the old pattern rejected. Receivers compare these values by canonical origin, so both spellings name the same origin.
 
+**Bounds from main's 3.3 slice (#8512), stated once per concept:**
+
+- #8512 bounded the new and experimental sites of several concepts that have a named schema. The named schema now states that bound, so every site gains it: `core/creative-id.json`, `core/package-id.json`, `core/product-id.json`, `core/installment-id.json`, `core/media-buy-issue-id.json`, `core/mcp-compatibility-context-id.json`, `core/seller-agent-id.json`, and `core/custom-event-name.json` at 255 characters; `core/adcp-release-version.json`, `core/adcp-minor-version.json`, and `core/execution-readiness-version.json` at 64; `core/sla-duration.json` and `core/iso8601-duration.json` at 255; `core/page-cursor.json` at 4,096; and `core/signal-pricing-group.json` at 500. `media_buy_id` and `package_id` sites that #8512 bounded at 500 take 255.
+
+**Operator domain (#8951):**
+
+- `core/registrable-domain.json` names a registrable domain (eTLD+1), composing `core/domain-name.json`. The account operator sites, the sponsored intelligence paying principal `operator`, and the `brand.json` authorized operator `domain` reference it. Validation is unchanged.
+
 **Planned for 4.0:**
 
-- `core/iana-timezone.json` plans a 4.0 limit of 64 characters with `x-max-length-4.0: 64`, so every timezone site carries it. The longest IANA timezone identifier is 32 characters. 3.x keeps the `maxLength: 255` that 3.2.8 published.
-- `core/https-url.json`, `core/https-origin.json`, and `core/webhook-url.json` plan a 4.0 limit of 2,048 characters with `x-max-length-4.0: 2048` (#8900), and 42 named ID schemas that state no length bound plan 255 with `x-max-length-4.0: 255` (#8899). Producers SHOULD stay within these limits now; 3.x validates neither.
+- `core/https-url.json`, `core/https-origin.json`, and `core/webhook-url.json` plan a limit of 2,048 characters with `x-max-length-4.0: 2048` (#8900), and the named ID schemas that state no length bound plan 255 with `x-max-length-4.0: 255` (#8899). Producers SHOULD stay within these limits now.

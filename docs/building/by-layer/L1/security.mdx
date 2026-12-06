@@ -1625,6 +1625,12 @@ Buyers reading `required_for` on a counterparty's capability surface learn **"ca
 
 **Why this composition and not the strict reading.** The strict reading ("`required_for` rejects all unsigned requests regardless of fallback credentials") has two practical problems. First, it collides with the 3.0 rollout pattern: sellers promote operations `supported_for → warn_for → required_for` over quarters, and most have live bearer traffic on the same operations during the transition. A strict reading would force every counterparty to migrate to signing in lockstep with the seller's `required_for` flip, or break. Second, it creates an action-at-a-distance bug: a seller enabling `required_for` for operational monitoring purposes would inadvertently 401 every bearer-authed buyer on that operation with no warning and no remediation path short of removing the capability. The composition rule makes `required_for` safe to enable incrementally — its effect is scoped to the unauthenticated branch the verifier actually owns.
 
+#### Signed requests to a seller that doesn't verify signatures
+
+A seller that doesn't advertise request signing (`request_signing.supported` is `false` or absent in [`get_adcp_capabilities`](/docs/protocol/get_adcp_capabilities)) ignores `Signature` and `Signature-Input`, as [`supported`](#transport-capability-advertisement) says, and authenticates the request by its other credentials. A signed request is not an unsigned one, so such a seller MUST NOT answer it with `request_signature_required`. That code tells the caller to sign, and this caller already did. It can't tell the answer apart from a missing signature, and removing the signature is no recovery for a mutation it has already sent. A signed request that carries no other credential the seller accepts gets the same answer as any other unauthenticated request.
+
+Buyers sign only for sellers that advertise request signing. A seller that doesn't verify a signature learns nothing from it, and some sellers advertising AdCP 3.0–3.2 without `request_signing` answer every signed request, `get_adcp_capabilities` included, with `401` and `request_signature_required`. Condition (b) of [`request_signature_required`](#transport-error-taxonomy), the webhook-credential case, applies only to a seller that supports request signing, so it gives no reason to sign for one that doesn't. A distinct error code for a seller that refuses signed requests is tracked for 4.0 ([#9204](https://github.com/adcontextprotocol/adcp/issues/9204)).
+
 #### Content-digest and proxy compatibility
 
 Covering `content-digest` binds the request body bytes to the signature. For spend-committing operations, this is the whole point: the body specifies the money, and a signature that doesn't commit to the body is not protecting the attack surface that matters. In server-to-server AdCP deployments — which is most of them — body-modifying intermediaries are rare and usually the result of a specific deliberate configuration. Default position: **cover `content-digest` for spend-committing operations; treat transports that prevent body preservation as bugs to fix rather than constraints to accommodate.**
@@ -1739,7 +1745,7 @@ Verifiers advertise signing support and per-call requirements via the `request_s
 }
 ```
 
-- `supported`: when true, the verifier validates signatures when present. When false or absent, signatures are ignored.
+- `supported`: when true, the verifier validates signatures when present. When false or absent, signatures are ignored, and a signed request never gets `request_signature_required` (see [Signed requests to a seller that doesn't verify signatures](#signed-requests-to-a-seller-that-doesnt-verify-signatures)).
 - `covers_content_digest`: `"required"` for every 3.2 signing profile. `"either"` and `"forbidden"` remain decodable only for explicit 3.0/3.1 compatibility and MUST NOT be negotiated as a 3.2 signing posture.
 - `required_for`: AdCP protocol operation names (not transport-specific) for which **unsigned requests that present no other valid credential** are rejected with `request_signature_required`. Empty in 3.0 by default. Signers MUST sign any listed operation. Composition with bearer, API key, or mTLS fallbacks is governed by [Composition with fallback authenticators](#composition-with-fallback-authenticators) — in particular, unsigned requests that present a valid fallback credential are accepted, and sellers that intend signing to be unconditional MUST configure their fallback authenticators to reject other credential types for the operation.
 - `warn_for`: operations for which the verifier verifies signatures when present and records failures in monitoring. Used as a shadow-mode bridge from `supported_for` to `required_for`. Precedence: `required_for > warn_for > supported_for`. A missing signature or a well-formed signature that fails verification or body binding MUST NOT establish verified-signer identity; processing may continue only when an independent bearer, API-key, or mTLS authenticator succeeds. A partial or malformed `Signature` / `Signature-Input` pair always hard-rejects. Verifiers MUST NOT convert a failed signature into an authenticated signer merely because the operation is in shadow mode.
@@ -1780,6 +1786,8 @@ The machine-readable authority is [`request-signing-error-code.json`](https://ad
 | Per-keyid replay cache exceeded its entry cap | No (block new) | `request_signature_rate_abuse` |
 | JWKS fetch transient failure | Yes (with backoff) | `request_signature_jwks_unavailable` |
 | JWKS fetch fails SSRF validation | No | `request_signature_jwks_untrusted` |
+
+`request_signature_required` answers only an unsigned request. A seller that doesn't advertise request signing never returns it for a signed request; see [Signed requests to a seller that doesn't verify signatures](#signed-requests-to-a-seller-that-doesnt-verify-signatures).
 
 Servers MUST NOT echo internal verification details beyond the stable code; log the detail server-side.
 

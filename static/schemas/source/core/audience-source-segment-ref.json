@@ -5,5 +5,5 @@
   "description": "The vendor's identifier for a platform segment that feeds an audience, as the vendor issued it to the buyer.",
   "type": "string",
   "minLength": 1,
-  "maxLength": 256
+  "maxLength": 255
 }

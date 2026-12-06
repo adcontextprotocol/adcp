@@ -158,6 +158,7 @@
               },
               "name": {
                 "type": "string",
+                "maxLength": 255,
                 "description": "Human-readable collection name"
               },
               "role": {

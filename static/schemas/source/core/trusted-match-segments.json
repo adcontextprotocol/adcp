@@ -4,7 +4,9 @@
   "title": "Trusted Match Segments",
   "description": "Contextual segment identifiers.",
   "type": "array",
+  "maxItems": 100,
   "items": {
-    "type": "string"
+    "type": "string",
+    "maxLength": 255
   }
 }
