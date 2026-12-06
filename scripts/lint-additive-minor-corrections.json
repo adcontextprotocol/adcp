@@ -4054,7 +4054,7 @@
       "value": 1000,
       "release": "3.3.0",
       "source": {
-        "path": "docs/reference/migration/3-2-to-3-3.mdx",
+        "path": "docs/reference/migration/v4-compatibility.mdx",
         "quote": "**An account setup message is at most 1,000 characters**"
       },
       "reason": "No earlier published 3.x text sets this bound; 3.3 states it for the first time. An account setup message, which the pending action for the same onboarding step already caps at 1,000 characters."
@@ -4066,7 +4066,7 @@
       "value": 16,
       "release": "3.3.0",
       "source": {
-        "path": "docs/reference/migration/3-2-to-3-3.mdx",
+        "path": "docs/reference/migration/v4-compatibility.mdx",
         "quote": "**A color role lists at most 16 hex colors.**"
       },
       "reason": "No earlier published 3.x text sets this bound; 3.3 states it for the first time. A color role, which names the few hex colors a brand uses for one purpose; every published palette sends one per role."
@@ -4078,7 +4078,7 @@
       "value": 16,
       "release": "3.3.0",
       "source": {
-        "path": "docs/reference/migration/3-2-to-3-3.mdx",
+        "path": "docs/reference/migration/v4-compatibility.mdx",
         "quote": "**A color role lists at most 16 hex colors.**"
       },
       "reason": "No earlier published 3.x text sets this bound; 3.3 states it for the first time. A color role, which names the few hex colors a brand uses for one purpose; every published palette sends one per role."
@@ -4090,7 +4090,7 @@
       "value": 16,
       "release": "3.3.0",
       "source": {
-        "path": "docs/reference/migration/3-2-to-3-3.mdx",
+        "path": "docs/reference/migration/v4-compatibility.mdx",
         "quote": "**A color role lists at most 16 hex colors.**"
       },
       "reason": "No earlier published 3.x text sets this bound; 3.3 states it for the first time. A color role, which names the few hex colors a brand uses for one purpose; every published palette sends one per role."
@@ -4102,7 +4102,7 @@
       "value": 16,
       "release": "3.3.0",
       "source": {
-        "path": "docs/reference/migration/3-2-to-3-3.mdx",
+        "path": "docs/reference/migration/v4-compatibility.mdx",
         "quote": "**A color role lists at most 16 hex colors.**"
       },
       "reason": "No earlier published 3.x text sets this bound; 3.3 states it for the first time. A color role, which names the few hex colors a brand uses for one purpose; every published palette sends one per role."
@@ -4114,7 +4114,7 @@
       "value": 16,
       "release": "3.3.0",
       "source": {
-        "path": "docs/reference/migration/3-2-to-3-3.mdx",
+        "path": "docs/reference/migration/v4-compatibility.mdx",
         "quote": "**A color role lists at most 16 hex colors.**"
       },
       "reason": "No earlier published 3.x text sets this bound; 3.3 states it for the first time. A color role, which names the few hex colors a brand uses for one purpose; every published palette sends one per role."
@@ -4126,7 +4126,7 @@
       "value": 0,
       "release": "3.3.0",
       "source": {
-        "path": "docs/reference/migration/3-2-to-3-3.mdx",
+        "path": "docs/reference/migration/v4-compatibility.mdx",
         "quote": "**An artifact webhook counts at least 1 batch and no negative artifacts.**"
       },
       "reason": "No earlier published 3.x text sets this bound; 3.3 states it for the first time. The artifact webhook artifact count, which is a count and never negative."
@@ -4138,7 +4138,7 @@
       "value": 1,
       "release": "3.3.0",
       "source": {
-        "path": "docs/reference/migration/3-2-to-3-3.mdx",
+        "path": "docs/reference/migration/v4-compatibility.mdx",
         "quote": "**An artifact webhook counts at least 1 batch and no negative artifacts.**"
       },
       "reason": "No earlier published 3.x text sets this bound; 3.3 states it for the first time. The artifact webhook batch count: the payload that carries it is itself batch 1 or later."
@@ -4150,7 +4150,7 @@
       "value": 1000,
       "release": "3.3.0",
       "source": {
-        "path": "docs/reference/migration/3-2-to-3-3.mdx",
+        "path": "docs/reference/migration/v4-compatibility.mdx",
         "quote": "**An account setup message is at most 1,000 characters**"
       },
       "reason": "No earlier published 3.x text sets this bound; 3.3 states it for the first time. An account setup message, which the pending action for the same onboarding step already caps at 1,000 characters."
@@ -4162,7 +4162,7 @@
       "value": 1000,
       "release": "3.3.0",
       "source": {
-        "path": "docs/reference/migration/3-2-to-3-3.mdx",
+        "path": "docs/reference/migration/v4-compatibility.mdx",
         "quote": "**An account setup message is at most 1,000 characters**"
       },
       "reason": "No earlier published 3.x text sets this bound; 3.3 states it for the first time. An account setup message, which the pending action for the same onboarding step already caps at 1,000 characters."
@@ -4174,7 +4174,7 @@
       "value": 10,
       "release": "3.3.0",
       "source": {
-        "path": "docs/reference/migration/3-2-to-3-3.mdx",
+        "path": "docs/reference/migration/v4-compatibility.mdx",
         "quote": "**Compact audience evidence lists at most 10 attestation digests**"
       },
       "reason": "No earlier published 3.x text sets this bound; 3.3 states it for the first time. A compact audience evidence digest list: each digest stands for one of at most 10 attestation references, and repeats are rejected."
@@ -4186,7 +4186,7 @@
       "value": 10,
       "release": "3.3.0",
       "source": {
-        "path": "docs/reference/migration/3-2-to-3-3.mdx",
+        "path": "docs/reference/migration/v4-compatibility.mdx",
         "quote": "**Compact audience evidence lists at most 10 attestation digests**"
       },
       "reason": "No earlier published 3.x text sets this bound; 3.3 states it for the first time. A compact audience evidence digest list: each digest stands for one of at most 10 attestation references, and repeats are rejected."
@@ -4197,7 +4197,7 @@
       "required": "direction",
       "release": "3.3.0",
       "source": {
-        "path": "docs/reference/migration/3-2-to-3-3.mdx",
+        "path": "docs/reference/migration/v4-compatibility.mdx",
         "quote": "**A creative listing's applied sort names its field and direction.**"
       },
       "reason": "No earlier published 3.x text sets this bound; 3.3 states it for the first time. A creative listing applied sort: a seller that sorted did so by some field in some direction, as the task listing applied sort requires."
@@ -4208,7 +4208,7 @@
       "required": "field",
       "release": "3.3.0",
       "source": {
-        "path": "docs/reference/migration/3-2-to-3-3.mdx",
+        "path": "docs/reference/migration/v4-compatibility.mdx",
         "quote": "**A creative listing's applied sort names its field and direction.**"
       },
       "reason": "No earlier published 3.x text sets this bound; 3.3 states it for the first time. A creative listing applied sort: a seller that sorted did so by some field in some direction, as the task listing applied sort requires."
@@ -4220,7 +4220,7 @@
       "value": 1,
       "release": "3.3.0",
       "source": {
-        "path": "docs/reference/migration/3-2-to-3-3.mdx",
+        "path": "docs/reference/migration/v4-compatibility.mdx",
         "quote": "**An audience ID is non-empty.**"
       },
       "reason": "No earlier published 3.x text sets this bound; 3.3 states it for the first time. An audience ID, the buyer key that sync_audiences upserts; an empty string names no audience."
@@ -4232,7 +4232,7 @@
       "value": 1,
       "release": "3.3.0",
       "source": {
-        "path": "docs/reference/migration/3-2-to-3-3.mdx",
+        "path": "docs/reference/migration/v4-compatibility.mdx",
         "quote": "**An audience ID is non-empty.**"
       },
       "reason": "No earlier published 3.x text sets this bound; 3.3 states it for the first time. An audience ID, the buyer key that sync_audiences upserts; an empty string names no audience."
