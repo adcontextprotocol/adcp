@@ -155,7 +155,23 @@ test('dist schema root discovery marks prereleases but points canonical aliases 
       assert.notEqual(entry.stability, 'stable');
       assert.equal(entry.prerelease, true);
       const finalVersion = entry.version.split('-')[0];
-      if (stableVersions.has(finalVersion)) {
+      const unpublished = entry.stability === 'unpublished' || entry.published === false;
+      if (unpublished) {
+        // A committed candidate that was superseded without publication
+        // (RELEASING.md, "Superseding an unpublishable committed prerelease";
+        // scripts/build-schemas.cjs RELEASE_STATUS_OVERRIDES). getReleaseMetadata
+        // returns for `unpublished` before reaching the supersession branch, so
+        // such an entry is deliberately never deprecated and never carries
+        // superseded_by, even once its final version ships. Its artifacts stay
+        // discoverable; only alias selection excludes it.
+        assert.equal(entry.deprecated, false, `${entry.version} is unpublished and must not be deprecated`);
+        assert.ok(
+          !Object.hasOwn(entry, 'superseded_by'),
+          `${entry.version} is unpublished and must not point at a superseding release`,
+        );
+        assert.equal(entry.path, `/schemas/${entry.version}/`, `${entry.version} must stay discoverable`);
+        assert.equal(entry.index, `/schemas/${entry.version}/index.json`, `${entry.version} must stay discoverable`);
+      } else if (stableVersions.has(finalVersion)) {
         assert.equal(entry.deprecated, true, `${entry.version} should be marked deprecated after ${finalVersion}`);
         assert.equal(entry.superseded_by, finalVersion, `${entry.version} should point at the stable superseding release`);
       }

@@ -11,6 +11,7 @@
     },
     "name": {
       "type": "string",
+      "maxLength": 255,
       "description": "Human-readable name of the resource on the seller's platform."
     },
     "ext": {

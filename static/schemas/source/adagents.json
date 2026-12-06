@@ -10,6 +10,7 @@
       "properties": {
         "$schema": {
           "type": "string",
+          "maxLength": 2048,
           "description": "JSON Schema identifier for this adagents.json file"
         },
         "authoritative_location": {

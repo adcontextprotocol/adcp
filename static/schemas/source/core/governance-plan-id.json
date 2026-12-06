@@ -4,6 +4,7 @@
   "title": "Governance Plan ID",
   "description": "Identifier of a campaign governance plan, unique per owner principal.",
   "type": "string",
+  "maxLength": 255,
   "minLength": 1,
   "x-entity": "governance_plan"
 }

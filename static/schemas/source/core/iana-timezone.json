@@ -5,9 +5,8 @@
   "description": "An IANA Time Zone Database identifier, such as America/New_York, CET, or UTC. The value MUST resolve in the implementation's supported TZDB.",
   "type": "string",
   "minLength": 1,
-  "maxLength": 255,
+  "maxLength": 64,
   "x-adcp-validation": {
     "iana_timezone": "value_must_resolve_in_the_implementations_supported_IANA_TZDB"
-  },
-  "x-max-length-4.0": 64
+  }
 }

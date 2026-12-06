@@ -19,6 +19,7 @@
     },
     "seller_statement_id": {
       "type": "string",
+      "maxLength": 255,
       "description": "Seller statement identifier as received by the buyer. Required for seller_statement_copy.",
       "x-entity": "governance_delivery_statement"
     },

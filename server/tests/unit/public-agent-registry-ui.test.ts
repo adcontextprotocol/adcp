@@ -117,6 +117,20 @@ describe('public agent registry UI', () => {
       ).rejects.toThrow('Directory unavailable');
       expect(agentsHtml).toContain('error.directoryError');
     });
+
+    // Escalation 561: the section once showed `Unexpected token '<',
+    // "<!DOCTYPE "... is not valid JSON` because it parsed whatever came back.
+    it('reports an HTML error page by status instead of a JSON parser error', async () => {
+      const fetchMock = vi.fn(async () =>
+        new Response('<!DOCTYPE html><html><body>Bad gateway</body></html>', {
+          status: 502,
+          headers: { 'Content-Type': 'text/html' },
+        }));
+
+      const failure = load(fetchMock as unknown as typeof fetch)({ url: CANONICAL });
+      await expect(failure).rejects.toThrow('Directory returned an invalid response (502)');
+      await expect(failure).rejects.not.toThrow(/Unexpected token|is not valid JSON/);
+    });
   });
 
   describe('registry list fetch', () => {

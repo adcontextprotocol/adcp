@@ -4,5 +4,6 @@
   "title": "Readiness Resource ID",
   "description": "Event source ID or catalog ID that a buyer binds to satisfy an execution requirement.",
   "type": "string",
+  "maxLength": 255,
   "minLength": 1
 }

@@ -77,3 +77,14 @@ A completed purchase MAY include `warnings[]` for non-blocking observations at c
 A submitted arm MAY carry `expected_confirmation_at` (added in 3.3) when confirmation depends on a scheduled event such as a booking round or manual review window; buyers SHOULD schedule a status check for that time instead of polling tightly. It is an estimate, not a commitment. See [Expected confirmation time](/docs/media-buy/task-reference/create_media_buy#expected-confirmation-time).
 
 The accepted snapshot records the published terms the buyer purchased. It does not imply that every direct product is non-guaranteed: discovery mode, buyer composition, and delivery guarantee are independent dimensions.
+
+## Version check
+
+`feed_version` and `pricing_version` are the versions [`list_products`](/docs/media-buy/task-reference/list_products) returned with the offers being bought. The seller refuses the buy when they no longer describe the current offer or rate of a purchased product, so it never accepts a changed offer or price silently.
+
+`list_products` scopes its versions to the selection of the request that returned them: its filters, `criteria.product_ids`, `offer_filters` and `include_collections`. `buy_products` names the purchased products but not that selection. What the check guarantees is therefore about the purchased offers and rates, not the selection, and how the seller checks is up to it:
+
+- It can keep the versions it issued, or carry what it needs in the opaque token.
+- It can scope its versions more widely than any one selection, up to the whole catalogue the account can see (the public catalogue, for `cache_scope: "public"`), and recompute them at buy time. Such a version still changes whenever an offer or price in the selection changes, so it is a valid `list_products` version. The seller still keeps tokens for the two `include_collections` settings distinct.
+
+A check that covers more than the purchase can refuse a buy because an offer or price the buyer didn't buy has changed, elsewhere in the selection or, with a wider version, elsewhere in the catalogue. Buyers handle every stale-version refusal the same way: read `list_products` again, check the products being bought, and retry with the new `feed_version` and `pricing_version` and a fresh `idempotency_key`.

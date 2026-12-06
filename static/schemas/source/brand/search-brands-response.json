@@ -11,6 +11,7 @@
       "properties": {
         "brand_id": {
           "type": "string",
+          "maxLength": 255,
           "description": "Brand identifier. Pass to get_brand_identity or get_rights for the next step.",
           "x-entity": "advertiser_brand"
         },
@@ -37,10 +38,12 @@
         },
         "claimed_house_domain": {
           "type": "string",
+          "maxLength": 253,
           "description": "Canonical domain of the house this brand self-declares as its parent. Not trust-extending on its own. Present for leaf_only and unverifiable trust states where the brand has made a claim that could not be or has not been reciprocated."
         },
         "names": {
           "type": "array",
+          "maxItems": 32,
           "description": "Localized brand names with BCP 47 locale code keys (e.g., 'en_US', 'fr_CA').",
           "items": {
             "$ref": "/schemas/core/brand-localized-name.json"
@@ -48,10 +51,12 @@
         },
         "description": {
           "type": "string",
+          "maxLength": 2000,
           "description": "Brand description"
         },
         "industries": {
           "type": "array",
+          "maxItems": 81,
           "items": {
             "$ref": "/schemas/enums/advertiser-industry.json"
           },
@@ -64,6 +69,7 @@
         },
         "logos": {
           "type": "array",
+          "maxItems": 100,
           "description": "Standard-resolution logos for display during discovery. High-res variants are gated behind get_brand_identity with account authorization.",
           "items": {
             "$ref": "/schemas/core/brand-logo.json"
@@ -88,6 +94,7 @@
       "properties": {
         "brands": {
           "type": "array",
+          "maxItems": 1000,
           "description": "Brand stubs matching the query, ranked by relevance",
           "items": {
             "$ref": "#/definitions/SearchBrandResult"

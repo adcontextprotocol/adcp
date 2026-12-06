@@ -35,6 +35,7 @@
         },
         "directions": {
           "type": "array",
+          "maxItems": 32,
           "description": "Supported transfer directions. buyer_to_seller: buyer writes to a seller-hosted bucket. seller_to_buyer: seller reads from a buyer-hosted bucket. Absent means unspecified (resolve during account setup), not neither.",
           "items": {
             "$ref": "/schemas/enums/audience-activation-direction.json"

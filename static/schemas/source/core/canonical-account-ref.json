@@ -21,7 +21,8 @@
           "$ref": "/schemas/core/brand-key.json"
         },
         "operator": {
-          "$ref": "/schemas/core/domain-name.json",
+          "$ref": "/schemas/core/registrable-domain.json",
+          "description": "Registrable domain (eTLD+1 under the Public Suffix List, ICANN and private sections) of the organization operating on the brand's behalf, or the brand's domain when the brand operates directly, as in account-ref.json.",
           "x-entity": "operator"
         },
         "operator_unit": {

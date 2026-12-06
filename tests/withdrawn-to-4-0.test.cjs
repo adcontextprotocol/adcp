@@ -85,7 +85,9 @@ test('the release story says what was withdrawn, from which beta, and why', () =
   assert.match(migration, /### Purchase rights \(published in beta\.1, removed after beta\.1\)/);
   assert.match(notes, /published in `3\.3\.0-beta\.0` and `3\.3\.0-beta\.1`, removed after beta\.1/);
   assert.match(notes, /Purchase rights \(#8101\), published in `3\.3\.0-beta\.1`/);
-  assert.match(beta, /^## Withdrawn after beta\.1$/m);
+  // The 3.3 prerelease history groups the withdrawals under one section.
+  assert.match(beta, /^## What left 3\.3 during the prereleases$/m);
+  assert.match(beta, /^### Withdrawn after beta\.1$/m);
 });
 
 test('the 4.0 registry and migration page keep the designs', () => {

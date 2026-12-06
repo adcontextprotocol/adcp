@@ -7,6 +7,7 @@
   "properties": {
     "refused_changes": {
       "type": "array",
+      "maxItems": 32,
       "items": { "$ref": "/schemas/enums/creative-change-kind.json" },
       "minItems": 1,
       "uniqueItems": true,
@@ -14,6 +15,7 @@
     },
     "live_package_ids": {
       "type": "array",
+      "maxItems": 1000,
       "items": { "$ref": "/schemas/core/package-id.json" },
       "uniqueItems": true,
       "description": "Packages in the caller's account on which the creative is live. These are the packages on which to replace it."
