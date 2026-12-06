@@ -11,20 +11,32 @@
  *   package's flight. Installments run, are postponed or are cancelled on
  *   their dates, and each builds its audience over its channel's curve.
  *
- * Their `comply_test_controller` serves `sandbox_clock` (get and advance the
- * caller's sandbox clock; the router intercepts it, as the SDK's controller
- * config has no slot for it) and `reset_state` (unpin the clock and discard
- * the caller's markets on every inventory tenant).
+ * Their `comply_test_controller` serves `sandbox_clock` (get, start and advance
+ * the caller's sandbox clock), `simulation_truth` (a sandbox readout of what
+ * the caller's market actually did) and `win_share_cut` (a sandbox fault that
+ * makes the caller's auction lines win a fraction of their normal wins over a
+ * window of days); the router intercepts all three, as the SDK's controller
+ * config has no slot for them. It also serves `reset_state`
+ * (unpin the clock and discard the caller's markets on every inventory
+ * tenant), seeds accounts, products and pricing options, and serves
+ * `simulate_delivery` and `simulate_budget_spend` as delivery recorded in the
+ * engine.
  *
  * They speak the media-buy protocol as it is; no new tasks. They are not in
  * the host's brand.json or adagents.json tenant listings.
  */
 
 import type { TenantConfig } from '@adcp/sdk/server';
-import { ADSERVER_SEASON, CONTENT_SEASON } from '../inventory-sim/engine/index.js';
+import { ADSERVER_SEASON, CONTENT_SEASON, type SeasonSeed } from '../inventory-sim/engine/index.js';
 import { InventoryPlatform, type InventoryTenantProfile } from '../inventory-sim/platform.js';
-import { resetMarket, withCallerMarkets } from '../inventory-sim/market-store.js';
+import { readSeasonFile } from '../inventory-sim/season-file.js';
+import { TRAINING_FORMAT_LABELS } from '../product-factory.js';
+import { createLogger } from '../../logger.js';
+import { callerMarketContents, resetMarket, withCallerMarkets } from '../inventory-sim/market-store.js';
 import { SANDBOX_CLOCK_SCENARIO, handleSandboxClock } from '../inventory-sim/sandbox-clock.js';
+import type { GrantRecord, LoadedSandbox } from '../account-sandbox.js';
+import { SIMULATION_TRUTH_SCENARIO, handleSimulationTruth } from '../inventory-sim/truth-scenario.js';
+import { WIN_SHARE_CUT_SCENARIO, handleWinShareCut } from '../inventory-sim/win-share-cut-scenario.js';
 import { resetReportingSubscriptionProbe } from '../subscription-probe.js';
 import { getTenantSigningMaterial } from './signing.js';
 import { listAccountsTool } from './account-tools.js';
@@ -35,10 +47,47 @@ import { SALES_COMPLY_INPUT_SCHEMA, createPrincipalScopedSeedCache, seedAccountA
 export const INVENTORY_ADSERVER_TENANT_ID = 'inventory-adserver';
 export const INVENTORY_CONTENT_TENANT_ID = 'inventory-content';
 
-export const INVENTORY_TENANT_PROFILES: Readonly<Record<string, InventoryTenantProfile>> = {
-  [INVENTORY_ADSERVER_TENANT_ID]: { tenantId: INVENTORY_ADSERVER_TENANT_ID, seed: ADSERVER_SEASON },
-  [INVENTORY_CONTENT_TENANT_ID]: { tenantId: INVENTORY_CONTENT_TENANT_ID, seed: CONTENT_SEASON },
+const logger = createLogger('training-agent-inventory-tenants');
+
+/** Env var naming the season file that replaces a tenant's shipped season. */
+export const INVENTORY_SEASON_FILE_ENV: Readonly<Record<string, string>> = {
+  [INVENTORY_ADSERVER_TENANT_ID]: 'TRAINING_AGENT_INVENTORY_ADSERVER_SEASON_FILE',
+  [INVENTORY_CONTENT_TENANT_ID]: 'TRAINING_AGENT_INVENTORY_CONTENT_SEASON_FILE',
 };
+
+const SHIPPED_SEASONS: Readonly<Record<string, SeasonSeed>> = {
+  [INVENTORY_ADSERVER_TENANT_ID]: ADSERVER_SEASON,
+  [INVENTORY_CONTENT_TENANT_ID]: CONTENT_SEASON,
+};
+
+function seasonFor(tenantId: string, env: NodeJS.ProcessEnv): SeasonSeed {
+  const envVar = INVENTORY_SEASON_FILE_ENV[tenantId];
+  const file = env[envVar]?.trim();
+  if (!file) return SHIPPED_SEASONS[tenantId];
+  let seed: SeasonSeed;
+  try {
+    seed = readSeasonFile(file, { formats: TRAINING_FORMAT_LABELS });
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(`${envVar}=${file}: ${reason}`, { cause: error });
+  }
+  logger.info(`${tenantId}: season ${seed.seed_id} from ${file}`);
+  return seed;
+}
+
+/** Each inventory tenant's profile: the season file its env var names, else
+ * the shipped season (the same object, so hosted output is unchanged). A bad
+ * file throws, naming the env var and the path. */
+export function resolveInventoryTenantProfiles(env: NodeJS.ProcessEnv): Record<string, InventoryTenantProfile> {
+  const profiles: Record<string, InventoryTenantProfile> = {};
+  for (const tenantId of Object.keys(SHIPPED_SEASONS)) {
+    profiles[tenantId] = { tenantId, seed: seasonFor(tenantId, env) };
+  }
+  return profiles;
+}
+
+export const INVENTORY_TENANT_PROFILES: Readonly<Record<string, InventoryTenantProfile>> =
+  resolveInventoryTenantProfiles(process.env);
 
 export const INVENTORY_TENANT_IDS: readonly string[] = Object.keys(INVENTORY_TENANT_PROFILES);
 
@@ -52,7 +101,48 @@ export function isInventoryTenant(tenantId: string): boolean {
 }
 
 /** Controller scenarios an inventory tenant lists. */
-export const INVENTORY_COMPLY_SCENARIOS: readonly string[] = ['reset_state', SANDBOX_CLOCK_SCENARIO, 'seed_account', 'seed_product', 'seed_pricing_option'];
+export const INVENTORY_COMPLY_SCENARIOS: readonly string[] = [
+  'reset_state', SANDBOX_CLOCK_SCENARIO, SIMULATION_TRUTH_SCENARIO, WIN_SHARE_CUT_SCENARIO, 'seed_account', 'seed_product', 'seed_pricing_option',
+  'simulate_delivery', 'simulate_budget_spend',
+];
+
+function grantUntouched(grant: GrantRecord): boolean {
+  return grant.unauthorized_at === undefined
+    && grant.regranted_at === undefined
+    && grant.allowed_tasks === undefined
+    && grant.reporting_unauthorized_at === undefined
+    && grant.read_only !== true
+    && grant.history.length === 1
+    && grant.history[0].unauthorized_at === undefined;
+}
+
+/**
+ * Claim the caller's sandbox for a clock start. Returns why it cannot be
+ * claimed, or undefined when it can.
+ *
+ * Grants, timezone changes and markets are stamped from the clock, and a clock
+ * moved behind a stamp leaves it in the future. A sandbox is unused while the
+ * clock is unpinned, no timezone changed, every grant is untouched and no
+ * inventory tenant holds the caller's buys, creatives, seeded products or win
+ * share cuts.
+ *
+ * Claiming it also clears state: the untouched grants (recreated at the
+ * started clock on the next account read) and empty stored markets are removed
+ * from the document and the store. The caller saves the document.
+ */
+async function claimUnusedSandbox(sandbox: LoadedSandbox, principal: string | undefined): Promise<string | undefined> {
+  const { doc } = sandbox;
+  if (doc.simulated_now !== undefined) return `the clock is already pinned at ${doc.simulated_now}`;
+  if (doc.timezone_changes.some(entry => entry.changes.length > 0)) return 'account timezone changes are recorded';
+  const changed = doc.grants.find(grant => !grantUntouched(grant));
+  if (changed) return `your grant on ${changed.account_id} has changed since ${changed.authorized_at}`;
+  const markets = await callerMarketContents(principal, INVENTORY_TENANT_IDS);
+  const holding = markets.find(market => market.hasContent);
+  if (holding) return `${holding.tenantId} holds your media buys, creatives or seeded products, or a win share cut`;
+  doc.grants = [];
+  for (const { tenantId } of markets) await resetMarket(tenantId, principal);
+  return undefined;
+}
 
 /** `sandbox_clock` for a caller, called on one inventory tenant. Moving the
  * clock runs the market's days, so it is one of the caller's market requests. */
@@ -61,7 +151,22 @@ export function handleInventorySandboxClock(tenantId: string, params: Record<str
     params,
     { mode: 'open', principal: principal ?? 'anonymous' },
     INVENTORY_TENANT_PROFILES[tenantId],
+    sandbox => claimUnusedSandbox(sandbox, principal),
   ));
+}
+
+/** `simulation_truth` for a caller, called on one inventory tenant. Opening
+ * the market catches it up to the clock, so it is one of the caller's market
+ * requests; nothing is saved. */
+export function handleInventorySimulationTruth(tenantId: string, params: Record<string, unknown>, principal: string | undefined) {
+  return withCallerMarkets(principal, () => handleSimulationTruth(params, INVENTORY_TENANT_PROFILES[tenantId], principal));
+}
+
+/** `win_share_cut` for a caller, called on one inventory tenant. Opening the
+ * market catches it up to the clock, so it is one of the caller's market
+ * requests; the engine's accepted change is saved. */
+export function handleInventoryWinShareCut(tenantId: string, params: Record<string, unknown>, principal: string | undefined) {
+  return withCallerMarkets(principal, () => handleWinShareCut(params, INVENTORY_TENANT_PROFILES[tenantId], principal));
 }
 
 /** `reset_state`: unpin the caller's clock, which every tenant shares, and
@@ -124,6 +229,14 @@ export function buildInventoryTenantConfig(
             pricing_option: async (params, ctx) => {
               await platform.seedPricingOption(callerOf(ctx), params.product_id, params.pricing_option_id, params.fixture ?? {});
             },
+          },
+          // Simulated delivery and spend land in the caller's market as
+          // engine delivery, which reset_state discards with the market.
+          simulate: {
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            delivery: (params, ctx) => platform.simulateDelivery(callerOf(ctx), params) as any,
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            budget_spend: (params, ctx) => platform.simulateBudgetSpend(callerOf(ctx), params) as any,
           },
           resetState: async ctx => {
             await resetInventoryCaller(callerOf(ctx));

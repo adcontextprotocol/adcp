@@ -17,12 +17,12 @@ resolution belong to `issue.status`, read with
 See [Service commitments](/docs/media-buy/service-commitments) for timing rules.
 
 {/* Using latest because these tasks are unreleased. Update after release. */}
-**Request schema:** [report-media-buy-issue-request.json](https://adcontextprotocol.org/schemas/latest/media-buy/report-media-buy-issue-request.json)
+**Request schema:** [report-media-buy-issue-request.json](https://adcontextprotocol.org/schemas/v3/media-buy/report-media-buy-issue-request.json)
 
 {/* schema-example: #/examples/0 */}
 ```json
 {
-  "$schema": "https://adcontextprotocol.org/schemas/latest/media-buy/report-media-buy-issue-request.json",
+  "$schema": "https://adcontextprotocol.org/schemas/v3/media-buy/report-media-buy-issue-request.json",
   "idempotency_key": "critical-tracker-20270111-001",
   "account": {
     "account_id": "account_123"
@@ -56,12 +56,12 @@ The transport may attach `replayed: true` as envelope metadata; it is not part
 of the stored issue. A replay returns the original receipt, so use the polling
 task for current state.
 
-**Response schema:** [report-media-buy-issue-response.json](https://adcontextprotocol.org/schemas/latest/media-buy/report-media-buy-issue-response.json)
+**Response schema:** [report-media-buy-issue-response.json](https://adcontextprotocol.org/schemas/v3/media-buy/report-media-buy-issue-response.json)
 
 {/* schema-example: #/examples/0 */}
 ```json
 {
-  "$schema": "https://adcontextprotocol.org/schemas/latest/media-buy/report-media-buy-issue-response.json",
+  "$schema": "https://adcontextprotocol.org/schemas/v3/media-buy/report-media-buy-issue-response.json",
   "status": "completed",
   "outcome": "recorded",
   "issue": {

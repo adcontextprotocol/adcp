@@ -777,7 +777,7 @@ One shape difference matters. A canonical installment's identity is the `(collec
 {/* schema-example: #/examples/0 */}
 ```json
 {
-  "$schema": "https://adcontextprotocol.org/schemas/latest/core/canonical-installment.json",
+  "$schema": "https://adcontextprotocol.org/schemas/v3/core/canonical-installment.json",
   "installment_id": "juniper_vale_slot_2",
   "collection_ref": {
     "publisher_domain": "creatorloop.example",
@@ -1283,7 +1283,7 @@ Composition and views are inline on the product. The follower count lives on the
 
 ### Follower counts
 
-`distribution[].followers` is the platform-reported follower or subscriber count for the collection on that `publisher_domain`. It reuses [`audience-size`](https://adcontextprotocol.org/schemas/latest/core/audience-size.json), so it carries a range, a `precision`, and an `as_of`:
+`distribution[].followers` is the platform-reported follower or subscriber count for the collection on that `publisher_domain`. It reuses [`audience-size`](https://adcontextprotocol.org/schemas/v3/core/audience-size.json), so it carries a range, a `precision`, and an `as_of`:
 
 ```json
 {

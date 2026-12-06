@@ -82,7 +82,7 @@ Products can also expose `included_signals` for signals already bundled into or 
 
 {/* Links use /schemas/latest/ because this schema is not yet in any released version; update to the v3 alias after the next release. */}
 
-A seller MUST NOT silently drop a targeting dimension it does not support for the selected product, or one it previously accepted and has since removed. The create or update fails before any mutation with [`UNSUPPORTED_FEATURE`](/docs/building/verification/compliance-catalog#error-code-unsupported-feature), `error.recovery: "correctable"`, and `error.field` pointing at the targeting path. Details SHOULD follow [`error-details/unsupported-targeting-dimension.json`](https://adcontextprotocol.org/schemas/latest/error-details/unsupported-targeting-dimension.json):
+A seller MUST NOT silently drop a targeting dimension it does not support for the selected product, or one it previously accepted and has since removed. The create or update fails before any mutation with [`UNSUPPORTED_FEATURE`](/docs/building/verification/compliance-catalog#error-code-unsupported-feature), `error.recovery: "correctable"`, and `error.field` pointing at the targeting path. Details SHOULD follow [`error-details/unsupported-targeting-dimension.json`](https://adcontextprotocol.org/schemas/v3/error-details/unsupported-targeting-dimension.json):
 
 ```json
 {

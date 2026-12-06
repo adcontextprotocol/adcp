@@ -13,7 +13,7 @@ It is not [`list_collection_lists`](/docs/governance/collection/tasks/collection
 **Experimental.** `list_collections` and the `collection_card.updated`, `collection_card.removed` and `collection_catalog.bulk_change` webhooks are experimental in AdCP 3.3 under the feature id `media_buy.collection_catalog` ([#8183](https://github.com/adcontextprotocol/adcp/issues/8183)). A seller that implements any of them lists `media_buy.collection_catalog` in `experimental_features`, and also lists `media_buy.collection_cards`, because the response carries card fields. The shape may change between 3.x releases with notice; see [experimental status](/docs/reference/experimental-status).
 </Note>
 
-The task returns the same [`core/response-collection.json`](https://adcontextprotocol.org/schemas/latest/core/response-collection.json) copies that `include_collections` adds to product and proposal reads, under the same [authority rules](/docs/media-buy/product-discovery/collections-and-installments#collections-in-responses). Account-level webhooks push card changes to buyer mirrors, with `list_collections` as the bootstrap and repair read.
+The task returns the same [`core/response-collection.json`](https://adcontextprotocol.org/schemas/v3/core/response-collection.json) copies that `include_collections` adds to product and proposal reads, under the same [authority rules](/docs/media-buy/product-discovery/collections-and-installments#collections-in-responses). Account-level webhooks push card changes to buyer mirrors, with `list_collections` as the bootstrap and repair read.
 
 ## When to use it
 
@@ -32,7 +32,7 @@ The task returns the same [`core/response-collection.json`](https://adcontextpro
 
 {/* Using latest because this schema is not yet released in any version.
     Update to the correct version alias after the next release. */}
-**Request schema:** [`/schemas/latest/media-buy/list-collections-request.json`](https://adcontextprotocol.org/schemas/latest/media-buy/list-collections-request.json)
+**Request schema:** [`/schemas/latest/media-buy/list-collections-request.json`](https://adcontextprotocol.org/schemas/v3/media-buy/list-collections-request.json)
 
 | Field | Type | Description |
 |-------|------|-------------|
@@ -99,7 +99,7 @@ Filters run on the seller's copy, so a match on an anchored field (`genre`, `sta
 
 {/* Using latest because this schema is not yet released in any version.
     Update to the correct version alias after the next release. */}
-**Response schema:** [`/schemas/latest/media-buy/list-collections-response.json`](https://adcontextprotocol.org/schemas/latest/media-buy/list-collections-response.json)
+**Response schema:** [`/schemas/latest/media-buy/list-collections-response.json`](https://adcontextprotocol.org/schemas/v3/media-buy/list-collections-response.json)
 
 | Field | Type | Description |
 |-------|------|-------------|
