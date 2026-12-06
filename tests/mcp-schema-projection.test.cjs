@@ -177,9 +177,10 @@ const ACTIVE_SURFACE_VERSION = semver.prerelease(PACKAGE_VERSION)
 // One definition per pricing option field: 595,239 bytes (581.29 KiB); bound
 // it at 582 KiB.
 // Stating the bounds with no published text: 597,524 bytes (583.52 KiB);
-// bound it at 584 KiB.
+// bound it at 584 KiB. Merged with the 4.0 line (main's #8512 size caps):
+// 600,368 bytes (586.30 KiB); bound it at 587 KiB.
 const MODEL_CONTEXT_BUDGET_KIB = {
-  'media-buy': 584,
+  'media-buy': 587,
   // The further repeated scalar concepts of #8525 bring it to 434,267 bytes /
   // 424.09 KiB, repeated enums to 436,047 bytes / 425.83 KiB, and every remaining
   // repeat to 446,778 bytes / 436.31 KiB, and pointing every site at one
@@ -190,7 +191,9 @@ const MODEL_CONTEXT_BUDGET_KIB = {
   // One definition per media buy field: 466,273 bytes / 455.34 KiB.
   // One definition per content standards field: 467,742 bytes / 456.78 KiB.
   // Stating the bounds with no published text: 469,944 bytes / 458.93 KiB.
-  creative: 459,
+  // Merged with the 4.0 line (main's #8512 size caps): 471,608 bytes /
+  // 460.55 KiB.
+  creative: 461,
 };
 // Keep parity compilation materially tighter than the 4 MiB protocol schema
 // bound while allowing example-bearing schemas to carry the complete Product
@@ -321,8 +324,9 @@ const MODEL_CONTEXT_BUDGET_KIB = {
 // One definition per pricing option field: 1_486_628 bytes; bound at 1_487_000.
 // One definition per task and error field: 1_487_288 bytes; bound at 1_488_000.
 // Giving three shared definitions their own documents: 1_488_278 bytes; bound
-// at 1_489_000.
-const PARITY_COMPILE_LIMIT = 1_489_000;
+// at 1_489_000. Merged with the 4.0 line (main's #8512 size caps): 1_492_538
+// bytes; bound at 1_493_000.
+const PARITY_COMPILE_LIMIT = 1_493_000;
 
 function readJson(filename) {
   return JSON.parse(fs.readFileSync(filename, 'utf8'));
