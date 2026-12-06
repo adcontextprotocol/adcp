@@ -344,6 +344,15 @@ The two channels are independent. A buyer MAY register both for the same task an
 | `input-required` | Reason and any validation errors |
 | `submitted` | Minimal acknowledgment |
 
+### Dispatching a result by `task_type`
+
+[`async-response-data.json`](https://adcontextprotocol.org/schemas/v3/core/async-response-data.json) is a validation union, not a dispatch table. Its branches share no discriminator, so picking a branch by structure can pick the wrong task. A generated model that doesn't enforce the `get_products` branch's `if`/`then` rules, for example, admits a failed `create_media_buy` result as a `get_products` response ([#9302](https://github.com/adcontextprotocol/adcp/issues/9302)). Receivers MUST therefore select the schema for `result` by the envelope's `task_type`, a required field of [`mcp-webhook-payload.json`](https://adcontextprotocol.org/schemas/v3/core/mcp-webhook-payload.json), not by matching `result` against the union's branches:
+
+- For a terminal status (`completed`, `failed`, `rejected`), resolve the schema the way polling does, through the release manifest's `task_result_resolution`: `terminal_schema_overrides[task_type]` when present, otherwise `/tools/{task_type}/response_schema`. See [Typed task results in SDKs](/docs/building/by-layer/L3/task-lifecycle#typed-task-results-in-sdks).
+- For `working`, `input-required` and `submitted`, use that task's status-specific schema.
+
+A delivery registered through A2A `TaskPushNotificationConfig` arrives in the A2A envelope, which has no `task_type` (see [Registration channel determines envelope shape](#registration-channel-determines-envelope-shape)). Its receiver knows the task from the request that created it. A union that discriminates on its own is a 4.0 change.
+
 ## Signature verification
 
 Every AdCP 3.0 webhook is signed under the [RFC 9421 webhook profile](/docs/building/by-layer/L1/security#webhook-callbacks). The seller signs with its `adcp_use: "request-signing"` key published in its own brand.json `agents[]` entry; deprecated `webhook-signing` keys remain accepted during the compatibility window. You verify against the seller's published JWKS. No shared secret crosses the wire.
