@@ -20,6 +20,7 @@ import {
   CREATIVE_AGENT_SUPPORTED_VERSIONS,
   createCreativeAgentServer,
   withPreviewRequestDefaults,
+  type CreativeAgentLogTarget,
 } from '../../src/creative-agent/server.js';
 
 const AGENT_URL = 'https://creative.adcontextprotocol.org';
@@ -275,10 +276,33 @@ describe('capability discovery', () => {
     expect(tools.map(tool => tool.name).sort()).toEqual(['get_adcp_capabilities', 'list_creative_formats', 'preview_creative']);
   });
 
+  it('advertises no request fields in tools/list, so none it ignores', async () => {
+    // The SDK's key hints would list inputs these handlers ignore (for
+    // example list_creative_formats pagination and wcag_level).
+    const { tools } = await client.listTools();
+    for (const tool of tools) {
+      expect(tool.inputSchema.properties ?? {}, tool.name).toEqual({});
+    }
+  });
+
   it('answers an unknown tool with an error, not a payload', async () => {
     const result = await client.callTool({ name: 'build_creative', arguments: {} });
     expect(result.isError).toBe(true);
     expect(result.structuredContent).toBeUndefined();
+  });
+});
+
+describe('list_creative_formats filters over MCP', () => {
+  it.each([
+    [{ name_search: 'medium rectangle' }, 5],
+    [{ format_ids: [{ agent_url: AGENT_URL, id: 'display_300x250_image' }] }, 1],
+    [{ asset_types: ['video'] }, 14],
+    [{ asset_types: ['audio'] }, 4],
+    [{ is_responsive: true }, 48],
+    [{}, 76],
+  ])('%j returns %i formats', async (filter, count) => {
+    const { structured } = await call('list_creative_formats', filter);
+    expect(structured!.formats).toHaveLength(count);
   });
 });
 
@@ -322,27 +346,56 @@ describe('release negotiation', () => {
   });
 });
 
-describe('production construction', () => {
+function spyLogTarget() {
+  const target = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+  return target as typeof target & CreativeAgentLogTarget;
+}
+
+async function withServer<T>(
+  options: Parameters<typeof createCreativeAgentServer>[2],
+  run: (mcp: Client) => Promise<T>,
+): Promise<T> {
+  const ownServer = createCreativeAgentServer(AGENT_URL, 'in-process', options);
+  const ownClient = new Client({ name: 'creative-agent-logs', version: '1.0.0' });
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  await Promise.all([ownServer.connect(serverTransport), ownClient.connect(clientTransport)]);
+  try {
+    return await run(ownClient);
+  } finally {
+    await ownClient.close();
+    await ownServer.close();
+  }
+}
+
+describe('production construction and logging', () => {
   afterEach(() => {
     vi.unstubAllEnvs();
   });
 
-  it('starts and serves under NODE_ENV=production', async () => {
-    // The SDK refuses some test-only defaults (its implicit in-memory state
-    // store) in production; the per-request server must still construct.
+  it('starts, serves, and logs nothing above debug per request under NODE_ENV=production', async () => {
+    // The agent builds a server per request. The SDK refuses some test-only
+    // defaults in production (its implicit in-memory state store), and it logs
+    // on every construction. Error lines reach PostHog error tracking and info
+    // lines add a record per call, so a reworded SDK message must fail here.
     vi.stubEnv('NODE_ENV', 'production');
-    const prodServer = createCreativeAgentServer(AGENT_URL);
-    const prodClient = new Client({ name: 'creative-agent-prod', version: '1.0.0' });
-    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-    await Promise.all([prodServer.connect(serverTransport), prodClient.connect(clientTransport)]);
-    try {
-      const result = await prodClient.callTool({ name: 'get_adcp_capabilities', arguments: {} });
-      expect(result.isError).toBeFalsy();
-      expect(result.structuredContent).toMatchObject({ status: 'completed', adcp_version: '3.3' });
-    } finally {
-      await prodClient.close();
-      await prodServer.close();
-    }
+    const target = spyLogTarget();
+    await withServer({ logTarget: target }, async mcp => {
+      const caps = await mcp.callTool({ name: 'get_adcp_capabilities', arguments: {} });
+      expect(caps.isError).toBeFalsy();
+      expect(caps.structuredContent).toMatchObject({ status: 'completed', adcp_version: '3.3' });
+      const formats = await mcp.callTool({ name: 'list_creative_formats', arguments: {} });
+      expect(formats.isError).toBeFalsy();
+      const preview = await mcp.callTool({
+        name: 'preview_creative',
+        arguments: { request_type: 'single', target_capability_id: 'preview_display_300x250_image', creative_manifest: IMAGE_MANIFEST },
+      });
+      expect(preview.isError).toBeFalsy();
+    });
+    expect(target.error).not.toHaveBeenCalled();
+    expect(target.warn).not.toHaveBeenCalled();
+    expect(target.info).not.toHaveBeenCalled();
+    // The per-construction messages still reach debug.
+    expect(target.debug).toHaveBeenCalled();
   });
 });
 
@@ -350,6 +403,24 @@ describe('preview_creative request_type default', () => {
   it('defaults a missing request_type to single before the SDK sees the request', () => {
     const body = { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'preview_creative', arguments: { creative_id: 'x' } } };
     expect(withPreviewRequestDefaults(body).params.arguments).toEqual({ creative_id: 'x', request_type: 'single' });
+  });
+
+  it('keeps a preview without request_type schema-valid, so no request warning is logged', async () => {
+    const args = {
+      target_capability_id: 'preview_display_300x250_image',
+      creative_manifest: IMAGE_MANIFEST,
+    };
+    const requestWarnings = (target: ReturnType<typeof spyLogTarget>) =>
+      target.warn.mock.calls.filter(([, message]) => /request.*schema|schema.*request/i.test(String(message)));
+
+    const without = spyLogTarget();
+    await withServer({ logTarget: without }, mcp => mcp.callTool({ name: 'preview_creative', arguments: { ...args } }));
+    expect(requestWarnings(without).length).toBeGreaterThan(0);
+
+    const body = withPreviewRequestDefaults({ method: 'tools/call', params: { name: 'preview_creative', arguments: { ...args } } });
+    const withDefault = spyLogTarget();
+    await withServer({ logTarget: withDefault }, mcp => mcp.callTool({ name: 'preview_creative', arguments: body.params.arguments }));
+    expect(requestWarnings(withDefault)).toEqual([]);
   });
 
   it('leaves explicit request types and other tools alone', () => {

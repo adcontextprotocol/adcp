@@ -63,8 +63,9 @@ function seller(selectedRelease: string) {
         const call: Call = message.params;
         calls.push(call);
         const request = call.arguments;
-        // An unversioned call is served at the seller's newest release.
-        // @adcp/sdk 17.1.0 runners open with unversioned discovery.
+        // Serve a call that carries no version claim at `selectedRelease`, the
+        // newest release this fixture lists. @adcp/sdk 17.1.0 runners send
+        // get_adcp_capabilities without a version claim; step calls stay pinned.
         const unversioned = request.adcp_version === undefined && request.adcp_major_version === undefined;
         const accepted = unversioned
           || (supported.includes(request.adcp_version as string) && request.adcp_major_version === 3);

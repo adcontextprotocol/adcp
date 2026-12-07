@@ -1773,8 +1773,10 @@ describe('MCP tool responses include structuredContent', () => {
 
     const structured = result.structuredContent as Record<string, unknown>;
     const content = result.content as Array<{ type: string; text: string }>;
+    // A short summary (SDK-worded), never a second copy of the payload.
     expect(content).toHaveLength(1);
-    expect(content[0].text).toBe('Found 76 creative formats');
+    expect(content[0].text).not.toContain('"formats"');
+    expect(content[0].text.length).toBeLessThan(200);
     expect(content[0].text).not.toBe(JSON.stringify(structured));
   });
 
@@ -1814,7 +1816,8 @@ describe('MCP tool responses include structuredContent', () => {
 
     const structured = result.structuredContent as Record<string, unknown>;
     const content = result.content as Array<{ type: string; text: string }>;
-    expect(content[0].text).toBe('preview_creative completed');
+    expect(content[0].text).not.toContain('"previews"');
+    expect(content[0].text.length).toBeLessThan(200);
     expect(content[0].text).not.toBe(JSON.stringify(structured));
   });
 

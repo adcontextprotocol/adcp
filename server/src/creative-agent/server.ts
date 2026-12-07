@@ -42,28 +42,59 @@ const logger = createLogger('creative-agent-mcp');
  */
 const stateStore = new InMemoryStateStore();
 
-/**
- * The SDK logs this at error level on every construction, i.e. every request.
- * It is expected here: the agent only previews, and every creative specialism
- * requires build_creative or sync_creatives, so it claims none.
- */
-const NO_CREATIVE_SPECIALISM = 'createAdcpServer: creative handlers are wired but capabilities.specialisms';
+/** The leveled logger the SDK adapter writes to (pino's argument order). */
+export interface CreativeAgentLogTarget {
+  debug(meta: Record<string, unknown>, message: string): void;
+  info(meta: Record<string, unknown>, message: string): void;
+  warn(meta: Record<string, unknown>, message: string): void;
+  error(meta: Record<string, unknown>, message: string): void;
+}
 
-const sdkLogger: AdcpLogger = {
-  debug: (message, meta) => logger.debug(meta ?? {}, message),
-  info: (message, meta) => logger.info(meta ?? {}, message),
-  warn: (message, meta) => logger.warn(meta ?? {}, message),
-  error: (message, meta) => message.startsWith(NO_CREATIVE_SPECIALISM)
-    ? logger.debug(meta ?? {}, message)
-    : logger.error(meta ?? {}, message),
-};
+/**
+ * SDK construction messages that fire on every request here, because the
+ * agent builds one server per request. Both go to debug:
+ * - "AdCP server created" (info): would add a log line and an OTel record to
+ *   every /mcp call.
+ * - the missing-specialism diagnostic (error): expected, since the agent only
+ *   previews and every creative specialism requires build_creative or
+ *   sync_creatives. At error level it would reach PostHog error tracking.
+ * These match on SDK wording. creative-agent-mcp.test.ts builds the server
+ * under NODE_ENV=production and fails if any error or info line escapes, so
+ * a reworded message is caught by the test, not by production.
+ */
+const PER_REQUEST_CONSTRUCTION_LOGS = [
+  'AdCP server created',
+  'createAdcpServer: creative handlers are wired but capabilities.specialisms',
+];
+
+function isPerRequestConstructionLog(message: string): boolean {
+  return PER_REQUEST_CONSTRUCTION_LOGS.some(prefix => message.startsWith(prefix));
+}
+
+export function createSdkLogger(target: CreativeAgentLogTarget): AdcpLogger {
+  return {
+    debug: (message, meta) => target.debug(meta ?? {}, message),
+    info: (message, meta) => isPerRequestConstructionLog(message)
+      ? target.debug(meta ?? {}, message)
+      : target.info(meta ?? {}, message),
+    warn: (message, meta) => target.warn(meta ?? {}, message),
+    error: (message, meta) => isPerRequestConstructionLog(message)
+      ? target.debug(meta ?? {}, message)
+      : target.error(meta ?? {}, message),
+  };
+}
+
+const defaultSdkLogger = createSdkLogger(logger);
 
 type Args = Record<string, unknown>;
 
 /**
  * A preview request that names no `request_type` has always been served as a
- * single preview. The wire schema requires the field, so default it before
- * the SDK validates the request. Mutates and returns the JSON-RPC body.
+ * single preview, and the handler still treats a missing value that way. The
+ * wire schema requires the field, so without this default every such request
+ * would log a request-schema warning (request validation is `warn`). Making it
+ * explicit before the SDK sees the request keeps the logs clean and the
+ * request schema-valid. Mutates and returns the JSON-RPC body.
  */
 export function withPreviewRequestDefaults<T>(body: T): T {
   const message = body as { method?: unknown; params?: { name?: unknown; arguments?: unknown } } | null;
@@ -90,21 +121,27 @@ function toAdcpErrorResponse(error: PreviewError) {
 
 /**
  * Build the per-request MCP server. `principalId` scopes the preview-asset
- * proxy quota; it is not an AdCP identity.
+ * proxy quota; it is not an AdCP identity. `logTarget` exists for tests.
  */
-export function createCreativeAgentServer(agentBaseUrl: string, principalId = 'in-process'): AdcpServer {
+export function createCreativeAgentServer(
+  agentBaseUrl: string,
+  principalId = 'in-process',
+  options: { logTarget?: CreativeAgentLogTarget } = {},
+): AdcpServer {
   const formats = buildReferenceFormats(agentBaseUrl);
 
   return createAdcpServer({
     name: 'AdCP Reference Creative Agent',
     version: '1.0.0',
     adcpVersion: CREATIVE_AGENT_ADCP_VERSION,
-    logger: sdkLogger,
+    logger: options.logTarget ? createSdkLogger(options.logTarget) : defaultSdkLogger,
     stateStore,
     // The deprecated list_creative_formats stays discoverable for 3.x peers.
     mcpToolProfile: 'all',
-    // Give generic MCP clients the request keys in tools/list.
-    exposeToolSchemas: true,
+    // tools/list keeps the SDK's passthrough input schema (the default). The
+    // SDK's key hints would advertise request fields these handlers ignore
+    // (list_creative_formats pagination and accessibility/property filters,
+    // preview_creative push_notification_config and allow_async).
     // Requests that fail the wire schema are logged, not refused: the
     // handlers' own checks keep answering them with the error codes buyers
     // already key on (no renames, #9242). Responses keep the SDK default:
