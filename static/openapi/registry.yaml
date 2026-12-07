@@ -810,6 +810,9 @@ components:
                 type: number
               has_coverage_gap_skip:
                 type: boolean
+              has_runner_gap_skip:
+                type: boolean
+                description: "Some steps in this track were not exercised because the hosted runner did not offer what they need, such as a webhook receiver or a test-kit contract. A runner-side gap, not the agent's: it does not set has_coverage_gap_skip or coverage_incomplete. Absent when there is none."
               skipped_by_reason:
                 type: object
                 additionalProperties:
@@ -821,10 +824,10 @@ components:
               - scenario_count
               - passed_count
               - duration_ms
-          description: Latest-run per-track summary. A track with has_coverage_gap_skip=true has steps that were not exercised for a setup reason, such as a runner fixture gap (fixture_unavailable) or a missing comply_test_controller. The track may still pass.
+          description: Latest-run per-track summary. A track with has_coverage_gap_skip=true has steps that were not exercised for a setup reason, such as a runner fixture gap (fixture_unavailable) or a missing comply_test_controller. The track may still pass. Steps the hosted runner could not exercise because it did not offer what they need are reported as has_runner_gap_skip, not as coverage gaps.
         coverage_incomplete:
           type: boolean
-          description: "True when any track in the latest run has a coverage-gap skip. Reported beside status, not folded into it: a passing run can have incomplete coverage, and storyboards that were not exercised do not count toward verification badges."
+          description: "True when any track in the latest run has a coverage-gap skip. Reported beside status, not folded into it: a passing run can have incomplete coverage, and storyboards that were not exercised do not count toward verification badges. Gaps the hosted runner owns, such as no webhook receiver or an unconfigured test-kit contract, do not set it."
         streak_days:
           type: integer
         last_checked_at:
@@ -852,7 +855,7 @@ components:
             type: array
             items:
               type: string
-          description: "Active AgenticAdvertising.org Verified AdCP releases for each verified role, keyed by canonical badge role and sorted newest-first (e.g. { media-buy: ['3.2', '3.1'] }). Use this when choosing a version-pinned badge URL."
+          description: "Active AgenticAdvertising.org Verified AdCP releases for each verified role, keyed by canonical badge role and sorted newest-first (e.g. { media-buy: ['3.3', '3.2'] }). Use this when choosing a version-pinned badge URL."
       required:
         - status
         - lifecycle_stage
@@ -903,6 +906,19 @@ components:
           items:
             type: string
           description: Declared specialisms the graded compliance release does not define. Capability resolution skipped them instead of voiding the run; they were not graded. Absent on ordinary runs.
+        runner_capabilities:
+          type: object
+          properties:
+            webhook_receiver:
+              type: boolean
+            contracts:
+              type: array
+              items:
+                type: string
+          required:
+            - webhook_receiver
+            - contracts
+          description: "What the hosted runner offered the agent on this run: whether a webhook receiver was attached and which test-kit contracts were configured. A step skipped for lack of one of these is a runner gap, not the agent's. Absent on runs recorded before it was captured."
       required:
         - grading_policy_version
         - compliance_bundle_version
@@ -4406,6 +4422,9 @@ components:
                 type: number
               has_coverage_gap_skip:
                 type: boolean
+              has_runner_gap_skip:
+                type: boolean
+                description: "Some steps in this track were not exercised because the hosted runner did not offer what they need, such as a webhook receiver or a test-kit contract. A runner-side gap, not the agent's: it does not set has_coverage_gap_skip or coverage_incomplete. Absent when there is none."
               skipped_by_reason:
                 type: object
                 additionalProperties:
@@ -4417,10 +4436,10 @@ components:
               - scenario_count
               - passed_count
               - duration_ms
-          description: Latest-run per-track summary. A track with has_coverage_gap_skip=true has steps that were not exercised for a setup reason, such as a runner fixture gap (fixture_unavailable) or a missing comply_test_controller. The track may still pass.
+          description: Latest-run per-track summary. A track with has_coverage_gap_skip=true has steps that were not exercised for a setup reason, such as a runner fixture gap (fixture_unavailable) or a missing comply_test_controller. The track may still pass. Steps the hosted runner could not exercise because it did not offer what they need are reported as has_runner_gap_skip, not as coverage gaps.
         coverage_incomplete:
           type: boolean
-          description: "True when any track in the latest run has a coverage-gap skip. Reported beside status, not folded into it: a passing run can have incomplete coverage, and storyboards that were not exercised do not count toward verification badges."
+          description: "True when any track in the latest run has a coverage-gap skip. Reported beside status, not folded into it: a passing run can have incomplete coverage, and storyboards that were not exercised do not count toward verification badges. Gaps the hosted runner owns, such as no webhook receiver or an unconfigured test-kit contract, do not set it."
         streak_days:
           type: integer
         last_checked_at:
@@ -5071,7 +5090,7 @@ components:
             - description: Canonical role this verification badge covers.
         adcp_version:
           type: string
-          description: AdCP release this badge was issued against, MAJOR.MINOR (e.g. '3.1', '3.2'). Load-bearing for badge identity — pairs with the (agent_url, role, adcp_version) PK.
+          description: AdCP release this badge was issued against, MAJOR.MINOR (e.g. '3.2', '3.3'). Load-bearing for badge identity — pairs with the (agent_url, role, adcp_version) PK.
         verified_at:
           type: string
         verified_specialisms:
@@ -5870,7 +5889,7 @@ components:
         tracks_json: {}
         coverage_incomplete:
           type: boolean
-          description: True when any track in this run has a coverage-gap skip (tracks_json[].has_coverage_gap_skip).
+          description: True when any track in this run has a coverage-gap skip (tracks_json[].has_coverage_gap_skip). Runner-owned gaps (tracks_json[].has_runner_gap_skip) do not set it.
         total_duration_ms:
           type:
             - number
@@ -6149,6 +6168,36 @@ components:
         - examples
         - phase_count
         - step_count
+    ComplianceTargetRejection:
+      type: object
+      properties:
+        error:
+          type: string
+          description: Why the compliance_target was refused. For a superseded prerelease it names the version, the GA line to use and the CDN URLs that still publish its bundles.
+        error_kind:
+          type: string
+          enum:
+            - superseded_compliance_target
+          description: "Present when the target is a superseded prerelease: its GA has shipped and the hosted service no longer grades it. Absent for an unknown target."
+        requested_compliance_target:
+          type: string
+          description: The compliance_target as sent.
+        adcp_version:
+          type: string
+          description: The superseded prerelease it resolves to, e.g. 3.3.0-beta.1.
+        ga_compliance_target:
+          type: string
+          description: The GA line to use instead, e.g. 3.3.
+        schemas_url:
+          type: string
+          format: uri
+          description: CDN URL that still publishes the prerelease's schema bundle.
+        compliance_url:
+          type: string
+          format: uri
+          description: CDN URL that still publishes the prerelease's compliance bundle.
+      required:
+        - error
     StoryboardDetail:
       type: object
       properties:
@@ -9508,6 +9557,184 @@ paths:
                 required:
                   - error
                   - message
+  /api/brands/{domain}/refresh:
+    post:
+      operationId: refreshBrandJson
+      summary: Re-read a brand's own brand.json now
+      description: |-
+        Fetches the domain's live `/.well-known/brand.json` through the same validation, persistence and relationship-trust path as the scheduled crawler, stores it when valid, drops the cached verdicts for the domain, and returns the stored record before and after. It only re-reads the document the brand itself publishes, so any authenticated caller may use it. Applies to records with `source: brand_json`; hosted, community, enriched and stub records return `status: not_applicable` with the reason. An unreachable or invalid origin leaves the stored record unchanged.
+
+        **Rate limits:** 5 minutes per domain, 30 requests per user per hour.
+      tags:
+        - Brand Discovery
+      security:
+        - bearerAuth: []
+        - oauth2: []
+      parameters:
+        - schema:
+            type: string
+            example: brand.example
+          required: true
+          name: domain
+          in: path
+      responses:
+        "200":
+          description: Refresh outcome
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  domain:
+                    type: string
+                  status:
+                    type: string
+                    enum:
+                      - refreshed
+                      - not_applicable
+                      - origin_unavailable
+                      - origin_invalid
+                    description: "`refreshed`: the origin's brand.json was accepted and stored. `origin_unavailable` / `origin_invalid`: the origin served no document or an invalid one, and the stored record was kept. `not_applicable`: the record is not sourced from the brand's own brand.json; see `reason`."
+                  changed:
+                    type: boolean
+                    description: True when the stored manifest hash or brand name differs after the refresh.
+                  reason:
+                    type: string
+                    enum:
+                      - no_registry_row
+                      - not_public
+                      - hosted
+                      - community
+                      - enriched
+                      - stub
+                  message:
+                    type: string
+                  source:
+                    type:
+                      - string
+                      - "null"
+                    description: Registry source of the record before the refresh.
+                  live_variant:
+                    type:
+                      - string
+                      - "null"
+                    enum:
+                      - authoritative_location
+                      - house_redirect
+                      - brand_agent
+                      - house_portfolio
+                      - brand_canonical
+                      - null
+                  before:
+                    type:
+                      - object
+                      - "null"
+                    properties:
+                      manifest_hash:
+                        type:
+                          - string
+                          - "null"
+                        description: sha256 of the stored manifest with object keys sorted; null when no manifest is stored.
+                      brand_name:
+                        type:
+                          - string
+                          - "null"
+                      logo_urls:
+                        type: array
+                        items:
+                          type: string
+                        description: Every `logos[].url` in the stored manifest, in document order, capped at 50.
+                      last_validated:
+                        type:
+                          - string
+                          - "null"
+                        format: date-time
+                    required:
+                      - manifest_hash
+                      - brand_name
+                      - logo_urls
+                      - last_validated
+                  after:
+                    type:
+                      - object
+                      - "null"
+                    properties:
+                      manifest_hash:
+                        type:
+                          - string
+                          - "null"
+                        description: sha256 of the stored manifest with object keys sorted; null when no manifest is stored.
+                      brand_name:
+                        type:
+                          - string
+                          - "null"
+                      logo_urls:
+                        type: array
+                        items:
+                          type: string
+                        description: Every `logos[].url` in the stored manifest, in document order, capped at 50.
+                      last_validated:
+                        type:
+                          - string
+                          - "null"
+                        format: date-time
+                    required:
+                      - manifest_hash
+                      - brand_name
+                      - logo_urls
+                      - last_validated
+                  cache_entries_evicted:
+                    type: integer
+                  checked_at:
+                    type: string
+                    format: date-time
+                required:
+                  - domain
+                  - status
+                  - changed
+                  - source
+                  - live_variant
+                  - before
+                  - after
+                  - cache_entries_evicted
+                  - checked_at
+        "400":
+          description: Invalid domain format, private IP, or unresolvable domain
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded
+          headers:
+            Retry-After:
+              schema:
+                type: string
+              required: true
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  retry_after:
+                    type: integer
+                required:
+                  - error
+                  - retry_after
+        "500":
+          description: Refresh failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/registry/publisher/authorization:
     get:
       operationId: lookupPublisherAgentAuthorization
@@ -12924,9 +13151,9 @@ paths:
           in: path
         - schema:
             type: string
-            description: AdCP release as MAJOR.MINOR (e.g. '3.1', '3.2')
+            description: AdCP release as MAJOR.MINOR (e.g. '3.2', '3.3')
           required: true
-          description: AdCP release as MAJOR.MINOR (e.g. '3.1', '3.2')
+          description: AdCP release as MAJOR.MINOR (e.g. '3.2', '3.3')
           name: version
           in: path
       responses:
@@ -13956,10 +14183,10 @@ paths:
                         description: Fresh test session id used for the compliance run. Useful when matching seller-side logs to the refresh.
                       requested_compliance_target:
                         type: string
-                        description: Requested compliance target before alias resolution, e.g. 3.2, 3.1, 3.0, 3.2-rc, or 3.2-beta. Present when `ran` is true.
+                        description: Requested compliance target before alias resolution, e.g. 3.3, 3.2, 3.1, 3.0, or 3.3-rc. Present when `ran` is true.
                       adcp_version:
                         type: string
-                        description: Concrete AdCP compliance bundle version used for the run, e.g. 3.2.1, 3.1.24, or 3.2.0-rc.7. Present when `ran` is true.
+                        description: Concrete AdCP compliance bundle version used for the run, e.g. 3.3.0, 3.2.12, or 3.3.0-rc.3. Present when `ran` is true.
                       badge_eligible:
                         type: boolean
                         description: True when this run can update public badge state.
@@ -13967,7 +14194,7 @@ paths:
                         type: array
                         items:
                           type: string
-                        description: Public badge versions this run can issue, e.g. ['3.2'].
+                        description: Public badge versions this run can issue, e.g. ['3.3'].
                       overall_status:
                         type: string
                         description: Aggregate verdict from the run (passing / failing / partial / unknown). Only present when `ran` is true.
@@ -14891,9 +15118,9 @@ paths:
           in: query
         - schema:
             type: string
-            description: Compliance target to inspect, e.g. 3.2, 3.1, 3.0, 3.2-rc, or 3.2-beta
+            description: Compliance target to inspect, e.g. 3.3, 3.2, 3.1, 3.0, or 3.3-rc. A superseded prerelease (one whose GA has shipped) is refused with 400 and error_kind superseded_compliance_target.
           required: false
-          description: Compliance target to inspect, e.g. 3.2, 3.1, 3.0, 3.2-rc, or 3.2-beta
+          description: Compliance target to inspect, e.g. 3.3, 3.2, 3.1, 3.0, or 3.3-rc. A superseded prerelease (one whose GA has shipped) is refused with 400 and error_kind superseded_compliance_target.
           name: compliance_target
           in: query
       responses:
@@ -14919,6 +15146,12 @@ paths:
                   - requested_compliance_target
                   - storyboards
                   - count
+        "400":
+          description: compliance_target is unknown, or is a superseded prerelease the hosted service no longer grades
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ComplianceTargetRejection"
         "500":
           description: Server error
           content:
@@ -14942,9 +15175,9 @@ paths:
           in: path
         - schema:
             type: string
-            description: Compliance target to inspect, e.g. 3.2, 3.1, 3.0, 3.2-rc, or 3.2-beta
+            description: Compliance target to inspect, e.g. 3.3, 3.2, 3.1, 3.0, or 3.3-rc. A superseded prerelease (one whose GA has shipped) is refused with 400 and error_kind superseded_compliance_target.
           required: false
-          description: Compliance target to inspect, e.g. 3.2, 3.1, 3.0, 3.2-rc, or 3.2-beta
+          description: Compliance target to inspect, e.g. 3.3, 3.2, 3.1, 3.0, or 3.3-rc. A superseded prerelease (one whose GA has shipped) is refused with 400 and error_kind superseded_compliance_target.
           name: compliance_target
           in: query
       responses:
@@ -14966,6 +15199,12 @@ paths:
                   - adcp_version
                   - requested_compliance_target
                   - storyboard
+        "400":
+          description: compliance_target is unknown, or is a superseded prerelease the hosted service no longer grades
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ComplianceTargetRejection"
         "404":
           description: Storyboard not found
           content:
@@ -15432,9 +15671,9 @@ paths:
           in: path
         - schema:
             type: string
-            description: Compliance target to inspect, e.g. 3.2, 3.1, 3.0, 3.2-rc, or 3.2-beta
+            description: Compliance target to inspect, e.g. 3.3, 3.2, 3.1, 3.0, or 3.3-rc. A superseded prerelease (one whose GA has shipped) is refused with 400 and error_kind superseded_compliance_target.
           required: false
-          description: Compliance target to inspect, e.g. 3.2, 3.1, 3.0, 3.2-rc, or 3.2-beta
+          description: Compliance target to inspect, e.g. 3.3, 3.2, 3.1, 3.0, or 3.3-rc. A superseded prerelease (one whose GA has shipped) is refused with 400 and error_kind superseded_compliance_target.
           name: compliance_target
           in: query
       responses:
@@ -15464,6 +15703,12 @@ paths:
                   - adcp_version
                   - requested_compliance_target
                   - storyboard
+        "400":
+          description: compliance_target is unknown, or is a superseded prerelease the hosted service no longer grades
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ComplianceTargetRejection"
         "404":
           description: Storyboard not found or has no steps
           content:

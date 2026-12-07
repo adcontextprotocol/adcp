@@ -124,6 +124,8 @@ If the selected feed and pricing layer still match, the seller can omit `product
 }
 ```
 
+A version scoped to the selection changes whenever an offer or price the selection returns changes. It can cover more than that, up to the whole catalogue the seller serves under the response's `cache_scope`, so a buyer can get a full `listed` response after a change outside its selection. An `unchanged` outcome never hides a change inside it. The same two versions go on [`buy_products`](/docs/media-buy/task-reference/buy_products#version-check), where the check is about the purchased offers and rates, not the selection.
+
 ## Availability forecasts are a per-read overlay
 
 For calendar-shaped guaranteed inventory (homepage takeovers, sponsorships), `list_products` can answer "which dates are open?" directly: pass `criteria.offer_filters.availability_horizon` and request `forecast` in `fields`, and each product's forecast comes back partitioned into `time`-dimensioned points carrying `availability_status`. See [Flexible Availability Windows](/docs/media-buy/product-discovery/media-products#flexible-availability-windows) for window semantics.

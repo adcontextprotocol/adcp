@@ -160,7 +160,7 @@ async function signStoryboardIfEnabled(
       .rotate()
       .png()
       .toBuffer();
-    const signed = signC2PA(pngBuffer, {
+    const signed = await signC2PA(pngBuffer, {
       claimGenerator: "AAO Docs Storyboard Generator",
       title: path.basename(outputPath),
       softwareAgent: { name: GeminiModelConfig.image, version: GeminiModelConfig.imageVersion },

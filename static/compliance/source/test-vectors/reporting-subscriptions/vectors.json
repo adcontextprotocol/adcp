@@ -2,7 +2,7 @@
   "contract_version": "3.3",
   "feature": "media_buy.reporting_subscriptions",
   "status": "experimental",
-  "description": "Canonical, SDK-independent coverage vectors for experimental principal-level reporting subscriptions: for each input, every period the seller owes. Each case gives the buyer-side input and either the exact owed periods (expected, one row per buy, resolved offering, and period, and expected_obligations, the same rows grouped the way obligations carry them) or the input error (expected_error). Every expected row is derived from the spec text cited in spec_refs. scripts/reference/reporting-coverage is a brute-force reference model, written from the same text, that reproduces every case; tests/reporting-subscription-coverage-vectors.test.cjs runs it. Each case validates against case.schema.json in this directory. Like the feature, the vectors are experimental and change with it.",
+  "description": "Canonical, SDK-independent vectors for experimental principal-level reporting subscriptions. cases covers every period the seller owes: each entry gives the buyer-side input and either the exact owed periods (expected, one row per buy, resolved offering, and period, and expected_obligations, the same rows grouped the way obligations carry them) or the input error (expected_error). ledger_notification_cases covers the reporting.ledger_changed recommendation for committed records. Every expected result is derived from the spec text cited in spec_refs. scripts/reference/reporting-coverage is a brute-force reference model for the coverage cases; tests/reporting-subscription-coverage-vectors.test.cjs runs it. Each coverage case validates against case.schema.json in this directory. Like the feature, the vectors are experimental and change with it.",
   "tzdata": {
     "version": "2026f",
     "source": "https://data.iana.org/time-zones/releases/tzdata2026f.tar.gz",
@@ -16,8 +16,117 @@
     "now": "Only resolved periods are expected: those whose period_end is at or before input.now.",
     "input": "The input is what the buyer holds: its subscription versions as the get_principal readback shows them, the account's grants and timezone, the buys it can see through get_media_buys, the seller's offerings, and this subscription's get_reporting_status subscription_coverage entry for the account. case.schema.json describes each field.",
     "expected_error": "When the input cannot determine coverage, expected_error gives the error code and detail an SDK raises, from error-codes.json in this directory (COVERAGE_INPUT_INCOMPLETE or COVERAGE_INPUT_INVALID). wire_valid is false when the input also fails AdCP schema validation.",
-    "vocabularies": "error-codes.json freezes the error codes SDKs raise for subscriptions and coverage; reason-codes.json freezes the reasons a period is or is not owed. Both SDKs use them verbatim."
+    "vocabularies": "error-codes.json freezes the error codes SDKs raise for subscriptions and coverage; reason-codes.json freezes the reasons a period is or is not owed. Both SDKs use them verbatim.",
+    "ledger_notifications": "ledger_notification_cases freezes the recommended reporting.ledger_changed decision for a committed record. slice_commit_count_before is the number of revisions previously committed for the same logical slice, including revisions whose retention window has ended. should_not_fire is an advisory SHOULD NOT outcome; fire identifies records outside that exception."
   },
+  "ledger_notification_cases": [
+    {
+      "id": "empty-first-snapshot-zero-rows",
+      "rule": "A rowless snapshot is the first revision because the slice has no earlier commit, so the seller should not fire reporting.ledger_changed; control totals do not change emptiness.",
+      "spec_refs": [
+        "static/schemas/source/core/reporting-ledger-changed-webhook.json#/x-adcp-validation/empty_first_snapshot"
+      ],
+      "slice_commit_count_before": 0,
+      "record": {
+        "kind": "revision",
+        "finality": "snapshot",
+        "row_count": 0,
+        "control_totals": [
+          { "name": "spend", "value": "12.00" }
+        ]
+      },
+      "expected": "should_not_fire"
+    },
+    {
+      "id": "empty-first-snapshot-without-control-totals",
+      "rule": "A rowless snapshot is the first revision because the slice has no earlier commit, so the seller should not fire reporting.ledger_changed.",
+      "spec_refs": [
+        "static/schemas/source/core/reporting-ledger-changed-webhook.json#/x-adcp-validation/empty_first_snapshot"
+      ],
+      "slice_commit_count_before": 0,
+      "record": {
+        "kind": "revision",
+        "finality": "snapshot",
+        "row_count": 0,
+        "control_totals": []
+      },
+      "expected": "should_not_fire"
+    },
+    {
+      "id": "first-snapshot-with-rows-and-zero-control-total",
+      "rule": "A first snapshot with rows fires reporting.ledger_changed even when its profile-specific control total is zero.",
+      "spec_refs": [
+        "static/schemas/source/core/reporting-ledger-changed-webhook.json#/x-adcp-validation/empty_first_snapshot"
+      ],
+      "slice_commit_count_before": 0,
+      "record": {
+        "kind": "revision",
+        "finality": "snapshot",
+        "row_count": 2,
+        "control_totals": [
+          { "name": "spend", "value": "0.00" }
+        ]
+      },
+      "expected": "fire"
+    },
+    {
+      "id": "empty-correction-after-predecessor-retention",
+      "rule": "A rowless correction fires because the slice has an earlier commit, even after that predecessor aged out and supersedes_reporting_revision_id is absent.",
+      "spec_refs": [
+        "static/schemas/source/core/reporting-ledger-changed-webhook.json#/x-adcp-validation/empty_first_snapshot"
+      ],
+      "slice_commit_count_before": 1,
+      "record": {
+        "kind": "revision",
+        "finality": "snapshot",
+        "row_count": 0,
+        "control_totals": []
+      },
+      "expected": "fire"
+    },
+    {
+      "id": "empty-superseding-snapshot",
+      "rule": "A rowless superseding snapshot fires because the logical slice already has an earlier committed revision.",
+      "spec_refs": [
+        "static/schemas/source/core/reporting-ledger-changed-webhook.json#/x-adcp-validation/empty_first_snapshot"
+      ],
+      "slice_commit_count_before": 1,
+      "record": {
+        "kind": "revision",
+        "finality": "snapshot",
+        "row_count": 0,
+        "control_totals": [],
+        "supersedes_reporting_revision_id": "rrv_prior"
+      },
+      "expected": "fire"
+    },
+    {
+      "id": "zero-row-first-official",
+      "rule": "An official revision fires even when it is the slice's first commit and has zero rows.",
+      "spec_refs": [
+        "static/schemas/source/core/reporting-ledger-changed-webhook.json#/x-adcp-validation/empty_first_snapshot"
+      ],
+      "slice_commit_count_before": 0,
+      "record": {
+        "kind": "revision",
+        "finality": "official",
+        "row_count": 0,
+        "control_totals": []
+      },
+      "expected": "fire"
+    },
+    {
+      "id": "reporting-adjustment",
+      "rule": "Every reporting adjustment fires reporting.ledger_changed.",
+      "spec_refs": [
+        "static/schemas/source/core/reporting-ledger-changed-webhook.json#/x-adcp-validation/empty_first_snapshot"
+      ],
+      "record": {
+        "kind": "adjustment"
+      },
+      "expected": "fire"
+    }
+  ],
   "cases": [
     {
       "id": "baseline",
@@ -6171,6 +6280,180 @@
         {
           "subscription_version": 1,
           "offering_id": "off_e_pkg_acct_tz",
+          "period_start": "2026-11-07T08:00:00Z",
+          "period_end": "2026-11-08T08:00:00Z",
+          "media_buy_ids": ["mb_1"]
+        }
+      ]
+    },
+    {
+      "id": "account-timezone-change-on-a-billing-feed-owes-a-stub",
+      "name": "account timezone change on a billing feed owes a stub",
+      "origin": "adcp",
+      "rule": "An account timezone change is a cutover, and on a billing offering it owes the billing stub. The account moves from New York to Los Angeles; timezone_cutovers.effective_at 11-05T05Z is E. New York days starting before E are owed in full (through 11-05T05Z). On a billing offering the stretch from effective_at to the first new-timezone boundary is owed as one stub period [11-05T05Z, 11-05T08Z), flagged stub; Los Angeles days follow from 11-05T08Z. Billable time is contiguous. The same input on an analytics feed is account-timezone-change-is-a-cutover, where 05Z-08Z is owed under neither.",
+      "spec_refs": [
+        "static/schemas/source/core/reporting-subscription.json#/x-adcp-validation/cutover",
+        "static/schemas/source/core/reporting-subscription-coverage.json#/properties/timezone_cutovers",
+        "static/schemas/source/core/reporting-delivery-config.json#/x-adcp-validation/billing_continuity",
+        "static/schemas/source/core/reporting-obligation.json#/properties/stub",
+        "docs/media-buy/task-reference/get_reporting_status.mdx#which-periods-are-owed",
+        "docs/protocol/sync_principal.mdx"
+      ],
+      "timezones": ["America/Los_Angeles", "America/New_York"],
+      "input": {
+        "subscription_id": "billing-daily",
+        "versions": [
+          {
+            "subscription_version": 1,
+            "accepted_at": "2026-11-01T12:00:00Z",
+            "destination_method": {"pattern": "file_transfer", "transport": "s3"},
+            "configuration": {
+              "subscription_id": "billing-daily",
+              "subscription_version": 1,
+              "active": true,
+              "scope": {"account_ids": ["acct_1"]},
+              "selector": {"feed_purpose": "billing", "period_duration": "P1D", "required_finality": "official", "alignment": "account_timezone", "dimensions": ["package"]},
+              "reconciliation_mode": "consumer_receipt",
+              "destination": {"destination_id": "billing-archive"}
+            }
+          }
+        ],
+        "account": {"account_id": "acct_1", "timezone": "America/Los_Angeles", "grants": [{"authorized_at": "2026-10-01T00:00:00Z"}]},
+        "buys": [
+          {
+            "media_buy_id": "mb_1",
+            "confirmed_at": "2026-11-02T15:00:00Z",
+            "start_time": "2026-11-03T05:00:00Z",
+            "end_time": "2026-11-08T08:00:00Z",
+            "packages": [{"package_id": "pkg_1", "reporting_delivery_offering_ids": ["off_bill_acct_tz"]}]
+          }
+        ],
+        "offerings": [
+          {
+            "offering_id": "off_bill_acct_tz",
+            "feed_purpose": "billing",
+            "report_definition_id": "rd_off_bill_acct_tz",
+            "report_definition_uri": "https://seller.example/report-definitions/off_bill_acct_tz.json",
+            "report_definition_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "reporting_profile": {
+              "id": "adcp.delivery.v1",
+              "version": "1.0.0",
+              "schema_uri": "https://seller.example/schemas/delivery.json",
+              "schema_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "schema_dialect": "https://json-schema.org/draft/2020-12/schema",
+              "schema_ref_policy": "local_fragment_only",
+              "grain": "daily",
+              "primary_keys": ["account_id", "package_id"],
+              "canonicalization_id": "adcp_jcs_rows_v1",
+              "canonicalization_contract_version": "1.0",
+              "canonicalization_media_type": "application/vnd.adcp.reporting-canonicalization+json",
+              "canonicalization_uri": "https://seller.example/canonicalization/adcp_jcs_rows_v1.json",
+              "canonicalization_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+            },
+            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla": "P1D"},
+            "supported_finality": ["official"],
+            "reconciliation_mode": "consumer_receipt",
+            "standard_dimensions": ["package"],
+            "method": {
+              "pattern": "file_transfer",
+              "transport": "s3",
+              "orchestration": "producer_managed",
+              "destination_modes": ["existing"],
+              "provider": {"domain": "seller.example"},
+              "format": "jsonl"
+            }
+          }
+        ],
+        "now": "2026-12-01T00:00:00Z",
+        "coverage": {
+          "timezone_cutovers": [{"effective_at": "2026-11-05T05:00:00Z", "timezone": "America/Los_Angeles", "previous_timezone": "America/New_York"}]
+        }
+      },
+      "expected": [
+        {
+          "subscription_version": 1,
+          "media_buy_id": "mb_1",
+          "offering_id": "off_bill_acct_tz",
+          "period_start": "2026-11-03T05:00:00Z",
+          "period_end": "2026-11-04T05:00:00Z"
+        },
+        {
+          "subscription_version": 1,
+          "media_buy_id": "mb_1",
+          "offering_id": "off_bill_acct_tz",
+          "period_start": "2026-11-04T05:00:00Z",
+          "period_end": "2026-11-05T05:00:00Z"
+        },
+        {
+          "subscription_version": 1,
+          "media_buy_id": "mb_1",
+          "offering_id": "off_bill_acct_tz",
+          "period_start": "2026-11-05T05:00:00Z",
+          "period_end": "2026-11-05T08:00:00Z",
+          "stub": true
+        },
+        {
+          "subscription_version": 1,
+          "media_buy_id": "mb_1",
+          "offering_id": "off_bill_acct_tz",
+          "period_start": "2026-11-05T08:00:00Z",
+          "period_end": "2026-11-06T08:00:00Z"
+        },
+        {
+          "subscription_version": 1,
+          "media_buy_id": "mb_1",
+          "offering_id": "off_bill_acct_tz",
+          "period_start": "2026-11-06T08:00:00Z",
+          "period_end": "2026-11-07T08:00:00Z"
+        },
+        {
+          "subscription_version": 1,
+          "media_buy_id": "mb_1",
+          "offering_id": "off_bill_acct_tz",
+          "period_start": "2026-11-07T08:00:00Z",
+          "period_end": "2026-11-08T08:00:00Z"
+        }
+      ],
+      "expected_obligations": [
+        {
+          "subscription_version": 1,
+          "offering_id": "off_bill_acct_tz",
+          "period_start": "2026-11-03T05:00:00Z",
+          "period_end": "2026-11-04T05:00:00Z",
+          "media_buy_ids": ["mb_1"]
+        },
+        {
+          "subscription_version": 1,
+          "offering_id": "off_bill_acct_tz",
+          "period_start": "2026-11-04T05:00:00Z",
+          "period_end": "2026-11-05T05:00:00Z",
+          "media_buy_ids": ["mb_1"]
+        },
+        {
+          "subscription_version": 1,
+          "offering_id": "off_bill_acct_tz",
+          "period_start": "2026-11-05T05:00:00Z",
+          "period_end": "2026-11-05T08:00:00Z",
+          "stub": true,
+          "media_buy_ids": ["mb_1"]
+        },
+        {
+          "subscription_version": 1,
+          "offering_id": "off_bill_acct_tz",
+          "period_start": "2026-11-05T08:00:00Z",
+          "period_end": "2026-11-06T08:00:00Z",
+          "media_buy_ids": ["mb_1"]
+        },
+        {
+          "subscription_version": 1,
+          "offering_id": "off_bill_acct_tz",
+          "period_start": "2026-11-06T08:00:00Z",
+          "period_end": "2026-11-07T08:00:00Z",
+          "media_buy_ids": ["mb_1"]
+        },
+        {
+          "subscription_version": 1,
+          "offering_id": "off_bill_acct_tz",
           "period_start": "2026-11-07T08:00:00Z",
           "period_end": "2026-11-08T08:00:00Z",
           "media_buy_ids": ["mb_1"]
