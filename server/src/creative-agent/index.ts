@@ -18,7 +18,7 @@ import { pipeline } from 'node:stream/promises';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { createLogger } from '../logger.js';
 import { constantTimeEqual } from '../utils/constant-time-equal.js';
-import { createCreativeAgentServer } from './task-handlers.js';
+import { createCreativeAgentServer, withPreviewRequestDefaults } from './server.js';
 import { loadCanonicalDefaultSlots } from './canonical-formats.js';
 import {
   getPreview,
@@ -286,7 +286,7 @@ export function createCreativeAgentRouter(): Router {
 
       logger.debug({ method: req.body?.method, ip: req.ip }, 'Creative agent: handling request');
 
-      await transport.handleRequest(req, res, req.body);
+      await transport.handleRequest(req, res, withPreviewRequestDefaults(req.body));
     } catch (error) {
       logger.error({ error }, 'Creative agent: request error');
       if (!res.headersSent) {
