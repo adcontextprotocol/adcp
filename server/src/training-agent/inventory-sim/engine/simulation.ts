@@ -39,9 +39,13 @@ import type {
   BookingStatus,
   BookingTargeting,
   CellRates,
+  ConversionCut,
+  ConversionCutInput,
   DayLog,
   DeliveryMetrics,
   Installment,
+  ReportingGap,
+  ReportingGapInput,
   SeasonSeed,
   SeedProduct,
   SimulationState,
@@ -49,6 +53,9 @@ import type {
   WinShareCutInput,
 } from './types.js';
 import { MAX_WIN_SHARE_CUTS, cutWins, validateWinShareCut } from './win-share-cut.js';
+import { CONVERSION_CUT_FAULT, cutConversions, validateConversionCut } from './conversion-cut.js';
+import { REPORTING_GAP_FAULT, releaseDay, validateReportingGap } from './reporting-gap.js';
+import { addFault, bookingDeliveryType, faultHits, removeFaults, type FaultClock } from './faults.js';
 
 /** z for a 10th–90th percentile forecast range. */
 const RANGE_Z = 1.2816;
@@ -178,7 +185,8 @@ export interface ForecastResult extends DeliveryMetrics {
 }
 
 export interface DeliveryReport {
-  booking: Omit<Booking, 'days'>;
+  /** The booking as it really stands: its `delivered` and `spend_exact` include days a reporting gap holds back, so a wire reader uses `days` only. It never carries the booking's `conversion_carry`. */
+  booking: Omit<Booking, 'days' | 'conversion_carry'>;
   /** Last day whose delivery is reported, inclusive. */
   reported_through_day?: number;
   totals: DeliveryMetrics;
@@ -340,6 +348,93 @@ export class InventorySimulation {
     if (left.length > 0) this.state.win_share_cuts = left;
     else delete this.state.win_share_cuts;
     return structuredClone(left);
+  }
+
+  /** The conversion cuts of this market, in `cut_id` order. */
+  conversionCuts(): readonly ConversionCut[] {
+    return this.state.conversion_cuts ?? [];
+  }
+
+  /**
+   * Add a conversion cut, taking effect from the day its window opens. Setting
+   * a cut whose `cut_id` exists with the same params is a no-op, whatever the
+   * clock says; the same id with other params is refused, as is a window that
+   * opens before the first day not yet run. Returns a copy of the stored cut.
+   */
+  setConversionCut(input: ConversionCutInput, nowMs: number): ConversionCut {
+    this.advanceTo(nowMs);
+    const cut = validateConversionCut(this.traffic, input);
+    const { list, fault } = addFault(this.state.conversion_cuts ?? [], cut, CONVERSION_CUT_FAULT, this.faultClock());
+    this.state.conversion_cuts = list;
+    return structuredClone(fault);
+  }
+
+  /**
+   * Remove one conversion cut, or every cut when `cutId` is undefined, and
+   * return the cuts left. A cut whose window has opened cannot be removed, and
+   * nothing is removed if any named cut has. An id with no cut is not an error.
+   */
+  clearConversionCuts(cutId: string | undefined, nowMs: number): ConversionCut[] {
+    this.advanceTo(nowMs);
+    const left = removeFaults(this.state.conversion_cuts ?? [], cutId, CONVERSION_CUT_FAULT, this.faultClock());
+    if (left.length > 0) this.state.conversion_cuts = left;
+    else delete this.state.conversion_cuts;
+    return structuredClone(left);
+  }
+
+  /** The reporting gaps of this market, in `gap_id` order. */
+  reportingGaps(): readonly ReportingGap[] {
+    return this.state.reporting_gaps ?? [];
+  }
+
+  /**
+   * Add a reporting gap, taking effect from the day its window opens. Setting
+   * a gap whose `gap_id` exists with the same params is a no-op, whatever the
+   * clock says; the same id with other params is refused, as is a window that
+   * opens on or before the sandbox day, so a gap never holds back a report a
+   * buyer could already read. Returns a copy of the stored gap.
+   */
+  setReportingGap(input: ReportingGapInput, nowMs: number): ReportingGap {
+    this.advanceTo(nowMs);
+    const gap = validateReportingGap(this.traffic, input);
+    const { list, fault } = addFault(this.state.reporting_gaps ?? [], gap, REPORTING_GAP_FAULT, this.gapClock());
+    this.state.reporting_gaps = list;
+    return structuredClone(fault);
+  }
+
+  /**
+   * Remove one reporting gap, or every gap when `gapId` is undefined, and
+   * return the gaps left. A gap whose start is on or before the sandbox day
+   * cannot be removed, and nothing is removed if any named gap's is. An id with no gap is not an error.
+   */
+  clearReportingGaps(gapId: string | undefined, nowMs: number): ReportingGap[] {
+    this.advanceTo(nowMs);
+    const left = removeFaults(this.state.reporting_gaps ?? [], gapId, REPORTING_GAP_FAULT, this.gapClock());
+    if (left.length > 0) this.state.reporting_gaps = left;
+    else delete this.state.reporting_gaps;
+    return structuredClone(left);
+  }
+
+  /** A gap has started once its start day is the sandbox day or earlier: the sandbox day's report is already readable. */
+  private gapClock(): FaultClock<ReportingGap> {
+    const { calendar } = this.traffic;
+    const sandboxDay = this.state.processed_through_day;
+    const sandboxDate = calendar.dateOf(sandboxDay);
+    return {
+      hasStarted: gap => calendar.dayOfDate(gap.start_date) <= sandboxDay,
+      lateStartMessage: gap => `start_date ${gap.start_date} is not after the sandbox day ${sandboxDate}`,
+    };
+  }
+
+  /** Whether a fault's first day has run: its start day is before the first day not yet run. */
+  private faultClock<F extends { start_date: string }>(): FaultClock<F> {
+    const { calendar } = this.traffic;
+    const sandboxDay = this.state.processed_through_day;
+    const sandboxDate = calendar.dateOf(sandboxDay);
+    return {
+      hasStarted: fault => calendar.dayOfDate(fault.start_date) < sandboxDay,
+      lateStartMessage: fault => `start_date ${fault.start_date} is before the sandbox day ${sandboxDate}`,
+    };
   }
 
   booking(bookingId: string): Booking {
@@ -659,6 +754,7 @@ export class InventorySimulation {
     let completed = 0;
     let conversions = 0;
     let impressions = 0;
+    const conversionCuts = this.state.conversion_cuts ?? [];
     const cells: Array<[number, number]> = [];
     for (const [cell, count] of [...taken].sort((a, b) => a[0] - b[0])) {
       if (count <= 0) continue;
@@ -670,6 +766,10 @@ export class InventorySimulation {
       conversions += count * rates.click_rate * rates.conversion_rate;
       cells.push([cell, count]);
     }
+    // A day a cut covers records the conversions its expected value and the booking's carry
+    // round to, and the carry moves on; any other day rounds on its own and leaves the carry alone.
+    const faulted = conversionCuts.length > 0 ? cutConversions(this.traffic, conversionCuts, day, conversions, booking.conversion_carry ?? 0, bookingDeliveryType(booking)) : undefined;
+    if (faulted?.applied) booking.conversion_carry = faulted.carry;
     // Spend is the change in rounded cumulative spend, so the total is
     // always exact: 180,000 impressions at $14 CPM come to $2,520.00 however
     // they split across days, and a bid change mid-flight is priced from then.
@@ -686,7 +786,7 @@ export class InventorySimulation {
       clicks: Math.round(clicks),
       viewable_impressions: Math.round(viewable),
       completed_views: Math.round(completed),
-      conversions: Math.round(conversions),
+      conversions: faulted ? faulted.conversions : Math.round(conversions),
       ...(target !== undefined && { target }),
       cells,
     };
@@ -1355,18 +1455,23 @@ export class InventorySimulation {
 
   /**
    * Delivery as reported at `nowMs`: each served day is released once it has
-   * closed and the product's reporting lag has passed; injected delivery is
-   * reported as soon as it is recorded.
+   * closed and the product's reporting lag has passed, or on the day after a
+   * reporting gap that covers that release day; injected delivery is reported
+   * as soon as it is recorded. A gap holds only the lines of the delivery types
+   * it lists; the release day of a line comes from those gaps alone.
    */
   delivery(bookingId: string, nowMs: number): DeliveryReport {
     this.advanceTo(nowMs);
     const booking = this.booking(bookingId);
     const lag = this.traffic.reportingLagDays(booking.product_id);
     const today = this.today(nowMs);
-    const days = booking.days.filter(record => record.simulated || record.day + lag < today);
+    const gaps = (this.state.reporting_gaps ?? []).filter(gap => faultHits(gap, booking));
+    const days = gaps.length > 0
+      ? booking.days.filter(record => record.simulated || releaseDay(this.traffic, gaps, record.day + lag + 1) <= today)
+      : booking.days.filter(record => record.simulated || record.day + lag < today);
     const totals = zeroMetrics();
     for (const record of days) addMetrics(totals, record);
-    const { days: _all, ...summary } = booking;
+    const { days: _all, conversion_carry: _carry, ...summary } = booking;
     // Pacing runs to the last served day reported.
     const served = days.filter(record => !record.simulated);
     const reportedThrough = served.length > 0 ? served[served.length - 1].day : undefined;
