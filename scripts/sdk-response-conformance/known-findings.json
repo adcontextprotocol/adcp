@@ -1,31 +1,31 @@
 [
   {
-    "sdk": {"package":"@adcp/sdk","version":"17.0.0-beta.40"},
+    "sdk": {"package":"@adcp/sdk","version":"17.0.2"},
     "protocol": {
-      "version": "3.2.1",
-      "wire_selector": "3.2",
-      "sha256": "dc2cd5fdabf02c12c0c8cc25e5df6d00904c01f34c0bbdc1d7a4eb19f5dc38ce",
-      "manifest": "dist/schemas/3.2.1/manifest.json"
+      "version": "3.3.0",
+      "wire_selector": "3.3",
+      "sha256": "95c4503e1f0bb399fe515383cbcc614cc620942c4d582d0b2617b638d5f5375d",
+      "manifest": "dist/schemas/3.3.0/manifest.json"
     },
     "summary": {
-      "cases": 125,
-      "dispatched": 125,
+      "cases": 131,
+      "dispatched": 131,
       "skipped": 0,
-      "cases_with_findings": 1,
-      "schema_valid": 124,
-      "schema_invalid": 1,
-      "semantics_passed": 125,
-      "manifest_tools": 78,
+      "cases_with_findings": 0,
+      "schema_valid": 131,
+      "schema_invalid": 0,
+      "semantics_passed": 131,
+      "manifest_tools": 83,
       "advertised_tools": 3,
       "tools_with_fixtures": 2,
-      "tools_without_fixtures": 76,
-      "unsupported_request_generation": 21,
-      "union_alternatives_not_selected": 44,
+      "tools_without_fixtures": 81,
+      "unsupported_request_generation": 23,
+      "union_alternatives_not_selected": 47,
       "optional_request_branches": "not-generated; outside minimal required-property fixtures",
       "workflow_completion": "not-tested",
-      "status": "findings"
+      "status": "covered-fixtures-pass"
     },
-    "findings": [{"id":"catalog:list_products","findings":["schema-invalid"]}]
+    "findings": []
   },
   {
     "sdk": {"package":"adcp","version":"8.0.0b14"},

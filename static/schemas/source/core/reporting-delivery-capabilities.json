@@ -99,7 +99,7 @@
     "ledger_notification": {
       "type": "string",
       "const": "reporting.ledger_changed",
-      "description": "Optional tier-independent invalidation for every newly committed revision or post-official adjustment, even when health does not change. Receivers repair through get_reporting_status changes_after; polling remains authoritative."
+      "description": "Optional tier-independent invalidation for each newly committed revision or post-official adjustment, even when health does not change. A seller SHOULD NOT fire it for an empty first snapshot: a snapshot revision with row_count 0 when no earlier revision of the same logical slice was ever committed. Firstness comes from the slice's commit history, not the presence of supersedes_reporting_revision_id. Receivers repair through get_reporting_status changes_after; polling remains authoritative."
     },
     "offerings": {
       "type": "array",

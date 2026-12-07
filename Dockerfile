@@ -21,8 +21,11 @@ RUN NODE_OPTIONS=--max-old-space-size=4096 npm run build
 RUN node scripts/deduplicate-runtime-artifacts.cjs
 
 # Historical releases remain immutable in git and in the public R2 artifact
-# CDN. Fly retains every compliance bundle, configured docs snapshot and required
-# schema bundle. Versioned protocol tarball bodies are offloaded only after byte
+# CDN. Fly retains every hosted compliance bundle, configured docs snapshot and
+# required schema bundle. A superseded prerelease (its GA is published and no
+# docs snapshot, schema alias or training bundle names it) leaves the image;
+# hosted grading refuses it by name and points at the GA line and the CDN copy.
+# Versioned protocol tarball bodies are offloaded only after byte
 # verification against the CDN; a required release's archive that R2 does not
 # list yet stays local, and every sidecar plus a discovery inventory stays local.
 # Prune only the builder copy, never Git records.
