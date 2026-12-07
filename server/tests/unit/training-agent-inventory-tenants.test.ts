@@ -26,6 +26,8 @@ const WALL_CLOCK = '2026-11-20T09:00:00Z';
 const TOKEN = 'demo-inventory-tenants-v1';
 const ACCOUNT = { brand: { domain: 'inventory-buyer.example' }, operator: 'inventory-buyer.example', sandbox: true };
 const BRAND = { domain: 'inventory-buyer.example' };
+/** The delivery types of every line a fault can hit. */
+const BOTH_TYPES = ['non_guaranteed', 'guaranteed'];
 
 type Structured = Record<string, any>;
 
@@ -1247,6 +1249,16 @@ describe('inventory tenants', () => {
       expect(refused.error).toBe('FORBIDDEN');
     });
 
+    it('leaves a scenario name outside its table to the SDK, whatever the name', async () => {
+      const token = 'demo-scenario-names-v1';
+      await provision(token);
+      for (const name of ['__proto__', 'constructor', 'toString', 'hasOwnProperty', 'valueOf', 'get', 'has', 'not_a_scenario']) {
+        const refused = await controller(token, name, {});
+        expect(refused.success, name).toBe(false);
+        expect(refused.error, name).toBe('UNKNOWN_SCENARIO');
+      }
+    });
+
     it('reads per-cell truth for targeted packages and nothing past the processed day', async () => {
       const token = 'demo-truth-cells-v1';
       await provision(token);
@@ -1763,6 +1775,1274 @@ describe('inventory tenants', () => {
       const refusedAll = await clear(token);
       expect(refusedAll.error).toBe('INVALID_TRANSITION');
       expect((await control(token, 'simulation_truth', {})).win_share_cuts).toHaveLength(1);
+    });
+  });
+
+  describe('conversion_cut on the inventory tenants', () => {
+    const tenant = 'inventory-adserver';
+    const FACTOR = 0.5;
+    const flightStart = new Date(Date.parse(WALL_CLOCK.slice(0, 10)) + 2 * DAY_MS);
+    const flightEnd = new Date(flightStart.getTime() + 30 * DAY_MS);
+    const flightStartDate = flightStart.toISOString().slice(0, 10);
+    const flightEndDate = flightEnd.toISOString().slice(0, 10);
+    const afterFirstDay = new Date(flightStart.getTime() + DAY_MS).toISOString();
+    const afterTenDays = new Date(flightStart.getTime() + 10 * DAY_MS).toISOString();
+    let tokenCounter = 0;
+    const freshToken = () => `demo-conversion-cut-t${++tokenCounter}-v1`;
+    const control = (token: string, scenario: string, params: Record<string, unknown>, on = tenant, account: Record<string, unknown> = ACCOUNT) =>
+      call(on, 'comply_test_controller', { scenario, account, params }, token);
+    /** A `set` that leaves `delivery_types` to the caller's params, so the scenario's own default applies when it is not given. */
+    const scopedCut = (token: string, params: Record<string, unknown> = {}, on = tenant) =>
+      control(token, 'conversion_cut', { operation: 'set', cut_id: 'landing-1', conversion_factor: FACTOR, start_date: flightStartDate, end_date: flightEndDate, ...params }, on);
+    /** A cut on every line, whatever its delivery type. */
+    const cut = (token: string, params: Record<string, unknown> = {}, on = tenant) =>
+      scopedCut(token, { delivery_types: BOTH_TYPES, ...params }, on);
+    const clear = (token: string, params: Record<string, unknown> = {}, on = tenant) =>
+      control(token, 'conversion_cut', { operation: 'clear', ...params }, on);
+    const advanceTo = (token: string, to: string) => control(token, 'sandbox_clock', { operation: 'advance_time', to });
+    let keyCounter = 0;
+    /** The M2 buyer's auction line and guaranteed line, booked as one buy. */
+    const bookBoth = async (token: string) => {
+      const booked = await call(tenant, 'create_media_buy', {
+        idempotency_key: `inventory-conversion-cut-${token}-${++keyCounter}`, account: ACCOUNT, brand: BRAND,
+        start_time: flightStart.toISOString(), end_time: flightEnd.toISOString(),
+        packages: [
+          { product_id: 'ros_display_auction', pricing_option_id: 'ros_display_auction_cpm', budget: 6000, bid_price: 3 },
+          { product_id: 'ros_display_guaranteed', pricing_option_id: 'ros_display_guaranteed_cpm', budget: 3600, impressions: 400_000 },
+        ],
+      }, token);
+      expect(booked.adcp_error, JSON.stringify(booked).slice(0, 400)).toBeUndefined();
+      return booked;
+    };
+    const deliveryOf = async (token: string, mediaBuyId: string) => {
+      const read = await call(tenant, 'get_media_buy_delivery', { account: ACCOUNT, media_buy_ids: [mediaBuyId] }, token);
+      expectCanonical('get_media_buy_delivery', read);
+      return read.media_buy_deliveries[0] as Structured;
+    };
+    /** A fresh principal's two lines after `through`, with a cut from the first flight day when `withCut` is set. */
+    const run = async (withCut: boolean, through = afterTenDays, factor = FACTOR) => {
+      const token = freshToken();
+      await provision(token);
+      const booked = await bookBoth(token);
+      if (withCut) expect((await cut(token, { conversion_factor: factor })).success).toBe(true);
+      expect((await advanceTo(token, through)).success).toBe(true);
+      const delivery = await deliveryOf(token, booked.media_buy_id);
+      const truth = await control(token, 'simulation_truth', {});
+      expect(truth.success, JSON.stringify(truth).slice(0, 400)).toBe(true);
+      return { token, booked, delivery, truth };
+    };
+    const metrics = (row: Structured) => ({
+      impressions: row.impressions, spend: row.spend, clicks: row.clicks, viewable_impressions: row.viewable_impressions,
+    });
+    const servedDaysOf = (delivery: Structured) => (delivery.daily_breakdown as Structured[]).filter(row => row.impressions > 0).length;
+    /** The unrounded conversions a truth package's cells carry: what the package would convert with every cut applied but nothing rounded. */
+    const cellConversions = (truth: Structured, productId: string) =>
+      ((truth.packages as Structured[]).find(pkg => pkg.product_id === productId)!.cells as Structured[])
+        .reduce((sum, cell) => sum + (cell.conversions as number), 0);
+    const hasAtMostTwoDecimals = (value: number) => Math.round(value * 100) / 100 === value;
+    /** A fresh principal's two lines after `through` with a cut set from `cutParams` (the scenario's own `delivery_types` default when it leaves that out), or no cut when undefined. */
+    const runScoped = async (cutParams: Record<string, unknown> | undefined, through = afterTenDays) => {
+      const token = freshToken();
+      await provision(token);
+      const booked = await bookBoth(token);
+      if (cutParams) {
+        const set = await scopedCut(token, cutParams);
+        expect(set.success, JSON.stringify(set)).toBe(true);
+      }
+      expect((await advanceTo(token, through)).success).toBe(true);
+      const delivery = await deliveryOf(token, booked.media_buy_id);
+      const truth = await control(token, 'simulation_truth', {});
+      expect(truth.success, JSON.stringify(truth).slice(0, 400)).toBe(true);
+      const rowOf = (productId: string) => {
+        const id = (truth.packages as Structured[]).find(pkg => pkg.product_id === productId)!.package_id;
+        return (delivery.by_package as Structured[]).find(row => row.package_id === id)!;
+      };
+      return { token, delivery, truth, auction: rowOf('ros_display_auction'), guaranteed: rowOf('ros_display_guaranteed') };
+    };
+    const contentTenant = 'inventory-content';
+    const podcastStart = '2027-01-01T00:00:00Z';
+    const podcastEnd = '2027-02-01T00:00:00Z';
+    /** A podcast sponsorship on the content tenant, whose season's products are all guaranteed. */
+    const bookPodcast = async (token: string) => {
+      const booked = await call(contentTenant, 'create_media_buy', {
+        idempotency_key: `inventory-conversion-cut-content-${token}-${++keyCounter}`, account: ACCOUNT, brand: BRAND,
+        start_time: podcastStart, end_time: podcastEnd,
+        packages: [{ product_id: 'morning_brief_midroll', pricing_option_id: 'morning_brief_midroll_cpm', budget: 5000 }],
+      }, token);
+      expect(booked.adcp_error, JSON.stringify(booked).slice(0, 400)).toBeUndefined();
+      return booked;
+    };
+    const contentRun = async (cutParams: Record<string, unknown> | undefined) => {
+      const token = freshToken();
+      await provision(token);
+      const booked = await bookPodcast(token);
+      if (cutParams) {
+        const set = await control(token, 'conversion_cut', {
+          operation: 'set', cut_id: 'landing-1', conversion_factor: FACTOR, start_date: '2027-01-01', end_date: '2027-03-15', ...cutParams,
+        }, contentTenant);
+        expect(set.success, JSON.stringify(set)).toBe(true);
+      }
+      expect((await control(token, 'sandbox_clock', { operation: 'advance_time', to: '2027-03-15T00:00:00Z' }, contentTenant)).success).toBe(true);
+      const read = await call(contentTenant, 'get_media_buy_delivery', { account: ACCOUNT, media_buy_ids: [booked.media_buy_id] }, token);
+      expectCanonical('get_media_buy_delivery', read);
+      const truth = await control(token, 'simulation_truth', {}, contentTenant);
+      expect(truth.success, JSON.stringify(truth).slice(0, 400)).toBe(true);
+      return { token, delivery: read.media_buy_deliveries[0] as Structured, truth };
+    };
+
+    it('is listed on both tenants and refuses a non-sandbox account', async () => {
+      const token = freshToken();
+      await provision(token);
+      for (const on of ['inventory-adserver', 'inventory-content']) {
+        const listed = await call(on, 'comply_test_controller', { scenario: 'list_scenarios', account: ACCOUNT }, token);
+        expect(listed.scenarios).toContain('conversion_cut');
+        const capabilities = await call(on, 'get_adcp_capabilities', {}, token);
+        expect(capabilities.compliance_testing.scenarios).toContain('conversion_cut');
+      }
+      const refused = await control(token, 'conversion_cut', { operation: 'clear' }, tenant, { ...ACCOUNT, sandbox: false });
+      expect(refused.success).toBe(false);
+      expect(refused.error).toBe('FORBIDDEN');
+    });
+
+    it('scales the conversions of both lines to within the carried remainder, leaving other principals untouched', async () => {
+      const control1 = await run(false);
+      const cutRun = await run(true);
+      const control2 = await run(false);
+      const servedDays = servedDaysOf(cutRun.delivery);
+      expect(servedDays).toBeGreaterThanOrEqual(10);
+
+      const rows = (delivery: Structured) => delivery.by_package as Structured[];
+      expect(rows(control1.delivery)).toHaveLength(2);
+      expect(control2.delivery.by_package).toEqual(control1.delivery.by_package);
+      expect(control2.delivery.totals).toEqual(control1.delivery.totals);
+      for (let i = 0; i < 2; i++) {
+        const plainRow = rows(control1.delivery)[i];
+        const cutRow = rows(cutRun.delivery)[i];
+        expect(plainRow.impressions).toBeGreaterThan(0);
+        expect(metrics(cutRow)).toEqual(metrics(plainRow));
+        // The cut records within half a conversion of its expected total; the control's per-day rounding moves its own total by at most half a conversion a day.
+        expect(Math.abs(cutRow.conversions - FACTOR * plainRow.conversions)).toBeLessThanOrEqual(0.5 + 0.5 * FACTOR * servedDays);
+        // The delivery a buyer reads is the market's own record of it.
+        const truthRow = (cutRun.truth.packages as Structured[]).find(pkg => pkg.package_id === cutRow.package_id)!;
+        expect(cutRow.conversions).toBe(truthRow.delivered.conversions);
+      }
+      expect(control1.delivery.totals.conversions).toBeGreaterThan(10);
+      expect(cutRun.delivery.totals.conversions).toBeLessThan(control1.delivery.totals.conversions);
+      expect(cutRun.delivery.totals).toMatchObject({
+        impressions: control1.delivery.totals.impressions, spend: control1.delivery.totals.spend, clicks: control1.delivery.totals.clicks,
+      });
+    });
+
+    it.each([0.05, 0.15, 0.25])('keeps a factor of %s on the auction line from rounding to nothing over 14 days', async factor => {
+      const through = new Date(flightStart.getTime() + 14 * DAY_MS).toISOString();
+      const plain = await run(false, through);
+      const cutRun = await run(true, through, factor);
+      const auction = (delivery: Structured, truth: Structured) => {
+        const id = (truth.packages as Structured[]).find(pkg => pkg.product_id === 'ros_display_auction')!.package_id;
+        return (delivery.by_package as Structured[]).find(row => row.package_id === id)!;
+      };
+      const plainRow = auction(plain.delivery, plain.truth);
+      const cutRow = auction(cutRun.delivery, cutRun.truth);
+      const expectedTotal = cellConversions(cutRun.truth, 'ros_display_auction');
+      expect(expectedTotal).toBeCloseTo(factor * cellConversions(plain.truth, 'ros_display_auction'), 9);
+      expect(expectedTotal).toBeGreaterThan(0.5);
+      expect(Math.abs(cutRow.conversions - expectedTotal)).toBeLessThanOrEqual(0.5);
+      expect(cutRow.conversions).toBeGreaterThan(0);
+      expect(Math.abs(cutRow.conversions - factor * plainRow.conversions)).toBeLessThanOrEqual(0.5 + 0.5 * factor * servedDaysOf(cutRun.delivery));
+      const truthRow = (cutRun.truth.packages as Structured[]).find(pkg => pkg.product_id === 'ros_display_auction')!;
+      expect(cutRow.conversions).toBe(truthRow.delivered.conversions);
+      expect(hasAtMostTwoDecimals(cutRun.truth.conversion_cuts[0].lost_conversions)).toBe(true);
+      expect(cutRun.truth.conversion_cuts[0].lost_conversions).toBeGreaterThan(0);
+    });
+
+    it('reports the cut and what it removed on simulation_truth, and changes nothing else', async () => {
+      const plain = await run(false);
+      const cutRun = await run(true);
+      expect(plain.truth).not.toHaveProperty('conversion_cuts');
+      expect(cutRun.truth.conversion_cuts).toEqual([{
+        cut_id: 'landing-1', conversion_factor: FACTOR, start_date: flightStartDate, end_date: flightEndDate, delivery_types: BOTH_TYPES,
+        lost_conversions: cutRun.truth.conversion_cuts[0].lost_conversions,
+      }]);
+      const lost = cutRun.truth.conversion_cuts[0].lost_conversions as number;
+      expect(lost).toBeGreaterThan(0);
+      expect(hasAtMostTwoDecimals(lost)).toBe(true);
+      // The cut removes the unrounded difference between what the lines would convert and what the cut leaves them.
+      const unrounded = (truth: Structured) => cellConversions(truth, 'ros_display_auction') + cellConversions(truth, 'ros_display_guaranteed');
+      expect(Math.abs(lost - (unrounded(plain.truth) - unrounded(cutRun.truth)))).toBeLessThanOrEqual(0.01 * 2 * servedDaysOf(cutRun.delivery));
+      const { conversion_cuts: _cuts, packages: cutPackages, ...cutRest } = cutRun.truth;
+      const { packages: plainPackages, ...plainRest } = plain.truth;
+      expect(cutRest).toEqual(plainRest);
+      // Only delivery differs between the two packages; the accounts are each principal's own.
+      const undelivered = ({ account_id: _account, delivered: _delivered, cells: _cells, ...rest }: Structured) => rest;
+      expect(cutPackages.map(undelivered)).toEqual(plainPackages.map(undelivered));
+      for (let i = 0; i < 2; i++) {
+        const { conversions: cutConversions, ...cutOthers } = cutPackages[i].delivered;
+        const { conversions: _plainConversions, ...plainOthers } = plainPackages[i].delivered;
+        expect(cutOthers).toEqual(plainOthers);
+        // A package that rounds to nothing every day without the cut can still record a conversion with it: the carry pays out what the cut expects.
+        expect(Math.abs(cutConversions - cutPackages[i].cells.reduce((sum: number, cell: Structured) => sum + cell.conversions, 0))).toBeLessThanOrEqual(0.5);
+      }
+      expect(JSON.stringify(cutRun.truth)).not.toContain('conversion_carry');
+      expectCanonicalAll('comply_test_controller', cutRun.truth);
+    });
+
+    it('answers set and clear per the comply_test_controller schema', async () => {
+      const token = freshToken();
+      await provision(token);
+      const set = await cut(token);
+      expect(set.success, JSON.stringify(set)).toBe(true);
+      expect(set.conversion_cut).toEqual({
+        cut_id: 'landing-1', conversion_factor: FACTOR, start_date: flightStartDate, end_date: flightEndDate, delivery_types: BOTH_TYPES, lost_conversions: 0,
+      });
+      expect(set.conversion_cuts).toEqual([set.conversion_cut]);
+      expect(set.message).toContain(`from ${flightStartDate} to ${flightEndDate}`);
+      expectCanonicalAll('comply_test_controller', set);
+      const cleared = await clear(token, { cut_id: 'landing-1' });
+      expect(cleared).toMatchObject({ success: true, conversion_cuts: [] });
+      expect(cleared).not.toHaveProperty('conversion_cut');
+      expectCanonicalAll('comply_test_controller', cleared);
+    });
+
+    it('runs a cut with no end_date to the end of the season and stores it without one', async () => {
+      const token = freshToken();
+      await provision(token);
+      const open = await control(token, 'conversion_cut', { operation: 'set', cut_id: 'landing-1', conversion_factor: FACTOR, start_date: flightStartDate });
+      expect(open.success, JSON.stringify(open)).toBe(true);
+      expect(open.conversion_cut).toEqual({
+        cut_id: 'landing-1', conversion_factor: FACTOR, start_date: flightStartDate, delivery_types: ['non_guaranteed'], lost_conversions: 0,
+      });
+      expect(open.conversion_cut).not.toHaveProperty('end_date');
+      expect(open.message).toContain('to the end of the season');
+      expectCanonicalAll('comply_test_controller', open);
+      expect((await control(token, 'simulation_truth', {})).conversion_cuts).toEqual([open.conversion_cut]);
+    });
+
+    it('never shows the cut on an AdCP read', async () => {
+      const token = freshToken();
+      await provision(token);
+      const booked = await bookBoth(token);
+      expect((await cut(token, { conversion_factor: 0.123456 })).success).toBe(true);
+      expect((await advanceTo(token, afterFirstDay)).success).toBe(true);
+      const reads = [
+        await call(tenant, 'get_products', { buying_mode: 'wholesale', account: ACCOUNT, brand: BRAND, filters: { start_date: flightStartDate, end_date: flightEndDate } }, token),
+        await call(tenant, 'get_media_buys', { account: ACCOUNT }, token),
+        await call(tenant, 'get_media_buy_delivery', { account: ACCOUNT, media_buy_ids: [booked.media_buy_id] }, token),
+        await call(tenant, 'get_adcp_capabilities', {}, token),
+      ];
+      const [products, buys, delivery, capabilities] = reads;
+      for (const read of reads) expect(read.adcp_error, JSON.stringify(read).slice(0, 400)).toBeUndefined();
+      expect(products.products.length).toBeGreaterThan(0);
+      expect(buys.media_buys).toHaveLength(1);
+      expect(delivery.media_buy_deliveries).toHaveLength(1);
+      expect(capabilities.compliance_testing.scenarios).toContain('conversion_cut');
+      for (const read of reads) {
+        // The scenario's name is listed in the capabilities; nothing else of it may appear.
+        const text = JSON.stringify(read).replace('"conversion_cut"', '');
+        expect(text).not.toContain('landing-1');
+        expect(text).not.toContain('0.123456');
+        expect(text).not.toContain('conversion_cut');
+        expect(text).not.toContain('conversion_factor');
+        expect(text).not.toContain('lost_conversions');
+        expect(text).not.toContain('conversion_carry');
+      }
+    });
+
+    it('reset_state discards the cut, and a rebooked buy delivers normally', async () => {
+      const plain = await run(false);
+      const cutRun = await run(true);
+      expect((await control(cutRun.token, 'reset_state', {})).success).toBe(true);
+      expect((await clear(cutRun.token)).conversion_cuts).toEqual([]);
+      const rebooked = await bookBoth(cutRun.token);
+      expect((await advanceTo(cutRun.token, afterTenDays)).success).toBe(true);
+      expect((await deliveryOf(cutRun.token, rebooked.media_buy_id)).by_package).toEqual(plain.delivery.by_package);
+      expect(await control(cutRun.token, 'simulation_truth', {})).not.toHaveProperty('conversion_cuts');
+    });
+
+    it('counts a cut as market content when the clock starts, and lets it start once cleared', async () => {
+      const token = freshToken();
+      expect((await cut(token)).success).toBe(true);
+      const refused = await control(token, 'sandbox_clock', { operation: 'start', to: '2026-11-05T00:00:00Z' });
+      expect(refused.success).toBe(false);
+      expect(refused.error).toBe('INVALID_TRANSITION');
+      expect(refused.error_detail).toContain('inventory-adserver holds your media buys, creatives or seeded products');
+      expect(refused.error_detail).toContain('win share cut');
+      expect(refused.error_detail).toContain('conversion cut');
+      expect((await clear(token)).success).toBe(true);
+      const started = await control(token, 'sandbox_clock', { operation: 'start', to: '2026-11-05T00:00:00Z' });
+      expect(started.success, JSON.stringify(started)).toBe(true);
+    });
+
+    it('keeps a cut on one tenant out of the other', async () => {
+      const token = freshToken();
+      await provision(token);
+      expect((await cut(token)).success).toBe(true);
+      const content = await clear(token, {}, 'inventory-content');
+      expect(content).toMatchObject({ success: true, conversion_cuts: [] });
+      expect(await control(token, 'simulation_truth', {}, 'inventory-content')).not.toHaveProperty('conversion_cuts');
+      expect((await control(token, 'simulation_truth', {})).conversion_cuts).toHaveLength(1);
+    });
+
+    it('refuses malformed params with INVALID_PARAMS naming the field', async () => {
+      const token = freshToken();
+      await provision(token);
+      const refusedWith = async (params: Record<string, unknown>) => {
+        const refused = await control(token, 'conversion_cut', params);
+        expect(refused.success, JSON.stringify(params)).toBe(false);
+        expect(refused.error, JSON.stringify(params)).toBe('INVALID_PARAMS');
+        return refused.error_detail as string;
+      };
+      const base = { operation: 'set', cut_id: 'landing-1', conversion_factor: FACTOR, start_date: flightStartDate, end_date: flightEndDate };
+      expect(await refusedWith({ operation: 'pause' })).toContain('operation');
+      expect(await refusedWith({})).toContain('operation');
+      expect(await refusedWith({ ...base, conversion_factor: 0 })).toContain('conversion_factor');
+      expect(await refusedWith({ ...base, conversion_factor: 1.5 })).toContain('conversion_factor');
+      expect(await refusedWith({ ...base, conversion_factor: '0.2' })).toContain('conversion_factor');
+      expect(await refusedWith({ ...base, cut_id: 7 })).toContain('cut_id');
+      expect(await refusedWith({ ...base, cut_id: 'Not Valid' })).toContain('cut_id');
+      expect(await refusedWith({ ...base, start_date: '2026-02-30' })).toContain('start_date');
+      expect(await refusedWith({ ...base, start_date: undefined })).toContain('start_date');
+      expect(await refusedWith({ ...base, end_date: 20270101 })).toContain('end_date');
+      expect(await refusedWith({ ...base, end_date: null })).toContain('end_date');
+      expect(await refusedWith({ ...base, start_date: flightEndDate, end_date: flightStartDate })).toContain('start_date');
+      expect(await refusedWith({ operation: 'clear', cut_id: 7 })).toContain('cut_id');
+      expect((await control(token, 'simulation_truth', {}))).not.toHaveProperty('conversion_cuts');
+    });
+
+    it('refuses a param outside the allowed set, naming it, scope ids included', async () => {
+      const token = freshToken();
+      await provision(token);
+      await bookBoth(token);
+      const base = { operation: 'set', cut_id: 'landing-1', conversion_factor: FACTOR, start_date: flightStartDate, end_date: flightEndDate };
+      for (const stray of [
+        { placement_ids: ['leaderboard'] }, { property_ids: ['pinnacle_news'] }, { region_ids: [] }, { window: 3 }, { win_share: 0.5 },
+      ]) {
+        const refused = await control(token, 'conversion_cut', { ...base, ...stray });
+        expect(refused, JSON.stringify(stray)).toMatchObject({ success: false, error: 'INVALID_PARAMS' });
+        expect(refused.error_detail).toContain(Object.keys(stray)[0]);
+      }
+      // A key that belongs to the other operation is not allowed either.
+      const crossed = await control(token, 'conversion_cut', { operation: 'clear', cut_id: 'landing-1', conversion_factor: FACTOR });
+      expect(crossed).toMatchObject({ success: false, error: 'INVALID_PARAMS' });
+      expect(crossed.error_detail).toContain('conversion_factor');
+      const misspelled = await control(token, 'conversion_cut', { operation: 'clear', cutid: 'landing-1' });
+      expect(misspelled).toMatchObject({ success: false, error: 'INVALID_PARAMS' });
+      expect(misspelled.error_detail).toContain('cutid');
+      expect(await control(token, 'simulation_truth', {})).not.toHaveProperty('conversion_cuts');
+      // The same requests without the stray keys go through, and a clear that named a cut keeps it.
+      expect((await cut(token)).success).toBe(true);
+      expect((await control(token, 'conversion_cut', { operation: 'clear', cutid: 'landing-1' })).success).toBe(false);
+      expect((await control(token, 'simulation_truth', {})).conversion_cuts).toHaveLength(1);
+    });
+
+    it('refuses a start in the past and a changed duplicate with INVALID_TRANSITION, and treats an identical set as a retry', async () => {
+      const token = freshToken();
+      await provision(token);
+      expect((await advanceTo(token, new Date(flightStart.getTime() + 3 * DAY_MS).toISOString())).success).toBe(true);
+      const past = await cut(token);
+      expect(past.success).toBe(false);
+      expect(past.error).toBe('INVALID_TRANSITION');
+
+      const later = new Date(flightStart.getTime() + 10 * DAY_MS).toISOString().slice(0, 10);
+      const first = await cut(token, { start_date: later });
+      expect(first.success, JSON.stringify(first)).toBe(true);
+      const retry = await cut(token, { start_date: later });
+      expect(retry).toMatchObject({ success: true, conversion_cut: first.conversion_cut, conversion_cuts: first.conversion_cuts });
+      const changed = await cut(token, { start_date: later, conversion_factor: 0.4 });
+      expect(changed.success).toBe(false);
+      expect(changed.error).toBe('INVALID_TRANSITION');
+      // An omitted end_date and an explicit one are different params.
+      const open = await control(token, 'conversion_cut', { operation: 'set', cut_id: 'landing-1', conversion_factor: FACTOR, start_date: later });
+      expect(open.success).toBe(false);
+      expect(open.error).toBe('INVALID_TRANSITION');
+      expect((await control(token, 'simulation_truth', {})).conversion_cuts).toEqual([first.conversion_cut]);
+    });
+
+    it('treats an identical set after the clock passed its start_date as a retry that changes nothing', async () => {
+      const token = freshToken();
+      await provision(token);
+      await bookBoth(token);
+      const first = await cut(token);
+      expect(first.success, JSON.stringify(first)).toBe(true);
+      expect((await advanceTo(token, afterFirstDay)).success).toBe(true);
+      const before = await control(token, 'simulation_truth', {});
+      expect(before.conversion_cuts[0].lost_conversions).toBeGreaterThan(0);
+      const retry = await cut(token);
+      expect(retry.success, JSON.stringify(retry)).toBe(true);
+      expect(retry.conversion_cut).toEqual(before.conversion_cuts[0]);
+      expect(retry.conversion_cuts).toEqual(before.conversion_cuts);
+      expect(await control(token, 'simulation_truth', {})).toEqual(before);
+    });
+
+    it('clears a cut that has not started, and refuses one that has, keeping it', async () => {
+      const token = freshToken();
+      await provision(token);
+      await bookBoth(token);
+      expect((await cut(token)).success).toBe(true);
+      expect((await cut(token, { cut_id: 'landing-2', conversion_factor: 0.9 })).conversion_cuts).toHaveLength(2);
+      expect((await clear(token, { cut_id: 'landing-2' })).conversion_cuts).toHaveLength(1);
+      expect((await clear(token, { cut_id: 'never-set' })).success).toBe(true);
+
+      expect((await advanceTo(token, afterFirstDay)).success).toBe(true);
+      const refused = await clear(token, { cut_id: 'landing-1' });
+      expect(refused.success).toBe(false);
+      expect(refused.error).toBe('INVALID_TRANSITION');
+      const refusedAll = await clear(token);
+      expect(refusedAll.error).toBe('INVALID_TRANSITION');
+      expect((await control(token, 'simulation_truth', {})).conversion_cuts).toHaveLength(1);
+    });
+
+    describe('delivery_types', () => {
+      const bad: Array<[string, unknown]> = [
+        ['a string', 'guaranteed'], ['null', null], ['an empty array', []], ['an unknown type', ['auction']],
+        ['a repeated type', ['guaranteed', 'guaranteed']], ['a known and an unknown type', ['non_guaranteed', 'auction']],
+        ['a capitalised type', ['Guaranteed']], ['an object', {}], ['a non-string entry', [1]],
+      ];
+
+      it('defaults to the auction lines, echoing non_guaranteed in the reply, the list and the truth readout', async () => {
+        const token = freshToken();
+        await provision(token);
+        const set = await scopedCut(token);
+        expect(set.success, JSON.stringify(set)).toBe(true);
+        expect(set.conversion_cut.delivery_types).toEqual(['non_guaranteed']);
+        expect(set.conversion_cuts[0].delivery_types).toEqual(['non_guaranteed']);
+        expect(set.message).toContain('non_guaranteed lines');
+        expectCanonicalAll('comply_test_controller', set);
+        const truth = await control(token, 'simulation_truth', {});
+        expect(truth.conversion_cuts).toEqual([set.conversion_cut]);
+        expect(truth.conversion_cuts[0].delivery_types).toEqual(['non_guaranteed']);
+      });
+
+      it.each([
+        [['guaranteed']], [['non_guaranteed', 'guaranteed']], [['guaranteed', 'non_guaranteed']],
+      ])('stores %j and echoes it in the order given', async types => {
+        const token = freshToken();
+        await provision(token);
+        const set = await scopedCut(token, { delivery_types: types });
+        expect(set.success, JSON.stringify(set)).toBe(true);
+        expect(set.conversion_cut.delivery_types).toEqual(types);
+        expect(set.message).toContain(`${types.join(' and ')} lines`);
+        expectCanonicalAll('comply_test_controller', set);
+        expect((await control(token, 'simulation_truth', {})).conversion_cuts[0].delivery_types).toEqual(types);
+      });
+
+      it.each(bad)('refuses %s with INVALID_PARAMS and stores nothing', async (_label, value) => {
+        const token = freshToken();
+        await provision(token);
+        const refused = await scopedCut(token, { delivery_types: value });
+        expect(refused).toMatchObject({ success: false, error: 'INVALID_PARAMS' });
+        expect(refused.error_detail).toContain('delivery_types');
+        expect(await control(token, 'simulation_truth', {})).not.toHaveProperty('conversion_cuts');
+      });
+
+      it('refuses delivery_types on a clear, keeping the cut', async () => {
+        const token = freshToken();
+        await provision(token);
+        expect((await scopedCut(token)).success).toBe(true);
+        const refused = await clear(token, { cut_id: 'landing-1', delivery_types: ['non_guaranteed'] });
+        expect(refused).toMatchObject({ success: false, error: 'INVALID_PARAMS' });
+        expect(refused.error_detail).toContain('delivery_types');
+        expect((await control(token, 'simulation_truth', {})).conversion_cuts).toHaveLength(1);
+      });
+
+      it('still refuses a non-sandbox account with FORBIDDEN', async () => {
+        const token = freshToken();
+        await provision(token);
+        const refused = await control(
+          token, 'conversion_cut',
+          { operation: 'set', cut_id: 'landing-1', conversion_factor: FACTOR, start_date: flightStartDate, delivery_types: ['guaranteed'] },
+          tenant, { ...ACCOUNT, sandbox: false },
+        );
+        expect(refused).toMatchObject({ success: false, error: 'FORBIDDEN' });
+      });
+
+      it('treats an omitted delivery_types and an explicit non_guaranteed as the same retry, in any order, and locks a different scope', async () => {
+        const token = freshToken();
+        await provision(token);
+        const first = await scopedCut(token);
+        expect(first.success, JSON.stringify(first)).toBe(true);
+        const explicit = await scopedCut(token, { delivery_types: ['non_guaranteed'] });
+        expect(explicit).toMatchObject({ success: true, conversion_cut: first.conversion_cut });
+        const other = await scopedCut(token, { delivery_types: ['guaranteed'] });
+        expect(other).toMatchObject({ success: false, error: 'INVALID_TRANSITION' });
+
+        const both = await scopedCut(token, { cut_id: 'landing-2', delivery_types: ['guaranteed', 'non_guaranteed'] });
+        expect(both.success, JSON.stringify(both)).toBe(true);
+        const reordered = await scopedCut(token, { cut_id: 'landing-2', delivery_types: ['non_guaranteed', 'guaranteed'] });
+        expect(reordered.success, JSON.stringify(reordered)).toBe(true);
+        // The stored cut keeps the order of the request that made it.
+        expect(reordered.conversion_cut.delivery_types).toEqual(['guaranteed', 'non_guaranteed']);
+      });
+
+      // The guaranteed line converts under half a conversion a day, so the control records none of them while a
+      // cut's carried remainder can pay one out: the scope tests compare the unrounded cell conversions, which
+      // the cut scales exactly, and the delivered record, which stays within the carry of them.
+      const expectHit = (cutRun: Awaited<ReturnType<typeof runScoped>>, plain: Awaited<ReturnType<typeof runScoped>>, productId: string, row: Structured) => {
+        const expected = cellConversions(plain.truth, productId);
+        expect(expected).toBeGreaterThan(1);
+        expect(cellConversions(cutRun.truth, productId)).toBeCloseTo(FACTOR * expected, 9);
+        expect(Math.abs(row.conversions - FACTOR * expected)).toBeLessThanOrEqual(0.5);
+        expect(metrics(row)).toEqual(metrics(plain.delivery.by_package.find((other: Structured) => other.package_id === row.package_id)));
+      };
+      const expectUntouched = (cutRun: Awaited<ReturnType<typeof runScoped>>, plain: Awaited<ReturnType<typeof runScoped>>, productId: string, row: Structured) => {
+        expect(cellConversions(cutRun.truth, productId)).toBe(cellConversions(plain.truth, productId));
+        expect(row).toEqual(plain.delivery.by_package.find((other: Structured) => other.package_id === row.package_id));
+      };
+
+      it('cuts the auction line only by default, leaving the guaranteed line as an untouched principal reads it', async () => {
+        const plain = await runScoped(undefined);
+        const cutRun = await runScoped({});
+        expect(cutRun.auction.conversions).toBeLessThan(plain.auction.conversions);
+        expectHit(cutRun, plain, 'ros_display_auction', cutRun.auction);
+        expectUntouched(cutRun, plain, 'ros_display_guaranteed', cutRun.guaranteed);
+        expect(cutRun.delivery.totals.conversions).toBe(cutRun.auction.conversions + cutRun.guaranteed.conversions);
+        const lost = cutRun.truth.conversion_cuts[0].lost_conversions as number;
+        const expectedLoss = cellConversions(plain.truth, 'ros_display_auction') - cellConversions(cutRun.truth, 'ros_display_auction');
+        expect(lost).toBeGreaterThan(0);
+        expect(Math.abs(lost - expectedLoss)).toBeLessThanOrEqual(0.01 * servedDaysOf(cutRun.delivery));
+      });
+
+      it('cuts the guaranteed line only when it lists guaranteed', async () => {
+        const plain = await runScoped(undefined);
+        const cutRun = await runScoped({ delivery_types: ['guaranteed'] });
+        expectHit(cutRun, plain, 'ros_display_guaranteed', cutRun.guaranteed);
+        expectUntouched(cutRun, plain, 'ros_display_auction', cutRun.auction);
+        const lost = cutRun.truth.conversion_cuts[0].lost_conversions as number;
+        const expectedLoss = cellConversions(plain.truth, 'ros_display_guaranteed') - cellConversions(cutRun.truth, 'ros_display_guaranteed');
+        expect(lost).toBeGreaterThan(0);
+        expect(Math.abs(lost - expectedLoss)).toBeLessThanOrEqual(0.01 * servedDaysOf(cutRun.delivery));
+      });
+
+      it('cuts both lines when it lists both', async () => {
+        const plain = await runScoped(undefined);
+        const cutRun = await runScoped({ delivery_types: ['non_guaranteed', 'guaranteed'] });
+        expectHit(cutRun, plain, 'ros_display_auction', cutRun.auction);
+        expectHit(cutRun, plain, 'ros_display_guaranteed', cutRun.guaranteed);
+      });
+
+      it('applies two overlapping cuts of different scopes to each line separately', async () => {
+        const token = freshToken();
+        await provision(token);
+        const booked = await bookBoth(token);
+        expect((await scopedCut(token, { cut_id: 'landing-1', delivery_types: ['non_guaranteed'] })).success).toBe(true);
+        expect((await scopedCut(token, { cut_id: 'landing-2', delivery_types: ['non_guaranteed', 'guaranteed'], conversion_factor: 0.8 })).success).toBe(true);
+        expect((await advanceTo(token, afterTenDays)).success).toBe(true);
+        const truth = await control(token, 'simulation_truth', {});
+        const plain = await runScoped(undefined);
+        const byId = Object.fromEntries((truth.conversion_cuts as Structured[]).map(entry => [entry.cut_id, entry.lost_conversions as number]));
+        const unrounded = (productId: string) => cellConversions(truth, productId);
+        const removed = (productId: string) => cellConversions(plain.truth, productId) - unrounded(productId);
+        // The guaranteed line meets only the second cut; the auction line meets both.
+        expect(unrounded('ros_display_guaranteed')).toBeCloseTo(0.8 * cellConversions(plain.truth, 'ros_display_guaranteed'), 6);
+        expect(unrounded('ros_display_auction')).toBeCloseTo(0.4 * cellConversions(plain.truth, 'ros_display_auction'), 6);
+        const days = servedDaysOf(await deliveryOf(token, booked.media_buy_id));
+        expect(Math.abs(byId['landing-1'] + byId['landing-2'] - removed('ros_display_auction') - removed('ros_display_guaranteed'))).toBeLessThanOrEqual(0.01 * 2 * days);
+      });
+
+      it('never shows the scope on an AdCP read', async () => {
+        const token = freshToken();
+        await provision(token);
+        const booked = await bookBoth(token);
+        expect((await scopedCut(token, { delivery_types: ['guaranteed'] })).success).toBe(true);
+        expect((await advanceTo(token, afterFirstDay)).success).toBe(true);
+        const reads = [
+          await call(tenant, 'get_media_buys', { account: ACCOUNT }, token),
+          await call(tenant, 'get_media_buy_delivery', { account: ACCOUNT, media_buy_ids: [booked.media_buy_id] }, token),
+        ];
+        for (const read of reads) {
+          const text = JSON.stringify(read);
+          expect(text).not.toContain('delivery_types');
+          expect(text).not.toContain('conversion_cut');
+          expect(text).not.toContain('landing-1');
+        }
+      });
+
+      describe('on the content tenant, whose season\'s products are all guaranteed', () => {
+        it('hits nothing by default, yet the cut shows in the truth readout with nothing lost, and still blocks the clock start', async () => {
+          const plain = await contentRun(undefined);
+          const cutRun = await contentRun({});
+          expect(cellConversions(plain.truth, 'morning_brief_midroll')).toBeGreaterThan(0);
+          expect(cellConversions(cutRun.truth, 'morning_brief_midroll')).toBe(cellConversions(plain.truth, 'morning_brief_midroll'));
+          expect(cutRun.delivery.by_package).toEqual(plain.delivery.by_package);
+          expect(cutRun.delivery.totals).toEqual(plain.delivery.totals);
+          expect(cutRun.delivery.daily_breakdown).toEqual(plain.delivery.daily_breakdown);
+          expect(cutRun.truth.conversion_cuts).toEqual([{
+            cut_id: 'landing-1', conversion_factor: FACTOR, start_date: '2027-01-01', end_date: '2027-03-15',
+            delivery_types: ['non_guaranteed'], lost_conversions: 0,
+          }]);
+          expectCanonicalAll('comply_test_controller', cutRun.truth);
+
+          const token = freshToken();
+          const set = await control(token, 'conversion_cut', {
+            operation: 'set', cut_id: 'landing-1', conversion_factor: FACTOR, start_date: '2027-01-01',
+          }, contentTenant);
+          expect(set.success, JSON.stringify(set)).toBe(true);
+          const refused = await control(token, 'sandbox_clock', { operation: 'start', to: '2026-11-05T00:00:00Z' }, contentTenant);
+          expect(refused).toMatchObject({ success: false, error: 'INVALID_TRANSITION' });
+          expect(refused.error_detail).toContain('conversion cut');
+        });
+
+        it('hits the lines when it lists guaranteed', async () => {
+          const plain = await contentRun(undefined);
+          const cutRun = await contentRun({ delivery_types: ['guaranteed'] });
+          const expected = cellConversions(plain.truth, 'morning_brief_midroll');
+          expect(expected).toBeGreaterThan(0);
+          expect(cellConversions(cutRun.truth, 'morning_brief_midroll')).toBeCloseTo(FACTOR * expected, 9);
+          expect(cutRun.delivery.totals.impressions).toBe(plain.delivery.totals.impressions);
+          expect(cutRun.truth.conversion_cuts[0].lost_conversions).toBeGreaterThan(0);
+        });
+      });
+    });
+
+    it('refuses an eleventh cut with INVALID_PARAMS', async () => {
+      const token = freshToken();
+      await provision(token);
+      for (let index = 0; index < 10; index++) {
+        const set = await cut(token, { cut_id: `landing-${index}` });
+        expect(set.success, JSON.stringify(set)).toBe(true);
+      }
+      const eleventh = await cut(token, { cut_id: 'landing-10' });
+      expect(eleventh).toMatchObject({ success: false, error: 'INVALID_PARAMS' });
+      expect((await control(token, 'simulation_truth', {})).conversion_cuts).toHaveLength(10);
+    });
+  });
+
+  describe('reporting_gap on the inventory tenants', () => {
+    const tenant = 'inventory-adserver';
+    const flightStart = new Date(Date.parse(WALL_CLOCK.slice(0, 10)) + 2 * DAY_MS);
+    const flightEnd = new Date(flightStart.getTime() + 30 * DAY_MS);
+    const dayOfFlight = (index: number) => new Date(flightStart.getTime() + index * DAY_MS);
+    const dateOfFlight = (index: number) => dayOfFlight(index).toISOString().slice(0, 10);
+    /** A three-day gap on flight days 4 to 6. */
+    const GAP_START = dateOfFlight(4);
+    const GAP_END = dateOfFlight(6);
+    let tokenCounter = 0;
+    const freshToken = () => `demo-reporting-gap-t${++tokenCounter}-v1`;
+    const control = (token: string, scenario: string, params: Record<string, unknown>, on = tenant, account: Record<string, unknown> = ACCOUNT) =>
+      call(on, 'comply_test_controller', { scenario, account, params }, token);
+    /** A `set` that leaves `delivery_types` to the caller's params, so the scenario's own default applies when it is not given. */
+    const scopedGap = (token: string, params: Record<string, unknown> = {}, on = tenant) =>
+      control(token, 'reporting_gap', { operation: 'set', gap_id: 'outage-1', start_date: GAP_START, end_date: GAP_END, ...params }, on);
+    /** A gap on every line, whatever its delivery type. */
+    const gap = (token: string, params: Record<string, unknown> = {}, on = tenant) =>
+      scopedGap(token, { delivery_types: BOTH_TYPES, ...params }, on);
+    const clear = (token: string, params: Record<string, unknown> = {}, on = tenant) =>
+      control(token, 'reporting_gap', { operation: 'clear', ...params }, on);
+    const advanceTo = (token: string, to: string) => control(token, 'sandbox_clock', { operation: 'advance_time', to });
+    const advanceToFlightDay = (token: string, index: number) => advanceTo(token, dayOfFlight(index).toISOString());
+    let keyCounter = 0;
+    /** The M2 buyer's auction line and guaranteed line, booked as one buy. */
+    const bookBoth = async (token: string) => {
+      const booked = await call(tenant, 'create_media_buy', {
+        idempotency_key: `inventory-reporting-gap-${token}-${++keyCounter}`, account: ACCOUNT, brand: BRAND,
+        start_time: flightStart.toISOString(), end_time: flightEnd.toISOString(),
+        packages: [
+          { product_id: 'ros_display_auction', pricing_option_id: 'ros_display_auction_cpm', budget: 6000, bid_price: 3 },
+          { product_id: 'ros_display_guaranteed', pricing_option_id: 'ros_display_guaranteed_cpm', budget: 3600, impressions: 400_000 },
+        ],
+      }, token);
+      expect(booked.adcp_error, JSON.stringify(booked).slice(0, 400)).toBeUndefined();
+      return booked;
+    };
+    const deliveryOf = async (token: string, mediaBuyId: string) => {
+      const read = await call(tenant, 'get_media_buy_delivery', { account: ACCOUNT, media_buy_ids: [mediaBuyId] }, token);
+      expectCanonical('get_media_buy_delivery', read);
+      return read.media_buy_deliveries[0] as Structured;
+    };
+    /** What a gap changes in a read; `reporting_period.end` and `status` keep moving with the clock. */
+    const reported = (delivery: Structured) => ({
+      by_package: delivery.by_package, totals: delivery.totals, daily_breakdown: delivery.daily_breakdown,
+    });
+    const truthPackages = async (token: string) => {
+      const truth = await control(token, 'simulation_truth', {});
+      expect(truth.success, JSON.stringify(truth).slice(0, 400)).toBe(true);
+      return (truth.packages as Structured[]).map(({ account_id: _account, ...rest }) => rest);
+    };
+    const principalWithBuy = async () => {
+      const token = freshToken();
+      await provision(token);
+      const booked = await bookBoth(token);
+      return { token, mediaBuyId: booked.media_buy_id as string };
+    };
+    /** A fresh principal's two lines read at flight day `through`, with a gap from flight day 4 when `withGap` is set. */
+    const run = async (withGap: boolean, through = 10) => {
+      const { token, mediaBuyId } = await principalWithBuy();
+      if (withGap) expect((await gap(token)).success).toBe(true);
+      expect((await advanceToFlightDay(token, through)).success).toBe(true);
+      const delivery = await deliveryOf(token, mediaBuyId);
+      const truth = await control(token, 'simulation_truth', {});
+      expect(truth.success, JSON.stringify(truth).slice(0, 400)).toBe(true);
+      return { token, mediaBuyId, delivery, truth };
+    };
+
+    it('is listed on both tenants and refuses a non-sandbox account', async () => {
+      const token = freshToken();
+      await provision(token);
+      for (const on of ['inventory-adserver', 'inventory-content']) {
+        const listed = await call(on, 'comply_test_controller', { scenario: 'list_scenarios', account: ACCOUNT }, token);
+        expect(listed.scenarios).toContain('reporting_gap');
+        const capabilities = await call(on, 'get_adcp_capabilities', {}, token);
+        expect(capabilities.compliance_testing.scenarios).toContain('reporting_gap');
+      }
+      const refused = await control(token, 'reporting_gap', { operation: 'clear' }, tenant, { ...ACCOUNT, sandbox: false });
+      expect(refused.success).toBe(false);
+      expect(refused.error).toBe('FORBIDDEN');
+    });
+
+    it('freezes the reports on the gap days, then backfills them in full, while an untouched principal reads normally', async () => {
+      const gapped = await principalWithBuy();
+      const untouched = await principalWithBuy();
+      expect((await gap(gapped.token)).success).toBe(true);
+
+      let beforeGap: Structured | undefined;
+      let truthBefore: Structured[] | undefined;
+      for (let index = 1; index <= 8; index++) {
+        for (const who of [gapped, untouched]) expect((await advanceToFlightDay(who.token, index)).success).toBe(true);
+        const mine = reported(await deliveryOf(gapped.token, gapped.mediaBuyId));
+        const theirs = reported(await deliveryOf(untouched.token, untouched.mediaBuyId));
+        const rows = mine.by_package as Structured[];
+        const rowImpressions = rows.reduce((sum, row) => sum + row.impressions, 0);
+        const dailyImpressions = (mine.daily_breakdown as Structured[]).reduce((sum, row) => sum + row.impressions, 0);
+        expect(dailyImpressions, `flight day ${index}`).toBe(rowImpressions);
+        expect(mine.totals.impressions).toBe(rowImpressions);
+
+        if (index <= 3) {
+          expect(mine, `flight day ${index}`).toEqual(theirs);
+          if (index === 3) {
+            beforeGap = mine;
+            truthBefore = await truthPackages(gapped.token);
+            expect(rowImpressions).toBeGreaterThan(0);
+          }
+        } else if (index <= 6) {
+          // The days the gap covers: the report holds at what the day before it showed, and delivery goes on.
+          expect(mine, `flight day ${index}`).toEqual(beforeGap);
+          expect(theirs.totals.impressions, `flight day ${index}`).toBeGreaterThan((beforeGap as Structured).totals.impressions);
+          const truthNow = await truthPackages(gapped.token);
+          expect(truthNow).toEqual(await truthPackages(untouched.token));
+          for (let i = 0; i < truthNow.length; i++) {
+            expect(truthNow[i].delivered.impressions).toBeGreaterThan((truthBefore as Structured[])[i].delivered.impressions);
+          }
+          truthBefore = truthNow;
+        } else {
+          // The first report after the gap carries every held day, as an untouched principal's does.
+          expect(mine, `flight day ${index}`).toEqual(theirs);
+        }
+      }
+    });
+
+    it('leaves an untouched principal identical to a run with no gap anywhere', async () => {
+      const first = await run(false);
+      const gapRun = await run(true);
+      const second = await run(false);
+      expect(reported(second.delivery)).toEqual(reported(first.delivery));
+      expect(second.truth.packages.map(({ account_id: _a, ...rest }: Structured) => rest))
+        .toEqual(first.truth.packages.map(({ account_id: _a, ...rest }: Structured) => rest));
+      // Past the gap the gapped principal reads what the others do.
+      expect(reported(gapRun.delivery)).toEqual(reported(first.delivery));
+    });
+
+    it('reports the gap on simulation_truth, and changes nothing else', async () => {
+      const plain = await run(false, 5);
+      const gapRun = await run(true, 5);
+      expect(plain.truth).not.toHaveProperty('reporting_gaps');
+      expect(gapRun.truth.reporting_gaps).toEqual([{ gap_id: 'outage-1', start_date: GAP_START, end_date: GAP_END, delivery_types: BOTH_TYPES }]);
+      const { reporting_gaps: _gaps, packages: gapPackages, ...gapRest } = gapRun.truth;
+      const { packages: plainPackages, ...plainRest } = plain.truth;
+      expect(gapRest).toEqual(plainRest);
+      const withoutAccount = ({ account_id: _account, ...rest }: Structured) => rest;
+      expect(gapPackages.map(withoutAccount)).toEqual(plainPackages.map(withoutAccount));
+      // The read is behind the truth while the gap holds.
+      expect(gapRun.delivery.totals.impressions).toBeLessThan(plain.delivery.totals.impressions);
+      expectCanonicalAll('comply_test_controller', gapRun.truth);
+    });
+
+    it('answers set and clear per the comply_test_controller schema', async () => {
+      const token = freshToken();
+      await provision(token);
+      const set = await gap(token);
+      expect(set.success, JSON.stringify(set)).toBe(true);
+      expect(set.reporting_gap).toEqual({ gap_id: 'outage-1', start_date: GAP_START, end_date: GAP_END, delivery_types: BOTH_TYPES });
+      expect(set.reporting_gaps).toEqual([set.reporting_gap]);
+      expect(set.message).toContain(`${GAP_START} to ${GAP_END}`);
+      expectCanonicalAll('comply_test_controller', set);
+      const cleared = await clear(token, { gap_id: 'outage-1' });
+      expect(cleared).toMatchObject({ success: true, reporting_gaps: [] });
+      expect(cleared).not.toHaveProperty('reporting_gap');
+      expectCanonicalAll('comply_test_controller', cleared);
+    });
+
+    it('never shows the gap on an AdCP read', async () => {
+      const { token, mediaBuyId } = await principalWithBuy();
+      expect((await gap(token, { gap_id: 'outage-seven' })).success).toBe(true);
+      expect((await advanceToFlightDay(token, 5)).success).toBe(true);
+      const reads = [
+        await call(tenant, 'get_products', { buying_mode: 'wholesale', account: ACCOUNT, brand: BRAND, filters: { start_date: dateOfFlight(0), end_date: dateOfFlight(30) } }, token),
+        await call(tenant, 'get_media_buys', { account: ACCOUNT }, token),
+        await call(tenant, 'get_media_buy_delivery', { account: ACCOUNT, media_buy_ids: [mediaBuyId] }, token),
+        await call(tenant, 'get_adcp_capabilities', {}, token),
+      ];
+      const [products, buys, delivery, capabilities] = reads;
+      for (const read of reads) expect(read.adcp_error, JSON.stringify(read).slice(0, 400)).toBeUndefined();
+      expect(products.products.length).toBeGreaterThan(0);
+      expect(buys.media_buys).toHaveLength(1);
+      expect(delivery.media_buy_deliveries).toHaveLength(1);
+      expect(capabilities.compliance_testing.scenarios).toContain('reporting_gap');
+      for (const read of reads) {
+        // The scenario's name is listed in the capabilities; nothing else of it may appear.
+        const text = JSON.stringify(read).replace('"reporting_gap"', '');
+        expect(text).not.toContain('outage-seven');
+        expect(text).not.toContain('reporting_gap');
+        expect(text).not.toContain('gap_id');
+      }
+    });
+
+    it('reset_state discards the gap, and a rebooked buy reports normally', async () => {
+      const plain = await run(false, 5);
+      const gapRun = await run(true, 5);
+      expect(gapRun.delivery.totals.impressions).toBeLessThan(plain.delivery.totals.impressions);
+      expect((await control(gapRun.token, 'reset_state', {})).success).toBe(true);
+      expect((await clear(gapRun.token)).reporting_gaps).toEqual([]);
+      const rebooked = await bookBoth(gapRun.token);
+      expect((await advanceToFlightDay(gapRun.token, 5)).success).toBe(true);
+      expect(reported(await deliveryOf(gapRun.token, rebooked.media_buy_id))).toEqual(reported(plain.delivery));
+      expect(await control(gapRun.token, 'simulation_truth', {})).not.toHaveProperty('reporting_gaps');
+    });
+
+    it('counts a gap as market content when the clock starts, and lets it start once cleared', async () => {
+      const token = freshToken();
+      expect((await gap(token)).success).toBe(true);
+      const refused = await control(token, 'sandbox_clock', { operation: 'start', to: '2026-11-05T00:00:00Z' });
+      expect(refused.success).toBe(false);
+      expect(refused.error).toBe('INVALID_TRANSITION');
+      expect(refused.error_detail).toContain('inventory-adserver holds your media buys, creatives or seeded products');
+      expect(refused.error_detail).toContain('win share cut');
+      expect(refused.error_detail).toContain('reporting gap');
+      expect((await clear(token)).success).toBe(true);
+      const started = await control(token, 'sandbox_clock', { operation: 'start', to: '2026-11-05T00:00:00Z' });
+      expect(started.success, JSON.stringify(started)).toBe(true);
+    });
+
+    it('keeps a gap on one tenant out of the other', async () => {
+      const token = freshToken();
+      await provision(token);
+      expect((await gap(token)).success).toBe(true);
+      const content = await clear(token, {}, 'inventory-content');
+      expect(content).toMatchObject({ success: true, reporting_gaps: [] });
+      expect(await control(token, 'simulation_truth', {}, 'inventory-content')).not.toHaveProperty('reporting_gaps');
+      expect((await control(token, 'simulation_truth', {})).reporting_gaps).toHaveLength(1);
+    });
+
+    it('refuses malformed params with INVALID_PARAMS naming the field', async () => {
+      const token = freshToken();
+      await provision(token);
+      const refusedWith = async (params: Record<string, unknown>) => {
+        const refused = await control(token, 'reporting_gap', params);
+        expect(refused.success, JSON.stringify(params)).toBe(false);
+        expect(refused.error, JSON.stringify(params)).toBe('INVALID_PARAMS');
+        return refused.error_detail as string;
+      };
+      const base = { operation: 'set', gap_id: 'outage-1', start_date: GAP_START, end_date: GAP_END };
+      expect(await refusedWith({ operation: 'pause' })).toContain('operation');
+      expect(await refusedWith({})).toContain('operation');
+      expect(await refusedWith({ ...base, gap_id: 7 })).toContain('gap_id');
+      expect(await refusedWith({ ...base, gap_id: 'Not Valid' })).toContain('gap_id');
+      expect(await refusedWith({ ...base, end_date: undefined })).toContain('end_date');
+      expect(await refusedWith({ ...base, end_date: null })).toContain('end_date');
+      expect(await refusedWith({ ...base, end_date: 20270101 })).toContain('end_date');
+      expect(await refusedWith({ ...base, start_date: undefined })).toContain('start_date');
+      expect(await refusedWith({ ...base, start_date: 20270101 })).toContain('start_date');
+      expect(await refusedWith({ ...base, start_date: '2026-02-30' })).toContain('start_date');
+      expect(await refusedWith({ ...base, end_date: '2026-13-01' })).toContain('end_date');
+      expect(await refusedWith({ ...base, start_date: GAP_END, end_date: GAP_START })).toContain('start_date');
+      expect(await refusedWith({ ...base, end_date: dateOfFlight(11) })).toContain('7');
+      expect(await refusedWith({ operation: 'clear', gap_id: 7 })).toContain('gap_id');
+      expect(await control(token, 'simulation_truth', {})).not.toHaveProperty('reporting_gaps');
+    });
+
+    it('refuses a gap of eight days but accepts seven', async () => {
+      const token = freshToken();
+      await provision(token);
+      const eight = await gap(token, { end_date: dateOfFlight(11) });
+      expect(eight).toMatchObject({ success: false, error: 'INVALID_PARAMS' });
+      const seven = await gap(token, { end_date: dateOfFlight(10) });
+      expect(seven.success, JSON.stringify(seven)).toBe(true);
+    });
+
+    describe('delivery_types', () => {
+      const bad: Array<[string, unknown]> = [
+        ['a string', 'guaranteed'], ['null', null], ['an empty array', []], ['an unknown type', ['auction']],
+        ['a repeated type', ['guaranteed', 'guaranteed']], ['a known and an unknown type', ['non_guaranteed', 'auction']],
+        ['a capitalised type', ['Guaranteed']], ['an object', {}], ['a non-string entry', [1]],
+      ];
+      const LAST_DAY = 8;
+
+      it('defaults to the auction lines, echoing non_guaranteed in the reply, the list and the truth readout', async () => {
+        const token = freshToken();
+        await provision(token);
+        const set = await scopedGap(token);
+        expect(set.success, JSON.stringify(set)).toBe(true);
+        expect(set.reporting_gap.delivery_types).toEqual(['non_guaranteed']);
+        expect(set.reporting_gaps[0].delivery_types).toEqual(['non_guaranteed']);
+        expect(set.message).toContain('non_guaranteed lines');
+        expectCanonicalAll('comply_test_controller', set);
+        const truth = await control(token, 'simulation_truth', {});
+        expect(truth.reporting_gaps).toEqual([set.reporting_gap]);
+        expect(truth.reporting_gaps[0].delivery_types).toEqual(['non_guaranteed']);
+      });
+
+      it.each([
+        [['guaranteed']], [['non_guaranteed', 'guaranteed']], [['guaranteed', 'non_guaranteed']],
+      ])('stores %j and echoes it in the order given', async types => {
+        const token = freshToken();
+        await provision(token);
+        const set = await scopedGap(token, { delivery_types: types });
+        expect(set.success, JSON.stringify(set)).toBe(true);
+        expect(set.reporting_gap.delivery_types).toEqual(types);
+        expect(set.message).toContain(`${types.join(' and ')} lines`);
+        expectCanonicalAll('comply_test_controller', set);
+        expect((await control(token, 'simulation_truth', {})).reporting_gaps[0].delivery_types).toEqual(types);
+      });
+
+      it.each(bad)('refuses %s with INVALID_PARAMS and stores nothing', async (_label, value) => {
+        const token = freshToken();
+        await provision(token);
+        const refused = await scopedGap(token, { delivery_types: value });
+        expect(refused).toMatchObject({ success: false, error: 'INVALID_PARAMS' });
+        expect(refused.error_detail).toContain('delivery_types');
+        expect(await control(token, 'simulation_truth', {})).not.toHaveProperty('reporting_gaps');
+      });
+
+      it('refuses delivery_types on a clear, keeping the gap', async () => {
+        const token = freshToken();
+        await provision(token);
+        expect((await scopedGap(token)).success).toBe(true);
+        const refused = await clear(token, { gap_id: 'outage-1', delivery_types: ['non_guaranteed'] });
+        expect(refused).toMatchObject({ success: false, error: 'INVALID_PARAMS' });
+        expect(refused.error_detail).toContain('delivery_types');
+        expect((await control(token, 'simulation_truth', {})).reporting_gaps).toHaveLength(1);
+      });
+
+      it('still refuses a non-sandbox account with FORBIDDEN', async () => {
+        const token = freshToken();
+        await provision(token);
+        const refused = await control(
+          token, 'reporting_gap',
+          { operation: 'set', gap_id: 'outage-1', start_date: GAP_START, end_date: GAP_END, delivery_types: ['guaranteed'] },
+          tenant, { ...ACCOUNT, sandbox: false },
+        );
+        expect(refused).toMatchObject({ success: false, error: 'FORBIDDEN' });
+      });
+
+      it('treats an omitted delivery_types and an explicit non_guaranteed as the same retry, in any order, and locks a different scope', async () => {
+        const token = freshToken();
+        await provision(token);
+        const first = await scopedGap(token);
+        expect(first.success, JSON.stringify(first)).toBe(true);
+        const explicit = await scopedGap(token, { delivery_types: ['non_guaranteed'] });
+        expect(explicit).toMatchObject({ success: true, reporting_gap: first.reporting_gap });
+        const other = await scopedGap(token, { delivery_types: ['guaranteed'] });
+        expect(other).toMatchObject({ success: false, error: 'INVALID_TRANSITION' });
+
+        const both = await scopedGap(token, { gap_id: 'outage-2', delivery_types: ['guaranteed', 'non_guaranteed'] });
+        expect(both.success, JSON.stringify(both)).toBe(true);
+        const reordered = await scopedGap(token, { gap_id: 'outage-2', delivery_types: ['non_guaranteed', 'guaranteed'] });
+        expect(reordered.success, JSON.stringify(reordered)).toBe(true);
+        // The stored gap keeps the order of the request that made it.
+        expect(reordered.reporting_gap.delivery_types).toEqual(['guaranteed', 'non_guaranteed']);
+      });
+
+      /** The M2 buy read on each flight day 1 to LAST_DAY by a principal with a gap and by one without, the auction row first. */
+      const walk = async (gapParams: Record<string, unknown>) => {
+        const gapped = await principalWithBuy();
+        const untouched = await principalWithBuy();
+        const set = await scopedGap(gapped.token, gapParams);
+        expect(set.success, JSON.stringify(set)).toBe(true);
+        const days: Array<{ mine: Structured; theirs: Structured }> = [];
+        for (let index = 1; index <= LAST_DAY; index++) {
+          for (const who of [gapped, untouched]) expect((await advanceToFlightDay(who.token, index)).success).toBe(true);
+          days[index] = {
+            mine: await deliveryOf(gapped.token, gapped.mediaBuyId),
+            theirs: await deliveryOf(untouched.token, untouched.mediaBuyId),
+          };
+        }
+        return days;
+      };
+      const rowsOf = (delivery: Structured) => delivery.by_package as Structured[];
+      const dailySum = (delivery: Structured) => (delivery.daily_breakdown as Structured[]).reduce((sum, row) => sum + row.impressions, 0);
+      const insideGap = [4, 5, 6];
+      const afterGap = [7, 8];
+
+      it('holds only the auction line by default: the guaranteed line, the totals and the pacing keep moving', async () => {
+        const days = await walk({});
+        const frozen = rowsOf(days[3].mine)[0];
+        expect(rowsOf(days[3].mine)[1].pacing_index).toBeDefined();
+        for (const index of [1, 2, 3, ...afterGap]) expect(reported(days[index].mine), `flight day ${index}`).toEqual(reported(days[index].theirs));
+        for (const index of insideGap) {
+          const { mine, theirs } = days[index];
+          const [auction, guaranteed] = rowsOf(mine);
+          expect(auction, `flight day ${index}`).toEqual(frozen);
+          // The guaranteed line reads as an untouched principal's does, pacing included.
+          expect(guaranteed, `flight day ${index}`).toEqual(rowsOf(theirs)[1]);
+          expect(guaranteed.pacing_index).toBe(rowsOf(theirs)[1].pacing_index);
+          // The totals and the daily rows are the sum of what is reported, so they move with the unheld line.
+          expect(mine.totals.impressions).toBe(auction.impressions + guaranteed.impressions);
+          expect(mine.totals.spend).toBeCloseTo(auction.spend + guaranteed.spend, 2);
+          expect(dailySum(mine)).toBe(mine.totals.impressions);
+          expect(mine.totals.impressions).toBeLessThan(theirs.totals.impressions);
+        }
+        expect(rowsOf(days[6].mine)[1].impressions).toBeGreaterThan(rowsOf(days[3].mine)[1].impressions);
+        expect(days[6].mine.totals.impressions).toBeGreaterThan(days[3].mine.totals.impressions);
+        expect(days[6].mine.daily_breakdown.length).toBeGreaterThan(days[3].mine.daily_breakdown.length);
+      });
+
+      it('reports a held date as a partial daily row that grows when the held line backfills', async () => {
+        const days = await walk({});
+        const byDate = (delivery: Structured) => new Map((delivery.daily_breakdown as Structured[]).map(row => [row.date as string, row]));
+        const mineAtGap = byDate(days[6].mine);
+        const theirsAtGap = byDate(days[6].theirs);
+        const partial = [...theirsAtGap.keys()].filter(date => {
+          const mine = mineAtGap.get(date);
+          return mine !== undefined && mine.impressions > 0 && mine.impressions < theirsAtGap.get(date)!.impressions;
+        });
+        expect(partial.length).toBeGreaterThan(0);
+        // The first read after the gap carries the held days in full.
+        const mineAfter = byDate(days[7].mine);
+        for (const date of partial) expect(mineAfter.get(date), date).toEqual(byDate(days[7].theirs).get(date));
+        expect(days[7].mine.daily_breakdown).toEqual(days[7].theirs.daily_breakdown);
+      });
+
+      it('holds the goal line and its pacing, then catches up, when it lists guaranteed', async () => {
+        const days = await walk({ delivery_types: ['guaranteed'] });
+        const frozen = rowsOf(days[3].mine)[1];
+        for (const index of [1, 2, 3, ...afterGap]) expect(reported(days[index].mine), `flight day ${index}`).toEqual(reported(days[index].theirs));
+        for (const index of insideGap) {
+          const { mine, theirs } = days[index];
+          const [auction, guaranteed] = rowsOf(mine);
+          expect(guaranteed, `flight day ${index}`).toEqual(frozen);
+          expect(guaranteed.pacing_index).toBe(frozen.pacing_index);
+          expect(auction, `flight day ${index}`).toEqual(rowsOf(theirs)[0]);
+          expect(mine.totals.impressions).toBe(auction.impressions + guaranteed.impressions);
+          expect(dailySum(mine)).toBe(mine.totals.impressions);
+          expect(mine.totals.impressions).toBeLessThan(theirs.totals.impressions);
+        }
+        expect(rowsOf(days[6].mine)[0].impressions).toBeGreaterThan(rowsOf(days[3].mine)[0].impressions);
+        expect(rowsOf(days[6].theirs)[1].impressions).toBeGreaterThan(frozen.impressions);
+      });
+
+      it('holds both lines when it lists both', async () => {
+        const days = await walk({ delivery_types: ['guaranteed', 'non_guaranteed'] });
+        for (const index of insideGap) expect(reported(days[index].mine), `flight day ${index}`).toEqual(reported(days[3].mine));
+        for (const index of afterGap) expect(reported(days[index].mine), `flight day ${index}`).toEqual(reported(days[index].theirs));
+      });
+
+      it('never shows the scope on an AdCP read', async () => {
+        const { token, mediaBuyId } = await principalWithBuy();
+        expect((await scopedGap(token, { delivery_types: ['guaranteed'] })).success).toBe(true);
+        expect((await advanceToFlightDay(token, 5)).success).toBe(true);
+        const reads = [
+          await call(tenant, 'get_media_buys', { account: ACCOUNT }, token),
+          await call(tenant, 'get_media_buy_delivery', { account: ACCOUNT, media_buy_ids: [mediaBuyId] }, token),
+        ];
+        for (const read of reads) {
+          const text = JSON.stringify(read);
+          expect(text).not.toContain('delivery_types');
+          expect(text).not.toContain('reporting_gap');
+          expect(text).not.toContain('outage-1');
+        }
+      });
+
+      describe('on the content tenant, whose season\'s products are all guaranteed', () => {
+        const contentTenant = 'inventory-content';
+        const clockOn = (token: string, to: string) => control(token, 'sandbox_clock', { operation: 'advance_time', to }, contentTenant);
+        /** A podcast sponsorship on the content tenant, read on `readOn` by a principal whose gap (or none) is set first. */
+        const contentRead = async (gapParams: Record<string, unknown> | undefined, readOn: string) => {
+          const token = freshToken();
+          await provision(token);
+          const booked = await call(contentTenant, 'create_media_buy', {
+            idempotency_key: `inventory-reporting-gap-content-${token}-${++keyCounter}`, account: ACCOUNT, brand: BRAND,
+            start_time: '2027-01-01T00:00:00Z', end_time: '2027-02-01T00:00:00Z',
+            packages: [{ product_id: 'morning_brief_midroll', pricing_option_id: 'morning_brief_midroll_cpm', budget: 5000 }],
+          }, token);
+          expect(booked.adcp_error, JSON.stringify(booked).slice(0, 400)).toBeUndefined();
+          if (gapParams) {
+            const set = await control(token, 'reporting_gap', {
+              operation: 'set', gap_id: 'outage-1', start_date: '2027-01-12', end_date: '2027-01-14', ...gapParams,
+            }, contentTenant);
+            expect(set.success, JSON.stringify(set)).toBe(true);
+          }
+          expect((await clockOn(token, readOn)).success).toBe(true);
+          const read = await call(contentTenant, 'get_media_buy_delivery', { account: ACCOUNT, media_buy_ids: [booked.media_buy_id] }, token);
+          expectCanonical('get_media_buy_delivery', read);
+          return { token, delivery: read.media_buy_deliveries[0] as Structured };
+        };
+
+        it('hits nothing by default, yet the gap shows in the truth readout and still blocks the clock start', async () => {
+          const plain = await contentRead(undefined, '2027-01-14T00:00:00Z');
+          const gapped = await contentRead({}, '2027-01-14T00:00:00Z');
+          expect(plain.delivery.totals.impressions).toBeGreaterThan(0);
+          expect(reported(gapped.delivery)).toEqual(reported(plain.delivery));
+          const truth = await control(gapped.token, 'simulation_truth', {}, contentTenant);
+          expect(truth.reporting_gaps).toEqual([{ gap_id: 'outage-1', start_date: '2027-01-12', end_date: '2027-01-14', delivery_types: ['non_guaranteed'] }]);
+          expectCanonicalAll('comply_test_controller', truth);
+
+          const token = freshToken();
+          const set = await control(token, 'reporting_gap', {
+            operation: 'set', gap_id: 'outage-1', start_date: '2027-01-12', end_date: '2027-01-14',
+          }, contentTenant);
+          expect(set.success, JSON.stringify(set)).toBe(true);
+          const refused = await control(token, 'sandbox_clock', { operation: 'start', to: '2026-11-05T00:00:00Z' }, contentTenant);
+          expect(refused).toMatchObject({ success: false, error: 'INVALID_TRANSITION' });
+          expect(refused.error_detail).toContain('reporting gap');
+        });
+
+        it('holds the lines when it lists guaranteed, then reports them in full the day after', async () => {
+          const plain = await contentRead(undefined, '2027-01-14T00:00:00Z');
+          const gapped = await contentRead({ delivery_types: ['guaranteed'] }, '2027-01-14T00:00:00Z');
+          expect(gapped.delivery.totals.impressions).toBeLessThan(plain.delivery.totals.impressions);
+          const plainAfter = await contentRead(undefined, '2027-01-15T00:00:00Z');
+          const gappedAfter = await contentRead({ delivery_types: ['guaranteed'] }, '2027-01-15T00:00:00Z');
+          expect(reported(gappedAfter.delivery)).toEqual(reported(plainAfter.delivery));
+        });
+      });
+    });
+
+    it('refuses an eleventh gap with INVALID_PARAMS', async () => {
+      const token = freshToken();
+      await provision(token);
+      for (let index = 0; index < 10; index++) {
+        const set = await gap(token, { gap_id: `outage-${index}` });
+        expect(set.success, JSON.stringify(set)).toBe(true);
+      }
+      const eleventh = await gap(token, { gap_id: 'outage-10' });
+      expect(eleventh).toMatchObject({ success: false, error: 'INVALID_PARAMS' });
+      expect((await control(token, 'simulation_truth', {})).reporting_gaps).toHaveLength(10);
+    });
+
+    it('refuses a param outside the allowed set, naming it', async () => {
+      const token = freshToken();
+      await provision(token);
+      await bookBoth(token);
+      const base = { operation: 'set', gap_id: 'outage-1', start_date: GAP_START, end_date: GAP_END };
+      for (const stray of [
+        { placement_ids: ['leaderboard'] }, { property_ids: ['pinnacle_news'] }, { conversion_factor: 0.5 }, { window: 3 },
+      ]) {
+        const refused = await control(token, 'reporting_gap', { ...base, ...stray });
+        expect(refused, JSON.stringify(stray)).toMatchObject({ success: false, error: 'INVALID_PARAMS' });
+        expect(refused.error_detail).toContain(Object.keys(stray)[0]);
+      }
+      // A key that belongs to the other operation is not allowed either.
+      const crossed = await control(token, 'reporting_gap', { operation: 'clear', gap_id: 'outage-1', end_date: GAP_END });
+      expect(crossed).toMatchObject({ success: false, error: 'INVALID_PARAMS' });
+      expect(crossed.error_detail).toContain('end_date');
+      const misspelled = await control(token, 'reporting_gap', { operation: 'clear', gapid: 'outage-1' });
+      expect(misspelled).toMatchObject({ success: false, error: 'INVALID_PARAMS' });
+      expect(misspelled.error_detail).toContain('gapid');
+      expect(await control(token, 'simulation_truth', {})).not.toHaveProperty('reporting_gaps');
+      // The same requests without the stray keys go through, and a clear that named a gap keeps it.
+      expect((await gap(token)).success).toBe(true);
+      expect((await control(token, 'reporting_gap', { operation: 'clear', gapid: 'outage-1' })).success).toBe(false);
+      expect((await control(token, 'simulation_truth', {})).reporting_gaps).toHaveLength(1);
+    });
+
+    it('refuses a start before the sandbox day and a changed duplicate with INVALID_TRANSITION, and treats an identical set as a retry', async () => {
+      const token = freshToken();
+      await provision(token);
+      expect((await advanceToFlightDay(token, 8)).success).toBe(true);
+      const past = await gap(token);
+      expect(past.success).toBe(false);
+      expect(past.error).toBe('INVALID_TRANSITION');
+
+      const later = { start_date: dateOfFlight(12), end_date: dateOfFlight(13) };
+      const first = await gap(token, later);
+      expect(first.success, JSON.stringify(first)).toBe(true);
+      const retry = await gap(token, later);
+      expect(retry).toMatchObject({ success: true, reporting_gap: first.reporting_gap, reporting_gaps: first.reporting_gaps });
+      const changed = await gap(token, { ...later, end_date: dateOfFlight(14) });
+      expect(changed.success).toBe(false);
+      expect(changed.error).toBe('INVALID_TRANSITION');
+      expect((await control(token, 'simulation_truth', {})).reporting_gaps).toEqual([first.reporting_gap]);
+    });
+
+    it('treats an identical set after the clock passed its start_date as a retry that changes nothing', async () => {
+      const token = freshToken();
+      await provision(token);
+      await bookBoth(token);
+      const first = await gap(token);
+      expect(first.success, JSON.stringify(first)).toBe(true);
+      expect((await advanceToFlightDay(token, 7)).success).toBe(true);
+      const before = await control(token, 'simulation_truth', {});
+      const retry = await gap(token);
+      expect(retry.success, JSON.stringify(retry)).toBe(true);
+      expect(retry.reporting_gap).toEqual(before.reporting_gaps[0]);
+      expect(await control(token, 'simulation_truth', {})).toEqual(before);
+    });
+
+    it('clears a gap that has not started, and refuses one that has, keeping it', async () => {
+      const token = freshToken();
+      await provision(token);
+      await bookBoth(token);
+      expect((await gap(token)).success).toBe(true);
+      expect((await gap(token, { gap_id: 'outage-2', start_date: dateOfFlight(9), end_date: dateOfFlight(9) })).reporting_gaps).toHaveLength(2);
+      expect((await clear(token, { gap_id: 'outage-2' })).reporting_gaps).toHaveLength(1);
+      expect((await clear(token, { gap_id: 'never-set' })).success).toBe(true);
+
+      expect((await advanceToFlightDay(token, 5)).success).toBe(true);
+      const refused = await clear(token, { gap_id: 'outage-1' });
+      expect(refused.success).toBe(false);
+      expect(refused.error).toBe('INVALID_TRANSITION');
+      const refusedAll = await clear(token);
+      expect(refusedAll.error).toBe('INVALID_TRANSITION');
+      expect((await control(token, 'simulation_truth', {})).reporting_gaps).toHaveLength(1);
+    });
+
+    describe('a gap starts strictly after the sandbox day', () => {
+      const T = 6;
+      const window = (start: number, end = start + 1) => ({ start_date: dateOfFlight(start), end_date: dateOfFlight(end) });
+      /** A principal with both lines booked and read on flight day T. */
+      const readOnDayT = async () => {
+        const { token, mediaBuyId } = await principalWithBuy();
+        expect((await advanceToFlightDay(token, T)).success).toBe(true);
+        const dayT = reported(await deliveryOf(token, mediaBuyId));
+        return { token, mediaBuyId, dayT };
+      };
+
+      it('refuses a gap that starts on the sandbox day after a read on it, naming the day', async () => {
+        const { token } = await readOnDayT();
+        const refused = await gap(token, window(T));
+        expect(refused.success).toBe(false);
+        expect(refused.error).toBe('INVALID_TRANSITION');
+        expect(refused.error_detail).toContain(`start_date ${dateOfFlight(T)} is not after the sandbox day ${dateOfFlight(T)}`);
+        expect(await control(token, 'simulation_truth', {})).not.toHaveProperty('reporting_gaps');
+      });
+
+      it('accepts a gap that starts the day after and leaves the reports already read unchanged', async () => {
+        const { token, mediaBuyId, dayT } = await readOnDayT();
+        const set = await gap(token, window(T + 1));
+        expect(set.success, JSON.stringify(set)).toBe(true);
+        expect(reported(await deliveryOf(token, mediaBuyId))).toEqual(dayT);
+        expect((await advanceToFlightDay(token, T + 1)).success).toBe(true);
+        expect(reported(await deliveryOf(token, mediaBuyId))).toEqual(dayT);
+      });
+
+      it('treats an identical retry as a no-op once the clock has passed the start', async () => {
+        const { token } = await readOnDayT();
+        const first = await gap(token, window(T + 1));
+        expect(first.success).toBe(true);
+        expect((await advanceToFlightDay(token, T + 3)).success).toBe(true);
+        const retry = await gap(token, window(T + 1));
+        expect(retry).toMatchObject({ success: true, reporting_gap: first.reporting_gap, reporting_gaps: first.reporting_gaps });
+      });
+
+      it('clears a gap that starts the day after, and refuses to clear it once the sandbox day reaches its start', async () => {
+        const { token } = await readOnDayT();
+        expect((await gap(token, window(T + 1))).success).toBe(true);
+        expect((await clear(token, { gap_id: 'outage-1' })).reporting_gaps).toEqual([]);
+        expect((await gap(token, window(T + 1))).success).toBe(true);
+        expect((await advanceToFlightDay(token, T + 1)).success).toBe(true);
+        const refused = await clear(token, { gap_id: 'outage-1' });
+        expect(refused.success).toBe(false);
+        expect(refused.error).toBe('INVALID_TRANSITION');
+        expect((await control(token, 'simulation_truth', {})).reporting_gaps).toHaveLength(1);
+      });
     });
   });
 
