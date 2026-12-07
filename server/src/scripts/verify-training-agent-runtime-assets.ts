@@ -19,8 +19,10 @@ import {
   RETAINED_SCHEMA_BUNDLES,
 } from '../training-agent/schema-compat.js';
 import { TRAINING_AGENT_HOSTED_PREVIEW } from '../training-agent/candidate-version.js';
+import { CREATIVE33_SCHEMA_VERSION } from '../training-agent/creative33/catalog.js';
 import { SELLER_GOVERNANCE_DISCOVERY_ADCP_VERSION } from '../training-agent/types.js';
 import { coverageModelHasZone, resolveCoverageModelDir } from '../training-agent/reporting-coverage-model.js';
+import { loadCanonicalDefaultSlots, resolveCanonicalFormatDir } from '../creative-agent/canonical-formats.js';
 
 const schemaRoot = resolveRetainedSchemaRoot();
 const indexPath = path.join(schemaRoot, 'index.json');
@@ -90,9 +92,30 @@ if (TRAINING_AGENT_HOSTED_PREVIEW) {
   console.log(`Training-agent preview schema verified: ${TRAINING_AGENT_HOSTED_PREVIEW.wireVersion} -> ${previewRoot}`);
 }
 
+// The frozen AdCP 3.3 creative sandbox (ENABLE_ADCP_3_3_CREATIVE_ROUTE)
+// validates against its committed bundle. Resolve it here so pruning it from
+// the image fails the build instead of the sandbox's first request.
+const creative33Root = resolveRetainedSchemaRoot(undefined, undefined, CREATIVE33_SCHEMA_VERSION);
+const creative33Index = JSON.parse(await readFile(path.join(creative33Root, 'index.json'), 'utf8')) as { adcp_version?: unknown };
+if (creative33Index.adcp_version !== CREATIVE33_SCHEMA_VERSION) {
+  throw new Error(
+    `Creative 3.3 sandbox schema index ${creative33Root} declares ${String(creative33Index.adcp_version)}; ` +
+      `expected ${CREATIVE33_SCHEMA_VERSION}`,
+  );
+}
+console.log(`Creative 3.3 sandbox schema verified: ${CREATIVE33_SCHEMA_VERSION} -> ${creative33Root}`);
+
 // Reporting-subscription coverage runs the spec's reference model at runtime.
 const coverageModelDir = resolveCoverageModelDir();
 if (!coverageModelHasZone('America/New_York')) {
   throw new Error(`Reporting coverage reference model at ${coverageModelDir} is missing its pinned tzdata`);
 }
 console.log(`Training-agent reporting coverage model verified: ${coverageModelDir}`);
+
+// The reference creative agent derives default slots, required-slot checks and
+// media size limits from static/schemas/source/formats/canonical. Resolve it
+// through the emitted module so a dist/static layout drift fails the build
+// instead of silently dropping those limits in production (#9242).
+const canonicalFormatDir = resolveCanonicalFormatDir();
+const canonicalFormatKinds = loadCanonicalDefaultSlots();
+console.log(`Creative-agent canonical formats verified: ${canonicalFormatKinds.size} kinds -> ${canonicalFormatDir}`);
