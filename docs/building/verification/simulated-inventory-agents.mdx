@@ -48,20 +48,23 @@ Both tenants keep a creative library for each account. Sync creatives to it with
 
 ## Targeting
 
-A package's `targeting_overlay` can name countries, places and segments. The season's geography is four sales regions, and its audiences are segments of audience profiles:
+A package's `targeting_overlay` can name countries, places and segments. The ad server's geography is five sales regions, and its audiences are segments of audience profiles:
 
 | Region | Country |
 |--------|---------|
 | `us_northeast`, `us_south`, `us_west` | `US` |
 | `ca` | `CA` |
+| `gb` | `GB` |
+
+The content platform has the first four regions only, so a `GB` buy there fails with [`PRODUCT_UNAVAILABLE`](/docs/building/verification/compliance-catalog#error-code-product-unavailable).
 
 The ad server's segments are `sports_fans`, `household_decision_makers` and `news_loyalists`. Each is a set of audience profiles, which the traffic carries per region.
 
-Every field you send is checked. A targeting field a product does not support is refused by name with [`UNSUPPORTED_FEATURE`](/docs/building/verification/compliance-catalog#error-code-unsupported-feature), and is never ignored. That includes `property_list`, `device_platform` and the other overlay fields these tenants do not serve. Malformed values, an unknown region or segment, and a field in both its include and exclude form fail with [`INVALID_REQUEST`](/docs/building/verification/compliance-catalog#error-code-invalid-request) and the path of the field. Values that are valid but leave no inventory in the product, such as `geo_countries: ["GB"]`, fail with [`PRODUCT_UNAVAILABLE`](/docs/building/verification/compliance-catalog#error-code-product-unavailable).
+Every field you send is checked. A targeting field a product does not support is refused by name with [`UNSUPPORTED_FEATURE`](/docs/building/verification/compliance-catalog#error-code-unsupported-feature), and is never ignored. That includes `property_list`, `device_platform` and the other overlay fields these tenants do not serve. Malformed values, an unknown region or segment, and a field in both its include and exclude form fail with [`INVALID_REQUEST`](/docs/building/verification/compliance-catalog#error-code-invalid-request) and the path of the field. Values that are valid but leave no inventory in the product, such as `geo_countries: ["FR"]`, fail with [`PRODUCT_UNAVAILABLE`](/docs/building/verification/compliance-catalog#error-code-product-unavailable).
 
 ### Countries
 
-`geo_countries` and `geo_countries_exclude` take ISO 3166-1 alpha-2 codes (`US`, `CA`). Lowercase codes are accepted and returned in uppercase. Every product takes them.
+`geo_countries` and `geo_countries_exclude` take ISO 3166-1 alpha-2 codes (`US`, `CA`, `GB`). Lowercase codes are accepted and returned in uppercase. Every product takes them. A country that has no region in the tenant's season, such as `FR`, leaves no inventory. Prices stay in the season's currency, USD, for every region, `GB` included.
 
 ### Places
 
@@ -84,7 +87,7 @@ Every field you send is checked. A targeting field a product does not support is
 - The `values` are region ids. A region in a different country from the entry's `country` fails with `INVALID_REQUEST`.
 - The catalogue is at version `"1"`. A `system_version` other than `"1"` fails with `INVALID_REQUEST`. Packages echo it as `"1"` when you leave it out.
 - A different `system`, `place_type` or country is refused with `UNSUPPORTED_FEATURE`.
-- Countries and places combine: a package takes the regions in both its countries and its places, less its exclusions.
+- Countries and places combine: a package takes the regions in both its countries and its places, less its exclusions. Exclusions subtract from all of the tenant's regions, so on the ad server `geo_countries_exclude: ["CA"]` leaves the US regions and `gb`.
 
 The ad server advertises its place system in [`get_adcp_capabilities`](/docs/protocol/get_adcp_capabilities), with a resolver. The resolver is a public `GET` that needs no authentication:
 
@@ -241,10 +244,10 @@ Both count toward each package's budget and goal, so the days that follow serve 
 The response has:
 
 - `seed_id`, `season_fingerprint`, `engine_version`, `simulated_now` and `processed_through_date`, the last day that ran. `processed_through_date` is absent until a day has run. `seed_id`, `season_fingerprint` and `engine_version` are the same values `sandbox_clock` reports in its `simulated` block, so a score can record which season and engine it ran against.
-- `world`: the `regions` with their traffic `share`, the audience profiles with their `share` and `rate_multipliers`, and the `segments` with their `profile_ids`.
+- `world`: the `regions` with their traffic `share` (a region's share of each placement's base traffic, its `base_daily_impressions` or an installment's `expected_audience`; region shares need not sum to 1, so the ad server's `gb` adds 25% on top of the other four regions' traffic), the audience profiles with their `share` and `rate_multipliers`, and the `segments` with their `profile_ids`.
 - `packages`: for each package, its `package_id`, `media_buy_id`, `account_id`, `product_id`, `kind`, `status`, `impression_goal` (guaranteed packages), `cpm` and the `targeting` it booked as region and profile ids, with what it `delivered`. Its `cells` break delivery down by region, property, placement and audience profile. Each cell has the `rates` it is drawn around and the `delivered_rates` the package saw.
 - Delivery you inject with `simulate_delivery` or `simulate_budget_spend` has no cell: a package's `delivered` impressions are its cells' served impressions plus its `simulated` impressions. The other counts match within each day's rounding, and the cells carry no spend. `simulated` holds the injected totals (`impressions`, `spend`, `clicks`, `viewable_impressions`, `completed_views` and `conversions`), and is absent until you inject something.
-- With `cell_daily_actuals`: a `cell_index` that labels each cell by `cell_id`, and `cell_daily_actuals`, one entry per day: `[{ "date": "2027-01-01", "actuals": [[cell_id, impressions], ...] }]`.
+- With `cell_daily_actuals`: a `cell_index` that labels each cell by `cell_id`, and `cell_daily_actuals`, one entry per day: `[{ "date": "2027-01-01", "actuals": [[cell_id, impressions], ...] }]`. A `cell_id` is an index into one season's cells, so it is not stable across season versions. Join cells by their region, property, placement and audience profile ids instead.
 
 The cells are the simulation's own, so an oracle can compare a forecast, a delivery report or a buyer's own estimate to the rates that generated them.
 
@@ -574,7 +577,7 @@ Results from these tenants depend on the engine and on the season. `sandbox_cloc
 - `engine_version`: the version of the engine's behaviour.
 - `seed_id` and `season_fingerprint`: the season's name, and a hash of every value in it.
 
-Record all three with every result, and compare only results that share them. A stored market restarts, discarding its bookings, seeded products, creatives, win share cuts, conversion cuts and reporting gaps, when the engine version, the season's `seed_id` or the season's fingerprint changes. Editing a local season file therefore restarts the stored market, even under the same `seed_id`. Give an edited season its own `seed_id` to name it. Hosted seasons are fixed. The engine version is `3` and the shipped seasons' ids are `adserver-2027-lead-time` and `content-2027-lead-time`, so a market stored under any other version or id on either tenant restarts once.
+Record all three with every result, and compare only results that share them. A stored market restarts, discarding its bookings, seeded products, creatives, win share cuts, conversion cuts and reporting gaps, when the engine version, the season's `seed_id` or the season's fingerprint changes. Editing a local season file therefore restarts the stored market, even under the same `seed_id`. Give an edited season its own `seed_id` to name it. Hosted seasons are fixed. The engine version is `3` and the shipped seasons' ids are `adserver-2027-lead-time-gb` and `content-2027-lead-time`, so a market stored under any other version or id on either tenant restarts once.
 
 The guarantee that forecasts reveal none of the actual traffic holds within one timeline. Keep the test controller (the clock and `reset_state`) away from the agent under test.
 
@@ -646,7 +649,7 @@ The loader checks:
   - Size. `lead_time_horizon_days` is a whole number from 0 to 366, and the build stays within a budget: publishers × (`days` + horizon) × (horizon + 1) is at most 20,000,000 draws. A season at that budget can take a few seconds and on the order of 160 MB to build.
   - Finite traffic. If the build produces expected or actual traffic that is not a finite number, for example from a very large spike `size_max`, the season is refused, naming the first day and cell.
 - Placement `formats` are format labels the training agent knows, such as `display_300x250` or `video_preroll`; the error for any other lists them.
-- The engine's own rules. The season's `days` is a whole number from 1 to 1100, and `weekday_shape` has seven values. Region and audience-profile shares are positive and sum to 1. Event multipliers are not negative. The engine checks the forecast-error settings too. Ids are unique, and the other references resolve: product placements and segments, segment profiles, placement properties and collection placements. Each placement on the `display` or `olv` channel has `base_daily_impressions` (podcast, newsletter and creator-video placements take their audience from their collections instead), and each guaranteed product has `rate_cpm`.
+- The engine's own rules. The season's `days` is a whole number from 1 to 1100, and `weekday_shape` has seven values. Region shares are positive and finite, and need not sum to 1. Audience-profile shares are positive and finite, and sum to 1. Event multipliers are not negative. The engine checks the forecast-error settings too. Ids are unique, and the other references resolve: product placements and segments, segment profiles, placement properties and collection placements. Each placement on the `display` or `olv` channel has `base_daily_impressions` (podcast, newsletter and creator-video placements take their audience from their collections instead), and each guaranteed product has `rate_cpm`.
 - Every product covers some inventory.
 
 The shape, reference (including the forecast-error settings) and coverage checks each list every problem they find. The engine's own rules report the first problem only.
