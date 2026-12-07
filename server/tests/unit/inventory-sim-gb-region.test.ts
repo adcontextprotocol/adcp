@@ -219,6 +219,50 @@ describe('the GB region on the ad server season', () => {
       expect(cutFull.booking('auction').delivered.impressions).toBeLessThan(uncut.booking('auction').delivered.impressions);
     });
 
+    it('applies conversion cuts and reporting gaps to US and Canada lines identically', () => {
+      const bothTypes: Array<'guaranteed' | 'non_guaranteed'> = ['guaranteed', 'non_guaranteed'];
+      const cut = { cut_id: 'landing-1', conversion_factor: 0.3, start_date: '2026-12-05', end_date: '2026-12-25', delivery_types: bothTypes };
+      const gap = { gap_id: 'outage-1', start_date: '2026-12-10', end_date: '2026-12-14', delivery_types: bothTypes };
+      const runFaulted = (seed: SeasonSeed) => {
+        const sim = InventorySimulation.create(seed, now);
+        sim.setConversionCut(cut, now);
+        sim.setReportingGap(gap, now);
+        for (const booking of script) sim.book({ ...booking, ...flight }, now);
+        sim.advanceTo(later);
+        return sim;
+      };
+      const faultedFull = runFaulted(ADSERVER_SEASON);
+      const faultedBase = runFaulted(withoutGb);
+      const reads = ['2026-12-09', '2026-12-12', '2026-12-15', '2026-12-31', '2027-01-05'].map(date => at(`${date}T12:00:00Z`));
+      const view = (sim: InventorySimulation, report: ReturnType<InventorySimulation['delivery']>) => ({
+        totals: report.totals,
+        reported_through_day: report.reported_through_day,
+        expected_impressions: report.expected_impressions,
+        days: report.days.map(({ cells: _cells, ...metrics }) => metrics),
+        cells: report.days.map(day => cellsBySlot(sim.traffic, day)),
+      });
+      let heldReads = 0;
+      let conversionsCut = 0;
+      for (const { booking_id } of script) {
+        const control = runScript(ADSERVER_SEASON);
+        for (const read of reads) {
+          const a = view(faultedFull, faultedFull.delivery(booking_id, read));
+          const b = view(faultedBase, faultedBase.delivery(booking_id, read));
+          expect(a, `${booking_id} read ${new Date(read).toISOString()}`).toEqual(b);
+          if (a.days.length < view(control, control.delivery(booking_id, read)).days.length) heldReads += 1;
+        }
+        const withCut = faultedFull.booking(booking_id).delivered.conversions;
+        conversionsCut += control.booking(booking_id).delivered.conversions - withCut;
+        expect(withCut, booking_id).toBe(faultedBase.booking(booking_id).delivered.conversions);
+        expect(faultedFull.booking(booking_id).delivered.impressions, booking_id).toBe(control.booking(booking_id).delivered.impressions);
+      }
+      expect(heldReads).toBeGreaterThan(0);
+      expect(conversionsCut).toBeGreaterThan(0);
+      expect(faultedFull.conversionCuts()).toEqual(faultedBase.conversionCuts());
+      for (const stored of faultedFull.conversionCuts()) expect(stored.lost_conversions, stored.cut_id).toBeGreaterThan(0);
+      expect(faultedFull.reportingGaps()).toEqual(faultedBase.reportingGaps());
+    });
+
     it('forecasts the same for the same US and Canada targeting', () => {
       const queries = [
         { product_id: 'ros_display_guaranteed', targeting: { region_ids: ['us_west', 'us_south', 'us_northeast'] } },
