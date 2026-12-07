@@ -32,7 +32,7 @@ import {
 import { signGovernanceContext, type GovernancePhase, type PolicyDecision } from './governance-context.js';
 import { getTrainingGovernanceIssuer } from './canonical-base.js';
 import { isGovernanceAgentCredentialPlanInScope } from './governance-agent-credentials.js';
-import { unresolvedRegistryPolicyIds } from './governance-policy-registry.js';
+import { resolveRegistryPolicyIds } from './governance-policy-registry.js';
 import {
   computeDeliveryStatementDigest,
   computeGovernanceAdjustmentHash,
@@ -1283,12 +1283,24 @@ export async function handleSyncPlans(args: ToolArgs, ctx: TrainingContext) {
           };
         }
       }
-      const unresolved = await unresolvedRegistryPolicyIds(plan.policy_ids);
-      if (unresolved.length > 0) {
+      const resolution = await resolveRegistryPolicyIds(plan.policy_ids);
+      if (!resolution.ok) {
+        // Fail closed: a plan whose registry policies were never resolved is
+        // not accepted. The buyer retries once the registry recovers.
+        return {
+          errors: [{
+            code: 'SERVICE_UNAVAILABLE',
+            message: 'The policy registry is temporarily unavailable. Retry the request.',
+            field: `plans[${i}].policy_ids`,
+            recovery: 'transient',
+          }],
+        };
+      }
+      if (resolution.unresolved.length > 0) {
         return {
           errors: [{
             code: 'REFERENCE_NOT_FOUND',
-            message: `plan ${plan.plan_id} policy_ids could not be resolved in the policy registry: ${unresolved.join(', ')}`,
+            message: `plan ${plan.plan_id} policy_ids could not be resolved in the policy registry: ${resolution.unresolved.join(', ')}`,
             field: `plans[${i}].policy_ids`,
           }],
         };
