@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { buildFormats } from '../../src/shared/formats.js';
-import { handleListCreativeFormats, handlePreviewCreative, buildReferenceFormats, buildCreativeCapabilities, createCreativeAgentServer } from '../../src/creative-agent/task-handlers.js';
+import { handleListCreativeFormats, handlePreviewCreative, buildReferenceFormats, buildCreativeCapabilities } from '../../src/creative-agent/task-handlers.js';
+import { createCreativeAgentServer } from '../../src/creative-agent/server.js';
 import { getPreviewRendererMetadata, renderPreview } from '../../src/creative-agent/preview-renderer.js';
 import { storePreview, storePreviewAsset, getPreview, cleanExpiredPreviews } from '../../src/creative-agent/preview-store.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
@@ -1700,8 +1701,9 @@ describe('MCP tool responses include structuredContent', () => {
       })),
     });
     expect(structured).toMatchObject({
-      adcp_version: '3.2',
-      adcp: { major_versions: [3], supported_versions: ['3.2'] },
+      status: 'completed',
+      adcp_version: '3.3',
+      adcp: { major_versions: [3], supported_versions: ['3.2', '3.3'], idempotency: { supported: false } },
       supported_protocols: ['creative'],
     });
   });
@@ -1772,7 +1774,7 @@ describe('MCP tool responses include structuredContent', () => {
     const structured = result.structuredContent as Record<string, unknown>;
     const content = result.content as Array<{ type: string; text: string }>;
     expect(content).toHaveLength(1);
-    expect(content[0].text).toBe('list_creative_formats completed successfully.');
+    expect(content[0].text).toBe('Found 76 creative formats');
     expect(content[0].text).not.toBe(JSON.stringify(structured));
   });
 
@@ -1812,23 +1814,24 @@ describe('MCP tool responses include structuredContent', () => {
 
     const structured = result.structuredContent as Record<string, unknown>;
     const content = result.content as Array<{ type: string; text: string }>;
-    expect(content[0].text).toBe('preview_creative completed successfully.');
+    expect(content[0].text).toBe('preview_creative completed');
     expect(content[0].text).not.toBe(JSON.stringify(structured));
   });
 
-  it('preview_creative summary does not claim success when the payload reports errors', async () => {
+  it('preview_creative reports a failed single request as a tool error, not a success', async () => {
     const result = await client.callTool({
       name: 'preview_creative',
       arguments: {
         request_type: 'variant',
-        creative_id: 'creative-without-delivery-state',
+        variant_id: 'variant-without-delivery-state',
       },
     });
 
-    const structured = result.structuredContent as { errors?: unknown[] };
+    expect(result.isError).toBe(true);
+    const structured = result.structuredContent as Record<string, any>;
+    expect(structured.status).toBe('failed');
+    expect(structured.adcp_error).toMatchObject({ code: 'not_supported', recovery: 'correctable', field: 'request_type' });
     const content = result.content as Array<{ type: string; text: string }>;
-    expect(structured.errors).toHaveLength(1);
-    expect(content[0].text).toBe('preview_creative completed with 1 reported error.');
     expect(content[0].text).not.toMatch(/success/i);
   });
 
