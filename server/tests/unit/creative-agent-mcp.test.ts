@@ -390,7 +390,6 @@ describe('preview_creative request_type default', () => {
     expect(response.status).toBe(200);
     const dataLine = response.text.split('\n').find(line => line.startsWith('data: '));
     const message = JSON.parse(dataLine ? dataLine.slice('data: '.length) : response.text);
-    console.log("DBG", JSON.stringify(message.result.structuredContent?.adcp_error?.issues?.[0]), response.request.url);
     expect(message.result.isError, JSON.stringify(message.result.structuredContent?.adcp_error)).toBeFalsy();
     expect(message.result.structuredContent).toMatchObject({
       status: 'completed',
