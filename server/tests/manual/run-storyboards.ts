@@ -48,6 +48,7 @@ import { prereleaseDiscoveryEnvelope } from '../../src/compliance/prerelease-dis
 import { formatFailureDetailSnippet, formatFailedValidationSummary, formatStepFailureDetail, storyboardStepStatus, type StoryboardStepForSummary } from './storyboard-report-format.js';
 import { registerStoryboardCandidateSchemaRoot } from './storyboard-candidate-schema-root.js';
 import { CANDIDATE_RELEASE_MAJORS, candidateWireVersionForBundle } from '../../src/training-agent/candidate-wire-version.js';
+import { storyboardAcceptancePolicyOptions } from './local-acceptance-policy-registry.js';
 
 // Set auth env BEFORE loading the training-agent router. The router captures
 // PUBLIC_TEST_AGENT_TOKEN / TRAINING_AGENT_TOKEN into its authenticator at
@@ -104,6 +105,10 @@ const complianceOptions = {
   ...(process.env.ADCP_COMPLIANCE_DIR && { complianceDir: process.env.ADCP_COMPLIANCE_DIR }),
   ...(process.env.ADCP_SCHEMA_ROOT && { schemaRoot: process.env.ADCP_SCHEMA_ROOT }),
 };
+// Resolve acceptance-policy registry pins from the policies this repo
+// publishes instead of the production registry, whose latency is outside
+// the runner's fixed 5s budget (see local-acceptance-policy-registry.ts).
+const acceptancePolicyOptions = storyboardAcceptancePolicyOptions(resolve('.'));
 const candidateVersionMode = process.env.ADCP_STORYBOARD_CANDIDATE_VERSION_MODE === '1';
 const releasedComplianceVersion = complianceOptions.complianceDir
   ? loadComplianceIndex(complianceOptions).adcp_version
@@ -1151,6 +1156,7 @@ async function main() {
               skipVectors: variant.skipVectors,
               skipRateAbuse: true,
             },
+            ...acceptancePolicyOptions,
             ...(brand && { brand }),
             ...(testKit && { test_kit: testKit }),
           }));
@@ -1206,6 +1212,7 @@ async function main() {
             replayStore: new InMemoryReplayStore(),
             revocationStore: new InMemoryRevocationStore(),
           },
+          ...acceptancePolicyOptions,
           ...(brand && { brand }),
           ...(testKit && { test_kit: testKit }),
           ...(routing.kind === 'routed' && {

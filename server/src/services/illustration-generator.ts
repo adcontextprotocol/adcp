@@ -211,7 +211,7 @@ export async function attachC2PAIfEnabled(
       .rotate()
       .png()
       .toBuffer();
-    const signed = signC2PA(pngBuffer, {
+    const signed = await signC2PA(pngBuffer, {
       claimGenerator: 'AAO Illustration Generator',
       title: manifest.title,
       softwareAgent: { name: GEMINI_IMAGE_MODEL, version: GEMINI_IMAGE_VERSION },
