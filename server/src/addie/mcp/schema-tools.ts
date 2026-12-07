@@ -28,9 +28,8 @@ const SCHEMA_HOST = 'https://adcontextprotocol.org';
 // requires the default version first). Legacy aliases remain available for
 // callers that already use them.
 export const DOCS_SCHEMA_RELEASES: Readonly<Record<string, string>> = Object.freeze({
+  '3.3': '3.3.4',
   '3.2': '3.2.12',
-  '3.3-rc': '3.3.0-rc.3',
-  '3.3-beta': '3.3.0-beta.5',
   '3.1': '3.1.34',
   '3.0': '3.0.28',
   '2.5': '2.5.3',
@@ -567,7 +566,7 @@ export const SCHEMA_TOOLS: AddieTool[] = [
         version: {
           type: 'string',
           description:
-            'Schema version to use. Omission means stable 3.2; pass 3.1 or 3.0 for an earlier stable release. Explicit channel, exact snapshot, and legacy aliases are also accepted.',
+            'Schema version to use. Omission means stable 3.3; pass 3.2, 3.1 or 3.0 for an earlier stable release. Explicit channel, exact snapshot, and legacy aliases are also accepted.',
         },
       },
       required: ['json'],
@@ -589,7 +588,7 @@ export const SCHEMA_TOOLS: AddieTool[] = [
         },
         version: {
           type: 'string',
-          description: 'Schema version. Match search_docs; omission means stable 3.2. Explicit channel, exact snapshot, and legacy aliases are also accepted.',
+          description: 'Schema version. Match search_docs; omission means stable 3.3. Explicit channel, exact snapshot, and legacy aliases are also accepted.',
         },
         property: {
           type: 'string',
@@ -610,7 +609,7 @@ export const SCHEMA_TOOLS: AddieTool[] = [
       properties: {
         version: {
           type: 'string',
-          description: 'Optional schema version. Defaults to stable 3.2.',
+          description: 'Optional schema version. Defaults to stable 3.3.',
         },
       },
     },
@@ -634,7 +633,7 @@ export const SCHEMA_TOOLS: AddieTool[] = [
         },
         to_version: {
           type: 'string',
-          description: 'Target version to compare to (default: stable 3.2)',
+          description: 'Target version to compare to (default: stable 3.3)',
         },
       },
       required: ['schema_path'],

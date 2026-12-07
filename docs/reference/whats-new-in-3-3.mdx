@@ -1,19 +1,43 @@
 ---
 title: What's new in AdCP 3.3
 sidebarTitle: What's new in 3.3
-description: "AdCP 3.3 is GA: scheduled, human-gated, and offline media in the same buy as programmatic, the delivery data linear TV, print, and DOOH sellers actually have, schemas open by default, and the places two 3.2 implementations could still disagree, now settled."
-"og:title": "AdCP — What's New in 3.3"
+description: "AdCP 3.3 is generally available. The whole buy, every channel, every time: agents can run a campaign from brief to proof of delivery across TV, print, out-of-home, audio, creators, and social, and two agents that pass the tests now behave the same way."
+"og:title": "AdCP 3.3 — The whole buy. Every channel. Every time."
 ---
 
 # What's new in AdCP 3.3
 
+**The whole buy. Every channel. Every time.**
+
+AdCP is running real buys between real agents, and 3.3 is what those buys taught us. Most of the release is the unglamorous work of making agent-to-agent buying work every time: fixing what broke in production, removing the places where two implementations could disagree, and certifying that a buy actually works. On top of that, agents can now run a campaign end to end, from brief to proof of delivery, across TV, print, out-of-home, audio, creators, and social, not just programmatic.
+
 <Info>
-**AdCP 3.3 is generally available** (published 2026-12-03). The release artifact is `3.3.0` and the wire pin is `adcp_version: "3.3"`. Send `"3.3"` only after a peer lists it in `get_adcp_capabilities.adcp.supported_versions`. 3.2 stays supported for integrations pinned to `"3.2"`, and nothing forces you to migrate. 3.3 is the last planned 3.x minor: the next feature release is 4.0.
+**AdCP 3.3 is generally available** (published 2026-12-03). Nothing breaks: 3.2 stays supported, and nothing forces you to migrate. 3.3 is the last planned 3.x minor; the next feature release is 4.0. For implementers: the release artifact is `3.3.0` and the wire pin is `adcp_version: "3.3"`. Send `"3.3"` only after a peer lists it in `get_adcp_capabilities.adcp.supported_versions`; integrations pinned to `"3.2"` keep working.
 </Info>
 
-3.2 made the deal between agents explicit. **3.3 brings the rest of media into the same buy.** A booking that waits on a traffic log, a host read, or a person's sign-off can say when it will be confirmed. A linear TV, print, or DOOH seller can report what it actually knows, without pretending to be an ad server. And the places where two conformant 3.2 implementations could still disagree are settled.
+## Why 3.3 matters
 
-This page is the adopter overview. The complete record is [Release Notes § Version 3.3.0](/docs/reference/release-notes#version-3-3-0), and the role-based checklist is [Migrating from 3.2 to 3.3](/docs/reference/migration/3-2-to-3-3). If you built against a beta or release candidate, read the [3.3 prerelease history](/docs/reference/3-3-beta) too.
+Each phrase of that promise is one part of the release.
+
+1. **The whole buy.** Agents do the work from the first brief to the last report, including the steps that wait on a person. A booking that needs a traffic log, a host read, or a sign-off says when it will be confirmed. Holds can be planned, ranked, and extended. A buyer can flag a problem with a live buy and follow the seller's response without leaving the protocol. Creatives can be updated while a campaign runs, and replacing one keeps its settings. Signed terms cover every term, including ones a party doesn't recognize, and a proposal that changed after you reviewed it is caught before you accept it.
+2. **Every channel.** TV, print, out-of-home, audio, creators, and social run in the same buy as programmatic, and each reports the way that channel actually works. TV gets spots and makegoods, broadcast formats, NMO and VideoAmp audiences, and minute-level dayparts. Print gets proof of insertion and circulation. Out-of-home gets screen locations, play counts, and a clear statement of where each impression figure comes from. A creator post, newsletter edition, or podcast episode reports whether and where it ran. Social and creator buys get Instagram, Facebook, Snapchat, and X channels, follower counts, and carousel ad sizes and calls to action, and audience sizes arrive as ranges, the way platforms really report them.
+3. **Every time.** 3.3 makes agent-to-agent buying work reliably in the field, not just in a demo. The 3.3.0 changelog records 269 changes, 88 of them patch-level fixes and clarifications. There is now one way to identify an account, one way to verify an agent, and the same envelope on every response. Schemas are open by default, so an older agent stops rejecting a newer one over fields it doesn't know yet. New certification for fixed-price selling and broadcast TV tests a complete transaction, so AAO Verified means the buy actually works.
+
+Several of these capabilities are experimental in 3.3. The implementer sections below mark which.
+
+## What 3.3 means for you
+
+| Who | What 3.3 means for you | What makes it possible |
+|---|---|---|
+| **Brands and advertisers** | Your agent can run the whole campaign, across every channel your plan uses, and you can see every step it took. | Scheduled and offline media in the same buy as programmatic; signed terms that cover every term; issue reporting on live buys |
+| **Agencies and buyers** | Buy TV, sponsorships, print, and out-of-home in the same flow as programmatic. Know when a booking will be confirmed, and ask for the outcome you care about. | Expected confirmation time; holds; outcome goals a vendor measures, such as store visits; budgets split by period |
+| **Publishers and sellers** | Sell the way you actually sell. Hold inventory, confirm on your own schedule, and report what you really measure, without pretending to be an ad server. | Hold policies; spots, makegoods, tearsheets, and screen plays; delivery reports without impressions where you don't measure them; certification for fixed-price selling |
+| **Social and creator platforms** | Creators, their social channels, and your ad formats work the way your platform reports them, not squeezed into a display-ad shape. | Instagram, Facebook, Snapchat, and X channel IDs; follower counts; carousel card sizes and calls to action; audience sizes as ranges; your own creative IDs in listings |
+| **Ad tech and agent builders** | Fewer surprises and fewer edge cases. Two implementations that pass the tests now behave the same way. | Open schemas; one rule for verifying an agent; the same envelope on every response; the TypeScript SDK 17.0.0 ships alongside, with Python 10.0.0 to follow |
+
+## For implementers
+
+The rest of this page is the technical overview. The complete record is [Release Notes § Version 3.3.0](/docs/reference/release-notes#version-3-3-0), and the role-based checklist is [Migrating from 3.2 to 3.3](/docs/reference/migration/3-2-to-3-3). If you built against a beta or release candidate, read the [3.3 prerelease history](/docs/reference/3-3-beta) too.
 
 <CardGroup cols={3}>
   <Card title="Build it" icon="code" href="/docs/building/by-layer/L4/choose-your-sdk">
@@ -27,7 +51,7 @@ This page is the adopter overview. The complete record is [Release Notes § Vers
   </Card>
 </CardGroup>
 
-## Why 3.3 matters
+### The themes, in protocol terms
 
 1. **Scheduled and human-gated buying.** A buy can carry the time the seller expects to confirm it. Holds can be planned, ranked, and extended. Proposal requests can target an outcome a vendor measures, and a governance plan can budget by period.
 2. **Delivery data offline sellers actually have.** Spot lifecycle and makegoods, print proof of insertion and circulation, structured DOOH location and impression basis, property-grain rollups, rows without impressions, and audience sizes as honest ranges.
@@ -35,7 +59,7 @@ This page is the adopter overview. The complete record is [Release Notes § Vers
 4. **Fewer ways to disagree.** An account is its `account_id`. One agent-resolution rule covers every signing surface. Every task response carries the protocol envelope. A response conforms to the release the seller served. Discovery never provisions an account.
 5. **Agents that introduce themselves (experimental).** A buyer agent can sign with the Web Bot Auth profile and onboard with a seller it has never spoken to, with no seller-issued credential.
 
-| If you are… | What changes for you |
+| If you are… | What changes in your implementation |
 |---|---|
 | **A buyer or agency** | Buy scheduled media, sponsorships, and broadcast in the same flow as programmatic, and know when a booking will be confirmed. Ask for an outcome a vendor measures, budget a governance plan by period, and read honest delivery from offline sellers. |
 | **A seller or platform** | Sell what you actually sell: hold inventory under a policy you declare, confirm on your own booking round, report spots, makegoods, tearsheets, and DOOH plays as you record them, and leave out what you didn't measure. Declare fixed-price, non-guaranteed selling with the new stable `sales-fixed-rate` specialism. |
