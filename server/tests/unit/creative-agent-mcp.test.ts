@@ -261,7 +261,8 @@ describe('capability discovery', () => {
     const { structured } = await call('get_adcp_capabilities', {});
     expect(structured!.adcp).toEqual({
       major_versions: [3],
-      supported_versions: [...CREATIVE_AGENT_SUPPORTED_VERSIONS],
+      // The SDK lists the 3.3-rc.3 wire alias it accepts for 3.3 (until SDK 18).
+      supported_versions: [...CREATIVE_AGENT_SUPPORTED_VERSIONS, '3.3-rc.3'],
       idempotency: { supported: false },
     });
     expect(structured!.supported_protocols).toEqual(['creative']);
@@ -292,6 +293,7 @@ describe('release negotiation', () => {
     { pin: 'adcp_version 3.3', claim: { adcp_version: '3.3' }, served: '3.3' },
     { pin: 'adcp_version 3.2', claim: { adcp_version: '3.2' }, served: '3.2' },
     { pin: 'major-only 3', claim: { adcp_major_version: 3 }, served: '3.2' },
+    { pin: 'adcp_version 3.3-rc.3 (wire alias of 3.3)', claim: { adcp_version: '3.3-rc.3' }, served: '3.3-rc.3' },
   ];
   const REFUSED: Array<{ pin: string; claim: Args }> = [
     { pin: 'adcp_version 3.1', claim: { adcp_version: '3.1' } },

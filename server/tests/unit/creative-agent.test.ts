@@ -1703,7 +1703,7 @@ describe('MCP tool responses include structuredContent', () => {
     expect(structured).toMatchObject({
       status: 'completed',
       adcp_version: '3.3',
-      adcp: { major_versions: [3], supported_versions: ['3.2', '3.3'], idempotency: { supported: false } },
+      adcp: { major_versions: [3], supported_versions: ['3.2', '3.3', '3.3-rc.3'], idempotency: { supported: false } },
       supported_protocols: ['creative'],
     });
   });
