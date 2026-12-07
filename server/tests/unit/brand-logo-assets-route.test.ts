@@ -216,6 +216,17 @@ describe('legacy integer ids', () => {
     expect(res.headers.location).toBe(`/logos/brands/${DOMAIN}/${ID}?format=png&w=128`);
   });
 
+  it.each(['format=webp', 'format=png&w=99', 'w=128'])(
+    '400s an invalid rendition query (%s) instead of redirecting without it',
+    async (query) => {
+      mocks.getLogoRedirect.mockResolvedValue(ID);
+      const res = await request(makeApp()).get(`/logos/brands/${DOMAIN}/0?${query}`).redirects(0);
+      expect(res.status).toBe(400);
+      expect(res.headers.location).toBeUndefined();
+      expect(mocks.getLogoRedirect).not.toHaveBeenCalled();
+    },
+  );
+
   it('404s an unknown integer id', async () => {
     mocks.getLogoRedirect.mockResolvedValue(null);
     const res = await request(makeApp()).get(`/logos/brands/${DOMAIN}/7`);

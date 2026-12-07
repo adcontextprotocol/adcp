@@ -1258,16 +1258,22 @@ registry.registerPath({
   path: "/logos/brands/{domain}/{logoId}",
   operationId: "getBrandLogoLegacy",
   summary: "Get brand logo (legacy URL)",
-  description: "Legacy form of the brand logo URL, without an extension. Accepts the same `format` and `w` rendition parameters as `/assets/brands/{domain}/{logoId}.{ext}`.",
+  description: "Legacy form of the brand logo URL, without an extension. Accepts the same `format` and `w` rendition parameters as `/assets/brands/{domain}/{logoId}.{ext}`. `logoId` is normally the logo's UUID. An older integer index (`0`, `1`, ...) answers with a 301 to the UUID URL, keeping a valid `format` and `w`; an index with no logo answers 404, and an invalid `format` or `w` answers 400 without a redirect.",
   tags: ["Brand Resolution"],
   request: {
     params: z.object({
       domain: z.string().openapi({ example: "acmecorp.com" }),
-      logoId: z.string().uuid(),
+      logoId: z.string().openapi({
+        description: "The logo's UUID, or a legacy integer index that redirects to the UUID URL.",
+        example: "3f1c2a4e-8b7d-4c1e-9a52-6d0f1b2c3d4e",
+      }),
     }),
     query: LogoRenditionQuerySchema,
   },
-  responses: logoAssetResponses,
+  responses: {
+    ...logoAssetResponses,
+    301: { description: "Redirect to the UUID URL, for a legacy integer index" },
+  },
 });
 
 registry.registerPath({
