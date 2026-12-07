@@ -1,5 +1,44 @@
 # Changelog
 
+## 3.3.4
+
+### Patch Changes
+
+- dac3406: Reliable Reporting (experimental): a seller SHOULD NOT fire `reporting.ledger_changed` for an empty first snapshot revision, meaning a `snapshot` revision with `row_count` 0 when no earlier revision of the same logical slice was ever committed. Firstness comes from the slice's commit history, not from whether `supersedes_reporting_revision_id` is present, because a predecessor may have aged out of retention. A short-period pacing feed commits a revision for every period, including quiet ones, so a five-minute feed can ring 288 doorbells per account per day with nothing changed. Every other revision still fires: one with rows, any later snapshot, and every `official` revision, including a zero-row one. Every adjustment still fires. Unchanged: every elapsed period still gets its obligation and revision, `get_reporting_status` with `changes_after` still returns every revision, polling stays authoritative, and `reporting.status_changed` still announces health transitions. Buyers already poll, so they learn about empty periods by reading. The advisory rule is recorded as `x-adcp-validation.empty_first_snapshot` on `core/reporting-ledger-changed-webhook.json`; the webhook, notification-type, and capability descriptions and the reporting docs now say the same. No field, enum, or capability changes.
+
+## 3.3.3
+
+### Patch Changes
+
+- 2929f9f: `get_products` response schema no longer refuses in-flight responses (#9353).
+  
+  `media-buy/get-products-response.json` refused two kinds of valid payload:
+  
+  - It forbade `reason` and `suggestions` on every status except `rejected`. That also caught `input-required`, whose own envelope (`media-buy/get-products-async-response-input-required.json`) declares both fields, and `canceled`, `auth-required`, `unknown` and the other in-flight statuses. The guard now applies only to `completed` and `failed`, the bodies this document defines.
+  - Its "standard response" arm required `products` and `cache_scope` for every status except `unchanged`, `rejected` and `failed`, including in-flight statuses that have no product result yet. That arm now applies only when `status` is `completed` (or absent). `submitted`, `working`, `input-required`, `auth-required`, `canceled` and `unknown` get no body requirements from this document; their status-specific schemas govern them.
+  
+  So a paused search such as `{"status": "input-required", "reason": "BUDGET_REQUIRED", "suggestions": [...], "partial_results": []}`, or `{"status": "canceled", "reason": "..."}`, now validates against the response schema `manifest.json` names for `get_products`.
+  
+  This change only loosens validation. Nothing that validated before is refused now: a `completed` response still needs `products` and `cache_scope` and still may not carry `reason` or `suggestions`, and the `failed`, `rejected` and wholesale `unchanged` arms are unchanged.
+- 2929f9f: `get_signals` response schema no longer refuses in-flight responses (sibling of #9353).
+  
+  `signals/get-signals-response.json` required `signals` and `cache_scope` for every status except `failed` (and the wholesale `unchanged` arm), including in-flight statuses that have no signal result yet. That "standard response" arm now applies only when `status` is `completed` (or absent). `submitted`, `working`, `input-required`, `auth-required`, `canceled` and `unknown` get no body requirements from this document; their status-specific schemas govern them. `get_signals` defines no `rejected` body, so `rejected` gets none either.
+  
+  So `{"status": "submitted", "task_id": "..."}` or `{"status": "working", "percentage": 40}` now validates against the response schema `manifest.json` names for `get_signals`, as well as against its per-status envelope.
+  
+  This change only loosens validation. Nothing that validated before is refused now: a `completed` response still needs `signals` and `cache_scope`, and the `failed` and wholesale `unchanged` arms are unchanged.
+- 2929f9f: Reporting-subscription test vectors (experimental `media_buy.reporting_subscriptions`): new case `account-timezone-change-on-a-billing-feed-owes-a-stub`. An account timezone change on a billing offering is a cutover, so the stretch from the `timezone_cutovers` entry's `effective_at` to the first new-timezone boundary is owed as one `stub: true` period, as `get_reporting_status` ("Account timezone change"), `reporting-subscription-coverage.json` `timezone_cutovers`, and `reporting-delivery-config.json` `billing_continuity` already say. The repository's reference coverage model (`scripts/reference/reporting-coverage/`) applied the billing stub only on version cutovers and now applies it on account timezone changes too; both SDKs already did. No spec text changes, and an implementation that follows the spec text needs no change.
+
+## 3.3.2
+
+### Patch Changes
+
+- 78e099a: Security docs (#9204): a seller that doesn't advertise request signing (`request_signing.supported` false or absent) ignores signature headers, so it must not answer a signed request with `request_signature_required`, a code that means an unsigned request needed a signature. Buyers sign only for sellers that advertise request signing. The signing guide, the transport error taxonomy and the `request_signature_required` description in `request-signing-error-code.json` now say so. Clarification only: the signature profile, error codes and wire shapes are unchanged. A distinct code for a seller that refuses signed requests is tracked for 4.0.
+- 2c870c1: Compliance storyboards (#9346): hosted grades no longer depend on the order storyboards run in. `universal/idempotency` and `universal/deterministic_testing` booked media buys against the test kit's account (`acmeoutdoor.example` through `pinnacle-agency.example`) without declaring or seeding it. A seller with buyer-declared accounts correctly answers `ACCOUNT_NOT_FOUND` for an account nobody declared, so these steps passed only when an earlier storyboard in the same run had already created the account, and the hosted runner starts from a different storyboard on every run. Both storyboards now seed that account through `fixtures.accounts` under their own storyboard-scoped `operator_unit`, the same way the other media-buy storyboards already do. `deterministic_testing` still provisions `test.example` with `sync_accounts` for its account state-machine phase. No seller change is needed: a seller that passes these storyboards today keeps passing, and a seller with buyer-declared accounts no longer fails them when they run first. The storyboard account-fixture check now also catches a storyboard that declares one account with `sync_accounts` and then books against a different one.
+- f723358: CI: training-agent storyboards on the `3.3.x` maintenance line now run in candidate-version mode, as they already do for `main`, so the branch's training agent serves the 3.3 release line from the branch's own bundle. No protocol, schema, or storyboard content changes.
+- 78e099a: Schema description and docs (#9224): the `creative-assignment.json` note said `sync_creatives` supports no rotation, `placement_refs` or `placement_ids`, which contradicted the `sync_creatives` request schema. It now says what the schema already accepts: the deprecated `assignments[]` shorthand and `assignment_operations` `assign` and `replace` carry `weight` and legacy `placement_ids`; none carry `rotation_mode`, `group_id`, `sequence_position` or `placement_refs`; and `replace` transfers the replaced assignment's rotation settings and placement routing, `placement_refs` included, unless it supplies `placement_ids`. The 3.0 creative migration guide gets the same correction. Description and docs text only: no schema keyword, field or wire behavior changes.
+- 78e099a: Brand schema (#8735): `brand.json#/definitions/data_subject_contestation` now carries `title: "Data Subject Contestation"`, so code generators have a stable name for this structure. Annotation only: no validation keyword changes, and no instance changes validity.
+
 ## 3.3.1
 
 ### Patch Changes

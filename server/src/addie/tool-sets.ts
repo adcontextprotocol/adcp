@@ -37,7 +37,11 @@ export const ALWAYS_AVAILABLE_TOOLS = [
   "get_escalation_status", // Can always check on their escalations
   "get_account_link", // Check user's linked status
   "capture_learning", // Save insights from conversations
-  "web_search", // Built-in Claude tool, always available
+  // Anthropic provider-managed search, not a custom tool. It is absent on
+  // Gemini responses (response-client sets disableServerTools) and is never
+  // listed in the model-facing tool catalog, so never count it as a routed
+  // surface's lookup floor.
+  "web_search",
   "set_outreach_preference", // Users can always opt out of proactive outreach
 ];
 
@@ -833,7 +837,7 @@ export const TOOL_SETS: Record<string, ToolSet> = {
   knowledge: {
     name: "knowledge",
     description:
-      "Search AdCP documentation and indexed ad tech specifications for protocol questions and implementation help",
+      "Search AdCP documentation and indexed ad tech specifications and GitHub repositories (AdCP, Prebid docs and source, Prebid Sales Agent, IAB) for protocol questions, implementation help, and what a repository contains",
     tools: [
       "search_docs",
       "get_doc",

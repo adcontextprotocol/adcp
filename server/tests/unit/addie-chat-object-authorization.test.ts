@@ -415,8 +415,8 @@ describe('Addie chat conversation object authorization', () => {
       context: { [authenticated ? 'gemini_direct_v1' : 'gemini_direct_web_anonymous_v1']: { arm: 'control', cohort: 'existing', bucket: 9999 } },
     });
     const response = { ...successfulModelResponse('Global Gemini answer'), model_execution: {
-      source: 'provider', requested_provider: 'google', requested_model: 'gemini-3.7-flash',
-      provider: 'google', model: 'gemini-3.7-flash', model_resolution: 'exact', fallback_reason: null,
+      source: 'provider', requested_provider: 'google', requested_model: 'gemini-3.8-flash',
+      provider: 'google', model: 'gemini-3.8-flash', model_resolution: 'exact', fallback_reason: null,
     } };
     mocks.geminiStream.mockImplementation(async function* () { yield { type: 'text', text: response.text }; yield { type: 'done', response }; });
     const capability = issueAnonymousSessionCapability('addie-web-thread-owner', owner);
@@ -728,7 +728,7 @@ describe('Addie chat conversation object authorization', () => {
     const response = {
       ...successfulModelResponse('Gemini response'),
       model_execution: { source: 'provider' as const, requested_provider: 'google' as const,
-        requested_model: 'gemini-3.7-flash', provider: 'google' as const, model: 'gemini-3.7-flash',
+        requested_model: 'gemini-3.8-flash', provider: 'google' as const, model: 'gemini-3.8-flash',
         model_resolution: 'exact' as const, fallback_reason: null },
     };
     const markDelivery = vi.fn();
@@ -740,7 +740,7 @@ describe('Addie chat conversation object authorization', () => {
       }),
     };
     const prepare = vi.spyOn(geminiExperiment, 'prepareGeminiDirectTurn').mockResolvedValue({
-      client: candidate, model: 'gemini-3.7-flash',
+      client: candidate, model: 'gemini-3.8-flash',
       selection: { requestTools: { tools: [], handlers: new Map() }, allowedToolNames: ['search_docs'],
         selectedToolSets: ['knowledge'], unavailableHint: 'Available docs.' },
       experiment: { markDelivery },
@@ -754,9 +754,9 @@ describe('Addie chat conversation object authorization', () => {
       expect(prepare).toHaveBeenCalledWith(expect.objectContaining({ userId: 'user_attacker', modelPreference: 'default', activeCertificationKind: null, sponsoredIntelligenceContextKind: null, hasPriorAssistant: false }));
       expect(mocks.processMessage).not.toHaveBeenCalled();
       expect(mocks.processMessageStream).not.toHaveBeenCalled();
-      expect(mocks.addMessage).toHaveBeenCalledWith(expect.objectContaining({ role: 'assistant', model_preference: 'default', model: 'gemini-3.7-flash', model_execution: response.model_execution }));
+      expect(mocks.addMessage).toHaveBeenCalledWith(expect.objectContaining({ role: 'assistant', model_preference: 'default', model: 'gemini-3.8-flash', model_execution: response.model_execution }));
       expect(res.text).toContain('\"selected\":\"default\"');
-      expect(res.text).toContain('\"model\":\"gemini-3.7-flash\"');
+      expect(res.text).toContain('\"model\":\"gemini-3.8-flash\"');
       expect(mocks.addMessage).toHaveBeenCalledWith(expect.objectContaining({ role: 'user', model_preference: 'default' }));
       expect(markDelivery).toHaveBeenCalledWith('completed', 'message_assistant', expect.any(Number));
     } finally { prepare.mockRestore(); }
@@ -781,7 +781,7 @@ describe('Addie chat conversation object authorization', () => {
       }),
     };
     const prepare = vi.spyOn(geminiExperiment, 'prepareGeminiDirectTurn').mockResolvedValue({
-      client: candidate, model: 'gemini-3.7-flash',
+      client: candidate, model: 'gemini-3.8-flash',
       selection: { requestTools: { tools: [], handlers: new Map() }, allowedToolNames: [],
         selectedToolSets: [], unavailableHint: '' },
       experiment: { markDelivery },
@@ -817,7 +817,7 @@ describe('Addie chat conversation object authorization', () => {
         is_error: false,
       }],
       model_execution: { source: 'provider' as const, requested_provider: 'google' as const,
-        requested_model: 'gemini-3.7-flash', provider: 'google' as const, model: 'gemini-3.7-flash',
+        requested_model: 'gemini-3.8-flash', provider: 'google' as const, model: 'gemini-3.8-flash',
         model_resolution: 'exact' as const, fallback_reason: null },
     };
     const markDelivery = vi.fn();
@@ -829,7 +829,7 @@ describe('Addie chat conversation object authorization', () => {
       }),
     };
     const prepare = vi.spyOn(geminiExperiment, 'prepareGeminiDirectTurn').mockResolvedValue({
-      client: candidate, model: 'gemini-3.7-flash',
+      client: candidate, model: 'gemini-3.8-flash',
       selection: { requestTools: { tools: [], handlers: new Map() }, allowedToolNames: [],
         selectedToolSets: [], unavailableHint: '' },
       experiment: { markDelivery },
@@ -854,7 +854,7 @@ describe('Addie chat conversation object authorization', () => {
     mocks.getThreadMessages.mockResolvedValue([
       { role: 'user', content: 'Explain AdCP', model_preference: 'gemini' },
       { role: 'assistant', content: 'Verified answer', model_preference: 'gemini', model_execution_source: 'provider',
-        model_provider: 'anthropic', provider_model: 'claude-sonnet-4-6', requested_model: 'gemini-3.7-flash',
+        model_provider: 'anthropic', provider_model: 'claude-sonnet-4-6', requested_model: 'gemini-3.8-flash',
         provider_model_resolution: 'fallback', latency_ms: 1500 },
     ]);
     mocks.getRecoverableClientTurn.mockResolvedValue({ client_request_id: 'original-request', content: 'Follow up', model_preference: 'sonnet' });

@@ -19,6 +19,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { createLogger } from '../logger.js';
 import { constantTimeEqual } from '../utils/constant-time-equal.js';
 import { createCreativeAgentServer } from './task-handlers.js';
+import { loadCanonicalDefaultSlots } from './canonical-formats.js';
 import {
   getPreview,
   getPreviewAssetSource,
@@ -161,6 +162,10 @@ export function createCreativeAgentRouter(): Router {
   const mcpRateLimitWindowMs = readPositiveIntegerSetting('CREATIVE_AGENT_MCP_RATE_LIMIT_WINDOW_MS', 60_000, MAX_RATE_LIMIT_WINDOW_MS);
   const previewAssetRateLimitMax = readPositiveIntegerSetting('CREATIVE_AGENT_PREVIEW_ASSET_RATE_LIMIT_MAX', 30);
   const previewAssetRateLimitWindowMs = readPositiveIntegerSetting('CREATIVE_AGENT_PREVIEW_ASSET_RATE_LIMIT_WINDOW_MS', 60_000, MAX_RATE_LIMIT_WINDOW_MS);
+  // Fail startup when the canonical format definitions cannot be found. Without
+  // them the agent advertises capabilities without media size limits and skips
+  // required-slot checks (#9242).
+  loadCanonicalDefaultSlots();
   const router = Router();
   const mirrorDb = new CommunityMirrorDatabase();
 
