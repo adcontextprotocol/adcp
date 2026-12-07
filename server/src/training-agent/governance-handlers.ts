@@ -32,6 +32,7 @@ import {
 import { signGovernanceContext, type GovernancePhase, type PolicyDecision } from './governance-context.js';
 import { getTrainingGovernanceIssuer } from './canonical-base.js';
 import { isGovernanceAgentCredentialPlanInScope } from './governance-agent-credentials.js';
+import { unresolvedRegistryPolicyIds } from './governance-policy-registry.js';
 import {
   computeDeliveryStatementDigest,
   computeGovernanceAdjustmentHash,
@@ -1241,6 +1242,57 @@ export async function handleSyncPlans(args: ToolArgs, ctx: TrainingContext) {
     }
     if (!plan.flight.start || !plan.flight.end) {
       return { errors: [{ code: 'VALIDATION_ERROR', message: `plan ${plan.plan_id} flight requires start and end` }] };
+    }
+    // sync_plans.mdx error codes: a flight.end that is not later than
+    // flight.start, a repeated ID in policy_ids, and a custom policy that
+    // reuses a policy_ids ID are INVALID_REQUEST; a registry policy ID the
+    // registry cannot resolve is REFERENCE_NOT_FOUND.
+    const flightStart = Date.parse(plan.flight.start);
+    const flightEnd = Date.parse(plan.flight.end);
+    if (!Number.isFinite(flightStart) || !Number.isFinite(flightEnd) || flightEnd <= flightStart) {
+      return {
+        errors: [{
+          code: 'INVALID_REQUEST',
+          message: `plan ${plan.plan_id} flight.end must be a date-time later than flight.start`,
+          field: `plans[${i}].flight.end`,
+        }],
+      };
+    }
+    if (Array.isArray(plan.policy_ids)) {
+      const policyIds = new Set<string>();
+      for (const [j, policyId] of plan.policy_ids.entries()) {
+        if (policyIds.has(policyId)) {
+          return {
+            errors: [{
+              code: 'INVALID_REQUEST',
+              message: `plan ${plan.plan_id} policy_ids repeats ${policyId}; each ID may appear at most once`,
+              field: `plans[${i}].policy_ids[${j}]`,
+            }],
+          };
+        }
+        policyIds.add(policyId);
+      }
+      for (const [j, customPolicy] of (plan.custom_policies ?? []).entries()) {
+        if (typeof customPolicy.policy_id === 'string' && policyIds.has(customPolicy.policy_id)) {
+          return {
+            errors: [{
+              code: 'INVALID_REQUEST',
+              message: `plan ${plan.plan_id} custom_policies[${j}].policy_id ${customPolicy.policy_id} equals an ID in policy_ids`,
+              field: `plans[${i}].custom_policies[${j}].policy_id`,
+            }],
+          };
+        }
+      }
+      const unresolved = await unresolvedRegistryPolicyIds(plan.policy_ids);
+      if (unresolved.length > 0) {
+        return {
+          errors: [{
+            code: 'REFERENCE_NOT_FOUND',
+            message: `plan ${plan.plan_id} policy_ids could not be resolved in the policy registry: ${unresolved.join(', ')}`,
+            field: `plans[${i}].policy_ids`,
+          }],
+        };
+      }
     }
     if (plan.budget.allocations) {
       const invalidKeys = Object.keys(plan.budget.allocations).filter(k => !VALID_PURCHASE_TYPES.has(k));

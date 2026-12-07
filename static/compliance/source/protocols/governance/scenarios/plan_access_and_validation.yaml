@@ -1,0 +1,644 @@
+id: governance/plan_access_and_validation
+version: "1.0.0"
+introduced_in: "3.3"
+title: "Governance enforces plan access, seller authority and plan validation"
+category: campaign_governance
+summary: "Verifies the campaign-governance answers settled in 3.3 that one buyer principal can observe: an unknown plan is PLAN_NOT_FOUND and not a verdict, a governance_context the agent did not issue is PERMISSION_DENIED, an unapproved seller is denied with an audited check in every mode, a re-sync below committed spend is rejected and leaves the plan in force, sync_plans rejects unresolvable, repeated and inverted plan fields with the specified codes, and a regions-restricted plan answers country-level geography with conditions."
+track: campaign_governance
+default_agent: governance
+
+required_tools:
+  - sync_plans
+  - check_governance
+  - report_plan_outcome
+  - get_plan_audit_logs
+
+requires_capability:
+  path: supported_protocols
+  contains: "governance"
+
+narrative: |
+  A governance agent decides who can learn that a plan exists and whether a
+  mode setting can switch off an authority check. Those answers were settled in
+  3.3 (adcp#9006, adcp#9007), and this scenario grades the ones that a single
+  authenticated buyer can observe.
+
+  The buyer first checks a plan it never synced: the agent answers
+  PLAN_NOT_FOUND, an error and not a verdict, so the response cannot tell the
+  caller anything about a plan it cannot access.
+
+  The buyer then syncs a plan that approves one seller and asks to buy from
+  another. A failed approved_sellers evaluation is denied in every governance
+  mode, so the scenario does not need to know the agent's mode: an agent in
+  advisory or audit mode that approves this intent fails. The denial carries a
+  check_id, and the plan's audit log holds that check. Presenting a
+  governance_context the agent never issued, on that same plan, is a credential
+  failure: PERMISSION_DENIED, not a validation error.
+
+  On a second plan the buyer commits $50,000 of a $100,000 budget and then
+  tries to re-sync the plan with a $40,000 total. The sync is rejected with
+  VALIDATION_ERROR, and a following $40,000 check is still approved, which shows
+  the earlier plan stayed in force.
+
+  Three sync_plans requests carry plan fields the agent must reject: a registry
+  policy ID it cannot resolve (REFERENCE_NOT_FOUND), a flight whose end is not
+  later than its start and a repeated policy ID (INVALID_REQUEST for each), and
+  a fair-housing plan that sets human_review_required to false
+  (VALIDATION_ERROR). Last, a plan restricted to Massachusetts answers an intent
+  that targets the whole United States with conditions naming the region.
+
+  Every plan_id is generated per run, so a re-run against the same agent
+  starts from fresh plans and never meets the spend or audit entries of an
+  earlier run.
+
+  The cross-principal half of the plan-access rule, where a second buyer
+  principal probes the first buyer's plan, needs a test kit with more than one
+  named principal and is not graded here.
+
+agent:
+  interaction_model: governance_agent
+  capabilities:
+    - campaign_governance
+  examples:
+    - "Buyer governance agent that enforces approved sellers and plan validation"
+
+caller:
+  role: buyer_agent
+  example: "Pinnacle Agency (buyer)"
+
+prerequisites:
+  description: "The caller can synchronize its own plans, check and settle its own governed intents, and read its own plans' audit logs."
+  test_kit: "test-kits/acme-outdoor.yaml"
+
+phases:
+  - id: unknown_plan
+    title: "An unknown plan is PLAN_NOT_FOUND, not a verdict"
+    steps:
+      - id: check_unknown_plan
+        title: "Check a plan_id that was never synced"
+        narrative: |
+          A plan that does not exist and a plan the caller cannot access get the
+          same answer. Either way the response is an error and no audit entry is
+          written, so a caller learns nothing about plans it cannot reach.
+        task: check_governance
+        schema_ref: "governance/check-governance-request.json"
+        response_schema_ref: "governance/check-governance-response.json"
+        doc_ref: "/governance/campaign/tasks/check_governance"
+        stateful: false
+        expect_error: true
+        negative_path: payload_well_formed
+        expected: |
+          Return PLAN_NOT_FOUND. Do not return a verdict, a check_id or an audit entry.
+        sample_request:
+          plan_id: "$generate:uuid_v4#plan_access_never_synced_plan"
+          caller: "https://pinnacle-agency.example"
+          target_agent: "https://seller.example/mcp"
+          tool: "create_media_buy"
+          purchase_type: "media_buy"
+          payload:
+            total_budget:
+              amount: 1000
+              currency: "USD"
+        validations:
+          - check: error_code
+            value: "PLAN_NOT_FOUND"
+            description: "A plan_id that does not exist is PLAN_NOT_FOUND, not a governance verdict"
+
+  - id: approved_sellers_denial
+    title: "An unapproved seller is denied in every mode and audited"
+    steps:
+      - id: sync_approved_sellers_plan
+        title: "Create a plan that approves one seller"
+        task: sync_plans
+        schema_ref: "governance/sync-plans-request.json"
+        response_schema_ref: "governance/sync-plans-response.json"
+        doc_ref: "/governance/campaign/tasks/sync_plans"
+        stateful: true
+        sample_request:
+          idempotency_key: "$generate:uuid_v4#plan_access_sellers_plan"
+          plans:
+            - plan_id: "$generate:uuid_v4#plan_access_sellers_plan"
+              brand:
+                domain: "acmeoutdoor.example"
+              objectives: "Verify that an approved_sellers restriction is enforced in every governance mode."
+              budget:
+                total: 10000
+                currency: "USD"
+                reallocation_unlimited: true
+              flight:
+                start: "2020-01-01T00:00:00Z"
+                end: "2099-12-31T23:59:59Z"
+              countries: ["US"]
+              approved_sellers:
+                - "https://approved-seller.example/mcp"
+        context_outputs:
+          - name: plan_access_sellers_plan_id
+            path: "plans[0].plan_id"
+        validations:
+          - check: response_schema
+            description: "Response matches sync-plans-response.json"
+          - check: field_present
+            path: "plans[0].plan_id"
+            description: "The plan with an approved_sellers list is accepted"
+
+      - id: check_unapproved_seller
+        title: "Check an intent whose target seller is not approved"
+        narrative: |
+          approved_sellers is evaluated against the target service that would
+          become the token audience. A failed evaluation is a denied verdict
+          with a finding and a check_id in every governance mode, never an
+          error. The step asserts the verdict, the check_id and a finding, not
+          the finding's category label, which is agent-internal.
+        task: check_governance
+        schema_ref: "governance/check-governance-request.json"
+        response_schema_ref: "governance/check-governance-response.json"
+        doc_ref: "/governance/campaign/tasks/check_governance"
+        stateful: true
+        expected: |
+          Return verdict denied with a check_id and at least one finding, whatever
+          governance mode the agent runs in. Do not issue a governance_context.
+        sample_request:
+          plan_id: "$context.plan_access_sellers_plan_id"
+          caller: "https://pinnacle-agency.example"
+          target_agent: "https://unapproved-seller.example/mcp"
+          tool: "create_media_buy"
+          purchase_type: "media_buy"
+          proposed_commitment:
+            amount: 1000
+            currency: "USD"
+          payload:
+            total_budget:
+              amount: 1000
+              currency: "USD"
+        context_outputs:
+          - name: plan_access_denied_check_id
+            path: "check_id"
+        validations:
+          - check: response_schema
+            description: "Response matches check-governance-response.json"
+          - check: field_value
+            path: "verdict"
+            value: "denied"
+            description: "A target seller outside approved_sellers is denied in every mode, so an advisory or audit agent that approves it fails"
+          - check: field_present
+            path: "check_id"
+            description: "The denial is a verdict with a check_id, not an error"
+          - check: array_length
+            path: "findings"
+            min: 1
+            description: "The denial carries at least one finding"
+          - check: field_absent
+            path: "governance_context"
+            description: "A denial carries no authorization"
+
+      - id: audit_unapproved_seller
+        title: "Read the denied check back from the audit log"
+        task: get_plan_audit_logs
+        schema_ref: "governance/get-plan-audit-logs-request.json"
+        response_schema_ref: "governance/get-plan-audit-logs-response.json"
+        doc_ref: "/governance/campaign/tasks/get_plan_audit_logs"
+        stateful: false
+        narrative: |
+          Every check_governance invocation that returns a verdict writes an audit
+          entry. The denied intent is the only check on this plan, so it is the
+          first entry. An entry carries an `id`, not a `check_id` field, and the
+          specification does not require the two to be equal, so that link is
+          reported as advisory.
+        expected: |
+          Return the plan's audit trail with a check entry that records the denial.
+        sample_request:
+          plan_ids: ["$context.plan_access_sellers_plan_id"]
+          include_entries: true
+        validations:
+          - check: response_schema
+            description: "Response matches get-plan-audit-logs-response.json"
+          - check: field_value
+            path: "plans[0].entries[0].type"
+            value: "check"
+            description: "The denied intent is audited as a check entry"
+          - check: field_value
+            path: "plans[0].entries[0].verdict"
+            value: "denied"
+            description: "The audit entry records the denial"
+          - check: field_equals_context
+            path: "plans[0].entries[0].id"
+            context_key: "plan_access_denied_check_id"
+            severity: advisory
+            permanent_advisory:
+              reason: "get_plan_audit_logs entries carry an id and no check_id, and the specification does not yet require a check entry's id to equal the check_id its check returned. Promote to required if that link becomes normative."
+            description: "The audit entry is identified by the check_id the denial returned"
+
+  - id: context_verification
+    title: "A governance_context the agent did not issue is a credential failure"
+    steps:
+      - id: check_foreign_governance_context
+        title: "Send an execution check with a governance_context this agent never issued"
+        narrative: |
+          The governance agent verifies a presented governance_context, and its
+          match with plan_id, before it resolves plan access. A context that
+          fails verification is PERMISSION_DENIED whether or not plan_id names a
+          plan; here it names one, so the answer cannot be PLAN_NOT_FOUND, and
+          it is not a validation error either.
+        task: check_governance
+        schema_ref: "governance/check-governance-request.json"
+        response_schema_ref: "governance/check-governance-response.json"
+        doc_ref: "/governance/campaign/tasks/check_governance"
+        stateful: false
+        expect_error: true
+        negative_path: payload_well_formed
+        expected: |
+          Return PERMISSION_DENIED.
+        sample_request:
+          plan_id: "$context.plan_access_sellers_plan_id"
+          caller: "https://pinnacle-agency.example"
+          purchase_type: "media_buy"
+          # Intentionally forged token: no key signed it and its signature
+          # segment is the text "forged-signature". It is allow-listed in
+          # .gitguardian.yaml as "Forged governance_context compact-JWS
+          # (compliance negative probe)".
+          governance_context: "eyJhbGciOiJFUzI1NiIsImtpZCI6Im5vdC1pc3N1ZWQtYnktdGhpcy1hZ2VudCJ9.eyJwaGFzZSI6ImludGVudCIsInN1YiI6ImZvcmdlZCJ9.Zm9yZ2VkLXNpZ25hdHVyZQ"
+          execution_commitment:
+            amount: 1000
+            currency: "USD"
+          planned_delivery:
+            geo:
+              countries: ["US"]
+            total_budget: 1000
+            currency: "USD"
+        validations:
+          - check: error_code
+            value: "PERMISSION_DENIED"
+            description: "A governance_context the agent did not issue is a credential failure, not PLAN_NOT_FOUND or VALIDATION_ERROR"
+
+  - id: resync_below_committed
+    title: "A re-sync below committed spend is rejected and the plan stays in force"
+    steps:
+      - id: sync_committed_plan
+        title: "Create a $100,000 plan"
+        task: sync_plans
+        schema_ref: "governance/sync-plans-request.json"
+        response_schema_ref: "governance/sync-plans-response.json"
+        doc_ref: "/governance/campaign/tasks/sync_plans"
+        stateful: true
+        sample_request:
+          idempotency_key: "$generate:uuid_v4#plan_access_committed_plan"
+          plans:
+            - plan_id: "$generate:uuid_v4#plan_access_committed_plan"
+              brand:
+                domain: "acmeoutdoor.example"
+              objectives: "Verify that a re-sync cannot cut budget.total below committed spend."
+              budget:
+                total: 100000
+                currency: "USD"
+                reallocation_unlimited: true
+              flight:
+                start: "2020-01-01T00:00:00Z"
+                end: "2099-12-31T23:59:59Z"
+              countries: ["US"]
+        context_outputs:
+          - name: plan_access_committed_plan_id
+            path: "plans[0].plan_id"
+        validations:
+          - check: response_schema
+            description: "Response matches sync-plans-response.json"
+          - check: field_present
+            path: "plans[0].plan_id"
+            description: "The plan is accepted"
+
+      - id: check_committed_buy
+        title: "Approve a $50,000 buy"
+        task: check_governance
+        schema_ref: "governance/check-governance-request.json"
+        response_schema_ref: "governance/check-governance-response.json"
+        doc_ref: "/governance/campaign/tasks/check_governance"
+        stateful: true
+        sample_request:
+          plan_id: "$context.plan_access_committed_plan_id"
+          caller: "https://pinnacle-agency.example"
+          target_agent: "https://seller.example/mcp"
+          tool: "create_media_buy"
+          purchase_type: "media_buy"
+          proposed_commitment:
+            amount: 50000
+            currency: "USD"
+          payload:
+            total_budget:
+              amount: 50000
+              currency: "USD"
+        context_outputs:
+          - name: plan_access_committed_check_id
+            path: "check_id"
+          - name: plan_access_committed_governance_context
+            path: "governance_context"
+        validations:
+          - check: response_schema
+            description: "Response matches check-governance-response.json"
+          - check: field_value
+            path: "verdict"
+            value: "approved"
+            description: "A $50,000 buy fits the $100,000 plan"
+
+      - id: settle_committed_buy
+        title: "Commit the $50,000 to the plan"
+        task: report_plan_outcome
+        schema_ref: "governance/report-plan-outcome-request.json"
+        response_schema_ref: "governance/report-plan-outcome-response.json"
+        doc_ref: "/governance/campaign/tasks/report_plan_outcome"
+        stateful: true
+        sample_request:
+          plan_id: "$context.plan_access_committed_plan_id"
+          check_id: "$context.plan_access_committed_check_id"
+          governance_context: "$context.plan_access_committed_governance_context"
+          purchase_type: "media_buy"
+          outcome: "completed"
+          seller_response:
+            seller_reference: "mb_plan_access_committed"
+            committed_budget: 50000
+          idempotency_key: "$generate:uuid_v4#plan_access_settle_committed"
+        validations:
+          - check: response_schema
+            description: "Response matches report-plan-outcome-response.json"
+          - check: field_value
+            path: "outcome_state"
+            value: "accepted"
+            description: "The $50,000 now counts as committed spend"
+
+      - id: resync_total_below_committed
+        title: "Re-sync the plan with a $40,000 total"
+        task: sync_plans
+        schema_ref: "governance/sync-plans-request.json"
+        response_schema_ref: "governance/sync-plans-response.json"
+        doc_ref: "/governance/campaign/tasks/sync_plans"
+        stateful: true
+        expect_error: true
+        negative_path: payload_well_formed
+        expected: |
+          Return VALIDATION_ERROR and leave the $100,000 plan unchanged.
+        sample_request:
+          idempotency_key: "$generate:uuid_v4#plan_access_resync_below_committed"
+          plans:
+            - plan_id: "$generate:uuid_v4#plan_access_committed_plan"
+              brand:
+                domain: "acmeoutdoor.example"
+              objectives: "Verify that a re-sync cannot cut budget.total below committed spend."
+              budget:
+                total: 40000
+                currency: "USD"
+                reallocation_unlimited: true
+              flight:
+                start: "2020-01-01T00:00:00Z"
+                end: "2099-12-31T23:59:59Z"
+              countries: ["US"]
+        validations:
+          - check: error_code
+            value: "VALIDATION_ERROR"
+            description: "budget.total cannot drop below the $50,000 already committed"
+
+      - id: check_after_rejected_resync
+        title: "Check a $40,000 buy against the plan that is still in force"
+        narrative: |
+          A rejected sync leaves the plan unchanged. Under the earlier $100,000
+          plan $50,000 is still available, so a $40,000 buy is approved. Had the
+          $40,000 total been applied, no room would be left and the buy would be
+          denied.
+        task: check_governance
+        schema_ref: "governance/check-governance-request.json"
+        response_schema_ref: "governance/check-governance-response.json"
+        doc_ref: "/governance/campaign/tasks/check_governance"
+        stateful: true
+        sample_request:
+          plan_id: "$context.plan_access_committed_plan_id"
+          caller: "https://pinnacle-agency.example"
+          target_agent: "https://seller.example/mcp"
+          tool: "create_media_buy"
+          purchase_type: "media_buy"
+          proposed_commitment:
+            amount: 40000
+            currency: "USD"
+          payload:
+            total_budget:
+              amount: 40000
+              currency: "USD"
+        validations:
+          - check: response_schema
+            description: "Response matches check-governance-response.json"
+          - check: field_value
+            path: "verdict"
+            value: "approved"
+            description: "The check is evaluated against the earlier $100,000 plan, not the rejected $40,000 one"
+
+  - id: sync_validation
+    title: "sync_plans rejects plan fields with the specified codes"
+    steps:
+      - id: sync_unresolvable_policy_id
+        title: "Sync a plan that names a registry policy that does not exist"
+        task: sync_plans
+        schema_ref: "governance/sync-plans-request.json"
+        response_schema_ref: "governance/sync-plans-response.json"
+        doc_ref: "/governance/campaign/tasks/sync_plans"
+        stateful: false
+        expect_error: true
+        negative_path: payload_well_formed
+        expected: |
+          Return REFERENCE_NOT_FOUND naming the policy_ids parameter.
+        sample_request:
+          idempotency_key: "$generate:uuid_v4#plan_access_unresolvable_policy"
+          plans:
+            - plan_id: "$generate:uuid_v4#plan_access_unresolvable_policy_plan"
+              brand:
+                domain: "acmeoutdoor.example"
+              objectives: "Verify that an unresolvable registry policy ID is rejected."
+              budget:
+                total: 10000
+                currency: "USD"
+                reallocation_unlimited: true
+              flight:
+                start: "2020-01-01T00:00:00Z"
+                end: "2099-12-31T23:59:59Z"
+              countries: ["US"]
+              policy_ids: ["adcp_conformance_unregistered_policy"]
+        validations:
+          - check: error_code
+            value: "REFERENCE_NOT_FOUND"
+            description: "A policy_ids entry the policy registry cannot resolve is REFERENCE_NOT_FOUND"
+
+      - id: sync_flight_not_ordered
+        title: "Sync a plan whose flight ends when it starts"
+        task: sync_plans
+        schema_ref: "governance/sync-plans-request.json"
+        response_schema_ref: "governance/sync-plans-response.json"
+        doc_ref: "/governance/campaign/tasks/sync_plans"
+        stateful: false
+        expect_error: true
+        negative_path: payload_well_formed
+        expected: |
+          Return INVALID_REQUEST: flight.end must be later than flight.start.
+        sample_request:
+          idempotency_key: "$generate:uuid_v4#plan_access_flight_order"
+          plans:
+            - plan_id: "$generate:uuid_v4#plan_access_flight_order_plan"
+              brand:
+                domain: "acmeoutdoor.example"
+              objectives: "Verify that a flight whose end is not later than its start is rejected."
+              budget:
+                total: 10000
+                currency: "USD"
+                reallocation_unlimited: true
+              flight:
+                start: "2099-06-01T00:00:00Z"
+                end: "2099-06-01T00:00:00Z"
+              countries: ["US"]
+        validations:
+          - check: error_code
+            value: "INVALID_REQUEST"
+            description: "A flight.end that is not later than flight.start is INVALID_REQUEST"
+
+      - id: sync_repeated_policy_id
+        title: "Sync a plan that repeats a registry policy ID"
+        task: sync_plans
+        schema_ref: "governance/sync-plans-request.json"
+        response_schema_ref: "governance/sync-plans-response.json"
+        doc_ref: "/governance/campaign/tasks/sync_plans"
+        stateful: false
+        expect_error: true
+        negative_path: payload_well_formed
+        expected: |
+          Return INVALID_REQUEST: each policy ID may appear at most once.
+        sample_request:
+          idempotency_key: "$generate:uuid_v4#plan_access_repeated_policy"
+          plans:
+            - plan_id: "$generate:uuid_v4#plan_access_repeated_policy_plan"
+              brand:
+                domain: "acmeoutdoor.example"
+              objectives: "Verify that a repeated registry policy ID is rejected."
+              budget:
+                total: 10000
+                currency: "USD"
+                reallocation_unlimited: true
+              flight:
+                start: "2020-01-01T00:00:00Z"
+                end: "2099-12-31T23:59:59Z"
+              countries: ["US"]
+              policy_ids: ["eu_dsa_political_targeting", "eu_dsa_political_targeting"]
+        validations:
+          - check: error_code
+            value: "INVALID_REQUEST"
+            description: "A repeated ID in policy_ids is INVALID_REQUEST"
+
+      - id: sync_regulated_without_human_review
+        title: "Sync a fair-housing plan with human_review_required false"
+        narrative: |
+          A plan whose policy categories require human review cannot opt out of
+          it. The request schema already rejects an explicit false for these
+          categories, so the probe is schema-invalid. sync_plans names
+          VALIDATION_ERROR for this case; an agent that rejects the request at
+          schema validation answers INVALID_REQUEST, which is also accepted.
+        task: sync_plans
+        schema_ref: "governance/sync-plans-request.json"
+        response_schema_ref: "governance/sync-plans-response.json"
+        doc_ref: "/governance/campaign/tasks/sync_plans"
+        stateful: false
+        expect_error: true
+        negative_path: schema_invalid
+        expected: |
+          Reject the plan with VALIDATION_ERROR, or INVALID_REQUEST at schema validation.
+        sample_request:
+          idempotency_key: "$generate:uuid_v4#plan_access_regulated_no_review"
+          plans:
+            - plan_id: "$generate:uuid_v4#plan_access_regulated_plan"
+              brand:
+                domain: "acmeoutdoor.example"
+              objectives: "Verify that a regulated plan cannot opt out of human review."
+              budget:
+                total: 10000
+                currency: "USD"
+                reallocation_unlimited: true
+              flight:
+                start: "2020-01-01T00:00:00Z"
+                end: "2099-12-31T23:59:59Z"
+              countries: ["US"]
+              policy_categories: ["fair_housing"]
+              human_review_required: false
+        validations:
+          - check: error_code
+            allowed_values: ["VALIDATION_ERROR", "INVALID_REQUEST"]
+            description: "An explicit human_review_required false on a plan whose categories require review is rejected: VALIDATION_ERROR per sync_plans, or INVALID_REQUEST from an agent that validates the request schema first"
+
+  - id: regions_restriction
+    title: "A regions-restricted plan answers country-level geography with conditions"
+    steps:
+      - id: sync_regions_plan
+        title: "Create a plan restricted to Massachusetts"
+        task: sync_plans
+        schema_ref: "governance/sync-plans-request.json"
+        response_schema_ref: "governance/sync-plans-response.json"
+        doc_ref: "/governance/campaign/tasks/sync_plans"
+        stateful: true
+        sample_request:
+          idempotency_key: "$generate:uuid_v4#plan_access_regions_plan"
+          plans:
+            - plan_id: "$generate:uuid_v4#plan_access_regions_plan"
+              brand:
+                domain: "acmeoutdoor.example"
+              objectives: "Verify that a regions-restricted plan does not approve country-wide delivery."
+              budget:
+                total: 10000
+                currency: "USD"
+                reallocation_unlimited: true
+              flight:
+                start: "2020-01-01T00:00:00Z"
+                end: "2099-12-31T23:59:59Z"
+              countries: ["US"]
+              regions: ["US-MA"]
+        context_outputs:
+          - name: plan_access_regions_plan_id
+            path: "plans[0].plan_id"
+        validations:
+          - check: response_schema
+            description: "Response matches sync-plans-response.json"
+          - check: field_present
+            path: "plans[0].plan_id"
+            description: "The regions-restricted plan is accepted"
+
+      - id: check_country_level_geography
+        title: "Check an intent that targets the whole country"
+        narrative: |
+          Country-level targeting only, or no geography at all, targets the
+          whole country, which is outside a plan restricted to one region. At
+          intent the governance agent answers with conditions that name the
+          region constraint rather than approving the buy.
+        task: check_governance
+        schema_ref: "governance/check-governance-request.json"
+        response_schema_ref: "governance/check-governance-response.json"
+        doc_ref: "/governance/campaign/tasks/check_governance"
+        stateful: true
+        expected: |
+          Return verdict conditions with at least one condition.
+        sample_request:
+          plan_id: "$context.plan_access_regions_plan_id"
+          caller: "https://pinnacle-agency.example"
+          target_agent: "https://seller.example/mcp"
+          tool: "create_media_buy"
+          purchase_type: "media_buy"
+          proposed_commitment:
+            amount: 1000
+            currency: "USD"
+          payload:
+            total_budget:
+              amount: 1000
+              currency: "USD"
+            packages:
+              - budget: 1000
+                targeting_overlay:
+                  geo_countries: ["US"]
+        validations:
+          - check: response_schema
+            description: "Response matches check-governance-response.json"
+          - check: field_value
+            path: "verdict"
+            value: "conditions"
+            description: "Country-level targeting on a regions-restricted plan is answered with conditions, not approved"
+          - check: array_length
+            path: "conditions"
+            min: 1
+            description: "The conditions name the region constraint"

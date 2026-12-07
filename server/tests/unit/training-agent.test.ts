@@ -25888,6 +25888,75 @@ describe('human_review registry parity and edge cases', () => {
   });
 });
 
+// sync_plans.mdx error codes graded by governance/plan_access_and_validation (adcp#9084).
+describe('sync_plans plan-field rejections', () => {
+  beforeEach(() => {
+    invalidateCache();
+    clearSessions();
+  });
+
+  afterEach(() => {
+    clearSessions();
+  });
+
+  const PLAN_BASE = {
+    plan_id: 'plan-field-rejections',
+    brand: { domain: 'acmeoutdoor.example' },
+    objectives: 'test',
+    budget: { total: 10000, currency: 'USD', reallocation_unlimited: true },
+    flight: { start: '2027-01-01T00:00:00Z', end: '2027-12-31T23:59:59Z' },
+  };
+
+  async function syncError(plan: Record<string, unknown>) {
+    const server = createTrainingAgentServer(DEFAULT_CTX);
+    const { isError, result } = await simulateCallTool(server, 'sync_plans', { plans: [{ ...PLAN_BASE, ...plan }] });
+    expect(isError).toBe(true);
+    return result as { code: string; field?: string; message: string };
+  }
+
+  it('rejects a flight.end that is not later than flight.start with INVALID_REQUEST', async () => {
+    for (const flight of [
+      { start: '2027-06-01T00:00:00Z', end: '2027-06-01T00:00:00Z' },
+      { start: '2027-06-01T00:00:00Z', end: '2027-05-01T00:00:00Z' },
+    ]) {
+      const error = await syncError({ flight });
+      expect(error.code).toBe('INVALID_REQUEST');
+      expect(error.field).toBe('plans[0].flight.end');
+    }
+  });
+
+  it('rejects a repeated policy_ids entry with INVALID_REQUEST', async () => {
+    const error = await syncError({ policy_ids: ['eu_dsa_political_targeting', 'eu_dsa_political_targeting'] });
+    expect(error.code).toBe('INVALID_REQUEST');
+    expect(error.field).toBe('plans[0].policy_ids[1]');
+  });
+
+  it('rejects a custom policy that reuses a policy_ids ID with INVALID_REQUEST', async () => {
+    const error = await syncError({
+      policy_ids: ['eu_dsa_political_targeting'],
+      custom_policies: [{ policy_id: 'eu_dsa_political_targeting', enforcement: 'must', policy: 'Shadowing a registry policy.' }],
+    });
+    expect(error.code).toBe('INVALID_REQUEST');
+    expect(error.field).toBe('plans[0].custom_policies[0].policy_id');
+  });
+
+  it('rejects a policy_ids entry the registry cannot resolve with REFERENCE_NOT_FOUND', async () => {
+    const error = await syncError({ policy_ids: ['eu_dsa_political_targeting', 'adcp_conformance_unregistered_policy'] });
+    expect(error.code).toBe('REFERENCE_NOT_FOUND');
+    expect(error.field).toBe('plans[0].policy_ids');
+    expect(error.message).toContain('adcp_conformance_unregistered_policy');
+    expect(error.message).not.toContain('eu_dsa_political_targeting');
+  });
+
+  it('accepts policy_ids published in the registry', async () => {
+    const server = createTrainingAgentServer(DEFAULT_CTX);
+    const { isError } = await simulateCallTool(server, 'sync_plans', {
+      plans: [{ ...PLAN_BASE, policy_ids: ['eu_dsa_political_targeting', 'google_political_advertising_acceptance'] }],
+    });
+    expect(isError).toBeFalsy();
+  });
+});
+
 // ---------------------------------------------------------------------------
 // Issue #2841 — security_baseline conformance
 // ---------------------------------------------------------------------------
