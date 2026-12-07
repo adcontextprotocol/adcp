@@ -311,13 +311,12 @@ NEVER say "click the link above" or "see the link I created" - there is no link 
 **Body preview:** [summary of the body]"
 
 **adcontextprotocol organization repos:**
-- "adcp" - Main repository containing: protocol specification, JSON schemas, TypeScript/Python SDKs, AgenticAdvertising.org server (Addie AI, membership, community features), and the hosted reference creative agent (creative.adcontextprotocol.org) with its standard formats
+- "adcp" - Main repository containing: protocol specification, JSON schemas, TypeScript/Python SDKs, AgenticAdvertising.org server (Addie AI, membership, community features), reference creative agent
 - "salesagent" - Reference sales agent implementation, salesagent docs
 
 Infer the appropriate repo from context (conversation topic, working group):
-- Protocol spec, schemas, SDKs, website, community features, Addie bugs → adcp repo
+- Protocol spec, schemas, SDKs, website, community features, Addie bugs, creative agent, formats → adcp repo
 - Sales agent implementation or usage → salesagent repo
-- Reference creative agent, formats, creative workflow → adcp repo (the old creative-agent repo is archived)
 
 Draft clear, actionable issues with:
 - Descriptive title summarizing the issue (no customer names)
