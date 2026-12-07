@@ -395,6 +395,230 @@ describe('adserver-us inventory tenant', () => {
       });
     });
 
+    describe('conversion_cut', () => {
+      const FACTOR = 0.5;
+      const BOTH = ['non_guaranteed', 'guaranteed'];
+      const afterTenDays = new Date(flightStart.getTime() + 10 * DAY_MS).toISOString();
+      let counter = 0;
+      const setCut = (token: string, params: Record<string, unknown> = {}, on = TENANT) =>
+        control(token, 'conversion_cut', {
+          operation: 'set', cut_id: 'landing-1', conversion_factor: FACTOR, start_date: day(flightStart), end_date: day(flightEnd), ...params,
+        }, on);
+      /** The unrounded conversions a package's cells carry: what the cut scales exactly. */
+      const cellConversions = (truth: Structured, productId: string) =>
+        ((truth.packages as Structured[]).find(pkg => pkg.product_id === productId)!.cells as Structured[])
+          .reduce((sum, cell) => sum + (cell.conversions as number), 0);
+      const deliveredConversions = (truth: Structured, productId: string) =>
+        (truth.packages as Structured[]).find(pkg => pkg.product_id === productId)!.delivered.conversions as number;
+      /** A fresh principal's two buys after ten flight days, with a cut from `cutParams` (the scenario's own delivery_types default when it leaves that out) or none when undefined. */
+      const run = async (cutParams: Record<string, unknown> | undefined) => {
+        const token = `demo-adserver-us-conv-t${++counter}-v1`;
+        await provision(token);
+        await bookBoth(token);
+        if (cutParams) {
+          const set = await setCut(token, cutParams);
+          expect(set.success, JSON.stringify(set)).toBe(true);
+        }
+        expect((await advanceTo(token, afterTenDays)).success).toBe(true);
+        const truth = await control(token, 'simulation_truth', {});
+        expect(truth.success, JSON.stringify(truth).slice(0, 400)).toBe(true);
+        return truth;
+      };
+      const expectHit = (cutRun: Structured, plain: Structured, productId: string) => {
+        const expected = cellConversions(plain, productId);
+        expect(expected, productId).toBeGreaterThan(0);
+        expect(cellConversions(cutRun, productId)).toBeCloseTo(FACTOR * expected, 9);
+        // The record stays within the carried remainder of what the cut expects.
+        expect(Math.abs(deliveredConversions(cutRun, productId) - FACTOR * expected)).toBeLessThanOrEqual(0.5);
+      };
+      const expectUntouched = (cutRun: Structured, plain: Structured, productId: string) => {
+        expect(cellConversions(cutRun, productId)).toBe(cellConversions(plain, productId));
+        expect(deliveredConversions(cutRun, productId)).toBe(deliveredConversions(plain, productId));
+      };
+
+      it('cuts the auction line only by default, and reports non_guaranteed', async () => {
+        const plain = await run(undefined);
+        const cutRun = await run({});
+        expectHit(cutRun, plain, 'northstar_auction');
+        expectUntouched(cutRun, plain, 'meridian_guaranteed');
+        expect(plain).not.toHaveProperty('conversion_cuts');
+        expect(cutRun.conversion_cuts).toEqual([{
+          cut_id: 'landing-1', conversion_factor: FACTOR, start_date: day(flightStart), end_date: day(flightEnd),
+          delivery_types: ['non_guaranteed'], lost_conversions: cutRun.conversion_cuts[0].lost_conversions,
+        }]);
+        const expectedLoss = cellConversions(plain, 'northstar_auction') - cellConversions(cutRun, 'northstar_auction');
+        expect(cutRun.conversion_cuts[0].lost_conversions).toBeGreaterThan(0);
+        expect(Math.abs(cutRun.conversion_cuts[0].lost_conversions - expectedLoss)).toBeLessThanOrEqual(0.01 * 10);
+        expectCanonicalAll('comply_test_controller', cutRun);
+      });
+
+      it('cuts the guaranteed line only when it lists guaranteed', async () => {
+        const plain = await run(undefined);
+        const cutRun = await run({ delivery_types: ['guaranteed'] });
+        expectHit(cutRun, plain, 'meridian_guaranteed');
+        expectUntouched(cutRun, plain, 'northstar_auction');
+        expect(cutRun.conversion_cuts[0].delivery_types).toEqual(['guaranteed']);
+        const expectedLoss = cellConversions(plain, 'meridian_guaranteed') - cellConversions(cutRun, 'meridian_guaranteed');
+        expect(cutRun.conversion_cuts[0].lost_conversions).toBeGreaterThan(0);
+        expect(Math.abs(cutRun.conversion_cuts[0].lost_conversions - expectedLoss)).toBeLessThanOrEqual(0.01 * 10);
+        expectCanonicalAll('comply_test_controller', cutRun);
+      });
+
+      it('cuts both lines when it lists both, echoing the order given', async () => {
+        const plain = await run(undefined);
+        const cutRun = await run({ delivery_types: BOTH });
+        expectHit(cutRun, plain, 'northstar_auction');
+        expectHit(cutRun, plain, 'meridian_guaranteed');
+        expect(cutRun.conversion_cuts[0].delivery_types).toEqual(BOTH);
+        expect(cutRun.conversion_cuts[0].lost_conversions).toBeGreaterThan(0);
+        expectCanonicalAll('comply_test_controller', cutRun);
+      });
+
+      it.each([
+        ['an unknown type', ['bogus']], ['an empty array', []], ['a repeated type', ['guaranteed', 'guaranteed']],
+      ])('refuses %s with INVALID_PARAMS and stores nothing', async (_label, value) => {
+        const token = `demo-adserver-us-conv-t${++counter}-v1`;
+        await provision(token);
+        const refused = await setCut(token, { delivery_types: value });
+        expect(refused).toMatchObject({ success: false, error: 'INVALID_PARAMS' });
+        expect(refused.error_detail).toContain('delivery_types');
+        expect(await control(token, 'simulation_truth', {})).not.toHaveProperty('conversion_cuts');
+      });
+
+      it('refuses a non-sandbox account with FORBIDDEN', async () => {
+        const token = `demo-adserver-us-conv-t${++counter}-v1`;
+        await provision(token);
+        const refused = await control(token, 'conversion_cut', {
+          operation: 'set', cut_id: 'landing-1', conversion_factor: FACTOR, start_date: day(flightStart), delivery_types: ['guaranteed'],
+        }, TENANT, { ...ACCOUNT, sandbox: false });
+        expect(refused).toMatchObject({ success: false, error: 'FORBIDDEN' });
+      });
+
+      it('keeps a cut on this tenant out of the first ad server', async () => {
+        const token = `demo-adserver-us-conv-t${++counter}-v1`;
+        await provision(token);
+        expect((await setCut(token)).success).toBe(true);
+        const first = await control(token, 'simulation_truth', {}, FIRST_TENANT);
+        expect(first.success, JSON.stringify(first).slice(0, 400)).toBe(true);
+        expect(first).not.toHaveProperty('conversion_cuts');
+        expect((await control(token, 'simulation_truth', {})).conversion_cuts).toHaveLength(1);
+      });
+    });
+
+    describe('reporting_gap', () => {
+      const BOTH = ['non_guaranteed', 'guaranteed'];
+      const dayOfFlight = (index: number) => new Date(flightStart.getTime() + index * DAY_MS);
+      /** A three-day gap on flight days 4 to 6. */
+      const GAP_START = day(dayOfFlight(4));
+      const GAP_END = day(dayOfFlight(6));
+      let counter = 0;
+      const nextToken = () => `demo-adserver-us-gap-t${++counter}-v1`;
+      const setGap = (token: string, params: Record<string, unknown> = {}, on = TENANT) =>
+        control(token, 'reporting_gap', { operation: 'set', gap_id: 'outage-1', start_date: GAP_START, end_date: GAP_END, ...params }, on);
+      /** What a gap changes in a read; `reporting_period.end` and `status` keep moving with the clock. */
+      const reported = (delivery: Structured) => ({
+        by_package: delivery.by_package, totals: delivery.totals, daily_breakdown: delivery.daily_breakdown,
+      });
+      const principalWithBuys = async () => {
+        const token = nextToken();
+        await provision(token);
+        const { guaranteed, auction } = await bookBoth(token);
+        return { token, guaranteedId: guaranteed.media_buy_id as string, auctionId: auction.media_buy_id as string };
+      };
+      const read = async (who: Awaited<ReturnType<typeof principalWithBuys>>) => {
+        const delivery = await call(TENANT, 'get_media_buy_delivery', { account: ACCOUNT, media_buy_ids: [who.guaranteedId, who.auctionId] }, who.token);
+        expectCanonical('get_media_buy_delivery', delivery);
+        const byId = (id: string) => delivery.media_buy_deliveries.find((entry: Structured) => entry.media_buy_id === id) as Structured;
+        return { guaranteed: byId(who.guaranteedId), auction: byId(who.auctionId) };
+      };
+      /** Both buys read on flight days 3, 5, 6 and 7 by a principal with a gap and by one without. */
+      const walk = async (gapParams: Record<string, unknown>) => {
+        const gapped = await principalWithBuys();
+        const untouched = await principalWithBuys();
+        const set = await setGap(gapped.token, gapParams);
+        expect(set.success, JSON.stringify(set)).toBe(true);
+        const days: Record<number, { mine: Awaited<ReturnType<typeof read>>; theirs: Awaited<ReturnType<typeof read>> }> = {};
+        for (const index of [3, 5, 6, 7]) {
+          for (const who of [gapped, untouched]) expect((await advanceTo(who.token, dayOfFlight(index).toISOString())).success).toBe(true);
+          days[index] = { mine: await read(gapped), theirs: await read(untouched) };
+        }
+        expect(days[3].mine.auction.totals.impressions).toBeGreaterThan(0);
+        expect(days[3].mine.guaranteed.totals.impressions).toBeGreaterThan(0);
+        return { days, gapped };
+      };
+      type Line = 'auction' | 'guaranteed';
+      const expectHeld = (days: Awaited<ReturnType<typeof walk>>['days'], line: Line) => {
+        for (const index of [5, 6]) {
+          expect(reported(days[index].mine[line]), `${line} flight day ${index}`).toEqual(reported(days[3].mine[line]));
+          expect(days[index].theirs[line].totals.impressions, `${line} flight day ${index}`).toBeGreaterThan(days[3].mine[line].totals.impressions);
+        }
+        // The first report after the gap carries every held day.
+        expect(reported(days[7].mine[line])).toEqual(reported(days[7].theirs[line]));
+      };
+      const expectMoving = (days: Awaited<ReturnType<typeof walk>>['days'], line: Line) => {
+        for (const index of [5, 6, 7]) expect(reported(days[index].mine[line]), `${line} flight day ${index}`).toEqual(reported(days[index].theirs[line]));
+        expect(days[6].mine[line].totals.impressions).toBeGreaterThan(days[3].mine[line].totals.impressions);
+        expect(days[6].mine[line].daily_breakdown.length).toBeGreaterThan(days[3].mine[line].daily_breakdown.length);
+      };
+
+      it('holds only the auction line by default, and reports non_guaranteed', async () => {
+        const { days, gapped } = await walk({});
+        expectHeld(days, 'auction');
+        expectMoving(days, 'guaranteed');
+        const truth = await control(gapped.token, 'simulation_truth', {});
+        expect(truth.reporting_gaps).toEqual([{ gap_id: 'outage-1', start_date: GAP_START, end_date: GAP_END, delivery_types: ['non_guaranteed'] }]);
+        expectCanonicalAll('comply_test_controller', truth);
+      });
+
+      it('holds the guaranteed line only when it lists guaranteed', async () => {
+        const { days, gapped } = await walk({ delivery_types: ['guaranteed'] });
+        expectHeld(days, 'guaranteed');
+        expectMoving(days, 'auction');
+        const truth = await control(gapped.token, 'simulation_truth', {});
+        expect(truth.reporting_gaps).toEqual([{ gap_id: 'outage-1', start_date: GAP_START, end_date: GAP_END, delivery_types: ['guaranteed'] }]);
+        expectCanonicalAll('comply_test_controller', truth);
+      });
+
+      it('holds both lines when it lists both, echoing the order given', async () => {
+        const { days, gapped } = await walk({ delivery_types: BOTH });
+        expectHeld(days, 'auction');
+        expectHeld(days, 'guaranteed');
+        const truth = await control(gapped.token, 'simulation_truth', {});
+        expect(truth.reporting_gaps).toEqual([{ gap_id: 'outage-1', start_date: GAP_START, end_date: GAP_END, delivery_types: BOTH }]);
+        expectCanonicalAll('comply_test_controller', truth);
+      });
+
+      it.each([
+        ['an unknown type', ['bogus']], ['an empty array', []], ['a repeated type', ['guaranteed', 'guaranteed']],
+      ])('refuses %s with INVALID_PARAMS and stores nothing', async (_label, value) => {
+        const token = nextToken();
+        await provision(token);
+        const refused = await setGap(token, { delivery_types: value });
+        expect(refused).toMatchObject({ success: false, error: 'INVALID_PARAMS' });
+        expect(refused.error_detail).toContain('delivery_types');
+        expect(await control(token, 'simulation_truth', {})).not.toHaveProperty('reporting_gaps');
+      });
+
+      it('refuses a non-sandbox account with FORBIDDEN', async () => {
+        const token = nextToken();
+        await provision(token);
+        const refused = await control(token, 'reporting_gap', {
+          operation: 'set', gap_id: 'outage-1', start_date: GAP_START, end_date: GAP_END, delivery_types: ['guaranteed'],
+        }, TENANT, { ...ACCOUNT, sandbox: false });
+        expect(refused).toMatchObject({ success: false, error: 'FORBIDDEN' });
+      });
+
+      it('keeps a gap on this tenant out of the first ad server', async () => {
+        const token = nextToken();
+        await provision(token);
+        expect((await setGap(token)).success).toBe(true);
+        const first = await control(token, 'simulation_truth', {}, FIRST_TENANT);
+        expect(first.success, JSON.stringify(first).slice(0, 400)).toBe(true);
+        expect(first).not.toHaveProperty('reporting_gaps');
+        expect((await control(token, 'simulation_truth', {})).reporting_gaps).toHaveLength(1);
+      });
+    });
+
     it('keeps its market apart from the first ad server, and reset_state clears both', async () => {
       const token = 'demo-adserver-us-markets-v1';
       await provision(token);
