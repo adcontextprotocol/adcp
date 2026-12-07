@@ -2389,7 +2389,8 @@
 
         const clickableTrackPills = Object.entries(tracks)
           .filter(([track, status]) => status !== 'expected' && (
-            status !== 'skip' || trackDetailsByName.get(track)?.has_coverage_gap_skip
+            status !== 'skip' || trackDetailsByName.get(track)?.has_coverage_gap_skip ||
+              trackDetailsByName.get(track)?.has_runner_gap_skip
           ))
           .map(([track, status]) => {
           const cls = status === 'pass' || status === 'silent' ? 'agent-track--pass'
@@ -4250,14 +4251,22 @@
     });
 
     function buildTrackCoverageGapNote(trackData) {
-      if (!trackData.has_coverage_gap_skip || trackData.status === 'fail') return '';
-      const lead = trackData.status === 'partial'
-        ? 'Badge eligibility is storyboard-level. One or more storyboards in this track '
-          + 'have a coverage-gap skip and do not count as passing, even when every scenario that ran passed.'
-        : 'Coverage incomplete. Badge eligibility is storyboard-level, and storyboards in this track '
-          + 'that were not exercised do not count as passing.';
+      const coverageGap = trackData.has_coverage_gap_skip === true && trackData.status !== 'fail';
+      const runnerGap = trackData.has_runner_gap_skip === true;
+      if (!coverageGap && !runnerGap) return '';
+      const lead = !coverageGap ? ''
+        : trackData.status === 'partial'
+          ? 'Badge eligibility is storyboard-level. One or more storyboards in this track '
+            + 'have a coverage-gap skip and do not count as passing, even when every scenario that ran passed.'
+          : 'Coverage incomplete. Badge eligibility is storyboard-level, and storyboards in this track '
+            + 'that were not exercised do not count as passing.';
+      // A runner gap is the hosted runner's, not this agent's (adcp#9357).
+      const runner = !runnerGap ? ''
+        : 'Some steps were not run because the hosted runner does not offer what they need yet, '
+          + 'such as a webhook receiver or a test-kit contract. That gap is on the runner side, '
+          + 'not this agent\'s, and does not count against it.';
       const skipped = formatSkippedByReason(trackData.skipped_by_reason);
-      return '<div class="track-coverage-gap-note">' + lead
+      return '<div class="track-coverage-gap-note">' + [lead, runner].filter(Boolean).join(' ')
         + (skipped ? ' Skipped steps by reason: ' + skipped + '.' : '')
         + '</div>';
     }
