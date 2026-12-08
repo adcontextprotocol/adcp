@@ -55,6 +55,7 @@ import {
 import { TargetingError, parseOverlay, type ParsedOverlay, productTargetingFields, supportsOverlayRequirements, validateOverlayGlobally } from './targeting.js';
 import { engineProducts, fixedPrice, floorPrice, seededPricing, wireOverrides, wirePricing, type SeededCatalog, type SeededPricingRecord, type SeededProductRecord } from './seeded-products.js';
 import type { TrainingContext } from '../types.js';
+import { TRAINING_AGENT_CROSS_MAJOR_CANDIDATE_CAPABILITIES } from '../types.js';
 
 export interface InventoryTenantProfile {
   tenantId: string;
@@ -264,6 +265,7 @@ export class InventoryPlatform implements DecisioningPlatform<{ strict: boolean 
       ...(deliveryTypes.has('non_guaranteed') ? ['sales-non-guaranteed' as const] : []),
     ];
     return {
+      ...TRAINING_AGENT_CROSS_MAJOR_CANDIDATE_CAPABILITIES,
       specialisms,
       creative_agents: [],
       channels: channels as never,
