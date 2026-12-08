@@ -11,14 +11,20 @@ const target = {
 };
 const actor = { ...target, id: 'om_admin', user_id: 'user_admin', email: 'admin@example.test', role: 'admin' };
 
-function setup(mutate: () => Promise<Response>, readMembers: () => Response) {
+function setup(mutate: (url: string, options?: RequestInit) => Promise<Response>, readMembers: () => Response) {
   if (!script) throw new Error('Team page script missing');
   const button = { disabled: false };
+  const confirm = vi.fn(() => true);
+  const checkboxes: Array<{ value: string; checked: boolean; disabled: boolean }> = [];
   function createElement() {
     const listeners = new Map<string, (event: unknown) => Promise<void>>();
     const classes = new Set<string>();
+    const children: Array<{ textContent: string }> = [];
     return {
       value: '', innerHTML: '', textContent: '', dataset: {}, style: { display: 'none' },
+      children,
+      append: (child: { textContent: string }) => children.push(child),
+      replaceChildren: () => { children.length = 0; },
       classList: { add: classes.add.bind(classes), remove: classes.delete.bind(classes), contains: classes.has.bind(classes) },
       addEventListener: (name: string, callback: (event: unknown) => Promise<void>) => listeners.set(name, callback),
       listener: (name: string) => listeners.get(name)!,
@@ -32,7 +38,7 @@ function setup(mutate: () => Promise<Response>, readMembers: () => Response) {
   }
 
   const fetch = vi.fn(async (url: string, options?: RequestInit) => {
-    if (url === `${membersUrl}/${target.id}`) return mutate();
+    if (url.startsWith(`${membersUrl}/`)) return mutate(url, options);
     if (url === membersUrl) return readMembers();
     return Response.json({});
   });
@@ -40,11 +46,11 @@ function setup(mutate: () => Promise<Response>, readMembers: () => Response) {
     currentOrg = 'org_test';
     currentUserRole = 'admin';
     currentUser = { id: 'user_admin' };
-    ({ openEditRoleModal, openRemoveModal, confirmRemoveMember });
+    ({ openEditRoleModal, openRemoveModal, confirmRemoveMember, loadTeamMembers });
   `, {
     document: {
       getElementById: element,
-      querySelectorAll: () => [],
+      querySelectorAll: (selector: string) => selector === '#membersTableBody .bulk-member-checkbox' ? checkboxes : [],
       addEventListener: vi.fn(),
       createElement: () => ({
         textContent: '',
@@ -55,11 +61,11 @@ function setup(mutate: () => Promise<Response>, readMembers: () => Response) {
     },
     window: { location: new URL('https://example.test/team'), history: { replaceState: vi.fn() } },
     fetch, URL, URLSearchParams,
-    console: { error: vi.fn() }, alert: vi.fn(),
+    console: { error: vi.fn() }, alert: vi.fn(), confirm,
   }, { timeout: 1000 });
 
   return {
-    fetch, element, button,
+    fetch, element, button, confirm,
     async edit() {
       page.openEditRoleModal(target.id, target.email, target.role, target.seat_type, false);
       element('editRole').value = 'admin';
@@ -70,6 +76,12 @@ function setup(mutate: () => Promise<Response>, readMembers: () => Response) {
     async remove() {
       page.openRemoveModal(target.id, target.email, target.user_id);
       await page.confirmRemoveMember(button);
+    },
+    async bulk(action: string, ids: string[]) {
+      await page.loadTeamMembers();
+      checkboxes.push(...ids.map(value => ({ value, checked: true, disabled: false })));
+      element('bulkMemberAction').value = action;
+      await element('bulkMemberForm').listener('submit')({ preventDefault() {} });
     },
   };
 }
@@ -144,5 +156,59 @@ describe('team member changes', () => {
     expect(page.element('membersTableBody').innerHTML).toContain('data-role="admin"');
     expect(page.element('editRoleModal').classList.contains('show')).toBe(false);
     expect(page.element('memberChangeStatus').style.display).toBe('none');
+  });
+});
+
+describe('bulk team member changes', () => {
+  const admin = { ...promoted, id: 'om_peer', user_id: 'user_peer', email: 'peer@example.test' };
+  const owner = { ...admin, id: 'om_owner', user_id: 'user_owner', email: 'owner@example.test', role: 'owner' };
+
+  it('reports confirmed, rejected and unconfirmed removals and refreshes the whole list once', async () => {
+    const third = { ...target, id: 'om_third', user_id: 'user_third', email: 'third@example.test' };
+    const applied = vi.fn(async (url: string) => {
+      if (url.endsWith(admin.id)) return Response.json({ error: 'access_denied' }, { status: 403 });
+      if (url.endsWith(third.id)) return requiresReconciliation();
+      return new Response(null, { status: 204 });
+    });
+    const read = vi.fn()
+      .mockReturnValueOnce(list(actor, target, admin, owner, third))
+      .mockReturnValueOnce(list(actor, admin, owner));
+    const page = setup(applied, read);
+    await page.bulk('remove', [target.id, admin.id, owner.id, third.id]);
+
+    expect(page.confirm).toHaveBeenCalledWith('Remove 3 selected members from this organization?');
+    expect(applied.mock.calls.map(([url]) => url)).toEqual([target, admin, third].map(member => `${membersUrl}/${member.id}`));
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(page.element('bulkMemberSummary').textContent).toBe('1 completed, 1 rejected, 1 unconfirmed.');
+    expect(page.element('bulkMemberDetails').children.map(child => child.textContent)).toEqual([
+      'member@example.test — Removed',
+      'peer@example.test — Permission denied',
+      'third@example.test — Requested change is visible in the member list. Full completion remains unconfirmed',
+    ]);
+    expect(page.element('membersTableBody').innerHTML).not.toContain(target.email);
+  });
+
+  it('makes no writes when the admin cancels the removal', async () => {
+    const mutate = vi.fn();
+    const page = setup(mutate, () => list(actor, target));
+    page.confirm.mockReturnValue(false);
+    await page.bulk('remove', [target.id]);
+
+    expect(mutate).not.toHaveBeenCalled();
+  });
+
+  it('sends only the requested field for a role or seat update', async () => {
+    const mutate = vi.fn(async () => new Response(null, { status: 204 }));
+    const page = setup(mutate, () => list(actor, target));
+    await page.bulk('admin', [target.id]);
+    await page.bulk('contributor', [target.id]);
+
+    expect(mutate).toHaveBeenNthCalledWith(1, `${membersUrl}/${target.id}`, expect.objectContaining({
+      method: 'PATCH', body: JSON.stringify({ role: 'admin' }),
+    }));
+    expect(mutate).toHaveBeenNthCalledWith(2, `${membersUrl}/${target.id}`, expect.objectContaining({
+      method: 'PATCH', body: JSON.stringify({ seat_type: 'contributor' }),
+    }));
+    expect(page.confirm).not.toHaveBeenCalled();
   });
 });
