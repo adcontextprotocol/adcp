@@ -84,9 +84,14 @@ function indexBy<T, K extends keyof T>(items: readonly T[], key: K, label: strin
   return map;
 }
 
-function checkShares(items: ReadonlyArray<{ share: number }>, label: string): void {
+function checkPositiveShares(items: ReadonlyArray<{ share: number }>, label: string): void {
   if (items.length === 0) invalid(`A seed needs at least one ${label}`);
+  if (items.some(item => item.share === Number.POSITIVE_INFINITY)) invalid(`Every ${label} share must be finite`);
   if (items.some(item => !(item.share > 0))) invalid(`Every ${label} share must be positive`);
+}
+
+function checkSharesSumToOne(items: ReadonlyArray<{ share: number }>, label: string): void {
+  checkPositiveShares(items, label);
   const total = items.reduce((sum, item) => sum + item.share, 0);
   if (Math.abs(total - 1) > SHARE_TOLERANCE) invalid(`${label} shares sum to ${total}, not 1`);
 }
@@ -287,8 +292,8 @@ export class SeasonTraffic {
     if (!seed.seed_id) invalid('seed_id is required');
     if (!Number.isInteger(seed.days) || seed.days <= 0 || seed.days > 1100) invalid('days must be an integer from 1 to 1100');
     this.calendar = new SeasonCalendar(seed.start_date, seed.days);
-    checkShares(seed.regions, 'region');
-    checkShares(seed.audience_profiles, 'audience profile');
+    checkPositiveShares(seed.regions, 'region');
+    checkSharesSumToOne(seed.audience_profiles, 'audience profile');
     if (seed.traffic.weekday_shape.length !== 7) invalid('traffic.weekday_shape needs seven values, Sunday first');
     const [forecastProblem] = forecastErrorProblems(seed);
     if (forecastProblem) invalid(`${forecastProblem.path}: ${forecastProblem.message}`);

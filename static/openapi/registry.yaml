@@ -810,6 +810,9 @@ components:
                 type: number
               has_coverage_gap_skip:
                 type: boolean
+              has_runner_gap_skip:
+                type: boolean
+                description: "Some steps in this track were not exercised because the hosted runner did not offer what they need, such as a webhook receiver or a test-kit contract. A runner-side gap, not the agent's: it does not set has_coverage_gap_skip or coverage_incomplete. Absent when there is none."
               skipped_by_reason:
                 type: object
                 additionalProperties:
@@ -821,10 +824,10 @@ components:
               - scenario_count
               - passed_count
               - duration_ms
-          description: Latest-run per-track summary. A track with has_coverage_gap_skip=true has steps that were not exercised for a setup reason, such as a runner fixture gap (fixture_unavailable) or a missing comply_test_controller. The track may still pass.
+          description: Latest-run per-track summary. A track with has_coverage_gap_skip=true has steps that were not exercised for a setup reason, such as a runner fixture gap (fixture_unavailable) or a missing comply_test_controller. The track may still pass. Steps the hosted runner could not exercise because it did not offer what they need are reported as has_runner_gap_skip, not as coverage gaps.
         coverage_incomplete:
           type: boolean
-          description: "True when any track in the latest run has a coverage-gap skip. Reported beside status, not folded into it: a passing run can have incomplete coverage, and storyboards that were not exercised do not count toward verification badges."
+          description: "True when any track in the latest run has a coverage-gap skip. Reported beside status, not folded into it: a passing run can have incomplete coverage, and storyboards that were not exercised do not count toward verification badges. Gaps the hosted runner owns, such as no webhook receiver or an unconfigured test-kit contract, do not set it."
         streak_days:
           type: integer
         last_checked_at:
@@ -903,6 +906,19 @@ components:
           items:
             type: string
           description: Declared specialisms the graded compliance release does not define. Capability resolution skipped them instead of voiding the run; they were not graded. Absent on ordinary runs.
+        runner_capabilities:
+          type: object
+          properties:
+            webhook_receiver:
+              type: boolean
+            contracts:
+              type: array
+              items:
+                type: string
+          required:
+            - webhook_receiver
+            - contracts
+          description: "What the hosted runner offered the agent on this run: whether a webhook receiver was attached and which test-kit contracts were configured. A step skipped for lack of one of these is a runner gap, not the agent's. Absent on runs recorded before it was captured."
       required:
         - grading_policy_version
         - compliance_bundle_version
@@ -4406,6 +4422,9 @@ components:
                 type: number
               has_coverage_gap_skip:
                 type: boolean
+              has_runner_gap_skip:
+                type: boolean
+                description: "Some steps in this track were not exercised because the hosted runner did not offer what they need, such as a webhook receiver or a test-kit contract. A runner-side gap, not the agent's: it does not set has_coverage_gap_skip or coverage_incomplete. Absent when there is none."
               skipped_by_reason:
                 type: object
                 additionalProperties:
@@ -4417,10 +4436,10 @@ components:
               - scenario_count
               - passed_count
               - duration_ms
-          description: Latest-run per-track summary. A track with has_coverage_gap_skip=true has steps that were not exercised for a setup reason, such as a runner fixture gap (fixture_unavailable) or a missing comply_test_controller. The track may still pass.
+          description: Latest-run per-track summary. A track with has_coverage_gap_skip=true has steps that were not exercised for a setup reason, such as a runner fixture gap (fixture_unavailable) or a missing comply_test_controller. The track may still pass. Steps the hosted runner could not exercise because it did not offer what they need are reported as has_runner_gap_skip, not as coverage gaps.
         coverage_incomplete:
           type: boolean
-          description: "True when any track in the latest run has a coverage-gap skip. Reported beside status, not folded into it: a passing run can have incomplete coverage, and storyboards that were not exercised do not count toward verification badges."
+          description: "True when any track in the latest run has a coverage-gap skip. Reported beside status, not folded into it: a passing run can have incomplete coverage, and storyboards that were not exercised do not count toward verification badges. Gaps the hosted runner owns, such as no webhook receiver or an unconfigured test-kit contract, do not set it."
         streak_days:
           type: integer
         last_checked_at:
@@ -5870,7 +5889,7 @@ components:
         tracks_json: {}
         coverage_incomplete:
           type: boolean
-          description: True when any track in this run has a coverage-gap skip (tracks_json[].has_coverage_gap_skip).
+          description: True when any track in this run has a coverage-gap skip (tracks_json[].has_coverage_gap_skip). Runner-owned gaps (tracks_json[].has_runner_gap_skip) do not set it.
         total_duration_ms:
           type:
             - number
@@ -6149,6 +6168,36 @@ components:
         - examples
         - phase_count
         - step_count
+    ComplianceTargetRejection:
+      type: object
+      properties:
+        error:
+          type: string
+          description: Why the compliance_target was refused. For a superseded prerelease it names the version, the GA line to use and the CDN URLs that still publish its bundles.
+        error_kind:
+          type: string
+          enum:
+            - superseded_compliance_target
+          description: "Present when the target is a superseded prerelease: its GA has shipped and the hosted service no longer grades it. Absent for an unknown target."
+        requested_compliance_target:
+          type: string
+          description: The compliance_target as sent.
+        adcp_version:
+          type: string
+          description: The superseded prerelease it resolves to, e.g. 3.3.0-beta.1.
+        ga_compliance_target:
+          type: string
+          description: The GA line to use instead, e.g. 3.3.
+        schemas_url:
+          type: string
+          format: uri
+          description: CDN URL that still publishes the prerelease's schema bundle.
+        compliance_url:
+          type: string
+          format: uri
+          description: CDN URL that still publishes the prerelease's compliance bundle.
+      required:
+        - error
     StoryboardDetail:
       type: object
       properties:
@@ -14134,7 +14183,7 @@ paths:
                         description: Fresh test session id used for the compliance run. Useful when matching seller-side logs to the refresh.
                       requested_compliance_target:
                         type: string
-                        description: Requested compliance target before alias resolution, e.g. 3.3, 3.2, 3.1, 3.0, 3.3-rc, or 3.3-beta. Present when `ran` is true.
+                        description: Requested compliance target before alias resolution, e.g. 3.3, 3.2, 3.1, 3.0, or 3.3-rc. Present when `ran` is true.
                       adcp_version:
                         type: string
                         description: Concrete AdCP compliance bundle version used for the run, e.g. 3.3.0, 3.2.12, or 3.3.0-rc.3. Present when `ran` is true.
@@ -15069,9 +15118,9 @@ paths:
           in: query
         - schema:
             type: string
-            description: Compliance target to inspect, e.g. 3.3, 3.2, 3.1, 3.0, 3.3-rc, or 3.3-beta
+            description: Compliance target to inspect, e.g. 3.3, 3.2, 3.1, 3.0, or 3.3-rc. A superseded prerelease (one whose GA has shipped) is refused with 400 and error_kind superseded_compliance_target.
           required: false
-          description: Compliance target to inspect, e.g. 3.3, 3.2, 3.1, 3.0, 3.3-rc, or 3.3-beta
+          description: Compliance target to inspect, e.g. 3.3, 3.2, 3.1, 3.0, or 3.3-rc. A superseded prerelease (one whose GA has shipped) is refused with 400 and error_kind superseded_compliance_target.
           name: compliance_target
           in: query
       responses:
@@ -15097,6 +15146,12 @@ paths:
                   - requested_compliance_target
                   - storyboards
                   - count
+        "400":
+          description: compliance_target is unknown, or is a superseded prerelease the hosted service no longer grades
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ComplianceTargetRejection"
         "500":
           description: Server error
           content:
@@ -15120,9 +15175,9 @@ paths:
           in: path
         - schema:
             type: string
-            description: Compliance target to inspect, e.g. 3.3, 3.2, 3.1, 3.0, 3.3-rc, or 3.3-beta
+            description: Compliance target to inspect, e.g. 3.3, 3.2, 3.1, 3.0, or 3.3-rc. A superseded prerelease (one whose GA has shipped) is refused with 400 and error_kind superseded_compliance_target.
           required: false
-          description: Compliance target to inspect, e.g. 3.3, 3.2, 3.1, 3.0, 3.3-rc, or 3.3-beta
+          description: Compliance target to inspect, e.g. 3.3, 3.2, 3.1, 3.0, or 3.3-rc. A superseded prerelease (one whose GA has shipped) is refused with 400 and error_kind superseded_compliance_target.
           name: compliance_target
           in: query
       responses:
@@ -15144,6 +15199,12 @@ paths:
                   - adcp_version
                   - requested_compliance_target
                   - storyboard
+        "400":
+          description: compliance_target is unknown, or is a superseded prerelease the hosted service no longer grades
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ComplianceTargetRejection"
         "404":
           description: Storyboard not found
           content:
@@ -15610,9 +15671,9 @@ paths:
           in: path
         - schema:
             type: string
-            description: Compliance target to inspect, e.g. 3.3, 3.2, 3.1, 3.0, 3.3-rc, or 3.3-beta
+            description: Compliance target to inspect, e.g. 3.3, 3.2, 3.1, 3.0, or 3.3-rc. A superseded prerelease (one whose GA has shipped) is refused with 400 and error_kind superseded_compliance_target.
           required: false
-          description: Compliance target to inspect, e.g. 3.3, 3.2, 3.1, 3.0, 3.3-rc, or 3.3-beta
+          description: Compliance target to inspect, e.g. 3.3, 3.2, 3.1, 3.0, or 3.3-rc. A superseded prerelease (one whose GA has shipped) is refused with 400 and error_kind superseded_compliance_target.
           name: compliance_target
           in: query
       responses:
@@ -15642,6 +15703,12 @@ paths:
                   - adcp_version
                   - requested_compliance_target
                   - storyboard
+        "400":
+          description: compliance_target is unknown, or is a superseded prerelease the hosted service no longer grades
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ComplianceTargetRejection"
         "404":
           description: Storyboard not found or has no steps
           content:

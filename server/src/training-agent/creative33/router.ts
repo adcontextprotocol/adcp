@@ -22,12 +22,16 @@ import { getCanonicalToolValidator, ValidateInputRequestSchema } from '@adcp/sdk
 import { createCreative33Sandbox } from './platform.js';
 import { CREATIVE33_MCP_ROUTE } from '../lab-route-paths.js';
 import {
-  CREATIVE33_HTML_SCHEMA_BYTES, CREATIVE33_RESPONSIVE_HTML, CREATIVE33_ZIP_BYTES,
+  CREATIVE33_HTML_SCHEMA_BYTES, CREATIVE33_RESPONSIVE_HTML, CREATIVE33_SCHEMA_VERSION, CREATIVE33_WIRE_VERSION,
+  CREATIVE33_ZIP_BYTES,
 } from './catalog.js';
 
 export const CREATIVE33_ROUTE = CREATIVE33_MCP_ROUTE;
-export const CREATIVE33_WIRE_VERSION = '3.3-beta.1';
-export const CREATIVE33_BUNDLE_VERSION = '3.3.0-beta.1';
+export { CREATIVE33_WIRE_VERSION };
+// The frozen sandbox reads this committed dist/schemas tree at runtime, so
+// scripts/prune-runtime-artifacts.cjs keeps it in the image even after the
+// prerelease is superseded.
+export const CREATIVE33_BUNDLE_VERSION = CREATIVE33_SCHEMA_VERSION;
 const NAMESPACE = 'adcp-training-agent:creative33';
 const logger = createLogger('training-agent-creative33');
 const TOOLS = new Set([

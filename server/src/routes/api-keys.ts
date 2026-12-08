@@ -150,6 +150,8 @@ interface ApiKeyManagementAuthorization {
   organizationId: string;
   snapshot: AuthorizationSnapshot;
   directMembership: string;
+  /** Highest active direct WorkOS role, already verified to be owner or admin. */
+  role: ManagerRole;
   actor: {
     userId: string;
     authWorkosUserId: string;
@@ -157,7 +159,17 @@ interface ApiKeyManagementAuthorization {
   };
 }
 
-async function requireDirectAdminMembership(credentialId: string, organizationId: string): Promise<string> {
+type ManagerRole = "owner" | "admin";
+
+interface DirectAdminMembership {
+  /** Provider markers compared before and after every await. */
+  fingerprint: string;
+  role: ManagerRole;
+}
+
+async function requireDirectAdminMembership(
+  credentialId: string, organizationId: string,
+): Promise<DirectAdminMembership> {
   if (!workos) throw new KeyManagementAuthorizationError(503);
   try {
     const memberships = await workos.userManagement.listOrganizationMemberships({
@@ -186,15 +198,15 @@ async function requireDirectAdminMembership(credentialId: string, organizationId
     });
     const role = resolveUserRole(direct);
     if (role !== "owner" && role !== "admin") throw new KeyManagementAuthorizationError(403);
-    return JSON.stringify(records.sort());
+    return { fingerprint: JSON.stringify(records.sort()), role };
   } catch (error) {
     if (error instanceof KeyManagementAuthorizationError) throw error;
     throw new KeyManagementAuthorizationError(503);
   }
 }
 
-function assertSameMembership(previous: string, current: string): void {
-  if (previous !== current) throw new KeyManagementAuthorizationError(403);
+function assertSameMembership(previous: string, current: DirectAdminMembership): void {
+  if (previous !== current.fingerprint) throw new KeyManagementAuthorizationError(403);
 }
 
 // WorkOS documents these operations at https://workos.com/docs/widgets-api/api-keys.
@@ -226,24 +238,43 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-// WorkOS refused to delegate API key management for this user and
-// organization (for example, the user's WorkOS role does not grant
-// widgets:api-keys:manage). Retrying will not help, so this is not an outage.
-const WIDGET_TOKEN_REFUSED_MESSAGE =
-  "API key management isn't enabled for your role in this organization. Contact support.";
+// The caller passed our own owner/admin check, so a WorkOS refusal means the
+// WorkOS role they hold does not carry widgets:api-keys:manage in this
+// environment. Retrying will not help, so this is not an outage. Name the role
+// and the missing grant so the caller (and support) can act on it.
+function providerRefusalMessage(role: ManagerRole): string {
+  const missing = `Your organization role (${role}) doesn't grant API key management `
+    + "(widgets:api-keys:manage) in our identity provider.";
+  return role === "admin"
+    ? `${missing} Ask an organization owner to create the key, or contact support@agenticadvertising.org.`
+    : `${missing} This is a configuration problem on our side; contact support@agenticadvertising.org.`;
+}
 
 /**
- * Map a failed widget-token request to a client response. 401/403 keep the
- * generic denial; other 4xx refusals (except the transient 408/429) are a
- * provider configuration refusal reported as a stable 403; 5xx, network and
+ * Map a failed widget-token request to a client response. 401 means WorkOS
+ * rejected the request credential and keeps the generic denial; other 4xx
+ * refusals (except the transient 408/429) mean WorkOS will not delegate API key
+ * management to this role and get the explanatory 403; 5xx, network and
  * unexpected failures stay 503.
  */
-function widgetTokenIssuanceError(status: number | undefined): Error {
-  if (status === 401 || status === 403) return new KeyManagementAuthorizationError(403);
+function widgetTokenIssuanceError(status: number | undefined, role: ManagerRole): Error {
+  if (status === 401) return new KeyManagementAuthorizationError(403);
   if (status !== undefined && status >= 400 && status < 500 && status !== 408 && status !== 429) {
-    return new KeyMutationError(403, WIDGET_TOKEN_REFUSED_MESSAGE);
+    return new KeyMutationError(403, providerRefusalMessage(role));
   }
   return new KeyManagementAuthorizationError(503);
+}
+
+function boundedText(value: unknown, max: number): string | undefined {
+  return typeof value === "string" && value ? value.slice(0, max) : undefined;
+}
+
+// Provider messages are free text: bound them and drop anything shaped like a
+// credential or an email address before they reach the log.
+function sanitizeProviderText(value: unknown, max: number): string | undefined {
+  const text = boundedText(value, max);
+  return text && redactSupportSecrets(text)
+    ?.split(/(\s+)/).map((word) => word.includes("@") ? "[redacted-email]" : word).join("");
 }
 
 /**
@@ -256,17 +287,52 @@ function describeWidgetTokenFailure(error: unknown): {
 } {
   if (!isRecord(error)) return {};
   const status = error.status ?? error.statusCode;
-  const text = (value: unknown, max: number) =>
-    typeof value === "string" && value ? value.slice(0, max) : undefined;
-  // Provider messages are free text: drop anything shaped like a credential
-  // or an email address before it reaches the log.
-  const message = text(error.message, 300);
   return {
     workosStatus: typeof status === "number" ? status : undefined,
-    workosErrorCode: text(error.code, 100) ?? text(error.error, 100),
-    workosErrorMessage: message && redactSupportSecrets(message)
-      ?.split(/(\s+)/).map((word) => word.includes("@") ? "[redacted-email]" : word).join(""),
-    workosRequestId: text(error.requestID, 100),
+    workosErrorCode: boundedText(error.code, 100) ?? boundedText(error.error, 100),
+    workosErrorMessage: sanitizeProviderText(error.message, 300),
+    workosRequestId: boundedText(error.requestID, 100),
+  };
+}
+
+/**
+ * WorkOS documents that a widget token's scopes are restricted to what the
+ * user's role holds, so issuance can succeed while silently dropping
+ * widgets:api-keys:manage. Read only the role and permission claims of the
+ * (unverified) token payload so a later refusal shows whether the scope was
+ * granted. Never log the token or any other claim. The claim shape is not
+ * documented; an unknown shape yields nothing.
+ */
+function describeWidgetTokenGrant(token: string): { tokenRole?: string; tokenGrantsApiKeyManagement?: boolean } {
+  try {
+    const payload: unknown = JSON.parse(Buffer.from(token.split(".")[1] ?? "", "base64url").toString("utf8"));
+    if (!isRecord(payload)) return {};
+    const claims = ["permissions", "scopes", "scope"].filter((name) => name in payload);
+    const granted = claims
+      .flatMap((name) => {
+        const claim = payload[name];
+        return typeof claim === "string" ? claim.split(" ") : Array.isArray(claim) ? claim : [];
+      })
+      .filter((entry): entry is string => typeof entry === "string");
+    return {
+      tokenRole: boundedText(payload.role, 100),
+      tokenGrantsApiKeyManagement: claims.length > 0 ? granted.includes("widgets:api-keys:manage") : undefined,
+    };
+  } catch {
+    return {};
+  }
+}
+
+/** Allow-listed GraphQL error fields: extension codes and redacted messages. */
+function describeGraphqlErrors(errors: unknown[]): { graphqlErrorCodes: string[]; graphqlErrorMessages: string[] } {
+  const records = errors.filter(isRecord).slice(0, 5);
+  return {
+    graphqlErrorCodes: records
+      .map((error) => isRecord(error.extensions) ? boundedText(error.extensions.code, 100) : undefined)
+      .filter((code): code is string => code !== undefined),
+    graphqlErrorMessages: records
+      .map((error) => sanitizeProviderText(error.message, 200))
+      .filter((message): message is string => message !== undefined),
   };
 }
 
@@ -278,6 +344,9 @@ async function mutateWorkOSApiKey(
   assertLive: () => void,
 ): Promise<Record<string, unknown>> {
   if (!workos) throw new KeyManagementAuthorizationError(503);
+  const logContext = {
+    ...authorization.actor, organizationId: authorization.organizationId, role: authorization.role, action,
+  };
   let token: string;
   try {
     ({ token } = await workos.widgets.createToken({
@@ -291,10 +360,8 @@ async function mutateWorkOSApiKey(
     // allow-listed WorkOS fields so a configuration refusal is diagnosable.
     // No mutation has been dispatched when token issuance fails.
     const failure = describeWidgetTokenFailure(error);
-    logger.warn({
-      ...authorization.actor, organizationId: authorization.organizationId, action, ...failure,
-    }, "WorkOS widget token issuance failed");
-    throw widgetTokenIssuanceError(failure.workosStatus);
+    logger.warn({ ...logContext, ...failure }, "WorkOS widget token issuance failed");
+    throw widgetTokenIssuanceError(failure.workosStatus, authorization.role);
   }
   // Token issuance is an awaited provider boundary too. Revalidate the exact
   // credential and membership before sending the single, non-retried write.
@@ -307,6 +374,14 @@ async function mutateWorkOSApiKey(
   assertLive();
   assertSameMembership(authorization.directMembership, membership);
 
+  // Log every non-success outcome below with allow-listed provider fields
+  // (HTTP status, GraphQL codes, result type, token grant) so a refusal after
+  // issuance is as diagnosable as one at issuance. Never log the token or secret.
+  const refused = (details: Record<string, unknown>, error: Error): Error => {
+    logger.warn({ ...logContext, ...describeWidgetTokenGrant(token), ...details }, "WorkOS API key mutation refused");
+    return error;
+  };
+
   let response: globalThis.Response;
   let envelope: unknown;
   try {
@@ -318,36 +393,53 @@ async function mutateWorkOSApiKey(
       redirect: "error",
     });
     if (response.ok) envelope = await response.json();
-  } catch {
-    throw unconfirmedKeyMutation();
+  } catch (error) {
+    throw refused({ graphqlFailure: boundedText(error instanceof Error ? error.name : undefined, 100) ?? "unknown" },
+      unconfirmedKeyMutation());
   }
-  if (response.status === 401 || response.status === 403) throw new KeyManagementAuthorizationError(403);
-  if (!response.ok || !isRecord(envelope)) throw unconfirmedKeyMutation();
+  const graphqlStatus = response.status;
+  if (graphqlStatus === 401) throw refused({ graphqlStatus }, new KeyManagementAuthorizationError(403));
+  if (graphqlStatus === 403) {
+    throw refused({ graphqlStatus }, new KeyMutationError(403, providerRefusalMessage(authorization.role)));
+  }
+  if (!response.ok || !isRecord(envelope)) throw refused({ graphqlStatus }, unconfirmedKeyMutation());
   // GraphQL can report authorization failure with HTTP 200 and partial data.
-  if (envelope.errors !== undefined && !Array.isArray(envelope.errors)) throw unconfirmedKeyMutation();
+  if (envelope.errors !== undefined && !Array.isArray(envelope.errors)) {
+    throw refused({ graphqlStatus }, unconfirmedKeyMutation());
+  }
   if (Array.isArray(envelope.errors) && envelope.errors.length > 0) {
-    const denied = envelope.errors.some((error) => isRecord(error) && (
-      error.message === "Unauthorized" || error.message === "Forbidden"
-      || (isRecord(error.extensions) && ["UNAUTHENTICATED", "FORBIDDEN"].includes(String(error.extensions.code)))
-    ));
-    throw new KeyManagementAuthorizationError(denied ? 403 : 503);
+    const errors = envelope.errors.filter(isRecord);
+    const code = (error: Record<string, unknown>) =>
+      isRecord(error.extensions) ? String(error.extensions.code) : undefined;
+    // FORBIDDEN refuses an authenticated widget token: the role lacks the
+    // grant. UNAUTHENTICATED means the token itself was rejected.
+    const forbidden = errors.some((error) => error.message === "Forbidden" || code(error) === "FORBIDDEN");
+    const unauthenticated = errors.some((error) =>
+      error.message === "Unauthorized" || code(error) === "UNAUTHENTICATED");
+    const details = { graphqlStatus, ...describeGraphqlErrors(envelope.errors) };
+    if (forbidden) throw refused(details, new KeyMutationError(403, providerRefusalMessage(authorization.role)));
+    throw refused(details, new KeyManagementAuthorizationError(unauthenticated ? 403 : 503));
   }
   const result = isRecord(envelope.data)
     ? envelope.data[action === "create" ? "createOrganizationApiKey" : "deleteOrganizationApiKey"] : null;
-  if (!isRecord(result)) throw unconfirmedKeyMutation();
+  if (!isRecord(result)) throw refused({ graphqlStatus }, unconfirmedKeyMutation());
+  const resultType = boundedText(result.__typename, 100);
   if (action === "revoke") {
-    if (result.id !== variables.apiKeyId) throw new KeyManagementAuthorizationError(503);
+    if (result.id !== variables.apiKeyId) {
+      throw refused({ graphqlStatus, resultType }, new KeyManagementAuthorizationError(503));
+    }
     return result;
   }
   if (["ApiKeyPermissionsNotHeld", "ApiKeyPermissionsUnsupportedForToken"].includes(String(result.__typename))) {
-    throw new KeyMutationError(403, "The requested API key permissions are not available to this user");
+    throw refused({ graphqlStatus, resultType },
+      new KeyMutationError(403, "The requested API key permissions are not available to this user"));
   }
   if (["InvalidApiKeyName", "InvalidApiKeyPermissions", "InvalidApiKeyExpiration"].includes(String(result.__typename))) {
-    throw new KeyMutationError(400, "Invalid API key name or permissions");
+    throw refused({ graphqlStatus, resultType }, new KeyMutationError(400, "Invalid API key name or permissions"));
   }
   if (result.__typename !== "OrganizationApiKeyCreated" || !isRecord(result.apiKey)
       || typeof result.apiKey.id !== "string" || typeof result.value !== "string" || !result.value) {
-    throw new KeyManagementAuthorizationError(503);
+    throw refused({ graphqlStatus, resultType }, new KeyManagementAuthorizationError(503));
   }
   const key = result.apiKey;
   return {
@@ -396,7 +488,7 @@ async function authorizeKeyManagement(
 
   // Only current direct WorkOS membership can authorize secret management.
   // Grants are neither read nor compared, including grants in an old snapshot.
-  let directMembership: string;
+  let directMembership: DirectAdminMembership;
   try {
     directMembership = await requireDirectAdminMembership(credentialId, organizationId);
   } catch (error) {
@@ -407,7 +499,9 @@ async function authorizeKeyManagement(
     });
     return null;
   }
-  return { organizationId, snapshot, directMembership, actor };
+  return {
+    organizationId, snapshot, directMembership: directMembership.fingerprint, role: directMembership.role, actor,
+  };
 }
 
 async function withCurrentKeyManagementAuthorization<T>(
