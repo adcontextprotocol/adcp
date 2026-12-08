@@ -113,13 +113,13 @@ describe('local 4.x candidate wire contract', () => {
     expect(TRAINING_AGENT_SERVES_HOSTED_PREVIEW).toBe(false);
     expect(TRAINING_AGENT_SUPPORTED_RELEASE_VERSIONS.filter(version => version === CANDIDATE)).toHaveLength(1);
     expect(TRAINING_AGENT_SUPPORTED_RELEASE_VERSIONS).toContain('3.2');
-    expect(TRAINING_AGENT_CURRENT_ADCP_VERSION).toBe('3.2');
+    expect(TRAINING_AGENT_CURRENT_ADCP_VERSION).toBe('3.3');
     expect(TRAINING_AGENT_DEFAULT_ADCP_VERSION).toBe('3.0');
   });
 
   it('registers every tenant without proposal negotiation on the 4.x candidate', async () => {
     // Without explicit supported_versions these platforms would advertise
-    // only "4" to the SDK, which then refuses the stable 3.2 default.
+    // only "4" to the SDK, which then refuses the stable default.
     await expect(createRegistryHolder({ tenantIds: NON_PROPOSAL_TENANTS }).get()).resolves.toBeDefined();
   }, 60_000);
 
@@ -129,7 +129,12 @@ describe('local 4.x candidate wire contract', () => {
     async (tenant, { skip }) => {
       // Every route shares one registry, which needs the sales tenant.
       skip(sdkRefusesSalesOn4x, '@adcp/sdk refuses proposal negotiation on a 4.x adcpVersion');
-      const requests: Array<[string | undefined, string]> = [[CANDIDATE, CANDIDATE], ['3.2', '3.2'], [undefined, '3.2']];
+      const requests: Array<[string | undefined, string]> = [
+        [CANDIDATE, CANDIDATE],
+        ['3.2', '3.2'],
+        ['3.3', '3.3'],
+        [undefined, TRAINING_AGENT_CURRENT_ADCP_VERSION],
+      ];
       await Promise.all(requests.map(async ([requested, served]) => {
         const result = await capabilities(`${tenant}/mcp`, requested);
         expect(result.adcp_error, JSON.stringify(result).slice(0, 500)).toBeUndefined();
