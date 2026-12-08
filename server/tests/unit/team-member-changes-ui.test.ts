@@ -3,7 +3,7 @@ import { runInNewContext } from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
 
 const html = readFileSync(new URL('../../public/team.html', import.meta.url), 'utf8');
-const script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+const script = html.match(/<script>([\s\S]*?)<\/script>/i)?.[1];
 const membersUrl = '/api/organizations/org_test/members';
 const target = {
   id: 'om_target', user_id: 'user_target', email: 'member@example.test',
