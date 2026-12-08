@@ -1,6 +1,6 @@
 [
   {
-    "sdk": {"package":"@adcp/sdk","version":"17.0.2"},
+    "sdk": {"package":"@adcp/sdk","version":"17.1.0"},
     "protocol": {
       "version": "3.3.0",
       "wire_selector": "3.3",

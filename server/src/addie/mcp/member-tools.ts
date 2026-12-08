@@ -416,7 +416,8 @@ const KNOWN_OPEN_SOURCE_AGENTS: Record<string, { org: string; repo: string; name
   },
   'creative.adcontextprotocol.org': {
     org: 'adcontextprotocol',
-    repo: 'creative-agent',
+    // The hosted agent's code lives in this repo under server/src/creative-agent/.
+    repo: 'adcp',
     name: 'AdCP Reference Creative Agent',
   },
 };

@@ -9,7 +9,11 @@ export type EngineErrorCode =
   | 'DUPLICATE_BOOKING'
   | 'CLOCK_BACKWARDS'
   | 'INVALID_WIN_SHARE_CUT'
-  | 'WIN_SHARE_CUT_LOCKED';
+  | 'WIN_SHARE_CUT_LOCKED'
+  | 'INVALID_CONVERSION_CUT'
+  | 'CONVERSION_CUT_LOCKED'
+  | 'INVALID_REPORTING_GAP'
+  | 'REPORTING_GAP_LOCKED';
 
 /** A refusal the host maps onto its own error vocabulary. */
 export class EngineError extends Error {
