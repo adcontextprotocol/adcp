@@ -35,7 +35,7 @@
     "scheduled_at": {
       "type": "string",
       "format": "date-time",
-      "description": "When the installment airs or publishes (ISO 8601)"
+      "description": "When the installment airs or publishes (ISO 8601). A postponed installment whose new date is not yet known omits scheduled_at."
     },
     "status": {
       "$ref": "/schemas/enums/installment-status.json",
