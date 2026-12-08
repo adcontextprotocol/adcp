@@ -303,7 +303,7 @@
   <div id="editRoleModal" class="modal-overlay">
     <div class="modal">
       <h2>Edit Member</h2>
-      <div id="editRoleError" class="error-message ds-alert ds-alert-error" style="display: none;"></div>
+      <div id="editRoleError" class="error-message ds-alert ds-alert-error" role="alert" style="display: none;"></div>
       <form id="editRoleForm">
         <input type="hidden" id="editMembershipId">
         <input type="hidden" id="editMemberSlackLinked">
@@ -341,12 +341,13 @@
   <div id="removeModal" class="modal-overlay">
     <div class="modal">
       <h2>Remove Member</h2>
+      <div id="removeMemberError" class="error-message ds-alert ds-alert-error" role="alert" style="display: none;"></div>
       <input type="hidden" id="removeMembershipId">
       <p style="margin-bottom: var(--space-4);">Are you sure you want to remove <strong id="removeMemberEmail"></strong> from this organization?</p>
       <p style="color: var(--color-text-secondary); font-size: var(--text-sm); margin-bottom: var(--space-5);">This action cannot be undone. The member will lose access to the organization immediately.</p>
       <div class="modal-buttons">
         <button type="button" class="btn btn-secondary" onclick="closeRemoveModal()">Cancel</button>
-        <button type="button" class="btn btn-danger" onclick="confirmRemoveMember()">Remove Member</button>
+        <button type="button" class="btn btn-danger" onclick="confirmRemoveMember(this)">Remove Member</button>
       </div>
     </div>
   </div>
@@ -384,6 +385,9 @@
           <button id="inviteBtn" class="btn btn-primary" onclick="openInviteModal()">+ Add member</button>
         </h2>
 
+        <div role="status">
+          <p id="memberChangeStatus" class="ds-alert ds-alert-info" style="display: none;"></p>
+        </div>
         <div id="seatUsageSummary" style="display: none; margin-bottom: var(--space-4);"></div>
 
         <div id="membersLoading" class="loading">
@@ -537,6 +541,7 @@
     let currentUserRole = null;
     let availableRoles = [];
     let userOrganizations = [];
+    let memberChangeInProgress = false;
 
     async function loadUserData() {
       try {
@@ -630,7 +635,13 @@
       }
     }
 
-    async function loadTeamMembers() {
+    async function fetchTeamMembers(orgId) {
+      const response = await fetch(`/api/organizations/${orgId}/members`, { cache: 'no-store' });
+      if (!response.ok) throw new Error('Failed to load team members');
+      return response.json();
+    }
+
+    async function loadTeamMembers(preloadedTeam) {
       const orgId = currentOrg;
 
       if (!orgId) {
@@ -654,20 +665,17 @@
       document.getElementById('inviteBtn').style.display = canManage ? 'inline-block' : 'none';
 
       try {
-        // Load roles
-        const rolesResponse = await fetch(`/api/organizations/${orgId}/roles`);
-        if (rolesResponse.ok) {
-          const rolesData = await rolesResponse.json();
-          availableRoles = rolesData.roles || [];
+        // A verification read reuses the role labels already loaded for this team.
+        if (!preloadedTeam) {
+          const rolesResponse = await fetch(`/api/organizations/${orgId}/roles`);
+          if (rolesResponse.ok) {
+            const rolesData = await rolesResponse.json();
+            availableRoles = rolesData.roles || [];
+          }
         }
 
         // Load members
-        const response = await fetch(`/api/organizations/${orgId}/members`);
-        if (!response.ok) {
-          throw new Error('Failed to load team members');
-        }
-
-        const data = await response.json();
+        const data = preloadedTeam ?? await fetchTeamMembers(orgId);
 
         document.getElementById('membersLoading').style.display = 'none';
 
@@ -932,6 +940,7 @@
             <button class="btn btn-danger"
               data-action="remove-member"
               data-membership-id="${escapeHtml(member.id)}"
+              data-user-id="${escapeHtml(member.user_id)}"
               data-email="${escapeHtml(member.email)}">
               Remove
             </button>
@@ -1048,6 +1057,7 @@
 
     // Edit Member Modal
     function openEditRoleModal(membershipId, email, currentRole, currentSeatType, slackLinked) {
+      if (memberChangeInProgress) return;
       document.getElementById('editRoleModal').classList.add('show');
       document.getElementById('editMembershipId').value = membershipId;
       document.getElementById('editMemberEmail').textContent = email;
@@ -1072,6 +1082,57 @@
       document.getElementById('editRoleModal').classList.remove('show');
     }
 
+    async function submitMemberChange({ membershipId, request, button, errorId, fallback, matches, close }) {
+      if (memberChangeInProgress) return;
+      memberChangeInProgress = true;
+      if (button) button.disabled = true;
+      const orgId = currentOrg;
+      const error = document.getElementById(errorId);
+      const status = document.getElementById('memberChangeStatus');
+      error.style.display = 'none';
+      status.style.display = 'none';
+      try {
+        const response = await fetch(`/api/organizations/${orgId}/members/${membershipId}`, request)
+          .catch(networkError => {
+            console.error('Membership change response unavailable:', networkError);
+            return null;
+          });
+
+        if (response?.ok && !response.redirected) {
+          close();
+          await loadTeamMembers();
+          return;
+        }
+
+        if (response && !response.redirected && response.status < 500 && response.status !== 408) {
+          const data = await response.json().catch(() => null);
+          error.textContent = data?.message || fallback;
+          error.style.display = 'block';
+          return;
+        }
+
+        // The provider may have applied the change before we lost confirmation.
+        // Read the current state before showing a result, without repeating the write.
+        const team = await fetchTeamMembers(orgId).catch(readError => {
+          console.error('Unable to verify the membership change:', readError);
+          return null;
+        });
+        const hasMemberList = Array.isArray(team?.members);
+        if (hasMemberList && matches(team.members)) {
+          close();
+          status.textContent = 'The member list shows the requested change. The server could not confirm that all records were updated.';
+          status.style.display = 'block';
+        } else {
+          error.textContent = 'The change could not be confirmed. Check the member list before trying again.';
+          error.style.display = 'block';
+        }
+        if (hasMemberList) await loadTeamMembers(team);
+      } finally {
+        memberChangeInProgress = false;
+        if (button) button.disabled = false;
+      }
+    }
+
     document.getElementById('editRoleForm').addEventListener('submit', async (e) => {
       e.preventDefault();
 
@@ -1079,61 +1140,49 @@
       const role = document.getElementById('editRole').value;
       const seat_type = document.getElementById('editSeatType').value;
 
-      try {
-        const response = await fetch(`/api/organizations/${currentOrg}/members/${membershipId}`, {
+      await submitMemberChange({
+        membershipId,
+        request: {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ role, seat_type }),
-        });
-
-        const data = await response.json();
-
-        if (!response.ok) {
-          document.getElementById('editRoleError').textContent = data.message || 'Failed to update member';
-          document.getElementById('editRoleError').style.display = 'block';
-          return;
-        }
-
-        closeEditRoleModal();
-        loadTeamMembers();
-      } catch (error) {
-        console.error('Error updating member:', error);
-        document.getElementById('editRoleError').textContent = 'Failed to update member. Please try again.';
-        document.getElementById('editRoleError').style.display = 'block';
-      }
+        },
+        button: e.currentTarget.querySelector('[type="submit"]'),
+        errorId: 'editRoleError',
+        fallback: 'Failed to update member.',
+        matches: members => members.some(member => member.id === membershipId && member.role === role && member.seat_type === seat_type),
+        close: closeEditRoleModal,
+      });
     });
 
     // Remove Member Modal
-    function openRemoveModal(membershipId, email) {
+    function openRemoveModal(membershipId, email, userId) {
+      if (memberChangeInProgress) return;
       document.getElementById('removeModal').classList.add('show');
-      document.getElementById('removeMembershipId').value = membershipId;
+      const target = document.getElementById('removeMembershipId');
+      target.value = membershipId;
+      target.dataset.userId = userId;
       document.getElementById('removeMemberEmail').textContent = email;
+      document.getElementById('removeMemberError').style.display = 'none';
     }
 
     function closeRemoveModal() {
       document.getElementById('removeModal').classList.remove('show');
     }
 
-    async function confirmRemoveMember() {
-      const membershipId = document.getElementById('removeMembershipId').value;
-
-      try {
-        const response = await fetch(`/api/organizations/${currentOrg}/members/${membershipId}`, {
-          method: 'DELETE',
-        });
-
-        if (!response.ok) {
-          const data = await response.json();
-          alert(data.message || 'Failed to remove member');
-          return;
-        }
-
-        closeRemoveModal();
-        loadTeamMembers();
-      } catch (error) {
-        console.error('Error removing member:', error);
-        alert('Failed to remove member. Please try again.');
-      }
+    async function confirmRemoveMember(button) {
+      const target = document.getElementById('removeMembershipId');
+      const membershipId = target.value;
+      const userId = target.dataset.userId;
+      await submitMemberChange({
+        membershipId,
+        request: { method: 'DELETE' },
+        button,
+        errorId: 'removeMemberError',
+        fallback: 'Failed to remove member.',
+        matches: members => !members.some(member => member.id === membershipId || member.user_id === userId),
+        close: closeRemoveModal,
+      });
     }
 
     // Invitation actions
@@ -1803,7 +1852,7 @@
       if (btn.dataset.action === 'edit-member') {
         openEditRoleModal(btn.dataset.membershipId, btn.dataset.email, btn.dataset.role, btn.dataset.seatType, btn.dataset.slackLinked === 'true');
       } else if (btn.dataset.action === 'remove-member') {
-        openRemoveModal(btn.dataset.membershipId, btn.dataset.email);
+        openRemoveModal(btn.dataset.membershipId, btn.dataset.email, btn.dataset.userId);
       }
     });
 
