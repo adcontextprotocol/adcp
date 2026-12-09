@@ -152,6 +152,7 @@ const FIXED_TRACE_APPROVED_PRICING = Object.freeze(FIXED_TRACE_ALL_PRICING.filte
   'google-direct-full-suite-3-8',
   'google-direct-full-suite-3-8-from-2027',
   'google-direct-full-suite-hydrogen',
+  'anthropic-direct-full-suite-sonnet-5-5',
 ].includes(entry.candidateId)));
 
 /**

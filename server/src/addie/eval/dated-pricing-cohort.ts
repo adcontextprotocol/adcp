@@ -28,6 +28,8 @@ const DIRECT_FULL_SUITE_CHECKED_AT = '2026-09-08T09:00:00.000Z';
 const GOOGLE_3_8_2027_CHECKED_AT = '2026-12-04T00:00:00.000Z';
 /** Evidence date of the Hydrogen A/B approval that recorded the candidate rate. */
 const GOOGLE_HYDROGEN_CHECKED_AT = '2026-12-09T00:00:00.000Z';
+/** Evidence date of the Claude Sonnet 5.5 rate on the Anthropic pricing page. */
+const ANTHROPIC_SONNET_5_5_CHECKED_AT = '2026-12-08T00:00:00.000Z';
 
 export type EvaluationPricingCandidateId =
   | 'anthropic-router'
@@ -39,7 +41,8 @@ export type EvaluationPricingCandidateId =
   | 'google-direct-full-suite-3-8'
   | 'google-direct-full-suite-3-8-from-2027'
   | 'google-direct-full-suite-hydrogen'
-  | 'anthropic-direct-full-suite-opus';
+  | 'anthropic-direct-full-suite-opus'
+  | 'anthropic-direct-full-suite-sonnet-5-5';
 export type CacheAccounting = 'additive' | 'subset' | 'unsupported';
 
 export interface OfficialPricingSource {
@@ -161,6 +164,7 @@ const CANDIDATE_PROVIDERS: Readonly<Record<EvaluationPricingCandidateId, ModelPr
   'google-direct-full-suite-3-8-from-2027': 'google',
   'google-direct-full-suite-hydrogen': 'google',
   'anthropic-direct-full-suite-opus': 'anthropic',
+  'anthropic-direct-full-suite-sonnet-5-5': 'anthropic',
 });
 
 const OFFICIAL_PRICING_RECORDS: readonly DatedPricingRecord[] = deepFreeze([
@@ -344,6 +348,26 @@ const OFFICIAL_PRICING_RECORDS: readonly DatedPricingRecord[] = deepFreeze([
     sourceLabel: 'Google Gemini 4 Hydrogen standard from 2026-11-12, recorded 2026-12-09.',
     identityDependency: 'exact_returned_model_identity_enforced',
   },
+  // Direct full-suite-only candidate. Additive window from the evidence date,
+  // open-ended; nothing earlier was edited. Sonnet 5.5 keeps Sonnet 5's
+  // input/output rates but halves cache reads.
+  {
+    candidateId: 'anthropic-direct-full-suite-sonnet-5-5', provider: 'anthropic', model: 'claude-sonnet-5-5',
+    serviceTier: 'standard', effectiveFrom: ANTHROPIC_SONNET_5_5_CHECKED_AT, effectiveBefore: null,
+    profileId: 'anthropic-standard-2026-12:claude-sonnet-5-5',
+    rates: {
+      inputUsdPerMillionTokens: 2, outputUsdPerMillionTokens: 10,
+      cacheReadUsdPerMillionTokens: 0.1, cacheWriteUsdPerMillionTokens: 2.5,
+      cacheReadAccounting: 'additive', cacheWriteAccounting: 'additive',
+    },
+    source: {
+      provider: 'anthropic', url: 'https://platform.claude.com/docs/en/about-claude/pricing',
+      retrievedAt: ANTHROPIC_SONNET_5_5_CHECKED_AT, unit: 'USD per 1M tokens', serviceTier: 'standard', currency: 'USD',
+      evidence: 'Claude Sonnet 5.5 standard rate: $2 input, $10 output, $0.10 cache read (0.05x base input) and $2.50 five-minute cache write (1.25x base input), both additive provider usage categories.',
+    },
+    sourceLabel: 'Anthropic pricing page: Claude Sonnet 5.5 standard (5-minute cache write), checked 2026-12-08.',
+    identityDependency: 'not_required',
+  },
 ]);
 
 function deepFreeze<T>(value: T): T {
@@ -458,7 +482,7 @@ function assertRecord(record: unknown): asserts record is DatedPricingRecord {
   const source = ownData(record, 'source');
   const sourceLabel = ownData(record, 'sourceLabel');
   const identityDependency = ownData(record, 'identityDependency');
-  if (!['anthropic-router', 'anthropic-generation', 'openai-router-generator', 'openai-direct-full-suite-terra', 'openai-direct-full-suite-sol', 'google-router-generator', 'google-direct-full-suite-3-8', 'google-direct-full-suite-3-8-from-2027', 'google-direct-full-suite-hydrogen', 'anthropic-direct-full-suite-opus'].includes(candidateId as string)
+  if (!['anthropic-router', 'anthropic-generation', 'openai-router-generator', 'openai-direct-full-suite-terra', 'openai-direct-full-suite-sol', 'google-router-generator', 'google-direct-full-suite-3-8', 'google-direct-full-suite-3-8-from-2027', 'google-direct-full-suite-hydrogen', 'anthropic-direct-full-suite-opus', 'anthropic-direct-full-suite-sonnet-5-5'].includes(candidateId as string)
     || !['anthropic', 'openai', 'google'].includes(provider as string)
     || typeof model !== 'string' || !model.trim() || serviceTier !== 'standard'
     || typeof profileId !== 'string' || !profileId.trim() || typeof sourceLabel !== 'string' || !sourceLabel.trim()
@@ -551,6 +575,7 @@ function cohortDigest(profiles: readonly DatedPricingProfile[]): string {
 const DATED_SUCCESSOR_CANDIDATES = new Set<EvaluationPricingCandidateId>([
   'google-direct-full-suite-3-8-from-2027',
   'google-direct-full-suite-hydrogen',
+  'anthropic-direct-full-suite-sonnet-5-5',
 ]);
 
 /**
@@ -626,7 +651,7 @@ export function resolveCurrentEvaluationPricingCohort(
 ): ResolveDatedPricingCohortResult {
   const candidateValues = ownArrayValues(candidateIds);
   const allowed = new Set<EvaluationPricingCandidateId>([
-    'anthropic-router', 'anthropic-generation', 'openai-router-generator', 'openai-direct-full-suite-terra', 'openai-direct-full-suite-sol', 'google-router-generator', 'google-direct-full-suite-3-8', 'google-direct-full-suite-3-8-from-2027', 'google-direct-full-suite-hydrogen', 'anthropic-direct-full-suite-opus',
+    'anthropic-router', 'anthropic-generation', 'openai-router-generator', 'openai-direct-full-suite-terra', 'openai-direct-full-suite-sol', 'google-router-generator', 'google-direct-full-suite-3-8', 'google-direct-full-suite-3-8-from-2027', 'google-direct-full-suite-hydrogen', 'anthropic-direct-full-suite-opus', 'anthropic-direct-full-suite-sonnet-5-5',
   ]);
   if (!candidateValues || candidateValues.length === 0
     || candidateValues.some((candidate) => typeof candidate !== 'string' || !allowed.has(candidate as EvaluationPricingCandidateId))
