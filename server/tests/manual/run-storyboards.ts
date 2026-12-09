@@ -395,10 +395,6 @@ const THREE_ZERO_COMPAT_KNOWN_FAILING_STEPS: ReadonlyMap<string, string> = new M
     '3.0.13 compatibility run under @adcp/sdk 8.1 beta.13: frozen governance response schema rejects the current training-agent governance envelope. Current-source governance coverage remains graded by the current matrix.',
   ],
   [
-    'governance_spend_authority/denied/check_governance_denied',
-    '3.0.13 compatibility run under @adcp/sdk 8.1 beta.13: frozen governance response schema rejects the current training-agent governance envelope. Current-source governance coverage remains graded by the current matrix.',
-  ],
-  [
     'brand_rights/acquire_rights',
     '3.0.13 compatibility run under @adcp/sdk 8.1 beta.13: frozen brand-rights response schema rejects the current training-agent rights envelope. Current-source brand coverage remains graded by the current matrix.',
   ],

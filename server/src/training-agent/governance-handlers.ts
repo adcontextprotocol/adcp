@@ -31,7 +31,7 @@ import {
   findSessionMatching,
 } from './state.js';
 import { signGovernanceContext, type GovernancePhase, type PolicyDecision } from './governance-context.js';
-import { getTrainingGovernanceIssuer } from './canonical-base.js';
+import { getCanonicalBase, getTrainingGovernanceIssuer } from './canonical-base.js';
 import { isGovernanceAgentCredentialPlanInScope } from './governance-agent-credentials.js';
 import {
   computeDeliveryStatementDigest,
@@ -1605,7 +1605,7 @@ export async function handleCheckGovernance(args: ToolArgs, ctx: TrainingContext
       }],
     };
   }
-  if (hasIntentShape && !req.target_agent) {
+  if (hasIntentShape && !req.target_agent && servesIntentTargetAgent(governanceServedVersion(ctx))) {
     return {
       errors: [{ code: 'VALIDATION_ERROR', message: 'target_agent is required for intent governance checks.' }],
     };
@@ -1736,7 +1736,7 @@ export async function handleCheckGovernance(args: ToolArgs, ctx: TrainingContext
   const phase: GovernancePhase = binding === 'proposed' ? 'intent' : requestedExecutionPhase;
   const targetAudience = binding === 'committed'
     ? priorCheck?.targetAudience ?? ''
-    : req.target_agent ?? '';
+    : req.target_agent ?? (hasIntentShape ? legacyIntentAudience() : '');
 
   if (consultationContext && !priorConsultationCheck) {
     return {
@@ -4580,6 +4580,26 @@ function buildExplanation(
 /** The release a check_governance response is shaped to. */
 function governanceServedVersion(ctx: TrainingContext): string | undefined {
   return ctx.storyboardCompat?.version === '3.0' ? '3.0' : ctx.servedAdcpVersion;
+}
+
+/**
+ * Whether the served release has `target_agent` on check_governance. AdCP 3.2
+ * added it and requires it on intent checks; the 3.0 and 3.1 request schemas
+ * don't declare it, and 3.0 rejects undeclared fields, so an intent check
+ * served at either release can't carry it. An in-process caller without a
+ * served version speaks the current release.
+ */
+function servesIntentTargetAgent(servedAdcpVersion: string | undefined): boolean {
+  return !servesReleaseBefore(servedAdcpVersion, 3, 2);
+}
+
+/**
+ * Token audience of a 3.0 or 3.1 intent check, which names no target. Those
+ * releases bind `aud` to the target seller's URL; this sandbox's governed
+ * seller is its own sales tenant, which byte-compares `aud` with this URL.
+ */
+function legacyIntentAudience(): string {
+  return `${getCanonicalBase()}/sales`;
 }
 
 function legacyConditionsExpiry(check: GovernanceCheckState, servedAdcpVersion: string | undefined): string | undefined {
