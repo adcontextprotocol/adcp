@@ -30,6 +30,7 @@ import type {
   PreparedModelInvocation,
 } from '../model-providers/model-provider.js';
 import {
+  modelProviderAdapterErrorReceipt,
   modelProviderAdapterFailure,
   UnexpectedModelIdentityError,
 } from '../model-providers/model-provider.js';
@@ -1755,12 +1756,17 @@ function fixedTraceFailureDiagnostic(
     });
   }
   if (adapterFailure?.kind === 'provider_transport') {
+    // Validated codes and field paths only; never provider message text.
+    const receipt = modelProviderAdapterErrorReceipt(error);
     return Object.freeze({
       kind: 'provider_transport_error',
       reason: 'provider_exception',
       messageSha256: fixedTraceFailureMessageSha256(error),
       origin: adapterFailure.kind,
       ...(adapterFailure.httpStatus === undefined ? {} : { httpStatus: adapterFailure.httpStatus }),
+      ...(receipt?.status === undefined ? {} : { providerErrorStatus: receipt.status }),
+      ...(receipt?.reason === undefined ? {} : { providerErrorReason: receipt.reason }),
+      ...(receipt?.fields === undefined ? {} : { providerErrorFields: Object.freeze([...receipt.fields]) }),
     });
   }
   if (isUnexpectedModelIdentityError(error)) {

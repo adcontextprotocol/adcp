@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type { GenerateContentResponse } from '@google/genai';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ModelProvider, ModelProviderCapabilities, ModelProviderId, ModelRequest, ModelRespondOptions, ModelResponse, NormalizedModelEvent, PreparedModelInvocation } from '../../../src/addie/model-providers/model-provider.js';
-import { UnexpectedModelIdentityError } from '../../../src/addie/model-providers/model-provider.js';
+import { UnexpectedModelIdentityError, createModelProviderAdapterError } from '../../../src/addie/model-providers/model-provider.js';
 import { collectModelResponse } from '../../../src/addie/model-providers/events.js';
 import {
   GOOGLE_DIRECT_FULL_SUITE_HYDROGEN_MODEL,
@@ -426,6 +426,33 @@ describe('provider hard stop ledger', () => {
     expect(budget.snapshot().hardStop).toMatchObject({ reached: true, reason: 'settled_cost_exceeded_reservation', dispatchedCalls: 1 });
     expect(result.observations.filter((observation) => observation.terminalStatus === 'not_dispatched_budget')).toHaveLength(29);
     expect(result.judgments.every((judgment) => judgment.status === 'pass')).toBe(true);
+  }, 60_000);
+
+  it('records Google\'s validated error codes in failureDiagnostic, and still closes the ledger', async () => {
+    class RejectingGoogleProvider extends FakeProvider {
+      override async *respond(request: ModelRequest, options: ModelRespondOptions = {}): AsyncIterable<NormalizedModelEvent> {
+        const prepared = this.prepare(request);
+        await options.beforeDispatch?.(prepared);
+        this.dispatched.push(prepared);
+        throw createModelProviderAdapterError('provider_transport', 400, {
+          status: 'INVALID_ARGUMENT', reason: 'API_KEY_INVALID', fields: ['generation_config.thinking_config'],
+        });
+      }
+    }
+    const candidate = new RejectingGoogleProvider('google');
+    const { budget, result } = await runUnderException(25, candidate);
+    expect(candidate.dispatched).toHaveLength(1);
+    const failed = result.observations.filter((observation) => observation.failureDiagnostic?.kind === 'provider_transport_error');
+    expect(failed).toHaveLength(1);
+    expect(failed[0]!.failureDiagnostic).toEqual({
+      kind: 'provider_transport_error', reason: 'provider_exception', origin: 'provider_transport',
+      messageSha256: expect.stringMatching(/^[a-f0-9]{64}$/), httpStatus: 400,
+      providerErrorStatus: 'INVALID_ARGUMENT', providerErrorReason: 'API_KEY_INVALID',
+      providerErrorFields: ['generation_config.thinking_config'],
+    });
+    // Ledger policy is unchanged: a dispatched call that fails is unknown exposure.
+    expect(budget.snapshot()).toMatchObject({ exposureUnknown: true, hardStop: { reached: true, reason: 'exposure_unknown' } });
+    expect(result.observations.filter((observation) => observation.terminalStatus === 'not_dispatched_budget')).toHaveLength(29);
   }, 60_000);
 
   it('runs the whole Hydrogen cell under the stop when actual spend is small', async () => {

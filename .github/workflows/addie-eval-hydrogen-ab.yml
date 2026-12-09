@@ -60,6 +60,51 @@ jobs:
             exit 1
           fi
 
+      - name: Preflight Gemini key and models (free metadata call)
+        # One models.get per selected model: no generateContent, no cost. The
+        # key travels only in the x-goog-api-key header, read by curl from
+        # stdin, so it is in neither the URL nor any process argument. On
+        # failure only the HTTP status and Google's validated status and
+        # ErrorInfo.reason codes are printed; never the body or the key.
+        env:
+          CELL_INPUT: ${{ inputs.cell }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          set -euo pipefail
+          case "$CELL_INPUT" in
+            both) models="gemini-3.8-flash gemini-4-hydrogen" ;;
+            generation:google:gemini-3.8-flash:low) models="gemini-3.8-flash" ;;
+            generation:google:gemini-4-hydrogen:low) models="gemini-4-hydrogen" ;;
+            *) echo "::error::Unsupported cell input"; exit 1 ;;
+          esac
+          body="$(mktemp)"
+          trap 'rm -f "$body"' EXIT
+          code_or_unavailable() {
+            if [[ "$1" =~ ^[A-Z0-9_]{1,64}$ ]]; then printf '%s' "$1"; else printf 'unavailable'; fi
+          }
+          failed=0
+          for model in $models; do
+            : > "$body"
+            http_code="$(printf 'x-goog-api-key: %s\n' "$GEMINI_API_KEY" \
+              | curl --silent --max-time 30 --output "$body" --write-out '%{http_code}' \
+                  -H @- "https://generativelanguage.googleapis.com/v1beta/models/$model")" || http_code="000"
+            if [[ ! "$http_code" =~ ^2[0-9][0-9]$ ]]; then
+              status="$(code_or_unavailable "$(jq -r '.error.status // empty' "$body" 2>/dev/null || true)")"
+              reason="$(code_or_unavailable "$(jq -r 'first(.error.details[]? | select(((."@type" // "") | tostring | endswith("google.rpc.ErrorInfo"))) | .reason) // empty' "$body" 2>/dev/null || true)")"
+              echo "::error::Gemini preflight for $model failed: HTTP $http_code, status $status, reason $reason. Check the GEMINI_API_KEY secret and model access before re-running."
+              failed=1
+              continue
+            fi
+            name="$(jq -r '.name // empty' "$body" 2>/dev/null || true)"
+            if [ "$name" != "models/$model" ]; then
+              echo "::error::Gemini preflight for $model returned a different model resource; expected models/$model."
+              failed=1
+              continue
+            fi
+            echo "Gemini preflight for $model: HTTP $http_code, models/$model available."
+          done
+          exit "$failed"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false

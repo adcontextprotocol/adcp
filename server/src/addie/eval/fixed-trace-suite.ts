@@ -133,6 +133,12 @@ export interface FixedTraceFailureDiagnostic {
   readonly origin?: 'provider_transport' | 'adapter_response_normalization';
   /** Validated HTTP status from a caught provider exception, when safely available. */
   readonly httpStatus?: number;
+  /** Provider status name (e.g. `INVALID_ARGUMENT`) from an adapter receipt. */
+  readonly providerErrorStatus?: string;
+  /** Provider machine reason (e.g. `API_KEY_INVALID`) from an adapter receipt. */
+  readonly providerErrorReason?: string;
+  /** Rejected request field paths (at most five) from an adapter receipt. */
+  readonly providerErrorFields?: readonly string[];
 }
 
 /**

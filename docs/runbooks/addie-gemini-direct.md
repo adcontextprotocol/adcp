@@ -373,7 +373,18 @@ so do not dispatch before it exists.
 the repository. An environment created by accident then lacks it, and the
 first step fails instead of running unreviewed. The other two can stay
 repository secrets. The first step fails with a clear message if any of them
-is missing or empty, and the secrets are exposed only to the evaluation step.
+is missing or empty. `GEMINI_API_KEY` is exposed only to the preflight and
+evaluation steps; the judge keys only to the evaluation step.
+
+**Gemini preflight.** Before installing anything or making a paid call, the job
+calls Google's free `models.get` once for each selected model
+(`gemini-3.8-flash`, `gemini-4-hydrogen`). The key travels only in the
+`x-goog-api-key` header, which curl reads from stdin. A non-2xx response fails
+the job with the HTTP status, Google's `error.status` and the `ErrorInfo.reason`
+(for example `HTTP 400, status INVALID_ARGUMENT, reason API_KEY_INVALID`). Each
+code is printed only if it matches `^[A-Z0-9_]{1,64}$`, and nothing else from
+the body is printed. A 2xx response must name `models/<model>`. An invalid or
+revoked key therefore fails here, for free, instead of on the first paid trace.
 
 **Run it.** The run is a one-time approved evaluation. Dispatch it once, from
 `main`, after the change has merged:
@@ -401,7 +412,15 @@ npm run eval:addie-fixed-traces-direct-full-suite -- --validate-only \
 - candidate and judge p95 latency;
 - refusals;
 - Gemini, judge and total cost;
-- whether the hard stop was reached.
+- whether the hard stop was reached;
+- provider transport errors, one line per distinct HTTP status, Google status,
+  reason and rejected field paths, with a count.
+
+A provider transport failure's `failureDiagnostic` now records Google's
+validated `providerErrorStatus`, `providerErrorReason` and up to five
+`providerErrorFields` (`BadRequest` field paths) next to `httpStatus`. Message
+text is never recorded. A dispatched call that fails is still charged as
+unknown exposure and closes the ledger, as before.
 
 The workflow artifact `addie-hydrogen-ab-<run id>` holds each cell's
 `addie-fixed-trace-direct-full-suite-v1` JSON and its `.sha256`. It is kept for
