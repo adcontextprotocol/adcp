@@ -12,6 +12,9 @@ const CELLS = [
   'generation:openai:gpt-5.6-terra:provider_default',
   'generation:openai:gpt-5.6-sol:provider_default',
   'generation:google:gemini-3.8-flash:provider_default',
+  // The Hydrogen A/B pair; executes only in its approved GitHub Actions workflow.
+  'generation:google:gemini-3.8-flash:low',
+  'generation:google:gemini-4-hydrogen:low',
 ] as const;
 type CellId = typeof CELLS[number];
 
@@ -20,6 +23,8 @@ interface Arguments {
   readonly execute: boolean;
   readonly cell: CellId;
   readonly softMaxUsd: number;
+  /** Present only for the one-time Hydrogen A/B exception. */
+  readonly hardStopUsd: number | null;
   readonly output: string;
   readonly selector: string;
 }
@@ -31,7 +36,7 @@ function value(name: string): string | undefined {
 function parseArguments(): Arguments {
   const values = process.argv.slice(2);
   for (const argument of values) {
-    if (argument === '--validate-only' || argument === '--execute' || argument.startsWith('--cell=') || argument.startsWith('--soft-max-usd=') || argument.startsWith('--output=') || argument.startsWith('--selector=')) continue;
+    if (argument === '--validate-only' || argument === '--execute' || argument.startsWith('--cell=') || argument.startsWith('--soft-max-usd=') || argument.startsWith('--hard-stop-usd=') || argument.startsWith('--output=') || argument.startsWith('--selector=')) continue;
     throw new Error(`Unsupported fixed-trace direct full-suite option: ${argument}`);
   }
   const validateOnly = values.includes('--validate-only');
@@ -48,7 +53,13 @@ function parseArguments(): Arguments {
   for (const name of ['--cell=', '--soft-max-usd=', '--output=', '--selector=']) {
     if (values.filter((argument) => argument.startsWith(name)).length !== 1) throw new Error(`Exactly one ${name.slice(2, -1)} value is required`);
   }
-  return { validateOnly, execute, cell: cell as CellId, softMaxUsd, output, selector };
+  const hardStopValues = values.filter((argument) => argument.startsWith('--hard-stop-usd='));
+  if (hardStopValues.length > 1) throw new Error('At most one hard-stop-usd value is allowed');
+  const hardStopUsd = hardStopValues.length === 0 ? null : Number(value('--hard-stop-usd'));
+  if (hardStopUsd !== null && (!Number.isFinite(hardStopUsd) || hardStopUsd <= 0)) {
+    throw new Error('--hard-stop-usd must be a positive number');
+  }
+  return { validateOnly, execute, cell: cell as CellId, softMaxUsd, hardStopUsd, output, selector };
 }
 
 const arguments_ = parseArguments();
@@ -58,14 +69,21 @@ const arguments_ = parseArguments();
 // record; evaluator startup logs must not interleave with it.
 process.env.LOG_LEVEL = 'silent';
 const fullSuite = await import('../../src/addie/eval/fixed-trace-direct-full-suite.js');
+const ciException = await import('../../src/addie/eval/fixed-trace-direct-full-suite-ci-exception.js');
 const runner = await import('../../src/addie/eval/fixed-trace-runner.js');
 const budgetModule = await import('../../src/addie/eval/fixed-trace-budget.js');
 const pricingModule = await import('../../src/addie/eval/dated-pricing-cohort.js');
 const cell = fullSuite.fixedTraceDirectFullSuiteCell(arguments_.cell);
+// --hard-stop-usd selects the one-time Hydrogen A/B exception. Its scope check
+// refuses every other cell before any plan, file, credential or provider.
+const exceptionScope = arguments_.hardStopUsd === null
+  ? null
+  : ciException.fixedTraceCiGoogleExceptionScope({ cellId: cell.id, hardStopUsd: arguments_.hardStopUsd });
 const sources = fullSuite.fixedTraceDirectFullSuiteSourceBundle([
   'server/src/addie/eval/fixed-trace-direct-full-suite.ts', 'server/src/addie/eval/fixed-trace-runner.ts',
   'server/src/addie/eval/fixed-trace-suite.ts', 'server/src/addie/eval/fixed-trace-tool-loop.ts',
   'server/src/addie/eval/fixed-trace-budget.ts', 'server/src/addie/eval/fixed-trace-tools.ts', 'server/src/addie/eval/fixed-trace-direct-full-suite-judge.ts',
+  'server/src/addie/eval/fixed-trace-direct-full-suite-ci-exception.ts',
   'server/src/addie/eval/dated-pricing-cohort.ts',
   'server/src/addie/model-providers/openai-responses-provider.ts',
   'server/src/addie/model-providers/google-generate-content-provider.ts',
@@ -76,18 +94,36 @@ const promptConfigVersion = createHash('sha256').update(readFileSync('server/src
 const plan = fullSuite.fixedTraceDirectFullSuitePlan({
   cellId: cell.id, sourceFiles: sources.files, sourceBundleSha256: sources.sha256,
   promptConfigVersion, softMaxUsd: arguments_.softMaxUsd,
+  ...(exceptionScope !== null && { ciGoogleException: exceptionScope }),
 });
-fullSuite.assertFixedTraceDirectFullSuiteCostCeiling(cell.id, arguments_.softMaxUsd);
+if (exceptionScope === null) {
+  fullSuite.assertFixedTraceDirectFullSuiteCostCeiling(cell.id, arguments_.softMaxUsd);
+} else {
+  const exceptionPlan = fullSuite.fixedTraceDirectFullSuiteCiExceptionPlan(exceptionScope);
+  if (arguments_.softMaxUsd < exceptionPlan.requiredSoftMaxUsd) {
+    throw new RangeError(`Fixed trace Hydrogen A/B exception soft budget is below the hard stop plus the judge ceiling (${exceptionPlan.requiredSoftMaxUsd})`);
+  }
+}
 if (arguments_.validateOnly) {
   console.log(JSON.stringify({ validateOnly: true, providerCalls: 0, outputWritten: false, selectorConsumed: false, plan }));
   process.exit(0);
 }
+// The operator's approval is checked before any filesystem identity,
+// credential, or provider is touched.
+const grant = exceptionScope === null
+  ? null
+  : ciException.admitFixedTraceCiGoogleException({ environment: process.env, cellId: cell.id, hardStopUsd: exceptionScope.hardStopUsd });
 if (existsSync(arguments_.selector) || existsSync(arguments_.output) || existsSync(`${arguments_.output}.sha256`)) {
   throw new Error('Selector or output already exists; this configuration is one-shot');
 }
 if (execFileSync('git', ['status', '--porcelain'], { encoding: 'utf8' }).trim()) throw new Error('Git source drift: execute only from an exact clean reviewed head');
-if (readFileSync('.git/HEAD', 'utf8').length === 0) throw new Error('Git source identity is unavailable');
-const budget = new budgetModule.FixedTraceBudget(arguments_.softMaxUsd);
+// Resolved through git rather than by reading .git/HEAD, which is a file
+// (not a directory) in a linked worktree.
+if (!/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/.test(fullSuite.fixedTraceDirectFullSuiteGitCommit())) throw new Error('Git source identity is unavailable');
+const budget = new budgetModule.FixedTraceBudget(
+  arguments_.softMaxUsd,
+  grant === null ? {} : { providerHardStop: { provider: grant.provider, maxUsd: grant.hardStopUsd } },
+);
 async function providerFor(id: 'anthropic' | 'google' | 'openai', directFullSuite = false) {
   if (id === 'anthropic') {
     const apiKey = fullSuite.fixedTraceDirectFullSuiteAnthropicApiKey(process.env);
@@ -96,12 +132,14 @@ async function providerFor(id: 'anthropic' | 'google' | 'openai', directFullSuit
     return new AnthropicModelProvider(apiKey, undefined, { transportMaxRetries: 0 });
   }
   if (id === 'google') {
-    if (directFullSuite) {
+    if (directFullSuite && grant === null) {
       throw new Error('Direct full-suite Google dispatch is sealed to the matched-v4 authority');
     }
     if (!process.env.GEMINI_API_KEY) throw new Error('GEMINI_API_KEY is required for candidate or judge');
     const { GoogleGenerateContentProvider } = await import('../../src/addie/model-providers/google-generate-content-provider.js');
-    return new GoogleGenerateContentProvider(process.env.GEMINI_API_KEY);
+    return directFullSuite
+      ? GoogleGenerateContentProvider.forCiDirectFullSuiteException(process.env.GEMINI_API_KEY, grant!.exceptionId)
+      : new GoogleGenerateContentProvider(process.env.GEMINI_API_KEY);
   }
   if (!process.env.OPENAI_API_KEY) throw new Error('OPENAI_API_KEY is required for candidate or judge');
   if (directFullSuite) throw new Error('Direct full-suite provider dispatch is sealed to the matched-v4 authority');
@@ -109,7 +147,7 @@ async function providerFor(id: 'anthropic' | 'google' | 'openai', directFullSuit
   return new OpenAIResponsesProvider(process.env.OPENAI_API_KEY);
 }
 function budgetedProvider(provider: Awaited<ReturnType<typeof providerFor>>, model: string) {
-  const pricing = pricingModule.datedPricingProfilesForFixedTrace().find((candidate) => candidate.provider === provider.id && candidate.model === model);
+  const pricing = pricingModule.datedPricingProfileForFixedTraceAt(provider.id, model);
   if (!pricing) throw new Error('Current reviewed pricing is unavailable for selected provider identity');
   // The real provider entry point is part of the explicit paid direct
   // full-suite boundary, so it must use the same narrow dated-receipt policy
@@ -130,23 +168,38 @@ const candidateConfig = fullSuite.fixedTraceDirectFullSuiteConfig({
   gitCommit: fullSuite.fixedTraceDirectFullSuiteGitCommit(), provider: candidateProvider, cellId: cell.id, promptConfigVersion,
 });
 runner.preflightFixedTraceRunnerConfig(candidateConfig);
-// This is the actual all-call escrow, not merely the numeric preflight. It
-// must happen before either durable one-shot identity is consumed.
-const admission = fullSuite.admitFixedTraceDirectFullSuiteComparison({ candidate: candidateConfig, judgeProviders, budget });
+// This is the actual all-call escrow (or, under the Hydrogen A/B exception, the
+// per-call hard-stop ledger), not merely the numeric preflight. It must
+// happen before either durable one-shot identity is consumed.
+const admission = fullSuite.admitFixedTraceDirectFullSuiteComparison({
+  candidate: candidateConfig, judgeProviders, budget,
+  ...(grant !== null && { ciGoogleException: grant }),
+});
+const progress: import('../../src/addie/eval/fixed-trace-direct-full-suite.js').FixedTraceDirectFullSuiteProgress = { observations: [], judgments: [] };
 let output: ReturnType<typeof fullSuite.reserveFixedTraceDirectFullSuiteOutput> | null = null;
 try {
   fullSuite.consumeFixedTraceDirectFullSuiteSelector(arguments_.selector, { cellId: cell.id, sourceBundleSha256: sources.sha256, promptConfigVersion });
   output = fullSuite.reserveFixedTraceDirectFullSuiteOutput(arguments_.output);
-  const result = await fullSuite.runFixedTraceDirectFullSuiteComparisonArtifact({ candidate: candidateConfig, judgeProviders, budget, admission });
+  const result = await fullSuite.runFixedTraceDirectFullSuiteComparisonArtifact({ candidate: candidateConfig, judgeProviders, budget, admission, progress });
   const { evaluateFixedTraceRollout } = await import('../../src/addie/eval/fixed-trace-rollout.js');
   const artifact = { artifactVersion: 'addie-fixed-trace-direct-full-suite-v1', plan, budget: budget.snapshot(), result, rollout: evaluateFixedTraceRollout(result.summary, result.judgeSummary, budget.snapshot()) };
   const artifactSha256 = output.finalize(artifact);
-  console.log(JSON.stringify({ output: arguments_.output, artifactSha256, comparisonComplete: result.summary.complete, plan }));
+  console.log(JSON.stringify({
+    output: arguments_.output, artifactSha256, comparisonComplete: result.summary.complete,
+    ...(budget.snapshot().hardStop !== undefined && { hardStop: budget.snapshot().hardStop }),
+    plan,
+  }));
 } catch (error) {
   if (output === null) {
     admission.release();
     throw error;
   }
-  const artifactSha256 = output.finalize({ artifactVersion: 'addie-fixed-trace-direct-full-suite-v1', plan, budget: budget.snapshot(), failure: error instanceof Error ? error.message : String(error) });
+  const artifactSha256 = output.finalize({
+    artifactVersion: 'addie-fixed-trace-direct-full-suite-v1', plan, budget: budget.snapshot(),
+    failure: error instanceof Error ? error.message : String(error),
+    // Everything observed and judged before the failure, so a partial run is
+    // still evidence rather than only a message.
+    partial: { observations: progress.observations, judgments: progress.judgments },
+  });
   throw new Error(`Fixed trace direct full-suite comparison failed; preserved artifact ${arguments_.output} (${artifactSha256})`, { cause: error });
 }

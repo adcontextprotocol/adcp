@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { collectModelResponse, InvalidModelEventStreamError } from '../model-providers/events.js';
 import type { ModelFinishReason, ModelOutputSchema, ModelProvider, ModelProviderId, ModelReasoningEffort, ModelRequest, ModelResponse, ModelUsage } from '../model-providers/model-provider.js';
-import { datedPricingProfileIdentity, datedPricingProfilesForFixedTrace } from './dated-pricing-cohort.js';
+import { datedPricingProfileForFixedTraceAt, datedPricingProfileIdentity } from './dated-pricing-cohort.js';
 import { fixedTraceDirectFullSuiteResponsePricingPolicy, fixedTraceEstimatedCostUsd, fixedTraceResponseUsesPricingPolicy } from './fixed-trace-budget.js';
 import { assertFixedTraceBlindedModelJudgePacket } from './fixed-trace-model-judge-control-plane.js';
 import { FIXED_TRACE_JUDGE_PROMPT_VERSION } from './fixed-trace-judge.js';
@@ -120,7 +120,7 @@ export interface FixedTraceDirectFullSuiteJudgePlan {
 /** Immutable judge controls used both in the outer plan and every judgment. */
 export function fixedTraceDirectFullSuiteJudgePlan(provider: ModelProviderId): FixedTraceDirectFullSuiteJudgePlan {
   const model = judgeModel(provider);
-  const pricing = datedPricingProfilesForFixedTrace().find((entry) => entry.provider === provider && entry.model === model);
+  const pricing = datedPricingProfileForFixedTraceAt(provider, model);
   if (!pricing) throw new Error('Fixed trace direct full-suite judge pricing is unavailable');
   const policy = fixedTraceDirectFullSuiteResponsePricingPolicy(provider, model, pricing);
   const base = {
@@ -140,7 +140,7 @@ export function fixedTraceDirectFullSuiteJudgePlan(provider: ModelProviderId): F
 function stageFor(provider: ModelProvider): FixedTraceProviderStageConfig {
   const plan = fixedTraceDirectFullSuiteJudgePlan(provider.id);
   const model = plan.model;
-  const pricing = datedPricingProfilesForFixedTrace().find((entry) => entry.provider === provider.id && entry.model === model);
+  const pricing = datedPricingProfileForFixedTraceAt(provider.id, model);
   if (!pricing) throw new Error('Fixed trace direct full-suite judge pricing is unavailable');
   return Object.freeze({
     provider, model, reasoningEffort: plan.reasoningEffort, maxOutputTokens: plan.maxOutputTokens,

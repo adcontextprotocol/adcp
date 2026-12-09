@@ -280,6 +280,141 @@ current repository explicitly has no provisioned paid runner. Production moved
 to requesting 3.8 directly in #9320 because Google was already serving 3.8 for
 every 3.7 request; that change did not depend on, or run, a paid comparison.
 
+This rule stands: no paid comparison runs from a laptop. The one exception,
+approved once on 2026-12-09, is the Hydrogen A/B below. It runs only in a
+manually dispatched GitHub Actions workflow and covers two cells of one suite.
+
+### One-time Hydrogen A/B workflow (approved 2026-12-09)
+
+This is an evaluation only. Production still requests `gemini-3.8-flash`, the
+`production_response` scope and its exact-identity check are unchanged, and no
+`CLAUDE_MODEL_*` or `GEMINI_MODEL_*` default changes.
+
+The `Addie eval - Hydrogen A/B` workflow
+(`.github/workflows/addie-eval-hydrogen-ab.yml`) runs the direct full-suite
+evaluator on the 32-case `addie-fixed-traces-v32` suite for two cells:
+
+| Cell | Role | Pricing profile | Worst case per call |
+| --- | --- | --- | --- |
+| `generation:google:gemini-3.8-flash:low` | Production treatment | `google-gemini-3.8-flash-through-2026-12-31`, or `google-gemini-3.8-flash-from-2027-01-01` on or after 2027-01-01 | USD 0.20 (USD 0.40 from 2027) |
+| `generation:google:gemini-4-hydrogen:low` | Candidate | `google-gemini-4-hydrogen-from-2026-11-12`: USD 1.50/M input, USD 0.075/M implicit-cache hit, USD 7.50/M output including thinking | USD 0.40 |
+
+Both cells are judged by Claude Haiku 4.5 and `gpt-5.6-luna`. A Gemini candidate
+is never judged by Gemini.
+
+`gemini-4-hydrogen` is allowed only in the adapter's `direct_full_suite` scope,
+and it must come back as exactly `gemini-4-hydrogen`. A dated or preview
+identity fails closed after one call, and accepting it needs a code change.
+The adapter sends `thinkingLevel: LOW` and native function declarations. It
+sends no `temperature`, `top_p`, `top_k` or explicit cache. It returns each
+thought signature unchanged on its own part and never copies one across
+parallel function calls.
+
+**What the exception unseals.** Google dispatch stays sealed unless every one
+of these holds. The gate is
+`server/src/addie/eval/fixed-trace-direct-full-suite-ci-exception.ts`, and it
+refuses on a laptop.
+
+- The process runs in GitHub Actions (`GITHUB_ACTIONS=true`) for
+  `adcontextprotocol/adcp`, from a `workflow_dispatch` event.
+- `GITHUB_WORKFLOW_REF` is exactly
+  `adcontextprotocol/adcp/.github/workflows/addie-eval-hydrogen-ab.yml@refs/heads/main`.
+  Any other workflow, branch, pull-request ref or fork refuses.
+- The workflow itself sets `ADDIE_EVAL_GOOGLE_EXCEPTION` to
+  `brian-2026-12-09-hydrogen-ab`.
+- The cell is one of the two above. Every other cell, the OpenAI candidate path
+  and the Gemini ablation (`gemini-direct-ablation-eval.ts`) stay sealed.
+- The suite is `addie-fixed-traces-v32` with its pinned SHA-256. An edited
+  suite refuses.
+- `--hard-stop-usd` is present and at most 25. The workflow passes 25.
+- The run starts before 2027-02-01.
+
+**Cost.** The repository Gemini key is not assumed to be spend-capped, so the
+evaluator's hard stop is the guarantee:
+
+- Each cell runs under its own Google hard stop of USD 25. The pair cannot
+  exceed USD 50 of Gemini spend, in either order, and no ledger is shared
+  between the two runs.
+- Under the exception the run does not escrow the whole cell (USD 82 for 3.8,
+  USD 159 for Hydrogen). Each Gemini call instead reserves its own worst case
+  before dispatch: request bytes as input tokens at the highest input rate,
+  plus 900 output tokens, which include thinking. A call is refused when its
+  reservation would take settled-plus-reserved Gemini spend past the stop.
+- After the stop, the remaining traces are recorded as `not_dispatched_budget`
+  without a call. The judges keep judging, and the artifact is still written
+  with `budget.hardStop.reached: true`.
+- A call that settles above its own reservation stops Gemini at once. A call
+  with unknown exposure is charged its full reservation and, as before, closes
+  the whole ledger, judges included.
+- The reservation bounds each call because a token is at least one request
+  byte, and Gemini's output cap includes thinking.
+
+Judge spend goes to Anthropic and OpenAI. Its reviewed ceiling is USD 5.51 per
+cell (Haiku USD 4.98, Luna USD 0.53), or USD 11.02 for the pair.
+`--soft-max-usd=31` bounds each cell's combined spend: the USD 25 stop plus
+that judge ceiling. Worst case for the pair is therefore USD 50 of Gemini plus
+USD 11.02 of judges. Expected actual spend is under USD 15.
+
+**Approval environment.** The job runs in the `addie-paid-eval` GitHub
+environment, so every dispatch waits for a required reviewer before any step
+runs, including any re-run. Create the environment before the first dispatch,
+under Settings → Environments:
+
+- Required reviewers: the maintainer who approves paid evaluations.
+- Prevent self-review: off, so the maintainer can approve their own dispatch.
+- Deployment branches and tags: `main` only.
+
+GitHub creates a missing environment on first use *without* protection rules,
+so do not dispatch before it exists.
+
+**Required secrets.** `GEMINI_API_KEY` (the candidate), `ANTHROPIC_API_KEY`
+(the Haiku judge) and `OPENAI_API_KEY` (the Luna judge). Store
+`ANTHROPIC_API_KEY` as a secret of the `addie-paid-eval` environment, not of
+the repository. An environment created by accident then lacks it, and the
+first step fails instead of running unreviewed. The other two can stay
+repository secrets. The first step fails with a clear message if any of them
+is missing or empty, and the secrets are exposed only to the evaluation step.
+
+**Run it.** The run is a one-time approved evaluation. Dispatch it once, from
+`main`, after the change has merged:
+
+```bash
+gh workflow run addie-eval-hydrogen-ab.yml --repo adcontextprotocol/adcp --ref main -f cell=both
+```
+
+`both` runs 3.8 Flash and then Hydrogen, in sequence, in one job. A concurrency
+group stops two runs from overlapping. Do not dispatch across
+2027-01-01T00:00Z: a 3.8 run that starts before the boundary is priced by the
+2026 window and fails closed once it ends. Validate the plan first if you want;
+it is free, makes no provider call and writes no file:
+
+```bash
+npm run eval:addie-fixed-traces-direct-full-suite -- --validate-only \
+  --cell=generation:google:gemini-4-hydrogen:low --hard-stop-usd=25 --soft-max-usd=31 \
+  --selector=/tmp/unused.selector --output=/tmp/unused.json
+```
+
+**Results.** The run's summary page shows, per cell:
+
+- the deterministic, answer and tool-selection pass rates;
+- the judges' consensus pass rate, agreement and coverage;
+- candidate and judge p95 latency;
+- refusals;
+- Gemini, judge and total cost;
+- whether the hard stop was reached.
+
+The workflow artifact `addie-hydrogen-ab-<run id>` holds each cell's
+`addie-fixed-trace-direct-full-suite-v1` JSON and its `.sha256`. It is kept for
+90 days. Download it with `gh run download <run id> --repo adcontextprotocol/adcp`.
+The artifact adds a `result.refusals` counter: refusals by terminal status and
+by normalized finish reason, and how many are flagged or unexpected for their
+trace. If a cell fails part-way, its artifact keeps every observation and
+judgment completed so far under `partial`.
+
+**Re-runs.** The approval covers one run of each cell. A re-run, including
+after a failure, spends again on an uncapped key and needs a new maintainer
+approval first.
+
 ## Results and review
 
 The response-stage columns separate `pre_provider_ms` from provider and tool
