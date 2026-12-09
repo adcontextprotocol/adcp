@@ -65,11 +65,23 @@ export const GOOGLE_DIRECT_FULL_SUITE_MODEL = 'gemini-3.8-flash';
 /** Production response model, requested directly rather than by redirect (#9320). */
 export const GOOGLE_RESPONSE_MODEL = 'gemini-3.8-flash';
 /**
- * Evaluator-only Gemini 4 Hydrogen candidate. It is reachable only through the
- * `direct_full_suite` scope, never through the router or production scopes,
- * and it must come back as exactly itself.
+ * Gemini 4 Hydrogen. The evaluator requests it in the `direct_full_suite`
+ * scope; production requests it only through an adapter built for the
+ * response canary (`GOOGLE_RESPONSE_CANARY_MODEL`). It is never reachable from
+ * the router scope, and it must come back as exactly itself.
  */
 export const GOOGLE_DIRECT_FULL_SUITE_HYDROGEN_MODEL = 'gemini-4-hydrogen';
+/**
+ * The only model the production response canary may request
+ * (`ADDIE_GEMINI_RESPONSE_CANARY_MODEL`). A production adapter accepts it only
+ * when it was constructed for the canary, and it must come back as exactly
+ * itself. Default production configuration never constructs that adapter.
+ */
+export const GOOGLE_RESPONSE_CANARY_MODEL = GOOGLE_DIRECT_FULL_SUITE_HYDROGEN_MODEL;
+export type GoogleResponseCanaryModel = typeof GOOGLE_RESPONSE_CANARY_MODEL;
+export function isGoogleResponseCanaryModel(model: unknown): model is GoogleResponseCanaryModel {
+  return model === GOOGLE_RESPONSE_CANARY_MODEL;
+}
 /**
  * Evaluator-only blinded judge. Reachable only through `forEvalJudge`, whose
  * scope admits this one model, structured output, and no tools, so it can
@@ -90,7 +102,8 @@ const GOOGLE_ROUTER_REVIEWED_REVISIONS = new Set([
 /**
  * Which requested models an adapter instance may dispatch.
  * - `router`: the ordinary constructor; the frozen 3.7 evaluator/replay identity.
- * - `production_response`: `forProductionResponses`; exactly the production model.
+ * - `production_response`: `forProductionResponses`; exactly the production
+ *   model, plus the canary model only on an adapter built for the canary.
  * - `direct_full_suite`: the pure evaluator request projection and the one
  *   approved CI exception; 3.7, 3.8 and the Hydrogen evaluation candidate.
  * - `eval_judge`: `forEvalJudge`; exactly the judge model, and only a
@@ -106,12 +119,15 @@ export function isGoogleRouterModelRevision(model: string): boolean {
 export function isGoogleGenerateContentAllowedModel(
   model: string,
   scope: GoogleModelScope = 'router',
+  /** The adapter's configured production canary; only read in `production_response`. */
+  productionCanaryModel?: GoogleResponseCanaryModel,
 ): model is typeof GOOGLE_ROUTER_MODEL | typeof GOOGLE_DIRECT_FULL_SUITE_MODEL | typeof GOOGLE_RESPONSE_MODEL | typeof GOOGLE_DIRECT_FULL_SUITE_HYDROGEN_MODEL {
   switch (scope) {
     case 'router':
       return model === GOOGLE_ROUTER_MODEL;
     case 'production_response':
-      return model === GOOGLE_RESPONSE_MODEL;
+      return model === GOOGLE_RESPONSE_MODEL
+        || (isGoogleResponseCanaryModel(productionCanaryModel) && model === productionCanaryModel);
     case 'direct_full_suite':
       return model === GOOGLE_ROUTER_MODEL
         || model === GOOGLE_DIRECT_FULL_SUITE_MODEL
@@ -125,8 +141,8 @@ export function isGoogleGenerateContentAllowedModel(
  * Gemini 3.7 keeps its existing reviewed dated-revision exception. Gemini 3.8,
  * the production model and the evaluator pin, must come back as exactly
  * itself: no dated revision of it has been reviewed, and no cross-family
- * redirect is accepted. The evaluator-only Hydrogen candidate is held to the
- * same exact-identity rule; it is only ever requested in the full-suite scope.
+ * redirect is accepted. Hydrogen is held to the same exact-identity rule,
+ * whether the full-suite evaluator or the production canary requested it.
  */
 export function googleReturnedModelIdentityMatches(requestedModel: string, returnedModel: string): boolean {
   if (requestedModel === GOOGLE_ROUTER_MODEL) return isGoogleRouterModelRevision(returnedModel);
@@ -404,9 +420,10 @@ function toGoogleContents(messages: ModelRequest['messages']): GenerateContentPa
 function toGoogleRequest(
   request: ModelRequest,
   scope: GoogleModelScope,
+  productionCanaryModel?: GoogleResponseCanaryModel,
 ): GenerateContentParameters {
   validateModelCapabilities('google', GOOGLE_GENERATE_CONTENT_CAPABILITIES, request);
-  if (!isGoogleGenerateContentAllowedModel(request.model, scope)) {
+  if (!isGoogleGenerateContentAllowedModel(request.model, scope, productionCanaryModel)) {
     throw new Error(`Unsupported Google router model: ${request.model}`);
   }
   if (scope === 'eval_judge' && (!request.outputSchema || request.tools.length > 0 || request.toolChoice)) {
@@ -704,13 +721,24 @@ export class GoogleGenerateContentProvider implements ModelProvider {
   readonly capabilities = GOOGLE_GENERATE_CONTENT_CAPABILITIES;
   private readonly transport: GoogleGenerateContentTransport;
   private scope: GoogleModelScope = 'router';
+  private productionCanaryModel: GoogleResponseCanaryModel | undefined;
 
   /** Production responses request exactly `GOOGLE_RESPONSE_MODEL` and accept
    * only that identity back. Default/evaluation adapters retain their frozen
-   * 3.7 identity contract, and neither can reach the full-suite scope. */
-  static forProductionResponses(apiKey: string, transport?: GoogleGenerateContentTransport): GoogleGenerateContentProvider {
+   * 3.7 identity contract, and neither can reach the full-suite scope.
+   * `canaryModel` also admits the one reviewed canary model, which must
+   * likewise come back as exactly itself; any other value is refused. */
+  static forProductionResponses(
+    apiKey: string,
+    transport?: GoogleGenerateContentTransport,
+    options?: { canaryModel?: string },
+  ): GoogleGenerateContentProvider {
+    if (options?.canaryModel !== undefined && !isGoogleResponseCanaryModel(options.canaryModel)) {
+      throw new Error('Unsupported Google production response canary model');
+    }
     const provider = new GoogleGenerateContentProvider(apiKey, transport);
     provider.scope = 'production_response';
+    provider.productionCanaryModel = options?.canaryModel;
     return provider;
   }
 
@@ -777,7 +805,7 @@ export class GoogleGenerateContentProvider implements ModelProvider {
 
   prepare(request: ModelRequest): PreparedModelInvocation {
     const providerRequest = (
-      deepFreeze(structuredClone(toGoogleRequest(request, this.scope)))
+      deepFreeze(structuredClone(toGoogleRequest(request, this.scope, this.productionCanaryModel)))
     ) as unknown as Readonly<Record<string, unknown>>;
     return deepFreeze({
       provider: this.id,
