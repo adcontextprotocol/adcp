@@ -171,7 +171,11 @@ export type FixedTraceDirectFullSuiteGenerationCellId =
   // The Hydrogen A/B pair. Their Google dispatch is admitted only by the
   // one-time exception in fixed-trace-direct-full-suite-ci-exception.ts.
   | 'generation:google:gemini-3.8-flash:low'
-  | 'generation:google:gemini-4-hydrogen:low';
+  | 'generation:google:gemini-4-hydrogen:low'
+  // Production Sonnet treatment: no thinking parameter (adaptive), effort
+  // medium, as claude-client.ts sends it. Its adapter never sends forced
+  // tool_choice, `thinking: disabled` or sampling parameters.
+  | 'generation:anthropic:claude-sonnet-5-5:medium';
 export const FIXED_TRACE_DIRECT_FULL_SUITE_GENERATION_CELL_IDS = Object.freeze([
   'generation:anthropic:claude-sonnet-5:provider_default',
   'generation:anthropic:claude-haiku-4-5:provider_default',
@@ -186,6 +190,7 @@ export const FIXED_TRACE_DIRECT_FULL_SUITE_GENERATION_CELL_IDS = Object.freeze([
   'generation:google:gemini-3.8-flash:provider_default',
   'generation:google:gemini-3.8-flash:low',
   'generation:google:gemini-4-hydrogen:low',
+  'generation:anthropic:claude-sonnet-5-5:medium',
 ] as const satisfies readonly FixedTraceDirectFullSuiteGenerationCellId[]);
 export type FixedTraceGoogleThreeTurnGenerationCellId =
   | 'generation:google:gemini-3.7-flash:provider_default'

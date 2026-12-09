@@ -216,4 +216,30 @@ describe('Hydrogen A/B step summary', () => {
     expect(markdown).not.toContain('<script>');
     expect(renderSummary([{ path: 'none.json', artifact: { ...artifact, result: { ...artifact.result, observations: [] } } }])).not.toContain('Provider transport errors');
   });
+
+  it('lists each judge\'s malformed verdicts by content-free cause and flags a rate over 5%', () => {
+    const artifact = {
+      plan: { cell: 'generation:google:gemini-4-hydrogen:low' },
+      budget: { accountedSpendUsd: 1 },
+      result: {
+        summary: { complete: true, observed: 32, expected: 32, terminalStatusCounts: {} },
+        judgeSummary: {
+          promptConfigVersion: 'addie-fixed-trace-blinded-judge-v3',
+          malformedByJudge: [
+            { judgeProvider: 'anthropic', judgeModel: 'claude-haiku-4-5', judgments: 32, malformed: 3, malformedRate: 3 / 32, malformedReasons: { truncated: 1, not_json: 2, 'free text <b>': 9 }, findingsTruncated: 4, malformedAlert: true },
+            { judgeProvider: 'openai', judgeModel: 'gpt-5.6-luna', judgments: 32, malformed: 0, malformedRate: 0, malformedReasons: {}, findingsTruncated: 0, malformedAlert: false },
+            { judgeProvider: '<script>', judgments: 1, malformed: 1 },
+          ],
+        },
+        refusals: {},
+        judgments: [{ finding: 'judge finding must not be printed' }],
+      },
+    };
+    const markdown = renderSummary([{ path: 'h.json', artifact }]);
+    expect(markdown).toContain('| Judge malformed verdicts | anthropic 3/32 (not_json 2, truncated 1) ALERT; openai 0/32 |');
+    expect(markdown).toContain('| Judge prompt version | addie-fixed-trace-blinded-judge-v3 |');
+    expect(markdown).not.toContain('<b>');
+    expect(markdown).not.toContain('<script>');
+    expect(markdown).not.toContain('judge finding must not be printed');
+  });
 });

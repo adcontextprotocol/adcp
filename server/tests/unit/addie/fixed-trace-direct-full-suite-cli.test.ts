@@ -13,6 +13,14 @@ describe('fixed-trace direct full-suite CLI', () => {
     expect(source).not.toContain('fixedTraceResponsePricingPolicy(provider.id, model, pricing)');
   });
 
+  it('builds judges only from the judge model table and the Google judge only in its eval-judge scope', () => {
+    const source = readFileSync(resolve(root, 'server/tests/manual/fixed-trace-direct-full-suite-eval.ts'), 'utf8');
+    expect(source).toContain('GoogleGenerateContentProvider.forEvalJudge(process.env.GEMINI_API_KEY)');
+    expect(source).toContain('judgeModule.FIXED_TRACE_DIRECT_FULL_SUITE_JUDGE_MODELS[id]');
+    expect(source).not.toContain("'gemini-3.7-flash'");
+    expect(source).not.toContain('new GoogleGenerateContentProvider(');
+  });
+
   it.each([
     'generation:anthropic:claude-opus-5:provider_default',
     'generation:openai:gpt-5.6-luna:provider_default',
@@ -21,6 +29,7 @@ describe('fixed-trace direct full-suite CLI', () => {
     'generation:google:gemini-3.8-flash:provider_default',
     'generation:google:gemini-3.8-flash:low',
     'generation:google:gemini-4-hydrogen:low',
+    'generation:anthropic:claude-sonnet-5-5:medium',
   ])('keeps validate-only provider-free and stdout to one exact JSON line for %s', (cell) => {
     const result = spawnSync(process.execPath, [
       tsx, 'server/tests/manual/fixed-trace-direct-full-suite-eval.ts', '--validate-only',
@@ -61,6 +70,7 @@ describe('fixed-trace direct full-suite CLI', () => {
     [['--cell=generation:google:gemini-3.8-flash:provider_default', '--soft-max-usd=31', '--hard-stop-usd=25'], 'every other cell stays sealed'],
     [['--cell=generation:google:gemini-3.7-flash:low', '--soft-max-usd=31', '--hard-stop-usd=25'], 'every other cell stays sealed'],
     [['--cell=generation:anthropic:claude-haiku-4-5:provider_default', '--soft-max-usd=31', '--hard-stop-usd=25'], 'every other cell stays sealed'],
+    [['--cell=generation:anthropic:claude-sonnet-5-5:medium', '--soft-max-usd=31', '--hard-stop-usd=25'], 'every other cell stays sealed'],
     [['--cell=generation:google:gemini-4-hydrogen:low', '--soft-max-usd=60', '--hard-stop-usd=26'], 'no greater than 25'],
     [['--cell=generation:google:gemini-4-hydrogen:low', '--soft-max-usd=30', '--hard-stop-usd=25'], 'judge ceiling'],
   ])('refuses an out-of-scope Hydrogen A/B exception plan %#', (options, message) => {
