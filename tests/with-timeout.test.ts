@@ -25,8 +25,9 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const WITH_TIMEOUT = join(REPO_ROOT, 'scripts', 'with-timeout.sh');
 
 // Every bash a caller may get: the one on PATH and the system one (bash 3.2
-// on macOS), once each.
-const BASHES = [...new Set(
+// on macOS), once each. Windows has no /bin/sh; there 'bash' only names the
+// skipped suite.
+const BASHES = process.platform === 'win32' ? ['bash'] : [...new Set(
   [execFileSync('/bin/sh', ['-c', 'command -v bash'], { encoding: 'utf8' }).trim(), '/bin/bash']
     .filter((p) => existsSync(p))
     .map((p) => realpathSync(p)),
@@ -131,7 +132,7 @@ function workerPid(dir: string, output: string): number {
   return Number(readFileSync(pidFile, 'utf8'));
 }
 
-describe.each(BASHES)('with-timeout.sh fallback under %s', (bash) => {
+describe.skipIf(process.platform === 'win32').each(BASHES)('with-timeout.sh fallback under %s (POSIX: runs scripts/with-timeout.sh under bash in its own process group)', (bash) => {
   it('stops the command\'s forked workers at the deadline, prints the marker and exits 143', async () => {
     const { code, output, dir } = await runWithTimeout(bash, 1, 'hold', { waitForWorker: true });
 

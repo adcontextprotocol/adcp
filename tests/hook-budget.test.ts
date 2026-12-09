@@ -458,7 +458,7 @@ afterEach(() => {
 
 // --------------------------------------------------------------------- tests
 
-describe('pre-commit hook budget (sh -e .husky/pre-commit)', () => {
+describe.skipIf(process.platform === 'win32')('pre-commit hook budget (sh -e .husky/pre-commit) (POSIX: runs the hook under sh in its own process group)', () => {
   it('kills every running step and its detached SIGTERM-ignoring descendant at the deadline, names them, skips later steps and exits 124', async () => {
     const root = fixtureRoot({
       scripts: {
@@ -508,7 +508,7 @@ describe('pre-commit hook budget (sh -e .husky/pre-commit)', () => {
   });
 });
 
-describe('pre-push hook budget (sh -e .husky/pre-push)', () => {
+describe.skipIf(process.platform === 'win32')('pre-push hook budget (sh -e .husky/pre-push) (POSIX: runs the hook under sh in its own process group)', () => {
   it.each([
     { label: 'no budget variables', env: {} },
     { label: 'ADCP_PRECOMMIT_BUDGET_S=1, which pre-push ignores', env: { ADCP_PRECOMMIT_BUDGET_S: '1' } },
@@ -552,7 +552,7 @@ describe('pre-push hook budget (sh -e .husky/pre-push)', () => {
   });
 });
 
-describe('budget resolution through the runner CLI', () => {
+describe.skipIf(process.platform === 'win32')('budget resolution through the runner CLI (POSIX: runs the runner under tests/fixtures/cpu-limit.sh in its own process group)', () => {
   const PREPUSH_CMD = ['--name', 'pre-push', '--', 'node', 'scripts/typecheck-pass.cjs'];
 
   it.each([
@@ -613,7 +613,7 @@ describe('budget resolution through the runner CLI', () => {
   });
 });
 
-describe('hook --name <hook> -- CMD: the command as the single step under the hook budget', () => {
+describe.skipIf(process.platform === 'win32')('hook --name <hook> -- CMD: the command as the single step under the hook budget (POSIX: runs the runner under tests/fixtures/cpu-limit.sh in its own process group)', () => {
   it.each(['pre-commit', 'pre-push'] as const)('%s: runs CMD with its arguments verbatim and passes its exit code through', async (hook) => {
     const root = fixtureRoot({
       scripts: QUICK_PLAN,

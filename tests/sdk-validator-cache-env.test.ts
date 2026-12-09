@@ -117,7 +117,7 @@ describe('scripts/run-storyboards-matrix.sh: ADCP_VALIDATOR_CACHE_DIR', () => {
     return lines[0];
   }
 
-  it('exports the same default path the unit configs resolve', async () => {
+  it.skipIf(process.platform === 'win32')('exports the same default path the unit configs resolve (POSIX: runs the script line under /bin/sh)', async () => {
     const result = spawnSync('/bin/sh', ['-c', `${exportLine()}\nprintf '%s' "$ADCP_VALIDATOR_CACHE_DIR"`], {
       cwd: scratchDir(), env: cleanEnv({ REPO_ROOT }), encoding: 'utf8',
     });

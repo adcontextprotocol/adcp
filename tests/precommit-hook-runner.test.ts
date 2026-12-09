@@ -36,7 +36,8 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PROFILER = join(REPO_ROOT, 'scripts', 'profile-precommit.mjs');
 const NODE = process.execPath;
 const NPM_CLI = resolve(dirname(NODE), '..', 'lib', 'node_modules', 'npm', 'bin', 'npm-cli.js');
-const REAL_BASH = execFileSync('/bin/sh', ['-c', 'command -v bash'], { encoding: 'utf8' }).trim();
+// Only the POSIX suites below read it; Windows has no /bin/sh.
+const REAL_BASH = process.platform === 'win32' ? '' : execFileSync('/bin/sh', ['-c', 'command -v bash'], { encoding: 'utf8' }).trim();
 
 // ------------------------------------------------------------------ fixtures
 
@@ -466,7 +467,7 @@ describe('fixture work', () => {
   });
 });
 
-describe('pre-commit hook runner: same commands as the sequential hook', () => {
+describe.skipIf(process.platform === 'win32')('pre-commit hook runner: same commands as the sequential hook (POSIX: runs leaves through sh shims in process groups)', () => {
   it('runs exactly the leaf commands that npm run precommit runs, on the real package.json', async () => {
     expect(existsSync(NPM_CLI), `npm-cli.js next to ${NODE}`).toBe(true);
     const root = gitRoot('precommit-hook-oracle-');
@@ -574,7 +575,7 @@ describe('pre-commit hook runner: same commands as the sequential hook', () => {
   });
 });
 
-describe('pre-commit hook runner: scheduling', () => {
+describe.skipIf(process.platform === 'win32')('pre-commit hook runner: scheduling (POSIX: runs leaves under sh in process groups)', () => {
   it('runs concurrency-safe leaves at the same time', async () => {
     const root = fixtureRoot({
       scripts: {
@@ -672,7 +673,7 @@ lib.mark('pass-done');
   });
 });
 
-describe('pre-commit hook runner: budgets, signals and advisory checks', () => {
+describe.skipIf(process.platform === 'win32')('pre-commit hook runner: budgets, signals and advisory checks (POSIX: runs leaves under sh in process groups and forwards signals)', () => {
   // Budgets are hook-wide (tests/hook-budget.test.ts); a per-step
   // with-timeout wrapper in the chain must not come back.
   it('rejects a precommit chain that wraps a step in with-timeout.sh, before any step runs', async () => {

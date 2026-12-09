@@ -57,7 +57,7 @@ function cleanEnv(extra: Record<string, string> = {}): NodeJS.ProcessEnv {
   return { ...env, ...extra };
 }
 
-describe.each(HOOKS)('.husky/%s: NODE_COMPILE_CACHE', (hook) => {
+describe.skipIf(process.platform === 'win32').each(HOOKS)('.husky/%s: NODE_COMPILE_CACHE (POSIX: runs the hook line under /bin/sh)', (hook) => {
   function exportLine(): string {
     const lines = readFileSync(join(REPO_ROOT, '.husky', hook), 'utf8').split('\n').filter((line) => /^\s*export NODE_COMPILE_CACHE=/.test(line));
     expect(lines, `one \`export NODE_COMPILE_CACHE=\` line in .husky/${hook}`).toHaveLength(1);

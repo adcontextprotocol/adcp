@@ -108,7 +108,7 @@ function profilesNamingMarker(dir: string, suffix: string): string[] {
 }
 
 describe('profile-precommit run', () => {
-  it('writes CPU and heap profiles for the test files of a forks-pool vitest leaf, even when the worker exits slowly', async () => {
+  it.skipIf(process.platform === 'win32')('writes CPU and heap profiles for the test files of a forks-pool vitest leaf, even when the worker exits slowly (POSIX: the profiler runs steps under /usr/bin/time and sh in process groups)', async () => {
     const root = mkdtempSync(join(tmpdir(), 'profile-precommit-forks-'));
     dirs.push(root);
     mkdirSync(join(root, 'scripts'));

@@ -75,7 +75,7 @@ async function runFixture(preload: string[], extraEnv: Record<string, string> = 
   return { status: result.status, testcases: [...text.matchAll(/<testcase name="([^"]*)"/g)].map((m) => m[1]) };
 }
 
-describe('node --test --test-force-exit with a runner that stops reading', () => {
+describe.skipIf(process.platform === 'win32')('node --test --test-force-exit with a runner that stops reading (POSIX: the fixture stops its runner with SIGSTOP and resumes it from /bin/sh)', () => {
   it('reports only the tests whose events reached the runner and still exits 0 (canary for nodejs/node#64833)', async () => {
     const { status, testcases } = await runFixture([]);
     expect(status).toBe(0);
@@ -91,7 +91,7 @@ describe('node --test --test-force-exit with a runner that stops reading', () =>
 });
 
 describe('profile-precommit run', () => {
-  it('records every test of a --test-force-exit node:test command in node-test.json', async () => {
+  it.skipIf(process.platform === 'win32')('records every test of a --test-force-exit node:test command in node-test.json (POSIX: the profiler runs steps under /usr/bin/time and sh in process groups)', async () => {
     const root = tempDir('profile-precommit-node-test-');
     mkdirSync(join(root, 'scripts'));
     mkdirSync(join(root, 'tests'));
