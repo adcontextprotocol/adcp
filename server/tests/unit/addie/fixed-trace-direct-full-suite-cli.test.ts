@@ -61,12 +61,37 @@ describe('fixed-trace direct full-suite CLI', () => {
       validateOnly: true, providerCalls: 0,
       plan: { cell, ciGoogleException: {
         exceptionId: 'brian-2026-12-09-hydrogen-ab', reservation: 'per_call_provider_hard_stop', hardStopUsd: 25,
-        maxGeminiSpendUsd: 50, candidatePerCallReservationUsd: perCall, judgeReservationUsd: 5.5121152, requiredSoftMaxUsd: 30.5121152,
+        maxProviderSpendUsd: 50, candidatePerCallReservationUsd: perCall, judgeReservationUsd: 5.5121152, requiredSoftMaxUsd: 30.5121152,
       } },
     });
   }, 20_000);
 
   it.each([
+    ['generation:anthropic:claude-sonnet-5-5:medium', 'anthropic', 1.2148624, 2.144672, 27.144672],
+    ['generation:google:gemini-4-hydrogen:low', 'google', 0.399966, 5.5121152, 30.5121152],
+  ])('prints the Sonnet 5.5 vs Hydrogen per-call plan for %s without the approval or a provider', (cell, provider, perCall, judges, softMax) => {
+    const result = spawnSync(process.execPath, [
+      tsx, 'server/tests/manual/fixed-trace-direct-full-suite-eval.ts', '--validate-only',
+      `--cell=${cell}`, '--soft-max-usd=31', '--hard-stop-usd=25', '--ci-exception=brian-2026-12-09-sonnet-5-5-hydrogen',
+      '--output=/tmp/addie-full-suite.json', '--selector=/tmp/addie-full-suite.used',
+    ], { cwd: root, encoding: 'utf8', env: { PATH: process.env.PATH ?? '', NODE_ENV: 'test' } });
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
+    expect(JSON.parse(result.stdout.trim())).toMatchObject({
+      validateOnly: true, providerCalls: 0,
+      plan: { cell, ciGoogleException: {
+        exceptionId: 'brian-2026-12-09-sonnet-5-5-hydrogen', provider, reservation: 'per_call_provider_hard_stop', hardStopUsd: 25,
+        maxProviderSpendUsd: 25, candidatePerCallReservationUsd: perCall, judgeReservationUsd: judges, requiredSoftMaxUsd: softMax,
+      } },
+    });
+  }, 20_000);
+
+  it.each([
+    [['--cell=generation:anthropic:claude-sonnet-5-5:medium', '--soft-max-usd=31', '--hard-stop-usd=25', '--ci-exception=brian-2026-12-09-hydrogen-ab'], 'every other cell stays sealed'],
+    [['--cell=generation:google:gemini-3.8-flash:low', '--soft-max-usd=31', '--hard-stop-usd=25', '--ci-exception=brian-2026-12-09-sonnet-5-5-hydrogen'], 'every other cell stays sealed'],
+    [['--cell=generation:anthropic:claude-sonnet-5-5:medium', '--soft-max-usd=31', '--hard-stop-usd=25', '--ci-exception=someone-else'], 'Unknown direct full-suite CI exception'],
+    [['--cell=generation:anthropic:claude-sonnet-5-5:medium', '--soft-max-usd=31', '--ci-exception=brian-2026-12-09-sonnet-5-5-hydrogen'], 'needs --hard-stop-usd'],
+    [['--cell=generation:anthropic:claude-sonnet-5-5:medium', '--soft-max-usd=27', '--hard-stop-usd=25', '--ci-exception=brian-2026-12-09-sonnet-5-5-hydrogen'], 'judge ceiling'],
     [['--cell=generation:google:gemini-3.8-flash:provider_default', '--soft-max-usd=31', '--hard-stop-usd=25'], 'every other cell stays sealed'],
     [['--cell=generation:google:gemini-3.7-flash:low', '--soft-max-usd=31', '--hard-stop-usd=25'], 'every other cell stays sealed'],
     [['--cell=generation:anthropic:claude-haiku-4-5:provider_default', '--soft-max-usd=31', '--hard-stop-usd=25'], 'every other cell stays sealed'],
@@ -85,6 +110,7 @@ describe('fixed-trace direct full-suite CLI', () => {
 
   it.each([
     ['generation:google:gemini-4-hydrogen:low', ['--hard-stop-usd=25'], 'runs only in the manually dispatched'],
+    ['generation:anthropic:claude-sonnet-5-5:medium', ['--hard-stop-usd=25', '--ci-exception=brian-2026-12-09-sonnet-5-5-hydrogen'], 'runs only in the manually dispatched'],
     ['generation:google:gemini-4-hydrogen:low', [], 'whole-cell ceiling'],
   ])('keeps execute sealed outside the approved workflow and consumes nothing (%s %#)', (cell, extra, message) => {
     const suffix = `${process.pid}-${Date.now()}`;

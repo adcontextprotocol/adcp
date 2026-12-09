@@ -25,8 +25,10 @@ interface Arguments {
   readonly execute: boolean;
   readonly cell: CellId;
   readonly softMaxUsd: number;
-  /** Present only for the one-time Hydrogen A/B exception. */
+  /** Present only under an approved CI exception. */
   readonly hardStopUsd: number | null;
+  /** The approval the hard stop runs under; defaults to the Hydrogen A/B. */
+  readonly ciException: string | null;
   readonly output: string;
   readonly selector: string;
 }
@@ -38,7 +40,7 @@ function value(name: string): string | undefined {
 function parseArguments(): Arguments {
   const values = process.argv.slice(2);
   for (const argument of values) {
-    if (argument === '--validate-only' || argument === '--execute' || argument.startsWith('--cell=') || argument.startsWith('--soft-max-usd=') || argument.startsWith('--hard-stop-usd=') || argument.startsWith('--output=') || argument.startsWith('--selector=')) continue;
+    if (argument === '--validate-only' || argument === '--execute' || argument.startsWith('--cell=') || argument.startsWith('--soft-max-usd=') || argument.startsWith('--hard-stop-usd=') || argument.startsWith('--ci-exception=') || argument.startsWith('--output=') || argument.startsWith('--selector=')) continue;
     throw new Error(`Unsupported fixed-trace direct full-suite option: ${argument}`);
   }
   const validateOnly = values.includes('--validate-only');
@@ -61,7 +63,13 @@ function parseArguments(): Arguments {
   if (hardStopUsd !== null && (!Number.isFinite(hardStopUsd) || hardStopUsd <= 0)) {
     throw new Error('--hard-stop-usd must be a positive number');
   }
-  return { validateOnly, execute, cell: cell as CellId, softMaxUsd, hardStopUsd, output, selector };
+  const exceptionValues = values.filter((argument) => argument.startsWith('--ci-exception='));
+  if (exceptionValues.length > 1) throw new Error('At most one ci-exception value is allowed');
+  const ciException = exceptionValues.length === 0 ? null : value('--ci-exception') ?? '';
+  if (ciException !== null && (hardStopUsd === null || !/^[a-z0-9-]{1,64}$/.test(ciException))) {
+    throw new Error('--ci-exception needs --hard-stop-usd and an approval identifier');
+  }
+  return { validateOnly, execute, cell: cell as CellId, softMaxUsd, hardStopUsd, ciException, output, selector };
 }
 
 const arguments_ = parseArguments();
@@ -76,11 +84,15 @@ const runner = await import('../../src/addie/eval/fixed-trace-runner.js');
 const budgetModule = await import('../../src/addie/eval/fixed-trace-budget.js');
 const pricingModule = await import('../../src/addie/eval/dated-pricing-cohort.js');
 const cell = fullSuite.fixedTraceDirectFullSuiteCell(arguments_.cell);
-// --hard-stop-usd selects the one-time Hydrogen A/B exception. Its scope check
-// refuses every other cell before any plan, file, credential or provider.
+// --hard-stop-usd selects an approved CI exception (--ci-exception, default
+// the Hydrogen A/B). Its scope check refuses every cell outside that approval
+// before any plan, file, credential or provider.
 const exceptionScope = arguments_.hardStopUsd === null
   ? null
-  : ciException.fixedTraceCiGoogleExceptionScope({ cellId: cell.id, hardStopUsd: arguments_.hardStopUsd });
+  : ciException.fixedTraceCiGoogleExceptionScope({
+    cellId: cell.id, hardStopUsd: arguments_.hardStopUsd,
+    ...(arguments_.ciException !== null && { exceptionId: arguments_.ciException }),
+  });
 const sources = fullSuite.fixedTraceDirectFullSuiteSourceBundle([
   'server/src/addie/eval/fixed-trace-direct-full-suite.ts', 'server/src/addie/eval/fixed-trace-runner.ts',
   'server/src/addie/eval/fixed-trace-suite.ts', 'server/src/addie/eval/fixed-trace-tool-loop.ts',
@@ -103,7 +115,7 @@ if (exceptionScope === null) {
 } else {
   const exceptionPlan = fullSuite.fixedTraceDirectFullSuiteCiExceptionPlan(exceptionScope);
   if (arguments_.softMaxUsd < exceptionPlan.requiredSoftMaxUsd) {
-    throw new RangeError(`Fixed trace Hydrogen A/B exception soft budget is below the hard stop plus the judge ceiling (${exceptionPlan.requiredSoftMaxUsd})`);
+    throw new RangeError(`Fixed trace CI exception soft budget is below the hard stop plus the judge ceiling (${exceptionPlan.requiredSoftMaxUsd})`);
   }
 }
 if (arguments_.validateOnly) {
@@ -114,7 +126,7 @@ if (arguments_.validateOnly) {
 // credential, or provider is touched.
 const grant = exceptionScope === null
   ? null
-  : ciException.admitFixedTraceCiGoogleException({ environment: process.env, cellId: cell.id, hardStopUsd: exceptionScope.hardStopUsd });
+  : ciException.admitFixedTraceCiGoogleException({ environment: process.env, cellId: cell.id, hardStopUsd: exceptionScope.hardStopUsd, exceptionId: exceptionScope.exceptionId });
 if (existsSync(arguments_.selector) || existsSync(arguments_.output) || existsSync(`${arguments_.output}.sha256`)) {
   throw new Error('Selector or output already exists; this configuration is one-shot');
 }
