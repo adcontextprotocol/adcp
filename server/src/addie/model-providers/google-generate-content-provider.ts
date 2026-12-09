@@ -22,6 +22,10 @@ import type {
 import {
   createModelProviderAdapterError,
   UnexpectedModelIdentityError,
+  validModelProviderErrorCode,
+  validModelProviderErrorField,
+  validModelProviderErrorReceipt,
+  type ModelProviderErrorReceipt,
 } from './model-provider.js';
 import { assertPlainJson, validateModelCapabilities } from './capabilities.js';
 import { validateNormalizedModelResponse } from './events.js';
@@ -223,6 +227,67 @@ function googleTransportHttpStatus(error: unknown): number | undefined {
     }
   }
   return undefined;
+}
+
+/** Bound on the SDK error message parsed for structured codes. */
+const MAX_GOOGLE_ERROR_BODY_CHARS = 16_384;
+const MAX_GOOGLE_ERROR_DETAILS = 16;
+const MAX_GOOGLE_FIELD_VIOLATIONS = 64;
+
+function ownDataValue(value: unknown, key: string): unknown {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
+  const descriptor = Object.getOwnPropertyDescriptor(value, key);
+  return descriptor && 'value' in descriptor ? descriptor.value : undefined;
+}
+
+function googleDetailType(detail: unknown, suffix: string): boolean {
+  const type = ownDataValue(detail, '@type');
+  return typeof type === 'string' && type.length <= 128 && type.endsWith(suffix);
+}
+
+/**
+ * Read only Google's structured error codes from an untrusted SDK exception.
+ * `@google/genai` raises `ApiError` whose message is the JSON error body:
+ * `{ error: { status, details: [ErrorInfo, BadRequest, ...] } }`. The message
+ * is read as an own data property (never via a getter), size-bounded, parsed
+ * into plain data, and reduced to the validated status, `ErrorInfo.reason`
+ * and `BadRequest.fieldViolations[].field` paths. Message text, descriptions
+ * and metadata are never kept; anything failing validation is dropped.
+ */
+export function googleTransportErrorReceipt(error: unknown): ModelProviderErrorReceipt | undefined {
+  if (typeof error !== 'object' || error === null) return undefined;
+  let message: unknown;
+  try {
+    const descriptor = Object.getOwnPropertyDescriptor(error, 'message');
+    if (!descriptor || !('value' in descriptor)) return undefined;
+    message = descriptor.value;
+  } catch {
+    // An SDK proxy is not receipt evidence.
+    return undefined;
+  }
+  if (typeof message !== 'string' || message.length === 0 || message.length > MAX_GOOGLE_ERROR_BODY_CHARS) return undefined;
+  let body: unknown;
+  try {
+    body = JSON.parse(message);
+  } catch {
+    return undefined;
+  }
+  const payload = ownDataValue(body, 'error');
+  const status = validModelProviderErrorCode(ownDataValue(payload, 'status'));
+  const details = ownDataValue(payload, 'details');
+  const detailList = Array.isArray(details) ? details.slice(0, MAX_GOOGLE_ERROR_DETAILS) : [];
+  const errorInfo = detailList.find((detail) => googleDetailType(detail, 'google.rpc.ErrorInfo'));
+  const reason = validModelProviderErrorCode(ownDataValue(errorInfo, 'reason'));
+  const badRequest = detailList.find((detail) => googleDetailType(detail, 'google.rpc.BadRequest'));
+  const violations = ownDataValue(badRequest, 'fieldViolations');
+  const fieldValues = Array.isArray(violations) && violations.length <= MAX_GOOGLE_FIELD_VIOLATIONS
+    ? violations.map((violation) => ownDataValue(violation, 'field'))
+    : [];
+  // A list containing any invalid path is rejected whole, not filtered.
+  const fields = fieldValues.length > 0 && fieldValues.every((field) => validModelProviderErrorField(field) !== undefined)
+    ? fieldValues as string[]
+    : [];
+  return validModelProviderErrorReceipt({ status, reason, fields });
 }
 
 function textOnly(content: ModelMessageContent[], label: string): string {
@@ -688,17 +753,19 @@ export class GoogleGenerateContentProvider implements ModelProvider {
         ? await collectGoogleStream(await this.transport.models.generateContentStream!(payload, { signal: options.signal }), options)
         : await this.transport.models.generateContent(payload, { signal: options.signal });
     } catch (error) {
-      // Do not expose provider error fields here. The runner receives a
-      // constant-message adapter error plus the only safe receipt field.
-      // A post-dispatch abort is terminal. Do not inspect a provider-owned
-      // rejection in that case: even descriptor inspection can invoke a
-      // hostile proxy trap before the runner can record its timeout.
+      // Do not expose provider error text here. The runner receives a
+      // constant-message adapter error plus only validated receipt fields:
+      // the HTTP status and Google's structured status, reason and field
+      // paths. A post-dispatch abort is terminal. Do not inspect a
+      // provider-owned rejection in that case: even descriptor inspection can
+      // invoke a hostile proxy trap before the runner can record its timeout.
       if (options.signal?.aborted) {
         throw createModelProviderAdapterError('provider_transport');
       }
       throw createModelProviderAdapterError(
         'provider_transport',
         googleTransportHttpStatus(error),
+        googleTransportErrorReceipt(error),
       );
     }
     let normalized: ModelResponse;

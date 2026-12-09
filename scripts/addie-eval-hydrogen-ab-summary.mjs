@@ -78,8 +78,42 @@ const ROWS = [
   ['hardStop', 'Gemini hard stop'],
 ];
 
+const PROVIDER_CODE = /^[A-Z0-9_]{1,64}$/;
+const PROVIDER_FIELD = /^[A-Za-z_][A-Za-z0-9_]*(?:\[[0-9]{1,6}\])*(?:\.[A-Za-z_][A-Za-z0-9_]*(?:\[[0-9]{1,6}\])*)*$/;
+const code = (value) => (typeof value === 'string' && PROVIDER_CODE.test(value) ? value : null);
+
+/**
+ * Provider transport failures, grouped by HTTP status and Google's validated
+ * status, reason and rejected field paths. Artifact values are re-validated
+ * here; anything that is not a short code or field path is left out.
+ */
+export function transportErrorLines(artifact) {
+  const observations = artifact?.result?.observations ?? artifact?.partial?.observations ?? [];
+  const counts = new Map();
+  for (const observation of Array.isArray(observations) ? observations : []) {
+    const diagnostic = observation?.failureDiagnostic;
+    if (diagnostic?.kind !== 'provider_transport_error') continue;
+    const httpStatus = Number.isInteger(diagnostic.httpStatus) && diagnostic.httpStatus >= 100 && diagnostic.httpStatus <= 599
+      ? `HTTP ${diagnostic.httpStatus}`
+      : 'HTTP status unavailable';
+    const fields = Array.isArray(diagnostic.providerErrorFields)
+      ? diagnostic.providerErrorFields.filter((field) => typeof field === 'string' && field.length <= 128 && PROVIDER_FIELD.test(field)).slice(0, 5)
+      : [];
+    const key = [
+      httpStatus,
+      code(diagnostic.providerErrorStatus) ?? 'status unavailable',
+      code(diagnostic.providerErrorReason) ?? 'reason unavailable',
+      ...(fields.length > 0 ? [`fields ${fields.join(', ')}`] : []),
+    ].join(' / ');
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return [...counts].sort(([left], [right]) => left.localeCompare(right)).map(([key, count]) => `${count} × ${key}`);
+}
+
 export function renderSummary(entries) {
   const columns = entries.map(({ path, artifact }) => summarizeArtifact(path, artifact));
+  const transport = entries.flatMap(({ path, artifact }, index) => transportErrorLines(artifact)
+    .map((line) => `- \`${columns[index]?.cell ?? text(path)}\`: ${line}`));
   const lines = [
     '## Addie Hydrogen A/B (addie-fixed-traces-v32)',
     '',
@@ -87,6 +121,7 @@ export function renderSummary(entries) {
     `| --- | ${columns.map(() => '---').join(' | ')} |`,
     ...ROWS.map(([key, label]) => `| ${label} | ${columns.map((column) => column[key] ?? 'n/a').join(' | ')} |`),
     '',
+    ...(transport.length > 0 ? ['### Provider transport errors', '', ...transport, ''] : []),
     'Costs are the evaluator\'s dated-price estimates, not provider invoices.',
   ];
   return `${lines.join('\n')}\n`;
