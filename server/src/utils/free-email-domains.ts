@@ -2260,7 +2260,6 @@ const freeEmailDomains: string[] = [
   "easymailer.live",
   "easymails.cc",
   "easynetwork.info",
-  "easypost.com",
   "easytrashmail.com",
   "eatmea2z.club",
   "eay.jp",
