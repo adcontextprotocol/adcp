@@ -47,6 +47,8 @@ import {
 import { prereleaseDiscoveryEnvelope } from '../../src/compliance/prerelease-discovery-envelope.js';
 import { formatFailureDetailSnippet, formatFailedValidationSummary, formatStepFailureDetail, storyboardStepStatus, type StoryboardStepForSummary } from './storyboard-report-format.js';
 import { registerStoryboardCandidateSchemaRoot } from './storyboard-candidate-schema-root.js';
+import { CANDIDATE_RELEASE_MAJORS, candidateWireVersionForBundle } from '../../src/training-agent/candidate-wire-version.js';
+import { storyboardAcceptancePolicyOptions } from './local-acceptance-policy-registry.js';
 
 // Set auth env BEFORE loading the training-agent router. The router captures
 // PUBLIC_TEST_AGENT_TOKEN / TRAINING_AGENT_TOKEN into its authenticator at
@@ -103,6 +105,10 @@ const complianceOptions = {
   ...(process.env.ADCP_COMPLIANCE_DIR && { complianceDir: process.env.ADCP_COMPLIANCE_DIR }),
   ...(process.env.ADCP_SCHEMA_ROOT && { schemaRoot: process.env.ADCP_SCHEMA_ROOT }),
 };
+// Resolve acceptance-policy registry pins from the policies this repo
+// publishes instead of the production registry, whose latency is outside
+// the runner's fixed 5s budget (see local-acceptance-policy-registry.ts).
+const acceptancePolicyOptions = storyboardAcceptancePolicyOptions(resolve('.'));
 const candidateVersionMode = process.env.ADCP_STORYBOARD_CANDIDATE_VERSION_MODE === '1';
 const releasedComplianceVersion = complianceOptions.complianceDir
   ? loadComplianceIndex(complianceOptions).adcp_version
@@ -128,16 +134,34 @@ if (candidateVersionMode) {
       'ADCP_STORYBOARD_CANDIDATE_VERSION_MODE=1 requires the compliance bundle version to match package.json',
     );
   }
+  const candidateWireVersion = candidateWireVersionForBundle(releasedComplianceVersion);
+  if (!candidateWireVersion) {
+    throw new Error(
+      `ADCP_STORYBOARD_CANDIDATE_VERSION_MODE=1 cannot serve compliance bundle ${releasedComplianceVersion}: `
+      + `candidate mode accepts ${CANDIDATE_RELEASE_MAJORS.map(major => `${major}.x`).join(' and ')} releases `
+      + '(server/src/training-agent/candidate-wire-version.ts)',
+    );
+  }
   registerStoryboardCandidateSchemaRoot(releasedComplianceVersion, complianceOptions.schemaRoot);
   // Set the trusted, process-local wire contract before importing runtime
-  // modules. Source 3.3 cannot be graded by aliasing it to released 3.2.
-  process.env.ADCP_TRAINING_CANDIDATE_VERSION = releasedComplianceVersion.replace(
-    /^(\d+\.\d+)\.\d+((?:-(?:beta|rc)\.\d+)?)$/,
-    '$1$2',
-  );
+  // modules. A source candidate (3.3, 4.0-beta.0) cannot be graded by
+  // aliasing it to a released stable line.
+  process.env.ADCP_TRAINING_CANDIDATE_VERSION = candidateWireVersion;
 }
 const { TRAINING_AGENT_CURRENT_ADCP_VERSION } = await import('../../src/training-agent/types.js');
 const { TRAINING_AGENT_CANDIDATE_ADCP_VERSION } = await import('../../src/training-agent/candidate-version.js');
+if (candidateVersionMode && TRAINING_AGENT_CANDIDATE_ADCP_VERSION !== process.env.ADCP_TRAINING_CANDIDATE_VERSION) {
+  // Without this, the agent silently falls back to its stable line and every
+  // storyboard fails later with an opaque "Compliance cache version ... is
+  // not supported by this seller".
+  throw new Error(
+    `Training agent did not adopt candidate ${process.env.ADCP_TRAINING_CANDIDATE_VERSION}; `
+    + 'check NODE_ENV=test and candidate-version.ts',
+  );
+}
+if (candidateVersionMode) {
+  console.log(`Candidate mode: serving AdCP ${TRAINING_AGENT_CANDIDATE_ADCP_VERSION} from compliance bundle ${releasedComplianceVersion}`);
+}
 const { createTrainingAgentRouter } = await import('../../src/training-agent/index.js');
 const { stopSessionCleanup, clearSessions } = await import('../../src/training-agent/state.js');
 const { clearAccountStore } = await import('../../src/training-agent/account-handlers.js');
@@ -324,21 +348,7 @@ const KNOWN_FAILING_STORYBOARDS: ReadonlyMap<string, string> = new Map([]);
  * coverage. Every entry names a concrete removal condition; link an issue
  * when an active tracker exists.
  */
-const EXTEND_HOLD_RUNNER_GAP = 'The @adcp/sdk runner validates refine_proposals requests client-side and accepts only revise and finalize, so it never sends action extend_hold (experimental 3.3 media_buy.hold_extension). The training agent serves extend_hold and its behavior is graded in server/tests/unit/training-agent-hold-vectors.test.ts. Remove when adcontextprotocol/adcp-client#3601 is resolved.';
-
 const KNOWN_FAILING_STEPS: ReadonlyMap<string, string> = new Map([
-  [
-    'media_buy_seller/hold_extension/extend_extendable_hold',
-    EXTEND_HOLD_RUNNER_GAP,
-  ],
-  [
-    'media_buy_seller/hold_extension/extend_capped_hold',
-    EXTEND_HOLD_RUNNER_GAP,
-  ],
-  [
-    'media_buy_seller/hold_extension/extend_fixed_hold',
-    EXTEND_HOLD_RUNNER_GAP,
-  ],
   [
     'sales_broadcast_tv/expect_window_update_webhook',
     'The training seller emits no delivery window_update webhooks: on AdCP 3.2 its synchronous create_media_buy completion is silent and it does not push delivery reports on simulated delivery. Every other step of the broadcast transaction is graded. Remove when the training agent emits C3 and C7 window_update webhooks to the registered push_notification_config.',
@@ -1146,6 +1156,7 @@ async function main() {
               skipVectors: variant.skipVectors,
               skipRateAbuse: true,
             },
+            ...acceptancePolicyOptions,
             ...(brand && { brand }),
             ...(testKit && { test_kit: testKit }),
           }));
@@ -1201,6 +1212,7 @@ async function main() {
             replayStore: new InMemoryReplayStore(),
             revocationStore: new InMemoryRevocationStore(),
           },
+          ...acceptancePolicyOptions,
           ...(brand && { brand }),
           ...(testKit && { test_kit: testKit }),
           ...(routing.kind === 'routed' && {

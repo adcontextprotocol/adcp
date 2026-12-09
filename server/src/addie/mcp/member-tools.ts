@@ -24,6 +24,7 @@ import {
   verifyAgentHostname,
   buildUnverifiedHostnameMessage,
   isHostnameOwnershipRejection,
+  AGENT_URL_QUERY_OR_FRAGMENT_MESSAGE,
 } from '../../services/agent-hostname-verification.js';
 import { PUBLIC_TEST_AGENT, PUBLIC_TEST_AGENT_URLS, INTERNAL_PATH_AGENT_URL } from '../../config/test-agent.js';
 import type { AddieTool } from '../types.js';
@@ -94,6 +95,7 @@ import {
 import {
   hostedComplianceTarget,
   hostedComplianceOptions,
+  SupersededComplianceTargetError,
   HOSTED_INTERACTIVE_COMPLIANCE_TIMEOUT_MS,
   hostedAuthProbeTaskForProfile,
   withHostedStoryboardRunOptions,
@@ -191,8 +193,9 @@ function targetFromInput(input: Record<string, unknown>): ReturnType<typeof host
     return typeof requested === 'string' && requested.trim()
       ? hostedComplianceTarget(requested.trim())
       : complianceTarget;
-  } catch {
-    throw new ToolError('Invalid compliance_target. Use 3.2, 3.1, 3.0, 3.2-rc, 3.2-beta, or an exact bundled version.');
+  } catch (error) {
+    if (error instanceof SupersededComplianceTargetError) throw new ToolError(error.message);
+    throw new ToolError('Invalid compliance_target. Use 3.3, 3.2, 3.1, 3.0, 3.3-rc, or an exact bundled version.');
   }
 }
 
@@ -2006,7 +2009,7 @@ export const MEMBER_TOOLS: AddieTool[] = [
       properties: {
         agent_url: { type: 'string', description: 'Agent URL to evaluate' },
         tracks: { type: 'array', items: { type: 'string', enum: ['core', 'products', 'media_buy', 'creative', 'reporting', 'governance', 'signals', 'si', 'audiences'] }, description: 'Specific compliance tracks to run (default: all applicable, driven by the agent\'s get_adcp_capabilities response)' },
-        compliance_target: { type: 'string', description: 'Compliance target to run, e.g. "3.2", "3.1", or "3.0" for badge-eligible stable lines, or "3.2-rc"/"3.2-beta" for explicit prerelease diagnostics. Defaults to the canonical badge-eligible target when advertised.' },
+        compliance_target: { type: 'string', description: 'Compliance target to run, e.g. "3.3", "3.2", "3.1", or "3.0" for badge-eligible stable lines, or "3.3-rc" for explicit prerelease diagnostics. Defaults to the canonical badge-eligible target when advertised.' },
       },
       required: ['agent_url'],
       additionalProperties: false,
@@ -2120,7 +2123,7 @@ export const MEMBER_TOOLS: AddieTool[] = [
       type: 'object',
       properties: {
         agent_url: { type: 'string', description: 'Agent URL to discover and recommend storyboards for' },
-        compliance_target: { type: 'string', description: 'Compliance target to inspect, e.g. "3.2", "3.1", "3.0", "3.2-rc", or "3.2-beta". Defaults to the canonical badge-eligible target when advertised. Explicit targets only run when the agent advertises support.' },
+        compliance_target: { type: 'string', description: 'Compliance target to inspect, e.g. "3.3", "3.2", "3.1", "3.0", or "3.3-rc". Defaults to the canonical badge-eligible target when advertised. Explicit targets only run when the agent advertises support.' },
       },
       required: ['agent_url'],
     },
@@ -2134,7 +2137,7 @@ export const MEMBER_TOOLS: AddieTool[] = [
       type: 'object',
       properties: {
         storyboard_id: { type: 'string', description: 'Storyboard ID (from recommend_storyboards)' },
-        compliance_target: { type: 'string', description: 'Compliance target to inspect, e.g. "3.2", "3.1", "3.0", "3.2-rc", or "3.2-beta". Defaults to 3.0.' },
+        compliance_target: { type: 'string', description: 'Compliance target to inspect, e.g. "3.3", "3.2", "3.1", "3.0", or "3.3-rc". Defaults to 3.0.' },
       },
       required: ['storyboard_id'],
     },
@@ -2150,7 +2153,7 @@ export const MEMBER_TOOLS: AddieTool[] = [
         agent_url: { type: 'string', description: 'Agent URL to test' },
         storyboard_id: { type: 'string', description: 'Storyboard ID to run' },
         dry_run: { type: 'boolean', description: 'If true (default), use test data that won\'t affect production state', default: true },
-        compliance_target: { type: 'string', description: 'Compliance target to run, e.g. "3.2", "3.1", "3.0", "3.2-rc", or "3.2-beta". Defaults to the canonical badge-eligible target when advertised. Explicit prerelease targets are diagnostic-only and only run when the agent advertises support.' },
+        compliance_target: { type: 'string', description: 'Compliance target to run, e.g. "3.3", "3.2", "3.1", "3.0", or "3.3-rc". Defaults to the canonical badge-eligible target when advertised. Explicit prerelease targets are diagnostic-only and only run when the agent advertises support.' },
       },
       required: ['agent_url', 'storyboard_id'],
     },
@@ -2176,7 +2179,7 @@ export const MEMBER_TOOLS: AddieTool[] = [
           additionalProperties: false,
         },
         dry_run: { type: 'boolean', description: 'If true (default), use test data', default: true },
-        compliance_target: { type: 'string', description: 'Compliance target to run, e.g. "3.2", "3.1", "3.0", "3.2-rc", or "3.2-beta". Defaults to the canonical badge-eligible target when advertised. Explicit prerelease targets are diagnostic-only and only run when the agent advertises support.' },
+        compliance_target: { type: 'string', description: 'Compliance target to run, e.g. "3.3", "3.2", "3.1", "3.0", or "3.3-rc". Defaults to the canonical badge-eligible target when advertised. Explicit prerelease targets are diagnostic-only and only run when the agent advertises support.' },
       },
       required: ['agent_url', 'storyboard_id', 'step_id'],
     },
@@ -2187,7 +2190,7 @@ export const MEMBER_TOOLS: AddieTool[] = [
   {
     name: 'save_agent',
     description:
-      'Register an agent for the current organization or an explicitly selected active organization (organization_id / organization_name). Appears in /dashboard/agents, initially members_only: visible to paying AgenticAdvertising.org members (Professional, Builder, Member, Leader). Public visibility is a separate dashboard action requiring one of those tiers and a primary brand domain. Require the owner’s declared type and auth-mode choice; never guess type. Capability probes establish verified type separately. Auth: none, encrypted bearer/basic, or OAuth client credentials. Prefer configure_auth_in_dashboard for secure credential entry outside chat. Interactive OAuth uses the agent card’s Authorize flow after saving without credentials. health_check_url provides fallback liveness for authenticated or path-prefixed endpoints; it does not establish capability or compliance. Follow the registration intake rules.',
+      'Register an agent for the current organization or an explicitly selected active organization (organization_id / organization_name). Appears in /dashboard/agents, initially members_only: visible to paying AgenticAdvertising.org members (Professional, Builder, Member, Leader). Public visibility is a separate dashboard action requiring one of those tiers and a primary brand domain. Require the owner’s declared type and auth-mode choice; never guess type. Capability probes establish verified type separately. Auth: none, encrypted bearer/basic, or OAuth client credentials. Prefer configure_auth_in_dashboard for secure credential entry outside chat. Interactive OAuth uses the agent card’s Authorize flow after saving without credentials. health_check_url provides fallback liveness for authenticated or path-prefixed endpoints, or a buying agent with no endpoint; it does not establish capability or compliance. Follow the registration intake rules.',
     usage_hints: 'use for "register my agent", "add an agent", "save my agent", "store my auth token", "configure client credentials". Save the registration before handing off credentials; the dashboard Register agent button opens this chat.',
     input_schema: {
       type: 'object',
@@ -2223,7 +2226,7 @@ export const MEMBER_TOOLS: AddieTool[] = [
           required: ['token_endpoint', 'client_id', 'client_secret'],
         },
         protocol: { type: 'string', enum: ['mcp', 'a2a'], description: 'Protocol (default: mcp)' },
-        health_check_url: { type: 'string', description: 'Optional fallback liveness URL. The dashboard probe tries the protocol handshake first; if it fails and this URL is set, the probe GETs it and treats any 2xx as "online." Used by sellers whose protocol endpoint requires auth or is path-prefixed (e.g. /adcp/mcp). Liveness only — does not populate type or tools. Pass an empty string to clear a previously-set value.' },
+        health_check_url: { type: 'string', description: 'Optional fallback liveness URL. The dashboard probe tries the protocol handshake first; if it fails and this URL is set, the probe GETs it and treats any 2xx as "online." Use for an endpoint that needs auth or is path-prefixed (e.g. /adcp/mcp), or a buying agent with no endpoint. Liveness only — does not populate type or tools. Pass an empty string to clear a previously-set value.' },
         organization_id: { type: 'string', description: 'Optional explicit WorkOS organization ID to save this agent under. Required when the caller belongs to multiple organizations and no selected organization context is available. The user must be an active member of this organization.' },
         organization_name: { type: 'string', description: 'Optional explicit organization name to save this agent under, for natural-language requests like "save this to my org Example Co". Must match exactly one active organization for the caller. Prefer organization_id when available.' },
       },
@@ -7537,7 +7540,7 @@ export function createMemberToolHandlers(
     // path (issue #3573). Query strings and fragments are rejected at the
     // boundary; canonicalizeAgentUrl itself preserves them.
     if (rawAgentUrl.includes('?') || rawAgentUrl.includes('#')) {
-      return 'Agent URL must not contain query strings or fragments.';
+      return AGENT_URL_QUERY_OR_FRAGMENT_MESSAGE;
     }
     const canonical = canonicalizeAgentUrl(rawAgentUrl);
     if (!canonical) {

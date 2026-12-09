@@ -141,6 +141,22 @@ jobs:
           (cd bundle && shasum -a 256 -c latest.tgz.sha256)
           node -e "const fs=require('node:fs'); const p=require('./bundle/latest.tgz.provenance.json'); const digest=fs.readFileSync('./bundle/latest.tgz.sha256','utf8').trim().split(/\s+/)[0]; if (p.source_repository !== 'adcontextprotocol/adcp') throw new Error('Unexpected protocol provenance repository'); if (p.source_commit !== process.env.PR_HEAD_SHA) throw new Error('Protocol provenance does not match PR head'); if (p.bundle_sha256 !== digest) throw new Error('Protocol provenance digest does not match checksum')"
           bundle_version="$(node -p "require('./bundle/latest.tgz.provenance.json').published_version")"
+          # During a new major's beta (e.g. AdCP 4.0.0-beta.N on main), the SDK's
+          # default branch still serves the previous major and cannot generate
+          # from the candidate. Skip visibly instead of failing; this resumes
+          # automatically once the SDK's ADCP_VERSION reaches the bundle's major.
+          sdk_major="$(cut -d. -f1 sdk/ADCP_VERSION)"
+          bundle_major="${bundle_version%%.*}"
+          if [ "${bundle_major}" -gt "${sdk_major}" ]; then
+            echo "::warning title=TypeScript SDK generation skipped::Bundle ${bundle_version} is AdCP ${bundle_major}.x; the SDK checkout serves ${sdk_major}.x."
+            {
+              echo '### TypeScript SDK validation skipped'
+              echo
+              echo "- Bundle \`${bundle_version}\` is a newer major than the SDK checkout (\`$(cat sdk/ADCP_VERSION)\`, commit \`$(git -C sdk rev-parse HEAD)\`)."
+              echo '- Generation resumes when the SDK default branch moves to this major.'
+            } >> "${GITHUB_STEP_SUMMARY}"
+            exit 0
+          fi
           mkdir -p "${RUNNER_TEMP}/protocol-host/protocol"
           cp bundle/latest.tgz "${RUNNER_TEMP}/protocol-host/protocol/${bundle_version}.tgz"
           cp bundle/latest.tgz.sha256 "${RUNNER_TEMP}/protocol-host/protocol/${bundle_version}.tgz.sha256"
@@ -220,6 +236,18 @@ jobs:
           node -e "const fs=require('node:fs'); const p=require('./bundle/latest.tgz.provenance.json'); const digest=fs.readFileSync('./bundle/latest.tgz.sha256','utf8').trim().split(/\s+/)[0]; if (p.source_repository !== 'adcontextprotocol/adcp') throw new Error('Unexpected protocol provenance repository'); if (p.source_commit !== process.env.PR_HEAD_SHA) throw new Error('Protocol provenance does not match PR head'); if (p.bundle_sha256 !== digest) throw new Error('Protocol provenance digest does not match checksum')"
           bundle_version="$(node -p "require('./bundle/latest.tgz.provenance.json').published_version")"
           sdk_version="$(cat sdk/src/adcp/ADCP_VERSION)"
+          # Same newer-major skip as the TypeScript job: the Python SDK's `next`
+          # branch serves AdCP 3.3 and refuses cross-major bundles during a 4.x beta.
+          if [ "${bundle_version%%.*}" -gt "${sdk_version%%.*}" ]; then
+            echo "::warning title=Python SDK generation skipped::Bundle ${bundle_version} is a newer major than the SDK checkout (${sdk_version})."
+            {
+              echo '### Python SDK validation skipped'
+              echo
+              echo "- Bundle \`${bundle_version}\` is a newer major than the SDK checkout (\`${sdk_version}\`, commit \`$(git -C sdk rev-parse HEAD)\`)."
+              echo '- Generation resumes when the checked-out SDK branch moves to this major.'
+            } >> "${GITHUB_STEP_SUMMARY}"
+            exit 0
+          fi
           printf '%s\n' "${bundle_version}" > sdk/src/adcp/ADCP_VERSION
           # The SDK packages schemas by bundle key: `major.minor` for stable
           # releases (`3.2.1` -> `3.2`) and the full version for prereleases.

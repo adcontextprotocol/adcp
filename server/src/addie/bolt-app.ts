@@ -240,6 +240,7 @@ import { WorkingGroupDatabase } from '../db/working-group-db.js';
 import { getDigestByReviewMessage, approveDigest, updateDigestContent, revertToDraft, isLegacyContent } from '../db/digest-db.js';
 import { applyDigestEdit } from './services/digest-editor.js';
 import { renderDigestReview } from './templates/weekly-digest.js';
+import { plannedSendDate } from '../newsletters/send-date.js';
 import * as relationshipDb from '../db/relationship-db.js';
 import * as personEvents from '../db/person-events-db.js';
 import {
@@ -277,12 +278,14 @@ import {
   classifyActiveCertificationProgress,
   resolveRequiredSlackChannelContext,
   resolveSlackChannelPrivacy,
+  selectActiveThreadToolSets,
   selectBoundedRoutedToolSets,
   selectSlackToolSets,
   type ActiveCertificationKind,
   type SponsoredIntelligenceContextKind,
   type SystemChannelRole,
 } from './slack-tool-selection.js';
+import { requiresSourceGrounding } from './source-grounding.js';
 
 /**
  * Slack's built-in system bot user ID.
@@ -1494,6 +1497,7 @@ export async function selectRoutedDirectSlackTools(input: {
       (requestDefinitionNames.has(name) && requestHandlerNames.has(name))
       || input.hasRegisteredTools?.([name]) === true
     ),
+    requiresSourceGrounding: requiresSourceGrounding(input.message, input.threadMessages),
   });
   const tools = filterToolsByAllowedNames(input.requestTools, selection.allowedToolNames);
   // Only a selection that survived the bounded-policy and availability checks
@@ -1629,18 +1633,16 @@ async function selectRoutedToolsForSlackResponse(
   };
 
   const plan = addieRouter.quickMatch(routingContext) ?? await addieRouter.route(routingContext);
-  const routerSelectedSets = plan.action === 'respond'
-    ? [...plan.tool_sets]
-    : [];
-  const selectedSets = selectSlackToolSets({
-    routerSelectedSets,
-    routerAvailable: true,
-    source,
+  // Only active channel-thread replies reach this branch; they respond
+  // whatever the router decides, so non-respond plans get a read-only floor.
+  const selectedSets = selectActiveThreadToolSets({
+    plan,
     isAdmin: userIsAdmin,
     workingGroupSlug: threadContext?.viewing_channel_working_group_slug,
     systemRole: threadContext?.viewing_channel_system_role as SystemChannelRole | undefined,
     activeCertificationKind: options?.activeCertificationKind,
     sponsoredIntelligenceContextKind: hasCachedSiSession(threadId) ? 'session' : null,
+    requiresSourceGrounding: requiresSourceGrounding(messageText, options?.threadMessages),
   });
 
   const { filteredTools, unavailableHint } = filterToolsBySet(
@@ -1650,7 +1652,9 @@ async function selectRoutedToolsForSlackResponse(
     threadContext?.viewing_channel_is_private === false
   );
 
-  logger.debug(
+  // Info, not debug: active thread replies do not persist router_decision, so
+  // this line is the only production record of the capability surface.
+  logger.info(
     {
       source,
       action: plan.action,
@@ -5764,7 +5768,7 @@ async function handleDigestEditReply(
       // If content was actually changed, post an updated preview
       if (updated) {
         const editionDate = new Date(digest.edition_date).toISOString().split('T')[0];
-        const preview = renderDigestReview(result.content, editionDate);
+        const preview = renderDigestReview(result.content, editionDate, plannedSendDate(editionDate));
 
         await boltApp.client.chat.postMessage({
           channel: channelId,

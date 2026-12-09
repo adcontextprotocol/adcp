@@ -2,6 +2,7 @@ import { PreparedFixturesDeniedError } from '@adcp/sdk/testing';
 import { getCachedComplianceStoryboardById } from "../compliance/storyboard-cache.js";
 import { withHostedReportingBudget, runCatalogReportingStoryboardStep as runStoryboardStep } from '../compliance/catalog-reporting-runner.js';
 import { supplyPathSnapshotEvidence } from '../services/supply-path-snapshot.js';
+import { refreshBrandFromOrigin, BRAND_REFRESH_COOLDOWN_MS } from '../services/brand-refresh.js';
 import { AgentService } from "../agent-service.js";
 import type { SupplyPathInput } from '../services/supply-path-contract.js';
 import { domain as supplyPathDomain, agentIdentity as supplyPathAgentIdentity } from '../services/supply-path-input.js';
@@ -53,11 +54,12 @@ import { isRegistryDomain } from "../services/registry-domain.js";
 import { AsyncSemaphore, SemaphoreOverloadedError } from "../utils/async-semaphore.js";
 import { annotateLogoBackgrounds } from "../services/logo-background.js";
 import { DEFAULT_LOGO_RENDITION_WIDTH, LOGO_RENDITION_WIDTHS } from "../services/logo-rendition.js";
-import { bulkResolveRateLimiter, brandBulkDomainRateLimiter, brandCreationRateLimiter, capabilityProbeRateLimiter, storyboardEvalRateLimiter, storyboardStepRateLimiter, agentReadRateLimiter, registryPublisherRateLimiter, registryReadRateLimiter } from "../middleware/rate-limit.js";
+import { bulkResolveRateLimiter, brandBulkDomainRateLimiter, brandCreationRateLimiter, brandRefreshRateLimiter, capabilityProbeRateLimiter, storyboardEvalRateLimiter, storyboardStepRateLimiter, agentReadRateLimiter, registryPublisherRateLimiter, registryReadRateLimiter } from "../middleware/rate-limit.js";
 import { compareAdcpVersions, listStoryboards, getStoryboard, getTestKitForStoryboard } from "../services/storyboards.js";
 import {
   hostedComplianceTarget,
   hostedComplianceOptions,
+  SupersededComplianceTargetError,
   HOSTED_EXTENDED_COMPLIANCE_TIMEOUT_MS,
   HOSTED_COMPLIANCE_OVERRUN_MS,
   hostedAuthProbeTaskForProfile,
@@ -691,7 +693,7 @@ const badgeEligibilityMetadata = (eligibleVersions: readonly string[]) => ({
   badge_eligible_adcp_versions: [...eligibleVersions],
 });
 const INVALID_COMPLIANCE_TARGET_MESSAGE =
-  "Invalid compliance_target. Use 3.2, 3.1, 3.0, 3.2-rc, 3.2-beta, or an exact bundled version.";
+  "Invalid compliance_target. Use 3.3, 3.2, 3.1, 3.0, 3.3-rc, or an exact bundled version.";
 
 class InvalidComplianceTargetError extends Error {}
 
@@ -700,9 +702,33 @@ function targetFromRequestValue(value: unknown): ReturnType<typeof hostedComplia
   if (!requested) return complianceTarget;
   try {
     return hostedComplianceTarget(requested);
-  } catch {
+  } catch (error) {
+    // A superseded prerelease is a known target the hosted service retired;
+    // its refusal names the GA line and the CDN copy, so keep it.
+    if (error instanceof SupersededComplianceTargetError) throw error;
     throw new InvalidComplianceTargetError(INVALID_COMPLIANCE_TARGET_MESSAGE);
   }
+}
+
+/** Answer a rejected compliance_target with 400; false when `error` is not one. */
+function sendComplianceTargetRejection(res: Response, error: unknown): boolean {
+  if (error instanceof SupersededComplianceTargetError) {
+    res.status(400).json({
+      error: error.message,
+      error_kind: error.code,
+      requested_compliance_target: error.requested,
+      adcp_version: error.version,
+      ga_compliance_target: error.releaseLine,
+      schemas_url: error.schemasUrl,
+      compliance_url: error.complianceUrl,
+    });
+    return true;
+  }
+  if (error instanceof InvalidComplianceTargetError) {
+    res.status(400).json({ error: INVALID_COMPLIANCE_TARGET_MESSAGE });
+    return true;
+  }
+  return false;
 }
 
 function summarizeStoryboardsForTarget(
@@ -2361,6 +2387,69 @@ registry.registerPath({
       headers: z.object({ "Retry-After": z.string() }),
       content: { "application/json": { schema: RegistryAdminAuthorizationUnavailableSchema } },
     },
+  },
+});
+
+const BrandRefreshSnapshotSchema = z.object({
+  manifest_hash: z.string().nullable().openapi({
+    description: "sha256 of the stored manifest with object keys sorted; null when no manifest is stored.",
+  }),
+  brand_name: z.string().nullable(),
+  logo_urls: z.array(z.string()).openapi({
+    description: "Every `logos[].url` in the stored manifest, in document order, capped at 50.",
+  }),
+  last_validated: z.string().datetime().nullable(),
+});
+
+const BrandRefreshResultSchema = z.object({
+  domain: z.string(),
+  status: z.enum(["refreshed", "not_applicable", "origin_unavailable", "origin_invalid"]).openapi({
+    description: "`refreshed`: the origin's brand.json was accepted and stored. `origin_unavailable` / `origin_invalid`: the origin served no document or an invalid one, and the stored record was kept. `not_applicable`: the record is not sourced from the brand's own brand.json; see `reason`.",
+  }),
+  changed: z.boolean().openapi({
+    description: "True when the stored manifest hash or brand name differs after the refresh.",
+  }),
+  reason: z.enum(["no_registry_row", "not_public", "hosted", "community", "enriched", "stub"]).optional(),
+  message: z.string().optional(),
+  source: z.string().nullable().openapi({ description: "Registry source of the record before the refresh." }),
+  live_variant: z.enum(["authoritative_location", "house_redirect", "brand_agent", "house_portfolio", "brand_canonical"]).nullable(),
+  before: BrandRefreshSnapshotSchema.nullable(),
+  after: BrandRefreshSnapshotSchema.nullable(),
+  cache_entries_evicted: z.number().int(),
+  checked_at: z.string().datetime(),
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/brands/{domain}/refresh",
+  operationId: "refreshBrandJson",
+  summary: "Re-read a brand's own brand.json now",
+  description:
+    "Fetches the domain's live `/.well-known/brand.json` through the same validation, persistence and relationship-trust path as the scheduled crawler, stores it when valid, drops the cached verdicts for the domain, and returns the stored record before and after. It only re-reads the document the brand itself publishes, so any authenticated caller may use it. Applies to records with `source: brand_json`; hosted, community, enriched and stub records return `status: not_applicable` with the reason. An unreachable or invalid origin leaves the stored record unchanged.\n\n**Rate limits:** 5 minutes per domain, 30 requests per user per hour.",
+  tags: ["Brand Discovery"],
+  security: [{ bearerAuth: [] }, { oauth2: [] }],
+  request: {
+    params: z.object({
+      domain: z.string().openapi({ example: "brand.example" }),
+    }),
+  },
+  responses: {
+    200: { description: "Refresh outcome", content: { "application/json": { schema: BrandRefreshResultSchema } } },
+    400: { description: "Invalid domain format, private IP, or unresolvable domain", content: { "application/json": { schema: ErrorSchema } } },
+    401: { description: "Authentication required", content: { "application/json": { schema: ErrorSchema } } },
+    429: {
+      description: "Rate limit exceeded",
+      headers: z.object({ "Retry-After": z.string() }),
+      content: {
+        "application/json": {
+          schema: z.object({
+            error: z.string(),
+            retry_after: z.number().int(),
+          }),
+        },
+      },
+    },
+    500: { description: "Refresh failed", content: { "application/json": { schema: ErrorSchema } } },
   },
 });
 
@@ -4107,7 +4196,7 @@ registry.registerPath({
     params: z.object({
       encodedUrl: z.string().openapi({ description: "URL-encoded agent URL" }),
       role: BadgeRoleSchema.openapi({ description: "Canonical badge role" }),
-      version: z.string().openapi({ description: "AdCP release as MAJOR.MINOR (e.g. '3.1', '3.2')" }),
+      version: z.string().openapi({ description: "AdCP release as MAJOR.MINOR (e.g. '3.2', '3.3')" }),
     }),
   },
   responses: {
@@ -4583,10 +4672,10 @@ registry.registerPath({
               provenance: ComplianceRunProvenanceSchema.nullable().optional(),
               run_id: z.string().optional().openapi({ description: "Compliance run id written by this refresh. Use with /compliance/diagnostics?run_id=... to inspect failing-step wire evidence." }),
               test_session_id: z.string().optional().openapi({ description: "Fresh test session id used for the compliance run. Useful when matching seller-side logs to the refresh." }),
-              requested_compliance_target: z.string().optional().openapi({ description: "Requested compliance target before alias resolution, e.g. 3.2, 3.1, 3.0, 3.2-rc, or 3.2-beta. Present when `ran` is true." }),
-              adcp_version: z.string().optional().openapi({ description: "Concrete AdCP compliance bundle version used for the run, e.g. 3.2.1, 3.1.24, or 3.2.0-rc.7. Present when `ran` is true." }),
+              requested_compliance_target: z.string().optional().openapi({ description: "Requested compliance target before alias resolution, e.g. 3.3, 3.2, 3.1, 3.0, or 3.3-rc. Present when `ran` is true." }),
+              adcp_version: z.string().optional().openapi({ description: "Concrete AdCP compliance bundle version used for the run, e.g. 3.3.0, 3.2.12, or 3.3.0-rc.3. Present when `ran` is true." }),
               badge_eligible: z.boolean().optional().openapi({ description: "True when this run can update public badge state." }),
-              badge_eligible_adcp_versions: z.array(z.string()).optional().openapi({ description: "Public badge versions this run can issue, e.g. ['3.2']." }),
+              badge_eligible_adcp_versions: z.array(z.string()).optional().openapi({ description: "Public badge versions this run can issue, e.g. ['3.3']." }),
               overall_status: z.string().optional().openapi({ description: "Aggregate verdict from the run (passing / failing / partial / unknown). Only present when `ran` is true." }),
               storyboards_passing: z.number().int().optional().openapi({ description: "Number of storyboards passing on this run." }),
               storyboards_total: z.number().int().optional().openapi({ description: "Number of storyboards evaluated on this run." }),
@@ -4996,6 +5085,21 @@ registry.registerPath({
 
 // ── Storyboard Catalog ──────────────────────────────────────────
 
+const ComplianceTargetRejectionSchema = z.object({
+  error: z.string().openapi({ description: "Why the compliance_target was refused. For a superseded prerelease it names the version, the GA line to use and the CDN URLs that still publish its bundles." }),
+  error_kind: z.literal("superseded_compliance_target").optional().openapi({ description: "Present when the target is a superseded prerelease: its GA has shipped and the hosted service no longer grades it. Absent for an unknown target." }),
+  requested_compliance_target: z.string().optional().openapi({ description: "The compliance_target as sent." }),
+  adcp_version: z.string().optional().openapi({ description: "The superseded prerelease it resolves to, e.g. 3.3.0-beta.1." }),
+  ga_compliance_target: z.string().optional().openapi({ description: "The GA line to use instead, e.g. 3.3." }),
+  schemas_url: z.string().url().optional().openapi({ description: "CDN URL that still publishes the prerelease's schema bundle." }),
+  compliance_url: z.string().url().optional().openapi({ description: "CDN URL that still publishes the prerelease's compliance bundle." }),
+}).openapi("ComplianceTargetRejection");
+
+const COMPLIANCE_TARGET_REJECTION_RESPONSE = {
+  description: "compliance_target is unknown, or is a superseded prerelease the hosted service no longer grades",
+  content: { "application/json": { schema: ComplianceTargetRejectionSchema } },
+};
+
 registry.registerPath({
   method: "get",
   path: "/api/storyboards",
@@ -5007,7 +5111,7 @@ registry.registerPath({
   request: {
     query: z.object({
       category: z.string().optional().openapi({ description: "Filter by storyboard category" }),
-      compliance_target: z.string().optional().openapi({ description: "Compliance target to inspect, e.g. 3.2, 3.1, 3.0, 3.2-rc, or 3.2-beta" }),
+      compliance_target: z.string().optional().openapi({ description: "Compliance target to inspect, e.g. 3.3, 3.2, 3.1, 3.0, or 3.3-rc. A superseded prerelease (one whose GA has shipped) is refused with 400 and error_kind superseded_compliance_target." }),
     }),
   },
   responses: {
@@ -5024,6 +5128,7 @@ registry.registerPath({
         },
       },
     },
+    400: COMPLIANCE_TARGET_REJECTION_RESPONSE,
     500: { description: "Server error", content: { "application/json": { schema: ErrorSchema } } },
   },
 });
@@ -5041,7 +5146,7 @@ registry.registerPath({
       id: z.string().openapi({ description: "Storyboard ID" }),
     }),
     query: z.object({
-      compliance_target: z.string().optional().openapi({ description: "Compliance target to inspect, e.g. 3.2, 3.1, 3.0, 3.2-rc, or 3.2-beta" }),
+      compliance_target: z.string().optional().openapi({ description: "Compliance target to inspect, e.g. 3.3, 3.2, 3.1, 3.0, or 3.3-rc. A superseded prerelease (one whose GA has shipped) is refused with 400 and error_kind superseded_compliance_target." }),
     }),
   },
   responses: {
@@ -5058,6 +5163,7 @@ registry.registerPath({
         },
       },
     },
+    400: COMPLIANCE_TARGET_REJECTION_RESPONSE,
     404: { description: "Storyboard not found", content: { "application/json": { schema: ErrorSchema } } },
     500: { description: "Server error", content: { "application/json": { schema: ErrorSchema } } },
   },
@@ -5318,7 +5424,7 @@ registry.registerPath({
       storyboardId: z.string(),
     }),
     query: z.object({
-      compliance_target: z.string().optional().openapi({ description: "Compliance target to inspect, e.g. 3.2, 3.1, 3.0, 3.2-rc, or 3.2-beta" }),
+      compliance_target: z.string().optional().openapi({ description: "Compliance target to inspect, e.g. 3.3, 3.2, 3.1, 3.0, or 3.3-rc. A superseded prerelease (one whose GA has shipped) is refused with 400 and error_kind superseded_compliance_target." }),
     }),
   },
   responses: {
@@ -5335,6 +5441,7 @@ registry.registerPath({
         },
       },
     },
+    400: COMPLIANCE_TARGET_REJECTION_RESPONSE,
     404: { description: "Storyboard not found or has no steps", content: { "application/json": { schema: ErrorSchema } } },
     500: { description: "Server error", content: { "application/json": { schema: ErrorSchema } } },
   },
@@ -5842,7 +5949,11 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
 
       let liveValidation: Awaited<ReturnType<typeof brandManager.validateDomain>> | undefined;
 
-      // If fresh=true, fetch live from external domain and update DB cache
+      // If fresh=true, fetch the live document from the domain and return it.
+      // This anonymous, read-rate-limited GET deliberately does not write the
+      // registry: persistence runs the crawler's validation and trust passes,
+      // which an unauthenticated read must not be able to trigger. To store
+      // the live document, POST /api/brands/:domain/refresh.
       if (fresh) {
         const result = await brandManager.validateDomain(domain, { skipCache: true });
         liveValidation = result;
@@ -10135,9 +10246,7 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
         count: results.length,
       });
     } catch (error) {
-      if (error instanceof InvalidComplianceTargetError) {
-        return res.status(400).json({ error: INVALID_COMPLIANCE_TARGET_MESSAGE });
-      }
+      if (sendComplianceTargetRejection(res, error)) return;
       logger.error({ err: error, path: req.path }, "Failed to list storyboards");
       res.status(500).json({ error: "Failed to list storyboards" });
     }
@@ -10164,9 +10273,7 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
         test_kit: testKit || null,
       });
     } catch (error) {
-      if (error instanceof InvalidComplianceTargetError) {
-        return res.status(400).json({ error: INVALID_COMPLIANCE_TARGET_MESSAGE });
-      }
+      if (sendComplianceTargetRejection(res, error)) return;
       logger.error({ err: error, path: req.path }, "Failed to get storyboard");
       res.status(500).json({ error: "Failed to get storyboard" });
     }
@@ -10485,9 +10592,7 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
           step: preview,
         });
       } catch (error) {
-        if (error instanceof InvalidComplianceTargetError) {
-          return res.status(400).json({ error: INVALID_COMPLIANCE_TARGET_MESSAGE });
-        }
+        if (sendComplianceTargetRejection(res, error)) return;
         logger.error({ err: error, path: req.path }, "Failed to get first step preview");
         res.status(500).json({ error: "Failed to get first step preview" });
       }
@@ -13622,6 +13727,48 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
       }
       logger.error({ error, path: req.path }, "Failed to revalidate publisher adagents.json");
       return res.status(500).json({ error: "Failed to revalidate publisher adagents.json" });
+    }
+  });
+
+  // Any authenticated caller may ask AAO to re-read a brand's own published
+  // brand.json: the crawler path only fetches what the origin serves, so the
+  // caller supplies no data. The per-domain cooldown lives in the service so
+  // the Addie tool shares it.
+  router.post("/brands/:domain/refresh", authMiddleware, brandRefreshRateLimiter, async (req, res) => {
+    try {
+      const principal = captureRegistryPrincipal(req);
+      if (!principal.user && !principal.staticAdmin) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+
+      const rawDomain = typeof req.params.domain === 'string'
+        ? extractDomain(req.params.domain)
+        : '';
+      if (!rawDomain || !isValidDomain(rawDomain)) {
+        return res.status(400).json({ error: "Invalid domain format" });
+      }
+      let normalizedDomain: string;
+      try {
+        normalizedDomain = await validateCrawlDomain(rawDomain);
+      } catch (err) {
+        logger.debug({ err, domain: rawDomain }, "Brand refresh rejected domain");
+        return res.status(400).json({ error: "Domain cannot be refreshed: it is not a public, resolvable hostname" });
+      }
+
+      const result = await refreshBrandFromOrigin(normalizedDomain, { crawler, brandDb });
+      if (result.status === 'cooldown') {
+        const retryAfter = result.retry_after_seconds ?? Math.ceil(BRAND_REFRESH_COOLDOWN_MS / 1000);
+        res.setHeader('Retry-After', String(retryAfter));
+        return res.status(429).json({
+          error: "Rate limit exceeded for this domain",
+          retry_after: retryAfter,
+        });
+      }
+      res.setHeader('Cache-Control', 'no-store');
+      return res.json(result);
+    } catch (error) {
+      logger.error({ error, path: req.path }, "Failed to refresh brand.json");
+      return res.status(500).json({ error: "Failed to refresh brand.json" });
     }
   });
 

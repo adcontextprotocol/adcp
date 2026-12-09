@@ -14,6 +14,7 @@ import { query, getPool } from '../db/client.js';
 import type { LocalModelResponseReason, ModelExecution, ModelFallbackReason, ModelProviderId, ModelResolution } from './model-providers/model-provider.js';
 import type { WebChatModelPreference } from './web-chat-model-selection.js';
 import { DURABLE_HANDLER_OUTCOME_TOOLS } from './side-effect-claims.js';
+import { DURABLE_RESERVATION_RESULT } from '../certification/durable-outcome-reconciliation.js';
 
 // Postgres TEXT and JSONB both reject U+0000. Tool results occasionally
 // surface null bytes from upstream APIs, which would otherwise blow up the
@@ -1554,13 +1555,17 @@ export class ThreadService {
       p95_duration_ms: string | null;
       error_count: string;
     }>(
+      // A mutation reservation is a pre-dispatch placeholder persisted with
+      // is_error=true before every mutation, successful or not. It is neither
+      // a call nor a failure, so it is excluded from both counts.
       `WITH tool_calls AS (
-        SELECT
-          jsonb_array_elements(tool_calls) as tool
+        SELECT tool
         FROM addie_thread_messages
+        CROSS JOIN LATERAL jsonb_array_elements(tool_calls) AS tool
         WHERE tool_calls IS NOT NULL
           AND tool_calls != '[]'::jsonb
           AND created_at > NOW() - make_interval(hours => $1)
+          AND tool->>'result' IS DISTINCT FROM $2
       )
       SELECT
         tool->>'name' as tool_name,
@@ -1572,7 +1577,7 @@ export class ThreadService {
       FROM tool_calls
       GROUP BY tool->>'name'
       ORDER BY call_count DESC`,
-      [hours]
+      [hours, DURABLE_RESERVATION_RESULT]
     );
 
     // By channel (with timing breakdown to explain latency differences)

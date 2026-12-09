@@ -17,12 +17,12 @@ const execution = {
 
 describe('stream tool checkpoints', () => {
   it('retains the requested Google identity through read checkpoints and control-handoff reservations', () => {
-    const identity = { threadId: 'thread-1', requestedModel: 'gemini-3.7-flash', requestedProvider: 'google' as const };
+    const identity = { threadId: 'thread-1', requestedModel: 'gemini-3.8-flash', requestedProvider: 'google' as const };
     for (const checkpoint of [
       buildToolResultCheckpoint({ ...identity, execution }),
       buildToolIntentCheckpoint({ ...identity, toolName: execution.tool_name, parameters: execution.parameters }),
     ]) {
-      expect(checkpoint.model_execution).toMatchObject({ requested_provider: 'google', requested_model: 'gemini-3.7-flash' });
+      expect(checkpoint.model_execution).toMatchObject({ requested_provider: 'google', requested_model: 'gemini-3.8-flash' });
     }
   });
 

@@ -61,9 +61,32 @@ context:
     brand:
       domain: "acmeoutdoor.example"
     operator: "pinnacle-agency.example"
+    operator_unit:
+      id: "compliance-deterministic_testing-99d94eea"
     sandbox: true
 
 fixtures:
+  accounts:
+    - account_id: "acct_acmeoutdoor_example_sandbox_2e95b92e4cde"
+      fixture:
+        brand:
+          domain: "acmeoutdoor.example"
+        operator: "pinnacle-agency.example"
+        operator_unit:
+          id: "compliance-deterministic_testing-99d94eea"
+        billing: "operator"
+        status: "active"
+        sandbox: true
+    - account_id: "acct_acmeoutdoor_example_live_cbc43db20dc3"
+      fixture:
+        brand:
+          domain: "acmeoutdoor.example"
+        operator: "pinnacle-agency.example"
+        operator_unit:
+          id: "compliance-deterministic_testing-99d94eea"
+        billing: "operator"
+        status: "active"
+        sandbox: false
   products:
     - product_id: 'test-product'
       delivery_type: 'non_guaranteed'
@@ -591,6 +614,8 @@ phases:
             brand:
               domain: 'acmeoutdoor.example'
             operator: 'pinnacle-agency.example'
+            operator_unit:
+              id: "compliance-deterministic_testing-99d94eea"
           brand:
             domain: 'acmeoutdoor.example'
           start_time: 'asap'
@@ -630,6 +655,8 @@ phases:
             brand:
               domain: 'acmeoutdoor.example'
             operator: 'pinnacle-agency.example'
+            operator_unit:
+              id: "compliance-deterministic_testing-99d94eea"
             sandbox: true
           brand:
             domain: 'acmeoutdoor.example'
@@ -679,6 +706,8 @@ phases:
             brand:
               domain: 'acmeoutdoor.example'
             operator: 'pinnacle-agency.example'
+            operator_unit:
+              id: "compliance-deterministic_testing-99d94eea"
           media_buy_ids:
             - '$context.media_buy_id'
 
@@ -715,6 +744,8 @@ phases:
             brand:
               domain: 'acmeoutdoor.example'
             operator: 'pinnacle-agency.example'
+            operator_unit:
+              id: "compliance-deterministic_testing-99d94eea"
             sandbox: true
           brand:
             domain: 'acmeoutdoor.example'
@@ -765,6 +796,8 @@ phases:
             brand:
               domain: 'acmeoutdoor.example'
             operator: 'pinnacle-agency.example'
+            operator_unit:
+              id: "compliance-deterministic_testing-99d94eea"
             sandbox: true
           brand:
             domain: 'acmeoutdoor.example'
@@ -834,6 +867,8 @@ phases:
             brand:
               domain: 'acmeoutdoor.example'
             operator: 'pinnacle-agency.example'
+            operator_unit:
+              id: "compliance-deterministic_testing-99d94eea"
           creatives:
             - creative_id: 'comply-state-test-creative'
               name: 'Comply State Test Creative'
@@ -876,6 +911,8 @@ phases:
             brand:
               domain: 'acmeoutdoor.example'
             operator: 'pinnacle-agency.example'
+            operator_unit:
+              id: "compliance-deterministic_testing-99d94eea"
             sandbox: true
           brand:
             domain: 'acmeoutdoor.example'
@@ -921,6 +958,8 @@ phases:
             brand:
               domain: 'acmeoutdoor.example'
             operator: 'pinnacle-agency.example'
+            operator_unit:
+              id: "compliance-deterministic_testing-99d94eea"
             sandbox: true
           brand:
             domain: 'acmeoutdoor.example'
@@ -964,6 +1003,8 @@ phases:
             brand:
               domain: 'acmeoutdoor.example'
             operator: 'pinnacle-agency.example'
+            operator_unit:
+              id: "compliance-deterministic_testing-99d94eea"
             sandbox: true
           brand:
             domain: 'acmeoutdoor.example'
@@ -1015,6 +1056,8 @@ phases:
             brand:
               domain: "acmeoutdoor.example"
             operator: "pinnacle-agency.example"
+            operator_unit:
+              id: "compliance-deterministic_testing-99d94eea"
           creatives:
             - creative_id: "deterministic-rejection-probe"
               name: "Creative for rejection probe"
@@ -1058,6 +1101,8 @@ phases:
             brand:
               domain: 'acmeoutdoor.example'
             operator: 'pinnacle-agency.example'
+            operator_unit:
+              id: "compliance-deterministic_testing-99d94eea"
             sandbox: true
           brand:
             domain: 'acmeoutdoor.example'
@@ -1256,6 +1301,8 @@ phases:
             brand:
               domain: 'acmeoutdoor.example'
             operator: 'pinnacle-agency.example'
+            operator_unit:
+              id: "compliance-deterministic_testing-99d94eea"
           brand:
             domain: 'acmeoutdoor.example'
           start_time: 'asap'
@@ -1296,6 +1343,8 @@ phases:
             brand:
               domain: 'acmeoutdoor.example'
             operator: 'pinnacle-agency.example'
+            operator_unit:
+              id: "compliance-deterministic_testing-99d94eea"
             sandbox: true
           brand:
             domain: 'acmeoutdoor.example'
@@ -1346,6 +1395,8 @@ phases:
             brand:
               domain: 'acmeoutdoor.example'
             operator: 'pinnacle-agency.example'
+            operator_unit:
+              id: "compliance-deterministic_testing-99d94eea"
           media_buy_ids:
             - '$context.delivery_media_buy_id'
 
@@ -1403,6 +1454,8 @@ phases:
             brand:
               domain: 'acmeoutdoor.example'
             operator: 'pinnacle-agency.example'
+            operator_unit:
+              id: "compliance-deterministic_testing-99d94eea"
           brand:
             domain: 'acmeoutdoor.example'
           start_time: 'asap'
@@ -1443,6 +1496,8 @@ phases:
             brand:
               domain: 'acmeoutdoor.example'
             operator: 'pinnacle-agency.example'
+            operator_unit:
+              id: "compliance-deterministic_testing-99d94eea"
             sandbox: true
           brand:
             domain: 'acmeoutdoor.example'
@@ -1484,6 +1539,8 @@ phases:
             brand:
               domain: 'acmeoutdoor.example'
             operator: 'pinnacle-agency.example'
+            operator_unit:
+              id: "compliance-deterministic_testing-99d94eea"
             sandbox: true
           brand:
             domain: 'acmeoutdoor.example'

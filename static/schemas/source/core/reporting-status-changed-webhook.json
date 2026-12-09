@@ -3,7 +3,7 @@
   "$id": "/schemas/core/reporting-status-changed-webhook.json",
   "title": "Reporting Status Changed Webhook",
   "x-status": "experimental",
-  "description": "Account-anchored invalidation fired when a reporting obligation or configuration health state transitions in either direction — including purely clock-driven waiting-to-delayed and delayed-to-action_required transitions that no positive doorbell announces, and recovery back to healthy or complete. Valid in every reporting tier including Core: it names no destination or materialization. The payload is an invalidation signal carrying identifiers, the new health, and stable issue ids — never report rows or credentials. Receivers repair every fire, missed fire, and duplicate through get_reporting_status; push is optional in every tier and polling remains the authoritative recovery path.",
+  "description": "Account-anchored invalidation fired when a reporting obligation or configuration health state transitions in either direction — including purely clock-driven waiting-to-delayed and delayed-to-action_required transitions that no positive doorbell announces, and recovery back to healthy or complete. A seller SHOULD NOT fire it when the only health change is an empty first snapshot moving an obligation from waiting to healthy or complete (see x-adcp-validation.empty_first_snapshot). Valid in every reporting tier including Core: it names no destination or materialization. The payload is an invalidation signal carrying identifiers, the new health, and stable issue ids — never report rows or credentials. Receivers repair every fire, missed fire, and duplicate through get_reporting_status; push is optional in every tier and polling remains the authoritative recovery path.",
   "type": "object",
   "properties": {
     "idempotency_key": {
@@ -37,6 +37,7 @@
     },
     "account_id": {
       "type": "string",
+      "maxLength": 255,
       "minLength": 1,
       "x-entity": "account"
     },
@@ -106,6 +107,7 @@
     }
   ],
   "x-adcp-validation": {
+    "empty_first_snapshot": "The seller SHOULD NOT fire this event when the only health change is an obligation moving from waiting to healthy or complete because a revision meets all three conditions: (a) no earlier revision of the logical slice was ever committed; (b) its finality is snapshot; and (c) row_count is 0. Firstness comes from the slice's commit history, not from whether supersedes_reporting_revision_id is present: a predecessor may have aged out of retention, and a health transition caused by any later revision still fires when that field is absent. Control totals do not determine whether a revision is empty. Every other health transition fires, including becoming delayed or action_required, a failure that changes health, a recovery from delayed or action_required, a non-empty first revision, and a health transition caused by any later revision. A later revision that leaves health unchanged remains the separate concern of reporting.ledger_changed.",
     "waived_mismatch_transition": "When an exact bilateral CONSUMER_STATUS_MISMATCH waiver removes the last impairment and restores underlying seller health, this is a recovery health transition. A seller advertising reporting.status_changed MUST fire it after the recovered projection is readable, with health set to healthy or complete, previous_health set to delayed or action_required, and issue_ids empty or absent. If another impairment keeps health unchanged, no reporting.status_changed fire is required; polling get_reporting_status remains authoritative."
   },
   "additionalProperties": true,

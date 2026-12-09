@@ -35,6 +35,7 @@ In raw runner output, a check observed by a validation appears as a `validation_
 | [`signed_requests_specialism_deprecated`](#signed_requests_specialism_deprecated) | [#3078](https://github.com/adcontextprotocol/adcp/issues/3078) | All agents | Notice on `signed_requests` |
 | [`request_signing_required_in_4_0`](#request_signing_required_in_4_0) | [#2307](https://github.com/adcontextprotocol/adcp/issues/2307) | Sellers | `media_buy_seller` capability discovery |
 | [`legacy_hmac_fallback_removed_in_4_0`](#legacy_hmac_fallback_removed_in_4_0) | [#4205](https://github.com/adcontextprotocol/adcp/issues/4205) | All agents | `capability_discovery` |
+| [`schema_bounds_required_in_4_0`](#schema_bounds_required_in_4_0) | [#8512](https://github.com/adcontextprotocol/adcp/issues/8512) | All agents | Not observable in 3.x |
 | [`capabilities_structural_bounds_required_in_4_0`](#capabilities_structural_bounds_required_in_4_0) | [#8198](https://github.com/adcontextprotocol/adcp/issues/8198) | All agents | Not observable |
 | [`purchase_target_audiences_required_in_4_0`](#purchase_target_audiences_required_in_4_0) | [#8125](https://github.com/adcontextprotocol/adcp/issues/8125) | Sellers | Not observable in 3.x |
 | [`seller_held_change_terms_required_in_4_0`](#seller_held_change_terms_required_in_4_0) | [#8087](https://github.com/adcontextprotocol/adcp/issues/8087) | Sellers | Not observable in 3.x |
@@ -111,6 +112,34 @@ Request signing is optional in 3.x. 4.0 requires it on spend-committing operatio
 4.0 removes the HMAC-SHA256 webhook fallback.
 
 **Fix:** sign webhooks with RFC 9421 only and stop advertising `legacy_hmac_fallback`. See [Webhooks](/docs/building/by-layer/L3/webhooks).
+
+<a id="schema_bounds_required_in_4_0"></a>
+### Lists and strings carry bounds
+
+**Check id:** `schema_bounds_required_in_4_0` · **Change:** new requirement
+
+**Detects:** a payload carries an array longer, or a string longer, than the 4.0 bound for its field. A 3.x run cannot observe it, because 3.x schemas carry no bound on stable fields.
+
+The working group decided to bound list sizes and string lengths across the protocol. 3.3 bounds the arrays and strings that are new in 3.3 or experimental. 4.0 bounds the stable ones, because tightening a stable field is not a minor-release change. Proposed limits by kind of field:
+
+| Kind of field | Limit |
+|---|---|
+| A set of enum values | the enum size, with a floor of 32 |
+| Attributes of one object (keys, identifiers, closed vocabularies) | 32 items |
+| Country and language codes (ISO 3166-1, ISO 639); region codes (ISO 3166-2) | 256 items; 1,000 items |
+| A list nested in an object | 100 items |
+| A request batch or id list; the response that pages it | 100 items; 1,000 items |
+| Catalog-scale payloads (records, events, inline catalog items) | 10,000 items |
+| Identifiers, names, labels | 255 characters |
+| DNS names | 253 characters |
+| Prose (reasons, messages, descriptions) | 2,000 characters |
+| URLs | 2,048 characters |
+| Cursors, tokens, consent strings | 4,096 characters |
+| Long bodies (asset content, briefs, preview markup) | 100,000 characters |
+
+The limits are proposals until the owning working groups confirm them. The same release moves property and collection lists out of band: they are passed by reference (`agent_url` and `list_id`) and never inline.
+
+**Fix:** keep lists and strings inside these limits, and send property and collection lists by reference. The per-field inventory and the reasoning are in [the proposal](https://github.com/adcontextprotocol/adcp/blob/main/specs/collection-bounds-proposal.md).
 
 <a id="capabilities_structural_bounds_required_in_4_0"></a>
 ### Capabilities stay within their structural bounds
@@ -291,9 +320,11 @@ A check is added once its 4.0 change is decided. These changes are still proposa
 - at least one `by_package` row on each `get_media_buy_delivery` media buy (`minItems: 1`) ([#8973](https://github.com/adcontextprotocol/adcp/issues/8973))
 - `get_adcp_capabilities` served without credentials, a SHOULD in 3.3 that becomes a MUST in 4.0 ([Authentication](/docs/building/by-layer/L2/authentication)); decided, with no check yet
 
-The schemas also mark 48 deprecated fields with `x-removed-in: "4.0.0"`. The registry lists each one, either under the check that covers it or in `schema_removals_not_checked` with the reason no check covers it yet. Most uncovered fields are sent by buyers, so a seller run can't observe them. A few are seller-emitted and checkable but not graded yet: flat `valid_actions`, response-wide delivery `currency` and `aggregated_totals`, `inline_creative_management`, boolean `demographics` in product support, and the format-level build and pricing surface that `list_transformers` replaces.
+The schemas also mark 48 deprecated fields with `x-removed-in: "4.0.0"`, plus the single-value union branches described below. The registry lists each one, either under the check that covers it or in `schema_removals_not_checked` with the reason no check covers it yet. Most uncovered fields are sent by buyers, so a seller run can't observe them. A few are seller-emitted and checkable but not graded yet: flat `valid_actions`, response-wide delivery `currency` and `aggregated_totals`, `inline_creative_management`, boolean `demographics` in product support, the format-level build and pricing surface that `list_transformers` replaces, and the single-value form of `get_brand_identity` colors, `envelope_field` on `REQUOTE_REQUIRED`, `list_creatives` assets, and audience characteristic `value` in product responses.
 
 Deprecated enum values carry the same marker on a per-value `enumMetadata` entry. 4.0 removes the values that collide with SDK reserved words or the enum member protocol ([#8791](https://github.com/adcontextprotocol/adcp/issues/8791)), each replaced in 3.3: `pass` by `passed`, `global` by `all`, and the signal `match_keys` value `name` by `full_name`. Send the replacement only when the release served is 3.3 or later; a 3.2 receiver treats it as an unknown value. A published file, such as `adagents.json`, keeps the original through 3.x.
+
+A deprecated union branch carries the marker too. 4.0 removes the single-value form of 16 scalar-or-list unions ([#8477](https://github.com/adcontextprotocol/adcp/issues/8477)), such as a single `status_filter` value or a single asset in a creative asset map: send a one-item array. Every release that has one of these positions accepts the array, except that the creative asset maps (`core/creative-manifest.json`, `core/creative-asset.json` and `list_creatives` assets) accept it only from 3.1, so a 3.0 peer gets the single value. The `brand.json` color values keep their single-value form until 5.0, because `brand.json` is read without version negotiation; they are marked `x-removed-in: "5.0.0"`, so this 4.0 registry does not list them.
 
 The full list of planned 4.0 work is the [4.0 milestone](https://github.com/adcontextprotocol/adcp/milestone/5).
 
