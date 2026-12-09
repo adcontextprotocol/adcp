@@ -5,7 +5,8 @@ name: Addie eval - Hydrogen A/B
 # the 32-case addie-fixed-traces-v32 suite. Manual dispatch from main only.
 # The evaluator's exception gate refuses any other workflow, ref, event, cell
 # or suite, and every cell runs under a USD 25 Gemini hard stop (USD 50 for
-# the pair). Re-running needs a new approval; see
+# the pair). Every dispatch waits for approval on the addie-paid-eval
+# environment, and re-running needs a new approval; see
 # docs/runbooks/addie-gemini-direct.md.
 on:
   workflow_dispatch:
@@ -34,6 +35,12 @@ jobs:
     name: Fixed-trace direct full-suite A/B
     if: github.repository == 'adcontextprotocol/adcp' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    # Each dispatch waits for a required reviewer before any step runs. The
+    # environment must exist (with the reviewer rule) before the first dispatch:
+    # GitHub creates a missing environment without protection rules. Keeping
+    # ANTHROPIC_API_KEY as an environment secret makes an unprotected
+    # auto-created environment fail the secret check instead of running.
+    environment: addie-paid-eval
     timeout-minutes: 180
     steps:
       - name: Check required secrets

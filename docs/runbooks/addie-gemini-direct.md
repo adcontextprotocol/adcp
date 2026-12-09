@@ -355,10 +355,25 @@ cell (Haiku USD 4.98, Luna USD 0.53), or USD 11.02 for the pair.
 that judge ceiling. Worst case for the pair is therefore USD 50 of Gemini plus
 USD 11.02 of judges. Expected actual spend is under USD 15.
 
-**Required repository secrets.** `GEMINI_API_KEY` (the candidate),
-`ANTHROPIC_API_KEY` (the Haiku judge) and `OPENAI_API_KEY` (the Luna judge).
-The first step fails with a clear message if any of them is missing or empty.
-The secrets are exposed only to the evaluation step.
+**Approval environment.** The job runs in the `addie-paid-eval` GitHub
+environment, so every dispatch waits for a required reviewer before any step
+runs, including any re-run. Create the environment before the first dispatch,
+under Settings → Environments:
+
+- Required reviewers: the maintainer who approves paid evaluations.
+- Prevent self-review: off, so the maintainer can approve their own dispatch.
+- Deployment branches and tags: `main` only.
+
+GitHub creates a missing environment on first use *without* protection rules,
+so do not dispatch before it exists.
+
+**Required secrets.** `GEMINI_API_KEY` (the candidate), `ANTHROPIC_API_KEY`
+(the Haiku judge) and `OPENAI_API_KEY` (the Luna judge). Store
+`ANTHROPIC_API_KEY` as a secret of the `addie-paid-eval` environment, not of
+the repository. An environment created by accident then lacks it, and the
+first step fails instead of running unreviewed. The other two can stay
+repository secrets. The first step fails with a clear message if any of them
+is missing or empty, and the secrets are exposed only to the evaluation step.
 
 **Run it.** The run is a one-time approved evaluation. Dispatch it once, from
 `main`, after the change has merged:

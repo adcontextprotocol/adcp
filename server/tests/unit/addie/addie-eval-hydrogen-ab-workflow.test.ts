@@ -16,7 +16,7 @@ const workflow = parse(source) as {
   on: Record<string, { inputs: Record<string, { type: string; options: string[] }> }>;
   permissions: Record<string, string>;
   concurrency: { group: string; 'cancel-in-progress': boolean };
-  jobs: Record<string, { if: string; steps: Array<{ name?: string; uses?: string; run?: string; env?: Record<string, string> }> }>;
+  jobs: Record<string, { if: string; environment?: string; steps: Array<{ name?: string; uses?: string; run?: string; env?: Record<string, string> }> }>;
 };
 const steps = workflow.jobs.eval!.steps;
 const evalStep = steps.find((step) => step.name?.startsWith('Run the A/B'))!;
@@ -29,6 +29,8 @@ describe('Hydrogen A/B workflow', () => {
       type: 'choice', options: ['both', ...FIXED_TRACE_CI_GOOGLE_EXCEPTION.cells],
     });
     expect(workflow.jobs.eval!.if).toContain("github.ref == 'refs/heads/main'");
+    // Every dispatch waits for a required reviewer on this environment.
+    expect(workflow.jobs.eval!.environment).toBe('addie-paid-eval');
     expect(workflow.permissions).toEqual({ contents: 'read' });
     expect(workflow.concurrency).toEqual({ group: 'addie-eval-hydrogen-ab', 'cancel-in-progress': false });
   });
