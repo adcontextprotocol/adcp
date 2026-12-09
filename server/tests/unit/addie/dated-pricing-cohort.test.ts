@@ -57,7 +57,30 @@ describe('dated prospective evaluation pricing cohort', () => {
       'https://ai.google.dev/gemini-api/docs/pricing',
       'https://ai.google.dev/gemini-api/docs/pricing',
       'https://ai.google.dev/gemini-api/docs/pricing',
+      'https://platform.claude.com/docs/en/about-claude/pricing',
     ]);
+  });
+
+  it('records Claude Sonnet 5.5 as an additive, open-ended direct full-suite window', () => {
+    const profiles = datedPricingProfilesForFixedTrace().filter((profile) => profile.model === 'claude-sonnet-5-5');
+    expect(profiles).toEqual([expect.objectContaining({
+      candidateId: 'anthropic-direct-full-suite-sonnet-5-5', provider: 'anthropic',
+      profileId: 'anthropic-standard-2026-12:claude-sonnet-5-5',
+      inputUsdPerMillionTokens: 2, outputUsdPerMillionTokens: 10,
+      cacheReadUsdPerMillionTokens: 0.1, cacheWriteUsdPerMillionTokens: 2.5,
+      cacheReadAccounting: 'additive', cacheWriteAccounting: 'additive',
+      effectiveFrom: '2026-12-08T00:00:00.000Z', effectiveBefore: null,
+      identityDependency: 'not_required',
+    })]);
+    const sonnet55 = profiles[0]!;
+    expect(cohortReturnedModelMatches(sonnet55, 'claude-sonnet-5-5')).toBe(true);
+    expect(cohortReturnedModelMatches(sonnet55, 'claude-sonnet-5')).toBe(false);
+    // Sonnet 5's own profile is untouched.
+    expect(datedPricingProfilesForFixedTrace().find((profile) => profile.model === 'claude-sonnet-5')).toMatchObject({ cacheReadUsdPerMillionTokens: 0.2 });
+    const resolved = resolveCurrentEvaluationPricingCohort(new Date('2026-12-09T00:00:00.000Z'), ['anthropic-direct-full-suite-sonnet-5-5']);
+    expect(resolved.status).toBe('available');
+    expect(resolveCurrentEvaluationPricingCohort(new Date('2026-12-07T23:59:59.999Z'), ['anthropic-direct-full-suite-sonnet-5-5']))
+      .toMatchObject({ status: 'unavailable', reasons: [{ candidateId: 'anthropic-direct-full-suite-sonnet-5-5', reason: 'pricing_outside_effective_interval' }] });
   });
 
   it('records the exact direct full-suite rates and identity boundaries', () => {
@@ -163,10 +186,11 @@ describe('dated prospective evaluation pricing cohort', () => {
 
   it('canonicalizes order, freezes snapshots, and domain-separates the digest', () => {
     const directSuiteAt = new Date('2026-09-08T09:00:00.000Z');
-    // Successor windows (3.8 from 2027, Hydrogen from 2026-11-12) are not
-    // effective at the registry date, so a cohort at that instant omits them.
+    // Successor windows (3.8 from 2027, Hydrogen from 2026-11-12, Sonnet 5.5
+    // from 2026-12-08) are not effective at the registry date, so a cohort at
+    // that instant omits them.
     const effective = () => records().filter((record) => Date.parse(record.effectiveFrom) <= directSuiteAt.getTime());
-    expect(records().length - effective().length).toBe(2);
+    expect(records().length - effective().length).toBe(3);
     const first = buildDatedPricingCohort(effective(), directSuiteAt);
     const reordered = buildDatedPricingCohort(effective().reverse(), directSuiteAt);
     expect(first.status).toBe('available');

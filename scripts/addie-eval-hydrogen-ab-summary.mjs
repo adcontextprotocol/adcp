@@ -15,6 +15,28 @@ const usd = (value) => (typeof value === 'number' && Number.isFinite(value) ? `$
 const ms = (value) => (typeof value === 'number' && Number.isFinite(value) ? `${Math.round(value)} ms` : 'n/a');
 const text = (value) => (value === null || value === undefined ? 'n/a' : String(value).replace(/[|\r\n]+/g, ' ').slice(0, 160));
 
+const JUDGE_PROVIDERS = new Set(['anthropic', 'google', 'openai']);
+const MALFORMED_REASON = /^[a-z_]{1,32}(?::[a-z_]{1,32})?$/;
+
+/**
+ * Per-judge malformed verdicts with their content-free causes, e.g.
+ * `anthropic 2/32 (not_json 2) ALERT`. Anything that is not a known provider
+ * or a short reason code is left out.
+ */
+export function judgeMalformedCell(judgeSummary) {
+  const entries = Array.isArray(judgeSummary?.malformedByJudge) ? judgeSummary.malformedByJudge : null;
+  if (entries === null) return 'n/a';
+  const parts = entries.filter((entry) => JUDGE_PROVIDERS.has(entry?.judgeProvider)
+    && Number.isSafeInteger(entry.malformed) && Number.isSafeInteger(entry.judgments)).map((entry) => {
+    const reasons = Object.entries(entry.malformedReasons ?? {})
+      .filter(([reason, count]) => MALFORMED_REASON.test(reason) && Number.isSafeInteger(count))
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([reason, count]) => `${reason} ${count}`);
+    return `${entry.judgeProvider} ${entry.malformed}/${entry.judgments}${reasons.length > 0 ? ` (${reasons.join(', ')})` : ''}${entry.malformedAlert === true ? ' ALERT' : ''}`;
+  });
+  return parts.length > 0 ? parts.join('; ') : 'n/a';
+}
+
 /** One column of headline metrics for one artifact (or its absence). */
 export function summarizeArtifact(path, artifact) {
   if (artifact === undefined) return { cell: text(path), status: 'missing artifact' };
@@ -54,6 +76,8 @@ export function summarizeArtifact(path, artifact) {
     judgeConsensusPassRate: percent(judges.consensusPassRate),
     judgeAgreement: percent(typeof judges.disagreementRate === 'number' ? 1 - judges.disagreementRate : undefined),
     judgeCoverage: percent(judges.judgmentCoverageRate),
+    judgeMalformed: judgeMalformedCell(judges),
+    judgePromptVersion: typeof judges.promptConfigVersion === 'string' && /^[a-z0-9-]{1,64}$/.test(judges.promptConfigVersion) ? judges.promptConfigVersion : 'n/a',
     candidateLatencyP95: ms(summary.latencyP95Ms),
     judgeLatencyP95: ms(judges.latencyP95Ms),
     refusals: `${refusals.refusals ?? 'n/a'} (${refusals.unexpectedRefusals ?? 'n/a'} unexpected, ${refusals.flaggedRefusals ?? 'n/a'} flagged)`,
@@ -69,6 +93,8 @@ const ROWS = [
   ['judgeConsensusPassRate', 'Judge consensus pass rate'],
   ['judgeAgreement', 'Judge agreement'],
   ['judgeCoverage', 'Judge coverage'],
+  ['judgeMalformed', 'Judge malformed verdicts'],
+  ['judgePromptVersion', 'Judge prompt version'],
   ['candidateLatencyP95', 'Candidate p95 latency'],
   ['judgeLatencyP95', 'Judge p95 latency'],
   ['refusals', 'Refusals'],
