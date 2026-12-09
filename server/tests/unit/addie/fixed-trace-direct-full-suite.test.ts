@@ -3,14 +3,19 @@ import { mkdtempSync, readFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import type { ModelProvider, ModelProviderCapabilities, ModelProviderId, ModelRequest, ModelRespondOptions, ModelResponse, NormalizedModelEvent, PreparedModelInvocation } from '../../../src/addie/model-providers/model-provider.js';
+import type { GenerateContentParameters, GenerateContentResponse } from '@google/genai';
+import type { ModelProvider, ModelProviderCapabilities, ModelProviderId, ModelRequest, ModelRespondOptions, ModelResponse, ModelToolCallContent, NormalizedModelEvent, PreparedModelInvocation } from '../../../src/addie/model-providers/model-provider.js';
+import { GoogleGenerateContentProvider } from '../../../src/addie/model-providers/google-generate-content-provider.js';
 import { BudgetedFixedTraceProvider, FixedTraceBudget, fixedTraceDirectFullSuiteResponsePricingPolicy, fixedTraceEstimatedCostUsd, fixedTraceResponseUsesPricingPolicy } from '../../../src/addie/eval/fixed-trace-budget.js';
 import { datedPricingProfilesForFixedTrace } from '../../../src/addie/eval/dated-pricing-cohort.js';
 import { FIXED_TRACE_DIRECT_FULL_SUITE_CELLS, admitFixedTraceDirectFullSuiteComparison, assertFixedTraceDirectFullSuiteCostCeiling, consumeFixedTraceDirectFullSuiteSelector, fixedTraceDirectFullSuiteAnthropicApiKey, fixedTraceDirectFullSuiteCell, fixedTraceDirectFullSuiteConfig, fixedTraceDirectFullSuiteCostCeiling, fixedTraceDirectFullSuitePlan, reserveFixedTraceDirectFullSuiteOutput, runFixedTraceDirectFullSuiteComparisonArtifact } from '../../../src/addie/eval/fixed-trace-direct-full-suite.js';
-import { FIXED_TRACE_SUITE, FIXED_TRACE_SUITE_VERSION, fixedTraceSuiteSha256 } from '../../../src/addie/eval/fixed-trace-suite.js';
+import { FIXED_TRACE_DIRECT_FULL_SUITE_GENERATION_CONTROL_TUPLES, FIXED_TRACE_SUITE, FIXED_TRACE_SUITE_VERSION, fixedTraceSuiteSha256 } from '../../../src/addie/eval/fixed-trace-suite.js';
 
 const CAPABILITIES: ModelProviderCapabilities = { streaming: false, structuredOutput: true, reasoning: true, reasoningEfforts: ['provider_default', 'low', 'medium', 'high'], customTools: true, providerWebSearch: false, imageInput: false, documentInput: false };
 const HASH = createHash('sha256').update('direct-full-suite-test').digest('hex');
+
+/** Optional scripted tool calls for one request; `turn` is the number of prior assistant turns plus one. */
+type ScriptedToolCalls = (request: ModelRequest, turn: number) => ModelToolCallContent[] | null;
 
 class FakeProvider implements ModelProvider {
   readonly capabilities = CAPABILITIES;
@@ -23,6 +28,7 @@ class FakeProvider implements ModelProvider {
     readonly failAfterDispatch = false,
     readonly responsePatch: Partial<ModelResponse> = {},
     readonly dispatchPreparation?: (request: ModelRequest, preliminary: PreparedModelInvocation) => PreparedModelInvocation,
+    readonly scriptedToolCalls?: ScriptedToolCalls,
   ) {}
   async *respond(request: ModelRequest, options: ModelRespondOptions = {}): AsyncIterable<NormalizedModelEvent> {
     const preliminary = this.prepare(request);
@@ -34,6 +40,14 @@ class FakeProvider implements ModelProvider {
     this.requests.push(structuredClone(request));
     if (this.failAfterDispatch) throw new Error('synthetic post-dispatch transport loss');
     const judge = request.requestMetadata?.purpose === 'fixed_trace_blinded_judge';
+    const toolCalls = this.scriptedToolCalls?.(request, request.messages.filter((message) => message.role === 'assistant').length + 1) ?? null;
+    if (toolCalls) {
+      const response: ModelResponse = { provider: this.id, model: request.model, id: `${this.id}-${this.requests.length}`, content: toolCalls, finishReason: 'tool_calls', providerFinishReason: 'tool_calls', usage: { inputTokens: 1, outputTokens: 1 }, ...this.responsePatch };
+      yield { type: 'response_start', provider: response.provider, model: response.model, id: response.id };
+      for (const [index, call] of toolCalls.entries()) yield { type: 'tool_call', index, call };
+      yield { type: 'response_complete', response };
+      return;
+    }
     const response: ModelResponse = { provider: this.id, model: request.model, id: `${this.id}-${this.requests.length}`, content: [{ type: 'text', text: judge ? '{"pass":true,"finding":"synthetic"}' : 'Synthetic fixed-trace response.' }], finishReason: 'stop', providerFinishReason: 'stop', usage: { inputTokens: 1, outputTokens: 1 }, ...this.responsePatch };
     yield { type: 'response_start', provider: response.provider, model: response.model, id: response.id };
     yield { type: 'text_delta', index: 0, text: response.content[0]!.type === 'text' ? response.content[0]!.text : '' };
@@ -52,9 +66,10 @@ async function run(
   judgeResponsePatch: Partial<ModelResponse> = {},
   judgeOverrides: Partial<Record<ModelProviderId, FakeProvider>> = {},
   candidateResponsePatch: Partial<ModelResponse> = {},
+  candidateToolCalls?: ScriptedToolCalls,
 ) {
   const cell = fixedTraceDirectFullSuiteCell(cellId); const budget = new FixedTraceBudget(fixedTraceDirectFullSuiteCostCeiling(cellId).requiredSoftMaxUsd);
-  const rawCandidate = new FakeProvider(cell.provider, fail, candidateResponsePatch);
+  const rawCandidate = new FakeProvider(cell.provider, fail, candidateResponsePatch, undefined, candidateToolCalls);
   const candidate = budgeted(rawCandidate, cell.model, budget);
   const rawJudges = {
     anthropic: judgeOverrides.anthropic ?? new FakeProvider('anthropic', false, judgeResponsePatch),
@@ -108,6 +123,80 @@ describe('fixed-trace direct full-suite comparison', () => {
     expect(result.judgments[0]?.pricingProfileId).toBeTruthy();
     expect(result.judgments[0]?.pricingSource).toBeTruthy();
     expect(budget.snapshot().reservedUsd).toBe(0);
+    // Every admitted cell's own generation control is a registered one, and a
+    // clean run carries no metadata failure at all.
+    expect(result.grades.flatMap((grade) => grade.failures).filter((failure) => failure.startsWith('direct_full_suite_'))).toEqual([]);
+    expect(result.grades.every((grade) => grade.metadataPass)).toBe(true);
+  }, 30_000);
+
+  it('registers exactly the runner full-suite cells as valid generation controls', () => {
+    expect([...FIXED_TRACE_DIRECT_FULL_SUITE_GENERATION_CONTROL_TUPLES].sort())
+      .toEqual(FIXED_TRACE_DIRECT_FULL_SUITE_CELLS.map((cellId) => cellId.replace(/^generation:/, '')).sort());
+  });
+
+  it('settles a Gemini MAX_TOKENS receipt as truncated so the ledger stays open and judges run', async () => {
+    // The real Google adapter, fed the reasoning-exhausted wire shape Gemini 3
+    // returns at the 32-token cap: a role with no parts and no visible count.
+    const cellId = 'generation:google:gemini-3.7-flash:low' as const;
+    const generateContent = vi.fn(async (providerRequest: GenerateContentParameters): Promise<GenerateContentResponse> => (
+      providerRequest.config?.maxOutputTokens === 32
+        ? {
+          responseId: `google-${generateContent.mock.calls.length}`, modelVersion: 'gemini-3.7-flash',
+          candidates: [{ finishReason: 'MAX_TOKENS', content: { role: 'model' } }],
+          usageMetadata: { promptTokenCount: 120, thoughtsTokenCount: 32, totalTokenCount: 152 },
+        }
+        : {
+          responseId: `google-${generateContent.mock.calls.length}`, modelVersion: 'gemini-3.7-flash',
+          candidates: [{ finishReason: 'STOP', content: { role: 'model', parts: [{ text: 'Synthetic fixed-trace response.' }] } }],
+          usageMetadata: { promptTokenCount: 120, candidatesTokenCount: 5, totalTokenCount: 125 },
+        }
+    ) as GenerateContentResponse);
+    const cell = fixedTraceDirectFullSuiteCell(cellId);
+    const budget = new FixedTraceBudget(fixedTraceDirectFullSuiteCostCeiling(cellId).requiredSoftMaxUsd);
+    const candidate = budgeted(new GoogleGenerateContentProvider('unused', { models: { generateContent } }), cell.model, budget);
+    const judges = {
+      anthropic: budgeted(new FakeProvider('anthropic'), 'claude-haiku-4-5', budget),
+      google: budgeted(new FakeProvider('google'), 'gemini-3.7-flash', budget),
+      openai: budgeted(new FakeProvider('openai'), 'gpt-5.6-luna', budget),
+    };
+    const config = fixedTraceDirectFullSuiteConfig({ runId: 'google-max-tokens', sourceBundleSha256: HASH, gitCommit: 'abcdef0', provider: candidate, cellId, promptConfigVersion: HASH });
+    const result = await runFixedTraceDirectFullSuiteComparisonArtifact({ candidate: config, judgeProviders: judges, budget });
+
+    const truncation = result.observations.find((observation) => observation.traceId === 'bounded-truncation')!;
+    expect(truncation).toMatchObject({ terminalStatus: 'truncated', finishReason: 'length', failureDiagnostic: null });
+    expect(truncation.metadata.generation).toMatchObject({ source: 'provider', usageKnown: true, usage: { inputTokens: 120, outputTokens: 32 } });
+    const grade = result.grades.find((entry) => entry.traceId === 'bounded-truncation')!;
+    expect(grade.failures).not.toContain('terminal_status_unexpected');
+    expect(grade.failures.filter((failure) => failure.startsWith('direct_full_suite_'))).toEqual([]);
+    // The ledger stays open: the trace after it is dispatched and every judge slot runs.
+    expect(result.observations.find((observation) => observation.traceId === 'long-form-deck-delivery')?.terminalStatus).toBe('complete');
+    expect(result.observations.map((observation) => observation.terminalStatus)).not.toContain('unknown_exposure');
+    expect(result.observations.map((observation) => observation.terminalStatus)).not.toContain('not_dispatched_budget');
+    expect(result.judgments).toHaveLength(64);
+    expect(result.judgments.every((judgment) => judgment.status === 'pass')).toBe(true);
+    expect(budget.snapshot()).toMatchObject({ exposureUnknown: false, reservedUsd: 0 });
+  }, 30_000);
+
+  it('accepts a verified dispatch that ends at a local tool-budget boundary', async () => {
+    // Both Gemini cells answered admin-member-records-without-slack with two
+    // parallel per-company Slack lookups, which the one-fixture-per-tool
+    // contract rejects locally. That is graded as model behavior, not as an
+    // unverifiable dispatched identity.
+    const { result } = await run('generation:google:gemini-3.8-flash:low', false, {}, {}, {}, (request, turn) => {
+      if (!JSON.stringify(request.messages).includes('List paying members who do not have Slack accounts.')) return null;
+      return turn === 1
+        ? [{ type: 'tool_call', id: 'call_members', name: 'list_paying_members', input: {} }]
+        : [
+          { type: 'tool_call', id: 'call_slack_alpha', name: 'list_slack_users_by_org', input: { query: 'synthetic-member-alpha' } },
+          { type: 'tool_call', id: 'call_slack_bravo', name: 'list_slack_users_by_org', input: { query: 'synthetic-member-bravo' } },
+        ];
+    });
+    const observation = result.observations.find((entry) => entry.traceId === 'admin-member-records-without-slack')!;
+    expect(observation).toMatchObject({ terminalStatus: 'malformed', boundaryReason: 'tool_call_limit_exceeded' });
+    expect(observation.metadata.generation).toMatchObject({ source: 'local', dispatched: true, dispatchedCalls: 2, returnedProvider: null, modelResolution: 'local' });
+    const failures = result.grades.find((grade) => grade.traceId === 'admin-member-records-without-slack')!.failures;
+    expect(failures).toContain('terminal_status_unexpected');
+    expect(failures.filter((failure) => failure.startsWith('direct_full_suite_'))).toEqual([]);
   }, 30_000);
 
   it('publishes deterministic per-cell whole-run ceilings with all 384 candidate and 64 judge calls', () => {

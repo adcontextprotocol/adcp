@@ -1107,6 +1107,20 @@ function localModelExecution(
   };
 }
 
+/**
+ * Production Gemini reached its output cap before any visible text (its
+ * reasoning or a cut-off function call consumed the allowance). The turn is
+ * settled and its usage accounted, but there is nothing to deliver, so the
+ * response policy treats it as a provider failure: a Sonnet rerun when no
+ * action was reserved, otherwise the reserved-action error.
+ */
+export class GeminiTruncatedWithoutOutputError extends Error {
+  constructor() {
+    super('Gemini reached its output limit before any visible text');
+    this.name = 'GeminiTruncatedWithoutOutputError';
+  }
+}
+
 const MAX_ITERATIONS_FALLBACK_TEXT = "I'm having trouble completing that request. Could you try rephrasing?";
 const FINAL_ANSWER_OPPORTUNITY_INSTRUCTION = [
   '## Final response boundary',
@@ -2386,6 +2400,17 @@ export class AddieClaudeClient {
 
       if (turnDecision.disposition.reason === 'truncated') {
         const rawText = turnDecision.text.trim();
+        if (this.productionGeminiDirect && !rawText) {
+          // The truncated response was accepted above, so its usage is in the
+          // ledger. Account it before handing the turn to the response policy.
+          logger.warn(
+            { event: 'addie_response_truncated_without_output', source: 'processMessage', iteration,
+              stopReason: response.providerFinishReason, outputTokens: response.usage.outputTokens },
+            'Addie: Gemini reached its output limit before any visible text',
+          );
+          await recordAccumulatedCost();
+          throw new GeminiTruncatedWithoutOutputError();
+        }
         totalToolExecutionMs = toolExecutions.reduce((sum, execution) => sum + execution.duration_ms, 0);
         const finalUsage = toAddieUsage(modelLoop.usage);
         const terminal = buildTerminalAddieResponse({
@@ -3208,6 +3233,16 @@ export class AddieClaudeClient {
 
         if (turnDecision.disposition.reason === 'truncated') {
           logicalText += iterationText;
+          if (this.productionGeminiDirect && !logicalText.trim()) {
+            // Usage is already accepted; the `finally` below accounts it. The
+            // outer catch reports a stream error that the response policy owns.
+            logger.warn(
+              { event: 'addie_response_truncated_without_output', source: 'processMessageStream', iteration,
+                stopReason: currentResponse.providerFinishReason, outputTokens: currentResponse.usage.outputTokens },
+              'Addie Stream: Gemini reached its output limit before any visible text',
+            );
+            throw new GeminiTruncatedWithoutOutputError();
+          }
           totalToolExecutionMs = toolExecutions.reduce((sum, execution) => sum + execution.duration_ms, 0);
           const streamUsage = buildStreamUsage();
           const terminal = buildTerminalAddieResponse({
