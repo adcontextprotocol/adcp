@@ -40,7 +40,7 @@ describe('fixed-trace direct full-suite CLI', () => {
   it.each([
     ['generation:google:gemini-3.8-flash:low', 0.199983],
     ['generation:google:gemini-4-hydrogen:low', 0.399966],
-  ])('prints the local-exception per-call plan for %s without the approval or a provider', (cell, perCall) => {
+  ])('prints the ci-exception per-call plan for %s without the approval or a provider', (cell, perCall) => {
     const result = spawnSync(process.execPath, [
       tsx, 'server/tests/manual/fixed-trace-direct-full-suite-eval.ts', '--validate-only',
       `--cell=${cell}`, '--soft-max-usd=31', '--hard-stop-usd=25',
@@ -50,7 +50,7 @@ describe('fixed-trace direct full-suite CLI', () => {
     expect(result.status).toBe(0);
     expect(JSON.parse(result.stdout.trim())).toMatchObject({
       validateOnly: true, providerCalls: 0,
-      plan: { cell, localGoogleException: {
+      plan: { cell, ciGoogleException: {
         exceptionId: 'brian-2026-12-09-hydrogen-ab', reservation: 'per_call_provider_hard_stop', hardStopUsd: 25,
         maxGeminiSpendUsd: 50, candidatePerCallReservationUsd: perCall, judgeReservationUsd: 5.5121152, requiredSoftMaxUsd: 30.5121152,
       } },
@@ -63,7 +63,7 @@ describe('fixed-trace direct full-suite CLI', () => {
     [['--cell=generation:anthropic:claude-haiku-4-5:provider_default', '--soft-max-usd=31', '--hard-stop-usd=25'], 'every other cell stays sealed'],
     [['--cell=generation:google:gemini-4-hydrogen:low', '--soft-max-usd=60', '--hard-stop-usd=26'], 'no greater than 25'],
     [['--cell=generation:google:gemini-4-hydrogen:low', '--soft-max-usd=30', '--hard-stop-usd=25'], 'judge ceiling'],
-  ])('refuses an out-of-scope local exception plan %#', (options, message) => {
+  ])('refuses an out-of-scope Hydrogen A/B exception plan %#', (options, message) => {
     const result = spawnSync(process.execPath, [
       tsx, 'server/tests/manual/fixed-trace-direct-full-suite-eval.ts', '--validate-only', ...options,
       '--output=/tmp/addie-full-suite.json', '--selector=/tmp/addie-full-suite.used',
@@ -74,16 +74,16 @@ describe('fixed-trace direct full-suite CLI', () => {
   }, 20_000);
 
   it.each([
-    ['generation:google:gemini-4-hydrogen:low', ['--hard-stop-usd=25'], 'ADDIE_EVAL_LOCAL_GOOGLE_EXCEPTION'],
+    ['generation:google:gemini-4-hydrogen:low', ['--hard-stop-usd=25'], 'runs only in the manually dispatched'],
     ['generation:google:gemini-4-hydrogen:low', [], 'whole-cell ceiling'],
-  ])('keeps execute sealed without the exact opt-in and consumes nothing (%s %#)', (cell, extra, message) => {
+  ])('keeps execute sealed outside the approved workflow and consumes nothing (%s %#)', (cell, extra, message) => {
     const suffix = `${process.pid}-${Date.now()}`;
     const output = `/tmp/addie-full-suite-${suffix}.json`;
     const selector = `/tmp/addie-full-suite-${suffix}.used`;
     const result = spawnSync(process.execPath, [
       tsx, 'server/tests/manual/fixed-trace-direct-full-suite-eval.ts', '--execute',
       `--cell=${cell}`, '--soft-max-usd=31', ...extra, `--output=${output}`, `--selector=${selector}`,
-    ], { cwd: root, encoding: 'utf8', env: { PATH: process.env.PATH ?? '', NODE_ENV: 'test', ADDIE_EVAL_LOCAL_GOOGLE_EXCEPTION: 'not-the-approval' } });
+    ], { cwd: root, encoding: 'utf8', env: { PATH: process.env.PATH ?? '', NODE_ENV: 'test', ADDIE_EVAL_GOOGLE_EXCEPTION: 'brian-2026-12-09-hydrogen-ab' } });
     expect(result.status).not.toBe(0);
     expect(result.stdout).toBe('');
     expect(result.stderr).toContain(message);

@@ -168,8 +168,8 @@ export type FixedTraceDirectFullSuiteGenerationCellId =
   | 'generation:openai:gpt-5.6-terra:provider_default'
   | 'generation:openai:gpt-5.6-sol:provider_default'
   | 'generation:google:gemini-3.8-flash:provider_default'
-  // The Hydrogen A/B pair. Their local Google dispatch is admitted only by the
-  // one-time exception in fixed-trace-direct-full-suite-local-exception.ts.
+  // The Hydrogen A/B pair. Their Google dispatch is admitted only by the
+  // one-time exception in fixed-trace-direct-full-suite-ci-exception.ts.
   | 'generation:google:gemini-3.8-flash:low'
   | 'generation:google:gemini-4-hydrogen:low';
 export const FIXED_TRACE_DIRECT_FULL_SUITE_GENERATION_CELL_IDS = Object.freeze([

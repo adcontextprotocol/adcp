@@ -324,7 +324,7 @@ const OFFICIAL_PRICING_RECORDS: readonly DatedPricingRecord[] = deepFreeze([
     sourceLabel: 'Google Gemini 3.8 Flash standard from 2027-01-01, checked 2026-12-04.',
     identityDependency: 'exact_returned_model_identity_enforced',
   },
-  // Evaluator-only candidate priced for the one-time local Hydrogen A/B.
+  // Evaluator-only candidate priced for the one-time Hydrogen A/B.
   // Implicit-cache hits are a subset of prompt tokens; explicit caching is
   // never requested by the adapter, so there is no cache-write category.
   {
@@ -339,7 +339,7 @@ const OFFICIAL_PRICING_RECORDS: readonly DatedPricingRecord[] = deepFreeze([
     source: {
       provider: 'google', url: 'https://ai.google.dev/gemini-api/docs/pricing',
       retrievedAt: GOOGLE_HYDROGEN_CHECKED_AT, unit: 'USD per 1M tokens', serviceTier: 'standard', currency: 'USD',
-      evidence: 'Gemini 4 Hydrogen standard paid tier from 2026-11-12, open-ended: $1.50 input, $0.075 implicit-cache hit, $7.50 output including thinking tokens. Recorded in the 2026-12-09 approval for the one-time local Hydrogen A/B.',
+      evidence: 'Gemini 4 Hydrogen standard paid tier from 2026-11-12, open-ended: $1.50 input, $0.075 implicit-cache hit, $7.50 output including thinking tokens. Recorded in the 2026-12-09 approval for the one-time Hydrogen A/B.',
     },
     sourceLabel: 'Google Gemini 4 Hydrogen standard from 2026-11-12, recorded 2026-12-09.',
     identityDependency: 'exact_returned_model_identity_enforced',

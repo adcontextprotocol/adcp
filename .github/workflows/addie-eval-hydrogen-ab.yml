@@ -1,0 +1,130 @@
+name: Addie eval - Hydrogen A/B
+
+# One-time paid evaluation, approved by the maintainer on 2026-12-09:
+# gemini-3.8-flash:low (production treatment) against gemini-4-hydrogen:low on
+# the 32-case addie-fixed-traces-v32 suite. Manual dispatch from main only.
+# The evaluator's exception gate refuses any other workflow, ref, event, cell
+# or suite, and every cell runs under a USD 25 Gemini hard stop (USD 50 for
+# the pair). Re-running needs a new approval; see
+# docs/runbooks/addie-gemini-direct.md.
+on:
+  workflow_dispatch:
+    inputs:
+      cell:
+        description: Cell to run (both runs 3.8 Flash, then Hydrogen)
+        required: true
+        type: choice
+        default: both
+        options:
+          - both
+          - generation:google:gemini-3.8-flash:low
+          - generation:google:gemini-4-hydrogen:low
+
+run-name: Addie Hydrogen A/B (${{ inputs.cell }})
+
+permissions:
+  contents: read
+
+concurrency:
+  group: addie-eval-hydrogen-ab
+  cancel-in-progress: false
+
+jobs:
+  eval:
+    name: Fixed-trace direct full-suite A/B
+    if: github.repository == 'adcontextprotocol/adcp' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Check required secrets
+        # Only whether each secret is set reaches this step, never its value.
+        env:
+          HAS_GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY != '' }}
+          HAS_ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY != '' }}
+          HAS_OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY != '' }}
+        run: |
+          set -euo pipefail
+          missing=""
+          [ "$HAS_GEMINI_API_KEY" = "true" ] || missing="$missing GEMINI_API_KEY"
+          [ "$HAS_ANTHROPIC_API_KEY" = "true" ] || missing="$missing ANTHROPIC_API_KEY"
+          [ "$HAS_OPENAI_API_KEY" = "true" ] || missing="$missing OPENAI_API_KEY"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing or empty repository secret(s):$missing. The candidate needs GEMINI_API_KEY; the Haiku and Luna judges need ANTHROPIC_API_KEY and OPENAI_API_KEY."
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The evaluator reads server/ sources only; skip the release tarballs.
+          sparse-checkout: |
+            /*
+            !/dist/protocol/
+          sparse-checkout-cone-mode: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: "24"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: "true"
+
+      - name: Run the A/B (paid; USD 25 Gemini hard stop per cell)
+        env:
+          CELL_INPUT: ${{ inputs.cell }}
+          OUT_DIR: ${{ runner.temp }}/addie-hydrogen-ab
+          # Set here, by this workflow, and checked by the evaluator's gate.
+          ADDIE_EVAL_GOOGLE_EXCEPTION: brian-2026-12-09-hydrogen-ab
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          set -uo pipefail
+          case "$CELL_INPUT" in
+            both) cells="generation:google:gemini-3.8-flash:low generation:google:gemini-4-hydrogen:low" ;;
+            generation:google:gemini-3.8-flash:low|generation:google:gemini-4-hydrogen:low) cells="$CELL_INPUT" ;;
+            *) echo "::error::Unsupported cell input"; exit 1 ;;
+          esac
+          mkdir -p "$OUT_DIR"
+          status=0
+          for cell in $cells; do
+            name="${cell//:/_}"
+            echo "::group::$cell"
+            if ! npm run --silent eval:addie-fixed-traces-direct-full-suite -- --execute \
+              --cell="$cell" --hard-stop-usd=25 --soft-max-usd=31 \
+              --selector="$OUT_DIR/$name.selector" --output="$OUT_DIR/$name.json"; then
+              echo "::error::$cell did not complete; its artifact, if any, is uploaded below"
+              status=1
+            fi
+            echo "::endgroup::"
+          done
+          exit "$status"
+
+      - name: Write step summary
+        if: always()
+        env:
+          OUT_DIR: ${{ runner.temp }}/addie-hydrogen-ab
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          artifacts=("$OUT_DIR"/*.json)
+          if [ "${#artifacts[@]}" -eq 0 ]; then
+            echo "No evaluation artifact was produced." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          node scripts/addie-eval-hydrogen-ab-summary.mjs "${artifacts[@]}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: addie-hydrogen-ab-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/addie-hydrogen-ab/*.json
+            ${{ runner.temp }}/addie-hydrogen-ab/*.json.sha256
+          if-no-files-found: warn
+          retention-days: 90

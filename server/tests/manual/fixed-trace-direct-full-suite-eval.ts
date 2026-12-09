@@ -12,7 +12,7 @@ const CELLS = [
   'generation:openai:gpt-5.6-terra:provider_default',
   'generation:openai:gpt-5.6-sol:provider_default',
   'generation:google:gemini-3.8-flash:provider_default',
-  // The Hydrogen A/B pair; local execution only under the one-time exception.
+  // The Hydrogen A/B pair; executes only in its approved GitHub Actions workflow.
   'generation:google:gemini-3.8-flash:low',
   'generation:google:gemini-4-hydrogen:low',
 ] as const;
@@ -23,7 +23,7 @@ interface Arguments {
   readonly execute: boolean;
   readonly cell: CellId;
   readonly softMaxUsd: number;
-  /** Present only for the one-time local Google exception. */
+  /** Present only for the one-time Hydrogen A/B exception. */
   readonly hardStopUsd: number | null;
   readonly output: string;
   readonly selector: string;
@@ -69,21 +69,21 @@ const arguments_ = parseArguments();
 // record; evaluator startup logs must not interleave with it.
 process.env.LOG_LEVEL = 'silent';
 const fullSuite = await import('../../src/addie/eval/fixed-trace-direct-full-suite.js');
-const localException = await import('../../src/addie/eval/fixed-trace-direct-full-suite-local-exception.js');
+const ciException = await import('../../src/addie/eval/fixed-trace-direct-full-suite-ci-exception.js');
 const runner = await import('../../src/addie/eval/fixed-trace-runner.js');
 const budgetModule = await import('../../src/addie/eval/fixed-trace-budget.js');
 const pricingModule = await import('../../src/addie/eval/dated-pricing-cohort.js');
 const cell = fullSuite.fixedTraceDirectFullSuiteCell(arguments_.cell);
-// --hard-stop-usd selects the one-time local Google exception. Its scope check
+// --hard-stop-usd selects the one-time Hydrogen A/B exception. Its scope check
 // refuses every other cell before any plan, file, credential or provider.
 const exceptionScope = arguments_.hardStopUsd === null
   ? null
-  : localException.fixedTraceLocalGoogleExceptionScope({ cellId: cell.id, hardStopUsd: arguments_.hardStopUsd });
+  : ciException.fixedTraceCiGoogleExceptionScope({ cellId: cell.id, hardStopUsd: arguments_.hardStopUsd });
 const sources = fullSuite.fixedTraceDirectFullSuiteSourceBundle([
   'server/src/addie/eval/fixed-trace-direct-full-suite.ts', 'server/src/addie/eval/fixed-trace-runner.ts',
   'server/src/addie/eval/fixed-trace-suite.ts', 'server/src/addie/eval/fixed-trace-tool-loop.ts',
   'server/src/addie/eval/fixed-trace-budget.ts', 'server/src/addie/eval/fixed-trace-tools.ts', 'server/src/addie/eval/fixed-trace-direct-full-suite-judge.ts',
-  'server/src/addie/eval/fixed-trace-direct-full-suite-local-exception.ts',
+  'server/src/addie/eval/fixed-trace-direct-full-suite-ci-exception.ts',
   'server/src/addie/eval/dated-pricing-cohort.ts',
   'server/src/addie/model-providers/openai-responses-provider.ts',
   'server/src/addie/model-providers/google-generate-content-provider.ts',
@@ -94,14 +94,14 @@ const promptConfigVersion = createHash('sha256').update(readFileSync('server/src
 const plan = fullSuite.fixedTraceDirectFullSuitePlan({
   cellId: cell.id, sourceFiles: sources.files, sourceBundleSha256: sources.sha256,
   promptConfigVersion, softMaxUsd: arguments_.softMaxUsd,
-  ...(exceptionScope !== null && { localGoogleException: exceptionScope }),
+  ...(exceptionScope !== null && { ciGoogleException: exceptionScope }),
 });
 if (exceptionScope === null) {
   fullSuite.assertFixedTraceDirectFullSuiteCostCeiling(cell.id, arguments_.softMaxUsd);
 } else {
-  const exceptionPlan = fullSuite.fixedTraceDirectFullSuiteLocalExceptionPlan(exceptionScope);
+  const exceptionPlan = fullSuite.fixedTraceDirectFullSuiteCiExceptionPlan(exceptionScope);
   if (arguments_.softMaxUsd < exceptionPlan.requiredSoftMaxUsd) {
-    throw new RangeError(`Fixed trace local Google exception soft budget is below the hard stop plus the judge ceiling (${exceptionPlan.requiredSoftMaxUsd})`);
+    throw new RangeError(`Fixed trace Hydrogen A/B exception soft budget is below the hard stop plus the judge ceiling (${exceptionPlan.requiredSoftMaxUsd})`);
   }
 }
 if (arguments_.validateOnly) {
@@ -112,7 +112,7 @@ if (arguments_.validateOnly) {
 // credential, or provider is touched.
 const grant = exceptionScope === null
   ? null
-  : localException.admitFixedTraceLocalGoogleException({ environment: process.env, cellId: cell.id, hardStopUsd: exceptionScope.hardStopUsd });
+  : ciException.admitFixedTraceCiGoogleException({ environment: process.env, cellId: cell.id, hardStopUsd: exceptionScope.hardStopUsd });
 if (existsSync(arguments_.selector) || existsSync(arguments_.output) || existsSync(`${arguments_.output}.sha256`)) {
   throw new Error('Selector or output already exists; this configuration is one-shot');
 }
@@ -138,7 +138,7 @@ async function providerFor(id: 'anthropic' | 'google' | 'openai', directFullSuit
     if (!process.env.GEMINI_API_KEY) throw new Error('GEMINI_API_KEY is required for candidate or judge');
     const { GoogleGenerateContentProvider } = await import('../../src/addie/model-providers/google-generate-content-provider.js');
     return directFullSuite
-      ? GoogleGenerateContentProvider.forLocalDirectFullSuiteException(process.env.GEMINI_API_KEY, grant!.exceptionId)
+      ? GoogleGenerateContentProvider.forCiDirectFullSuiteException(process.env.GEMINI_API_KEY, grant!.exceptionId)
       : new GoogleGenerateContentProvider(process.env.GEMINI_API_KEY);
   }
   if (!process.env.OPENAI_API_KEY) throw new Error('OPENAI_API_KEY is required for candidate or judge');
@@ -168,12 +168,12 @@ const candidateConfig = fullSuite.fixedTraceDirectFullSuiteConfig({
   gitCommit: fullSuite.fixedTraceDirectFullSuiteGitCommit(), provider: candidateProvider, cellId: cell.id, promptConfigVersion,
 });
 runner.preflightFixedTraceRunnerConfig(candidateConfig);
-// This is the actual all-call escrow (or, under the local exception, the
+// This is the actual all-call escrow (or, under the Hydrogen A/B exception, the
 // per-call hard-stop ledger), not merely the numeric preflight. It must
 // happen before either durable one-shot identity is consumed.
 const admission = fullSuite.admitFixedTraceDirectFullSuiteComparison({
   candidate: candidateConfig, judgeProviders, budget,
-  ...(grant !== null && { localGoogleException: grant }),
+  ...(grant !== null && { ciGoogleException: grant }),
 });
 const progress: import('../../src/addie/eval/fixed-trace-direct-full-suite.js').FixedTraceDirectFullSuiteProgress = { observations: [], judgments: [] };
 let output: ReturnType<typeof fullSuite.reserveFixedTraceDirectFullSuiteOutput> | null = null;

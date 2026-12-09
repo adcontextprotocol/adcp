@@ -67,11 +67,11 @@ export const GOOGLE_RESPONSE_MODEL = 'gemini-3.8-flash';
  */
 export const GOOGLE_DIRECT_FULL_SUITE_HYDROGEN_MODEL = 'gemini-4-hydrogen';
 /**
- * The single maintainer-approved local exception to the sealed direct
+ * The single maintainer-approved CI exception to the sealed direct
  * full-suite Google dispatch (docs/runbooks/addie-gemini-direct.md). The
  * evaluator's gate binds it to two cells, one suite and a hard spend stop.
  */
-export const GOOGLE_LOCAL_DIRECT_FULL_SUITE_EXCEPTION_ID = 'brian-2026-12-09-hydrogen-ab';
+export const GOOGLE_CI_DIRECT_FULL_SUITE_EXCEPTION_ID = 'brian-2026-12-09-hydrogen-ab';
 const GOOGLE_ROUTER_REVIEWED_REVISIONS = new Set([
   'gemini-3.7-flash-20260801',
 ]);
@@ -81,7 +81,7 @@ const GOOGLE_ROUTER_REVIEWED_REVISIONS = new Set([
  * - `router`: the ordinary constructor; the frozen 3.7 evaluator/replay identity.
  * - `production_response`: `forProductionResponses`; exactly the production model.
  * - `direct_full_suite`: the pure evaluator request projection and the one
- *   approved local exception; 3.7, 3.8 and the Hydrogen evaluation candidate.
+ *   approved CI exception; 3.7, 3.8 and the Hydrogen evaluation candidate.
  */
 export type GoogleModelScope = 'router' | 'production_response' | 'direct_full_suite';
 
@@ -597,13 +597,13 @@ export class GoogleGenerateContentProvider implements ModelProvider {
   }
 
   /**
-   * The one approved local exception to the sealed full-suite scope. It always
+   * The one approved CI exception to the sealed full-suite scope. It always
    * uses the real SDK client (no injected transport) and accepts only the exact
    * approval identifier. The evaluator's exception gate restricts the cells,
    * suite and spend; the budget wrapper pins every request to one priced model.
    */
-  static forLocalDirectFullSuiteException(apiKey: string, exceptionId: string): GoogleGenerateContentProvider {
-    if (exceptionId !== GOOGLE_LOCAL_DIRECT_FULL_SUITE_EXCEPTION_ID) {
+  static forCiDirectFullSuiteException(apiKey: string, exceptionId: string): GoogleGenerateContentProvider {
+    if (exceptionId !== GOOGLE_CI_DIRECT_FULL_SUITE_EXCEPTION_ID) {
       throw new Error('Direct full-suite Google dispatch is sealed to the matched-v4 authority');
     }
     const provider = new GoogleGenerateContentProvider(apiKey);

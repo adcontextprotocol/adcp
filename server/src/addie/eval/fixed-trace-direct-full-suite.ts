@@ -12,7 +12,7 @@ import {
 } from './fixed-trace-budget.js';
 import { FIXED_TRACE_DIRECT_FULL_SUITE_MAX_JUDGE_PREPARED_REQUEST_BYTES, fixedTraceDirectFullSuiteJudgePlan, judgeFixedTraceDirectFullSuiteObservation, summarizeFixedTraceDirectFullSuiteJudgments, type FixedTraceDirectFullSuiteJudgment } from './fixed-trace-direct-full-suite-judge.js';
 import { datedPricingProfileForFixedTraceAt, datedPricingProfileIdentity, datedPricingReservationCostUsd, type DatedPricingProfile } from './dated-pricing-cohort.js';
-import { isFixedTraceLocalGoogleExceptionGrant, type FixedTraceLocalGoogleExceptionGrant, type FixedTraceLocalGoogleExceptionScope } from './fixed-trace-direct-full-suite-local-exception.js';
+import { isFixedTraceCiGoogleExceptionGrant, type FixedTraceCiGoogleExceptionGrant, type FixedTraceCiGoogleExceptionScope } from './fixed-trace-direct-full-suite-ci-exception.js';
 import {
   FIXED_TRACE_DIRECT_FULL_SUITE_COMPARISON_MODE,
   FIXED_TRACE_DIRECT_FULL_SUITE_GENERATION_CELL_IDS,
@@ -236,12 +236,12 @@ export function assertFixedTraceDirectFullSuiteCostCeiling(
 }
 
 /**
- * The local-exception reservation plan. Instead of escrowing the whole cell,
+ * The ci-exception reservation plan. Instead of escrowing the whole cell,
  * every candidate call reserves its own worst case against the per-cell
  * Google hard stop, and the judges (Anthropic and OpenAI) keep their whole
  * reviewed ceiling inside the shared ledger's soft limit.
  */
-export interface FixedTraceDirectFullSuiteLocalExceptionPlan {
+export interface FixedTraceDirectFullSuiteCiExceptionPlan {
   readonly exceptionId: string;
   readonly cellId: FixedTraceDirectFullSuiteCellId;
   readonly provider: 'google';
@@ -259,11 +259,11 @@ export interface FixedTraceDirectFullSuiteLocalExceptionPlan {
   readonly expiresBefore: string;
 }
 
-export function fixedTraceDirectFullSuiteLocalExceptionPlan(
-  scope: FixedTraceLocalGoogleExceptionScope,
-): FixedTraceDirectFullSuiteLocalExceptionPlan {
+export function fixedTraceDirectFullSuiteCiExceptionPlan(
+  scope: FixedTraceCiGoogleExceptionScope,
+): FixedTraceDirectFullSuiteCiExceptionPlan {
   const cell = fixedTraceDirectFullSuiteCell(scope.cellId);
-  if (cell.provider !== scope.provider) throw new Error('Fixed trace local Google exception provider drift');
+  if (cell.provider !== scope.provider) throw new Error('Fixed trace Hydrogen A/B exception provider drift');
   const ceiling = fixedTraceDirectFullSuiteCostCeiling(cell.id);
   const candidate = ceiling.components[0]!;
   return Object.freeze({
@@ -300,14 +300,14 @@ export function fixedTraceDirectFullSuitePlan(input: Readonly<{
   sourceBundleSha256: string;
   promptConfigVersion: string;
   softMaxUsd: number;
-  /** Present only for the one-time local Google exception. */
-  localGoogleException?: FixedTraceLocalGoogleExceptionScope;
+  /** Present only for the one-time Hydrogen A/B exception. */
+  ciGoogleException?: FixedTraceCiGoogleExceptionScope;
 }>) {
   const cell = fixedTraceDirectFullSuiteCell(input.cellId);
   const ceiling = fixedTraceDirectFullSuiteCostCeiling(cell.id);
   const candidate = ceiling.components[0]!;
-  if (input.localGoogleException !== undefined && input.localGoogleException.cellId !== cell.id) {
-    throw new Error('Fixed trace local Google exception is bound to a different cell');
+  if (input.ciGoogleException !== undefined && input.ciGoogleException.cellId !== cell.id) {
+    throw new Error('Fixed trace Hydrogen A/B exception is bound to a different cell');
   }
   return freezePlan({
     mode: FIXED_TRACE_DIRECT_FULL_SUITE_COMPARISON_MODE,
@@ -326,8 +326,8 @@ export function fixedTraceDirectFullSuitePlan(input: Readonly<{
     sourceFiles: [...input.sourceFiles], sourceBundleSha256: input.sourceBundleSha256,
     promptConfigVersion: input.promptConfigVersion, softMaxUsd: input.softMaxUsd,
     wholeCellCostCeiling: ceiling,
-    ...(input.localGoogleException !== undefined && {
-      localGoogleException: fixedTraceDirectFullSuiteLocalExceptionPlan(input.localGoogleException),
+    ...(input.ciGoogleException !== undefined && {
+      ciGoogleException: fixedTraceDirectFullSuiteCiExceptionPlan(input.ciGoogleException),
     }),
   });
 }
@@ -495,14 +495,14 @@ export interface FixedTraceDirectFullSuiteAdmission {
 const directFullSuiteAdmissions = new WeakMap<FixedTraceDirectFullSuiteAdmission, Readonly<{
   budget: FixedTraceBudget;
   cellId: FixedTraceDirectFullSuiteCellId;
-  localGoogleException: FixedTraceLocalGoogleExceptionGrant | null;
+  ciGoogleException: FixedTraceCiGoogleExceptionGrant | null;
 }>>();
 
 /**
  * Authenticates all wrappers and escrows the exact whole-cell ceiling before
  * the CLI consumes either of its one-shot filesystem identities.
  *
- * The one-time local Google exception replaces the whole-cell escrow with a
+ * The one-time Hydrogen A/B exception replaces the whole-cell escrow with a
  * per-call provider hard stop on the same ledger. It is admitted only with a
  * module-branded grant for this exact cell and a ledger whose hard stop and
  * soft limit match the grant's plan; nothing else changes.
@@ -511,29 +511,29 @@ export function admitFixedTraceDirectFullSuiteComparison(input: Readonly<{
   candidate: FixedTraceRunnerConfig;
   judgeProviders: Readonly<Record<ModelProviderId, ModelProvider>>;
   budget: FixedTraceBudget;
-  localGoogleException?: FixedTraceLocalGoogleExceptionGrant;
+  ciGoogleException?: FixedTraceCiGoogleExceptionGrant;
 }>): FixedTraceDirectFullSuiteAdmission {
   const cellId = input.candidate.directFullSuiteComparison?.generationCellId;
   if (!cellId) throw new Error('Fixed trace direct full-suite comparison candidate mode is required');
   const cell = fixedTraceDirectFullSuiteCell(cellId);
-  const exception = input.localGoogleException ?? null;
+  const exception = input.ciGoogleException ?? null;
   let wholeRunReservationUsd: number | undefined;
   if (exception === null) {
     if (input.budget.providerHardStop !== null) {
-      throw new Error('Fixed trace provider hard stop is available only through the local Google exception');
+      throw new Error('Fixed trace provider hard stop is available only through the Hydrogen A/B exception');
     }
     wholeRunReservationUsd = assertFixedTraceDirectFullSuiteCostCeiling(cellId, input.budget.softMaxUsd).requiredSoftMaxUsd;
   } else {
-    if (!isFixedTraceLocalGoogleExceptionGrant(exception) || exception.cellId !== cell.id || exception.provider !== cell.provider) {
-      throw new Error('Fixed trace local Google exception grant is unauthenticated or bound to a different cell');
+    if (!isFixedTraceCiGoogleExceptionGrant(exception) || exception.cellId !== cell.id || exception.provider !== cell.provider) {
+      throw new Error('Fixed trace Hydrogen A/B exception grant is unauthenticated or bound to a different cell');
     }
     const hardStop = input.budget.providerHardStop;
     if (hardStop === null || hardStop.provider !== exception.provider || hardStop.maxUsd !== exception.hardStopUsd) {
-      throw new Error('Fixed trace local Google exception requires a ledger hard stop equal to its grant');
+      throw new Error('Fixed trace Hydrogen A/B exception requires a ledger hard stop equal to its grant');
     }
-    const exceptionPlan = fixedTraceDirectFullSuiteLocalExceptionPlan(exception);
+    const exceptionPlan = fixedTraceDirectFullSuiteCiExceptionPlan(exception);
     if (!Number.isFinite(input.budget.softMaxUsd) || input.budget.softMaxUsd < exceptionPlan.requiredSoftMaxUsd) {
-      throw new RangeError(`Fixed trace local Google exception soft budget is below the hard stop plus the judge ceiling (${exceptionPlan.requiredSoftMaxUsd})`);
+      throw new RangeError(`Fixed trace Hydrogen A/B exception soft budget is below the hard stop plus the judge ceiling (${exceptionPlan.requiredSoftMaxUsd})`);
     }
   }
   if (cell.judgeProviders.includes(cell.provider)) throw new Error('Fixed trace direct full-suite comparison cannot self-judge');
@@ -591,7 +591,7 @@ export function admitFixedTraceDirectFullSuiteComparison(input: Readonly<{
   const admission: FixedTraceDirectFullSuiteAdmission = Object.freeze({
     candidate, judges, release: () => lease.releaseWholeRunReservation(),
   });
-  directFullSuiteAdmissions.set(admission, Object.freeze({ budget: input.budget, cellId, localGoogleException: exception }));
+  directFullSuiteAdmissions.set(admission, Object.freeze({ budget: input.budget, cellId, ciGoogleException: exception }));
   return admission;
 }
 
@@ -601,7 +601,7 @@ export async function runFixedTraceDirectFullSuiteComparisonArtifact(input: Read
   judgeProviders: Readonly<Record<ModelProviderId, ModelProvider>>;
   budget: FixedTraceBudget;
   admission?: FixedTraceDirectFullSuiteAdmission;
-  localGoogleException?: FixedTraceLocalGoogleExceptionGrant;
+  ciGoogleException?: FixedTraceCiGoogleExceptionGrant;
   /** Receives each observation and judgment as it completes. */
   progress?: FixedTraceDirectFullSuiteProgress;
 }>): Promise<Readonly<{

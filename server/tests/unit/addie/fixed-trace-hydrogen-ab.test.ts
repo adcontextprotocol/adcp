@@ -7,7 +7,7 @@ import { collectModelResponse } from '../../../src/addie/model-providers/events.
 import {
   GOOGLE_DIRECT_FULL_SUITE_HYDROGEN_MODEL,
   GOOGLE_DIRECT_FULL_SUITE_MODEL,
-  GOOGLE_LOCAL_DIRECT_FULL_SUITE_EXCEPTION_ID,
+  GOOGLE_CI_DIRECT_FULL_SUITE_EXCEPTION_ID,
   GOOGLE_RESPONSE_MODEL,
   GOOGLE_ROUTER_MODEL,
   GoogleGenerateContentProvider,
@@ -23,7 +23,7 @@ import {
   admitFixedTraceDirectFullSuiteComparison,
   fixedTraceDirectFullSuiteCell,
   fixedTraceDirectFullSuiteConfig,
-  fixedTraceDirectFullSuiteLocalExceptionPlan,
+  fixedTraceDirectFullSuiteCiExceptionPlan,
   fixedTraceDirectFullSuitePlan,
   fixedTraceDirectFullSuiteRefusalCounter,
   fixedTraceDirectFullSuiteStage,
@@ -31,12 +31,12 @@ import {
   type FixedTraceDirectFullSuiteProgress,
 } from '../../../src/addie/eval/fixed-trace-direct-full-suite.js';
 import {
-  FIXED_TRACE_LOCAL_GOOGLE_EXCEPTION,
-  FIXED_TRACE_LOCAL_GOOGLE_EXCEPTION_ENV,
-  admitFixedTraceLocalGoogleException,
-  fixedTraceLocalGoogleExceptionScope,
-  isFixedTraceLocalGoogleExceptionGrant,
-} from '../../../src/addie/eval/fixed-trace-direct-full-suite-local-exception.js';
+  FIXED_TRACE_CI_GOOGLE_EXCEPTION,
+  FIXED_TRACE_CI_GOOGLE_EXCEPTION_ENV,
+  admitFixedTraceCiGoogleException,
+  fixedTraceCiGoogleExceptionScope,
+  isFixedTraceCiGoogleExceptionGrant,
+} from '../../../src/addie/eval/fixed-trace-direct-full-suite-ci-exception.js';
 import { FIXED_TRACE_DIRECT_FULL_SUITE_GENERATION_CELL_IDS, preflightFixedTraceRunnerConfig } from '../../../src/addie/eval/fixed-trace-runner.js';
 import { FIXED_TRACE_SUITE, FIXED_TRACE_SUITE_VERSION, fixedTraceSuiteSha256, type FixedTraceObservation } from '../../../src/addie/eval/fixed-trace-suite.js';
 
@@ -48,7 +48,14 @@ vi.mock('@google/genai', async (importOriginal) => {
 
 const HYDROGEN_CELL = 'generation:google:gemini-4-hydrogen:low' as const;
 const FLASH_LOW_CELL = 'generation:google:gemini-3.8-flash:low' as const;
-const APPROVED_ENV = { [FIXED_TRACE_LOCAL_GOOGLE_EXCEPTION_ENV]: GOOGLE_LOCAL_DIRECT_FULL_SUITE_EXCEPTION_ID };
+/** Exactly what the approved workflow run on main provides. */
+const APPROVED_ENV: Readonly<Record<string, string>> = Object.freeze({
+  GITHUB_ACTIONS: 'true',
+  GITHUB_REPOSITORY: 'adcontextprotocol/adcp',
+  GITHUB_EVENT_NAME: 'workflow_dispatch',
+  GITHUB_WORKFLOW_REF: 'adcontextprotocol/adcp/.github/workflows/addie-eval-hydrogen-ab.yml@refs/heads/main',
+  [FIXED_TRACE_CI_GOOGLE_EXCEPTION_ENV]: GOOGLE_CI_DIRECT_FULL_SUITE_EXCEPTION_ID,
+});
 const HASH = createHash('sha256').update('hydrogen-ab-test').digest('hex');
 const CAPABILITIES: ModelProviderCapabilities = { streaming: false, structuredOutput: true, reasoning: true, reasoningEfforts: ['provider_default', 'low', 'medium', 'high'], customTools: true, providerWebSearch: false, imageInput: false, documentInput: false };
 
@@ -120,15 +127,15 @@ function requestBytes(prepared: PreparedModelInvocation): number {
 }
 
 async function runUnderException(hardStopUsd: number, candidate: FakeProvider, progress?: FixedTraceDirectFullSuiteProgress) {
-  const grant = admitFixedTraceLocalGoogleException({ environment: APPROVED_ENV, cellId: HYDROGEN_CELL, hardStopUsd });
-  const plan = fixedTraceDirectFullSuiteLocalExceptionPlan(grant);
+  const grant = admitFixedTraceCiGoogleException({ environment: APPROVED_ENV, cellId: HYDROGEN_CELL, hardStopUsd });
+  const plan = fixedTraceDirectFullSuiteCiExceptionPlan(grant);
   const budget = new FixedTraceBudget(plan.requiredSoftMaxUsd, { providerHardStop: { provider: 'google', maxUsd: hardStopUsd } });
   const judges = {
     anthropic: budgeted(new FakeProvider('anthropic'), 'claude-haiku-4-5', budget),
     openai: budgeted(new FakeProvider('openai'), 'gpt-5.6-luna', budget),
   } as unknown as Record<ModelProviderId, ModelProvider>;
   const config = fixedTraceDirectFullSuiteConfig({ runId: `hydrogen-${hardStopUsd}`, sourceBundleSha256: HASH, gitCommit: 'abcdef0', provider: budgeted(candidate, GOOGLE_DIRECT_FULL_SUITE_HYDROGEN_MODEL, budget), cellId: HYDROGEN_CELL, promptConfigVersion: HASH });
-  const admission = admitFixedTraceDirectFullSuiteComparison({ candidate: config, judgeProviders: judges, budget, localGoogleException: grant });
+  const admission = admitFixedTraceDirectFullSuiteComparison({ candidate: config, judgeProviders: judges, budget, ciGoogleException: grant });
   const result = await runFixedTraceDirectFullSuiteComparisonArtifact({ candidate: config, judgeProviders: judges, budget, admission, ...(progress && { progress }) });
   return { budget, result };
 }
@@ -232,9 +239,9 @@ describe('Hydrogen adapter scope', () => {
   });
 
   it('opens the full-suite scope only for the exact approval identifier', async () => {
-    expect(() => GoogleGenerateContentProvider.forLocalDirectFullSuiteException('unused', 'brian-2026-12-09')).toThrow('sealed to the matched-v4 authority');
-    expect(() => GoogleGenerateContentProvider.forLocalDirectFullSuiteException('unused', '')).toThrow('sealed to the matched-v4 authority');
-    const provider = GoogleGenerateContentProvider.forLocalDirectFullSuiteException('unused', GOOGLE_LOCAL_DIRECT_FULL_SUITE_EXCEPTION_ID);
+    expect(() => GoogleGenerateContentProvider.forCiDirectFullSuiteException('unused', 'brian-2026-12-09')).toThrow('sealed to the matched-v4 authority');
+    expect(() => GoogleGenerateContentProvider.forCiDirectFullSuiteException('unused', '')).toThrow('sealed to the matched-v4 authority');
+    const provider = GoogleGenerateContentProvider.forCiDirectFullSuiteException('unused', GOOGLE_CI_DIRECT_FULL_SUITE_EXCEPTION_ID);
     generateContent.mockResolvedValueOnce(googleResponse());
     await expect(collectModelResponse(provider.respond(request(GOOGLE_DIRECT_FULL_SUITE_HYDROGEN_MODEL, { reasoning: { effort: 'low' } }))))
       .resolves.toMatchObject({ provider: 'google', model: 'gemini-4-hydrogen' });
@@ -282,38 +289,58 @@ describe('Hydrogen adapter scope', () => {
   });
 });
 
-describe('one-time local Google exception gate', () => {
-  it('refuses without the exact opt-in, before any other check', () => {
-    for (const environment of [{}, { [FIXED_TRACE_LOCAL_GOOGLE_EXCEPTION_ENV]: '' }, { [FIXED_TRACE_LOCAL_GOOGLE_EXCEPTION_ENV]: 'yes' }, { [FIXED_TRACE_LOCAL_GOOGLE_EXCEPTION_ENV]: `${GOOGLE_LOCAL_DIRECT_FULL_SUITE_EXCEPTION_ID} ` }]) {
-      expect(() => admitFixedTraceLocalGoogleException({ environment, cellId: HYDROGEN_CELL, hardStopUsd: 25 })).toThrow('sealed to the matched-v4 authority');
+describe('one-time Hydrogen A/B exception gate', () => {
+  it('refuses on a laptop, even with the approval identifier set', () => {
+    const laptop = { [FIXED_TRACE_CI_GOOGLE_EXCEPTION_ENV]: GOOGLE_CI_DIRECT_FULL_SUITE_EXCEPTION_ID };
+    expect(() => admitFixedTraceCiGoogleException({ environment: laptop, cellId: HYDROGEN_CELL, hardStopUsd: 25 })).toThrow('runs only in the manually dispatched');
+    expect(() => admitFixedTraceCiGoogleException({ environment: {}, cellId: HYDROGEN_CELL, hardStopUsd: 25 })).toThrow('sealed to the matched-v4 authority');
+  });
+
+  it.each([
+    ['another workflow', { GITHUB_WORKFLOW_REF: 'adcontextprotocol/adcp/.github/workflows/build-check.yml@refs/heads/main' }],
+    ['a branch other than main', { GITHUB_WORKFLOW_REF: 'adcontextprotocol/adcp/.github/workflows/addie-eval-hydrogen-ab.yml@refs/heads/feat/addie-eval-hydrogen-ab' }],
+    ['a pull request ref', { GITHUB_WORKFLOW_REF: 'adcontextprotocol/adcp/.github/workflows/addie-eval-hydrogen-ab.yml@refs/pull/9437/merge' }],
+    ['a fork', { GITHUB_REPOSITORY: 'someone/adcp', GITHUB_WORKFLOW_REF: 'someone/adcp/.github/workflows/addie-eval-hydrogen-ab.yml@refs/heads/main' }],
+    ['a push event', { GITHUB_EVENT_NAME: 'push' }],
+    ['a pull_request event', { GITHUB_EVENT_NAME: 'pull_request' }],
+    ['GITHUB_ACTIONS unset', { GITHUB_ACTIONS: undefined }],
+  ])('refuses %s', (_label, override) => {
+    expect(() => admitFixedTraceCiGoogleException({ environment: { ...APPROVED_ENV, ...override }, cellId: HYDROGEN_CELL, hardStopUsd: 25 }))
+      .toThrow('runs only in the manually dispatched');
+  });
+
+  it('refuses inside the workflow without the exact approval identifier', () => {
+    for (const approval of [undefined, '', 'yes', `${GOOGLE_CI_DIRECT_FULL_SUITE_EXCEPTION_ID} `]) {
+      expect(() => admitFixedTraceCiGoogleException({ environment: { ...APPROVED_ENV, [FIXED_TRACE_CI_GOOGLE_EXCEPTION_ENV]: approval }, cellId: HYDROGEN_CELL, hardStopUsd: 25 }))
+        .toThrow(`must set ${FIXED_TRACE_CI_GOOGLE_EXCEPTION_ENV}`);
     }
   });
 
   it('refuses every other cell even with the opt-in', () => {
     for (const cellId of FIXED_TRACE_DIRECT_FULL_SUITE_CELLS.filter((cell) => cell !== HYDROGEN_CELL && cell !== FLASH_LOW_CELL)) {
-      expect(() => admitFixedTraceLocalGoogleException({ environment: APPROVED_ENV, cellId, hardStopUsd: 25 })).toThrow('every other cell stays sealed');
+      expect(() => admitFixedTraceCiGoogleException({ environment: APPROVED_ENV, cellId, hardStopUsd: 25 })).toThrow('every other cell stays sealed');
     }
-    expect(() => fixedTraceLocalGoogleExceptionScope({ cellId: 'generation:google:gemini-3.8-flash:provider_default', hardStopUsd: 25 })).toThrow('every other cell stays sealed');
+    expect(() => fixedTraceCiGoogleExceptionScope({ cellId: 'generation:google:gemini-3.8-flash:provider_default', hardStopUsd: 25 })).toThrow('every other cell stays sealed');
   });
 
   it('binds the suite, the per-cell hard stop and the expiry', () => {
     expect([FIXED_TRACE_SUITE_VERSION, FIXED_TRACE_SUITE.length, fixedTraceSuiteSha256(FIXED_TRACE_SUITE)])
-      .toEqual([FIXED_TRACE_LOCAL_GOOGLE_EXCEPTION.suiteVersion, FIXED_TRACE_LOCAL_GOOGLE_EXCEPTION.suiteLength, FIXED_TRACE_LOCAL_GOOGLE_EXCEPTION.suiteSha256]);
-    expect(FIXED_TRACE_LOCAL_GOOGLE_EXCEPTION.cells.length * FIXED_TRACE_LOCAL_GOOGLE_EXCEPTION.maxHardStopUsdPerCell)
-      .toBeLessThanOrEqual(FIXED_TRACE_LOCAL_GOOGLE_EXCEPTION.maxGeminiSpendUsd);
+      .toEqual([FIXED_TRACE_CI_GOOGLE_EXCEPTION.suiteVersion, FIXED_TRACE_CI_GOOGLE_EXCEPTION.suiteLength, FIXED_TRACE_CI_GOOGLE_EXCEPTION.suiteSha256]);
+    expect(FIXED_TRACE_CI_GOOGLE_EXCEPTION.cells.length * FIXED_TRACE_CI_GOOGLE_EXCEPTION.maxHardStopUsdPerCell)
+      .toBeLessThanOrEqual(FIXED_TRACE_CI_GOOGLE_EXCEPTION.maxGeminiSpendUsd);
     for (const hardStopUsd of [0, -1, Number.NaN, Number.POSITIVE_INFINITY, 25.01, 50]) {
-      expect(() => admitFixedTraceLocalGoogleException({ environment: APPROVED_ENV, cellId: HYDROGEN_CELL, hardStopUsd })).toThrow('--hard-stop-usd');
+      expect(() => admitFixedTraceCiGoogleException({ environment: APPROVED_ENV, cellId: HYDROGEN_CELL, hardStopUsd })).toThrow('--hard-stop-usd');
     }
-    expect(() => admitFixedTraceLocalGoogleException({ environment: APPROVED_ENV, cellId: HYDROGEN_CELL, hardStopUsd: 25, now: new Date('2027-02-01T00:00:00.000Z') })).toThrow('expired');
-    const grant = admitFixedTraceLocalGoogleException({ environment: APPROVED_ENV, cellId: FLASH_LOW_CELL, hardStopUsd: 25, now: new Date('2027-01-31T23:59:59.999Z') });
-    expect(isFixedTraceLocalGoogleExceptionGrant(grant)).toBe(true);
-    expect(isFixedTraceLocalGoogleExceptionGrant({ ...grant })).toBe(false);
-    expect(isFixedTraceLocalGoogleExceptionGrant(fixedTraceLocalGoogleExceptionScope({ cellId: FLASH_LOW_CELL, hardStopUsd: 25 }))).toBe(false);
+    expect(() => admitFixedTraceCiGoogleException({ environment: APPROVED_ENV, cellId: HYDROGEN_CELL, hardStopUsd: 25, now: new Date('2027-02-01T00:00:00.000Z') })).toThrow('expired');
+    const grant = admitFixedTraceCiGoogleException({ environment: APPROVED_ENV, cellId: FLASH_LOW_CELL, hardStopUsd: 25, now: new Date('2027-01-31T23:59:59.999Z') });
+    expect(isFixedTraceCiGoogleExceptionGrant(grant)).toBe(true);
+    expect(isFixedTraceCiGoogleExceptionGrant({ ...grant })).toBe(false);
+    expect(isFixedTraceCiGoogleExceptionGrant(fixedTraceCiGoogleExceptionScope({ cellId: FLASH_LOW_CELL, hardStopUsd: 25 }))).toBe(false);
   });
 
   it('admits only a branded grant, for its own cell, on a matching hard-stop ledger', () => {
-    const grant = admitFixedTraceLocalGoogleException({ environment: APPROVED_ENV, cellId: HYDROGEN_CELL, hardStopUsd: 25 });
-    const plan = fixedTraceDirectFullSuiteLocalExceptionPlan(grant);
+    const grant = admitFixedTraceCiGoogleException({ environment: APPROVED_ENV, cellId: HYDROGEN_CELL, hardStopUsd: 25 });
+    const plan = fixedTraceDirectFullSuiteCiExceptionPlan(grant);
     expect(plan).toMatchObject({ reservation: 'per_call_provider_hard_stop', hardStopUsd: 25, requiredSoftMaxUsd: 25 + plan.judgeReservationUsd });
     const setup = (budget: FixedTraceBudget, cellId: typeof HYDROGEN_CELL | typeof FLASH_LOW_CELL = HYDROGEN_CELL) => {
       const cell = fixedTraceDirectFullSuiteCell(cellId);
@@ -327,21 +354,21 @@ describe('one-time local Google exception gate', () => {
     const hardStopLedger = (maxUsd = 25, softMaxUsd = plan.requiredSoftMaxUsd) => new FixedTraceBudget(softMaxUsd, { providerHardStop: { provider: 'google', maxUsd } });
     const forged = { ...grant };
     let attempt = setup(hardStopLedger());
-    expect(() => admitFixedTraceDirectFullSuiteComparison({ candidate: attempt.config, judgeProviders: attempt.judges, budget: attempt.budget, localGoogleException: forged })).toThrow('unauthenticated');
+    expect(() => admitFixedTraceDirectFullSuiteComparison({ candidate: attempt.config, judgeProviders: attempt.judges, budget: attempt.budget, ciGoogleException: forged })).toThrow('unauthenticated');
     attempt = setup(hardStopLedger(), FLASH_LOW_CELL);
-    expect(() => admitFixedTraceDirectFullSuiteComparison({ candidate: attempt.config, judgeProviders: attempt.judges, budget: attempt.budget, localGoogleException: grant })).toThrow('different cell');
+    expect(() => admitFixedTraceDirectFullSuiteComparison({ candidate: attempt.config, judgeProviders: attempt.judges, budget: attempt.budget, ciGoogleException: grant })).toThrow('different cell');
     attempt = setup(new FixedTraceBudget(1_000));
-    expect(() => admitFixedTraceDirectFullSuiteComparison({ candidate: attempt.config, judgeProviders: attempt.judges, budget: attempt.budget, localGoogleException: grant })).toThrow('hard stop equal to its grant');
+    expect(() => admitFixedTraceDirectFullSuiteComparison({ candidate: attempt.config, judgeProviders: attempt.judges, budget: attempt.budget, ciGoogleException: grant })).toThrow('hard stop equal to its grant');
     attempt = setup(hardStopLedger(24));
-    expect(() => admitFixedTraceDirectFullSuiteComparison({ candidate: attempt.config, judgeProviders: attempt.judges, budget: attempt.budget, localGoogleException: grant })).toThrow('hard stop equal to its grant');
+    expect(() => admitFixedTraceDirectFullSuiteComparison({ candidate: attempt.config, judgeProviders: attempt.judges, budget: attempt.budget, ciGoogleException: grant })).toThrow('hard stop equal to its grant');
     attempt = setup(hardStopLedger(25, 26));
-    expect(() => admitFixedTraceDirectFullSuiteComparison({ candidate: attempt.config, judgeProviders: attempt.judges, budget: attempt.budget, localGoogleException: grant })).toThrow('judge ceiling');
+    expect(() => admitFixedTraceDirectFullSuiteComparison({ candidate: attempt.config, judgeProviders: attempt.judges, budget: attempt.budget, ciGoogleException: grant })).toThrow('judge ceiling');
     // A hard-stop ledger cannot be used outside the exception, and the
     // ordinary whole-cell escrow path is unchanged.
     attempt = setup(hardStopLedger(25, 1_000));
-    expect(() => admitFixedTraceDirectFullSuiteComparison({ candidate: attempt.config, judgeProviders: attempt.judges, budget: attempt.budget })).toThrow('only through the local Google exception');
+    expect(() => admitFixedTraceDirectFullSuiteComparison({ candidate: attempt.config, judgeProviders: attempt.judges, budget: attempt.budget })).toThrow('only through the Hydrogen A/B exception');
     attempt = setup(hardStopLedger());
-    const admission = admitFixedTraceDirectFullSuiteComparison({ candidate: attempt.config, judgeProviders: attempt.judges, budget: attempt.budget, localGoogleException: grant });
+    const admission = admitFixedTraceDirectFullSuiteComparison({ candidate: attempt.config, judgeProviders: attempt.judges, budget: attempt.budget, ciGoogleException: grant });
     // Per-call reservation: nothing is escrowed up front.
     expect(attempt.budget.snapshot()).toMatchObject({ reservedUsd: 0, hardStop: { maxUsd: 25, reservedUsd: 0, reached: false } });
     admission.release();
