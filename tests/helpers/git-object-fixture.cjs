@@ -15,6 +15,13 @@ const path = require('node:path');
 // and templates cannot run. HOME and the parent environment are left alone.
 // Pass { identity: false } when the code under test sets its own commit
 // identity: an author/committer in the environment would override it.
+//
+// GIT_CONFIG_GLOBAL is git's literal /dev/null, the value git documents for
+// skipping a configuration level, not os.devNull: Git for Windows treats
+// /dev/null as an empty file but rejects os.devNull's \\.\nul ("unable to
+// access '\\.\nul': Invalid argument").
+const NO_CONFIG_FILE = '/dev/null';
+
 function fixtureEnv({ identity = true } = {}) {
   const env = {};
   for (const [key, value] of Object.entries(process.env)) {
@@ -23,7 +30,7 @@ function fixtureEnv({ identity = true } = {}) {
   return {
     ...env,
     GIT_CONFIG_NOSYSTEM: '1',
-    GIT_CONFIG_GLOBAL: os.devNull,
+    GIT_CONFIG_GLOBAL: NO_CONFIG_FILE,
     GIT_TERMINAL_PROMPT: '0',
     ...(identity ? {
       GIT_AUTHOR_NAME: 't',
@@ -93,4 +100,4 @@ function gitFixture({ filePath, content, missing = 'none' }) {
 function checkoutGitEnv() {
   return Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
 }
-module.exports = { checkoutGitEnv, fixtureEnv, gitFixture, isolateGitEnv };
+module.exports = { NO_CONFIG_FILE, checkoutGitEnv, fixtureEnv, gitFixture, isolateGitEnv };

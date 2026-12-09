@@ -280,7 +280,7 @@ describe('recording a signature when another repo pushed first', () => {
       });
     expect([...new Set(outsideFixture)], 'git config origins outside the fixture repository').toEqual([]);
     const gitEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => key.startsWith('GIT_')));
-    expect(gitEnv).toEqual({ GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: os.devNull, GIT_TERMINAL_PROMPT: '0' });
+    expect(gitEnv).toEqual({ GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: gitObjectFixture.NO_CONFIG_FILE, GIT_TERMINAL_PROMPT: '0' });
   });
 
   it('re-applies the signature on the new head instead of rebasing a conflicting append', async () => {
