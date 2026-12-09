@@ -104,6 +104,43 @@ function lintMatchClause(clause, at, violations) {
   }
 }
 
+function containsString(value, target) {
+  if (typeof value === 'string') return value === target;
+  if (Array.isArray(value)) return value.some((item) => containsString(item, target));
+  if (value && typeof value === 'object') {
+    return Object.values(value).some((item) => containsString(item, target));
+  }
+  return false;
+}
+
+// Handle substitution rewrites only request fields whose schema carries
+// `x-entity`; a literal in a validation keeps the authored value. Once a
+// fixture can be discovered, a validation that compares a response field with
+// its authored handle fails for every seller-issued ID, so the identity check
+// must go through context instead (a fixture `context_outputs` capture or an
+// earlier step's `context_outputs`, then `field_equals_context`).
+function lintLiteralHandleValidations(doc, discoverableHandles, violations) {
+  if (discoverableHandles.size === 0 || !Array.isArray(doc?.phases)) return;
+  doc.phases.forEach((phase, p) => {
+    if (!Array.isArray(phase?.steps)) return;
+    phase.steps.forEach((step, s) => {
+      if (!Array.isArray(step?.validations)) return;
+      step.validations.forEach((validation, v) => {
+        if (!validation || typeof validation !== 'object') return;
+        for (const handle of discoverableHandles) {
+          if (containsString(validation.value, handle) || containsString(validation.allowed_values, handle)) {
+            violations.push({
+              rule: 'literal_handle_validation',
+              at: `phases[${p}].steps[${s}].validations[${v}]`,
+              handle,
+            });
+          }
+        }
+      });
+    });
+  });
+}
+
 function lintDoc(doc) {
   const violations = [];
   const resolution = doc?.fixture_resolution;
@@ -113,6 +150,7 @@ function lintDoc(doc) {
   }
 
   const fixtures = doc?.fixtures && typeof doc.fixtures === 'object' ? doc.fixtures : {};
+  const discoverableHandles = new Set();
   for (const [type, entries] of Object.entries(resolution)) {
     const at = `fixture_resolution.${type}`;
     if (!Array.isArray(entries)) {
@@ -162,6 +200,7 @@ function lintDoc(doc) {
         violations.push({ rule: 'allow_reuse', at: entryAt });
       }
       if (strategies.includes('discover')) {
+        if (typeof entry.handle === 'string' && entry.handle.length > 0) discoverableHandles.add(entry.handle);
         if (!Array.isArray(entry.match) || entry.match.length === 0) {
           violations.push({ rule: 'discover_match_required', at: entryAt });
         } else {
@@ -172,6 +211,7 @@ function lintDoc(doc) {
       }
     });
   }
+  lintLiteralHandleValidations(doc, discoverableHandles, violations);
   return violations;
 }
 

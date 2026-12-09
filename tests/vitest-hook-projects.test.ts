@@ -16,7 +16,7 @@
 // rules the old hook steps used (root suite: vitest's default include under
 // tests/ minus *.test.cjs; server step: server/vitest.config.ts over
 // tests/unit/ and src/), so a test file added later is covered without
-// editing this file. The 22 node:test files the hook ran are pinned below.
+// editing this file. The 23 node:test files the hook ran are pinned below.
 // Nothing asserts on wall-clock time; every plan child is SIGKILLed by a
 // guard well inside the root project's 10 s test timeout (vitest.config.ts),
 // so a hang fails with its own message.
@@ -56,6 +56,7 @@ const HOOK_NODE_TEST_FILES = [
   'tests/auction-only-seller-compliance.test.cjs',
   'tests/creative-format-gate-compliance.test.cjs',
   'tests/currency-filter-compliance.test.cjs',
+  'tests/legacy-get-products-facade-compliance.test.cjs',
   'tests/optional-seller-capabilities.test.cjs',
   'tests/product-filter-auction-compliance.test.cjs',
   'tests/canonical-compatibility-slices.test.cjs',
@@ -276,8 +277,8 @@ function expectLightProjects(listing: Listing): void {
     .toEqual(oldRootSuiteFiles());
 
   const nodeTests = nodeTestFilesExport();
-  expect(nodeTests, 'NODE_TEST_FILES = the 22 node:test files the hook ran').toEqual(HOOK_NODE_TEST_FILES);
-  expect(filesOf(listing, 'precommit:node-tests'), 'precommit:node-tests = the hook\'s 22 node:test files')
+  expect(nodeTests, 'NODE_TEST_FILES = the 23 node:test files the hook ran').toEqual(HOOK_NODE_TEST_FILES);
+  expect(filesOf(listing, 'precommit:node-tests'), 'precommit:node-tests = the hook\'s 23 node:test files')
     .toEqual(HOOK_NODE_TEST_FILES);
 
   const checks = hookCheckFiles();

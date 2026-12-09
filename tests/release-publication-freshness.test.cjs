@@ -640,7 +640,7 @@ for (const [name, file] of [
 
 test("verified-merge is main-only", (t) => {
   const f = mergeFixture(t);
-  for (const branch of ["3.2.x", "3.1.x", "3.0.x"])
+  for (const branch of ["3.3.x", "3.2.x", "3.1.x", "3.0.x"])
     notVerified(f.run({ GITHUB_REF_NAME: branch, PUBLICATION_BRANCH: branch }), /the main branch/);
   assert.deepEqual(f.ghCalls(), []);
   const step = release.jobs["verify-release"].steps.find(

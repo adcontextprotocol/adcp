@@ -15,7 +15,6 @@
 
 const { execFileSync, spawnSync } = require('node:child_process');
 const { existsSync, mkdirSync } = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
 
 const SERVER_UNIT_TEST_RE = /^server\/tests\/unit\/.*\.(?:test|spec)\.[cm]?[jt]sx?$/;

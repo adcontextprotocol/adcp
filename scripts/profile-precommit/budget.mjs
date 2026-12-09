@@ -63,7 +63,7 @@ function etimeSeconds(text) {
 
 /** Every process: {pid, ppid, pgid, ran_s, command}. Empty if ps fails. */
 export function processTable() {
-  let text = '';
+  let text;
   try {
     text = execFileSync('ps', ['-A', '-o', 'pid=,ppid=,pgid=,etime=,command='], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
   } catch { return []; }

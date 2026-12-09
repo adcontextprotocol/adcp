@@ -7,7 +7,6 @@
  */
 
 import { createLogger } from '../../logger.js';
-import type { AddieTool } from '../types.js';
 import type { MemberContext } from '../member-context.js';
 import * as illustrationDb from '../../db/illustration-db.js';
 import { generateIllustration } from '../../services/illustration-generator.js';

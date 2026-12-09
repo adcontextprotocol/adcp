@@ -16,7 +16,12 @@ if (helperStart < 0 || helperEnd < 0) {
 const context = vm.createContext({});
 vm.runInContext(dashboardSource.slice(helperStart, helperEnd), context);
 const buildTrackCoverageGapNote = context.buildTrackCoverageGapNote as (
-  trackData: { has_coverage_gap_skip?: boolean; status?: string; skipped_by_reason?: Record<string, unknown> },
+  trackData: {
+    has_coverage_gap_skip?: boolean;
+    has_runner_gap_skip?: boolean;
+    status?: string;
+    skipped_by_reason?: Record<string, unknown>;
+  },
 ) => string;
 
 const blockerHelperStart = dashboardSource.indexOf('function pickStoryboardBlockingReason');
@@ -100,6 +105,27 @@ describe('dashboard track coverage-gap guidance', () => {
     { has_coverage_gap_skip: true, status: 'fail' },
   ])('omits the note for $status without a coverage gap or with a failure', (trackData) => {
     expect(buildTrackCoverageGapNote(trackData)).toBe('');
+  });
+
+  it('describes runner-owned gaps as the runner\'s, without marking coverage incomplete (adcp#9357)', () => {
+    const html = buildTrackCoverageGapNote({
+      has_coverage_gap_skip: false,
+      has_runner_gap_skip: true,
+      status: 'pass',
+      skipped_by_reason: { requirement_unmet: 1, missing_test_kit_contract: 1 },
+    });
+
+    expect(html).toContain('class="track-coverage-gap-note"');
+    expect(html).toContain('hosted runner does not offer what they need');
+    expect(html).toContain('not this agent\'s');
+    expect(html).not.toContain('Coverage incomplete');
+    expect(html).toContain('Skipped steps by reason: requirement_unmet &times;1, missing_test_kit_contract &times;1.');
+  });
+
+  it('keeps the coverage-incomplete lead when a seller gap sits beside a runner gap', () => {
+    const html = buildTrackCoverageGapNote({ has_coverage_gap_skip: true, has_runner_gap_skip: true, status: 'pass' });
+    expect(html).toContain('Coverage incomplete.');
+    expect(html).toContain('hosted runner does not offer what they need');
   });
 
   it('renders numeric scenario counts without string parsing', () => {

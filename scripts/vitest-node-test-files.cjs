@@ -16,6 +16,7 @@ const NODE_TEST_FILES = [
   'tests/auction-only-seller-compliance.test.cjs',
   'tests/creative-format-gate-compliance.test.cjs',
   'tests/currency-filter-compliance.test.cjs',
+  'tests/legacy-get-products-facade-compliance.test.cjs',
   'tests/optional-seller-capabilities.test.cjs',
   'tests/product-filter-auction-compliance.test.cjs',
   'tests/canonical-compatibility-slices.test.cjs',

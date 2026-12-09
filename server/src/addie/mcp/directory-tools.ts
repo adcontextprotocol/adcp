@@ -5,7 +5,6 @@
  * These are the same capabilities as the MCP Directory server, but formatted for Addie.
  */
 
-import type { AddieTool } from '../types.js';
 import { MemberDatabase } from '../../db/member-db.js';
 import { BrandDatabase, canSurfaceBrandForMember, resolveBrandFromJson } from '../../db/brand-db.js';
 import { AgentService } from '../../agent-service.js';

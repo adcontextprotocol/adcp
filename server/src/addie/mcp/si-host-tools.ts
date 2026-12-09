@@ -6,7 +6,6 @@
  * Addy can establish an SI session and facilitate the conversation.
  */
 
-import type { AddieTool } from "../types.js";
 import type { MemberContext } from "../member-context.js";
 import { siDb } from "../../db/si-db.js";
 import { siAgentService } from "../services/si-agent-service.js";

@@ -91,8 +91,10 @@ describe('hostedServedReleaseSchemaRoots', () => {
     const target = hostedComplianceTarget('3.0');
     const v31 = resolveHostedComplianceVersion('3.1');
     const v32 = resolveHostedComplianceVersion('3.2');
+    const v33 = resolveHostedComplianceVersion('3.3');
 
     expect(hostedServedReleaseSchemaRoots(target.version)).toEqual({
+      [v33]: hostedSchemaRoot(v33),
       [v32]: hostedSchemaRoot(v32),
       [v31]: hostedSchemaRoot(v31),
     });

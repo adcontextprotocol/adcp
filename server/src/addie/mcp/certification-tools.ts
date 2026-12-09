@@ -5,7 +5,6 @@
  * conduct evaluations, and manage learner progress.
  */
 
-import type { AddieTool } from '../types.js';
 import type { MemberContext } from '../member-context.js';
 import { formatUtcTimestamp } from '../tool-temporal.js';
 
@@ -1719,10 +1718,9 @@ export function createCertificationToolHandlers(
       if (!prereqs.met) {
         // Include target module context so Sage can name specific mechanisms even in prereq redirects
         const lp = mod.lesson_plan as certDb.LessonPlan | null;
-        const objectives = lp?.objectives?.slice(0, 3).map(o => `- ${o}`).join('\n') || '';
         // Extract key concept topics so Sage knows what mechanisms to reference
-        const keyConcepts = (lp?.key_concepts as Array<{ topic: string; teaching_notes: string }> | undefined) || [];
-        const conceptSummary = keyConcepts.map(c => `- **${c.topic}**: ${c.teaching_notes.substring(0, 200)}`).join('\n');
+        const keyConcepts = lp?.key_concepts || [];
+        const conceptSummary = keyConcepts.map(c => `- **${c.topic}**: ${(c.teaching_notes || c.explanation || '').substring(0, 200)}`).join('\n');
         const missingIds = prereqs.missing.map(m => m.moduleId).join(', ');
         const inProgress = prereqs.missing.filter(m => m.status === 'in_progress').map(m => m.moduleId);
         // Branch the directive: if any prereq is mid-flight, point Sage at finishing
@@ -2246,9 +2244,8 @@ export function createCertificationToolHandlers(
       const prereqs = await certDb.checkPrerequisites(userId, moduleId);
       if (!prereqs.met) {
         const lp = mod.lesson_plan as certDb.LessonPlan | null;
-        const objectives = lp?.objectives?.slice(0, 3).map(o => `- ${o}`).join('\n') || '';
-        const keyConcepts = (lp?.key_concepts as Array<{ topic: string; teaching_notes: string }> | undefined) || [];
-        const conceptSummary = keyConcepts.map(c => `- **${c.topic}**: ${c.teaching_notes.substring(0, 200)}`).join('\n');
+        const keyConcepts = lp?.key_concepts || [];
+        const conceptSummary = keyConcepts.map(c => `- **${c.topic}**: ${(c.teaching_notes || c.explanation || '').substring(0, 200)}`).join('\n');
         const missingIds = prereqs.missing.map(m => m.moduleId);
         const inProgress = prereqs.missing.filter(m => m.status === 'in_progress').map(m => m.moduleId);
         const inProgressTemplate = inProgress.length > 0 ? inProgressPrereqDirective(inProgress, mod.id) : null;
@@ -2846,7 +2843,7 @@ Tell ${codingTool}: "Build a buyer agent using @adcp/sdk that connects to the pu
 
 The SDK handles protocol details — the learner focuses on orchestration logic.
 
-Use the current stable \`3.2\` wire pin with @adcp/sdk@16.5.0 for the targeting-aware discovery portion. Decompose one messy request into brief plus criteria.offer_filters, criteria.targeting_overlay, and criteria.required_overlay_support; verify that unsupported future-selection requirements filter products; review any targeting_resolution.modifications before purchase; and verify effective package targeting on readback. Treat the get_products compatibility facade's equivalent fields as compatibility evidence, not as proof that the compact tasks work.
+Use the current stable \`3.3\` wire pin with @adcp/sdk@17.1.0 for the targeting-aware discovery portion. Decompose one messy request into brief plus criteria.offer_filters, criteria.targeting_overlay, and criteria.required_overlay_support; verify that unsupported future-selection requirements filter products; review any targeting_resolution.modifications before purchase; and verify effective package targeting on readback. Treat the get_products compatibility facade's equivalent fields as compatibility evidence, not as proof that the compact tasks work.
 
 Reference: ${SDKS_URL}
 
@@ -2861,12 +2858,12 @@ Validate in two parts.
 
 1. Run the compatibility buying workflow against the public test agent and share the output. Use the \`adcp\` CLI:
 \`\`\`
-npx @adcp/sdk@16.5.0 test-mcp get_products '{"adcp_version":"3.2","buying_mode":"brief","brief":"<your campaign brief>"}'
+npx @adcp/sdk@17.1.0 test-mcp get_products '{"adcp_version":"3.3","buying_mode":"brief","brief":"<your campaign brief>"}'
 \`\`\`
 
 Replace \`<your campaign brief>\` with your actual brief. Then run the full buying flow: get_products (select a canonical \`format_options[]\` entry) → create_media_buy → get_adcp_capabilities on the chosen creative endpoint → sync_creatives with \`format_kind\` and optional \`format_option_ref\`.
 
-2. Validate the 3.2 targeting-aware objectives live with \`list_products\` and \`request_proposals\`: request decomposition, required future targeting support, disclosed modification acceptance/rejection, and effective package readback. First retain a capability response advertising the exact served version and relevant lifecycle tools. Then retain one supported and one unsupported requirement result, the 3.2 request/response envelopes, and the post-purchase package readback. An empty result for the unsupported requirement is evidence only when the same seller returns an eligible product for the supported control request.
+2. Validate the 3.2 targeting-aware objectives live with \`list_products\` and \`request_proposals\`: request decomposition, required future targeting support, disclosed modification acceptance/rejection, and effective package readback. First retain a capability response advertising the exact served version and relevant lifecycle tools. Then retain one supported and one unsupported requirement result, the 3.3 request/response envelopes, and the post-purchase package readback. An empty result for the unsupported requirement is evidence only when the same seller returns an eligible product for the supported control request.
 
 Paste the live output and validation results. We'll verify both the compatibility workflow and the native 3.2 behavior.
 

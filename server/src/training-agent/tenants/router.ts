@@ -38,8 +38,16 @@ import {
 } from '../governance-agent-credentials.js';
 import { buildSignedRevocationList } from '../governance-revocations.js';
 import {
+  PROPERTY_LIST_REFERENCE_EXTRA_KEY,
+  isPropertyListReferencePrincipal,
+  isPropertyListReferenceRequestAllowed,
+  propertyListReferenceFromRequest,
+  type PropertyListReferenceExtra,
+} from '../property-list-reference-credentials.js';
+import {
   resolveTrainingSalesRequestContext,
   salesCapabilityProjection,
+  TRAINING_SALES_CAPABILITIES,
 } from '../v6-sales-platform.js';
 import {
   TRAINING_AGGREGATE_FREQUENCY_CAPPING,
@@ -56,9 +64,10 @@ import {
 } from '../task-handlers.js';
 import { sellerOptimizedDeclarationForVersion, sellerOptimizedFeatureFlags } from '../seller-optimized-budget.js';
 import { supportsAccountChangeFeed, supportsAccountSurfaces33, TRAINING_AGENT_REGISTERS_ACCOUNT_SURFACES_33, supportsBiddingPolicyCapability, TRAINING_BIDDING_POLICY_CAPABILITY, supportsGetProductsRejected, supportsReliableReporting, supportsReportingStatus, supportsSalesFixedRate, supportsSellerGovernanceDiscovery, TRAINING_AGENT_CURRENT_ADCP_VERSION, TRAINING_AGENT_DEFAULT_ADCP_VERSION, TRAINING_AGENT_STABLE_REGISTRY_VERSIONS, TRAINING_AGENT_SUPPORTED_RELEASE_VERSIONS, type TrainingContext } from '../types.js';
-import { getIdentityBaseUrl } from '../config.js';
+import { TRAINING_AGENT_URL, getAgentUrl, getIdentityBaseUrl } from '../config.js';
 import { complianceScenariosForServedVersion } from '../compliance-scenarios.js';
-import { omitFieldsAddedAfterRelease, servedReleaseEnum } from '../served-release-fields.js';
+import { omitFieldsAddedAfterRelease, servedLifecycleTools, servedReleaseEnum } from '../served-release-fields.js';
+import { toolsForTenant } from './tool-catalog.js';
 import { runWithReleaseLineEcho } from './release-line-echo.js';
 import { redactConflictEnvelopeInBody } from '../conflict-envelope.js';
 import { proposalCapabilitiesForProfile } from '../proposal-negotiation-profiles.js';
@@ -80,8 +89,13 @@ import { grantFor, grantPermits, loadSandbox } from '../account-sandbox.js';
 import { projectCollectionCapabilities } from '../collections/capabilities.js';
 import { supportsCollections33 } from '../collections/card-catalog.js';
 import { SEED_COLLECTION_SCENARIO } from '../collections/seed-collection.js';
-import { INVENTORY_COMPLY_SCENARIOS, handleInventorySandboxClock, isInventoryTenant } from './inventory.js';
+import { INVENTORY_COMPLY_SCENARIOS, INVENTORY_TENANT_IDS, INVENTORY_TENANT_PROFILES, handleInventorySandboxClock, handleInventorySimulationTruth, handleInventoryWinShareCut, handleInventoryConversionCut, handleInventoryReportingGap, isAdserverKindTenant, isInventoryTenant } from './inventory.js';
+import { SIMULATION_TRUTH_SCENARIO } from '../inventory-sim/truth-scenario.js';
+import { PLACE_CATALOG_VERSION, placeSystem, placeType, resolveGeoPlaces } from '../inventory-sim/geo-places.js';
 import { SANDBOX_CLOCK_SCENARIO } from '../inventory-sim/sandbox-clock.js';
+import { WIN_SHARE_CUT_SCENARIO } from '../inventory-sim/win-share-cut-scenario.js';
+import { CONVERSION_CUT_SCENARIO } from '../inventory-sim/conversion-cut-scenario.js';
+import { REPORTING_GAP_SCENARIO } from '../inventory-sim/reporting-gap-scenario.js';
 
 const logger = createLogger('training-agent-tenant-router');
 const PRODUCT_WHOLESALE_EVENTS = ['product.created', 'product.updated', 'product.priced', 'product.removed'] as const;
@@ -102,8 +116,7 @@ const TENANT_PROTOCOLS: Readonly<Record<string, readonly string[]>> = {
   'creative-builder': ['creative'],
   brand: ['brand'],
   si: ['sponsored_intelligence'],
-  'inventory-adserver': ['media_buy'],
-  'inventory-content': ['media_buy'],
+  ...Object.fromEntries(INVENTORY_TENANT_IDS.map(id => [id, ['media_buy']])),
 };
 
 const OPERATOR_UNIT_BRIDGE_TENANTS = new Set([
@@ -227,16 +240,6 @@ const SALES_CURRENT_SCENARIOS = [
   'reliable_reporting_reconciled_billing_probe',
   'query_provenance_audit_observations',
   'evaluate_distributed_brand_resolution',
-] as const;
-
-const PRODUCT_DISCOVERY_LIFECYCLE_TOOL_NAMES = [
-  'list_products',
-  'request_proposals',
-  'refine_proposals',
-  'decline_proposals',
-  'buy_products',
-  'accept_proposal',
-  'control_media_buy',
 ] as const;
 
 function bearerToken(req: Request): string | undefined {
@@ -476,6 +479,37 @@ function tenantMcpHandler(
       }
       hostedGraderCredential = { agent_url: claims.agentUrl, nonce: claims.nonce };
     }
+    // A property list's reference credential (create_property_list
+    // `auth_token`) authenticates only on the governance tenant and only for
+    // read-only get_property_list; the handler confines it to its own list.
+    // Re-resolve it here and stamp the grant on the trusted auth bridge.
+    let propertyListReference: PropertyListReferenceExtra | undefined;
+    if (isPropertyListReferencePrincipal(principal)) {
+      // The grant is stamped on the auth bridge below, which only this router
+      // builds. A request that already carries auth could not receive it, so
+      // refuse rather than dispatch without the grant.
+      const preAuthenticated = Boolean((req as { auth?: unknown }).auth);
+      const grant = tenantId === 'governance' && !preAuthenticated ? await propertyListReferenceFromRequest(req) : null;
+      if (!grant) {
+        setCORSHeaders(res);
+        res.status(401).json({
+          jsonrpc: '2.0',
+          id: null,
+          error: { code: -32001, message: 'This credential is not valid for this endpoint.' },
+        });
+        return;
+      }
+      if (!isPropertyListReferenceRequestAllowed(req.body)) {
+        // RFC 6750 shape: the token is valid but its scope does not cover
+        // this call (other tools, list enumeration, mutations).
+        const description = 'A property list reference credential may only call get_property_list for its own list.';
+        setCORSHeaders(res);
+        res.setHeader('WWW-Authenticate', `Bearer error="insufficient_scope", error_description="${description}"`);
+        res.status(403).json({ error: 'insufficient_scope', error_description: description });
+        return;
+      }
+      propertyListReference = { session_key: grant.sessionKey, list_id: grant.listId };
+    }
     if (principal && !(req as { auth?: unknown }).auth) {
       // Shape mirrors @adcp/sdk@6.7.0 server/serve.js attachAuthInfo —
       // `token: ''` matches the framework's no-token path verbatim, so any
@@ -502,6 +536,9 @@ function tenantMcpHandler(
           }),
           ...(hostedGraderCredential && {
             [HOSTED_GRADER_CREDENTIAL_EXTRA_KEY]: hostedGraderCredential,
+          }),
+          ...(propertyListReference && {
+            [PROPERTY_LIST_REFERENCE_EXTRA_KEY]: propertyListReference,
           }),
           credential: apiKeyCredential(req, principal),
         },
@@ -786,10 +823,35 @@ async function tryRefuseByAccountGrant(
   return true;
 }
 
+type InventoryScenarioHandler = (
+  tenantId: string,
+  params: Record<string, unknown>,
+  principal: string | undefined,
+) => Promise<Record<string, unknown>>;
+
+const INVENTORY_SCENARIO_HANDLERS: ReadonlyMap<string, InventoryScenarioHandler> = new Map([
+  [SIMULATION_TRUTH_SCENARIO, handleInventorySimulationTruth],
+  [WIN_SHARE_CUT_SCENARIO, handleInventoryWinShareCut],
+  [CONVERSION_CUT_SCENARIO, handleInventoryConversionCut],
+  [REPORTING_GAP_SCENARIO, handleInventoryReportingGap],
+  [SANDBOX_CLOCK_SCENARIO, handleInventorySandboxClock],
+]);
+
+/** The handler for a scenario name the table holds, found by comparing the name against the table's own keys so no request-supplied string indexes the table. */
+function inventoryScenarioHandler(name: unknown): InventoryScenarioHandler | undefined {
+  for (const [known, handler] of INVENTORY_SCENARIO_HANDLERS) {
+    if (known === name) return handler;
+  }
+  return undefined;
+}
+
 /**
- * Inventory tenants (#9025): `sandbox_clock`, and a `list_scenarios` that
- * names it, answered here because the SDK's controller config has no slot
- * for a scenario of our own. `reset_state` goes through the SDK.
+ * Inventory tenants (#9025): the controller scenarios named in
+ * `INVENTORY_SCENARIO_HANDLERS` and a `list_scenarios` that names them,
+ * answered here because the SDK's controller config has no slot for a
+ * scenario of our own. A scenario name is one table entry from scenario name
+ * to handler; a name outside the table, other than `list_scenarios`, is left
+ * to the SDK, which also serves `reset_state`.
  */
 async function tryHandleInventoryComplyScenario(
   req: Request,
@@ -801,7 +863,9 @@ async function tryHandleInventoryComplyScenario(
   if (!isInventoryTenant(tenantId)) return false;
   if (req.body?.method !== 'tools/call' || req.body?.params?.name !== 'comply_test_controller') return false;
   const rawArgs = (req.body.params.arguments ?? {}) as Record<string, unknown>;
-  if (rawArgs.scenario !== SANDBOX_CLOCK_SCENARIO && rawArgs.scenario !== 'list_scenarios') return false;
+  const scenarioName = rawArgs.scenario;
+  const scenarioHandler = inventoryScenarioHandler(scenarioName);
+  if (!scenarioHandler && scenarioName !== 'list_scenarios') return false;
   const { context, ...handlerArgs } = rawArgs;
   const versionResolution = resolveServedAdcpVersion(handlerArgs, routeVersions);
   if (!versionResolution.ok) {
@@ -817,15 +881,15 @@ async function tryHandleInventoryComplyScenario(
     return true;
   }
   const account = rawArgs.account as { sandbox?: unknown } | undefined;
-  const result = rawArgs.scenario === 'list_scenarios'
+  const result = !scenarioHandler
     ? { success: true, scenarios: [...INVENTORY_COMPLY_SCENARIOS] }
     : account && typeof account === 'object' && account.sandbox === false
-      ? { success: false, error: 'FORBIDDEN', error_detail: 'sandbox_clock is sandbox only' }
+      ? { success: false, error: 'FORBIDDEN', error_detail: `${String(scenarioName)} is sandbox only` }
       : await runWithSessionContext(async () => {
         const params = rawArgs.params && typeof rawArgs.params === 'object' && !Array.isArray(rawArgs.params)
           ? rawArgs.params as Record<string, unknown>
           : {};
-        const body = await handleInventorySandboxClock(tenantId, params, principal);
+        const body = await scenarioHandler(tenantId, params, principal);
         await flushDirtySessions();
         return body;
       });
@@ -1148,6 +1212,15 @@ function projectTenantToolDiscovery(
         const { include_collections: _flag, ...rest } = properties;
         tool.inputSchema = { ...tool.inputSchema, properties: rest };
       }
+      // The experimental 3.3 account and collection tools register on every
+      // sales registry once the current line is 3.3, but a listing served
+      // below 3.3 does not advertise them; their handlers refuse such callers.
+      parsed.result!.tools = tools.filter(tool => {
+        if (tool.name !== 'request_account' && tool.name !== 'list_collections') return true;
+        const listedAt = listingMeta?.adcp_version ?? (tool as { _meta?: { adcp_version?: unknown } })._meta?.adcp_version;
+        if (typeof listedAt !== 'string') return true;
+        return tool.name === 'request_account' ? supportsAccountSurfaces33(listedAt) : supportsCollections33(listedAt);
+      });
     }
     if (storyboardCompat?.version === '3.0') {
       parsed.result!.tools = tools.filter(tool => tool.name !== 'validate_input');
@@ -1188,6 +1261,40 @@ function stripContentLengthOnWriteHead(res: Response): void {
       }
     }
     return original(...next);
+  };
+}
+
+/** Declares an ad server's place system under `execution.targeting.geo_places`,
+ * beside whatever targeting the SDK declared. */
+function advertiseGeoPlaces(mediaBuy: Record<string, unknown>, tenantId: string): void {
+  const seed = INVENTORY_TENANT_PROFILES[tenantId].seed;
+  const system = placeSystem();
+  const type = placeType(system);
+  const countries: Record<string, string[]> = {};
+  for (const region of seed.regions) countries[region.country] = [type];
+  const agentUrl = getAgentUrl();
+  const base = agentUrl.startsWith('https://') ? agentUrl : TRAINING_AGENT_URL;
+  const execution = (mediaBuy.execution && typeof mediaBuy.execution === 'object' ? mediaBuy.execution : {}) as Record<string, unknown>;
+  const targeting = (execution.targeting && typeof execution.targeting === 'object' ? execution.targeting : {}) as Record<string, unknown>;
+  mediaBuy.execution = {
+    ...execution,
+    targeting: {
+      ...targeting,
+      geo_places: {
+        [system]: {
+          countries,
+          catalog: {
+            current_version: PLACE_CATALOG_VERSION,
+            supported_versions: [PLACE_CATALOG_VERSION],
+            resolver: {
+              url: `${base}/${tenantId}/geo-places`,
+              auth: 'none',
+              protocol: 'adcp_geo_place_resolver_v1',
+            },
+          },
+        },
+      },
+    },
   };
 }
 
@@ -1410,6 +1517,10 @@ function projectTenantCapabilities(
         delete mediaBuy.outcome_target;
       }
       const salesProjection = salesCapabilityProjection();
+      const lifecycleTools = servedLifecycleTools(
+        toolsForTenant(tenantId, { storyboardCompat, adcpVersion: servedVersion }),
+        servedVersion,
+      );
       structured.media_buy = {
         ...mediaBuy,
         ...salesProjection,
@@ -1435,7 +1546,8 @@ function projectTenantCapabilities(
           primary_countries: ['US', 'CA', 'GB'],
         },
         ...(supportsGetProductsRejected(servedVersion) && {
-          lifecycle_tools: [...PRODUCT_DISCOVERY_LIFECYCLE_TOOL_NAMES],
+          // Exactly the compact lifecycle tools this route lists (adcp#8981).
+          lifecycle_tools: lifecycleTools,
           // Flexible-window availability discovery: the platform parses
           // offer_filters.availability_horizon and answers with
           // time-dimensioned forecast points (see handleGetProductsUnlocked).
@@ -1484,6 +1596,24 @@ function projectTenantCapabilities(
           },
         }),
       };
+      // A major-only caller is shaped by @adcp/sdk at the oldest release of the
+      // major, which drops reporting_delivery and its feature id, while this
+      // projection serves (and echoes) the current line. Restore both so the
+      // response is consistent with the release it echoes: from 3.3 the
+      // reporting_subscriptions principal section requires
+      // reporting_delivery.subscriptions, and reporting_delivery requires its
+      // feature id. The frozen 3.0 projection declares neither the principal
+      // sections nor reporting_delivery, so it is left as it is.
+      if (
+        storyboardCompat?.version !== '3.0'
+        && supportsReportingStatus(servedVersion)
+        && structured.media_buy.reporting_delivery === undefined
+      ) {
+        structured.media_buy.reporting_delivery = structuredClone(TRAINING_SALES_CAPABILITIES.overrides.media_buy.reporting_delivery);
+        for (const feature of TRAINING_SALES_CAPABILITIES.overrides.experimental_features) {
+          if (!experimentalFeatures.includes(feature)) experimentalFeatures.push(feature);
+        }
+      }
       if (!supportsReportingStatus(servedVersion)) delete structured.media_buy.reporting_delivery;
       else if (!supportsReliableReporting(servedVersion) && structured.media_buy.reporting_delivery) {
         const legacyReporting = structured.media_buy.reporting_delivery as Record<string, unknown>;
@@ -1502,8 +1632,12 @@ function projectTenantCapabilities(
           experimentalFeatures.push(REPORTING_SUBSCRIPTIONS_FEATURE);
         }
       }
-      if (!supportsGetProductsRejected(servedVersion)) {
+      if (!supportsGetProductsRejected(servedVersion) || lifecycleTools.length === 0) {
         delete structured.media_buy.lifecycle_tools;
+      }
+      // proposal_refinement describes refine_proposals, so the schema requires
+      // that tool among the declared lifecycle tools.
+      if (!(structured.media_buy.lifecycle_tools as string[] | undefined)?.includes('refine_proposals')) {
         delete structured.media_buy.proposal_refinement;
       }
       const creative = structured.creative && typeof structured.creative === 'object'
@@ -1513,6 +1647,13 @@ function projectTenantCapabilities(
       structured.creative = {
         ...creative,
         bills_through_adcp: false,
+        // The seller hosts a creative library: it exposes sync_creatives and
+        // list_creatives and retains creatives by creative_id on every served
+        // release. The declaration is unconditional — it describes the tenant,
+        // not an optional surface built on top of it such as the account
+        // change feed — and omitFieldsAddedAfterRelease below withholds it
+        // from any release whose capabilities schema lacks the field.
+        has_creative_library: true,
         // The seller publishes creative policies, enforces provenance, and
         // rejects per registry policy during sync_creatives. Older release
         // shapes omit these 3.3 flags below.
@@ -1526,8 +1667,8 @@ function projectTenantCapabilities(
         canonical_catalog_version: '3.1',
       };
       if (supportsAccountChangeFeed(servedVersion)) {
-        // Account change invalidations are repaired through this creative library.
-        structured.creative.has_creative_library = true;
+        // Account change invalidations are repaired through the creative
+        // library declared above.
         const account = structured.account && typeof structured.account === 'object'
           ? structured.account
           : {};
@@ -1588,6 +1729,9 @@ function projectTenantCapabilities(
         ...(structured.compliance_testing && typeof structured.compliance_testing === 'object' ? structured.compliance_testing : {}),
         scenarios: [...INVENTORY_COMPLY_SCENARIOS],
       };
+      if (isAdserverKindTenant(tenantId) && structured.media_buy && typeof structured.media_buy === 'object') {
+        advertiseGeoPlaces(structured.media_buy, tenantId);
+      }
     }
     // Every tenant: a release whose capabilities schema closes the scenario
     // enum (3.0) never sees scenarios added after it, whichever projection
@@ -1866,6 +2010,15 @@ export function mountTenantRoutes(
       ...(tenantId === 'governance' ? governanceMw : tenantId === 'sales' ? salesMw : mw),
       tenantMcpHandler(holder, tenantId, middleware.storyboardCompat, undefined, previewHolder),
     );
+    if (isAdserverKindTenant(tenantId)) {
+      // The place resolver an ad server's capabilities advertise. Public: it
+      // publishes the seed's region catalogue and nothing per caller.
+      parent.get(`/${tenantId}/geo-places`, (req, res) => {
+        setCORSHeaders(res);
+        const result = resolveGeoPlaces(INVENTORY_TENANT_PROFILES[tenantId].seed, req.query as Record<string, unknown>);
+        res.status(result.status).json(result.body);
+      });
+    }
     parent.get(`/${tenantId}/mcp`, (_req, res) => {
       setCORSHeaders(res);
       res.setHeader('Allow', 'POST, OPTIONS');

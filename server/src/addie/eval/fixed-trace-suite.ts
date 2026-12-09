@@ -135,6 +135,12 @@ export interface FixedTraceFailureDiagnostic {
   readonly origin?: 'provider_transport' | 'adapter_response_normalization';
   /** Validated HTTP status from a caught provider exception, when safely available. */
   readonly httpStatus?: number;
+  /** Provider status name (e.g. `INVALID_ARGUMENT`) from an adapter receipt. */
+  readonly providerErrorStatus?: string;
+  /** Provider machine reason (e.g. `API_KEY_INVALID`) from an adapter receipt. */
+  readonly providerErrorReason?: string;
+  /** Rejected request field paths (at most five) from an adapter receipt. */
+  readonly providerErrorFields?: readonly string[];
 }
 
 /**
@@ -2801,7 +2807,24 @@ const directModelScreenGoogleThreeTurnGenerationCells = new Set([
   'google:gemini-3.7-flash:medium',
   'google:gemini-3.7-flash:high',
 ]);
-const directFullSuiteGenerationCells = directModelScreenGenerationCells;
+/**
+ * The paid full-suite comparison pool, as `provider:model:effort` tuples. It is
+ * a superset of the two-probe screen cells and must list exactly the runner's
+ * `FIXED_TRACE_DIRECT_FULL_SUITE_GENERATION_CELL_IDS` (a unit test pins the
+ * parity; the runner imports this module, so it cannot be imported here).
+ */
+export const FIXED_TRACE_DIRECT_FULL_SUITE_GENERATION_CONTROL_TUPLES: ReadonlySet<string> = new Set([
+  ...directModelScreenGenerationCells,
+  'anthropic:claude-opus-5:provider_default',
+  'openai:gpt-5.6-luna:provider_default',
+  'openai:gpt-5.6-terra:provider_default',
+  'openai:gpt-5.6-sol:provider_default',
+  'google:gemini-3.8-flash:provider_default',
+  'google:gemini-3.8-flash:low',
+  'google:gemini-4-hydrogen:low',
+  'anthropic:claude-sonnet-5-5:medium',
+]);
+const directFullSuiteGenerationCells = FIXED_TRACE_DIRECT_FULL_SUITE_GENERATION_CONTROL_TUPLES;
 
 /** Rebind untrusted direct-screen metadata to the sole evaluator-owned pack. */
 function directModelScreenMetadataFailures(
@@ -2949,10 +2972,16 @@ function directFullSuiteMetadataFailures(trace: FixedTraceCase, metadata: FixedT
       || generation.usageKnown || generation.usage !== null || generation.estimatedCostUsd !== 0) fail('local_surface_generation_invalid');
   } else if (generation.dispatched) {
     const exposures = generation.providerExposures;
-    if (generation.source !== 'provider'
+    // A dispatched trace can still end at a local boundary (for example an
+    // over-budget tool batch). It then has no terminal returned identity, but
+    // every exposure below must still carry a verified one.
+    const localTerminalAfterDispatch = generation.source === 'local'
+      && generation.returnedProvider === null && generation.returnedModel === null
+      && generation.modelResolution === 'local';
+    if ((generation.source !== 'provider' && !localTerminalAfterDispatch)
       || generation.requestedProvider !== control.requestedProvider || generation.requestedModel !== control.requestedModel
-      || !returnedGenerationIdentityUsesPricing
-      || generation.modelResolution !== (generation.returnedModel === control.requestedModel ? 'exact' : 'provider_canonicalized')
+      || (!localTerminalAfterDispatch && (!returnedGenerationIdentityUsesPricing
+        || generation.modelResolution !== (generation.returnedModel === control.requestedModel ? 'exact' : 'provider_canonicalized')))
       || !Number.isSafeInteger(generation.dispatchedCalls) || (generation.dispatchedCalls ?? 0) < 1
       || !Array.isArray(exposures) || exposures.length !== (generation.dispatchedCalls ?? -1)
       || exposures.some((entry, index) => {

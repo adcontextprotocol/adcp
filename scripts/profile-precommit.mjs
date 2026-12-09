@@ -493,7 +493,7 @@ function statusLine(report) {
 }
 
 function logTail(file, lines) {
-  let text = '';
+  let text;
   try { text = readFileSync(file, 'utf8'); } catch { return { text: '', cut: 0 }; }
   const all = text.replace(/\n$/, '').split('\n');
   return { text: all.slice(-lines).join('\n'), cut: Math.max(0, all.length - lines) };

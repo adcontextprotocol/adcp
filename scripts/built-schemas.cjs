@@ -185,7 +185,7 @@ function buildStatus(name = 'schemas') {
   const linked = linkedDependency();
   if (linked) return { fresh: false, reason: `linked dependency ${linked}` };
   const digest = buildInputsDigest(name);
-  let stamped = null;
+  let stamped;
   try {
     stamped = fs.readFileSync(stampPath(name), 'utf8').trim();
   } catch {

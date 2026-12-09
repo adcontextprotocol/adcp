@@ -13,7 +13,6 @@
  */
 
 import { createLogger } from '../../logger.js';
-import type { AddieTool } from '../types.js';
 import type { MemberContext } from '../member-context.js';
 import {
   getProductsForCustomer,

@@ -41,11 +41,12 @@ const PROVIDER_CREDENTIALS = ['ANTHROPIC_API_KEY', 'ADDIE_ANTHROPIC_API_KEY', 'O
  * the io records plus every other write main makes to stdout, stderr or the
  * console. process.exit is trapped: main returns, only the wrapper exits.
  */
-async function runInProcess(argv: readonly string[]) {
+async function runInProcess(argv: readonly string[], extraEnv: Readonly<Record<string, string>> = {}) {
   for (const name of Object.keys(process.env)) if (!KEPT_ENV.test(name)) vi.stubEnv(name, undefined);
   for (const name of PROVIDER_CREDENTIALS) vi.stubEnv(name, '');
   vi.stubEnv('NODE_ENV', 'test');
   vi.stubEnv('LOG_LEVEL', 'silent');
+  for (const [name, value] of Object.entries(extraEnv)) vi.stubEnv(name, value);
   const main = await importEntryMain();
   const records: unknown[][] = [];
   const otherWrites: string[] = [];
@@ -103,6 +104,20 @@ describe('fixed-trace direct full-suite CLI', () => {
     const source = readFileSync(resolve(root, 'server/tests/manual/fixed-trace-direct-full-suite-eval.ts'), 'utf8');
     expect(source).toContain('fixedTraceDirectFullSuiteResponsePricingPolicy(provider.id, model, pricing)');
     expect(source).not.toContain('fixedTraceResponsePricingPolicy(provider.id, model, pricing)');
+  });
+
+  it('builds judges only from the judge model table and the Google judge only in its eval-judge scope', () => {
+    const source = readFileSync(resolve(root, 'server/tests/manual/fixed-trace-direct-full-suite-eval.ts'), 'utf8');
+    expect(source).toContain('GoogleGenerateContentProvider.forEvalJudge(process.env.GEMINI_API_KEY)');
+    expect(source).toContain('judgeModule.FIXED_TRACE_DIRECT_FULL_SUITE_JUDGE_MODELS[id]');
+    expect(source).not.toContain("'gemini-3.7-flash'");
+    expect(source).not.toContain('new GoogleGenerateContentProvider(');
+  });
+
+  it('resolves source identity through git rather than reading .git/HEAD, so a linked worktree works', () => {
+    const source = readFileSync(resolve(root, 'server/tests/manual/fixed-trace-direct-full-suite-eval.ts'), 'utf8');
+    expect(source).not.toContain("readFileSync('.git/HEAD'");
+    expect(source).toContain('fixedTraceDirectFullSuiteGitCommit()');
   });
 
   // The process boundary is what these two children check: exit status, an
@@ -169,6 +184,9 @@ describe('fixed-trace direct full-suite main() in-process', () => {
     'generation:openai:gpt-5.6-luna:provider_default',
     'generation:openai:gpt-5.6-terra:provider_default',
     'generation:openai:gpt-5.6-sol:provider_default',
+    'generation:google:gemini-3.8-flash:low',
+    'generation:google:gemini-4-hydrogen:low',
+    'generation:anthropic:claude-sonnet-5-5:medium',
   ])('in-process: validate-only for %s emits exactly one io record, writes nothing else and consumes no file', async (cell) => {
     const paths = uniquePaths();
     try {
@@ -210,6 +228,76 @@ describe('fixed-trace direct full-suite main() in-process', () => {
       expect(existsSync(paths.output)).toBe(false);
       expect(existsSync(`${paths.output}.sha256`)).toBe(false);
       expect(existsSync(paths.selector)).toBe(false);
+    } finally {
+      rmSync(paths.directory, { recursive: true, force: true });
+    }
+  });
+
+  it.each([
+    ['generation:google:gemini-3.8-flash:low', 0.199983],
+    ['generation:google:gemini-4-hydrogen:low', 0.399966],
+  ])('in-process: prints the ci-exception per-call plan for %s without the approval or a provider', async (cell, perCall) => {
+    const paths = uniquePaths();
+    try {
+      const run = await runInProcess([
+        '--validate-only', `--cell=${cell}`, '--soft-max-usd=31', '--hard-stop-usd=25',
+        `--output=${paths.output}`, `--selector=${paths.selector}`,
+      ]);
+      expect(run.otherWrites).toEqual([]);
+      expect(run.outcome).toEqual({ ok: true });
+      expect(run.exitCalls).toEqual([]);
+      expect(run.records).toHaveLength(1);
+      expect(run.records[0]).toHaveLength(1);
+      expect(JSON.parse(run.records[0]![0] as string)).toMatchObject({
+        validateOnly: true, providerCalls: 0,
+        plan: { cell, ciGoogleException: {
+          exceptionId: 'brian-2026-12-09-hydrogen-ab', reservation: 'per_call_provider_hard_stop', hardStopUsd: 25,
+          maxGeminiSpendUsd: 50, candidatePerCallReservationUsd: perCall, judgeReservationUsd: 5.5121152, requiredSoftMaxUsd: 30.5121152,
+        } },
+      });
+    } finally {
+      rmSync(paths.directory, { recursive: true, force: true });
+    }
+  });
+
+  it.each([
+    [['--cell=generation:google:gemini-3.8-flash:provider_default', '--soft-max-usd=31', '--hard-stop-usd=25'], 'every other cell stays sealed'],
+    [['--cell=generation:google:gemini-3.7-flash:low', '--soft-max-usd=31', '--hard-stop-usd=25'], 'every other cell stays sealed'],
+    [['--cell=generation:anthropic:claude-haiku-4-5:provider_default', '--soft-max-usd=31', '--hard-stop-usd=25'], 'every other cell stays sealed'],
+    [['--cell=generation:anthropic:claude-sonnet-5-5:medium', '--soft-max-usd=31', '--hard-stop-usd=25'], 'every other cell stays sealed'],
+    [['--cell=generation:google:gemini-4-hydrogen:low', '--soft-max-usd=60', '--hard-stop-usd=26'], 'no greater than 25'],
+    [['--cell=generation:google:gemini-4-hydrogen:low', '--soft-max-usd=30', '--hard-stop-usd=25'], 'judge ceiling'],
+  ])('in-process: refuses an out-of-scope Hydrogen A/B exception plan %#', async (options, message) => {
+    const paths = uniquePaths();
+    try {
+      const run = await runInProcess([
+        '--validate-only', ...options, `--output=${paths.output}`, `--selector=${paths.selector}`,
+      ]);
+      expect(run.outcome).toMatchObject({ ok: false, error: expect.objectContaining({ message: expect.stringContaining(message) }) });
+      expect(run.exitCalls).toEqual([]);
+      expect(run.records).toEqual([]);
+      expect(run.otherWrites).toEqual([]);
+    } finally {
+      rmSync(paths.directory, { recursive: true, force: true });
+    }
+  });
+
+  it.each([
+    ['generation:google:gemini-4-hydrogen:low', ['--hard-stop-usd=25'], 'runs only in the manually dispatched'],
+    ['generation:google:gemini-4-hydrogen:low', [], 'whole-cell ceiling'],
+  ])('in-process: keeps execute sealed outside the approved workflow and consumes nothing (%s %#)', async (cell, extra, message) => {
+    const paths = uniquePaths();
+    try {
+      const run = await runInProcess([
+        '--execute', `--cell=${cell}`, '--soft-max-usd=31', ...extra,
+        `--output=${paths.output}`, `--selector=${paths.selector}`,
+      ], { ADDIE_EVAL_GOOGLE_EXCEPTION: 'brian-2026-12-09-hydrogen-ab' });
+      expect(run.outcome).toMatchObject({ ok: false, error: expect.objectContaining({ message: expect.stringContaining(message) }) });
+      expect(run.exitCalls).toEqual([]);
+      expect(run.records).toEqual([]);
+      expect(run.otherWrites).toEqual([]);
+      expect(() => realpathSync(paths.output)).toThrow();
+      expect(() => realpathSync(paths.selector)).toThrow();
     } finally {
       rmSync(paths.directory, { recursive: true, force: true });
     }

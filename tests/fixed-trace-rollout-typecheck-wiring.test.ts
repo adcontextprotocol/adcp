@@ -1,7 +1,8 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { describe, expect, it } from "vitest";
+import { tscPath } from "../scripts/typecheck-fixed-trace-rollout-tests.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const requiredTypecheck = "tsc --project server/tsconfig.json --noEmit && npm run typecheck:fixed-trace-rollout-tests";
@@ -42,7 +43,10 @@ describe("fixed-trace rollout test-aware typecheck wiring", () => {
     // The production compiler command alone passes on the current source (the
     // hook's own typecheck step runs it through `npm run typecheck`), so only
     // this manifest assertion catches a typecheck script that drops the
-    // rollout-tests invocation.
+    // rollout-tests invocation. The gate launches tsc as node + this bin (no
+    // `.cmd` shim) and fails if the compiler never starts; the bin must exist.
+    expect(statSync(tscPath).isFile(), tscPath).toBe(true);
+
     const orphaned = {
       ...packageJson.scripts,
       typecheck: productionTypecheck,

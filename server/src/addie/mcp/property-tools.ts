@@ -6,7 +6,6 @@
  * and create synthetic hosted properties for publishers that don't self-host.
  */
 
-import type { AddieTool } from '../types.js';
 import { AdAgentsManager } from '../../adagents-manager.js';
 import { PropertyDatabase } from '../../db/property-db.js';
 import { CatalogDatabase } from '../../db/catalog-db.js';

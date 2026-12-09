@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { query } from '../db/client.js';
 import { createLogger } from '../logger.js';
-import type { AddieClaudeClient, AddieResponse, ProcessMessageOptions, RequestTools, StreamEvent } from './claude-client.js';
+import type { AddieClaudeClient, AddieResponse, ProcessMessageOptions, RequestTools } from './claude-client.js';
 import type { CostEvent } from './claude-cost-tracker.js';
 import { createGeminiDirectTools, type DirectToolContext } from './gemini-direct-tools.js';
 import { resolveModelCostPricing } from './model-cost-pricing.js';
@@ -20,7 +20,11 @@ const AUTHENTICATED_ASSIGNMENT_SALT = 'gemini-3.7-direct-v1';
 export const ANONYMOUS_WEB_CONTEXT_KEY = 'gemini_direct_web_anonymous_v1';
 export const ANONYMOUS_WEB_ASSIGNMENT_VERSION = 'anonymous_web_v1';
 const ANONYMOUS_WEB_ASSIGNMENT_DOMAIN = 'addie:gemini-direct:assignment:web-anonymous:v1';
-export const GEMINI_PRIMARY_POLICY = 'gemini-3.7-primary-v1';
+// Global-policy turns since production requested 3.8 directly (#9320). Turns
+// labelled with the 3.7 policy were requested as 3.7 and served by redirect;
+// keep them in their own reportable cohort rather than pooling the two.
+export const GEMINI_PRIMARY_POLICY = 'gemini-3.8-primary-v1';
+export const GEMINI_3_7_PRIMARY_POLICY = 'gemini-3.7-primary-v1';
 type Client = Pick<AddieClaudeClient, 'processMessage' | 'processMessageStream'>
   & Partial<Pick<AddieClaudeClient, 'getRegisteredTools' | 'forkForGeminiDirect'>>;
 export interface WebToolSelection {
@@ -182,8 +186,11 @@ class ExperimentTurn {
     if (messageId && this.firstVisibleMs === null) this.visible();
     const execution = response?.model_execution;
     let costMicros = 0;
+    // Price at the time the turn happened, so a turn that started before a
+    // dated price change keeps the rate that applied to it.
+    const pricedAt = new Date(this.startedAt);
     for (const event of this.usage) {
-      const pricing = resolveModelCostPricing(event.provider, event.model);
+      const pricing = resolveModelCostPricing(event.provider, event.model, pricedAt);
       if (pricing) costMicros += pricing.estimateCostMicros(event.usage);
       else this.usageComplete = false;
     }
@@ -501,6 +508,8 @@ async function getResults(experimentId: string) {
 export async function getGeminiDirectResults() {
   const historical = await getResults(GEMINI_DIRECT_EXPERIMENT);
   const primary = await getResults(GEMINI_PRIMARY_POLICY);
+  const primary37 = await getResults(GEMINI_3_7_PRIMARY_POLICY);
   return { ...historical, response_policy: getResponseProviderPolicy(),
-    global_policy: { experiment: GEMINI_PRIMARY_POLICY, cohorts: primary.cohorts } };
+    global_policy: { experiment: GEMINI_PRIMARY_POLICY, cohorts: primary.cohorts },
+    previous_global_policies: [{ experiment: GEMINI_3_7_PRIMARY_POLICY, cohorts: primary37.cohorts }] };
 }

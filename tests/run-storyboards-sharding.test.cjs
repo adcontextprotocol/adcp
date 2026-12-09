@@ -20,19 +20,6 @@ const PRE_PUSH_HOOK = path.join(REPO_ROOT, '.husky', 'pre-push');
 const PREPUSH_WRAPPER = path.join(REPO_ROOT, 'scripts', 'run-storyboards-prepush.sh');
 const QUEUE_RUNNER = path.join(REPO_ROOT, 'scripts', 'run-storyboards-queue.mjs');
 
-// The whole shell command that contains `needle`: its line plus any
-// backslash-continued lines before and after it.
-function shellCommandContaining(source, needle) {
-  const lines = source.split('\n');
-  const index = lines.findIndex(line => line.includes(needle));
-  assert.notEqual(index, -1, `expected a command containing ${needle}`);
-  let start = index;
-  while (start > 0 && lines[start - 1].trimEnd().endsWith('\\')) start -= 1;
-  let end = index;
-  while (end < lines.length - 1 && lines[end].trimEnd().endsWith('\\')) end += 1;
-  return lines.slice(start, end + 1).join('\n');
-}
-
 function makeFakeRunner() {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'adcp-shard-test-'));
   const runner = path.join(directory, 'fake-runner.cjs');

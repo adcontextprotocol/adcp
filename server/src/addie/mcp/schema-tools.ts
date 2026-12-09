@@ -17,7 +17,6 @@ import { createHash } from 'node:crypto';
 import { createLogger } from '../../logger.js';
 
 const logger = createLogger('addie-schema-tools');
-import type { AddieTool } from '../types.js';
 import { ToolError } from '../tool-error.js';
 import { SCHEMA_TOOLS } from './schema-tool-definitions.js';
 
@@ -29,9 +28,8 @@ const SCHEMA_HOST = 'https://adcontextprotocol.org';
 // requires the default version first). Legacy aliases remain available for
 // callers that already use them.
 export const DOCS_SCHEMA_RELEASES: Readonly<Record<string, string>> = Object.freeze({
+  '3.3': '3.3.4',
   '3.2': '3.2.12',
-  '3.3-rc': '3.3.0-rc.3',
-  '3.3-beta': '3.3.0-beta.5',
   '3.1': '3.1.34',
   '3.0': '3.0.28',
   '2.5': '2.5.3',
@@ -158,6 +156,9 @@ const HISTORICAL_PRERELEASE_RANGES: Readonly<
   // Applies once the 3.2 channel selectors retire at GA; until then the live
   // 3.2-beta / 3.2-rc selectors own these documents.
   '3.2': Object.freeze({ beta: [0, 11] as const, rc: [0, 7] as const }),
+  // Applies once the v3.3.0 docs snapshot retires the 3.3-beta / 3.3-rc
+  // selectors. Widen rc if another release candidate ships before GA.
+  '3.3': Object.freeze({ beta: [0, 6] as const, rc: [0, 3] as const }),
 });
 
 /**
@@ -425,7 +426,7 @@ async function resolveSchemaPath(
   schemaPath: string,
   version: string,
 ): Promise<{ resolved: string; corrected: boolean; registry: SchemaRegistry | null }> {
-  let registry: SchemaRegistry | null = null;
+  let registry: SchemaRegistry | null;
   try {
     registry = await fetchRegistry(version);
   } catch (error) {
@@ -739,7 +740,7 @@ ${formatCandidates(requestedPath, registry)}`);
     const version = resolveSchemaVersion(input.version);
     const baseUrl = SCHEMA_BASE_URLS[version];
 
-    let registry: SchemaRegistry | null = null;
+    let registry: SchemaRegistry | null;
     try {
       registry = await fetchRegistry(version);
     } catch (error) {
@@ -834,7 +835,6 @@ ${formatCandidates(requestedPath, registry)}`;
 
       const added = [...toKeys].filter((k) => !fromKeys.has(k));
       const removed = [...fromKeys].filter((k) => !toKeys.has(k));
-      const common = [...fromKeys].filter((k) => toKeys.has(k));
 
       if (added.length > 0) {
         report += `### Added in ${toVersion}\n`;

@@ -102,7 +102,7 @@ function runProfiler(args: string[], cwd: string, cpuSeconds: number): Promise<P
 
 /** Profile files under dir whose text names MARKER_FUNCTION. */
 function profilesNamingMarker(dir: string, suffix: string): string[] {
-  let names: string[] = [];
+  let names: string[];
   try { names = readdirSync(dir).filter((n) => n.endsWith(suffix)); } catch { return []; }
   return names.filter((n) => readFileSync(join(dir, n), 'utf8').includes(`"functionName":"${MARKER_FUNCTION}"`));
 }

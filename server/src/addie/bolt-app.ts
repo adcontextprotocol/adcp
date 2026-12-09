@@ -43,7 +43,6 @@ import {
   type SlackMessageContent,
 } from './slack-message-content.js';
 import type { SlackFile } from '../slack/types.js';
-import { captureEvent } from '../utils/posthog.js';
 import {
   AddieClaudeClient,
   ADMIN_MAX_ITERATIONS,
@@ -205,9 +204,8 @@ import { createProductionRouter } from './router-runtime.js';
 import {
   getToolsForSets,
   buildUnavailableSetsHint,
-  SAFE_KNOWLEDGE_FALLBACK_TOOL_SETS,
 } from './tool-sets.js';
-import { getHomeContent, renderHomeView, renderErrorView, invalidateHomeCache } from './home/index.js';
+import { getHomeContent, renderHomeView, renderErrorView } from './home/index.js';
 import { URL_TOOLS, createUrlToolHandlers } from './mcp/url-tools.js';
 import { GOOGLE_DOCS_TOOLS, createGoogleDocsToolHandlers } from './mcp/google-docs.js';
 import { ILLUSTRATION_TOOLS, createIllustrationToolHandlers } from './mcp/illustration-tools.js';
@@ -242,6 +240,7 @@ import { WorkingGroupDatabase } from '../db/working-group-db.js';
 import { getDigestByReviewMessage, approveDigest, updateDigestContent, revertToDraft, isLegacyContent } from '../db/digest-db.js';
 import { applyDigestEdit } from './services/digest-editor.js';
 import { renderDigestReview } from './templates/weekly-digest.js';
+import { plannedSendDate } from '../newsletters/send-date.js';
 import * as relationshipDb from '../db/relationship-db.js';
 import * as personEvents from '../db/person-events-db.js';
 import {
@@ -279,12 +278,14 @@ import {
   classifyActiveCertificationProgress,
   resolveRequiredSlackChannelContext,
   resolveSlackChannelPrivacy,
+  selectActiveThreadToolSets,
   selectBoundedRoutedToolSets,
   selectSlackToolSets,
   type ActiveCertificationKind,
   type SponsoredIntelligenceContextKind,
   type SystemChannelRole,
 } from './slack-tool-selection.js';
+import { requiresSourceGrounding } from './source-grounding.js';
 
 /**
  * Slack's built-in system bot user ID.
@@ -388,24 +389,6 @@ async function recordPersonInboundMessage(
     // Not all Slack users have person_relationships records yet — that's OK
     logger.debug({ error, slackUserId }, 'Addie Bolt: Could not record person inbound message');
   }
-}
-
-/**
- * Extract URLs from message text for context.
- * Returns a list of URLs that could be fetched for more context.
- */
-function extractUrls(text: string): string[] {
-  // Match URLs in Slack format <url|label> or plain URLs
-  const slackUrlPattern = /<(https?:\/\/[^|>]+)(?:\|[^>]*)?>|(?<![<|])(https?:\/\/[^\s<>]+)/gi;
-  const urls: string[] = [];
-  let match;
-  while ((match = slackUrlPattern.exec(text)) !== null) {
-    const url = match[1] || match[2];
-    if (url && !urls.includes(url)) {
-      urls.push(url);
-    }
-  }
-  return urls;
 }
 
 /**
@@ -1514,6 +1497,7 @@ export async function selectRoutedDirectSlackTools(input: {
       (requestDefinitionNames.has(name) && requestHandlerNames.has(name))
       || input.hasRegisteredTools?.([name]) === true
     ),
+    requiresSourceGrounding: requiresSourceGrounding(input.message, input.threadMessages),
   });
   const tools = filterToolsByAllowedNames(input.requestTools, selection.allowedToolNames);
   // Only a selection that survived the bounded-policy and availability checks
@@ -1649,18 +1633,16 @@ async function selectRoutedToolsForSlackResponse(
   };
 
   const plan = addieRouter.quickMatch(routingContext) ?? await addieRouter.route(routingContext);
-  const routerSelectedSets = plan.action === 'respond'
-    ? [...plan.tool_sets]
-    : [];
-  const selectedSets = selectSlackToolSets({
-    routerSelectedSets,
-    routerAvailable: true,
-    source,
+  // Only active channel-thread replies reach this branch; they respond
+  // whatever the router decides, so non-respond plans get a read-only floor.
+  const selectedSets = selectActiveThreadToolSets({
+    plan,
     isAdmin: userIsAdmin,
     workingGroupSlug: threadContext?.viewing_channel_working_group_slug,
     systemRole: threadContext?.viewing_channel_system_role as SystemChannelRole | undefined,
     activeCertificationKind: options?.activeCertificationKind,
     sponsoredIntelligenceContextKind: hasCachedSiSession(threadId) ? 'session' : null,
+    requiresSourceGrounding: requiresSourceGrounding(messageText, options?.threadMessages),
   });
 
   const { filteredTools, unavailableHint } = filterToolsBySet(
@@ -1670,7 +1652,9 @@ async function selectRoutedToolsForSlackResponse(
     threadContext?.viewing_channel_is_private === false
   );
 
-  logger.debug(
+  // Info, not debug: active thread replies do not persist router_decision, so
+  // this line is the only production record of the capability surface.
+  logger.info(
     {
       source,
       action: plan.action,
@@ -5784,7 +5768,7 @@ async function handleDigestEditReply(
       // If content was actually changed, post an updated preview
       if (updated) {
         const editionDate = new Date(digest.edition_date).toISOString().split('T')[0];
-        const preview = renderDigestReview(result.content, editionDate);
+        const preview = renderDigestReview(result.content, editionDate, plannedSendDate(editionDate));
 
         await boltApp.client.chat.postMessage({
           channel: channelId,
@@ -6055,7 +6039,6 @@ async function handleReactionAdded({
   } else {
     // Not a confirmation, just feedback
     if (isPositive) {
-      userInput = '[User reacted with ' + reaction + ' emoji as positive feedback]';
       // Record as positive feedback
       try {
         await threadService.addMessageFeedback(thread.thread_id, lastAssistantMessage.message_id, {
@@ -6071,7 +6054,6 @@ async function handleReactionAdded({
       // Don't respond to general positive feedback
       return;
     } else {
-      userInput = '[User reacted with ' + reaction + ' emoji as negative feedback]';
       // Record as negative feedback
       try {
         await threadService.addMessageFeedback(thread.thread_id, lastAssistantMessage.message_id, {

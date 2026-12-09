@@ -4,8 +4,7 @@ description: "Operate Addie's global Gemini response policy, emergency fallback,
 "og:title": "AdCP — Addie Gemini response provider"
 ---
 
-Addie requests Gemini with `gemini-3.7-flash`, which Google now routes to
-Gemini 3.8 Flash, for
+Addie requests Gemini 3.8 Flash (`gemini-3.8-flash`) directly for
 authenticated and anonymous web, Slack DMs, mentions, thread continuations,
 channel responses and reactions, MCP `chat_with_addie`, email conversations,
 and Tavus voice/video. This includes existing web threads, saved control
@@ -103,19 +102,52 @@ Google circuit. With automatic fallback enabled, eligible turns use Sonnet while
 the circuit is open. Confirm recovery with a successful generation request;
 listing models can succeed while generation remains blocked by billing.
 
-## Returned model redirects
+## Model identity and pricing
 
-Google automatically routes `gemini-3.7-flash` requests to `gemini-3.8-flash`
-following its [3.7 deprecation](https://aistudio.google.com/docs/deprecations).
-Production response adapters accept this exact redirect and retain the actual
-3.8 identity in response provenance and cost records. Its reviewed pricing entry
-expires January 1, 2027, when Google's published rates change. Other unreviewed
-returned identities still fail closed; frozen evaluation adapters retain their
-original model checks.
+Production requests `gemini-3.8-flash` directly (#9320). Google retired
+`gemini-3.7-flash` following its
+[3.7 deprecation](https://aistudio.google.com/docs/deprecations) and served
+3.7 requests with 3.8; production previously accepted that redirect. The
+production adapter now dispatches only `gemini-3.8-flash` and accepts only that
+exact identity back. A dated revision, another family, or a 3.7 identity fails
+closed. Frozen evaluation and shadow-replay adapters keep their original 3.7
+pins and checks so historical cohorts stay comparable. They are effectively
+offline against live Google: Google answers a 3.7 request as 3.8, which their
+identity check rejects, and the 3.7 price window ends on 2027-01-01. Moving
+shadow replay to 3.8 is a separate change.
+
+Cost admission (`checkCostCap`) refuses any non-Anthropic model without a
+current reviewed price. It does this before the anonymous, system and
+`aao_team` exemptions, and the refusal never falls back to Sonnet. A lapsed
+price is therefore a full response outage. Reviewed Gemini 3.8 Flash
+Standard-tier rates, from
+[Gemini API pricing](https://aistudio.google.com/docs/pricing#gemini-3.8-flash)
+(checked 2026-12-04):
+
+| Window | Input | Cached input | Output (incl. thinking) | Pricing version |
+| --- | --- | --- | --- | --- |
+| Through 2026-12-31 | USD 0.75/M | USD 0.075/M | USD 3.75/M | `google-gemini-3.8-flash-through-2026-12-31` |
+| From 2027-01-01 | USD 1.50/M | USD 0.15/M | USD 7.50/M | `google-gemini-3.8-flash-from-2027-01-01` |
+
+Google lists no long-context tier for this model. Explicit-cache storage also
+doubles (USD 0.50 to 1.00/M tokens/hour) but is not charged, since Addie uses
+implicit caching only. Each call is priced by the window in force when it is
+admitted and recorded; experiment estimates use the turn's start time. The
+2027 window has no end date, because Google publishes none. Because every rate
+doubles, the same turn costs twice as much from 2027-01-01: the audited p50
+Gemini turn moves from about USD 0.053 to about USD 0.107, still below the
+Sonnet control p50 of USD 0.183.
+
+`server/tests/unit/addie/model-cost-pricing.test.ts` walks the reviewed windows
+for every production response model on the real clock. It fails CI when any of
+them has less than 21 days of reviewed pricing ahead. When it fails, review the
+provider's published rate and add a dated window in
+`server/src/addie/model-cost-pricing.ts`. If that cannot land in time, roll
+back with `ADDIE_RESPONSE_PROVIDER=sonnet` (see above) before the price lapses.
 
 ## Treatment behavior
 
-- Exact model: `gemini-3.7-flash`, low thinking, and 8,192 output tokens. Ten
+- Exact model: `gemini-3.8-flash`, low thinking, and 8,192 output tokens. Ten
   provider turns is a progress checkpoint rather than a terminal wall. A turn
   at the active boundary can earn one more tool-capable turn only when it
   completes a new successful tool and accumulated model/tool time remains
@@ -224,10 +256,9 @@ need separate authority and lifecycle design. Google's guidance says implicit
 caching begins above a 4,096-token prefix and recommends putting repeated common
 content first; see [context caching](https://ai.google.dev/gemini-api/docs/caching).
 
-Google lists both 3.7 Flash and 3.8 Flash at introductory prices through
-2026-12-31 of USD 0.75/M input, USD 3.75/M output, USD 0.075/M cached input, and
-USD 0.50/M tokens/hour for explicit-cache storage; see
-[Gemini API pricing](https://ai.google.dev/gemini-api/docs/pricing). Gemini 3.8
+Google no longer lists 3.7 Flash on its pricing page. Gemini 3.8 Flash rates
+double on 2027-01-01; see [Model identity and pricing](#model-identity-and-pricing)
+and [Gemini API pricing](https://aistudio.google.com/docs/pricing). Gemini 3.8
 Flash became GA on 2026-09-02. The repository has an exact, stable
 `gemini-3.8-flash` evaluation cell; the model supports a 1,048,576-token input /
 65,536-token output window. Google's guide describes its greater token use,
@@ -245,8 +276,163 @@ follow-up requiring the protected runtime-attestation workflow, an exact clean
 reviewed head, one-use admission, immutable evidence custody, and spend-capped
 provider credentials described in the
 [matched-v4 authority runbook](./addie-matched-v4-private-authority.md). The
-current repository explicitly has no provisioned paid runner, so this PR does
-not switch production to 3.8.
+current repository explicitly has no provisioned paid runner. Production moved
+to requesting 3.8 directly in #9320 because Google was already serving 3.8 for
+every 3.7 request; that change did not depend on, or run, a paid comparison.
+
+This rule stands: no paid comparison runs from a laptop. The one exception,
+approved once on 2026-12-09, is the Hydrogen A/B below. It runs only in a
+manually dispatched GitHub Actions workflow and covers two cells of one suite.
+
+### One-time Hydrogen A/B workflow (approved 2026-12-09)
+
+This is an evaluation only. Production still requests `gemini-3.8-flash`, the
+`production_response` scope and its exact-identity check are unchanged, and no
+`CLAUDE_MODEL_*` or `GEMINI_MODEL_*` default changes.
+
+The `Addie eval - Hydrogen A/B` workflow
+(`.github/workflows/addie-eval-hydrogen-ab.yml`) runs the direct full-suite
+evaluator on the 32-case `addie-fixed-traces-v32` suite for two cells:
+
+| Cell | Role | Pricing profile | Worst case per call |
+| --- | --- | --- | --- |
+| `generation:google:gemini-3.8-flash:low` | Production treatment | `google-gemini-3.8-flash-through-2026-12-31`, or `google-gemini-3.8-flash-from-2027-01-01` on or after 2027-01-01 | USD 0.20 (USD 0.40 from 2027) |
+| `generation:google:gemini-4-hydrogen:low` | Candidate | `google-gemini-4-hydrogen-from-2026-11-12`: USD 1.50/M input, USD 0.075/M implicit-cache hit, USD 7.50/M output including thinking | USD 0.40 |
+
+Both cells are judged by Claude Haiku 4.5 and `gpt-5.6-luna`. A Gemini candidate
+is never judged by Gemini.
+
+`gemini-4-hydrogen` is allowed only in the adapter's `direct_full_suite` scope,
+and it must come back as exactly `gemini-4-hydrogen`. A dated or preview
+identity fails closed after one call, and accepting it needs a code change.
+The adapter sends `thinkingLevel: LOW` and native function declarations. It
+sends no `temperature`, `top_p`, `top_k` or explicit cache. It returns each
+thought signature unchanged on its own part and never copies one across
+parallel function calls.
+
+**What the exception unseals.** Google dispatch stays sealed unless every one
+of these holds. The gate is
+`server/src/addie/eval/fixed-trace-direct-full-suite-ci-exception.ts`, and it
+refuses on a laptop.
+
+- The process runs in GitHub Actions (`GITHUB_ACTIONS=true`) for
+  `adcontextprotocol/adcp`, from a `workflow_dispatch` event.
+- `GITHUB_WORKFLOW_REF` is exactly
+  `adcontextprotocol/adcp/.github/workflows/addie-eval-hydrogen-ab.yml@refs/heads/main`.
+  Any other workflow, branch, pull-request ref or fork refuses.
+- The workflow itself sets `ADDIE_EVAL_GOOGLE_EXCEPTION` to
+  `brian-2026-12-09-hydrogen-ab`.
+- The cell is one of the two above. Every other cell, the OpenAI candidate path
+  and the Gemini ablation (`gemini-direct-ablation-eval.ts`) stay sealed.
+- The suite is `addie-fixed-traces-v32` with its pinned SHA-256. An edited
+  suite refuses.
+- `--hard-stop-usd` is present and at most 25. The workflow passes 25.
+- The run starts before 2027-02-01.
+
+**Cost.** The repository Gemini key is not assumed to be spend-capped, so the
+evaluator's hard stop is the guarantee:
+
+- Each cell runs under its own Google hard stop of USD 25. The pair cannot
+  exceed USD 50 of Gemini spend, in either order, and no ledger is shared
+  between the two runs.
+- Under the exception the run does not escrow the whole cell (USD 82 for 3.8,
+  USD 159 for Hydrogen). Each Gemini call instead reserves its own worst case
+  before dispatch: request bytes as input tokens at the highest input rate,
+  plus 900 output tokens, which include thinking. A call is refused when its
+  reservation would take settled-plus-reserved Gemini spend past the stop.
+- After the stop, the remaining traces are recorded as `not_dispatched_budget`
+  without a call. The judges keep judging, and the artifact is still written
+  with `budget.hardStop.reached: true`.
+- A call that settles above its own reservation stops Gemini at once. A call
+  with unknown exposure is charged its full reservation and, as before, closes
+  the whole ledger, judges included.
+- The reservation bounds each call because a token is at least one request
+  byte, and Gemini's output cap includes thinking.
+
+Judge spend goes to Anthropic and OpenAI. Its reviewed ceiling is USD 5.51 per
+cell (Haiku USD 4.98, Luna USD 0.53), or USD 11.02 for the pair.
+`--soft-max-usd=31` bounds each cell's combined spend: the USD 25 stop plus
+that judge ceiling. Worst case for the pair is therefore USD 50 of Gemini plus
+USD 11.02 of judges. Expected actual spend is under USD 15.
+
+**Approval environment.** The job runs in the `addie-paid-eval` GitHub
+environment, so every dispatch waits for a required reviewer before any step
+runs, including any re-run. Create the environment before the first dispatch,
+under Settings → Environments:
+
+- Required reviewers: the maintainer who approves paid evaluations.
+- Prevent self-review: off, so the maintainer can approve their own dispatch.
+- Deployment branches and tags: `main` only.
+
+GitHub creates a missing environment on first use *without* protection rules,
+so do not dispatch before it exists.
+
+**Required secrets.** `GEMINI_API_KEY` (the candidate), `ANTHROPIC_API_KEY`
+(the Haiku judge) and `OPENAI_API_KEY` (the Luna judge). Store
+`ANTHROPIC_API_KEY` as a secret of the `addie-paid-eval` environment, not of
+the repository. An environment created by accident then lacks it, and the
+first step fails instead of running unreviewed. The other two can stay
+repository secrets. The first step fails with a clear message if any of them
+is missing or empty. `GEMINI_API_KEY` is exposed only to the preflight and
+evaluation steps; the judge keys only to the evaluation step.
+
+**Gemini preflight.** Before installing anything or making a paid call, the job
+calls Google's free `models.get` once for each selected model
+(`gemini-3.8-flash`, `gemini-4-hydrogen`). The key travels only in the
+`x-goog-api-key` header, which curl reads from stdin. A non-2xx response fails
+the job with the HTTP status, Google's `error.status` and the `ErrorInfo.reason`
+(for example `HTTP 400, status INVALID_ARGUMENT, reason API_KEY_INVALID`). Each
+code is printed only if it matches `^[A-Z0-9_]{1,64}$`, and nothing else from
+the body is printed. A 2xx response must name `models/<model>`. An invalid or
+revoked key therefore fails here, for free, instead of on the first paid trace.
+
+**Run it.** The run is a one-time approved evaluation. Dispatch it once, from
+`main`, after the change has merged:
+
+```bash
+gh workflow run addie-eval-hydrogen-ab.yml --repo adcontextprotocol/adcp --ref main -f cell=both
+```
+
+`both` runs 3.8 Flash and then Hydrogen, in sequence, in one job. A concurrency
+group stops two runs from overlapping. Do not dispatch across
+2027-01-01T00:00Z: a 3.8 run that starts before the boundary is priced by the
+2026 window and fails closed once it ends. Validate the plan first if you want;
+it is free, makes no provider call and writes no file:
+
+```bash
+npm run eval:addie-fixed-traces-direct-full-suite -- --validate-only \
+  --cell=generation:google:gemini-4-hydrogen:low --hard-stop-usd=25 --soft-max-usd=31 \
+  --selector=/tmp/unused.selector --output=/tmp/unused.json
+```
+
+**Results.** The run's summary page shows, per cell:
+
+- the deterministic, answer and tool-selection pass rates;
+- the judges' consensus pass rate, agreement and coverage;
+- candidate and judge p95 latency;
+- refusals;
+- Gemini, judge and total cost;
+- whether the hard stop was reached;
+- provider transport errors, one line per distinct HTTP status, Google status,
+  reason and rejected field paths, with a count.
+
+A provider transport failure's `failureDiagnostic` now records Google's
+validated `providerErrorStatus`, `providerErrorReason` and up to five
+`providerErrorFields` (`BadRequest` field paths) next to `httpStatus`. Message
+text is never recorded. A dispatched call that fails is still charged as
+unknown exposure and closes the ledger, as before.
+
+The workflow artifact `addie-hydrogen-ab-<run id>` holds each cell's
+`addie-fixed-trace-direct-full-suite-v1` JSON and its `.sha256`. It is kept for
+90 days. Download it with `gh run download <run id> --repo adcontextprotocol/adcp`.
+The artifact adds a `result.refusals` counter: refusals by terminal status and
+by normalized finish reason, and how many are flagged or unexpected for their
+trace. If a cell fails part-way, its artifact keeps every observation and
+judgment completed so far under `partial`.
+
+**Re-runs.** The approval covers one run of each cell. A re-run, including
+after a failure, spends again on an uncapped key and needs a new maintainer
+approval first.
 
 ## Results and review
 
@@ -296,8 +482,11 @@ ambiguous unkeyed, and excessive Retry-After failures are never retried
 automatically.
 
 Historical experiment `gemini-3.7-direct-v2` remains separately reportable.
-Global-policy web turns use `gemini-3.7-primary-v1` with
+Global-policy web turns use `gemini-3.8-primary-v1` with
 `assignment_version=global_gemini_v1` (or `global_sonnet_v1` during rollback).
+Turns recorded before production requested 3.8 directly keep the
+`gemini-3.7-primary-v1` label; the admin results report them under
+`previous_global_policies`, and the two cohorts must not be pooled.
 They do not update thread assignment keys or historical manual choices and must
 not be pooled into randomized experiment estimates. Anonymous policy telemetry
 still uses the verified owner's HMAC, never the raw owner UUID or an IP address;

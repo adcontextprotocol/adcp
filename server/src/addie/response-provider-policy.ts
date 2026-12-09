@@ -1,5 +1,5 @@
 import { AddieModelConfig } from '../config/models.js';
-import { GOOGLE_ROUTER_MODEL } from './model-providers/google-generate-content-provider.js';
+import { GOOGLE_RESPONSE_MODEL } from './model-providers/google-generate-content-provider.js';
 
 /** Response generation only. Internal routing/classification jobs keep their own models. */
 export function getResponseProviderPolicy(env = process.env) {
@@ -15,7 +15,7 @@ export function getResponseProviderPolicy(env = process.env) {
 }
 
 export function responseProviderModel(): string {
-  return getResponseProviderPolicy().provider === 'gemini' ? GOOGLE_ROUTER_MODEL : AddieModelConfig.chat;
+  return getResponseProviderPolicy().provider === 'gemini' ? GOOGLE_RESPONSE_MODEL : AddieModelConfig.chat;
 }
 
 export function responseProviderId(): 'google' | 'anthropic' {

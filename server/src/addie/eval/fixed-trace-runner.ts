@@ -31,6 +31,7 @@ import type {
   PreparedModelInvocation,
 } from '../model-providers/model-provider.js';
 import {
+  modelProviderAdapterErrorReceipt,
   modelProviderAdapterFailure,
   UnexpectedModelIdentityError,
 } from '../model-providers/model-provider.js';
@@ -89,7 +90,6 @@ import {
   FIXED_TRACE_STAGE_CONTROL_VERSION,
   FIXED_TRACE_DIRECT_MODEL_SCREEN_ADMISSION_SUITE,
   FIXED_TRACE_DIRECT_MODEL_SCREEN_ADMISSION_SUITE_SHA256,
-  FIXED_TRACE_DIRECT_MODEL_SCREEN_TRACE_IDS,
   FIXED_TRACE_SUITE,
   fixedTraceArchitectureConfigSha256FromMetadata,
   FIXED_TRACE_SUITE_VERSION,
@@ -168,7 +168,15 @@ export type FixedTraceDirectFullSuiteGenerationCellId =
   | 'generation:openai:gpt-5.6-luna:provider_default'
   | 'generation:openai:gpt-5.6-terra:provider_default'
   | 'generation:openai:gpt-5.6-sol:provider_default'
-  | 'generation:google:gemini-3.8-flash:provider_default';
+  | 'generation:google:gemini-3.8-flash:provider_default'
+  // The Hydrogen A/B pair. Their Google dispatch is admitted only by the
+  // one-time exception in fixed-trace-direct-full-suite-ci-exception.ts.
+  | 'generation:google:gemini-3.8-flash:low'
+  | 'generation:google:gemini-4-hydrogen:low'
+  // Production Sonnet treatment: no thinking parameter (adaptive), effort
+  // medium, as claude-client.ts sends it. Its adapter never sends forced
+  // tool_choice, `thinking: disabled` or sampling parameters.
+  | 'generation:anthropic:claude-sonnet-5-5:medium';
 export const FIXED_TRACE_DIRECT_FULL_SUITE_GENERATION_CELL_IDS = Object.freeze([
   'generation:anthropic:claude-sonnet-5:provider_default',
   'generation:anthropic:claude-haiku-4-5:provider_default',
@@ -181,6 +189,9 @@ export const FIXED_TRACE_DIRECT_FULL_SUITE_GENERATION_CELL_IDS = Object.freeze([
   'generation:openai:gpt-5.6-terra:provider_default',
   'generation:openai:gpt-5.6-sol:provider_default',
   'generation:google:gemini-3.8-flash:provider_default',
+  'generation:google:gemini-3.8-flash:low',
+  'generation:google:gemini-4-hydrogen:low',
+  'generation:anthropic:claude-sonnet-5-5:medium',
 ] as const satisfies readonly FixedTraceDirectFullSuiteGenerationCellId[]);
 export type FixedTraceGoogleThreeTurnGenerationCellId =
   | 'generation:google:gemini-3.7-flash:provider_default'
@@ -1075,7 +1086,7 @@ function localStageMetadata(
   };
 }
 
-function notRunStageMetadata(trace: FixedTraceCase): FixedTraceModelStageMetadata {
+function notRunStageMetadata(_trace: FixedTraceCase): FixedTraceModelStageMetadata {
   return {
     source: 'not_run',
     dispatched: false,
@@ -1510,7 +1521,7 @@ const FIXED_TRACE_REASONING_EFFORTS = new Set<ModelReasoningEffort>([
   'provider_default', 'none', 'low', 'medium', 'high',
 ]);
 const FIXED_TRACE_BUDGET_REJECTION_REASONS = new Set<FixedTraceBudgetRejectionReason>([
-  'budget_exposure_unknown', 'soft_limit_exceeded',
+  'budget_exposure_unknown', 'soft_limit_exceeded', 'hard_stop_reached',
 ]);
 const FIXED_TRACE_TOOL_LOOP_REASONS = new Set<FixedTraceToolLoopReason>([
   'duplicate_tool_definition', 'duplicate_tool_call', 'fixture_definition_mismatch',
@@ -1771,12 +1782,17 @@ function fixedTraceFailureDiagnostic(
     });
   }
   if (adapterFailure?.kind === 'provider_transport') {
+    // Validated codes and field paths only; never provider message text.
+    const receipt = modelProviderAdapterErrorReceipt(error);
     return Object.freeze({
       kind: 'provider_transport_error',
       reason: 'provider_exception',
       messageSha256: fixedTraceFailureMessageSha256(error),
       origin: adapterFailure.kind,
       ...(adapterFailure.httpStatus === undefined ? {} : { httpStatus: adapterFailure.httpStatus }),
+      ...(receipt?.status === undefined ? {} : { providerErrorStatus: receipt.status }),
+      ...(receipt?.reason === undefined ? {} : { providerErrorReason: receipt.reason }),
+      ...(receipt?.fields === undefined ? {} : { providerErrorFields: Object.freeze([...receipt.fields]) }),
     });
   }
   if (isUnexpectedModelIdentityError(error)) {
@@ -2398,11 +2414,12 @@ export async function runFixedTraceDirectModelScreen(
 /** Executes exactly one approved cell across the current complete suite. */
 export async function runFixedTraceDirectFullSuiteComparison(
   config: FixedTraceRunnerConfig,
+  onObservation?: (observation: FixedTraceObservation) => void,
 ): Promise<FixedTraceObservation[]> {
   if (!isDirectFullSuiteComparison(config)) {
     throw new Error('Fixed trace direct full-suite comparison requires direct_full_suite_model_comparison_v1 mode');
   }
-  const observations = await runFixedTraceSuite(config);
+  const observations = await runFixedTraceSuite(config, onObservation);
   if (observations.length !== FIXED_TRACE_SUITE.length) {
     throw new Error('Fixed trace direct full-suite comparison did not preserve the complete denominator');
   }

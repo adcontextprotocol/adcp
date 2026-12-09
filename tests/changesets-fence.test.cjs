@@ -887,7 +887,7 @@ test("mutation and reconciliation mint separate tokens after setup, including fa
   );
   assert.equal(
     step("Create Release Pull Request or Tag Release")["timeout-minutes"],
-    40,
+    90,
   );
 });
 for (const pre of [

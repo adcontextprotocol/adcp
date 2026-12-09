@@ -1,5 +1,6 @@
 import { LIBRARY_VERSION } from '@adcp/sdk/version';
 import type { ComplianceResult, ComplyOptions } from '@adcp/sdk/testing';
+import type { RunnerCapabilities } from './step-disposition.js';
 
 export interface ComplianceRunProvenance {
   grading_policy_version: string;
@@ -12,6 +13,13 @@ export interface ComplianceRunProvenance {
    * bundle's own storyboards and grading are unchanged.
    */
   tolerated_undefined_specialisms?: string[];
+  /**
+   * What the hosted runner offered the agent on this run: whether a webhook
+   * receiver was attached and which test-kit contracts were configured.
+   * Grading uses it to attribute a skip the runner caused to the runner, not
+   * the seller (adcp#9357). Absent on runs recorded before it existed.
+   */
+  runner_capabilities?: RunnerCapabilities;
   sdk_version: string;
   agent_build_version: string | null;
   agent_library_version: string | null;

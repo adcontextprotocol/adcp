@@ -34,7 +34,6 @@ import Ajv, { type ValidateFunction } from 'ajv';
 import addFormats from 'ajv-formats';
 import { Resend } from 'resend';
 
-import type { AddieTool } from '../types.js';
 import { createLogger } from '../../logger.js';
 import { safeFetchAxiosLike } from '../../utils/url-security.js';
 import { AAO_UA_VALIDATOR } from '../../config/user-agents.js';

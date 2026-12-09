@@ -16,7 +16,7 @@ If you're an integrator or admin and you want to know whether Addie can do X: se
 
 ## knowledge
 
-Search AdCP documentation and indexed ad tech specifications for protocol questions and implementation help
+Search AdCP documentation and indexed ad tech specifications and GitHub repositories (AdCP, Prebid docs and source, Prebid Sales Agent, IAB) for protocol questions, implementation help, and what a repository contains
 
 ### `search_docs`
 
@@ -755,7 +755,7 @@ Register, list, remove, or set up saved AdCP agents.
 
 ### `save_agent`
 
-Register an agent for the current organization or an explicitly selected active organization (organization_id / organization_name). Appears in /dashboard/agents, initially members_only: visible to paying AgenticAdvertising.org members (Professional, Builder, Member, Leader). Public visibility is a separate dashboard action requiring one of those tiers and a primary brand domain. Require the owner’s declared type and auth-mode choice; never guess type. Capability probes establish verified type separately. Auth: none, encrypted bearer/basic, or OAuth client credentials. Prefer configure_auth_in_dashboard for secure credential entry outside chat. Interactive OAuth uses the agent card’s Authorize flow after saving without credentials. health_check_url provides fallback liveness for authenticated or path-prefixed endpoints; it does not establish capability or compliance. Follow the registration intake rules.
+Register an agent for the current organization or an explicitly selected active organization (organization_id / organization_name). Appears in /dashboard/agents, initially members_only: visible to paying AgenticAdvertising.org members (Professional, Builder, Member, Leader). Public visibility is a separate dashboard action requiring one of those tiers and a primary brand domain. Require the owner’s declared type and auth-mode choice; never guess type. Capability probes establish verified type separately. Auth: none, encrypted bearer/basic, or OAuth client credentials. Prefer configure_auth_in_dashboard for secure credential entry outside chat. Interactive OAuth uses the agent card’s Authorize flow after saving without credentials. health_check_url provides fallback liveness for authenticated or path-prefixed endpoints, or a buying agent with no endpoint; it does not establish capability or compliance. Follow the registration intake rules.
 
 *Source: `server/src/addie/mcp/member-tool-definitions.ts`*
 

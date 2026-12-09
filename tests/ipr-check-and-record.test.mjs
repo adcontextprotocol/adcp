@@ -2,7 +2,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterAll, afterEach, beforeAll, describe, it, expect, vi } from 'vitest';
 import YAML from 'yaml';
 import {
@@ -187,7 +187,8 @@ describe('recording a signature when another repo pushed first', () => {
     // setupRemote() copies it for each test.
     template = fs.mkdtempSync(path.join(os.tmpdir(), 'ipr-ledger-template-'));
     g(template, 'init', '-q', '--bare', '-b', 'main', 'origin.git');
-    const remote = `file://${path.join(template, 'origin.git')}`;
+    // pathToFileURL gives file:///C:/... on Windows; `file://${path}` would be file://C:...
+    const remote = pathToFileURL(path.join(template, 'origin.git')).href;
     const seed = path.join(template, 'seed');
     g(template, 'clone', '-q', remote, 'seed');
     writeSignatures({ signedContributors: [seedSignature] }, seed);
@@ -218,9 +219,9 @@ describe('recording a signature when another repo pushed first', () => {
     for (const clone of ['run-a', 'run-b']) {
       const config = path.join(root, clone, '.git', 'config');
       const text = fs.readFileSync(config, 'utf8');
-      const from = `file://${path.join(template, 'origin.git')}`;
+      const from = pathToFileURL(path.join(template, 'origin.git')).href;
       if (!text.includes(from)) throw new Error(`${config} does not name ${from}`);
-      fs.writeFileSync(config, text.replaceAll(from, `file://${path.join(root, 'origin.git')}`));
+      fs.writeFileSync(config, text.replaceAll(from, pathToFileURL(path.join(root, 'origin.git')).href));
     }
     return {
       root,

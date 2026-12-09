@@ -15,8 +15,10 @@ import { childLaunchesSince, launchedBeforeExitOf } from '../helpers/child-proce
 vi.mock('node:child_process', async (importOriginal) =>
   (await import('../helpers/child-process-launches.js')).recordChildProcessLaunches(await importOriginal()));
 
-const CANDIDATE_BUNDLE = '3.3.0-beta.999999';
-const CANDIDATE_WIRE = '3.3-beta.999999';
+// A synthetic future 3.x prerelease, newer than the current 3.3 line (the
+// trusted candidate setting accepts 3.x only). No 3.99 release exists.
+const CANDIDATE_BUNDLE = '3.99.0-beta.999999';
+const CANDIDATE_WIRE = '3.99-beta.999999';
 const STRICT_FIXTURE_RELEASE = '3.3.0-beta.2';
 const CANDIDATE_SCHEMA_PREFIX = `/schemas/${CANDIDATE_BUNDLE}/`;
 const OUTPUT_PREFIX = 'CANDIDATE_SCHEMA_WITNESS ';
@@ -268,7 +270,7 @@ describe('candidate server schema registration', () => {
     expect(() => registerStoryboardCandidateSchemaRoot(CANDIDATE_BUNDLE, schemaRoot)).toThrow('explicit test candidate mode');
     vi.stubEnv('ADCP_STORYBOARD_CANDIDATE_VERSION_MODE', '1');
     expect(() => registerStoryboardCandidateSchemaRoot(CANDIDATE_BUNDLE, undefined)).toThrow('requires ADCP_SCHEMA_ROOT');
-    expect(() => registerStoryboardCandidateSchemaRoot('3.3.0-beta.999998', schemaRoot)).toThrow('must match the package and compliance bundle version');
+    expect(() => registerStoryboardCandidateSchemaRoot('3.99.0-beta.999998', schemaRoot)).toThrow('must match the package and compliance bundle version');
   });
 
   it('negative control: an injected CommonJS schema loader without the root is detected while the envelope still conforms', async () => {

@@ -1,0 +1,182 @@
+name: Addie eval - Hydrogen A/B
+
+# One-time paid evaluation, approved by the maintainer on 2026-12-09:
+# gemini-3.8-flash:low (production treatment) against gemini-4-hydrogen:low on
+# the 32-case addie-fixed-traces-v32 suite. Manual dispatch from main only.
+# The evaluator's exception gate refuses any other workflow, ref, event, cell
+# or suite, and every cell runs under a USD 25 Gemini hard stop (USD 50 for
+# the pair). Every dispatch waits for approval on the addie-paid-eval
+# environment, and re-running needs a new approval; see
+# docs/runbooks/addie-gemini-direct.md.
+on:
+  workflow_dispatch:
+    inputs:
+      cell:
+        description: Cell to run (both runs 3.8 Flash, then Hydrogen)
+        required: true
+        type: choice
+        default: both
+        options:
+          - both
+          - generation:google:gemini-3.8-flash:low
+          - generation:google:gemini-4-hydrogen:low
+
+run-name: Addie Hydrogen A/B (${{ inputs.cell }})
+
+permissions:
+  contents: read
+
+concurrency:
+  group: addie-eval-hydrogen-ab
+  cancel-in-progress: false
+
+jobs:
+  eval:
+    name: Fixed-trace direct full-suite A/B
+    if: github.repository == 'adcontextprotocol/adcp' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # Each dispatch waits for a required reviewer before any step runs. The
+    # environment must exist (with the reviewer rule) before the first dispatch:
+    # GitHub creates a missing environment without protection rules. Keeping
+    # ANTHROPIC_API_KEY as an environment secret makes an unprotected
+    # auto-created environment fail the secret check instead of running.
+    environment: addie-paid-eval
+    timeout-minutes: 180
+    steps:
+      - name: Check required secrets
+        # Only whether each secret is set reaches this step, never its value.
+        env:
+          HAS_GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY != '' }}
+          HAS_ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY != '' }}
+          HAS_OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY != '' }}
+        run: |
+          set -euo pipefail
+          missing=""
+          [ "$HAS_GEMINI_API_KEY" = "true" ] || missing="$missing GEMINI_API_KEY"
+          [ "$HAS_ANTHROPIC_API_KEY" = "true" ] || missing="$missing ANTHROPIC_API_KEY"
+          [ "$HAS_OPENAI_API_KEY" = "true" ] || missing="$missing OPENAI_API_KEY"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing or empty repository secret(s):$missing. The candidate needs GEMINI_API_KEY; the Haiku and Luna judges need ANTHROPIC_API_KEY and OPENAI_API_KEY."
+            exit 1
+          fi
+
+      - name: Preflight Gemini key and models (free metadata call)
+        # One models.get per selected model: no generateContent, no cost. The
+        # key travels only in the x-goog-api-key header, read by curl from
+        # stdin, so it is in neither the URL nor any process argument. On
+        # failure only the HTTP status and Google's validated status and
+        # ErrorInfo.reason codes are printed; never the body or the key.
+        env:
+          CELL_INPUT: ${{ inputs.cell }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          set -euo pipefail
+          case "$CELL_INPUT" in
+            both) models="gemini-3.8-flash gemini-4-hydrogen" ;;
+            generation:google:gemini-3.8-flash:low) models="gemini-3.8-flash" ;;
+            generation:google:gemini-4-hydrogen:low) models="gemini-4-hydrogen" ;;
+            *) echo "::error::Unsupported cell input"; exit 1 ;;
+          esac
+          body="$(mktemp)"
+          trap 'rm -f "$body"' EXIT
+          code_or_unavailable() {
+            if [[ "$1" =~ ^[A-Z0-9_]{1,64}$ ]]; then printf '%s' "$1"; else printf 'unavailable'; fi
+          }
+          failed=0
+          for model in $models; do
+            : > "$body"
+            http_code="$(printf 'x-goog-api-key: %s\n' "$GEMINI_API_KEY" \
+              | curl --silent --max-time 30 --output "$body" --write-out '%{http_code}' \
+                  -H @- "https://generativelanguage.googleapis.com/v1beta/models/$model")" || http_code="000"
+            if [[ ! "$http_code" =~ ^2[0-9][0-9]$ ]]; then
+              status="$(code_or_unavailable "$(jq -r '.error.status // empty' "$body" 2>/dev/null || true)")"
+              reason="$(code_or_unavailable "$(jq -r 'first(.error.details[]? | select(((."@type" // "") | tostring | endswith("google.rpc.ErrorInfo"))) | .reason) // empty' "$body" 2>/dev/null || true)")"
+              echo "::error::Gemini preflight for $model failed: HTTP $http_code, status $status, reason $reason. Check the GEMINI_API_KEY secret and model access before re-running."
+              failed=1
+              continue
+            fi
+            name="$(jq -r '.name // empty' "$body" 2>/dev/null || true)"
+            if [ "$name" != "models/$model" ]; then
+              echo "::error::Gemini preflight for $model returned a different model resource; expected models/$model."
+              failed=1
+              continue
+            fi
+            echo "Gemini preflight for $model: HTTP $http_code, models/$model available."
+          done
+          exit "$failed"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The evaluator reads server/ sources only; skip the release tarballs.
+          sparse-checkout: |
+            /*
+            !/dist/protocol/
+          sparse-checkout-cone-mode: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: "24"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: "true"
+
+      - name: Run the A/B (paid; USD 25 Gemini hard stop per cell)
+        env:
+          CELL_INPUT: ${{ inputs.cell }}
+          OUT_DIR: ${{ runner.temp }}/addie-hydrogen-ab
+          # Set here, by this workflow, and checked by the evaluator's gate.
+          ADDIE_EVAL_GOOGLE_EXCEPTION: brian-2026-12-09-hydrogen-ab
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          set -uo pipefail
+          case "$CELL_INPUT" in
+            both) cells="generation:google:gemini-3.8-flash:low generation:google:gemini-4-hydrogen:low" ;;
+            generation:google:gemini-3.8-flash:low|generation:google:gemini-4-hydrogen:low) cells="$CELL_INPUT" ;;
+            *) echo "::error::Unsupported cell input"; exit 1 ;;
+          esac
+          mkdir -p "$OUT_DIR"
+          status=0
+          for cell in $cells; do
+            name="${cell//:/_}"
+            echo "::group::$cell"
+            if ! npm run --silent eval:addie-fixed-traces-direct-full-suite -- --execute \
+              --cell="$cell" --hard-stop-usd=25 --soft-max-usd=31 \
+              --selector="$OUT_DIR/$name.selector" --output="$OUT_DIR/$name.json"; then
+              echo "::error::$cell did not complete; its artifact, if any, is uploaded below"
+              status=1
+            fi
+            echo "::endgroup::"
+          done
+          exit "$status"
+
+      - name: Write step summary
+        if: always()
+        env:
+          OUT_DIR: ${{ runner.temp }}/addie-hydrogen-ab
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          artifacts=("$OUT_DIR"/*.json)
+          if [ "${#artifacts[@]}" -eq 0 ]; then
+            echo "No evaluation artifact was produced." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          node scripts/addie-eval-hydrogen-ab-summary.mjs "${artifacts[@]}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: addie-hydrogen-ab-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/addie-hydrogen-ab/*.json
+            ${{ runner.temp }}/addie-hydrogen-ab/*.json.sha256
+          if-no-files-found: warn
+          retention-days: 90
