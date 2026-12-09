@@ -63,7 +63,7 @@
     }
   },
   "registration_source_sha256": {
-    "server/src/addie/claude-client.ts": "a460ce8a98d691c33d152920f44c81662dac8eae2a748cbaf90b93cbb00064cc",
+    "server/src/addie/claude-client.ts": "5bfd44bf9199a15caa7f1cdb869e3c3c044dca115ce3800434a33180ff43a426",
     "server/src/addie/request-tool-assembly.ts": "cf4443d27ec69940f22aa9fcf46fdefd3f444762259c2700ac8fa01554ead4da",
     "server/src/addie/request-tool-replay-binding.ts": "3aed4c0bd18032e4418b8fff7e8deb263936b6c75b27941f9818a2a9a87287f2",
     "server/src/addie/prompts.ts": "e207b8e8f3ca9652cb70454547aa21212557f9370a4f67c48717397bb6c7fc24",
