@@ -123,6 +123,8 @@ describe('fixed-trace direct full-suite comparison', () => {
       ['generation:openai:gpt-5.6-terra:provider_default', 262.39061119999997],
       ['generation:openai:gpt-5.6-sol:provider_default', 516.8136512],
       ['generation:google:gemini-3.8-flash:provider_default', 82.30558719999999],
+      ['generation:google:gemini-3.8-flash:low', 82.30558719999999],
+      ['generation:google:gemini-4-hydrogen:low', 159.0990592],
     ]);
     const ceiling = fixedTraceDirectFullSuiteCostCeiling('generation:anthropic:claude-sonnet-5:provider_default');
     expect(ceiling).toMatchObject({ candidateMaxDispatches: 384, judgeMaxDispatches: 64, requiredSoftMaxUsd: ceiling.totalUsd });

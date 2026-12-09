@@ -60,6 +60,18 @@ export const GOOGLE_ROUTER_MODEL = 'gemini-3.7-flash';
 export const GOOGLE_DIRECT_FULL_SUITE_MODEL = 'gemini-3.8-flash';
 /** Production response model, requested directly rather than by redirect (#9320). */
 export const GOOGLE_RESPONSE_MODEL = 'gemini-3.8-flash';
+/**
+ * Evaluator-only Gemini 4 Hydrogen candidate. It is reachable only through the
+ * `direct_full_suite` scope, never through the router or production scopes,
+ * and it must come back as exactly itself.
+ */
+export const GOOGLE_DIRECT_FULL_SUITE_HYDROGEN_MODEL = 'gemini-4-hydrogen';
+/**
+ * The single maintainer-approved local exception to the sealed direct
+ * full-suite Google dispatch (docs/runbooks/addie-gemini-direct.md). The
+ * evaluator's gate binds it to two cells, one suite and a hard spend stop.
+ */
+export const GOOGLE_LOCAL_DIRECT_FULL_SUITE_EXCEPTION_ID = 'brian-2026-12-09-hydrogen-ab';
 const GOOGLE_ROUTER_REVIEWED_REVISIONS = new Set([
   'gemini-3.7-flash-20260801',
 ]);
@@ -68,7 +80,8 @@ const GOOGLE_ROUTER_REVIEWED_REVISIONS = new Set([
  * Which requested models an adapter instance may dispatch.
  * - `router`: the ordinary constructor; the frozen 3.7 evaluator/replay identity.
  * - `production_response`: `forProductionResponses`; exactly the production model.
- * - `direct_full_suite`: the pure evaluator request projection; 3.7 and 3.8.
+ * - `direct_full_suite`: the pure evaluator request projection and the one
+ *   approved local exception; 3.7, 3.8 and the Hydrogen evaluation candidate.
  */
 export type GoogleModelScope = 'router' | 'production_response' | 'direct_full_suite';
 
@@ -80,14 +93,16 @@ export function isGoogleRouterModelRevision(model: string): boolean {
 export function isGoogleGenerateContentAllowedModel(
   model: string,
   scope: GoogleModelScope = 'router',
-): model is typeof GOOGLE_ROUTER_MODEL | typeof GOOGLE_DIRECT_FULL_SUITE_MODEL | typeof GOOGLE_RESPONSE_MODEL {
+): model is typeof GOOGLE_ROUTER_MODEL | typeof GOOGLE_DIRECT_FULL_SUITE_MODEL | typeof GOOGLE_RESPONSE_MODEL | typeof GOOGLE_DIRECT_FULL_SUITE_HYDROGEN_MODEL {
   switch (scope) {
     case 'router':
       return model === GOOGLE_ROUTER_MODEL;
     case 'production_response':
       return model === GOOGLE_RESPONSE_MODEL;
     case 'direct_full_suite':
-      return model === GOOGLE_ROUTER_MODEL || model === GOOGLE_DIRECT_FULL_SUITE_MODEL;
+      return model === GOOGLE_ROUTER_MODEL
+        || model === GOOGLE_DIRECT_FULL_SUITE_MODEL
+        || model === GOOGLE_DIRECT_FULL_SUITE_HYDROGEN_MODEL;
   }
 }
 
@@ -95,12 +110,16 @@ export function isGoogleGenerateContentAllowedModel(
  * Gemini 3.7 keeps its existing reviewed dated-revision exception. Gemini 3.8,
  * the production model and the evaluator pin, must come back as exactly
  * itself: no dated revision of it has been reviewed, and no cross-family
- * redirect is accepted.
+ * redirect is accepted. The evaluator-only Hydrogen candidate is held to the
+ * same exact-identity rule; it is only ever requested in the full-suite scope.
  */
 export function googleReturnedModelIdentityMatches(requestedModel: string, returnedModel: string): boolean {
   if (requestedModel === GOOGLE_ROUTER_MODEL) return isGoogleRouterModelRevision(returnedModel);
-  return (requestedModel === GOOGLE_RESPONSE_MODEL || requestedModel === GOOGLE_DIRECT_FULL_SUITE_MODEL)
-    && returnedModel === requestedModel;
+  return (
+    requestedModel === GOOGLE_RESPONSE_MODEL
+    || requestedModel === GOOGLE_DIRECT_FULL_SUITE_MODEL
+    || requestedModel === GOOGLE_DIRECT_FULL_SUITE_HYDROGEN_MODEL
+  ) && returnedModel === requestedModel;
 }
 
 export interface GoogleGenerateContentTransport {
@@ -574,6 +593,21 @@ export class GoogleGenerateContentProvider implements ModelProvider {
   static forProductionResponses(apiKey: string, transport?: GoogleGenerateContentTransport): GoogleGenerateContentProvider {
     const provider = new GoogleGenerateContentProvider(apiKey, transport);
     provider.scope = 'production_response';
+    return provider;
+  }
+
+  /**
+   * The one approved local exception to the sealed full-suite scope. It always
+   * uses the real SDK client (no injected transport) and accepts only the exact
+   * approval identifier. The evaluator's exception gate restricts the cells,
+   * suite and spend; the budget wrapper pins every request to one priced model.
+   */
+  static forLocalDirectFullSuiteException(apiKey: string, exceptionId: string): GoogleGenerateContentProvider {
+    if (exceptionId !== GOOGLE_LOCAL_DIRECT_FULL_SUITE_EXCEPTION_ID) {
+      throw new Error('Direct full-suite Google dispatch is sealed to the matched-v4 authority');
+    }
+    const provider = new GoogleGenerateContentProvider(apiKey);
+    provider.scope = 'direct_full_suite';
     return provider;
   }
 

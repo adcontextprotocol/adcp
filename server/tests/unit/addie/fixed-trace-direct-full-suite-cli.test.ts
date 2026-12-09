@@ -19,6 +19,8 @@ describe('fixed-trace direct full-suite CLI', () => {
     'generation:openai:gpt-5.6-terra:provider_default',
     'generation:openai:gpt-5.6-sol:provider_default',
     'generation:google:gemini-3.8-flash:provider_default',
+    'generation:google:gemini-3.8-flash:low',
+    'generation:google:gemini-4-hydrogen:low',
   ])('keeps validate-only provider-free and stdout to one exact JSON line for %s', (cell) => {
     const result = spawnSync(process.execPath, [
       tsx, 'server/tests/manual/fixed-trace-direct-full-suite-eval.ts', '--validate-only',
@@ -34,6 +36,66 @@ describe('fixed-trace direct full-suite CLI', () => {
       plan: { mode: 'direct_full_suite_model_comparison_v1', cell, traceCount: 32, requiredJudgeProviders: expect.any(Array), wholeCellCostCeiling: { totalUsd: expect.any(Number) } },
     });
   }, 20_000);
+
+  it.each([
+    ['generation:google:gemini-3.8-flash:low', 0.199983],
+    ['generation:google:gemini-4-hydrogen:low', 0.399966],
+  ])('prints the local-exception per-call plan for %s without the approval or a provider', (cell, perCall) => {
+    const result = spawnSync(process.execPath, [
+      tsx, 'server/tests/manual/fixed-trace-direct-full-suite-eval.ts', '--validate-only',
+      `--cell=${cell}`, '--soft-max-usd=31', '--hard-stop-usd=25',
+      '--output=/tmp/addie-full-suite.json', '--selector=/tmp/addie-full-suite.used',
+    ], { cwd: root, encoding: 'utf8', env: { PATH: process.env.PATH ?? '', NODE_ENV: 'test' } });
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
+    expect(JSON.parse(result.stdout.trim())).toMatchObject({
+      validateOnly: true, providerCalls: 0,
+      plan: { cell, localGoogleException: {
+        exceptionId: 'brian-2026-12-09-hydrogen-ab', reservation: 'per_call_provider_hard_stop', hardStopUsd: 25,
+        maxGeminiSpendUsd: 50, candidatePerCallReservationUsd: perCall, judgeReservationUsd: 5.5121152, requiredSoftMaxUsd: 30.5121152,
+      } },
+    });
+  }, 20_000);
+
+  it.each([
+    [['--cell=generation:google:gemini-3.8-flash:provider_default', '--soft-max-usd=31', '--hard-stop-usd=25'], 'every other cell stays sealed'],
+    [['--cell=generation:google:gemini-3.7-flash:low', '--soft-max-usd=31', '--hard-stop-usd=25'], 'every other cell stays sealed'],
+    [['--cell=generation:anthropic:claude-haiku-4-5:provider_default', '--soft-max-usd=31', '--hard-stop-usd=25'], 'every other cell stays sealed'],
+    [['--cell=generation:google:gemini-4-hydrogen:low', '--soft-max-usd=60', '--hard-stop-usd=26'], 'no greater than 25'],
+    [['--cell=generation:google:gemini-4-hydrogen:low', '--soft-max-usd=30', '--hard-stop-usd=25'], 'judge ceiling'],
+  ])('refuses an out-of-scope local exception plan %#', (options, message) => {
+    const result = spawnSync(process.execPath, [
+      tsx, 'server/tests/manual/fixed-trace-direct-full-suite-eval.ts', '--validate-only', ...options,
+      '--output=/tmp/addie-full-suite.json', '--selector=/tmp/addie-full-suite.used',
+    ], { cwd: root, encoding: 'utf8', env: { PATH: process.env.PATH ?? '', NODE_ENV: 'test' } });
+    expect(result.status).not.toBe(0);
+    expect(result.stdout).toBe('');
+    expect(result.stderr).toContain(message);
+  }, 20_000);
+
+  it.each([
+    ['generation:google:gemini-4-hydrogen:low', ['--hard-stop-usd=25'], 'ADDIE_EVAL_LOCAL_GOOGLE_EXCEPTION'],
+    ['generation:google:gemini-4-hydrogen:low', [], 'whole-cell ceiling'],
+  ])('keeps execute sealed without the exact opt-in and consumes nothing (%s %#)', (cell, extra, message) => {
+    const suffix = `${process.pid}-${Date.now()}`;
+    const output = `/tmp/addie-full-suite-${suffix}.json`;
+    const selector = `/tmp/addie-full-suite-${suffix}.used`;
+    const result = spawnSync(process.execPath, [
+      tsx, 'server/tests/manual/fixed-trace-direct-full-suite-eval.ts', '--execute',
+      `--cell=${cell}`, '--soft-max-usd=31', ...extra, `--output=${output}`, `--selector=${selector}`,
+    ], { cwd: root, encoding: 'utf8', env: { PATH: process.env.PATH ?? '', NODE_ENV: 'test', ADDIE_EVAL_LOCAL_GOOGLE_EXCEPTION: 'not-the-approval' } });
+    expect(result.status).not.toBe(0);
+    expect(result.stdout).toBe('');
+    expect(result.stderr).toContain(message);
+    expect(() => realpathSync(output)).toThrow();
+    expect(() => realpathSync(selector)).toThrow();
+  }, 20_000);
+
+  it('resolves source identity through git rather than reading .git/HEAD, so a linked worktree works', () => {
+    const source = readFileSync(resolve(root, 'server/tests/manual/fixed-trace-direct-full-suite-eval.ts'), 'utf8');
+    expect(source).not.toContain("readFileSync('.git/HEAD'");
+    expect(source).toContain('fixedTraceDirectFullSuiteGitCommit()');
+  });
 
   it('rejects an impossible whole-cell cap without consuming selector or output', () => {
     const suffix = `${process.pid}-${Date.now()}`;

@@ -55,6 +55,8 @@ describe('dated prospective evaluation pricing cohort', () => {
       'https://developers.openai.com/api/docs/models/gpt-5.6-sol',
       'https://ai.google.dev/gemini-api/docs/pricing',
       'https://ai.google.dev/gemini-api/docs/pricing',
+      'https://ai.google.dev/gemini-api/docs/pricing',
+      'https://ai.google.dev/gemini-api/docs/pricing',
     ]);
   });
 
@@ -161,8 +163,12 @@ describe('dated prospective evaluation pricing cohort', () => {
 
   it('canonicalizes order, freezes snapshots, and domain-separates the digest', () => {
     const directSuiteAt = new Date('2026-09-08T09:00:00.000Z');
-    const first = buildDatedPricingCohort(records(), directSuiteAt);
-    const reordered = buildDatedPricingCohort(records().reverse(), directSuiteAt);
+    // Successor windows (3.8 from 2027, Hydrogen from 2026-11-12) are not
+    // effective at the registry date, so a cohort at that instant omits them.
+    const effective = () => records().filter((record) => Date.parse(record.effectiveFrom) <= directSuiteAt.getTime());
+    expect(records().length - effective().length).toBe(2);
+    const first = buildDatedPricingCohort(effective(), directSuiteAt);
+    const reordered = buildDatedPricingCohort(effective().reverse(), directSuiteAt);
     expect(first.status).toBe('available');
     expect(reordered.status).toBe('available');
     if (first.status !== 'available' || reordered.status !== 'available') return;
@@ -172,7 +178,7 @@ describe('dated prospective evaluation pricing cohort', () => {
     expect(() => { (first.cohort.profiles[0] as { model: string }).model = 'forged'; }).toThrow();
     const unseparated = `sha256:${createHash('sha256').update(JSON.stringify(first.cohort.profiles)).digest('hex')}`;
     expect(first.cohort.digest).not.toBe(unseparated);
-    const altered = records();
+    const altered = effective();
     altered[0]!.rates.inputUsdPerMillionTokens = 1.001;
     const changed = buildDatedPricingCohort(altered, directSuiteAt);
     expect(changed.status).toBe('available');
