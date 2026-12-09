@@ -45,8 +45,7 @@ jobs:
           PUPPETEER_SKIP_DOWNLOAD: "true"
 
       - name: Lint (oxlint)
-        # Rules live in .oxlintrc.json. oxlint runs through a pinned npx
-        # version until it is added to devDependencies.
+        # Rules live in .oxlintrc.json. oxlint is a pinned devDependency.
         run: npm run lint
 
       - name: Audit production dependencies
