@@ -10,7 +10,7 @@ import {
   fixedTraceDirectFullSuiteResponsePricingPolicy,
   isTrustedBudgetedFixedTraceProvider,
 } from './fixed-trace-budget.js';
-import { FIXED_TRACE_DIRECT_FULL_SUITE_MAX_JUDGE_PREPARED_REQUEST_BYTES, fixedTraceDirectFullSuiteJudgePlan, judgeFixedTraceDirectFullSuiteObservation, summarizeFixedTraceDirectFullSuiteJudgments, type FixedTraceDirectFullSuiteJudgment } from './fixed-trace-direct-full-suite-judge.js';
+import { FIXED_TRACE_DIRECT_FULL_SUITE_MAX_JUDGE_PREPARED_REQUEST_BYTES, FIXED_TRACE_DIRECT_FULL_SUITE_JUDGE_MODELS, fixedTraceDirectFullSuiteJudgePlan, judgeFixedTraceDirectFullSuiteObservation, summarizeFixedTraceDirectFullSuiteJudgments, type FixedTraceDirectFullSuiteJudgment } from './fixed-trace-direct-full-suite-judge.js';
 import { datedPricingProfileForFixedTraceAt, datedPricingProfileIdentity, datedPricingReservationCostUsd, type DatedPricingProfile } from './dated-pricing-cohort.js';
 import { isFixedTraceCiGoogleExceptionGrant, type FixedTraceCiGoogleExceptionGrant, type FixedTraceCiGoogleExceptionScope } from './fixed-trace-direct-full-suite-ci-exception.js';
 import {
@@ -50,7 +50,7 @@ function sha256(value: string): string {
 }
 
 export type FixedTraceDirectFullSuiteModel =
-  | 'claude-sonnet-5' | 'claude-haiku-4-5' | 'claude-opus-5'
+  | 'claude-sonnet-5' | 'claude-sonnet-5-5' | 'claude-haiku-4-5' | 'claude-opus-5'
   | 'gemini-3.7-flash' | 'gemini-3.8-flash' | 'gemini-4-hydrogen'
   | 'gpt-5.6-luna' | 'gpt-5.6-terra' | 'gpt-5.6-sol';
 
@@ -200,10 +200,10 @@ export function fixedTraceDirectFullSuiteCostCeiling(cellId: FixedTraceDirectFul
     return result;
   };
   const candidate = profile(cell.provider, cell.model);
-  const judgeProfiles = cell.judgeProviders.map((provider) => profile(provider, provider === 'anthropic' ? 'claude-haiku-4-5' : provider === 'google' ? 'gemini-3.7-flash' : 'gpt-5.6-luna'));
+  const judgeProfiles = cell.judgeProviders.map((provider) => profile(provider, FIXED_TRACE_DIRECT_FULL_SUITE_JUDGE_MODELS[provider]));
   const components = Object.freeze([
     reservationComponent({ role: 'candidate', provider: cell.provider, model: cell.model, reasoningEffort: cell.effort, dispatches: FIXED_TRACE_DIRECT_FULL_SUITE_MAX_GENERATION_DISPATCHES, inputByteUpperBound: FIXED_TRACE_DIRECT_FULL_SUITE_MAX_PREPARED_REQUEST_BYTES, maxOutputTokens: 900, profile: candidate }),
-    ...judgeProfiles.map((judge) => reservationComponent({ role: 'judge', provider: judge.provider, model: judge.model, reasoningEffort: 'provider_default', dispatches: FIXED_TRACE_SUITE.length, inputByteUpperBound: FIXED_TRACE_DIRECT_FULL_SUITE_MAX_JUDGE_PREPARED_REQUEST_BYTES, maxOutputTokens: 300, profile: judge })),
+    ...judgeProfiles.map((judge) => reservationComponent({ role: 'judge', provider: judge.provider, model: judge.model, reasoningEffort: fixedTraceDirectFullSuiteJudgePlan(judge.provider).reasoningEffort, dispatches: FIXED_TRACE_SUITE.length, inputByteUpperBound: FIXED_TRACE_DIRECT_FULL_SUITE_MAX_JUDGE_PREPARED_REQUEST_BYTES, maxOutputTokens: 300, profile: judge })),
   ]);
   const candidateReservationUsd = components[0]!.reservationUsd;
   const judgeReservationUsd = components.slice(1).reduce((total, component) => total + component.reservationUsd, 0);

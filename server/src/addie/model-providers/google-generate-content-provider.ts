@@ -71,6 +71,13 @@ export const GOOGLE_RESPONSE_MODEL = 'gemini-3.8-flash';
  */
 export const GOOGLE_DIRECT_FULL_SUITE_HYDROGEN_MODEL = 'gemini-4-hydrogen';
 /**
+ * Evaluator-only blinded judge. Reachable only through `forEvalJudge`, whose
+ * scope admits this one model, structured output, and no tools, so it can
+ * grade a candidate but cannot generate one. It must come back as exactly
+ * itself (#9446: the retired 3.7 judge is served as 3.8 and fails identity).
+ */
+export const GOOGLE_EVAL_JUDGE_MODEL = 'gemini-3.8-flash';
+/**
  * The single maintainer-approved CI exception to the sealed direct
  * full-suite Google dispatch (docs/runbooks/addie-gemini-direct.md). The
  * evaluator's gate binds it to two cells, one suite and a hard spend stop.
@@ -86,8 +93,10 @@ const GOOGLE_ROUTER_REVIEWED_REVISIONS = new Set([
  * - `production_response`: `forProductionResponses`; exactly the production model.
  * - `direct_full_suite`: the pure evaluator request projection and the one
  *   approved CI exception; 3.7, 3.8 and the Hydrogen evaluation candidate.
+ * - `eval_judge`: `forEvalJudge`; exactly the judge model, and only a
+ *   structured-output request with no tools (see `toGoogleRequest`).
  */
-export type GoogleModelScope = 'router' | 'production_response' | 'direct_full_suite';
+export type GoogleModelScope = 'router' | 'production_response' | 'direct_full_suite' | 'eval_judge';
 
 /** Provider-returned dated revisions accepted for the frozen router model. */
 export function isGoogleRouterModelRevision(model: string): boolean {
@@ -107,6 +116,8 @@ export function isGoogleGenerateContentAllowedModel(
       return model === GOOGLE_ROUTER_MODEL
         || model === GOOGLE_DIRECT_FULL_SUITE_MODEL
         || model === GOOGLE_DIRECT_FULL_SUITE_HYDROGEN_MODEL;
+    case 'eval_judge':
+      return model === GOOGLE_EVAL_JUDGE_MODEL;
   }
 }
 
@@ -397,6 +408,9 @@ function toGoogleRequest(
   validateModelCapabilities('google', GOOGLE_GENERATE_CONTENT_CAPABILITIES, request);
   if (!isGoogleGenerateContentAllowedModel(request.model, scope)) {
     throw new Error(`Unsupported Google router model: ${request.model}`);
+  }
+  if (scope === 'eval_judge' && (!request.outputSchema || request.tools.length > 0 || request.toolChoice)) {
+    throw new Error('Google eval judge scope admits only a structured-output request without tools');
   }
   if (request.system.some((block) => block.cacheHint !== undefined)) {
     throw new Error('Google router adapter does not support cache hints');
@@ -712,6 +726,17 @@ export class GoogleGenerateContentProvider implements ModelProvider {
     }
     const provider = new GoogleGenerateContentProvider(apiKey);
     provider.scope = 'direct_full_suite';
+    return provider;
+  }
+
+  /**
+   * The blinded fixed-trace judge. It requests exactly `GOOGLE_EVAL_JUDGE_MODEL`
+   * and only as a tool-free structured verdict, so it never reaches the sealed
+   * candidate scope. The evaluator's budget wrapper prices and settles it.
+   */
+  static forEvalJudge(apiKey: string, transport?: GoogleGenerateContentTransport): GoogleGenerateContentProvider {
+    const provider = new GoogleGenerateContentProvider(apiKey, transport);
+    provider.scope = 'eval_judge';
     return provider;
   }
 

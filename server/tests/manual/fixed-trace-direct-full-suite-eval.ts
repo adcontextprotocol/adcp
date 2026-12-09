@@ -15,6 +15,8 @@ const CELLS = [
   // The Hydrogen A/B pair; executes only in its approved GitHub Actions workflow.
   'generation:google:gemini-3.8-flash:low',
   'generation:google:gemini-4-hydrogen:low',
+  // Production Sonnet treatment (effort medium, adaptive thinking).
+  'generation:anthropic:claude-sonnet-5-5:medium',
 ] as const;
 type CellId = typeof CELLS[number];
 
@@ -124,6 +126,7 @@ const budget = new budgetModule.FixedTraceBudget(
   arguments_.softMaxUsd,
   grant === null ? {} : { providerHardStop: { provider: grant.provider, maxUsd: grant.hardStopUsd } },
 );
+const judgeModule = await import('../../src/addie/eval/fixed-trace-direct-full-suite-judge.js');
 async function providerFor(id: 'anthropic' | 'google' | 'openai', directFullSuite = false) {
   if (id === 'anthropic') {
     const apiKey = fullSuite.fixedTraceDirectFullSuiteAnthropicApiKey(process.env);
@@ -137,9 +140,11 @@ async function providerFor(id: 'anthropic' | 'google' | 'openai', directFullSuit
     }
     if (!process.env.GEMINI_API_KEY) throw new Error('GEMINI_API_KEY is required for candidate or judge');
     const { GoogleGenerateContentProvider } = await import('../../src/addie/model-providers/google-generate-content-provider.js');
+    // A judge is admitted only in the eval-judge scope: the judge model, a
+    // structured verdict and no tools. It can never generate a candidate.
     return directFullSuite
       ? GoogleGenerateContentProvider.forCiDirectFullSuiteException(process.env.GEMINI_API_KEY, grant!.exceptionId)
-      : new GoogleGenerateContentProvider(process.env.GEMINI_API_KEY);
+      : GoogleGenerateContentProvider.forEvalJudge(process.env.GEMINI_API_KEY);
   }
   if (!process.env.OPENAI_API_KEY) throw new Error('OPENAI_API_KEY is required for candidate or judge');
   if (directFullSuite) throw new Error('Direct full-suite provider dispatch is sealed to the matched-v4 authority');
@@ -162,7 +167,7 @@ function budgetedProvider(provider: Awaited<ReturnType<typeof providerFor>>, mod
 const rawCandidate = await providerFor(cell.provider, true);
 const rawJudges = Object.fromEntries(await Promise.all(cell.judgeProviders.map(async (id) => [id, await providerFor(id)]))) as Record<'anthropic' | 'google' | 'openai', Awaited<ReturnType<typeof providerFor>>>;
 const candidateProvider = budgetedProvider(rawCandidate, cell.model);
-const judgeProviders = Object.fromEntries(cell.judgeProviders.map((id) => [id, budgetedProvider(rawJudges[id]!, id === 'anthropic' ? 'claude-haiku-4-5' : id === 'google' ? 'gemini-3.7-flash' : 'gpt-5.6-luna')]));
+const judgeProviders = Object.fromEntries(cell.judgeProviders.map((id) => [id, budgetedProvider(rawJudges[id]!, judgeModule.FIXED_TRACE_DIRECT_FULL_SUITE_JUDGE_MODELS[id])]));
 const candidateConfig = fullSuite.fixedTraceDirectFullSuiteConfig({
   runId: `direct-full-suite-${cell.id}-${Date.now()}`, sourceBundleSha256: sources.sha256,
   gitCommit: fullSuite.fixedTraceDirectFullSuiteGitCommit(), provider: candidateProvider, cellId: cell.id, promptConfigVersion,

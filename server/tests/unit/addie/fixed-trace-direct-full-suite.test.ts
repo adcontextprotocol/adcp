@@ -7,7 +7,8 @@ import type { GenerateContentParameters, GenerateContentResponse } from '@google
 import type { ModelProvider, ModelProviderCapabilities, ModelProviderId, ModelRequest, ModelRespondOptions, ModelResponse, ModelToolCallContent, NormalizedModelEvent, PreparedModelInvocation } from '../../../src/addie/model-providers/model-provider.js';
 import { GoogleGenerateContentProvider } from '../../../src/addie/model-providers/google-generate-content-provider.js';
 import { BudgetedFixedTraceProvider, FixedTraceBudget, fixedTraceDirectFullSuiteResponsePricingPolicy, fixedTraceEstimatedCostUsd, fixedTraceResponseUsesPricingPolicy } from '../../../src/addie/eval/fixed-trace-budget.js';
-import { datedPricingProfilesForFixedTrace } from '../../../src/addie/eval/dated-pricing-cohort.js';
+import { datedPricingProfileForFixedTraceAt, datedPricingProfilesForFixedTrace } from '../../../src/addie/eval/dated-pricing-cohort.js';
+import { FIXED_TRACE_DIRECT_FULL_SUITE_JUDGE_MODELS } from '../../../src/addie/eval/fixed-trace-direct-full-suite-judge.js';
 import { FIXED_TRACE_DIRECT_FULL_SUITE_CELLS, admitFixedTraceDirectFullSuiteComparison, assertFixedTraceDirectFullSuiteCostCeiling, consumeFixedTraceDirectFullSuiteSelector, fixedTraceDirectFullSuiteAnthropicApiKey, fixedTraceDirectFullSuiteCell, fixedTraceDirectFullSuiteConfig, fixedTraceDirectFullSuiteCostCeiling, fixedTraceDirectFullSuitePlan, reserveFixedTraceDirectFullSuiteOutput, runFixedTraceDirectFullSuiteComparisonArtifact } from '../../../src/addie/eval/fixed-trace-direct-full-suite.js';
 import { FIXED_TRACE_DIRECT_FULL_SUITE_GENERATION_CONTROL_TUPLES, FIXED_TRACE_SUITE, FIXED_TRACE_SUITE_VERSION, fixedTraceSuiteSha256 } from '../../../src/addie/eval/fixed-trace-suite.js';
 
@@ -56,7 +57,9 @@ class FakeProvider implements ModelProvider {
 }
 
 function budgeted(provider: ModelProvider, model: string, budget: FixedTraceBudget): BudgetedFixedTraceProvider {
-  const pricing = datedPricingProfilesForFixedTrace().find((entry) => entry.provider === provider.id && entry.model === model)!;
+  // Priced at the instant of the run, as the CLI does: Gemini 3.8 has a dated
+  // successor window from 2027-01-01.
+  const pricing = datedPricingProfileForFixedTraceAt(provider.id, model)!;
   return new BudgetedFixedTraceProvider(provider, budget, pricing, fixedTraceDirectFullSuiteResponsePricingPolicy(provider.id, model, pricing));
 }
 
@@ -78,7 +81,7 @@ async function run(
   };
   const judges = {
     anthropic: budgeted(rawJudges.anthropic, 'claude-haiku-4-5', budget),
-    google: budgeted(rawJudges.google, 'gemini-3.7-flash', budget),
+    google: budgeted(rawJudges.google, FIXED_TRACE_DIRECT_FULL_SUITE_JUDGE_MODELS.google, budget),
     openai: budgeted(rawJudges.openai, 'gpt-5.6-luna', budget),
   };
   const candidateConfig = fixedTraceDirectFullSuiteConfig({ runId: `test-${cellId}`, sourceBundleSha256: HASH, gitCommit: 'abcdef0', provider: candidate, cellId, promptConfigVersion: HASH });
@@ -113,10 +116,17 @@ describe('fixed-trace direct full-suite comparison', () => {
     expect(rawCandidate.requests.every((request) => request.requestMetadata?.purpose === 'fixed_trace_generation')).toBe(true);
     expect(Object.values(rawJudges).flatMap((provider) => provider.requests).every((request) => request.requestMetadata?.purpose === 'fixed_trace_blinded_judge')).toBe(true);
     expect(result.judgments[0]).toMatchObject({
-      requestedProvider: cell.judgeProviders[0], requestedReasoningEffort: 'provider_default',
+      requestedProvider: cell.judgeProviders[0],
+      // The Gemini judge asks for low thinking so its 300-token cap holds.
+      requestedReasoningEffort: cell.judgeProviders[0] === 'google' ? 'low' : 'provider_default',
+      requestedModel: FIXED_TRACE_DIRECT_FULL_SUITE_JUDGE_MODELS[cell.judgeProviders[0]!],
       returnedReasoningEffort: null, usage: { inputTokens: 1, outputTokens: 1 },
-      finishReason: 'stop', promptConfigVersion: 'addie-fixed-trace-blinded-judge-v2',
+      finishReason: 'stop', promptConfigVersion: 'addie-fixed-trace-blinded-judge-v3',
+      malformedReason: null, findingTruncated: false,
     });
+    expect(result.judgeSummary).toMatchObject({ promptConfigVersion: 'addie-fixed-trace-blinded-judge-v3' });
+    expect(result.judgeSummary.malformedByJudge.map((entry) => [entry.judgeProvider, entry.malformed, entry.malformedAlert]))
+      .toEqual([...cell.judgeProviders].sort().map((provider) => [provider, 0, false]));
     expect(result.judgments[0]?.promptSha256).toMatch(/^[a-f0-9]{64}$/);
     expect(result.judgments[0]?.providerRequestSha256).toMatch(/^[a-f0-9]{64}$/);
     expect(result.judgments[0]?.judgeConfigSha256).toMatch(/^[a-f0-9]{64}$/);
@@ -127,6 +137,27 @@ describe('fixed-trace direct full-suite comparison', () => {
     // clean run carries no metadata failure at all.
     expect(result.grades.flatMap((grade) => grade.failures).filter((failure) => failure.startsWith('direct_full_suite_'))).toEqual([]);
     expect(result.grades.every((grade) => grade.metadataPass)).toBe(true);
+  }, 30_000);
+
+  it('keeps an over-long Haiku verdict as a judged pass and records content-free malformed causes (#9446)', async () => {
+    const longFinding = `${'The candidate covers the requested steps and cites the right tool output, '.repeat(4)}then stops.`;
+    expect(longFinding.length).toBeGreaterThan(240);
+    const longHaiku = new FakeProvider('anthropic', false, {
+      content: [{ type: 'text', text: JSON.stringify({ pass: true, finding: longFinding }) }],
+    });
+    const fencedLuna = new FakeProvider('openai', false, {
+      content: [{ type: 'text', text: '```json\n{"pass":true,"finding":"ok"}\n```' }],
+    });
+    const { result } = await run('generation:google:gemini-3.8-flash:low', false, {}, { anthropic: longHaiku, openai: fencedLuna });
+    const haiku = result.judgments.filter((entry) => entry.judgeProvider === 'anthropic');
+    expect(haiku).toHaveLength(32);
+    expect(haiku.every((entry) => entry.status === 'pass' && entry.findingTruncated && entry.finding?.length === 240 && entry.malformedReason === null)).toBe(true);
+    const luna = result.judgments.filter((entry) => entry.judgeProvider === 'openai');
+    expect(luna.every((entry) => entry.status === 'malformed' && entry.malformedReason === 'fenced_json' && entry.finding === null && entry.exposure === 'settled')).toBe(true);
+    expect(result.judgeSummary.malformedByJudge).toEqual([
+      expect.objectContaining({ judgeProvider: 'anthropic', malformed: 0, findingsTruncated: 32, malformedAlert: false }),
+      expect.objectContaining({ judgeProvider: 'openai', malformed: 32, malformedRate: 1, malformedReasons: { fenced_json: 32 }, malformedAlert: true }),
+    ]);
   }, 30_000);
 
   it('registers exactly the runner full-suite cells as valid generation controls', () => {
@@ -156,7 +187,7 @@ describe('fixed-trace direct full-suite comparison', () => {
     const candidate = budgeted(new GoogleGenerateContentProvider('unused', { models: { generateContent } }), cell.model, budget);
     const judges = {
       anthropic: budgeted(new FakeProvider('anthropic'), 'claude-haiku-4-5', budget),
-      google: budgeted(new FakeProvider('google'), 'gemini-3.7-flash', budget),
+      google: budgeted(new FakeProvider('google'), FIXED_TRACE_DIRECT_FULL_SUITE_JUDGE_MODELS.google, budget),
       openai: budgeted(new FakeProvider('openai'), 'gpt-5.6-luna', budget),
     };
     const config = fixedTraceDirectFullSuiteConfig({ runId: 'google-max-tokens', sourceBundleSha256: HASH, gitCommit: 'abcdef0', provider: candidate, cellId, promptConfigVersion: HASH });
@@ -200,6 +231,8 @@ describe('fixed-trace direct full-suite comparison', () => {
   }, 30_000);
 
   it('publishes deterministic per-cell whole-run ceilings with all 384 candidate and 64 judge calls', () => {
+    vi.useFakeTimers({ now: new Date('2026-12-09T12:00:00.000Z'), toFake: ['Date'] });
+    try {
     expect(FIXED_TRACE_DIRECT_FULL_SUITE_CELLS.map((cellId) => [cellId, fixedTraceDirectFullSuiteCostCeiling(cellId).requiredSoftMaxUsd])).toEqual([
       ['generation:anthropic:claude-sonnet-5:provider_default', 478.71816320000005],
       ['generation:anthropic:claude-haiku-4-5:provider_default', 240.43141760000003],
@@ -214,11 +247,22 @@ describe('fixed-trace direct full-suite comparison', () => {
       ['generation:google:gemini-3.8-flash:provider_default', 82.30558719999999],
       ['generation:google:gemini-3.8-flash:low', 82.30558719999999],
       ['generation:google:gemini-4-hydrogen:low', 159.0990592],
+      ['generation:anthropic:claude-sonnet-5-5:medium', 468.6518336],
     ]);
+    // Anthropic and OpenAI candidates are judged by Gemini 3.8 Flash at its
+    // through-2026 rate (the 2027 window doubles it) and by Luna.
+    expect(fixedTraceDirectFullSuiteCostCeiling('generation:anthropic:claude-sonnet-5-5:medium')).toMatchObject({
+      candidateReservationUsd: 466.50716159999996, judgeReservationUsd: 2.144672,
+      candidatePricingProfileId: 'anthropic-standard-2026-12:claude-sonnet-5-5',
+      judgePricingProfileIds: ['google-gemini-3.8-flash-through-2026-12-31', 'openai-gpt-5.6-luna-standard-2026-09-05'],
+    });
     const ceiling = fixedTraceDirectFullSuiteCostCeiling('generation:anthropic:claude-sonnet-5:provider_default');
     expect(ceiling).toMatchObject({ candidateMaxDispatches: 384, judgeMaxDispatches: 64, requiredSoftMaxUsd: ceiling.totalUsd });
     expect(ceiling.components.reduce((calls, component) => calls + component.dispatches, 0)).toBe(448);
     expect(ceiling.components.flatMap((component) => component.pricingBuckets).some((bucket) => bucket.accounting === 'additive')).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('escrows the whole cell before execution without double-counting per-call reservations', async () => {
@@ -229,7 +273,7 @@ describe('fixed-trace direct full-suite comparison', () => {
     const rawJudges = { anthropic: new FakeProvider('anthropic'), google: new FakeProvider('google'), openai: new FakeProvider('openai') };
     const judges = {
       anthropic: budgeted(rawJudges.anthropic, 'claude-haiku-4-5', budget),
-      google: budgeted(rawJudges.google, 'gemini-3.7-flash', budget),
+      google: budgeted(rawJudges.google, FIXED_TRACE_DIRECT_FULL_SUITE_JUDGE_MODELS.google, budget),
       openai: budgeted(rawJudges.openai, 'gpt-5.6-luna', budget),
     };
     const config = fixedTraceDirectFullSuiteConfig({ runId: 'admission', sourceBundleSha256: HASH, gitCommit: 'abcdef0', provider: candidate, cellId: cell.id, promptConfigVersion: HASH });
