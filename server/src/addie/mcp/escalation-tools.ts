@@ -509,7 +509,7 @@ export function createEscalationToolHandlers(
       }
 
       logger.info(
-        { topic, threadId, whyValuable, authorName: authorDisplayName, authorOrgName, content: content.slice(0, 500) },
+        { topic, threadId, whyValuable: whyValuable?.slice(0, 500), authorName: authorDisplayName, authorOrgName, content: content.slice(0, 500) },
         'Captured learning from conversation'
       );
 
