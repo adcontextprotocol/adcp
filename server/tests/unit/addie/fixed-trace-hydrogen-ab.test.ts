@@ -6,7 +6,6 @@ import { UnexpectedModelIdentityError } from '../../../src/addie/model-providers
 import { collectModelResponse } from '../../../src/addie/model-providers/events.js';
 import {
   GOOGLE_DIRECT_FULL_SUITE_HYDROGEN_MODEL,
-  GOOGLE_DIRECT_FULL_SUITE_MODEL,
   GOOGLE_CI_DIRECT_FULL_SUITE_EXCEPTION_ID,
   GOOGLE_RESPONSE_MODEL,
   GOOGLE_ROUTER_MODEL,
