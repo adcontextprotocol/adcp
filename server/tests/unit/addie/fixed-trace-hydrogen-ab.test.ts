@@ -7,6 +7,7 @@ import { collectModelResponse } from '../../../src/addie/model-providers/events.
 import {
   GOOGLE_DIRECT_FULL_SUITE_HYDROGEN_MODEL,
   GOOGLE_CI_DIRECT_FULL_SUITE_EXCEPTION_ID,
+  GOOGLE_CI_SONNET_HYDROGEN_EXCEPTION_ID,
   GOOGLE_RESPONSE_MODEL,
   GOOGLE_ROUTER_MODEL,
   GoogleGenerateContentProvider,
@@ -32,6 +33,7 @@ import {
 import {
   FIXED_TRACE_CI_GOOGLE_EXCEPTION,
   FIXED_TRACE_CI_GOOGLE_EXCEPTION_ENV,
+  FIXED_TRACE_CI_SONNET_HYDROGEN_EXCEPTION,
   admitFixedTraceCiGoogleException,
   fixedTraceCiGoogleExceptionScope,
   isFixedTraceCiGoogleExceptionGrant,
@@ -326,7 +328,7 @@ describe('one-time Hydrogen A/B exception gate', () => {
     expect([FIXED_TRACE_SUITE_VERSION, FIXED_TRACE_SUITE.length, fixedTraceSuiteSha256(FIXED_TRACE_SUITE)])
       .toEqual([FIXED_TRACE_CI_GOOGLE_EXCEPTION.suiteVersion, FIXED_TRACE_CI_GOOGLE_EXCEPTION.suiteLength, FIXED_TRACE_CI_GOOGLE_EXCEPTION.suiteSha256]);
     expect(FIXED_TRACE_CI_GOOGLE_EXCEPTION.cells.length * FIXED_TRACE_CI_GOOGLE_EXCEPTION.maxHardStopUsdPerCell)
-      .toBeLessThanOrEqual(FIXED_TRACE_CI_GOOGLE_EXCEPTION.maxGeminiSpendUsd);
+      .toBeLessThanOrEqual(FIXED_TRACE_CI_GOOGLE_EXCEPTION.maxProviderSpendUsd.google!);
     for (const hardStopUsd of [0, -1, Number.NaN, Number.POSITIVE_INFINITY, 25.01, 50]) {
       expect(() => admitFixedTraceCiGoogleException({ environment: APPROVED_ENV, cellId: HYDROGEN_CELL, hardStopUsd })).toThrow('--hard-stop-usd');
     }
@@ -372,6 +374,86 @@ describe('one-time Hydrogen A/B exception gate', () => {
     expect(attempt.budget.snapshot()).toMatchObject({ reservedUsd: 0, hardStop: { maxUsd: 25, reservedUsd: 0, reached: false } });
     admission.release();
   });
+});
+
+const SONNET_CELL = 'generation:anthropic:claude-sonnet-5-5:medium' as const;
+const SONNET_ENV: Readonly<Record<string, string>> = Object.freeze({
+  ...APPROVED_ENV, [FIXED_TRACE_CI_GOOGLE_EXCEPTION_ENV]: GOOGLE_CI_SONNET_HYDROGEN_EXCEPTION_ID,
+});
+
+describe('Sonnet 5.5 vs Hydrogen exception gate', () => {
+  it('admits exactly its two cells, each on its own provider with a USD 25 stop', () => {
+    expect(FIXED_TRACE_CI_SONNET_HYDROGEN_EXCEPTION).toMatchObject({
+      id: 'brian-2026-12-09-sonnet-5-5-hydrogen', workflowRef: APPROVED_ENV.GITHUB_WORKFLOW_REF,
+      cells: [SONNET_CELL, HYDROGEN_CELL], maxProviderSpendUsd: { anthropic: 25, google: 25 }, maxHardStopUsdPerCell: 25,
+      suiteSha256: FIXED_TRACE_CI_GOOGLE_EXCEPTION.suiteSha256, expiresBefore: '2027-02-01T00:00:00.000Z',
+    });
+    const exceptionId = GOOGLE_CI_SONNET_HYDROGEN_EXCEPTION_ID;
+    expect(fixedTraceCiGoogleExceptionScope({ cellId: SONNET_CELL, hardStopUsd: 25, exceptionId })).toMatchObject({ provider: 'anthropic', maxProviderSpendUsd: 25 });
+    expect(fixedTraceCiGoogleExceptionScope({ cellId: HYDROGEN_CELL, hardStopUsd: 25, exceptionId })).toMatchObject({ provider: 'google', maxProviderSpendUsd: 25 });
+    for (const cellId of FIXED_TRACE_DIRECT_FULL_SUITE_CELLS.filter((cell) => cell !== SONNET_CELL && cell !== HYDROGEN_CELL)) {
+      expect(() => fixedTraceCiGoogleExceptionScope({ cellId, hardStopUsd: 25, exceptionId })).toThrow('every other cell stays sealed');
+    }
+    // The original approval never covers Sonnet, and an unknown approval nothing.
+    expect(() => fixedTraceCiGoogleExceptionScope({ cellId: SONNET_CELL, hardStopUsd: 25 })).toThrow('every other cell stays sealed');
+    expect(() => fixedTraceCiGoogleExceptionScope({ cellId: SONNET_CELL, hardStopUsd: 25, exceptionId: 'brian-2026-12-10-anything' })).toThrow('Unknown direct full-suite CI exception');
+    expect(() => fixedTraceCiGoogleExceptionScope({ cellId: SONNET_CELL, hardStopUsd: 25.01, exceptionId })).toThrow('--hard-stop-usd');
+    expect(() => fixedTraceCiGoogleExceptionScope({ cellId: SONNET_CELL, hardStopUsd: 25, exceptionId, now: new Date('2027-02-01T00:00:00.000Z') })).toThrow('expired');
+  });
+
+  it('runs only in the workflow, with the workflow-set identifier equal to the requested approval', () => {
+    const exceptionId = GOOGLE_CI_SONNET_HYDROGEN_EXCEPTION_ID;
+    expect(() => admitFixedTraceCiGoogleException({ environment: { [FIXED_TRACE_CI_GOOGLE_EXCEPTION_ENV]: exceptionId }, cellId: SONNET_CELL, hardStopUsd: 25, exceptionId })).toThrow('runs only in the manually dispatched');
+    // The Hydrogen A/B identifier cannot run a Sonnet-approval cell, and vice versa.
+    expect(() => admitFixedTraceCiGoogleException({ environment: APPROVED_ENV, cellId: SONNET_CELL, hardStopUsd: 25, exceptionId })).toThrow(`must set ${FIXED_TRACE_CI_GOOGLE_EXCEPTION_ENV}`);
+    expect(() => admitFixedTraceCiGoogleException({ environment: SONNET_ENV, cellId: HYDROGEN_CELL, hardStopUsd: 25 })).toThrow(`must set ${FIXED_TRACE_CI_GOOGLE_EXCEPTION_ENV}`);
+    const grant = admitFixedTraceCiGoogleException({ environment: SONNET_ENV, cellId: SONNET_CELL, hardStopUsd: 25, exceptionId });
+    expect(isFixedTraceCiGoogleExceptionGrant(grant)).toBe(true);
+    expect(grant).toMatchObject({ exceptionId, provider: 'anthropic', hardStopUsd: 25 });
+    // The Hydrogen leg runs in the CI scope under this approval as well.
+    expect(() => GoogleGenerateContentProvider.forCiDirectFullSuiteException('unused', GOOGLE_CI_SONNET_HYDROGEN_EXCEPTION_ID)).not.toThrow();
+  });
+
+  it('plans the Sonnet leg as a per-call Anthropic hard stop plus the Gemini and Luna judge ceiling', () => {
+    vi.useFakeTimers({ now: new Date('2026-12-09T12:00:00.000Z'), toFake: ['Date'] });
+    const grant = admitFixedTraceCiGoogleException({ environment: SONNET_ENV, cellId: SONNET_CELL, hardStopUsd: 25, exceptionId: GOOGLE_CI_SONNET_HYDROGEN_EXCEPTION_ID });
+    expect(fixedTraceDirectFullSuiteCiExceptionPlan(grant)).toEqual({
+      exceptionId: GOOGLE_CI_SONNET_HYDROGEN_EXCEPTION_ID, cellId: SONNET_CELL, provider: 'anthropic',
+      reservation: 'per_call_provider_hard_stop', hardStopUsd: 25, maxProviderSpendUsd: 25, maxHardStopUsdPerCell: 25,
+      candidatePerCallReservationUsd: 1.2148624, minimumCandidateCallsBeforeStop: 20,
+      candidateWholeCellReservationUsd: 466.50716159999996, judgeReservationUsd: 2.144672,
+      requiredSoftMaxUsd: 27.144672, expiresBefore: '2027-02-01T00:00:00.000Z',
+    });
+  });
+
+  it('stops only the Anthropic candidate and keeps the Gemini and Luna judges running', async () => {
+    const hardStopUsd = 2;
+    const grant = admitFixedTraceCiGoogleException({ environment: SONNET_ENV, cellId: SONNET_CELL, hardStopUsd, exceptionId: GOOGLE_CI_SONNET_HYDROGEN_EXCEPTION_ID });
+    const plan = fixedTraceDirectFullSuiteCiExceptionPlan(grant);
+    const budget = new FixedTraceBudget(plan.requiredSoftMaxUsd, { providerHardStop: { provider: 'anthropic', maxUsd: hardStopUsd } });
+    // Bill every candidate call at exactly its own worst-case reservation.
+    const candidate = new FakeProvider('anthropic', (prepared) => ({ inputTokens: requestBytes(prepared), outputTokens: 900 }));
+    const googleJudge = new FakeProvider('google');
+    const judges = {
+      google: budgeted(googleJudge, 'gemini-3.8-flash', budget),
+      openai: budgeted(new FakeProvider('openai'), 'gpt-5.6-luna', budget),
+    } as unknown as Record<ModelProviderId, ModelProvider>;
+    const config = fixedTraceDirectFullSuiteConfig({ runId: 'sonnet-gate', sourceBundleSha256: HASH, gitCommit: 'abcdef0', provider: budgeted(candidate, 'claude-sonnet-5-5', budget), cellId: SONNET_CELL, promptConfigVersion: HASH });
+    // Without the grant, this hard-stop ledger is refused.
+    expect(() => admitFixedTraceDirectFullSuiteComparison({ candidate: config, judgeProviders: judges, budget })).toThrow('only through the Hydrogen A/B exception');
+    const admission = admitFixedTraceDirectFullSuiteComparison({ candidate: config, judgeProviders: judges, budget, ciGoogleException: grant });
+    const result = await runFixedTraceDirectFullSuiteComparisonArtifact({ candidate: config, judgeProviders: judges, budget, admission });
+    const snapshot = budget.snapshot();
+    expect(candidate.dispatched.length).toBeGreaterThan(0);
+    expect(candidate.dispatched.length).toBeLessThan(30);
+    expect(snapshot.hardStop).toMatchObject({ provider: 'anthropic', reached: true, reason: 'next_call_reservation_exceeds_stop' });
+    expect(snapshot.hardStop!.accountedSpendUsd).toBeLessThanOrEqual(hardStopUsd);
+    expect(snapshot).toMatchObject({ admissionClosed: false, exposureUnknown: false, reservedUsd: 0 });
+    expect(result.judgments).toHaveLength(64);
+    expect(result.judgments.every((judgment) => judgment.status === 'pass')).toBe(true);
+    expect(googleJudge.requests).toHaveLength(32);
+    expect(googleJudge.requests.every((entry) => entry.model === 'gemini-3.8-flash' && entry.reasoning?.effort === 'low' && entry.tools.length === 0 && entry.outputSchema !== undefined)).toBe(true);
+  }, 60_000);
 });
 
 describe('provider hard stop ledger', () => {

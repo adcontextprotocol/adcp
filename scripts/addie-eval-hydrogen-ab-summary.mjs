@@ -44,16 +44,19 @@ export function summarizeArtifact(path, artifact) {
   const budget = artifact.budget ?? {};
   const hardStop = budget.hardStop;
   const result = artifact.result;
-  const geminiUsd = hardStop?.accountedSpendUsd;
+  // The hard stop is on the candidate's provider and judges are never that
+  // provider, so its spend is the candidate's and the rest is the judges'.
+  const candidateUsd = hardStop?.accountedSpendUsd;
   const totalUsd = budget.accountedSpendUsd;
+  const provider = ['anthropic', 'google', 'openai'].includes(hardStop?.provider) ? `${hardStop.provider}: ` : '';
   const common = {
     cell: text(plan.cell ?? path),
-    geminiCost: usd(geminiUsd),
-    judgeCost: usd(typeof totalUsd === 'number' && typeof geminiUsd === 'number' ? totalUsd - geminiUsd : undefined),
+    candidateCost: usd(candidateUsd),
+    judgeCost: usd(typeof totalUsd === 'number' && typeof candidateUsd === 'number' ? totalUsd - candidateUsd : undefined),
     totalCost: usd(totalUsd),
     hardStop: hardStop === undefined
       ? 'n/a'
-      : `${hardStop.reached ? `REACHED (${text(hardStop.reason)})` : 'not reached'}; ${usd(hardStop.accountedSpendUsd)} of ${usd(hardStop.maxUsd)}, ${hardStop.dispatchedCalls} calls, ${hardStop.rejectedCalls} refused`,
+      : `${provider}${hardStop.reached ? `REACHED (${text(hardStop.reason)})` : 'not reached'}; ${usd(hardStop.accountedSpendUsd)} of ${usd(hardStop.maxUsd)}, ${hardStop.dispatchedCalls} calls, ${hardStop.rejectedCalls} refused`,
   };
   if (!result) {
     const partial = artifact.partial ?? {};
@@ -98,10 +101,10 @@ const ROWS = [
   ['candidateLatencyP95', 'Candidate p95 latency'],
   ['judgeLatencyP95', 'Judge p95 latency'],
   ['refusals', 'Refusals'],
-  ['geminiCost', 'Gemini cost'],
-  ['judgeCost', 'Judge cost (Anthropic + OpenAI)'],
+  ['candidateCost', 'Candidate cost'],
+  ['judgeCost', 'Judge cost'],
   ['totalCost', 'Total cost'],
-  ['hardStop', 'Gemini hard stop'],
+  ['hardStop', 'Candidate provider hard stop'],
 ];
 
 const PROVIDER_CODE = /^[A-Z0-9_]{1,64}$/;
@@ -141,7 +144,7 @@ export function renderSummary(entries) {
   const transport = entries.flatMap(({ path, artifact }, index) => transportErrorLines(artifact)
     .map((line) => `- \`${columns[index]?.cell ?? text(path)}\`: ${line}`));
   const lines = [
-    '## Addie Hydrogen A/B (addie-fixed-traces-v32)',
+    '## Addie fixed-trace A/B (addie-fixed-traces-v32)',
     '',
     `| Metric | ${columns.map((column) => `\`${column.cell}\``).join(' | ')} |`,
     `| --- | ${columns.map(() => '---').join(' | ')} |`,

@@ -5,8 +5,10 @@ import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import {
+  FIXED_TRACE_CI_EXCEPTIONS,
   FIXED_TRACE_CI_GOOGLE_EXCEPTION,
   FIXED_TRACE_CI_GOOGLE_EXCEPTION_ENV,
+  FIXED_TRACE_CI_SONNET_HYDROGEN_EXCEPTION,
 } from '../../../src/addie/eval/fixed-trace-direct-full-suite-ci-exception.js';
 // @ts-expect-error -- plain ESM script without type declarations
 import { renderSummary } from '../../../../scripts/addie-eval-hydrogen-ab-summary.mjs';
@@ -18,11 +20,13 @@ const workflow = parse(source) as {
   on: Record<string, { inputs: Record<string, { type: string; options: string[] }> }>;
   permissions: Record<string, string>;
   concurrency: { group: string; 'cancel-in-progress': boolean };
-  jobs: Record<string, { if: string; environment?: string; steps: Array<{ name?: string; uses?: string; run?: string; env?: Record<string, string> }> }>;
+  jobs: Record<string, { if: string; environment?: string; steps: Array<{ name?: string; if?: string; uses?: string; run?: string; env?: Record<string, string> }> }>;
 };
 const steps = workflow.jobs.eval!.steps;
 const evalStep = steps.find((step) => step.name?.startsWith('Run the A/B'))!;
 const preflightStep = steps.find((step) => step.name?.startsWith('Preflight Gemini'))!;
+const anthropicPreflightStep = steps.find((step) => step.name?.startsWith('Preflight Anthropic'))!;
+const SONNET_CELL = 'generation:anthropic:claude-sonnet-5-5:medium';
 const FAKE_KEY = 'AIzaFAKE-preflight-key-never-printed';
 
 /**
@@ -59,10 +63,13 @@ esac
 
 describe('Hydrogen A/B workflow', () => {
   it('is the exact workflow the gate admits, dispatched by hand from main only', () => {
-    expect(FIXED_TRACE_CI_GOOGLE_EXCEPTION.workflowRef).toBe(`adcontextprotocol/adcp/${WORKFLOW_PATH}@refs/heads/main`);
+    for (const exception of FIXED_TRACE_CI_EXCEPTIONS) {
+      expect(exception.workflowRef).toBe(`adcontextprotocol/adcp/${WORKFLOW_PATH}@refs/heads/main`);
+    }
     expect(Object.keys(workflow.on)).toEqual(['workflow_dispatch']);
     expect(workflow.on.workflow_dispatch!.inputs.cell).toMatchObject({
-      type: 'choice', options: ['both', ...FIXED_TRACE_CI_GOOGLE_EXCEPTION.cells],
+      type: 'choice',
+      options: ['both', ...FIXED_TRACE_CI_GOOGLE_EXCEPTION.cells, 'sonnet-5-5-vs-hydrogen', SONNET_CELL],
     });
     expect(workflow.jobs.eval!.if).toContain("github.ref == 'refs/heads/main'");
     // Every dispatch waits for a required reviewer on this environment.
@@ -71,8 +78,13 @@ describe('Hydrogen A/B workflow', () => {
     expect(workflow.concurrency).toEqual({ group: 'addie-eval-hydrogen-ab', 'cancel-in-progress': false });
   });
 
-  it('sets the approval itself and exposes provider secrets only to the preflight and eval steps', () => {
-    expect(evalStep.env![FIXED_TRACE_CI_GOOGLE_EXCEPTION_ENV]).toBe(FIXED_TRACE_CI_GOOGLE_EXCEPTION.id);
+  it('sets the approvals itself and exposes provider secrets only to the preflight and eval steps', () => {
+    expect(evalStep.env).toMatchObject({
+      HYDROGEN_AB_APPROVAL: FIXED_TRACE_CI_GOOGLE_EXCEPTION.id,
+      SONNET_HYDROGEN_APPROVAL: FIXED_TRACE_CI_SONNET_HYDROGEN_EXCEPTION.id,
+    });
+    expect(evalStep.env).not.toHaveProperty(FIXED_TRACE_CI_GOOGLE_EXCEPTION_ENV);
+    expect(evalStep.run).toContain(`export ${FIXED_TRACE_CI_GOOGLE_EXCEPTION_ENV}="$approval"`);
     expect(evalStep.env).toMatchObject({
       GEMINI_API_KEY: '${{ secrets.GEMINI_API_KEY }}',
       ANTHROPIC_API_KEY: '${{ secrets.ANTHROPIC_API_KEY }}',
@@ -81,9 +93,11 @@ describe('Hydrogen A/B workflow', () => {
     // The preflight gets the Gemini key and nothing else secret.
     expect(Object.entries(preflightStep.env ?? {}).filter(([, value]) => value.includes('secrets.')))
       .toEqual([['GEMINI_API_KEY', '${{ secrets.GEMINI_API_KEY }}']]);
+    expect(Object.entries(anthropicPreflightStep.env ?? {}).filter(([, value]) => value.includes('secrets.')))
+      .toEqual([['ANTHROPIC_API_KEY', '${{ secrets.ANTHROPIC_API_KEY }}']]);
     const exposing = steps.filter((step) => Object.values(step.env ?? {}).some((value) => /^\$\{\{ secrets\.[A-Z_]+ \}\}$/.test(value)));
-    expect(exposing).toEqual([preflightStep, evalStep]);
-    for (const step of steps.filter((candidate) => candidate !== evalStep && candidate !== preflightStep)) {
+    expect(exposing).toEqual([preflightStep, anthropicPreflightStep, evalStep]);
+    for (const step of steps.filter((candidate) => ![evalStep, preflightStep, anthropicPreflightStep].includes(candidate))) {
       for (const value of Object.values(step.env ?? {})) {
         // The preflight sees only whether each secret is non-empty.
         if (value.includes('secrets.')) expect(value).toMatch(/^\$\{\{ secrets\.[A-Z_]+ != '' \}\}$/);
@@ -116,6 +130,9 @@ describe('Hydrogen A/B workflow', () => {
     ['both', ['gemini-3.8-flash', 'gemini-4-hydrogen']],
     ['generation:google:gemini-3.8-flash:low', ['gemini-3.8-flash']],
     ['generation:google:gemini-4-hydrogen:low', ['gemini-4-hydrogen']],
+    // Gemini 3.8 Flash judges the Sonnet candidate.
+    ['sonnet-5-5-vs-hydrogen', ['gemini-3.8-flash', 'gemini-4-hydrogen']],
+    [SONNET_CELL, ['gemini-3.8-flash']],
   ])('preflights exactly the models for cell=%s, sending the key only on stdin', (cell, models) => {
     const result = runPreflight(cell, 'ok');
     expect(result.status).toBe(0);
@@ -148,6 +165,73 @@ describe('Hydrogen A/B workflow', () => {
     expect(result.stdout).not.toContain('gemini-other');
   });
 
+  it('preflights Sonnet 5.5 for free, only for the Sonnet options, with the key only on stdin', () => {
+    expect(anthropicPreflightStep.if).toBe("inputs.cell == 'sonnet-5-5-vs-hydrogen' || inputs.cell == 'generation:anthropic:claude-sonnet-5-5:medium'");
+    const index = (step: (typeof steps)[number]) => steps.indexOf(step);
+    expect(index(anthropicPreflightStep)).toBe(index(preflightStep) + 1);
+    expect(anthropicPreflightStep.run).toContain('https://api.anthropic.com/v1/models/$model');
+    expect(anthropicPreflightStep.run).not.toContain('/v1/messages');
+    const key = 'sk-ant-FAKE-preflight-key-never-printed';
+    const run = (mode: 'ok' | 'invalid_key' | 'wrong_id') => {
+      const directory = mkdtempSync(join(tmpdir(), 'addie-anthropic-preflight-'));
+      writeFileSync(join(directory, 'curl'), `#!/usr/bin/env bash
+out=""
+printf '%s\\n' "$@" >> "${directory}/args"
+cat >> "${directory}/stdin"
+while [ $# -gt 0 ]; do case "$1" in --output) out="$2"; shift 2 ;; *) shift ;; esac; done
+case "${mode}" in
+  ok) printf '{"type":"model","id":"claude-sonnet-5-5"}' > "$out"; printf 200 ;;
+  wrong_id) printf '{"type":"model","id":"claude-sonnet-5"}' > "$out"; printf 200 ;;
+  invalid_key) printf '{"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key ${key}"}}' > "$out"; printf 401 ;;
+esac
+`);
+      chmodSync(join(directory, 'curl'), 0o755);
+      const result = spawnSync('bash', ['-c', anthropicPreflightStep.run!], { encoding: 'utf8', env: { PATH: `${directory}:${process.env.PATH ?? ''}`, ANTHROPIC_API_KEY: key } });
+      return { ...result, args: readFileSync(join(directory, 'args'), 'utf8'), stdin: readFileSync(join(directory, 'stdin'), 'utf8') };
+    };
+    const ok = run('ok');
+    expect(ok.status).toBe(0);
+    expect(ok.stdout).toContain('Anthropic preflight for claude-sonnet-5-5: HTTP 200');
+    expect(ok.args).not.toContain(key);
+    expect(ok.args).toContain('https://api.anthropic.com/v1/models/claude-sonnet-5-5');
+    expect(ok.stdin).toBe(`x-api-key: ${key}\n`);
+    const invalid = run('invalid_key');
+    expect(invalid.status).toBe(1);
+    expect(`${invalid.stdout}${invalid.stderr}`).toContain('::error::Anthropic preflight for claude-sonnet-5-5 failed: HTTP 401, error type authentication_error.');
+    expect(`${invalid.stdout}${invalid.stderr}`).not.toContain(key);
+    const wrong = run('wrong_id');
+    expect(wrong.status).toBe(1);
+    expect(wrong.stdout).toContain('returned a different model; expected claude-sonnet-5-5.');
+  });
+
+  it.each([
+    ['both', [['generation:google:gemini-3.8-flash:low', 'brian-2026-12-09-hydrogen-ab'], ['generation:google:gemini-4-hydrogen:low', 'brian-2026-12-09-hydrogen-ab']]],
+    ['generation:google:gemini-4-hydrogen:low', [['generation:google:gemini-4-hydrogen:low', 'brian-2026-12-09-hydrogen-ab']]],
+    ['sonnet-5-5-vs-hydrogen', [[SONNET_CELL, 'brian-2026-12-09-sonnet-5-5-hydrogen'], ['generation:google:gemini-4-hydrogen:low', 'brian-2026-12-09-sonnet-5-5-hydrogen']]],
+    [SONNET_CELL, [[SONNET_CELL, 'brian-2026-12-09-sonnet-5-5-hydrogen']]],
+  ] as const)('runs %s under exactly its approval, a USD 25 hard stop and the soft cap', (cellInput, expected) => {
+    const directory = mkdtempSync(join(tmpdir(), 'addie-ab-run-'));
+    writeFileSync(join(directory, 'npm'), `#!/usr/bin/env bash
+printf '%s|%s\\n' "$ADDIE_EVAL_GOOGLE_EXCEPTION" "$*" >> "${directory}/calls"
+`);
+    chmodSync(join(directory, 'npm'), 0o755);
+    const result = spawnSync('bash', ['-c', evalStep.run!], {
+      encoding: 'utf8',
+      env: {
+        PATH: `${directory}:${process.env.PATH ?? ''}`, CELL_INPUT: cellInput, OUT_DIR: join(directory, 'out'),
+        HYDROGEN_AB_APPROVAL: evalStep.env!.HYDROGEN_AB_APPROVAL!, SONNET_HYDROGEN_APPROVAL: evalStep.env!.SONNET_HYDROGEN_APPROVAL!,
+      },
+    });
+    expect(result.status).toBe(0);
+    const calls = readFileSync(join(directory, 'calls'), 'utf8').trim().split('\n');
+    expect(calls).toHaveLength(expected.length);
+    for (const [index, [cell, approval]] of expected.entries()) {
+      const [environmentApproval, args] = calls[index]!.split('|');
+      expect(environmentApproval).toBe(approval);
+      expect(args).toContain(`--cell=${cell} --ci-exception=${approval} --hard-stop-usd=25 --soft-max-usd=31`);
+    }
+  });
+
   it('pins every action to a full commit SHA', () => {
     const uses = steps.flatMap((step) => (step.uses ? [step.uses] : []));
     expect(uses.length).toBeGreaterThan(0);
@@ -159,7 +243,7 @@ describe('Hydrogen A/B step summary', () => {
   it('renders headline metrics from aggregates only', () => {
     const complete = {
       plan: { cell: 'generation:google:gemini-4-hydrogen:low' },
-      budget: { accountedSpendUsd: 7.5, hardStop: { accountedSpendUsd: 6, maxUsd: 25, reached: false, reason: null, dispatchedCalls: 61, rejectedCalls: 0 } },
+      budget: { accountedSpendUsd: 7.5, hardStop: { provider: 'google', accountedSpendUsd: 6, maxUsd: 25, reached: false, reason: null, dispatchedCalls: 61, rejectedCalls: 0 } },
       result: {
         summary: { complete: true, observed: 32, expected: 32, terminalStatusCounts: { not_dispatched_budget: 0 }, deterministicPassRate: 0.9, answerPassRate: 0.8, toolSelectionPassRate: 0.95, latencyP95Ms: 12_345 },
         judgeSummary: { consensusPassRate: 0.75, disagreementRate: 0.125, judgmentCoverageRate: 1, latencyP95Ms: 2_100 },
@@ -181,8 +265,9 @@ describe('Hydrogen A/B step summary', () => {
     expect(markdown).toContain('| Judge agreement | 87.5% | n/a | n/a |');
     expect(markdown).toContain('| Answer pass rate | 80.0% |');
     expect(markdown).toContain('| Candidate p95 latency | 12345 ms |');
-    expect(markdown).toContain('| Gemini cost | $6.0000 |');
-    expect(markdown).toContain('| Judge cost (Anthropic + OpenAI) | $1.5000 |');
+    expect(markdown).toContain('| Candidate cost | $6.0000 |');
+    expect(markdown).toContain('| Judge cost | $1.5000 |');
+    expect(markdown).toContain('| Candidate provider hard stop | google: not reached; $6.0000 of $25.0000, 61 calls, 0 refused |');
     expect(markdown).toContain('| Refusals | 1 (1 unexpected, 1 flagged) |');
     expect(markdown).toContain('REACHED (next_call_reservation_exceeds_stop)');
     expect(markdown).toContain('FAILED: Fixed trace something   broke here');

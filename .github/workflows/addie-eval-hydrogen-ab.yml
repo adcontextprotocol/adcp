@@ -1,18 +1,24 @@
 name: Addie eval - Hydrogen A/B
 
-# One-time paid evaluation, approved by the maintainer on 2026-12-09:
-# gemini-3.8-flash:low (production treatment) against gemini-4-hydrogen:low on
-# the 32-case addie-fixed-traces-v32 suite. Manual dispatch from main only.
-# The evaluator's exception gate refuses any other workflow, ref, event, cell
-# or suite, and every cell runs under a USD 25 Gemini hard stop (USD 50 for
-# the pair). Every dispatch waits for approval on the addie-paid-eval
+# Paid evaluations on the 32-case addie-fixed-traces-v32 suite, each under
+# its own maintainer approval. Manual dispatch from main only.
+# - Hydrogen A/B (brian-2026-12-09-hydrogen-ab): gemini-3.8-flash:low
+#   (production treatment) against gemini-4-hydrogen:low, USD 25 Gemini hard
+#   stop per cell (USD 50 for the pair).
+# - Sonnet 5.5 vs Hydrogen (brian-2026-12-09-sonnet-5-5-hydrogen):
+#   claude-sonnet-5-5:medium (production Sonnet treatment) under a USD 25
+#   Anthropic hard stop, and gemini-4-hydrogen:low under a USD 25 Gemini hard
+#   stop. Gemini 3.8 Flash and Luna judge Sonnet; Haiku and Luna judge
+#   Hydrogen.
+# The evaluator's exception gate refuses any other workflow, ref, event, cell,
+# approval or suite. Every dispatch waits for approval on the addie-paid-eval
 # environment, and re-running needs a new approval; see
 # docs/runbooks/addie-gemini-direct.md.
 on:
   workflow_dispatch:
     inputs:
       cell:
-        description: Cell to run (both runs 3.8 Flash, then Hydrogen)
+        description: Cell to run (both runs 3.8 Flash, then Hydrogen; sonnet-5-5-vs-hydrogen runs Sonnet 5.5, then Hydrogen)
         required: true
         type: choice
         default: both
@@ -20,6 +26,8 @@ on:
           - both
           - generation:google:gemini-3.8-flash:low
           - generation:google:gemini-4-hydrogen:low
+          - sonnet-5-5-vs-hydrogen
+          - generation:anthropic:claude-sonnet-5-5:medium
 
 run-name: Addie Hydrogen A/B (${{ inputs.cell }})
 
@@ -56,7 +64,7 @@ jobs:
           [ "$HAS_ANTHROPIC_API_KEY" = "true" ] || missing="$missing ANTHROPIC_API_KEY"
           [ "$HAS_OPENAI_API_KEY" = "true" ] || missing="$missing OPENAI_API_KEY"
           if [ -n "$missing" ]; then
-            echo "::error::Missing or empty repository secret(s):$missing. The candidate needs GEMINI_API_KEY; the Haiku and Luna judges need ANTHROPIC_API_KEY and OPENAI_API_KEY."
+            echo "::error::Missing or empty repository secret(s):$missing. Candidates and judges use all three: Gemini (candidate or judge), Anthropic (Sonnet candidate or Haiku judge) and OpenAI (Luna judge)."
             exit 1
           fi
 
@@ -71,10 +79,13 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           set -euo pipefail
+          # Gemini 3.8 Flash also judges the Sonnet candidate.
           case "$CELL_INPUT" in
             both) models="gemini-3.8-flash gemini-4-hydrogen" ;;
             generation:google:gemini-3.8-flash:low) models="gemini-3.8-flash" ;;
             generation:google:gemini-4-hydrogen:low) models="gemini-4-hydrogen" ;;
+            sonnet-5-5-vs-hydrogen) models="gemini-3.8-flash gemini-4-hydrogen" ;;
+            generation:anthropic:claude-sonnet-5-5:medium) models="gemini-3.8-flash" ;;
             *) echo "::error::Unsupported cell input"; exit 1 ;;
           esac
           body="$(mktemp)"
@@ -105,6 +116,35 @@ jobs:
           done
           exit "$failed"
 
+      - name: Preflight Anthropic key and Sonnet 5.5 (free metadata call)
+        # Only for the Sonnet options: one models.get, no message, no cost.
+        # The key travels only in the x-api-key header, read by curl from
+        # stdin. On failure only the HTTP status and Anthropic's validated
+        # error type are printed; never the body or the key.
+        if: inputs.cell == 'sonnet-5-5-vs-hydrogen' || inputs.cell == 'generation:anthropic:claude-sonnet-5-5:medium'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          set -euo pipefail
+          model="claude-sonnet-5-5"
+          body="$(mktemp)"
+          trap 'rm -f "$body"' EXIT
+          http_code="$(printf 'x-api-key: %s\n' "$ANTHROPIC_API_KEY" \
+            | curl --silent --max-time 30 --output "$body" --write-out '%{http_code}' \
+                -H @- -H 'anthropic-version: 2023-06-01' "https://api.anthropic.com/v1/models/$model")" || http_code="000"
+          if [[ ! "$http_code" =~ ^2[0-9][0-9]$ ]]; then
+            type="$(jq -r '.error.type // empty' "$body" 2>/dev/null || true)"
+            [[ "$type" =~ ^[a-z_]{1,64}$ ]] || type="unavailable"
+            echo "::error::Anthropic preflight for $model failed: HTTP $http_code, error type $type. Check the ANTHROPIC_API_KEY secret and model access before re-running."
+            exit 1
+          fi
+          id="$(jq -r '.id // empty' "$body" 2>/dev/null || true)"
+          if [ "$id" != "$model" ]; then
+            echo "::error::Anthropic preflight for $model returned a different model; expected $model."
+            exit 1
+          fi
+          echo "Anthropic preflight for $model: HTTP $http_code, $model available."
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -125,29 +165,34 @@ jobs:
         env:
           PUPPETEER_SKIP_DOWNLOAD: "true"
 
-      - name: Run the A/B (paid; USD 25 Gemini hard stop per cell)
+      - name: Run the A/B (paid; USD 25 provider hard stop per cell)
         env:
           CELL_INPUT: ${{ inputs.cell }}
           OUT_DIR: ${{ runner.temp }}/addie-hydrogen-ab
-          # Set here, by this workflow, and checked by the evaluator's gate.
-          ADDIE_EVAL_GOOGLE_EXCEPTION: brian-2026-12-09-hydrogen-ab
+          # Set here, by this workflow, and checked by the evaluator's gate:
+          # the run script passes exactly one of them per option.
+          HYDROGEN_AB_APPROVAL: brian-2026-12-09-hydrogen-ab
+          SONNET_HYDROGEN_APPROVAL: brian-2026-12-09-sonnet-5-5-hydrogen
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
         run: |
           set -uo pipefail
           case "$CELL_INPUT" in
-            both) cells="generation:google:gemini-3.8-flash:low generation:google:gemini-4-hydrogen:low" ;;
-            generation:google:gemini-3.8-flash:low|generation:google:gemini-4-hydrogen:low) cells="$CELL_INPUT" ;;
+            both) cells="generation:google:gemini-3.8-flash:low generation:google:gemini-4-hydrogen:low"; approval="$HYDROGEN_AB_APPROVAL" ;;
+            generation:google:gemini-3.8-flash:low|generation:google:gemini-4-hydrogen:low) cells="$CELL_INPUT"; approval="$HYDROGEN_AB_APPROVAL" ;;
+            sonnet-5-5-vs-hydrogen) cells="generation:anthropic:claude-sonnet-5-5:medium generation:google:gemini-4-hydrogen:low"; approval="$SONNET_HYDROGEN_APPROVAL" ;;
+            generation:anthropic:claude-sonnet-5-5:medium) cells="$CELL_INPUT"; approval="$SONNET_HYDROGEN_APPROVAL" ;;
             *) echo "::error::Unsupported cell input"; exit 1 ;;
           esac
+          export ADDIE_EVAL_GOOGLE_EXCEPTION="$approval"
           mkdir -p "$OUT_DIR"
           status=0
           for cell in $cells; do
             name="${cell//:/_}"
             echo "::group::$cell"
             if ! npm run --silent eval:addie-fixed-traces-direct-full-suite -- --execute \
-              --cell="$cell" --hard-stop-usd=25 --soft-max-usd=31 \
+              --cell="$cell" --ci-exception="$approval" --hard-stop-usd=25 --soft-max-usd=31 \
               --selector="$OUT_DIR/$name.selector" --output="$OUT_DIR/$name.json"; then
               echo "::error::$cell did not complete; its artifact, if any, is uploaded below"
               status=1

@@ -238,16 +238,17 @@ export function assertFixedTraceDirectFullSuiteCostCeiling(
 /**
  * The ci-exception reservation plan. Instead of escrowing the whole cell,
  * every candidate call reserves its own worst case against the per-cell
- * Google hard stop, and the judges (Anthropic and OpenAI) keep their whole
- * reviewed ceiling inside the shared ledger's soft limit.
+ * hard stop on the candidate's provider, and the two judges (never that
+ * provider) keep their whole reviewed ceiling inside the shared ledger's
+ * soft limit.
  */
 export interface FixedTraceDirectFullSuiteCiExceptionPlan {
   readonly exceptionId: string;
   readonly cellId: FixedTraceDirectFullSuiteCellId;
-  readonly provider: 'google';
+  readonly provider: FixedTraceCiGoogleExceptionScope['provider'];
   readonly reservation: 'per_call_provider_hard_stop';
   readonly hardStopUsd: number;
-  readonly maxGeminiSpendUsd: number;
+  readonly maxProviderSpendUsd: number;
   readonly maxHardStopUsdPerCell: number;
   readonly candidatePerCallReservationUsd: number;
   /** Lower bound on candidate calls admitted before the stop, at worst-case reservation. */
@@ -263,7 +264,7 @@ export function fixedTraceDirectFullSuiteCiExceptionPlan(
   scope: FixedTraceCiGoogleExceptionScope,
 ): FixedTraceDirectFullSuiteCiExceptionPlan {
   const cell = fixedTraceDirectFullSuiteCell(scope.cellId);
-  if (cell.provider !== scope.provider) throw new Error('Fixed trace Hydrogen A/B exception provider drift');
+  if (cell.provider !== scope.provider) throw new Error('Fixed trace CI exception provider drift');
   const ceiling = fixedTraceDirectFullSuiteCostCeiling(cell.id);
   const candidate = ceiling.components[0]!;
   return Object.freeze({
@@ -272,7 +273,7 @@ export function fixedTraceDirectFullSuiteCiExceptionPlan(
     provider: scope.provider,
     reservation: 'per_call_provider_hard_stop' as const,
     hardStopUsd: scope.hardStopUsd,
-    maxGeminiSpendUsd: scope.maxGeminiSpendUsd,
+    maxProviderSpendUsd: scope.maxProviderSpendUsd,
     maxHardStopUsdPerCell: scope.maxHardStopUsdPerCell,
     candidatePerCallReservationUsd: candidate.reservationPerDispatchUsd,
     minimumCandidateCallsBeforeStop: Math.floor(scope.hardStopUsd / candidate.reservationPerDispatchUsd),

@@ -83,6 +83,16 @@ export const GOOGLE_EVAL_JUDGE_MODEL = 'gemini-3.8-flash';
  * evaluator's gate binds it to two cells, one suite and a hard spend stop.
  */
 export const GOOGLE_CI_DIRECT_FULL_SUITE_EXCEPTION_ID = 'brian-2026-12-09-hydrogen-ab';
+/**
+ * The second approval: production Sonnet 5.5 against a Hydrogen re-run. Its
+ * gate admits Hydrogen as the only Google candidate cell, under its own hard
+ * stop; the Sonnet candidate never reaches this adapter.
+ */
+export const GOOGLE_CI_SONNET_HYDROGEN_EXCEPTION_ID = 'brian-2026-12-09-sonnet-5-5-hydrogen';
+const GOOGLE_CI_DIRECT_FULL_SUITE_EXCEPTION_IDS: ReadonlySet<string> = new Set([
+  GOOGLE_CI_DIRECT_FULL_SUITE_EXCEPTION_ID,
+  GOOGLE_CI_SONNET_HYDROGEN_EXCEPTION_ID,
+]);
 const GOOGLE_ROUTER_REVIEWED_REVISIONS = new Set([
   'gemini-3.7-flash-20260801',
 ]);
@@ -721,7 +731,7 @@ export class GoogleGenerateContentProvider implements ModelProvider {
    * suite and spend; the budget wrapper pins every request to one priced model.
    */
   static forCiDirectFullSuiteException(apiKey: string, exceptionId: string): GoogleGenerateContentProvider {
-    if (exceptionId !== GOOGLE_CI_DIRECT_FULL_SUITE_EXCEPTION_ID) {
+    if (!GOOGLE_CI_DIRECT_FULL_SUITE_EXCEPTION_IDS.has(exceptionId)) {
       throw new Error('Direct full-suite Google dispatch is sealed to the matched-v4 authority');
     }
     const provider = new GoogleGenerateContentProvider(apiKey);
