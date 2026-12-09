@@ -24,10 +24,10 @@
  * fallback; server/tests/unit/storyboard-candidate-schema-root.test.ts covers
  * that.
  *
- * Discovery never builds the creative33 sandbox or registers the hosted
- * preview, so a second child mounts the training-agent router on HTTP and
- * sends one creative33 request and one preview-pinned request (see the
- * comment above that test).
+ * Discovery never builds the creative33 sandbox or serves a response, so a
+ * second child mounts the training-agent router on HTTP and sends one
+ * creative33 request and one request pinned to the retained 3.3 preview
+ * checkpoint (see the comment above that test).
  *
  * Not asserted: CJS leaves the SDK's own ESM build loads through its
  * createRequire of relative siblings (validation/compact-schema.js,
@@ -182,13 +182,16 @@ test('a candidate-mode storyboard discovery child loads only the ESM @adcp/sdk b
  *   - the first creative33 MCP request on /beta/3.3/creative/mcp, which
  *     builds the sandbox lazily (createCreative33Sandbox ->
  *     ensureCreative33SchemaBundle) and validates its response;
- *   - the first preview-pinned request on the v5 /mcp route, which registers
- *     the hosted preview's bundle (ensurePreviewSchemaBundle).
+ *   - the first request on the v5 /sales/mcp route, which builds the tenant
+ *     registry and so registers the retained prerelease bundles
+ *     (ensureTrainingAgentSchemaBundle). It pins the last hosted preview,
+ *     3.3-rc.3 (TRAINING_AGENT_RETAINED_PREVIEW_ADCP_VERSION), which the
+ *     route serves to an exact pin from the registered bundle. Since 3.3 GA
+ *     there is no hosted preview (candidate-version.ts), so the retained
+ *     checkpoint is the prerelease registration a production request reaches.
  *
- * Candidate mode and the hosted preview exclude each other per process, so
- * this child runs with candidate mode off and the preview on; the candidate
- * branch of ensureTrainingAgentSchemaBundle is covered by the discovery child
- * above. A fresh tsx child (not a vitest worker) gives each edge its parent
+ * This child runs with candidate mode off; the candidate branch of
+ * ensureTrainingAgentSchemaBundle is covered by the discovery child above. A fresh tsx child (not a vitest worker) gives each edge its parent
  * module; vitest-specific resolution (server.deps.inline, resolve.conditions)
  * is not covered here.
  */
@@ -204,8 +207,8 @@ function trainingAgentRouteChild() {
     const { createTrainingAgentRouter } = await import('./server/src/training-agent/index.ts');
     const { stopSessionCleanup } = await import('./server/src/training-agent/state.ts');
     const { isCreative33McpPath } = await import('./server/src/training-agent/lab-route-paths.ts');
-    const { TRAINING_AGENT_PREVIEW_ADCP_VERSION } = await import('./server/src/training-agent/candidate-version.ts');
-    const { PREVIEW_SCHEMA_BUNDLE } = await import('./server/src/training-agent/schema-compat.ts');
+    const { TRAINING_AGENT_RETAINED_PREVIEW_ADCP_VERSION } = await import('./server/src/training-agent/types.ts');
+    const { RETAINED_SCHEMA_BUNDLES } = await import('./server/src/training-agent/schema-compat.ts');
     const { CREATIVE33_WIRE_VERSION } = await import('./server/src/training-agent/creative33/catalog.ts');
     const app = express();
     // As server/src/http.ts parses training-agent bodies: rawBody for the
@@ -239,12 +242,20 @@ function trainingAgentRouteChild() {
       };
     }
     const result = {
-      previewVersion: TRAINING_AGENT_PREVIEW_ADCP_VERSION ?? null,
-      previewBundle: PREVIEW_SCHEMA_BUNDLE ?? null,
+      retainedVersion: TRAINING_AGENT_RETAINED_PREVIEW_ADCP_VERSION ?? null,
+      retainedBundle: RETAINED_SCHEMA_BUNDLES[TRAINING_AGENT_RETAINED_PREVIEW_ADCP_VERSION] ?? null,
       creative33WireVersion: CREATIVE33_WIRE_VERSION,
     };
     result.creative33 = await call('/beta/3.3/creative/mcp', 'get_adcp_capabilities', { adcp_version: CREATIVE33_WIRE_VERSION });
-    result.preview = await call('/mcp', 'get_adcp_capabilities', { adcp_version: TRAINING_AGENT_PREVIEW_ADCP_VERSION });
+    result.retained = await call('/sales/mcp', 'get_adcp_capabilities', { adcp_version: TRAINING_AGENT_RETAINED_PREVIEW_ADCP_VERSION });
+    // The retained bundle is registered with the ESM build this process
+    // validates with: the SDK throws for an unregistered prerelease key.
+    const { getCanonicalToolValidator } = await import('@adcp/sdk/schemas');
+    try {
+      result.retainedRegistered = Boolean(getCanonicalToolValidator('get_adcp_capabilities', 'sync', { adcpVersion: TRAINING_AGENT_RETAINED_PREVIEW_ADCP_VERSION }));
+    } catch (error) {
+      result.retainedRegistered = String(error?.message ?? error);
+    }
     stopSessionCleanup();
     server.closeAllConnections();
     await new Promise(resolve => server.close(resolve));
@@ -257,7 +268,7 @@ function esmEdgesFrom(edges, moduleName) {
   return esmEdgesFromOutsideSdk(edges).filter((line) => line.startsWith(`${moduleName}: `));
 }
 
-test('a training-agent process serving a creative33 request and a preview-pinned request loads only the ESM @adcp/sdk build', async (t) => {
+test('a training-agent process serving a creative33 request and a retained-preview-pinned request loads only the ESM @adcp/sdk build', async (t) => {
   ensureBuiltSchemas();
   const { result, edges } = await runTraced(t, ['--import', 'tsx', ...trainingAgentRouteChild()], {
     NODE_ENV: 'test',
@@ -267,7 +278,7 @@ test('a training-agent process serving a creative33 request and a preview-pinned
     // schema-root checks read the SDK's entries instead of every document.
     ADCP_VALIDATOR_CACHE_DIR: VALIDATOR_CACHE_DIR,
     NODE_COMPILE_CACHE: COMPILE_CACHE_DIR,
-    // Candidate mode off, preview on, creative33 on (NODE_ENV=test enables
+    // Candidate mode off, creative33 on (NODE_ENV=test enables
     // it): an inherited value must not turn a registration path into a no-op.
     ADCP_STORYBOARD_CANDIDATE_VERSION_MODE: undefined,
     ADCP_TRAINING_CANDIDATE_VERSION: undefined,
@@ -281,18 +292,19 @@ test('a training-agent process serving a creative33 request and a preview-pinned
   assert.ok(line, output);
   const child = JSON.parse(line.slice(ROUTE_CHILD_PREFIX.length));
 
-  // Each registration path ran: the preview is served by this process and
+  // Each registration path ran: the retained checkpoint is registered and
   // both requests were answered by the route that owns them.
-  assert.ok(child.previewVersion, `the hosted preview is off in the child: ${line}`);
-  assert.ok(child.previewBundle, `PREVIEW_SCHEMA_BUNDLE is unset in the child: ${line}`);
+  assert.ok(child.retainedVersion, `no retained preview checkpoint in the child: ${line}`);
+  assert.ok(child.retainedBundle, `RETAINED_SCHEMA_BUNDLES has no bundle for the retained preview: ${line}`);
+  assert.equal(child.retainedRegistered, true, `the retained preview bundle is not registered with the ESM SDK: ${line}`);
   assert.equal(child.creative33.httpStatus, 200, line);
   assert.equal(child.creative33.rpcError, null, line);
   assert.equal(child.creative33.adcpError, null, line);
   assert.equal(child.creative33.adcpVersion, child.creative33WireVersion, line);
-  assert.equal(child.preview.httpStatus, 200, line);
-  assert.equal(child.preview.rpcError, null, line);
-  assert.equal(child.preview.adcpError, null, line);
-  assert.equal(child.preview.adcpVersion, child.previewVersion, line);
+  assert.equal(child.retained.httpStatus, 200, line);
+  assert.equal(child.retained.rpcError, null, line);
+  assert.equal(child.retained.adcpError, null, line);
+  assert.equal(child.retained.adcpVersion, child.retainedVersion, line);
 
   assert.ok(esmEdgesFrom(edges, CREATIVE33_SCHEMA_MODULE).length > 0,
     `no ESM edge into @adcp/sdk from ${CREATIVE33_SCHEMA_MODULE}:\n${esmEdgesFromOutsideSdk(edges).join('\n')}`);
