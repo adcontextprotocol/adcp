@@ -1,4 +1,4 @@
-import { responseProviderId, responseProviderModel } from '../addie/response-provider-policy.js';
+import { selectResponseModel } from '../addie/response-provider-policy.js';
 import { responseClient } from '../addie/response-client.js';
 import crypto from "crypto";
 import { Router, type Request, type Response } from "express";
@@ -852,6 +852,8 @@ export function createTavusRouter(options?: {
     }
     const thread = callback.thread;
     const threadId = thread.thread_id;
+    // One model per verified voice thread for every turn (sticky canary bucketing).
+    const responseSelection = selectResponseModel(threadId);
 
     const parsed = buildTavusThreadContext(messages);
     if (!parsed) {
@@ -897,9 +899,9 @@ export function createTavusRouter(options?: {
           thread_id: threadId,
           role: 'assistant',
           content: 'Voice reply interrupted before completion. The provider may safely retry this turn.',
-          model: responseProviderModel(),
+          model: responseSelection.model,
           model_execution: {
-            source: 'local', requested_provider: responseProviderId(), requested_model: responseProviderModel(), reason: 'stream_interrupted',
+            source: 'local', requested_provider: responseSelection.providerId, requested_model: responseSelection.model, reason: 'stream_interrupted',
           },
           flagged: true,
           flag_reason: `stream_interrupted: ${reason}`,
@@ -1113,7 +1115,7 @@ export function createTavusRouter(options?: {
       // dispatch, which preserves its race-safe final admission boundary.
       // A refused or unavailable admission must never initiate paid routing.
       const costAdmission = await checkCostCap(costScope.userId, costScope.tier, {
-        selection: { provider: responseProviderId(), model: responseProviderModel() },
+        selection: { provider: responseSelection.providerId, model: responseSelection.model },
       });
       const routerForTurn = costAdmission.ok ? resolveRouter() : null;
 
@@ -1297,7 +1299,7 @@ export function createTavusRouter(options?: {
     let streamError = false;
     let terminalResponse: AddieResponse | undefined;
     try {
-      const voiceEvents = responseClient(activeVoiceClient, 'tavus').processMessageStream(
+      const voiceEvents = responseClient(activeVoiceClient, 'tavus', undefined, responseSelection).processMessageStream(
         currentMessage,
         threadContext,
         voiceRequestTools,
@@ -1319,7 +1321,7 @@ export function createTavusRouter(options?: {
                 threadId,
                 toolName,
                 parameters,
-                requestedModel: responseProviderModel(),
+                requestedModel: responseSelection.model,
                 clientRequestId,
               });
               await proveVoiceTurnLease(`after_side_effect_reservation:${toolName}`);
@@ -1369,7 +1371,7 @@ export function createTavusRouter(options?: {
               await threadService.addMessage(buildToolResultCheckpoint({
                 threadId,
                 execution: event.execution,
-                requestedModel: responseProviderModel(),
+                requestedModel: responseSelection.model,
                 clientRequestId,
               }));
               await proveVoiceTurnLease(`after_tool_checkpoint:${event.tool_name}`);
@@ -1406,7 +1408,7 @@ export function createTavusRouter(options?: {
           thread_id: threadId,
           role: "assistant",
           content: terminalResponse.text,
-          model: responseProviderModel(),
+          model: responseSelection.model,
           model_execution: terminalResponse.model_execution,
           latency_ms: Date.now() - startTime,
           client_request_id: clientRequestId,

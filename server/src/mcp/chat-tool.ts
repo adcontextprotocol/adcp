@@ -1,4 +1,5 @@
 import { responseClient } from '../addie/response-client.js';
+import { selectResponseModel } from '../addie/response-provider-policy.js';
 /**
  * Chat with Addie MCP Tool
  *
@@ -264,7 +265,10 @@ export async function handleChatTool(
       ? { costScope: { userId: `mcp:${sub}`, tier: 'anonymous' as const } }
       : { uncapped: true as const };
 
-    const response = await responseClient(client, 'mcp').processMessage(
+    // chat_with_addie is stateless: the caller supplies history and there is
+    // no durable conversation id to bucket on, so MCP never joins the response
+    // canary and stays on the control model.
+    const response = await responseClient(client, 'mcp', undefined, selectResponseModel(null)).processMessage(
       message,
       threadContext,
       undefined, // No request-specific tools for anonymous

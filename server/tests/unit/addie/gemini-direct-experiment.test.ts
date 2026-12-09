@@ -31,6 +31,7 @@ import { GoogleGenerateContentProvider, GOOGLE_RESPONSE_MODEL } from '../../../s
 import { collectModelResponse } from '../../../src/addie/model-providers/events.js';
 import { createGeminiDirectTools } from '../../../src/addie/gemini-direct-tools.js';
 import {
+  GEMINI_HYDROGEN_PRIMARY_POLICY,
   GEMINI_PRIMARY_POLICY,
   geminiAnonymousWebAssignment,
   geminiDirectAssignment,
@@ -42,6 +43,7 @@ import { ADMIN_ANALYTICS_TOOL } from '../../../src/addie/mcp/admin-analytics.js'
 import { getToolsForSets, getValidToolSetNames, TOOL_SETS } from '../../../src/addie/tool-sets.js';
 import { MAX_OUTPUT_LENGTH } from '../../../src/addie/security.js';
 import { responseClient } from '../../../src/addie/response-client.js';
+import { selectResponseModel } from '../../../src/addie/response-provider-policy.js';
 
 function receipt(parts: Part[], id = 'google-response'): GenerateContentResponse {
   return {
@@ -881,7 +883,7 @@ describe('Gemini output cap without visible text', () => {
     const fork = client.forkForGeminiDirect(GoogleGenerateContentProvider.forProductionResponses('unused', { models: { generateContent } }));
     vi.spyOn(client, 'forkForGeminiDirect').mockReturnValue(fork);
     const sonnet = vi.spyOn(client, 'processMessage').mockResolvedValue(answer);
-    const response = await responseClient(client, 'slack').processMessage('Hello', [], undefined, undefined, options);
+    const response = await responseClient(client, 'slack', undefined, selectResponseModel('test-thread')).processMessage('Hello', [], undefined, undefined, options);
     expect(generateContent).toHaveBeenCalledOnce();
     expect(sonnet).toHaveBeenCalledOnce();
     expect(response).toMatchObject({ text: answer.text, model_execution: { requested_provider: 'google', model_resolution: 'fallback' } });
@@ -984,6 +986,79 @@ describe('assignment and rollback', () => {
       'gemini', 'eligible', null, expect.any(Date),
       'web', 'anonymous', 'anonymous_owner', 'global_gemini_v1',
     ]);
+  });
+
+  describe('Hydrogen response canary', () => {
+    const insertFor = (threadId: string) => mocks.query.mock.calls
+      .filter(([sql, parameters]) => sql.startsWith('INSERT INTO addie_chat_experiment_turns') && parameters[2] === threadId)
+      .at(-1)!;
+    const enableCanary = () => {
+      vi.stubEnv('ADDIE_GEMINI_RESPONSE_CANARY_MODEL', 'gemini-4-hydrogen');
+      vi.stubEnv('ADDIE_GEMINI_RESPONSE_CANARY_PERCENT', '5');
+    };
+
+    it('records a default-configuration turn exactly as before, on 3.8', async () => {
+      vi.stubEnv('ADDIE_GEMINI_RESPONSE_CANARY_MODEL', '');
+      vi.stubEnv('ADDIE_GEMINI_RESPONSE_CANARY_PERCENT', '');
+      const f = fixture([]);
+      // thread-22 buckets into the canary whenever it is on.
+      const turn = await prepareGeminiDirectTurn({ ...f.input, threadId: 'thread-22' });
+      expect(turn.model).toBe(GOOGLE_RESPONSE_MODEL);
+      const insert = insertFor('thread-22');
+      expect(insert[1][1]).toBe(GEMINI_PRIMARY_POLICY);
+      expect(insert[1].slice(4, 12)).toEqual([
+        'gemini', 'eligible', null, expect.any(Date), 'web', 'authenticated', 'user', 'global_gemini_v1',
+      ]);
+    });
+
+    it('records canary turns under their own label and requests Hydrogen for every turn of the thread', async () => {
+      enableCanary();
+      const f = fixture([]);
+      for (const hasPriorAssistant of [false, true]) {
+        const turn = await prepareGeminiDirectTurn({ ...f.input, threadId: 'thread-22', hasPriorAssistant });
+        expect(turn.model).toBe('gemini-4-hydrogen');
+        const insert = insertFor('thread-22');
+        expect(insert[1][1]).toBe(GEMINI_HYDROGEN_PRIMARY_POLICY);
+        expect(insert[1].slice(4, 12)).toEqual([
+          'gemini', hasPriorAssistant ? 'existing' : 'eligible', null, expect.any(Date),
+          'web', 'authenticated', 'user', 'global_gemini_canary_v1',
+        ]);
+      }
+    });
+
+    it('labels the concurrent control separately from the pre-canary cohort', async () => {
+      enableCanary();
+      const f = fixture([]);
+      const turn = await prepareGeminiDirectTurn({ ...f.input, threadId: 'thread-0' });
+      expect(turn.model).toBe(GOOGLE_RESPONSE_MODEL);
+      const insert = insertFor('thread-0');
+      expect(insert[1][1]).toBe(GEMINI_PRIMARY_POLICY);
+      expect(insert[1][11]).toBe('global_gemini_canary_control_v1');
+    });
+
+    it('records the Sonnet rollback as before, even with the canary configured', async () => {
+      enableCanary();
+      vi.stubEnv('ADDIE_RESPONSE_PROVIDER', 'sonnet');
+      const f = fixture([]);
+      const turn = await prepareGeminiDirectTurn({ ...f.input, threadId: 'thread-22' });
+      expect(turn.model).toBe(AddieModelConfig.chat);
+      const insert = insertFor('thread-22');
+      expect(insert[1][1]).toBe(GEMINI_PRIMARY_POLICY);
+      expect(insert[1].slice(4, 5)).toEqual(['control']);
+      expect(insert[1][11]).toBe('global_sonnet_v1');
+    });
+
+    it('reports canary cohorts and settings separately from the 3.8 policy', async () => {
+      enableCanary();
+      const results = await getGeminiDirectResults();
+      expect(results.response_canary).toEqual({
+        experiment: 'gemini-4-hydrogen-primary-v1',
+        settings: { model: 'gemini-4-hydrogen', percent: 5 },
+        cohorts: [],
+      });
+      expect(mocks.query.mock.calls.some(([, parameters]) => parameters?.[0] === GEMINI_HYDROGEN_PRIMARY_POLICY)).toBe(true);
+      expect(results.global_policy.experiment).toBe(GEMINI_PRIMARY_POLICY);
+    });
   });
 
   it('retains concurrent anonymous assignments across percentage changes', async () => {
