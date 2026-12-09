@@ -48,7 +48,7 @@ const TEST_FILE_PATTERNS = [
 const VITEST_DEFAULT_INCLUDE = /\.(test|spec)\.[cm]?[jt]sx?$/;
 
 // Commands in reached npm scripts that cannot run a repository test file.
-const LEAF_COMMANDS = new Set(['tsc', 'tsr', 'biome', 'vite', 'echo', 'exit', 'git', 'true', 'false']);
+const LEAF_COMMANDS = new Set(['tsc', 'tsr', 'biome', 'oxlint', 'vite', 'echo', 'exit', 'git', 'true', 'false']);
 const SHELL_KEYWORDS = new Set(['if', 'then', 'else', 'elif', 'do', 'while', 'until', '!', 'exec', 'time']);
 
 const toPosix = (p) => p.split(path.sep).join('/');
