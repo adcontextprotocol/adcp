@@ -41,6 +41,7 @@ import { AddieModelConfig } from '../../../src/config/models.js';
 import { ADMIN_ANALYTICS_TOOL } from '../../../src/addie/mcp/admin-analytics.js';
 import { getToolsForSets, getValidToolSetNames, TOOL_SETS } from '../../../src/addie/tool-sets.js';
 import { MAX_OUTPUT_LENGTH } from '../../../src/addie/security.js';
+import { responseClient } from '../../../src/addie/response-client.js';
 
 function receipt(parts: Part[], id = 'google-response'): GenerateContentResponse {
   return {
@@ -815,6 +816,76 @@ describe('Gemini Direct production integration', () => {
     expect(contents).toContain('Earlier tool results');
     expect(contents).not.toContain('functionCall');
     expect(f.handlers.get('search_docs')).not.toHaveBeenCalled();
+  });
+});
+
+/** A Gemini MAX_TOKENS receipt whose reasoning (or a cut-off call) consumed the whole allowance. */
+function capped(parts: Part[] | undefined, id = 'capped', usage: Record<string, number> = { promptTokenCount: 20, thoughtsTokenCount: 32 }): GenerateContentResponse {
+  return {
+    responseId: id, modelVersion: GOOGLE_RESPONSE_MODEL,
+    candidates: [{ content: parts ? { role: 'model', parts } : { role: 'model' }, finishReason: 'MAX_TOKENS' }],
+    usageMetadata: usage,
+  } as GenerateContentResponse;
+}
+const googleCosts = () => mocks.recordCost.mock.calls.filter(([, event]) => event.provider === 'google').map(([, event]) => event.usage);
+
+describe('Gemini output cap without visible text', () => {
+  it('reruns on Sonnet after an empty MAX_TOKENS turn and accounts the Gemini usage', async () => {
+    const f = fixture([capped(undefined)]);
+    const result = await run(f.input);
+    expect(f.dispatch).toHaveBeenCalledOnce();
+    expect(f.control).toHaveBeenCalledOnce();
+    expect(result.response).toMatchObject({ text: answer.text, model_execution: { requested_provider: 'google', provider: 'anthropic', model_resolution: 'fallback' } });
+    expect(googleCosts()).toEqual([{ inputTokens: 20, outputTokens: 32, reasoningTokens: 32 }]);
+  });
+
+  it('never executes a function call cut off by MAX_TOKENS; it reruns on Sonnet with usage accounted', async () => {
+    const f = fixture([capped([call('search_docs', { query: 'adca' })], 'cut-call', { promptTokenCount: 20, candidatesTokenCount: 6, thoughtsTokenCount: 26 })]);
+    const result = await run(f.input);
+    expect(f.handlers.get('search_docs')).not.toHaveBeenCalled();
+    expect(result.events.filter(event => event.type === 'tool_start')).toHaveLength(0);
+    expect(f.control).toHaveBeenCalledOnce();
+    expect(result.response?.text).toBe(answer.text);
+    expect(googleCosts()).toEqual([{ inputTokens: 20, outputTokens: 32, reasoningTokens: 26 }]);
+  });
+
+  it('still delivers partial text with a truncation notice and no Sonnet rerun', async () => {
+    const f = fixture([capped([{ text: 'A useful partial answer' }], 'partial', { promptTokenCount: 20, candidatesTokenCount: 30, thoughtsTokenCount: 2 })]);
+    const result = await run(f.input);
+    expect(f.control).not.toHaveBeenCalled();
+    expect(result.response).toMatchObject({ flag_reason: 'Response truncated: MAX_TOKENS', model_execution: { provider: 'google' } });
+    // Today's delivery: the partial text, trimmed to a word boundary, plus the continue notice.
+    expect(result.response?.text).toMatch(/^A useful partial[\s\S]*continue/);
+    expect(googleCosts()).toEqual([{ inputTokens: 20, outputTokens: 32, reasoningTokens: 2 }]);
+  });
+
+  it('keeps the reserved-action error after an action and still accounts every Gemini call', async () => {
+    const f = fixture([receipt([call('resolve_escalation', { escalation_id: 583 })]), capped(undefined, 'capped-after-action')]);
+    const handler = vi.fn().mockResolvedValue('{"status":"resolved"}');
+    const result = await run({ ...f.input, requestTools: {
+      tools: [{ name: 'resolve_escalation', description: 'Resolve', input_schema: { type: 'object' } }],
+      handlers: new Map([['resolve_escalation', handler]]),
+    } }, { reserveSideEffect: vi.fn() });
+    expect(handler).toHaveBeenCalledOnce();
+    expect(f.control).not.toHaveBeenCalled();
+    expect(result.response).toBeUndefined();
+    expect(result.events.at(-1)).toMatchObject({ type: 'stream_error', tool_executions: [expect.objectContaining({ tool_name: 'resolve_escalation' })] });
+    // One accounted event for the turn: the tool call (20/15/5) plus the capped turn (20/32/32).
+    expect(googleCosts()).toEqual([{ inputTokens: 40, outputTokens: 47, reasoningTokens: 37 }]);
+  });
+
+  it('gives non-streaming callers the same Sonnet rerun and accounting', async () => {
+    // Slack, email and MCP use the non-streaming production path directly.
+    const generateContent = vi.fn().mockResolvedValue(capped(undefined));
+    const client = new AddieClaudeClient('unused');
+    const fork = client.forkForGeminiDirect(GoogleGenerateContentProvider.forProductionResponses('unused', { models: { generateContent } }));
+    vi.spyOn(client, 'forkForGeminiDirect').mockReturnValue(fork);
+    const sonnet = vi.spyOn(client, 'processMessage').mockResolvedValue(answer);
+    const response = await responseClient(client, 'slack').processMessage('Hello', [], undefined, undefined, options);
+    expect(generateContent).toHaveBeenCalledOnce();
+    expect(sonnet).toHaveBeenCalledOnce();
+    expect(response).toMatchObject({ text: answer.text, model_execution: { requested_provider: 'google', model_resolution: 'fallback' } });
+    expect(googleCosts()).toEqual([{ inputTokens: 20, outputTokens: 32, reasoningTokens: 32 }]);
   });
 });
 

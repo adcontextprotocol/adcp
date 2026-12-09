@@ -511,6 +511,10 @@ export function normalizeGoogleResponse(response: GenerateContentResponse): Mode
   const candidate = response.candidates[0];
   if (typeof candidate.finishReason !== 'string') throw new GoogleNormalizationError('finish_reason', 'Malformed Google finish reason');
   const finishReason = normalizeFinishReason(candidate.finishReason);
+  // MAX_TOKENS is a settled, billed receipt. Whatever the cap cut off (a
+  // thought, a signature, a half-emitted call) must not turn it into an
+  // unknown exposure: keep visible text and usage, discard the rest.
+  const truncated = finishReason === 'length';
   const hasOmittedCandidateOutputUsage = response.usageMetadata.candidatesTokenCount === undefined;
   if (!hasOmittedCandidateOutputUsage) {
     assertSafeCount(response.usageMetadata.candidatesTokenCount, 'output usage');
@@ -519,9 +523,13 @@ export function normalizeGoogleResponse(response: GenerateContentResponse): Mode
   if (candidate.content === undefined) {
     // Gemini can omit content after a bounded reasoning turn consumes its
     // output allowance. No other terminal state may omit its content object.
-    if (finishReason !== 'length') throw new GoogleNormalizationError('content_shape', 'Malformed Google response content');
+    if (!truncated) throw new GoogleNormalizationError('content_shape', 'Malformed Google response content');
   } else if (!Array.isArray(parts)) {
-    throw new GoogleNormalizationError('content_shape', 'Malformed Google response content');
+    // Gemini 3 returns `content: { role: 'model' }` with no parts when the
+    // cap is consumed by reasoning. Only a truncated receipt may do so.
+    if (!truncated || parts !== undefined) {
+      throw new GoogleNormalizationError('content_shape', 'Malformed Google response content');
+    }
   }
   if ((parts?.length ?? 0) > MAX_GOOGLE_RESPONSE_PARTS) {
     throw new GoogleNormalizationError('content_limit', 'Google response content part limit exceeded');
@@ -529,7 +537,8 @@ export function normalizeGoogleResponse(response: GenerateContentResponse): Mode
   // Gemini can omit the visible-candidate count only when a bounded reasoning
   // turn consumes its output allowance before emitting a candidate payload.
   // Its validated thoughts count remains part of the actual billed output usage.
-  if (hasOmittedCandidateOutputUsage && (finishReason !== 'length' || (parts?.length ?? 0) !== 0)) {
+  // A truncated receipt is checked again below, once its visible output is known.
+  if (hasOmittedCandidateOutputUsage && !truncated) {
     throw new GoogleNormalizationError('usage', 'Malformed Google output usage');
   }
   const outputTokens = response.usageMetadata.candidatesTokenCount ?? 0;
@@ -545,18 +554,36 @@ export function normalizeGoogleResponse(response: GenerateContentResponse): Mode
     } as const, textParts));
     textParts = [];
   };
+  // Visible output (text, or a call the cap cut off): either proves the
+  // provider billed candidate tokens.
+  let visibleOutput = false;
+  let droppedToolCalls = 0;
   for (const part of parts ?? []) {
     const keys = Object.keys(part).filter((key) => part[key as keyof typeof part] !== undefined);
     if (keys.some((key) => !['text', 'functionCall', 'thoughtSignature', 'thought'].includes(key))) {
       throw new GoogleNormalizationError('content_shape', 'Unexpected Google response content');
     }
-    if (part.thought !== undefined && part.thought !== false) throw new GoogleNormalizationError('content_shape', 'Unexpected Google thought content');
+    if (part.thought !== undefined && part.thought !== false) {
+      // Reasoning text is never reply text. A truncated receipt may still
+      // carry a thought part the cap interrupted; skip it rather than fail.
+      if (!truncated) throw new GoogleNormalizationError('content_shape', 'Unexpected Google thought content');
+      continue;
+    }
     if (part.thoughtSignature !== undefined && (typeof part.thoughtSignature !== 'string' || part.thoughtSignature.length > 16_384)) {
       throw new GoogleNormalizationError('thought_signature', 'Malformed Google thought signature');
     }
     const hasText = part.text !== undefined;
     const hasFunctionCall = part.functionCall !== undefined;
+    if (truncated && !hasText && !hasFunctionCall) continue; // A signature the cap left without its payload.
     if (hasText === hasFunctionCall) throw new GoogleNormalizationError('content_shape', 'Google response part requires exactly one payload');
+    if (truncated && hasFunctionCall) {
+      // A call cut off by the output cap may be partial or unsigned. It must
+      // never reach tool execution: drop it and keep the turn truncated.
+      flushText();
+      droppedToolCalls++;
+      visibleOutput = true;
+      continue;
+    }
     if (part.functionCall !== undefined) {
       const call = part.functionCall;
       const callKeys = Object.keys(call).filter((key) => call[key as keyof typeof call] !== undefined);
@@ -587,11 +614,23 @@ export function normalizeGoogleResponse(response: GenerateContentResponse): Mode
       } as const, [part]));
     } else {
       if (typeof part.text !== 'string') throw new GoogleNormalizationError('content_shape', 'Malformed Google text content');
+      if (part.text.length > 0) visibleOutput = true;
       textParts.push(part);
     }
   }
   flushText();
-  if (candidate.content !== undefined && candidate.content.role !== 'model') {
+  if (truncated && hasOmittedCandidateOutputUsage && visibleOutput) {
+    // Visible output without a candidate count would under-report billed usage.
+    throw new GoogleNormalizationError('usage', 'Malformed Google output usage');
+  }
+  if (droppedToolCalls > 0) {
+    logger.warn({ droppedToolCalls }, 'Google truncated function call discarded');
+  }
+  // A truncated receipt with no parts may also omit its role, exactly as it
+  // may omit the whole content object.
+  const roleOptional = truncated && (parts?.length ?? 0) === 0;
+  if (candidate.content !== undefined && candidate.content.role !== 'model'
+    && !(roleOptional && candidate.content.role === undefined)) {
     throw new GoogleNormalizationError('content_shape', 'Malformed Google response role');
   }
   // A bounded reasoning turn can consume its complete output allowance before
