@@ -31,7 +31,7 @@ The publisher sends a Context Match request to the TMP Router, which fans out to
   "type": "context_match_request",
   "request_id": "ctx-7f3a",
   "property_rid": "01916f3a-7b2c-7000-8000-000000000001",
-  "property_id": "retailer-web",
+  "property_id": "retailer_web",
   "property_type": "website",
   "placement_id": "search-results-grid",
   "seller_agent_url": "https://retailer.example",
@@ -69,6 +69,7 @@ The buyer agent evaluates each package against the context. Package B is homepag
         "assets": {
           "source_catalog": {
             "asset_type": "catalog",
+            "type": "product",
             "catalog_id": "bluebottle-products"
           }
         }
@@ -156,7 +157,7 @@ Note what is absent: no URL, no search query, no content signals, no topic IDs. 
 
 The buyer reports that this user is eligible for packages A and B. Package C is absent — the user is not eligible. The publisher does not need to know why — frequency capping, audience mismatch, and other disqualification reasons are buyer-internal.
 
-The `serve_window_sec: 60` tells the router: "Cache this for 60 seconds." The router uses this cached eligibility to fill whatever placements exist — a single slot, a CTV ad pod, or a page with multiple ad units — without re-querying the buyer. The publisher decides how to allocate across placements.
+The `serve_window_sec: 60` is a per-package single-shot frequency cap, not a cache TTL: within 60 seconds the publisher MAY serve the user at most one impression on each eligible package, then re-queries Identity Match before serving from those packages again. Within that limit the publisher decides how to allocate across whatever placements exist — a single slot, a CTV ad pod, or a page with multiple ad units.
 
 ### What Identity Match never carries
 
