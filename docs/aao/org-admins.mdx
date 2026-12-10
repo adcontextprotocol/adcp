@@ -26,14 +26,14 @@ All AAO memberships are annual Stripe subscriptions. Upgrades prorate automatica
 
 ## Manage seats
 
-- **Invite a teammate.** Ask Addie *"invite [email] to my org"* — she sends a Stripe-backed seat invitation. You must be admin or owner.
+- **Invite a teammate.** On [agenticadvertising.org/dashboard/team](https://agenticadvertising.org/dashboard/team), click **+ Add member** and enter their email, role, and seat type. You must be admin or owner.
 - **Promote / demote.** Today this is escalation-only — ask Addie *"set [email] as admin in my org"* and she'll route the request. We're working on self-serve.
 - **Remove a member.** Escalation; the team handles this carefully so no certification credit is lost.
 
 ## Billing
 
 - **View invoices.** Ask Addie *"show my invoices"* or visit [agenticadvertising.org/dashboard/billing](https://agenticadvertising.org/dashboard/billing). Org admins see the full org billing history.
-- **Update payment method / billing address.** Use the Stripe customer portal — link via *"open my billing portal"* (Addie has `create_customer_portal_session`).
+- **Update payment method / billing address.** Use the Stripe customer portal — link via *"open my billing portal"* (Addie has `get_billing_portal`).
 - **Generate an invoice or payment link.** *"Send me an invoice for Builder tier"* triggers `send_invoice` → confirm → `confirm_send_invoice`.
 - **Apply a coupon.** Tell Addie the coupon ID when generating the invoice.
 - **Upgrade tier.** *"Upgrade us to Partner"* — Stripe prorates the difference for the remainder of the current period.
