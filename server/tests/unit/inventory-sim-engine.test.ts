@@ -243,11 +243,40 @@ describe('traffic', () => {
   });
 
   it('refuses an inconsistent seed', () => {
-    expect(() => new SeasonTraffic(scarceSeed({ regions: [{ region_id: 'r1', country: 'US', name: 'R', share: 0.5 }] })))
-      .toThrow(EngineError);
+    expect(() => new SeasonTraffic(scarceSeed({ regions: [{ region_id: 'r1', country: 'US', name: 'R', share: 0 }] })))
+      .toThrow(/Every region share must be positive/);
+    expect(() => new SeasonTraffic(scarceSeed({ regions: [{ region_id: 'r1', country: 'US', name: 'R', share: -0.5 }] })))
+      .toThrow(/Every region share must be positive/);
+    expect(() => new SeasonTraffic(scarceSeed({ regions: [{ region_id: 'r1', country: 'US', name: 'R', share: Number.NaN }] })))
+      .toThrow(/Every region share must be positive/);
+    expect(() => new SeasonTraffic(scarceSeed({ regions: [{ region_id: 'r1', country: 'US', name: 'R', share: Number.POSITIVE_INFINITY }] })))
+      .toThrow(/Every region share must be finite/);
+    expect(() => new SeasonTraffic(scarceSeed({ regions: [] }))).toThrow(/at least one region/);
     expect(() => new SeasonTraffic(scarceSeed({
       products: [{ product_id: 'x', name: 'x', description: 'x', delivery_type: 'guaranteed', placement_ids: ['missing'], rate_cpm: 1 }],
     }))).toThrow(/unknown placement/);
+  });
+});
+
+describe('share rules', () => {
+  it('accepts region shares that do not sum to 1', () => {
+    const regions = [
+      { region_id: 'r1', country: 'US', name: 'R1', share: 1 },
+      { region_id: 'r2', country: 'CA', name: 'R2', share: 0.25 },
+    ];
+    expect(regions.reduce((sum, region) => sum + region.share, 0)).toBe(1.25);
+    const traffic = new SeasonTraffic(scarceSeed({ regions }));
+    expect(new Set(traffic.slots.map(slot => slot.region_id))).toEqual(new Set(['r1', 'r2']));
+  });
+
+  it('refuses audience profile shares that do not sum to 1', () => {
+    const profiles = scarceSeed().audience_profiles;
+    expect(() => new SeasonTraffic(scarceSeed({ audience_profiles: profiles.map(profile => ({ ...profile, share: 0.6 })) })))
+      .toThrow(/audience profile shares sum to 1\.2, not 1/);
+    expect(() => new SeasonTraffic(scarceSeed({ audience_profiles: profiles.map(profile => ({ ...profile, share: 0 })) })))
+      .toThrow(/Every audience profile share must be positive/);
+    expect(() => new SeasonTraffic(scarceSeed({ audience_profiles: profiles.map(profile => ({ ...profile, share: Number.POSITIVE_INFINITY })) })))
+      .toThrow(/Every audience profile share must be finite/);
   });
 });
 
@@ -455,7 +484,7 @@ describe('simulation', () => {
       const left = sim.forecast(ros, now).available;
       // One base run, then two runs for the upper end and for each bracket step; the tolerance leaves about 15 steps from 12 million.
       expect(sim.dryRuns - runs).toBeLessThanOrEqual(1 + 2 * (1 + 15));
-      expectWithinTolerance(left, 2_768_997, whole);
+      expectWithinTolerance(left, 3_460_753, whole);
       sim.book({ ...ros, booking_id: 'b', budget: 1_000_000, impression_goal: left }, now);
       expectEngineError(() => sim.book({ ...ros, booking_id: 'c', budget: 1_000_000, impression_goal: slack(whole) + 1 + (sim.forecast(ros, now).available) }, now), 'INSUFFICIENT_INVENTORY');
     });
@@ -470,9 +499,9 @@ describe('simulation', () => {
       const share = Math.floor(available * 0.75);
       sim.book({ ...ros, booking_id: 'a', budget: 1_000_000, impression_goal: share }, now);
       // The first goal paces to expected traffic and takes more than its forecast share on the days the forecast runs
-      // below expected, so the second is offered less than `available` less `share` (3,035,386).
+      // below expected, so the second is offered less than `available` less `share` (3,794,232).
       const left = sim.forecast(ros, now).available;
-      expectWithinTolerance(left, 2_768_997, available);
+      expectWithinTolerance(left, 3_460_753, available);
       expect(left).toBeLessThan(available - share);
       let caught: unknown;
       try {
@@ -1952,16 +1981,18 @@ describe('engine version', () => {
   }
 
   it('pins the engine outputs to the engine version', () => {
-    // A change that moves either hash must bump ENGINE_VERSION and update all three literals.
+    // A change that moves the pinned engine outputs for a fixed season must bump ENGINE_VERSION and update
+    // the literals. A season edit changes the shipped-season pin and the season_fingerprint instead.
     expect(ENGINE_VERSION).toBe('3');
-    const adserver = outputHash(
-      ADSERVER_SEASON,
-      ADSERVER_SEASON.products.map(product => product.product_id),
-      [
-        { id: 'g', product: 'ros_display_guaranteed', budget: 50_000, goal: 3_000_000 },
-        { id: 'n', product: 'ros_display_auction', budget: 20_000, bid: 3.5 },
-      ],
-    );
+    const adserverScript = [
+      { id: 'g', product: 'ros_display_guaranteed', budget: 50_000, goal: 3_000_000 },
+      { id: 'n', product: 'ros_display_auction', budget: 20_000, bid: 3.5 },
+    ];
+    const adserverProducts = ADSERVER_SEASON.products.map(product => product.product_id);
+    // The ad server season without `gb`: its four other regions.
+    const withoutGb: SeasonSeed = { ...ADSERVER_SEASON, regions: ADSERVER_SEASON.regions.filter(region => region.region_id !== 'gb') };
+    const adserverWithoutGb = outputHash(withoutGb, adserverProducts, adserverScript);
+    const adserver = outputHash(ADSERVER_SEASON, adserverProducts, adserverScript);
     const content = outputHash(
       CONTENT_SEASON,
       CONTENT_SEASON.products.map(product => product.product_id),
@@ -1970,7 +2001,8 @@ describe('engine version', () => {
         { id: 'b', product: 'weekly_dispatch_sponsor', budget: 15_000 },
       ],
     );
-    expect(adserver).toBe('8f4dc416a63be962bb18e34904606a3701d45256826365deeb08ae34551c5bdd');
+    expect(adserverWithoutGb).toBe('8f4dc416a63be962bb18e34904606a3701d45256826365deeb08ae34551c5bdd');
+    expect(adserver).toBe('611ba37e1172089079a269b1f298d22edf1f3567c5277b45f4f5ddda819d9245');
     expect(content).toBe('8159d846249783f49037f8b1e623f8366cea273ec47d1a61c68cc01f51105331');
   });
 });
@@ -2657,9 +2689,9 @@ describe('goal availability from a dry run of delivery', () => {
       const { available, booked, capacity, clicks, conversions, impressions } = sim.forecast({ product_id, ...february, ...extra }, now);
       return { available, booked, capacity, clicks, conversions, impressions };
     };
-    expect(shape('homepage_takeover_daily')).toEqual({ available: 1_643_609, booked: 0, capacity: 1_643_609, clicks: 6_870, conversions: 208, impressions: 1_643_609 });
-    expect(shape('ros_display_auction', { bid_cpm: 3 })).toEqual({ available: 12_141_542, booked: 0, capacity: 12_141_542, clicks: 17_340, conversions: 351, impressions: 12_141_542 });
-    expect(shape('preroll_auction', { bid_cpm: 3 })).toEqual({ available: 1_798_747, booked: 0, capacity: 1_798_747, clicks: 3_759, conversions: 76, impressions: 1_798_747 });
+    expect(shape('homepage_takeover_daily')).toEqual({ available: 2_054_511, booked: 0, capacity: 2_054_511, clicks: 8_588, conversions: 261, impressions: 2_054_511 });
+    expect(shape('ros_display_auction', { bid_cpm: 3 })).toEqual({ available: 15_176_928, booked: 0, capacity: 15_176_928, clicks: 21_675, conversions: 438, impressions: 15_176_928 });
+    expect(shape('preroll_auction', { bid_cpm: 3 })).toEqual({ available: 2_248_434, booked: 0, capacity: 2_248_434, clicks: 4_699, conversions: 95, impressions: 2_248_434 });
   });
 
   it('does not refuse a goal for what its budget buys (11)', () => {

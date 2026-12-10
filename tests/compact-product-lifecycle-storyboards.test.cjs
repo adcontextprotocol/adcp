@@ -150,6 +150,121 @@ test("all compact lifecycle storyboards are deterministic and capability-gated",
   }
 });
 
+test("compact storyboards resolve product and price handles seed-first, then by discovery", () => {
+  const storyboards = {
+    compact_product_lifecycle: "__adcp_fixture_compact_lifecycle_product_id",
+    compact_direct_buy_lifecycle: "__adcp_fixture_direct_buy_product_id",
+    declined_proposal_refinement: "__adcp_fixture_decline_refinement_product_id",
+    declined_proposal_execution: "__adcp_fixture_decline_execution_product_id",
+    expired_proposal_execution: "__adcp_fixture_proposal_expiry_product_id",
+  };
+
+  for (const [name, productCapture] of Object.entries(storyboards)) {
+    const storyboard = readStoryboard(name);
+    const resolution = storyboard.fixture_resolution;
+    assert.ok(resolution, `${name} declares fixture_resolution`);
+    // Accounts are not discoverable; the account fixture stays seed-only.
+    assert.equal(resolution.accounts, undefined, `${name} keeps the account seed-only`);
+
+    const [product] = storyboard.fixtures.products;
+    const [price] = storyboard.fixtures.pricing_options;
+    assert.equal(storyboard.fixtures.products.length, 1);
+    assert.equal(storyboard.fixtures.pricing_options.length, 1);
+    assert.deepEqual(
+      resolution.products.map(({ handle, strategies }) => [handle, strategies]),
+      [[product.product_id, ["seed", "discover"]]],
+      `${name} seeds the product first`
+    );
+    assert.deepEqual(
+      resolution.pricing_options.map(({ product_handle, handle, strategies }) => [
+        product_handle,
+        handle,
+        strategies,
+      ]),
+      [[price.product_id, price.pricing_option_id, ["seed", "discover"]]],
+      `${name} seeds the price first`
+    );
+
+    // USD briefs and budgets: a non-USD catalog is a visible fixture_unsatisfied.
+    assert.ok(
+      resolution.pricing_options[0].match.some(
+        (clause) => clause.path === "/currency" && clause.operator === "equals" && clause.value === "USD"
+      ),
+      `${name} requires a USD price`
+    );
+    assert.ok(
+      resolution.products[0].match.some(
+        (clause) =>
+          clause.path === "/pricing_options" &&
+          clause.where.some((nested) => nested.path === "/currency" && nested.value === "USD")
+      ),
+      `${name} selects a product that has a USD price`
+    );
+    assert.deepEqual(resolution.products[0].context_outputs, [
+      { key: productCapture, path: "product_id" },
+    ]);
+
+    // Validations compare identities with the bound handle, never the literal.
+    const prepare = steps(storyboard).find(
+      (step) => step.task === "comply_test_controller" && step.sample_request?.params?.operation === "prepare"
+    );
+    assert.equal(validation(prepare, "field_value", "simulated.product_id"), undefined);
+    assert.ok(validation(prepare, "field_present", "simulated.product_id"));
+    assert.equal(
+      validation(prepare, "field_equals_context", "simulated.product_id")?.context_key,
+      productCapture
+    );
+    const literals = new Set([product.product_id, price.pricing_option_id]);
+    for (const step of steps(storyboard)) {
+      for (const check of step.validations || []) {
+        const compared = JSON.stringify([check.value, check.allowed_values]);
+        for (const literal of literals) {
+          assert.equal(
+            compared.includes(JSON.stringify(literal)),
+            false,
+            `${name}/${step.id} compares a response with the authored handle ${literal}`
+          );
+        }
+      }
+    }
+  }
+});
+
+test("compact lifecycle discovery requires every product-derived change right it asserts", () => {
+  const storyboard = readStoryboard("compact_product_lifecycle");
+  const [product] = storyboard.fixture_resolution.products;
+  const rights = new Map(
+    product.match
+      .filter((clause) => clause.path === "/allowed_actions")
+      .map((clause) => [
+        clause.where.find((nested) => nested.path === "/action").value,
+        Object.fromEntries(clause.where.map(({ path: p, operator, value }) => [p, [operator, value]])),
+      ])
+  );
+
+  assert.deepEqual(rights.get("decrease_budget")["/modes"], ["equals", ["self_serve"]]);
+  assert.deepEqual(rights.get("decrease_budget")["/constraints/max_delta_percent"], ["equals", 50]);
+  assert.deepEqual(rights.get("increase_budget")["/modes"], ["equals", ["seller_managed"]]);
+  assert.deepEqual(rights.get("increase_budget")["/sla/response_max"], ["equals", "PT30M"]);
+  assert.deepEqual(rights.get("increase_budget")["/sla/completion_max"], ["equals", "PT24H"]);
+  assert.deepEqual(rights.get("increase_budget")["/constraints/max_delta_percent"], ["equals", 20]);
+  // The authored contract URL is a placeholder: discovery requires one, and
+  // the change-term check no longer compares the literal.
+  assert.deepEqual(rights.get("increase_budget")["/terms_ref"], ["present", undefined]);
+  assert.deepEqual(rights.get("extend_flight")["/constraints/max_change"], [
+    "equals",
+    { interval: 7, unit: "days" },
+  ]);
+  assert.deepEqual(rights.get("resume")["/allowed_statuses"], ["contains_all", ["paused"]]);
+
+  const request = steps(storyboard).find((step) => step.id === "request_product_proposal");
+  const increase = request.validations.find(
+    (check) => check.check === "field_contains" && check.value?.action === "increase_budget"
+  );
+  assert.equal(increase.value.terms_ref, undefined);
+  assert.deepEqual(increase.value.processing_sla, { response_max: "PT30M", completion_max: "PT24H" });
+});
+
 test("a mismatched terms digest is refused before the real acceptance", () => {
   const storyboard = readStoryboard("compact_product_lifecycle");
   const phaseIds = storyboard.phases.map((phase) => phase.id);
@@ -372,7 +487,7 @@ test("compact direct-buy lifecycle threads versioned offers through control read
   const readback = byTask("get_media_buys");
   const phasesById = new Map(storyboard.phases.map((phase) => [phase.id, phase]));
 
-  assert.equal(storyboard.version, "1.1.0");
+  assert.equal(storyboard.version, "1.2.0");
   // 3.3 (adcp#8933): a compact seller with a creative library lists assign.
   const declared = phasesById.get("assignment_operations_declared");
   assert.deepEqual(declared.depends_on, []);

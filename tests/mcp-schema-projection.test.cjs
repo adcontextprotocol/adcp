@@ -272,7 +272,9 @@ const MODEL_CONTEXT_BUDGET_KIB = {
 // deprecations (#9123), and PROPOSAL_TERMS_CHANGED (#9171), the controller
 // measures 1_456_358 bytes; bound at 1_457_000. Merged with the 4.0 line
 // (main's #8512 size caps), it measures 1_460_564 bytes; bound at 1_461_000.
-const PARITY_COMPILE_LIMIT = 1_461_000;
+// Main's empty-first-snapshot webhook rules bring it to 1_462_705 bytes;
+// bound at 1_463_000.
+const PARITY_COMPILE_LIMIT = 1_463_000;
 
 function readJson(filename) {
   return JSON.parse(fs.readFileSync(filename, 'utf8'));
