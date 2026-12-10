@@ -3,7 +3,7 @@
   "$id": "/schemas/core/reporting-ledger-changed-webhook.json",
   "title": "Reporting Ledger Changed Webhook",
   "x-status": "experimental",
-  "description": "Optional account-anchored invalidation fired for every newly committed reporting revision or post-official adjustment, whether or not health changes. Valid in every reporting tier. Receivers repair from their own durable changes_after checkpoint through get_reporting_status; this event is never the source of truth.",
+  "description": "Optional account-anchored invalidation fired for a newly committed reporting revision or post-official adjustment, whether or not health changes. A seller SHOULD NOT fire it for an empty first snapshot revision (see x-adcp-validation.empty_first_snapshot). Valid in every reporting tier. Receivers repair from their own durable changes_after checkpoint through get_reporting_status; this event is never the source of truth.",
   "type": "object",
   "properties": {
     "idempotency_key": { "$ref": "/schemas/core/idempotency-key.json", "description": "Random per distinct fire and stable across transport retries, scoped to the authenticated sender." },
@@ -35,7 +35,8 @@
     }
   ],
   "x-adcp-validation": {
-    "logical_record": "One destination-independent revision or adjustment produces one logical account event even when it fans out through multiple obligations or delivery configurations. Receivers use changes_after to resolve the affected obligations and deduplicate by the immutable record identity."
+    "logical_record": "One destination-independent revision or adjustment produces one logical account event even when it fans out through multiple obligations or delivery configurations. Receivers use changes_after to resolve the affected obligations and deduplicate by the immutable record identity.",
+    "empty_first_snapshot": "The seller SHOULD NOT fire this event for a revision that meets all three conditions: (a) no earlier revision of the logical slice was ever committed; (b) its finality is snapshot; and (c) row_count is 0. Firstness comes from the slice's commit history, not from whether supersedes_reporting_revision_id is present: a predecessor may have aged out of retention, and a later revision still fires when that field is absent. Control totals do not determine whether a revision is empty. The seller still commits the obligation and the revision for that period, and get_reporting_status with changes_after still returns it; receivers learn about empty periods by reading, not from this event. Every other revision fires: a revision with rows, any later snapshot revision, and every official revision, including a zero-row official revision. Every adjustment fires."
   },
   "additionalProperties": true
 }

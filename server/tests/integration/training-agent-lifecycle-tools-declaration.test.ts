@@ -47,6 +47,7 @@ const SERVING_ROUTES = [
 const NON_SERVING_ROUTES = [
   { name: '/inventory-adserver', path: '/api/training-agent/inventory-adserver/mcp' },
   { name: '/inventory-content', path: '/api/training-agent/inventory-content/mcp' },
+  { name: '/adserver-us', path: '/api/training-agent/adserver-us/mcp' },
   { name: '/signals', path: '/api/training-agent/signals/mcp' },
 ];
 

@@ -936,9 +936,13 @@ when the seller declares any reporting notification.
 Three optional doorbells: `status_notification` (`reporting.status_changed`) is
 tier-independent invalidation for health transitions in either direction —
 valid for Core, since it names no destination, and repaired through a full
-current status read; `ledger_notification`
+current status read — but SHOULD NOT announce an empty first `snapshot` moving
+an obligation from `waiting` to `healthy` or `complete`: `row_count` `0` when
+no earlier revision of the logical slice was ever committed; `ledger_notification`
 (`reporting.ledger_changed`) announces each new revision or adjustment even when
-health is unchanged; and `readiness_notification` (`reporting.delivery_ready`)
+health is unchanged, but SHOULD NOT announce a `snapshot` revision with
+`row_count` `0` when no earlier revision of its logical slice was ever committed;
+and `readiness_notification` (`reporting.delivery_ready`)
 is managed-delivery-only positive readiness. Ledger changes repair through
 `changes_after`; health-only changes use a non-incremental summary or periods read.
 

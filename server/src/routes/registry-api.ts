@@ -43,7 +43,7 @@ import {
   AccountRequiredError,
 } from "@adcp/sdk";
 import { getFirstStepPreview, testCapabilityDiscovery, loadComplianceIndex, listAllComplianceStoryboards } from "@adcp/sdk/testing";
-import type { Agent, AgentType, AgentWithStats } from "../types.js";
+import type { AgentType, AgentWithStats } from "../types.js";
 import { isValidAgentType } from "../types.js";
 import { MemberDatabase } from "../db/member-db.js";
 import { query, withDatabaseDeadline } from "../db/client.js";
@@ -59,6 +59,7 @@ import { compareAdcpVersions, listStoryboards, getStoryboard, getTestKitForStory
 import {
   hostedComplianceTarget,
   hostedComplianceOptions,
+  SupersededComplianceTargetError,
   HOSTED_EXTENDED_COMPLIANCE_TIMEOUT_MS,
   HOSTED_COMPLIANCE_OVERRUN_MS,
   hostedAuthProbeTaskForProfile,
@@ -116,13 +117,12 @@ import { PUBLIC_TEST_AGENT } from "../config/test-agent.js";
 import * as policiesDb from "../db/policies-db.js";
 import { createLogger } from "../logger.js";
 import { captureEvent } from "../utils/posthog.js";
-import { validateCrawlDomain, validateExternalUrl, safeFetchAxiosLike } from "../utils/url-security.js";
+import { validateCrawlDomain, validateExternalUrl } from "../utils/url-security.js";
 import {
   brandResolveCacheControl,
   type BrandResolutionOutcome,
 } from "../services/brand-resolution-cache-policy.js";
 import { verifySupplyPath } from "../services/supply-path-verifier.js";
-import { canonicalizePublisherDomain } from "../services/publisher-domain.js";
 
 import { fetchHostInventoryPartnerDomains } from '../services/supply-path-evidence.js';
 
@@ -693,7 +693,7 @@ const badgeEligibilityMetadata = (eligibleVersions: readonly string[]) => ({
   badge_eligible_adcp_versions: [...eligibleVersions],
 });
 const INVALID_COMPLIANCE_TARGET_MESSAGE =
-  "Invalid compliance_target. Use 3.3, 3.2, 3.1, 3.0, 3.3-rc, 3.3-beta, or an exact bundled version.";
+  "Invalid compliance_target. Use 3.3, 3.2, 3.1, 3.0, 3.3-rc, or an exact bundled version.";
 
 class InvalidComplianceTargetError extends Error {}
 
@@ -702,9 +702,33 @@ function targetFromRequestValue(value: unknown): ReturnType<typeof hostedComplia
   if (!requested) return complianceTarget;
   try {
     return hostedComplianceTarget(requested);
-  } catch {
+  } catch (error) {
+    // A superseded prerelease is a known target the hosted service retired;
+    // its refusal names the GA line and the CDN copy, so keep it.
+    if (error instanceof SupersededComplianceTargetError) throw error;
     throw new InvalidComplianceTargetError(INVALID_COMPLIANCE_TARGET_MESSAGE);
   }
+}
+
+/** Answer a rejected compliance_target with 400; false when `error` is not one. */
+function sendComplianceTargetRejection(res: Response, error: unknown): boolean {
+  if (error instanceof SupersededComplianceTargetError) {
+    res.status(400).json({
+      error: error.message,
+      error_kind: error.code,
+      requested_compliance_target: error.requested,
+      adcp_version: error.version,
+      ga_compliance_target: error.releaseLine,
+      schemas_url: error.schemasUrl,
+      compliance_url: error.complianceUrl,
+    });
+    return true;
+  }
+  if (error instanceof InvalidComplianceTargetError) {
+    res.status(400).json({ error: INVALID_COMPLIANCE_TARGET_MESSAGE });
+    return true;
+  }
+  return false;
 }
 
 function summarizeStoryboardsForTarget(
@@ -4648,7 +4672,7 @@ registry.registerPath({
               provenance: ComplianceRunProvenanceSchema.nullable().optional(),
               run_id: z.string().optional().openapi({ description: "Compliance run id written by this refresh. Use with /compliance/diagnostics?run_id=... to inspect failing-step wire evidence." }),
               test_session_id: z.string().optional().openapi({ description: "Fresh test session id used for the compliance run. Useful when matching seller-side logs to the refresh." }),
-              requested_compliance_target: z.string().optional().openapi({ description: "Requested compliance target before alias resolution, e.g. 3.3, 3.2, 3.1, 3.0, 3.3-rc, or 3.3-beta. Present when `ran` is true." }),
+              requested_compliance_target: z.string().optional().openapi({ description: "Requested compliance target before alias resolution, e.g. 3.3, 3.2, 3.1, 3.0, or 3.3-rc. Present when `ran` is true." }),
               adcp_version: z.string().optional().openapi({ description: "Concrete AdCP compliance bundle version used for the run, e.g. 3.3.0, 3.2.12, or 3.3.0-rc.3. Present when `ran` is true." }),
               badge_eligible: z.boolean().optional().openapi({ description: "True when this run can update public badge state." }),
               badge_eligible_adcp_versions: z.array(z.string()).optional().openapi({ description: "Public badge versions this run can issue, e.g. ['3.3']." }),
@@ -5061,6 +5085,21 @@ registry.registerPath({
 
 // ── Storyboard Catalog ──────────────────────────────────────────
 
+const ComplianceTargetRejectionSchema = z.object({
+  error: z.string().openapi({ description: "Why the compliance_target was refused. For a superseded prerelease it names the version, the GA line to use and the CDN URLs that still publish its bundles." }),
+  error_kind: z.literal("superseded_compliance_target").optional().openapi({ description: "Present when the target is a superseded prerelease: its GA has shipped and the hosted service no longer grades it. Absent for an unknown target." }),
+  requested_compliance_target: z.string().optional().openapi({ description: "The compliance_target as sent." }),
+  adcp_version: z.string().optional().openapi({ description: "The superseded prerelease it resolves to, e.g. 3.3.0-beta.1." }),
+  ga_compliance_target: z.string().optional().openapi({ description: "The GA line to use instead, e.g. 3.3." }),
+  schemas_url: z.string().url().optional().openapi({ description: "CDN URL that still publishes the prerelease's schema bundle." }),
+  compliance_url: z.string().url().optional().openapi({ description: "CDN URL that still publishes the prerelease's compliance bundle." }),
+}).openapi("ComplianceTargetRejection");
+
+const COMPLIANCE_TARGET_REJECTION_RESPONSE = {
+  description: "compliance_target is unknown, or is a superseded prerelease the hosted service no longer grades",
+  content: { "application/json": { schema: ComplianceTargetRejectionSchema } },
+};
+
 registry.registerPath({
   method: "get",
   path: "/api/storyboards",
@@ -5072,7 +5111,7 @@ registry.registerPath({
   request: {
     query: z.object({
       category: z.string().optional().openapi({ description: "Filter by storyboard category" }),
-      compliance_target: z.string().optional().openapi({ description: "Compliance target to inspect, e.g. 3.3, 3.2, 3.1, 3.0, 3.3-rc, or 3.3-beta" }),
+      compliance_target: z.string().optional().openapi({ description: "Compliance target to inspect, e.g. 3.3, 3.2, 3.1, 3.0, or 3.3-rc. A superseded prerelease (one whose GA has shipped) is refused with 400 and error_kind superseded_compliance_target." }),
     }),
   },
   responses: {
@@ -5089,6 +5128,7 @@ registry.registerPath({
         },
       },
     },
+    400: COMPLIANCE_TARGET_REJECTION_RESPONSE,
     500: { description: "Server error", content: { "application/json": { schema: ErrorSchema } } },
   },
 });
@@ -5106,7 +5146,7 @@ registry.registerPath({
       id: z.string().openapi({ description: "Storyboard ID" }),
     }),
     query: z.object({
-      compliance_target: z.string().optional().openapi({ description: "Compliance target to inspect, e.g. 3.3, 3.2, 3.1, 3.0, 3.3-rc, or 3.3-beta" }),
+      compliance_target: z.string().optional().openapi({ description: "Compliance target to inspect, e.g. 3.3, 3.2, 3.1, 3.0, or 3.3-rc. A superseded prerelease (one whose GA has shipped) is refused with 400 and error_kind superseded_compliance_target." }),
     }),
   },
   responses: {
@@ -5123,6 +5163,7 @@ registry.registerPath({
         },
       },
     },
+    400: COMPLIANCE_TARGET_REJECTION_RESPONSE,
     404: { description: "Storyboard not found", content: { "application/json": { schema: ErrorSchema } } },
     500: { description: "Server error", content: { "application/json": { schema: ErrorSchema } } },
   },
@@ -5383,7 +5424,7 @@ registry.registerPath({
       storyboardId: z.string(),
     }),
     query: z.object({
-      compliance_target: z.string().optional().openapi({ description: "Compliance target to inspect, e.g. 3.3, 3.2, 3.1, 3.0, 3.3-rc, or 3.3-beta" }),
+      compliance_target: z.string().optional().openapi({ description: "Compliance target to inspect, e.g. 3.3, 3.2, 3.1, 3.0, or 3.3-rc. A superseded prerelease (one whose GA has shipped) is refused with 400 and error_kind superseded_compliance_target." }),
     }),
   },
   responses: {
@@ -5400,6 +5441,7 @@ registry.registerPath({
         },
       },
     },
+    400: COMPLIANCE_TARGET_REJECTION_RESPONSE,
     404: { description: "Storyboard not found or has no steps", content: { "application/json": { schema: ErrorSchema } } },
     500: { description: "Server error", content: { "application/json": { schema: ErrorSchema } } },
   },
@@ -7362,7 +7404,7 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
 
           if (withProperties && enrichedAgent.type === "sales") {
             const agentProperties = results[resultIndex++] as any[];
-            const publisherDomains = results[resultIndex++] as string[];
+            const publisherDomains = results[resultIndex] as string[];
 
             if (agentProperties && agentProperties.length > 0) {
               enrichedAgent.publisher_domains = publisherDomains;
@@ -8383,8 +8425,8 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
       }
 
       let modes: string[] = [];
-      let gradingProfile: 'legacy' | 'spec' = 'legacy';
-      let gradingRevision = '0';
+      let gradingProfile: 'legacy' | 'spec';
+      let gradingRevision: string;
       try {
         const badge = await complianceDb.getActiveBadge(agentUrl, role as any, version);
         if (badge) {
@@ -8471,7 +8513,7 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
 
       let verified = false;
       let adcpVersion: string | undefined;
-      let gradingProfile: 'legacy' | 'spec' = 'legacy';
+      let gradingProfile: 'legacy' | 'spec';
       try {
         const badge = await complianceDb.getHighestVersionActiveBadge(agentUrl, role as any);
         verified = !!badge;
@@ -8522,7 +8564,7 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
       }
 
       let verified = false;
-      let gradingProfile: 'legacy' | 'spec' = 'legacy';
+      let gradingProfile: 'legacy' | 'spec';
       try {
         const badge = await complianceDb.getActiveBadge(agentUrl, role as any, version);
         verified = !!badge;
@@ -10204,9 +10246,7 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
         count: results.length,
       });
     } catch (error) {
-      if (error instanceof InvalidComplianceTargetError) {
-        return res.status(400).json({ error: INVALID_COMPLIANCE_TARGET_MESSAGE });
-      }
+      if (sendComplianceTargetRejection(res, error)) return;
       logger.error({ err: error, path: req.path }, "Failed to list storyboards");
       res.status(500).json({ error: "Failed to list storyboards" });
     }
@@ -10233,9 +10273,7 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
         test_kit: testKit || null,
       });
     } catch (error) {
-      if (error instanceof InvalidComplianceTargetError) {
-        return res.status(400).json({ error: INVALID_COMPLIANCE_TARGET_MESSAGE });
-      }
+      if (sendComplianceTargetRejection(res, error)) return;
       logger.error({ err: error, path: req.path }, "Failed to get storyboard");
       res.status(500).json({ error: "Failed to get storyboard" });
     }
@@ -10476,7 +10514,7 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
           }
         }
 
-        const { context, dry_run } = req.body;
+        const { context } = req.body;
         if (context && (typeof context !== "object" || Array.isArray(context))) {
           return res.status(400).json({ error: "context must be a JSON object" });
         }
@@ -10554,9 +10592,7 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
           step: preview,
         });
       } catch (error) {
-        if (error instanceof InvalidComplianceTargetError) {
-          return res.status(400).json({ error: INVALID_COMPLIANCE_TARGET_MESSAGE });
-        }
+        if (sendComplianceTargetRejection(res, error)) return;
         logger.error({ err: error, path: req.path }, "Failed to get first step preview");
         res.status(500).json({ error: "Failed to get first step preview" });
       }
