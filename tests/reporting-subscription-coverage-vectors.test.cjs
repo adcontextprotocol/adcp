@@ -28,7 +28,7 @@ const reasonCodes = JSON.parse(fs.readFileSync(path.join(SET, 'reason-codes.json
 const tzdata = JSON.parse(fs.readFileSync(path.join(REFERENCE, 'tzdata.json'), 'utf8'));
 const tz = require(path.join(REFERENCE, 'tz.cjs'));
 const { expectedSubscriptionPeriods, instant } = require(path.join(REFERENCE, 'coverage.cjs'));
-const { addNamedScalarSchemas, resolveScalar } = require('./helpers/named-scalar-schemas.cjs');
+const { resolveScalar } = require('./helpers/named-scalar-schemas.cjs');
 
 function loadAjv() {
   const ajv = new Ajv({ allErrors: true, strict: false, verbose: true });

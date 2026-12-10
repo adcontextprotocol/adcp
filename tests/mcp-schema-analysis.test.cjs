@@ -74,40 +74,44 @@ test("input-field weight report attributes the largest transitive schema graphs"
   // Naming money (#8471), reached from the media-buy budgets and the
   // governance commitments, adds 3 instances and 1 unique, repeated
   // definition: 1,193, 308 and 207.
+  // The account operator's domain references core/registrable-domain.json
+  // (#8951), reached by 15 inputs (+15 instances, +1 unique, repeated), and
+  // installment_id references core/installment-id.json (+1 instance, +1
+  // unique): 1,209, 310 and 208.
   // Replacing repeated inline object copies with shared core definitions adds
   // 31 definitions the media-buy inputs reach, 27 of them repeated, and 103
-  // instances: 1,296, 339 and 234. Giving the money, range, distance, and
+  // instances: 1,312, 341 and 235. Giving the money, range, distance, and
   // postal address fields one definition each adds 9 instances and 5 unique
-  // definitions, 1 of them repeated: 1,305, 344 and 235.
-  // Giving collection, list, and installment IDs one definition each adds
-  // 8 instances and 4 unique definitions, 1 of them
-  // repeated: 1,313, 348 and 236.
+  // definitions, 1 of them repeated: 1,321, 346 and 236.
+  // Giving collection and list IDs one definition each adds 7 instances and 3
+  // unique definitions, 1 of them repeated (installment IDs already reference
+  // core/installment-id.json): 1,328, 349 and 237.
   // Giving account and agent fields one definition each adds 8 instances and 1
-  // unique, repeated definition: 1,321, 349 and 237.
+  // unique, repeated definition: 1,336, 350 and 238.
   // Giving brand fields one definition each adds 24 instances and 2 unique,
-  // repeated definitions: 1,345, 351 and 239.
+  // repeated definitions: 1,360, 352 and 240.
   // Giving creative fields one definition each adds 4 instances and 1 unique,
-  // repeated definition: 1,349, 352 and 240.
+  // repeated definition: 1,364, 353 and 241.
   // Giving DOOH, placement, and pixel length fields one definition each adds 7
-  // instances and 1 unique, repeated definition: 1,356, 353 and 241.
+  // instances and 1 unique, repeated definition: 1,371, 354 and 242.
   // Giving signal and audience fields one definition each adds 14 instances and
-  // 3 unique, repeated definitions: 1,370, 356 and 244.
+  // 3 unique, repeated definitions: 1,385, 357 and 245.
   // Giving each targeting and optimization field one definition adds 56
-  // instances and 14 unique, repeated definitions: 1,426, 370 and 258.
+  // instances and 14 unique, repeated definitions: 1,441, 371 and 259.
   // Giving each delivery and reporting field one definition adds 6 instances
-  // and 6 unique definitions, none of them repeated: 1,432, 376 and 258.
+  // and 6 unique definitions, none of them repeated: 1,447, 377 and 259.
   // Giving each media buy field one definition adds 7 instances and 3 unique
-  // definitions, none of them repeated: 1,439, 379 and 258.
+  // definitions, none of them repeated: 1,454, 380 and 259.
   // Giving each pricing option field one definition adds 4 instances and 4
-  // unique definitions, none of them repeated: 1,443, 383 and 258. Giving the
+  // unique definitions, none of them repeated: 1,458, 384 and 259. Giving the
   // age intent, event goal target, and publisher domains their own documents
-  // adds 5 instances and 1 unique, repeated definition: 1,448, 384 and 259.
+  // adds 5 instances and 1 unique, repeated definition: 1,463, 385 and 260.
   // Giving each cross-document reference target its own document, one per
   // field, adds 39 definitions the media-buy inputs reach, 25 of them
-  // repeated, and 129 instances: 1,577, 423 and 284.
-  assert.equal(report.definition_instances, 1577);
-  assert.equal(report.unique_definitions, 423);
-  assert.equal(report.repeated_definitions, 284);
+  // repeated, and 129 instances: 1,592, 424 and 285.
+  assert.equal(report.definition_instances, 1592);
+  assert.equal(report.unique_definitions, 424);
+  assert.equal(report.repeated_definitions, 285);
   assert.ok(report.repeated_definition_bytes > 180_000);
 
   assert.deepEqual(
@@ -234,7 +238,7 @@ test("shared dictionary resolves every experimental tool schema when explicitly 
 
   assert.equal(view.dictionary.$id, DICTIONARY_ID);
   // Must match the intentionally pinned unique-definition inventory above.
-  assert.equal(Object.keys(view.dictionary.$defs).length, 423);
+  assert.equal(Object.keys(view.dictionary.$defs).length, 424);
   for (const tool of Object.values(view.tools)) {
     assert.equal(tool.inputSchema.$defs, undefined);
     assert.match(
