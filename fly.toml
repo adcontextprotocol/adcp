@@ -49,7 +49,7 @@ primary_region = 'iad'
   # of conversations, bucketed by thread, that request gemini-4-hydrogen. At 0
   # every conversation stays on gemini-3.8-flash; set 0 to roll the canary back.
   ADDIE_GEMINI_RESPONSE_CANARY_MODEL = "gemini-4-hydrogen"
-  ADDIE_GEMINI_RESPONSE_CANARY_PERCENT = "0"
+  ADDIE_GEMINI_RESPONSE_CANARY_PERCENT = "5"
   # Historical experiment enrollment settings do not override the global policy.
   ADDIE_GEMINI_DIRECT_MODE = "eligible"
   ADDIE_GEMINI_DIRECT_PERCENT = "100"
