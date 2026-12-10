@@ -33,7 +33,7 @@ The router is a single Go binary with two structurally separate code paths: one 
 │  │  • Available packages      │  │                            ││
 │  │                            │  │  Outputs:                  ││
 │  │  Outputs:                  │  │  • Eligible package IDs    ││
-│  │  • Offers                  │  │  • TTL (seconds)           ││
+│  │  • Offers                  │  │  • serve_window_sec        ││
 │  │  • Enrichment signals      │  │                            ││
 │  │                            │  │                            ││
 │  │  Never touches:            │  │  Never touches:            ││
@@ -244,7 +244,7 @@ health_check_interval_sec: 30
 
 providers:
   # US cluster — UID2, RampID, ID5
-  - provider_id: acme-outdoor-us
+  - provider_id: acme_outdoor_us
     endpoint: https://us.tmp.acmeoutdoor.example/v1
     context_match: true
     identity_match: true
@@ -255,7 +255,7 @@ providers:
     properties: ["01916f3a-9c4e-7000-8000-000000000010"]
 
   # EU cluster — EUID, ID5
-  - provider_id: acme-outdoor-eu
+  - provider_id: acme_outdoor_eu
     endpoint: https://eu.tmp.acmeoutdoor.example/v1
     context_match: true
     identity_match: true
@@ -266,7 +266,7 @@ providers:
     properties: ["01916f3a-9c4e-7000-8000-000000000010"]
 
   # Context-only enrichment provider (no identity match, no country scoping needed)
-  - provider_id: enrichment-co
+  - provider_id: enrichment_co
     endpoint: https://enrichment.example/v1
     context_match: true
     identity_match: false

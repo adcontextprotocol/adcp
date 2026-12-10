@@ -30,31 +30,11 @@ End an SI session. Either the host or brand agent can initiate termination, with
 
 ### Termination Context Object
 
-Additional details vary by reason:
-
-**For `handoff_transaction`:**
-```json
-{
-  "intent": { /* purchase intent from handoff */ },
-  "context_for_checkout": { /* ACP context */ }
-}
-```
-
-**For `user_exit`:**
-```json
-{
-  "user_signal": "changed_topic",
-  "partial_context": { /* what was discussed */ }
-}
-```
-
-**For `session_timeout`:**
-```json
-{
-  "last_activity": "2026-01-18T10:30:00Z",
-  "timeout_seconds": 300
-}
-```
+| Field | Type | Description |
+|-------|------|-------------|
+| `summary` | string | Summary of the conversation (max 2,000 characters) |
+| `transaction_intent` | object | For `handoff_transaction`: what the user wants to buy. `action` is `purchase` or `subscribe`; `product` carries the product or service details. |
+| `cause` | string | For `host_terminated`: why the host ended the session (max 500 characters) |
 
 ## Response
 
@@ -62,6 +42,7 @@ Additional details vary by reason:
 |-------|------|-------------|
 | `session_id` | string | Confirms which session was terminated |
 | `terminated` | boolean | Always `true` on success |
+| `session_status` | string | Resulting session state: `complete` for `handoff_transaction` and `handoff_complete`, `terminated` for `user_exit`, `session_timeout` and `host_terminated` |
 | `acp_handoff` | object | Present for transaction handoffs |
 | `follow_up` | object | Optional actions for future engagement |
 
@@ -82,9 +63,8 @@ Suggestions for future engagement:
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `suggested_action` | string | What the host might do next |
+| `action` | string | What the host might do next: `save_for_later`, `set_reminder`, `subscribe_updates` or `none` |
 | `data` | object | Relevant data for the action |
-| `message` | string | Optional message to display |
 
 ## Examples
 
@@ -96,10 +76,11 @@ After receiving `pending_handoff` with `type: "transaction"`:
 
 ```json
 {
+  "$schema": "/schemas/sponsored-intelligence/si-terminate-session-request.json",
   "session_id": "sess_abc123",
   "reason": "handoff_transaction",
   "termination_context": {
-    "intent": {
+    "transaction_intent": {
       "action": "purchase",
       "product": {
         "type": "flight",
@@ -114,8 +95,11 @@ After receiving `pending_handoff` with `type: "transaction"`:
 
 ```json
 {
+  "$schema": "/schemas/sponsored-intelligence/si-terminate-session-response.json",
+  "status": "completed",
   "session_id": "sess_abc123",
   "terminated": true,
+  "session_status": "complete",
   "acp_handoff": {
     "checkout_url": "https://delta.com/acp/checkout",
     "payload": {
@@ -144,6 +128,7 @@ When the conversation naturally ends without a transaction:
 
 ```json
 {
+  "$schema": "/schemas/sponsored-intelligence/si-terminate-session-request.json",
   "session_id": "sess_abc123",
   "reason": "handoff_complete"
 }
@@ -153,16 +138,18 @@ When the conversation naturally ends without a transaction:
 
 ```json
 {
+  "$schema": "/schemas/sponsored-intelligence/si-terminate-session-response.json",
+  "status": "completed",
   "session_id": "sess_abc123",
   "terminated": true,
+  "session_status": "complete",
   "follow_up": {
-    "suggested_action": "save_for_later",
+    "action": "save_for_later",
     "data": {
       "flights_discussed": ["DL628", "DL632"],
       "destination": "BOS",
       "travel_date": "2026-01-27"
-    },
-    "message": "Let me know if you'd like to revisit Boston flights later!"
+    }
   }
 }
 ```
@@ -175,14 +162,11 @@ When the user changes topic or explicitly leaves:
 
 ```json
 {
+  "$schema": "/schemas/sponsored-intelligence/si-terminate-session-request.json",
   "session_id": "sess_abc123",
   "reason": "user_exit",
   "termination_context": {
-    "user_signal": "changed_topic",
-    "partial_context": {
-      "flights_viewed": ["DL628"],
-      "last_topic": "seat selection"
-    }
+    "summary": "User viewed flight DL628, reached seat selection, then changed topic."
   }
 }
 ```
@@ -191,10 +175,13 @@ When the user changes topic or explicitly leaves:
 
 ```json
 {
+  "$schema": "/schemas/sponsored-intelligence/si-terminate-session-response.json",
+  "status": "completed",
   "session_id": "sess_abc123",
   "terminated": true,
+  "session_status": "terminated",
   "follow_up": {
-    "suggested_action": "remind_later",
+    "action": "set_reminder",
     "data": {
       "incomplete_booking": {
         "flight": "DL628",
@@ -213,11 +200,11 @@ When the session times out due to inactivity:
 
 ```json
 {
+  "$schema": "/schemas/sponsored-intelligence/si-terminate-session-request.json",
   "session_id": "sess_abc123",
   "reason": "session_timeout",
   "termination_context": {
-    "last_activity": "2026-01-18T10:25:00Z",
-    "timeout_seconds": 300
+    "summary": "No user activity for 5 minutes after the brand agent's last reply."
   }
 }
 ```
@@ -226,8 +213,11 @@ When the session times out due to inactivity:
 
 ```json
 {
+  "$schema": "/schemas/sponsored-intelligence/si-terminate-session-response.json",
+  "status": "completed",
   "session_id": "sess_abc123",
-  "terminated": true
+  "terminated": true,
+  "session_status": "terminated"
 }
 ```
 
@@ -239,6 +229,7 @@ When the host ends the session for policy or error reasons:
 
 ```json
 {
+  "$schema": "/schemas/sponsored-intelligence/si-terminate-session-request.json",
   "session_id": "sess_abc123",
   "reason": "host_terminated",
   "termination_context": {
@@ -251,8 +242,11 @@ When the host ends the session for policy or error reasons:
 
 ```json
 {
+  "$schema": "/schemas/sponsored-intelligence/si-terminate-session-response.json",
+  "status": "completed",
   "session_id": "sess_abc123",
-  "terminated": true
+  "terminated": true,
+  "session_status": "terminated"
 }
 ```
 
