@@ -283,6 +283,41 @@ describe('provider-neutral live cost accounting', () => {
       .toBe(Math.round(micros / 10_000));
   });
 
+  // The response canary requests gemini-4-hydrogen. Without a reviewed price
+  // checkCostCap refuses every canary turn before any exemption.
+  it.each([
+    // [instant, micros for 1M input + 1M output]
+    ['2026-12-09T12:00:00.000Z', 9_000_000],
+    ['2027-01-02T12:00:00.000Z', 9_000_000],
+  ] as const)('admits a Hydrogen canary turn at %s at its reviewed rate', async (instant, micros) => {
+    vi.setSystemTime(new Date(instant));
+    const selection = { provider: 'google' as const, model: 'gemini-4-hydrogen' };
+    await expect(checkCostCap('u-hydrogen', 'member_free', { selection }))
+      .resolves.toMatchObject({ ok: true });
+    await expect(checkCostCap('u-hydrogen-team', 'aao_team', { selection }))
+      .resolves.toMatchObject({ ok: true });
+    await expect(checkModelCostCap('u-hydrogen', 'member_free', selection))
+      .resolves.toMatchObject({ ok: true });
+    expect(await recordModelCost('u-hydrogen', {
+      ...selection,
+      usage: { inputTokens: 1_000_000, outputTokens: 1_000_000 },
+    })).toBe(true);
+    expect((await checkCostCap('u-hydrogen', 'member_paid')).spentCents)
+      .toBe(Math.round(micros / 10_000));
+  });
+
+  it('refuses Hydrogen before its reviewed price starts, and any other Gemini 4 identity', async () => {
+    vi.setSystemTime(new Date('2026-11-11T23:59:59.999Z'));
+    await expect(checkCostCap('u-hydrogen-early', 'aao_team', {
+      selection: { provider: 'google', model: 'gemini-4-hydrogen' },
+    })).resolves.toMatchObject({ ok: false, pricingUnsupported: true });
+    vi.setSystemTime(new Date('2026-12-09T12:00:00.000Z'));
+    for (const model of ['gemini-4-hydrogen-20261201', 'gemini-4-helium', 'gemini-4']) {
+      await expect(checkCostCap('u-gemini-4', 'aao_team', { selection: { provider: 'google', model } }))
+        .resolves.toMatchObject({ ok: false, pricingUnsupported: true });
+    }
+  });
+
   it('accumulates Anthropic and Gemini spend in one user/day budget', async () => {
     await recordModelCost('u-mixed-provider', {
       provider: 'anthropic',

@@ -57,6 +57,7 @@ import { trainingBuyerAgentRegistry } from './buyer-agent-registry.js';
 import { governanceAgentCredentialFromExtra, hostedGraderCredentialFromExtra } from './governance-agent-credentials.js';
 import { isPropertyListReferencePrincipal, propertyListReferenceFromExtra } from './property-list-reference-credentials.js';
 import type { ToolArgs, TrainingContext } from './types.js';
+import { TRAINING_AGENT_CROSS_MAJOR_CANDIDATE_CAPABILITIES } from './types.js';
 import { projectTaskOutcomeForRelease } from './served-outcome-status.js';
 
 interface TrainingGovernanceMeta {
@@ -178,6 +179,7 @@ export class TrainingGovernancePlatform
 
   get capabilities() {
     return {
+    ...TRAINING_AGENT_CROSS_MAJOR_CANDIDATE_CAPABILITIES,
     specialisms: [
       'governance-spend-authority',
       'governance-delivery-monitor',
