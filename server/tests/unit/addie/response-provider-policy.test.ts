@@ -19,7 +19,7 @@ import { AddieClaudeClient, type AddieResponse, type ProcessMessageOptions, type
 import { GoogleGenerateContentProvider, GOOGLE_RESPONSE_MODEL } from '../../../src/addie/model-providers/google-generate-content-provider.js';
 import { ProviderHealthController } from '../../../src/addie/model-providers/provider-health.js';
 import { responseClient } from '../../../src/addie/response-client.js';
-import { getResponseProviderPolicy, responseProviderModel } from '../../../src/addie/response-provider-policy.js';
+import { getResponseProviderPolicy, responseProviderModel, selectResponseModel } from '../../../src/addie/response-provider-policy.js';
 import { AddieModelConfig } from '../../../src/config/models.js';
 
 const answer: AddieResponse = {
@@ -96,7 +96,7 @@ describe('Global response provider policy', () => {
 
   it.each(['web', 'slack', 'mcp', 'email', 'tavus'] as const)('%s uses the real Gemini loop and keeps scope, authority and provenance', async surface => {
     const f = fixture([receipt('search_docs'), receipt()]);
-    const response = await responseClient(f.client, surface).processMessage('Find documentation', [], undefined, undefined, f.options);
+    const response = await responseClient(f.client, surface, undefined, selectResponseModel('test-thread')).processMessage('Find documentation', [], undefined, undefined, f.options);
     expect(f.read).toHaveBeenCalledOnce();
     expect(f.action).not.toHaveBeenCalled();
     expect(f.fallback).not.toHaveBeenCalled();
@@ -109,7 +109,7 @@ describe('Global response provider policy', () => {
 
   it.each(['slack', 'tavus'] as const)('%s streaming yields receipts before continuation and retains Google provenance', async surface => {
     const f = fixture([receipt('search_docs'), receipt()]);
-    const iterator = responseClient(f.client, surface).processMessageStream('Find documentation', [], undefined, f.options);
+    const iterator = responseClient(f.client, surface, undefined, selectResponseModel('test-thread')).processMessageStream('Find documentation', [], undefined, f.options);
     let checkpointed = false;
     for await (const event of iterator) {
       if (event.type === 'tool_end') { expect(f.dispatch).toHaveBeenCalledTimes(1); checkpointed = true; }
@@ -121,7 +121,7 @@ describe('Global response provider policy', () => {
   it.each(['stream', 'json'] as const)('records the directly requested Gemini 3.8 identity as exact, without falling back (%s)', async delivery => {
     vi.stubEnv('ADDIE_RESPONSE_AUTOMATIC_FALLBACK', 'true');
     const f = fixture([receipt()]);
-    const selected = responseClient(f.client, 'web');
+    const selected = responseClient(f.client, 'web', undefined, selectResponseModel('test-thread'));
     const result = delivery === 'json'
       ? await selected.processMessage('Hello', [], undefined, undefined, f.options)
       : (await collect(selected.processMessageStream('Hello', [], undefined, f.options)))
@@ -139,7 +139,7 @@ describe('Global response provider policy', () => {
     vi.stubEnv('ADDIE_RESPONSE_AUTOMATIC_FALLBACK', String(enabled));
     mocks.checkCostCap.mockResolvedValue({ ok: false, reason: 'cap_exceeded' });
     const f = fixture();
-    const result = await responseClient(f.client, 'email').processMessage('Hello', [], undefined, undefined, f.options);
+    const result = await responseClient(f.client, 'email', undefined, selectResponseModel('test-thread')).processMessage('Hello', [], undefined, undefined, f.options);
     expect(result.text).toBe('Daily cap reached.');
     expect(f.dispatch).not.toHaveBeenCalled(); expect(f.fallback).not.toHaveBeenCalled();
   });
@@ -148,10 +148,10 @@ describe('Global response provider policy', () => {
     const f = fixture();
     if (failure === 'missing_key') vi.stubEnv('GEMINI_API_KEY', '');
     else f.health.recordFailure('google', 'chat', { status: 503, message: 'Unavailable' });
-    await expect(responseClient(f.client, 'mcp').processMessage('Hello', [], undefined, undefined, f.options)).rejects.toThrow('unavailable');
+    await expect(responseClient(f.client, 'mcp', undefined, selectResponseModel('test-thread')).processMessage('Hello', [], undefined, undefined, f.options)).rejects.toThrow('unavailable');
     expect(f.dispatch).not.toHaveBeenCalled(); expect(f.fallback).not.toHaveBeenCalled();
     vi.stubEnv('ADDIE_RESPONSE_AUTOMATIC_FALLBACK', 'true');
-    const result = await responseClient(f.client, 'mcp').processMessage('Hello', [], undefined, undefined, f.options);
+    const result = await responseClient(f.client, 'mcp', undefined, selectResponseModel('test-thread')).processMessage('Hello', [], undefined, undefined, f.options);
     expect(result.model_execution).toMatchObject({ requested_provider: 'google', provider: 'anthropic', model_resolution: 'fallback', fallback_reason: 'primary_unavailable' });
     expect(f.fallback.mock.calls[0][4]).toMatchObject({ modelOverride: AddieModelConfig.chat, costScope: f.options.costScope, maxIterations: 5 });
   });
@@ -159,7 +159,7 @@ describe('Global response provider policy', () => {
   it('opens the Google circuit across successive turns without opening Anthropic', async () => {
     const f = fixture([Object.assign(new Error('Unavailable'), { status: 503 })]);
     for (let turn = 0; turn < 2; turn++) {
-      await expect(responseClient(f.client, 'slack').processMessage('Hello', [], undefined, undefined, f.options)).rejects.toThrow();
+      await expect(responseClient(f.client, 'slack', undefined, selectResponseModel('test-thread')).processMessage('Hello', [], undefined, undefined, f.options)).rejects.toThrow();
     }
     expect(f.dispatch).toHaveBeenCalledTimes(1);
     expect(f.health.acquire('anthropic', 'chat').allowed).toBe(true);
@@ -169,7 +169,7 @@ describe('Global response provider policy', () => {
     vi.stubEnv('ADDIE_RESPONSE_AUTOMATIC_FALLBACK', 'true');
     const f = fixture([Object.assign(new Error('Your prepayment credits are depleted.'), { status: 402 })]);
     for (let turn = 0; turn < 2; turn++) {
-      const selected = responseClient(f.client, 'web');
+      const selected = responseClient(f.client, 'web', undefined, selectResponseModel('test-thread'));
       const result = delivery === 'json'
         ? await selected.processMessage('Hello', [], undefined, undefined, f.options)
         : (await collect(selected.processMessageStream('Hello', [], undefined, f.options)))
@@ -191,7 +191,7 @@ describe('Global response provider policy', () => {
   it.each(['stream', 'json'] as const)('falls back only before action reservation in %s delivery', async delivery => {
     vi.stubEnv('ADDIE_RESPONSE_AUTOMATIC_FALLBACK', 'true');
     const f = fixture([receipt('search_docs'), new Error('Unavailable')]);
-    const selected = responseClient(f.client, 'slack');
+    const selected = responseClient(f.client, 'slack', undefined, selectResponseModel('test-thread'));
     const result = delivery === 'json'
       ? await selected.processMessage('Find documentation', [], undefined, undefined, f.options)
       : (await collect(selected.processMessageStream('Find documentation', [], undefined, f.options))).find(e => e.type === 'done')?.response;
@@ -206,7 +206,7 @@ describe('Global response provider policy', () => {
     vi.stubEnv('ADDIE_RESPONSE_AUTOMATIC_FALLBACK', 'true');
     const f = fixture([receipt('send_invoice'), new Error('Unavailable')]);
     if (reservationFails) f.options.reserveSideEffect = vi.fn().mockRejectedValue(new Error('Ambiguous durable write'));
-    const selected = responseClient(f.client, 'slack');
+    const selected = responseClient(f.client, 'slack', undefined, selectResponseModel('test-thread'));
     if (delivery === 'json') {
       await expect(selected.processMessage('Send the invoice', [], undefined, undefined, f.options)).rejects.toThrow('reservation');
     } else {
@@ -221,7 +221,7 @@ describe('Global response provider policy', () => {
   it('propagates checkpoint failure without continuation or fallback', async () => {
     vi.stubEnv('ADDIE_RESPONSE_AUTOMATIC_FALLBACK', 'true');
     const f = fixture([receipt('search_docs'), receipt()]);
-    const iterator = responseClient(f.client, 'tavus').processMessageStream('Find documentation', [], undefined, f.options);
+    const iterator = responseClient(f.client, 'tavus', undefined, selectResponseModel('test-thread')).processMessageStream('Find documentation', [], undefined, f.options);
     while ((await iterator.next()).value?.type !== 'tool_end') { /* advance to checkpoint */ }
     await expect(iterator.throw(new Error('Checkpoint unavailable'))).rejects.toThrow('Checkpoint unavailable');
     expect(f.dispatch).toHaveBeenCalledOnce(); expect(f.fallbackStream).not.toHaveBeenCalled();
@@ -229,7 +229,7 @@ describe('Global response provider policy', () => {
 
   it('keeps routed and replay-denied tools inaccessible on Gemini', async () => {
     const f = fixture([receipt('send_invoice'), receipt()]);
-    await responseClient(f.client, 'tavus').processMessage('Hello', [], undefined, undefined, {
+    await responseClient(f.client, 'tavus', undefined, selectResponseModel('test-thread')).processMessage('Hello', [], undefined, undefined, {
       ...f.options, toolExecutionPolicy: async () => ({ allowed: false }),
     });
     expect(f.action).not.toHaveBeenCalled(); expect(f.options.reserveSideEffect).not.toHaveBeenCalled();
@@ -238,7 +238,7 @@ describe('Global response provider policy', () => {
   it.each(['web', 'slack', 'mcp', 'email', 'tavus'] as const)('operator rollback routes %s to Sonnet even without Google credentials', async surface => {
     vi.stubEnv('ADDIE_RESPONSE_PROVIDER', 'sonnet'); vi.stubEnv('GEMINI_API_KEY', '');
     const f = fixture();
-    const result = await responseClient(f.client, surface).processMessage('Hello', [], undefined, undefined, f.options);
+    const result = await responseClient(f.client, surface, undefined, selectResponseModel('test-thread')).processMessage('Hello', [], undefined, undefined, f.options);
     expect(result.model_execution).toMatchObject({ requested_provider: 'anthropic', model_resolution: 'exact' });
     expect(f.fallback.mock.calls[0][4]).toMatchObject({ modelOverride: AddieModelConfig.chat, costScope: f.options.costScope });
     expect(f.dispatch).not.toHaveBeenCalled(); expect(f.client.forkForGeminiDirect).not.toHaveBeenCalled();

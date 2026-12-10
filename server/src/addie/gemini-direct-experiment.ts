@@ -7,7 +7,12 @@ import { createGeminiDirectTools, type DirectToolContext } from './gemini-direct
 import { resolveModelCostPricing } from './model-cost-pricing.js';
 import type { WebChatModelPreference } from './web-chat-model-selection.js';
 import { responseClient } from './response-client.js';
-import { getResponseProviderPolicy, responseProviderModel } from './response-provider-policy.js';
+import {
+  getResponseCanaryPolicy,
+  getResponseProviderPolicy,
+  selectResponseModel,
+  type ResponseModelSelection,
+} from './response-provider-policy.js';
 import { anonymousSessionSubjectHmac } from '../routes/helpers/anonymous-session-capability.js';
 import { countContainedToolErrors } from './model-providers/tool-orchestration.js';
 
@@ -25,6 +30,26 @@ const ANONYMOUS_WEB_ASSIGNMENT_DOMAIN = 'addie:gemini-direct:assignment:web-anon
 // keep them in their own reportable cohort rather than pooling the two.
 export const GEMINI_PRIMARY_POLICY = 'gemini-3.8-primary-v1';
 export const GEMINI_3_7_PRIMARY_POLICY = 'gemini-3.7-primary-v1';
+// Web turns of conversations bucketed into the Hydrogen response canary. The
+// concurrent control turns stay under GEMINI_PRIMARY_POLICY with
+// assignment_version `global_gemini_canary_control_v1`, so the two arms
+// compare over the same window without pooling into the pre-canary cohort.
+export const GEMINI_HYDROGEN_PRIMARY_POLICY = 'gemini-4-hydrogen-primary-v1';
+
+/** The results label a web turn is recorded under. */
+export function responsePolicyLabel(selection: ResponseModelSelection): string {
+  return selection.canaryArm === 'canary' ? GEMINI_HYDROGEN_PRIMARY_POLICY : GEMINI_PRIMARY_POLICY;
+}
+
+/** Unchanged (`global_<provider>_v1`) unless the canary is on. */
+export function responseAssignmentVersion(selection: ResponseModelSelection): string {
+  switch (selection.canaryArm) {
+    case 'off': return `global_${selection.provider}_v1`;
+    case 'canary': return 'global_gemini_canary_v1';
+    case 'control': return 'global_gemini_canary_control_v1';
+    case 'unbucketed': return 'global_gemini_canary_unbucketed_v1';
+  }
+}
 type Client = Pick<AddieClaudeClient, 'processMessage' | 'processMessageStream'>
   & Partial<Pick<AddieClaudeClient, 'getRegisteredTools' | 'forkForGeminiDirect'>>;
 export interface WebToolSelection {
@@ -302,13 +327,15 @@ export async function prepareGeminiDirectTurn(input: DirectToolContext & {
     client: input.client, selection: await input.getControlTools(),
     experiment: undefined as ExperimentTurn | undefined, model: undefined as string | undefined,
   };
-  const policy = getResponseProviderPolicy();
+  // One snapshot per turn, bucketed on the durable thread id so every turn of
+  // a conversation requests the same model.
+  const policy = selectResponseModel(input.threadId);
   const anonymous = !!input.anonymousOwnerId || input.anonymousOrigin === true;
   const identity: ExperimentIdentity = {
     surface: 'web',
     identityCohort: input.userId ? anonymous ? 'auth_transition' : 'authenticated' : 'anonymous',
     assignmentUnit: anonymous ? 'anonymous_owner' : 'user',
-    assignmentVersion: `global_${policy.provider}_v1`,
+    assignmentVersion: responseAssignmentVersion(policy),
     contextKey: anonymous ? ANONYMOUS_WEB_CONTEXT_KEY : AUTHENTICATED_CONTEXT_KEY,
     recordedUserId: input.userId ?? (input.anonymousOwnerId
       ? `anonymous:${anonymousSessionSubjectHmac(input.anonymousOwnerId, ANONYMOUS_WEB_ASSIGNMENT_DOMAIN)}`
@@ -316,14 +343,14 @@ export async function prepareGeminiDirectTurn(input: DirectToolContext & {
   };
   const experiment = new ExperimentTurn(input.startedAt, {
     arm: policy.provider === 'gemini' ? 'gemini' : 'control',
-    cohort: input.hasPriorAssistant ? 'existing' : 'eligible', bucket: 0,
+    cohort: input.hasPriorAssistant ? 'existing' : 'eligible', bucket: policy.canaryBucket ?? 0,
   }, identity);
   try {
     await query(`INSERT INTO addie_chat_experiment_turns
       (id, experiment, thread_id, user_id, arm, cohort, exclusion_reason, started_at,
        surface, identity_cohort, assignment_unit, assignment_version)
       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`, [
-      experiment.id, GEMINI_PRIMARY_POLICY, input.threadId, identity.recordedUserId,
+      experiment.id, responsePolicyLabel(policy), input.threadId, identity.recordedUserId,
       experiment.assignment.arm, experiment.assignment.cohort, null, new Date(input.startedAt),
       identity.surface, identity.identityCohort, identity.assignmentUnit, identity.assignmentVersion,
     ]);
@@ -360,7 +387,7 @@ export async function prepareGeminiDirectTurn(input: DirectToolContext & {
         },
       };
     },
-  });
+  }, policy);
   const processOptions = (options?: ProcessMessageOptions) => {
     return experiment.options({ ...options,
       ...(direct && {
@@ -406,7 +433,7 @@ export async function prepareGeminiDirectTurn(input: DirectToolContext & {
       }
     },
   };
-  return { client, selection, experiment, model: responseProviderModel() };
+  return { client, selection, experiment, model: policy.model };
 }
 
 /** Read-only staff view; transcript content stays in the existing admin review UI. */
@@ -509,7 +536,11 @@ export async function getGeminiDirectResults() {
   const historical = await getResults(GEMINI_DIRECT_EXPERIMENT);
   const primary = await getResults(GEMINI_PRIMARY_POLICY);
   const primary37 = await getResults(GEMINI_3_7_PRIMARY_POLICY);
+  const hydrogen = await getResults(GEMINI_HYDROGEN_PRIMARY_POLICY);
   return { ...historical, response_policy: getResponseProviderPolicy(),
     global_policy: { experiment: GEMINI_PRIMARY_POLICY, cohorts: primary.cohorts },
+    // Compare these cohorts with global_policy rows whose assignment_version
+    // is global_gemini_canary_control_v1 (the concurrent control).
+    response_canary: { experiment: GEMINI_HYDROGEN_PRIMARY_POLICY, settings: getResponseCanaryPolicy(), cohorts: hydrogen.cohorts },
     previous_global_policies: [{ experiment: GEMINI_3_7_PRIMARY_POLICY, cohorts: primary37.cohorts }] };
 }

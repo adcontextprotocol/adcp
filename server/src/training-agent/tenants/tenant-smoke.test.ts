@@ -47,6 +47,7 @@ import {
 } from '../reporting-reliability.js';
 import { listenOnLoopback } from '../../testing/loopback-server.js';
 import { createTrainingAgentRouter } from '../index.js';
+import { INVENTORY_TENANT_IDS } from './inventory.js';
 
 
 // The schema trees the build publishes, and the copies inside them that
@@ -811,6 +812,37 @@ describe('tenant routing smoke', () => {
             previewCapabilityIds,
           );
         }
+      }
+    } finally {
+      await close();
+    }
+  }, 30000);
+
+  it.each(INVENTORY_TENANT_IDS)('%s accepts every AdCP release it advertises', async tenant => {
+    const { baseUrl, close } = await bootServer();
+    try {
+      const url = `${baseUrl}/${tenant}/mcp`;
+      await initializeTenant(url);
+      const capabilityResponse = await callTenantTool(url, 50, 'get_adcp_capabilities', {}) as {
+        result?: { structuredContent?: {
+          adcp?: { supported_versions?: string[] };
+        } };
+      };
+      const advertisedVersions = capabilityResponse.result?.structuredContent?.adcp?.supported_versions ?? [];
+      expect(advertisedVersions.length).toBeGreaterThan(0);
+
+      for (const [index, adcpVersion] of advertisedVersions.entries()) {
+        const pinnedResponse = await callTenantTool(url, 51 + index, 'get_adcp_capabilities', {
+          adcp_version: adcpVersion,
+        }) as {
+          result?: { structuredContent?: {
+            adcp_version?: string;
+            adcp_error?: { code?: string };
+          } };
+        };
+        const structured = pinnedResponse.result?.structuredContent;
+        expect(structured?.adcp_error, `${tenant} advertises ${adcpVersion}`).toBeUndefined();
+        expect(structured?.adcp_version, `${tenant} serves ${adcpVersion}`).toBe(adcpVersion);
       }
     } finally {
       await close();

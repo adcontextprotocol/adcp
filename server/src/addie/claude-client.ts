@@ -69,7 +69,10 @@ import type {
 import { attemptSiblingModelFallback } from './model-providers/model-fallback.js';
 import { modelProviderAdapterFailure } from './model-providers/model-provider.js';
 import type { DirectToolSession } from './gemini-direct-tools.js';
-import { GOOGLE_RESPONSE_MODEL } from './model-providers/google-generate-content-provider.js';
+import {
+  GOOGLE_RESPONSE_MODEL,
+  isGoogleResponseCanaryModel,
+} from './model-providers/google-generate-content-provider.js';
 import type { CostEvent } from './claude-cost-tracker.js';
 import {
   AnthropicModelProvider,
@@ -1368,8 +1371,13 @@ export interface AddieModelProviderBinding {
   exactlyOnceProvider?: ModelProvider;
 }
 
+/** Labels the canary's own Google circuit in its logs and alerts. */
+export const RESPONSE_CANARY_CIRCUIT_LABEL = 'response_canary';
+
 export class AddieClaudeClient {
   private productionGeminiDirect = false;
+  /** The one Google model a production Gemini fork may request. */
+  private productionResponseModel: string = GOOGLE_RESPONSE_MODEL;
   private readonly modelProvider: ModelProvider;
   private readonly exactlyOnceModelProvider: ModelProvider;
   private model: string;
@@ -1715,21 +1723,38 @@ export class AddieClaudeClient {
     return fork;
   }
 
-  /** Production entry point using the same executor and action guards as Sonnet. */
-  forkForGeminiDirect(provider: ModelProvider): AddieClaudeClient {
+  /**
+   * Production entry point using the same executor and action guards as Sonnet.
+   * With `canaryModel` (only the reviewed canary model is accepted) the fork
+   * requests that model instead, with identical treatment, and keeps its own
+   * Google circuit: a canary-only outage must not open the circuit the
+   * control model depends on. The caller retains the fork across turns.
+   */
+  forkForGeminiDirect(provider: ModelProvider, options?: { canaryModel?: string }): AddieClaudeClient {
     if (provider.id !== 'google') throw new Error('Gemini Direct requires the Google provider');
-    // Retain the channel's health controller across turns and provider forks.
-    const fork = new AddieClaudeClient('', GOOGLE_RESPONSE_MODEL, this.providerHealth, { provider });
+    const canaryModel = options?.canaryModel;
+    if (canaryModel !== undefined && !isGoogleResponseCanaryModel(canaryModel)) {
+      throw new Error('Unsupported Gemini response canary model');
+    }
+    const responseModel = canaryModel ?? GOOGLE_RESPONSE_MODEL;
+    // The control fork retains the channel's health controller across turns
+    // and provider forks; the canary fork's own controller lives as long as
+    // the caller retains that fork.
+    const health = canaryModel
+      ? new ProviderHealthController({ label: RESPONSE_CANARY_CIRCUIT_LABEL })
+      : this.providerHealth;
+    const fork = new AddieClaudeClient('', responseModel, health, { provider });
     fork.tools = [...this.tools];
     fork.toolHandlers = new Map(this.toolHandlers);
     fork.webSearchEnabled = false;
     fork.productionGeminiDirect = true;
+    fork.productionResponseModel = responseModel;
     return fork;
   }
 
   private assertProductionProvider(model: string, options?: ProcessMessageOptions): void {
     if (isIsolatedExecution(options) || this.modelProvider.id === 'anthropic') return;
-    if (this.productionGeminiDirect && model === GOOGLE_RESPONSE_MODEL
+    if (this.productionGeminiDirect && model === this.productionResponseModel
       && options?.directToolSession && options.allowedToolNames && (options.costScope || options.uncapped)) return;
     throw new Error('Alternate Addie model providers are restricted to isolated execution');
   }
@@ -1867,7 +1892,9 @@ export class AddieClaudeClient {
         maxOutputTokens ?? SONNET_5_MAX_NONSTREAMING_OUTPUT_TOKENS,
       )
       : maxOutputTokens;
-    const controls = this.productionGeminiDirect && effectiveModel === GOOGLE_RESPONSE_MODEL
+    // The canary gets the same treatment as the control model: low thinking
+    // and the default output allowance (Hydrogen accepts `low`; never `minimal`).
+    const controls = this.productionGeminiDirect && effectiveModel === this.productionResponseModel
       ? {
           maxOutputTokens: safeMaxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS,
           reasoning: { effort: 'low' as const },
