@@ -72,13 +72,13 @@ describe('capabilities structural bounds (#8198)', () => {
     assert.deepEqual(wrong, []);
   });
 
-  it('applies the 4.0 timezone limit from the named schema, and lets a site override it', () => {
+  it('enforces the 4.0 timezone limit from the named schema, and lets a site plan a lower one', () => {
     const timezone = bounds.load('core/iana-timezone.json');
-    assert.equal(timezone.maxLength, 255, '3.2.8 published 255, so 3.x keeps it');
-    assert.equal(timezone['x-max-length-4.0'], 64);
+    assert.equal(timezone.maxLength, 64, 'the 4.0 line enforces the 64 that 3.x planned');
+    assert.equal(timezone['x-max-length-4.0'], undefined);
     const items = rows.find((r) => r.key === 'core/account-timezone-capability.json#/properties/supported_timezones/items');
-    assert.equal(items.enforced, 255);
-    assert.equal(items.annotated, 64);
+    assert.equal(items.enforced, 64);
+    assert.equal(items.annotated, undefined);
     const site = { $ref: '/schemas/core/iana-timezone.json', 'x-max-length-4.0': 40 };
     assert.equal(bounds.overlayScalarRef(site, 'core/account-timezone-capability.json')['x-max-length-4.0'], 40);
   });
