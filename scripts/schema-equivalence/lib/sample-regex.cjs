@@ -111,8 +111,8 @@ function parse(src) {
   }
   function quantifier(atom) {
     const c = src[i];
-    let min = 1;
-    let max = 1;
+    let min;
+    let max;
     if (c === '?') { min = 0; max = 1; i++; }
     else if (c === '*') { min = 0; max = Infinity; i++; }
     else if (c === '+') { min = 1; max = Infinity; i++; }

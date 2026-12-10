@@ -30,7 +30,7 @@ function isObj(v) {
 
 function regex(p) {
   if (!regexCache.has(p)) {
-    let re = null;
+    let re;
     try {
       re = new RegExp(p, 'u');
     } catch {

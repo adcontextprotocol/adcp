@@ -24,7 +24,6 @@
  * constraint treats differently.
  */
 
-const path = require('node:path');
 const yaml = require('js-yaml');
 const { createAjv } = require('./ajv.cjs');
 const { git, readBlobs, isRootFile } = require('./tree.cjs');

@@ -76,7 +76,7 @@ function synthString(s) {
   if (s.format && FORMAT_SAMPLES[s.format]) cands.push(FORMAT_SAMPLES[s.format]);
   if (typeof s.pattern === 'string') cands.push(...sampleRegex(s.pattern));
   cands.push('a');
-  let re = null;
+  let re;
   try {
     re = typeof s.pattern === 'string' ? new RegExp(s.pattern, 'u') : null;
   } catch {
@@ -114,8 +114,6 @@ function pickType(s) {
   if (s.minimum !== undefined || s.maximum !== undefined) return 'number';
   return 'object';
 }
-
-const COMBINATORS = ['$ref', 'allOf', 'anyOf', 'oneOf', 'if', 'then', 'else', 'not'];
 
 function without(s, keys) {
   const out = {};

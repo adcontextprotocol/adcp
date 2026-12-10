@@ -268,7 +268,7 @@ function valueSetOf(graph, id) {
 const regexCache = new Map();
 function regex(p) {
   if (regexCache.has(p)) return regexCache.get(p);
-  let re = null;
+  let re;
   try {
     re = new RegExp(p, 'u');
   } catch {
