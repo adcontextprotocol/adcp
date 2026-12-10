@@ -105,6 +105,7 @@ For each presentation the response returns one `runtime_attestation_evaluations[
 
 ```json
 {
+  "status": "completed",
   "check_id": "check_signal_001",
   "check_type": "intent",
   "verdict": "approved",
@@ -357,11 +358,7 @@ On the first `check_governance` call, the governance agent extracts what it need
         "end_date": "2026-06-30"
       },
       "revocation_webhook": {
-        "url": "https://buying.pinnacle-agency.example/webhooks/rights",
-        "authentication": {
-          "schemes": ["HMAC-SHA256"],
-          "credentials": "rights_webhook_shared_secret_32_chars"
-        }
+        "url": "https://buying.pinnacle-agency.example/webhooks/rights"
       }
     }
   }
@@ -488,6 +485,7 @@ On the first `check_governance` call, the governance agent extracts what it need
 
 ```json
 {
+  "status": "completed",
   "check_id": "chk_001",
   "check_type": "intent",
   "verdict": "approved",

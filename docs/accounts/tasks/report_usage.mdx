@@ -81,6 +81,7 @@ For revenue-share records, `pricing_option_id` identifies the agreed rate and co
 
 ```json Response
 {
+  "status": "completed",
   "accepted": 1
 }
 ```
@@ -113,6 +114,7 @@ For revenue-share records, `pricing_option_id` identifies the agreed rate and co
 
 ```json Response
 {
+  "status": "completed",
   "accepted": 1
 }
 ```
@@ -157,6 +159,7 @@ If some records fail validation, the response identifies how many were accepted:
 
 ```json
 {
+  "status": "completed",
   "accepted": 1,
   "errors": [
     {

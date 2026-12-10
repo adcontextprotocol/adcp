@@ -114,6 +114,7 @@ After receiving `pending_handoff` with `type: "transaction"`:
 
 ```json
 {
+  "status": "completed",
   "session_id": "sess_abc123",
   "terminated": true,
   "acp_handoff": {
@@ -153,6 +154,7 @@ When the conversation naturally ends without a transaction:
 
 ```json
 {
+  "status": "completed",
   "session_id": "sess_abc123",
   "terminated": true,
   "follow_up": {
@@ -191,6 +193,7 @@ When the user changes topic or explicitly leaves:
 
 ```json
 {
+  "status": "completed",
   "session_id": "sess_abc123",
   "terminated": true,
   "follow_up": {
@@ -226,6 +229,7 @@ When the session times out due to inactivity:
 
 ```json
 {
+  "status": "completed",
   "session_id": "sess_abc123",
   "terminated": true
 }
@@ -251,6 +255,7 @@ When the host ends the session for policy or error reasons:
 
 ```json
 {
+  "status": "completed",
   "session_id": "sess_abc123",
   "terminated": true
 }

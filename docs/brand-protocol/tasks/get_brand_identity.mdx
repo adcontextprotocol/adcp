@@ -47,6 +47,7 @@ If a request includes `fields` that require authorization the caller does not ha
 
 ```json Response (public)
 {
+  "status": "completed",
   "brand_id": "daan_janssen",
   "house": { "domain": "lotientertainment.com", "name": "Loti Entertainment" },
   "names": [{"en": "Daan Janssen"}],
@@ -73,6 +74,7 @@ If a request includes `fields` that require authorization the caller does not ha
 
 ```json Response (authorized)
 {
+  "status": "completed",
   "brand_id": "daan_janssen",
   "house": { "domain": "lotientertainment.com", "name": "Loti Entertainment" },
   "names": [{"en": "Daan Janssen"}],
@@ -107,6 +109,7 @@ If a request includes `fields` that require authorization the caller does not ha
 
 ```json Response (authorized)
 {
+  "status": "completed",
   "brand_id": "daan_janssen",
   "house": { "domain": "lotientertainment.com", "name": "Loti Entertainment" },
   "names": [{"en": "Daan Janssen"}],
@@ -144,6 +147,7 @@ If a request includes `fields` that require authorization the caller does not ha
 <CodeGroup>
 ```json Response (error)
 {
+  "status": "failed",
   "errors": [
     { "code": "brand_not_found", "message": "No brand with id 'unknown_brand' in this agent's roster" }
   ]

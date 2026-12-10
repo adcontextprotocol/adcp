@@ -9,9 +9,7 @@ testable: true
 
 Wholesale support is optional. A seller that omits `list_products` from `media_buy.lifecycle_tools` offers no wholesale feed, with no implication about its inventory or planning capability, and no conformance scenario requires the wholesale path. The feed is deliberately the lower-resolution discovery surface: buyers who want the seller's full capability applied to their intent send a brief through [`request_proposals`](/docs/media-buy/task-reference/request_proposals). Buyers evaluating sellers SHOULD use both surfaces where advertised rather than treating feed contents — or feed absence — as a capability assessment.
 
-{/* Using latest because this schema is not yet released in any version.
-    Update to the correct version alias after the next release. */}
-**Request schema:** [`/schemas/3.2.1/media-buy/list-products-request.json`](https://adcontextprotocol.org/schemas/3.2.1/media-buy/list-products-request.json)
+**Request schema:** [`/schemas/v3/media-buy/list-products-request.json`](https://adcontextprotocol.org/schemas/v3/media-buy/list-products-request.json)
 
 ```json
 {

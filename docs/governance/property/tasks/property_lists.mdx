@@ -321,6 +321,7 @@ Create a new property list.
 {
   "tool": "create_property_list",
   "arguments": {
+    "idempotency_key": "bcaa9cb2-e868-4b07-ad17-eb06d6446f53",
     "name": "UK Premium News Q1",
     "description": "High-quality UK news sites for Q1 campaign",
     "base_properties": [
@@ -407,6 +408,7 @@ Modify an existing property list.
 {
   "tool": "update_property_list",
   "arguments": {
+    "idempotency_key": "dff23810-2483-4bce-bb9e-e22773b776ff",
     "list_id": "pl_abc123",
     "filters": {
       "countries_all": ["UK"],
@@ -664,6 +666,7 @@ Delete a property list.
 {
   "tool": "delete_property_list",
   "arguments": {
+    "idempotency_key": "99d52df9-64cc-481f-bef1-b214a4bcf3c0",
     "list_id": "pl_abc123"
   }
 }
@@ -683,25 +686,6 @@ Delete a property list.
 ---
 
 ## Integration with Other Tasks
-
-### Using Lists in score_properties
-
-Reference a property list instead of passing properties inline:
-
-```json
-{
-  "tool": "score_properties",
-  "arguments": {
-    "property_list_ref": {
-      "agent_url": "https://governance.example.com",
-      "list_id": "pl_abc123"
-    },
-    "scoring_context": {
-      "jurisdiction": "GDPR"
-    }
-  }
-}
-```
 
 ### Using Lists in Media Buys
 

@@ -314,14 +314,21 @@ MCP Tasks handles waiting within the MCP session, but many AdCP operations outli
   "params": {
     "name": "create_media_buy",
     "arguments": {
-      "buyer_ref": "nike_q1_2025",
-      "packages": [],
-      "push_notification_config": {
-        "url": "https://buyer.com/webhooks/adcp/create_media_buy/op_abc123",
-        "authentication": {
-          "schemes": ["HMAC-SHA256"],
-          "credentials": "shared_secret_32_chars"
+      "idempotency_key": "9c2b7e4a-1f3d-4e8a-b6c5-0d7f2a1e3b49",
+      "account": { "account_id": "acc_acme_direct" },
+      "brand": { "domain": "acmecorp.com" },
+      "start_time": "asap",
+      "end_time": "2026-03-31T23:59:59Z",
+      "packages": [
+        {
+          "product_id": "ctv_sports_premium",
+          "pricing_option_id": "cpm_fixed",
+          "budget": 25000
         }
+      ],
+      "context": { "buyer_ref": "acme_q1_2026" },
+      "push_notification_config": {
+        "url": "https://buyer.com/webhooks/adcp/create_media_buy/op_abc123"
       }
     },
     "task": {
@@ -748,7 +755,7 @@ MCP servers can declare AdCP support via a server card at `/.well-known/mcp.json
   ],
   "_meta": {
     "adcontextprotocol.org": {
-      "adcp_version": "2.6.0",
+      "adcp_version": "3.3",
       "protocols_supported": ["media_buy"],
       "extensions_supported": ["sustainability"]
     }

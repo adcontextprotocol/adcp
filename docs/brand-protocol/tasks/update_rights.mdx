@@ -28,6 +28,7 @@ Seconds for most updates. Pricing changes may require rights holder approval and
 <CodeGroup>
 ```json Request (extend end date)
 {
+  "idempotency_key": "e77df9c5-fd0e-455a-9d60-81969fc78d6f",
   "rights_id": "janssen_likeness_voice",
   "end_date": "2026-09-30"
 }
@@ -49,6 +50,7 @@ Seconds for most updates. Pricing changes may require rights holder approval and
 
 ```json Response (error)
 {
+  "status": "failed",
   "errors": [
     {
       "code": "invalid_update",
@@ -60,6 +62,7 @@ Seconds for most updates. Pricing changes may require rights holder approval and
 
 ```json Response (success)
 {
+  "status": "completed",
   "rights_id": "janssen_likeness_voice",
   "terms": {
     "pricing_option_id": "monthly_exclusive",

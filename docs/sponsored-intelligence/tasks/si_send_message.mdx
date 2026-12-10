@@ -75,6 +75,7 @@ When `session_status` is `pending_handoff`:
 
 ```json
 {
+  "idempotency_key": "df891f99-b791-4f30-a093-0d1ba44e2bd6",
   "session_id": "sess_abc123",
   "message": "Do you have any earlier flights?"
 }
@@ -84,6 +85,7 @@ When `session_status` is `pending_handoff`:
 
 ```json
 {
+  "status": "completed",
   "session_id": "sess_abc123",
   "response": {
     "message": "Yes! There's DL628 departing at 5:30 AM. It's a bit earlier but also qualifies for the Premium Economy upgrade.",
@@ -119,6 +121,7 @@ When `session_status` is `pending_handoff`:
 
 ```json
 {
+  "idempotency_key": "e4aba36e-9546-4bba-99b2-dbc0ececbf95",
   "session_id": "sess_abc123",
   "action_response": {
     "action": "select_flight",
@@ -134,6 +137,7 @@ When `session_status` is `pending_handoff`:
 
 ```json
 {
+  "status": "completed",
   "session_id": "sess_abc123",
   "response": {
     "message": "Great choice! DL628 is confirmed with your Premium Economy upgrade. Ready to book?",
@@ -173,6 +177,7 @@ When the user is ready to purchase:
 
 ```json
 {
+  "status": "completed",
   "session_id": "sess_abc123",
   "response": {
     "message": "Perfect! I'll hand you back to complete the booking."
