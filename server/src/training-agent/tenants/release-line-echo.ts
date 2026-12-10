@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import type { CreateAdcpServerFromPlatformOptions } from '@adcp/sdk/server';
 import { resolveServedAdcpVersionForTool } from '../task-handlers.js';
 import {
+  supportsAccountSurfaces33,
   TRAINING_AGENT_CURRENT_ADCP_RELEASE,
   TRAINING_AGENT_CURRENT_ADCP_VERSION,
 } from '../types.js';
@@ -39,7 +40,8 @@ export function runWithReleaseLineEcho<T>(body: unknown, fn: () => T): T {
  * structured result and its JSON text mirror agree with the negotiated
  * release. Inert once the current bundle is the release line itself.
  */
-export const releaseLineEchoEnhancer: ResponseEnhancer = (response) => {
+export const releaseLineEchoEnhancer: ResponseEnhancer = (response, context) => {
+  echoServedRelease(response, context);
   if (servingReleaseLine.getStore() !== true) return;
   const structured = (response as { structuredContent?: unknown }).structuredContent;
   if (!structured || typeof structured !== 'object' || Array.isArray(structured)) return;
@@ -50,3 +52,28 @@ export const releaseLineEchoEnhancer: ResponseEnhancer = (response) => {
   record.adcp_version = TRAINING_AGENT_CURRENT_ADCP_RELEASE;
   if (textMirrorsStructured && first) first.text = JSON.stringify(record);
 };
+
+/**
+ * A response served at 3.3 or later echoes the release it was served at
+ * (versioning.mdx: the echo names the release served). The SDK stamps the echo
+ * on framework tools; the sales tenant's custom tools (list_accounts,
+ * request_account, get_principal, ...) carry none, so add it there. That
+ * covers the 3.3 line, the retained 3.3-rc.3 pin (the retired hosted preview,
+ * which echoed it the same way) and any later opt-in preview. Responses served
+ * below 3.3 are left as they are.
+ */
+function echoServedRelease(
+  response: Parameters<ResponseEnhancer>[0],
+  context: Parameters<ResponseEnhancer>[1],
+): void {
+  const served = context?.servedAdcpVersion;
+  if (!served || !supportsAccountSurfaces33(served)) return;
+  const structured = (response as { structuredContent?: unknown }).structuredContent;
+  if (!structured || typeof structured !== 'object' || Array.isArray(structured)) return;
+  const record = structured as Record<string, unknown>;
+  if (record.adcp_version !== undefined) return;
+  const first = Array.isArray(response.content) ? response.content[0] as { type?: unknown; text?: unknown } | undefined : undefined;
+  const textMirrorsStructured = first?.type === 'text' && first.text === JSON.stringify(record);
+  record.adcp_version = served;
+  if (textMirrorsStructured && first) first.text = JSON.stringify(record);
+}

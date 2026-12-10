@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { buildFormats } from '../../src/shared/formats.js';
-import { handleListCreativeFormats, handlePreviewCreative, buildReferenceFormats, buildCreativeCapabilities, createCreativeAgentServer } from '../../src/creative-agent/task-handlers.js';
+import { handleListCreativeFormats, handlePreviewCreative, buildReferenceFormats, buildCreativeCapabilities } from '../../src/creative-agent/task-handlers.js';
+import { createCreativeAgentServer } from '../../src/creative-agent/server.js';
 import { getPreviewRendererMetadata, renderPreview } from '../../src/creative-agent/preview-renderer.js';
 import { storePreview, storePreviewAsset, getPreview, cleanExpiredPreviews } from '../../src/creative-agent/preview-store.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
@@ -120,6 +121,47 @@ describe('reference formats', () => {
       const fid = f.format_id as { agent_url: string; id: string };
       expect(fid.agent_url).toBe(TEST_AGENT_URL);
     }
+  });
+
+  it('projects HTML-markup legacy formats to display_tag with the html_creative slot', () => {
+    const formats = buildReferenceFormats(TEST_AGENT_URL);
+    const htmlFormats = formats.filter(f => /^display_(?:\d+x\d+_)?html$/.test((f.format_id as { id: string }).id));
+    expect(htmlFormats.map(f => (f.format_id as { id: string }).id).sort()).toEqual([
+      'display_160x600_html',
+      'display_300x250_html',
+      'display_300x50_html',
+      'display_300x600_html',
+      'display_320x50_html',
+      'display_336x280_html',
+      'display_728x90_html',
+      'display_970x250_html',
+      'display_html',
+    ]);
+
+    for (const format of htmlFormats) {
+      const id = (format.format_id as { id: string }).id;
+      // Erratum: canonical-projection-ref rule 5 requires the projected slots to match
+      // the v1 assets. The only required v1 asset is html markup, not an html5 zip bundle.
+      expect(format.canonical, id).toEqual({
+        kind: 'display_tag',
+        asset_source: 'buyer_uploaded',
+        slots_override: [{ asset_group_id: 'html_creative', asset_type: 'display_tag', required: true }],
+        supported_delivery_types: ['inline_markup'],
+      });
+      const required = (format.assets as Array<Record<string, unknown>>).filter(asset => asset.required);
+      expect(required.map(asset => [asset.asset_id, asset.asset_type]), id).toEqual([['html_creative', 'html']]);
+
+      const sized = id.match(/^display_(\d+)x(\d+)_html$/);
+      if (sized) {
+        expect((format.renders as any[])[0].dimensions, id).toMatchObject({
+          width: Number(sized[1]),
+          height: Number(sized[2]),
+        });
+      }
+    }
+
+    const js = formats.find(f => (f.format_id as { id: string }).id === 'display_js')!;
+    expect(js.canonical).toEqual({ kind: 'display_tag' });
   });
 
   it('includes all expected format categories', () => {
@@ -1659,8 +1701,9 @@ describe('MCP tool responses include structuredContent', () => {
       })),
     });
     expect(structured).toMatchObject({
-      adcp_version: '3.2',
-      adcp: { major_versions: [3], supported_versions: ['3.2'] },
+      status: 'completed',
+      adcp_version: '3.3',
+      adcp: { major_versions: [3], supported_versions: ['3.2', '3.3', '3.3-rc.3'], idempotency: { supported: false } },
       supported_protocols: ['creative'],
     });
   });
@@ -1679,6 +1722,49 @@ describe('MCP tool responses include structuredContent', () => {
     expect(structured.formats.length).toBe(4);
   });
 
+  it('list_creative_formats declares URL slot purposes using role', async () => {
+    const result = await client.callTool({ name: 'list_creative_formats', arguments: {} });
+    expect(result.isError).toBeFalsy();
+    type Asset = {
+      asset_id?: string;
+      asset_type?: string;
+      requirements?: Record<string, unknown>;
+      assets?: Asset[];
+    };
+    const { formats } = result.structuredContent as {
+      formats: Array<{ format_id: { id: string }; assets?: Asset[] }>;
+    };
+    const expectedRoles: Record<string, string> = {
+      click_url: 'clickthrough',
+      cta_url: 'clickthrough',
+      impression_tracker: 'impression_tracker',
+    };
+    const declaredRoles = new Set<string>();
+    const inspectAssets = (assets: Asset[]) => {
+      for (const asset of assets) {
+        if (asset.asset_type === 'url') {
+          const requirements = asset.requirements ?? {};
+          expect(requirements).not.toHaveProperty('url_type');
+          if (requirements.role !== undefined) {
+            const expectedRole = expectedRoles[asset.asset_id ?? ''];
+            expect(expectedRole).toBeDefined();
+            expect(requirements.role).toBe(expectedRole);
+            declaredRoles.add(String(requirements.role));
+          }
+        }
+        if (asset.assets) inspectAssets(asset.assets);
+      }
+    };
+    for (const format of formats) inspectAssets(format.assets ?? []);
+    expect(declaredRoles).toEqual(new Set(['clickthrough', 'impression_tracker']));
+    const display = formats.find(format => format.format_id.id === 'display_300x250_image');
+    expect(display?.assets?.find(asset => asset.asset_id === 'click_url')?.requirements?.role)
+      .toBe('clickthrough');
+    const recommendation = formats.find(format => format.format_id.id === 'sponsored_recommendation');
+    expect(recommendation?.assets?.find(asset => asset.asset_id === 'cta_url')?.requirements?.role)
+      .toBe('clickthrough');
+  });
+
   it('list_creative_formats keeps the text summary distinct from structuredContent', async () => {
     const result = await client.callTool({
       name: 'list_creative_formats',
@@ -1687,8 +1773,10 @@ describe('MCP tool responses include structuredContent', () => {
 
     const structured = result.structuredContent as Record<string, unknown>;
     const content = result.content as Array<{ type: string; text: string }>;
+    // A short summary (SDK-worded), never a second copy of the payload.
     expect(content).toHaveLength(1);
-    expect(content[0].text).toBe('list_creative_formats completed successfully.');
+    expect(content[0].text).not.toContain('"formats"');
+    expect(content[0].text.length).toBeLessThan(200);
     expect(content[0].text).not.toBe(JSON.stringify(structured));
   });
 
@@ -1728,23 +1816,25 @@ describe('MCP tool responses include structuredContent', () => {
 
     const structured = result.structuredContent as Record<string, unknown>;
     const content = result.content as Array<{ type: string; text: string }>;
-    expect(content[0].text).toBe('preview_creative completed successfully.');
+    expect(content[0].text).not.toContain('"previews"');
+    expect(content[0].text.length).toBeLessThan(200);
     expect(content[0].text).not.toBe(JSON.stringify(structured));
   });
 
-  it('preview_creative summary does not claim success when the payload reports errors', async () => {
+  it('preview_creative reports a failed single request as a tool error, not a success', async () => {
     const result = await client.callTool({
       name: 'preview_creative',
       arguments: {
         request_type: 'variant',
-        creative_id: 'creative-without-delivery-state',
+        variant_id: 'variant-without-delivery-state',
       },
     });
 
-    const structured = result.structuredContent as { errors?: unknown[] };
+    expect(result.isError).toBe(true);
+    const structured = result.structuredContent as Record<string, any>;
+    expect(structured.status).toBe('failed');
+    expect(structured.adcp_error).toMatchObject({ code: 'not_supported', recovery: 'correctable', field: 'request_type' });
     const content = result.content as Array<{ type: string; text: string }>;
-    expect(structured.errors).toHaveLength(1);
-    expect(content[0].text).toBe('preview_creative completed with 1 reported error.');
     expect(content[0].text).not.toMatch(/success/i);
   });
 

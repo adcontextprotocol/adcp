@@ -21,7 +21,7 @@ import {
   type ComplyControllerConfig,
   type ComplyControllerContext,
 } from '@adcp/sdk/testing';
-import { TOOL_INPUT_SHAPE, type TaskRegistry, type TaskRegistryScope } from '@adcp/sdk/server';
+import { TOOL_INPUT_SHAPE, createSeedFixtureCache, type SeedFixtureCache, type TaskRegistry, type TaskRegistryScope } from '@adcp/sdk/server';
 import { handleComplyTestController } from '../comply-test-controller.js';
 import {
   canonicalizeAccountRef,
@@ -35,6 +35,19 @@ import {
   type TrainingTaskRegistryScope,
 } from '../task-registry-scope.js';
 import { registerSharedPublicBrandPartition } from '../state.js';
+import { getTrainingCallerScope } from '../mcp-task-store.js';
+
+// Native seed replay keys omit the authenticated caller. Use the scope
+// already established by the tenant router before checking a seed replay.
+export function createPrincipalScopedSeedCache(): SeedFixtureCache {
+  const cache = createSeedFixtureCache();
+  const scoped = (key: string): string => JSON.stringify([getTrainingCallerScope(), key]);
+  return {
+    get: key => cache.get(scoped(key)),
+    has: key => cache.has(scoped(key)),
+    set: (key, fixture) => cache.set(scoped(key), fixture),
+  };
+}
 
 const TRAINING_PRINCIPAL_FIELD = '__training_principal';
 const TRAINING_TASK_OWNER_SCOPE_FIELD = '__training_task_owner_scope';
@@ -216,7 +229,7 @@ function throwOnFailure(result: V5Response): void {
 // `SimulateAdapter<P>` constrain `P` to per-scenario param interfaces, but
 // our shim handles all scenarios uniformly. The casts at the assignment
 // site narrow back to the typed adapter shape.
-type AdapterShim = (params: unknown, ctx: ComplyControllerContext) => Promise<unknown>;
+export type AdapterShim = (params: unknown, ctx: ComplyControllerContext) => Promise<unknown>;
 
 async function requireControllerTaskScope(
   taskRegistry: TaskRegistry,
@@ -312,6 +325,13 @@ function seedAdapter(scenario: string, storyboardCompat?: TrainingContext['story
     // Seed adapters return void — framework builds SeedSuccess envelope
     // from its own idempotency cache.
   };
+}
+
+/** `seed_account` for tenants outside this module's configs (the inventory
+ * tenants): the same shared account store, so a seeded account is
+ * provisioned on every tenant. */
+export function seedAccountAdapter(storyboardCompat?: TrainingContext['storyboardCompat']): AdapterShim {
+  return seedAdapter('seed_account', storyboardCompat);
 }
 
 function forceAdapter(
@@ -431,7 +451,7 @@ function simulateAdapter(scenario: string, storyboardCompat?: TrainingContext['s
  * reads `account.brand.domain` for session keying. F10's `inputSchema`
  * extension point preserves those canonical fields through v6 dispatch.
  */
-const SALES_COMPLY_INPUT_SCHEMA = {
+export const SALES_COMPLY_INPUT_SCHEMA = {
   ...TOOL_INPUT_SHAPE,
   account: z.object({
     account_id: z.string().optional(),
@@ -467,6 +487,7 @@ export function buildGovernanceComplyConfig(
   const cast = (a: AdapterShim) => a as any;
   return {
     inputSchema: SALES_COMPLY_INPUT_SCHEMA,
+    seedCache: createPrincipalScopedSeedCache(),
     seed: {
       ...(storyboardCompat?.version === '3.0' ? {} : {
         account: cast(seedAdapter('seed_account', storyboardCompat)),
@@ -500,6 +521,7 @@ export function buildCreativeComplyConfig(
   const cast = (a: AdapterShim) => a as any;
   return {
     inputSchema: SALES_COMPLY_INPUT_SCHEMA,
+    seedCache: createPrincipalScopedSeedCache(),
     seed: {
       ...(storyboardCompat?.version === '3.0' ? {} : {
         account: cast(seedAdapter('seed_account', storyboardCompat)),
@@ -528,6 +550,7 @@ export function buildSignalsComplyConfig(
   const cast = (a: AdapterShim) => a as any;
   return {
     inputSchema: SALES_COMPLY_INPUT_SCHEMA,
+    seedCache: createPrincipalScopedSeedCache(),
     ...(storyboardCompat?.version === '3.0' ? {} : {
       seed: {
         account: cast(seedAdapter('seed_account', storyboardCompat)),
@@ -555,6 +578,7 @@ export function buildSalesComplyConfig(
   const cast = (a: AdapterShim) => a as any;
   return {
     inputSchema: SALES_COMPLY_INPUT_SCHEMA,
+    seedCache: createPrincipalScopedSeedCache(),
     seed: {
       account: cast(seedAdapter('seed_account', storyboardCompat)),
       product: cast(seedAdapter('seed_product', storyboardCompat)),

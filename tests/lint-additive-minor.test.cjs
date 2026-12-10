@@ -11,13 +11,17 @@
  */
 
 const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
 
 const {
+  NOTICE_KINDS,
   VIOLATION_KINDS,
+  analyze,
   buildTree,
   checkAgainstBaseline,
   compareTrees,
@@ -25,7 +29,9 @@ const {
   findingKey,
   historyPairs,
   lintAdditiveMinor,
+  readBaselineAtRef,
 } = require('../scripts/lint-additive-minor.cjs');
+const { fixtureEnv, gitFixture } = require('./helpers/git-object-fixture.cjs');
 
 /** A small, valid schema tree. Each test clones it and changes one thing. */
 function fixture() {
@@ -126,6 +132,22 @@ function tree(label, files) {
   return buildTree(label, new Map(Object.entries(files)));
 }
 
+function writeTree(directory, files) {
+  for (const [relativePath, schema] of Object.entries(files)) {
+    fs.mkdirSync(path.join(directory, path.dirname(relativePath)), { recursive: true });
+    fs.writeFileSync(path.join(directory, relativePath), JSON.stringify(schema));
+  }
+}
+
+/** Every JSON file under `directory`, as [relative path, text]. */
+function walk(directory, root = directory) {
+  return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const full = path.join(directory, entry.name);
+    if (entry.isDirectory()) return walk(full, root);
+    return entry.name.endsWith('.json') ? [[path.relative(root, full).split(path.sep).join('/'), fs.readFileSync(full, 'utf8')]] : [];
+  });
+}
+
 /** Applies one change to a copy of the fixture and returns every finding. */
 function findingsAfter(change) {
   const base = fixture();
@@ -200,12 +222,36 @@ for (const { kind, change, expected } of VIOLATION_CASES) {
   });
 }
 
-test('reads closure from the base, so opening an object while adding a property still fails', () => {
-  const findings = findingsAfter((t) => {
+test('an addition to a node closed in both base and candidate fails', () => {
+  assert.deepEqual(
+    findingsAfter((t) => { t['core/closed.json'].properties.extra = { type: 'string' }; }).map((f) => [f.kind, f.detail]),
+    [['property-added-to-closed', 'property extra added']],
+  );
+});
+
+test('opening an object while adding a property passes with one notice', () => {
+  const { findings, notices } = compareTrees(tree('base', fixture()), tree('candidate', (() => {
+    const t = fixture();
     t['core/closed.json'].additionalProperties = true;
     t['core/closed.json'].properties.extra = { type: 'string' };
-  });
-  assert.deepEqual(findings.map((f) => [f.kind, f.detail]), [['property-added-to-closed', 'property extra added']]);
+    return t;
+  })()));
+  assert.deepEqual(findings, []);
+  assert.deepEqual(notices.map((n) => [n.kind, n.file, n.detail]), [
+    ['additional-properties-opened', 'core/closed.json', 'additionalProperties false → true'],
+  ]);
+});
+
+test('an addition to a node that is open in the base passes', () => {
+  assert.deepEqual(findingsAfter((t) => { t['core/explicit-open.json'].properties.extra = { type: 'string' }; }), []);
+  assert.deepEqual(findingsAfter((t) => { t['core/open.json'].properties.extra = { type: 'string' }; }), []);
+});
+
+test('closing an open node fails as additional-properties-closed', () => {
+  assert.deepEqual(
+    findingsAfter((t) => { t['core/explicit-open.json'].additionalProperties = false; }).map((f) => [f.kind, f.detail]),
+    [['additional-properties-closed', 'additionalProperties true → false']],
+  );
 });
 
 test('treats unevaluatedProperties: false as closed', () => {
@@ -216,6 +262,273 @@ test('treats unevaluatedProperties: false as closed', () => {
   candidate['core/explicit-open.json'].properties.extra = { type: 'string' };
   const { findings } = compareTrees(tree('base', base), tree('candidate', candidate));
   assert.deepEqual(findings.map((f) => f.kind), ['property-added-to-closed']);
+});
+
+// ---------------------------------------------------------------------------
+// Notices
+// ---------------------------------------------------------------------------
+
+test('every notice kind has a case', () => {
+  assert.deepEqual([...NOTICE_KINDS], ['additional-properties-opened']);
+});
+
+test('reports opening a closed schema as a notice, not a violation', () => {
+  const { findings, notices } = compareTrees(tree('base', fixture()), tree('candidate', (() => {
+    const t = fixture();
+    t['core/closed.json'].additionalProperties = true;
+    return t;
+  })()));
+  assert.deepEqual(findings, []);
+  assert.deepEqual(notices, [{
+    file: 'core/closed.json',
+    pointer: '',
+    kind: 'additional-properties-opened',
+    detail: 'additionalProperties false → true',
+  }]);
+});
+
+test('an opened schema in the CI check passes and reports the notice', () => {
+  const sourceDir = fs.mkdtempSync(path.join(os.tmpdir(), 'additive-minor-'));
+  try {
+    const candidate = fixture();
+    delete candidate['core/closed.json'].additionalProperties;
+    writeTree(sourceDir, candidate);
+    const result = lintAdditiveMinor({
+      sourceDir,
+      baseTree: tree('fixture', fixture()),
+      baseVersion: '3.2.7',
+      candidateVersion: '3.3.0-beta.0',
+      baselineValue: { base: '3.2.7', entries: [] },
+      correctionsValue: { corrections: [] },
+    });
+    assert.equal(result.ok, true, result.errors.join('\n'));
+    assert.deepEqual(result.notices.map((n) => n.detail), ['additionalProperties false → absent']);
+  } finally {
+    fs.rmSync(sourceDir, { recursive: true, force: true });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Corrections
+// ---------------------------------------------------------------------------
+
+// A repository root for correction fixtures: one source text and the decision
+// record that the fixture corrections list names.
+const FIXTURE_DECISION = 'DR-9001';
+const FIXTURE_SOURCE = { path: 'docs/rule.md', quote: 'Roots and containers stay open.' };
+let fixtureRootPath = null;
+
+function fixtureRoot() {
+  if (fixtureRootPath) return fixtureRootPath;
+  fixtureRootPath = fs.mkdtempSync(path.join(os.tmpdir(), 'additive-minor-root-'));
+  fs.mkdirSync(path.join(fixtureRootPath, 'docs'));
+  // The quote wraps across a line break, as prose in the repository does.
+  fs.writeFileSync(path.join(fixtureRootPath, FIXTURE_SOURCE.path), '# Rule\n\nRoots and containers\nstay open.\n');
+  fs.mkdirSync(path.join(fixtureRootPath, 'governance', 'decisions'), { recursive: true });
+  fs.writeFileSync(path.join(fixtureRootPath, 'governance', 'decisions', `${FIXTURE_DECISION}-fixture.md`), '## Decision\n\nA fixture record.\n');
+  return fixtureRootPath;
+}
+
+test.after(() => {
+  if (fixtureRootPath) fs.rmSync(fixtureRootPath, { recursive: true, force: true });
+});
+
+/** One correction entry, valid in the fixture root. */
+function correction(overrides = {}) {
+  return {
+    file: 'core/closed.json',
+    pointer: '/properties/id',
+    bound: 'minLength',
+    value: 1,
+    release: '3.3.0',
+    source: { ...FIXTURE_SOURCE },
+    reason: 'Closed against the rule.',
+    ...overrides,
+  };
+}
+
+function corrections(...entries) {
+  return { decision: FIXTURE_DECISION, corrections: entries };
+}
+
+function analyzePair(change, { correctionsValue, candidateVersion = '3.3.0-beta.0' } = {}) {
+  const candidate = fixture();
+  change(candidate);
+  return analyze({
+    base: '3.2.7',
+    baseTree: tree('3.2.7', fixture()),
+    candTree: tree('source', candidate),
+    candidateVersion,
+    correctionsValue,
+    repoRoot: fixtureRoot(),
+  });
+}
+
+/** A bound correction entry: core/closed.json's id gains minLength 1. */
+function boundCorrection(overrides = {}) {
+  return correction(overrides);
+}
+
+/** Applies the tightening boundCorrection() lists. */
+function applyBound(t) {
+  t['core/closed.json'].properties.id.minLength = 1;
+}
+
+test('a listed bound correction accepts exactly that tightening', () => {
+  const result = analyzePair(
+    (t) => { t['core/closed.json'].properties.id.minLength = 1; },
+    { correctionsValue: corrections(boundCorrection()) },
+  );
+  assert.deepEqual([result.findings, result.notices, result.errors], [[], [], []]);
+});
+
+test('an unrecorded tightening still fails', () => {
+  const result = analyzePair((t) => { t['core/closed.json'].properties.id.minLength = 1; });
+  assert.deepEqual(result.findings.map((f) => [f.file, f.pointer, f.kind, f.detail]),
+    [['core/closed.json', '/properties/id', 'bound-tightened', 'minLength 1 added']]);
+});
+
+test('a bound correction admits no other value or bound', () => {
+  const tighter = analyzePair(
+    (t) => { t['core/closed.json'].properties.id.minLength = 2; },
+    { correctionsValue: corrections(boundCorrection()) },
+  );
+  assert.deepEqual(tighter.findings.map((f) => f.detail), ['minLength 2 added']);
+  const other = analyzePair(
+    (t) => {
+      t['core/closed.json'].properties.id.minLength = 1;
+      t['core/closed.json'].properties.count.maximum = 5;
+    },
+    { correctionsValue: corrections(boundCorrection()) },
+  );
+  assert.deepEqual(other.findings.map((f) => [f.pointer, f.detail]), [['/properties/count', 'maximum 10 → 5']]);
+});
+
+test('fails when a bound correction is not applied in the candidate', () => {
+  const result = analyzePair(() => {}, { correctionsValue: corrections(boundCorrection()) });
+  assert.deepEqual(result.errors, ['correction core/closed.json#/properties/id does not carry minLength: 1 in source']);
+});
+
+/** Makes core/open.json require `note` through a new allOf entry, core/note-required.json. */
+function requireNoteThroughAllOf(t) {
+  t['core/note-required.json'] = { $id: '/schemas/core/note-required.json', type: 'object', required: ['note'] };
+  t['core/open.json'].allOf = [{ $ref: '/schemas/core/note-required.json' }];
+}
+
+test('a name required through a new allOf entry is newly required', () => {
+  // The composed required set counts: a node's own required list is
+  // unchanged, but an allOf entry it now composes requires a new name.
+  assert.deepEqual(findingsAfter(requireNoteThroughAllOf).map((f) => [f.file, f.pointer, f.kind, f.detail]),
+    [['core/open.json', '', 'required-added', 'property note newly required']]);
+});
+
+/** A required correction entry: core/open.json newly requires note. */
+function requiredCorrection(overrides = {}) {
+  const { bound: _bound, value: _value, ...entry } = correction({ file: 'core/open.json', pointer: '', required: 'note' });
+  return { ...entry, ...overrides };
+}
+
+test('a listed required correction accepts exactly that name', () => {
+  const result = analyzePair(requireNoteThroughAllOf, { correctionsValue: corrections(requiredCorrection()) });
+  assert.deepEqual([result.findings, result.errors], [[], []]);
+  const other = analyzePair((t) => {
+    requireNoteThroughAllOf(t);
+    t['core/note-required.json'].required.push('tags');
+  }, { correctionsValue: corrections(requiredCorrection()) });
+  assert.deepEqual(other.findings.map((f) => f.detail), ['property tags newly required']);
+});
+
+test('fails when a required correction is not applied in the candidate', () => {
+  const result = analyzePair(() => {}, { correctionsValue: corrections(requiredCorrection()) });
+  assert.deepEqual(result.errors, ['correction core/open.json# does not require note in source']);
+});
+
+test('fails when a correction names a location that does not exist', () => {
+  const result = analyzePair(() => {}, {
+    correctionsValue: corrections(correction({ pointer: '/properties/missing' })),
+  });
+  assert.deepEqual(result.errors, ['correction core/closed.json#/properties/missing does not exist in source']);
+});
+
+test('every correction needs a stable release', () => {
+  const result = analyzePair(applyBound, { correctionsValue: corrections(correction({ release: '3.3.0-beta.0' })) });
+  assert.deepEqual(result.errors, ['corrections[0].release must be a stable release']);
+});
+
+test('every correction needs a reason', () => {
+  const result = analyzePair(applyBound, { correctionsValue: corrections(correction({ reason: '' })) });
+  assert.deepEqual(result.errors, ['corrections[0].reason must not be empty']);
+});
+
+test('every correction names exactly one of bound and required', () => {
+  for (const overrides of [{ bound: undefined, value: undefined }, { required: 'id' }]) {
+    const result = analyzePair(applyBound, { correctionsValue: corrections(correction(overrides)) });
+    assert.ok(result.errors.includes('corrections[0] must name exactly one of bound and required'), result.errors.join('\n'));
+  }
+});
+
+test('a correction with a property is an error', () => {
+  const result = analyzePair(applyBound, { correctionsValue: corrections(correction({ property: 'extra' })) });
+  assert.ok(
+    result.errors.includes('corrections[0] lets in a property; opening a schema or adding to an open one needs no correction (DR-0036)'),
+    result.errors.join('\n'),
+  );
+});
+
+test('every correction needs a source with a path and a quote', () => {
+  const result = analyzePair(applyBound, {
+    correctionsValue: corrections(correction({ source: { path: FIXTURE_SOURCE.path } })),
+  });
+  assert.deepEqual(result.errors, ['corrections[0].source must name a path and a quote']);
+});
+
+test('fails when a correction source file does not exist', () => {
+  const result = analyzePair(applyBound, {
+    correctionsValue: corrections(correction({ source: { ...FIXTURE_SOURCE, path: 'docs/missing.md' } })),
+  });
+  assert.deepEqual(result.errors, ['corrections[0].source.path docs/missing.md does not exist']);
+});
+
+test('fails when a correction source path names a directory', () => {
+  const result = analyzePair(applyBound, {
+    correctionsValue: corrections(correction({ source: { ...FIXTURE_SOURCE, path: 'docs' } })),
+  });
+  assert.deepEqual(result.errors, ['corrections[0].source.path docs does not exist']);
+});
+
+test('fails when a correction source path leaves the repository', () => {
+  const result = analyzePair(applyBound, {
+    correctionsValue: corrections(correction({ source: { ...FIXTURE_SOURCE, path: '../rule.md' } })),
+  });
+  assert.deepEqual(result.errors, ['corrections[0].source.path ../rule.md does not exist']);
+});
+
+test('fails when a correction quote is not in its source file', () => {
+  const result = analyzePair(applyBound, {
+    correctionsValue: corrections(correction({ source: { ...FIXTURE_SOURCE, quote: 'Roots may close.' } })),
+  });
+  assert.deepEqual(result.errors, [`corrections[0].source.quote is not in ${FIXTURE_SOURCE.path}`]);
+});
+
+test('fails when the corrections list names no existing decision record', () => {
+  const result = analyzePair(applyBound, {
+    correctionsValue: { decision: 'DR-9002', corrections: [correction()] },
+  });
+  assert.deepEqual(result.errors, ['no decision record for DR-9002 under governance/decisions']);
+});
+
+test('the repository corrections list is valid', () => {
+  const value = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'scripts', 'lint-additive-minor-corrections.json'), 'utf8'));
+  assert.equal(value.decision, 'DR-0036');
+  const sourceTree = buildTree('source', new Map(walk(path.join(__dirname, '..', 'static', 'schemas', 'source'))));
+  const result = analyze({
+    base: null,
+    baseTree: sourceTree,
+    candTree: sourceTree,
+    candidateVersion: '9.9.9',
+    correctionsValue: value,
+  });
+  assert.deepEqual(result.errors, []);
 });
 
 // ---------------------------------------------------------------------------
@@ -247,6 +560,24 @@ test('passes widening changes', () => {
 
 test('passes a name the base already required through an allOf entry', () => {
   assert.deepEqual(findingsAfter((t) => { t['core/composed.json'].required = ['key']; }), []);
+});
+
+test('passes a property an open schema moved into a nested allOf entry', () => {
+  // core/protocol-envelope.json declares adcp_version through its allOf of
+  // core/version-envelope.json, so a response that composes the envelope
+  // still declares it.
+  assert.deepEqual(findingsAfter((t) => {
+    const { note } = t['core/open.json'].properties;
+    delete t['core/open.json'].properties.note;
+    t['core/open.json'].allOf = [{ $ref: '/schemas/core/outer.json' }];
+    t['core/outer.json'] = {
+      $id: '/schemas/core/outer.json',
+      type: 'object',
+      allOf: [{ $ref: '/schemas/core/inner.json' }],
+      properties: { trace: { type: 'string' } },
+    };
+    t['core/inner.json'] = { $id: '/schemas/core/inner.json', type: 'object', properties: { note } };
+  }), []);
 });
 
 test('passes a branch requiring a name its enclosing schema already required', () => {
@@ -435,6 +766,7 @@ test('the CI check reads a source directory and fails on a new violation', () =>
       baseTree: tree('fixture', fixture()),
       baseVersion: '3.2.7',
       baselineValue: { base: '3.2.7', entries },
+      correctionsValue: { corrections: [] },
     });
     const failing = run([]);
     assert.equal(failing.ok, false);
@@ -450,4 +782,194 @@ test('the repository source passes against the recorded baseline', () => {
   const result = lintAdditiveMinor();
   assert.equal(result.ok, true, result.errors.join('\n'));
   if (!result.skipped) assert.ok(result.filesCompared > 500, 'expected the lint to see the released tree');
+});
+
+// The shrink-only check may be skipped only when the baseline is genuinely
+// absent from the ref's tree. Failed or malformed reads must throw.
+test('readBaselineAtRef returns null only for a baseline absent from the tree', () => {
+  const calls = [];
+  const absent = (args) => { calls.push(args); return ''; };
+  assert.strictEqual(readBaselineAtRef('origin/main', '/repo', absent), null);
+  assert.strictEqual(calls.length, 1, 'absence is decided by the tree lookup alone');
+  assert.strictEqual(calls[0][0], 'ls-tree');
+});
+
+test('readBaselineAtRef parses a present, readable baseline', () => {
+  const runGit = (args) => {
+    if (args[0] === 'ls-tree') return `${args[args.length - 1]}\0`;
+    return JSON.stringify({ base: '3.2.8', entries: [] });
+  };
+  assert.deepStrictEqual(readBaselineAtRef('origin/main', '/repo', runGit), { base: '3.2.8', entries: [] });
+});
+
+test('readBaselineAtRef throws when a present baseline cannot be read', () => {
+  const runGit = (args) => {
+    if (args[0] === 'ls-tree') return `${args[args.length - 1]}\0`;
+    throw new Error('fatal: could not fetch blob from promisor remote');
+  };
+  assert.throws(() => readBaselineAtRef('origin/main', '/repo', runGit), /promisor remote/);
+});
+
+test('readBaselineAtRef throws when a present baseline is not valid JSON', () => {
+  const runGit = (args) => (args[0] === 'ls-tree' ? `${args[args.length - 1]}\0` : '{ not json');
+  assert.throws(() => readBaselineAtRef('origin/main', '/repo', runGit), /present but is not valid JSON/);
+});
+
+test('readBaselineAtRef throws when the tree lookup itself fails', () => {
+  const runGit = () => { throw new Error('fatal: Not a valid object name origin/nope'); };
+  assert.throws(() => readBaselineAtRef('origin/nope', '/repo', runGit), /Not a valid object name/);
+});
+
+test('readBaselineAtRef throws when a present baseline is valid JSON but not a baseline', () => {
+  for (const text of ['null', 'false', '0', '""', '{}', '[]', '{"entries":{}}']) {
+    const runGit = (args) => (args[0] === 'ls-tree' ? `${args[args.length - 1]}\0` : text);
+    assert.throws(
+      () => readBaselineAtRef('origin/main', '/repo', runGit),
+      /present but invalid: baseline must be an object with an entries array/,
+      `present baseline ${text} must not read as absent`
+    );
+  }
+});
+
+test('readBaselineAtRef still returns a base baseline whose entries have problems', () => {
+  // checkAgainstBaseline tolerates entry-level problems in the previous
+  // baseline (for example a kind renamed on the PR branch); only the shape fails.
+  const value = { base: '3.2.8', entries: [{ file: 'core/a.json', kind: 'retired-kind' }] };
+  const runGit = (args) => (args[0] === 'ls-tree' ? `${args[args.length - 1]}\0` : JSON.stringify(value));
+  assert.deepStrictEqual(readBaselineAtRef('origin/main', '/repo', runGit), value);
+});
+
+// Real git objects, no stubs: the blob or the containing tree is deleted after
+// the commit, the way a failed lazy fetch leaves a blobless clone.
+const BASELINE_FIXTURE_PATH = 'scripts/lint-additive-minor-baseline.json';
+
+test('readBaselineAtRef (real repo) returns null when the baseline is absent from the tree', () => {
+  const fixture = gitFixture({ filePath: 'scripts/other.json', content: '{}' });
+  try {
+    assert.strictEqual(readBaselineAtRef('HEAD', fixture.repo, fixture.runGit), null);
+  } finally {
+    fixture.cleanup();
+  }
+});
+
+test('readBaselineAtRef (real repo) reads a present baseline', () => {
+  const fixture = gitFixture({ filePath: BASELINE_FIXTURE_PATH, content: '{"base":"3.2.8","entries":[]}' });
+  try {
+    assert.deepStrictEqual(readBaselineAtRef('HEAD', fixture.repo, fixture.runGit), { base: '3.2.8', entries: [] });
+  } finally {
+    fixture.cleanup();
+  }
+});
+
+test('readBaselineAtRef (real repo) throws when the baseline blob is unavailable', () => {
+  const fixture = gitFixture({ filePath: BASELINE_FIXTURE_PATH, content: '{"base":"3.2.8","entries":[]}', missing: 'blob' });
+  try {
+    assert.throws(() => readBaselineAtRef('HEAD', fixture.repo, fixture.runGit));
+  } finally {
+    fixture.cleanup();
+  }
+});
+
+test('readBaselineAtRef (real repo) throws when the scripts/ tree is unavailable', () => {
+  const fixture = gitFixture({ filePath: BASELINE_FIXTURE_PATH, content: '{"base":"3.2.8","entries":[]}', missing: 'tree' });
+  try {
+    assert.throws(() => readBaselineAtRef('HEAD', fixture.repo, fixture.runGit));
+  } finally {
+    fixture.cleanup();
+  }
+});
+
+test('readBaselineAtRef (real repo) throws when the committed baseline is JSON null', () => {
+  const fixture = gitFixture({ filePath: BASELINE_FIXTURE_PATH, content: 'null' });
+  try {
+    assert.throws(() => readBaselineAtRef('HEAD', fixture.repo, fixture.runGit), /present but invalid/);
+  } finally {
+    fixture.cleanup();
+  }
+});
+
+// The real-git fixture itself must stay inside its own temp repo even when the
+// caller runs inside a git hook (inherited GIT_INDEX_FILE / GIT_DIR) or has
+// global config with hooks or signing. Every repo here is a disposable mkdtemp.
+function withEnv(overrides, fn) {
+  const saved = {};
+  for (const key of Object.keys(overrides)) {
+    saved[key] = process.env[key];
+    process.env[key] = overrides[key];
+  }
+  try {
+    return fn();
+  } finally {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+}
+
+function parentRepo() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'adcp-fixture-parent-'));
+  const run = (args) => execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'], env: fixtureEnv() });
+  run(['init', '-q']);
+  fs.writeFileSync(path.join(dir, 'parent.txt'), 'parent\n');
+  run(['add', 'parent.txt']);
+  return { dir, run, cleanup: () => fs.rmSync(dir, { recursive: true, force: true }) };
+}
+
+const sha = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+
+test('fixtureEnv drops every inherited GIT_* variable and ignores global and system config', () => {
+  withEnv({ GIT_INDEX_FILE: '/nope/index', GIT_DIR: '/nope', GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'core.hooksPath', GIT_CONFIG_VALUE_0: '/nope' }, () => {
+    const env = fixtureEnv();
+    for (const key of ['GIT_INDEX_FILE', 'GIT_DIR', 'GIT_CONFIG_COUNT', 'GIT_CONFIG_KEY_0', 'GIT_CONFIG_VALUE_0']) {
+      assert.equal(env[key], undefined, `${key} must not reach the fixture`);
+    }
+    assert.equal(env.GIT_CONFIG_NOSYSTEM, '1');
+    assert.equal(env.GIT_CONFIG_GLOBAL, os.devNull);
+    assert.equal(env.HOME, process.env.HOME, 'HOME is left alone');
+  });
+});
+
+test('gitFixture leaves the parent index untouched under an inherited GIT_INDEX_FILE and GIT_DIR', () => {
+  const parent = parentRepo();
+  const index = path.join(parent.dir, '.git', 'index');
+  const before = { sha: sha(index), files: parent.run(['ls-files']) };
+  let fixture;
+  try {
+    withEnv({ GIT_INDEX_FILE: index, GIT_DIR: path.join(parent.dir, '.git'), GIT_WORK_TREE: parent.dir }, () => {
+      fixture = gitFixture({ filePath: 'scripts/fixture-only.json', content: '{}' });
+    });
+    assert.equal(sha(index), before.sha, 'parent index bytes unchanged');
+    assert.equal(parent.run(['ls-files']), before.files);
+    assert.equal(before.files, 'parent.txt\n');
+    assert.equal(fixture.runGit(['ls-files']), 'scripts/fixture-only.json\n', 'the fixture committed into its own repo');
+    assert.ok(fixture.repo.startsWith(os.tmpdir()), 'fixture lives in its own temp dir');
+  } finally {
+    fixture?.cleanup();
+    parent.cleanup();
+  }
+});
+
+test('gitFixture ignores caller global config, hooks and signing', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'adcp-fixture-config-'));
+  const hooks = path.join(home, 'hooks');
+  const marker = path.join(home, 'hook-ran');
+  fs.mkdirSync(hooks);
+  for (const hook of ['pre-commit', 'commit-msg', 'post-commit']) {
+    fs.writeFileSync(path.join(hooks, hook), `#!/bin/sh\necho ${hook} >> "${marker}"\nexit 1\n`, { mode: 0o755 });
+  }
+  const config = path.join(home, 'gitconfig');
+  fs.writeFileSync(config, `[core]\n\thooksPath = ${hooks}\n[commit]\n\tgpgsign = true\n[gpg]\n\tprogram = /nonexistent-gpg\n`);
+  let fixture;
+  try {
+    withEnv({ GIT_CONFIG_GLOBAL: config, GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'core.hooksPath', GIT_CONFIG_VALUE_0: hooks }, () => {
+      fixture = gitFixture({ filePath: 'scripts/fixture-only.json', content: '{}' });
+    });
+    // Signing with a missing gpg program would have failed the commit.
+    assert.equal(fixture.runGit(['log', '--format=%G?', '-1']).trim(), 'N', 'the fixture commit is unsigned');
+    assert.equal(fs.existsSync(marker), false, 'no caller hook ran');
+  } finally {
+    fixture?.cleanup();
+    fs.rmSync(home, { recursive: true, force: true });
+  }
 });

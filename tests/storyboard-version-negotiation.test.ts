@@ -63,7 +63,12 @@ function seller(selectedRelease: string) {
         const call: Call = message.params;
         calls.push(call);
         const request = call.arguments;
-        const accepted = supported.includes(request.adcp_version as string) && request.adcp_major_version === 3;
+        // Serve a call that carries no version claim at `selectedRelease`, the
+        // newest release this fixture lists. @adcp/sdk 17.1.0 runners send
+        // get_adcp_capabilities without a version claim; step calls stay pinned.
+        const unversioned = request.adcp_version === undefined && request.adcp_major_version === undefined;
+        const accepted = unversioned
+          || (supported.includes(request.adcp_version as string) && request.adcp_major_version === 3);
         let data: Record<string, unknown>;
         if (!accepted) {
           data = { adcp_error: {
@@ -84,7 +89,7 @@ function seller(selectedRelease: string) {
           // pretend to implement the canonical-format semantic validator.
           data = { results: [] };
         }
-        data = { ...data, adcp_version: accepted ? request.adcp_version : selectedRelease, context: request.context };
+        data = { ...data, adcp_version: accepted ? request.adcp_version ?? selectedRelease : selectedRelease, context: request.context };
         result = { content: [{ type: 'text', text: JSON.stringify(data) }], structuredContent: data, isError: !accepted };
         break;
       }
@@ -123,7 +128,9 @@ beforeAll(() => {
     writeFileSync(indexPath, JSON.stringify({ ...index, adcp_version: version }));
     registerExternalSchemaRoot(version, schemaRoot);
   }
-});
+  // Two full copies and rewrites of the schema tree; the default 10 s hook
+  // budget is too tight for that much synchronous I/O on a busy machine.
+}, 60_000);
 afterAll(() => {
   for (const version of ['3.2.4', '3.3.0']) unregisterExternalSchemaRoot(version);
   for (const schemaRoot of schemaRoots) rmSync(schemaRoot, { recursive: true, force: true });

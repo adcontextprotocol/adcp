@@ -126,7 +126,7 @@ A collection is a persistent, publisher-controlled content program that produces
 
 `images`, `sample_content`, `url` and `talent[].brand_ref` give a creator or show a card: a picture, samples of its content, a page to link out to, and a typed link to the person's brand identity. Sellers that populate them list `media_buy.collection_cards` in `experimental_features`. Publishers declaring collections in `adagents.json` (and registry `collection.*` events, which embed the same object) cannot list experimental features, so consumers treat these fields as experimental wherever they appear.
 
-Collection cards reach buyers in-band. Products keep their `{publisher_domain, collection_ids}` selectors, and when the buyer sets `include_collections: true` the `get_products`, `list_products`, `request_proposals` and `refine_proposals` responses can carry a top-level `collections` array with the full object for each referenced collection (see [collections in responses](#collections-in-responses)). Sellers that list `media_buy.collection_catalog` also serve the same cards outside a brief through [`list_collections`](/docs/media-buy/task-reference/list_collections), by key or with filters, and push card changes to buyer mirrors through [collection card webhooks](/docs/media-buy/task-reference/list_collections#collection-card-webhooks). For a creator marketplace or a large podcast network this replaces fetching every publisher's `adagents.json` to draw one proposal, and it keeps fast-moving facts such as samples current. Sellers can also attach samples to the product card with the `sample_content` [reference asset role](/docs/media-buy/product-discovery/media-products#reference-assets), as a `url` asset built from `post_url` (the role cannot carry `platform`, `published_at` or `identity_ref`). Consumers skip `sample_content` entries without `post_url`, and `reference_authorization` and `identity_ref` are not authorization to reuse a sample. `brand_ref` and `brand_url` identify the same brand when `brand_url`'s host equals `brand_ref.domain`; only `domain` and `brand_id` are read on talent.
+Collection cards reach buyers in-band. Products keep their `{publisher_domain, collection_ids}` selectors, and when the buyer sets `include_collections: true` the `list_products`, `request_proposals` and `refine_proposals` responses can carry a top-level `collections` array with the full object for each referenced collection (see [collections in responses](#collections-in-responses)). Sellers that list `media_buy.collection_catalog` also serve the same cards outside a brief through [`list_collections`](/docs/media-buy/task-reference/list_collections), by key or with filters, and push card changes to buyer mirrors through [collection card webhooks](/docs/media-buy/task-reference/list_collections#collection-card-webhooks). For a creator marketplace or a large podcast network this replaces fetching every publisher's `adagents.json` to draw one proposal, and it keeps fast-moving facts such as samples current. Sellers can also attach samples to the product card with the `sample_content` [reference asset role](/docs/media-buy/product-discovery/media-products#reference-assets), as a `url` asset built from `post_url` (the role cannot carry `platform`, `published_at` or `identity_ref`). Consumers skip `sample_content` entries without `post_url`, and `reference_authorization` and `identity_ref` are not authorization to reuse a sample. `brand_ref` and `brand_url` identify the same brand when `brand_url`'s host equals `brand_ref.domain`; only `domain` and `brand_id` are read on talent.
 
 Each fact has one home:
 
@@ -141,7 +141,7 @@ The collection does not copy person-level identity. A buyer that wants the perso
 
 Keep arrays short: `adagents.json` has fetch-size budgets, so `images` and `sample_content` are capped at 10 entries each. `sample_content` carries no `kind`; the platform URL implies it.
 
-`images`, `sample_content` and `url` are excluded from the `publisher_collection` [definition pin](/docs/media-buy/specification#definition-pin-preimage) projection, so refreshing a thumbnail or a sample does not fail committed proposals with `REFERENCE_DEFINITION_CHANGED`.
+`images`, `sample_content` and `url` are display copies, so a seller can refresh a thumbnail or a sample without changing the collection the publisher authorizes.
 
 ## Programmed channels and owner-sold carriage
 
@@ -685,7 +685,7 @@ This tells buyer agents that The Ember is a finite opportunity — 8 installment
 
 ## How products reference collections
 
-Products reference collections via `collections` — an array of `{publisher_domain, collection_ids}` selectors that point to collections declared in the publisher's `adagents.json`. This is the same pattern as `publisher_properties`. Full collection objects come from the response's top-level [`collections`](#collections-in-responses) array when the buyer asks for them with `include_collections` and the seller includes them, and otherwise from the publisher's `adagents.json`. Episodes are listed per-product in the `installments` array, since different products may scope different installments of the same collection.
+Products reference collections via `collections` — an array of `{publisher_domain, collection_ids}` selectors that point to collections declared in the publisher's `adagents.json`. This is the same pattern as `publisher_properties`, including its roster rule: a non-empty `collections` is the complete roster, and an empty `collections` (`[]`) means the seller does not disclose it. An absent `collections` makes no collection declaration and never means undisclosed. See [Roster coverage](/docs/media-buy/product-discovery/media-products#roster-coverage) for the emission gate and for how collection allow lists and exclusion lists behave against an undisclosed roster. Full collection objects come from the response's top-level [`collections`](#collections-in-responses) array when the buyer asks for them with `include_collections` and the seller includes them, and otherwise from the publisher's `adagents.json`. Episodes are listed per-product in the `installments` array, since different products may scope different installments of the same collection.
 
 ### Reporting actual delivery
 
@@ -752,7 +752,7 @@ One shape difference matters. A canonical installment's identity is the `(collec
 
 ```json
 {
-  "$schema": "https://adcontextprotocol.org/schemas/latest/core/canonical-installment.json",
+  "$schema": "https://adcontextprotocol.org/schemas/v3/core/canonical-installment.json",
   "installment_id": "juniper_vale_slot_2",
   "collection_ref": {
     "publisher_domain": "creatorloop.example",
@@ -787,73 +787,30 @@ Two qualifications matter in practice.
 
 **The collection scope is a buyer check, not just a seller rule.** Every top-level `collection_ref` MUST be one the product's `collections` selectors already name, and `publisher_domain` is the authorization root — it names the `adagents.json` that declares the collection. JSON Schema cannot express the set relationship, so buyers MUST reject a product whose installment names a collection its own selectors do not, rather than treating the installment as authorized inventory. (A `derivative_of.installment_ref` is deliberately exempt: a clip may name a source in another collection, and it is a provenance pointer rather than something being sold.)
 
-### Buying exact installments (experimental)
+### Buying a product that names installments
 
-Naming the specific slots a purchase buys is experimental under the feature id `media_buy.installment_selection`. A proposal's `commercial_terms.purchases[].installments` holds canonical references into the allocated product's `installments`:
+A purchase buys the product as offered: run-of-collection when the product names no installments, and the product's complete installment set when it does. A purchase can't name a subset of a product's installments, because `commercial_terms` is held closed until 4.0. In 3.3 a buyer instead asks for specific installments during negotiation, and the seller answers with a product whose installments are exactly the chosen set ([below](#choosing-installments-experimental)). 4.0 puts the chosen installments in the signed terms themselves; see [Planned for 4.0](/docs/reference/migration/v4-compatibility#installment_selection_required_in_4_0).
 
-```json
-{
-  "product_id": "creatorloop_creator_juniper_vale",
-  "pricing_option_id": "flat_usd",
-  "installments": [
-    {
-      "collection_ref": { "publisher_domain": "creatorloop.example", "collection_id": "creatorloop_channel_juniper_vale" },
-      "installment_id": "juniper_vale_slot_1"
-    },
-    {
-      "collection_ref": { "publisher_domain": "creatorloop.example", "collection_id": "creatorloop_channel_juniper_vale" },
-      "installment_id": "juniper_vale_slot_2"
-    }
-  ]
-}
-```
+#### Choosing installments (experimental)
 
-Present, the array is the complete bought set for that purchase, ordered by the JCS bytes of each reference so equal bought sets always serialize to equal digests. Absent, the purchase buys the product as offered — run-of-collection when the product names no installments, and the product's complete installment set when it does. Absence never means "no installments", which is why a buyer that does not implement the feature MUST reject a proposal carrying `installments` rather than ignore the field: ignoring it reads a two-slot buy as an eight-slot one.
+A seller that lists `media_buy.installment_refinement` in `experimental_features`, and `installment_changes` in `media_buy.proposal_refinement.supported_dimensions`, lets a buyer choose installments with [`refine_proposals`](/docs/media-buy/task-reference/refine_proposals#choose-installments-experimental). Buyers MUST NOT send `installment_changes` to any other seller. Each entry names a product the proposal buys, an installment by its `(collection_ref, installment_id)` reference, and `include` or `omit`.
 
-Because `installments` lives inside `commercial_terms`, it is covered by `terms_digest`. Dropping or swapping a slot produces a different digest, so the `proposal_terms_digest` that [`accept_proposal`](/docs/media-buy/task-reference/accept_proposal) verifies binds the exact slots bought, not just the product and the price.
+For each product named, the **selected set** is that product's installments with every `omit` removed and every `include` added. The seller satisfies the request by returning a draft that buys one product whose `installments[]` is exactly the selected set. That can be the product itself, when its set is already the selection, or a product the seller offers for that selection in its place, such as `creator_juniper_vale__2026-12-03`. Buying that product buys its complete installment set, which is the selection, so `terms_digest` binds the choice through the `product_id` as it always has and every 3.x buyer reads the purchase the way it already does.
 
-### Dropping and swapping a slot
+- **A product's installments never change once it is offered.** A different set is a different `product_id`. The digest binds the `product_id`, not the slots, so this rule is what keeps an accepted selection fixed.
+- **The buyer checks the answer.** Before finalizing, the buyer compares each selected set with the `installments[]` of the product the returned draft buys, and rejects a mismatch. After finalize, `holds[]` reads back which installments the hold covers ([Installment holds](/docs/media-buy/task-reference/refine_proposals#installment-holds-experimental)).
+- **Membership comes before resolution.** The seller checks that each entry's `product_id` is one the source proposal buys, or one `product_changes` adds in the same request, before it resolves any installment reference, so an unauthorized caller never makes it resolve one.
+- **What the seller can't satisfy, it reports.** Each unmet entry comes back in `unsatisfied_installment_changes` with a `reason`, on a `partial` or `unable` result whose `reason_code` is `constraint_unsatisfiable`.
 
-`refine_proposals` carries `installment_changes`, the installment-level analogue of `product_changes`. A tuple cannot be an object key, so it is a list rather than a map, and each entry names the purchase by `product_id`:
+A committed proposal can read back which installments its hold covers, in `holds[]` (experimental, `media_buy.installment_holds`); see [Installment holds](/docs/media-buy/task-reference/refine_proposals#installment-holds-experimental). `holds[]` is readback about the hold finalize placed, not contract, and is not covered by `terms_digest`.
 
-```json
-{
-  "proposal_id": "prop_creatorloop_7781",
-  "action": "revise",
-  "installment_changes": [
-    {
-      "product_id": "creatorloop_creator_juniper_vale",
-      "installment_ref": {
-        "collection_ref": { "publisher_domain": "creatorloop.example", "collection_id": "creatorloop_channel_juniper_vale" },
-        "installment_id": "juniper_vale_slot_2"
-      },
-      "action": "omit"
-    },
-    {
-      "product_id": "creatorloop_creator_juniper_vale",
-      "installment_ref": {
-        "collection_ref": { "publisher_domain": "creatorloop.example", "collection_id": "creatorloop_channel_juniper_vale" },
-        "installment_id": "juniper_vale_slot_3"
-      },
-      "action": "include"
-    }
-  ]
-}
-```
+### Creatives per installment (experimental)
 
-A swap is one `omit` plus one `include` in the same refinement, and it is not atomic — the seller may satisfy the `omit`, fail the `include`, and return `partial`. Entries MUST be unique by `(product_id, installment_ref)`. Unlike `product_changes`, whose object keys make a contradiction structurally impossible, that is a requirement the list shape cannot enforce, so a seller receiving a repeated or contradictory pair rejects the request with `INVALID_REQUEST` rather than applying entries in an arbitrary order. Changes the seller understood but could not satisfy come back as `constraint_unsatisfiable` with the failing entries echoed in `unsatisfied_installment_changes`. For the full check order and error codes, see [Change installments](/docs/media-buy/task-reference/refine_proposals#change-installments-experimental).
+A package that buys several installments can give each one its own creative. A creator package with two posts is the usual case: the first post carries the awareness brief, and the second, weeks later, carries the call to action and a discount code. The same goes for a host read that changes by episode, or a print ad that changes by issue.
 
-Three seller postures are visible from capabilities, and buyers should expect all three:
+For a creator deal, the creative the buyer assigns is often the brief: talking points, claims to avoid and the required disclosure, which the creator turns into a draft. Sync each brief as a library creative, then assign it to its post with `installment_refs` on a [`sync_creatives`](/docs/creative/task-reference/sync_creatives) `assign` operation. That post's `change_cutoff` then applies to changing its brief, and its `material_deadlines` say when the seller needs the talking points, script or draft.
 
-| Seller declares | What a buyer can do |
-|---|---|
-| Product `installments`, no feature id | See the slot set; take the product or leave it |
-| `media_buy.installment_selection` in `experimental_features` | Also read the exact slots a proposal bought, bound by `terms_digest` |
-| …plus `installment_changes` in `supported_dimensions` | Also drop or swap a slot through `refine_proposals` |
-
-A committed proposal can separately read back which installments its hold covers, in `holds[]` (experimental, `media_buy.installment_holds`); see [Installment holds](/docs/media-buy/task-reference/refine_proposals#installment-holds-experimental). Keep the two arrays distinct: `purchases[].installments` is contract and is covered by `terms_digest`; `holds[]` is readback about the hold finalize placed and is not. The terms already fix what is reserved: a purchase that names `installments` is one the seller reserves exactly, whenever its effective hold policy holds at all. The readback is the looser side — every `holds[]` entry names a product the proposal purchases and an installment that product includes, but no rule says the array enumerates every reserved slot, and its "one that product includes" wording does not yet say whether the bought subset or the product's full slate bounds it. So whether a seller may list a slot you dropped through `installment_changes` is unsettled for now, as is whether revising away from a held slot releases that hold. Because `extend_hold` changes no terms, `installment_changes` is forbidden on it.
-
-Sellers declare support by listing `installment_changes` in `media_buy.proposal_refinement.supported_dimensions`, which requires `media_buy.installment_selection` in `experimental_features`. Buyers MUST NOT send the field otherwise.
+Each ref names one of the installments the package bought, the `installments` of the purchased product: the selected set, when the buyer [chose installments](#choosing-installments-experimental). An assignment without `installment_refs` applies to every installment, as before. A change that reaches an installment past its `change_cutoff` is refused, never accepted silently. Sellers that support this list `media_buy.installment_creative_assignment` in `experimental_features`, and buyers send the field only to them. See [Assigning to specific installments](/docs/creative/task-reference/sync_creatives#assigning-to-specific-installments-experimental) for the full rules.
 
 ## get_products response structure
 
@@ -915,15 +872,15 @@ Products reference collections via `collections` selectors — the same pattern 
 
 ### Collections in responses
 
-`get_products`, [`list_products`](/docs/media-buy/task-reference/list_products), [`request_proposals`](/docs/media-buy/task-reference/request_proposals) and [`refine_proposals`](/docs/media-buy/task-reference/refine_proposals) responses can carry a top-level `collections` array (experimental, `media_buy.collection_cards`). Each entry is a full collection object with `publisher_domain` required, because `collection_id` is unique only within its publisher.
+[`list_products`](/docs/media-buy/task-reference/list_products), [`request_proposals`](/docs/media-buy/task-reference/request_proposals) and [`refine_proposals`](/docs/media-buy/task-reference/refine_proposals) responses can carry a top-level `collections` array (experimental, `media_buy.collection_cards`). The 3.3 betas also carried it, and `include_collections`, on the deprecated `get_products`; they are withdrawn from it ([adcp#8501](https://github.com/adcontextprotocol/adcp/issues/8501)), and a `get_products` buyer resolves collections from `adagents.json`. Each entry is a full collection object with `publisher_domain` required, because `collection_id` is unique only within its publisher.
 
-- **Opt-in.** Each of those requests takes an optional `include_collections` boolean, default `false`. Sellers MUST NOT return `collections` unless the request set `include_collections: true`, so buyers that only need selectors never pay for the objects. The `get_products` request accepts unknown fields, so a seller without the feature ignores the flag there. The other three requests reject unknown fields, so buyers send the flag only to sellers that list `media_buy.collection_cards` in `experimental_features`.
+- **Opt-in.** Each of those requests takes an optional `include_collections` boolean, default `false`. Sellers MUST NOT return `collections` unless the request set `include_collections: true`, so buyers that only need selectors never pay for the objects. Schemas before 3.2.8 close these requests and reject unknown fields, so buyers send the flag only to sellers that list `media_buy.collection_cards` in `experimental_features`.
 - **Scope.** Entries cover collections referenced by a returned product's `collections` selectors, keyed by `(publisher_domain, collection_id)`. Sellers MUST NOT include a collection that no returned product references. On a paginated read, that means products on the current page. The array appears only alongside `products`, never on a rejected or `unchanged` response, and a `fields` projection that omits product `collections` omits it too.
 - **Completeness.** When `include_collections` is `true`, sellers SHOULD include every referenced collection. Omission is allowed, for example for a very large bundle. Buyers detect omissions by comparing the products' selectors with the array, and resolve a missing collection from the publisher's `adagents.json`, as before.
 - **Duplicates and strays.** If a key appears more than once, that collection is unresolvable from the response, and buyers fall back to `adagents.json` for it. Buyers ignore entries that no returned product references.
 - **Authority.** The response entry is a convenience copy from the selling agent. The publisher's `adagents.json` remains the root of authorization: which agent may sell which collection is answered only by its `authorized_agents` entries, including [collection-scoped selectors](/docs/governance/property/adagents#collections). A response copy MUST NOT be treated as authorization evidence. When the copy and `adagents.json` disagree, the copy wins only on `images`, `sample_content`, `url`, `description`, `season`, `cadence` and `distribution[].followers`. Every other field, including `status`, `talent`, `content_rating`, `genre`, `kind`, `special` and the rest of `distribution`, stays anchored to `adagents.json`. A copy that omits one of the closed-list fields leaves the declared value. A copy's `followers` apply to the declared `distribution` entry with the same `publisher_domain` (or, when several declared entries share it, the one with the same identifiers); copy entries the publisher does not declare are ignored. `season` and `cadence` are on the list because they go stale between updates to the publisher's file and drive neither suitability nor pricing. Facts buyers use for suitability or pricing, such as `content_rating`, `genre` and `production_quality`, stay with the publisher so that a reseller cannot restate them. [Definition pins](/docs/media-buy/specification#definition-pins) hash the `adagents.json` declaration, never the response copy.
 - **Unverified copies.** An entry whose `(publisher_domain, collection_id)` is not declared in that publisher's `adagents.json`, or that comes from a selling agent that `adagents.json` does not authorize for the collection, is unverified display data. It does not establish that the collection exists or is sellable, and buyers MUST NOT present it as the publisher's declaration. A response copy's `distribution` MUST NOT feed the carriage [verification states](#verification-states), which read `distribution[]` only from the owner's own file.
-- **Feed versions.** `include_collections` is part of the version scope of the `get_products` `wholesale_feed_version` and the `list_products` `feed_version`, for both `public` and `account` `cache_scope`. Absent and `false` are the same scope. Without the flag, collection copies are outside the version, so a card change alone never makes a buyer that did not ask for cards refetch the feed. With `include_collections: true`, the version also changes whenever any collection copy those reads would return changes, so an `unchanged` response never hides a fresher copy. A token issued under one setting and presented with the other is a mismatch, and the seller returns the full payload, as for any other scope-key difference. Sellers MUST issue distinct tokens for the two settings so the mismatch is detectable. [Wholesale feed webhooks](/docs/media-buy/task-reference/list_products#wholesale-feed-webhooks) for products carry no collections, and their versions belong to the scope without the flag. A webhook-fed mirror keeps cards current through the [`collection_card.*` and `collection_catalog.bulk_change` events](/docs/media-buy/task-reference/list_collections#collection-card-webhooks) (experimental, `media_buy.collection_catalog`), which carry their own `list_collections` version. Against a seller without them, it refreshes cards through a full read with `include_collections: true`.
+- **Feed versions.** `include_collections` is part of the version scope of the `list_products` `feed_version`, for both `public` and `account` `cache_scope`. Absent and `false` are the same scope. Without the flag, collection copies are outside the version, so a card change alone never makes a buyer that did not ask for cards refetch the feed. With `include_collections: true`, the version also changes whenever any collection copy those reads would return changes, so an `unchanged` response never hides a fresher copy. A token issued under one setting and presented with the other is a mismatch, and the seller returns the full payload, as for any other scope-key difference. Sellers MUST issue distinct tokens for the two settings so the mismatch is detectable. [Wholesale feed webhooks](/docs/media-buy/task-reference/list_products#wholesale-feed-webhooks) for products carry no collections, and their versions belong to the scope without the flag. A webhook-fed mirror keeps cards current through the [`collection_card.*` and `collection_catalog.bulk_change` events](/docs/media-buy/task-reference/list_collections#collection-card-webhooks) (experimental, `media_buy.collection_catalog`), which carry their own `list_collections` version. Against a seller without them, it refreshes cards through a full read with `include_collections: true`.
 
 Selectors on products are unchanged, so a buyer that ignores `collections` keeps working.
 
@@ -1188,7 +1145,7 @@ Buyers discover collections through the standard `get_products` workflow. Natura
 }
 ```
 
-The seller returns products with `collections` selectors and, when the request set `include_collections: true`, may include the full objects in the response's top-level [`collections`](#collections-in-responses) array. A seller that lists `media_buy.collection_catalog` also lets buyers browse or look up its cards directly with [`list_collections`](/docs/media-buy/task-reference/list_collections). The buyer resolves any others from each publisher's [adagents.json](/docs/governance/property/adagents). Registry clients can also bootstrap and look up the crawled collection catalog through `/api/registry/catalog/collections/sync` and `/api/registry/catalog/collections/distribution`, which is useful for cross-referencing platform aliases such as YouTube channel IDs back to the publisher-declared collection.
+The seller returns products with `collections` selectors. `get_products` does not return the full objects; [`list_products`](/docs/media-buy/task-reference/list_products), [`request_proposals`](/docs/media-buy/task-reference/request_proposals) and [`refine_proposals`](/docs/media-buy/task-reference/refine_proposals) can, in the response's top-level [`collections`](#collections-in-responses) array, when the request sets `include_collections: true`. A seller that lists `media_buy.collection_catalog` also lets buyers browse or look up its cards directly with [`list_collections`](/docs/media-buy/task-reference/list_collections). The buyer resolves any others from each publisher's [adagents.json](/docs/governance/property/adagents). Registry clients can also bootstrap and look up the crawled collection catalog through `/api/registry/catalog/collections/sync` and `/api/registry/catalog/collections/distribution`, which is useful for cross-referencing platform aliases such as YouTube channel IDs back to the publisher-declared collection.
 
 For community-maintained entries, registry moderators can seed a publisher-scoped collection with `PUT /api/registry/catalog/collections/{publisher_domain}/{collection_id}`. This creates a contributed registry record and emits the same `collection.created` / `collection.updated` feed events. It does not replace publisher-origin proof: once the publisher declares the collection in their own `adagents.json`, the authoritative declaration wins.
 
@@ -1272,7 +1229,7 @@ Collections SHOULD include at least one platform-independent identifier when ava
 
 </CodeGroup>
 
-Available podcast types: `apple_podcast_id`, `spotify_collection_id`, `rss_url`, `podcast_guid`, `amazon_music_id`, `iheart_id`, `podcast_index_id`. Available video/CTV types: `youtube_channel_id`, `youtube_channel_handle`, `youtube_channel_url`, `youtube_playlist_id`, `amazon_title_id`, `platform_channel_id`, `roku_channel_id`, `pluto_channel_id`, `tubi_id`, `peacock_id`, `tiktok_id`, `twitch_channel`. Other: `domain`, `substack_id`. For YouTube channels, `youtube_channel_id` is the preferred canonical identifier; handles and URLs are aliases for discovery and matching when the channel ID is not yet resolved.
+Available podcast types: `apple_podcast_id`, `spotify_collection_id`, `rss_url`, `podcast_guid`, `amazon_music_id`, `iheart_id`, `podcast_index_id`. Available video/CTV types: `youtube_channel_id`, `youtube_channel_handle`, `youtube_channel_url`, `youtube_playlist_id`, `amazon_title_id`, `platform_channel_id`, `roku_channel_id`, `pluto_channel_id`, `tubi_id`, `peacock_id`, `tiktok_id`, `twitch_channel`. Available social types: `instagram_account_id`, `instagram_handle`, `facebook_page_id`, `facebook_page_handle`, `snapchat_profile_id`, `snapchat_handle`, `x_user_id`, `x_handle`. Other: `domain`, `substack_id`. For YouTube channels, `youtube_channel_id` is the preferred canonical identifier; handles and URLs are aliases for discovery and matching when the channel ID is not yet resolved. The social types follow the same rule: the account, Page, profile or user ID is canonical, and the handle is a discovery alias. Registries compare handles case-insensitively, as `@` plus the lowercased name.
 
 ## Creator and show cards (experimental)
 
@@ -1289,7 +1246,7 @@ Composition and views are inline on the product. The follower count lives on the
 
 ### Follower counts
 
-`distribution[].followers` is the platform-reported follower or subscriber count for the collection on that `publisher_domain`. It reuses [`audience-size`](https://adcontextprotocol.org/schemas/latest/core/audience-size.json), so it carries a range, a `precision`, and an `as_of`:
+`distribution[].followers` is the platform-reported follower or subscriber count for the collection on that `publisher_domain`. It reuses [`audience-size`](https://adcontextprotocol.org/schemas/v3/core/audience-size.json), so it carries a range, a `precision`, and an `as_of`:
 
 ```json
 {
@@ -1308,7 +1265,6 @@ Composition and views are inline on the product. The follower count lives on the
 - `as_of` is when the count last changed, not when it was last read. A refresh that leaves `lower_bound`, `upper_bound` and `precision` unchanged is not a change: the seller keeps the earlier `as_of`, no feed or `list_collections` version moves, and no [collection card webhook](/docs/media-buy/task-reference/list_collections#collection-card-webhooks) fires. A scheduled sweep can therefore check every count without forcing buyers to resync. Buyers comparing two creators compare `as_of` first.
 - The value counts accounts, not de-duplicated people, even though `audience-size` is worded for people. A person who follows the same creator on two platforms is counted twice, so buyers MUST NOT sum `followers` across `distribution` entries or treat it as reach.
 - Display and comparison only. It is not a targeting predicate and does not size a buyable audience.
-- It is outside the [definition pin](/docs/media-buy/specification#definition-pins) projection: a refreshed count does not change the collection's `content_digest`, while any other change to a `distribution` entry does.
 
 A seller that serves or relays collection objects carrying `followers` MUST list `media_buy.collection_cards` in `experimental_features` on `get_adcp_capabilities`. A publisher authoring the field directly in `adagents.json` has no capabilities response; the field is experimental either way. See [experimental status](/docs/reference/experimental-status).
 

@@ -33,6 +33,7 @@ import {
 } from '@adcp/sdk/server';
 import { createLogger } from '../logger.js';
 import { mountTenantRoutes } from './tenants/router.js';
+import { INVENTORY_TENANT_IDS } from './tenants/inventory.js';
 import { mountCreative33Sandbox } from './creative33/router.js';
 import { toolsForTenant } from './tenants/tool-catalog.js';
 import { createTrainingAgentServer } from './task-handlers.js';
@@ -61,7 +62,11 @@ import {
 } from './request-signing.js';
 import { isWorkOSApiKeyFormat } from '../middleware/api-key-format.js';
 import { buildGovernanceAgentCredentialAuthenticator } from './governance-agent-credentials.js';
+import { buildPropertyListReferenceAuthenticator } from './property-list-reference-credentials.js';
 import { createTrainingBuyerOAuthMiddleware, trainingBuyerOAuthConfig, trainingBuyerMetadata, trainingBuyerDocumentation, TRAINING_BUYER_METADATA_PATH } from './buyer-oauth.js';
+import { requestPinsPreview } from './candidate-version.js';
+import { collectionAuthorizationSelectors, declaredCollections } from './collections/card-catalog.js';
+import { ensurePreviewSchemaBundle } from './schema-compat.js';
 
 const logger = createLogger('training-agent-routes');
 
@@ -254,12 +259,18 @@ function buildRequireToken(authenticator: Authenticator | null) {
 
 const requireTokenDefault = buildRequireToken(defaultAuthenticator);
 // Governance tenant routes additionally accept minted sandbox
-// governance-agent credentials, checked first so a valid one never reaches
-// the WorkOS verifier (an invalid one falls through and fails that chain's
-// key-format checks). They authenticate on no other route.
+// governance-agent credentials and property list reference credentials (the
+// `auth_token` create_property_list issues), checked first so a valid one
+// never reaches the WorkOS verifier (an invalid one falls through and fails
+// that chain's key-format checks). They authenticate on no other route, and
+// the tenant router limits each to its own surface.
 const requireTokenGovernance = buildRequireToken(
   defaultAuthenticator
-    ? anyOf(buildGovernanceAgentCredentialAuthenticator(), defaultAuthenticator)
+    ? anyOf(
+      buildGovernanceAgentCredentialAuthenticator(),
+      buildPropertyListReferenceAuthenticator(),
+      defaultAuthenticator,
+    )
     : null,
 );
 const requireTokenStrict = buildRequireToken(strictAuthenticator);
@@ -372,7 +383,13 @@ export function createTrainingAgentRouter(options: {
   // Per-tenant MCP routes — each tenant gets POST /<tenant>/mcp with bearer
   // auth + rate limiting. The tenant registry handles dispatch via
   // resolveByRequest(host, pathname).
-  mountTenantRoutes(router, TENANT_IDS, {
+  // The inventory tenants (#9025) are mounted beside the others but stay out
+  // of TENANT_IDS, so the host's brand.json and adagents.json listings and
+  // the legacy /mcp-strict routes are unchanged.
+  mountTenantRoutes(router, [
+    ...TENANT_IDS,
+    ...(options.storyboardCompat?.version === '3.0' ? [] : INVENTORY_TENANT_IDS),
+  ], {
     ...(!options.disableRateLimit && { rateLimit: mcpRateLimiter }),
     requireAuth: requireTokenDefault,
     requireSalesAuth,
@@ -428,6 +445,8 @@ export function createTrainingAgentRouter(options: {
         }
       }
 
+      // Served-release shaping reads the hosted preview's published bundle.
+      if (requestPinsPreview(req.body)) await ensurePreviewSchemaBundle();
       const transport = new StreamableHTTPServerTransport({
         sessionIdGenerator: undefined,
         enableJsonResponse: true,
@@ -515,6 +534,7 @@ export function createTrainingAgentRouter(options: {
           }
         }
 
+        if (requestPinsPreview(req.body)) await ensurePreviewSchemaBundle();
         const transport = new StreamableHTTPServerTransport({
           sessionIdGenerator: undefined,
           enableJsonResponse: true,
@@ -810,6 +830,25 @@ export function createTrainingAgentRouter(options: {
             })),
           ),
         },
+        // The collections the sales agent sells, scoped by collection
+        // selectors: every collection each publisher declares below. Response
+        // copies of these collections (include_collections, list_collections)
+        // are verified against this file (#8181).
+        {
+          url: `${agentUrl}/sales/mcp`,
+          authorized_for: 'AdCP training — sales (collections: shows, podcasts, creator channels)',
+          authorization_type: 'inline_properties',
+          properties: PUBLISHERS
+            .filter(pub => (pub.shows?.length ?? 0) > 0)
+            .flatMap(pub => pub.properties.map(prop => ({
+              identifier_type: prop.identifierType,
+              identifier_value: prop.identifierValue,
+              name: prop.name,
+              supported_channels: prop.channels,
+              tags: prop.tags,
+            }))),
+          collections: collectionAuthorizationSelectors(),
+        },
         {
           url: `${agentUrl}/signals/mcp`,
           authorized_for: 'AdCP training — signals (marketplace + owned)',
@@ -817,6 +856,11 @@ export function createTrainingAgentRouter(options: {
           signal_tags: SIGNAL_TAG_VALUES,
         },
       ],
+      // The publishers' collection declarations. This shared file speaks for
+      // several publishers, so each carries its publisher_domain. Anchored
+      // facts live here; a selling agent's card copy wins only on its closed
+      // list of display fields.
+      collections: declaredCollections(),
       signals: SIGNAL_PROVIDERS.flatMap(provider =>
         provider.signals.map(signal => ({
           id: signal.signalAgentSegmentId,

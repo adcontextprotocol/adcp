@@ -50,22 +50,20 @@ test("input-field weight report attributes the largest transitive schema graphs"
   // daypart requirement in the targeting-bearing tools. Experimental
   // list_collections (#8183) adds one tool and the collection selector,
   // collection kind, and genre taxonomy definitions it alone reaches, plus the
-  // shared locale tag its languages filter references. Compact installment
-  // selection (#8230) adds the installment change set reached from
-  // refine_proposals plus the closed CanonicalInstallmentRef, which also
-  // reaches buy_products through product-purchase-input.json's $refs into the
-  // product-purchase document. Merged on top of main's 710/191/136 this
-  // measures 713 instances, 193 unique and 137 repeated definitions.
+  // shared locale tag its languages filter references.
   // Media-buy lineage adds the shared lineage reason enum, reached from
   // create_media_buy and buy_products.
   // opportunity.later_proposals adds a Duration reference to the shared
   // opportunity context reached from the proposal and purchase tools (+2).
   // Core gender adds one shared predicate reached by five inputs.
-  // Purchase rights add rights-scope and the right-use enum to the
-  // proposal-bearing tools (+2 instances, +2 unique).
-  assert.equal(report.definition_instances, 715);
+  // core/task-id.json, the one task_id definition, is reached by one input
+  // (+1 instance, +1 unique).
+  // Experimental installment refinement (#8967) adds installment-change-set,
+  // installment-change and the closed canonical-installment-ref to the
+  // refine_proposals input (+3 instances, +3 unique).
+  assert.equal(report.definition_instances, 714);
   assert.equal(report.unique_definitions, 195);
-  assert.equal(report.repeated_definitions, 137);
+  assert.equal(report.repeated_definitions, 136);
   assert.ok(report.repeated_definition_bytes > 180_000);
 
   assert.deepEqual(
@@ -175,7 +173,10 @@ test("prompt argument adapter expands compact targeting requirements before vali
     strict: false,
     validateFormats: false,
   }).compile(canonicalSchema);
-  assert.equal(validator(compactArguments), false);
+  // The requirements container is open (a correction under DR-0036), so the
+  // compact form also validates, but only as unknown requirements, which
+  // match no product. The adapter turns it into the canonical dimensions.
+  assert.equal(validator(compactArguments), true, JSON.stringify(validator.errors));
   assert.equal(validator(adapted), true, JSON.stringify(validator.errors));
 });
 

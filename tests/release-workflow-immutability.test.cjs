@@ -39,7 +39,7 @@ const activeWorkflowPaths = [
   'check-testable-snippets.yml',
   'release.yml',
 ];
-const forwardMergeWorkflows = ['3.0', '3.1', '3.2'].map((line) => ({
+const forwardMergeWorkflows = ['3.0', '3.1', '3.2', '3.3'].map((line) => ({
   line,
   source: fs.readFileSync(
     path.join(repoRoot, `.github/workflows/forward-merge-${line}.yml`),
@@ -298,6 +298,38 @@ assert.strictEqual(
   'The read-only verification job must authenticate its GitHub Release absence check.'
 );
 
+{
+  // The documented supersession dispatch (used for 3.2.0-rc.5 and
+  // 3.3.0-rc.1) must name exactly the inputs this workflow declares.
+  const releasing = fs.readFileSync(path.join(repoRoot, 'RELEASING.md'), 'utf8');
+  const sectionStart = releasing.indexOf('### Superseding an unpublishable committed prerelease');
+  assert.notStrictEqual(sectionStart, -1, 'RELEASING.md must document prerelease supersession.');
+  const section = releasing.slice(sectionStart);
+  const dispatch = section.match(/gh workflow run release\.yml --ref main \\\n((?:\s+-f [a-z_]+=\S+(?: \\)?\n)+)/);
+  assert(dispatch, 'RELEASING.md must give the exact supersession dispatch command.');
+  const documentedInputs = Object.fromEntries(
+    [...dispatch[1].matchAll(/-f ([a-z_]+)=(\S+)/g)].map(([, name, value]) => [name, value])
+  );
+  assert.deepStrictEqual(
+    documentedInputs,
+    { release_commit: '"$MAIN_SHA"', prepare_next: 'true' },
+    'The supersession dispatch must target the exact current main SHA in prepare_next mode.'
+  );
+  for (const name of Object.keys(documentedInputs)) {
+    assert(
+      Object.hasOwn(workflowConfig.on.workflow_dispatch.inputs, name),
+      `RELEASING.md dispatches release.yml with undeclared input ${name}.`
+    );
+  }
+}
+
+assert(
+  artifactDetection.indexOf('node scripts/check-release-supersession.cjs verify') !== -1 &&
+    artifactDetection.indexOf('node scripts/check-release-supersession.cjs verify') <
+      artifactDetection.indexOf('node scripts/check-release-state.cjs current'),
+  'A supersession dispatch must re-verify the reviewed marker before the strict branch fence and Changesets.'
+);
+
 assert.strictEqual(
   verificationJob.outputs.target_commit,
   '${{ steps.release-target.outputs.commit }}',
@@ -307,7 +339,7 @@ assert.strictEqual(
 assert(
   releaseTarget.includes('^[0-9a-f]{40}$') &&
     releaseTarget.includes('git merge-base --is-ancestor "${target_commit}" "refs/remotes/origin/${GITHUB_REF_NAME}"') &&
-    releaseTarget.includes('main|3.2.x|3.1.x|3.0.x'),
+    releaseTarget.includes('main|3.3.x|3.2.x|3.1.x|3.0.x'),
   'Manual recovery must require a full SHA already reachable from a supported release branch.'
 );
 
@@ -410,10 +442,18 @@ assert.strictEqual(
       jobs.sales_storyboard_orchestrators.name.replace('${{ matrix.orchestrator }}', String(n))
     ),
     jobs.sales_storyboards.name,
+    ...jobs.inventory_storyboard_orchestrators.strategy.matrix.tenant.flatMap(tenant =>
+      jobs.inventory_storyboard_orchestrators.strategy.matrix.group.map(group =>
+        jobs.inventory_storyboard_orchestrators.name.replace('${{ matrix.tenant }}', tenant).replace('${{ matrix.group }}', String(group))
+      )
+    ),
+    ...jobs.inventory_storyboards.strategy.matrix.include.map(({ tenant }) =>
+      jobs.inventory_storyboards.name.replace('${{ matrix.tenant }}', tenant)
+    ),
   ];
   assert.deepStrictEqual(
     Object.keys(jobs).sort(),
-    ['sales_storyboard_orchestrators', 'sales_storyboards', 'storyboards'],
+    ['inventory_storyboard_orchestrators', 'inventory_storyboards', 'sales_storyboard_orchestrators', 'sales_storyboards', 'storyboards'],
     'A new storyboard job must be added to check-release-state.cjs storyboardJobs.'
   );
   assert.deepStrictEqual(
@@ -429,6 +469,31 @@ for (const name of ['Verify current storyboard coverage', 'Verify 3.0 storyboard
     gate.if.includes("steps.release-relevance.outputs.relevant == 'true' && steps.verified-merge.outputs.verified != 'true'"),
     `${name} must run unless the exact approved head is provenance-verified.`
   );
+  assert(
+    gate.if.includes("steps.verified-merge.outputs.generation_only != 'true'"),
+    `${name} must skip a generation-only push on main (it publishes nothing; the Version Packages PR is verified).`
+  );
+}
+{
+  // generation_only is set only for a main push that commits no release
+  // artifacts for the package version, i.e. never for a release merge.
+  const detect = verificationJob.steps.find(step => step.id === 'verified-merge');
+  assert(detect.if.includes("github.event_name == 'push'") && detect.if.includes("github.ref_name == 'main'"),
+    'generation_only must be limited to main pushes.');
+  const notMerge = detect.run.indexOf('if ! grep -Eq "^dist/(schemas|compliance)/${VERSION}/|^dist/protocol/${VERSION}[.]"');
+  const gen = detect.run.indexOf('generation_only=true');
+  const verified = detect.run.indexOf('verified=true');
+  assert(notMerge >= 0 && gen > notMerge && gen < verified,
+    'generation_only must be emitted only inside the not-a-release-merge branch, before verified-merge runs.');
+  assert(/set -euo pipefail/.test(detect.run), 'classification must run under set -e so a read failure emits nothing.');
+  assert.strictEqual(verificationJob.outputs.generation_only, '${{ steps.verified-merge.outputs.generation_only }}',
+    'verify-release must export generation_only for the release job tripwire.');
+  const artifacts = releaseJob.steps.find(step => step.id === 'release-artifacts');
+  assert.strictEqual(artifacts.env.GENERATION_ONLY, '${{ needs.verify-release.outputs.generation_only }}');
+  const trip = artifacts.run.indexOf('if [ "${GENERATION_ONLY:-}" = true ]; then');
+  const has = artifacts.run.indexOf('echo "has_release_artifacts=true"');
+  assert(trip >= 0 && trip < has && /exit 1/.test(artifacts.run.slice(trip, has)),
+    'The release job must refuse to publish a push classified generation_only that commits release artifacts.');
 }
 
 assert.strictEqual(
@@ -551,7 +616,7 @@ assert.deepStrictEqual(
     name: 'Create Release Pull Request or Tag Release',
     if: "steps.release-artifacts.outputs.has_release_artifacts != 'true'",
     id: 'changesets',
-    'timeout-minutes': 40,
+    'timeout-minutes': 90,
     uses: `changesets/action@${changesetsActionSha}`,
     with: {
       'github-token': '${{ steps.changesets-token.outputs.token }}',
@@ -635,3 +700,64 @@ for (const { line, source } of forwardMergeWorkflows) {
 }
 
 console.log('Release and forward-merge workflow checks passed.');
+
+const { test } = require('node:test');
+const documentationSnapshotStep = releaseDocsWorkflowConfig.jobs['snapshot-docs'].steps.find(step => step.name === 'Create docs snapshot');
+
+function createDocsSnapshotFixture(t) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'adcp-docs-source-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const git = (...args) => {
+    const result = spawnSync('git', args, { cwd: root, encoding: 'utf8' });
+    assert.strictEqual(result.status, 0, result.stderr);
+  };
+  git('init', '--quiet');
+  git('config', 'user.name', 'Release fixture');
+  git('config', 'user.email', 'release-fixture@example.test');
+  fs.mkdirSync(path.join(root, 'docs'));
+  fs.writeFileSync(path.join(root, 'docs/stable.md'), 'Tagged release content\n');
+  fs.writeFileSync(path.join(root, 'docs/.hidden.md'), 'Tagged hidden page\n');
+  git('add', 'docs');
+  git('commit', '--quiet', '-m', 'Tagged documentation');
+  git('tag', 'v9.9.9');
+  fs.writeFileSync(path.join(root, 'docs/stable.md'), 'Current main content\n');
+  fs.writeFileSync(path.join(root, 'docs/future-only.md'), 'Future protocol guide\n');
+  return root;
+}
+
+function runDocsSnapshotFixture(root, version, event) {
+  const script = documentationSnapshotStep.run
+    .replaceAll('${{ steps.version.outputs.version }}', version)
+    .replaceAll('${{ github.event_name }}', event)
+    .replaceAll('${{ github.ref_name }}', `v${version}`);
+  assert.ok(!script.includes('${{'), 'all workflow expressions must be resolved');
+  return spawnSync('bash', ['-e', '-o', 'pipefail', '-c', script], {
+    cwd: root,
+    encoding: 'utf8',
+    env: { ...process.env, GITHUB_EVENT_NAME: event },
+  });
+}
+
+test('release and manual snapshots contain only the tagged tree and preserve live docs', t => {
+  const root = createDocsSnapshotFixture(t);
+  const output = path.join(root, 'dist/docs/9.9.9');
+  for (const event of ['release', 'workflow_dispatch']) {
+    const result = runDocsSnapshotFixture(root, '9.9.9', event);
+    assert.strictEqual(result.status, 0, result.stderr);
+    assert.deepStrictEqual(fs.readdirSync(output).sort(), ['.hidden.md', 'stable.md']);
+    assert.strictEqual(fs.readFileSync(path.join(output, 'stable.md'), 'utf8'), 'Tagged release content\n');
+    assert.strictEqual(fs.readFileSync(path.join(output, '.hidden.md'), 'utf8'), 'Tagged hidden page\n');
+    assert.strictEqual(fs.readFileSync(path.join(root, 'docs/stable.md'), 'utf8'), 'Current main content\n');
+    assert.strictEqual(fs.readFileSync(path.join(root, 'docs/future-only.md'), 'utf8'), 'Future protocol guide\n');
+    fs.writeFileSync(path.join(output, 'stale.md'), 'An obsolete candidate file\n');
+  }
+});
+
+test('an invalid source tag fails without moving or overwriting live documentation', t => {
+  const root = createDocsSnapshotFixture(t);
+  const result = runDocsSnapshotFixture(root, '9.9.8', 'workflow_dispatch');
+  assert.notStrictEqual(result.status, 0);
+  assert.strictEqual(fs.readFileSync(path.join(root, 'docs/stable.md'), 'utf8'), 'Current main content\n');
+  assert.strictEqual(fs.readFileSync(path.join(root, 'docs/future-only.md'), 'utf8'), 'Future protocol guide\n');
+  assert.deepStrictEqual(fs.readdirSync(path.join(root, 'dist/docs/9.9.8')), []);
+});

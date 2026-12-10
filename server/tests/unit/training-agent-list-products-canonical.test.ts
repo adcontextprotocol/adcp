@@ -5,7 +5,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 // contract is the only way the training agent serves 3.3.
 vi.hoisted(() => {
   process.env.ADCP_STORYBOARD_CANDIDATE_VERSION_MODE = '1';
-  process.env.ADCP_TRAINING_CANDIDATE_VERSION = '3.3-beta.0';
+  process.env.ADCP_TRAINING_CANDIDATE_VERSION = '3.3-beta.1';
 });
 
 import {
@@ -18,7 +18,7 @@ import { clearSessions } from '../../src/training-agent/state.js';
 import { clearIdempotencyCache } from '../../src/training-agent/idempotency.js';
 import { validateSourceSchema } from '../../src/training-agent/source-schema.js';
 import { getCanonicalToolValidator } from '@adcp/sdk/schemas';
-import { TRAINING_AGENT_CURRENT_ADCP_VERSION, type TrainingContext } from '../../src/training-agent/types.js';
+import { type TrainingContext } from '../../src/training-agent/types.js';
 
 // list_products returns the closed core/canonical-product.json shape. The
 // default catalog is built as legacy Products, so the unprojected listing must
@@ -29,7 +29,7 @@ import { TRAINING_AGENT_CURRENT_ADCP_VERSION, type TrainingContext } from '../..
 // project onto core/canonical-installment.json, which drops the legacy
 // deprecated collection_id shorthand and requires collection_ref.
 
-const THREE_THREE_VERSION = '3.3-beta.0';
+const THREE_THREE_VERSION = '3.3-beta.1';
 const DEFAULT_CTX: TrainingContext = { mode: 'open' };
 const ACCOUNT = { brand: { domain: 'acmeoutdoor.example' }, operator: 'pinnacle-agency.example', sandbox: true };
 
@@ -250,14 +250,14 @@ describe('list_products canonical product projection', () => {
     do {
       const page = await callTool(server, 'list_products', {
         account: ACCOUNT, max_results: 10, ...(cursor && { cursor }),
-      }, TRAINING_AGENT_CURRENT_ADCP_VERSION);
+      }, '3.2');
       // Root envelope keys are out of scope here: the adcp_version echo is
       // required on every response (versioning.mdx) although the closed 3.2
       // list_products root omits it (3.3 adds it), and this in-process
       // dispatcher stamps envelope status. SDK clients relax the response
       // root for both.
       const { adcp_version: echoed, status: _status, ...body } = page;
-      expect(echoed).toBe(TRAINING_AGENT_CURRENT_ADCP_VERSION);
+      expect(echoed).toBe('3.2');
       expect(validateThreeTwo!(body), JSON.stringify(validateThreeTwo!.errors)).toBe(true);
       threeTwo.push(...(page.products as Product[]));
       cursor = typeof page.next_cursor === 'string' ? page.next_cursor : undefined;
@@ -268,14 +268,21 @@ describe('list_products canonical product projection', () => {
     expect([...threeThree.values()].some(product => Array.isArray(product.installments))).toBe(true);
     for (const product of threeTwo) {
       const { installments: _installments, ...rest } = threeThree.get(product.product_id)!;
-      expect(product).toEqual(rest);
+      // The 3.3 `card_image_sizes` carousel param is withheld from 3.2 too.
+      const formatOptions = (rest as { format_options?: unknown[] }).format_options?.map(option => {
+        const { params, ...declaration } = option as { params?: Record<string, unknown> };
+        if (!params || !('card_image_sizes' in params)) return option;
+        const { card_image_sizes: _cardImageSizes, ...threeTwoParams } = params;
+        return { ...declaration, params: threeTwoParams };
+      });
+      expect(product).toEqual(formatOptions ? { ...rest, format_options: formatOptions } : rest);
     }
 
     const slotProduct = [...threeThree.values()].find(product => Array.isArray(product.installments));
     const [narrow] = await listAllProducts(server, {
       criteria: { product_ids: [slotProduct!.product_id] },
       fields: ['installments'],
-    }, TRAINING_AGENT_CURRENT_ADCP_VERSION);
+    }, '3.2');
     expect(narrow).toEqual({ product_id: slotProduct!.product_id, name: slotProduct!.name });
   });
 

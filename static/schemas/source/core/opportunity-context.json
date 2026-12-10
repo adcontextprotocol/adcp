@@ -84,7 +84,7 @@
         }
       },
       "required": ["accepted"],
-      "additionalProperties": false
+      "additionalProperties": true
     }
   },
   "required": ["opportunity_id"],
@@ -112,5 +112,5 @@
       "then": { "required": ["close_detail"] }
     }
   ],
-  "additionalProperties": false
+  "additionalProperties": true
 }

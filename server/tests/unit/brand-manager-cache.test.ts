@@ -49,6 +49,63 @@ describe('BrandManager caching', () => {
     vi.useRealTimers();
   });
 
+  it.each(['house_redirect', 'authoritative_location'] as const)(
+    'retains the full terminal entry after a %s document',
+    async variant => {
+      const entry = {
+        id: 'acme', names: [{ en: 'Acme' }],
+        properties: [{ type: 'website', identifier: 'acme.example', relationship: 'owned' }],
+        tagline: [{ en: 'Made for everyday' }],
+        fonts: { primary: { family: 'Example Sans' } },
+        tone: { voice: 'Warm and direct' },
+      };
+      mockedSafeFetch.mockResolvedValueOnce({
+        status: 200,
+        data: Buffer.from(JSON.stringify(variant === 'house_redirect'
+          ? { house: 'nova-brands.example' }
+          : { authoritative_location: 'https://assets.example/acme/brand.json' })),
+      }).mockResolvedValueOnce({
+        status: 200,
+        data: Buffer.from(JSON.stringify({
+          version: '1.0', house: { domain: variant === 'house_redirect' ? 'nova-brands.example' : 'acme.example', name: 'Nova Brands' },
+          brands: [entry],
+        })),
+      });
+
+      const resolved = await manager.resolveBrand('acme.example');
+
+      expect(resolved?.brand).toEqual(entry);
+      expect(resolved?.brand_manifest).toMatchObject({ fonts: entry.fonts, tagline: entry.tagline, tone: entry.tone });
+      expect(resolved?.brand_manifest).not.toHaveProperty('id');
+    },
+  );
+
+  it('retains the full canonical brand document independently of its creative manifest', async () => {
+    const document = {
+      version: '1.0', id: 'acme', names: [{ en: 'Acme' }],
+      tagline: [{ en: 'Made for everyday' }], colors: { primary: '#047857' },
+    };
+    mockedSafeFetch.mockResolvedValueOnce({ status: 200, data: Buffer.from(JSON.stringify(document)) });
+
+    const resolved = await manager.resolveBrand('acme.example');
+    expect(resolved?.brand).toEqual(document);
+    expect(resolved?.brand_manifest).toEqual({ tagline: document.tagline, colors: document.colors });
+  });
+
+  it('omits an entry that would contradict the existing live identity selection', async () => {
+    mockedSafeFetch.mockResolvedValueOnce({ status: 200, data: Buffer.from(JSON.stringify({
+      version: '1.0', house: { domain: 'nova-brands.example', name: 'Nova Brands' },
+      brands: [
+        { id: 'nova', names: [{ en: 'Nova Brands' }], keller_type: 'master' },
+        { id: 'spark', names: [{ en: 'Spark' }], url: 'https://nova-brands.example' },
+      ],
+    })) });
+
+    const resolved = await manager.resolveBrand('nova-brands.example');
+    expect(resolved?.canonical_id).toBe('nova');
+    expect(resolved?.brand).toBeUndefined();
+  });
+
   describe('validateDomain caching', () => {
     it('caches successful validation results', async () => {
       const mockBrandJson = {
@@ -1441,6 +1498,196 @@ describe('BrandManager caching', () => {
       } finally {
         vi.useRealTimers();
       }
+    });
+  });
+
+  describe('House Portfolio canonical_domain (#9034)', () => {
+    const portfolioResponse = (portfolio: unknown) => ({
+      status: 200,
+      data: Buffer.from(JSON.stringify(portfolio)),
+    });
+
+    it('uses the requested domain for a brand found by its website, via authoritative_location', async () => {
+      mockedSafeFetch
+        .mockResolvedValueOnce(portfolioResponse({
+          authoritative_location: 'https://assets.example/wonderstruck/brand.json',
+        }))
+        .mockResolvedValueOnce(portfolioResponse({
+          version: '1.0',
+          house: { domain: 'wonderstruck.org', name: 'Wonderstruck' },
+          brands: [{
+            id: 'wonderstruck',
+            names: [{ en: 'Wonderstruck' }],
+            keller_type: 'master',
+            properties: [{ type: 'website', identifier: 'wonderstruck.org', relationship: 'owned' }],
+          }],
+        }));
+
+      const result = await manager.resolveBrand('wonderstruck.org', { skipCache: true });
+
+      expect(result).toMatchObject({
+        canonical_id: 'wonderstruck',
+        canonical_domain: 'wonderstruck.org',
+        house_domain: 'wonderstruck.org',
+        source: 'brand_json',
+      });
+    });
+
+    it('uses the requested domain for a sub-brand found through a House Redirect', async () => {
+      mockedSafeFetch
+        .mockResolvedValueOnce(portfolioResponse({ house: 'nova-brands.example' }))
+        .mockResolvedValueOnce(portfolioResponse({
+          version: '1.0',
+          house: { domain: 'nova-brands.example', name: 'Nova Brands' },
+          brands: [{
+            id: 'spark',
+            names: [{ en: 'Spark' }],
+            keller_type: 'sub_brand',
+            parent_brand: 'nova',
+            properties: [{ type: 'website', identifier: 'spark.example' }],
+          }],
+        }));
+
+      const result = await manager.resolveBrand('Spark.Example');
+
+      expect(result).toMatchObject({
+        canonical_id: 'nova#spark',
+        canonical_domain: 'spark.example',
+        house_domain: 'nova-brands.example',
+      });
+    });
+
+    it('uses the house domain for the master-brand fallback', async () => {
+      mockedSafeFetch.mockResolvedValueOnce(portfolioResponse({
+        version: '1.0',
+        house: { domain: 'nova-brands.example', name: 'Nova Brands' },
+        brands: [{ id: 'nova', names: [{ en: 'Nova Brands' }], keller_type: 'master' }],
+      }));
+
+      const result = await manager.resolveBrand('nova-brands.example');
+
+      expect(result).toMatchObject({
+        canonical_id: 'nova',
+        canonical_domain: 'nova-brands.example',
+        house_domain: 'nova-brands.example',
+      });
+    });
+
+    describe('resolveBrandRef with brand_id', () => {
+      const portfolio = {
+        version: '1.0',
+        house: { domain: 'nova-brands.example', name: 'Nova Brands' },
+        brands: [
+          { id: 'nova', names: [{ en: 'Nova Brands' }], keller_type: 'master' },
+          {
+            id: 'spark',
+            names: [{ en: 'Spark' }],
+            keller_type: 'sub_brand',
+            parent_brand: 'nova',
+            properties: [
+              { type: 'mobile_app', identifier: 'com.spark.app' },
+              { type: 'website', identifier: 'sparkstore.example', relationship: 'delegated' },
+              { type: 'website', identifier: 'spark-blog.example' },
+              { type: 'website', identifier: 'spark.example', primary: true },
+            ],
+          },
+          {
+            id: 'ember',
+            names: [{ en: 'Ember' }],
+            keller_type: 'sub_brand',
+            properties: [{ type: 'website', identifier: 'nova-brands.example' }],
+          },
+          { id: 'glow', names: [{ en: 'Glow' }], keller_type: 'endorsed' },
+        ],
+      };
+
+      beforeEach(() => {
+        mockedSafeFetch.mockResolvedValue(portfolioResponse(portfolio));
+      });
+
+      it("uses the brand's primary owned website", async () => {
+        const result = await manager.resolveBrandRef({ domain: 'nova-brands.example', brand_id: 'spark' });
+
+        expect(result).toMatchObject({
+          canonical_id: 'nova#spark',
+          canonical_domain: 'spark.example',
+          house_domain: 'nova-brands.example',
+        });
+      });
+
+      it('uses the requested domain when the brand owns it', async () => {
+        const result = await manager.resolveBrandRef({ domain: 'nova-brands.example', brand_id: 'ember' });
+
+        expect(result).toMatchObject({ canonical_id: 'ember', canonical_domain: 'nova-brands.example' });
+      });
+
+      it('uses the house domain when the brand names no website', async () => {
+        const result = await manager.resolveBrandRef({ domain: 'nova-brands.example', brand_id: 'glow' });
+
+        expect(result).toMatchObject({ canonical_id: 'glow', canonical_domain: 'nova-brands.example' });
+      });
+
+      it('agrees with resolving the brand by its own website', async () => {
+        const byId = await manager.resolveBrandRef({ domain: 'nova-brands.example', brand_id: 'spark' });
+        mockedSafeFetch.mockReset();
+        mockedSafeFetch
+          .mockResolvedValueOnce(portfolioResponse({ house: 'nova-brands.example' }))
+          .mockResolvedValueOnce(portfolioResponse(portfolio));
+        const byWebsite = await manager.resolveBrand('spark.example', { skipCache: true });
+
+        expect(byId?.canonical_domain).toBe('spark.example');
+        expect(byWebsite?.canonical_domain).toBe(byId?.canonical_domain);
+        expect(byWebsite?.canonical_id).toBe(byId?.canonical_id);
+      });
+    });
+
+    it('returns the resolved sub-brand without a second lookup when brand_id matches canonical_id', async () => {
+      mockedSafeFetch
+        .mockResolvedValueOnce(portfolioResponse({ house: 'nova-brands.example' }))
+        .mockResolvedValueOnce(portfolioResponse({
+          version: '1.0',
+          house: { domain: 'nova-brands.example', name: 'Nova Brands' },
+          brands: [{
+            id: 'spark',
+            names: [{ en: 'Spark' }],
+            parent_brand: 'nova',
+            properties: [{ type: 'website', identifier: 'spark.example' }],
+          }],
+        }));
+
+      const result = await manager.resolveBrandRef({ domain: 'spark.example', brand_id: 'spark' });
+
+      expect(result).toMatchObject({ canonical_id: 'nova#spark', canonical_domain: 'spark.example' });
+      expect(mockedSafeFetch).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not treat a brand_id as matching canonical_domain', async () => {
+      mockedSafeFetch.mockResolvedValue(portfolioResponse({
+        version: '1.0',
+        id: 'acme',
+        names: [{ en: 'Acme' }],
+      }));
+
+      expect(await manager.resolveBrandRef({ domain: 'acme.example', brand_id: 'acme.example' })).toBeNull();
+      expect(await manager.resolveBrandRef({ domain: 'acme.example', brand_id: 'acme' })).toMatchObject({
+        canonical_id: 'acme',
+        canonical_domain: 'acme.example',
+      });
+    });
+
+    it('leaves the Brand Canonical Document path on the requested domain', async () => {
+      mockedSafeFetch.mockResolvedValueOnce(portfolioResponse({
+        version: '1.0',
+        id: 'leaf',
+        names: [{ en: 'Leaf Brand' }],
+        properties: [{ type: 'website', identifier: 'leaf.example' }],
+      }));
+
+      expect(await manager.resolveBrand('leaf.example')).toMatchObject({
+        canonical_id: 'leaf',
+        canonical_domain: 'leaf.example',
+        relationship_trust: 'standalone',
+      });
     });
   });
 

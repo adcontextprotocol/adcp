@@ -6,9 +6,6 @@
   "type": "object",
   "allOf": [
     {
-      "$ref": "/schemas/core/version-envelope.json"
-    },
-    {
       "$ref": "/schemas/core/protocol-envelope.json"
     }
   ],
@@ -79,7 +76,7 @@
         "unidentified_records",
         "unidentified_impressions"
       ],
-      "additionalProperties": false
+      "additionalProperties": true
     },
     "aggregate": {
       "type": "object",
@@ -152,7 +149,7 @@
         "unknown_records",
         "unknown_impressions"
       ],
-      "additionalProperties": false
+      "additionalProperties": true
     },
     "results": {
       "type": "array",

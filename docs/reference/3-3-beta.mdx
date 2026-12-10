@@ -1,230 +1,122 @@
 ---
-title: AdCP 3.3 beta program
-sidebarTitle: 3.3 beta program
-description: "How to test AdCP 3.3 beta.0 before SDK support, prepare SDKs from the signed protocol bundle, complete beta.1 protocol and SDK convergence, and see which proposals are still in review for 3.3."
-"og:title": "AdCP — 3.3 beta program"
+title: AdCP 3.3 prerelease history
+sidebarTitle: 3.3 prerelease history
+description: "Archive of the AdCP 3.3 beta and release-candidate checkpoints: artifact versions, wire pins, SDK pairings, what left 3.3 during the prereleases, and the changes from rc.3 to 3.3.0."
+"og:title": "AdCP — 3.3 prerelease history"
 ---
 
-# AdCP 3.3 beta program
+# AdCP 3.3 prerelease history
 
-<Warning>
-**Use the beta in development and staging, not production.** New production integrations should stay on AdCP 3.2 until 3.3 reaches general availability. Every beta is an immutable checkpoint, but later betas may change 3.3 surfaces before GA.
-</Warning>
+<Info>
+**AdCP 3.3 is generally available** as release `3.3.0` (published 2026-12-03), wire pin `"3.3"`. Move integrations pinned to a 3.3 beta or release candidate to `"3.3"` and to the stable SDKs: TypeScript `@adcp/sdk@17.0.0` and, once it is published, Python `adcp==10.0.0`. Start with [What's new in AdCP 3.3](/docs/reference/whats-new-in-3-3) and [Migrating from 3.2 to 3.3](/docs/reference/migration/3-2-to-3-3).
+</Info>
 
-3.3 is a minor release with a deliberately short cycle. Its beta follows the same order as 3.2: the protocol first, then the SDKs.
+This page is the record of the 3.3 prerelease cycle. Every published prerelease remains an immutable, signed checkpoint, so adopters who pinned one can still reproduce and debug their results.
 
-| Checkpoint | Purpose | Who should test |
-|---|---|---|
-| `3.3.0-beta.0` | Canonical schemas, compliance assets, skills, and protocol manifest for SDK implementation | SDK maintainers, code-generator maintainers, raw-wire implementers, and agent teams that can validate without generated 3.3 SDK types |
-| SDK wave | SDKs ingest the signed beta.0 tarball and publish exact support statements | TypeScript, Python, and Go maintainers and early adopters |
-| `3.3.0-beta.1` | Pull integration corrections into the protocol; a second SDK refresh then establishes exact beta.1 support | Buyer and seller teams running end-to-end integrations, followed by SDK maintainers |
+## Changes between rc.3 and 3.3.0
 
-Beta.0 is not waiting for the SDKs. Beta.1 is a two-stage convergence point: publish the corrected protocol checkpoint, then have SDKs ingest that exact bundle. Call beta.1 SDK-backed only after the matching SDK versions and integration evidence are published.
+Adopters moving from `3.3.0-rc.3` to `3.3.0` should check these changes, which landed during the GA freeze. The first three are normative and ship without a further release candidate (decided at the freeze gates on 2026-11-30):
 
-## Know which version string to use
+- **The account operator is a registrable domain ([#8951](https://github.com/adcontextprotocol/adcp/pull/8951)).** `operator` in account references, `sync_accounts`, and `request_account` is the registrable domain of the organization operating for the brand, such as `pinnacle-media.com`, not `team.pinnacle-media.com`. A seller MAY refuse an operator that is neither a registrable domain nor the brand's domain, so a buyer that sent a subdomain under rc.3 may now be refused. Six storyboards now send registrable-domain operators.
+- **Bounds on new and experimental lists and strings ([#8512](https://github.com/adcontextprotocol/adcp/pull/8512)).** 657 `maxItems` and `maxLength` keywords on 158 schemas, only on fields that are experimental or new in 3.3. This is a named exception to the GA freeze: after GA, these fields could not be bounded until 4.0. Every bound sits well above realistic values, and generated types gain the limits. The two `targeting_kvs` bounds on the Trusted Match context-match responses are deferred until `@adcp/sdk` 17.0.1 can generate them.
+- **A repeated `format_kind` needs `format_option_ref` ([#8876](https://github.com/adcontextprotocol/adcp/pull/8876)).** When two or more of the target product's `format_options` share a creative manifest's `format_kind`, a seller MUST reject a manifest without `format_option_ref`, and MUST NOT infer the option from which declaration the assets fit. The `media_buy_seller/canonical_formats` storyboard (1.2.0) checks it, gated on `media_buy.features.inline_creative_management`.
+- **Clarifications.** `SIGNAL_NOT_FOUND` covers `signal_id` only; an unresolvable `signal_agent_segment_id` uses `REFERENCE_NOT_FOUND` ([#9166](https://github.com/adcontextprotocol/adcp/pull/9166)). `format_kind` projection to an older pin applies only to product format declarations ([#8977](https://github.com/adcontextprotocol/adcp/pull/8977)).
+- **Conformance.** Four storyboards grade the retained `get_products` facade against the legacy and compact lifecycle compatibility rules ([#8860](https://github.com/adcontextprotocol/adcp/pull/8860)).
+- **Bundled schemas ([#9167](https://github.com/adcontextprotocol/adcp/pull/9167)).** `/schemas/{version}/bundled/` keeps each field's own `description`, `default`, `deprecated`, and `x-*` annotations when the build hoists a repeated enum to root `$defs`, and hoists inside `definitions` entries too, so 29 of 124 bundles shrink. Source schemas and validation are unchanged, but a generator that reads bundled annotations may produce different comments or defaults.
+
+The wire pin moves from `"3.3-rc.3"` to `"3.3"`. A release pin never resolves onto a prerelease, so a peer that still advertises only `"3.3-rc.3"` must list `"3.3"` before stable 3.3 buyers can reach it.
+
+## Checkpoints
+
+| Checkpoint | Published | Added | SDK pairing |
+|---|---|---|---|
+| `3.3.0-beta.0` | 2026-10-22 | Canonical schemas, compliance assets, skills, and protocol manifest for SDK implementation | Not SDK-backed |
+| `3.3.0-beta.1` | 2026-10-29 | The account identity model, `request_account`, principal-level reporting subscriptions, undisclosed rosters, and the first commercial experiments | TypeScript `17.0.0-beta.6` |
+| `3.3.0-beta.2` | 2026-10-30 | Account change outcomes, seller offers, measurement provenance, structural capability bounds, and the withdrawal of definition pins, purchase rights, and installment selection | TypeScript `17.0.0-beta.10` |
+| `3.3.0-beta.3` | 2026-10-31 | Live creative updates, the protocol envelope on every task response, money terms on resolved account requests, and reporting-subscription coverage computable from the wire | TypeScript `17.0.0-beta.11` – `beta.17` |
+| `3.3.0-beta.4` | 2026-11-05 | Reporting-subscription coverage fixes, `replace` that transfers assignment settings, and the hold, account-request, and reporting-subscription storyboards | TypeScript `17.0.0-beta.18` – `beta.20`, Python `10.0.0b12` |
+| `3.3.0-beta.5` | 2026-11-07 | Experimental match keys, `sales-fixed-rate` promoted to stable, and the bundled Public Suffix List | TypeScript `17.0.0-beta.21` – `beta.23`, Python `10.0.0b13` – `b16` |
+| `3.3.0-beta.6` | 2026-11-13 | Schemas open by default (DR-0036), the closed-schema triage, and the versioning rules for what changes between releases | TypeScript `17.0.0-beta.24` – `beta.28`, Python `10.0.0b17` – `b19` |
+| `3.3.0-rc.0` | 2026-11-16 | First release candidate: prerelease pins and anonymous discovery, declared assignment operations, audience targeting without member push, three renamed experimental values, and reserved-word-safe enum values | TypeScript `17.0.0-beta.29` – `beta.34`, Python `10.0.0b20` – `b22` |
+| `3.3.0-rc.1` | — | Not published; the release process withheld it | — |
+| `3.3.0-rc.2` | 2026-11-20 | The experimental DOOH impression basis, the settled campaign-governance rules, and the `metric_id` withdrawal | No SDK embeds it |
+| `3.3.0-rc.3` | 2026-11-22 | Reporting-subscription geography breakdowns, `PROPOSAL_TERMS_CHANGED`, the deprecated single-value form of the scalar-or-list unions, and `oneOf` unions that resolve a payload both branches matched | TypeScript `17.0.0-beta.35` – `beta.40`, Python `10.0.0b23` |
+
+Each SDK prerelease negotiates only the prerelease it bundles, so a buyer and seller on different checkpoints settle on a stable release. The per-checkpoint detail is in the [release notes](/docs/reference/release-notes#prerelease-checkpoints) and in `CHANGELOG.md`.
+
+## Version strings
 
 The artifact version, wire pin, and documentation selector are related but not interchangeable:
 
-| Surface | beta.0 | beta.1 |
+| Surface | Betas | Release candidates | GA |
+|---|---|---|---|
+| Protocol artifact | `3.3.0-beta.N` | `3.3.0-rc.N` | `3.3.0` |
+| Git tag | `v3.3.0-beta.N` | `v3.3.0-rc.N` | `v3.3.0` |
+| `adcp_version` wire pin | `"3.3-beta.N"` | `"3.3-rc.N"` | `"3.3"` |
+| Documentation selector | `3.3-beta` (frozen at beta.5) | `3.3-rc` (frozen at rc.3) | `3.3` |
+
+Prerelease pins are exact. A buyer pinned to `"3.3-rc.3"` never silently negotiates to another prerelease, and a stable `"3.3"` pin never resolves onto a prerelease. If you keep running a pinned prerelease compliance bundle for regression evidence, run it against a staging endpoint. Do not weaken production authentication to accommodate a prerelease runner.
+
+During the cycle the public test agent served an opt-in preview of the 3.3 prerelease that the current `@adcp/sdk` prerelease negotiated: `3.3-beta.6`, then `3.3-rc.0`, then `3.3-rc.3`. A release pin never reached the preview. Once the test agent moves to the `3.3.0` bundle, it serves `"3.3"` as a stable release. No 3.3 badge was issued from a prerelease run.
+
+## What left 3.3 during the prereleases
+
+### Withdrawn after beta.1
+
+Three features shipped in `3.3.0-beta.1` and are not part of 3.3. All three add terms to `commercial_terms`, which is held closed until 4.0 ([adcp#8501](https://github.com/adcontextprotocol/adcp/issues/8501)). They are planned for 4.0, where `commercial_terms` gets a declared extension point with must-understand.
+
+| Feature | Shipped in | Action |
 |---|---|---|
-| Protocol artifact | `3.3.0-beta.0` | `3.3.0-beta.1` |
-| Git tag | `v3.3.0-beta.0` | `v3.3.0-beta.1` |
-| `adcp_version` wire pin | `"3.3-beta.0"` | `"3.3-beta.1"` |
-| Documentation selector | `3.3-beta` | `3.3-beta` |
+| Definition pins: `commercial_terms.definition_pins[]`, the `definition_changed` reason, `drifted_pins[]`, `REFERENCE_DEFINITION_CHANGED`, the `definition_pin_probe` scenario, and the `definition_pin_drift` storyboard ([#7960](https://github.com/adcontextprotocol/adcp/pull/7960)) | beta.0 and beta.1 | Stop emitting and requiring them. The beta rule that sellers pin covered definitions no longer applies. |
+| Purchase rights (`media_buy.purchase_rights`): `purchases[].rights[]`, `brand/rights-scope.json`, and the `paid_amplification` and `content_reuse` values of `right-use` ([#8101](https://github.com/adcontextprotocol/adcp/pull/8101)) | beta.1 | Stop listing the feature id and emitting `rights[]`. Carry rights through `acquire_rights` until 4.0. |
+| Installment selection (`media_buy.installment_selection`): `purchases[].installments[]` and `refine_proposals` `installment_changes` ([#8246](https://github.com/adcontextprotocol/adcp/pull/8246)) | beta.1 | Stop listing the feature id and emitting or accepting the fields. Installments on the canonical product and `holds[]` stay. beta.6 brings back the request side as experimental `media_buy.installment_refinement` (#8974); `purchases[].installments[]` stays planned for 4.0. |
 
-Only send a prerelease wire pin to a peer that advertises that exact value in `get_adcp_capabilities.adcp.supported_versions`. Prerelease pins are exact: a buyer pinned to `"3.3-beta.0"` must not silently negotiate to beta.1, and a stable `"3.2"` pin must not silently negotiate to a beta.
+### Closed-schema triage at beta.6
 
-## Test beta.0 without an SDK
+On 2026-11-09 the working group decided that 3.x opens the schemas that were closed by accident ([DR-0036](https://github.com/adcontextprotocol/adcp/blob/main/governance/decisions/DR-0036-closed-schemas-stay-closed-within-a-major.md)). The [#8501](https://github.com/adcontextprotocol/adcp/issues/8501) triage then re-checked every beta feature that had been withdrawn because its schema was closed. A feature withdrawn only for that reason stays in 3.3. Two reasons still remove a field: it sits on a deprecated task or row, or it would extend a schema held closed until 4.0. The [migration guide](/docs/reference/migration/3-2-to-3-3#closed-schema-triage-what-stays-in-3-3) lists every field, and what to do if you built from a beta.
 
-Once `v3.3.0-beta.0` is published, download the signed protocol bundle rather than copying schemas from `main` or from the moving `/schemas/latest/` path:
+| | Fields | Why |
+|---|---|---|
+| **Stays in 3.3** | `review_sla` on media-buy actions; minute dayparts and `time_granularity`; the spot-lifecycle capability fields; `collection_lists`; core gender targeting; `trackers` and `landing_page_url` on `assign` operations; `forced.proposal_id` and `arm: unable` on the test controller; `signing_profile` on notification configs | Their schemas open, so the withdrawal is moot |
+| **Leaves 3.3** | Assignment `trackers` and `landing_page_url` on `sync_creatives` `assignments[]` and on package creative assignments; on `get_products`, `refine[].package`, the `refinement_applied[]` additions, `filters.target_audiences`, and `include_collections` with `collections`; on `create_media_buy` and `update_media_buy`, `predecessor_media_buy_id` and `lineage_reason`, `artifact_webhook.signing_profile`, `target_audiences`, and `start_requires_all_creatives_approved` | Deprecated surface. The live tasks keep these features where they already carry them: `assignment_operations`, `list_products`, `buy_products` and `accept_proposal`, and `control_media_buy` |
+| **Moves within 3.3** | `execution_readiness` from `get_products` to `list_products`; `clock` and `business_calendar_id` from `sla-window` to the creative-review SLA; `available_installment_statuses` to the canonical reporting capabilities | The old home is deprecated or held closed until 4.0 |
+| **Planned for 4.0** | `price_adjustments` (`media_buy.price_adjustments`); `counting_mechanisms` on measurement terms; `target_audiences` on purchases | The legacy copy sits on a deprecated surface, and the canonical copy would extend the commercial terms, which are held closed until 4.0 |
+
+### Renamed at rc.0
+
+Three experimental values took the spelling their stable or sibling counterpart already uses, with no alias ([#8989](https://github.com/adcontextprotocol/adcp/pull/8989)): `input_required` → `input-required` (`media_buy.execution_readiness`), `click_through` → `clickthrough` (`creative.live_updates`), and `underdelivery` → `under_delivery` (`media_buy.delivery_projection`).
+
+### Withdrawn after rc.0
+
+`metric_id` on performance standards and `required_performance_standards` ([#8436](https://github.com/adcontextprotocol/adcp/pull/8436)) shipped in beta.1 through rc.0 and is withdrawn by [#8854](https://github.com/adcontextprotocol/adcp/pull/8854), first published in rc.2. The canonical performance standard is part of the signed commercial terms, which are held closed until 4.0, so the field is planned for 4.0. The same change restores `evaluator` as a deprecated `x-entity-types` value, which beta.0 had removed.
+
+The designs of every withdrawn feature are kept in [Planned for 4.0](/docs/reference/migration/v4-compatibility#planned-for-4-0-withdrawn-from-3-3).
+
+## Decisions recorded in the 3.3 cycle
+
+| Decision | What it changes |
+|---|---|
+| Agent identity is an origin ([DR-0023](https://github.com/adcontextprotocol/adcp/blob/main/governance/decisions/DR-0023-agent-identity-is-an-origin.md)) | Agents are identified by origin and sign HTTP requests and webhooks with the Web Bot Auth profile; the RFC 9421 brand.json profile is deprecated in 3.3 and removed in 4.0. |
+| Responses conform to the served release ([DR-0024](https://github.com/adcontextprotocol/adcp/blob/main/governance/decisions/DR-0024-responses-conform-to-served-release.md)) | Every response validates against the release the seller served, including `get_adcp_capabilities` and webhook payloads. |
+| Demand-side grants ([DR-0025](https://github.com/adcontextprotocol/adcp/blob/main/governance/decisions/DR-0025-demand-side-grants-in-trust-json.md)) | An operator declares in trust.json which agents may act for it, and sellers report `grant_absent`. |
+| JWS artifacts use the Web Bot Auth key directory ([DR-0026](https://github.com/adcontextprotocol/adcp/blob/main/governance/decisions/DR-0026-jws-artifacts-use-the-wba-key-directory.md)) | Governance contexts, designated-task response signatures, and rights attestations from an origin its trust record lists verify against that origin's key directory; amends DR-0023. |
+| `error.mutation_outcome`, `sales-fixed-rate`, delivery projection, and media-buy lineage ([DR-0027](https://github.com/adcontextprotocol/adcp/blob/main/governance/decisions/DR-0027-mutation-outcome-on-error.md) to [DR-0030](https://github.com/adcontextprotocol/adcp/blob/main/governance/decisions/DR-0030-media-buy-lineage-forward-only.md)) | Record the surfaces merged for beta.0. `sales-fixed-rate` is stable from beta.5. |
+| Seller revisions advance on every committed change ([DR-0031](https://github.com/adcontextprotocol/adcp/blob/main/governance/decisions/DR-0031-seller-revision-any-origin.md)) | A seller-maintained revision advances on every committed change, whatever its origin; the `sync_creatives` assignment carve-out is removed. Other resource families are deferred to a later release. |
+| A major-only request is served the oldest supported release ([DR-0034](https://github.com/adcontextprotocol/adcp/blob/main/governance/decisions/DR-0034-major-only-requests-are-served-the-oldest-release.md)) | A request that carries `adcp_major_version` and no `adcp_version` is served the oldest release the seller supports in that major, 3.0 where supported. `adcp_major_version` is removed in 4.0 ([DR-0035](https://github.com/adcontextprotocol/adcp/blob/main/governance/decisions/DR-0035-adcp-major-version-removed-in-4-0.md)). |
+| Schemas are open by default ([DR-0036](https://github.com/adcontextprotocol/adcp/blob/main/governance/decisions/DR-0036-closed-schemas-stay-closed-within-a-major.md)) | A schema stays closed only for a structural reason, and `commercial_terms` is held closed until 4.0. A minor adds to open schemas and adds nothing to closed ones. |
+| Verifiers bundle the Public Suffix List ([DR-0037](https://github.com/adcontextprotocol/adcp/blob/main/governance/decisions/DR-0037-psl-bundled-not-pinned.md)) | Verifiers compute eTLD+1 with a list bundled with the verifier, never fetched at runtime. |
+
+Proposals that did not merge before the GA freeze are not part of 3.3. Most moved to the 4.0 and 4.x milestones; see the [open milestones](https://github.com/adcontextprotocol/adcp/milestones?state=open). At the freeze gates on 2026-11-30, the open schema pull requests #8536, #8797, #9119 to #9122, #9124, #9174, #9180, #9193, #9194, #9202, and #9220 moved to 4.0.
+
+## Artifact retention
+
+Published prerelease artifacts are never retired or rebuilt: the signed protocol tarball, schemas, and compliance bundle of every 3.3 beta and release candidate stay at their versioned URLs. `3.3.0-rc.1` was never published, and nothing serves it as a release. The `3.3-beta` and `3.3-rc` documentation snapshots stay reachable by URL after their selectors leave the version picker. To reproduce a pinned checkpoint, download its tarball and verify it as described in [Verifying protocol tarballs](/docs/reference/verifying-protocol-tarballs):
 
 ```bash
-curl -fLO https://adcontextprotocol.org/protocol/3.3.0-beta.0.tgz
-curl -fLO https://adcontextprotocol.org/protocol/3.3.0-beta.0.tgz.sha256
-shasum -a 256 -c 3.3.0-beta.0.tgz.sha256
-tar -xzf 3.3.0-beta.0.tgz
+curl -fLO https://adcontextprotocol.org/protocol/3.3.0-rc.3.tgz
+curl -fLO https://adcontextprotocol.org/protocol/3.3.0-rc.3.tgz.sha256
+shasum -a 256 -c 3.3.0-rc.3.tgz.sha256
 ```
-
-The extracted `adcp-3.3.0-beta.0/` directory contains:
-
-- `manifest.json`: release version, bundle contents, skills, and file count;
-- `schemas/`: source-shaped and bundled request/response schemas, including `schemas/manifest.json` for the task and capability inventory;
-- `compliance/`: storyboards, test kits, vectors, and runner contracts;
-- `skills/`: role guidance for coding agents;
-- `openapi/`: published OpenAPI artifacts.
-
-Verify the Sigstore signature before using the bundle as a build input. See [Verifying protocol tarballs](/docs/reference/verifying-protocol-tarballs) for the certificate-identity and issuer checks.
-
-At beta.0, useful tests are:
-
-1. Generate or refresh types from the pinned bundled schemas.
-2. Validate representative requests and responses for the roles you implement, including the new 3.3 surfaces you plan to adopt: `expected_confirmation_at`, `commercial_terms.definition_pins[]`, vendor-metric `outcome_target` goals, `reporting_webhook.operation_id`, `media_buy.features.catalog_ingestion`, the DOOH `location` and `dooh_inventory_summary` fields, `sync_audiences` audience sizes, and the experimental spot, print, daypart, loudness, and governance `budget.periods[]` fields.
-3. Compare your advertised tools with `schemas/manifest.json`.
-4. Exercise raw MCP or A2A calls with `adcp_version: "3.3-beta.0"` against a staging peer that advertises the same pin.
-5. Run the compliance assets with a source-compatible runner if you maintain one. Do not weaken production authentication to accommodate a beta runner.
-
-<Note>
-**No 3.3 verification badge is issued from beta.0.** The protocol-first cut is an implementation input, not a certification target.
-</Note>
-
-## SDK support contract
-
-An SDK support claim must name all of the following:
-
-- exact SDK package version;
-- exact AdCP prerelease bundle used to generate or load schemas;
-- supported roles and transports;
-- known unsupported or raw-only surfaces;
-- install command and one tested validation command.
-
-The SDK compatibility matrix lives in [Choose your SDK](/docs/building/by-layer/L4/choose-your-sdk). Until a row names beta.0 support, treat that SDK's generated 3.3 types and validators as unavailable. Raw JSON calls may still be possible, but they are not equivalent to SDK support.
-
-SDK maintainers should report protocol ambiguities against the [AdCP repository](https://github.com/adcontextprotocol/adcp/issues). Report SDK implementation bugs in the SDK's own repository. Accepted protocol fixes receive a changeset and ship in beta.1; beta.0 is never rebuilt in place.
-
-## beta.1 convergence
-
-The beta.1 protocol checkpoint is ready to cut when:
-
-- every first-party SDK's beta.0 support is marked supported, partial, or unavailable with an exact package version;
-- accepted beta.0 protocol feedback is merged;
-- the integration scenarios below have run against beta.0 and identify any correction included in the beta.1 candidate;
-- copy/paste installation and validation commands have been executed as published;
-- the cumulative migration guide and release notes describe any beta.0-to-beta.1 correction that requires adopter action.
-
-After `3.3.0-beta.1` is published, SDK maintainers ingest that signed bundle and publish an exact beta.1 support statement or an explicit unsupported/partial result. Only after the matching buyer/seller scenarios pass is beta.1 the SDK-backed ecosystem checkpoint. Do not combine an SDK generated from beta.0 with a beta.1 wire pin unless that SDK explicitly documents forward compatibility.
-
-## Required integration evidence
-
-Retain the exact protocol bundle, SDK package versions, capability responses, redacted requests and responses, task IDs, and account and MediaBuy identifiers for each run.
-
-1. **Account lifecycle.** Call a discovery task (`get_products` or `list_products`) with a buyer-declared natural key that was never provisioned. The seller returns `ACCOUNT_NOT_FOUND` (a seller that provisions lazily instead of exposing `sync_accounts` may answer without creating the account), and `list_accounts` shows no new account. Then provision, with `sync_accounts` or the seller's lazy path on a provisioning task, and repeat the read.
-2. **Signed traffic.** Send a signed request and receive a signed webhook between two agents that publish `identity.brand_json_url`. Confirm agent resolution by canonical URL, and that a pinned key missing from the agent's JWKS is rejected. Against a seller that lists an operation in `required_for` and `a2a_invocation_skill` in `request_signing.operation_sources`, confirm an unsigned A2A call to that operation is rejected. A 3.3 seller that lists the operation in `required_for` without the marker must reject it too; the marker advertises enforcement, it does not enable it.
-3. **Catalog intake.** For a seller that declares `media_buy.features.catalog_ingestion`, confirm `sync_catalogs` rejects an unlisted catalog type, mode, or feed format, and an explicit `content_id_type` outside a declared `supported_content_id_types`, with `UNSUPPORTED_FEATURE` before mutation, including on a dry run, and reports one `item_issues` entry per item on terminal results and discovery reads under `per_item` reporting.
-4. **Delivery webhooks.** Register a `reporting_webhook` with an `operation_id` and confirm every `media_buy_delivery` webhook echoes it verbatim. Register one without it and confirm the seller sends no delivery webhooks to it.
-5. **End to end.** Run one buyer and seller lifecycle through purchase, creative assignment, and a delivery readback.
-
-## What may still change
-
-The [3.3.0 milestone](https://github.com/adcontextprotocol/adcp/milestone/10) is the live scope record for work that may still land during the beta cycle. Use these maintained GitHub views as the live record:
-
-- [Open 3.3 issues](https://github.com/adcontextprotocol/adcp/issues?q=is%3Aopen+is%3Aissue+milestone%3A3.3.0)
-- [Open 3.3 pull requests](https://github.com/adcontextprotocol/adcp/pulls?q=is%3Aopen+milestone%3A3.3.0)
-- [Closed 3.3 milestone work](https://github.com/adcontextprotocol/adcp/milestone/10?closed=1)
-
-Milestone assignment means **candidate for the 3.3 line**, not a commitment to beta.1 or GA. A change is included in a beta only when it is merged before that beta's tag. Items may be deferred, split, or moved to a later release as working groups resolve scope and interoperability risk.
-
-### In review for 3.3
-
-<Info>
-**These are proposals, not features.** Each row is an issue that was open in the 3.3.0 milestone on 2026-10-22 (58 issues), with its open pull request where one exists. None is part of a beta unless it merges before that beta's tag. "Merged so far" names the slice that already shipped on `main`; the rest of the issue is still in review. The live lists are the [open 3.3 issues](https://github.com/adcontextprotocol/adcp/issues?q=is%3Aopen+is%3Aissue+milestone%3A3.3.0) and [open pull requests](https://github.com/adcontextprotocol/adcp/pulls?q=is%3Aopen+is%3Apr+draft%3Afalse) and [drafts](https://github.com/adcontextprotocol/adcp/pulls?q=is%3Aopen+is%3Apr+draft%3Atrue).
-</Info>
-
-#### Ratified decisions
-
-| Decision | What it changes | Status |
-|---|---|---|
-| Agent identity is an origin ([DR-0023](https://github.com/adcontextprotocol/adcp/blob/main/governance/decisions/DR-0023-agent-identity-is-an-origin.md)) | Agents are identified by origin and sign HTTP requests and webhooks with the Web Bot Auth profile; the RFC 9421 brand.json profile is deprecated in 3.3 and removed in 4.0. | Merged: [Web Bot Auth profile](/docs/building/by-layer/L1/wba-profile) [#7894](https://github.com/adcontextprotocol/adcp/pull/7894), Web Bot Auth identities and RFC 9421 deprecation [#8162](https://github.com/adcontextprotocol/adcp/pull/8162), first-contact binding [#8168](https://github.com/adcontextprotocol/adcp/pull/8168), walkthrough and migration [#8172](https://github.com/adcontextprotocol/adcp/pull/8172), R7/R8 erratum [#8219](https://github.com/adcontextprotocol/adcp/pull/8219), experimental production security profile [#8155](https://github.com/adcontextprotocol/adcp/pull/8155), onboarding posture [#8170](https://github.com/adcontextprotocol/adcp/pull/8170). Open: `request_account` and pending-action naming [#8293](https://github.com/adcontextprotocol/adcp/pull/8293). |
-| Responses conform to the served release ([DR-0024](https://github.com/adcontextprotocol/adcp/blob/main/governance/decisions/DR-0024-responses-conform-to-served-release.md)) | Every response validates against the release the seller served, including `get_adcp_capabilities` and webhook payloads. See [Serving an older pin](/docs/reference/versioning#serving-an-older-pin). | Merged: [#8117](https://github.com/adcontextprotocol/adcp/pull/8117). Grading is open in [#8156](https://github.com/adcontextprotocol/adcp/pull/8156). |
-| Demand-side grants ([DR-0025](https://github.com/adcontextprotocol/adcp/blob/main/governance/decisions/DR-0025-demand-side-grants-in-trust-json.md)) | An operator declares in trust.json which agents may act for it, and sellers report `grant_absent`. | Merged: [#8157](https://github.com/adcontextprotocol/adcp/pull/8157), [#8169](https://github.com/adcontextprotocol/adcp/pull/8169). |
-| JWS artifacts use the Web Bot Auth key directory ([DR-0026](https://github.com/adcontextprotocol/adcp/blob/main/governance/decisions/DR-0026-jws-artifacts-use-the-wba-key-directory.md)) | Governance contexts, designated-task response signatures, and rights attestations from an origin its trust record lists verify against that origin's Web Bot Auth key directory in 3.3; amends DR-0023. | Merged: [#8299](https://github.com/adcontextprotocol/adcp/pull/8299). |
-| Seller revisions advance on every committed change ([DR-0031](https://github.com/adcontextprotocol/adcp/blob/main/governance/decisions/DR-0031-seller-revision-any-origin.md)) | A seller-maintained revision (media-buy and account `revision`, creative `seller_revision`) advances on every committed change, whatever its origin; the `sync_creatives` assignment carve-out is removed. Other resource families are deferred to 3.4. | Merged: [#8159](https://github.com/adcontextprotocol/adcp/pull/8159); recorded in [#8389](https://github.com/adcontextprotocol/adcp/pull/8389). |
-
-Four proposed records document surfaces merged for beta.0 and await working-group ratification: [DR-0027](https://github.com/adcontextprotocol/adcp/blob/main/governance/decisions/DR-0027-mutation-outcome-on-error.md) (`error.mutation_outcome`), [DR-0028](https://github.com/adcontextprotocol/adcp/blob/main/governance/decisions/DR-0028-sales-fixed-rate-specialism.md) (`sales-fixed-rate`), [DR-0029](https://github.com/adcontextprotocol/adcp/blob/main/governance/decisions/DR-0029-delivery-projection-advisory.md) (delivery projection), and [DR-0030](https://github.com/adcontextprotocol/adcp/blob/main/governance/decisions/DR-0030-media-buy-lineage-forward-only.md) (media-buy lineage).
-
-#### Open 3.3.0 milestone issues
-
-{/*
-  Regenerate at each beta cut:
-    gh issue list --repo adcontextprotocol/adcp --milestone 3.3.0 --state open --limit 200 --json number,title
-    gh pr list --repo adcontextprotocol/adcp --state open --limit 200 --json number,title,isDraft,closingIssuesReferences,body
-  One row per open milestone issue. Link the open PR that closes or references it, mark drafts,
-  and move any issue whose work fully merged out of this table and into What's New and the release notes.
-*/}
-
-| Area | Issue | Topic | Open PR | Merged so far |
-|---|---|---|---|---|
-| Commercial flow | [#7902](https://github.com/adcontextprotocol/adcp/issues/7902) | Core `opportunity` on `get_products` | [#8034](https://github.com/adcontextprotocol/adcp/pull/8034) (draft) | — |
-| Commercial flow | [#7107](https://github.com/adcontextprotocol/adcp/issues/7107) | Delegated proposal composition | — | `product_ids_exclusive` and `terms_only` finalize (#7954) |
-| Commercial flow | [#7659](https://github.com/adcontextprotocol/adcp/issues/7659) | Price adjustments for buyer-selectable dimensions | [#7955](https://github.com/adcontextprotocol/adcp/pull/7955) (draft) | — |
-| Commercial flow | [#7763](https://github.com/adcontextprotocol/adcp/issues/7763) | Per-account execution readiness | [#7934](https://github.com/adcontextprotocol/adcp/pull/7934) | — |
-| Commercial flow | [#8010](https://github.com/adcontextprotocol/adcp/issues/8010) | Booking rounds for scheduled media | [#8022](https://github.com/adcontextprotocol/adcp/pull/8022) (draft) | `expected_confirmation_at` (#8016) |
-| Commercial flow | [#5673](https://github.com/adcontextprotocol/adcp/issues/5673) | Best-first ordering of products and proposals | [#8037](https://github.com/adcontextprotocol/adcp/pull/8037) (draft) | — |
-| Commercial flow | [#6303](https://github.com/adcontextprotocol/adcp/issues/6303) | Fixed-price, non-guaranteed specialism | — | `sales-fixed-rate` specialism and `expected_confirmation_at` on `get_media_buys` (#7963) |
-| Commercial flow | [#7852](https://github.com/adcontextprotocol/adcp/issues/7852) | Delivery-mode-aware media-buy baseline | [#7973](https://github.com/adcontextprotocol/adcp/pull/7973) (draft) | — |
-| Commercial flow | [#8096](https://github.com/adcontextprotocol/adcp/issues/8096) | Open opportunities: later proposals and `list_proposals` | — | Experimental open opportunities and `list_proposals` (#8103), seller-offer origin and `media_buy_ids` filter (#8223) |
-| Commercial flow | [#8086](https://github.com/adcontextprotocol/adcp/issues/8086) | Hold extension, ranking, and installment holds | — | `expected_confirmation_at` on `refine_proposals` (#8104, #8203), `hold_policy` (#8140), `extend_hold` (#8097), hold ranking (#8255), and installment holds (#8257) |
-| Commercial flow | [#8087](https://github.com/adcontextprotocol/adcp/issues/8087) | Seller-proposed changes to a signed media buy | [#8102](https://github.com/adcontextprotocol/adcp/pull/8102) (draft) | — |
-| Commercial flow | [#8090](https://github.com/adcontextprotocol/adcp/issues/8090) | Usage and amplification rights in the purchase | [#8101](https://github.com/adcontextprotocol/adcp/pull/8101) (draft) | — |
-| Commercial flow | [#8158](https://github.com/adcontextprotocol/adcp/issues/8158) | Signal for buys accepted under a compromised key, and bulk resolution | — | — |
-| Commercial flow | [#8184](https://github.com/adcontextprotocol/adcp/issues/8184) | Invoice lines on `get_account_financials` tied to billed reporting | [#8207](https://github.com/adcontextprotocol/adcp/pull/8207) (draft) | — |
-| Commercial flow | [#8142](https://github.com/adcontextprotocol/adcp/issues/8142) | Seller revision that advances on every committed change | — | Media-buy, account, and creative seller revisions from any origin (#8159, DR-0031 recorded in #8389); other resource families deferred to 3.4 |
-| Commercial flow | [#6810](https://github.com/adcontextprotocol/adcp/issues/6810) | Complete account change visibility across seller-managed state | — | `idempotency_key` echo and required `changed_paths` on change records (#8160) |
-| Commercial flow | [#8280](https://github.com/adcontextprotocol/adcp/issues/8280) | `request_account`, one pending-action shape, and `buyer_agent_config` naming (agent identity P10) | [#8293](https://github.com/adcontextprotocol/adcp/pull/8293) | — |
-| Commercial flow | [#8230](https://github.com/adcontextprotocol/adcp/issues/8230) | Installments on the canonical Product in the proposal lifecycle | [#8246](https://github.com/adcontextprotocol/adcp/pull/8246) | — |
-| Delivery and measurement | [#5683](https://github.com/adcontextprotocol/adcp/issues/5683) | Linear TV preemption notice and replacement offer | [#8102](https://github.com/adcontextprotocol/adcp/pull/8102) (draft) | Report-time spot lifecycle (#8017); contract-time half planned for 3.4 |
-| Delivery and measurement | [#8009](https://github.com/adcontextprotocol/adcp/issues/8009) | Book and report position in break | — | Reporting half (#8017) |
-| Delivery and measurement | [#7777](https://github.com/adcontextprotocol/adcp/issues/7777) | Delivery evidence gaps for scheduled and offline channels | — | `change_cutoff` (#8054) |
-| Delivery and measurement | [#6878](https://github.com/adcontextprotocol/adcp/issues/6878) | Seller-initiated trackers and measurement sources | [#7940](https://github.com/adcontextprotocol/adcp/pull/7940) | — |
-| Delivery and measurement | [#6628](https://github.com/adcontextprotocol/adcp/issues/6628) | Reporting metric coherence findings | — | Flat totals omitted for multi-qualifier metrics (#8055) |
-| Delivery and measurement | [#7718](https://github.com/adcontextprotocol/adcp/issues/7718) | Responses conform to the served release (DR-0024) | [#8156](https://github.com/adcontextprotocol/adcp/pull/8156) | Normative rule and record (#8117) |
-| Delivery and measurement | [#8088](https://github.com/adcontextprotocol/adcp/issues/8088) | Installment publication record (proof of post) | — | Installment lifecycle and proof of publication on `by_installment[]` (#8116); publish notification deferred to 3.4 |
-| Security and signing | [#7066](https://github.com/adcontextprotocol/adcp/issues/7066) | Production security profile | — | Experimental `adcp-prod-security-3.3` profile (#8155) |
-| Security and signing | [#7878](https://github.com/adcontextprotocol/adcp/issues/7878) | Web Bot Auth profile for request signing | — | Profile (#7894), Web Bot Auth identities and RFC 9421 deprecation (#8162) |
-| Security and signing | [#7809](https://github.com/adcontextprotocol/adcp/issues/7809) | Split identity and trust out of brand.json (`trust.json`) | — | Experimental `trust.json` v1 schemas, origin identity (#8067, #8121) |
-| Security and signing | [#7812](https://github.com/adcontextprotocol/adcp/issues/7812) | `error.mutation_outcome` on failed mutations | — | `mutation_outcome` on `core/error.json` (#7935) |
-| Security and signing | [#7565](https://github.com/adcontextprotocol/adcp/issues/7565) | JSON-RPC batches in signed bodies | [#8064](https://github.com/adcontextprotocol/adcp/pull/8064) | — |
-| Security and signing | [#7563](https://github.com/adcontextprotocol/adcp/issues/7563) | Signature requirement triggered by a nested payload field | [#8064](https://github.com/adcontextprotocol/adcp/pull/8064) | — |
-| Security and signing | [#7905](https://github.com/adcontextprotocol/adcp/issues/7905) | Step-1 header rules in the signing vectors | — | Vectors 029–031, guards 013–015 (#8066), and profile-3.2 mirrors (#8068), shipped in 3.2.4 |
-| Security and signing | [#7577](https://github.com/adcontextprotocol/adcp/issues/7577) | Checklist step position grading | — | — |
-| Security and signing | [#8118](https://github.com/adcontextprotocol/adcp/issues/8118) | Agent identity and buyer self-onboarding (umbrella; DR-0023) | [#8293](https://github.com/adcontextprotocol/adcp/pull/8293) | #7894, #8155, #8157, #8162, #8168, #8169, #8170, #8172, #8219, #8299 |
-| Security and signing | [#6033](https://github.com/adcontextprotocol/adcp/issues/6033) | Demand-side acts-for authorization (DR-0025) | — | Grants in trust.json and `grant_absent` (#8157, #8169) |
-| Targeting and inventory | [#7921](https://github.com/adcontextprotocol/adcp/issues/7921) | Gender in demographic targeting | [#7925](https://github.com/adcontextprotocol/adcp/pull/7925) | — |
-| Targeting and inventory | [#7834](https://github.com/adcontextprotocol/adcp/issues/7834) | Combine several collection lists in a package | — | Experimental `collection_lists` and `collection_lists_exclude` (#8061) |
-| Targeting and inventory | [#6135](https://github.com/adcontextprotocol/adcp/issues/6135) | Publisher-property coverage completeness | [#7948](https://github.com/adcontextprotocol/adcp/pull/7948) (draft) | — |
-| Creative and brand | [#8011](https://github.com/adcontextprotocol/adcp/issues/8011) | Broadcast creative: clearinghouse delivery reference | — | `mxf`, broadcast codecs, and `loudness` (#8019) |
-| Creative and brand | [#5375](https://github.com/adcontextprotocol/adcp/issues/5375) | `build_creative` refinement scope | — | Compliance carries forward across refinement (#7937) |
-| Creative and brand | [#4282](https://github.com/adcontextprotocol/adcp/issues/4282) | Provenance on listed and delivered creative variants | — | Creative-level `provenance` on `list_creatives` (#8063) |
-| Creative and brand | [#8048](https://github.com/adcontextprotocol/adcp/issues/8048) | Brand-wide `prohibited_terms` in brand.json | — | `prohibited_terms` on the brand.json brand definition (#8056) |
-| Creative and brand | [#8107](https://github.com/adcontextprotocol/adcp/issues/8107) | `3gp`, `mpeg`, and `m4v` video containers | — | — |
-| Creative and brand | [#8092](https://github.com/adcontextprotocol/adcp/issues/8092) | Creator and show cards on collections | — | Collection cards, follower counts, response collections, and `list_collections` (#8094, #8098, #8141, #8279) |
-| Creative and brand | [#6348](https://github.com/adcontextprotocol/adcp/issues/6348) | Anchored creative feedback and per-party review records | — | — |
-| Signals, audiences, catalogs | [#8023](https://github.com/adcontextprotocol/adcp/issues/8023) | Audience overlap read | [#8031](https://github.com/adcontextprotocol/adcp/pull/8031) (draft) | Audience size ranges (#8024) |
-| Signals, audiences, catalogs | [#6872](https://github.com/adcontextprotocol/adcp/issues/6872) | `uids[].value` shape per type | — | Wire form documented (#8059) |
-| Signals, audiences, catalogs | [#6552](https://github.com/adcontextprotocol/adcp/issues/6552) | Provider-initiated signal delivery | [#8044](https://github.com/adcontextprotocol/adcp/pull/8044) | — |
-| Signals, audiences, catalogs | [#7898](https://github.com/adcontextprotocol/adcp/issues/7898) | Signal pricing groups | [#8058](https://github.com/adcontextprotocol/adcp/pull/8058) (draft) | — |
-| Signals, audiences, catalogs | [#7807](https://github.com/adcontextprotocol/adcp/issues/7807) | Per-source archive on `sync_event_sources` | — | `archived` on `sync_event_sources` items (#8060) |
-| Signals, audiences, catalogs | [#8125](https://github.com/adcontextprotocol/adcp/issues/8125) | Buyers name target audiences in audience evidence requirements | [#8215](https://github.com/adcontextprotocol/adcp/pull/8215) (draft) | — |
-| Signals, audiences, catalogs | [#8375](https://github.com/adcontextprotocol/adcp/issues/8375) | Supported match keys in capabilities and `Product.identity` | — | — |
-| Conformance and governance | [#7068](https://github.com/adcontextprotocol/adcp/issues/7068) | Machine-observed implementation matrix | [#8040](https://github.com/adcontextprotocol/adcp/pull/8040) (draft) | — |
-| Conformance and governance | [#3959](https://github.com/adcontextprotocol/adcp/issues/3959) | Governance framework mapping | [#8035](https://github.com/adcontextprotocol/adcp/pull/8035) (draft) | — |
-| Conformance and governance | [#7911](https://github.com/adcontextprotocol/adcp/issues/7911) | Training agent honours `property_list` targeting | — | Training agent support (#8078) |
-| Conformance and governance | [#8093](https://github.com/adcontextprotocol/adcp/issues/8093) | Creator marketplace training fixtures | — | CreatorLoop seller and proposal fixtures (#8106) |
-| Conformance and governance | [#8182](https://github.com/adcontextprotocol/adcp/issues/8182) | `hold_policy` and `extend_hold` storyboards and controller scenario | — | `force_hold_unavailable` controller scenario and hold-policy vector gaps (#8214); storyboards still open |
-| Conformance and governance | [#8201](https://github.com/adcontextprotocol/adcp/issues/8201) | 3.2 compact proposal storyboards and `sales-dooh` opt into fixture resolution | [#8333](https://github.com/adcontextprotocol/adcp/pull/8333) (draft) | `olv` channel match for `outdoor_video_auction` discovery (#8211) |
-
-Also open, without a 3.3 milestone issue: [#7958](https://github.com/adcontextprotocol/adcp/pull/7958) composable delivery breakdowns and [#7957](https://github.com/adcontextprotocol/adcp/pull/7957) metric aggregation semantics (both drafts; their issues moved to 3.4.0), [#7446](https://github.com/adcontextprotocol/adcp/pull/7446) TMP Context Match cache isolation (on the 3.3.0 milestone), and [#8346](https://github.com/adcontextprotocol/adcp/pull/8346) signed creative addons (draft; asks the working group to reconsider a 3.4 deferral).
-
-## Known beta boundaries
-
-- Experimental surfaces retain their [experimental-status contract](/docs/reference/experimental-status). A 3.3 beta does not graduate them to stable. The surfaces new in 3.3 are listed in the [release notes](/docs/reference/release-notes#experimental-surfaces-in-3-3).
-- The `3.3-beta` documentation selector moves forward; pinned semver artifacts and documentation snapshots remain immutable.
-- Stable schema aliases continue to resolve to stable releases during beta. Use pinned prerelease URLs when validating beta behavior.
-- The `media_buy_seller/unprovisioned_account_reference` storyboard is advisory until runner capability `14.1.0`.
-
-## Report useful feedback
-
-Include this information in a beta issue:
-
-- protocol artifact version and wire pin;
-- SDK name and version, or `raw wire`;
-- buyer, seller, creative, signals, brand, measurement, or governance role;
-- transport and task name;
-- schema path or JSON Pointer involved;
-- expected and actual behavior;
-- minimal redacted payload and validation error;
-- whether the problem blocks beta.1 interoperability.
-
-Never include credentials, signed URLs, bearer tokens, private keys, or live customer payloads.
 
 ## Related
 

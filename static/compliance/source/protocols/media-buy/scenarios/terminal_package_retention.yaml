@@ -53,7 +53,10 @@ prerequisites:
     packages permit self-serve budget changes and cancellation. Fixture
     preparation must succeed before readback can establish coverage. The buy
     remains retrievable after cancellation. The runner supplies its selected
-    AdCP 3.3 release, including beta or RC releases, in the request envelope.
+    AdCP release (3.3 or a 4.x release, including beta or RC releases) in the
+    request envelope. The steps send no `adcp_major_version`: AdCP 4.0 removes
+    it, and a 4.x seller correctly rejects `adcp_major_version: 3` next to a
+    4.x release pin.
 context:
   account: &account
     brand:
@@ -96,7 +99,7 @@ fixtures:
         - pricing_option_id: retention_cpm
           pricing_model: cpm
           currency: USD
-          fixed_price: 10
+          floor_price: 10
   media_buys:
     - media_buy_id: mb_terminal_package_retention
       account: *account
@@ -118,12 +121,14 @@ fixtures:
         - package_id: pkg_retention_first
           product_id: retention_display
           pricing_option_id: retention_cpm
+          bid_price: 15
           budget: 5000
           context:
             buyer_ref: retention_line_01
         - package_id: pkg_retention_second
           product_id: retention_display
           pricing_option_id: retention_cpm
+          bid_price: 15
           budget: 5000
           context:
             buyer_ref: retention_line_02
@@ -139,7 +144,6 @@ phases:
         doc_ref: /media-buy/task-reference/get_media_buys
         stateful: true
         sample_request:
-          adcp_major_version: 3
           account: *account
           media_buy_ids: [mb_terminal_package_retention]
         validations:
@@ -147,7 +151,7 @@ phases:
             description: Readback matches the get-media-buys response schema
           - check: field_pattern
             path: adcp_version
-            pattern: '^3\.3(?:-(?:beta|rc)\.\d+)?$'
+            pattern: '^(?:3\.3|4\.\d+)(?:-(?:beta|rc)\.\d+)?$'
             description: The seller actually serves the retention contract's release
           - check: array_length
             path: media_buys
@@ -192,7 +196,6 @@ phases:
         doc_ref: /media-buy/task-reference/update_media_buy
         stateful: true
         sample_request:
-          adcp_major_version: 3
           account: *account
           media_buy_id: mb_terminal_package_retention
           idempotency_key: $generate:uuid_v4#terminal_retention_budget
@@ -222,7 +225,6 @@ phases:
         doc_ref: /media-buy/task-reference/update_media_buy
         stateful: true
         sample_request:
-          adcp_major_version: 3
           account: *account
           media_buy_id: mb_terminal_package_retention
           idempotency_key: $generate:uuid_v4#terminal_retention_package_cancel
@@ -271,7 +273,6 @@ phases:
         doc_ref: /media-buy/task-reference/get_media_buys
         stateful: true
         sample_request: &read_request
-          adcp_major_version: 3
           account: *account
           media_buy_ids: [mb_terminal_package_retention]
           include_snapshot: false
@@ -324,7 +325,6 @@ phases:
         doc_ref: /media-buy/task-reference/update_media_buy
         stateful: true
         sample_request:
-          adcp_major_version: 3
           account: *account
           media_buy_id: mb_terminal_package_retention
           idempotency_key: $generate:uuid_v4#terminal_retention_buy_cancel
@@ -355,7 +355,7 @@ phases:
             description: The canceled buy is returned with a valid recorded package list
           - check: field_pattern
             path: adcp_version
-            pattern: '^3\.3(?:-(?:beta|rc)\.\d+)?$'
+            pattern: '^(?:3\.3|4\.\d+)(?:-(?:beta|rc)\.\d+)?$'
             description: The retention assurance applies to the actually served release
           - check: array_length
             path: media_buys

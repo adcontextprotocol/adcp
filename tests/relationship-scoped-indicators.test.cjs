@@ -6,6 +6,9 @@ const { describe, it, before } = require('node:test');
 const assert = require('node:assert/strict');
 
 const SCHEMA_BASE_DIR = path.join(__dirname, '..', 'static', 'schemas', 'source');
+const { ensureBuiltSchemas, readBuiltSchema } = require('../scripts/built-schemas.cjs');
+
+ensureBuiltSchemas();
 
 async function loadExternalSchema(uri) {
   if (!uri.startsWith('/schemas/')) {
@@ -15,7 +18,7 @@ async function loadExternalSchema(uri) {
   if (schemaPath !== SCHEMA_BASE_DIR && !schemaPath.startsWith(SCHEMA_BASE_DIR + path.sep)) {
     throw new Error('Schema ref escapes base directory: ' + uri);
   }
-  return JSON.parse(fs.readFileSync(schemaPath, 'utf8'));
+  return readBuiltSchema(uri);
 }
 
 async function compile(relativePath) {
@@ -26,8 +29,7 @@ async function compile(relativePath) {
     loadSchema: loadExternalSchema
   });
   addFormats(ajv);
-  const schema = JSON.parse(fs.readFileSync(path.join(SCHEMA_BASE_DIR, relativePath), 'utf8'));
-  return ajv.compileAsync(schema);
+  return ajv.compileAsync(readBuiltSchema(`/schemas/${relativePath}`));
 }
 
 function assertValid(validate, payload) {
@@ -841,7 +843,7 @@ describe('relationship-scoped indicators', () => {
     assert.equal(validateGetMediaBuys(payload), false);
   });
 
-  it('returns structured warnings only on completed media-buy success arms', () => {
+  it('returns structured warnings only on completed media-buy success arms and aligned submitted arms', () => {
     const warning = {
       code: 'inventory_shortfall_forecast',
       message: 'Forecast delivery is below the requested goal.',
@@ -966,11 +968,15 @@ describe('relationship-scoped indicators', () => {
     assertValid(validateCreateResponse, submitted);
     assertValid(validateUpdateResponse, submitted);
     assertValid(validateSyncResponse, submitted);
-    assert.equal(validateCreateResponse({ ...submitted, warnings: [warning] }), false);
-    assert.equal(validateUpdateResponse({ ...submitted, warnings: [warning] }), false);
-    assert.equal(validateCommitmentResponse({ ...submitted, warnings: [warning] }), false);
-    assert.equal(validateControlResponse({ ...submitted, warnings: [warning] }), false);
-    assert.equal(validateSyncResponse({ ...submitted, warnings: [warning] }), false);
+    // #8856 (DR-0036 correction): the published *-async-response-submitted.json
+    // files accept warnings on the submitted envelope, so the aligned inline
+    // submitted branches accept them too. Warnings stay excluded from the
+    // error arms above and from sync_creatives' success arm.
+    assertValid(validateCreateResponse, { ...submitted, warnings: [warning] });
+    assertValid(validateUpdateResponse, { ...submitted, warnings: [warning] });
+    assertValid(validateCommitmentResponse, { ...submitted, warnings: [warning] });
+    assertValid(validateControlResponse, { ...submitted, warnings: [warning] });
+    assertValid(validateSyncResponse, { ...submitted, warnings: [warning] });
   });
 
   it('defines account-level invalidation webhooks for indicators and assignments', () => {

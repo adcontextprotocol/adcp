@@ -12,6 +12,7 @@
  * `translateV5Result` — same approach as `/signals` and `/sales`.
  */
 
+import { randomUUID } from 'node:crypto';
 import {
   AdcpError,
   type DecisioningPlatform,
@@ -49,10 +50,15 @@ import {
   handleCalibrateContent,
   handleValidateContentDelivery,
 } from './content-standards-handlers.js';
+import { handleGetCreativeFeatures, TRAINING_CREATIVE_FEATURES } from './task-handlers.js';
+import { getAgentUrl } from './config.js';
 import { syncAccountsUpsert } from './v6-account-helpers.js';
 import { trainingBuyerAgentRegistry } from './buyer-agent-registry.js';
 import { governanceAgentCredentialFromExtra, hostedGraderCredentialFromExtra } from './governance-agent-credentials.js';
+import { isPropertyListReferencePrincipal, propertyListReferenceFromExtra } from './property-list-reference-credentials.js';
 import type { ToolArgs, TrainingContext } from './types.js';
+import { TRAINING_AGENT_CROSS_MAJOR_CANDIDATE_CAPABILITIES } from './types.js';
+import { projectTaskOutcomeForRelease } from './served-outcome-status.js';
 
 interface TrainingGovernanceMeta {
   brand_domain?: string;
@@ -74,11 +80,15 @@ function buildGovernanceTrainingCtx(ctx: {
   account?: { authInfo?: { principal?: string } };
   agent?: { agent_url: string };
   authInfo?: { extra?: Record<string, unknown> };
+  servedAdcpVersion?: string;
 } | undefined): TrainingContext {
   const governanceAgentCredential = governanceAgentCredentialFromExtra(ctx?.authInfo?.extra);
   const hostedGraderCredential = hostedGraderCredentialFromExtra(ctx?.authInfo?.extra);
   return {
     ...buildTrainingCtx(ctx?.account),
+    // The release the SDK negotiated for this request. Response shapes that
+    // changed between releases follow it.
+    ...(ctx?.servedAdcpVersion && { servedAdcpVersion: ctx.servedAdcpVersion }),
     // Resolved by BuyerAgentRegistry from the authenticated credential.
     ...(ctx?.agent?.agent_url && { authenticatedAgentUrl: ctx.agent.agent_url }),
     // Seller-scoped sandbox credential; the handlers restrict what it may
@@ -86,6 +96,9 @@ function buildGovernanceTrainingCtx(ctx: {
     ...(governanceAgentCredential && { governanceAgentCredential }),
     // Hosted-grader buyer credential; same always-carried rule.
     ...(hostedGraderCredential && { hostedGraderCredential }),
+    // The release the SDK serves this request at, for release-shaped fields
+    // (a 3.0 or 3.1 conditions verdict carries expires_at).
+    ...(ctx?.servedAdcpVersion && { servedAdcpVersion: ctx.servedAdcpVersion }),
   };
 }
 
@@ -112,6 +125,15 @@ function translateV5Result<T extends object>(result: unknown): T {
     });
   }
   return result as T;
+}
+
+/** Whether the request authenticated with a property list reference token. */
+function isPropertyListReferenceCaller(ctx: {
+  account?: { authInfo?: { principal?: string } };
+  authInfo?: { clientId?: string };
+} | undefined): boolean {
+  return isPropertyListReferencePrincipal(ctx?.authInfo?.clientId)
+    || isPropertyListReferencePrincipal(ctx?.account?.authInfo?.principal);
 }
 
 const trainingGovernanceAccounts: AccountStore<TrainingGovernanceMeta> = {
@@ -157,6 +179,7 @@ export class TrainingGovernancePlatform
 
   get capabilities() {
     return {
+    ...TRAINING_AGENT_CROSS_MAJOR_CANDIDATE_CAPABILITIES,
     specialisms: [
       'governance-spend-authority',
       'governance-delivery-monitor',
@@ -169,7 +192,11 @@ export class TrainingGovernancePlatform
     pricingModels: ['cpm', 'cpa'] as const,
     requireOperatorAuth: this.storyboardCompat?.version === '3.0' ? true : false,
     supportedBillings: ['agent', 'operator'] as const,
+    account: { sandbox: true },
     compliance_testing: {},
+    overrides: {
+      governance: { creative_features: TRAINING_CREATIVE_FEATURES.map(feature => ({ ...feature })) },
+    },
       config: { strict: false },
     };
   }
@@ -185,11 +212,11 @@ export class TrainingGovernancePlatform
     },
     checkGovernance: async (req, ctx) => {
       const result = await handleCheckGovernance(req as ToolArgs, buildGovernanceTrainingCtx(ctx));
-      return translateV5Result(result);
+      return translateV5Result(projectTaskOutcomeForRelease('check_governance', result, ctx?.servedAdcpVersion));
     },
     reportPlanOutcome: async (req, ctx) => {
       const result = await handleReportPlanOutcome(req as ToolArgs, buildGovernanceTrainingCtx(ctx));
-      return translateV5Result(result);
+      return translateV5Result(projectTaskOutcomeForRelease('report_plan_outcome', result, ctx?.servedAdcpVersion));
     },
     getPlanAuditLogs: async (req, ctx) => {
       const result = await handleGetPlanAuditLogs(req as ToolArgs, buildGovernanceTrainingCtx(ctx));
@@ -207,7 +234,21 @@ export class TrainingGovernancePlatform
       return translateV5Result(result);
     },
     getPropertyList: async (req, ctx) => {
-      const result = await handleGetPropertyList(req as ToolArgs, buildTrainingCtx(ctx.account));
+      // Stamped by the tenant router only after it verified a list's
+      // reference credential; the handler confines the read to that list.
+      const propertyListReference = propertyListReferenceFromExtra(ctx?.authInfo?.extra);
+      // Fail closed: a reference-token caller without its verified grant must
+      // never fall through to account-keyed lookup.
+      if (!propertyListReference && isPropertyListReferenceCaller(ctx)) {
+        throw new AdcpError('PERMISSION_DENIED', {
+          recovery: 'terminal',
+          message: 'This property list reference credential could not be verified for this request.',
+        });
+      }
+      const result = await handleGetPropertyList(req as ToolArgs, {
+        ...buildTrainingCtx(ctx.account),
+        ...(propertyListReference && { propertyListReference }),
+      });
       return translateV5Result(result);
     },
     listPropertyLists: async (req, ctx) => {
@@ -267,6 +308,24 @@ export class TrainingGovernancePlatform
     validateContentDeliveryLegacy: async (req, ctx) => {
       const result = await handleValidateContentDelivery(req as ToolArgs, buildTrainingCtx(ctx.account));
       return translateV5Result(result);
+    },
+    getCreativeFeaturesLegacy: async (req, ctx) => {
+      const result = await handleGetCreativeFeatures(req as ToolArgs, buildTrainingCtx(ctx.account));
+      // Audit observations name the governance agent that produced them: this
+      // tenant's MCP URL, not the training agent's bare origin.
+      const agentUrl = `${getAgentUrl()}/governance/mcp`;
+      const audit_observations = result.audit_observations?.map(observation => ({
+        ...observation,
+        details: { ...observation.details, agent_url: agentUrl },
+      }));
+      // The shared handler stays a stateless fixture oracle for the public
+      // verifier route; this tenant names each accepted evaluation, and keyed
+      // retries replay the stored response with the same identity.
+      return translateV5Result({
+        evaluation_id: `eval_${randomUUID()}`,
+        ...result,
+        ...(audit_observations && { audit_observations }),
+      });
     },
   };
 }

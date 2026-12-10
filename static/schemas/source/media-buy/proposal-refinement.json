@@ -37,7 +37,7 @@
             "currency": { "type": "string", "pattern": "^[A-Z]{3}$" }
           },
           "required": ["max", "currency"],
-          "additionalProperties": false
+          "additionalProperties": true
         },
         "impressions": {
           "type": "object",
@@ -46,7 +46,7 @@
             "min": { "type": "number", "exclusiveMinimum": 0 }
           },
           "required": ["min"],
-          "additionalProperties": false
+          "additionalProperties": true
         },
         "flight": {
           "type": "object",
@@ -59,11 +59,11 @@
             { "required": ["start_no_later_than"] },
             { "required": ["end_no_earlier_than"] }
           ],
-          "additionalProperties": false
+          "additionalProperties": true
         }
       },
       "minProperties": 1,
-      "additionalProperties": false
+      "additionalProperties": true
     },
     "product_changes": {
       "$ref": "/schemas/core/product-change-map.json",
@@ -73,7 +73,7 @@
       "$ref": "/schemas/core/installment-change-set.json",
       "x-status": "experimental",
       "x-added-in": "3.3.0",
-      "description": "Experimental (media_buy.installment_selection). Installment-level membership actions checked against commercial_terms.purchases[].installments in every returned draft, so a buyer can drop a slot or swap one for another without restating the whole plan. Each entry names the purchase by product_id and the installment by its canonical tuple. An entry names a product that the source proposal purchases or that product_changes includes in the same refinement, so adding a product and naming its slots is one round trip; any other product_id, a product_changes omit of the same product, and a repeated or contradictory (product_id, installment_ref) pair are each rejected at task level with INVALID_REQUEST. The seller validates product_id membership BEFORE resolving any installment_ref, so an unauthorized caller never causes reference resolution; an installment the named product does not declare is then rejected with REFERENCE_NOT_FOUND. A swap is not atomic: the seller may satisfy the omit, fail the include, and return partial, so a buyer that needs all-or-nothing says so in ask. Entries the seller understood but could not satisfy make the result partial or unable with reason_code constraint_unsatisfiable and are echoed in unsatisfied_installment_changes. A purchase whose installments the source proposal left absent starts from the product's complete installment set, so a single omit entry materializes the remaining slots. Buyers MUST NOT send this field unless the seller declares media_buy.installment_selection."
+      "description": "Experimental (media_buy.installment_refinement). Asks for specific installments of a product. Send it only to a seller that lists media_buy.installment_refinement in experimental_features and installment_changes in media_buy.proposal_refinement.supported_dimensions. A satisfying draft purchases, for each named product, one product whose installments equal the selected set; a different set is a different product_id, so the seller may offer a product derived for the selection in its place. The seller MUST NOT change the installments of a product it has offered. Before finalizing, the buyer compares each selected set with the returned product's installments and rejects a mismatch. An entry MUST NOT name a product that product_changes omits in the same request (INVALID_REQUEST); a product_changes include of a named product is satisfied by the purchase that answers its selection. Nothing in commercial_terms changes: terms_digest binds the purchased product_id as it always has."
     },
     "alternatives": {
       "type": "object",
@@ -87,7 +87,7 @@
         }
       },
       "required": ["count"],
-      "additionalProperties": false
+      "additionalProperties": true
     },
     "ask": {
       "type": "string",
@@ -168,5 +168,5 @@
       }
     ]
   },
-  "additionalProperties": false
+  "additionalProperties": true
 }

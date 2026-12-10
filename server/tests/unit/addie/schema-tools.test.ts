@@ -131,7 +131,6 @@ describe('schema version selection', () => {
       expect(tool?.input_schema.properties.version).not.toHaveProperty('enum');
     }
 
-    const getSchema = SCHEMA_TOOLS.find((tool) => tool.name === 'get_schema');
     // The hand-written default in the tool description must name the docs
     // default that DEFAULT_SCHEMA_VERSION actually resolves to.
     for (const toolName of ['validate_json', 'get_schema', 'list_schemas']) {
@@ -374,6 +373,15 @@ describe('schema handler version resolution', () => {
       // after GA they fold into the stable 3.2 snapshot.
       ['3.2.0-beta.1', DOCS_SCHEMA_RELEASES['3.2-beta'] ?? DOCS_SCHEMA_RELEASES['3.2']],
       ['3.2.0-rc.7', DOCS_SCHEMA_RELEASES['3.2-rc'] ?? DOCS_SCHEMA_RELEASES['3.2']],
+      // Same for 3.3 once the v3.3.0 docs snapshot retires its selectors.
+      ['3.3.0-beta.0', DOCS_SCHEMA_RELEASES['3.3-beta'] ?? DOCS_SCHEMA_RELEASES['3.3']],
+      ['3.3.0-rc.0', DOCS_SCHEMA_RELEASES['3.3-rc'] ?? DOCS_SCHEMA_RELEASES['3.3']],
+      ['3.3.0-rc.3', DOCS_SCHEMA_RELEASES['3.3-rc'] ?? DOCS_SCHEMA_RELEASES['3.3']],
+      // The live 3.3-beta selector is frozen at beta.5, so beta.6 resolves
+      // only through the historical range after GA.
+      ...('3.3' in DOCS_SCHEMA_RELEASES
+        ? [['3.3.0-beta.6', DOCS_SCHEMA_RELEASES['3.3']] as const]
+        : []),
       ['3.0.18', DOCS_SCHEMA_RELEASES['3.0']],
       ['3.0.0-rc.2', DOCS_SCHEMA_RELEASES['3.0']],
       ['2.5.1', DOCS_SCHEMA_RELEASES['2.5']],
@@ -403,6 +411,8 @@ describe('schema handler version resolution', () => {
       '3.1.999',
       '3.2.0-beta.999',
       '3.2.1-beta.1',
+      '3.3.0-beta.999',
+      '3.3.0-rc.999',
     ]) {
       await expect(validateJson!({
         json: {

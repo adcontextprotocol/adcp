@@ -625,65 +625,65 @@ export class CrawlerService {
       this.crawling = true;
       coordinating = false;
 
-    // Filter out agents whose owners have paused monitoring
-    const pausedUrls = await this.getPausedAgentUrls();
-    const activeAgents = agents.filter(a => !pausedUrls.has(a.url));
-    if (activeAgents.length < agents.length) {
-      log.info({ paused: agents.length - activeAgents.length, active: activeAgents.length }, 'Skipping paused agents');
-    }
-    log.info({ agentCount: activeAgents.length }, 'Starting crawl');
+      // Filter out agents whose owners have paused monitoring
+      const pausedUrls = await this.getPausedAgentUrls();
+      const activeAgents = agents.filter(a => !pausedUrls.has(a.url));
+      if (activeAgents.length < agents.length) {
+        log.info({ paused: agents.length - activeAgents.length, active: activeAgents.length }, 'Skipping paused agents');
+      }
+      log.info({ agentCount: activeAgents.length }, 'Starting crawl');
 
-    // Convert our Agent type to AgentInfo for the crawler, starting with config-seeded agents
-    const seenAgentUrls = new Set<string>(activeAgents.map(a => a.url));
-    const agentInfos: AgentInfo[] = activeAgents.map((agent) => ({
-      agent_url: agent.url,
-      protocol: agent.protocol || "mcp",
-    }));
+      // Convert our Agent type to AgentInfo for the crawler, starting with config-seeded agents
+      const seenAgentUrls = new Set<string>(activeAgents.map(a => a.url));
+      const agentInfos: AgentInfo[] = activeAgents.map((agent) => ({
+        agent_url: agent.url,
+        protocol: agent.protocol || "mcp",
+      }));
 
-    // Merge in DB-discovered sales agents from prior crawl cycles so their
-    // list_authorized_properties is called by the PropertyCrawler and their
-    // publisher claims enter the PropertyIndex for step 2 (adcp#4849).
-    try {
-      const discoveredSales = await this.federatedIndex.listDiscoveredAgents('sales');
-      let added = 0;
-      for (const da of discoveredSales) {
-        if (seenAgentUrls.has(da.agent_url) || pausedUrls.has(da.agent_url)) continue;
-        seenAgentUrls.add(da.agent_url);
-        agentInfos.push({
-          agent_url: da.agent_url,
-          protocol: (da.protocol as 'mcp' | 'a2a') || 'mcp',
-        });
-        added++;
+      // Merge in DB-discovered sales agents from prior crawl cycles so their
+      // list_authorized_properties is called by the PropertyCrawler and their
+      // publisher claims enter the PropertyIndex for step 2 (adcp#4849).
+      try {
+        const discoveredSales = await this.federatedIndex.listDiscoveredAgents('sales');
+        let added = 0;
+        for (const da of discoveredSales) {
+          if (seenAgentUrls.has(da.agent_url) || pausedUrls.has(da.agent_url)) continue;
+          seenAgentUrls.add(da.agent_url);
+          agentInfos.push({
+            agent_url: da.agent_url,
+            protocol: (da.protocol as 'mcp' | 'a2a') || 'mcp',
+          });
+          added++;
+        }
+        if (added > 0) {
+          log.debug({ count: added }, 'Including discovered sales agents in PropertyCrawler pass');
+        }
+      } catch (err) {
+        log.warn({ err }, 'Failed to fetch discovered sales agents; proceeding with config agents only');
       }
-      if (added > 0) {
-        log.debug({ count: added }, 'Including discovered sales agents in PropertyCrawler pass');
-      }
-    } catch (err) {
-      log.warn({ err }, 'Failed to fetch discovered sales agents; proceeding with config agents only');
-    }
 
-    // Fetch sales_candidate agents discovered via publisher_properties fan-out.
-    // These get included in the same crawlAgents call so the SDK probes their
-    // list_authorized_properties alongside registered and confirmed sales agents.
-    let salesCandidates: DiscoveredAgent[] = [];
-    try {
-      salesCandidates = await this.federatedIndex.getSalesCandidatesForProbe();
-      let added = 0;
-      for (const candidate of salesCandidates) {
-        if (seenAgentUrls.has(candidate.agent_url) || pausedUrls.has(candidate.agent_url)) continue;
-        seenAgentUrls.add(candidate.agent_url);
-        agentInfos.push({
-          agent_url: candidate.agent_url,
-          protocol: (candidate.protocol as 'mcp' | 'a2a') || 'mcp',
-        });
-        added++;
+      // Fetch sales_candidate agents discovered via publisher_properties fan-out.
+      // These get included in the same crawlAgents call so the SDK probes their
+      // list_authorized_properties alongside registered and confirmed sales agents.
+      let salesCandidates: DiscoveredAgent[] = [];
+      try {
+        salesCandidates = await this.federatedIndex.getSalesCandidatesForProbe();
+        let added = 0;
+        for (const candidate of salesCandidates) {
+          if (seenAgentUrls.has(candidate.agent_url) || pausedUrls.has(candidate.agent_url)) continue;
+          seenAgentUrls.add(candidate.agent_url);
+          agentInfos.push({
+            agent_url: candidate.agent_url,
+            protocol: (candidate.protocol as 'mcp' | 'a2a') || 'mcp',
+          });
+          added++;
+        }
+        if (added > 0) {
+          log.debug({ count: added }, 'Including sales_candidate agents in PropertyCrawler pass');
+        }
+      } catch (err) {
+        log.warn({ err }, 'Failed to fetch sales_candidate agents; proceeding without candidate probes');
       }
-      if (added > 0) {
-        log.debug({ count: added }, 'Including sales_candidate agents in PropertyCrawler pass');
-      }
-    } catch (err) {
-      log.warn({ err }, 'Failed to fetch sales_candidate agents; proceeding without candidate probes');
-    }
 
       const result = await this.crawler.crawlAgents(agentInfos);
       assertExecutionLock();
@@ -767,6 +767,11 @@ export class CrawlerService {
       const brandDomains = [...new Set([...crawledDomains, ...hostedDomains])];
       assertExecutionLock();
       await this.scanBrandsForDomains(brandDomains, assertExecutionLock);
+
+      // Brands that name a house without a published brand.json get their
+      // verdict from stored records, after the scan has refreshed the houses.
+      assertExecutionLock();
+      await this.computeUnpublishedHouseRelationshipTrust();
 
       return result;
     } catch (error) {
@@ -923,7 +928,7 @@ export class CrawlerService {
           // origin evidence, including central hosting on a third-party CDN.
           // Only the exact AAO-hosted pointer may also promote ownership.
           await this.brandDb.updateHostedBrand(hosted.id, {
-            ...(pointsToAaoHostedBrand ? { domain_verified: true } : {}),
+            ...(pointsToAaoHostedBrand ? { verified_by_brand_json_pointer: true as const } : {}),
             origin_validated: true,
           });
           if (pointsToAaoHostedBrand && !hosted.domain_verified) {
@@ -942,13 +947,25 @@ export class CrawlerService {
         ? this.stripLegacyCompatibilityMetadata(result.raw_data as Record<string, unknown>)
         : undefined;
       manifestPersisted = Boolean(manifest);
-      await this.brandDb.upsertDiscoveredBrand({
-        domain,
-        brand_name: brandName,
-        has_brand_manifest: Boolean(manifest),
-        brand_manifest: manifest,
-        source_type: 'brand_json',
-      });
+      // A verified owner's record refuses discovered-brand writes, but a
+      // document served from the domain itself is the owner's own statement:
+      // it replaces the hosted record.
+      const ownerHosted = manifest ? await this.brandDb.getHostedBrandByDomain(domain) : null;
+      if (manifest && ownerHosted?.workos_organization_id && ownerHosted.domain_verified) {
+        await this.brandDb.updateHostedBrand(ownerHosted.id, {
+          brand_json: manifest,
+          brand_name: brandName,
+          origin_validated: true,
+        });
+      } else {
+        await this.brandDb.upsertDiscoveredBrand({
+          domain,
+          brand_name: brandName,
+          has_brand_manifest: Boolean(manifest),
+          brand_manifest: manifest,
+          source_type: 'brand_json',
+        });
+      }
 
       // Extract properties from brand.json and upsert into catalog
       if (result.variant === 'house_portfolio' || result.variant === 'brand_canonical') {
@@ -1052,6 +1069,15 @@ export class CrawlerService {
           }
         }),
       );
+    }
+  }
+
+  private async computeUnpublishedHouseRelationshipTrust(): Promise<void> {
+    try {
+      const updated = await this.brandDb.computeUnpublishedHouseRelationshipTrust();
+      log.info({ updated }, 'Computed relationship trust for unpublished house links');
+    } catch (err) {
+      log.warn({ err }, 'Failed to compute relationship trust for unpublished house links');
     }
   }
 

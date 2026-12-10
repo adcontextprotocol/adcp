@@ -10,10 +10,12 @@ import type {
   MemberBrandInfo,
   BrandLogo,
   RelationshipTrust,
+  DomainVerificationMethod,
 } from '../types.js';
 import { isValidRelationshipTrust } from '../types.js';
 import { preserveBrandTrustFields, stripBrandTrustFields } from '../services/brand-trust-fields.js';
 import { BRAND_REVISION_SNAPSHOT_FIELDS, pickSnapshotFields } from './registry-revision-snapshot.js';
+import { housePortfolioBrandDomains } from '../services/brand-entry-selection.js';
 
 /**
  * Brand-manifest keys that must not be accepted from caller-supplied
@@ -346,7 +348,9 @@ export interface CreateHostedBrandInput {
  */
 export interface UpdateHostedBrandInput {
   brand_json?: Record<string, unknown>;
-  domain_verified?: boolean;
+  brand_name?: string;
+  /** The domain's own brand.json points at this hosted record: proof of control. */
+  verified_by_brand_json_pointer?: true;
   /** Mark a successful live origin read as terminal brand.json evidence. */
   origin_validated?: boolean;
   verification_token?: string;
@@ -425,6 +429,69 @@ export interface ListBrandsOptions {
  * crawler-discovered row carries it. Owner-hosted means a verified
  * organization registered the row.
  */
+/** WorkOS's record of how an organization domain was verified. */
+export type WorkosDomainVerificationStrategy = 'dns' | 'manual';
+
+/**
+ * Only a domain WorkOS verified by DNS proves control. Anything else,
+ * including a missing value, is an administrator's assertion.
+ */
+export function workosDomainVerificationStrategy(value: unknown): WorkosDomainVerificationStrategy {
+  return value === 'dns' ? 'dns' : 'manual';
+}
+
+/**
+ * A membership the user took part in. An org admin can add an existing user
+ * by email without their consent (`admin_added`), which is no evidence of
+ * anything about that user's domain. Memberships from before the source was
+ * recorded (NULL) predate that path's tagging and still count.
+ */
+const CONSENTED_MEMBERSHIP_SQL = `m.provisioning_source IS DISTINCT FROM 'admin_added'`;
+
+/**
+ * Whether organization $2 has a consenting member with a verified email on
+ * domain $1. Evidence that a `manual` WorkOS domain belongs to the organization.
+ */
+const MEMBER_EMAIL_ON_DOMAIN_SQL = `EXISTS (
+  SELECT 1 FROM organization_memberships m
+  JOIN users u ON u.workos_user_id = m.workos_user_id
+  WHERE m.workos_organization_id = $2
+    AND ${CONSENTED_MEMBERSHIP_SQL}
+    AND u.email_verified = TRUE
+    AND lower(split_part(u.email, '@', 2)) IN ($1, 'www.' || $1))`;
+
+/**
+ * Strength of a verification method, for deciding whether a new write may
+ * replace an existing one. DNS and brand.json prove control; a member's email
+ * is weaker; an administrator's assertion proves nothing.
+ */
+const methodRankSql = (method: string) =>
+  `(CASE WHEN ${method} IS NULL THEN 0 WHEN ${method} = 'manual' THEN 1
+    WHEN ${method} = 'member_email' THEN 2 ELSE 3 END)`;
+
+/** The proof a verified row has on record. Only this ranks against new proof. */
+const RECORDED_PROOF_SQL = `(CASE WHEN brands.domain_verified THEN brands.domain_verification_method END)`;
+
+/**
+ * The method a row keeps when a write does not replace its proof. A row
+ * verified before the method was recorded counts as `brand_json` when the
+ * domain's own brand.json was read (source_type); otherwise it stays NULL.
+ */
+const KEPT_PROOF_SQL = `COALESCE(${RECORDED_PROOF_SQL},
+  CASE WHEN brands.domain_verified AND brands.source_type = 'brand_json' THEN 'brand_json' END)`;
+
+/** Verified before the method was recorded. */
+const LEGACY_VERIFIED_SQL = `(brands.domain_verified AND brands.domain_verification_method IS NULL)`;
+
+/**
+ * A write would move another organization's verified row to a new owner on
+ * evidence weaker than DNS. Used as the ON CONFLICT ... WHERE guard: the
+ * write is skipped.
+ */
+const TAKES_ANOTHER_ORGS_VERIFIED_ROW_SQL = (method: string, orgId: string) =>
+  `(${method} <> 'dns' AND brands.domain_verified
+    AND brands.workos_organization_id IS DISTINCT FROM ${orgId})`;
+
 const OWNER_HOSTED_SQL =
   `(brands.workos_organization_id IS NOT NULL AND brands.domain_verified = true)`;
 /**
@@ -448,12 +515,99 @@ const DISCOVERED_BRAND_WRITE_ALLOWED_SQL = `(
     ELSE 5
   END
 )`;
+/**
+ * An enrichment record that nobody owns or has curated, so removing it loses
+ * nothing a person contributed (#9024). Excludes rows that an organization
+ * holds (hosted or claimed, verified or not), rows with any human revision,
+ * rows with a logo from anyone but Brandfetch, rows another brand names as
+ * its house, and rows an admin pointed a domain alias at. Used by the admin cleanup to select candidates and, again,
+ * inside the DELETE so a record claimed after the preview is never removed.
+ */
+export const REMOVABLE_ENRICHMENT_SQL = `(
+  brands.source_type = 'enriched'
+  AND brands.workos_organization_id IS NULL
+  AND brands.domain_verified IS NOT TRUE
+  AND NOT EXISTS (SELECT 1 FROM brand_revisions rev WHERE rev.brand_domain = brands.domain)
+  AND NOT EXISTS (
+    SELECT 1 FROM brand_logos logo
+    WHERE logo.domain = brands.domain AND logo.source <> 'brandfetch'
+  )
+  AND NOT EXISTS (SELECT 1 FROM brands child WHERE child.house_domain = brands.domain)
+  AND NOT EXISTS (
+    SELECT 1 FROM brand_domain_aliases alias
+    WHERE alias.brand_domain = brands.domain AND alias.source = 'admin'
+  )
+)`;
 /** Control of the domain was demonstrated, by owner verification or by serving a valid brand.json from it. */
 const DOMAIN_CONTROL_VERIFIED_SQL =
   `(${OWNER_HOSTED_SQL} OR brands.source_type = 'brand_json')`;
 /** The row carries manifest content, rather than an empty placeholder. */
 const HAS_MANIFEST_SQL =
   `(brands.brand_manifest IS NOT NULL AND brands.brand_manifest <> '{}'::jsonb)`;
+/** Rows the public registry lists. */
+const REGISTRY_VISIBLE_SQL =
+  `(brands.is_public = true OR brands.review_status IS NULL OR brands.review_status = 'approved')`;
+
+/**
+ * How a listed brand is known to belong to a house:
+ * - `confirmed`: both sides publish the link, or the brand redirects to the house.
+ * - `house_declared`: the house's own manifest lists the brand. The house has
+ *   shown it controls its domain; the brand has not confirmed.
+ * - `brand_declared`: the brand's own brand.json names the house; the house
+ *   does not list it.
+ * - `inferred`: an enrichment or community record links them. Nobody declared it.
+ */
+export type HouseLink = 'confirmed' | 'house_declared' | 'brand_declared' | 'inferred';
+
+/** A house as the brand list sees it, read once per request. */
+export interface RegistryHouse {
+  domain: string;
+  /** The house's own registry row, when it has a public one. */
+  record: { brand_name: string; verified: boolean } | null;
+  /**
+   * Brands the house's manifest lists. Empty unless the house has shown it
+   * controls its domain, because anyone can write a community row naming brands.
+   */
+  declared_brand_domains: string[];
+}
+
+/**
+ * A claim the brand published in its own brand.json. The crawler clears
+ * `house_domain` whenever it records such a claim, while a verdict computed
+ * from stored records (computeUnpublishedHouseRelationshipTrust) copies the
+ * inferred house into `claimed_house_domain` and keeps `house_domain`.
+ */
+const OWN_CLAIM_SQL = `(brands.house_domain IS NULL AND brands.claimed_house_domain IS NOT NULL)`;
+
+/**
+ * Rows linked to a house by any evidence. A house's declaration does not list
+ * a brand whose own document names a different house, or that has a confirmed
+ * link to a different house: the brand's statement about itself wins.
+ */
+function houseFilterSql(house: RegistryHouse, params: unknown[]): string {
+  params.push(house.domain);
+  const domainParam = params.length;
+  params.push(house.declared_brand_domains);
+  const declaredParam = params.length;
+  return `(brands.house_domain = $${domainParam}
+    OR brands.claimed_house_domain = $${domainParam}
+    OR (brands.domain = ANY($${declaredParam}::text[])
+      AND (NOT ${OWN_CLAIM_SQL} OR brands.claimed_house_domain = $${domainParam})
+      AND (brands.relationship_trust IS NULL
+        OR brands.relationship_trust NOT IN ('mutual', 'inline')
+        OR brands.house_domain = $${domainParam})))`;
+}
+
+function houseLinkFor(
+  row: { domain: string; house_domain: string | null; claimed_house_domain: string | null; relationship_trust: string | null },
+  house: RegistryHouse,
+): HouseLink {
+  const trust = row.relationship_trust;
+  if (row.house_domain === house.domain && (trust === 'mutual' || trust === 'inline')) return 'confirmed';
+  if (house.declared_brand_domains.includes(row.domain)) return 'house_declared';
+  if (row.house_domain === null && row.claimed_house_domain === house.domain) return 'brand_declared';
+  return 'inferred';
+}
 
 /**
  * Whether a registry row is safe to use as an organization's public identity.
@@ -485,7 +639,7 @@ export function canSurfaceBrandForMember(
 // Column list for queries returning HostedBrand (aliases brands columns to match the interface)
 const HOSTED_BRAND_COLUMNS = `id, workos_organization_id, created_by_user_id, created_by_email,
   domain AS brand_domain, brand_manifest AS brand_json, source_type,
-  domain_verified, verification_token, is_public,
+  domain_verified, domain_verification_method, verification_token, is_public,
   manifest_orphaned, prior_owner_org_id,
   created_at, updated_at`;
 
@@ -603,10 +757,16 @@ export class BrandDatabase {
     if (input.brand_json !== undefined) {
       updates.push(`brand_manifest = $${paramIndex++}`);
       values.push(JSON.stringify(input.brand_json));
+      updates.push(`has_brand_manifest = $${paramIndex++}`);
+      values.push(Object.keys(input.brand_json).length > 0);
     }
-    if (input.domain_verified !== undefined) {
-      updates.push(`domain_verified = $${paramIndex++}`);
-      values.push(input.domain_verified);
+    if (input.brand_name !== undefined) {
+      updates.push(`brand_name = $${paramIndex++}`);
+      values.push(input.brand_name);
+    }
+    if (input.verified_by_brand_json_pointer) {
+      updates.push(`domain_verified = TRUE`);
+      updates.push(`domain_verification_method = 'brand_json'`);
     }
     if (input.origin_validated === true) {
       updates.push(`source_type = 'brand_json'`);
@@ -631,7 +791,7 @@ export class BrandDatabase {
       `UPDATE brands SET ${updates.join(', ')} WHERE id = $${paramIndex}
        RETURNING id, workos_organization_id, created_by_user_id, created_by_email,
          domain AS brand_domain, brand_manifest AS brand_json,
-         domain_verified, verification_token, is_public, created_at, updated_at`,
+         domain_verified, domain_verification_method, verification_token, is_public, created_at, updated_at`,
       values
     );
     return result.rows[0] ? this.deserializeHostedBrand(result.rows[0]) : null;
@@ -657,6 +817,7 @@ export class BrandDatabase {
          created_by_user_id = NULL,
          created_by_email = NULL,
          domain_verified = FALSE,
+         domain_verification_method = NULL,
          verification_token = NULL,
          manifest_orphaned = TRUE,
          is_public = FALSE,
@@ -692,6 +853,7 @@ export class BrandDatabase {
       `UPDATE brands SET
          workos_organization_id = $2,
          domain_verified = TRUE,
+         domain_verification_method = 'brand_json',
          is_public = TRUE,
          manifest_orphaned = FALSE,
          prior_owner_org_id = NULL,
@@ -786,13 +948,19 @@ export class BrandDatabase {
    * decision (`adoptPriorManifest`). Used by /api/me/member-profile/brand-claim/verify
    * where the caller has explicitly chosen adopt-vs-fresh.
    *
-   * Webhook handlers must use markBrandDomainVerified instead — that path
+   * Webhook handlers must use syncBrandDomainFromWorkos instead — that path
    * doesn't know the user's adopt choice and would otherwise clobber a
    * manifest the caller intentionally adopted seconds earlier.
+   *
+   * `method` is the proof the caller established (see
+   * resolveWorkosDomainVerification). A `manual` domain is not a claim.
+   * Returns null, writing nothing, when another organization holds the row
+   * verified and `method` is weaker than DNS.
    */
   async applyVerifiedBrandClaim(
     domain: string,
     workosOrganizationId: string,
+    method: Exclude<DomainVerificationMethod, 'manual'>,
     options: { adoptPriorManifest?: boolean } = {},
   ): Promise<HostedBrand | null> {
     const canonicalDomain = canonicalizeBrandDomain(domain);
@@ -800,64 +968,159 @@ export class BrandDatabase {
     // Qualify with `brands.` so the ON CONFLICT branch isn't ambiguous —
     // unqualified `brand_manifest` could refer to EXCLUDED or the existing
     // row, and Postgres rejects the query.
-    const manifestSet = adopt ? 'brands.brand_manifest' : `'{}'::jsonb`;
-    const hasManifestSet = adopt ? 'brands.has_brand_manifest' : 'FALSE';
+    // Starting fresh protects against a new owner inheriting someone else's
+    // identity. An organization re-verifying a row it already holds (for
+    // example, upgrading an administrator-added domain to DNS) keeps it.
+    const keepsOwnManifest = `(brands.workos_organization_id = $2 AND NOT brands.manifest_orphaned)`;
+    const manifestSet = adopt
+      ? 'brands.brand_manifest'
+      : `CASE WHEN ${keepsOwnManifest} THEN brands.brand_manifest ELSE '{}'::jsonb END`;
+    const hasManifestSet = adopt
+      ? 'brands.has_brand_manifest'
+      : `CASE WHEN ${keepsOwnManifest} THEN brands.has_brand_manifest ELSE FALSE END`;
     const result = await query<HostedBrand>(
       `INSERT INTO brands (
          domain, workos_organization_id, brand_manifest, has_brand_manifest,
-         source_type, review_status, is_public, domain_verified, manifest_orphaned
+         source_type, review_status, is_public, domain_verified, domain_verification_method,
+         manifest_orphaned
        )
-       VALUES ($1, $2, '{}'::jsonb, FALSE, 'community', 'approved', TRUE, TRUE, FALSE)
+       VALUES ($1, $2, '{}'::jsonb, FALSE, 'community', 'approved', TRUE, TRUE, $3::text, FALSE)
        ON CONFLICT (domain) DO UPDATE SET
          workos_organization_id = $2,
          domain_verified = TRUE,
+         domain_verification_method = CASE
+           WHEN brands.workos_organization_id = $2
+             AND ${methodRankSql(RECORDED_PROOF_SQL)} > ${methodRankSql('$3::text')}
+           THEN ${RECORDED_PROOF_SQL} ELSE $3::text END,
          is_public = TRUE,
          manifest_orphaned = FALSE,
          prior_owner_org_id = NULL,
          brand_manifest = ${manifestSet},
          has_brand_manifest = ${hasManifestSet},
          updated_at = NOW()
+       WHERE NOT (${TAKES_ANOTHER_ORGS_VERIFIED_ROW_SQL('$3::text', '$2')})
        RETURNING ${HOSTED_BRAND_COLUMNS}`,
-      [canonicalDomain, workosOrganizationId]
+      [canonicalDomain, workosOrganizationId, method]
     );
     return result.rows[0] ? this.deserializeHostedBrand(result.rows[0]) : null;
   }
 
   /**
-   * Mark a domain verified from a WorkOS webhook event.
-   * Sync-only: sets ownership, domain_verified, clears orphan state, but
-   * NEVER touches brand_manifest / has_brand_manifest. The verify route
+   * Turn a verified WorkOS domain into a verification method. `dns` is proof
+   * of control. A `manual` domain was marked verified by an administrator, so
+   * it counts only when one of the organization's members has a verified email
+   * on the domain; otherwise it stays `manual` and does not verify the brand.
+   */
+  async resolveWorkosDomainVerification(
+    domain: string,
+    workosOrganizationId: string,
+    strategy: WorkosDomainVerificationStrategy,
+  ): Promise<DomainVerificationMethod> {
+    if (strategy === 'dns') return 'dns';
+    const canonicalDomain = canonicalizeBrandDomain(domain);
+    const result = await query<{ has_member: boolean }>(
+      `SELECT ${MEMBER_EMAIL_ON_DOMAIN_SQL} AS has_member`,
+      [canonicalDomain, workosOrganizationId],
+    );
+    return result.rows[0]?.has_member ? 'member_email' : 'manual';
+  }
+
+  /**
+   * A member with a verified email on a domain the organization holds as
+   * `manual` is the evidence that domain was missing: mark it verified.
+   * Returns the domains upgraded.
+   */
+  async promoteManualDomainsForMember(workosOrganizationId: string, workosUserId: string): Promise<string[]> {
+    const result = await query<{ domain: string }>(
+      `UPDATE brands b SET
+         domain_verified = TRUE,
+         domain_verification_method = 'member_email',
+         updated_at = NOW()
+       FROM users u
+       JOIN organization_memberships m
+         ON m.workos_user_id = u.workos_user_id AND m.workos_organization_id = $1
+       WHERE b.workos_organization_id = $1
+         AND ${CONSENTED_MEMBERSHIP_SQL}
+         AND b.domain_verification_method = 'manual'
+         AND u.workos_user_id = $2
+         AND u.email_verified = TRUE
+         AND lower(split_part(u.email, '@', 2)) IN (b.domain, 'www.' || b.domain)
+       RETURNING b.domain`,
+      [workosOrganizationId, workosUserId],
+    );
+    return result.rows.map(row => row.domain);
+  }
+
+  /**
+   * Mirror a verified WorkOS organization domain into the brand registry.
+   * Sync-only: sets ownership and clears orphan state, but NEVER touches
+   * brand_manifest / has_brand_manifest. The verify route
    * (applyVerifiedBrandClaim) is what the user-facing "adopt vs fresh"
    * decision flows through; the webhook is a backstop in case the inline
    * write was missed (or for state changes flipped via the WorkOS dashboard).
    * Without this separation, a webhook arriving after `adoptPriorManifest:true`
    * would reset the just-adopted manifest to {}.
    *
-   * Idempotent — repeated calls produce the same end state. Always returns
-   * the current row.
+   * `domain_verified` follows the proof (resolveWorkosDomainVerification): a
+   * `manual` domain links the brand to the organization without verifying it.
+   * Only DNS proof displaces another organization's verified row, and a weaker
+   * method never replaces this organization's stronger proof. Rows verified
+   * before the method was recorded are left as they are unless
+   * `reclassifyLegacy` is set.
+   *
+   * Idempotent — repeated calls produce the same end state. Returns the
+   * current row.
    */
-  async markBrandDomainVerified(
+  async syncBrandDomainFromWorkos(
     domain: string,
     workosOrganizationId: string,
+    strategy: WorkosDomainVerificationStrategy,
+    options: { reclassifyLegacy?: boolean } = {},
   ): Promise<HostedBrand | null> {
     const canonicalDomain = canonicalizeBrandDomain(domain);
+    // A legacy row is never demoted by an administrator's assertion, except
+    // by the reclassification script, and even then not when its own
+    // brand.json was read. Fresh proof is always recorded on it.
+    const keepsLegacy = `(${LEGACY_VERIFIED_SQL} AND EXCLUDED.domain_verification_method = 'manual'${
+      options.reclassifyLegacy ? ` AND brands.source_type = 'brand_json'` : ''})`;
+    // Same-org proof that is at least as strong as the incoming method wins.
+    const keepsProof = `(brands.workos_organization_id = EXCLUDED.workos_organization_id
+      AND (${keepsLegacy}
+        OR ${methodRankSql(RECORDED_PROOF_SQL)} >= ${methodRankSql('EXCLUDED.domain_verification_method')}))`;
+    const verifiedAfter = `(${keepsProof} OR EXCLUDED.domain_verified)`;
+    // The member check runs inside the write, so a concurrent promotion
+    // cannot be overwritten with a stale `manual`.
     const result = await query<HostedBrand>(
-      `INSERT INTO brands (
-         domain, workos_organization_id, brand_manifest, has_brand_manifest,
-         source_type, review_status, is_public, domain_verified, manifest_orphaned
+      `WITH proof AS (
+         SELECT CASE WHEN $3 = 'dns' THEN 'dns'
+                     WHEN ${MEMBER_EMAIL_ON_DOMAIN_SQL} THEN 'member_email'
+                     ELSE 'manual' END AS method
        )
-       VALUES ($1, $2, '{}'::jsonb, FALSE, 'community', 'approved', TRUE, TRUE, FALSE)
+       INSERT INTO brands (
+         domain, workos_organization_id, brand_manifest, has_brand_manifest,
+         source_type, review_status, is_public, domain_verified, domain_verification_method,
+         manifest_orphaned
+       )
+       SELECT $1, $2, '{}'::jsonb, FALSE, 'community', 'approved', TRUE,
+              proof.method <> 'manual', proof.method, FALSE
+       FROM proof
        ON CONFLICT (domain) DO UPDATE SET
          workos_organization_id = $2,
-         domain_verified = TRUE,
-         is_public = TRUE,
-         manifest_orphaned = FALSE,
-         prior_owner_org_id = NULL,
+         domain_verified = ${verifiedAfter},
+         domain_verification_method = CASE WHEN ${keepsProof}
+           THEN ${KEPT_PROOF_SQL} ELSE EXCLUDED.domain_verification_method END,
+         -- Only a verified claim takes a relinquished row out of the orphan
+         -- state; an administrator's assertion leaves the adopt choice open.
+         is_public = CASE WHEN ${verifiedAfter} THEN TRUE ELSE brands.is_public END,
+         manifest_orphaned = CASE WHEN ${verifiedAfter} THEN FALSE ELSE brands.manifest_orphaned END,
+         prior_owner_org_id = CASE WHEN ${verifiedAfter} THEN NULL ELSE brands.prior_owner_org_id END,
          updated_at = NOW()
+       WHERE NOT (${TAKES_ANOTHER_ORGS_VERIFIED_ROW_SQL('EXCLUDED.domain_verification_method', 'EXCLUDED.workos_organization_id')})
        RETURNING ${HOSTED_BRAND_COLUMNS}`,
-      [canonicalDomain, workosOrganizationId]
+      [canonicalDomain, workosOrganizationId, strategy]
     );
-    return result.rows[0] ? this.deserializeHostedBrand(result.rows[0]) : null;
+    if (result.rows[0]) return this.deserializeHostedBrand(result.rows[0]);
+    return this.getHostedBrandByDomain(canonicalDomain);
   }
 
   /**
@@ -998,6 +1261,62 @@ export class BrandDatabase {
     } finally {
       client.release();
     }
+  }
+
+  /**
+   * Give a relationship_trust verdict to every brand that names a house but
+   * has no verdict from a published brand.json. These links come from
+   * enrichment, community records or hosted profiles, so the brand has
+   * published no claim the crawler could check.
+   *
+   * The verdict is `house_only` when the house's own stored record lists the
+   * brand in `brand_refs[]`, and `unverifiable` otherwise, with the link
+   * copied to `claimed_house_domain`. Neither verdict extends trust: `mutual`
+   * still needs the crawler's check of both published documents.
+   *
+   * `house_domain` is left as it is, because membership inheritance, domain
+   * resolution and hierarchical auto-provisioning read it. Rows the crawler
+   * has verified are skipped: it keeps `house_domain` only for `mutual` and
+   * `inline` and clears it otherwise. Earlier verdicts from this pass are
+   * recomputed, so a house that later lists the brand upgrades it.
+   *
+   * Returns the number of rows whose verdict changed.
+   */
+  async computeUnpublishedHouseRelationshipTrust(): Promise<number> {
+    const result = await query(
+      `WITH verdicts AS (
+         SELECT leaf.domain,
+                CASE WHEN EXISTS (
+                  SELECT 1
+                  FROM brands house,
+                       jsonb_array_elements(
+                         CASE WHEN jsonb_typeof(house.brand_manifest->'brand_refs') = 'array'
+                              THEN house.brand_manifest->'brand_refs'
+                              ELSE '[]'::jsonb END
+                       ) AS ref
+                  WHERE house.domain = leaf.house_domain
+                    AND lower(ref->>'domain') = leaf.domain
+                ) THEN 'house_only' ELSE 'unverifiable' END AS relationship_trust,
+                leaf.house_domain
+         FROM brands leaf
+         WHERE leaf.house_domain IS NOT NULL
+           AND leaf.house_domain <> leaf.domain
+           AND (leaf.relationship_trust IS NULL
+                OR leaf.relationship_trust IN ('house_only', 'unverifiable'))
+       )
+       UPDATE brands b
+       SET relationship_trust = v.relationship_trust,
+           claimed_house_domain = CASE WHEN v.relationship_trust = 'unverifiable'
+                                       THEN v.house_domain ELSE NULL END,
+           relationship_verified_at = NULL,
+           relationship_trust_computed_at = NOW()
+       FROM verdicts v
+       WHERE b.domain = v.domain
+         AND (b.relationship_trust IS DISTINCT FROM v.relationship_trust
+              OR b.claimed_house_domain IS DISTINCT FROM
+                 CASE WHEN v.relationship_trust = 'unverifiable' THEN v.house_domain ELSE NULL END)`
+    );
+    return result.rowCount ?? 0;
   }
 
   /**
@@ -1166,7 +1485,7 @@ export class BrandDatabase {
 
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
     const limitClause = options.limit ? `LIMIT $${paramIndex++}` : '';
-    const offsetClause = options.offset ? `OFFSET $${paramIndex++}` : '';
+    const offsetClause = options.offset ? `OFFSET $${paramIndex}` : '';
 
     if (options.limit) values.push(options.limit);
     if (options.offset) values.push(options.offset);
@@ -1186,6 +1505,16 @@ export class BrandDatabase {
    * checks `review_status` first and then deletes has a window in which
    * the record is approved and published between the two — the admin
    * moderation queue's "reject" is exactly that shape (adcp#8338).
+   *
+   * `options.onlyIfRemovableEnrichment` does the same for the enrichment
+   * cleanup (#9024): the row is deleted only while it still matches
+   * `REMOVABLE_ENRICHMENT_SQL`, and its Brandfetch logo rows and the domain
+   * aliases pointing at it go with it (nothing cascades from `brands`).
+   * `options.recordDeletion` writes a `brand_deleted` entry to
+   * `registry_audit_log` in the same transaction, with the actor and source
+   * from `audit`, the given details, and a snapshot of the deleted row, logo
+   * references and aliases so the record can be restored. The hierarchy-edge
+   * entry alone records nothing for a row with no house.
    */
   async deleteDiscoveredBrand(
     domain: string,
@@ -1193,15 +1522,31 @@ export class BrandDatabase {
       actor_user_id: 'system:brand-database',
       source: 'delete_discovered_brand',
     },
-    options?: { onlyIfPending?: boolean },
+    options?: {
+      onlyIfPending?: boolean;
+      onlyIfRemovableEnrichment?: boolean;
+      recordDeletion?: Record<string, unknown>;
+    },
   ): Promise<boolean> {
     const canonicalDomain = domain.toLowerCase();
+    const conditions = [
+      options?.onlyIfPending ? " AND review_status = 'pending'" : '',
+      options?.onlyIfRemovableEnrichment ? ` AND ${REMOVABLE_ENRICHMENT_SQL}` : '',
+    ].join('');
     const client = await getClient();
     try {
       await client.query('BEGIN');
       await lockBrandHouseDomainWriter(client, canonicalDomain);
-      const result = await client.query<{ domain: string; house_domain: string | null }>(
-        `DELETE FROM brands WHERE domain = $1${options?.onlyIfPending ? " AND review_status = 'pending'" : ''} RETURNING domain, house_domain`,
+      const result = await client.query<{
+        domain: string;
+        house_domain: string | null;
+        brand_name: string | null;
+        source_type: string | null;
+        snapshot: Record<string, unknown> | null;
+      }>(
+        `DELETE FROM brands WHERE domain = $1${conditions}
+         RETURNING domain, house_domain, brand_name, source_type,
+                   ${options?.recordDeletion ? 'to_jsonb(brands.*)' : 'NULL::jsonb'} AS snapshot`,
         [canonicalDomain],
       );
       const deleted = result.rows[0];
@@ -1212,6 +1557,43 @@ export class BrandDatabase {
           new_house_domain: null,
           audit,
         });
+        let deletedLogos: unknown[] = [];
+        let deletedAliases: unknown[] = [];
+        if (options?.onlyIfRemovableEnrichment) {
+          // REMOVABLE_ENRICHMENT_SQL already required every logo to be
+          // Brandfetch's, so this removes all of them.
+          const logos = await client.query(
+            `DELETE FROM brand_logos WHERE domain = $1 AND source = 'brandfetch'
+             RETURNING id, content_type, storage_type, storage_key, sha256, tags, review_status`,
+            [deleted.domain],
+          );
+          deletedLogos = logos.rows;
+          const aliases = await client.query(
+            'DELETE FROM brand_domain_aliases WHERE brand_domain = $1 RETURNING alias_domain, source',
+            [deleted.domain],
+          );
+          deletedAliases = aliases.rows;
+        }
+        if (options?.recordDeletion) {
+          await client.query(
+            `INSERT INTO registry_audit_log
+             (workos_organization_id, workos_user_id, action, resource_type, resource_id, details)
+             VALUES ('system_brand_registry', $1, 'brand_deleted', 'brand', $2, $3)`,
+            [
+              audit.actor_user_id,
+              deleted.domain,
+              JSON.stringify({
+                ...options.recordDeletion,
+                source: audit.source,
+                brand_name: deleted.brand_name,
+                source_type: deleted.source_type,
+                snapshot: deleted.snapshot,
+                deleted_logos: deletedLogos,
+                deleted_aliases: deletedAliases,
+              }),
+            ],
+          );
+        }
       }
       await client.query('COMMIT');
       return Boolean(deleted);
@@ -1325,8 +1707,13 @@ export class BrandDatabase {
    * control of the domain was demonstrated (owner verification, or a valid
    * brand.json served from the domain itself), and `has_manifest` means the
    * row actually carries manifest content.
+   *
+   * With `house`, only brands linked to that house are listed, each with a
+   * `house_link` saying how the link is known.
    */
-  async getAllBrandsForRegistry(options: ListBrandsOptions = {}): Promise<Array<{
+  async getAllBrandsForRegistry(
+    options: Omit<ListBrandsOptions, 'house_domain'> & { house?: RegistryHouse } = {},
+  ): Promise<Array<{
     domain: string;
     brand_name: string;
     source: 'hosted' | 'brand_json' | 'community' | 'enriched' | 'stub';
@@ -1342,12 +1729,11 @@ export class BrandDatabase {
     relationship_trust?: RelationshipTrust;
     relationship_verified_at?: Date;
     claimed_house_domain?: string;
+    house_link?: HouseLink;
   }>> {
     const params: unknown[] = [];
     let paramIndex = 1;
-    const conditions: string[] = [
-      `(brands.is_public = true OR brands.review_status IS NULL OR brands.review_status = 'approved')`,
-    ];
+    const conditions: string[] = [REGISTRY_VISIBLE_SQL];
 
     if (options.search) {
       const p = `%${options.search.replace(/[%_\\]/g, '\\$&')}%`;
@@ -1358,6 +1744,11 @@ export class BrandDatabase {
       );
       params.push(p);
       paramIndex++;
+    }
+
+    if (options.house) {
+      conditions.push(houseFilterSql(options.house, params));
+      paramIndex = params.length + 1;
     }
 
     if (options.source) {
@@ -1377,7 +1768,7 @@ export class BrandDatabase {
 
     let limitClause = '';
     if (options.limit) {
-      limitClause = `LIMIT $${paramIndex++}`;
+      limitClause = `LIMIT $${paramIndex}`;
       params.push(options.limit);
     }
 
@@ -1425,21 +1816,53 @@ export class BrandDatabase {
       params
     );
 
+    const house = options.house;
     return result.rows.map(row => ({
       ...row,
       house_domain: row.house_domain ?? undefined,
       relationship_trust: isValidRelationshipTrust(row.relationship_trust) ? row.relationship_trust : undefined,
       relationship_verified_at: row.relationship_verified_at ?? undefined,
       claimed_house_domain: row.claimed_house_domain ?? undefined,
+      ...(house ? { house_link: houseLinkFor(row, house) } : {}),
     }));
+  }
+
+  /**
+   * Read a house for the brand list: its public record, and the brands its
+   * manifest lists when it has shown it controls its domain (owner-verified,
+   * or crawled from its own /.well-known/brand.json).
+   */
+  async getRegistryHouse(houseDomain: string): Promise<RegistryHouse> {
+    const domain = canonicalizeBrandDomain(houseDomain);
+    const result = await query<{
+      brand_name: string;
+      verified: boolean;
+      brand_manifest: unknown;
+    }>(
+      `SELECT
+         COALESCE(brands.brand_name, brands.brand_manifest->>'name', brands.brand_manifest->'house'->>'name', brands.domain) AS brand_name,
+         ${DOMAIN_CONTROL_VERIFIED_SQL} AS verified,
+         brands.brand_manifest
+       FROM brands
+       WHERE brands.domain = $1 AND ${REGISTRY_VISIBLE_SQL}`,
+      [domain],
+    );
+    const row = result.rows[0];
+    if (!row) return { domain, record: null, declared_brand_domains: [] };
+    return {
+      domain,
+      record: { brand_name: row.brand_name, verified: row.verified },
+      declared_brand_domains: row.verified ? housePortfolioBrandDomains(row.brand_manifest, domain) : [],
+    };
   }
 
   /**
    * Get aggregate counts for the brand registry, always unfiltered by source.
    * Used alongside getAllBrandsForRegistry so stats remain global even when
-   * a source filter narrows the brands list.
+   * a source filter narrows the brands list. `search` and `house` narrow the
+   * counts the same way they narrow the list.
    */
-  async getBrandRegistryStats(search?: string): Promise<{
+  async getBrandRegistryStats(search?: string, house?: RegistryHouse): Promise<{
     total: number;
     hosted: number;
     brand_json: number;
@@ -1464,7 +1887,10 @@ export class BrandDatabase {
         ` OR brand_manifest->'house'->>'name' ILIKE $${paramIndex})`
       );
       params.push(p);
-      paramIndex++;
+    }
+
+    if (house) {
+      conditions.push(houseFilterSql(house, params));
     }
 
     const whereClause = `WHERE ${conditions.join(' AND ')}`;

@@ -13,7 +13,7 @@ testable: false
 
 {/* Using latest because this schema is not yet released in any version.
     Update to the correct version alias after the next release. */}
-**Request schema:** [`/schemas/latest/media-buy/list-proposals-request.json`](https://adcontextprotocol.org/schemas/latest/media-buy/list-proposals-request.json)
+**Request schema:** [`/schemas/latest/media-buy/list-proposals-request.json`](https://adcontextprotocol.org/schemas/v3/media-buy/list-proposals-request.json)
 
 ```json
 {
@@ -42,10 +42,11 @@ To repair after a `proposal.offered` notification, read the proposal named in it
 | `dispositions` | Optional. Defaults to every disposition the seller still retains. |
 | `cursor`, `max_results` | Paging, as on [`list_products`](/docs/media-buy/task-reference/list_products). |
 
-**Response schema:** [`/schemas/latest/media-buy/list-proposals-response.json`](https://adcontextprotocol.org/schemas/latest/media-buy/list-proposals-response.json)
+**Response schema:** [`/schemas/latest/media-buy/list-proposals-response.json`](https://adcontextprotocol.org/schemas/v3/media-buy/list-proposals-response.json)
 
 ```json
 {
+  "status": "completed",
   "outcome": "listed",
   "proposals": [
     {
@@ -94,7 +95,7 @@ Sellers keep a snapshot readable while it is `available` and for at least 30 day
 | `request` | Returned by [`request_proposals`](/docs/media-buy/task-reference/request_proposals). |
 | `refinement` | Created by [`refine_proposals`](/docs/media-buy/task-reference/refine_proposals). |
 | `later` | Created by the seller after the creating task completed, under `later_proposals` consent. Always a `draft` `new_media_buy` with `opportunity_id` and `expires_at`, and carries `later_reason`. |
-| `seller_offer` | A seller offer against an accepted media buy, defined under `media_buy.seller_offers`. Requires `proposal_initiator: "seller"` on the snapshot, a `media_buy_update` or `media_buy_cancellation` kind, and `proposal_status` `committed` (`accepted` once the buyer accepts it). Never carries `later_reason`. |
+| `seller_offer` | A seller offer against an accepted media buy, defined under `media_buy.seller_offers`. Requires `proposal_initiator: "seller"` on the snapshot and an `offer_reason` on the row, a `media_buy_update` or `media_buy_cancellation` kind, and `proposal_status` `committed` (`accepted` once the buyer accepts it). Never carries `later_reason`. |
 
 A snapshot with `proposal_initiator: "seller"` is always listed with `origin: "seller_offer"`.
 

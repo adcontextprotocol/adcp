@@ -1,5 +1,5 @@
 id: media_buy_seller/product_coverage_filters
-version: "1.0.0"
+version: "1.0.1"
 title: "Product coverage is preserved across discovery surfaces"
 category: media_buy_seller
 summary: "Checks legacy and compact coverage predicates against independent negative controls without configuring delivery targeting."
@@ -75,21 +75,24 @@ fixtures:
       pricing_option_id: coverage_z_matching_cpm
       pricing_model: cpm
       currency: USD
-      fixed_price: 10
+      floor_price: 10
     - product_id: coverage_a_country
       pricing_option_id: coverage_country_cpm
       pricing_model: cpm
       currency: USD
-      fixed_price: 10
+      floor_price: 10
     - product_id: coverage_b_metro
       pricing_option_id: coverage_metro_cpm
       pricing_model: cpm
       currency: USD
-      fixed_price: 10
+      floor_price: 10
 
 phases:
   - id: legacy_coverage
     title: "Preserve coverage on retained get_products"
+    requires_capability:
+      path: media_buy.buying_modes
+      contains: wholesale
     steps:
       - id: legacy_country_and_metro
         title: "Apply both coverage predicates before pagination"
@@ -122,9 +125,9 @@ phases:
             path: products[1]
             description: "Each independently non-matching product is excluded"
           - check: field_value
-            path: products[0].pricing_options[0].fixed_price
+            path: products[0].pricing_options[0].floor_price
             value: 10
-            description: "Coverage does not rescope the offer's price"
+            description: "Coverage does not rescope the offer's auction floor"
           - check: field_absent
             path: products[0].expires_at
             description: "Coverage does not turn the durable fixture into an expiring configured offer"
@@ -133,6 +136,7 @@ phases:
             description: "Metro coverage does not require selectable metro targeting"
   - id: compact_coverage
     title: "Apply identical predicates through offer_filters"
+    depends_on: []
     steps:
       - id: compact_country_and_metro
         title: "Return the same offer through list_products"

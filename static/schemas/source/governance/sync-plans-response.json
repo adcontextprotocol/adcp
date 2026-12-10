@@ -6,9 +6,6 @@
   "type": "object",
   "allOf": [
     {
-      "$ref": "/schemas/core/version-envelope.json"
-    },
-    {
       "$ref": "/schemas/core/protocol-envelope.json"
     }
   ],
@@ -16,12 +13,14 @@
   "properties": {
     "plans": {
       "type": "array",
+      "maxItems": 100,
       "description": "Status for each synced plan.",
       "items": {
         "type": "object",
         "properties": {
           "plan_id": {
             "type": "string",
+            "maxLength": 255,
             "description": "Plan identifier.",
             "x-entity": "governance_plan"
           },
@@ -39,12 +38,14 @@
           },
           "categories": {
             "type": "array",
+            "maxItems": 32,
             "description": "Validation categories active for this plan.",
             "items": {
               "type": "object",
               "properties": {
                 "category_id": {
                   "type": "string",
+                  "maxLength": 255,
                   "description": "Validation category identifier."
                 },
                 "status": {
@@ -60,17 +61,19 @@
                 "category_id",
                 "status"
               ],
-              "additionalProperties": false
+              "additionalProperties": true
             }
           },
           "resolved_policies": {
             "type": "array",
+            "maxItems": 100,
             "description": "Policies the governance agent will enforce for this plan. Includes explicitly referenced policies from the brand compliance configuration and auto-applied policies matched by jurisdiction or policy category. Present when the governance agent supports policy resolution.",
             "items": {
               "type": "object",
               "properties": {
                 "policy_id": {
                   "type": "string",
+                  "maxLength": 255,
                   "description": "Registry policy ID.",
                   "x-entity": "governance_registry_policy"
                 },
@@ -88,6 +91,7 @@
                 },
                 "reason": {
                   "type": "string",
+                  "maxLength": 2000,
                   "description": "Why this policy was included (e.g., 'Matched jurisdiction US and policy category pharmaceutical_advertising')."
                 }
               },
@@ -96,7 +100,7 @@
                 "source",
                 "enforcement"
               ],
-              "additionalProperties": false
+              "additionalProperties": true
             }
           }
         },
@@ -105,13 +109,8 @@
           "status",
           "version"
         ],
-        "additionalProperties": false
+        "additionalProperties": true
       }
-    },
-    "replayed": {
-      "type": "boolean",
-      "description": "Set to true when this response was returned from the idempotency cache rather than from a fresh execution. Set to false (or omitted) when the request was executed fresh. Buyers use this to distinguish cached replays from new executions — matters for billing reconciliation, audit logs, state-machine routing (cached state-tracking fields are historical snapshots, not current state — re-read via the resource's read endpoint), and any downstream system that assumes exactly-once event semantics. `replayed` appears only when the request actually resolved through the idempotency cache. Pure reads may ignore an optional `idempotency_key`; when a seller voluntarily caches keyed reads, those responses use the same replay indicator and full cache contract.",
-      "default": false
     },
     "context": {
       "$ref": "/schemas/core/context.json"

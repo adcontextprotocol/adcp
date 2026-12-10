@@ -33,7 +33,6 @@ export const CANONICAL_ACCOUNT_CONTRACTS = [
 // These account gaps have separate owners. Keeping them explicit makes stale
 // exclusions fail review instead of silently disappearing from the sweep.
 export const EXCLUDED_STORYBOARDS = new Map([
-  ['universal/idempotency.yaml', '#7537 requires inline sync_accounts under the universal principal'],
   ['protocols/media-buy/scenarios/package_correlation_legacy_fallback.yaml', '#7539 owns this fixture'],
 ]);
 
@@ -74,7 +73,8 @@ function literalAccountIds(value, found = []) {
   if (Array.isArray(value)) {
     for (const entry of value) literalAccountIds(entry, found);
   } else if (value && typeof value === 'object') {
-    if (typeof value.account_id === 'string') found.push(value.account_id);
+    // `$context.*` and `$generate:*` values are filled at run time, not literals.
+    if (typeof value.account_id === 'string' && !value.account_id.startsWith('$')) found.push(value.account_id);
     for (const child of Object.values(value)) literalAccountIds(child, found);
   }
   return found;
@@ -148,6 +148,40 @@ function referencedKeys(account) {
     .filter((key) => key && contractFor(key));
 }
 
+function accountPair(account) {
+  const domain = account?.brand?.domain;
+  const operator = account?.operator;
+  if (typeof domain !== 'string' || typeof operator !== 'string') return undefined;
+  return JSON.stringify([domain, operator]);
+}
+
+/**
+ * The brand/operator pairs a storyboard-owned step declares itself: every
+ * entry of a sync_accounts `accounts[]`, or the account a request_account
+ * opens. Returns undefined for any other step.
+ *
+ * A declaration establishes only the accounts it names. A storyboard that
+ * syncs `test.example` and then books against the kit account still needs the
+ * kit account seeded, or it passes only when an earlier storyboard in the run
+ * happened to declare it (#9346).
+ */
+export function declaredAccountPairs(step) {
+  if (step?.task === 'sync_accounts') {
+    const accounts = Array.isArray(step.sample_request?.accounts) ? step.sample_request.accounts : [];
+    return accounts.map(accountPair).filter(Boolean);
+  }
+  if (step?.task === 'request_account') {
+    const pair = accountPair(step.sample_request);
+    return pair ? [pair] : [];
+  }
+  return undefined;
+}
+
+export function isDeclaredAccount(account, declared) {
+  const pair = accountPair(account);
+  return pair !== undefined && declared.has(pair);
+}
+
 function referencedAccounts(value, found = []) {
   if (Array.isArray(value)) {
     for (const entry of value) referencedAccounts(entry, found);
@@ -183,16 +217,16 @@ function isolateSampleRequestAccounts(source, storyboard, relativePath) {
 
   const replacements = [];
   const unitId = isolationUnitId(storyboard.id);
-  function collectAccountInsertions(node, plain) {
+  function collectAccountInsertions(node, plain, declared) {
     if (YAML.isSeq(node)) {
-      node.items.forEach((item, index) => collectAccountInsertions(item, plain?.[index]));
+      node.items.forEach((item, index) => collectAccountInsertions(item, plain?.[index], declared));
       return;
     }
     if (!YAML.isMap(node)) return;
     for (const pair of node.items) {
       const key = pair.key?.value;
       const child = plain?.[key];
-      if (key === 'account' && YAML.isMap(pair.value)) {
+      if (key === 'account' && YAML.isMap(pair.value) && !isDeclaredAccount(child, declared)) {
         const natural = naturalKey(child);
         if (natural && contractFor(natural) && child.operator_unit?.id === undefined) {
           if (pair.value.flow) {
@@ -233,27 +267,27 @@ function isolateSampleRequestAccounts(source, storyboard, relativePath) {
           });
         }
       }
-      collectAccountInsertions(pair.value, child);
+      collectAccountInsertions(pair.value, child, declared);
     }
   }
-  let accountEstablished = false;
+  const declared = new Set();
   for (const [phaseIndex, phase] of phases.items.entries()) {
     if (!YAML.isMap(phase)) continue;
     const steps = phase.get('steps', true);
     if (!YAML.isSeq(steps)) continue;
     for (const [stepIndex, step] of steps.items.entries()) {
       if (!YAML.isMap(step)) continue;
-      if (step.get('task') === 'sync_accounts') {
-        accountEstablished = true;
+      const plainStep = storyboard.phases?.[phaseIndex]?.steps?.[stepIndex];
+      // sync_accounts and request_account declare their own accounts. Only the
+      // accounts they name are established for later steps.
+      const declaredHere = declaredAccountPairs(plainStep);
+      if (declaredHere) {
+        for (const pair of declaredHere) declared.add(pair);
         continue;
       }
-      if (accountEstablished) continue;
       const request = step.get('sample_request', true);
       if (!YAML.isMap(request)) continue;
-      collectAccountInsertions(
-        request,
-        storyboard.phases?.[phaseIndex]?.steps?.[stepIndex]?.sample_request,
-      );
+      collectAccountInsertions(request, plainStep?.sample_request, declared);
     }
   }
   for (const replacement of replacements.sort((left, right) => right.start - left.start)) {
@@ -368,16 +402,19 @@ export function findAccountFixtureEdits(sourceRoot = DEFAULT_SOURCE_ROOT) {
     let isolatedSteps = storyboardSteps(storyboard);
 
     const referenced = [];
-    let accountEstablished = false;
+    const declared = new Set();
     for (const step of isolatedSteps) {
-      if (step.task === 'sync_accounts' && Array.isArray(step.sample_request?.accounts)) {
-        accountEstablished = true;
+      const declaredHere = declaredAccountPairs(step);
+      if (declaredHere) {
+        for (const pair of declaredHere) declared.add(pair);
         continue;
       }
-      // A prior sync_accounts is the storyboard-owned prerequisite. The sweep
-      // must not create a second identity that the SDK may not send at runtime.
-      if (accountEstablished) continue;
       for (const account of referencedAccounts(step.sample_request)) {
+        // A prior sync_accounts naming this account is the storyboard-owned
+        // prerequisite. The sweep must not create a second identity that the
+        // SDK may not send at runtime. Any other canonical account still needs
+        // a fixture.
+        if (isDeclaredAccount(account, declared)) continue;
         for (const key of referencedKeys(account)) {
           if (!referenced.some((candidate) => sameNaturalKey(candidate, key))) referenced.push(key);
         }

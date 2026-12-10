@@ -6,7 +6,6 @@
   "description": "Per-statement durable recording results. Successful readback proves that the seller recorded the authenticated consumer's status without treating it as seller-authored reporting evidence.",
   "type": "object",
   "allOf": [
-    { "$ref": "/schemas/core/version-envelope.json" },
     { "$ref": "/schemas/core/protocol-envelope.json" }
   ],
   "properties": {
@@ -28,7 +27,7 @@
               }
             },
             "required": ["result", "consumer_status"],
-            "additionalProperties": false
+            "additionalProperties": true
           },
           {
             "title": "Unchanged reporting consumer status",
@@ -43,7 +42,7 @@
               }
             },
             "required": ["result", "consumer_status"],
-            "additionalProperties": false
+            "additionalProperties": true
           },
           {
             "title": "Failed reporting consumer status",
@@ -60,7 +59,7 @@
               "errors": { "type": "array", "items": { "$ref": "/schemas/core/error.json" }, "minItems": 1, "maxItems": 16 }
             },
             "required": ["result", "reporting_status_id", "errors"],
-            "additionalProperties": false
+            "additionalProperties": true
           }
         ]
       },

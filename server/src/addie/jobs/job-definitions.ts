@@ -39,6 +39,7 @@ import { autoLinkUnmappedSlackUsers, autoAddVerifiedDomainUsersAsMembers } from 
 import { runCredentialDigestJob } from './credential-digest.js';
 import { runCertificationRecoveryJob } from './certification-recovery.js';
 import { runBrandLogoDigestJob } from './brand-logo-digest.js';
+import { runBrandLogoBackgroundBackfillJob } from './brand-logo-background-backfill.js';
 import { runCommunityMirrorDigestJob } from './community-mirror-digest.js';
 import { runRegistryReviewDigestJob } from './registry-review-digest.js';
 import { runWgDigestJob, runWgDigestPrepJob } from './wg-digest.js';
@@ -489,6 +490,24 @@ export function registerAllJobs(): void {
     runner: runBrandLogoDigestJob,
     businessHours: { startHour: 9, endHour: 10 },
     shouldLogResult: (r) => r.posted || r.staleCount > 0,
+  });
+
+  // Classify which background each stored logo is drawn for (light-bg /
+  // dark-bg). The only classifier: uploads insert unclassified rows and this
+  // picks them up within a minute. Registry reads expose it on
+  // brand_manifest.logos[].background.
+  jobScheduler.register({
+    name: 'brand-logo-background-backfill',
+    description: 'Classify stored brand logos as light-bg or dark-bg',
+    interval: { value: 1, unit: 'minutes' },
+    initialDelay: { value: 3, unit: 'minutes' },
+    executionTimeoutMs: 50_000,
+    passExecutionContext: true,
+    runner: (options: { limit?: number }, context) =>
+      runBrandLogoBackgroundBackfillJob(options, context.signal),
+    options: { limit: 250 },
+    shouldLogResult: (r) => r.scanned > 0 || r.released > 0,
+    statusResult: (r) => r,
   });
 
   // Registry submissions the automated review left for a human. Since
@@ -998,14 +1017,16 @@ export function registerAllJobs(): void {
   });
 
   // Escalation SLA enforcement - re-surfaces overdue active support requests
-  // to admins and writes requester-visible "still open" updates after 24h.
+  // to staff (on first SLA breach, then weekly; daily for unacknowledged
+  // urgent/high) and posts at most four paced "still open" notes to the
+  // requester. The hourly tick only checks; the cadence lives in the job.
   jobScheduler.register({
     name: 'escalation-sla',
     description: 'Escalation SLA enforcement',
     interval: { value: 60, unit: 'minutes' },
     initialDelay: { value: 20, unit: 'minutes' },
     runner: runEscalationSlaJob,
-    options: { limit: 50 },
+    options: { limit: 500 },
     shouldLogResult: (r) =>
       r.admin_alerted > 0 ||
       r.requester_updated > 0 ||
@@ -1055,6 +1076,7 @@ export const JOB_NAMES = {
   CREDENTIAL_DIGEST: 'credential-digest',
   CERTIFICATION_RECOVERY: 'certification-recovery',
   BRAND_LOGO_DIGEST: 'brand-logo-digest',
+  BRAND_LOGO_BACKGROUND_BACKFILL: 'brand-logo-background-backfill',
   COMMUNITY_MIRROR_DIGEST: 'community-mirror-digest',
   SOCIAL_POST_IDEAS: 'social-post-ideas',
   CONVERSATION_INSIGHTS: 'conversation-insights',

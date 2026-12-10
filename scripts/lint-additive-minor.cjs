@@ -33,6 +33,41 @@
  *   type-narrowed, enum-value-removed, const-changed, bound-tightened,
  *   additional-properties-closed, file-removed.
  *
+ * Closed schemas (DR-0036)
+ *   Schemas are open by default. A schema stays closed
+ *   (`additionalProperties: false` or `unevaluatedProperties: false`) only
+ *   where closure enforces something; the commercial terms are held closed
+ *   until 4.0. A property added to a schema that is closed in both the base
+ *   and the candidate is property-added-to-closed: a validator
+ *   on the base release rejects it. Opening a closed schema is allowed, and
+ *   so is adding to a schema the candidate opens. Closing an open schema is
+ *   additional-properties-closed.
+ *
+ * Notices (never fail)
+ *   additional-properties-opened: a closed schema is opened. Opening breaks no
+ *   validator.
+ *
+ * Corrections (DR-0036)
+ *   A minor or patch release may tighten a schema only where the published
+ *   spec text of the major already set the limit.
+ *   scripts/lint-additive-minor-corrections.json lists each one: the schema
+ *   location, the change, the release it lands in, and the source text it
+ *   rests on. Each source file must exist and contain its quote, and the file
+ *   must name an existing decision record under governance/decisions.
+ *
+ *   A correction may tighten one bound (`bound` and `value`, such as
+ *   `minLength` 1) where the published spec text already required it: an
+ *   empty identifier that the text says identifies a task. The check accepts
+ *   exactly that bound at that location from the listed release on, and the
+ *   candidate must carry it there. Any other tightening still fails.
+ *
+ *   A correction may also require one name (`required`, such as `status`)
+ *   that the published text already required. Required names are compared
+ *   as composed sets: a node's own `required` plus those of its `allOf`
+ *   entries, through `$ref`s, so a name required through a new `allOf`
+ *   entry counts. The check accepts exactly that name at that location, and
+ *   the candidate's composed set must contain it there.
+ *
  * Modes
  *   (default)                    CI: candidate = source, base = default base;
  *                                fails on any violation not in the baseline.
@@ -47,9 +82,10 @@
  *                                $ADCP_ADDITIVE_MINOR_BASELINE_REF.
  *
  * Background: DR-0009 makes schemas open by default so that a minor can add
- * optional fields, but many published schemas close objects with
- * `additionalProperties: false`. A later minor that adds a field to a closed
- * object breaks a receiver that validates against the earlier release.
+ * optional fields. A minor that adds a field to an object that stays closed
+ * breaks a receiver that validates against the earlier release, so 3.3 opens
+ * the schemas that were meant to be open (WG, 2026-11-09) and keeps closed
+ * only those whose closure enforces something (DR-0036).
  */
 
 'use strict';
@@ -63,6 +99,7 @@ const DEFAULT_SOURCE_DIR = path.join(REPO_ROOT, 'static', 'schemas', 'source');
 const DIST_SCHEMAS = 'dist/schemas';
 const DEFAULT_BASELINE_PATH = path.join(REPO_ROOT, 'scripts', 'lint-additive-minor-baseline.json');
 const BASELINE_REPO_PATH = 'scripts/lint-additive-minor-baseline.json';
+const DEFAULT_CORRECTIONS_PATH = path.join(REPO_ROOT, 'scripts', 'lint-additive-minor-corrections.json');
 const BASELINE_REF_ENV = 'ADCP_ADDITIVE_MINOR_BASELINE_REF';
 
 // Derived artifacts in a released tree that have no source counterpart: the
@@ -82,6 +119,7 @@ const VIOLATION_KINDS = [
   'file-removed',
 ];
 const VIOLATIONS = new Set(VIOLATION_KINDS);
+const NOTICE_KINDS = ['additional-properties-opened'];
 
 // Lower bounds tighten upward; upper bounds tighten downward.
 const LOWER_BOUNDS = ['minimum', 'exclusiveMinimum', 'minLength', 'minItems', 'minProperties'];
@@ -222,8 +260,10 @@ function walkJsonFiles(directory, root = directory) {
   const files = [];
   for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
     const full = path.join(directory, entry.name);
-    if (entry.isDirectory()) files.push(...walkJsonFiles(full, root));
-    else if (entry.isFile() && entry.name.endsWith('.json')) files.push(toPosix(path.relative(root, full)));
+    const relative = toPosix(path.relative(root, full));
+    if (entry.isDirectory()) {
+      if (!isDerived(`${relative}/`)) files.push(...walkJsonFiles(full, root));
+    } else if (entry.isFile() && entry.name.endsWith('.json') && !isDerived(relative)) files.push(relative);
   }
   return files.sort();
 }
@@ -281,6 +321,7 @@ function readGitFiles(repoRoot, ref, prefix) {
 
 const ADCP_HOSTS = new Set(['adcontextprotocol.org', 'www.adcontextprotocol.org']);
 const VERSION_SEGMENT = /^\/schemas\/(?:latest|v?\d+(?:\.\d+)*(?:-[\w.]+)?)\//;
+const RELEASE_SEGMENT = /\/schemas\/(?:latest|v?\d+(?:\.\d+)*(?:-[\w.]+)?)\//g;
 
 /**
  * Maps a `$id` or the file part of a `$ref` to a tree-relative path. Returns
@@ -307,6 +348,11 @@ function normalizeSchemaPath(value, fromKey = null) {
   return path.posix.normalize(path.posix.join(dir, normalized));
 }
 
+// Parsed schemas by their text without release segments. Released trees
+// share most files, and every comparison normalizes release segments, so
+// trees may share one parsed copy. Parsed schemas are never mutated.
+const parsedByText = new Map();
+
 /**
  * Builds a tree from `{ relativePath: text }`. Each document is keyed by its
  * normalized `$id` when it has one inside the AdCP tree, else by its path.
@@ -316,19 +362,48 @@ function buildTree(label, rawFiles) {
   const errors = [];
   for (const [relativePath, text] of rawFiles) {
     if (isDerived(relativePath)) continue;
-    let schema;
-    try {
-      schema = typeof text === 'string' ? JSON.parse(text) : text;
-    } catch (error) {
-      errors.push(`${label}/${relativePath}: ${error.message}`);
-      continue;
+    // The text without release segments, so identical files in two releases compare equal.
+    const unversioned = typeof text === 'string' ? text.replace(RELEASE_SEGMENT, '/schemas/') : null;
+    let schema = unversioned === null ? text : parsedByText.get(unversioned);
+    if (schema === undefined) {
+      try {
+        schema = JSON.parse(text);
+      } catch (error) {
+        errors.push(`${label}/${relativePath}: ${error.message}`);
+        continue;
+      }
+      parsedByText.set(unversioned, schema);
     }
     const idKey = schema && typeof schema.$id === 'string' ? normalizeSchemaPath(schema.$id) : null;
     const key = idKey || relativePath;
     if (documents.has(key)) errors.push(`${label}: ${relativePath} and ${documents.get(key).path} share ${key}`);
-    else documents.set(key, { key, path: relativePath, schema });
+    else documents.set(key, { key, path: relativePath, schema, unversioned });
   }
-  return { label, documents, errors };
+  const locations = new WeakMap();
+  for (const { key, schema } of documents.values()) recordLocations(schema, key, '', locations);
+  return { label, documents, errors, locations };
+}
+
+/**
+ * Records each object node's own location, `<document key>#<pointer>`, so a
+ * node keeps its identity however the comparison reached it.
+ */
+function recordLocations(node, docKey, pointer, locations) {
+  if (node === null || typeof node !== 'object') return;
+  if (!Array.isArray(node)) locations.set(node, `${docKey}#${pointer}`);
+  for (const [key, value] of Object.entries(node)) recordLocations(value, docKey, child(pointer, key), locations);
+}
+
+/** The own location of a node of `tree`, or null. */
+function locate(tree, node) {
+  return tree && tree.locations && isObject(node) ? tree.locations.get(node) || null : null;
+}
+
+/** Gives `copy`, derived from `node`, the location of `node`. */
+function inheritLocation(tree, copy, node) {
+  const location = locate(tree, node);
+  if (location && isObject(copy)) tree.locations.set(copy, location);
+  return copy;
 }
 
 function loadDirectoryTree(directory, label = toPosix(path.relative(REPO_ROOT, directory)) || directory) {
@@ -433,7 +508,7 @@ function resolveNode(node, docKey, tree) {
     const resolved = document ? readPointer(document.schema, fragment) : undefined;
     if (resolved === undefined) return null;
     const { $ref, ...siblings } = current;
-    current = isObject(resolved) ? { ...resolved, ...siblings } : resolved;
+    current = isObject(resolved) ? inheritLocation(tree, { ...resolved, ...siblings }, resolved) : resolved;
     currentDoc = key;
   }
   return { node: current, docKey: currentDoc };
@@ -463,8 +538,12 @@ function compositionDeclares(node, docKey, tree, name) {
   for (const keyword of ['allOf', 'oneOf', 'anyOf']) {
     for (const branch of Array.isArray(node[keyword]) ? node[keyword] : []) {
       const resolved = resolveNode(branch, docKey, tree);
-      if (resolved && isObject(resolved.node) && isObject(resolved.node.properties)
-        && Object.prototype.hasOwnProperty.call(resolved.node.properties, name)) return true;
+      if (!resolved || !isObject(resolved.node)) continue;
+      // An allOf entry's own allOf entries hold too (see declaredNames).
+      const names = keyword === 'allOf'
+        ? declaredNames(resolved.node, resolved.docKey, tree, 'properties')
+        : new Set(namesIn(resolved.node, 'properties'));
+      if (names.has(name)) return true;
     }
   }
   return false;
@@ -476,14 +555,19 @@ function namesIn(node, keyword) {
 }
 
 /**
- * Property names that a node and its `allOf` entries, one level deep, list
- * under `keyword` (`properties` or `required`).
+ * Property names that a node and its `allOf` entries list under `keyword`
+ * (`properties` or `required`). `allOf` is a conjunction, so an entry's own
+ * `allOf` entries count too: core/protocol-envelope.json declares
+ * `adcp_version` through its `allOf` of core/version-envelope.json.
  */
-function declaredNames(node, docKey, tree, keyword) {
+function declaredNames(node, docKey, tree, keyword, seen = new Set()) {
   const names = new Set(namesIn(node, keyword));
   for (const entry of Array.isArray(node.allOf) ? node.allOf : []) {
     const resolved = resolveNode(entry, docKey, tree);
-    if (resolved && isObject(resolved.node)) namesIn(resolved.node, keyword).forEach((name) => names.add(name));
+    const identity = resolved && isObject(resolved.node) ? locate(tree, resolved.node) || resolved.node : null;
+    if (!identity || seen.has(identity)) continue;
+    seen.add(identity);
+    declaredNames(resolved.node, resolved.docKey, tree, keyword, seen).forEach((name) => names.add(name));
   }
   return names;
 }
@@ -569,18 +653,37 @@ function describeTypes(set) {
 }
 
 /**
- * Compares two schema trees. Returns findings, each
- * `{ file, pointer, kind, detail }`.
+ * Compares two schema trees. Returns violations as `findings` and
+ * `notices`, each `{ file, pointer, kind, detail }`.
+ *
+ * Options:
+ *   corrections    `{ bounds, required }` from readCorrections: the bounds
+ *                  and required names a finding location may add.
+ *   onObject       Called as (baseNode, baseLocation, candNode, candLocation)
+ *                  for every pair of matched object schemas.
  */
-function compareTrees(baseTree, candTree) {
+function compareTrees(baseTree, candTree, {
+  corrections = null,
+  onObject = null,
+  skipIdentical = false,
+} = {}) {
   const findings = [];
+  const notices = [];
   const seen = new Set();
+  // A recorded required correction: a name a finding location may newly require.
+  const requiredCorrected = (file, pointer, name) => Boolean(
+    corrections && corrections.required && corrections.required.get(`${file}#${pointer}`)?.has(name),
+  );
+  // A recorded bound correction: the exact bound value at a finding location.
+  const boundCorrected = (file, pointer, keyword, value) => Boolean(
+    corrections && corrections.bounds && corrections.bounds.get(`${file}#${pointer}`)?.get(keyword) === value,
+  );
 
-  function report(file, pointer, kind, detail) {
+  function report(file, pointer, kind, detail, extra = null) {
     const key = `${file}\u0000${pointer}\u0000${kind}\u0000${detail}`;
     if (seen.has(key)) return;
     seen.add(key);
-    findings.push({ file, pointer, kind, detail });
+    (VIOLATIONS.has(kind) ? findings : notices).push({ file, pointer, kind, detail, ...extra });
   }
 
   const experimentalFile = (docKey) => {
@@ -606,6 +709,8 @@ function compareTrees(baseTree, candTree) {
       if (bRef && cRef && bRef === cRef) {
         const { $ref: _b, ...bRest } = b;
         const { $ref: _c, ...cRest } = c;
+        inheritLocation(baseTree, bRest, b);
+        inheritLocation(candTree, cRest, c);
         compareNode(file, pointer, bRest, bDoc, cRest, cDoc, stack, scope);
         return;
       }
@@ -660,6 +765,7 @@ function compareTrees(baseTree, candTree) {
   function compareBounds(file, pointer, b, c) {
     const check = (keyword, tighter) => {
       if (typeof c[keyword] !== 'number') return;
+      if (boundCorrected(file, pointer, keyword, c[keyword])) return;
       if (typeof b[keyword] !== 'number') report(file, pointer, 'bound-tightened', `${keyword} ${c[keyword]} added`);
       else if (tighter(c[keyword], b[keyword])) report(file, pointer, 'bound-tightened', `${keyword} ${b[keyword]} → ${c[keyword]}`);
     };
@@ -668,11 +774,16 @@ function compareTrees(baseTree, candTree) {
   }
 
   function compareObject(file, pointer, b, bDoc, c, cDoc, stack, scope) {
+    const bLocation = locate(baseTree, b);
+    if (onObject) onObject(b, bLocation, c, locate(candTree, c));
+    const describe = (value, doc) => (value === undefined ? 'absent' : stableStringify(canonicalSchema(value, doc)));
     for (const keyword of ['additionalProperties', 'unevaluatedProperties']) {
       const ab = b[keyword];
       const ac = c[keyword];
       if (ac === false && ab !== false) {
-        report(file, pointer, 'additional-properties-closed', `${keyword} ${ab === undefined ? 'absent' : stableStringify(canonicalSchema(ab, bDoc))} → false`);
+        report(file, pointer, 'additional-properties-closed', `${keyword} ${describe(ab, bDoc)} → false`);
+      } else if (ab === false && ac !== false) {
+        report(file, pointer, 'additional-properties-opened', `${keyword} false → ${describe(ac, cDoc)}`);
       } else if (isObject(ab) && isObject(ac)) {
         compareNode(file, child(pointer, keyword), ab, bDoc, ac, cDoc, stack);
       }
@@ -689,17 +800,26 @@ function compareTrees(baseTree, candTree) {
         report(file, pointer, 'property-removed', `property ${name} removed`);
       }
     }
-    if (isClosed(b)) {
+    // A node closed on both sides rejects, at the base release, any property
+    // the candidate adds. A node the candidate opens takes additions.
+    if (isClosed(b) && isClosed(c)) {
       for (const name of Object.keys(pc)) {
-        if (!Object.prototype.hasOwnProperty.call(pb, name)) report(file, pointer, 'property-added-to-closed', `property ${name} added`);
+        if (!Object.prototype.hasOwnProperty.call(pb, name)) {
+          report(file, pointer, 'property-added-to-closed', `property ${name} added`);
+        }
       }
     }
 
-    // A name the base already required, here, through an allOf entry, or on
-    // an enclosing schema of this composition branch, is not newly required.
+    // Compare the composed required sets: the node's own names plus those of
+    // its allOf entries, through $refs into composed documents. A name the
+    // base already required, here, through an allOf entry, or on an
+    // enclosing schema of this composition branch, is not newly required; a
+    // name a new allOf entry requires is.
     const rb = new Set([...declaredNames(b, bDoc, baseTree, 'required'), ...(scope ? scope.required : [])]);
-    for (const name of Array.isArray(c.required) ? c.required : []) {
-      if (!rb.has(name)) report(file, pointer, 'required-added', `property ${name} newly required`);
+    const rc = declaredNames(c, cDoc, candTree, 'required');
+    for (const name of rc) {
+      if (rb.has(name) || requiredCorrected(file, pointer, name)) continue;
+      report(file, pointer, 'required-added', `property ${name} newly required`);
     }
   }
 
@@ -726,14 +846,208 @@ function compareTrees(baseTree, candTree) {
       if (!isExperimental(base.schema)) report(key, '', 'file-removed', `schema ${key} removed`);
       continue;
     }
+    if (skipIdentical && base.unversioned !== null && base.unversioned === candidate.unversioned) continue;
     compareNode(key, '', base.schema, key, candidate.schema, key, new Set());
   }
 
-  findings.sort((x, y) => (x.file < y.file ? -1 : x.file > y.file ? 1 : 0)
+  const order = (x, y) => (x.file < y.file ? -1 : x.file > y.file ? 1 : 0)
     || (x.pointer < y.pointer ? -1 : x.pointer > y.pointer ? 1 : 0)
     || (x.kind < y.kind ? -1 : x.kind > y.kind ? 1 : 0)
-    || (x.detail < y.detail ? -1 : x.detail > y.detail ? 1 : 0));
-  return { findings, filesCompared: files.length };
+    || (x.detail < y.detail ? -1 : x.detail > y.detail ? 1 : 0);
+  findings.sort(order);
+  notices.sort(order);
+  return { findings, notices, filesCompared: files.length };
+}
+
+// ---------------------------------------------------------------------------
+// Corrections
+// ---------------------------------------------------------------------------
+
+/**
+ * A correction's identity: its location and the bound it adds
+ * (`minLength: 1`) or the name it requires.
+ */
+function correctionKey(entry) {
+  const change = typeof entry.bound === 'string'
+    ? `${entry.bound}: ${entry.value}`
+    : `required: ${entry.required}`;
+  return `${entry.file}#${entry.pointer} ${change}`;
+}
+
+const CORRECTABLE_BOUNDS = new Set([...LOWER_BOUNDS, ...UPPER_BOUNDS]);
+
+/**
+ * Validates the corrections list and returns what `candidateVersion` may
+ * carry: the corrections whose release is at or below it. A prerelease counts
+ * as its release (3.3.0-beta.1 as 3.3.0). Returns
+ *   bounds      a Map from a finding location to the bounds (keyword → value)
+ *               it may add;
+ *   required    a Map from a finding location to the names it may newly
+ *               require.
+ */
+function readCorrections(value, candidateVersion) {
+  const errors = [];
+  const bounds = new Map();
+  const required = new Map();
+  if (!isObject(value) || !Array.isArray(value.corrections)) {
+    return { bounds, required, entries: [], errors: ['corrections list must be an object with a corrections array'] };
+  }
+  const candidate = parseVersion(candidateVersion);
+  const current = candidate && { ...candidate, prerelease: [] };
+  const seen = new Set();
+  value.corrections.forEach((entry, index) => {
+    const label = `corrections[${index}]`;
+    if (!isObject(entry)) {
+      errors.push(`${label} must be an object`);
+      return;
+    }
+    const isBound = entry.bound !== undefined;
+    const isRequired = entry.required !== undefined;
+    if (entry.property !== undefined) {
+      errors.push(`${label} lets in a property; opening a schema or adding to an open one needs no correction (DR-0036)`);
+      return;
+    }
+    if (isBound === isRequired) {
+      errors.push(`${label} must name exactly one of bound and required`);
+      return;
+    }
+    const changeField = isBound ? 'bound' : 'required';
+    for (const field of ['file', 'pointer', changeField, 'release', 'reason']) {
+      if (typeof entry[field] !== 'string') errors.push(`${label}.${field} must be a string`);
+    }
+    for (const field of [changeField, 'reason']) {
+      if (typeof entry[field] === 'string' && !entry[field].trim()) errors.push(`${label}.${field} must not be empty`);
+    }
+    if (isBound) {
+      if (typeof entry.bound === 'string' && !CORRECTABLE_BOUNDS.has(entry.bound)) errors.push(`${label}.bound must be a JSON Schema bound keyword`);
+      if (typeof entry.value !== 'number') errors.push(`${label}.value must be a number`);
+    }
+    if (typeof entry.pointer === 'string' && entry.pointer !== '' && !entry.pointer.startsWith('/')) {
+      errors.push(`${label}.pointer must be a JSON pointer`);
+    }
+    const release = typeof entry.release === 'string' ? parseVersion(entry.release) : null;
+    if (typeof entry.release === 'string' && (!release || release.prerelease.length)) {
+      errors.push(`${label}.release must be a stable release`);
+    }
+    const source = entry.source;
+    if (!isObject(source) || typeof source.path !== 'string' || !source.path.trim()
+      || typeof source.quote !== 'string' || !source.quote.trim()) {
+      errors.push(`${label}.source must name a path and a quote`);
+    }
+    const key = correctionKey(entry);
+    if (seen.has(key)) errors.push(`${label} duplicates ${key}`);
+    seen.add(key);
+    if (!release || !current || compareVersions(current, release) < 0) return;
+    const location = `${entry.file}#${entry.pointer}`;
+    if (isBound) {
+      if (typeof entry.bound !== 'string' || typeof entry.value !== 'number') return;
+      if (!bounds.has(location)) bounds.set(location, new Map());
+      bounds.get(location).set(entry.bound, entry.value);
+      return;
+    }
+    if (typeof entry.required !== 'string') return;
+    if (!required.has(location)) required.set(location, new Set());
+    required.get(location).add(entry.required);
+  });
+  return { bounds, required, entries: value.corrections, errors };
+}
+
+/**
+ * Each correction in effect must be applied in the candidate tree: a
+ * corrected bound has its value there (through a `$ref` if the location
+ * refers to a shared definition), and a required name is in the composed
+ * required set there.
+ */
+function checkCorrectionsApplied({ bounds = new Map(), required = new Map() }, candTree) {
+  const errors = [];
+  const nodeAt = (location) => {
+    const [key, pointer] = location.split('#');
+    const document = candTree.documents.get(key);
+    return document ? readPointer(document.schema, pointer) : undefined;
+  };
+  for (const [location, expected] of bounds) {
+    let node = nodeAt(location);
+    if (isObject(node) && typeof node.$ref === 'string') {
+      const resolved = resolveNode(node, location.split('#')[0], candTree);
+      node = resolved ? resolved.node : undefined;
+    }
+    if (!isObject(node)) {
+      errors.push(`correction ${location} does not exist in ${candTree.label}`);
+      continue;
+    }
+    for (const [keyword, value] of expected) {
+      if (node[keyword] !== value) errors.push(`correction ${location} does not carry ${keyword}: ${value} in ${candTree.label}`);
+    }
+  }
+  for (const [location, names] of required) {
+    const node = nodeAt(location);
+    if (!isObject(node)) {
+      errors.push(`correction ${location} does not exist in ${candTree.label}`);
+      continue;
+    }
+    const composed = declaredNames(node, location.split('#')[0], candTree, 'required');
+    for (const name of names) {
+      if (!composed.has(name)) errors.push(`correction ${location} does not require ${name} in ${candTree.label}`);
+    }
+  }
+  return errors;
+}
+
+/** Collapses whitespace, so a quote matches text that wraps across lines. */
+function collapseWhitespace(text) {
+  return text.replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Reads a source file in one step, so nothing can change it between a check
+ * and the read. Returns null when the path is missing or is not a file.
+ */
+function readSourceText(full) {
+  try {
+    return collapseWhitespace(fs.readFileSync(full, 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Each correction names the spec text that required it: a file under `root`
+ * that must exist and contain the quote.
+ */
+function checkCorrectionSources(entries, root) {
+  const errors = [];
+  const texts = new Map();
+  const base = path.resolve(root);
+  entries.forEach((entry, index) => {
+    if (!isObject(entry) || !isObject(entry.source)) return;
+    const { path: file, quote } = entry.source;
+    if (typeof file !== 'string' || typeof quote !== 'string' || !file.trim() || !quote.trim()) return;
+    const label = `corrections[${index}].source`;
+    if (!texts.has(file)) {
+      const full = path.resolve(base, file);
+      texts.set(file, full.startsWith(`${base}${path.sep}`) ? readSourceText(full) : null);
+    }
+    const text = texts.get(file);
+    if (text === null) errors.push(`${label}.path ${file} does not exist`);
+    else if (!text.includes(collapseWhitespace(quote))) errors.push(`${label}.quote is not in ${file}`);
+  });
+  return errors;
+}
+
+/**
+ * The corrections list names the decision record that governs it, and that
+ * record must exist under governance/decisions.
+ */
+function checkCorrectionsDecision(value, root) {
+  if (!isObject(value) || !Array.isArray(value.corrections) || value.corrections.length === 0) return [];
+  if (typeof value.decision !== 'string' || !/^DR-\d+$/.test(value.decision)) {
+    return ['corrections list must name its decision record, such as DR-0036'];
+  }
+  const directory = path.join(root, 'governance', 'decisions');
+  const record = fs.existsSync(directory)
+    ? fs.readdirSync(directory).find((name) => name.startsWith(`${value.decision}-`) && name.endsWith('.md'))
+    : undefined;
+  return record ? [] : [`no decision record for ${value.decision} under governance/decisions`];
 }
 
 // ---------------------------------------------------------------------------
@@ -744,10 +1058,12 @@ function findingKey(entry) {
   return `${entry.file}#${entry.pointer} ${entry.kind}: ${entry.detail}`;
 }
 
+const BASELINE_SHAPE_ERROR = 'baseline must be an object with an entries array';
+
 function validateBaseline(value) {
   const errors = [];
   if (!isObject(value) || !Array.isArray(value.entries)) {
-    return { entries: [], base: null, errors: ['baseline must be an object with an entries array'] };
+    return { entries: [], base: null, errors: [BASELINE_SHAPE_ERROR] };
   }
   const seen = new Set();
   value.entries.forEach((entry, index) => {
@@ -770,12 +1086,28 @@ function validateBaseline(value) {
   return { entries: value.entries, base: typeof value.base === 'string' ? value.base : null, errors };
 }
 
-function readBaselineAtRef(ref, repoRoot = REPO_ROOT) {
+// Only a baseline that is genuinely absent from the ref's tree may skip the
+// shrink-only check. A tree lookup decides that without reading the blob; a
+// present baseline that cannot be read (failed lazy fetch in a blobless clone)
+// or does not parse throws instead of silently disabling the guard.
+function readBaselineAtRef(ref, repoRoot = REPO_ROOT, runGit = git) {
+  const listed = runGit(['ls-tree', '-z', '--name-only', ref, '--', BASELINE_REPO_PATH], { cwd: repoRoot });
+  if (!listed.split('\0').includes(BASELINE_REPO_PATH)) return null;
+  const text = runGit(['show', `${ref}:${BASELINE_REPO_PATH}`], { cwd: repoRoot });
+  let value;
   try {
-    return JSON.parse(git(['show', `${ref}:${BASELINE_REPO_PATH}`], { cwd: repoRoot }));
-  } catch {
-    return null;
+    value = JSON.parse(text);
+  } catch (error) {
+    throw new Error(`${ref}:${BASELINE_REPO_PATH} is present but is not valid JSON: ${error.message}`);
   }
+  // A present file that is not a baseline at all (`null`, `false`, `0`, `""`,
+  // no entries array) must not read as absent and skip the shrink-only check.
+  // Entry-level problems stay tolerated on the base ref, as
+  // checkAgainstBaseline already does when it reads the previous entries.
+  if (validateBaseline(value).errors.includes(BASELINE_SHAPE_ERROR)) {
+    throw new Error(`${ref}:${BASELINE_REPO_PATH} is present but invalid: ${BASELINE_SHAPE_ERROR}`);
+  }
+  return value;
 }
 
 /**
@@ -804,8 +1136,9 @@ function checkAgainstBaseline({ base, findings, baselineValue, previousBaseline 
   if (previousBaseline) {
     const previous = new Set(validateBaseline(previousBaseline).entries.map(findingKey));
     for (const entry of baseline.entries) {
-      if (!previous.has(findingKey(entry))) {
-        errors.push(`baseline grew: ${findingKey(entry)} is not in the target branch baseline`);
+      const key = findingKey(entry);
+      if (!previous.has(key)) {
+        errors.push(`baseline grew: ${key} is not in the target branch baseline`);
       }
     }
   }
@@ -833,8 +1166,8 @@ function formatHistory(results) {
     '## Additive-minor history',
     '',
     markdownTable(
-      ['Release pair', 'Files compared', 'Non-additive changes', 'Files affected'],
-      results.map((r) => [label(r), r.filesCompared, r.findings.length, new Set(r.findings.map((f) => f.file)).size]),
+      ['Release pair', 'Files compared', 'Non-additive changes', 'Files affected', 'Closed schemas opened'],
+      results.map((r) => [label(r), r.filesCompared, r.findings.length, new Set(r.findings.map((f) => f.file)).size, r.notices.length]),
     ),
     '',
     '### By kind',
@@ -845,7 +1178,9 @@ function formatHistory(results) {
     '### Findings',
   ];
   for (const r of results) {
-    if (r.findings.length) out.push('', `${label(r)}:`, '', '```', ...formatFindings(r.findings), '```');
+    if (r.findings.length || r.notices.length) {
+      out.push('', `${label(r)}:`, '', '```', ...formatFindings(r.findings), ...formatFindings(r.notices), '```');
+    }
   }
   return out.join('\n');
 }
@@ -853,6 +1188,33 @@ function formatHistory(results) {
 // ---------------------------------------------------------------------------
 // Entry points
 // ---------------------------------------------------------------------------
+
+/**
+ * Compares a candidate tree with a base, applying the recorded corrections.
+ * Correction sources and the decision record resolve against `repoRoot`.
+ */
+function analyze({
+  baseTree,
+  candTree,
+  candidateVersion,
+  correctionsValue,
+  repoRoot = REPO_ROOT,
+}) {
+  const value = correctionsValue === undefined ? { corrections: [] } : correctionsValue;
+  const corrections = readCorrections(value, candidateVersion);
+  const errors = [
+    ...corrections.errors,
+    ...checkCorrectionSources(corrections.entries, repoRoot),
+    ...checkCorrectionsDecision(value, repoRoot),
+    ...checkCorrectionsApplied(corrections, candTree),
+  ];
+  const result = compareTrees(baseTree, candTree, { corrections });
+  return { ...result, errors };
+}
+
+function readJsonFile(file, fallback) {
+  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : fallback;
+}
 
 /**
  * CI check: source against the default base, filtered through the baseline.
@@ -863,23 +1225,30 @@ function lintAdditiveMinor({
   sourceDir = DEFAULT_SOURCE_DIR,
   baselinePath = DEFAULT_BASELINE_PATH,
   baselineValue,
+  correctionsPath = DEFAULT_CORRECTIONS_PATH,
+  correctionsValue,
   baseTree,
   baseVersion,
+  candidateVersion,
   previousBaseline = null,
 } = {}) {
   let base = baseVersion;
+  const version = candidateVersion || readSourceVersion(repoRoot);
   if (!baseTree && !base) {
-    base = defaultBaseVersion(readSourceVersion(repoRoot), listReleasedVersions(repoRoot));
-    if (!base) return { ok: true, skipped: true, base: null, errors: [], warnings: [], findings: [] };
+    base = defaultBaseVersion(version, listReleasedVersions(repoRoot));
+    if (!base) return { ok: true, skipped: true, base: null, errors: [], warnings: [], findings: [], notices: [] };
   }
   const baseSchemas = baseTree || loadReleasedTree(base, repoRoot);
   const candTree = loadDirectoryTree(sourceDir, 'source');
-  const parseErrors = [...baseSchemas.errors, ...candTree.errors];
-  const { findings, filesCompared } = compareTrees(baseSchemas, candTree);
-  let value = baselineValue;
-  if (value === undefined) {
-    value = fs.existsSync(baselinePath) ? JSON.parse(fs.readFileSync(baselinePath, 'utf8')) : { base, entries: [] };
-  }
+  const { findings, notices, filesCompared, errors: analysisErrors } = analyze({
+    baseTree: baseSchemas,
+    candTree,
+    candidateVersion: version,
+    correctionsValue: correctionsValue === undefined ? readJsonFile(correctionsPath, { corrections: [] }) : correctionsValue,
+    repoRoot,
+  });
+  const parseErrors = [...baseSchemas.errors, ...candTree.errors, ...analysisErrors];
+  const value = baselineValue === undefined ? readJsonFile(baselinePath, { base, entries: [] }) : baselineValue;
   const check = checkAgainstBaseline({ base, findings, baselineValue: value, previousBaseline });
   return {
     ...check,
@@ -887,6 +1256,7 @@ function lintAdditiveMinor({
     errors: [...parseErrors, ...check.errors],
     base,
     findings,
+    notices,
     filesCompared,
   };
 }
@@ -900,6 +1270,7 @@ function main() {
   const args = process.argv.slice(2);
   const sourceDir = path.resolve(readArg(args, '--source', DEFAULT_SOURCE_DIR));
   const baselinePath = path.resolve(readArg(args, '--baseline', DEFAULT_BASELINE_PATH));
+  const correctionsPath = path.resolve(readArg(args, '--corrections', DEFAULT_CORRECTIONS_PATH));
   const options = { repoRoot: REPO_ROOT, sourceDir };
 
   if (args.includes('--history')) {
@@ -923,15 +1294,27 @@ function main() {
       console.log(`No stable release precedes ${candidateVersion} in its major line; nothing to compare.`);
       return;
     }
-    const { findings, filesCompared } = compareTrees(loadTreeSpec(base, options), loadTreeSpec(candidate, options));
-    if (args.includes('--json')) console.log(JSON.stringify(findings, null, 2));
-    else console.log([`${base} → ${candidate}: ${filesCompared} files compared, ${findings.length} violations`, ...formatFindings(findings)].join('\n'));
+    const { findings, notices, filesCompared, errors } = analyze({
+      baseTree: loadTreeSpec(base, options),
+      candTree: loadTreeSpec(candidate, options),
+      candidateVersion,
+      correctionsValue: readJsonFile(correctionsPath, { corrections: [] }),
+    });
+    errors.forEach((error) => console.error(`error: ${error}`));
+    if (args.includes('--json')) console.log(JSON.stringify([...findings, ...notices], null, 2));
+    else {
+      console.log([
+        `${base} → ${candidate}: ${filesCompared} files compared, ${findings.length} violations, ${notices.length} notices`,
+        ...formatFindings(findings),
+        ...formatFindings(notices),
+      ].join('\n'));
+    }
     return;
   }
 
   if (args.includes('--prune-baseline')) {
     const current = JSON.parse(fs.readFileSync(baselinePath, 'utf8'));
-    const result = lintAdditiveMinor({ ...options, baselinePath, baselineValue: { base: null, entries: [] } });
+    const result = lintAdditiveMinor({ ...options, baselinePath, correctionsPath, baselineValue: { base: null, entries: [] } });
     if (result.skipped) {
       console.log('No base release; baseline unchanged.');
       return;
@@ -949,10 +1332,13 @@ function main() {
     previousBaseline = readBaselineAtRef(baselineRef, REPO_ROOT);
     if (!previousBaseline) console.log(`No baseline at ${baselineRef}; skipping the shrink-only check.`);
   }
-  const result = lintAdditiveMinor({ ...options, baselinePath, previousBaseline });
+  const result = lintAdditiveMinor({ ...options, baselinePath, correctionsPath, previousBaseline });
   if (result.skipped) {
     console.log('✓ additive-minor lint: the source major line has no stable release yet; nothing to compare.');
     return;
+  }
+  if (result.notices.length) {
+    console.log(`notice: ${result.notices.length} closed schema locations opened since ${result.base}. Opening breaks no validator (DR-0036); see --base/--candidate for the list.`);
   }
   result.warnings.forEach((warning) => console.warn(`warning: ${warning}`));
   if (result.warnings.length) console.warn('Run `node scripts/lint-additive-minor.cjs --prune-baseline` to drop stale entries.');
@@ -969,14 +1355,20 @@ function main() {
     console.error(
       '\nA minor release only adds. Make the change additive instead: add the property to an open' +
       ' object, keep removed values and properties, and keep new properties optional. If the change' +
-      ' has to ship anyway, it needs a WG decision and a major release.',
+      ' has to ship anyway, it needs a WG decision and a major release. If the published spec text' +
+      ' already required it, add it as a correction to scripts/lint-additive-minor-corrections.json' +
+      ' (DR-0036). A correction sets a bound or a required name; to add a property to a closed' +
+      ' schema, open the schema instead.',
     );
   }
   process.exitCode = 1;
 }
 
 module.exports = {
+  readBaselineAtRef,
+  NOTICE_KINDS,
   VIOLATION_KINDS,
+  analyze,
   buildTree,
   checkAgainstBaseline,
   compareTrees,

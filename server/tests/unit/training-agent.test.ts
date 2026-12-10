@@ -13,8 +13,6 @@ import {
   flushDirtySessions,
   findMediaBuyAcrossSessions,
   findSessionsMatching,
-  MAX_MEDIA_BUYS_PER_SESSION,
-  MAX_CREATIVES_PER_SESSION,
   SESSION_RETENTION_MS,
   SESSION_STORE_UNAVAILABLE_MESSAGE,
   sessionRetentionCutoff,
@@ -23,6 +21,7 @@ import {
 } from '../../src/training-agent/state.js';
 import {
   createTrainingAgentServer,
+  deriveStatus,
   executeTrainingAgentTool,
   handleGetAdcpCapabilities,
   handleBuildCreative,
@@ -45,6 +44,8 @@ import {
   TRAINING_ACCEPTANCE_POLICY_CATALOG_DIGEST,
   TRAINING_ACCEPTANCE_POLICY_CATALOG_PATH,
   TRAINING_ACCEPTANCE_POLICY_DEFAULT_PROFILE,
+  PROPOSAL_DECLINE_REASONS,
+  validateProductDiscoveryAliasInput,
 } from '../../src/training-agent/task-handlers.js';
 import {
   MUTATING_TOOLS,
@@ -70,6 +71,7 @@ function futureFlight(): { start_time: string; end_time: string } {
 }
 import { getAgentUrl } from '../../src/training-agent/config.js';
 import { computeDeliveryStatementDigest } from '../../src/training-agent/governance-payload-hash.js';
+import { computePlanHash } from '../../src/training-agent/plan-hash.js';
 import {
   CANONICAL_GOV_ISS,
   clearGovernanceTokenReplayRegistry,
@@ -509,11 +511,9 @@ describe('buildCatalog', () => {
       }
     });
 
-    it('has format_ids as a non-empty array', () => {
+    it('has format_ids as an array', () => {
       for (const cp of catalog) {
-        const fids = cp.product.format_ids as unknown[];
-        expect(Array.isArray(fids)).toBe(true);
-        expect(fids.length).toBeGreaterThanOrEqual(1);
+        expect(Array.isArray(cp.product.format_ids)).toBe(true);
       }
     });
 
@@ -525,7 +525,6 @@ describe('buildCatalog', () => {
         'agent_placement',
       ]);
       for (const cp of catalog) {
-        const formatIds = cp.product.format_ids as Array<{ agent_url: string; id: string }>;
         const formatOptions = cp.product.format_options as Array<{
           format_kind: string;
           format_option_id: string;
@@ -534,17 +533,32 @@ describe('buildCatalog', () => {
           v1_format_ref?: Array<{ agent_url: string; id: string }>;
         }>;
 
-        expect(formatOptions, `${cp.product.product_id} missing canonical format_options`).toHaveLength(formatIds.length);
+        expect(formatOptions?.length, `${cp.product.product_id} missing canonical format_options`).toBeGreaterThan(0);
         expect(formatOptions.every(option => option.format_kind && option.format_option_id && option.params)).toBe(true);
-        formatOptions.forEach((option, index) => {
+        for (const option of formatOptions) {
           if (canonicalOnlyKinds.has(option.format_kind)) {
             expect(option.canonical_formats_only).toBe(true);
             expect(option.v1_format_ref).toBeUndefined();
           } else {
             expect(option.canonical_formats_only).toBeUndefined();
-            expect(option.v1_format_ref).toEqual([formatIds[index]]);
+            expect(option.v1_format_ref).toHaveLength(1);
           }
-        });
+        }
+      }
+    });
+
+    // adcp#8802: core/product.json requires format_ids and format_options to
+    // describe the same formats, and a canonical_formats_only declaration is
+    // absent from format_ids. The SDK runtime refuses a get_products answer
+    // that dual-emits anything else.
+    it('projects format_ids from exactly the format options v1_format_ref values', () => {
+      const key = (ref: { agent_url: string; id: string }) => `${ref.agent_url}#${ref.id}`;
+      for (const cp of catalog) {
+        const formatIds = (cp.product.format_ids ?? []) as Array<{ agent_url: string; id: string }>;
+        const refs = ((cp.product.format_options ?? []) as Array<{ v1_format_ref?: Array<{ agent_url: string; id: string }> }>)
+          .flatMap(option => option.v1_format_ref ?? []);
+        expect(formatIds.map(key).sort(), cp.product.product_id).toEqual(refs.map(key).sort());
+        expect(new Set(formatIds.map(key)).size, `${cp.product.product_id} repeats a format_id`).toBe(formatIds.length);
       }
     });
 
@@ -889,8 +903,14 @@ describe('NovaMind AI publisher', () => {
       const fids = cp.product.format_ids as Array<Record<string, unknown>>;
       return fids.map(f => f.id);
     });
-    expect(allFormatIds).toContain('ai_sponsored_agent');
     expect(allFormatIds).toContain('ai_sponsored_recommendation');
+    // agent_placement has no v1 named format, so the sponsored agent is offered
+    // only as a canonical option, not as a legacy format_id.
+    const agentOptions = novamindProducts.flatMap(cp => cp.product.format_options ?? [])
+      .filter(option => option.format_option_id === 'ai_sponsored_agent_agent_placement');
+    expect(agentOptions.length).toBeGreaterThan(0);
+    expect(agentOptions.every(option => option.canonical_formats_only === true)).toBe(true);
+    expect(allFormatIds).not.toContain('ai_sponsored_agent');
   });
 });
 
@@ -1833,7 +1853,7 @@ describe('createTrainingAgentServer', () => {
 
   it('keeps the seller-level vendor_metric_optimization.supported_metrics rollup consistent with the catalog', async () => {
     // The rollup is a 3.3 field (#8070), served only on a 3.3 response (#8487).
-    const result = await handleGetAdcpCapabilities({}, { ...DEFAULT_CTX, servedAdcpVersion: '3.3-beta.0' });
+    const result = await handleGetAdcpCapabilities({}, { ...DEFAULT_CTX, servedAdcpVersion: '3.3-beta.1' });
     const rollup = ((result as Record<string, any>).media_buy.vendor_metric_optimization.supported_metrics) as Array<{
       vendor: { domain: string; brand_id?: string };
       metric_id: string;
@@ -2055,8 +2075,8 @@ describe('get_products handler', () => {
       buying_mode: 'wholesale',
     });
 
-    expect(first.wholesale_feed_version).toBe('training-products-feed-v1.public.base');
-    expect(first.pricing_version).toBe('training-products-pricing-v1.public.base');
+    expect(first.wholesale_feed_version).toMatch(/^training-products-feed-v1\.public\.[0-9a-f]{16}$/);
+    expect(first.pricing_version).toMatch(/^training-products-pricing-v1\.public\.[0-9a-f]{16}$/);
     expect(first.cache_scope).toBe('public');
 
     const { result: unchanged } = await simulateCallTool(server, 'get_products', {
@@ -2074,16 +2094,17 @@ describe('get_products handler', () => {
 
   it('returns products when only the pricing token is stale', async () => {
     const server = createTrainingAgentServer(DEFAULT_CTX);
+    const { result: first } = await simulateCallTool(server, 'get_products', { buying_mode: 'wholesale' });
     const { result } = await simulateCallTool(server, 'get_products', {
       buying_mode: 'wholesale',
-      if_wholesale_feed_version: 'training-products-feed-v1.public.base',
+      if_wholesale_feed_version: first.wholesale_feed_version,
       if_pricing_version: 'stale-pricing-token',
     });
 
     expect(result.unchanged).toBeUndefined();
     expect((result.products as unknown[]).length).toBeGreaterThan(0);
-    expect(result.wholesale_feed_version).toBe('training-products-feed-v1.public.base');
-    expect(result.pricing_version).toBe('training-products-pricing-v1.public.base');
+    expect(result.wholesale_feed_version).toBe(first.wholesale_feed_version);
+    expect(result.pricing_version).toBe(first.pricing_version);
   });
 
   it('changes product wholesale version tokens when controller-seeded catalog state changes', async () => {
@@ -2114,7 +2135,8 @@ describe('get_products handler', () => {
 
     expect(afterSeed.unchanged).toBeUndefined();
     expect(afterSeed.wholesale_feed_version).not.toBe(first.wholesale_feed_version);
-    expect(afterSeed.pricing_version).toBe(first.pricing_version);
+    // The backfilled seeded product carries a default price, so the pricing layer moves too.
+    expect(afterSeed.pricing_version).not.toBe(first.pricing_version);
     expect((afterSeed.products as Array<Record<string, unknown>>).some(p => p.product_id === 'seeded_wholesale_product')).toBe(true);
   });
 
@@ -2631,11 +2653,24 @@ describe('deprecated list_creative_formats compatibility handler', () => {
   it('omits post-3.0 format parameters from 3.0 compatibility responses', async () => {
     const currentServer = createTrainingAgentServer(DEFAULT_CTX);
     const { result: current } = await simulateCallTool(currentServer, 'list_creative_formats', {
+      adcp_version: CURRENT_ADCP_VERSION,
       format_ids: [{ agent_url: TEST_AGENT_URL, id: 'display_image' }],
     });
     const currentFormat = (current.formats as Array<Record<string, unknown>>)[0];
     expect(currentFormat.accepts_parameters).toEqual(['dimensions', 'pixel_ratio']);
     expect(currentFormat.description).toContain('pixel_ratio');
+
+    // FormatIDParameter is closed, and 3.0 and 3.1 predate `pixel_ratio`.
+    // An unpinned call is served (and echoed) at 3.0.
+    for (const version of ['3.1', '3.0', undefined]) {
+      const { result: older } = await simulateCallTool(currentServer, 'list_creative_formats', {
+        ...(version && { adcp_version: version }),
+        format_ids: [{ agent_url: TEST_AGENT_URL, id: 'display_image' }],
+      });
+      const olderFormat = (older.formats as Array<Record<string, unknown>>)[0];
+      expect(olderFormat.accepts_parameters, String(version)).toEqual(['dimensions']);
+      expect(olderFormat.description, String(version)).not.toContain('pixel_ratio');
+    }
 
     const compatServer = createTrainingAgentServer({
       ...DEFAULT_CTX,
@@ -6017,19 +6052,18 @@ describe('create_media_buy handler', () => {
     });
   });
 
-  it('accepts every advertised legacy selector whose canonical kind is intentionally non-equivalent', async () => {
+  it('accepts every advertised legacy selector on the 3.0 surface', async () => {
     const server = createTrainingAgentServer({ ...DEFAULT_CTX, storyboardCompat: { version: '3.0' } });
-    const cases = buildCatalog().flatMap(({ product }) => {
-      const formatIds = product.format_ids ?? [];
-      const formatOptions = product.format_options ?? [];
-      return formatOptions.flatMap((option, index) => option.canonical_formats_only === true
-        ? [{ product, formatId: formatIds[index] }]
-        : []);
-    });
+    // One case per distinct legacy format, on the first product that advertises it.
+    const seen = new Set<string>();
+    const cases = buildCatalog().flatMap(({ product }) => (product.format_ids ?? []).flatMap(formatId => {
+      if (seen.has(formatId.id)) return [];
+      seen.add(formatId.id);
+      return [{ product, formatId }];
+    }));
     expect(cases.length).toBeGreaterThan(0);
 
     for (const [index, { product, formatId }] of cases.entries()) {
-      expect(formatId, `${product.product_id} canonical-only option lacks its independent legacy selector`).toBeDefined();
       const account = {
         brand: { domain: `legacy-canonical-only-${index}.example` },
         operator: 'pinnacle-agency.example',
@@ -6112,8 +6146,18 @@ describe('create_media_buy handler', () => {
       media_buy_ids: [mediaBuyId],
     });
     const partialBuy = (partiallyReady.media_buys as Array<Record<string, any>>)[0];
-    expect(partialBuy.status).toBe('pending_creatives');
+    // Served at 3.2, where pending_creatives means no creatives assigned: the
+    // assigned package advances, and formats_pending still names the gap.
+    expect(partialBuy.status).toBe('pending_start');
     expect(partialBuy.packages[0].formats_pending).toEqual([selected[1]]);
+
+    // The same buy reads in each release's own vocabulary (#8833).
+    const session = await findMediaBuyAcrossSessions(mediaBuyId);
+    const storedBuy = session!.mediaBuys.get(mediaBuyId)!;
+    expect(deriveStatus(storedBuy, session!, '3.1')).toBe('pending_start');
+    expect(deriveStatus(storedBuy, session!, '3.2')).toBe('pending_start');
+    expect(deriveStatus(storedBuy, session!, '3.3-beta.5')).toBe('pending_creatives');
+    expect(deriveStatus(storedBuy, session!, '3.3')).toBe('pending_creatives');
 
     await simulateCallTool(createTrainingAgentServer(DEFAULT_CTX), 'sync_creatives', {
       account,
@@ -6177,6 +6221,54 @@ describe('create_media_buy handler', () => {
       media_buy_ids: [created.media_buy_id],
     });
     expect((ready.media_buys as Array<Record<string, any>>)[0].status).toBe('pending_start');
+  });
+
+  it('does not report pending_creatives on 3.1 once every package has a creative (#8833)', async () => {
+    // The reported case: one creative assigned on a package with no format
+    // selector, so every product format is active and most stay uncovered.
+    const product = buildCatalog().find(entry => entry.product.channels?.includes('display')
+      && (entry.product.format_options?.length ?? 0) > 1)!.product;
+    const account = { brand: { domain: 'release-readiness.example' }, operator: 'release-readiness.example' };
+    const server = createTrainingAgentServer(DEFAULT_CTX);
+    await simulateCallTool(server, 'sync_creatives', {
+      adcp_version: '3.1',
+      account,
+      creatives: [{
+        creative_id: 'cr_release_readiness',
+        format_id: { agent_url: TEST_AGENT_URL, id: 'display_300x250' },
+        assets: {},
+      }],
+    });
+
+    const { result: created } = await simulateCallTool(server, 'create_media_buy', {
+      adcp_version: '3.1',
+      account,
+      brand: account.brand,
+      start_time: '2027-06-01T00:00:00Z',
+      end_time: '2027-07-01T00:00:00Z',
+      packages: [{
+        product_id: product.product_id,
+        pricing_option_id: product.pricing_options[0].pricing_option_id,
+        budget: 50000,
+        creative_assignments: [{ creative_id: 'cr_release_readiness' }],
+      }],
+    });
+    expect(created.media_buy_id, JSON.stringify(created)).toEqual(expect.any(String));
+    expect((created.packages as Array<Record<string, any>>)[0].creative_assignments).toHaveLength(1);
+
+    const { result: read } = await simulateCallTool(server, 'get_media_buys', {
+      adcp_version: '3.1',
+      account,
+      media_buy_ids: [created.media_buy_id],
+    });
+    const buy = (read.media_buys as Array<Record<string, any>>)[0];
+    expect(buy.status).toBe('pending_start');
+
+    // The 3.3 meaning still holds the same buy for missing coverage.
+    const session = await findMediaBuyAcrossSessions(created.media_buy_id as string);
+    const storedBuy = session!.mediaBuys.get(created.media_buy_id as string)!;
+    expect(storedBuy.packages[0].formatsToProvide?.length ?? 0).toBeGreaterThan(1);
+    expect(deriveStatus(storedBuy, session!, '3.3')).toBe('pending_creatives');
   });
 
   it('keeps a unique-kind package pending for a wrong option ref or fixed dimensions', async () => {
@@ -10969,7 +11061,7 @@ describe('list_creatives handler', () => {
   it('falls back to compliance fixtures when nothing is synced', async () => {
     const account = { brand: { domain: 'emptycreatives.example' }, operator: 'emptycreatives.example' };
     const server = createTrainingAgentServer(DEFAULT_CTX);
-    const { result } = await simulateCallTool(server, 'list_creatives', { account });
+    const { result } = await simulateCallTool(server, 'list_creatives', { account, adcp_version: CURRENT_ADCP_VERSION });
 
     // Empty sessions fall back to compliance creative fixtures (e.g.
     // campaign_hero_video) so conformance storyboards can resolve stable IDs
@@ -10996,6 +11088,23 @@ describe('list_creatives handler', () => {
       }),
     ]);
     expect(legacyCreatives[0]?.format_kind).toBeUndefined();
+
+    // 3.0 requires format_id on every listed creative, so /mcp lists the
+    // canonical fixture by its legacy format for a 3.0 caller, and for an
+    // unpinned call, which is served (and echoed) at 3.0.
+    for (const version of ['3.0', undefined]) {
+      const { result: threeZero } = await simulateCallTool(server, 'list_creatives', {
+        account,
+        ...(version && { adcp_version: version }),
+      });
+      expect(threeZero.adcp_version).toBe('3.0');
+      const [fixture] = threeZero.creatives as Array<Record<string, unknown>>;
+      expect(fixture, String(version)).toMatchObject({
+        creative_id: 'campaign_hero_video',
+        format_id: expect.objectContaining({ id: 'video_preroll' }),
+      });
+      expect(fixture.format_kind, String(version)).toBeUndefined();
+    }
   });
 
   it('skips the compliance fallback when creative_ids filter is explicit', async () => {
@@ -13341,6 +13450,7 @@ describe('update_media_buy handler', () => {
 
     const { result: listedResult } = await simulateCallTool(createTrainingAgentServer(DEFAULT_CTX), 'list_creatives', {
       account,
+      adcp_version: CURRENT_ADCP_VERSION,
       creative_ids: ['inline_cr_v2'],
     });
     const listedCreative = (listedResult.creatives as Array<Record<string, unknown>>)[0];
@@ -13595,6 +13705,7 @@ describe('update_media_buy handler', () => {
 
     const { result: listedResult } = await simulateCallTool(createTrainingAgentServer(DEFAULT_CTX), 'list_creatives', {
       account,
+      adcp_version: CURRENT_ADCP_VERSION,
       creative_ids: ['inline_identity_transition'],
     });
     const listedCreative = (listedResult.creatives as Array<Record<string, unknown>>)[0];
@@ -16069,87 +16180,6 @@ describe('get_media_buy_delivery handler', () => {
   });
 });
 
-// ── Session limits ──────────────────────────────────────────────────
-
-describe('session limits', () => {
-  beforeEach(() => {
-    invalidateCache();
-    clearSessions();
-  });
-
-  afterEach(() => {
-    clearSessions();
-  });
-
-  it('rejects create_media_buy when session media buy limit reached', async () => {
-    const catalog = buildCatalog();
-    const product = catalog[0].product;
-    const pricingOptions = product.pricing_options as Array<Record<string, unknown>>;
-    const account = { brand: { domain: 'limit-mb.example' }, operator: 'limit-mb.example' };
-
-    // Fill the session to the limit by directly manipulating state (persist via store)
-    const sessionKey = sessionKeyFromArgs({ account }, 'open');
-    await runWithSessionContext(async () => {
-      const session = await getSession(sessionKey);
-      for (let i = 0; i < MAX_MEDIA_BUYS_PER_SESSION; i++) {
-        session.mediaBuys.set(`mb_fill_${i}`, {
-          mediaBuyId: `mb_fill_${i}`,
-          status: 'active',
-          currency: 'USD',
-          packages: [],
-          startTime: '2027-01-01T00:00:00Z',
-          endTime: '2027-12-31T00:00:00Z',
-          accountRef: account,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-        } as any);
-      }
-      await flushDirtySessions();
-    });
-
-    const server = createTrainingAgentServer(DEFAULT_CTX);
-    const { result } = await simulateCallTool(server, 'create_media_buy', {
-      account,
-      brand: { domain: 'limit-mb.example' },
-      start_time: '2027-06-01T00:00:00Z',
-      end_time: '2027-07-01T00:00:00Z',
-      packages: [{
-        product_id: product.product_id,
-        pricing_option_id: pricingOptions[0].pricing_option_id,
-        budget: 50000,
-      }],
-    });
-
-    expect(result.code).toBe('LIMIT_EXCEEDED');
-  });
-
-  it('rejects sync_creatives when session creative limit reached', async () => {
-    const account = { brand: { domain: 'limit-cr.example' }, operator: 'limit-cr.example' };
-
-    // Fill creatives to the limit (persist via store)
-    const sessionKey = sessionKeyFromArgs({ account }, 'open');
-    await runWithSessionContext(async () => {
-      const session = await getSession(sessionKey);
-      for (let i = 0; i < MAX_CREATIVES_PER_SESSION; i++) {
-        session.creatives.set(`cr_fill_${i}`, {
-          creativeId: `cr_fill_${i}`,
-          status: 'active',
-          syncedAt: new Date().toISOString(),
-        } as any);
-      }
-      await flushDirtySessions();
-    });
-
-    const server = createTrainingAgentServer(DEFAULT_CTX);
-    const { result } = await simulateCallTool(server, 'sync_creatives', {
-      account,
-      creatives: [{ name: 'one-too-many' }],
-    });
-
-    expect(result.code).toBe('LIMIT_EXCEEDED');
-  });
-});
-
 // ── Pause/resume on update_media_buy ────────────────────────────────
 
 describe('update_media_buy pause/resume', () => {
@@ -16552,6 +16582,38 @@ describe('get_signals handler', () => {
   afterEach(() => {
     clearSessions();
     stopSessionCleanup();
+  });
+
+  it.each([
+    { signalSpec: 123 },
+    { signalSpec: 0 },
+    { signalSpec: true },
+    { signalSpec: false },
+    { signalSpec: null },
+    { signalSpec: ['automotive'] },
+    { signalSpec: { text: 'automotive' } },
+  ])('rejects non-string signal_spec $signalSpec instead of returning a catalog', async ({ signalSpec }) => {
+    const server = createTrainingAgentServer(DEFAULT_CTX);
+    const { result } = await simulateCallTool(server, 'get_signals', {
+      account,
+      signal_spec: signalSpec,
+    });
+
+    expect(result.code).toBe('INVALID_REQUEST');
+    expect(result.field).toBe('signal_spec');
+    expect(result.recovery).toBe('correctable');
+    expect(result.signals).toBeUndefined();
+  });
+
+  it.each([
+    { signal_spec: '' },
+    { brief: 'automotive purchase intent' },
+  ])('preserves valid string and legacy brief discovery %#', async (criteria) => {
+    const server = createTrainingAgentServer(DEFAULT_CTX);
+    const { result } = await simulateCallTool(server, 'get_signals', { account, ...criteria });
+
+    expect(Array.isArray(result.signals)).toBe(true);
+    expect((result.signals as unknown[]).length).toBeGreaterThan(0);
   });
 
   it('returns full catalog (capped) when neither signal_spec nor signal_ids provided', async () => {
@@ -17099,6 +17161,7 @@ describe('activate_signal handler', () => {
   it('requires governance for rights services from account registration without a local plan', async () => {
     const server = createTrainingAgentServer(DEFAULT_CTX);
     const initialGrant = await simulateCallTool(server, 'acquire_rights', {
+      adcp_version: CURRENT_ADCP_VERSION,
       account,
       rights_id: 'janssen_likeness_voice',
       pricing_option_id: 'monthly_exclusive',
@@ -17110,6 +17173,7 @@ describe('activate_signal handler', () => {
     await syncGovernedAccount(server);
 
     const acquired = await simulateCallTool(server, 'acquire_rights', {
+      adcp_version: CURRENT_ADCP_VERSION,
       account,
       rights_id: 'janssen_likeness_voice',
       pricing_option_id: 'monthly_exclusive',
@@ -17932,6 +17996,30 @@ describe('get_adcp_capabilities handler', () => {
     expect(threeZero.media_buy).not.toHaveProperty('anonymous_discovery');
     expect(sales.media_buy).toMatchObject({ anonymous_discovery: true });
     expect(signals.signals).toMatchObject({ anonymous_discovery: true });
+  });
+
+  it.each(['3.0', '3.1', '3.2'])('withholds provenance and registry-policy capabilities from the %s contract', async servedAdcpVersion => {
+    const result = await handleGetAdcpCapabilities({}, {
+      ...DEFAULT_CTX,
+      tenantId: 'sales',
+      servedAdcpVersion,
+    });
+
+    expect(result.creative).not.toHaveProperty('supports_provenance');
+    expect(result.creative).not.toHaveProperty('supports_registry_policy_enforcement');
+  });
+
+  it('advertises provenance and registry-policy enforcement on the 3.3 seller contract', async () => {
+    const result = await handleGetAdcpCapabilities({}, {
+      ...DEFAULT_CTX,
+      tenantId: 'sales',
+      servedAdcpVersion: '3.3-beta.1',
+    });
+
+    expect(result.creative).toMatchObject({
+      supports_provenance: true,
+      supports_registry_policy_enforcement: true,
+    });
   });
 
   it('advertises a served acceptance-policy catalog with an exact byte digest', async () => {
@@ -18797,8 +18885,8 @@ describe('sync_plans input validation', () => {
       binding: 'proposed',
       caller: 'https://buyer.example',
     });
-    expect(result.status).toBe('denied');
-    expect(result.explanation).toContain('Plan not found');
+    expect(result.code).toBe('PLAN_NOT_FOUND');
+    expect(result.field).toBe('plan_id');
   });
 });
 
@@ -18821,9 +18909,11 @@ describe('check_governance delegation enforcement', () => {
     budget: { total: 100000, currency: 'USD', reallocation_threshold: 1000000 },
     flight: { start: '2027-01-01T00:00:00Z', end: '2027-12-31T23:59:59Z' },
     countries: ['US', 'GB', 'DE'],
+    // These cases open new actions, which an execute_only delegate cannot do;
+    // training-agent-governance-delegation-authority.test.ts covers that level.
     delegations: [{
       agent_url: 'https://delegated.example',
-      authority: 'execute_only',
+      authority: 'full',
       budget_limit: { amount: 25000, currency: 'USD' },
       markets: ['US', 'GB'],
     }],
@@ -20176,6 +20266,43 @@ describe('proposal lifecycle', () => {
     expect(unsupported.isError).toBeFalsy();
     expect(unsupported.result).toMatchObject({ outcome: 'listed', products: [] });
 
+    // The requirements container is open, so an unknown requirement validates.
+    // It still fails closed: "Missing or unknown required fields do not match."
+    // The only difference from allRegions above is the unknown key.
+    const unknownRequirement = {
+      geo_regions: { countries: { FR: { values: ['FR-49'] } } },
+      future_unknown_dimension: true,
+    };
+    const unknownRequirementValidation = validateSourceSchema(
+      'core/targeting-overlay-requirements.json',
+      unknownRequirement,
+    );
+    expect(unknownRequirementValidation.valid, JSON.stringify(unknownRequirementValidation.errors)).toBe(true);
+    const unknownListed = await simulateCallTool(server, 'list_products', {
+      account,
+      criteria: {
+        product_ids: [targetedProductId],
+        required_overlay_support: unknownRequirement,
+      },
+    });
+    expect(unknownListed.isError, JSON.stringify(unknownListed.result)).toBeFalsy();
+    expect(unknownListed.result).toMatchObject({ outcome: 'listed', products: [] });
+    const discover = (required_overlay_support: Record<string, unknown>) => executeTrainingAgentTool('get_products', {
+      adcp_version: CURRENT_ADCP_VERSION,
+      account,
+      buying_mode: 'brief',
+      brief: 'Regional display inventory in France',
+      required_overlay_support,
+    }, DEFAULT_CTX);
+    const knownDiscovered = await discover({ geo_regions: unknownRequirement.geo_regions });
+    expect(knownDiscovered.success, knownDiscovered.error).toBe(true);
+    expect((knownDiscovered.data as { products: Array<{ product_id: string }> }).products)
+      .toEqual(expect.arrayContaining([expect.objectContaining({ product_id: targetedProductId })]));
+    const unknownDiscovered = await discover(unknownRequirement);
+    expect(unknownDiscovered.success, unknownDiscovered.error).toBe(true);
+    expect(unknownDiscovered.data).not.toHaveProperty('errors');
+    expect((unknownDiscovered.data as { products: unknown[] }).products).toEqual([]);
+
     const concurrentListings = await Promise.all(['US', 'CA'].map(country => simulateCallTool(
       server,
       'list_products',
@@ -20857,7 +20984,7 @@ describe('proposal lifecycle', () => {
     });
     expect(capped.isError).toBe(true);
     expect(capped.result).toMatchObject({
-      code: 'LIMIT_EXCEEDED',
+      code: 'INVALID_STATE',
       field: 'targeting_overlay',
       recovery: 'correctable',
       details: { limit: 128, dropped_products: 1 },
@@ -21116,6 +21243,72 @@ describe('proposal lifecycle', () => {
     });
   });
 
+  it('accepts explicit-package opportunity correlation without closing a planning cycle', async () => {
+    const server = createTrainingAgentServer(DEFAULT_CTX);
+    const correlationAccount = { account_id: 'public_sandbox' };
+    const opportunity = { opportunity_id: 'opp-package-correlation-2027' };
+    const requested = await simulateCallTool(server, 'request_proposals', {
+      account: correlationAccount,
+      brand: account.brand,
+      brief: 'social engagement display',
+      opportunity: { ...opportunity, status: 'open' },
+    });
+    expect(requested.isError, JSON.stringify(requested.result)).toBeFalsy();
+    const createArgs = {
+      account: correlationAccount,
+      brand: account.brand,
+      ...futureFlight(),
+      packages: [{
+        product_id: 'pinnacle_news_display_premium',
+        pricing_option_id: 'pinnacle_news_display_premium_pricing_0',
+        budget: 5000,
+      }],
+      opportunity,
+    };
+    for (const [suffix, update] of [
+      ['open', { status: 'open' }],
+      ['close', { status: 'closed', close_reason: 'accepted_with_seller' }],
+      ['consent', { later_proposals: { accepted: true } }],
+      ['withdraw', { later_proposals: { accepted: false } }],
+    ] as const) {
+      const rejected = await simulateCallTool(server, 'create_media_buy', {
+        ...createArgs,
+        idempotency_key: `package-correlation-${suffix}-0001`,
+        opportunity: { ...opportunity, ...update },
+      });
+      expect(rejected.isError, JSON.stringify(rejected.result)).toBe(true);
+      expect(rejected.result).toMatchObject({ code: 'INVALID_REQUEST' });
+    }
+    const first = await simulateCallTool(server, 'create_media_buy', {
+      ...createArgs,
+      idempotency_key: 'package-correlation-first-0001',
+    });
+    expect(first.isError, JSON.stringify(first.result)).toBeFalsy();
+    const second = await simulateCallTool(server, 'create_media_buy', {
+      ...createArgs,
+      idempotency_key: 'package-correlation-second-0001',
+    });
+    expect(second.isError, JSON.stringify(second.result)).toBeFalsy();
+    expect(second.result.media_buy_id).not.toBe(first.result.media_buy_id);
+    const replay = await simulateCallTool(server, 'create_media_buy', {
+      ...createArgs,
+      idempotency_key: 'package-correlation-first-0001',
+    });
+    expect(replay.isError, JSON.stringify(replay.result)).toBeFalsy();
+    expect(replay.result).toMatchObject({ media_buy_id: first.result.media_buy_id, replayed: true });
+    await runWithSessionContext(async () => {
+      const buySession = await findMediaBuyAcrossSessions(first.result.media_buy_id as string);
+      expect(buySession?.mediaBuys.size).toBe(2);
+      const session = await getSession(proposalSessionKey);
+      expect(session.lastGetProductsContext?.proposals?.length).toBeGreaterThan(0);
+      for (const proposal of session.lastGetProductsContext?.proposals ?? []) {
+        expect(proposal).toMatchObject({ __opportunity_id: opportunity.opportunity_id });
+        expect(proposal).not.toHaveProperty('__opportunity_update');
+        expect(proposal).not.toHaveProperty('__executed');
+      }
+    });
+  });
+
   it('connects the compact request, refine, and purchase lifecycle', async () => {
     const server = createTrainingAgentServer(DEFAULT_CTX);
     const lifecycleOpportunity = {
@@ -21198,6 +21391,7 @@ describe('proposal lifecycle', () => {
     };
     for (const [suffix, opportunity] of [
       ['missing-id', { status: 'closed', close_reason: 'accepted_with_seller' }],
+      ['wrong-id', { opportunity_id: 'opp-another-planning-cycle' }],
       ['wrong-close', {
         opportunity_id: 'opp-create-validation',
         status: 'closed',
@@ -21684,6 +21878,56 @@ describe('proposal lifecycle', () => {
       expect(stored?.__declined).toBe(true);
       expect(stored).not.toHaveProperty('__opportunity_update');
     });
+  });
+
+  it('accepts the unrecognized_terms decline reason on both decline checks and rejects an unknown reason', async () => {
+    const schemaReasons = JSON.parse(
+      readFileSync(new URL('../../../static/schemas/source/enums/proposal-decline-reason.json', import.meta.url), 'utf8'),
+    ).enum as string[];
+    expect([...PROPOSAL_DECLINE_REASONS]).toEqual(schemaReasons);
+    expect(PROPOSAL_DECLINE_REASONS.has('unrecognized_terms')).toBe(true);
+
+    // decline_proposals request check.
+    const declineRequest = (reason: string) => validateProductDiscoveryAliasInput('decline_proposals', {
+      idempotency_key: randomUUID(),
+      declines: [{ proposal_id: 'p1', reason }],
+    });
+    expect(declineRequest('unrecognized_terms')).toBeUndefined();
+    expect(declineRequest('not_a_reason')).toMatchObject({ field: 'declines[0].reason' });
+
+    // Compact refine-decline check, reached directly with the internal flags.
+    const server = createTrainingAgentServer(DEFAULT_CTX);
+    const compactDecline = (reason: string) => simulateCallTool(server, 'get_products', {
+      buying_mode: 'refine',
+      __compact_proposal_lifecycle: true,
+      __decline_proposals: true,
+      refine: [{ scope: 'proposal', proposal_id: 'p1', action: 'decline', reason }],
+    });
+    const compactAccepted = await compactDecline('unrecognized_terms');
+    expect(compactAccepted.isError).toBeFalsy();
+    expect(compactAccepted.result).not.toHaveProperty('code');
+    const compactRejected = await compactDecline('not_a_reason');
+    expect(compactRejected.isError).toBe(true);
+    expect(compactRejected.result).toMatchObject({ code: 'INVALID_REQUEST', field: 'refine[0]' });
+
+    // End to end, a decline_proposals call passes both checks.
+    const { result: requested } = await simulateCallTool(server, 'request_proposals', {
+      brand: account.brand,
+      brief: 'social engagement display',
+    });
+    const proposal = (requested.proposals as Array<Record<string, unknown>>)[0];
+    const declined = await simulateCallTool(server, 'decline_proposals', {
+      declines: [{ proposal_id: proposal.proposal_id, reason: 'unrecognized_terms' }],
+    });
+    expect(declined.isError).toBeFalsy();
+    expect(declined.result).toMatchObject({
+      results: [{ proposal_id: proposal.proposal_id, outcome: 'declined' }],
+    });
+    const rejected = await simulateCallTool(server, 'decline_proposals', {
+      declines: [{ proposal_id: proposal.proposal_id, reason: 'not_a_reason' }],
+    });
+    expect(rejected.isError).toBe(true);
+    expect(rejected.result).toMatchObject({ code: 'INVALID_REQUEST' });
   });
 
   it('rejects duplicate decline proposal IDs and cannot decline registry proposals', async () => {
@@ -25069,11 +25313,71 @@ describe('human_review_required auto-flip and enforcement', () => {
 
   it('auto-flips human_review_required when policy_categories contains fair_lending', async () => {
     const server = createTrainingAgentServer(DEFAULT_CTX);
+    const account = { brand: { domain: 'derived.example' }, operator: 'test.example' };
+    // The plan omits the flag; the governance agent derives it from the category.
     const { result, isError } = await simulateCallTool(server, 'sync_plans', {
-      plans: [{ ...PLAN_BASE, policy_categories: ['fair_lending'], human_review_required: true }],
+      account,
+      plans: [{
+        ...PLAN_BASE,
+        brand: { ...PLAN_BASE.brand, domain: 'derived.example' },
+        policy_categories: ['fair_lending'],
+      }],
     });
     expect(isError).toBeFalsy();
     expect((result.plans as Array<{ status: string }>)[0].status).toBe('active');
+
+    const { result: check } = await simulateCallTool(server, 'check_governance', {
+      account,
+      plan_id: PLAN_BASE.plan_id,
+      caller: 'https://buyer.example',
+      tool: 'create_media_buy',
+      payload: { type: 'media_buy', account, total_budget: 20 },
+    });
+    expect(check.status).toBe('denied');
+    const findings = check.findings as Array<{ category_id: string; severity: string }>;
+    expect(findings.find(f => f.category_id === 'human_review')?.severity).toBe('critical');
+  });
+
+  it('keeps the derived flag out of the plan_hash preimage', async () => {
+    const server = createTrainingAgentServer(DEFAULT_CTX);
+    const account = { brand: { domain: 'preimage.example' }, operator: 'test.example' };
+    const plan = {
+      ...PLAN_BASE,
+      brand: { ...PLAN_BASE.brand, domain: 'preimage.example' },
+      policy_categories: ['fair_lending'],
+    };
+    await simulateCallTool(server, 'sync_plans', { account, plans: [plan] });
+
+    const payload = { type: 'media_buy', account, total_budget: 20 };
+    const { result: denied } = await simulateCallTool(server, 'check_governance', {
+      account,
+      plan_id: PLAN_BASE.plan_id,
+      caller: 'https://buyer.example',
+      tool: 'create_media_buy',
+      payload,
+    });
+    expect(denied.status).toBe('denied');
+
+    const { result: approved } = await simulateCallTool(server, 'check_governance', {
+      account,
+      plan_id: PLAN_BASE.plan_id,
+      caller: 'https://buyer.example',
+      tool: 'create_media_buy',
+      ext: {
+        human_approval: {
+          approved_by: 'human-reviewer-1',
+          approved_at: '2099-03-15T12:00:00Z',
+          approval_reference: denied.check_id,
+        },
+      },
+      payload,
+    });
+    expect(approved.status).toBe('approved');
+
+    const token = approved.governance_context as string;
+    const claims = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString()) as { plan_hash: string };
+    expect(claims.plan_hash).toBe(computePlanHash(plan));
+    expect(claims.plan_hash).not.toBe(computePlanHash({ ...plan, human_review_required: true }));
   });
 
   it('rejects plan that sets human_review_required=false with fair_housing category', async () => {

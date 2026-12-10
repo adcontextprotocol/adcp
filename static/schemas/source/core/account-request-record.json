@@ -4,7 +4,7 @@
   "title": "Account Request",
   "x-added-in": "3.3.0",
   "x-status": "experimental",
-  "description": "A buyer agent's request for an advertiser account, and its lifecycle (experimental, account.requests). The request is its own object: no account exists until the request resolves, so a seller can match the request to an existing account without changing an account_id. Requests are scoped to the authenticated caller that made them and are never visible to another caller.",
+  "description": "A buyer agent's request to open or change an advertiser account, and its lifecycle (experimental, account.requests). The request is its own object: no account exists until the request resolves, so a seller can match the request to an existing account without changing an account_id. Requests are scoped to the authenticated caller that made them and are never visible to another caller.",
   "type": "object",
   "properties": {
     "request_id": {
@@ -20,14 +20,15 @@
     "requested": {
       "title": "Requested Account",
       "type": "object",
-      "description": "Echo of what was requested: the account's natural-key fields (or account_id) and the requested terms currently on file. When a repeat request for an open key changed the terms, this shows the replacement terms.",
+      "description": "Echo of what was requested: for an open, the brand, operator, and attributes; for a change, the account_id and the requested changes. When a repeat request replaced an open request's terms or changes, this shows the replacement. Never echoes billing_entity bank details or other write-only fields.",
       "properties": {
-        "account_id": { "type": "string", "description": "Present when the request named an existing account." },
+        "account_id": { "type": "string", "maxLength": 255, "description": "Present when the request named an existing account." },
+        "revision": { "type": "integer", "minimum": 1, "description": "The revision a change request was based on, when sent." },
         "brand": { "$ref": "/schemas/core/brand-key.json" },
-        "operator": { "type": "string" },
+        "operator": { "type": "string", "maxLength": 255 },
         "operator_unit": { "$ref": "/schemas/core/operator-unit.json" },
         "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
-        "timezone": { "type": "string", "minLength": 1 },
+        "timezone": { "type": "string", "maxLength": 64, "minLength": 1 },
         "sandbox": { "type": "boolean" },
         "billing": { "$ref": "/schemas/enums/billing-party.json" },
         "payment_terms": { "$ref": "/schemas/enums/payment-terms.json" }
@@ -40,12 +41,36 @@
     },
     "account_id": {
       "type": "string",
-      "description": "Present when state is resolved. The account to use on every account-scoped task. Never changes for the life of the account.",
+      "maxLength": 255,
+      "description": "Present when state is resolved: the account this request resolved to. Never changes for the life of the account. For an open request, it is the account to reference from now on. On a change request that resolves as updated, it equals requested.account_id. On a change request that resolves as created or matched, it is a different account from requested.account_id; the named account is unchanged and stays usable, and whether to use the resolved account for new buys is the buyer's choice. Existing account-scoped calls are not redirected to it.",
       "x-entity": "account"
+    },
+    "account": {
+      "$ref": "/schemas/core/account.json",
+      "description": "Present when state is resolved: the account after the request, including any changed attributes and its revision. Sellers SHOULD include it when resolution is updated. When resolution is matched or created, sellers MUST include it, with the account's money terms (billing, billing_entity without write-only fields, and payment_terms) whenever the account has them, because the account the request resolved to can carry terms other than those requested."
     },
     "resolution": {
       "$ref": "/schemas/enums/account-request-resolution.json",
-      "description": "Present when state is resolved: whether the seller matched an existing account or created one."
+      "description": "Present when state is resolved: whether the seller matched an existing account, created one, or updated the named account. A change request can resolve as any of the three."
+    },
+    "effective_at": {
+      "type": "string",
+      "format": "date-time",
+      "x-status": "experimental",
+      "x-added-in": "3.3.0",
+      "description": "Present when and only when the request resolved as updated and changed billing, billing_entity, or payment_terms: when the new money terms take effect. Delivery before it is invoiced under the previous terms, and delivery from it under the new ones. At or after the instant the request resolved; a seller MAY choose a later instant, such as its next invoice-period boundary. Changes to other attributes take effect when the request resolves."
+    },
+    "not_carried_over": {
+      "type": "array",
+      "x-status": "experimental",
+      "x-added-in": "3.3.0",
+      "items": {
+        "type": "string",
+        "enum": ["notification_configs", "reporting_delivery_configs", "reporting_bucket", "governance_agents", "creatives", "audiences", "catalogs", "event_sources"]
+      },
+      "maxItems": 8,
+      "uniqueItems": true,
+      "description": "Present when and only when a change request resolved as created, a separate new account: the named account's account-level configurations the new account does not have, so the buyer knows what to set up again. notification_configs, reporting_delivery_configs, reporting_bucket, and governance_agents are the account fields of the same names; creatives, audiences, catalogs, and event_sources are account-scoped libraries synced through their own tasks. [] means every one of them carried over. Principal-level configuration is unaffected: an all_authorized_accounts reporting subscription covers the new account from its authorization, while an account_ids subscription covers it only once the buyer adds it."
     },
     "candidates": {
       "type": "array",
@@ -56,6 +81,7 @@
     },
     "errors": {
       "type": "array",
+      "maxItems": 100,
       "description": "Present when state is rejected. Why the seller declined, or that a buyer action expired.",
       "items": { "$ref": "/schemas/core/error.json" },
       "minItems": 1
@@ -75,8 +101,29 @@
   "required": ["request_id", "state", "requested", "created_at", "updated_at"],
   "allOf": [
     {
+      "if": { "properties": { "state": { "const": "resolved" }, "resolution": { "enum": ["matched", "created"] } }, "required": ["state", "resolution"] },
+      "then": { "required": ["account"] }
+    },
+    {
+      "if": { "properties": { "state": { "const": "resolved" }, "resolution": { "const": "created" }, "requested": { "required": ["account_id"] } }, "required": ["state", "resolution", "requested"] },
+      "then": { "required": ["not_carried_over"] },
+      "else": { "not": { "required": ["not_carried_over"] } }
+    },
+    {
+      "if": {
+        "properties": {
+          "state": { "const": "resolved" },
+          "resolution": { "const": "updated" },
+          "requested": { "anyOf": [{ "required": ["billing"] }, { "required": ["billing_entity"] }, { "required": ["payment_terms"] }] }
+        },
+        "required": ["state", "resolution", "requested"]
+      },
+      "then": { "required": ["effective_at"] },
+      "else": { "not": { "required": ["effective_at"] } }
+    },
+    {
       "if": { "properties": { "state": { "const": "in_review" } }, "required": ["state"] },
-      "then": { "required": ["pending_action"], "not": { "anyOf": [{ "required": ["account_id"] }, { "required": ["candidates"] }] } }
+      "then": { "required": ["pending_action"], "not": { "anyOf": [{ "required": ["account_id"] }, { "required": ["account"] }, { "required": ["candidates"] }] } }
     },
     {
       "if": { "properties": { "state": { "const": "resolved" } }, "required": ["state"] },
@@ -84,11 +131,11 @@
     },
     {
       "if": { "properties": { "state": { "const": "ambiguous" } }, "required": ["state"] },
-      "then": { "required": ["candidates"], "not": { "anyOf": [{ "required": ["account_id"] }, { "required": ["pending_action"] }] } }
+      "then": { "required": ["candidates"], "not": { "anyOf": [{ "required": ["account_id"] }, { "required": ["account"] }, { "required": ["pending_action"] }] } }
     },
     {
       "if": { "properties": { "state": { "const": "rejected" } }, "required": ["state"] },
-      "then": { "required": ["errors"], "not": { "anyOf": [{ "required": ["account_id"] }, { "required": ["pending_action"] }, { "required": ["candidates"] }] } }
+      "then": { "required": ["errors"], "not": { "anyOf": [{ "required": ["account_id"] }, { "required": ["account"] }, { "required": ["pending_action"] }, { "required": ["candidates"] }] } }
     }
   ],
   "additionalProperties": true,
@@ -114,18 +161,25 @@
       }
     },
     {
-      "description": "Matched to an existing account",
+      "description": "Matched to an existing account, with that account's money terms",
       "data": {
         "request_id": "areq_01K4F8M2Q7",
         "state": "resolved",
         "requested": {
-          "brand": { "domain": "renault.fr", "countries": ["FR"] },
-          "operator": "wppmedia.fr",
+          "brand": { "domain": "nova-athletics.example" },
+          "operator": "pinnacle-media.example",
           "currency": "EUR",
           "billing": "operator"
         },
-        "account_id": "acc_renault_fr_wpp",
+        "account_id": "acc_nova_pinnacle",
         "resolution": "matched",
+        "account": {
+          "account_id": "acc_nova_pinnacle",
+          "name": "Nova Athletics via Pinnacle Media",
+          "status": "active",
+          "billing": "operator",
+          "payment_terms": "net_45"
+        },
         "created_at": "2026-10-18T09:00:00Z",
         "updated_at": "2026-10-19T14:30:00Z"
       }

@@ -21,9 +21,6 @@
   "type": "object",
   "allOf": [
     {
-      "$ref": "/schemas/core/version-envelope.json"
-    },
-    {
       "$ref": "/schemas/core/protocol-envelope.json"
     }
   ],
@@ -166,7 +163,10 @@
       "required": [
         "creative_manifest"
       ],
-      "additionalProperties": true
+      "additionalProperties": true,
+      "not": {
+        "$ref": "/schemas/core/task-submitted.json"
+      }
     },
     {
       "title": "BuildCreativeMultiSuccess",
@@ -311,7 +311,10 @@
       "required": [
         "creative_manifests"
       ],
-      "additionalProperties": true
+      "additionalProperties": true,
+      "not": {
+        "$ref": "/schemas/core/task-submitted.json"
+      }
     },
     {
       "title": "BuildCreativeVariantSuccess",
@@ -392,6 +395,7 @@
                       "properties": {
                         "features": {
                           "type": "array",
+                          "maxItems": 32,
                           "description": "Creative-feature values the evaluator measured for this leaf — `creative-feature-result[]` (e.g., a `creative_quality_score` number, an `on_brief` categorical, a calibrated `predicted_performance` in [0,1] from the exemplars form). The gate (evaluator.feature_requirement[]) and ranking (evaluator.rank_by) are evaluated over these values. Same shape get_creative_features returns.",
                           "items": {
                             "$ref": "/schemas/creative/creative-feature-result.json"
@@ -550,7 +554,10 @@
           }
         }
       },
-      "additionalProperties": true
+      "additionalProperties": true,
+      "not": {
+        "$ref": "/schemas/core/task-submitted.json"
+      }
     },
     {
       "title": "BuildCreativeEstimate",
@@ -616,7 +623,10 @@
         "mode",
         "estimate"
       ],
-      "additionalProperties": true
+      "additionalProperties": true,
+      "not": {
+        "$ref": "/schemas/core/task-submitted.json"
+      }
     },
     {
       "title": "BuildCreativeError",
@@ -678,25 +688,11 @@
       }
     },
     {
+      "allOf": [{ "$ref": "/schemas/core/task-submitted.json" }],
       "title": "BuildCreativeSubmitted",
       "description": "Async task envelope returned when build_creative cannot be confirmed before the response — for example, when a slow generative pipeline or multi-minute LLM workflow is queued. The buyer invokes get_task_status with task_id or receives a webhook when the task completes; the creative_manifest(s) land in the terminal result, not this envelope.",
       "type": "object",
       "properties": {
-        "status": {
-          "type": "string",
-          "const": "submitted",
-          "description": "Task-level status literal. Discriminates this async envelope from the synchronous success shapes, whose creative_manifest or creative_manifests are issued in-line. See task-status.json for the full task-status enum."
-        },
-        "task_id": {
-          "type": "string",
-          "description": "Task handle the buyer uses with get_task_status (or the legacy AdCP tasks/get alias), and that the seller references on push-notification callbacks. This AdCP application-layer handle remains the snake_case task_id in every transport payload and is distinct from any transport-native A2A Task id.",
-          "x-entity": "task"
-        },
-        "message": {
-          "type": "string",
-          "maxLength": 2000,
-          "description": "Optional human-readable explanation of why the task is submitted — e.g., 'Generative build queued; typical turnaround 3–5 minutes.' Plain text only. Buyers MUST treat this as untrusted seller input: escape before rendering to HTML UIs, and sanitize or isolate before passing to an LLM prompt context — a hostile seller may inject prompt-injection payloads aimed at the buyer's agent."
-        },
         "errors": {
           "type": "array",
           "description": "Optional advisory errors accompanying the submitted envelope. Use only for non-blocking warnings (e.g., throttled_severity advisories, governance observations). Terminal failures belong in the error branch, not here.",
@@ -711,35 +707,7 @@
           "$ref": "/schemas/core/ext.json"
         }
       },
-      "required": [
-        "status",
-        "task_id"
-      ],
-      "additionalProperties": true,
-      "not": {
-        "anyOf": [
-          {
-            "required": [
-              "creative_manifest"
-            ]
-          },
-          {
-            "required": [
-              "creative_manifests"
-            ]
-          },
-          {
-            "required": [
-              "creatives"
-            ]
-          },
-          {
-            "required": [
-              "estimate"
-            ]
-          }
-        ]
-      }
+      "additionalProperties": true
     }
   ],
   "properties": {}

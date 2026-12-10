@@ -10,8 +10,6 @@ import type {
   LegacyProduct as Product,
   Proposal,
   LegacyFormatID as FormatID,
-  CPAPricingOption,
-  CatalogType,
 } from '@adcp/sdk';
 // Derive structural types from Product's own fields — these types are defined in
 // core.generated but not re-exported from @adcp/sdk's main entry.
@@ -21,9 +19,7 @@ type Installment = NonNullable<Product['installments']>[number];
 type InstallmentStatus = NonNullable<Installment['status']>;
 type MediaChannel = NonNullable<Product['channels']>[number];
 type DeliveryType = Product['delivery_type'];
-type PublisherPropertySelector = Product['publisher_properties'][number];
 type FlatRatePricingOption = Extract<PricingOption, { pricing_model: 'flat_rate' }>;
-type TimeBasedPricingOption = Extract<PricingOption, { pricing_model: 'time' }>;
 type ProductFormatDeclaration = NonNullable<Product['format_options']>[number];
 type ProductCardImage = NonNullable<NonNullable<Product['product_card']>['image']>;
 type CollectionSelector = NonNullable<Product['collections']>[number];
@@ -55,6 +51,12 @@ type TrainingProduct = Omit<Product,
 };
 import { PUBLISHERS } from './publishers.js';
 import { productSellsSelectableProperties } from './property-list-targeting.js';
+import {
+  deliveryDeviceTypes,
+  KEYWORD_MATCH_TYPES,
+  sellsKeywordInventory,
+  TRAINING_GEO_BREAKDOWN_SUPPORT,
+} from './delivery-breakdowns.js';
 import { FORMAT_CHANNEL_MAP } from './formats.js';
 import { getAgentUrl } from './config.js';
 import { createLogger } from '../logger.js';
@@ -67,18 +69,6 @@ export const TRAINING_AUDIENCE_ACTIVATION_METHODS = [{
 }] as const;
 
 const logger = createLogger('training-agent-catalog');
-
-/**
- * Parse ISO 8601 duration (e.g. "PT60M", "PT180M", "PT1H30M") to seconds.
- */
-function parseDurationToSeconds(iso: string): number | null {
-  const match = iso.match(/^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/);
-  if (!match) return null;
-  const hours = parseInt(match[1] || '0', 10);
-  const minutes = parseInt(match[2] || '0', 10);
-  const seconds = parseInt(match[3] || '0', 10);
-  return hours * 3600 + minutes * 60 + seconds;
-}
 
 function inferPrimaryAssetType(channels: string[]): string {
   if (channels.some(c => ['olv', 'ctv', 'linear_tv'].includes(c))) return 'video';
@@ -99,6 +89,99 @@ function productCardImage(pub: PublisherProfile): ProductCardImage | undefined {
     width: 600,
     height: 300,
     alt_text: `${pub.name} product preview`,
+  };
+}
+
+/**
+ * The reference creative agent that defines the 3.0 card formats
+ * (server/src/creative-agent/ui-element-formats.json).
+ */
+const REFERENCE_CREATIVE_AGENT_URL = 'https://creative.adcontextprotocol.org/';
+
+/** 3.0 card manifest asset ids, keyed by the inline card specification label
+ * the same value is published under on 3.1+ (`product_card_detailed`). */
+const THREE_ZERO_CARD_SPECIFICATION_ASSETS: Readonly<Record<string, string>> = {
+  Publisher: 'publisher_name',
+  'Primary asset': 'primary_asset_type',
+  Audience: 'audience_summary',
+  'Estimated volume': 'estimated_volume',
+};
+
+type InlineCardImage = { url?: unknown; width?: unknown; height?: unknown; alt_text?: unknown };
+
+/**
+ * AdCP 3.0 shapes `product_card` and `product_card_detailed` as a creative
+ * format reference plus the manifest that renders it (`{ format_id,
+ * manifest }`, both required). 3.1 replaced that with the inline card the
+ * catalog builds. Rebuild the 3.0 cards from the same product data, against
+ * the reference creative agent's `product_card_standard` /
+ * `product_card_detailed` formats and their asset ids.
+ *
+ * Both formats require `product_image`, `product_name` and
+ * `product_description`; a product without them gets no 3.0 card (the field
+ * is optional) rather than an incomplete manifest.
+ */
+export function threeZeroProductCards(product: Product): {
+  product_card?: ProductCardManifest;
+  product_card_detailed?: ProductCardManifest;
+} {
+  const inline = product as unknown as {
+    product_card?: { image?: InlineCardImage; title?: unknown; description?: unknown };
+    product_card_detailed?: {
+      hero_image?: InlineCardImage;
+      title?: unknown;
+      description?: unknown;
+      specifications?: Array<{ label?: unknown; value?: unknown }>;
+    };
+  };
+  const card = inline.product_card;
+  const detailed = inline.product_card_detailed;
+  const image = card?.image ?? detailed?.hero_image;
+  const name = card?.title ?? detailed?.title;
+  const description = card?.description ?? detailed?.description;
+  if (
+    !image || typeof image.url !== 'string'
+    || typeof image.width !== 'number' || typeof image.height !== 'number'
+    || typeof name !== 'string' || typeof description !== 'string'
+  ) return {};
+
+  const text = (content: string) => ({ asset_type: 'text', content });
+  const assets: Record<string, unknown> = {
+    product_image: {
+      asset_type: 'image',
+      url: image.url,
+      width: image.width,
+      height: image.height,
+      ...(typeof image.alt_text === 'string' && { alt_text: image.alt_text }),
+    },
+    product_name: text(name),
+    product_description: text(description),
+    delivery_type: text(product.delivery_type),
+  };
+  const pricing = product.pricing_options?.[0] as {
+    pricing_model?: unknown;
+    fixed_price?: unknown;
+    floor_price?: unknown;
+    currency?: unknown;
+  } | undefined;
+  if (typeof pricing?.pricing_model === 'string') {
+    assets.pricing_model = text(pricing.pricing_model.toUpperCase());
+    const amount = typeof pricing.fixed_price === 'number' ? pricing.fixed_price : pricing.floor_price;
+    if (typeof amount === 'number') assets.pricing_amount = text(String(amount));
+    if (typeof pricing.currency === 'string') assets.pricing_currency = text(pricing.currency);
+  }
+  for (const spec of detailed?.specifications ?? []) {
+    const assetId = typeof spec.label === 'string' ? THREE_ZERO_CARD_SPECIFICATION_ASSETS[spec.label] : undefined;
+    if (assetId && typeof spec.value === 'string') assets[assetId] = text(spec.value);
+  }
+
+  const cardFor = (id: 'product_card_standard' | 'product_card_detailed'): ProductCardManifest => {
+    const formatId = { agent_url: REFERENCE_CREATIVE_AGENT_URL, id };
+    return { format_id: formatId, manifest: { format_id: formatId, assets } };
+  };
+  return {
+    product_card: cardFor('product_card_standard'),
+    product_card_detailed: cardFor('product_card_detailed'),
   };
 }
 
@@ -271,7 +354,8 @@ function formatIdsForChannels(channels: string[], agentUrl: string): FormatID[] 
 /**
  * Explicit compatibility projection for every legacy format still exposed by
  * the training agent. Products are authored from these canonical declarations;
- * format_ids are retained only so older 3.x clients can consume the catalog.
+ * format_ids are projected from them only so older 3.x clients can consume the
+ * catalog.
  */
 const CANONICAL_FORMAT_PROJECTION_BY_LEGACY_ID: Record<string, CanonicalFormatProjection> = {
   display_image: {
@@ -441,12 +525,30 @@ const CANONICAL_FORMAT_PROJECTION_BY_LEGACY_ID: Record<string, CanonicalFormatPr
   },
 };
 
+/** The format labels `formatOptionsForTrainingFormats` accepts. */
+export const TRAINING_FORMAT_LABELS: ReadonlySet<string> = new Set(Object.keys(CANONICAL_FORMAT_PROJECTION_BY_LEGACY_ID));
+
+/**
+ * Canonical kinds the spec marks `v1_translatable: false`: no v1 named format
+ * expresses them, so their options carry `canonical_formats_only` and no
+ * `v1_format_ref`.
+ */
 const CANONICAL_ONLY_FORMAT_KINDS = new Set([
   'image_carousel',
   'sponsored_placement',
   'responsive_creative',
   'agent_placement',
 ]);
+
+/**
+ * The deprecated `format_ids` projection: exactly the v1 formats the options
+ * name in `v1_format_ref`. When a product carries both fields they MUST
+ * describe the same formats, and a `canonical_formats_only` option is absent
+ * from `format_ids` (core/product.json, core/product-format-declaration.json).
+ */
+function legacyFormatIdsForOptions(options: ProductFormatDeclaration[]): FormatID[] {
+  return options.flatMap(option => (option as { v1_format_ref?: FormatID[] }).v1_format_ref ?? []);
+}
 
 function formatOptionsForFormatIds(formatIds: FormatID[]): ProductFormatDeclaration[] {
   return formatIds.map(formatId => {
@@ -463,6 +565,15 @@ function formatOptionsForFormatIds(formatIds: FormatID[]): ProductFormatDeclarat
         : { v1_format_ref: [formatId] }),
     } as ProductFormatDeclaration;
   });
+}
+
+/**
+ * Canonical format options for training format labels (the keys of the
+ * canonical projection table), for catalogues built outside this module such
+ * as the inventory tenants' seeds.
+ */
+export function formatOptionsForTrainingFormats(labels: readonly string[], agentUrl: string): ProductFormatDeclaration[] {
+  return formatOptionsForFormatIds(labels.map(id => ({ agent_url: agentUrl, id })));
 }
 
 function publisherPropertySelectors(pub: PublisherProfile, channels?: string[]): Product['publisher_properties'] {
@@ -831,8 +942,7 @@ function buildProduct(
     }
   }
 
-  const formatIds = formatIdsForChannels(template.channels, agentUrl);
-  const formatOptions = formatOptionsForFormatIds(formatIds);
+  const formatOptions = formatOptionsForFormatIds(formatIdsForChannels(template.channels, agentUrl));
   const pricingOptions = effectivePricing.map((t, i) => buildPricingOption(t, productId, i));
   if (pricingOptions.length === 0) {
     throw new Error(`Training product ${productId} has no pricing options`);
@@ -849,7 +959,7 @@ function buildProduct(
       ? [{ publisher_domain: pub.domain, selection_type: 'by_id' as const, property_ids: [offer.propertyId] }]
       : publisherPropertySelectors(pub, template.channels)) as Product['publisher_properties'],
     channels: template.channels as MediaChannel[],
-    format_ids: formatIds,
+    format_ids: legacyFormatIdsForOptions(formatOptions),
     ...(formatOptions.length > 0 ? { format_options: formatOptions as Product['format_options'] } : {}),
     delivery_type: template.deliveryType as DeliveryType,
     delivery_measurement: {
@@ -866,10 +976,15 @@ function buildProduct(
         'pacing-hourly-core',
         'analytics-daily-managed',
         'billing-daily-reconciled',
+        // Advertised on the 3.3 wire for principal-level reporting subscriptions.
+        'analytics-daily-account-tz',
       ],
       available_metrics: pub.reportingMetrics as NonNullable<Product['reporting_capabilities']>['available_metrics'],
       date_range_support: 'date_range' as const,
       supports_creative_breakdown: true,
+      ...(!offer && { supports_geo_breakdown: structuredClone(TRAINING_GEO_BREAKDOWN_SUPPORT) }),
+      ...(!offer && deliveryDeviceTypes(template.channels).length > 0 && { supports_device_type_breakdown: true }),
+      ...(!offer && sellsKeywordInventory(template.channels) && { supports_keyword_breakdown: true }),
       // vendor_metrics is in the published spec (#3492) but the @adcp/client Product
       // type used here lags pending an SDK rebuild; cast through unknown until the
       // type catches up.
@@ -888,6 +1003,12 @@ function buildProduct(
       // Broad legacy package-cap promise within the seller-wide
       // media_buy.frequency_capping limits, including update support.
       frequency_cap: true,
+      // Search and retail-media inventory is bought by keyword. Matches the
+      // seller-wide media_buy.execution.targeting declaration.
+      ...(sellsKeywordInventory(template.channels) && {
+        keyword_targets: { supported_match_types: [...KEYWORD_MATCH_TYPES] },
+        negative_keywords: { supported_match_types: [...KEYWORD_MATCH_TYPES] },
+      }),
     },
     ...(pub.catalogTypes?.length && { catalog_types: pub.catalogTypes as unknown as Product['catalog_types'] }),
     ...(metricOptimization && { metric_optimization: metricOptimization }),
@@ -895,13 +1016,16 @@ function buildProduct(
     // auction-only. Guaranteed products can still steer allocation/pacing
     // toward the vendor signal, so do not gate this on delivery_type.
     ...(pub.vendorMetricOptimization && { vendor_metric_optimization: pub.vendorMetricOptimization }),
-    ...(forecast && { forecast }),
+    forecast,
     ...(conversionTracking && { conversion_tracking: conversionTracking }),
     ...(collectionSelectors && { collections: collectionSelectors }),
     ...(exclusivity && { exclusivity }),
     ...(installments && { installments }),
     ...(collectionTargetingAllowed && { collection_targeting_allowed: collectionTargetingAllowed }),
     ...(offer && { audience_evidence: structuredClone(offer.audienceEvidence) as unknown as Product['audience_evidence'] }),
+    // The same inventory facts controller-seeded fixtures carry, so the
+    // countries and metros discovery filters can evaluate built-in products.
+    ext: { training: { coverage: structuredClone(offer?.coverage ?? pub.coverage) } },
   };
 
   // Every catalog product can join one counter shared across a MediaBuy so

@@ -18,7 +18,8 @@ import http from 'node:http';
 import { createHash } from 'node:crypto';
 import type { Socket } from 'node:net';
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { createRequire } from 'node:module';
 import YAML from 'yaml';
 import {
   listAllComplianceStoryboards,
@@ -38,11 +39,16 @@ import {
 import type { AdcpJsonWebKey } from '@adcp/sdk/signing';
 import {
   authForStoryboard,
+  gradesAnotherTenant,
   multiAgentRoutingForStoryboard,
   testKitOptionsFromKit,
   type LoadedTestKit,
 } from '../../src/compliance/storyboard-runner-options.js';
+import { prereleaseDiscoveryEnvelope } from '../../src/compliance/prerelease-discovery-envelope.js';
 import { formatFailureDetailSnippet, formatFailedValidationSummary, formatStepFailureDetail, storyboardStepStatus, type StoryboardStepForSummary } from './storyboard-report-format.js';
+import { registerStoryboardCandidateSchemaRoot } from './storyboard-candidate-schema-root.js';
+import { CANDIDATE_RELEASE_MAJORS, candidateWireVersionForBundle } from '../../src/training-agent/candidate-wire-version.js';
+import { storyboardAcceptancePolicyOptions } from './local-acceptance-policy-registry.js';
 
 // Set auth env BEFORE loading the training-agent router. The router captures
 // PUBLIC_TEST_AGENT_TOKEN / TRAINING_AGENT_TOKEN into its authenticator at
@@ -99,6 +105,10 @@ const complianceOptions = {
   ...(process.env.ADCP_COMPLIANCE_DIR && { complianceDir: process.env.ADCP_COMPLIANCE_DIR }),
   ...(process.env.ADCP_SCHEMA_ROOT && { schemaRoot: process.env.ADCP_SCHEMA_ROOT }),
 };
+// Resolve acceptance-policy registry pins from the policies this repo
+// publishes instead of the production registry, whose latency is outside
+// the runner's fixed 5s budget (see local-acceptance-policy-registry.ts).
+const acceptancePolicyOptions = storyboardAcceptancePolicyOptions(resolve('.'));
 const candidateVersionMode = process.env.ADCP_STORYBOARD_CANDIDATE_VERSION_MODE === '1';
 const releasedComplianceVersion = complianceOptions.complianceDir
   ? loadComplianceIndex(complianceOptions).adcp_version
@@ -124,15 +134,34 @@ if (candidateVersionMode) {
       'ADCP_STORYBOARD_CANDIDATE_VERSION_MODE=1 requires the compliance bundle version to match package.json',
     );
   }
+  const candidateWireVersion = candidateWireVersionForBundle(releasedComplianceVersion);
+  if (!candidateWireVersion) {
+    throw new Error(
+      `ADCP_STORYBOARD_CANDIDATE_VERSION_MODE=1 cannot serve compliance bundle ${releasedComplianceVersion}: `
+      + `candidate mode accepts ${CANDIDATE_RELEASE_MAJORS.map(major => `${major}.x`).join(' and ')} releases `
+      + '(server/src/training-agent/candidate-wire-version.ts)',
+    );
+  }
+  registerStoryboardCandidateSchemaRoot(releasedComplianceVersion, complianceOptions.schemaRoot);
   // Set the trusted, process-local wire contract before importing runtime
-  // modules. Source 3.3 cannot be graded by aliasing it to released 3.2.
-  process.env.ADCP_TRAINING_CANDIDATE_VERSION = releasedComplianceVersion.replace(
-    /^(\d+\.\d+)\.\d+((?:-(?:beta|rc)\.\d+)?)$/,
-    '$1$2',
-  );
+  // modules. A source candidate (3.3, 4.0-beta.0) cannot be graded by
+  // aliasing it to a released stable line.
+  process.env.ADCP_TRAINING_CANDIDATE_VERSION = candidateWireVersion;
 }
 const { TRAINING_AGENT_CURRENT_ADCP_VERSION } = await import('../../src/training-agent/types.js');
 const { TRAINING_AGENT_CANDIDATE_ADCP_VERSION } = await import('../../src/training-agent/candidate-version.js');
+if (candidateVersionMode && TRAINING_AGENT_CANDIDATE_ADCP_VERSION !== process.env.ADCP_TRAINING_CANDIDATE_VERSION) {
+  // Without this, the agent silently falls back to its stable line and every
+  // storyboard fails later with an opaque "Compliance cache version ... is
+  // not supported by this seller".
+  throw new Error(
+    `Training agent did not adopt candidate ${process.env.ADCP_TRAINING_CANDIDATE_VERSION}; `
+    + 'check NODE_ENV=test and candidate-version.ts',
+  );
+}
+if (candidateVersionMode) {
+  console.log(`Candidate mode: serving AdCP ${TRAINING_AGENT_CANDIDATE_ADCP_VERSION} from compliance bundle ${releasedComplianceVersion}`);
+}
 const { createTrainingAgentRouter } = await import('../../src/training-agent/index.js');
 const { stopSessionCleanup, clearSessions } = await import('../../src/training-agent/state.js');
 const { clearAccountStore } = await import('../../src/training-agent/account-handlers.js');
@@ -143,6 +172,7 @@ const { clearCatalogEventStores } = await import('../../src/training-agent/catal
 const { getPublicJwks } = await import('../../src/training-agent/webhooks.js');
 const { getCanonicalBase } = await import('../../src/training-agent/canonical-base.js');
 const { TRAINING_AGENT_URL: TRAINING_AGENT_PUBLIC_URL } = await import('../../src/training-agent/config.js');
+const { isInventoryTenant } = await import('../../src/training-agent/tenants/inventory.js');
 // Released compliance artifacts carry a patch version, while the frozen 3.0
 // wire contract negotiates the stable `3.0` selector. Keep the exact artifact
 // version for schema selection and override only the request envelope. Source
@@ -188,6 +218,10 @@ const wireAdcpVersion = isThreeZeroCompatRun
   : isCurrentSourceRun
     ? TRAINING_AGENT_CANDIDATE_ADCP_VERSION ?? TRAINING_AGENT_CURRENT_ADCP_VERSION
     : undefined;
+// A candidate run pins a prerelease the agent advertises exactly; keep
+// capability discovery pinned to it (adcp-client#3715). Stable wire pins keep
+// the SDK default. The hosted grader applies the same rule.
+const wireVersionEnvelope = prereleaseDiscoveryEnvelope(wireAdcpVersion);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -322,10 +356,6 @@ const KNOWN_FAILING_STEPS: ReadonlyMap<string, string> = new Map([
   [
     'governance_delivery_monitor/check_governance_drift',
     'The runner injects an intent tool/payload/plan_id tuple into this authored delivery check, producing a mixed intent+execution request that the governance agent correctly rejects. Initial approval coverage remains active. Remove when the governance invariant preserves execution-shaped check_governance requests.',
-  ],
-  [
-    'media_buy_seller/canonical_formats/create_media_buy_with_equivalent_direct_legacy_emission',
-    'Since @adcp/sdk 17.0.0-beta.2 (adcp-client#3454) the runner grades the direct route of this dual-emission request on its own and calls its omitted max_file_size_kb under-specified, before the seller answers. The spec requires a selector to declare only fixed size and duration. Remove when adcontextprotocol/adcp-client#3470 is resolved.',
   ],
   [
     'media_buy_seller/canonical_formats/reject_conflicting_dual_emission',
@@ -702,6 +732,7 @@ async function selectStoryboardsForTenant(
     allow_http: true,
     ...(releasedComplianceVersion && { adcpVersion: releasedComplianceVersion }),
     ...(wireAdcpVersion && { wireAdcpVersion }),
+    ...(wireVersionEnvelope && { versionEnvelope: wireVersionEnvelope }),
   }));
   // A Version Packages PR creates the next schema bundle before any published
   // SDK can embed it. Register that candidate root around capability discovery
@@ -735,11 +766,19 @@ async function selectStoryboardsForTenant(
   const inDeclaredScope = new Set(resolved.storyboards.map(sb => sb.id));
   const versionExcluded = new Set(resolved.not_applicable.map(entry => entry.storyboard_id));
   const selectedCorpus = everything.filter(matchesExplicitSelection);
-  const declared = resolved.storyboards.filter(matchesExplicitSelection);
+  // Out of scope for this tenant, not failures: a multi-agent storyboard
+  // grades only its default_agent tenant, and signed_requests is graded on
+  // the /mcp-strict* routes, which the inventory tenants do not mount (they
+  // advertise no request_signing).
+  const tenantPath = process.env.TENANT_PATH ?? '';
+  const otherTenants = new Set(resolved.storyboards
+    .filter(sb => gradesAnotherTenant(sb, tenantPath) || (sb.id === 'signed_requests' && isInventoryTenant(tenantPath)))
+    .map(sb => sb.id));
+  const declared = resolved.storyboards.filter(sb => matchesExplicitSelection(sb) && !otherTenants.has(sb.id));
   const quarantined = declared.filter(sb => knownFailingReason(sb.id) !== undefined);
   const applicable = declared.filter(sb => knownFailingReason(sb.id) === undefined);
   const notApplicable = selectedCorpus.filter(sb => (
-    !inDeclaredScope.has(sb.id) || versionExcluded.has(sb.id)
+    !inDeclaredScope.has(sb.id) || versionExcluded.has(sb.id) || otherTenants.has(sb.id)
   ));
 
   return {
@@ -1096,6 +1135,7 @@ async function main() {
           const result = await inServedLineScope(() => runStoryboard(targetUrl, storyboard, {
             ...(releasedComplianceVersion && { adcpVersion: releasedComplianceVersion }),
             ...(wireAdcpVersion && { wireAdcpVersion }),
+            ...(wireVersionEnvelope && { versionEnvelope: wireVersionEnvelope }),
             ...(complianceOptions?.schemaRoot && { schemaRoot: complianceOptions.schemaRoot }),
             auth,
             allow_http: true,
@@ -1116,6 +1156,7 @@ async function main() {
               skipVectors: variant.skipVectors,
               skipRateAbuse: true,
             },
+            ...acceptancePolicyOptions,
             ...(brand && { brand }),
             ...(testKit && { test_kit: testKit }),
           }));
@@ -1160,6 +1201,7 @@ async function main() {
         const result = await inServedLineScope(() => runStoryboard(routing.kind === 'routed' ? '' : agentUrl, storyboard, {
           ...(releasedComplianceVersion && { adcpVersion: releasedComplianceVersion }),
           ...(wireAdcpVersion && { wireAdcpVersion }),
+          ...(wireVersionEnvelope && { versionEnvelope: wireVersionEnvelope }),
           ...(complianceOptions?.schemaRoot && { schemaRoot: complianceOptions.schemaRoot }),
           auth,
           allow_http: true,
@@ -1170,6 +1212,7 @@ async function main() {
             replayStore: new InMemoryReplayStore(),
             revocationStore: new InMemoryRevocationStore(),
           },
+          ...acceptancePolicyOptions,
           ...(brand && { brand }),
           ...(testKit && { test_kit: testKit }),
           ...(routing.kind === 'routed' && {
@@ -1309,10 +1352,38 @@ async function main() {
   process.exit(exitCode);
 }
 
+// The SDK's ESM build reaches its CommonJS schema loader through
+// createRequire for some response shaping (envelope-status-compat.mjs decides
+// whether decline_proposals / list_products omit the envelope `status` by
+// reading the served version's response schema). That CommonJS instance keeps
+// its own external-root scope, so a root entered only through the ESM import
+// above is invisible to it. While the published SDK packages the candidate
+// bundle that is harmless; once a Version Packages bundle leads the SDK by a
+// candidate, the CommonJS lookup misses, the SDK assumes an envelope schema,
+// and it stamps `status: "completed"` onto responses whose candidate schema
+// forbids it. Enter the same root in that instance too. The path is resolved
+// from the package's own CommonJS entry, so it is the module the SDK loads.
+type SchemaRootScope = <T>(version: string, root: string, fn: () => Promise<T>) => Promise<T>;
+const sdkCommonJsSchemaRootScope = ((): SchemaRootScope | undefined => {
+  const requireFromHere = createRequire(import.meta.url);
+  const loaderPath = join(dirname(requireFromHere.resolve('@adcp/sdk')), 'validation', 'schema-loader.js');
+  if (!existsSync(loaderPath)) return undefined;
+  const loader = requireFromHere(loaderPath) as { withExternalSchemaRoot?: unknown };
+  return typeof loader.withExternalSchemaRoot === 'function'
+    ? loader.withExternalSchemaRoot as SchemaRootScope
+    : undefined;
+})();
+function withCandidateSchemaRoot<T>(version: string, root: string, fn: () => Promise<T>): Promise<T> {
+  const scoped = sdkCommonJsSchemaRootScope
+    ? () => sdkCommonJsSchemaRootScope(version, root, fn)
+    : fn;
+  return withExternalSchemaRoot(version, root, scoped);
+}
+
 // Tenant registries initialize eagerly when mounted. Keep the candidate root
 // registered for their construction as well as discovery and storyboard calls.
 const run = complianceOptions.schemaRoot && releasedComplianceVersion
-  ? () => withExternalSchemaRoot(releasedComplianceVersion, complianceOptions.schemaRoot!, main)
+  ? () => withCandidateSchemaRoot(releasedComplianceVersion, complianceOptions.schemaRoot!, main)
   : main;
 run().catch(err => {
   // eslint-disable-next-line no-console

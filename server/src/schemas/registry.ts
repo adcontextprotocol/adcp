@@ -631,7 +631,12 @@ export const ResolvedBrandSchema = z
       description: "Loss or ambiguity encountered while promoting a pre-v3 document. A `house` warning means the legacy house object was preserved only as opaque metadata and did not establish a trusted relationship.",
     }),
     brand_agent_url: z.string().optional(),
-    brand_manifest: z.record(z.string(), z.unknown()).optional(),
+    brand_manifest: z.record(z.string(), z.unknown()).optional().openapi({
+      description: "Stored or origin brand manifest. Each logo object in `logos[]` (and in `brands[].logos[]`) carries `background`, the brand.json field naming the background the logo is drawn for: `light-bg` (dark ink), `dark-bg` (light ink) or `transparent-bg`. A declared `background` in that enum is returned as published; any other declared value is treated as undeclared and is never returned. Otherwise it comes from a `light-bg` or `dark-bg` tag, then a `transparent-bg` tag, and for AgenticAdvertising.org-hosted logos from the luminance of the rendered logo (`light-bg` or `dark-bg`). It is absent when none of these is known.",
+    }),
+    brand: z.record(z.string(), z.unknown()).optional().openapi({
+      description: "Complete brand entry selected from the same source as this response, retaining brand.json field shapes including localized names, tagline, fonts, colors, and tone. A portfolio contributes only the uniquely selected inline entry; a canonical document contributes the brand document itself. Absent for unresolved/ambiguous entries and agent-only or unexpanded pointer documents. Existing brand_manifest semantics are unchanged; brand is identity data, not additional relationship authorization. Logos in `brand.logos[]` carry `background` on the same rules as `brand_manifest.logos[]`.",
+    }),
     source: z.enum(["hosted", "brand_json", "community", "enriched", "stub"]).openapi({
       description: "Provenance of the selected record, not relationship authorization. Deterministic precedence is `hosted` > `brand_json` > `community` > `enriched` > `stub`; normal reads prefer the durable stored winner on a source tie, while `fresh=true` lets a successful live origin read win a tie. `brand_json`: the domain's own /.well-known/brand.json. `hosted`: registered by an owner whose control of the domain was verified. `community`: contributed by a member. `enriched`: third-party enrichment. `stub`: a minimal organization-derived placeholder awaiting stronger evidence.",
     }),
@@ -755,6 +760,13 @@ export const BrandRegistryItemSchema = z
         description:
           "Unilateral parent claim from the brand's own document. Not trust-extending. Present for `leaf_only` and `unverifiable`.",
       }),
+    house_link: z
+      .enum(["confirmed", "house_declared", "brand_declared", "inferred"])
+      .optional()
+      .openapi({
+        description:
+          "Present when the list is filtered by `house_domain`: how this brand is known to belong to that house. `confirmed` means both sides publish the link or the brand redirects to the house, and is the only value that extends trust. `house_declared` means the house's own manifest lists the brand and the house has shown it controls its domain. `brand_declared` means the brand's own brand.json names the house. `inferred` means an enrichment or community record links them.",
+      }),
   })
   .openapi("BrandRegistryItem");
 
@@ -785,6 +797,10 @@ export const ComplianceRunProvenanceSchema = z.object({
   storyboard_start_offset: z.number().nullable(),
   auth_type: z.string().nullable(),
   tolerated_undefined_specialisms: z.array(z.string()).optional().openapi({ description: "Declared specialisms the graded compliance release does not define. Capability resolution skipped them instead of voiding the run; they were not graded. Absent on ordinary runs." }),
+  runner_capabilities: z.object({
+    webhook_receiver: z.boolean(),
+    contracts: z.array(z.string()),
+  }).optional().openapi({ description: "What the hosted runner offered the agent on this run: whether a webhook receiver was attached and which test-kit contracts were configured. A step skipped for lack of one of these is a runner gap, not the agent's. Absent on runs recorded before it was captured." }),
 }).openapi('ComplianceRunProvenance');
 
 export const AgentComplianceSchema = z
@@ -802,7 +818,10 @@ export const AgentComplianceSchema = z
       passed_count: z.number().int(),
       duration_ms: z.number(),
       has_coverage_gap_skip: z.boolean().optional(),
-    })).optional().openapi({ description: "Latest-run per-track summary. Skipped tracks with has_coverage_gap_skip=true represent selected coverage gaps, such as missing_test_controller." }),
+      has_runner_gap_skip: z.boolean().optional().openapi({ description: "Some steps in this track were not exercised because the hosted runner did not offer what they need, such as a webhook receiver or a test-kit contract. A runner-side gap, not the agent's: it does not set has_coverage_gap_skip or coverage_incomplete. Absent when there is none." }),
+      skipped_by_reason: z.record(z.string(), z.number().int()).optional().openapi({ description: "Skipped steps in this track, counted by skip reason (e.g. fixture_unavailable, missing_test_controller, capability_unsupported). Absent when nothing was skipped." }),
+    })).optional().openapi({ description: "Latest-run per-track summary. A track with has_coverage_gap_skip=true has steps that were not exercised for a setup reason, such as a runner fixture gap (fixture_unavailable) or a missing comply_test_controller. The track may still pass. Steps the hosted runner could not exercise because it did not offer what they need are reported as has_runner_gap_skip, not as coverage gaps." }),
+    coverage_incomplete: z.boolean().optional().openapi({ description: "True when any track in the latest run has a coverage-gap skip. Reported beside status, not folded into it: a passing run can have incomplete coverage, and storyboards that were not exercised do not count toward verification badges. Gaps the hosted runner owns, such as no webhook receiver or an unconfigured test-kit contract, do not set it." }),
     streak_days: z.number().int(),
     last_checked_at: z.string().nullable(),
     headline: z.string().nullable(),
@@ -812,7 +831,7 @@ export const AgentComplianceSchema = z
     verified_roles: z.array(BadgeRoleSchema).optional()
       .openapi({ description: "Canonical badge roles the agent is AgenticAdvertising.org Verified for (e.g. media-buy, creative)." }),
     verified_role_versions: z.record(z.string(), z.array(z.string())).optional()
-      .openapi({ description: "Active AgenticAdvertising.org Verified AdCP releases for each verified role, keyed by canonical badge role and sorted newest-first (e.g. { media-buy: ['3.2', '3.1'] }). Use this when choosing a version-pinned badge URL." }),
+      .openapi({ description: "Active AgenticAdvertising.org Verified AdCP releases for each verified role, keyed by canonical badge role and sorted newest-first (e.g. { media-buy: ['3.3', '3.2'] }). Use this when choosing a version-pinned badge URL." }),
   })
   .openapi("AgentCompliance");
 
@@ -821,7 +840,7 @@ export const VerificationBadgeSchema = z
     role: BadgeRoleSchema
       .openapi({ description: "Canonical role this verification badge covers." }),
     adcp_version: z.string()
-      .openapi({ description: "AdCP release this badge was issued against, MAJOR.MINOR (e.g. '3.1', '3.2'). Load-bearing for badge identity — pairs with the (agent_url, role, adcp_version) PK." }),
+      .openapi({ description: "AdCP release this badge was issued against, MAJOR.MINOR (e.g. '3.2', '3.3'). Load-bearing for badge identity — pairs with the (agent_url, role, adcp_version) PK." }),
     verified_at: z.string(),
     verified_specialisms: z.array(z.enum(ADCP_SPECIALISMS as [string, ...string[]]))
       .openapi({ description: "Specialisms demonstrably passed (enums/specialism.json). Preview specialisms are excluded from stable badges." }),
@@ -894,6 +913,12 @@ const BadgeGradingEvidenceSchema = z.object({
   relevant_bundle_ids: z.array(z.string()),
   failing_bundle_count: z.number().int().nonnegative(),
   incomplete_bundle_count: z.number().int().nonnegative(),
+  incomplete_bundle_ids: z.array(z.string()).optional().openapi({
+    description: "Relevant bundles, as kind:id, that keep Strict Spec partial because their evidence is incomplete: an untested or partially covered storyboard, including runner and test-kit gaps.",
+  }),
+  not_applicable_universal_bundle_ids: z.array(z.string()).optional().openapi({
+    description: "Universal bundles left partial only because the agent does not offer the surface: it advertises none of the tools for a surface it does not declare, or it does not advertise request signing for signed_requests. They do not count as incomplete.",
+  }),
   relevant_failure_count: z.number().int().nonnegative(),
   missing_universal_bundle: z.boolean(),
   missing_protocol_bundle: z.boolean(),
@@ -966,6 +991,30 @@ export const StoryboardSkippedStepSchema = z
   })
   .openapi("StoryboardSkippedStep");
 
+export const StoryboardVerdictContributorSchema = z
+  .object({
+    kind: z.string().nullable().openapi({ description: "step, assertion, phase or requirement." }),
+    id: z.string().nullable().openapi({ description: "Step id, assertion id, phase id, or requirement name." }),
+    reason: z.string().nullable().openapi({ description: "The verdict reason this row supports." }),
+    status: z.string().nullable().openapi({ description: "failed, skipped, or not_passed." }),
+    phase_id: z.string().nullable(),
+    pass_index: z.number().int().nullable().openapi({ description: "1-based pass index in multi-pass runs." }),
+    skip_reason: z.string().nullable().openapi({ description: "Runner skip reason, when the step was skipped." }),
+    requirement: z.string().nullable().openapi({ description: "Unmet requirement named by the skip, e.g. controller." }),
+    message: z.string().nullable().openapi({ description: "Redacted runner text. May echo agent-supplied values." }),
+  })
+  .openapi("StoryboardVerdictContributor");
+
+export const StoryboardVerdictExplanationSchema = z
+  .object({
+    reason: z.string().openapi({
+      description: "Runner verdict_reason: step_failed, assertion_failed, controller_prerequisite_unmet, required_phase_not_executed, no_executed_steps, fixture_error, coverage_unverified, runner_error, or unexplained. runner_error is not an agent failure.",
+    }),
+    detail: z.string().nullable().openapi({ description: "One-line redacted runner explanation. May echo agent-supplied values." }),
+    contributing: z.array(StoryboardVerdictContributorSchema).openapi({ description: "Up to 10 steps, assertions, phases or requirements behind the verdict." }),
+  })
+  .openapi("StoryboardVerdictExplanation");
+
 export const AgentComplianceDetailSchema = z
   .object({
     provenance: ComplianceRunProvenanceSchema.nullable().optional(),
@@ -1002,7 +1051,10 @@ export const AgentComplianceDetailSchema = z
       passed_count: z.number().int(),
       duration_ms: z.number(),
       has_coverage_gap_skip: z.boolean().optional(),
-    })).optional().openapi({ description: "Latest-run per-track summary. Skipped tracks with has_coverage_gap_skip=true represent selected coverage gaps, such as missing_test_controller." }),
+      has_runner_gap_skip: z.boolean().optional().openapi({ description: "Some steps in this track were not exercised because the hosted runner did not offer what they need, such as a webhook receiver or a test-kit contract. A runner-side gap, not the agent's: it does not set has_coverage_gap_skip or coverage_incomplete. Absent when there is none." }),
+      skipped_by_reason: z.record(z.string(), z.number().int()).optional().openapi({ description: "Skipped steps in this track, counted by skip reason (e.g. fixture_unavailable, missing_test_controller, capability_unsupported). Absent when nothing was skipped." }),
+    })).optional().openapi({ description: "Latest-run per-track summary. A track with has_coverage_gap_skip=true has steps that were not exercised for a setup reason, such as a runner fixture gap (fixture_unavailable) or a missing comply_test_controller. The track may still pass. Steps the hosted runner could not exercise because it did not offer what they need are reported as has_runner_gap_skip, not as coverage gaps." }),
+    coverage_incomplete: z.boolean().optional().openapi({ description: "True when any track in the latest run has a coverage-gap skip. Reported beside status, not folded into it: a passing run can have incomplete coverage, and storyboards that were not exercised do not count toward verification badges. Gaps the hosted runner owns, such as no webhook receiver or an unconfigured test-kit contract, do not set it." }),
     streak_days: z.number().int().optional(),
     last_checked_at: z.string().nullable().optional(),
     last_passed_at: z.string().nullable().optional(),
@@ -1066,6 +1118,7 @@ export const AgentComplianceDetailSchema = z
       first_failure_message: z.string().nullable(),
       first_failure_validations: z.array(z.any()).openapi({ description: "Validation evidence for the first failure. Populated only for owners and empty for other callers." }),
       skipped_steps: z.array(StoryboardSkippedStepSchema).openapi({ description: "Up to 5 cascaded prerequisite skips with runner reason/detail and the nearest earlier non-passing step. Populated only for owners and empty for other callers." }),
+      verdict_explanation: StoryboardVerdictExplanationSchema.nullable().openapi({ description: "Why the storyboard failed when no counted step did (adcp#8576). Populated only for owners and operators; null for other callers and for passing or step-level verdicts." }),
       last_tested_at: z.string().nullable(),
       last_passed_at: z.string().nullable(),
     })).optional().openapi({ description: "Public per-storyboard verdicts and aggregate step counts. First-failure diagnostic fields are populated only for owners; scalar diagnostics are null and validation evidence is empty for other callers." }),
@@ -1142,6 +1195,7 @@ export const StoryboardStatusSchema = z
     first_failed_step_task: z.string().nullable().openapi({ description: "Task/tool name for the first root failing or actionable skipped step, when captured." }),
     first_failure_message: z.string().nullable().openapi({ description: "Runner error/detail text for the first root failing or actionable skipped step, when captured." }),
     skipped_steps: z.array(StoryboardSkippedStepSchema).openapi({ description: "Up to 5 cascaded prerequisite skips with runner reason/detail and the nearest earlier non-passing step, when captured. Owner-scoped; empty for other callers." }),
+    verdict_explanation: StoryboardVerdictExplanationSchema.nullable().openapi({ description: "Why the storyboard failed when no counted step did (adcp#8576). Populated only for owners and operators; null for other callers and for passing or step-level verdicts." }),
     last_tested_at: z.string().nullable(),
     last_passed_at: z.string().nullable(),
   })
@@ -1183,7 +1237,7 @@ export const FederatedAgentWithDetailsSchema = z
     compliance: AgentComplianceSchema.optional(),
     declared_urls: z.array(z.string()).optional().openapi({
       description:
-        "Every raw agent_url spelling the directory has indexed under this agent's identity, with the listed (canonical) url first. The registry keys an agent by identity, folding a non-root trailing slash, but GET /v1/agents/{agent_url}/publishers matches spec-exactly with the slash significant — so a client answering \"which publishers authorize this agent\" must query once per spelling here and merge the results.",
+        "Every raw agent_url spelling the directory has indexed under this agent's identity, with the listed (canonical) url first. The registry keys an agent by identity, folding a non-root trailing slash, but GET /v1/agents/{agent_url}/publishers matches with adagents.json agent URL matching, where the slash is significant for an entry with a path — so a client answering \"which publishers authorize this agent\" must query once per spelling here and merge the results. Publishers that authorize the agent's bare origin are returned for every spelling.",
     }),
     publisher_domains: z.array(z.string()).optional(),
     property_summary: PropertySummarySchema.optional(),
@@ -1578,6 +1632,7 @@ export const ComplianceRunSchema = z
     tracks_skipped: z.number().int(),
     tracks_partial: z.number().int(),
     tracks_json: z.any(),
+    coverage_incomplete: z.boolean().optional().openapi({ description: "True when any track in this run has a coverage-gap skip (tracks_json[].has_coverage_gap_skip). Runner-owned gaps (tracks_json[].has_runner_gap_skip) do not set it." }),
     total_duration_ms: z.number().nullable(),
     triggered_by: z.string(),
     tested_at: z.string(),

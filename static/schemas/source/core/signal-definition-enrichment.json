@@ -19,6 +19,7 @@
     },
     "age_determination_bases": {
       "type": "array",
+      "maxItems": 32,
       "x-added-in": "3.3.0",
       "description": "User-level bases by which the ages of this signal's members were established: verified, declared, and/or inferred. Sibling of demographic_predicate, not nested in it; only valid when demographic_predicate.age is present. Population estimates are out of scope (aggregate composition cannot establish an individual's age; use audience_evidence). Absent means the signal makes no basis claim (for a listing that projects a data_provider or signal_source definition, resolve the value from that definition; only the resolved value counts), and a buyer whose request names accepted_bases MUST NOT treat a signal with no resolved basis as satisfying the age predicate. A signal satisfies a requested age predicate with accepted_bases only when its demographic_predicate.age is within the request AND every value in age_determination_bases is in accepted_bases. The bases describe how known ages were established; unknown-age membership is governed only by include_unknown. Forward note: when gender targeting (#7925, experimental) graduates, gender will need an equivalent disclosure; this field is age-specific and the enum is not generalized. When projected from another provider, this MUST match the provider's definition exactly, the same rule demographic_predicate follows.",
       "items": {
@@ -72,7 +73,7 @@
               }
             },
             "required": ["id"],
-            "additionalProperties": false
+            "additionalProperties": true
           }
         },
         "value_mappings": {
@@ -98,7 +99,7 @@
               }
             },
             "required": ["value", "taxonomy_value_id"],
-            "additionalProperties": false
+            "additionalProperties": true
           }
         },
         "parent_match_behavior": {
@@ -107,7 +108,7 @@
         }
       },
       "required": ["ref", "values"],
-      "additionalProperties": false
+      "additionalProperties": true
     },
     "segmentation_criteria": {
       "type": "string",
@@ -167,9 +168,20 @@
         "match_keys": {
           "type": "array",
           "minItems": 1,
+          "description": "Identifiers the onboarder matched on. `full_name` replaces `name`, which is deprecated in 3.3 and removed in 4.0; receivers treat the two as the same key.",
           "items": {
             "type": "string",
-            "enum": ["name", "address", "email", "postal", "lat_long", "mobile_id", "cookie_id", "ip", "customer_id", "phone"]
+            "x-deprecated-enum-values": ["name"],
+            "x-deprecated-enum-values-doc": "Deprecated in 3.3 and removed in 4.0 (#8791): `name` collides with the enum member protocol in Python and Java (`Enum.name`). Use `full_name`. Receivers accept both values through 3.x. Send the replacement only when the release served is 3.3 or later; a 3.2 receiver treats it as an unknown value. A published file, such as `adagents.json`, keeps the original through 3.x.",
+            "enum": ["name", "address", "email", "postal", "lat_long", "mobile_id", "cookie_id", "ip", "customer_id", "phone", "full_name"],
+            "enumMetadata": {
+              "name": {
+                "deprecated": true,
+                "x-deprecated-in": "3.3.0",
+                "x-removed-in": "4.0.0",
+                "x-superseded-by": "full_name"
+              }
+            }
           }
         },
         "pre_onboarding_audience_expansion": {
@@ -184,7 +196,7 @@
         }
       },
       "required": ["match_keys"],
-      "additionalProperties": false
+      "additionalProperties": true
     },
     "countries": {
       "type": "array",
@@ -227,7 +239,7 @@
             }
           },
           "required": ["type", "provider_signed"],
-          "additionalProperties": false
+          "additionalProperties": true
         },
         "training_data_jurisdictions": {
           "type": "array",
@@ -246,7 +258,7 @@
         }
       },
       "required": ["method", "seed_source", "training_data_jurisdictions", "ai_act_risk_class"],
-      "additionalProperties": false
+      "additionalProperties": true
     },
     "data_subject_rights": {
       "type": "object",
@@ -312,7 +324,7 @@
               { "required": ["url"] },
               { "required": ["email"] }
             ],
-            "additionalProperties": false
+            "additionalProperties": true
           }
         },
         "response_sla_days": {
@@ -327,7 +339,7 @@
         }
       },
       "required": ["channels"],
-      "additionalProperties": false
+      "additionalProperties": true
     },
     "last_updated": {
       "type": "string",

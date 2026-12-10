@@ -6,9 +6,6 @@
   "type": "object",
   "allOf": [
     {
-      "$ref": "/schemas/core/version-envelope.json"
-    },
-    {
       "$ref": "/schemas/core/protocol-envelope.json"
     }
   ],
@@ -64,6 +61,7 @@
             "x-status": "experimental",
             "x-added-in": "3.3.0",
             "type": "string",
+            "maxLength": 255,
             "x-entity": "media_buy",
             "description": "Media buy this one succeeds, as set at creation. Same seller and account; the predecessor carries no reverse link and may no longer be retrievable. Sellers MUST echo it for buys created with it. Experimental in AdCP 3.3 (`media_buy.lineage`)."
           },
@@ -195,7 +193,37 @@
                 "maxLength": 500
               }
             },
-            "additionalProperties": false
+            "additionalProperties": true
+          },
+          "cancellation_effective_at": {
+            "type": "string",
+            "format": "date-time",
+            "x-status": "experimental",
+            "x-added-in": "3.3.0",
+            "description": "Present only when status is canceled: when delivery stops under the cancellation. It equals cancellation.canceled_at when delivery stops at once, and is later when the seller keeps delivering through a notice period (the product's cancellation_policy.notice_period) or to the end of a committed unit. Not later than end_time. Sellers advertising media_buy.reporting_subscriptions MUST populate it, because subscription reporting is owed through the period containing this instant, not the instant the cancellation was recorded. Buyers use cancellation.canceled_at when it is absent."
+          },
+          "completed_at": {
+            "type": "string",
+            "format": "date-time",
+            "x-added-in": "3.3.0",
+            "description": "When the seller moved the buy to completed; present when status is completed. Sellers advertising media_buy.reporting_subscriptions MUST populate it for completed buys, because a buy that completes before end_time stops being owed reporting at this instant."
+          },
+          "flight_history": {
+            "type": "array",
+            "x-status": "experimental",
+            "x-added-in": "3.3.0",
+            "maxItems": 64,
+            "description": "Retroactive flight edits, oldest first, so a buyer can recompute which periods a reporting subscription owed (media_buy.reporting_subscriptions). The buy's flight runs from start_time to its stop time, as the reporting-subscription.json coverage rule defines it. An edit is retroactive when the start_time or stop time before or after it is earlier than the instant the seller recorded it. Each entry carries the flight in force before that edit. The flight in force at an instant X is the one in the earliest entry recorded after X, or the current flight when no entry is. Edits whose before and after values all lie after recorded_at change no elapsed period, so they are not listed. Sellers advertising media_buy.reporting_subscriptions MUST list every retroactive edit recorded within the last status_retention_days; an older entry MAY be dropped, because it governs only periods that ended before it was recorded. At most 64 entries are retained: a seller MUST refuse a retroactive edit that would exceed that with INVALID_STATE, and an edit it cannot refuse, such as one observed on a connected platform, it applies from the instant it records it (no start_time or stop time earlier than recorded_at), which needs no entry.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "recorded_at": { "type": "string", "format": "date-time", "description": "When the seller recorded the edit, or ingested it when it was observed on a connected platform. Flight values change at this instant for every period resolved after it." },
+                "start_time": { "type": "string", "format": "date-time", "description": "start_time in force before the edit." },
+                "stop_time": { "type": "string", "format": "date-time", "description": "Stop time in force before the edit." }
+              },
+              "required": ["recorded_at", "start_time", "stop_time"],
+              "additionalProperties": true
+            }
           },
           "revision": {
             "type": "integer",
@@ -407,6 +435,22 @@
                   "format": "date-time",
                   "description": "ISO 8601 flight end time for this package"
                 },
+                "reporting_delivery_offering_ids": {
+                  "type": "array",
+                  "x-status": "experimental",
+                  "x-added-in": "3.3.0",
+                  "items": { "$ref": "/schemas/core/reporting-delivery-offering-id.json" },
+                  "maxItems": 64,
+                  "uniqueItems": true,
+                  "description": "The reporting delivery offerings this package can satisfy (media_buy.reporting_subscriptions): its product's reporting_capabilities.reporting_delivery_offering_ids after account-level narrowing, fixed when the package is confirmed (for a package added to a confirmed buy, at its added_at). A later product or catalog change does not alter it, so a buyer resolves a subscription selector per package from this list and each offering's available_from and withdrawn_at. An offering in it stops being a candidate at its withdrawn_at. Sellers advertising media_buy.reporting_subscriptions MUST include it on every package, [] when none applies."
+                },
+                "added_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "x-status": "experimental",
+                  "x-added-in": "3.3.0",
+                  "description": "When this package was added to the buy, for a package added after the buy's confirmed_at (media_buy.reporting_subscriptions). It is the package's own confirmed_at for reporting-subscription coverage: the package is owed the periods that end after the later of the buy's confirmed_at and added_at, so the period containing added_at is owed in full, and it resolves subscription selectors at the later of the subscription version's accepted_at and that instant. Absent means the package was part of the buy when it was confirmed. A value at or before confirmed_at, such as for a package added while the buy awaited confirmation, has the same effect as absence. Sellers advertising media_buy.reporting_subscriptions MUST include it on every package added after the buy's confirmed_at. Immutable once set, and retained with the package record."
+                },
                 "start_requires_all_creatives_approved": {
                   "type": "boolean",
                   "description": "AdCP 3.3 initial-start policy. False (default) serves eligible approved assignments. True MUST retain booking and inventory commitment but block first enablement for serving until every current assignment is approved in all applicable package scopes; an empty set or library approval alone is insufficient. Retain pending-review/rejected assignments; same-creative_id resubmission needs no reassignment. Flight, pause, format-coverage and commitment constraints still apply. After first enablement, ordinary serving and impairment rules apply. Opt-in requires media_buy.features.creative_start_policy: true; otherwise buyers MUST NOT send true and sellers MUST reject true with UNSUPPORTED_FEATURE before mutation. Stage the full initial set atomically or while paused; the gate cannot anticipate future assignments. Sellers MUST echo the effective value on package readback, including false when defaulted.",
@@ -458,7 +502,7 @@
                       "maxLength": 500
                     }
                   },
-                  "additionalProperties": false
+                  "additionalProperties": true
                 },
                 "creative_deadline": {
                   "type": "string",
@@ -488,6 +532,7 @@
                       },
                       "trackers": {
                         "type": "array",
+                        "maxItems": 100,
                         "items": { "$ref": "/schemas/core/assignment-tracker.json" },
                         "description": "The complete assignment-scoped tracker list for this creative on this package, retaining the accepted URL templates, events, multiplicity, and order. Sellers supporting creative.supports_assignment_trackers MUST return this array, using [] when no assignment trackers exist. Excludes the creative's own trackers, which remain in its assets and also fire for this placement; this is not a combined effective tracker list.",
                         "x-added-in": "3.3.0"
@@ -496,6 +541,16 @@
                         "$ref": "/schemas/core/macro-bearing-url.json",
                         "description": "The landing page actually served for this creative on this package: the assignment override when present, otherwise the creative's own click-through destination when unique. Sellers supporting creative.supports_assignment_landing_page MUST return that effective destination when it is unique. Omit when no destination exists or an unoverridden creative has multiple destinations; those remain available in the creative's assets. MUST NOT select one destination arbitrarily. Macro-bearing readback retains the effective URL template under the same rules as the creative's own click-through.",
                         "x-added-in": "3.3.0"
+                      },
+                      "installment_refs": {
+                        "x-status": "experimental",
+                        "x-added-in": "3.3.0",
+                        "type": "array",
+                        "items": { "$ref": "/schemas/core/canonical-installment-ref.json" },
+                        "minItems": 1,
+                        "maxItems": 500,
+                        "uniqueItems": true,
+                        "description": "Experimental (media_buy.installment_creative_assignment). The installments this assignment is limited to, as accepted from a sync_creatives assign or replace. Sellers that list the feature MUST return it on every assignment with an installment scope and omit it when the assignment applies to every installment of the package, so absent means every installment."
                       },
                       "approval_status": {
                         "$ref": "/schemas/enums/creative-approval-status.json"

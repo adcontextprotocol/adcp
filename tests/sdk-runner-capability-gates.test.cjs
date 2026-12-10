@@ -4,10 +4,23 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const YAML = require('yaml');
+const http = require('node:http');
+const { z } = require('zod');
+const { McpServer } = require('@modelcontextprotocol/sdk/server/mcp.js');
+const { StreamableHTTPServerTransport } = require('@modelcontextprotocol/sdk/server/streamableHttp.js');
 
-const { parseStoryboard, runStoryboard } = require('@adcp/sdk/testing');
+const {
+  parseStoryboard,
+  runStoryboard,
+  createTestClient,
+  applyStoryboardVersionOptions,
+  resolveStoryboardsForCapabilities,
+  resolveBundleOrStoryboard,
+  buildComplianceBundleResults,
+} = require('@adcp/sdk/testing');
 
 const mediaBuyScenariosPath = path.join(
   __dirname,
@@ -29,6 +42,23 @@ const creativeScenariosPath = path.join(
   'creative',
   'scenarios'
 );
+
+const PROVENANCE_AUDIT_SCENARIO = 'query_provenance_audit_observations';
+const PROVENANCE_CARVEOUT_CODE = 'OVERSIGHT_DISCLOSURE_CARVEOUT_CLAIMED';
+const PROVENANCE_DIRECTED_CREATIVE_ID = 'acme_provenance_audit_directed_001';
+const PROVENANCE_REJECTION_CODE = 'PROVENANCE_CLAIM_CONTRADICTED';
+const ASYNC_LIFECYCLE_TASK_ID = 'task_async_media_buy_lifecycle_q3';
+const FORCE_SUBMITTED_SCENARIO = 'force_create_media_buy_arm';
+const FORCE_COMPLETION_SCENARIO = 'force_task_completion';
+const GOVERNANCE_BINDING_CAPABILITIES = {
+  adcp: {
+    governance_enforcement: {
+      accepted_governance_agents: {
+        any_of: [{ kind: 'agent_url', agent_url: 'https://test-agent.adcontextprotocol.org/' }],
+      },
+    },
+  },
+};
 
 function loadMediaBuyStoryboard(name) {
   const candidates = [
@@ -419,6 +449,77 @@ test('runStoryboard skips a not_contains-gated phase when the array contains the
   assert.equal(result.skipped_count, 1);
   assert.equal(result.phases[0].steps[0].skip_reason, 'not_applicable');
   assert.match(result.phases[0].steps[0].error, /must not contain "operator"/);
+});
+
+test('audience_buy_flow runs the member push only for sellers that accept inline pushes', async () => {
+  // adcp#8998: from 3.3 a seller can declare audience_targeting without
+  // inline member push (adcp#8996). Its push, positive buy and delivery
+  // phases grade not_applicable; setup and the unbound-audience rejection
+  // still run. Needs any_of and object-subset contains (adcp-client#3711).
+  const source = loadMediaBuyStoryboard('audience_buy_flow');
+  const storyboard = {
+    ...source,
+    prerequisites: undefined,
+    fixtures: undefined,
+    phases: source.phases.map(phase => ({
+      ...phase,
+      steps: phase.steps.map(step => ({ ...step, validations: [] })),
+    })),
+  };
+  const tools = ['get_adcp_capabilities', 'sync_accounts', ...storyboard.required_tools];
+  const gated = ['audience_binding', 'create_buy_with_audience', 'delivery_check'];
+  const run = async methods => {
+    const calls = [];
+    const result = await runStoryboard('https://seller.example/mcp', storyboard, {
+      protocol: 'mcp',
+      _profile: {
+        name: 'Audience seller',
+        tools,
+        raw_capabilities: {
+          media_buy: {
+            audience_targeting: {
+              supported_identifier_types: ['hashed_email'],
+              ...(methods === undefined ? {} : { supported_activation_methods: methods }),
+            },
+          },
+        },
+      },
+      agentTools: tools,
+      _client: {
+        async executeTask(name) {
+          calls.push(name);
+          return {
+            success: true,
+            data: {
+              accounts: [{ account_id: 'acct-1', status: 'active' }],
+              products: [],
+              audiences: [{ audience_id: 'acmeoutdoor-loyal-customers', action: 'created' }],
+              media_buy_id: 'mb-1',
+              success: true,
+            },
+          };
+        },
+      },
+    });
+    const skippedPhases = result.phases
+      .filter(phase => phase.steps.every(step => step.skipped && step.skip?.reason === 'not_applicable'))
+      .map(phase => phase.phase_id);
+    return { calls, skippedPhases };
+  };
+
+  const noPush = await run([
+    { pattern: 'tmp_identity_match', buyer_agent: { agent_url: 'https://buyer.example/a2a' } },
+    { pattern: 'dataset_query', vendor: { domain: 'data-cloud.example' } },
+  ]);
+  assert.deepEqual(noPush.skippedPhases, gated);
+  assert.ok(!noPush.calls.includes('sync_audiences'), 'no member push is sent to a no-push seller');
+  assert.ok(noPush.calls.includes('create_media_buy'), 'the unbound-audience rejection still runs');
+
+  for (const methods of [undefined, [{ pattern: 'sync_audiences' }, { pattern: 'dataset_query', vendor: { domain: 'd.example' } }]]) {
+    const push = await run(methods);
+    assert.deepEqual(push.skippedPhases, [], JSON.stringify(methods));
+    assert.ok(push.calls.includes('sync_audiences'));
+  }
 });
 
 test('runStoryboard structurally matches object-valued governance task gates', async () => {
@@ -958,6 +1059,7 @@ test('product refinement requires the advertised refine buying mode', async () =
 // assertions through the runner. Schema validation is covered separately; this
 // client stub returns only the fields needed by the filtering contract.
 async function runProductFilterBehavior(buyingModes, brokenMode) {
+  const { runCatalogReportingStoryboard: runProductStoryboard } = require('../server/src/compliance/catalog-reporting-runner.ts');
   const storyboard = loadMediaBuyStoryboard('product_filter_behavior');
   const executable = {
     ...storyboard,
@@ -973,7 +1075,7 @@ async function runProductFilterBehavior(buyingModes, brokenMode) {
   };
   const tools = ['get_adcp_capabilities', ...storyboard.required_tools];
   const requests = [];
-  const result = await runStoryboard('https://agent.example/mcp', executable, {
+  const result = await runProductStoryboard('https://agent.example/mcp', executable, {
     _profile: {
       tools,
       raw_capabilities: {
@@ -996,13 +1098,17 @@ async function runProductFilterBehavior(buyingModes, brokenMode) {
           channels: ['olv'],
           delivery_type: 'non_guaranteed',
         };
-        const products = request.buying_mode === 'refine' ? [] : [matchingProduct];
+        const products = request.buying_mode === 'refine' || request.filters?.delivery_type === 'guaranteed'
+          ? [] : [matchingProduct];
         if (request.buying_mode === brokenMode) {
-          products.push(request.buying_mode === 'refine' ? matchingProduct : {
-            product_id: 'product-that-should-have-been-filtered-out',
+          const leaked = request.buying_mode === 'refine' ? matchingProduct : {
+            product_id: 'filter_behavior_negative_channel',
             channels: ['display'],
             delivery_type: 'guaranteed',
-          });
+          };
+          // This test isolates cascade behavior, so fail the first-product
+          // predicates even on runners that predate field_excludes.
+          products.unshift(leaked);
         }
         return { success: true, data: { products, context: request.context } };
       },
@@ -1024,12 +1130,14 @@ test('product filters always test brief and independently test each advertised o
   ]) {
     await t.test(buyingModes?.join(', ') ?? 'buying_modes absent (defaults to brief)', async () => {
       const { result, requests, steps } = await runProductFilterBehavior(buyingModes);
-      const expectedModes = ['brief', ...['wholesale', 'refine'].filter(mode => buyingModes?.includes(mode))];
+      const expectedModes = ['brief', 'brief',
+        ...(buyingModes?.includes('wholesale') ? ['wholesale', 'wholesale'] : []),
+        ...(buyingModes?.includes('refine') ? ['refine'] : [])];
       assert.deepEqual(requests.map(request => request.buying_mode), expectedModes);
       assert.equal(result.overall_passed, true);
       assert.equal(result.failed_count, 0);
       assert.equal(result.passed_count, expectedModes.length);
-      assert.equal(result.skipped_count, 3 - expectedModes.length);
+      assert.equal(result.skipped_count, 5 - expectedModes.length);
       assert.equal(steps.brief_filters.passed, true);
       assert.ok(!steps.brief_filters.skipped, 'universal brief coverage must execute');
 
@@ -1067,7 +1175,7 @@ test('advertised refine still fails when the seller ignores replacement filters'
 
 test('a wholesale filter failure does not suppress supported refine coverage', async () => {
   const { result, requests, steps } = await runProductFilterBehavior(['brief', 'wholesale', 'refine'], 'wholesale');
-  assert.deepEqual(requests.map(request => request.buying_mode), ['brief', 'wholesale', 'refine']);
+  assert.deepEqual(requests.map(request => request.buying_mode), ['brief', 'brief', 'wholesale', 'refine']);
   assert.equal(result.overall_passed, false);
   assert.equal(result.failed_count, 1);
   assert.equal(steps.wholesale_filters.passed, false);
@@ -1083,7 +1191,7 @@ test('a brief filter failure blocks dependent refine but leaves wholesale covera
       assert.equal(result.overall_passed, false);
       assert.equal(steps.brief_filters.passed, false);
       assert.deepEqual(requests.map(request => request.buying_mode),
-        buyingModes?.includes('wholesale') ? ['brief', 'wholesale'] : ['brief']);
+        buyingModes?.includes('wholesale') ? ['brief', 'wholesale', 'wholesale'] : ['brief']);
       assert.equal(steps.refine_filters.skip_reason,
         buyingModes?.includes('refine') ? 'prerequisite_failed' : 'not_applicable');
       if (buyingModes?.includes('wholesale')) {
@@ -1373,8 +1481,8 @@ test('measurement acceptance is split from the universal rejection scenario', as
 });
 
 test('storyboard capability gates use the schema shape the runner evaluates', () => {
-  // requires_capability is a single predicate; compound AND gates belong in
-  // requires_all_capabilities. A malformed gate (e.g. `requires_capability:
+  // requires_capability is a single predicate or an any_of group; compound
+  // AND gates belong in requires_all_capabilities. A malformed gate (e.g. `requires_capability:
   // { all: [...] }`) crashes the runner before any step executes.
   const sourceRoot = path.join(__dirname, '..', 'static', 'compliance', 'source');
   const matchers = ['equals', 'contains', 'not_contains', 'present'];
@@ -1382,6 +1490,18 @@ test('storyboard capability gates use the schema shape the runner evaluates', ()
   const checkPredicate = (predicate, where) => {
     if (!predicate || typeof predicate !== 'object' || Array.isArray(predicate)) {
       problems.push(`${where}: predicate must be an object`);
+      return;
+    }
+    // OR-composition (adcp-client#3711): an any_of group of two or more
+    // predicates, with no sibling keys.
+    if ('any_of' in predicate) {
+      const siblings = Object.keys(predicate).filter(key => key !== 'any_of');
+      if (siblings.length > 0) problems.push(`${where}: any_of cannot be combined with ${siblings.join(', ')}`);
+      if (!Array.isArray(predicate.any_of) || predicate.any_of.length < 2) {
+        problems.push(`${where}: any_of must list at least two predicates`);
+        return;
+      }
+      predicate.any_of.forEach((entry, index) => checkPredicate(entry, `${where}.any_of[${index}]`));
       return;
     }
     if (typeof predicate.path !== 'string' || predicate.path.length === 0) {
@@ -1524,4 +1644,678 @@ test('accepting active does not bypass context echoes or upstream side effects',
       override.badContext ? check.path === 'context.correlation_id' : check.check === 'upstream_traffic'
     )), JSON.stringify(steps[0].validations));
   }
+});
+
+function signalErrorComplianceSelection(t, marketplace) {
+  // Copy real authored bundles into a cache matching the installed SDK's schema
+  // version. No generated/released cache or installed SDK file is modified.
+  const source = path.join(__dirname, '..', 'static/compliance/source');
+  const cache = fs.mkdtempSync(path.join(os.tmpdir(), 'signal-error-compliance-'));
+  t.after(() => fs.rmSync(cache, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(cache, 'universal'), { recursive: true });
+  fs.copyFileSync(
+    path.join(source, 'universal/error-compliance-signals.yaml'),
+    path.join(cache, 'universal/error-compliance-signals.yaml'),
+  );
+  for (const relative of ['protocols/signals', 'specialisms/signal-owned', 'specialisms/signal-marketplace']) {
+    fs.cpSync(path.join(source, relative), path.join(cache, relative), { recursive: true });
+  }
+  fs.writeFileSync(path.join(cache, 'index.json'), JSON.stringify({
+    adcp_version: require('@adcp/sdk').ADCP_VERSION,
+    generated_at: '2026-10-29T00:00:00Z',
+    universal: ['error-compliance-signals'],
+    protocols: [{ id: 'signals', title: 'Signals', has_baseline: true, path: 'protocols/signals' }],
+    specialisms: ['signal-owned', 'signal-marketplace'].map(id => ({
+      id, protocol: 'signals', title: id, status: 'stable', path: `specialisms/${id}`,
+    })),
+  }));
+  const capabilities = { supported_protocols: ['signals'], specialisms: [marketplace ? 'signal-marketplace' : 'signal-owned'] };
+  const options = { complianceDir: cache };
+  const resolved = resolveStoryboardsForCapabilities(capabilities, options);
+  return { capabilities, options, resolved };
+}
+
+async function runSignalErrorEvidence(storyboard, {
+  marketplace = false,
+  activation = marketplace,
+  controller = true,
+  discovery = true,
+  fault,
+} = {}) {
+  const tools = [
+    'get_adcp_capabilities',
+    ...(discovery ? ['get_signals'] : []),
+    ...(activation ? ['activate_signal'] : []),
+    ...(controller ? ['comply_test_controller'] : []),
+  ];
+  const capabilities = {
+    status: 'completed',
+    adcp: { major_versions: [3], idempotency: { supported: false } },
+    supported_protocols: ['signals'],
+    specialisms: [marketplace ? 'signal-marketplace' : 'signal-owned'],
+  };
+  const calls = [];
+  const rejection = (request, code) => ({
+    success: false,
+    data: {
+      status: 'failed',
+      errors: [{ code, message: 'Fixture rejection', recovery: 'correctable' }],
+      ...(fault !== 'missing-context' && { context: request.context }),
+    },
+  });
+  const success = request => ({
+    success: true,
+    data: { status: 'completed', signals: [], cache_scope: 'account', context: request.context },
+  });
+  const runOptions = applyStoryboardVersionOptions(storyboard, {
+    _profile: { tools, raw_capabilities: capabilities },
+    agentTools: tools,
+    skip_controller_seeding: true,
+    test_kit: YAML.parse(fs.readFileSync(path.join(__dirname, '../static/compliance/source/test-kits/nova-motors.yaml'), 'utf8')),
+  });
+  // Keep the SDK's version metadata on the official client instance so the
+  // version-annotated resolver output reuses this isolated test client.
+  runOptions._client = Object.assign(createTestClient('https://agent.example/mcp', 'mcp', runOptions), {
+      resetContext() {},
+      async getAdcpCapabilities(request) {
+        calls.push({ task: 'get_adcp_capabilities', request });
+        return { success: true, data: { ...capabilities, context: request.context } };
+      },
+      async getSignals(request, _context, options) {
+        calls.push({ task: 'get_signals', request, options });
+        if (request.adcp_version === '99.0') return rejection(request, 'VERSION_UNSUPPORTED');
+        if (typeof request.signal_spec !== 'string') {
+          if (fault === 'accept-invalid-discovery') return success(request);
+          return rejection(request, fault === 'wrong-code' ? 'ACCOUNT_SETUP_REQUIRED' : 'INVALID_REQUEST');
+        }
+        return success(request);
+      },
+      async activateSignal(request, _context, options) {
+        calls.push({ task: 'activate_signal', request, options });
+        const missing = request.signal_agent_segment_id === undefined;
+        if (fault === (missing ? 'accept-missing-segment' : 'accept-unknown-segment')) return success(request);
+        return rejection(request, missing ? 'INVALID_REQUEST' : 'REFERENCE_NOT_FOUND');
+      },
+  });
+  const result = await runStoryboard('https://agent.example/mcp', storyboard, runOptions);
+  return { result, calls };
+}
+
+test('signals error evidence follows the actual owned/marketplace bundle selection', t => {
+  const owned = signalErrorComplianceSelection(t, false);
+  assert.ok(owned.resolved.storyboards.some(storyboard => storyboard.id === 'error_compliance_signals'));
+  assert.ok(!owned.resolved.storyboards.some(storyboard => storyboard.id === 'signal_marketplace/error_compliance'));
+
+  const marketplace = signalErrorComplianceSelection(t, true);
+  assert.ok(marketplace.resolved.storyboards.some(storyboard => storyboard.id === 'signal_marketplace/error_compliance'));
+  const index = marketplace.resolved.storyboards.find(storyboard => storyboard.id === 'signal_marketplace');
+  assert.ok(index.requires_scenarios.includes('signal_marketplace/error_compliance'));
+  assert.deepEqual(
+    resolveBundleOrStoryboard('signal_marketplace/error_compliance', marketplace.options).map(storyboard => storyboard.id),
+    ['signal_marketplace/error_compliance'],
+  );
+});
+
+test('signals discovery error bundle passes for both models without requiring activation', async t => {
+  for (const [marketplace, activation] of [[false, false], [true, true], [false, true]]) {
+    const { resolved } = signalErrorComplianceSelection(t, marketplace);
+    const bundle = resolved.bundles.find(entry => entry.ref.id === 'error-compliance-signals');
+    const storyboard = bundle.storyboards[0];
+    const { result, calls } = await runSignalErrorEvidence(storyboard, { marketplace, activation });
+    assert.equal(result.overall_passed, true, JSON.stringify(result));
+    assert.equal(result.passed_count, 4);
+    assert.equal(result.skipped_count, 0);
+    assert.equal(buildComplianceBundleResults([bundle], [result])[0].status, 'passing');
+    assert.ok(!calls.some(call => call.task === 'activate_signal'));
+    const malformed = calls.filter(call => call.task === 'get_signals' && call.request.signal_spec === 123);
+    assert.equal(malformed.length, 2, 'both authored error probes reach discovery with wrong-typed input');
+    assert.ok(malformed.every(call => call.options?.skipRequestValidation === true));
+    // An owned agent exposing optional activation still claims only owned
+    // coverage: selection does not silently imply marketplace conformance.
+    if (!marketplace) {
+      assert.ok(!resolved.storyboards.some(entry => entry.id === 'signal_marketplace/error_compliance'));
+    }
+  }
+});
+
+test('signals discovery errors preserve failures and missing required evidence', async t => {
+  const { resolved } = signalErrorComplianceSelection(t, false);
+  const bundle = resolved.bundles.find(entry => entry.ref.id === 'error-compliance-signals');
+  for (const fault of ['accept-invalid-discovery', 'wrong-code', 'missing-context']) {
+    const { result } = await runSignalErrorEvidence(bundle.storyboards[0], { fault });
+    assert.equal(buildComplianceBundleResults([bundle], [result])[0].status, 'failing', fault);
+    assert.ok(result.failed_count > 0);
+  }
+  for (const unavailable of [{ discovery: false }, { controller: false }]) {
+    const { result, calls } = await runSignalErrorEvidence(bundle.storyboards[0], unavailable);
+    assert.equal(buildComplianceBundleResults([bundle], [result])[0].status, 'partial');
+    assert.ok(!calls.some(call => call.task === 'get_signals'));
+  }
+});
+
+test('marketplace activation errors execute both negatives and cap the real bundle on failure or gaps', async t => {
+  const { resolved } = signalErrorComplianceSelection(t, true);
+  const bundle = resolved.bundles.find(entry => entry.ref.id === 'signal-marketplace');
+  const storyboard = bundle.storyboards.find(entry => entry.id === 'signal_marketplace/error_compliance');
+  const { result, calls } = await runSignalErrorEvidence(storyboard, { marketplace: true });
+  assert.equal(result.overall_passed, true, JSON.stringify(result));
+  assert.equal(result.passed_count, 2);
+  assert.equal(result.skipped_count, 0);
+  assert.equal(calls.filter(call => call.task === 'activate_signal').length, 2);
+  assert.equal(calls.find(call => call.request.signal_agent_segment_id === undefined).options.skipRequestValidation, true);
+  assert.notEqual(calls.find(call => call.request.signal_agent_segment_id !== undefined).options?.skipRequestValidation, true);
+  // Other marketplace flows have not run in this focused regression. Keep
+  // them incomplete rather than fabricating sibling passes to credit a role.
+  assert.equal(buildComplianceBundleResults([bundle], [result])[0].status, 'partial');
+  for (const fault of ['accept-unknown-segment', 'accept-missing-segment']) {
+    const broken = await runSignalErrorEvidence(storyboard, { marketplace: true, fault });
+    assert.equal(buildComplianceBundleResults([bundle], [broken.result])[0].status, 'failing', fault);
+  }
+  for (const unavailable of [{ activation: false }, { controller: false }]) {
+    const missing = await runSignalErrorEvidence(storyboard, { marketplace: true, ...unavailable });
+    assert.equal(buildComplianceBundleResults([bundle], [missing.result])[0].status, 'partial');
+    assert.equal(missing.calls.length, 0);
+  }
+});
+
+const universalProtocolCases = [
+  ['error-compliance', 'media_buy', 'signals'],
+  ['schema-validation', 'media_buy', 'signals'],
+  ['error-compliance-signals', 'signals', 'media_buy'],
+  ['schema-validation-signals', 'signals', 'media_buy'],
+];
+
+function loadUniversalProtocolStoryboard(name, root = 'static/compliance/source') {
+  return YAML.parse(fs.readFileSync(path.join(__dirname, '..', root, 'universal', `${name}.yaml`), 'utf8'));
+}
+
+function universalProtocolOptions(protocols, tools = ['get_adcp_capabilities']) {
+  return {
+    adcpVersion: '3.2.7',
+    agentTools: tools,
+    _profile: { tools, raw_capabilities: { supported_protocols: protocols } },
+  };
+}
+
+async function withInvalidCapabilityResponse(callback) {
+  const connections = [];
+  const server = http.createServer(async (req, res) => {
+    const mcp = new McpServer({ name: 'Invalid capability fixture', version: '1.0.0' });
+    mcp.registerTool('get_adcp_capabilities', { inputSchema: z.object({}).passthrough() }, async params => {
+      const data = { status: 'completed', context: params.context };
+      return { content: [{ type: 'text', text: JSON.stringify(data) }], structuredContent: data };
+    });
+    connections.push(mcp);
+    const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
+    await mcp.connect(transport);
+    await transport.handleRequest(req, res);
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  try {
+    return await callback(`http://127.0.0.1:${server.address().port}/mcp`);
+  } finally {
+    await Promise.all(connections.map(connection => connection.close()));
+    server.closeAllConnections();
+    await new Promise(resolve => server.close(resolve));
+  }
+}
+
+for (const [name, claimed, unrelated] of universalProtocolCases) {
+  test(`${name}: unrelated protocol reaches applicability before controller or tool requirements`, async () => {
+    const board = loadUniversalProtocolStoryboard(name);
+    const result = await runStoryboard('https://agent.example/mcp', board, universalProtocolOptions([unrelated]));
+    assert.equal(result.passed_count, 0);
+    assert.equal(result.failed_count, 0);
+    assert.equal(result.skipped_count, 1);
+    assert.equal(result.phases[0].phase_id, 'capability_unsupported');
+    assert.equal(result.phases[0].steps[0].skip_reason, 'capability_unsupported');
+    assert.match(result.phases[0].steps[0].skip.detail, /supported_protocols/);
+  });
+
+  test(`${name}: protocol claim keeps missing controller evidence incomplete`, async () => {
+    const board = loadUniversalProtocolStoryboard(name);
+    for (const protocols of [[claimed], [claimed, unrelated]]) {
+      const result = await runStoryboard('https://agent.example/mcp', board, universalProtocolOptions(protocols));
+      const steps = result.phases.flatMap(phase => phase.steps);
+      assert.equal(result.passed_count, 0);
+      assert.ok(steps.length > 0);
+      assert.equal(result.phases[0].phase_id, 'requirement_unmet');
+      assert.ok(steps.some(step => step.skip?.requirement === 'controller'));
+      assert.ok(steps.every(step => step.skip_reason !== 'capability_unsupported'));
+    }
+  });
+
+  test(`${name}: a real capability assertion failure remains blocking`, async () => {
+    const board = loadUniversalProtocolStoryboard(name);
+    // Exercise the source's actual discovery assertions independently of
+    // fixture/runtime setup. A dual-protocol claim must not neutralize either
+    // family's checks; the returned response omits required capability data.
+    const discoveryOnly = {
+      ...board,
+      requires: undefined,
+      prerequisites: undefined,
+      fixtures: undefined,
+      phases: [board.phases[0]],
+    };
+    const result = await withInvalidCapabilityResponse(url => runStoryboard(url, discoveryOnly, {
+      ...universalProtocolOptions([claimed, unrelated], ['get_adcp_capabilities', ...board.required_tools]),
+      protocol: 'mcp',
+      allow_http: true,
+      transport: { allowPrivateIp: true },
+    }));
+    assert.equal(result.overall_passed, false);
+    assert.ok(result.failed_count > 0);
+    assert.ok(result.phases.flatMap(phase => phase.steps).some(step => step.validations.some(check => !check.passed)));
+  });
+
+  test(`${name}: published 3.2.7 remains unchanged and carries no inferred protocol gate`, () => {
+    const released = loadUniversalProtocolStoryboard(name, 'dist/compliance/3.2.7');
+    assert.equal(released.requires_capability, undefined);
+    assert.equal(released.requires_all_capabilities, undefined);
+  });
+}
+
+// Both storyboards read the wholesale product feed and the wholesale signals
+// feed. Every signals agent supports brief discovery, so a brief-only
+// declaration must not select them; neither must a declaration that opts into
+// only one of the two wholesale feeds.
+const WHOLESALE_SIGNAL_TARGETING_GATES = [
+  { path: 'media_buy.buying_modes', contains: 'wholesale' },
+  { path: 'signals.discovery_modes', contains: 'wholesale' },
+];
+
+test('wholesale signal-targeting storyboards require both wholesale feeds', async () => {
+  for (const name of ['product_signal_targeting', 'cross_path_targeting_provenance']) {
+    const storyboard = loadMediaBuyStoryboard(name);
+    assert.equal(storyboard.requires_capability, undefined, name);
+    assert.deepEqual(storyboard.requires_all_capabilities, WHOLESALE_SIGNAL_TARGETING_GATES, name);
+
+    const tools = ['get_adcp_capabilities', ...storyboard.required_tools, 'comply_test_controller'];
+    const outOfScope = [
+      { media_buy: { buying_modes: ['brief'] }, signals: { discovery_modes: ['brief'] } },
+      { media_buy: { buying_modes: ['brief', 'wholesale'] }, signals: { discovery_modes: ['brief'] } },
+      { media_buy: { buying_modes: ['brief'] }, signals: { discovery_modes: ['brief', 'wholesale'] } },
+      { media_buy: {}, signals: {} },
+    ];
+    for (const capabilities of outOfScope) {
+      const dispatched = [];
+      const result = await runStoryboard('https://agent.example/mcp', storyboard, {
+        _profile: { tools, raw_capabilities: capabilities },
+        _controllerCapabilities: { detected: true, scenarios: [] },
+        agentTools: tools,
+        _client: {
+          resetContext() {},
+          async executeTask(task) {
+            dispatched.push(task);
+            return { success: false, status: 'failed', error: 'must not dispatch' };
+          },
+        },
+      });
+      const label = `${name} ${JSON.stringify(capabilities)}`;
+      assert.deepEqual(dispatched, [], label);
+      assert.equal(result.overall_passed, true, label);
+      assert.equal(result.phases[0].phase_id, 'capability_unsupported', label);
+      assert.equal(result.phases[0].steps[0].skip_reason, 'capability_unsupported', label);
+    }
+
+    const applicable = await runStoryboard(
+      'https://agent.example/mcp',
+      { ...storyboard, prerequisites: undefined, fixtures: undefined, phases: [] },
+      {
+        _profile: {
+          tools,
+          raw_capabilities: {
+            media_buy: { buying_modes: ['brief', 'wholesale'] },
+            signals: { discovery_modes: ['brief', 'wholesale'] },
+          },
+        },
+        agentTools: tools,
+      }
+    );
+    assert.equal(applicable.overall_passed, true, name);
+    assert.equal(applicable.phases[0].phase_id, 'no_phases', name);
+  }
+});
+
+test('product signal targeting never sends an unresolved product_id to its rejection probe', async () => {
+  const storyboard = loadMediaBuyStoryboard('product_signal_targeting');
+  const executable = {
+    ...storyboard,
+    requires: undefined,
+    prerequisites: undefined,
+    fixtures: undefined,
+  };
+  const tools = ['get_adcp_capabilities', ...storyboard.required_tools];
+  const dispatched = [];
+  const result = await runStoryboard('https://agent.example/mcp', executable, {
+    _profile: {
+      tools,
+      raw_capabilities: {
+        media_buy: { buying_modes: ['brief', 'wholesale'] },
+        signals: { discovery_modes: ['brief', 'wholesale'] },
+      },
+    },
+    agentTools: tools,
+    _client: {
+      resetContext() {},
+      async executeTask(task, request) {
+        dispatched.push({ task, request });
+        if (task === 'get_products') {
+          // Discovery yields nothing to capture: product_id never materializes.
+          return { success: true, status: 'completed', data: { products: [], context: request.context } };
+        }
+        if (task === 'get_signals') {
+          return { success: true, status: 'completed', data: { signals: [], context: request.context } };
+        }
+        return { success: false, status: 'failed', error: `unexpected ${task}` };
+      },
+    },
+  });
+
+  assert.equal(result.overall_passed, false);
+  assert.deepEqual(
+    dispatched.map(call => call.task).filter(task => task === 'create_media_buy' || task === 'get_media_buys'),
+    [],
+    'no buy may be dispatched once product discovery failed'
+  );
+  for (const call of dispatched) {
+    assert.doesNotMatch(JSON.stringify(call.request), /\$context\./, `${call.task} carried an unresolved token`);
+  }
+  const probe = result.phases
+    .find(phase => phase.phase_id === 'reject_unknown_signal')
+    .steps.find(step => step.step_id === 'create_media_buy_with_unknown_signal');
+  assert.equal(probe.skipped, true);
+  assert.equal(probe.skip_reason, 'prerequisite_failed');
+});
+
+async function runWithStubbedSeller(storyboard, rawCapabilities, respond) {
+  const executable = { ...storyboard, requires: undefined, prerequisites: undefined, fixtures: undefined };
+  const tools = ['get_adcp_capabilities', ...(storyboard.required_tools ?? [])];
+  const dispatched = [];
+  const result = await runStoryboard('https://agent.example/mcp', executable, {
+    _profile: { tools, raw_capabilities: rawCapabilities },
+    agentTools: tools,
+    _client: {
+      resetContext() {},
+      async executeTask(task, request) {
+        dispatched.push({ task, request });
+        return respond(task, request);
+      },
+    },
+  });
+  return { result, dispatched };
+}
+
+test('product_coverage_filters skips its wholesale get_products phase for brief-only sellers', async () => {
+  const storyboard = loadMediaBuyStoryboard('product_coverage_filters');
+  const legacy = storyboard.phases.find(phase => phase.id === 'legacy_coverage');
+  const compact = storyboard.phases.find(phase => phase.id === 'compact_coverage');
+  assert.deepEqual(legacy.requires_capability, { path: 'media_buy.buying_modes', contains: 'wholesale' });
+  assert.deepEqual(compact.depends_on, []);
+
+  const { result, dispatched } = await runWithStubbedSeller(
+    storyboard,
+    { media_buy: { buying_modes: ['brief', 'refine'] } },
+    () => ({ success: false, status: 'failed', error: 'stub' })
+  );
+
+  assert.equal(dispatched.some(call => call.task === 'get_products'), false);
+  const legacyResult = result.phases.find(phase => phase.phase_id === 'legacy_coverage');
+  assert.equal(legacyResult.steps[0].skipped, true);
+  assert.equal(legacyResult.steps[0].skip_reason, 'not_applicable');
+  const compactResult = result.phases.find(phase => phase.phase_id === 'compact_coverage');
+  assert.notEqual(compactResult.steps[0].skip_reason, 'prerequisite_failed');
+});
+
+function portfolioCapabilities(buyingModes) {
+  return {
+    adcp: { major_versions: [3], idempotency: { supported: false } },
+    supported_protocols: ['media_buy'],
+    media_buy: {
+      buying_modes: buyingModes,
+      portfolio: { publisher_domains: ['acmeoutdoor.example'], primary_countries: ['US'], primary_channels: ['display'] },
+    },
+  };
+}
+
+async function runPortfolioRoutingScope(capabilities) {
+  // parseStoryboard maps context_outputs `name` to the context key that skip_if reads.
+  const source = path.join(mediaBuyScenariosPath, 'portfolio_routing_scope.yaml');
+  const storyboard = parseStoryboard(fs.readFileSync(source, 'utf8'));
+  return runWithStubbedSeller(storyboard, capabilities, (task, request) => {
+    if (task === 'get_adcp_capabilities') {
+      return { success: true, status: 'completed', data: { ...capabilities, context: request.context } };
+    }
+    return { success: true, status: 'completed', data: { products: [], context: request.context } };
+  });
+}
+
+test('portfolio_routing_scope reads declared channels in wholesale mode for wholesale sellers', async () => {
+  const { dispatched } = await runPortfolioRoutingScope(portfolioCapabilities(['brief', 'wholesale']));
+  const reads = dispatched.filter(call => call.task === 'get_products');
+  assert.equal(reads.length, 1);
+  assert.equal(reads[0].request.buying_mode, 'wholesale');
+});
+
+test('portfolio_routing_scope skips the product read when no channel scope is declared', async () => {
+  const capabilities = portfolioCapabilities(['brief', 'wholesale']);
+  delete capabilities.media_buy.portfolio.primary_channels;
+  const { dispatched, result } = await runPortfolioRoutingScope(capabilities);
+  assert.deepEqual(dispatched.filter(call => call.task === 'get_products'), []);
+  assert.equal(result.failed_count, 0);
+});
+
+test('portfolio_routing_scope skips the product read for brief-only sellers', async () => {
+  const { dispatched, result } = await runPortfolioRoutingScope(portfolioCapabilities(['brief', 'refine']));
+  assert.deepEqual(dispatched.filter(call => call.task === 'get_products'), []);
+  assert.equal(result.failed_count, 0);
+});
+
+function loadParsedMediaBuyStoryboard(name) {
+  return parseStoryboard(fs.readFileSync(path.join(mediaBuyScenariosPath, `${name}.yaml`), 'utf8'));
+}
+
+// Response schemas are linted separately. These stubs return only the fields
+// the authored checks read, so each run isolates how a missing optional tool
+// is graded and what it blocks.
+async function runOptionalToolSeller(storyboard, tools, rawCapabilities, respond) {
+  const executable = {
+    ...storyboard,
+    prerequisites: undefined,
+    fixtures: undefined,
+    phases: storyboard.phases.map(phase => ({
+      ...phase,
+      steps: phase.steps.map(step => ({
+        ...step,
+        validations: (step.validations ?? []).filter(validation => validation.check !== 'response_schema'),
+      })),
+    })),
+  };
+  const agentTools = ['get_adcp_capabilities', ...tools];
+  const dispatched = [];
+  const result = await runStoryboard('https://agent.example/mcp', executable, {
+    _profile: { tools: agentTools, raw_capabilities: rawCapabilities },
+    agentTools,
+    _client: {
+      resetContext() {},
+      async executeTask(task, request) {
+        dispatched.push(request.scenario ? `${task}:${request.scenario}` : task);
+        const data = { ...respond(task, request), context: request.context };
+        return { success: true, status: data.status ?? 'completed', data };
+      },
+    },
+  });
+  return { result, dispatched };
+}
+
+function phaseSteps(result, phaseId) {
+  const phase = result.phases.find(candidate => candidate.phase_id === phaseId);
+  assert.ok(phase, `missing phase ${phaseId}`);
+  return phase.steps;
+}
+
+function assertNoCascadeFailures(result) {
+  const cascaded = result.phases.flatMap(phase => phase.steps).filter(step => step.skip_reason === 'prerequisite_failed');
+  assert.deepEqual(cascaded.map(step => step.step_id), []);
+  assert.equal(result.failed_count, 0, JSON.stringify(result.phases));
+  assert.equal(result.overall_passed, true);
+}
+
+test('provenance audit reads skip with a missing sync_creatives instead of failing', async () => {
+  const storyboard = loadParsedMediaBuyStoryboard('provenance_audit_observation');
+  const [product] = storyboard.fixtures.products;
+  const respond = (task, request) => {
+    if (task === 'get_products') return { products: [product] };
+    if (task === 'sync_creatives') {
+      return { creatives: request.creatives.map(creative => ({ creative_id: creative.creative_id, action: 'created' })) };
+    }
+    const humanOversight = request.params.creative_id === PROVENANCE_DIRECTED_CREATIVE_ID ? 'directed' : 'edited';
+    return {
+      success: true,
+      audit_observations: [{
+        code: PROVENANCE_CARVEOUT_CODE,
+        details: { claimed_value: { human_oversight: humanOversight, disclosure_required: false } },
+      }],
+    };
+  };
+  const optedIn = { creative: { supports_provenance: true }, compliance_testing: { scenarios: [PROVENANCE_AUDIT_SCENARIO] } };
+
+  const withoutSync = await runOptionalToolSeller(storyboard, ['get_products', 'comply_test_controller'], optedIn, respond);
+  assert.deepEqual(withoutSync.dispatched, ['get_products']);
+  assertNoCascadeFailures(withoutSync.result);
+  const skipped = ['accept_carveout_claim', 'observe_directed_audit', 'observe_edited_audit']
+    .flatMap(phaseId => phaseSteps(withoutSync.result, phaseId));
+  assert.equal(skipped.length, 3);
+  for (const step of skipped) {
+    assert.equal(step.skip_reason, 'missing_tool', step.step_id);
+    assert.match(step.skip.detail, /sync_creatives/, step.step_id);
+  }
+
+  // Coverage follows the advertised tool, not a creative-library declaration.
+  const withSync = await runOptionalToolSeller(
+    storyboard,
+    ['get_products', 'sync_creatives', 'comply_test_controller'],
+    optedIn,
+    respond
+  );
+  const auditQuery = `comply_test_controller:${PROVENANCE_AUDIT_SCENARIO}`;
+  assert.deepEqual(withSync.dispatched, ['get_products', 'sync_creatives', auditQuery, auditQuery]);
+  assertNoCascadeFailures(withSync.result);
+
+  // The reads still depend on the sync: a rejected sync must block both.
+  const rejectSync = (task, request) => (task === 'sync_creatives'
+    ? { creatives: request.creatives.map(creative => ({
+      creative_id: creative.creative_id,
+      action: 'failed',
+      errors: [{ code: PROVENANCE_REJECTION_CODE }],
+    })) }
+    : respond(task, request));
+  const rejected = await runOptionalToolSeller(
+    storyboard,
+    ['get_products', 'sync_creatives', 'comply_test_controller'],
+    optedIn,
+    rejectSync
+  );
+  assert.deepEqual(rejected.dispatched, ['get_products', 'sync_creatives']);
+  assert.equal(rejected.result.overall_passed, false);
+  for (const phaseId of ['observe_directed_audit', 'observe_edited_audit']) {
+    const [read] = phaseSteps(rejected.result, phaseId);
+    assert.equal(read.skip_reason, 'prerequisite_failed', read.step_id);
+    assert.equal(read.passed, false, read.step_id);
+  }
+});
+
+test('optional task reconciliation reads never block each other or the controller completion', async () => {
+  const storyboard = loadParsedMediaBuyStoryboard('create_media_buy_async_lifecycle');
+  const respondWithLifecycle = () => {
+    let terminalResult;
+    return (task, request) => {
+      if (request.scenario === FORCE_SUBMITTED_SCENARIO) {
+        return { success: true, forced: { arm: 'submitted', task_id: ASYNC_LIFECYCLE_TASK_ID } };
+      }
+      if (request.scenario === FORCE_COMPLETION_SCENARIO) {
+        terminalResult = request.params.result;
+        return { success: true, current_state: 'completed' };
+      }
+      if (task === 'create_media_buy') return { status: 'submitted', task_id: ASYNC_LIFECYCLE_TASK_ID };
+      const status = terminalResult ? 'completed' : 'submitted';
+      const identity = { task_id: ASYNC_LIFECYCLE_TASK_ID, task_type: 'create_media_buy', status };
+      if (task === 'get_task_status') return { ...identity, protocol: 'media-buy', ...(terminalResult && { result: terminalResult }) };
+      return { query_summary: { total_matching: 1 }, tasks: [{ ...identity, domain: 'media-buy' }] };
+    };
+  };
+  const bothScenarios = { compliance_testing: { scenarios: [FORCE_SUBMITTED_SCENARIO, FORCE_COMPLETION_SCENARIO] } };
+  const forceSubmitted = `comply_test_controller:${FORCE_SUBMITTED_SCENARIO}`;
+  const forceCompletion = `comply_test_controller:${FORCE_COMPLETION_SCENARIO}`;
+  const runSeller = (tools, capabilities = bothScenarios) =>
+    runOptionalToolSeller(storyboard, ['create_media_buy', ...tools, 'comply_test_controller'], capabilities, respondWithLifecycle());
+
+  const baseline = await runSeller([]);
+  assert.deepEqual(baseline.dispatched, [forceSubmitted, 'create_media_buy', forceCompletion]);
+  assertNoCascadeFailures(baseline.result);
+
+  const listOnly = await runSeller(['list_tasks']);
+  assert.deepEqual(listOnly.dispatched, [forceSubmitted, 'create_media_buy', 'list_tasks', forceCompletion, 'list_tasks']);
+  assertNoCascadeFailures(listOnly.result);
+  assert.equal(phaseSteps(listOnly.result, 'poll_submitted_task')[0].skip_reason, 'missing_tool');
+
+  const bothReads = await runSeller(['get_task_status', 'list_tasks']);
+  assert.deepEqual(bothReads.dispatched, [
+    forceSubmitted, 'create_media_buy', 'get_task_status', 'list_tasks',
+    forceCompletion, 'get_task_status', 'list_tasks',
+  ]);
+  assertNoCascadeFailures(bothReads.result);
+  assert.equal(bothReads.result.skipped_count, 0);
+
+  // Without the completion hook, the completed-task reads have nothing to
+  // observe. They must carry the completion gate themselves rather than rely
+  // on a runner forwarding the skipped completion phase through depends_on.
+  const noCompletionHook = await runSeller(
+    ['get_task_status', 'list_tasks'],
+    { compliance_testing: { scenarios: [FORCE_SUBMITTED_SCENARIO] } }
+  );
+  assert.deepEqual(noCompletionHook.dispatched, [forceSubmitted, 'create_media_buy', 'get_task_status', 'list_tasks']);
+  assertNoCascadeFailures(noCompletionHook.result);
+  for (const phaseId of ['complete_task', 'poll_completed_task', 'list_completed_task']) {
+    for (const step of phaseSteps(noCompletionHook.result, phaseId)) {
+      assert.equal(step.skip_reason, 'not_applicable', step.step_id);
+      assert.match(step.skip.detail, /force_task_completion/, step.step_id);
+    }
+  }
+});
+
+test('governance binding recovery is graded without the optional controller read', async () => {
+  const storyboard = loadParsedMediaBuyStoryboard('governance_agent_binding_acceptance');
+  const acceptedUrl = storyboard.context.governance_agent_url;
+  const respond = (task, request) => {
+    if (task === 'sync_accounts') return { accounts: [{ account_id: 'acct_governance_binding' }] };
+    if (task === 'comply_test_controller') return { success: true, simulated: { governance_agents: [{ url: acceptedUrl }] } };
+    const url = request.accounts[0].governance_agents[0].url;
+    if (url !== acceptedUrl) return { accounts: [{ status: 'failed', errors: [{ code: 'GOVERNANCE_AGENT_NOT_ACCEPTED' }] }] };
+    return { accounts: [{ status: 'synced', governance_agents: [{ url }] }] };
+  };
+  const setup = ['sync_accounts', 'sync_governance', 'sync_governance'];
+
+  const withoutController = await runOptionalToolSeller(
+    storyboard,
+    ['sync_accounts', 'sync_governance'],
+    GOVERNANCE_BINDING_CAPABILITIES,
+    respond
+  );
+  assert.deepEqual(withoutController.dispatched, [...setup, 'sync_governance']);
+  assertNoCascadeFailures(withoutController.result);
+  assert.equal(phaseSteps(withoutController.result, 'verify_retained_binding')[0].skip_reason, 'missing_test_controller');
+
+  const withController = await runOptionalToolSeller(
+    storyboard,
+    ['sync_accounts', 'sync_governance', 'comply_test_controller'],
+    GOVERNANCE_BINDING_CAPABILITIES,
+    respond
+  );
+  assert.deepEqual(withController.dispatched, [
+    ...setup,
+    'comply_test_controller:query_account_governance_binding',
+    'sync_governance',
+  ]);
+  assertNoCascadeFailures(withController.result);
 });

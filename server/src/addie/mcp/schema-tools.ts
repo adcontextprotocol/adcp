@@ -28,9 +28,9 @@ const SCHEMA_HOST = 'https://adcontextprotocol.org';
 // requires the default version first). Legacy aliases remain available for
 // callers that already use them.
 export const DOCS_SCHEMA_RELEASES: Readonly<Record<string, string>> = Object.freeze({
-  '3.2': '3.2.6',
-  '3.3-beta': '3.3.0-beta.0',
-  '3.1': '3.1.27',
+  '3.3': '3.3.4',
+  '3.2': '3.2.12',
+  '3.1': '3.1.34',
   '3.0': '3.0.28',
   '2.5': '2.5.3',
 });
@@ -156,6 +156,9 @@ const HISTORICAL_PRERELEASE_RANGES: Readonly<
   // Applies once the 3.2 channel selectors retire at GA; until then the live
   // 3.2-beta / 3.2-rc selectors own these documents.
   '3.2': Object.freeze({ beta: [0, 11] as const, rc: [0, 7] as const }),
+  // Applies once the v3.3.0 docs snapshot retires the 3.3-beta / 3.3-rc
+  // selectors. Widen rc if another release candidate ships before GA.
+  '3.3': Object.freeze({ beta: [0, 6] as const, rc: [0, 3] as const }),
 });
 
 /**
@@ -423,7 +426,7 @@ async function resolveSchemaPath(
   schemaPath: string,
   version: string,
 ): Promise<{ resolved: string; corrected: boolean; registry: SchemaRegistry | null }> {
-  let registry: SchemaRegistry | null = null;
+  let registry: SchemaRegistry | null;
   try {
     registry = await fetchRegistry(version);
   } catch (error) {
@@ -563,7 +566,7 @@ export const SCHEMA_TOOLS: AddieTool[] = [
         version: {
           type: 'string',
           description:
-            'Schema version to use. Omission means stable 3.2; pass 3.1 or 3.0 for an earlier stable release. Explicit channel, exact snapshot, and legacy aliases are also accepted.',
+            'Schema version to use. Omission means stable 3.3; pass 3.2, 3.1 or 3.0 for an earlier stable release. Explicit channel, exact snapshot, and legacy aliases are also accepted.',
         },
       },
       required: ['json'],
@@ -585,7 +588,7 @@ export const SCHEMA_TOOLS: AddieTool[] = [
         },
         version: {
           type: 'string',
-          description: 'Schema version. Match search_docs; omission means stable 3.2. Explicit channel, exact snapshot, and legacy aliases are also accepted.',
+          description: 'Schema version. Match search_docs; omission means stable 3.3. Explicit channel, exact snapshot, and legacy aliases are also accepted.',
         },
         property: {
           type: 'string',
@@ -606,7 +609,7 @@ export const SCHEMA_TOOLS: AddieTool[] = [
       properties: {
         version: {
           type: 'string',
-          description: 'Optional schema version. Defaults to stable 3.2.',
+          description: 'Optional schema version. Defaults to stable 3.3.',
         },
       },
     },
@@ -630,7 +633,7 @@ export const SCHEMA_TOOLS: AddieTool[] = [
         },
         to_version: {
           type: 'string',
-          description: 'Target version to compare to (default: stable 3.2)',
+          description: 'Target version to compare to (default: stable 3.3)',
         },
       },
       required: ['schema_path'],
@@ -835,7 +838,7 @@ ${formatCandidates(requestedPath, registry)}`);
     const version = resolveSchemaVersion(input.version);
     const baseUrl = SCHEMA_BASE_URLS[version];
 
-    let registry: SchemaRegistry | null = null;
+    let registry: SchemaRegistry | null;
     try {
       registry = await fetchRegistry(version);
     } catch (error) {
@@ -930,7 +933,6 @@ ${formatCandidates(requestedPath, registry)}`;
 
       const added = [...toKeys].filter((k) => !fromKeys.has(k));
       const removed = [...fromKeys].filter((k) => !toKeys.has(k));
-      const common = [...fromKeys].filter((k) => toKeys.has(k));
 
       if (added.length > 0) {
         report += `### Added in ${toVersion}\n`;

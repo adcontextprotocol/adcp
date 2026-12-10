@@ -21,12 +21,16 @@ RUN NODE_OPTIONS=--max-old-space-size=4096 npm run build
 RUN node scripts/deduplicate-runtime-artifacts.cjs
 
 # Historical releases remain immutable in git and in the public R2 artifact
-# CDN. Fly still carries every compliance, docs, and protocol artifact, but its
-# local schema tree only needs hosted-compliance pairs, current docs, aliases,
-# and the training-agent checkpoint. Prune the builder copy so repository
-# release records are never deleted or rewritten.
+# CDN. Fly retains every hosted compliance bundle, configured docs snapshot and
+# required schema bundle. A superseded prerelease (its GA is published and no
+# docs snapshot, schema alias or training bundle names it) leaves the image;
+# hosted grading refuses it by name and points at the GA line and the CDN copy.
+# Versioned protocol tarball bodies are offloaded only after byte
+# verification against the CDN; a required release's archive that R2 does not
+# list yet stays local, and every sidecar plus a discovery inventory stays local.
+# Prune only the builder copy, never Git records.
 FROM builder AS runtime-artifacts
-RUN node scripts/prune-runtime-artifacts.cjs \
+RUN node scripts/prune-runtime-artifacts.cjs --offload-protocol \
  && DOCS_SMOKE_APP_ROOT=/app node scripts/smoke-docs-index-runtime.mjs \
  && HOSTED_COMPLIANCE_SMOKE_APP_ROOT=/app node scripts/smoke-hosted-compliance-runtime.mjs
 
@@ -45,11 +49,14 @@ RUN if [ "$SKIP_PRECLONE_REPOS" = "true" ]; then \
 
 WORKDIR /repos
 
-# Copy package.json to bust Docker layer cache on every deploy.
+# Bust the Docker layer cache for the clone step on every deploy.
 # Without this, the clone script layer is cached indefinitely because its
 # content never changes, causing search_repos to serve stale repo content.
-COPY package.json /tmp/_cachebust
-RUN rm /tmp/_cachebust
+# Deployment builds pass a unique value (commit SHA plus run ID) via
+# --build-arg REPOS_CACHE_BUST=...; this RUN must stay before the clone step.
+# Builds that omit it keep the static default and may reuse cached clones.
+ARG REPOS_CACHE_BUST=static
+RUN echo "$REPOS_CACHE_BUST" > /tmp/_cachebust && rm /tmp/_cachebust
 
 COPY <<'CLONE' /repos/clone.sh
 #!/bin/sh
@@ -162,10 +169,19 @@ WORKDIR /app
 
 # unzip is used by the Tranco ingestion path at runtime. Alpine bundled it via
 # busybox; Debian slim does not. ca-certificates is present in the base image
-# but reinstalled here as belt-and-suspenders for TLS trust.
+# but reinstalled here as belt-and-suspenders for TLS trust. The upgrade picks
+# up Debian security fixes published after the pinned base image was built
+# (apt 2.6.2 and tzdata 2026f are newer than the ones in this digest).
 RUN apt-get update \
+ && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y --no-install-recommends \
  && apt-get install -y --no-install-recommends unzip ca-certificates \
  && rm -rf /var/lib/apt/lists/*
+
+# The npm bundled with Node 24.22.1 (11.19.1) ships vulnerable copies of
+# undici, ip-address, brace-expansion and postcss-selector-parser. Replace it
+# with a release that bundles fixed versions before it installs the app.
+RUN npm install -g npm@11.21.3 \
+ && npm cache clean --force
 
 COPY package*.json ./
 
@@ -187,6 +203,11 @@ COPY --from=builder /app/docs ./docs
 # Addie's version-aware docs search derives its public version/snapshot mapping
 # from the same Mintlify configuration used by the docs site.
 COPY --from=builder /app/docs.json ./docs.json
+
+# The reporting-subscription coverage reference model and its pinned tzdata.
+# The training agent computes subscription obligations with it
+# (server/src/training-agent/reporting-coverage-model.ts).
+COPY --from=builder /app/scripts/reference/reporting-coverage ./scripts/reference/reporting-coverage
 
 # Skill docs read at runtime by Addie's ask_about_adcp_task / call_adcp_task loader.
 COPY --from=builder /app/skills ./skills

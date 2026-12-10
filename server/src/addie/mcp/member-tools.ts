@@ -24,6 +24,7 @@ import {
   verifyAgentHostname,
   buildUnverifiedHostnameMessage,
   isHostnameOwnershipRejection,
+  AGENT_URL_QUERY_OR_FRAGMENT_MESSAGE,
 } from '../../services/agent-hostname-verification.js';
 import { PUBLIC_TEST_AGENT, PUBLIC_TEST_AGENT_URLS, INTERNAL_PATH_AGENT_URL } from '../../config/test-agent.js';
 import type { AddieTool } from '../types.js';
@@ -32,7 +33,6 @@ import type { MemberContext } from '../member-context.js';
 import { ToolError } from '../tool-error.js';
 import { githubIssueCreatedResult } from '../github-issue-receipt.js';
 import { checkToolRateLimit } from './tool-rate-limiter.js';
-import { isUuid } from '../../utils/uuid.js';
 import { neutralizeAndTruncate, wrapUntrustedInput } from './untrusted-input.js';
 import {
   formatComplianceDiagnostics,
@@ -74,7 +74,6 @@ import {
 } from '../services/compliance-testing.js';
 import {
   listAllComplianceStoryboards,
-  createTestClient,
   testCapabilityDiscovery,
   type AgentProfile,
   type Storyboard,
@@ -96,6 +95,7 @@ import {
 import {
   hostedComplianceTarget,
   hostedComplianceOptions,
+  SupersededComplianceTargetError,
   HOSTED_INTERACTIVE_COMPLIANCE_TIMEOUT_MS,
   hostedAuthProbeTaskForProfile,
   withHostedStoryboardRunOptions,
@@ -114,7 +114,6 @@ import { withSdkSafeTransport } from '../../utils/sdk-safe-fetch.js';
 import {
   findExistingProposalOrFeed,
   createFeedProposal,
-  getPendingProposals,
 } from '../../db/industry-feeds-db.js';
 import { MemberDatabase } from '../../db/member-db.js';
 import { ensureMemberProfileExists } from '../../services/member-profile-autopublish.js';
@@ -194,8 +193,9 @@ function targetFromInput(input: Record<string, unknown>): ReturnType<typeof host
     return typeof requested === 'string' && requested.trim()
       ? hostedComplianceTarget(requested.trim())
       : complianceTarget;
-  } catch {
-    throw new ToolError('Invalid compliance_target. Use 3.2, 3.1, 3.0, 3.2-rc, 3.2-beta, or an exact bundled version.');
+  } catch (error) {
+    if (error instanceof SupersededComplianceTargetError) throw new ToolError(error.message);
+    throw new ToolError('Invalid compliance_target. Use 3.3, 3.2, 3.1, 3.0, 3.3-rc, or an exact bundled version.');
   }
 }
 
@@ -401,67 +401,6 @@ function evaluationTargetIdentity(target: HostedComplianceTarget): string {
 }
 
 /**
- * Known open-source agents and their GitHub repositories.
- * Used to offer GitHub issue links when tests fail on these agents.
- * Keys must be lowercase (hostnames are case-insensitive).
- */
-const KNOWN_OPEN_SOURCE_AGENTS: Record<string, { org: string; repo: string; name: string }> = {
-  'wonderstruck.sales-agent.scope3.com': {
-    org: 'adcontextprotocol',
-    repo: 'salesagent',
-    name: 'Wonderstruck (Scope3 Sales Agent)',
-  },
-  'creative.adcontextprotocol.org': {
-    org: 'adcontextprotocol',
-    repo: 'creative-agent',
-    name: 'AdCP Reference Creative Agent',
-  },
-};
-
-/**
- * Known error patterns that indicate bugs in the @adcp/sdk testing library
- * rather than in the agent being tested.
- *
- * Each pattern should be specific enough to avoid false positives where an agent
- * is actually returning invalid data.
- */
-const CLIENT_LIBRARY_ERROR_PATTERNS: Array<{
-  pattern: RegExp;
-  repo: string;
-  description: string;
-}> = [
-  {
-    // This specific Zod validation error occurs when the test code tries to access
-    // authorized_properties (old field) but the schema expects publisher_domains (new field)
-    pattern: /publisher_domains\.\d+: Invalid input: expected string, received undefined/i,
-    repo: 'adcp-client',
-    description: 'The discovery test scenario references `authorized_properties` (v2.2 field) instead of `publisher_domains` (v2.3+ field).',
-  },
-];
-
-/**
- * Check if an error indicates a bug in the client library rather than the agent.
- * Returns null if no known client library bug pattern matches.
- */
-function detectClientLibraryBug(
-  failedSteps: Array<{ error?: string; step?: string; details?: string }>
-): { repo: string; description: string; matchedError: string } | null {
-  for (const step of failedSteps) {
-    const errorText = step.error || step.details || '';
-    for (const pattern of CLIENT_LIBRARY_ERROR_PATTERNS) {
-      if (pattern.pattern.test(errorText)) {
-        return {
-          repo: pattern.repo,
-          description: pattern.description,
-          matchedError: errorText,
-        };
-      }
-    }
-  }
-  return null;
-}
-
-/**
  * Extract hostname from an agent URL for matching against known agents
  */
 function getAgentHostname(agentUrl: string): string | null {
@@ -471,16 +410,6 @@ function getAgentHostname(agentUrl: string): string | null {
   } catch {
     return null;
   }
-}
-
-/**
- * Check if an agent URL is a known open-source agent
- */
-function getOpenSourceAgentInfo(agentUrl: string): { org: string; repo: string; name: string } | null {
-  const hostname = getAgentHostname(agentUrl);
-  if (!hostname) return null;
-  // Normalize to lowercase for case-insensitive matching
-  return KNOWN_OPEN_SOURCE_AGENTS[hostname.toLowerCase()] || null;
 }
 
 // Configure the agent tester to use our pino logger
@@ -1754,7 +1683,7 @@ export const MEMBER_TOOLS: AddieTool[] = [
   {
     name: 'request_brand_domain_challenge',
     description:
-      "Issue a DNS TXT challenge so the caller's selected organization can claim a brand domain currently registered to another org or unregistered. Returns the verification record (Name/Type/Value) for the user to publish at their DNS host. DO NOT use when: the domain is already owned by the caller's org (already linked in their member profile); the user is just asking what their domain is; the user is asking generic 'is my domain set up?' questions. If the caller belongs to multiple organizations, or the current org is a personal workspace while the domain matches a company org, STOP and ask them to choose the company organization_id before issuing a challenge. Pair with verify_brand_domain_challenge ONLY after the user confirms they've published the record. Response begins with an HTML comment '<!-- STATUS: <code> -->' for machine parsing (invisible in rendered markdown) — codes: dns_record_issued, already_verified, collision, invalid_domain, workos_error, not_authenticated, no_org, org_selection_required, not_admin, missing_domain.",
+      "Issue a DNS TXT challenge so the caller's selected organization can claim a brand domain currently registered to another org or unregistered. Returns the verification record (Name/Type/Value) for the user to publish at their DNS host. DO NOT use when: the domain is already owned by the caller's org (already linked in their member profile); the user is just asking what their domain is; the user is asking generic 'is my domain set up?' questions. If the caller belongs to multiple organizations, or the current org is a personal workspace while the domain matches a company org, STOP and ask them to choose the company organization_id before issuing a challenge. Pair with verify_brand_domain_challenge ONLY after the user confirms they've published the record. Response begins with an HTML comment '<!-- STATUS: <code> -->' for machine parsing (invisible in rendered markdown) — codes: dns_record_issued, already_verified, manual_domain_upgrade, collision, invalid_domain, workos_error, not_authenticated, no_org, org_selection_required, not_admin, missing_domain.",
     usage_hints: 'Use when the user explicitly asks to claim a domain they control but cannot link (cross-org dispute, "claim nike.com for us"). Do NOT call speculatively or as a status check. Include organization_id when the user has selected a specific org.',
     input_schema: {
       type: 'object',
@@ -1765,6 +1694,7 @@ export const MEMBER_TOOLS: AddieTool[] = [
         },
         organization_id: { type: 'string', description: 'Optional explicit WorkOS organization ID to issue the challenge under. Required when the caller must choose between a personal workspace and a company org.' },
         organization_name: { type: 'string', description: 'Optional explicit organization name. Must match exactly one active organization for the caller. Prefer organization_id when available.' },
+        replace_manual_domain: { type: 'boolean', description: 'True only after the user confirms a manual_domain_upgrade.' },
       },
       required: ['domain'],
     },
@@ -2079,7 +2009,7 @@ export const MEMBER_TOOLS: AddieTool[] = [
       properties: {
         agent_url: { type: 'string', description: 'Agent URL to evaluate' },
         tracks: { type: 'array', items: { type: 'string', enum: ['core', 'products', 'media_buy', 'creative', 'reporting', 'governance', 'signals', 'si', 'audiences'] }, description: 'Specific compliance tracks to run (default: all applicable, driven by the agent\'s get_adcp_capabilities response)' },
-        compliance_target: { type: 'string', description: 'Compliance target to run, e.g. "3.2", "3.1", or "3.0" for badge-eligible stable lines, or "3.2-rc"/"3.2-beta" for explicit prerelease diagnostics. Defaults to the canonical badge-eligible target when advertised.' },
+        compliance_target: { type: 'string', description: 'Compliance target to run, e.g. "3.3", "3.2", "3.1", or "3.0" for badge-eligible stable lines, or "3.3-rc" for explicit prerelease diagnostics. Defaults to the canonical badge-eligible target when advertised.' },
       },
       required: ['agent_url'],
       additionalProperties: false,
@@ -2193,7 +2123,7 @@ export const MEMBER_TOOLS: AddieTool[] = [
       type: 'object',
       properties: {
         agent_url: { type: 'string', description: 'Agent URL to discover and recommend storyboards for' },
-        compliance_target: { type: 'string', description: 'Compliance target to inspect, e.g. "3.2", "3.1", "3.0", "3.2-rc", or "3.2-beta". Defaults to the canonical badge-eligible target when advertised. Explicit targets only run when the agent advertises support.' },
+        compliance_target: { type: 'string', description: 'Compliance target to inspect, e.g. "3.3", "3.2", "3.1", "3.0", or "3.3-rc". Defaults to the canonical badge-eligible target when advertised. Explicit targets only run when the agent advertises support.' },
       },
       required: ['agent_url'],
     },
@@ -2207,7 +2137,7 @@ export const MEMBER_TOOLS: AddieTool[] = [
       type: 'object',
       properties: {
         storyboard_id: { type: 'string', description: 'Storyboard ID (from recommend_storyboards)' },
-        compliance_target: { type: 'string', description: 'Compliance target to inspect, e.g. "3.2", "3.1", "3.0", "3.2-rc", or "3.2-beta". Defaults to 3.0.' },
+        compliance_target: { type: 'string', description: 'Compliance target to inspect, e.g. "3.3", "3.2", "3.1", "3.0", or "3.3-rc". Defaults to 3.0.' },
       },
       required: ['storyboard_id'],
     },
@@ -2223,7 +2153,7 @@ export const MEMBER_TOOLS: AddieTool[] = [
         agent_url: { type: 'string', description: 'Agent URL to test' },
         storyboard_id: { type: 'string', description: 'Storyboard ID to run' },
         dry_run: { type: 'boolean', description: 'If true (default), use test data that won\'t affect production state', default: true },
-        compliance_target: { type: 'string', description: 'Compliance target to run, e.g. "3.2", "3.1", "3.0", "3.2-rc", or "3.2-beta". Defaults to the canonical badge-eligible target when advertised. Explicit prerelease targets are diagnostic-only and only run when the agent advertises support.' },
+        compliance_target: { type: 'string', description: 'Compliance target to run, e.g. "3.3", "3.2", "3.1", "3.0", or "3.3-rc". Defaults to the canonical badge-eligible target when advertised. Explicit prerelease targets are diagnostic-only and only run when the agent advertises support.' },
       },
       required: ['agent_url', 'storyboard_id'],
     },
@@ -2249,7 +2179,7 @@ export const MEMBER_TOOLS: AddieTool[] = [
           additionalProperties: false,
         },
         dry_run: { type: 'boolean', description: 'If true (default), use test data', default: true },
-        compliance_target: { type: 'string', description: 'Compliance target to run, e.g. "3.2", "3.1", "3.0", "3.2-rc", or "3.2-beta". Defaults to the canonical badge-eligible target when advertised. Explicit prerelease targets are diagnostic-only and only run when the agent advertises support.' },
+        compliance_target: { type: 'string', description: 'Compliance target to run, e.g. "3.3", "3.2", "3.1", "3.0", or "3.3-rc". Defaults to the canonical badge-eligible target when advertised. Explicit prerelease targets are diagnostic-only and only run when the agent advertises support.' },
       },
       required: ['agent_url', 'storyboard_id', 'step_id'],
     },
@@ -2260,7 +2190,7 @@ export const MEMBER_TOOLS: AddieTool[] = [
   {
     name: 'save_agent',
     description:
-      'Register an agent for the current organization or an explicitly selected active organization (organization_id / organization_name). Appears in /dashboard/agents, initially members_only: visible to paying AgenticAdvertising.org members (Professional, Builder, Member, Leader). Public visibility is a separate dashboard action requiring one of those tiers and a primary brand domain. Require the owner’s declared type and auth-mode choice; never guess type. Capability probes establish verified type separately. Auth: none, encrypted bearer/basic, or OAuth client credentials. Prefer configure_auth_in_dashboard for secure credential entry outside chat. Interactive OAuth uses the agent card’s Authorize flow after saving without credentials. health_check_url provides fallback liveness for authenticated or path-prefixed endpoints; it does not establish capability or compliance. Follow the registration intake rules.',
+      'Register an agent for the current organization or an explicitly selected active organization (organization_id / organization_name). Appears in /dashboard/agents, initially members_only: visible to paying AgenticAdvertising.org members (Professional, Builder, Member, Leader). Public visibility is a separate dashboard action requiring one of those tiers and a primary brand domain. Require the owner’s declared type and auth-mode choice; never guess type. Capability probes establish verified type separately. Auth: none, encrypted bearer/basic, or OAuth client credentials. Prefer configure_auth_in_dashboard for secure credential entry outside chat. Interactive OAuth uses the agent card’s Authorize flow after saving without credentials. health_check_url provides fallback liveness for authenticated or path-prefixed endpoints, or a buying agent with no endpoint; it does not establish capability or compliance. Follow the registration intake rules.',
     usage_hints: 'use for "register my agent", "add an agent", "save my agent", "store my auth token", "configure client credentials". Save the registration before handing off credentials; the dashboard Register agent button opens this chat.',
     input_schema: {
       type: 'object',
@@ -2296,7 +2226,7 @@ export const MEMBER_TOOLS: AddieTool[] = [
           required: ['token_endpoint', 'client_id', 'client_secret'],
         },
         protocol: { type: 'string', enum: ['mcp', 'a2a'], description: 'Protocol (default: mcp)' },
-        health_check_url: { type: 'string', description: 'Optional fallback liveness URL. The dashboard probe tries the protocol handshake first; if it fails and this URL is set, the probe GETs it and treats any 2xx as "online." Used by sellers whose protocol endpoint requires auth or is path-prefixed (e.g. /adcp/mcp). Liveness only — does not populate type or tools. Pass an empty string to clear a previously-set value.' },
+        health_check_url: { type: 'string', description: 'Optional fallback liveness URL. The dashboard probe tries the protocol handshake first; if it fails and this URL is set, the probe GETs it and treats any 2xx as "online." Use for an endpoint that needs auth or is path-prefixed (e.g. /adcp/mcp), or a buying agent with no endpoint. Liveness only — does not populate type or tools. Pass an empty string to clear a previously-set value.' },
         organization_id: { type: 'string', description: 'Optional explicit WorkOS organization ID to save this agent under. Required when the caller belongs to multiple organizations and no selected organization context is available. The user must be an active member of this organization.' },
         organization_name: { type: 'string', description: 'Optional explicit organization name to save this agent under, for natural-language requests like "save this to my org Example Co". Must match exactly one active organization for the caller. Prefer organization_id when available.' },
       },
@@ -3423,9 +3353,19 @@ export function createMemberToolHandlers(
       return '<!-- STATUS: not_admin -->\n\nOnly your organization\'s admin or owner can claim a brand domain. Ask one of them to run this.';
     }
 
-    const result = await issueDomainChallenge({ workos: getWorkos(), brandDb, orgId, rawDomain });
+    const result = await issueDomainChallenge({
+      workos: getWorkos(),
+      brandDb,
+      orgId,
+      rawDomain,
+      replaceManualDomain: input.replace_manual_domain === true,
+    });
 
     if (!result.ok) {
+      if (result.code === 'manual_domain_upgrade') {
+        // Anti-loop: replacing the domain has a cost, so the user decides.
+        return `<!-- STATUS: manual_domain_upgrade -->\n\n${result.message}\n\n**Stop here.** Ask the user whether to go ahead before calling again with \`replace_manual_domain: true\`.`;
+      }
       if (result.code === 'collision') {
         return `<!-- STATUS: collision -->\n\n${rawDomain} is already registered by another organization. If that's wrong (an acquisition or naming overlap), let me file a brand-ownership escalation for the team to review.`;
       }
@@ -3514,6 +3454,9 @@ export function createMemberToolHandlers(
         // Anti-loop: tell the model to STOP, not to retry. The user should
         // confirm the record is live before another attempt.
         return `<!-- STATUS: still_pending -->\n\nWorkOS hasn't found the DNS TXT record yet. ${result.message}\n\n**Stop here. Do NOT call verify_brand_domain_challenge again.** Ask the user to confirm the record is published and resolves correctly (a \`dig TXT <record-name>\` from their machine should show the verification value), then wait for them to ask before retrying.`;
+      }
+      if (result.code === 'manual_domain' || result.code === 'verified_elsewhere') {
+        return `<!-- STATUS: ${result.code} -->\n\n${result.message}`;
       }
       return `<!-- STATUS: workos_error -->\n\nVerification failed: ${result.message}`;
     }
@@ -6011,7 +5954,6 @@ export function createMemberToolHandlers(
     const agentUrl = input.agent_url as string;
     const storyboardId = input.storyboard_id as string;
     const stepId = input.step_id as string;
-    const dryRun = input.dry_run !== false;
     let runTarget = targetFromInput(input);
 
     const urlError = validateAgentUrl(agentUrl);
@@ -6714,7 +6656,6 @@ export function createMemberToolHandlers(
     const idempotencyKey = input.idempotency_key as string;
     const createMediaBuyIdempotencyKey = input.create_media_buy_idempotency_key as string;
     const lineItems = ((input.line_items as Array<Record<string, unknown>>) || []).slice(0, 20);
-    const advertiser = input.advertiser as string | undefined;
     const advertiserDomainInput = input.advertiser_domain as string | undefined;
     const accountId = typeof input.account_id === 'string' && input.account_id.trim()
       ? input.account_id.trim()
@@ -7599,7 +7540,7 @@ export function createMemberToolHandlers(
     // path (issue #3573). Query strings and fragments are rejected at the
     // boundary; canonicalizeAgentUrl itself preserves them.
     if (rawAgentUrl.includes('?') || rawAgentUrl.includes('#')) {
-      return 'Agent URL must not contain query strings or fragments.';
+      return AGENT_URL_QUERY_OR_FRAGMENT_MESSAGE;
     }
     const canonical = canonicalizeAgentUrl(rawAgentUrl);
     if (!canonical) {

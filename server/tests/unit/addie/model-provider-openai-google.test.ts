@@ -12,6 +12,7 @@ import {
 } from '../../../src/addie/model-providers/openai-responses-provider.js';
 import {
   GOOGLE_DIRECT_FULL_SUITE_MODEL,
+  GOOGLE_RESPONSE_MODEL,
   GOOGLE_ROUTER_MODEL,
   GoogleGenerateContentProvider,
   googleReturnedModelIdentityMatches,
@@ -428,11 +429,46 @@ describe('OpenAIResponsesProvider', () => {
       .rejects.toBeInstanceOf(UnexpectedModelIdentityError);
   });
 
-  it('keeps the runtime adapter pinned to Gemini 3.7 Flash', () => {
+  it('keeps the ordinary evaluator/replay adapter pinned to Gemini 3.7 Flash', () => {
     const provider = new GoogleGenerateContentProvider('unused', {} as GoogleGenerateContentTransport);
     expect(provider.prepare(request(GOOGLE_ROUTER_MODEL)).providerRequest).toMatchObject({ model: GOOGLE_ROUTER_MODEL });
     expect(() => provider.prepare(request(GOOGLE_DIRECT_FULL_SUITE_MODEL))).toThrow('Unsupported Google router model');
   });
+
+  it.each([false, true])('production requests gemini-3.8-flash directly and accepts it back exactly (stream=%s)', async stream => {
+    const response = googleResponse({ modelVersion: 'gemini-3.8-flash' });
+    const generateContent = vi.fn().mockResolvedValue(response);
+    const transport: GoogleGenerateContentTransport = { models: {
+      generateContent,
+      generateContentStream: async () => (async function* () { yield response; })(),
+    } };
+    const production = GoogleGenerateContentProvider.forProductionResponses('unused', transport);
+    expect(GOOGLE_RESPONSE_MODEL).toBe('gemini-3.8-flash');
+    expect(production.prepare(request(GOOGLE_RESPONSE_MODEL)).providerRequest)
+      .toMatchObject({ model: GOOGLE_RESPONSE_MODEL });
+    await expect(collectModelResponse(production.respond(request(GOOGLE_RESPONSE_MODEL), { stream })))
+      .resolves.toMatchObject({ provider: 'google', model: 'gemini-3.8-flash' });
+    // Production no longer requests the retired 3.7 identity, so the old
+    // redirect-acceptance path is gone with it.
+    expect(() => production.prepare(request(GOOGLE_ROUTER_MODEL))).toThrow('Unsupported Google router model');
+    const frozen = new GoogleGenerateContentProvider('unused', transport);
+    expect(() => frozen.prepare(request(GOOGLE_RESPONSE_MODEL))).toThrow('Unsupported Google router model');
+    await expect(collectModelResponse(frozen.respond(request(GOOGLE_ROUTER_MODEL), { stream })))
+      .rejects.toBeInstanceOf(UnexpectedModelIdentityError);
+    expect(googleReturnedModelIdentityMatches(GOOGLE_ROUTER_MODEL, 'gemini-3.8-flash')).toBe(false);
+    expect(googleReturnedModelIdentityMatches(GOOGLE_RESPONSE_MODEL, 'gemini-3.8-flash')).toBe(true);
+  });
+
+  it.each(['gemini-3.7-flash', 'gemini-3.7-flash-20260801', 'gemini-3.8-pro', 'gemini-3.8-flash-20260801', 'gemini-3.9-flash'])(
+    'rejects an unreviewed production returned identity %s',
+    async modelVersion => {
+      const provider = GoogleGenerateContentProvider.forProductionResponses('unused', { models: {
+        generateContent: vi.fn().mockResolvedValue(googleResponse({ modelVersion })),
+      } });
+      await expect(collectModelResponse(provider.respond(request(GOOGLE_RESPONSE_MODEL))))
+        .rejects.toBeInstanceOf(UnexpectedModelIdentityError);
+    },
+  );
 
   it('allows Gemini 3.8 Flash only in the direct full-suite adapter scope', () => {
     expect(prepareGoogleGenerateContentEvaluationRequest(request(GOOGLE_DIRECT_FULL_SUITE_MODEL)))
@@ -812,7 +848,9 @@ describe('GoogleGenerateContentProvider', () => {
     expect(() => normalizeGoogleResponse(googleResponse({ candidates: [{ finishReason: 'STOP', content: { parts: [{ functionCall: { name: 'x' } }] } }] }))).toThrow('Malformed Google function call');
     expect(() => normalizeGoogleResponse(googleResponse({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: 'hidden', functionCall: { id: 'x', name: 'search_docs', args: {} } }] } }] }))).toThrow('exactly one payload');
     expect(() => normalizeGoogleResponse(googleResponse({ candidates: [{ finishReason: 'STOP', content: { parts: [{ functionCall: { id: 'x', name: 'search_docs', args: [] } }] } }] }))).toThrow('Malformed Google function call');
-    expect(() => normalizeGoogleResponse(googleResponse({ candidates: [{ finishReason: 'MAX_TOKENS', content: { role: 'model', parts: [{ functionCall: { id: 'x', name: 'search_docs', args: {} }, thoughtSignature: 'sig' }] } }] }))).toThrow('incompatible finish reason');
+    // A call cut off by MAX_TOKENS is discarded, never executed: the receipt stays truncated.
+    expect(normalizeGoogleResponse(googleResponse({ candidates: [{ finishReason: 'MAX_TOKENS', content: { role: 'model', parts: [{ functionCall: { id: 'x', name: 'search_docs', args: {} }, thoughtSignature: 'sig' }] } }] })))
+      .toMatchObject({ finishReason: 'length', content: [] });
     expect(normalizeGoogleResponse(googleResponse({
       candidates: [{ finishReason: 'MAX_TOKENS', content: { role: 'model', parts: [] } }],
       usageMetadata: { promptTokenCount: 4, candidatesTokenCount: 32, totalTokenCount: 36 },
@@ -846,8 +884,12 @@ describe('GoogleGenerateContentProvider', () => {
     expect(() => normalizeGoogleResponse(googleResponse({
       candidates: [{ finishReason: 'SAFETY' }],
     }))).toThrow('Malformed Google response content');
-    expect(() => normalizeGoogleResponse(googleResponse({
+    // Gemini 3 reports a reasoning-exhausted cap as a role with no parts.
+    expect(normalizeGoogleResponse(googleResponse({
       candidates: [{ finishReason: 'MAX_TOKENS', content: { role: 'model' } }],
+    }))).toMatchObject({ finishReason: 'length', content: [] });
+    expect(() => normalizeGoogleResponse(googleResponse({
+      candidates: [{ finishReason: 'STOP', content: { role: 'model' } }],
     }))).toThrow('Malformed Google response content');
   });
 

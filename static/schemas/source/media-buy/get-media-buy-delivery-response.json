@@ -15,9 +15,6 @@
   "type": "object",
   "allOf": [
     {
-      "$ref": "/schemas/core/version-envelope.json"
-    },
-    {
       "$ref": "/schemas/core/protocol-envelope.json"
     },
     {
@@ -117,7 +114,7 @@
         "content_sha256": { "type": "string", "pattern": "^[A-Fa-f0-9]{64}$", "description": "SHA-256 of RFC 8785 JCS of {reporting_revision_id,row_count,control_totals,reporting_rows}, where reporting_rows is the complete ordered sequence concatenated across every cursor page; identical to reporting_revision.revision_content_sha256." }
       },
       "required": ["reporting_revision_id", "row_count", "control_totals", "content_sha256"],
-      "additionalProperties": false
+      "additionalProperties": true
     },
     "reporting_revision": { "$ref": "/schemas/core/reporting-revision.json", "description": "Full immutable revision metadata, identical to the get_reporting_status revision record." },
     "reporting_rows": { "type": "array", "items": { "type": "object" }, "description": "One page of authoritative logical rows for an exact reporting_revision_id read. Validate every row against the revision's digest-pinned schema; concatenate pages in cursor order before verifying the binding digest." },
@@ -382,7 +379,7 @@
           },
           "by_package": {
             "type": "array",
-            "description": "Metrics broken down by package",
+            "description": "Metrics broken down by package. Every media buy has at least one package, so sellers SHOULD return at least one row, one per package in the media buy. A seller that cannot report a buy SHOULD omit its delivery row and return an error rather than return an empty array. AdCP 4.0 is expected to require at least one row (adcp#8973).",
             "items": {
               "allOf": [
                 {
@@ -971,6 +968,7 @@
                               "replaces_spot_id": {
                                 "x-added-in": "3.3.0",
                                 "type": "string",
+                                "maxLength": 255,
                                 "minLength": 1,
                                 "x-status": "experimental",
                                 "description": "The spot_id of the preempted spot that this replacement airing replaces. Required when spot_status is makegood. A planned replacement carries it from the time it is scheduled, so the buyer sees the link before the spot airs; it keeps the value if it is then preempted, which preserves the chain back to the original spot. MUST be absent on aired rows and on rows without spot_status. The replaced spot_id SHOULD appear in the same response as a preempted row when it falls in the reporting period.",
@@ -994,6 +992,7 @@
                                   },
                                   "break_id": {
                                     "type": "string",
+                                    "maxLength": 255,
                                     "minLength": 1,
                                     "description": "Optional seller-scoped identifier for the break. Spots that share a break_id ran in the same break."
                                   }

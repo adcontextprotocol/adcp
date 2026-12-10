@@ -23,6 +23,7 @@ requires_scenarios:
   - media_buy_seller/external_audience_source_binding
   - media_buy_seller/measurement_terms_rejected
   - media_buy_seller/measurement_terms_accepted
+  - media_buy_seller/unrecognized_terms_rejected
   - media_buy_seller/pending_creatives_to_start
   - media_buy_seller/inventory_list_targeting
   - media_buy_seller/inventory_list_no_match
@@ -33,6 +34,14 @@ requires_scenarios:
   - media_buy_seller/read_filter_behavior
   - media_buy_seller/list_creatives_filter_behavior
   - media_buy_seller/account_change_feed
+  - media_buy_seller/reporting_subscription_coverage
+  - media_buy_seller/reporting_subscription_capacity
+  - media_buy_seller/hold_policy_bounds
+  - media_buy_seller/hold_policy_terms_only
+  - media_buy_seller/hold_policy_version_gate
+  - media_buy_seller/hold_unavailable_batch
+  - media_buy_seller/hold_extension
+  - media_buy_seller/hold_ranking
   - media_buy_seller/targeting_aware_discovery
   - media_buy_seller/geo_place_targeting
   - media_buy_seller/geo_region_all_values_support
@@ -44,6 +53,7 @@ requires_scenarios:
   - media_buy_seller/governance_agent_binding_acceptance
   - media_buy_seller/invalid_transitions
   - media_buy_seller/creative_fate_after_cancellation
+  - media_buy_seller/declared_format_option_acceptance
   - media_buy_seller/terminal_package_retention
   - media_buy_seller/inline_creatives_without_sync
   - media_buy_seller/create_media_buy_async
@@ -249,7 +259,7 @@ phases:
           accounts:
             - brand:
                 domain: "acmeoutdoor.example"
-              operator: "media-buy-lifecycle.pinnacle-agency.example"
+              operator: "pinnacle-media-buy-lifecycle.example"
               sandbox: true
               billing: "operator"
               payment_terms: "net_30"
@@ -282,11 +292,10 @@ phases:
       path: account.timezone.account_selection
       equals: buyer_selected
     narrative: |
-      Buyer-selected account-fixed sellers require one advertised timezone in
-      the provisioning natural key. The buyer discovers that allowlist before
-      establishing the account, resolves the new account through its complete
-      natural key, and carries that complete natural key through the rest of
-      this lifecycle.
+      Buyer-selected account-fixed sellers require one advertised timezone,
+      set when the account opens. The buyer discovers that allowlist before
+      opening the account, and the timezone stays an attribute of that
+      account for the rest of this lifecycle.
     steps:
       - id: discover_buyer_selected_timezone
         title: "Choose an advertised account timezone"
@@ -317,7 +326,7 @@ phases:
           accounts:
             - brand:
                 domain: "acmeoutdoor.example"
-              operator: "media-buy-lifecycle.pinnacle-agency.example"
+              operator: "pinnacle-media-buy-lifecycle.example"
               timezone: "$context.account_timezone"
               billing: "operator"
               payment_terms: "net_30"
@@ -335,7 +344,7 @@ phases:
           - check: field_equals_context
             path: "accounts[0].timezone"
             context_key: "account_timezone"
-            description: "Seller echoes the chosen immutable timezone"
+            description: "Seller echoes the chosen account timezone"
 
   - id: product_discovery
     title: "Product discovery"
@@ -395,7 +404,7 @@ phases:
           account:
             brand:
               domain: "acmeoutdoor.example"
-            operator: "media-buy-lifecycle.pinnacle-agency.example"
+            operator: "pinnacle-media-buy-lifecycle.example"
             sandbox: true
           context:
             correlation_id: "media_buy_seller--get_products_brief"
@@ -520,7 +529,7 @@ phases:
           account:
             brand:
               domain: "acmeoutdoor.example"
-            operator: "media-buy-lifecycle.pinnacle-agency.example"
+            operator: "pinnacle-media-buy-lifecycle.example"
             sandbox: true
           start_time: "asap"
           end_time: "2099-06-30T23:59:59Z"
@@ -529,10 +538,14 @@ phases:
               budget: 25000
               pricing_option_id: "cpm_non_guaranteed"
               bid_price: 25
+              context:
+                buyer_ref: "media_buy_seller--sports_preroll_package"
             - product_id: "lifestyle_display_q2"
               budget: 15000
               pricing_option_id: "cpm_standard"
               bid_price: 10
+              context:
+                buyer_ref: "media_buy_seller--lifestyle_display_package"
           push_notification_config:
             url: "https://buyer.example/webhooks/adcp"
             operation_id: "op_media_buy_seller_create"
@@ -587,7 +600,7 @@ phases:
           account:
             brand:
               domain: "acmeoutdoor.example"
-            operator: "media-buy-lifecycle.pinnacle-agency.example"
+            operator: "pinnacle-media-buy-lifecycle.example"
             sandbox: true
           media_buy_ids:
             - "$context.media_buy_id"
@@ -615,6 +628,20 @@ phases:
             path: "media_buys[0].context.correlation_id"
             value: "media_buy_seller--create_media_buy"
             description: "get_media_buys includes persisted media-buy context from create_media_buy"
+          - check: field_contains
+            path: "media_buys[0].packages[*]"
+            value:
+              product_id: "sports_preroll_q2"
+              context:
+                buyer_ref: "media_buy_seller--sports_preroll_package"
+            description: "get_media_buys returns each package's persisted context from create_media_buy on that package, in any order"
+          - check: field_contains
+            path: "media_buys[0].packages[*]"
+            value:
+              product_id: "lifestyle_display_q2"
+              context:
+                buyer_ref: "media_buy_seller--lifestyle_display_package"
+            description: "get_media_buys returns each package's persisted context from create_media_buy on that package, in any order"
 
   - id: delivery_monitoring
     title: "Delivery and reporting"
@@ -657,7 +684,7 @@ phases:
           account:
             brand:
               domain: "acmeoutdoor.example"
-            operator: "media-buy-lifecycle.pinnacle-agency.example"
+            operator: "pinnacle-media-buy-lifecycle.example"
             sandbox: true
           media_buy_ids:
             - "$context.media_buy_id"
@@ -706,7 +733,7 @@ phases:
           account:
             brand:
               domain: "acmeoutdoor.example"
-            operator: "media-buy-lifecycle.pinnacle-agency.example"
+            operator: "pinnacle-media-buy-lifecycle.example"
             timezone: "$context.account_timezone"
             sandbox: true
           context:
@@ -775,7 +802,7 @@ phases:
           account:
             brand:
               domain: "acmeoutdoor.example"
-            operator: "media-buy-lifecycle.pinnacle-agency.example"
+            operator: "pinnacle-media-buy-lifecycle.example"
             timezone: "$context.account_timezone"
             sandbox: true
           start_time: "asap"
@@ -785,10 +812,14 @@ phases:
               budget: 25000
               pricing_option_id: "cpm_non_guaranteed"
               bid_price: 25
+              context:
+                buyer_ref: "media_buy_seller--sports_preroll_package"
             - product_id: "lifestyle_display_q2"
               budget: 15000
               pricing_option_id: "cpm_standard"
               bid_price: 10
+              context:
+                buyer_ref: "media_buy_seller--lifestyle_display_package"
           push_notification_config:
             url: "https://buyer.example/webhooks/adcp"
             operation_id: "op_media_buy_seller_timezone"
@@ -821,7 +852,7 @@ phases:
           account:
             brand:
               domain: "acmeoutdoor.example"
-            operator: "media-buy-lifecycle.pinnacle-agency.example"
+            operator: "pinnacle-media-buy-lifecycle.example"
             timezone: "$context.account_timezone"
             sandbox: true
           media_buy_ids:
@@ -849,6 +880,20 @@ phases:
             path: "media_buys[0].context.correlation_id"
             value: "media_buy_seller--create_media_buy"
             description: "get_media_buys includes persisted media-buy context from create_media_buy"
+          - check: field_contains
+            path: "media_buys[0].packages[*]"
+            value:
+              product_id: "sports_preroll_q2"
+              context:
+                buyer_ref: "media_buy_seller--sports_preroll_package"
+            description: "get_media_buys returns each package's persisted context from create_media_buy on that package, in any order"
+          - check: field_contains
+            path: "media_buys[0].packages[*]"
+            value:
+              product_id: "lifestyle_display_q2"
+              context:
+                buyer_ref: "media_buy_seller--lifestyle_display_package"
+            description: "get_media_buys returns each package's persisted context from create_media_buy on that package, in any order"
 
   - id: buyer_selected_delivery_monitoring
     title: "Buyer-selected timezone delivery and reporting"
@@ -869,7 +914,7 @@ phases:
           account:
             brand:
               domain: "acmeoutdoor.example"
-            operator: "media-buy-lifecycle.pinnacle-agency.example"
+            operator: "pinnacle-media-buy-lifecycle.example"
             timezone: "$context.account_timezone"
             sandbox: true
           media_buy_ids:

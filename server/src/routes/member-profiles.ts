@@ -15,7 +15,7 @@ import {
   isDevModeEnabled,
   DEV_USERS,
 } from "../middleware/auth.js";
-import { query, getPool } from "../db/client.js";
+import { getPool } from "../db/client.js";
 import { MemberDatabase } from "../db/member-db.js";
 import { BrandDatabase, canSurfaceBrandForMember, resolveBrandFromJson } from "../db/brand-db.js";
 import { BrandManager } from "../brand-manager.js";
@@ -43,14 +43,13 @@ import { AgentSnapshotDatabase } from "../db/agent-snapshot-db.js";
 import { validateCrawlDomain } from "../utils/url-security.js";
 import { canonicalizeBrandDomain } from "../services/identifier-normalization.js";
 import { issueDomainChallenge, verifyDomainChallenge } from "../services/brand-claim.js";
-import { resolveUserRole } from "../utils/resolve-user-role.js";
 import { resolveUserOrgMembership } from "../utils/resolve-user-org-membership.js";
 import { updateBrandIdentity, BrandIdentityError } from "../services/brand-identity.js";
 import { renameDefaultedAgentLabels, sameName } from "../services/identity-rename.js";
 import { createEscalation } from "../db/escalation-db.js";
 import { insertTypeReclassification } from "../db/type-reclassification-log-db.js";
 import { recordProfilePublishedIfNeeded } from "../services/profile-publish-event.js";
-import { gateAgentVisibilityForCaller, computeAgentVisibilityGate, type VisibilityWarning, type AgentVisibilityGate } from "../services/agent-visibility-gate.js";
+import { gateAgentVisibilityForCaller, computeAgentVisibilityGate, type VisibilityWarning } from "../services/agent-visibility-gate.js";
 import { getBrandPrimaryDomain, getBrandPrimaryDomainRecord } from "../services/brand-domain-resolver.js";
 import { normalizeFoundingMemberGrant } from "../services/founding-member-grant.js";
 import { validateMemberProfileUrlFields } from "../utils/member-profile-url.js";
@@ -1673,7 +1672,7 @@ export function createMemberProfileRouter(config: MemberProfileRoutesConfig): Ro
             await brandDb.claimOrphanedHostedBrand(hosted.id, orgId);
           } else {
             await brandDb.updateHostedBrand(hosted.id, {
-              domain_verified: true,
+              verified_by_brand_json_pointer: true,
               workos_organization_id: orgId,
             });
           }
@@ -1746,8 +1745,17 @@ export function createMemberProfileRouter(config: MemberProfileRoutesConfig): Ro
         brandDb,
         orgId,
         rawDomain,
+        replaceManualDomain: req.body?.replace_manual_domain === true,
       });
       if (!result.ok) {
+        if (result.code === 'manual_domain_upgrade') {
+          return res.status(409).json({
+            error: 'Administrator-added domain',
+            code: 'manual_domain_upgrade',
+            message: result.message,
+            domain: canonicalizeBrandDomain(rawDomain),
+          });
+        }
         if (result.code === 'collision') {
           return res.status(409).json({
             error: 'Domain already registered',
@@ -1806,7 +1814,7 @@ export function createMemberProfileRouter(config: MemberProfileRoutesConfig): Ro
   // DNS lookup against its issued challenge. On success WorkOS marks the
   // domain Verified, emits an organization_domain.verified webhook, and the
   // service mirrors state into the brand registry — webhook handler also
-  // writes through idempotently via markBrandDomainVerified.
+  // writes through idempotently via syncBrandDomainFromWorkos.
   router.post('/brand-claim/verify', requireAuth, async (req, res) => {
     try {
       const orgId = await resolveBrandClaimOrgOr401(req, res);
@@ -1839,7 +1847,16 @@ export function createMemberProfileRouter(config: MemberProfileRoutesConfig): Ro
             domain: canonical,
             state: result.state,
             ...(result.dns_record_name !== undefined ? { dns_record_name: result.dns_record_name } : {}),
+            ...(result.dns_record_value !== undefined ? { dns_record_value: result.dns_record_value } : {}),
             ...(result.retry_after_seconds !== undefined ? { retry_after_seconds: result.retry_after_seconds } : {}),
+          });
+        }
+        if (result.code === 'manual_domain' || result.code === 'verified_elsewhere') {
+          return res.status(409).json({
+            error: result.code === 'manual_domain' ? 'Domain not proven' : 'Domain verified by another organization',
+            code: result.code,
+            message: result.message,
+            domain: canonical,
           });
         }
         return res.status(500).json({ error: 'Failed to verify brand claim challenge', code: 'workos_error' });

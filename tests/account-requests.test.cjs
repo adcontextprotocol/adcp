@@ -2,7 +2,7 @@
 
 /**
  * Schema contract for experimental account requests (account.requests, #8280):
- * request_account, get_account_requests, the account_request.changed webhook,
+ * request_account (open or change), list_accounts requests, the account_request.changed webhook,
  * and the sync_accounts projection fields.
  */
 
@@ -63,7 +63,7 @@ test('each request state carries exactly its own fields', () => {
   const v = validate('/schemas/core/account-request-record.json');
   const ok = [
     { ...base, state: 'in_review', pending_action: sellerReview },
-    { ...base, state: 'resolved', account_id: 'acc_1', resolution: 'matched' },
+    { ...base, state: 'resolved', account_id: 'acc_1', resolution: 'matched', account: { account_id: 'acc_1', name: 'Matched account', status: 'active', billing: 'operator', payment_terms: 'net_30' } },
     { ...base, state: 'ambiguous', candidates },
     { ...base, state: 'rejected', errors: [{ code: 'POLICY_VIOLATION', message: 'Category not accepted.' }] },
   ];
@@ -145,7 +145,7 @@ test('account.requests capability requires the experimental feature id', () => {
       requests: {
         supported: true,
         request_task: 'request_account',
-        read_task: 'get_account_requests',
+        read_task: 'list_accounts',
         event_type: 'account_request.changed',
       },
     },
@@ -178,8 +178,6 @@ test('new schemas are registered in the index', () => {
   for (const id of [
     '/schemas/account/request-account-request.json',
     '/schemas/account/request-account-response.json',
-    '/schemas/account/get-account-requests-request.json',
-    '/schemas/account/get-account-requests-response.json',
     '/schemas/core/account-request-record.json',
     '/schemas/core/pending-action.json',
     '/schemas/core/account-request-changed-webhook.json',
@@ -189,7 +187,7 @@ test('new schemas are registered in the index', () => {
 });
 
 test('task request schemas are experimental and added in 3.3.0', () => {
-  for (const file of ['account/request-account-request.json', 'account/get-account-requests-request.json']) {
+  for (const file of ['account/request-account-request.json']) {
     const schema = read(file);
     assert.equal(schema['x-status'], 'experimental', file);
     assert.equal(schema['x-added-in'], '3.3.0', file);
@@ -211,4 +209,157 @@ test('list_accounts guidance keeps the account_scope SHOULD and no preference or
   const description = read('account/list-accounts-response.json').properties.accounts.description;
   assert.match(description, /SHOULD return account_scope/);
   assert.match(description, /no preference order/);
+});
+
+test('request_account changes an account by account_id and resolves as updated', () => {
+  const req = read('account/request-account-request.json');
+  assert.ok(req.properties.revision, 'revision guards a change');
+  assert.match(req.properties.revision.description, /Required when the change touches billing, billing_entity, or payment_terms/);
+  assert.match(req.properties.account_id.description, /changes those attributes/);
+  assert.ok(read('enums/account-request-resolution.json').enum.includes('updated'));
+  const v = validate('/schemas/core/account-request-record.json');
+  const account = { account_id: 'acc_1', name: 'Nova NL', status: 'active', revision: 8 };
+  const change = {
+    request_id: 'areq_change_1',
+    requested: { account_id: 'acc_1', revision: 7, brand: { domain: 'nova.example', countries: ['BE', 'NL'] } },
+    created_at: '2026-10-28T09:00:00Z',
+    updated_at: '2026-10-28T09:00:00Z',
+  };
+  assert.ok(v({ ...change, state: 'resolved', account_id: 'acc_1', resolution: 'updated', account }), JSON.stringify(v.errors));
+  assert.ok(v({ ...change, state: 'in_review', pending_action: { waiting_on: 'seller', kind: 'review', message: 'Market review.' } }), JSON.stringify(v.errors));
+  assert.equal(v({ ...change, state: 'in_review', account, pending_action: { waiting_on: 'seller', kind: 'review', message: 'x' } }), false, 'no account snapshot while pending');
+});
+
+test('a change request can resolve to a separate or existing account, leaving the named one untouched', () => {
+  const resolution = read('enums/account-request-resolution.json');
+  assert.match(resolution.enumDescriptions.created, /On a change request, the seller opened a separate account/);
+  assert.match(resolution.enumDescriptions.matched, /On a change request, the seller pointed to an account the caller already holds/);
+  assert.match(read('core/account-request-record.json').properties.account_id.description, /different account from requested\.account_id/);
+  const v = validate('/schemas/core/account-request-record.json');
+  const change = {
+    request_id: 'areq_change_2',
+    requested: { account_id: 'acc_nova_europe', brand: { domain: 'nova-athletics.example', countries: ['NL'] } },
+    created_at: '2026-10-29T09:00:00Z',
+    updated_at: '2026-10-29T09:00:00Z',
+  };
+  const separate = { account_id: 'acc_nova_nl_2', name: 'Nova Athletics NL', status: 'active', revision: 1 };
+  assert.ok(v({ ...change, state: 'resolved', account_id: 'acc_nova_nl_2', resolution: 'created', account: separate, not_carried_over: [] }), JSON.stringify(v.errors));
+  assert.ok(v({ ...change, state: 'resolved', account_id: 'acc_nova_nl', resolution: 'matched', account: { account_id: 'acc_nova_nl', name: 'Nova Athletics NL', status: 'active' } }), JSON.stringify(v.errors));
+});
+
+test('a separate account on a change is opt-in; otherwise the seller rejects with ACCOUNT_CHANGE_REQUIRES_NEW_ACCOUNT', () => {
+  const req = read('account/request-account-request.json');
+  assert.equal(req.properties.allow_separate_account.type, 'boolean');
+  assert.equal(req.properties.allow_separate_account.default, false);
+  assert.match(req.properties.allow_separate_account.description, /ACCOUNT_CHANGE_REQUIRES_NEW_ACCOUNT/);
+  assert.match(read('enums/account-request-resolution.json').enumDescriptions.created, /only when the change request set allow_separate_account: true/);
+  const codes = read('enums/error-code.json');
+  assert.ok(codes.enum.includes('ACCOUNT_CHANGE_REQUIRES_NEW_ACCOUNT'));
+  assert.equal(codes.enumMetadata.ACCOUNT_CHANGE_REQUIRES_NEW_ACCOUNT.recovery, 'correctable');
+  const rowDescription = read('account/sync-accounts-response.json').oneOf[0].properties.accounts.items.properties.request_id.description;
+  assert.match(rowDescription, /never resolves as created/);
+  const vReq = validate('/schemas/account/request-account-request.json');
+  const change = { adcp_version: '3.3', idempotency_key: '7b0c8a4e-1f2d-4e6a-9c3b-5d8e2f1a6b70', account_id: 'acc_nova_europe', brand: { domain: 'nova-athletics.example', countries: ['NL'] }, allow_separate_account: true };
+  assert.ok(vReq(change), JSON.stringify(vReq.errors));
+  const vRec = validate('/schemas/core/account-request-record.json');
+  const refused = {
+    request_id: 'areq_change_3',
+    state: 'rejected',
+    requested: { account_id: 'acc_nova_europe', brand: { domain: 'nova-athletics.example', countries: ['NL'] } },
+    errors: [{ code: 'ACCOUNT_CHANGE_REQUIRES_NEW_ACCOUNT', message: 'NL needs a separate Dutch contract.' }],
+    created_at: '2026-10-29T09:00:00Z',
+    updated_at: '2026-10-29T09:00:00Z',
+  };
+  assert.ok(vRec(refused), JSON.stringify(vRec.errors));
+});
+
+test('a sync_accounts settings-update row under review carries the request_id', () => {
+  const res = read('account/sync-accounts-response.json');
+  const rowSchema = res.oneOf[0].properties.accounts.items;
+  assert.match(rowSchema.properties.request_id.description, /On a settings-update row whose change the seller is reviewing/);
+  assert.match(rowSchema.properties.request_id.description, /MUST include it/);
+  const v = validate('/schemas/account/sync-accounts-response.json');
+  const row = {
+    account: { account_id: 'acc_nova_pinnacle' },
+    action: 'unchanged',
+    status: 'pending_approval',
+    request_id: 'areq_nova_be_market',
+    setup: { message: 'Adding BE requires a market review.' },
+  };
+  assert.ok(v({ status: 'completed', accounts: [row] }), JSON.stringify(v.errors));
+  assert.equal(v({ status: 'completed', accounts: [{ ...row, status: 'active' }] }), false, 'request_id only while pending_approval');
+});
+
+test('list_accounts returns the caller\'s requests; get_account_requests is gone', () => {
+  const req = read('account/list-accounts-request.json');
+  assert.ok(req.properties.include_requests && req.properties.request_ids && req.properties.requests_pagination);
+  assert.ok(read('account/list-accounts-response.json').properties.account_requests_pagination, 'requests page independently of accounts');
+  const v = validate('/schemas/account/list-accounts-response.json');
+  const request = { request_id: 'areq_1', state: 'in_review', requested: { brand: { domain: 'nova.example' }, operator: 'pinnacle.example' }, pending_action: { waiting_on: 'seller', kind: 'review', message: 'Reviewing.' }, created_at: '2026-10-28T09:00:00Z', updated_at: '2026-10-28T09:00:00Z' };
+  assert.ok(v({ status: 'completed', accounts: [], account_requests: [request] }), JSON.stringify(v.errors));
+  assert.equal(fs.existsSync(path.join(SCHEMAS, 'account/get-account-requests-request.json')), false);
+  assert.equal(JSON.stringify(read('index.json')).includes('get-account-requests'), false);
+});
+
+test('sync_accounts stays stable, and subscription-only entries never provision', () => {
+  const sync = read('account/sync-accounts-request.json');
+  assert.equal(sync['x-deprecated-in'], undefined, 'not machine-deprecated while account.requests is experimental');
+  assert.match(sync.description, /stays stable and available in 3\.3/);
+  assert.match(sync.description, /subscription write: it MUST name an account the caller already holds/);
+});
+
+test('request_account change mode is authorized, reachability-first, and continues open requests', () => {
+  const req = read('account/request-account-request.json');
+  assert.ok(req.properties.request_id, 'request_id continues an open request');
+  assert.match(req.description, /answers an unreachable account exactly as an unknown one, before any other validation/);
+  assert.match(req.description, /SCOPE_INSUFFICIENT, READ_ONLY_SCOPE, or FIELD_NOT_PERMITTED/);
+  assert.match(req.description, /re-checks revision when it resolves/);
+  const caps = read('protocol/get-adcp-capabilities-response.json').properties.account.properties.requests.oneOf[0].properties;
+  assert.ok(caps.changeable_attributes, 'sellers declare which attributes they change');
+});
+
+// Account follow-ups (3.3.0-beta.3).
+test('matched and created resolutions carry the target account and its money terms', () => {
+  const record = read('core/account-request-record.json');
+  assert.match(record.properties.account.description, /When resolution is matched or created, sellers MUST include it, with the account's money terms/);
+  const v = validate('/schemas/core/account-request-record.json');
+  const target = { account_id: 'acc_nova_pinnacle', name: 'Nova Athletics via Pinnacle Media', status: 'active', billing: 'operator', payment_terms: 'net_45' };
+  for (const resolution of ['matched', 'created']) {
+    assert.ok(v({ ...base, state: 'resolved', account_id: 'acc_nova_pinnacle', resolution, account: target }), JSON.stringify(v.errors));
+    assert.equal(v({ ...base, state: 'resolved', account_id: 'acc_nova_pinnacle', resolution }), false, `${resolution} without account`);
+  }
+  for (const example of record.examples) assert.ok(v(example.data), example.description);
+  const response = validate('/schemas/account/request-account-response.json');
+  for (const example of read('account/request-account-response.json').examples) assert.ok(response(example.data), example.description);
+});
+
+test('money changes carry effective_at; a separate account lists what did not carry over', () => {
+  const record = read('core/account-request-record.json');
+  assert.equal(record.properties.effective_at['x-added-in'], '3.3.0');
+  assert.equal(record.properties.not_carried_over['x-added-in'], '3.3.0');
+  assert.deepEqual(record.properties.not_carried_over.items.enum, ['notification_configs', 'reporting_delivery_configs', 'reporting_bucket', 'governance_agents', 'creatives', 'audiences', 'catalogs', 'event_sources']);
+  const v = validate('/schemas/core/account-request-record.json');
+  const account = { account_id: 'acc_nova', name: 'Nova', status: 'active', revision: 8, payment_terms: 'net_60' };
+  const money = { request_id: 'areq_money', requested: { account_id: 'acc_nova', revision: 7, payment_terms: 'net_60' }, created_at: '2026-10-28T09:00:00Z', updated_at: '2026-10-28T09:00:00Z', state: 'resolved', account_id: 'acc_nova', resolution: 'updated', account };
+  assert.ok(v({ ...money, effective_at: '2026-11-01T00:00:00Z' }), JSON.stringify(v.errors));
+  assert.equal(v(money), false, 'a money change needs effective_at');
+  const countries = { ...money, requested: { account_id: 'acc_nova', brand: { domain: 'nova-athletics.example', countries: ['NL'] } } };
+  assert.ok(v(countries), JSON.stringify(v.errors));
+  assert.equal(v({ ...countries, effective_at: '2026-11-01T00:00:00Z' }), false, 'effective_at only on money changes');
+
+  const separate = { request_id: 'areq_sep', requested: { account_id: 'acc_nova', brand: { domain: 'nova-athletics.example', countries: ['NL'] } }, created_at: '2026-10-28T09:00:00Z', updated_at: '2026-10-28T09:00:00Z', state: 'resolved', account_id: 'acc_nova_nl', resolution: 'created', account: { account_id: 'acc_nova_nl', name: 'Nova NL', status: 'active' } };
+  assert.ok(v({ ...separate, not_carried_over: ['reporting_delivery_configs', 'governance_agents'] }), JSON.stringify(v.errors));
+  assert.equal(v(separate), false, 'a separate account says what did not carry over');
+  assert.equal(v({ ...separate, requested: { brand: { domain: 'nova-athletics.example' }, operator: 'pinnacle-media.example' }, not_carried_over: [] }), false, 'not on an open request');
+});
+
+test('timezone is changeable only where changeable_attributes lists it', () => {
+  const caps = read('protocol/get-adcp-capabilities-response.json').properties.account.properties.requests.oneOf[0].properties.changeable_attributes;
+  assert.ok(caps.items.enum.includes('timezone'));
+  assert.match(caps.description, /a seller that changes an account's timezone through request_account MUST list timezone/);
+  assert.match(read('account/request-account-request.json').description, /currency and timezone change only on sellers that list them in account\.requests\.changeable_attributes/);
+  const doc = fs.readFileSync(path.join(ROOT, 'docs/accounts/tasks/request_account.mdx'), 'utf8');
+  assert.doesNotMatch(doc, /The changeable attributes are those \[#8474\]/);
+  assert.match(doc, /change only on a seller that lists them/);
+  assert.match(fs.readFileSync(path.join(ROOT, 'docs/protocol/sync_principal.mdx'), 'utf8'), /on a seller that lists `timezone` in `account\.requests\.changeable_attributes`/);
 });

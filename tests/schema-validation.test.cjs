@@ -8,6 +8,9 @@ const fs = require('fs');
 const path = require('path');
 const Ajv = require('ajv');
 const addFormats = require('ajv-formats');
+const { ensureBuiltSchemas, readBuiltSchema } = require('../scripts/built-schemas.cjs');
+
+ensureBuiltSchemas();
 
 const SCHEMA_BASE_DIR = path.join(__dirname, '../static/schemas/source');
 
@@ -35,8 +38,9 @@ async function loadExternalSchema(uri) {
   if (uri.startsWith('/schemas/')) {
     const schemaPath = path.join(SCHEMA_BASE_DIR, uri.replace('/schemas/', '').split('#', 1)[0]);
     try {
-      const content = fs.readFileSync(schemaPath, 'utf8');
-      return JSON.parse(content);
+      // Validation runs against the published schemas (dist/schemas/latest),
+      // the one tree every response validator reads.
+      return readBuiltSchema(schemaPath);
     } catch (error) {
       throw new Error(`Failed to load referenced schema ${uri}: ${error.message}`);
     }
@@ -620,6 +624,7 @@ async function runTests() {
     }
 
     const approved = {
+      status: 'completed',
       check_id: 'check_1',
       check_type: 'intent',
       verdict: 'approved',
@@ -628,6 +633,7 @@ async function runTests() {
       governance_context: 'signed.context.token'
     };
     const conditions = {
+      status: 'completed',
       check_id: 'check_2',
       check_type: 'intent',
       verdict: 'conditions',
@@ -639,6 +645,7 @@ async function runTests() {
       return `valid governance response rejected: ${testAjv.errorsText(validateResponse.errors)}`;
     }
     const legacyConditions = {
+      status: 'completed',
       check_id: 'legacy_check',
       plan_id: 'legacy_plan',
       verdict: 'conditions',
@@ -656,13 +663,14 @@ async function runTests() {
     if (validateResponse({ ...conditions, check_type: 'execution' })) {
       return 'execution checks must not return conditions';
     }
-    if (validateResponse({ check_id: 'check_3', check_type: 'intent', verdict: 'approved', explanation: 'Allowed' })) {
+    if (validateResponse({ status: 'completed', check_id: 'check_3', check_type: 'intent', verdict: 'approved', explanation: 'Allowed' })) {
       return 'approved must carry expires_at and governance_context';
     }
     if (validateResponse({ ...approved, conditions: [{ field: 'payload.total_budget', reason: 'Adjust' }] })) {
       return 'approved must not carry unresolved conditions';
     }
     const denied = {
+      status: 'completed',
       check_id: 'check_4',
       check_type: 'execution',
       verdict: 'denied',
@@ -715,6 +723,7 @@ async function runTests() {
       return 'governance period closure must be boolean';
     }
     if (!validateOutcomeResponse({
+      status: 'completed',
       outcome_id: 'outcome_close_1',
       outcome_state: 'findings',
       delivery_reconciliation_status: 'closed_unresolved',
@@ -723,6 +732,7 @@ async function runTests() {
       return `closed unresolved outcome response rejected: ${testAjv.errorsText(validateOutcomeResponse.errors)}`;
     }
     if (!validateOutcomeResponse({
+      status: 'completed',
       outcome_id: 'outcome_variance_1',
       outcome_state: 'findings',
       delivery_reconciliation_status: 'measurement_variance',
@@ -877,6 +887,7 @@ async function runTests() {
     }
 
     const verifiedResponse = {
+      status: 'completed',
       adjustment_id: 'adj_1',
       adjustment_state: 'verified',
       adjustment_type: 'decommitment',
@@ -2118,7 +2129,29 @@ async function runTests() {
       return 'semantic value_labels validation must reject labels for absent values';
     }
 
+    const metroSchema = loadSchema(path.join(SCHEMA_BASE_DIR, 'core/geo-metro.json'));
+    const metroLabelRule = metroSchema['x-adcp-validation']?.map_keys_subset_of_array;
+    if (metroLabelRule?.map_field !== 'value_labels' || metroLabelRule?.array_field !== 'values') {
+      return 'geo-metro must declare value_labels key membership validation';
+    }
+
     const targetingSchema = loadSchema(path.join(SCHEMA_BASE_DIR, 'core/targeting.json'));
+    const excludeMetroLabelRule = targetingSchema.properties.geo_metros_exclude.items['x-adcp-validation']?.map_keys_subset_of_array;
+    if (excludeMetroLabelRule?.map_field !== 'value_labels' || excludeMetroLabelRule?.array_field !== 'values') {
+      return 'geo_metros_exclude entries must declare value_labels key membership validation';
+    }
+    const isoLabelRule = targetingSchema.properties.geo_value_labels?.['x-adcp-validation']?.map_keys_subset_of_arrays;
+    if (JSON.stringify(isoLabelRule?.array_fields) !== JSON.stringify(['geo_countries', 'geo_countries_exclude', 'geo_regions', 'geo_regions_exclude'])) {
+      return 'geo_value_labels must declare key membership across the ISO country and region arrays';
+    }
+    const isoLabelsAreSubset = (overlay) => Object.keys(overlay.geo_value_labels || {}).every(code =>
+      isoLabelRule.array_fields.some(field => (overlay[field] || []).includes(code)));
+    if (!isoLabelsAreSubset({ geo_countries: ['DE'], geo_regions_exclude: ['US-CA'], geo_value_labels: { DE: 'Germany', 'US-CA': 'California' } })) {
+      return 'semantic geo_value_labels validation must accept labels for codes in any labelled array';
+    }
+    if (isoLabelsAreSubset({ geo_countries: ['DE'], geo_value_labels: { FR: 'France' } })) {
+      return 'semantic geo_value_labels validation must reject labels for absent codes';
+    }
     const disjointRule = targetingSchema['x-adcp-validation']?.disjoint_place_fields;
     if (disjointRule?.include !== 'geo_places' || disjointRule?.exclude !== 'geo_places_exclude') {
       return 'targeting schema must declare geo place include/exclude disjointness validation';
@@ -3135,7 +3168,8 @@ async function runTests() {
 
       let validate;
       try {
-        validate = await testAjv.compileAsync(schema);
+        // Examples are wire payloads: validate them against the published composition.
+        validate = await testAjv.compileAsync(readBuiltSchema(schemaPath));
       } catch (error) {
         return `${filename}: Failed to compile schema for example validation: ${error.message}`;
       }

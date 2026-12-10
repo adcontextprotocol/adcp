@@ -12,6 +12,7 @@
     "row_count": { "type": "integer", "minimum": 0, "description": "Verified row count. Zero explicitly distinguishes an empty committed revision from a missing revision." },
     "control_totals": {
       "type": "array",
+      "maxItems": 100,
       "items": { "$ref": "/schemas/core/reporting-control-total.json" },
       "uniqueItems": true,
       "description": "Profile-defined totals recomputed through verification_path. Names MUST be unique."
@@ -19,6 +20,7 @@
     "canonical_content_digest": { "$ref": "/schemas/core/reporting-canonical-content-digest.json" },
     "physical_checksums": {
       "type": "array",
+      "maxItems": 100,
       "description": "Method-specific byte/object checksums. Different encodings of the same logical revision normally have different values.",
       "items": {
         "oneOf": [
@@ -31,7 +33,7 @@
               "value": { "type": "string", "pattern": "^[A-Fa-f0-9]{64}$" }
             },
             "required": ["object_ref", "algorithm", "value"],
-            "additionalProperties": false
+            "additionalProperties": true
           },
           {
             "title": "SHA-512 physical checksum",
@@ -42,7 +44,7 @@
               "value": { "type": "string", "pattern": "^[A-Fa-f0-9]{128}$" }
             },
             "required": ["object_ref", "algorithm", "value"],
-            "additionalProperties": false
+            "additionalProperties": true
           }
         ]
       },
@@ -56,7 +58,7 @@
         "observed_through": { "type": "string", "enum": ["representative_consumer", "destination"] }
       },
       "required": ["native_version_ref", "observed_through"],
-      "additionalProperties": false
+      "additionalProperties": true
     }
   },
   "required": ["verified_at", "verification_path", "verification_profile", "row_count", "control_totals"],
@@ -80,5 +82,5 @@
     "native_version_match": "When native_commit_evidence is present, native_version_ref MUST equal resource.native_version_ref and observed_through MUST match the consumer/destination verification path.",
     "checksum_binding": "Every physical_checksums.object_ref MUST be an object selected by this exact immutable resource/manifest; algorithm and value length MUST agree."
   },
-  "additionalProperties": false
+  "additionalProperties": true
 }

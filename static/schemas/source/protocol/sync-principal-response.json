@@ -7,9 +7,6 @@
   "type": "object",
   "allOf": [
     {
-      "$ref": "/schemas/core/version-envelope.json"
-    },
-    {
       "$ref": "/schemas/core/protocol-envelope.json"
     }
   ],
@@ -41,7 +38,9 @@
             },
             "principal_kind": {
               "$ref": "/schemas/enums/principal-kind.json",
-              "description": "Seller-resolved party kind of the authenticated principal: a buyer-agent workload, or an operator-side identity such as a person at the operator. Resolved solely from the seller's authorization system, never from request content, so per-party policy such as billing gates can rely on it."
+              "deprecated": true,
+              "x-deprecated-in": "3.3.0",
+              "description": "Deprecated in 3.3. Seller-resolved party kind of the authenticated principal: a buyer-agent workload, or an operator-side identity such as a person at the operator. Resolved solely from the seller's authorization system, never from request content, so per-party policy such as billing gates can rely on it."
             },
             "configuration_version": {
               "type": "string",
@@ -61,9 +60,10 @@
             }
           },
           "required": ["kind", "action", "dry_run", "principal_id", "principal_kind", "configuration_version", "configuration"],
-          "additionalProperties": false
+          "additionalProperties": true
         },
         {
+          "description": "Rejects `destination_ref` and `configuration_version`: a dry run issues no durable identifier.",
           "title": "Validated principal dry run",
           "type": "object",
           "properties": {
@@ -88,7 +88,8 @@
             }
           },
           "required": ["kind", "action", "dry_run"],
-          "additionalProperties": false
+          "not": { "anyOf": [{ "required": ["destination_ref"] }, { "required": ["configuration_version"] }] },
+          "additionalProperties": true
         },
         {
           "title": "Failed principal sync",

@@ -13,7 +13,7 @@ It is not [`list_collection_lists`](/docs/governance/collection/tasks/collection
 **Experimental.** `list_collections` and the `collection_card.updated`, `collection_card.removed` and `collection_catalog.bulk_change` webhooks are experimental in AdCP 3.3 under the feature id `media_buy.collection_catalog` ([#8183](https://github.com/adcontextprotocol/adcp/issues/8183)). A seller that implements any of them lists `media_buy.collection_catalog` in `experimental_features`, and also lists `media_buy.collection_cards`, because the response carries card fields. The shape may change between 3.x releases with notice; see [experimental status](/docs/reference/experimental-status).
 </Note>
 
-The task returns the same [`core/response-collection.json`](https://adcontextprotocol.org/schemas/latest/core/response-collection.json) copies that `include_collections` adds to product and proposal reads, under the same [authority rules](/docs/media-buy/product-discovery/collections-and-installments#collections-in-responses). Account-level webhooks push card changes to buyer mirrors, with `list_collections` as the bootstrap and repair read.
+The task returns the same [`core/response-collection.json`](https://adcontextprotocol.org/schemas/v3/core/response-collection.json) copies that `include_collections` adds to product and proposal reads, under the same [authority rules](/docs/media-buy/product-discovery/collections-and-installments#collections-in-responses). Account-level webhooks push card changes to buyer mirrors, with `list_collections` as the bootstrap and repair read.
 
 ## When to use it
 
@@ -32,7 +32,7 @@ The task returns the same [`core/response-collection.json`](https://adcontextpro
 
 {/* Using latest because this schema is not yet released in any version.
     Update to the correct version alias after the next release. */}
-**Request schema:** [`/schemas/latest/media-buy/list-collections-request.json`](https://adcontextprotocol.org/schemas/latest/media-buy/list-collections-request.json)
+**Request schema:** [`/schemas/latest/media-buy/list-collections-request.json`](https://adcontextprotocol.org/schemas/v3/media-buy/list-collections-request.json)
 
 | Field | Type | Description |
 |-------|------|-------------|
@@ -83,7 +83,7 @@ Filters run on the seller's copy, so a match on an anchored field (`genre`, `sta
 
 {/* Using latest because this schema is not yet released in any version.
     Update to the correct version alias after the next release. */}
-**Response schema:** [`/schemas/latest/media-buy/list-collections-response.json`](https://adcontextprotocol.org/schemas/latest/media-buy/list-collections-response.json)
+**Response schema:** [`/schemas/latest/media-buy/list-collections-response.json`](https://adcontextprotocol.org/schemas/v3/media-buy/list-collections-response.json)
 
 | Field | Type | Description |
 |-------|------|-------------|
@@ -96,6 +96,7 @@ Filters run on the seller's copy, so a match on an anchored field (`genre`, `sta
 ```json
 {
   "$schema": "/schemas/latest/media-buy/list-collections-response.json",
+  "status": "completed",
   "outcome": "listed",
   "collections": [
     {
@@ -146,7 +147,7 @@ Filters run on the seller's copy, so a match on an anchored field (`genre`, `sta
 
 ### Authority
 
-A `list_collections` entry is a response copy, and the rules in [Collections in responses](/docs/media-buy/product-discovery/collections-and-installments#collections-in-responses) apply unchanged: `adagents.json` is authoritative, the copy wins only on its closed list of display fields, a copy is never authorization evidence, an unverified copy (of an undeclared collection, or from an agent `adagents.json` does not authorize) is display-only and never feeds carriage verification, and [definition pins](/docs/media-buy/specification#definition-pins) hash `adagents.json`, never the copy. This page does not restate that list.
+A `list_collections` entry is a response copy, and the rules in [Collections in responses](/docs/media-buy/product-discovery/collections-and-installments#collections-in-responses) apply unchanged: `adagents.json` is authoritative, the copy wins only on its closed list of display fields, a copy is never authorization evidence, an unverified copy (of an undeclared collection, or from an agent `adagents.json` does not authorize) is display-only and never feeds carriage verification. This page does not restate that list.
 
 **Consistency with `include_collections`.** Both reads serve the same copy. For the same key, account and moment, a seller MUST return the same copy from `list_collections` as from a product or proposal read with `include_collections: true`, and the same copy it pushes in `collection_card.updated`.
 
@@ -173,6 +174,7 @@ A `list_collections` entry is a response copy, and the rules in [Collections in 
 ```json
 {
   "$schema": "/schemas/latest/media-buy/list-collections-response.json",
+  "status": "completed",
   "outcome": "unchanged",
   "collections_version": "cc_2026_10_16_r88",
   "cache_scope": "account"

@@ -6,12 +6,14 @@ description: "Exercise AdCP 3.3 beta creative workflows with the published SDK, 
 
 # Creative 3.3 beta sandbox
 
-This development lab serves the frozen AdCP `3.3.0-beta.0` contract using the
-published TypeScript SDK `17.0.0-beta.0`. Its MCP endpoint is:
+This development lab serves the frozen AdCP `3.3.0-beta.1` contract using the
+published TypeScript SDK `17.0.0-beta.40`. The server registers the retained
+beta.1 schemas; SDK 17 beta.40's bundled preview is rc.3, so a client validating this
+frozen lab needs the matching beta.1 schema root. Its MCP endpoint is:
 
 `https://test-agent.adcontextprotocol.org/beta/3.3/creative/mcp`
 
-The wire selector is `3.3-beta.0`. The endpoint defaults to that beta and
+The wire selector is `3.3-beta.1`. The endpoint defaults to that beta and
 rejects stable or other prerelease selectors. Capability discovery lists only
 this release and the implemented creative fixture contracts. All operations
 finish synchronously.

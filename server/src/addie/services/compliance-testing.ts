@@ -25,10 +25,12 @@ import {
   type TestOptions,
   type AgentCapabilities,
 } from '@adcp/sdk/testing';
+import { REQUEST_SIGNING_PROBE_TASK } from '@adcp/sdk/testing/storyboard/request-signing';
 import { getCachedComplianceStoryboardById } from '../../compliance/storyboard-cache.js';
 import {
   hostedComplianceTarget,
   hostedComplianceOptions,
+  hostedComplianceOptionsForRecordedVersion,
   hostedAuthProbeTaskForProfile,
   hostedStaticApiKeyForProfile,
   agentAdvertisesHostedComplianceTarget,
@@ -45,7 +47,13 @@ import {
   declaredSpecialismsNotApplicableForTarget,
   isForwardIntroducedSpecialism,
 } from '../../compliance/forward-introduced-specialisms.js';
-import { classifyComplianceStep } from '../../compliance/step-disposition.js';
+import {
+  classifyComplianceStep,
+  isRunnerOwnedGap,
+  NOT_APPLICABLE_WITHOUT_CONTRACT,
+  runnerCapabilitiesFromProvenance,
+  type RunnerCapabilities,
+} from '../../compliance/step-disposition.js';
 import {
   complianceDirWith3_0GovernanceScoping,
   HOSTED_3_0_GOVERNANCE_POLICY,
@@ -54,7 +62,11 @@ import { v4ReadinessReportForComplianceResult } from '../../compliance/v4-readin
 import { createLogger } from '../../logger.js';
 import { withSdkSafeTransport, type SdkTransportOptions } from '../../utils/sdk-safe-fetch.js';
 import { createHostedRouteStoryboard } from '../../compliance/hosted-route-storyboard.js';
-import { getTestKitForStoryboard } from '../../services/storyboards.js';
+import {
+  HOSTED_RUN_FIXTURE_TEST_KIT_ID,
+  withHostedRunFixtureTestKit,
+} from '../../compliance/hosted-run-test-kit.js';
+import { getTestKit, getTestKitForStoryboard } from '../../services/storyboards.js';
 import { redactHostedGovernanceSecrets } from '../../compliance/hosted-multi-agent-routing.js';
 
 import type {
@@ -62,6 +74,8 @@ import type {
   OverallRunStatus,
   RecordComplianceRunInput,
   StoryboardStatusEntry,
+  StoryboardVerdictContributor,
+  StoryboardVerdictExplanation,
   StepDiagnosticEntry,
   LifecycleStage,
   TriggeredBy,
@@ -331,13 +345,21 @@ export async function comply(
     return sdkComply(
       agentUrl,
       withHostedComplianceTransport(
-        withHostedComplianceRunOptions({
-          ...safeOptions,
-          routeStoryboard,
-          ...(receiverLease ? { webhook_receiver: receiverLease.options } : {}),
-          ...(effectiveComplianceDir ? { complianceDir: effectiveComplianceDir } : {}),
-          ...(timeoutMs !== undefined ? { timeout_ms: timeoutMs } : {}),
-        }, target, authDefaults.probeTask, authDefaults.apiKey),
+        // The hosted credential in the run-level kit stops the SDK loading
+        // each storyboard's declared kit, so carry the bundle kit's fixtures
+        // in it (#8882). A caller-supplied kit stays authoritative.
+        withHostedRunFixtureTestKit(
+          withHostedComplianceRunOptions({
+            ...safeOptions,
+            routeStoryboard,
+            ...(receiverLease ? { webhook_receiver: receiverLease.options } : {}),
+            ...(effectiveComplianceDir ? { complianceDir: effectiveComplianceDir } : {}),
+            ...(timeoutMs !== undefined ? { timeout_ms: timeoutMs } : {}),
+          }, target, authDefaults.probeTask, authDefaults.apiKey),
+          () => (options.test_kit === undefined
+            ? getTestKit(HOSTED_RUN_FIXTURE_TEST_KIT_ID, hostedComplianceOptions(target))
+            : undefined),
+        ),
       ),
     );
   };
@@ -378,7 +400,7 @@ export async function comply(
   // An agent that echoes a newer release in the target's major has its
   // capabilities validated against that release by the SDK, using the hosted
   // roots withHostedComplianceOptions supplies (servedReleaseSchemaRoots).
-  const result = redactHostedGovernanceSecrets(rawResult, mintedSecrets);
+  const result = normalizeControllerPreflightGapVerdicts(redactHostedGovernanceSecrets(rawResult, mintedSecrets));
   result.adcp_version ??= target.version;
   const notApplicableSpecialisms = markSpecialismsNotApplicableForTarget(result, target);
   if (overlayComplianceDir) restoreReleasedComplianceDirInFixCommands(result, overlayComplianceDir, target);
@@ -387,6 +409,12 @@ export async function comply(
   }
   const provenance = complianceRunProvenance(result, options, overlayComplianceDir ? notApplicableSpecialisms : undefined);
   if (governanceOverlayComplianceDir) provenance.grading_policy_version = HOSTED_3_0_GOVERNANCE_POLICY;
+  // Recorded so grading can tell a gap the runner caused from one the seller
+  // can close (adcp#9357).
+  provenance.runner_capabilities = {
+    webhook_receiver: receiverLease !== undefined || safeOptions.webhook_receiver !== undefined,
+    contracts: [...(safeOptions.contracts ?? [])],
+  };
   (result as ComplianceResult & { hosted_provenance: ComplianceRunProvenance }).hosted_provenance =
     provenance;
   (result as ComplianceResult & { requested_compliance_target?: string }).requested_compliance_target = target.requested;
@@ -983,7 +1011,7 @@ function pinnedStoryboard(result: ComplianceResult, storyboardId: string) {
   if (!context.has(key)) {
     try {
       context.set(key, getCachedComplianceStoryboardById(storyboardId,
-        hostedComplianceOptions(hostedComplianceTarget(result.adcp_version))));
+        hostedComplianceOptionsForRecordedVersion(result.adcp_version)));
     } catch {
       context.set(key, undefined);
     }
@@ -991,24 +1019,49 @@ function pinnedStoryboard(result: ComplianceResult, storyboardId: string) {
   return context.get(key);
 }
 
-function classifyRunStep(result: ComplianceResult, scenario: string, step: Parameters<typeof classifyComplianceStep>[0] & { step?: string }) {
+type RunStep = Parameters<typeof classifyComplianceStep>[0] & { step?: string };
+
+/**
+ * The pinned storyboard step a runner step came from, in the exact
+ * version/phase. rc.33 drops step IDs, so permit only an unambiguous
+ * title+task match. Never infer metadata from warning strings.
+ */
+function pinnedRunStep(result: ComplianceResult, scenario: string, step: RunStep) {
+  if (!result.adcp_version) return undefined;
+  const storyboardId = scenarioStoryboardIdForFallback(scenario);
+  if (!storyboardId) return undefined;
+  const phaseId = phaseIdFromScenario(scenario, storyboardId);
+  const phase = pinnedStoryboard(result, storyboardId)?.phases.find(candidate => candidate.id === phaseId);
+  const matches = phase?.steps.filter(candidate => step.step_id
+    ? candidate.id === step.step_id
+    : candidate.title === step.step && candidate.task === step.task) ?? [];
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
+/** The runner capabilities the hosted run recorded; undefined for results that predate them. */
+function runCapabilities(result: ComplianceResult): RunnerCapabilities | undefined {
+  return runnerCapabilitiesFromProvenance(
+    (result as ComplianceResult & { hosted_provenance?: ComplianceRunProvenance }).hosted_provenance,
+  );
+}
+
+function classifyRunStep(result: ComplianceResult, scenario: string, step: RunStep) {
   let optionalToolUnavailable = false;
   if (step.skipped && ['missing_tool', 'prerequisite_failed', 'missing_test_kit_contract'].includes(step.skip_reason ?? '') && result.adcp_version) {
     try {
-      const storyboardId = scenarioStoryboardIdForFallback(scenario);
-      if (!storyboardId) return classifyComplianceStep(step, scenario);
-      const phaseId = phaseIdFromScenario(scenario, storyboardId);
-      const storyboard = pinnedStoryboard(result, storyboardId);
-      const phase = storyboard?.phases.find(candidate => candidate.id === phaseId);
-      // rc.33 drops step IDs, so permit only an unambiguous title+task match in
-      // the exact version/phase. Never infer optionality from warning strings.
-      const matches = phase?.steps.filter(candidate => step.step_id
-        ? candidate.id === step.step_id
-        : candidate.title === step.step && candidate.task === step.task) ?? [];
-      if (step.skip_reason === 'missing_test_kit_contract' && matches.length === 1 && matches[0].requires_contract) {
+      if (!scenarioStoryboardIdForFallback(scenario)) return classifyComplianceStep(step, scenario);
+      const pinned = pinnedRunStep(result, scenario, step);
+      if (step.skip_reason === 'missing_test_kit_contract' && pinned?.requires_contract) {
+        // The storyboard's own disposition for a runner without the contract
+        // (adcp#9357). A run that recorded the contract as configured is not
+        // explained by its absence, so it stays a setup gap.
+        if (NOT_APPLICABLE_WITHOUT_CONTRACT.has(pinned.requires_contract) &&
+          !runCapabilities(result)?.contracts.includes(pinned.requires_contract)) {
+          return 'not_applicable';
+        }
         return 'setup_gap';
       }
-      const requiredTool = matches.length === 1 ? matches[0].requires_tool : undefined;
+      const requiredTool = pinned?.requires_tool;
       optionalToolUnavailable = typeof requiredTool === 'string' && Array.isArray(result.agent_profile?.tools) &&
         !result.agent_profile.tools.includes(requiredTool);
     } catch {
@@ -1016,22 +1069,65 @@ function classifyRunStep(result: ComplianceResult, scenario: string, step: Param
     }
   }
   if (optionalToolUnavailable) return 'not_applicable';
-  if (step.skipped && step.skip_reason === 'prerequisite_failed') {
-    // fixture_unavailable is the SDK's whole-storyboard preflight abort. Once
-    // emitted, subsequent legacy cascades did not exercise seller behavior.
-    const storyboardId = scenarioStoryboardIdForFallback(scenario);
-    let fixtureAborted = false;
-    for (const track of result.tracks) {
-      for (const phase of track.scenarios) {
-        if (scenarioStoryboardIdForFallback(phase.scenario) !== storyboardId) continue;
-        for (const prior of phase.steps ?? []) {
-          if (prior === step) return fixtureAborted ? 'setup_gap' : classifyComplianceStep(step, scenario);
-          if (prior.skipped && prior.skip_reason === 'fixture_unavailable') fixtureAborted = true;
-        }
+  if (step.skipped && step.skip_reason === 'prerequisite_failed' && followsFixtureAbort(result, scenario, step)) {
+    return 'setup_gap';
+  }
+  return classifyComplianceStep(step, scenario);
+}
+
+/**
+ * fixture_unavailable is the SDK's whole-storyboard preflight abort. Once
+ * emitted, subsequent legacy prerequisite_failed cascades in the same
+ * storyboard did not exercise seller behavior.
+ */
+function followsFixtureAbort(result: ComplianceResult, scenario: string, step: object): boolean {
+  const storyboardId = scenarioStoryboardIdForFallback(scenario);
+  let fixtureAborted = false;
+  for (const track of result.tracks) {
+    for (const phase of track.scenarios) {
+      if (scenarioStoryboardIdForFallback(phase.scenario) !== storyboardId) continue;
+      for (const prior of phase.steps ?? []) {
+        if (prior === step) return fixtureAborted;
+        if (prior.skipped && prior.skip_reason === 'fixture_unavailable') fixtureAborted = true;
       }
     }
   }
-  return classifyComplianceStep(step, scenario);
+  return false;
+}
+
+/**
+ * A runner-owned fixture gap: the test kit could not build an input the
+ * seller's contract requires, or a step cascaded from that abort.
+ * runner-output-contract.yaml grades it not_applicable and calls it
+ * runner-owned, so it is missing coverage, never a signal about the agent.
+ */
+function isRunnerFixtureGap(result: ComplianceResult, scenario: string, step: TrackStep): boolean {
+  if (!step.skipped) return false;
+  if (step.skip_reason === 'fixture_unavailable') return true;
+  return step.skip_reason === 'prerequisite_failed' && followsFixtureAbort(result, scenario, step);
+}
+
+/**
+ * A skip the hosted runner caused by not offering something on this run (see
+ * isRunnerOwnedGap): no webhook receiver, or an unconfigured test-kit
+ * contract. As a setup gap it never marks the seller's coverage incomplete and
+ * never blocks promotion. A phase whose storyboard grades it not_applicable
+ * without the contract (rate_limit_trip_runner) is still the runner's skip.
+ * tracks_json reports either as has_runner_gap_skip (adcp#9357).
+ */
+function isRunnerOwnedRunGap(result: ComplianceResult, scenario: string, step: TrackStep): boolean {
+  if (!step.skipped) return false;
+  const disposition = classifyRunStep(result, scenario, step);
+  if (disposition !== 'setup_gap' && disposition !== 'not_applicable') return false;
+  let requiredContract: string | undefined;
+  if (step.skip_reason === 'missing_test_kit_contract') {
+    try {
+      requiredContract = pinnedRunStep(result, scenario, step)?.requires_contract;
+    } catch {
+      // Without pinned metadata the contract is unknown, so the gap stays the seller's.
+    }
+  }
+  return isRunnerOwnedGap(step, { runner: runCapabilities(result), requiredContract });
 }
 
 export function isNonExecutableCoverageGapScenario(scenario: {
@@ -1048,9 +1144,61 @@ export function isNonExecutableCoverageGapScenario(scenario: {
   });
 }
 
+type TrackStep = NonNullable<TrackResult['scenarios'][number]['steps']>[number];
+
+/**
+ * Setup gaps that mark the seller's coverage incomplete. A runner-owned gap
+ * (no receiver, unconfigured contract) is excluded: the seller cannot close it.
+ */
 function trackHasCoverageGapSkip(result: ComplianceResult, track: TrackResult): boolean {
   return track.scenarios.some(scenario => scenario.steps?.some(step =>
-    classifyRunStep(result, String(scenario.scenario), step) === 'setup_gap'));
+    classifyRunStep(result, String(scenario.scenario), step) === 'setup_gap' &&
+    !isRunnerOwnedRunGap(result, String(scenario.scenario), step)));
+}
+
+/** Skips the hosted runner caused, reported to the owner as runner-side. */
+function trackHasRunnerGapSkip(result: ComplianceResult, track: TrackResult): boolean {
+  return track.scenarios.some(scenario => scenario.steps?.some(step =>
+    isRunnerOwnedRunGap(result, String(scenario.scenario), step)));
+}
+
+/** Coverage gaps the runner did not cause, e.g. a missing comply_test_controller. */
+function trackHasSellerCoverageGapSkip(result: ComplianceResult, track: TrackResult): boolean {
+  return track.scenarios.some(scenario => scenario.steps?.some(step =>
+    classifyRunStep(result, String(scenario.scenario), step) === 'setup_gap' &&
+    !isRunnerFixtureGap(result, String(scenario.scenario), step) &&
+    !isRunnerOwnedRunGap(result, String(scenario.scenario), step)));
+}
+
+/**
+ * Mirrors the SDK's signingCoverage "graded" test over the projected probe
+ * response (observation_data). An in-library self-check passes with status 0,
+ * so a non-skipped probe alone is no proof the agent's verifier was reached.
+ */
+function probeReachedVerifier(step: TrackStep): boolean {
+  const response = step.observation_data;
+  return step.skipped !== true && typeof response?.status === 'number' && response.status > 0 &&
+    response.probe_error !== true;
+}
+
+/**
+ * The SDK's signingCoverageUnverified, narrowed to the transport gap: probes ran,
+ * none reached the agent's verifier, and the run's transport could not carry
+ * them. Nothing was graded, so the storyboard neither passes nor fails.
+ */
+function signingCoverageUnverified(steps: readonly TrackStep[]): boolean {
+  const probes = steps.filter(step => step.task === REQUEST_SIGNING_PROBE_TASK);
+  return probes.some(step => step.skipped && step.skip_reason === 'signing_transport_unavailable') &&
+    !probes.some(probeReachedVerifier);
+}
+
+function trackHasUnverifiedSigningCoverage(track: TrackResult): boolean {
+  const stepsByStoryboard = new Map<string, TrackStep[]>();
+  for (const scenario of track.scenarios) {
+    const id = scenarioStoryboardIdForFallback(scenario.scenario) ?? String(scenario.scenario);
+    stepsByStoryboard.set(id, [...(stepsByStoryboard.get(id) ?? []), ...(scenario.steps ?? [])]);
+  }
+  return [...stepsByStoryboard.values()].some(signingCoverageUnverified);
 }
 
 function trackHasFixtureUnavailableSkip(track: TrackResult): boolean {
@@ -1058,8 +1206,111 @@ function trackHasFixtureUnavailableSkip(track: TrackResult): boolean {
     step.skipped && step.skip_reason === 'fixture_unavailable'));
 }
 
+const SKIP_REASON_KEY = /^[a-z][a-z0-9_]{0,63}$/;
+
+/**
+ * Count a track's skipped steps by reason, as the runner contract's
+ * skipped_by_reason does for a run. The detailed SDK reason is kept because it
+ * separates fixture_unavailable from capability_unsupported, which the
+ * canonical not_applicable would merge. Only enum-shaped keys are stored.
+ */
+function trackSkippedByReason(track: TrackResult): Record<string, number> | undefined {
+  const counts: Record<string, number> = {};
+  for (const scenario of track.scenarios) {
+    for (const step of scenario.steps ?? []) {
+      if (step.skipped !== true) continue;
+      const raw = step.skip_reason ?? (step as { skip?: { reason?: string } }).skip?.reason;
+      const reason = typeof raw === 'string' && SKIP_REASON_KEY.test(raw) ? raw : 'other';
+      counts[reason] = (counts[reason] ?? 0) + 1;
+    }
+  }
+  return Object.keys(counts).length > 0 ? counts : undefined;
+}
+
+/**
+ * SDK17 adds an empty failed /storyboard row when legacy controller preflight
+ * skipped the entire storyboard. That row describes missing coverage, not an
+ * additional seller assertion. Recover only this exact, structurally proven
+ * case; unknown verdicts, executed checks and assertion failures stay intact.
+ */
+function normalizeControllerPreflightGapVerdicts(result: ComplianceResult): ComplianceResult {
+  // Never substitute a line alias or latest catalog for an exact run bundle.
+  if (typeof result.adcp_version !== 'string' ||
+    !/^[1-9][0-9]*\.[0-9]+\.[0-9]+(?:-(?:beta|rc)\.[0-9]+)?$/.test(result.adcp_version)) return result;
+  type Scenario = TrackResult['scenarios'][number];
+  const byStoryboard = new Map<string, Scenario[]>();
+  for (const track of result.tracks) {
+    for (const scenario of track.scenarios) {
+      const id = scenarioStoryboardIdForFallback(scenario.scenario);
+      if (!id) continue;
+      const siblings = byStoryboard.get(id) ?? [];
+      siblings.push(scenario);
+      byStoryboard.set(id, siblings);
+    }
+  }
+  const replacements = new Map<Scenario, Scenario>();
+  for (const [id, scenarios] of byStoryboard) {
+    const verdicts = scenarios.filter(scenario => scenario.scenario === `${id}/storyboard`);
+    if (verdicts.length !== 1) continue;
+    const verdict = verdicts[0];
+    if (verdict.overall_passed !== false || !Array.isArray(verdict.steps) || verdict.steps.length !== 0) continue;
+    const storyboard = pinnedStoryboard(result, id);
+    if (storyboard?.prerequisites?.controller_seeding !== true ||
+      storyboard.phases.some(phase => phase.id === 'storyboard')) continue;
+    const phases = scenarios.filter(scenario => scenario !== verdict);
+    if (phases.length === 0 || phases.some(phase => !phase.steps?.length || phase.overall_passed !== true ||
+      phase.steps.some(step => step.skipped !== true || step.passed !== true ||
+        step.skip_reason !== 'missing_test_controller' ||
+        step.validations?.some(validation => validation.passed === false)))) continue;
+    const preflight = phases.find(phase => phase.scenario === `${id}/__controller_seeding__`);
+    if (!preflight?.steps?.length || preflight.steps.some(step => step.task !== 'comply_test_controller')) continue;
+    if ((result.failures ?? []).some(failure => !failure.storyboard_id || failure.storyboard_id === id)) continue;
+    const observations = [...(result.observations ?? []), ...result.tracks.flatMap(track => track.observations ?? [])];
+    if (observations.some(observation => observation.source?.code === 'storyboard-assertion-failed' &&
+      (!('storyboard_id' in observation.source) || !observation.source.storyboard_id ||
+        observation.source.storyboard_id === id))) continue;
+    const detail = 'Not tested: comply_test_controller is unavailable; required fixture state was not established.';
+    // The replacement is a pass, so the runner's failing-verdict explanation
+    // no longer describes it.
+    const {
+      verdict_reason: _verdictReason,
+      verdict_detail: _verdictDetail,
+      verdict_contributing: _verdictContributing,
+      ...verdictRest
+    } = verdict as Scenario & Record<'verdict_reason' | 'verdict_detail' | 'verdict_contributing', unknown>;
+    replacements.set(verdict, {
+      ...verdictRest,
+      overall_passed: true,
+      summary: detail,
+      steps: [{
+        step: 'Controller fixture setup unavailable',
+        step_id: 'requirement_unmet:controller',
+        task: 'comply_test_controller',
+        passed: true,
+        skipped: true,
+        skip_reason: 'requirement_unmet',
+        requirement: 'controller',
+        duration_ms: 0,
+        warnings: [detail],
+      }],
+    });
+  }
+  if (replacements.size === 0) return result;
+  const normalized = {
+    ...result,
+    tracks: result.tracks.map(track => ({
+      ...track,
+      scenarios: track.scenarios.map(scenario => replacements.get(scenario) ?? scenario),
+    })),
+  };
+  const context = pinnedStoryboardContexts.get(result);
+  if (context) pinnedStoryboardContexts.set(normalized, context);
+  return normalized;
+}
+
 /** Reconcile SDK aggregates with the same structural policy as storyboard rows. */
 function normalizeGradedTracks(result: ComplianceResult): ComplianceResult {
+  result = normalizeControllerPreflightGapVerdicts(result);
   const tracks = result.tracks.map(track => {
     // Preserve legacy phase-only results, including their failure verdicts.
     if (!track.scenarios.some(scenario => scenario.steps?.length)) return track;
@@ -1082,7 +1333,10 @@ function normalizeGradedTracks(result: ComplianceResult): ComplianceResult {
     const hasFailed = gradedSteps.some(d => d === 'failed' || d === 'dependency_failed') ||
       [...(track.observations ?? []), ...(result.observations ?? []).filter(observation => observation.track === track.track)]
         .some(observation => observation.source?.code === 'storyboard-assertion-failed');
+    // Unverified signing ranks below failures and above everything else, as in
+    // the SDK's computeTrackStatus: it is neither a pass nor a skip.
     const status: TrackResult['status'] = hasFailed ? hasPassed ? 'partial' : 'fail'
+      : trackHasUnverifiedSigningCoverage(track) ? 'partial'
       : !hasPassed ? 'skip' : track.status === 'silent' ? 'silent' : 'pass';
     if (status === track.status && scenarios.every((scenario, index) =>
       scenario.overall_passed === track.scenarios[index].overall_passed)) return track;
@@ -1126,10 +1380,17 @@ function effectiveRunStatus(result: ComplianceResult): {
   // e.g. a signals-only agent skipping controller-gated media-buy pagination
   // storyboards with `missing_test_controller` — are expected and must not
   // degrade an otherwise all-pass run (#5429, regression of #5328).
+  //
+  // A runner fixture gap (fixture_unavailable and its cascade) never blocks
+  // promotion: it is the test kit's missing coverage, not the agent's
+  // (adcp-client#3596). tracks_json keeps it visible through
+  // has_coverage_gap_skip and skipped_by_reason. Neither does a runner-owned
+  // gap such as a missing webhook receiver (adcp#9357), which tracks_json
+  // reports as has_runner_gap_skip.
   const hasFixtureUnavailable = result.tracks.some(trackHasFixtureUnavailableSkip);
-  const hasCoverageGapSkip = hasFixtureUnavailable || result.tracks
+  const hasCoverageGapSkip = result.tracks
     .filter((track: TrackResult) => track.status === 'skip')
-    .some(track => trackHasCoverageGapSkip(result, track));
+    .some(track => trackHasSellerCoverageGapSkip(result, track));
   const hasGenuineFailure = activeTracks.some((track: TrackResult) => track.status === 'fail') ||
     result.overall_status === 'failing' ||
     result.overall_status === 'auth_required' ||
@@ -1137,14 +1398,6 @@ function effectiveRunStatus(result: ComplianceResult): {
   if (hasGenuineFailure) {
     return {
       overall_status: mapOverallStatus(result.overall_status),
-      tracks_passed: result.summary.tracks_passed,
-      tracks_failed: result.summary.tracks_failed,
-      tracks_partial: result.summary.tracks_partial,
-    };
-  }
-  if (hasFixtureUnavailable) {
-    return {
-      overall_status: 'partial',
       tracks_passed: result.summary.tracks_passed,
       tracks_failed: result.summary.tracks_failed,
       tracks_partial: result.summary.tracks_partial,
@@ -1160,6 +1413,16 @@ function effectiveRunStatus(result: ComplianceResult): {
       tracks_passed: activeTracks.length,
       tracks_failed: 0,
       tracks_partial: 0,
+    };
+  }
+  // Without passing behavior to stand on, a fixture gap is still not a pass:
+  // nothing it skipped was verified.
+  if (hasFixtureUnavailable) {
+    return {
+      overall_status: 'partial',
+      tracks_passed: result.summary.tracks_passed,
+      tracks_failed: result.summary.tracks_failed,
+      tracks_partial: result.summary.tracks_partial,
     };
   }
   return {
@@ -1200,6 +1463,7 @@ export function deriveStoryboardStatuses(
   result: ComplianceResult,
   storyboardIds?: string[],
 ): StoryboardStatusEntry[] {
+  result = normalizeControllerPreflightGapVerdicts(result);
   interface FirstFailure {
     stepId: string | null;
     title: string | null;
@@ -1213,9 +1477,11 @@ export function deriveStoryboardStatuses(
     stepLessPhasesTotal: number;
     controllerSkipped: number;
     fixtureUnavailable: boolean;
+    steps: TrackStep[];
     failureCount: number;
     skippedCount: number;
     firstFailure: FirstFailure | null;
+    verdictExplanation: StoryboardVerdictExplanation | null;
   }
   const perStoryboard = new Map<string, Aggregate>();
   // Storyboard IDs can contain slashes (e.g. media_buy_seller/available_actions).
@@ -1236,9 +1502,11 @@ export function deriveStoryboardStatuses(
           stepLessPhasesTotal: 0,
           controllerSkipped: 0,
           fixtureUnavailable: false,
+          steps: [],
           failureCount: 0,
           skippedCount: 0,
           firstFailure: null,
+          verdictExplanation: null,
         };
         perStoryboard.set(sbId, agg);
       }
@@ -1254,9 +1522,13 @@ export function deriveStoryboardStatuses(
         } else {
           agg.failureCount++;
           if (!agg.firstFailure) agg.firstFailure = summarizeStoryboardPhaseFailure(s, sbId);
+          // The synthetic `<id>/storyboard` scenario carries the runner's
+          // reason for a storyboard-level verdict (adcp#8576).
+          agg.verdictExplanation ??= extractStoryboardVerdictExplanation(s);
         }
         continue;
       }
+      agg.steps.push(...s.steps);
       for (const step of s.steps) {
         const disposition = classifyRunStep(result, String(s.scenario), step);
         if (disposition === 'not_applicable') continue;
@@ -1307,7 +1579,10 @@ export function deriveStoryboardStatuses(
     // Fixture availability is a whole-storyboard preflight disposition. The
     // producer step that captured the format may already have passed, but that
     // partial execution is not evidence that the seller behavior was tested.
-    if (agg.fixtureUnavailable && agg.failureCount === 0 && agg.skippedCount === 0) {
+    // Likewise a passed capability probe in front of request-signing vectors
+    // that never reached the agent's verifier.
+    const untestedSubject = agg.fixtureUnavailable || signingCoverageUnverified(agg.steps);
+    if (untestedSubject && agg.failureCount === 0 && agg.skippedCount === 0) {
       entries.push({
         storyboard_id: sbId,
         status: 'untested',
@@ -1353,6 +1628,7 @@ export function deriveStoryboardStatuses(
       entry.first_failed_step_task = agg.firstFailure.task;
       entry.first_failure_message = agg.firstFailure.message;
     }
+    if (agg.verdictExplanation) entry.verdict_explanation = agg.verdictExplanation;
     entries.push(entry);
   }
 
@@ -1382,6 +1658,55 @@ function summarizeStoryboardStepFailure(step: {
   const rawMessage = firstString(step.error, step.details, warnings, step.skip_reason);
   const message = redactDiagnosticText(rawMessage) ?? null;
   return { stepId, title, task, message };
+}
+
+const VERDICT_CONTRIBUTOR_LIMIT = 10;
+const VERDICT_TEXT_LIMIT = 600;
+
+function verdictText(value: unknown, limit: number): string | null {
+  const redacted = redactDiagnosticText(value);
+  if (redacted === undefined) return null;
+  const trimmed = redacted.trim();
+  if (trimmed.length === 0) return null;
+  return trimmed.length > limit ? `${trimmed.slice(0, limit)}...` : trimmed;
+}
+
+function verdictCode(value: unknown): string | null {
+  return typeof value === 'string' && /^[a-z][a-z0-9_:.-]{0,79}$/i.test(value) ? value : null;
+}
+
+/**
+ * Read the runner's storyboard-level verdict explanation from a synthetic
+ * `<storyboard_id>/storyboard` scenario (`@adcp/sdk` `verdict_reason`,
+ * `verdict_detail`, `verdict_contributing`; adcp#8576). Older runners emit
+ * none, so every field is read defensively. Free text is redacted and capped;
+ * identifiers and codes keep a strict shape.
+ */
+export function extractStoryboardVerdictExplanation(scenario: unknown): StoryboardVerdictExplanation | null {
+  if (!scenario || typeof scenario !== 'object') return null;
+  const record = scenario as Record<string, unknown>;
+  const reason = verdictCode(record.verdict_reason);
+  if (!reason) return null;
+  const rows = Array.isArray(record.verdict_contributing) ? record.verdict_contributing : [];
+  const contributing: StoryboardVerdictContributor[] = rows
+    .filter((row): row is Record<string, unknown> => !!row && typeof row === 'object' && !Array.isArray(row))
+    .slice(0, VERDICT_CONTRIBUTOR_LIMIT)
+    .map(row => ({
+      kind: verdictCode(row.kind),
+      id: verdictText(row.id, 200),
+      reason: verdictCode(row.reason),
+      status: verdictCode(row.status),
+      phase_id: verdictText(row.phase_id, 200),
+      pass_index: typeof row.pass_index === 'number' && Number.isInteger(row.pass_index) ? row.pass_index : null,
+      skip_reason: verdictCode(row.skip_reason),
+      requirement: verdictCode(row.requirement),
+      message: verdictText(row.message, VERDICT_TEXT_LIMIT),
+    }));
+  return {
+    reason,
+    detail: verdictText(record.verdict_detail, VERDICT_TEXT_LIMIT),
+    contributing,
+  };
 }
 
 function summarizeStoryboardPhaseFailure(
@@ -1743,14 +2068,19 @@ export function complianceResultToDbInput(
     : result.bundle_results?.length
       ? [...new Set(result.bundle_results.flatMap(bundle => bundle.storyboard_ids))].sort()
       : undefined;
-  const tracksJson: TrackSummaryEntry[] = gradedResult.tracks.map((t: TrackResult) => ({
-    track: t.track,
-    status: t.status,
-    scenario_count: t.scenarios.length,
-    passed_count: t.scenarios.filter((s: { overall_passed: boolean }) => s.overall_passed).length,
-    duration_ms: t.duration_ms,
-    has_coverage_gap_skip: trackHasCoverageGapSkip(gradedResult, t),
-  }));
+  const tracksJson: TrackSummaryEntry[] = gradedResult.tracks.map((t: TrackResult) => {
+    const skippedByReason = trackSkippedByReason(t);
+    return {
+      track: t.track,
+      status: t.status,
+      scenario_count: t.scenarios.length,
+      passed_count: t.scenarios.filter((s: { overall_passed: boolean }) => s.overall_passed).length,
+      duration_ms: t.duration_ms,
+      has_coverage_gap_skip: trackHasCoverageGapSkip(gradedResult, t),
+      ...(trackHasRunnerGapSkip(gradedResult, t) && { has_runner_gap_skip: true }),
+      ...(skippedByReason && { skipped_by_reason: skippedByReason }),
+    };
+  });
 
   const { overall_status, tracks_passed, tracks_failed, tracks_partial } = effectiveRunStatus(gradedResult);
   const resultWithCompatibleNotices = result as unknown as {

@@ -6,13 +6,14 @@
   "type": "object",
   "allOf": [
     {
-      "$ref": "/schemas/core/version-envelope.json"
+      "$ref": "/schemas/core/protocol-envelope.json"
     }
   ],
   "x-status": "experimental",
   "properties": {
     "outcome_id": {
       "type": "string",
+      "maxLength": 255,
       "description": "Unique identifier for this outcome record.",
       "x-entity": "governance_outcome"
     },
@@ -46,12 +47,14 @@
     },
     "findings": {
       "type": "array",
+      "maxItems": 100,
       "description": "Issues detected. Present only when outcome_state is 'findings'.",
       "items": {
         "type": "object",
         "properties": {
           "category_id": {
             "type": "string",
+            "maxLength": 255,
             "description": "Which validation category flagged the issue."
           },
           "severity": {
@@ -60,6 +63,7 @@
           },
           "explanation": {
             "type": "string",
+            "maxLength": 2000,
             "description": "Human-readable description of the issue."
           },
           "details": {
@@ -73,7 +77,7 @@
           "severity",
           "explanation"
         ],
-        "additionalProperties": false
+        "additionalProperties": true
       }
     },
     "plan_summary": {
@@ -89,12 +93,7 @@
           "description": "Authorized budget minus total committed."
         }
       },
-      "additionalProperties": false
-    },
-    "replayed": {
-      "type": "boolean",
-      "description": "Set to true when this response was returned from the idempotency cache rather than from a fresh execution. Set to false (or omitted) when the request was executed fresh. Buyers use this to distinguish cached replays from new executions — matters for billing reconciliation, audit logs, state-machine routing (cached state-tracking fields are historical snapshots, not current state — re-read via the resource's read endpoint), and any downstream system that assumes exactly-once event semantics. `replayed` appears only when the request actually resolved through the idempotency cache. Pure reads may ignore an optional `idempotency_key`; when a seller voluntarily caches keyed reads, those responses use the same replay indicator and full cache contract.",
-      "default": false
+      "additionalProperties": true
     },
     "context": {
       "$ref": "/schemas/core/context.json"

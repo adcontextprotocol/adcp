@@ -237,13 +237,14 @@ function mergeFixture(t, { tamperTree = false, headFiles = {} } = {}) {
   fs.copyFileSync(fence, path.join(dir, "scripts/check-release-state.cjs"));
   const job = (name, conclusion = "success") => ({ name, status: "completed", conclusion });
   const passingJobs = [
-    ...["signals", "governance", "creative", "creative-builder", "brand", "si", "typed-negotiation", "constrained-seller"].map(
+    ...["signals", "governance", "creative", "creative-builder", "brand", "si", "typed-negotiation", "constrained-seller", "finalization-failure", "inventory-adserver", "inventory-content"].map(
       (tenant) => job(`Storyboards (current /${tenant})`),
     ),
     ...["signals", "sales", "governance", "creative", "creative-builder", "brand", "si"].map(
       (tenant) => job(`Storyboards (3.0-compat /${tenant})`),
     ),
     ...[0, 1, 2, 3, 4, 5, 6, 7].map((n) => job(`Sales storyboard orchestrator (${n}/8)`)),
+    ...["inventory-adserver", "inventory-content"].flatMap((tenant) => [0, 1].map((n) => job(`Inventory storyboard orchestrator (/${tenant} ${n}/2)`))),
     job("Storyboards (current /sales)"),
   ];
   const responses = {
@@ -435,9 +436,41 @@ test("the verified-merge step skips the API for a push that is not a release mer
   const f = mergeFixture(t);
   const step = f.runStep({ GITHUB_SHA: f.base });
   assert.equal(step.status, 0, step.stderr);
-  assert.equal(step.output, "");
+  // A non-release push is generation-only: storyboards are deferred to the
+  // Version Packages PR, and it is never marked verified.
+  assert.equal(step.output, "generation_only=true\n");
   assert.match(step.stdout, /Not a release merge/);
   assert.deepEqual(f.ghCalls(), []);
+});
+
+test("artifacts for a different version are generation-only, never a release", (t) => {
+  const f = mergeFixture(t);
+  fs.mkdirSync(path.join(f.dir, "dist/schemas/0.0.1"), { recursive: true });
+  fs.writeFileSync(path.join(f.dir, "dist/schemas/0.0.1/index.json"), "{}\n");
+  f.git("add", "-f", "dist/schemas/0.0.1/index.json");
+  f.git("commit", "-qm", "unrelated version artifacts");
+  const sha = f.git("rev-parse", "HEAD");
+  const step = f.runStep({ GITHUB_SHA: sha });
+  assert.equal(step.status, 0, step.stderr);
+  assert.equal(step.output, "generation_only=true\n");
+});
+
+test("an unreadable package.json fails the step without classifying it", (t) => {
+  const f = mergeFixture(t);
+  assert.equal(f.runStep({ GITHUB_SHA: f.base }).status, 0);
+  fs.writeFileSync(path.join(f.dir, "package.json"), "{ not json");
+  const broken = f.runStep({ GITHUB_SHA: f.base });
+  assert.notEqual(broken.status, 0, "classification failure must fail the step");
+  assert.equal(broken.output, "", "no generation_only or verified output on failure");
+});
+
+test("a release merge is never generation-only, verified or not", (t) => {
+  const f = mergeFixture(t);
+  f.responses.pulls = [];
+  const step = f.runStep();
+  assert.equal(step.status, 0, step.stderr);
+  assert.doesNotMatch(step.output, /generation_only/);
+  assert.doesNotMatch(step.output, /verified=true/);
 });
 
 // Security review follow-ups (#8424).
@@ -543,7 +576,7 @@ const r=require('node:child_process').spawnSync(${JSON.stringify(realGit)},args,
 });
 
 test("verified-merge requires the full expected storyboard matrix", (t) => {
-  assert.equal(storyboardJobs.length, 24);
+  assert.equal(storyboardJobs.length, 31);
   const f = mergeFixture(t);
   // The narrowed shape the first version accepted: one job per surface plus
   // the aggregate /sales job.
@@ -602,7 +635,7 @@ for (const [name, file] of [
 
 test("verified-merge is main-only", (t) => {
   const f = mergeFixture(t);
-  for (const branch of ["3.2.x", "3.1.x", "3.0.x"])
+  for (const branch of ["3.3.x", "3.2.x", "3.1.x", "3.0.x"])
     notVerified(f.run({ GITHUB_REF_NAME: branch, PUBLICATION_BRANCH: branch }), /the main branch/);
   assert.deepEqual(f.ghCalls(), []);
   const step = release.jobs["verify-release"].steps.find(
