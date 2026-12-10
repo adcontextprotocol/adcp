@@ -20,6 +20,7 @@ Creative agents advertise canonical outputs through `get_adcp_capabilities.creat
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
+| `idempotency_key` | string | Yes | Client-generated unique key for this request. Prevents duplicate creative generation on retries. MUST be unique per (seller, request) pair. Use a fresh UUID v4 for each request. |
 | `message` | string | No | Natural language instructions for the creative agent. For generation, this provides creative direction. For transformation, this guides how to adapt the creative. For refinement, this describes the desired changes. |
 | `creative_manifest` | object | No | Canonical creative manifest to transform or use as seed input. It carries `format_kind`, optional `format_option_ref`, and assets. When `creative_id` is provided, the agent resolves the creative from its library and this field is ignored. |
 | `creative_representation_set` | object | No | Complete creative revision containing equivalent trafficking representations. This is a destination-seller-only, deterministic single-output mode. It cannot be combined with generation, transformation, refinement, evaluation, sampling, or fan-out fields. The resolver verifies the full-set `revision_content_digest`, then selects one representation before applying optional `macro_values` to the derived output. The complete set and revision binding do not change. The result carries `representation_selection` and never `build_variant_id`; no compatible candidate returns [`CREATIVE_REPRESENTATION_UNRESOLVED`](/docs/building/verification/compliance-catalog#error-code-creative-representation-unresolved) with one rejection per representation. |
@@ -52,6 +53,7 @@ Creative agents advertise canonical outputs through `get_adcp_capabilities.creat
 | `preview_output_format` | string | No | Output format for preview renders: `"url"` (default) or `"html"`. Only used when `include_preview` is true. |
 | `macro_values` | object | No | Raw values keyed by universal semantic (for example `CLICK_URL` or `CACHEBUSTER`); callers do not pre-encode. With declarations, binding is limited to verified-universal `resolve_value` occurrences performed_by `creative_agent` and advertised by the selected `creative.supported_formats[]` route, using the exact declared encoding. A value does not bypass `translate_to_native` or its target-resolution capability. Without declarations, the legacy universal-macro translation behavior applies. |
 | `account` | [AccountRef](/docs/building/by-layer/L2/accounts-and-agents#account-references) | No | Account reference for pricing and billing. When present, the creative agent applies account-specific pricing from the rate card, records the build against the account, and can enforce quotas. Required by creative agents that charge for their services. |
+| `governance_context` | string | No | Opaque intent authorization from [`check_governance`](/docs/governance/campaign/tasks/check_governance), sent when this creative execution incurs vendor cost. |
 | `push_notification_config` | object | No | Operation-scoped webhook configuration for async terminal completion/failure notifications when `build_creative` returns `submitted`. Submitted tasks remain pollable via [`get_task_status`](https://adcontextprotocol.org/schemas/v3/protocol/get-task-status-request.json) whether or not this field is present; agents MUST NOT return `submitted` solely because this field is present. |
 
 ### Pricing response fields
@@ -159,6 +161,7 @@ Transform an existing creative to a different size:
 
 ```json
 {
+  "idempotency_key": "a880b0e0-0c2a-42cd-a14c-c8a47074d68e",
   "creative_manifest": {
     "format_kind": "image",
     "assets": { /* complete assets */ }
@@ -399,10 +402,15 @@ When the creative agent charges and `account` is provided, the response includes
   "$schema": "/schemas/media-buy/build-creative-response.json",
   "status": "completed",
   "creative_manifest": {
-    "format_kind": "image",
+    "format_kind": "display_tag",
     "assets": {
       "ad_tag": {
-        "content": "<div data-adcp-creative='cr_hero_banner' style='width:728px;height:90px;'>...</div>"
+        "asset_type": "display_tag",
+        "delivery_type": "inline_markup",
+        "markup_type": "standard",
+        "markup": "<div data-adcp-creative='cr_hero_banner' style='width:728px;height:90px;'>...</div>",
+        "width": 728,
+        "height": 90
       }
     }
   },
@@ -802,6 +810,7 @@ Use `preview_quality` to control render fidelity independently from build qualit
 ```json
 // Build at draft quality, but preview at production quality for stakeholder review
 {
+  "idempotency_key": "a5b47a61-97e8-4818-93db-db6e57675682",
   "message": "Create a display banner for our winter sale",
   "target_capability_id": "display_300x250_generative",
   "brand": { "domain": "mybrand.com" },
@@ -812,6 +821,7 @@ Use `preview_quality` to control render fidelity independently from build qualit
     "format_kind": "image",
     "assets": {
       "product_catalog": {
+        "asset_type": "catalog",
         "type": "product",
         "catalog_id": "winter-products"
       }
@@ -822,6 +832,7 @@ Use `preview_quality` to control render fidelity independently from build qualit
 // Or: Build first, preview separately
 // Step 1: Build
 {
+  "idempotency_key": "bb89493d-e0dd-430e-94f1-936ac8ecbc7e",
   "message": "Create a display banner for our winter sale",
   "target_capability_id": "display_300x250_generative",
   "brand": { "domain": "mybrand.com" },
@@ -829,6 +840,7 @@ Use `preview_quality` to control render fidelity independently from build qualit
     "format_kind": "image",
     "assets": {
       "product_catalog": {
+        "asset_type": "catalog",
         "type": "product",
         "catalog_id": "winter-products"
       }
@@ -839,16 +851,24 @@ Use `preview_quality` to control render fidelity independently from build qualit
 // Step 2: Preview (using the output manifest from step 1)
 {
   "request_type": "single",
-  "format_kind": "image",
   "creative_manifest": {
-    /* output from build_creative - includes all assets */
+    /* output from build_creative - includes format_kind and all assets */
   },
   "inputs": [{"name": "Desktop view"}, {"name": "Mobile view"}]
 }
 
 // Step 3: Sync (if preview looks good)
 {
-  "creative_manifests": [{ /* approved manifest from build_creative */ }]
+  "idempotency_key": "743b3c9a-249e-4538-bd61-5c388c9cfcbc",
+  "account": { "brand": { "domain": "mybrand.com" }, "operator": "mybrand.com" },
+  "creatives": [
+    {
+      "creative_id": "winter_sale_300x250",
+      "name": "Winter sale 300x250",
+      "format_kind": "image",
+      "assets": { /* assets from the approved build_creative manifest */ }
+    }
+  ]
 }
 ```
 

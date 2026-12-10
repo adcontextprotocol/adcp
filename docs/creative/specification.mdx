@@ -422,9 +422,9 @@ When an accepted buyer update moves an approved creative into processing or
 review, that buyer-initiated transition is acknowledged by the
 `sync_creatives` result and does not fire `creative.status_changed`. A later
 seller/system review approval or rejection uses the existing webhook contract.
-This minimal revision contract does not
-keep the prior approved revision serving during review; that behavior belongs
-to the separately deferred staged-activation RFC.
+Without staged live updates, the prior approved revision does not keep serving
+during review; a seller that declares `creative.live_updates` with
+`serving: "staged"` keeps it serving as described above.
 
 `dry_run: true` evaluates the candidate against existing revision bindings and
 may echo a simulated revision result, but it MUST NOT create or update a

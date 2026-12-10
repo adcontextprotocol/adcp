@@ -744,12 +744,14 @@ Assets are keyed by role name. Each role contains the asset details:
 {
   "assets": {
     "video": {
+      "asset_type": "video",
       "url": "https://cdn.example.com/video.mp4",
       "width": 1920,
       "height": 1080,
       "duration_ms": 30000
     },
     "thumbnail": {
+      "asset_type": "image",
       "url": "https://cdn.example.com/thumb.jpg",
       "width": 300,
       "height": 250
@@ -1103,7 +1105,8 @@ if ("errors" in validated && validated.errors && validated.errors.length > 0) {
 ) {
   console.log("Creative validation errors found.");
 } else if (
-  "assignments" in validated && validated.assignments?.some((assignment) => assignment.status === "error")
+  "creatives" in validated &&
+  validated.creatives?.some((creative) => Object.keys(creative.assignment_errors ?? {}).length > 0)
 ) {
   console.log("Assignment validation errors found.");
 } else {
@@ -1146,7 +1149,7 @@ async def main():
         raise Exception(f"Validation errors: {error_messages}")
     if any(getattr(creative, 'action', None) == 'failed' for creative in getattr(result, 'creatives', [])):
         raise Exception('Creative validation errors found')
-    if any(getattr(assignment, 'status', None) == 'error' for assignment in getattr(result, 'assignments', [])):
+    if any(getattr(creative, 'assignment_errors', None) for creative in getattr(result, 'creatives', [])):
         raise Exception('Assignment validation errors found')
 
     print('Validation passed! Ready to sync.')
