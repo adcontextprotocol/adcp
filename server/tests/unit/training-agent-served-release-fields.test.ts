@@ -11,7 +11,10 @@ import {
   undeclaredMembers,
 } from '../../src/training-agent/served-release-fields.js';
 
+// The source body that declares the capabilities fields; released bundles name
+// the capabilities response get-adcp-capabilities-response.json.
 const CAPABILITIES = 'protocol/get-adcp-capabilities-completed.json';
+const RELEASED_CAPABILITIES = 'protocol/get-adcp-capabilities-response.json';
 
 describe('served-release field gate (#8487)', () => {
   beforeAll(() => ensureCreative33SchemaBundle());
@@ -76,15 +79,15 @@ describe('servedReleaseEnum with a pointer', () => {
   const ITEMS = '/properties/media_buy/properties/lifecycle_tools/items';
 
   it('reads an inline enum and leaves the no-pointer behaviour unchanged', () => {
-    const threeTwo = servedReleaseEnum(CAPABILITIES, '3.2', ITEMS);
+    const threeTwo = servedReleaseEnum(RELEASED_CAPABILITIES, '3.2', ITEMS);
     expect(threeTwo).toContain('buy_products');
     expect(threeTwo).not.toContain('list_proposals');
-    expect(servedReleaseEnum(CAPABILITIES, '3.2-rc.7', ITEMS)).toEqual(threeTwo);
+    expect(servedReleaseEnum(RELEASED_CAPABILITIES, '3.2-rc.7', ITEMS)).toEqual(threeTwo);
     // The document root has no enum, with or without a pointer.
-    expect(servedReleaseEnum(CAPABILITIES, '3.2')).toBeNull();
+    expect(servedReleaseEnum(RELEASED_CAPABILITIES, '3.2')).toBeNull();
     expect(servedReleaseEnum('enums/specialism.json', '3.2')).toContain('sales-dooh');
-    expect(servedReleaseEnum(CAPABILITIES, '3.2', '/properties/nope')).toBeNull();
-    expect(servedReleaseEnum(CAPABILITIES, '4.0', ITEMS)).toBeNull();
+    expect(servedReleaseEnum(RELEASED_CAPABILITIES, '3.2', '/properties/nope')).toBeNull();
+    expect(servedReleaseEnum(RELEASED_CAPABILITIES, '4.0', ITEMS)).toBeNull();
   });
 });
 
@@ -94,7 +97,7 @@ describe('servedLifecycleTools (#8981)', () => {
     'control_media_buy', 'list_proposals', 'get_products', 'accept_proposal', 'buy_products',
     'decline_proposals', 'create_media_buy', 'refine_proposals', 'request_proposals', 'list_products',
   ];
-  const ENUM_ORDER = [...servedReleaseEnum(CAPABILITIES, '3.2', '/properties/media_buy/properties/lifecycle_tools/items')!];
+  const ENUM_ORDER = [...servedReleaseEnum(RELEASED_CAPABILITIES, '3.2', '/properties/media_buy/properties/lifecycle_tools/items')!];
 
   beforeAll(() => ensureCreative33SchemaBundle());
 

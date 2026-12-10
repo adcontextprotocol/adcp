@@ -4249,7 +4249,7 @@ describe('tenant routing smoke', () => {
         // it, whatever the tenant projection declared.
         const schemaLacksField = fieldsAddedAfterRelease(
           { creative: { has_creative_library: true } },
-          'protocol/get-adcp-capabilities-response.json',
+          'protocol/get-adcp-capabilities-completed.json',
           adcpVersion,
         ).length > 0;
         if (schemaLacksField) {
