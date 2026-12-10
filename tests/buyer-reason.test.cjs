@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 const Ajv = require('ajv');
-const { addReferencedSchemas, resolveScalar } = require('./helpers/named-scalar-schemas.cjs');
+const { addReferencedSchemas } = require('./helpers/named-scalar-schemas.cjs');
 
 const SCHEMA_DIR = path.join(__dirname, '../static/schemas/source');
 

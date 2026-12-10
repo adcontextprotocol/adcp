@@ -12,7 +12,7 @@ const test = require('node:test');
 const Ajv = require('ajv');
 const addFormats = require('ajv-formats');
 const { ensureBuiltSchemas, readBuiltSchema, builtSchemaFiles } = require('../scripts/built-schemas.cjs');
-const { addNamedScalarSchemas, resolveScalar } = require('./helpers/named-scalar-schemas.cjs');
+const { resolveScalar } = require('./helpers/named-scalar-schemas.cjs');
 
 ensureBuiltSchemas();
 
