@@ -847,8 +847,20 @@ test('every tool response has one branch per status with a body or admitted befo
     const branches = union.oneOf.map((branch) => {
       const status = branch.properties.status.const;
       const kinds = openBefore.get(status) || (expected.has(status) ? [] : ['completed']);
-      const want = [...new Set([...(expected.has(status) ? [expected.get(status)] : []), ...kinds.map((kind) => contentBody[kind])])];
-      const members = branch.allOf || branch.anyOf;
+      const want = [...new Set([...(expected.has(status) ? [expected.get(status)] : []), ...kinds.filter((kind) => kind !== 'declared').map((kind) => contentBody[kind])])];
+      let members = branch.allOf || branch.anyOf;
+      // A status the response left to an `else` that required nothing
+      // composes the completed body's declared properties, with no
+      // requirement: its last member declares each of them by reference.
+      if (kinds.includes('declared')) {
+        const declaredMember = members[members.length - 1];
+        assert.equal(declaredMember.$ref, undefined, `${tool.name} ${status}: declared member is inline`);
+        for (const value of Object.values(declaredMember.properties)) {
+          assert.equal(documentOf(value.$ref.split('#')[0]), expected.get('completed'), `${tool.name} ${status}: declared property of the completed body`);
+        }
+        assert.deepEqual(branch.required, ['status'], `${tool.name} ${status}: declared content requires nothing`);
+        members = members.slice(0, -1);
+      }
       const rels = members.map((member) => documentOf(member.$ref));
       for (const rel of rels) assert.ok(rel && fs.existsSync(path.join(BUILT_DIR, rel)), `${tool.name}: branch body ${rel} is published`);
       assert.deepEqual(rels, want, `${tool.name} ${status}: bodies`);
@@ -876,6 +888,11 @@ test('a schema tree without the task-status enum has no status bodies', () => {
   }
 });
 
+/** True for a branch that composes declared content: an inline member of properties only. */
+function composesDeclaredContent(branch) {
+  return (branch.allOf || branch.anyOf || []).some((member) => member.$ref === undefined);
+}
+
 test('every task response is a disjoint oneOf discriminated by status', () => {
   // The task-level annotations the completed body carries (x-status,
   // x-added-in, ...) describe the whole response, so the union carries them too.
@@ -896,12 +913,22 @@ test('every task response is a disjoint oneOf discriminated by status', () => {
       // at its root (the failed body's errors, say).
       const status = branch.properties.status.const;
       const own = tool.status_schemas.find((entry) => entry.status === status);
-      const ownRequired = own ? (readSource(own.schema).required || []).filter((name) => name !== 'status') : [];
+      const declaredOnly = composesDeclaredContent(branch);
+      const ownRequired = own && !declaredOnly ? (readSource(own.schema).required || []).filter((name) => name !== 'status') : [];
       assert.deepEqual(branch.required, ['status', ...ownRequired], `${tool.name} ${status}: a branch requires status and its own body's required names`);
       const members = branch.allOf || branch.anyOf;
       assert.ok(!(branch.allOf && branch.anyOf) && Array.isArray(members) && members.length > 0, `${tool.name}: a branch composes its bodies through allOf or anyOf`);
       if (branch.allOf) assert.equal(branch.allOf.length, 1, `${tool.name}: a branch with a body composes that one body`);
-      for (const member of members) assert.deepEqual(Object.keys(member), ['$ref'], `${tool.name}: a branch composes its bodies by reference only`);
+      // A status the response left to an `else` that required nothing also
+      // composes the completed body's declared properties, each by reference.
+      for (const member of members) {
+        if (member.$ref === undefined) {
+          assert.deepEqual(Object.keys(member), ['properties'], `${tool.name}: an inline member declares only properties`);
+          for (const value of Object.values(member.properties)) assert.deepEqual(Object.keys(value), ['$ref'], `${tool.name}: a declared property is a reference`);
+        } else {
+          assert.deepEqual(Object.keys(member), ['$ref'], `${tool.name}: a branch composes its bodies by reference only`);
+        }
+      }
       consts.push(branch.properties.status.const);
     }
     assert.equal(new Set(consts).size, consts.length, `${tool.name}: distinct status consts`);
@@ -1010,20 +1037,17 @@ const TOOL_SURFACE_DIFFERENCES = {
     control_media_buy: ['working', 'input-required'],
     create_media_buy: ['working', 'input-required'],
     decline_proposals: ['working', 'input-required'],
-    get_products: ['submitted', 'working', 'input-required'],
-    get_signals: ['submitted', 'working'],
+    get_products: ['working', 'input-required'],
     refine_proposals: ['working', 'input-required'],
     request_proposals: ['working', 'input-required'],
     sync_catalogs: ['working', 'input-required'],
     sync_creatives: ['working', 'input-required'],
     update_media_buy: ['working', 'input-required'],
   } },
-  [OVERLAP]: { verdict: { base: false, built: true }, statuses: {
-    create_content_standards: ['failed'],
-  } },
+  // #9170 resolved create_content_standards' overlap on main.
+  [OVERLAP]: { verdict: { base: false, built: true }, statuses: {} },
   [OPEN_BODIES]: { verdict: { base: false, built: true }, statuses: {
     build_creative: ['submitted'],
-    create_content_standards: ['submitted', 'working', 'input-required', 'completed', 'canceled', 'rejected', 'auth-required', 'unknown'],
   } },
 };
 // build_creative, control_media_buy, create_media_buy, update_media_buy,

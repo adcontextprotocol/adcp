@@ -1195,7 +1195,7 @@ class AddieMatchedV4PrivateAuthority {
         executedTurns.push(
           await (async (a: AddieMatchedV4ExecutionAssignment) => {
             const ds = [];
-            let passed = false,
+            let passed: boolean,
               latencyMs = 0,
               finalText = "",
               terminalStatus: "stop" | "tool_choice_rejected" | null = null,
@@ -1766,7 +1766,10 @@ export async function createAddieMatchedV4PaidAuthority(
     });
     // The Google SDK is instantiated only after the durable selector has been
     // claimed. Unlike the ordinary router adapter, this sealed evaluator
-    // projection admits Gemini 3.8; no exported factory accepts a transport.
+    // projection admits Gemini 3.7 and 3.8 under this authority's budget. The
+    // only other exported adapter that dispatches 3.8 is the production
+    // response adapter (#9320), which spends through live cost admission and
+    // cannot reach this projection.
     const googleClient = new GoogleGenAI({
       apiKey: googleApiKey,
       httpOptions: { retryOptions: { attempts: 1 } },

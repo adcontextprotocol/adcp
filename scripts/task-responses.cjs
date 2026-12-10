@@ -129,6 +129,16 @@ function buildTaskResponseSchema(sourceDir, protocol, toolBase) {
   const bodyOf = (status) => statuses.find((entry) => entry.status === status)?.schema;
   const contentBody = { completed: bodyOf('completed'), failed: bodyOf('failed') || bodyOf('completed') };
   const completed = readJson(path.join(sourceDir, ...completedBodyRel(protocol, toolBase).split('/')));
+  // `declared` content: the response's declared properties and no
+  // requirement, for statuses the response left to an `else` that required
+  // nothing. Each property is the completed body's declaration.
+  const declaredMember = {
+    properties: Object.fromEntries(Object.keys(completed.properties || {}).map((name) => [
+      name, { $ref: `/schemas/${bodyOf('completed')}#/properties/${name.replace(/~/g, '~0').replace(/\//g, '~1')}` },
+    ])),
+  };
+  const memberOf = (schema) => (typeof schema === 'string' ? { $ref: `/schemas/${schema}` } : schema);
+  const contentLabel = (kind) => (kind === 'declared' ? `${bodyOf('completed')} (declared properties)` : contentBody[kind]);
   // The completed body is titled `<Task> - Completed`; the task response
   // takes the task's response title, `<Task> Response`.
   const branchTitle = titleCase(toolBase);
@@ -158,22 +168,26 @@ function buildTaskResponseSchema(sourceDir, protocol, toolBase) {
     oneOf: branchStatuses.map((status) => {
       const own = statuses.find((entry) => entry.status === status);
       const kinds = openBefore.get(status) || (own ? [] : ['completed']);
-      const members = [...new Set([...(own ? [own.schema] : []), ...kinds.map((kind) => contentBody[kind])])];
+      const declaredOnly = kinds.includes('declared');
+      const members = [...new Set([...(own ? [own.schema] : []), ...kinds.filter((kind) => kind !== 'declared').map((kind) => contentBody[kind])])]
+        .map(memberOf);
+      if (declaredOnly) members.push(declaredMember);
       return {
         title: `${branchTitle} ${status}`,
         ...(own && members.length === 1
-          ? { allOf: [{ $ref: `/schemas/${own.schema}` }] }
-          : { anyOf: members.map((schema) => ({ $ref: `/schemas/${schema}` })) }),
+          ? { allOf: members }
+          : { anyOf: members }),
         properties: { status: { type: 'string', const: status } },
         // The names the status's own body requires at its root (the failed
-        // body's errors, say) hold for every response with that status.
-        required: ['status', ...(own ? ownRequired(own.schema) : [])],
+        // body's errors, say) hold for every response with that status,
+        // unless the response required nothing of the status.
+        required: ['status', ...(own && !declaredOnly ? ownRequired(own.schema) : [])],
       };
     }),
     'x-generated': {
       by: 'scripts/task-responses.cjs',
       status_schemas: Object.fromEntries(statuses.map(({ status, schema }) => [status, schema])),
-      ...(openBefore.size ? { open_statuses: Object.fromEntries(branchStatuses.filter((status) => openBefore.has(status)).map((status) => [status, openBefore.get(status).map((kind) => contentBody[kind])])) } : {}),
+      ...(openBefore.size ? { open_statuses: Object.fromEntries(branchStatuses.filter((status) => openBefore.has(status)).map((status) => [status, openBefore.get(status).map(contentLabel)])) } : {}),
     },
   };
 }

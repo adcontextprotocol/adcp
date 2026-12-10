@@ -2049,25 +2049,22 @@
     ],
     "open": {
       "submitted": [
-        "completed"
+        "declared"
       ],
       "working": [
-        "completed"
+        "declared"
       ],
       "input-required": [
-        "completed"
-      ],
-      "completed": [
-        "completed"
+        "declared"
       ],
       "canceled": [
-        "completed"
+        "declared"
       ],
       "auth-required": [
-        "completed"
+        "declared"
       ],
       "unknown": [
-        "completed"
+        "declared"
       ]
     }
   },
@@ -3189,28 +3186,25 @@
     ],
     "open": {
       "submitted": [
-        "completed"
+        "declared"
       ],
       "working": [
-        "completed"
+        "declared"
       ],
       "input-required": [
-        "completed"
-      ],
-      "completed": [
-        "completed"
+        "declared"
       ],
       "canceled": [
-        "completed"
+        "declared"
       ],
       "rejected": [
-        "completed"
+        "declared"
       ],
       "auth-required": [
-        "completed"
+        "declared"
       ],
       "unknown": [
-        "completed"
+        "declared"
       ]
     }
   },

@@ -77,7 +77,8 @@ function excludedBy(not, all) {
  * `{ admitted, open }`. `open` maps each status the node admits without
  * pinning it, and without a condition of its own, to the kinds of content
  * that admit it: `failed` for a branch that requires `errors` (an error
- * branch), `completed` otherwise. `kind` is the kind of the enclosing node.
+ * branch), `declared` for the statuses a status condition leaves to an
+ * `else` that requires nothing, `completed` otherwise. `kind` is the kind of the enclosing node.
  */
 function admitted(tree, rel, node, all, seen = new Set(), kind = 'completed') {
   const everything = (k) => ({ admitted: new Set(all), open: new Map(all.map((status) => [status, new Set([k])])) });
@@ -113,10 +114,23 @@ function admitted(tree, rel, node, all, seen = new Set(), kind = 'completed') {
     result = { admitted: intersect(result.admitted, union.admitted), open: new Map([...union.open].filter(([status]) => result.open.has(status))) };
   }
   // A condition on status, or a chain of them through `else`, gives the
-  // statuses it names their own rule.
-  for (let link = node; link && typeof link === 'object' && link.if; link = link.else) {
+  // statuses it names their own rule. When the chain ends in an `else` that
+  // requires nothing, the statuses it doesn't name get that rule: the
+  // response's declared properties and no requirement (`declared`).
+  let named = null;
+  let link = node;
+  for (; link && typeof link === 'object' && link.if; link = link.else) {
     const condition = typeof link.if === 'object' ? declared(link.if.properties && link.if.properties.status, all) : null;
-    if (condition) for (const status of condition) result.open.delete(status);
+    if (condition) {
+      named = named || new Set();
+      for (const status of condition) {
+        result.open.delete(status);
+        named.add(status);
+      }
+    }
+  }
+  if (named && link && typeof link === 'object' && requiresNothing(link)) {
+    for (const status of result.open.keys()) if (!named.has(status)) result.open.set(status, new Set(['declared']));
   }
   for (const status of excludedBy(node.not, all)) {
     result.admitted.delete(status);
@@ -124,6 +138,13 @@ function admitted(tree, rel, node, all, seen = new Set(), kind = 'completed') {
   }
   for (const status of [...result.open.keys()]) if (!result.admitted.has(status)) result.open.delete(status);
   return result;
+}
+
+const ANNOTATIONS = new Set(['description', 'title', '$comment', 'examples']);
+
+/** True for a schema that constrains nothing: only annotations. */
+function requiresNothing(node) {
+  return Object.keys(node).every((key) => ANNOTATIONS.has(key));
 }
 
 /** Both nodes at once: what both admit, open in both, with the kinds of the inner one. */
@@ -166,7 +187,7 @@ function deriveTaskResponseStatuses(tree) {
     out[rel.replace(/-response\.json$/, '')] = {
       admitted: all.filter((status) => statuses.admitted.has(status)),
       open: Object.fromEntries(all.filter((status) => statuses.open.has(status))
-        .map((status) => [status, ['completed', 'failed'].filter((k) => statuses.open.get(status).has(k))])),
+        .map((status) => [status, ['completed', 'failed', 'declared'].filter((k) => statuses.open.get(status).has(k))])),
     };
   }
   return out;

@@ -36,6 +36,50 @@ describe('hosted compliance target selection', () => {
     expect(target.version).not.toContain('-');
   });
 
+  // The "3.3" alias resolves to the newest 3.3.x patch that is both
+  // registered in published-versions.json and bundled in dist/compliance, the
+  // same way "3.2" tracks 3.2.x patches. 3.3.1 is the floor at GA.
+  it('grades the newest 3.3 GA patch when an agent advertises 3.3 alongside older lines', () => {
+    const stable33 = hostedComplianceTarget('3.3');
+    expect(stable33.version).toMatch(/^3\.3\.\d+$/);
+    expect(compareSemver(stable33.version, '3.3.1')).toBeGreaterThanOrEqual(0);
+
+    const target = selectCanonicalHostedComplianceTargetForSupportedVersions(['3.0', '3.1', '3.2', '3.3']);
+    expect(target.requested).toBe('3.3');
+    expect(target.version).toBe(stable33.version);
+
+    const patchForm = selectCanonicalHostedComplianceTargetForSupportedVersions(['3.2', '3.3.0']);
+    expect(patchForm.requested).toBe('3.3');
+    expect(patchForm.version).toBe(stable33.version);
+  });
+
+  it('treats stable 3.3 as public badge eligible', () => {
+    const stable = hostedComplianceTarget('3.3');
+
+    expect(badgeEligibleVersionsForHostedComplianceTarget(stable)).toEqual(['3.3']);
+    expect(agentAdvertisesBadgeEligibleHostedComplianceTarget(['3.2', '3.3'], stable)).toBe(true);
+    expect(agentAdvertisesBadgeEligibleHostedComplianceTarget(['3.2'], stable)).toBe(false);
+  });
+
+  it('keeps 3.2-only agents on the newest 3.2 bundle after the 3.3 line is added', () => {
+    const target = selectCanonicalHostedComplianceTargetForSupportedVersions(['3.1', '3.2']);
+
+    expect(target.requested).toBe('3.2');
+    expect(target.version).toBe(hostedComplianceTarget('3.2').version);
+  });
+
+  it('grades a 3.3 release candidate pin on its exact prerelease bundle', () => {
+    const target = selectHostedComplianceTargetForSupportedVersions(['3.0', '3.3-rc.3']);
+
+    expect(target.requested).toBe('3.3-rc');
+    expect(target.version).toBe('3.3.0-rc.3');
+    // Prereleases are diagnostic only, never badge eligible.
+    expect(badgeEligibleVersionsForHostedComplianceTarget(target)).toEqual([]);
+    expect(agentAdvertisesBadgeEligibleHostedComplianceTarget(['3.3-rc.3'], target)).toBe(false);
+    // Canonical selection keeps the public 3.0 default for a prerelease-only 3.3 pin.
+    expect(selectCanonicalHostedComplianceTargetForSupportedVersions(['3.0', '3.3-rc.3']).requested).toBe('3.0');
+  });
+
   it('keeps 3.1 agents that do not advertise 3.2 on the latest 3.1 GA bundle', () => {
     const target = selectCanonicalHostedComplianceTargetForSupportedVersions(['3.0', '3.1']);
 
@@ -44,15 +88,17 @@ describe('hosted compliance target selection', () => {
     expect(compareSemver(target.version, '3.1.24')).toBeGreaterThanOrEqual(0);
   });
 
-  it('treats stable 3.2 as public badge eligible and 3.2 prereleases as diagnostic only', () => {
+  it('treats stable 3.2 as public badge eligible and prereleases as diagnostic only', () => {
     const stable = hostedComplianceTarget('3.2');
-    const rc = hostedComplianceTarget('3.2-rc');
+    const rc = hostedComplianceTarget('3.1-rc');
 
     expect(badgeEligibleVersionsForHostedComplianceTarget(stable)).toEqual(['3.2']);
     expect(agentAdvertisesBadgeEligibleHostedComplianceTarget(['3.1', '3.2'], stable)).toBe(true);
     expect(agentAdvertisesBadgeEligibleHostedComplianceTarget(['3.1'], stable)).toBe(false);
     expect(badgeEligibleVersionsForHostedComplianceTarget(rc)).toEqual([]);
-    expect(agentAdvertisesBadgeEligibleHostedComplianceTarget(['3.2-rc.7'], rc)).toBe(false);
+    expect(agentAdvertisesBadgeEligibleHostedComplianceTarget(['3.1-rc.14'], rc)).toBe(false);
+    // The 3.2.0 prereleases are no longer hosted at all.
+    expect(() => hostedComplianceTarget('3.2-rc')).toThrow();
   });
 
   it('selects the 3.1 GA target when an agent advertises both 3.0 and 3.1', () => {

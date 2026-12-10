@@ -21,7 +21,7 @@ const logger = createLogger('content-curator');
 import { AddieDatabase, type KeyInsight } from '../../db/addie-db.js';
 import { getPendingRssPerspectives, type RssPerspective } from '../../db/industry-feeds-db.js';
 import { query } from '../../db/client.js';
-import { getActiveChannels, type NotificationChannel } from '../../db/notification-channels-db.js';
+import { getActiveChannels } from '../../db/notification-channels-db.js';
 import {
   isGoogleDocsUrl,
   createGoogleDocsReader,
@@ -58,7 +58,7 @@ export async function fetchUrlContent(url: string): Promise<string> {
 
   // Use Mozilla Readability to extract article content
   // This removes nav, ads, footers, sidebars, etc. automatically
-  const { document } = parseHTML(html) as unknown as { document: Document };
+  const { document } = parseHTML(html) as unknown as { document: ConstructorParameters<typeof Readability>[0] };
   const reader = new Readability(document);
   const article = reader.parse();
 

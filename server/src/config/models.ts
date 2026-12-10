@@ -63,7 +63,7 @@ export const ModelConfig = {
 /**
  * Gemini models used by the image pipeline.
  *
- * Gemini 3.7 Flash is the general multimodal workhorse, but it does not emit
+ * Gemini 3.8 Flash is the general multimodal workhorse, but it does not emit
  * images. Native image generation therefore uses the current stable Flash
  * Image model instead of the retired preview endpoint.
  */
@@ -71,7 +71,7 @@ const geminiImageModel = process.env.GEMINI_MODEL_IMAGE || 'gemini-3.1-flash-ima
 
 export const GeminiModelConfig = {
   /** Image inspection, validation, and other text-output multimodal tasks. */
-  fast: process.env.GEMINI_MODEL_FAST || 'gemini-3.7-flash',
+  fast: process.env.GEMINI_MODEL_FAST || 'gemini-3.8-flash',
 
   /** Native image generation and editing. */
   image: geminiImageModel,

@@ -1,4 +1,4 @@
-import { responseProviderId, responseProviderModel } from '../addie/response-provider-policy.js';
+import { selectResponseModel } from '../addie/response-provider-policy.js';
 import { responseClient } from '../addie/response-client.js';
 import crypto from "crypto";
 import { Router, type Request, type Response } from "express";
@@ -167,6 +167,8 @@ async function initializeTavusClient(): Promise<void> {
       const handler = directoryHandlers.get(tool.name);
       if (handler) claudeClient.registerTool(tool, handler);
     }
+    // Registered for every caller, anonymous ones included, so research_brand
+    // returns lookups here without creating registry records (#9024).
     const brandHandlers = createBrandToolHandlers();
     for (const tool of BRAND_TOOLS) {
       const handler = brandHandlers.get(tool.name);
@@ -850,6 +852,8 @@ export function createTavusRouter(options?: {
     }
     const thread = callback.thread;
     const threadId = thread.thread_id;
+    // One model per verified voice thread for every turn (sticky canary bucketing).
+    const responseSelection = selectResponseModel(threadId);
 
     const parsed = buildTavusThreadContext(messages);
     if (!parsed) {
@@ -895,9 +899,9 @@ export function createTavusRouter(options?: {
           thread_id: threadId,
           role: 'assistant',
           content: 'Voice reply interrupted before completion. The provider may safely retry this turn.',
-          model: responseProviderModel(),
+          model: responseSelection.model,
           model_execution: {
-            source: 'local', requested_provider: responseProviderId(), requested_model: responseProviderModel(), reason: 'stream_interrupted',
+            source: 'local', requested_provider: responseSelection.providerId, requested_model: responseSelection.model, reason: 'stream_interrupted',
           },
           flagged: true,
           flag_reason: `stream_interrupted: ${reason}`,
@@ -916,7 +920,7 @@ export function createTavusRouter(options?: {
     // Look up the thread to get user identity and build user-scoped tools.
     // This gives voice Addie the same capabilities as chat Addie.
     let voiceRequestTools: RequestTools | undefined;
-    let routedVoiceTools: RoutedTavusVoiceTools | null = null;
+    let routedVoiceTools: RoutedTavusVoiceTools | null;
     let pendingVoiceToolSelection: {
       memberContext: MemberContext | null;
       isAAOAdmin: boolean;
@@ -925,10 +929,10 @@ export function createTavusRouter(options?: {
       forceSafeFallback?: boolean;
     } | null = null;
     let memberRequestContext = "";
-    let userDisplayName: string | null = null;
-    let voiceUserId: string | null = null;
-    let voiceFillersDisabled = false;
-    let sessionGuidance = "";
+    let userDisplayName: string | null;
+    let voiceUserId: string | null;
+    let voiceFillersDisabled: boolean;
+    let sessionGuidance: string;
     let authorization: Awaited<ReturnType<typeof resolveVoiceAuthorization>>;
     try {
       authorization = await resolveVoiceAuthorization(thread.context?.voice_authorization);
@@ -1111,7 +1115,7 @@ export function createTavusRouter(options?: {
       // dispatch, which preserves its race-safe final admission boundary.
       // A refused or unavailable admission must never initiate paid routing.
       const costAdmission = await checkCostCap(costScope.userId, costScope.tier, {
-        selection: { provider: responseProviderId(), model: responseProviderModel() },
+        selection: { provider: responseSelection.providerId, model: responseSelection.model },
       });
       const routerForTurn = costAdmission.ok ? resolveRouter() : null;
 
@@ -1295,7 +1299,7 @@ export function createTavusRouter(options?: {
     let streamError = false;
     let terminalResponse: AddieResponse | undefined;
     try {
-      const voiceEvents = responseClient(activeVoiceClient, 'tavus').processMessageStream(
+      const voiceEvents = responseClient(activeVoiceClient, 'tavus', undefined, responseSelection).processMessageStream(
         currentMessage,
         threadContext,
         voiceRequestTools,
@@ -1317,7 +1321,7 @@ export function createTavusRouter(options?: {
                 threadId,
                 toolName,
                 parameters,
-                requestedModel: responseProviderModel(),
+                requestedModel: responseSelection.model,
                 clientRequestId,
               });
               await proveVoiceTurnLease(`after_side_effect_reservation:${toolName}`);
@@ -1340,14 +1344,13 @@ export function createTavusRouter(options?: {
           fullResponse += event.text;
           sendChunk({ content: event.text });
         } else if (event.type === "stream_error") {
-          // Mid-stream upstream failure (#4797). Drop the partial so we
-          // don't persist a truncated assistant turn into thread history
-          // and confuse the next-turn prompt assembly.
+          // Mid-stream upstream failure (#4797). streamError keeps the
+          // truncated assistant turn out of thread history so it can't
+          // confuse the next-turn prompt assembly.
           logger.warn(
             { reason: event.reason, deltasBeforeError: event.deltasBeforeError, partialLength: fullResponse.length },
             "Tavus: Addie stream interrupted mid-reply — discarding partial turn"
           );
-          fullResponse = '';
           streamError = true;
           break;
         } else if (event.type === "error") {
@@ -1368,7 +1371,7 @@ export function createTavusRouter(options?: {
               await threadService.addMessage(buildToolResultCheckpoint({
                 threadId,
                 execution: event.execution,
-                requestedModel: responseProviderModel(),
+                requestedModel: responseSelection.model,
                 clientRequestId,
               }));
               await proveVoiceTurnLease(`after_tool_checkpoint:${event.tool_name}`);
@@ -1405,7 +1408,7 @@ export function createTavusRouter(options?: {
           thread_id: threadId,
           role: "assistant",
           content: terminalResponse.text,
-          model: responseProviderModel(),
+          model: responseSelection.model,
           model_execution: terminalResponse.model_execution,
           latency_ms: Date.now() - startTime,
           client_request_id: clientRequestId,

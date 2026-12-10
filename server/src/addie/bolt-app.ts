@@ -1,4 +1,4 @@
-import { responseProviderId, responseProviderModel } from './response-provider-policy.js';
+import { selectResponseModel } from './response-provider-policy.js';
 import { responseClient } from './response-client.js';
 /**
  * Addie Bolt App
@@ -43,7 +43,6 @@ import {
   type SlackMessageContent,
 } from './slack-message-content.js';
 import type { SlackFile } from '../slack/types.js';
-import { captureEvent } from '../utils/posthog.js';
 import {
   AddieClaudeClient,
   ADMIN_MAX_ITERATIONS,
@@ -205,9 +204,8 @@ import { createProductionRouter } from './router-runtime.js';
 import {
   getToolsForSets,
   buildUnavailableSetsHint,
-  SAFE_KNOWLEDGE_FALLBACK_TOOL_SETS,
 } from './tool-sets.js';
-import { getHomeContent, renderHomeView, renderErrorView, invalidateHomeCache } from './home/index.js';
+import { getHomeContent, renderHomeView, renderErrorView } from './home/index.js';
 import { URL_TOOLS, createUrlToolHandlers } from './mcp/url-tools.js';
 import { GOOGLE_DOCS_TOOLS, createGoogleDocsToolHandlers } from './mcp/google-docs.js';
 import { ILLUSTRATION_TOOLS, createIllustrationToolHandlers } from './mcp/illustration-tools.js';
@@ -242,6 +240,7 @@ import { WorkingGroupDatabase } from '../db/working-group-db.js';
 import { getDigestByReviewMessage, approveDigest, updateDigestContent, revertToDraft, isLegacyContent } from '../db/digest-db.js';
 import { applyDigestEdit } from './services/digest-editor.js';
 import { renderDigestReview } from './templates/weekly-digest.js';
+import { plannedSendDate } from '../newsletters/send-date.js';
 import * as relationshipDb from '../db/relationship-db.js';
 import * as personEvents from '../db/person-events-db.js';
 import {
@@ -279,12 +278,14 @@ import {
   classifyActiveCertificationProgress,
   resolveRequiredSlackChannelContext,
   resolveSlackChannelPrivacy,
+  selectActiveThreadToolSets,
   selectBoundedRoutedToolSets,
   selectSlackToolSets,
   type ActiveCertificationKind,
   type SponsoredIntelligenceContextKind,
   type SystemChannelRole,
 } from './slack-tool-selection.js';
+import { requiresSourceGrounding } from './source-grounding.js';
 
 /**
  * Slack's built-in system bot user ID.
@@ -388,24 +389,6 @@ async function recordPersonInboundMessage(
     // Not all Slack users have person_relationships records yet — that's OK
     logger.debug({ error, slackUserId }, 'Addie Bolt: Could not record person inbound message');
   }
-}
-
-/**
- * Extract URLs from message text for context.
- * Returns a list of URLs that could be fetched for more context.
- */
-function extractUrls(text: string): string[] {
-  // Match URLs in Slack format <url|label> or plain URLs
-  const slackUrlPattern = /<(https?:\/\/[^|>]+)(?:\|[^>]*)?>|(?<![<|])(https?:\/\/[^\s<>]+)/gi;
-  const urls: string[] = [];
-  let match;
-  while ((match = slackUrlPattern.exec(text)) !== null) {
-    const url = match[1] || match[2];
-    if (url && !urls.includes(url)) {
-      urls.push(url);
-    }
-  }
-  return urls;
 }
 
 /**
@@ -1054,9 +1037,7 @@ async function buildRequestContext(
             'The ONLY pre-module conversation allowed is helping the learner choose WHICH module to start.',
             'Once they indicate any module (or say "start certification" / "start A1" / "I want to learn"), call the tool FIRST.',
           ].join('\n');
-          certContextText = certContextText
-            ? `${noModuleWarning}\n\n${certContextText}`
-            : noModuleWarning;
+          certContextText = noModuleWarning;
         }
       } catch (error) {
         logger.warn({ error }, 'Addie Bolt: Failed to get certification progress for context');
@@ -1280,8 +1261,12 @@ async function createUserScopedTools(
   }
 
 
-  // Add brand tools (brand research and registry management)
-  const brandHandlers = createBrandToolHandlers();
+  // Add brand tools (brand research and registry management). Only a Slack
+  // user linked to an AgenticAdvertising.org account may add new registry
+  // records through research_brand (#9024).
+  const brandHandlers = createBrandToolHandlers({
+    authenticated: Boolean(memberContext?.workos_user?.workos_user_id),
+  });
   allTools.push(...BRAND_TOOLS);
   for (const [name, handler] of brandHandlers) {
     allHandlers.set(name, handler);
@@ -1512,6 +1497,7 @@ export async function selectRoutedDirectSlackTools(input: {
       (requestDefinitionNames.has(name) && requestHandlerNames.has(name))
       || input.hasRegisteredTools?.([name]) === true
     ),
+    requiresSourceGrounding: requiresSourceGrounding(input.message, input.threadMessages),
   });
   const tools = filterToolsByAllowedNames(input.requestTools, selection.allowedToolNames);
   // Only a selection that survived the bounded-policy and availability checks
@@ -1647,18 +1633,16 @@ async function selectRoutedToolsForSlackResponse(
   };
 
   const plan = addieRouter.quickMatch(routingContext) ?? await addieRouter.route(routingContext);
-  const routerSelectedSets = plan.action === 'respond'
-    ? [...plan.tool_sets]
-    : [];
-  const selectedSets = selectSlackToolSets({
-    routerSelectedSets,
-    routerAvailable: true,
-    source,
+  // Only active channel-thread replies reach this branch; they respond
+  // whatever the router decides, so non-respond plans get a read-only floor.
+  const selectedSets = selectActiveThreadToolSets({
+    plan,
     isAdmin: userIsAdmin,
     workingGroupSlug: threadContext?.viewing_channel_working_group_slug,
     systemRole: threadContext?.viewing_channel_system_role as SystemChannelRole | undefined,
     activeCertificationKind: options?.activeCertificationKind,
     sponsoredIntelligenceContextKind: hasCachedSiSession(threadId) ? 'session' : null,
+    requiresSourceGrounding: requiresSourceGrounding(messageText, options?.threadMessages),
   });
 
   const { filteredTools, unavailableHint } = filterToolsBySet(
@@ -1668,7 +1652,9 @@ async function selectRoutedToolsForSlackResponse(
     threadContext?.viewing_channel_is_private === false
   );
 
-  logger.debug(
+  // Info, not debug: active thread replies do not persist router_decision, so
+  // this line is the only production record of the capability surface.
+  logger.info(
     {
       source,
       action: plan.action,
@@ -2007,7 +1993,9 @@ async function handleUserMessage({
   const certIterations = activeCertificationKind && !routedTools.isAAOAdmin
     ? CERTIFICATION_MAX_ITERATIONS
     : undefined;
-  const dmEffectiveModel = responseProviderModel();
+  // One model per Slack thread for every turn (sticky canary bucketing).
+  const responseSelection = selectResponseModel(thread.thread_id);
+  const dmEffectiveModel = responseSelection.model;
   const toolReplayPolicy = blockCheckpointedToolReplays(unresolvedCheckpointToolCalls);
   // Resolve the cost-cap identity + tier (#2790 / #2945 f/u).
   // Prefers a mapped WorkOS user ID (aao_team for AAO admins,
@@ -2079,14 +2067,14 @@ async function handleUserMessage({
         log: (level, fields, message) => logger[level](fields, message),
       };
 
-      for await (const event of responseClient(claudeClient, 'slack').processMessageStream(inputValidation.sanitized, conversationHistory, routedTools.tools, {
+      for await (const event of responseClient(claudeClient, 'slack', undefined, responseSelection).processMessageStream(inputValidation.sanitized, conversationHistory, routedTools.tools, {
         ...processOptions,
         reserveSideEffect: async ({ toolName, parameters }) => {
           await reserveToolIntentCheckpoint(threadService, {
             threadId: thread.thread_id,
             toolName,
             parameters,
-            requestedModel: responseProviderModel(),
+            requestedModel: responseSelection.model,
           });
         },
       })) {
@@ -2109,7 +2097,7 @@ async function handleUserMessage({
             await threadService.addMessage(buildToolResultCheckpoint({
               threadId: thread.thread_id,
               execution: event.execution,
-              requestedModel: responseProviderModel(),
+              requestedModel: responseSelection.model,
             }));
           } catch (checkpointError) {
             logger.error(
@@ -2289,14 +2277,14 @@ async function handleUserMessage({
     } else {
       // Fall back to non-streaming for compatibility
       logger.debug('Addie Bolt: Using non-streaming response (streaming not available)');
-      response = await responseClient(claudeClient, 'slack').processMessage(inputValidation.sanitized, conversationHistory, routedTools.tools, undefined, {
+      response = await responseClient(claudeClient, 'slack', undefined, responseSelection).processMessage(inputValidation.sanitized, conversationHistory, routedTools.tools, undefined, {
         ...processOptions,
         reserveSideEffect: async ({ toolName, parameters }) => {
           await reserveToolIntentCheckpoint(threadService, {
             threadId: thread.thread_id,
             toolName,
             parameters,
-            requestedModel: responseProviderModel(),
+            requestedModel: responseSelection.model,
           });
         },
       });
@@ -2355,7 +2343,7 @@ async function handleUserMessage({
         flag_reason: `Error: ${error instanceof Error ? error.message : 'Unknown'}`,
         model_execution: {
           source: 'local',
-          requested_provider: responseProviderId(),
+          requested_provider: responseSelection.providerId,
           requested_model: dmEffectiveModel,
           reason: 'provider_error',
         },
@@ -2384,7 +2372,7 @@ async function handleUserMessage({
       flag_reason: 'Streaming completed without done event',
       model_execution: {
         source: 'local',
-        requested_provider: responseProviderId(),
+        requested_provider: responseSelection.providerId,
         requested_model: dmEffectiveModel,
         reason: 'no_provider_response',
       },
@@ -2411,7 +2399,7 @@ async function handleUserMessage({
       model: dmEffectiveModel,
       model_execution: {
         source: 'local',
-        requested_provider: responseProviderId(),
+        requested_provider: responseSelection.providerId,
         requested_model: dmEffectiveModel,
         reason: 'stream_interrupted',
       },
@@ -2836,7 +2824,9 @@ export async function handleAppMention({
     : (routedTools.requiresDepth || mentionIsDepthChannel)
       ? ModelConfig.depth
       : undefined;
-  const mentionEffectiveModel = responseProviderModel();
+  // One model per Slack thread for every turn (sticky canary bucketing).
+  const responseSelection = selectResponseModel(thread.thread_id);
+  const mentionEffectiveModel = responseSelection.model;
 
   // Admin users get higher iteration limit for bulk operations.
   // Public home-workspace discussions use a bounded community budget;
@@ -2856,14 +2846,14 @@ export async function handleAppMention({
   // Process with Claude
   let response: AddieResponse;
   try {
-    response = await responseClient(activeClaudeClient, 'slack').processMessage(inputValidation.sanitized, conversationHistory, routedTools.tools, undefined, {
+    response = await responseClient(activeClaudeClient, 'slack', undefined, responseSelection).processMessage(inputValidation.sanitized, conversationHistory, routedTools.tools, undefined, {
       ...processOptions,
       reserveSideEffect: async ({ toolName, parameters }) => {
         await reserveToolIntentCheckpoint(threadService, {
           threadId: thread.thread_id,
           toolName,
           parameters,
-          requestedModel: responseProviderModel(),
+          requestedModel: responseSelection.model,
         });
       },
     });
@@ -2877,7 +2867,7 @@ export async function handleAppMention({
       flag_reason: `Error: ${error instanceof Error ? error.message : 'Unknown'}`,
       model_execution: {
         source: 'local',
-        requested_provider: responseProviderId(),
+        requested_provider: responseSelection.providerId,
         requested_model: mentionEffectiveModel,
         reason: 'provider_error',
       },
@@ -4189,7 +4179,9 @@ async function handleDirectMessage(
     .filter(Boolean)
     .join('\n\n');
 
-  const directMessageEffectiveModel = responseProviderModel();
+  // One model per Slack thread for every turn (sticky canary bucketing).
+  const responseSelection = selectResponseModel(thread.thread_id);
+  const directMessageEffectiveModel = responseSelection.model;
 
   // Admin users get higher iteration limit for bulk operations. DMs
   // remain user-scoped.
@@ -4212,14 +4204,14 @@ async function handleDirectMessage(
   // Process with Claude
   let response: AddieResponse;
   try {
-    response = await responseClient(claudeClient, 'slack').processMessage(inputValidation.sanitized, conversationHistory, routedTools.tools, undefined, {
+    response = await responseClient(claudeClient, 'slack', undefined, responseSelection).processMessage(inputValidation.sanitized, conversationHistory, routedTools.tools, undefined, {
       ...processOptions,
       reserveSideEffect: async ({ toolName, parameters }) => {
         await reserveToolIntentCheckpoint(threadService, {
           threadId: thread.thread_id,
           toolName,
           parameters,
-          requestedModel: responseProviderModel(),
+          requestedModel: responseSelection.model,
         });
       },
     });
@@ -4233,7 +4225,7 @@ async function handleDirectMessage(
       flag_reason: `Error: ${error instanceof Error ? error.message : 'Unknown'}`,
       model_execution: {
         source: 'local',
-        requested_provider: responseProviderId(),
+        requested_provider: responseSelection.providerId,
         requested_model: directMessageEffectiveModel,
         reason: 'provider_error',
       },
@@ -4609,7 +4601,9 @@ async function handleActiveThreadReply({
     : (routedTools.requiresDepth || threadIsDepthChannel)
       ? ModelConfig.depth
       : undefined;
-  const activeThreadEffectiveModel = responseProviderModel();
+  // One model per Slack thread for every turn (sticky canary bucketing).
+  const responseSelection = selectResponseModel(thread.thread_id);
+  const activeThreadEffectiveModel = responseSelection.model;
 
   // Admin users get higher iteration limit. Public home-workspace
   // discussions use a bounded community budget; other channels stay user-scoped.
@@ -4628,14 +4622,14 @@ async function handleActiveThreadReply({
   // Process with Claude
   let response: AddieResponse;
   try {
-    response = await responseClient(claudeClient, 'slack').processMessage(inputValidation.sanitized, conversationHistory, routedTools.tools, undefined, {
+    response = await responseClient(claudeClient, 'slack', undefined, responseSelection).processMessage(inputValidation.sanitized, conversationHistory, routedTools.tools, undefined, {
       ...processOptions,
       reserveSideEffect: async ({ toolName, parameters }) => {
         await reserveToolIntentCheckpoint(threadService, {
           threadId: thread.thread_id,
           toolName,
           parameters,
-          requestedModel: responseProviderModel(),
+          requestedModel: responseSelection.model,
         });
       },
     });
@@ -4649,7 +4643,7 @@ async function handleActiveThreadReply({
       flag_reason: `Error: ${error instanceof Error ? error.message : 'Unknown'}`,
       model_execution: {
         source: 'local',
-        requested_provider: responseProviderId(),
+        requested_provider: responseSelection.providerId,
         requested_model: activeThreadEffectiveModel,
         reason: 'provider_error',
       },
@@ -5235,6 +5229,8 @@ async function handleChannelMessage({
     logger.info({ channelId, userId, toolSets: plan.tool_sets },
       'Addie Bolt: Generating proposed response for channel message');
 
+    // One model per Slack thread for every turn (sticky canary bucketing).
+    const responseSelection = selectResponseModel(thread.thread_id);
     const invocation = await buildChannelResponseInvocation({
       userId,
       threadId: thread.thread_id,
@@ -5249,7 +5245,7 @@ async function handleChannelMessage({
       ...invocation.processOptions,
       ...(await buildCurrentChannelCostOptions(memberContext, userId, channelId)),
     };
-    const response = await responseClient(claudeClient, 'slack').processMessage(
+    const response = await responseClient(claudeClient, 'slack', undefined, responseSelection).processMessage(
       messageText,
       undefined,
       invocation.requestTools,
@@ -5261,7 +5257,7 @@ async function handleChannelMessage({
             threadId: thread.thread_id,
             toolName,
             parameters,
-            requestedModel: responseProviderModel(),
+            requestedModel: responseSelection.model,
           });
         },
       },
@@ -5287,7 +5283,7 @@ async function handleChannelMessage({
       content: outputValidation.sanitized,
       tools_used: response.tools_used,
       tool_calls: response.tool_executions?.map(storedToolCall),
-      model: responseProviderModel(),
+      model: responseSelection.model,
       model_execution: response.model_execution,
       latency_ms: Date.now() - startTime,
       tokens_input: response.usage?.input_tokens,
@@ -5782,7 +5778,7 @@ async function handleDigestEditReply(
       // If content was actually changed, post an updated preview
       if (updated) {
         const editionDate = new Date(digest.edition_date).toISOString().split('T')[0];
-        const preview = renderDigestReview(result.content, editionDate);
+        const preview = renderDigestReview(result.content, editionDate, plannedSendDate(editionDate));
 
         await boltApp.client.chat.postMessage({
           channel: channelId,
@@ -6053,7 +6049,6 @@ async function handleReactionAdded({
   } else {
     // Not a confirmation, just feedback
     if (isPositive) {
-      userInput = '[User reacted with ' + reaction + ' emoji as positive feedback]';
       // Record as positive feedback
       try {
         await threadService.addMessageFeedback(thread.thread_id, lastAssistantMessage.message_id, {
@@ -6069,7 +6064,6 @@ async function handleReactionAdded({
       // Don't respond to general positive feedback
       return;
     } else {
-      userInput = '[User reacted with ' + reaction + ' emoji as negative feedback]';
       // Record as negative feedback
       try {
         await threadService.addMessageFeedback(thread.thread_id, lastAssistantMessage.message_id, {
@@ -6211,6 +6205,9 @@ async function handleReactionAdded({
     .filter(Boolean)
     .join('\n\n');
 
+  // One model per Slack thread for every turn (sticky canary bucketing).
+  const responseSelection = selectResponseModel(thread.thread_id);
+
   // Admin users get higher iteration limit for bulk operations.
   // Reactions can confirm tool actions, so they remain user-scoped.
   const processOptions = {
@@ -6227,14 +6224,14 @@ async function handleReactionAdded({
   // Process with Claude
   let response: AddieResponse;
   try {
-    response = await responseClient(reactionClient, 'slack').processMessage(userInput, conversationHistory, reactionTools, undefined, {
+    response = await responseClient(reactionClient, 'slack', undefined, responseSelection).processMessage(userInput, conversationHistory, reactionTools, undefined, {
       ...processOptions,
       reserveSideEffect: async ({ toolName, parameters }) => {
         await reserveToolIntentCheckpoint(threadService, {
           threadId: thread.thread_id,
           toolName,
           parameters,
-          requestedModel: responseProviderModel(),
+          requestedModel: responseSelection.model,
         });
       },
     });
@@ -6247,8 +6244,8 @@ async function handleReactionAdded({
       flagged: false,
       model_execution: {
         source: 'local',
-        requested_provider: responseProviderId(),
-        requested_model: responseProviderModel(),
+        requested_provider: responseSelection.providerId,
+        requested_model: responseSelection.model,
         reason: 'canned_response',
       },
     };
@@ -6274,7 +6271,7 @@ async function handleReactionAdded({
       content: response.text,
       tools_used: response.tools_used,
       tool_calls: response.tool_executions?.map(storedToolCall),
-      model: responseProviderModel(),
+      model: responseSelection.model,
       model_execution: response.model_execution,
       latency_ms: Date.now() - startTime,
       tokens_input: response.usage?.input_tokens,

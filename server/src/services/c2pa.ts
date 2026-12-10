@@ -12,7 +12,7 @@
 
 import { Buffer } from 'buffer';
 import { createHash, randomUUID } from 'crypto';
-import { Builder, LocalSigner, type SettingsContext } from '@contentauth/c2pa-node';
+import { Builder, Context, LocalSigner } from '@contentauth/c2pa-node';
 import { createLogger } from '../logger.js';
 
 const logger = createLogger('c2pa');
@@ -31,13 +31,32 @@ const AAO_ASSERTION_LABEL = 'org.agenticadvertising.generation';
  */
 const AAO_TOOL_VERSION = '1.0.0';
 
-// AAO is the issuer and the signer — a verifier that wants to check the chain
-// already knows our cert, so skip the post-sign verify against the trust list
-// (which would fail for any self-signed cert not already installed as an anchor).
-const BUILDER_SETTINGS: SettingsContext = {
-  verify: { verifyAfterSign: false },
+// Builder configuration. c2pa-node >= 0.11 accepts settings only through a
+// Context, which converts these camelCase keys to the snake_case keys c2pa-rs
+// reads.
+//
+// Up to c2pa-node 0.10 this config was a raw settings object handed to the
+// removed synchronous `Builder.withJson`, which JSON-stringified it untouched.
+// c2pa-rs does not recognise camelCase keys and ignores unknown ones, so neither
+// key ever reached the signer: every manifest AAO shipped on 0.10 was signed
+// with c2pa-rs defaults, including `verify_after_sign = true`. A self-signed
+// cert does not make that check fail: the sign succeeds and the manifest
+// reports `signingCredential.untrusted`. The values below pin that effective
+// production behaviour:
+//
+//   - verifyAfterSign: true. c2pa-rs re-reads and validates the manifest it
+//     just produced before returning. Setting `false`, as the old object
+//     intended, would turn off a check that has always run in production.
+//   - verifyTrustList: false. Has no c2pa-rs counterpart. The Context reads it
+//     as "add no trust anchors for this section"; no anchors are configured for
+//     signing, so it contributes nothing to the native settings, as before.
+//
+// One shared Context serves every Builder, so its settings resolve once and
+// c2pa-node reuses the native settings handle.
+const BUILDER_CONTEXT = new Context({
+  verify: { verifyAfterSign: true },
   trust: { verifyTrustList: false },
-};
+});
 
 let cachedSigner: LocalSigner | null = null;
 let misconfigWarned = false;
@@ -123,15 +142,20 @@ export interface SignC2PAResult {
  * Sign a generated image buffer with an AAO-issued C2PA manifest. Returns the
  * signed bytes plus a digest the caller can persist for later verification.
  *
- * Synchronous: c2pa-node's Builder.sign blocks for ~50–200ms per call. Both
- * generator paths it lives behind (Gemini portrait + illustration generation)
- * already take seconds, so the added latency is in the noise.
+ * Async because Builder construction resolves the shared Context's settings;
+ * c2pa-node's Builder.sign itself is still synchronous and blocks for
+ * ~50–200ms per call. Both generator paths it lives behind (Gemini portrait +
+ * illustration generation) already take seconds, so the added latency is in
+ * the noise.
  */
-export function signC2PA(imageBuffer: Buffer, assertions: C2PAAssertions): SignC2PAResult {
+export async function signC2PA(
+  imageBuffer: Buffer,
+  assertions: C2PAAssertions,
+): Promise<SignC2PAResult> {
   const signer = getSigner();
   const mimeType = assertions.mimeType || 'image/png';
 
-  const builder = Builder.withJson(
+  const builder = await Builder.withJsonAsync(
     {
       claim_generator: assertions.claimGenerator,
       claim_generator_info: [
@@ -147,7 +171,7 @@ export function signC2PA(imageBuffer: Buffer, assertions: C2PAAssertions): SignC
       assertions: [],
       resources: { resources: {} },
     },
-    BUILDER_SETTINGS,
+    BUILDER_CONTEXT,
   );
 
   // Declare this asset as AI-generated. The library auto-adds a c2pa.created

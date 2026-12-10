@@ -58,13 +58,31 @@ Buyers and sellers negotiate at **release precision** (VERSION.RELEASE, e.g. `"3
    - Same major, no server release ≤ buyer's pin (sub-min: every supported release is strictly greater) → return `VERSION_UNSUPPORTED` with `supported_versions` in `error.data`.
    - Different major → return `VERSION_UNSUPPORTED` with `supported_versions` in `error.data`.
    - Omitted → server uses its default release. If only `adcp_major_version` was sent, the server serves the oldest supported release in that major ([DR-0034](https://github.com/adcontextprotocol/adcp/blob/main/governance/decisions/DR-0034-major-only-requests-are-served-the-oldest-release.md)): in practice that buyer is a 3.0 buyer.
-4. **Server echoes**: `adcp_version` on every response tells the buyer which release the seller actually served. The echoed value is the **release served**, never the seller's own latest release — a 3.1 seller serving a 3.0 buyer at 3.0 echoes `"3.0"`. Buyers SHOULD validate the response against that release's schema, not against their pin. The seller MUST shape the response to that release; see [Serving an older pin](#serving-an-older-pin).
-
-When the response omits `adcp_version` (a legacy 3.0 seller that doesn't read the field — `additionalProperties: true` makes it invisible there), buyers SHOULD validate against their own pin and treat the seller as 3.0-only for capability inference.
+4. **Server echoes**: `adcp_version` on every response tells the buyer which release the seller actually served. The echoed value is the **release served**, never the seller's own latest release — a 3.1 seller serving a 3.0 buyer at 3.0 echoes `"3.0"`. Buyers SHOULD validate the response against that release's schema, not against their pin. The seller MUST shape the response to that release; see [Serving an older pin](#serving-an-older-pin). [The served-release echo](#the-served-release-echo) covers which responses carry it and what a buyer does when it is absent.
 
 **When `get_adcp_capabilities` is absent entirely.** A seller that does not expose `get_adcp_capabilities` (the tool isn't advertised on the MCP tool list, the A2A skill list, or the REST tool index) is a pre-v3 implementation — the tool itself is v3-and-later. Buyers SHOULD infer **v2** in this case. Retry-safety guarantees are unknown for this seller, because no `replay_ttl_seconds` declaration is available. Buyers MUST NOT use absence of `get_adcp_capabilities` as a positive v2 conformance signal; it is purely an inference from "v3 discovery surface is missing." Idempotency, signed-requests, and other v3 trust primitives MUST be treated as unknown — buyers requiring those guarantees MUST fail closed at the application layer when the seller cannot advertise them.
 
 This lets buyers and sellers upgrade independently — sellers can declare multi-release support, and buyers can pin to a specific release without coordinating their migration.
+
+#### The served-release echo
+
+**Scope.** On a response, `adcp_version` is a protocol-envelope field: `core/protocol-envelope.json` composes `core/version-envelope.json`, so the served release sits beside `status`, `task_id` and the other envelope fields. As step 4 says, a seller SHOULD echo it on every response the envelope covers:
+
+- every task response, whatever its `status`, including `completed`, `submitted`, `working`, `input-required`, `failed` and `rejected`;
+- responses that carry `adcp_error`;
+- webhook results;
+- `get_adcp_capabilities`, where the compliance grader requires the echo for certification from 3.2 on ([Migration timeline](#migration-timeline)).
+
+The level stays SHOULD through all of 3.x, because a minor cannot make a field required, and becomes MUST in 4.0. A seller that echoes on `get_adcp_capabilities` and not on other responses is conformant in 3.x; buyers cover the gap with the absence rule below.
+
+**Value.** When the echo is present, it MUST be the release the seller served, never the seller's own latest release. This restates step 4. The echoed release is the R that [Serving an older pin](#serving-an-older-pin) binds the response to.
+
+**Absence.** A response without the echo still has a served release, and the buyer derives it from negotiation:
+
+- On any response other than `get_adcp_capabilities`, buyers SHOULD take the served release to be the result of step 3 for that request, and validate against that release's schema. For a webhook result, that request is the one that registered the webhook. The buyer computes the result by applying step 3 to its own pin and the releases the seller's `get_adcp_capabilities` response listed in `adcp.supported_versions`, or, when it listed none, the release that response echoed. An unpinned request resolves to the seller's default release, so a buyer that needs to know the served release without an echo pins one.
+- Buyers SHOULD fall back to validating against their own pin, and treat the seller as 3.0-only for capability inference, only when the seller's `get_adcp_capabilities` response carried neither an `adcp_version` echo nor `adcp.supported_versions`. That is a legacy 3.0 seller that doesn't read the field (`additionalProperties: true` makes it invisible there).
+
+**Schemas.** Every response schema in 3.2.8 and later 3.2.x patches, and in every 3.3.x release, accepts `adcp_version` at the response root and on every status branch. 3.3 schemas declare it through `core/protocol-envelope.json`. In 3.2.0 through 3.2.7, the roots of `list_products`, `request_proposals`, `refine_proposals` and `decline_proposals`, and the status branches of `control_media_buy` and of the commitment response that `buy_products` and `accept_proposal` return, were closed and rejected the echo. 3.2.8 reopened them as a correction under [DR-0036](https://github.com/adcontextprotocol/adcp/blob/main/governance/decisions/DR-0036-closed-schemas-stay-closed-within-a-major.md). Most 3.2.x response schemas declare the field through `core/version-envelope.json`. The reopened `list_products`, `decline_proposals`, `control_media_buy` and commitment responses accept it as an undeclared property, so types generated from them don't carry it. Validate 3.2 responses against a 3.2.8 or later bundle.
 
 #### Serving an older pin
 
@@ -94,6 +112,8 @@ Releases before 3.3 did not have this rule, so a seller that lists no release la
 #### Pre-release pins
 
 Pre-release tags (`"3.1-beta"`, `"3.1-rc.1"`) are matched **exactly** against `supported_versions`. They are not range-resolved: a buyer pinning `"3.1-beta"` against a server that lists `["3.0", "3.1"]` (no beta in the list) gets `VERSION_UNSUPPORTED`, not a downshift to `"3.0"`. Servers MUST NOT downshift a release pin onto a pre-release (`"3.1"` → `"3.1-beta"`); when both are advertised, the release wins exact match.
+
+**Buyers** MUST send a pre-release `adcp_version` only to a peer whose `supported_versions` advertises that exact value. A pre-release pin never negotiates down, so sending one to any other peer gets `VERSION_UNSUPPORTED`, not a served release. Buyers SHOULD send the discovery `get_adcp_capabilities` call without a version pin, so a peer on any release can answer it. On `VERSION_UNSUPPORTED`, buyers SHOULD retry without a pin, or at a value from the error's `supported_versions` (described below), which is the recovery the `VERSION_UNSUPPORTED` error code names. A buyer that pins discovery to `"3.3-beta.5"` against a seller that speaks only 3.0, and stops at the error, never learns that the two could talk at 3.0.
 
 #### `VERSION_UNSUPPORTED` error data
 
@@ -261,9 +281,11 @@ AdCP 3.2 contains a bounded set of stable-surface changes that can reject a payl
 
 Experimental surfaces changed under their own notice contract and are not exceptions to these guarantees. See the [migration guide](/docs/reference/migration/3-1-to-3-2#wire-changes-from-3-1-to-3-2) for the governance, Trusted Match, and brand-rights changes.
 
-### 3.3 exceptions to 3.x compatibility (beta)
+<a id="3-3-exceptions-to-3-x-compatibility-beta"></a>
 
-AdCP 3.3 adds optional stable fields, enum values, and capability declarations, and removes no stable field. Its one removal is on an [experimental surface](#experimental-surfaces): the `build_creative.evaluator.evaluator_id` source form ([migration guide](/docs/reference/migration/3-2-to-3-3#experimental-creative-evaluator-drops-evaluator_id)). It deprecates `seller_id` on event source and audience results in favor of `platform_id`, and deprecates using the natural key as the account reference after provisioning. It also deprecates the account identity-rekey machinery: `account.identity_updates`, `operator_identity`, `ACCOUNT_MOVED`, `ACCOUNT_IDENTITY_CONFLICT`, and `account.stable_account_id`. All remain functional throughout 3.x ([migration guide](/docs/reference/migration/3-2-to-3-3#deprecations)). It also deprecates condition (b) of `request_signature_required`, which the already-deprecated webhook `authentication` block triggers. The changes below alter what a conformant implementation may do, including targeted validation tightening, defined property list resolution requirements, and loosening a required field. They are recorded here under the rule above for core-security and normative behavior. This list is refreshed at each beta cut.
+### 3.3 exceptions to 3.x compatibility
+
+AdCP 3.3 adds optional stable fields, enum values, and capability declarations, and removes no stable field. Its one removal is on an [experimental surface](#experimental-surfaces): the `build_creative.evaluator.evaluator_id` source form ([migration guide](/docs/reference/migration/3-2-to-3-3#experimental-creative-evaluator-drops-evaluator_id)). It deprecates `seller_id` on event source and audience results in favor of `platform_id`, and deprecates using the natural key as the account reference after provisioning. It also deprecates the account identity-rekey machinery: `account.identity_updates`, `operator_identity`, `ACCOUNT_MOVED`, `ACCOUNT_IDENTITY_CONFLICT`, and `account.stable_account_id`. All remain functional throughout 3.x ([migration guide](/docs/reference/migration/3-2-to-3-3#deprecations)). It also deprecates condition (b) of `request_signature_required`, which the already-deprecated webhook `authentication` block triggers. The changes below alter what a conformant implementation may do, including targeted validation tightening, defined property list resolution requirements, and loosening a required field. They are recorded here under the rule above for core-security and normative behavior.
 
 | Change | What changes | Basis |
 |---|---|---|
@@ -287,6 +309,8 @@ AdCP 3.3 adds optional stable fields, enum values, and capability declarations, 
 | Refinement carries compliance forward | A seller that advertises `creative.supports_refinement` MUST retain each leaf's compliance inputs (`required_disclosures`, `prohibited_claims`) for as long as it retains the leaf, apply them to every `refine_from_build_variant_id` build, and fail an instruction that drops a required disclosure with `COMPLIANCE_UNSATISFIED`. A refined leaf never inherits its parent's approval. A seller that retains no compliance inputs can newly fail refinements of briefed leaves. Request and response schemas are unchanged. | #5375, [Refinement carries compliance forward](/docs/reference/migration/3-2-to-3-3#refinement-carries-compliance-forward) |
 | An account is its `account_id` | Every seller MUST return `account_id` from `sync_accounts` once the account is resolved, accept it on every account-scoped task, and never change it. In 3.2, returning it was a SHOULD and accepting it was optional. A provisioning entry never changes an existing account. When it matches exactly one account in the seller's account scope, the seller SHOULD return that `account_id` instead of opening another. `brand.countries`, `currency`, `timezone`, `sandbox`, and `operator_unit` are account attributes that filter a natural-key reference. That reference resolves only when exactly one account matches; otherwise the seller returns `ACCOUNT_AMBIGUOUS`. A seller that opens buyer-declared accounts through `sync_accounts` accepts settings-update entries, which in 3.2 it could reject. It MAY refuse a `currency` or `timezone` change, never changes `sandbox`, and MAY review a `countries` change, reporting `pending_approval` on the entry. No field is removed; settings-update entries accept the attributes. | [#8442](https://github.com/adcontextprotocol/adcp/issues/8442), [Account identity is the account ID](/docs/reference/migration/3-2-to-3-3#account-identity-is-the-account-id) |
 | Unsupported webhook HMAC is a task error; batches rejected | A seller with `legacy_hmac_fallback: false` rejects a registration carrying `authentication` with `UNSUPPORTED_FEATURE`, not `request_signature_required`. Condition (b) of `request_signature_required` is deprecated and removed in 4.0. A JSON array body is rejected with `request_body_malformed`. | #7563, #7565, [Migrating from 3.2 to 3.3](/docs/reference/migration/3-2-to-3-3#webhook-signing-mode-and-batch-bodies) |
+| The account operator is a registrable domain | `operator` in account references, `sync_accounts`, and `request_account` is the registrable domain (eTLD+1 under the Public Suffix List) of the organization operating for the brand, or the brand's own domain when it operates directly. A seller MAY refuse an operator that is neither, so a buyer that sends a subdomain operator, which the unchanged schema pattern still admits, may be refused by a 3.3 seller. Request and response schemas are unchanged. | #8951, [Account identity](/docs/accounts/overview#account-identity) |
+| A repeated `format_kind` needs `format_option_ref` | When two or more of the target product's `format_options` share a creative manifest's `format_kind`, the seller MUST reject a manifest without `format_option_ref` and MUST NOT infer the option from which declaration the assets fit. A seller that inferred the option is no longer conformant. Schemas are unchanged. | #8876, [Creative manifests](/docs/creative/creative-manifests#validation) |
 
 Four other guarantees loosen rather than narrow. The brand.json body cap rises from 256 KiB to 2 MiB (#8057), so a verifier still on the 3.2 cap can reject a brand.json a 3.3 verifier accepts. A `ready` audience no longer promises `matched_count` and `effective_match_rate` (#8024). `media_buy.audience_targeting` no longer promises inline member push, and `supported_identifier_types` and `minimum_audience_size` are required only when the seller accepts it (#8936); a 3.2 validator still requires both ([Audience targeting without member push](/docs/reference/migration/3-2-to-3-3#audience-targeting-without-member-push)). The recommended client response-size default rises from 1 MiB to 4 MiB (#8200), so a client on the older figure can reject a response a 3.3 client accepts. The new SHOULD that clients bound response size (#8192) is a recommendation, not an exception. See [the migration guide](/docs/reference/migration/3-2-to-3-3#brand-json-size-cap-rises-to-2-mib).
 
@@ -343,8 +367,8 @@ Within a version, releases land every 6–8 weeks early in the cycle and stretch
 
 The 18-month major-release spacing commitment applies from 4.0 onward. It does
 not govern the 3.x-to-4.0 transition or delay the established early-2027 target.
-The proposed development sequence is to finish 3.3, then develop 4.0 as the next
-feature release. The prior-major support commitment remains applicable.
+3.3 is the last planned 3.x minor, and 4.0 is the next feature
+release. The prior-major support commitment remains applicable.
 
 ### Support window for previous major
 
@@ -359,15 +383,17 @@ The v2 sunset is the documented exception to this commitment: v2 predates this p
 | **3.0** | April 2026 — GA release |
 | **3.1** | Late June 2026 |
 | **3.2** | GA September 30, 2026 (release `3.2.1`; `3.2.0` was never released) |
-| **3.3** | Minor release; protocol-first beta cycle under way (see the [3.3 beta program](/docs/reference/3-3-beta)) |
+| **3.3** | GA December 3, 2026 (release `3.3.0`); the last planned 3.x minor |
 | **4.0** | Early 2027 — next major, accumulated breaking changes |
 
 3.2 shipped after a protocol-first beta and seven published release candidates; see the
-[3.2 prerelease history](/docs/reference/3-2-beta). The stable TypeScript
-(`@adcp/sdk@14.0.0`) and Python (`adcp==8.0.0`) SDKs follow the protocol
-release; see [SDK versions for 3.2](/docs/reference/migration/3-1-to-3-2#sdk-versions-for-3-2).
+[3.2 prerelease history](/docs/reference/3-2-beta). 3.3 shipped after seven betas
+and three published release candidates; see the
+[3.3 prerelease history](/docs/reference/3-3-beta). The stable TypeScript
+(`@adcp/sdk@17.0.0`) and Python (`adcp==10.0.0`) SDKs follow the protocol
+release; see [Choose your SDK](/docs/building/by-layer/L4/choose-your-sdk).
 
-Further 3.x releases are scheduled based on implementation feedback and working group priorities, with at least 8 weeks between stable releases. Planned scope for each release is tracked on the [GitHub milestones page](https://github.com/adcontextprotocol/adcp/milestones) — open issues on the next release milestone reflect current candidate work, not fixed commitments.
+3.3 is the last planned 3.x minor. The 3.3.x line continues with patches, and the next feature release is 4.0. Planned scope for each release is tracked on the [GitHub milestones page](https://github.com/adcontextprotocol/adcp/milestones) — open issues on the next release milestone reflect current candidate work, not fixed commitments.
 
 ---
 

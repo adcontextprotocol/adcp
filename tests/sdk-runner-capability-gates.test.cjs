@@ -1723,7 +1723,7 @@ async function runSignalErrorEvidence(storyboard, {
       },
       async getSignals(request, _context, options) {
         calls.push({ task: 'get_signals', request, options });
-        if (request.adcp_major_version === 99) return rejection(request, 'VERSION_UNSUPPORTED');
+        if (request.adcp_version === '99.0') return rejection(request, 'VERSION_UNSUPPORTED');
         if (typeof request.signal_spec !== 'string') {
           if (fault === 'accept-invalid-discovery') return success(request);
           return rejection(request, fault === 'wrong-code' ? 'ACCOUNT_SETUP_REQUIRED' : 'INVALID_REQUEST');
@@ -1763,7 +1763,7 @@ test('signals discovery error bundle passes for both models without requiring ac
     const storyboard = bundle.storyboards[0];
     const { result, calls } = await runSignalErrorEvidence(storyboard, { marketplace, activation });
     assert.equal(result.overall_passed, true, JSON.stringify(result));
-    assert.equal(result.passed_count, 5);
+    assert.equal(result.passed_count, 4);
     assert.equal(result.skipped_count, 0);
     assert.equal(buildComplianceBundleResults([bundle], [result])[0].status, 'passing');
     assert.ok(!calls.some(call => call.task === 'activate_signal'));

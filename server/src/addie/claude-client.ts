@@ -31,7 +31,7 @@ import {
   invalidateRulesCache,
 } from './rules/index.js';
 import { isAllowedImageType } from './mcp/url-tools.js';
-import { withRetry, isRetryableError, RetriesExhaustedError, type RetryConfig } from '../utils/anthropic-retry.js';
+import { withRetry, isRetryableError, RetriesExhaustedError } from '../utils/anthropic-retry.js';
 import { formatTokenCount, getConversationTokenLimit, buildDroppedMessagesSummary, type MessageTurn } from '../utils/token-limiter.js';
 import { notifySystemError } from './error-notifier.js';
 import {
@@ -69,7 +69,10 @@ import type {
 import { attemptSiblingModelFallback } from './model-providers/model-fallback.js';
 import { modelProviderAdapterFailure } from './model-providers/model-provider.js';
 import type { DirectToolSession } from './gemini-direct-tools.js';
-import { GOOGLE_ROUTER_MODEL } from './model-providers/google-generate-content-provider.js';
+import {
+  GOOGLE_RESPONSE_MODEL,
+  isGoogleResponseCanaryModel,
+} from './model-providers/google-generate-content-provider.js';
 import type { CostEvent } from './claude-cost-tracker.js';
 import {
   AnthropicModelProvider,
@@ -115,6 +118,7 @@ import {
   type ToolResultPresentation,
 } from './tool-result-contract.js';
 import { enforceFailedLookupEvidenceBoundary } from './failed-lookup-evidence.js';
+import { enforceUnverifiedPersonClaims } from './source-grounding.js';
 import {
   githubIssueReceiptFromStoredValue,
   isGithubIssueCreationRequested,
@@ -209,25 +213,6 @@ function hashPreparedPayload(
 
 function boundedModelContentTypes(content: ModelMessageContent[]): string[] {
   return [...new Set(content.map((block) => block.type))].sort();
-}
-
-function boundedContentTypes(
-  content: Anthropic.Beta.BetaMessage['content'],
-): string[] {
-  const categories = content.map((block) => {
-    switch (block.type) {
-      case 'text':
-      case 'thinking':
-      case 'redacted_thinking':
-      case 'tool_use':
-      case 'server_tool_use':
-      case 'web_search_tool_result':
-        return block.type;
-      default:
-        return 'other';
-    }
-  });
-  return [...new Set(categories)].sort();
 }
 
 /** Build the provider-neutral form of historical turns for live orchestration. */
@@ -502,6 +487,7 @@ function finalizeAssistantText(
   clientRequestId: string | undefined,
   forceTruncation: boolean = false,
   conversationContext: string = question,
+  groundingContext: string = '',
 ): FinalizedAssistantText {
   // This list is supplied only by the same client-request retry path.
   const retryExecutions = rehydratedGithubIssueRetryExecutions(githubIssueRetryReceipts, clientRequestId);
@@ -530,9 +516,18 @@ function finalizeAssistantText(
   if (outcome.reason) {
     logger.warn({ event: 'addie_unconfirmed_outcome_replaced', reason: outcome.reason }, 'Addie: Replaced unsupported outcome claim');
   }
+  const personClaims = enforceUnverifiedPersonClaims(
+    outcome.text,
+    toolExecutions,
+    conversationContext,
+    groundingContext,
+  );
+  if (personClaims.reason) {
+    logger.warn({ event: 'addie_unverified_person_claim_replaced' }, 'Addie: Replaced an unverified person affiliation claim');
+  }
   const processed = applyResponsePipelineWithEmptyMonitoring(
     question,
-    outcome.text,
+    personClaims.text,
     toolExecutions,
   );
   // Match receipts to the final rendered candidate after all prose transforms.
@@ -553,7 +548,8 @@ function finalizeAssistantText(
   return {
     text: delivered.text,
     emptyReason: processed.reason,
-    localReplacementReason: githubIssueOutcome.reason ?? evidenceBoundary.reason ?? outcome.reason ?? validation.reason ?? delivered.reason,
+    localReplacementReason: githubIssueOutcome.reason ?? evidenceBoundary.reason ?? outcome.reason
+      ?? personClaims.reason ?? validation.reason ?? delivered.reason,
     lengthExceeded,
   };
 }
@@ -1114,6 +1110,20 @@ function localModelExecution(
   };
 }
 
+/**
+ * Production Gemini reached its output cap before any visible text (its
+ * reasoning or a cut-off function call consumed the allowance). The turn is
+ * settled and its usage accounted, but there is nothing to deliver, so the
+ * response policy treats it as a provider failure: a Sonnet rerun when no
+ * action was reserved, otherwise the reserved-action error.
+ */
+export class GeminiTruncatedWithoutOutputError extends Error {
+  constructor() {
+    super('Gemini reached its output limit before any visible text');
+    this.name = 'GeminiTruncatedWithoutOutputError';
+  }
+}
+
 const MAX_ITERATIONS_FALLBACK_TEXT = "I'm having trouble completing that request. Could you try rephrasing?";
 const FINAL_ANSWER_OPPORTUNITY_INSTRUCTION = [
   '## Final response boundary',
@@ -1147,6 +1157,8 @@ function grantGeminiDirectBoundaryOpportunity(input: Readonly<{
 interface TerminalAddieResponseCommon {
   userMessage: string;
   conversationContext?: string;
+  /** Trusted request context (member profile, Slack thread); evidence for named-person claims. */
+  groundingContext?: string;
   githubIssueCreationRequested: boolean;
   clientRequestId?: string;
   githubIssueRetryReceipts?: readonly GithubIssueRetryReceipt[];
@@ -1195,6 +1207,7 @@ function buildTerminalAddieResponse(input: TerminalAddieResponseInput): Terminal
     input.clientRequestId,
     input.kind === 'provider' && input.disposition === 'truncated',
     input.conversationContext,
+    input.groundingContext,
   );
   const terminalExecutions = [
     ...rehydratedGithubIssueRetryExecutions(input.githubIssueRetryReceipts ?? [], input.clientRequestId),
@@ -1358,8 +1371,13 @@ export interface AddieModelProviderBinding {
   exactlyOnceProvider?: ModelProvider;
 }
 
+/** Labels the canary's own Google circuit in its logs and alerts. */
+export const RESPONSE_CANARY_CIRCUIT_LABEL = 'response_canary';
+
 export class AddieClaudeClient {
   private productionGeminiDirect = false;
+  /** The one Google model a production Gemini fork may request. */
+  private productionResponseModel: string = GOOGLE_RESPONSE_MODEL;
   private readonly modelProvider: ModelProvider;
   private readonly exactlyOnceModelProvider: ModelProvider;
   private model: string;
@@ -1705,21 +1723,38 @@ export class AddieClaudeClient {
     return fork;
   }
 
-  /** Production entry point using the same executor and action guards as Sonnet. */
-  forkForGeminiDirect(provider: ModelProvider): AddieClaudeClient {
+  /**
+   * Production entry point using the same executor and action guards as Sonnet.
+   * With `canaryModel` (only the reviewed canary model is accepted) the fork
+   * requests that model instead, with identical treatment, and keeps its own
+   * Google circuit: a canary-only outage must not open the circuit the
+   * control model depends on. The caller retains the fork across turns.
+   */
+  forkForGeminiDirect(provider: ModelProvider, options?: { canaryModel?: string }): AddieClaudeClient {
     if (provider.id !== 'google') throw new Error('Gemini Direct requires the Google provider');
-    // Retain the channel's health controller across turns and provider forks.
-    const fork = new AddieClaudeClient('', GOOGLE_ROUTER_MODEL, this.providerHealth, { provider });
+    const canaryModel = options?.canaryModel;
+    if (canaryModel !== undefined && !isGoogleResponseCanaryModel(canaryModel)) {
+      throw new Error('Unsupported Gemini response canary model');
+    }
+    const responseModel = canaryModel ?? GOOGLE_RESPONSE_MODEL;
+    // The control fork retains the channel's health controller across turns
+    // and provider forks; the canary fork's own controller lives as long as
+    // the caller retains that fork.
+    const health = canaryModel
+      ? new ProviderHealthController({ label: RESPONSE_CANARY_CIRCUIT_LABEL })
+      : this.providerHealth;
+    const fork = new AddieClaudeClient('', responseModel, health, { provider });
     fork.tools = [...this.tools];
     fork.toolHandlers = new Map(this.toolHandlers);
     fork.webSearchEnabled = false;
     fork.productionGeminiDirect = true;
+    fork.productionResponseModel = responseModel;
     return fork;
   }
 
   private assertProductionProvider(model: string, options?: ProcessMessageOptions): void {
     if (isIsolatedExecution(options) || this.modelProvider.id === 'anthropic') return;
-    if (this.productionGeminiDirect && model === GOOGLE_ROUTER_MODEL
+    if (this.productionGeminiDirect && model === this.productionResponseModel
       && options?.directToolSession && options.allowedToolNames && (options.costScope || options.uncapped)) return;
     throw new Error('Alternate Addie model providers are restricted to isolated execution');
   }
@@ -1857,7 +1892,9 @@ export class AddieClaudeClient {
         maxOutputTokens ?? SONNET_5_MAX_NONSTREAMING_OUTPUT_TOKENS,
       )
       : maxOutputTokens;
-    const controls = this.productionGeminiDirect && effectiveModel === GOOGLE_ROUTER_MODEL
+    // The canary gets the same treatment as the control model: low thinking
+    // and the default output allowance (Hydrogen accepts `low`; never `minimal`).
+    const controls = this.productionGeminiDirect && effectiveModel === this.productionResponseModel
       ? {
           maxOutputTokens: safeMaxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS,
           reasoning: { effort: 'low' as const },
@@ -2013,10 +2050,9 @@ export class AddieClaudeClient {
     const toolExecutions = executionLedger.executions;
 
     // Timing metrics
-    const timingStart = Date.now();
-    let systemPromptMs = 0;
+    let systemPromptMs: number;
     let totalLlmMs = 0;
-    let totalToolExecutionMs = 0;
+    let totalToolExecutionMs: number;
 
     const prepared = this.prepareFirstInvocation(
       userMessage,
@@ -2391,6 +2427,17 @@ export class AddieClaudeClient {
 
       if (turnDecision.disposition.reason === 'truncated') {
         const rawText = turnDecision.text.trim();
+        if (this.productionGeminiDirect && !rawText) {
+          // The truncated response was accepted above, so its usage is in the
+          // ledger. Account it before handing the turn to the response policy.
+          logger.warn(
+            { event: 'addie_response_truncated_without_output', source: 'processMessage', iteration,
+              stopReason: response.providerFinishReason, outputTokens: response.usage.outputTokens },
+            'Addie: Gemini reached its output limit before any visible text',
+          );
+          await recordAccumulatedCost();
+          throw new GeminiTruncatedWithoutOutputError();
+        }
         totalToolExecutionMs = toolExecutions.reduce((sum, execution) => sum + execution.duration_ms, 0);
         const finalUsage = toAddieUsage(modelLoop.usage);
         const terminal = buildTerminalAddieResponse({
@@ -2398,6 +2445,7 @@ export class AddieClaudeClient {
           disposition: 'truncated',
           userMessage,
           conversationContext: outcomeClaimContext([userMessage, ...(threadContext ?? []).map(entry => entry.text)], options?.requestContext),
+          groundingContext: options?.requestContext,
           githubIssueCreationRequested,
           clientRequestId: options?.clientRequestId,
           githubIssueRetryReceipts: options?.githubIssueRetryReceipts,
@@ -2452,6 +2500,7 @@ export class AddieClaudeClient {
           disposition: 'complete',
           userMessage,
           conversationContext: outcomeClaimContext([userMessage, ...(threadContext ?? []).map(entry => entry.text)], options?.requestContext),
+          groundingContext: options?.requestContext,
           githubIssueCreationRequested,
           clientRequestId: options?.clientRequestId,
           githubIssueRetryReceipts: options?.githubIssueRetryReceipts,
@@ -2516,6 +2565,7 @@ export class AddieClaudeClient {
       kind: 'max_iterations',
       userMessage,
       conversationContext: outcomeClaimContext([userMessage, ...(threadContext ?? []).map(entry => entry.text)], options?.requestContext),
+      groundingContext: options?.requestContext,
       githubIssueCreationRequested,
       clientRequestId: options?.clientRequestId,
       githubIssueRetryReceipts: options?.githubIssueRetryReceipts,
@@ -2676,7 +2726,6 @@ export class AddieClaudeClient {
     try {
 
     // Timing metrics
-    const timingStart = Date.now();
     let systemPromptMs = 0;
     let totalLlmMs = 0;
     let totalToolExecutionMs = 0;
@@ -3211,6 +3260,16 @@ export class AddieClaudeClient {
 
         if (turnDecision.disposition.reason === 'truncated') {
           logicalText += iterationText;
+          if (this.productionGeminiDirect && !logicalText.trim()) {
+            // Usage is already accepted; the `finally` below accounts it. The
+            // outer catch reports a stream error that the response policy owns.
+            logger.warn(
+              { event: 'addie_response_truncated_without_output', source: 'processMessageStream', iteration,
+                stopReason: currentResponse.providerFinishReason, outputTokens: currentResponse.usage.outputTokens },
+              'Addie Stream: Gemini reached its output limit before any visible text',
+            );
+            throw new GeminiTruncatedWithoutOutputError();
+          }
           totalToolExecutionMs = toolExecutions.reduce((sum, execution) => sum + execution.duration_ms, 0);
           const streamUsage = buildStreamUsage();
           const terminal = buildTerminalAddieResponse({
@@ -3218,6 +3277,7 @@ export class AddieClaudeClient {
             disposition: 'truncated',
             userMessage,
             conversationContext: outcomeClaimContext([userMessage, ...(threadContext ?? []).map(entry => entry.text)], options?.requestContext),
+            groundingContext: options?.requestContext,
             githubIssueCreationRequested,
             clientRequestId: options?.clientRequestId,
             githubIssueRetryReceipts: options?.githubIssueRetryReceipts,
@@ -3275,6 +3335,7 @@ export class AddieClaudeClient {
             disposition: 'complete',
             userMessage,
             conversationContext: outcomeClaimContext([userMessage, ...(threadContext ?? []).map(entry => entry.text)], options?.requestContext),
+            groundingContext: options?.requestContext,
             githubIssueCreationRequested,
             clientRequestId: options?.clientRequestId,
             githubIssueRetryReceipts: options?.githubIssueRetryReceipts,
@@ -3336,6 +3397,7 @@ export class AddieClaudeClient {
         kind: 'max_iterations',
         userMessage,
         conversationContext: outcomeClaimContext([userMessage, ...(threadContext ?? []).map(entry => entry.text)], options?.requestContext),
+        groundingContext: options?.requestContext,
         githubIssueCreationRequested,
         clientRequestId: options?.clientRequestId,
         githubIssueRetryReceipts: options?.githubIssueRetryReceipts,

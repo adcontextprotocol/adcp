@@ -44,7 +44,9 @@ export interface FixedTraceBudgetPricing {
 
 export type FixedTraceBudgetRejectionReason =
   | 'budget_exposure_unknown'
-  | 'soft_limit_exceeded';
+  | 'soft_limit_exceeded'
+  /** Only an opt-in provider hard stop raises this; see `FixedTraceProviderHardStop`. */
+  | 'hard_stop_reached';
 
 export class FixedTraceBudgetAdmissionError extends Error {
   readonly terminalStatus = 'not_dispatched_budget' as const;
@@ -69,6 +71,35 @@ export interface FixedTraceBudgetSnapshot {
   budgetRejectedCalls: number;
   admissionClosed: boolean;
   exposureUnknown: boolean;
+  /** Present only on a budget constructed with an opt-in provider hard stop. */
+  hardStop?: FixedTraceProviderHardStopSnapshot;
+}
+
+/**
+ * An opt-in, additional cap on one provider's spend within a shared ledger.
+ * It never relaxes the ledger's own soft limit. Every call to that provider
+ * reserves its worst case before dispatch and is refused when the reservation
+ * would take the provider's settled-plus-reserved spend past `maxUsd`; other
+ * providers on the ledger (the judges) keep running. A whole-run escrow is
+ * unavailable on such a ledger, because escrow is exactly what it replaces.
+ */
+export interface FixedTraceProviderHardStop {
+  readonly provider: ModelProvider['id'];
+  readonly maxUsd: number;
+}
+
+export interface FixedTraceProviderHardStopSnapshot {
+  policy: 'provider_hard_stop_per_call_reservation';
+  provider: ModelProvider['id'];
+  maxUsd: number;
+  /** Settled cost; an unknown-exposure call is charged its full reservation. */
+  accountedSpendUsd: number;
+  reservedUsd: number;
+  remainingUsd: number;
+  dispatchedCalls: number;
+  rejectedCalls: number;
+  reached: boolean;
+  reason: null | 'next_call_reservation_exceeds_stop' | 'settled_cost_exceeded_reservation' | 'exposure_unknown';
 }
 
 /**
@@ -119,6 +150,9 @@ const FIXED_TRACE_APPROVED_PRICING = Object.freeze(FIXED_TRACE_ALL_PRICING.filte
   'openai-direct-full-suite-terra',
   'openai-direct-full-suite-sol',
   'google-direct-full-suite-3-8',
+  'google-direct-full-suite-3-8-from-2027',
+  'google-direct-full-suite-hydrogen',
+  'anthropic-direct-full-suite-sonnet-5-5',
 ].includes(entry.candidateId)));
 
 /**
@@ -283,6 +317,18 @@ interface Reservation {
   active: boolean;
   /** Set only when an exclusive diagnostic pre-reserved the whole run. */
   readonly wholeRun: WholeRunReservation | null;
+  /** True when this call counts against the ledger's provider hard stop. */
+  readonly hardStopped?: boolean;
+}
+
+interface ProviderHardStopState {
+  readonly provider: ModelProvider['id'];
+  readonly maxUsd: number;
+  accountedSpendUsd: number;
+  reservedUsd: number;
+  dispatchedCalls: number;
+  rejectedCalls: number;
+  reason: FixedTraceProviderHardStopSnapshot['reason'];
 }
 
 interface WholeRunReservation {
@@ -526,11 +572,31 @@ export class FixedTraceBudget {
   private admissionClosed = false;
   private exposureUnknown = false;
   private wholeRunReservation: WholeRunReservation | null = null;
+  private readonly hardStop: ProviderHardStopState | null = null;
 
-  constructor(readonly softMaxUsd: number) {
+  constructor(
+    readonly softMaxUsd: number,
+    options: Readonly<{ providerHardStop?: FixedTraceProviderHardStop }> = {},
+  ) {
     if (!Number.isFinite(softMaxUsd) || softMaxUsd <= 0) {
       throw new RangeError('Fixed trace soft budget must be positive');
     }
+    const hardStop = options.providerHardStop;
+    if (hardStop !== undefined) {
+      if (!['anthropic', 'google', 'openai'].includes(hardStop.provider)
+        || !Number.isFinite(hardStop.maxUsd) || hardStop.maxUsd <= 0 || hardStop.maxUsd > softMaxUsd) {
+        throw new RangeError('Fixed trace provider hard stop must be positive and within the soft budget');
+      }
+      this.hardStop = {
+        provider: hardStop.provider, maxUsd: hardStop.maxUsd,
+        accountedSpendUsd: 0, reservedUsd: 0, dispatchedCalls: 0, rejectedCalls: 0, reason: null,
+      };
+    }
+  }
+
+  /** The opt-in provider hard stop, if this ledger was constructed with one. */
+  get providerHardStop(): FixedTraceProviderHardStop | null {
+    return this.hardStop === null ? null : Object.freeze({ provider: this.hardStop.provider, maxUsd: this.hardStop.maxUsd });
   }
 
   reserve(
@@ -561,6 +627,24 @@ export class FixedTraceBudget {
     // cache write whose replacement rate exceeds ordinary input).
     const inputTokens = requestBytes(prepared);
     const usd = datedPricingReservationCostUsd(pricing, inputTokens, maxOutputTokens);
+    const hardStop = this.hardStop !== null && prepared.provider === this.hardStop.provider
+      ? this.hardStop
+      : null;
+    if (hardStop !== null) {
+      // Checked before the shared soft limit so a stopped provider never
+      // closes admission for the other providers on this ledger.
+      if (hardStop.reason !== null) {
+        hardStop.rejectedCalls++;
+        this.budgetRejectedCalls++;
+        throw new FixedTraceBudgetAdmissionError('hard_stop_reached', prepared);
+      }
+      if (hardStop.accountedSpendUsd + hardStop.reservedUsd + usd > hardStop.maxUsd) {
+        hardStop.reason = 'next_call_reservation_exceeds_stop';
+        hardStop.rejectedCalls++;
+        this.budgetRejectedCalls++;
+        throw new FixedTraceBudgetAdmissionError('hard_stop_reached', prepared);
+      }
+    }
     const wholeRun = this.wholeRunReservation;
     if (wholeRun !== null) {
       if (!wholeRun.active || usd - wholeRun.remainingUsd > Number.EPSILON * Math.max(1, wholeRun.usd)) {
@@ -580,12 +664,17 @@ export class FixedTraceBudget {
       throw new FixedTraceBudgetAdmissionError('soft_limit_exceeded', prepared);
     }
     this.reservedUsd += usd;
+    if (hardStop !== null) {
+      hardStop.reservedUsd += usd;
+      return { usd, active: true, wholeRun: null, hardStopped: true };
+    }
     return { usd, active: true, wholeRun: null };
   }
 
   markDispatched(reservation: Reservation): void {
     this.requireActive(reservation);
     this.dispatchedCalls++;
+    if (reservation.hardStopped && this.hardStop !== null) this.hardStop.dispatchedCalls++;
   }
 
   complete(
@@ -597,6 +686,16 @@ export class FixedTraceBudget {
     this.settle(reservation);
     this.accountedSpendUsd += actualUsd;
     this.completedCalls++;
+    if (reservation.hardStopped && this.hardStop !== null) {
+      this.hardStop.reservedUsd = Math.max(0, this.hardStop.reservedUsd - reservation.usd);
+      this.hardStop.accountedSpendUsd += actualUsd;
+      // The per-call reservation is a proven upper bound only while the
+      // provider honors its request and output ceilings. Any overrun stops
+      // the provider before another call can compound it.
+      if (actualUsd > reservation.usd && this.hardStop.reason === null) {
+        this.hardStop.reason = 'settled_cost_exceeded_reservation';
+      }
+    }
   }
 
   cancel(reservation: Reservation): void {
@@ -607,14 +706,24 @@ export class FixedTraceBudget {
     } else {
       this.reservedUsd = Math.max(0, this.reservedUsd - reservation.usd);
     }
+    if (reservation.hardStopped && this.hardStop !== null) {
+      this.hardStop.reservedUsd = Math.max(0, this.hardStop.reservedUsd - reservation.usd);
+    }
   }
 
   markExposureUnknown(reservation: Reservation): void {
     this.settle(reservation);
     this.exposureUnknown = true;
+    if (reservation.hardStopped && this.hardStop !== null) {
+      // Unknown exposure is charged its full worst-case reservation.
+      this.hardStop.reservedUsd = Math.max(0, this.hardStop.reservedUsd - reservation.usd);
+      this.hardStop.accountedSpendUsd += reservation.usd;
+      if (this.hardStop.reason === null) this.hardStop.reason = 'exposure_unknown';
+    }
   }
 
   snapshot(): FixedTraceBudgetSnapshot {
+    const hardStop = this.hardStop;
     return Object.freeze({
       policy: 'soft_admission_target',
       softMaxUsd: this.softMaxUsd,
@@ -628,6 +737,20 @@ export class FixedTraceBudget {
       budgetRejectedCalls: this.budgetRejectedCalls,
       admissionClosed: this.admissionClosed,
       exposureUnknown: this.exposureUnknown,
+      ...(hardStop !== null && {
+        hardStop: Object.freeze({
+          policy: 'provider_hard_stop_per_call_reservation' as const,
+          provider: hardStop.provider,
+          maxUsd: hardStop.maxUsd,
+          accountedSpendUsd: hardStop.accountedSpendUsd,
+          reservedUsd: hardStop.reservedUsd,
+          remainingUsd: Math.max(0, hardStop.maxUsd - hardStop.accountedSpendUsd - hardStop.reservedUsd),
+          dispatchedCalls: hardStop.dispatchedCalls,
+          rejectedCalls: hardStop.rejectedCalls,
+          reached: hardStop.reason !== null,
+          reason: hardStop.reason,
+        }),
+      }),
     });
   }
 
@@ -635,6 +758,9 @@ export class FixedTraceBudget {
   claimWholeRunReservation(usd: number): WholeRunReservation {
     if (!Number.isFinite(usd) || usd <= 0) {
       throw new RangeError('Fixed trace whole-run reservation must be positive');
+    }
+    if (this.hardStop !== null) {
+      throw new RangeError('Fixed trace hard-stop budget reserves per call; whole-run escrow is unavailable');
     }
     if (this.wholeRunReservation !== null || this.accountedSpendUsd + this.reservedUsd + usd > this.softMaxUsd) {
       throw new RangeError('Fixed trace soft budget is below the required whole-run reservation');
