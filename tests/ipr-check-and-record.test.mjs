@@ -158,7 +158,14 @@ describe('handleIssueComment (signature-write path)', () => {
 // Several AAO repos call ipr-check-callable.yml, and Actions concurrency groups
 // are per repo, so two signature writes can reach the shared ledger at the same
 // time. These tests use real git against a local bare remote.
-describe('recording a signature when another repo pushed first', () => {
+//
+// Process creation costs ~100 ms per git.exe on Windows, so the shared setup
+// (a bare init, a seed clone, a push, two shallow clones, each starting
+// upload-pack/receive-pack children) and each test's fetch/commit/push retry
+// loop can pass the 10 s default under a loaded parallel run. Both get the
+// 30 s budget main gives this git work.
+const GIT_BUDGET_MS = 30_000;
+describe('recording a signature when another repo pushed first', { timeout: GIT_BUDGET_MS }, () => {
   const tmpRoots = [];
 
   let restoreEnv = () => {};
@@ -198,7 +205,7 @@ describe('recording a signature when another repo pushed first', () => {
     g(template, 'clone', '-q', '--depth=1', remote, 'run-a');
     g(template, 'clone', '-q', '--depth=1', remote, 'run-b');
     fs.rmSync(seed, { recursive: true, force: true });
-  });
+  }, GIT_BUDGET_MS);
 
   afterAll(() => {
     restoreEnv();
