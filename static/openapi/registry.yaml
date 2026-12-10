@@ -6168,6 +6168,36 @@ components:
         - examples
         - phase_count
         - step_count
+    ComplianceTargetRejection:
+      type: object
+      properties:
+        error:
+          type: string
+          description: Why the compliance_target was refused. For a superseded prerelease it names the version, the GA line to use and the CDN URLs that still publish its bundles.
+        error_kind:
+          type: string
+          enum:
+            - superseded_compliance_target
+          description: "Present when the target is a superseded prerelease: its GA has shipped and the hosted service no longer grades it. Absent for an unknown target."
+        requested_compliance_target:
+          type: string
+          description: The compliance_target as sent.
+        adcp_version:
+          type: string
+          description: The superseded prerelease it resolves to, e.g. 3.3.0-beta.1.
+        ga_compliance_target:
+          type: string
+          description: The GA line to use instead, e.g. 3.3.
+        schemas_url:
+          type: string
+          format: uri
+          description: CDN URL that still publishes the prerelease's schema bundle.
+        compliance_url:
+          type: string
+          format: uri
+          description: CDN URL that still publishes the prerelease's compliance bundle.
+      required:
+        - error
     StoryboardDetail:
       type: object
       properties:
@@ -14153,7 +14183,7 @@ paths:
                         description: Fresh test session id used for the compliance run. Useful when matching seller-side logs to the refresh.
                       requested_compliance_target:
                         type: string
-                        description: Requested compliance target before alias resolution, e.g. 3.3, 3.2, 3.1, 3.0, 3.3-rc, or 3.3-beta. Present when `ran` is true.
+                        description: Requested compliance target before alias resolution, e.g. 3.3, 3.2, 3.1, 3.0, or 3.3-rc. Present when `ran` is true.
                       adcp_version:
                         type: string
                         description: Concrete AdCP compliance bundle version used for the run, e.g. 3.3.0, 3.2.12, or 3.3.0-rc.3. Present when `ran` is true.
@@ -15088,9 +15118,9 @@ paths:
           in: query
         - schema:
             type: string
-            description: Compliance target to inspect, e.g. 3.3, 3.2, 3.1, 3.0, 3.3-rc, or 3.3-beta
+            description: Compliance target to inspect, e.g. 3.3, 3.2, 3.1, 3.0, or 3.3-rc. A superseded prerelease (one whose GA has shipped) is refused with 400 and error_kind superseded_compliance_target.
           required: false
-          description: Compliance target to inspect, e.g. 3.3, 3.2, 3.1, 3.0, 3.3-rc, or 3.3-beta
+          description: Compliance target to inspect, e.g. 3.3, 3.2, 3.1, 3.0, or 3.3-rc. A superseded prerelease (one whose GA has shipped) is refused with 400 and error_kind superseded_compliance_target.
           name: compliance_target
           in: query
       responses:
@@ -15116,6 +15146,12 @@ paths:
                   - requested_compliance_target
                   - storyboards
                   - count
+        "400":
+          description: compliance_target is unknown, or is a superseded prerelease the hosted service no longer grades
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ComplianceTargetRejection"
         "500":
           description: Server error
           content:
@@ -15139,9 +15175,9 @@ paths:
           in: path
         - schema:
             type: string
-            description: Compliance target to inspect, e.g. 3.3, 3.2, 3.1, 3.0, 3.3-rc, or 3.3-beta
+            description: Compliance target to inspect, e.g. 3.3, 3.2, 3.1, 3.0, or 3.3-rc. A superseded prerelease (one whose GA has shipped) is refused with 400 and error_kind superseded_compliance_target.
           required: false
-          description: Compliance target to inspect, e.g. 3.3, 3.2, 3.1, 3.0, 3.3-rc, or 3.3-beta
+          description: Compliance target to inspect, e.g. 3.3, 3.2, 3.1, 3.0, or 3.3-rc. A superseded prerelease (one whose GA has shipped) is refused with 400 and error_kind superseded_compliance_target.
           name: compliance_target
           in: query
       responses:
@@ -15163,6 +15199,12 @@ paths:
                   - adcp_version
                   - requested_compliance_target
                   - storyboard
+        "400":
+          description: compliance_target is unknown, or is a superseded prerelease the hosted service no longer grades
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ComplianceTargetRejection"
         "404":
           description: Storyboard not found
           content:
@@ -15629,9 +15671,9 @@ paths:
           in: path
         - schema:
             type: string
-            description: Compliance target to inspect, e.g. 3.3, 3.2, 3.1, 3.0, 3.3-rc, or 3.3-beta
+            description: Compliance target to inspect, e.g. 3.3, 3.2, 3.1, 3.0, or 3.3-rc. A superseded prerelease (one whose GA has shipped) is refused with 400 and error_kind superseded_compliance_target.
           required: false
-          description: Compliance target to inspect, e.g. 3.3, 3.2, 3.1, 3.0, 3.3-rc, or 3.3-beta
+          description: Compliance target to inspect, e.g. 3.3, 3.2, 3.1, 3.0, or 3.3-rc. A superseded prerelease (one whose GA has shipped) is refused with 400 and error_kind superseded_compliance_target.
           name: compliance_target
           in: query
       responses:
@@ -15661,6 +15703,12 @@ paths:
                   - adcp_version
                   - requested_compliance_target
                   - storyboard
+        "400":
+          description: compliance_target is unknown, or is a superseded prerelease the hosted service no longer grades
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ComplianceTargetRejection"
         "404":
           description: Storyboard not found or has no steps
           content:

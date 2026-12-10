@@ -336,8 +336,9 @@ const MODEL_CONTEXT_BUDGET_KIB = {
 // submitted and working body: 1_489_519 bytes; bound at 1_490_000.
 // Merged with the 4.0 line (main's #8512 size caps): 1_493_816 bytes; bound at
 // 1_494_000. With #8536's reporting profile version document: 1_494_199
-// bytes; bound at 1_495_000.
-const PARITY_COMPILE_LIMIT = 1_495_000;
+// bytes; bound at 1_495_000. Main's empty-first-snapshot webhook rules bring
+// it to 1_495_957 bytes; bound at 1_496_000.
+const PARITY_COMPILE_LIMIT = 1_496_000;
 
 function readJson(filename) {
   return JSON.parse(fs.readFileSync(filename, 'utf8'));

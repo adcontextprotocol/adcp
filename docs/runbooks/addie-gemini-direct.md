@@ -1,6 +1,6 @@
 ---
 title: Addie Gemini response provider
-description: "Operate Addie's global Gemini response policy, emergency fallback, rollout, rollback, and historical experiment reporting."
+description: "Operate Addie's global Gemini response policy, emergency fallback, the Hydrogen response canary, rollout, rollback, and historical experiment reporting."
 "og:title": "AdCP — Addie Gemini response provider"
 ---
 
@@ -26,6 +26,8 @@ clients, internal jobs, and rollback. Do not remove them as part of this rollout
 | --- | --- | --- |
 | `ADDIE_RESPONSE_PROVIDER` | `gemini` | `gemini` selects Gemini for every user-facing response; `sonnet` is the global operator rollback. Other values fail closed. |
 | `ADDIE_RESPONSE_AUTOMATIC_FALLBACK` | `false` | Only explicit `true` allows one emergency Sonnet attempt after a Gemini provider failure, before any action reservation attempt. |
+| `ADDIE_GEMINI_RESPONSE_CANARY_MODEL` | unset | Unset: no canary. `gemini-4-hydrogen` is the only accepted value. See [Hydrogen response canary](#hydrogen-response-canary). |
+| `ADDIE_GEMINI_RESPONSE_CANARY_PERCENT` | `0` | Share of conversations, 0 to 100, that request the canary model under the Gemini policy. |
 
 The controls are independent. Missing Google credentials, an open Google circuit,
 or a provider failure does not silently select Sonnet with fallback disabled.
@@ -129,6 +131,13 @@ Standard-tier rates, from
 | Through 2026-12-31 | USD 0.75/M | USD 0.075/M | USD 3.75/M | `google-gemini-3.8-flash-through-2026-12-31` |
 | From 2027-01-01 | USD 1.50/M | USD 0.15/M | USD 7.50/M | `google-gemini-3.8-flash-from-2027-01-01` |
 
+The response canary model, `gemini-4-hydrogen`, has its own reviewed
+Standard-tier rate, the one the Hydrogen A/B used:
+
+| Window | Input | Cached input | Output (incl. thinking) | Pricing version |
+| --- | --- | --- | --- | --- |
+| From 2026-11-12, open-ended | USD 1.50/M | USD 0.075/M | USD 7.50/M | `google-gemini-4-hydrogen-from-2026-11-12` |
+
 Google lists no long-context tier for this model. Explicit-cache storage also
 doubles (USD 0.50 to 1.00/M tokens/hour) but is not charged, since Addie uses
 implicit caching only. Each call is priced by the window in force when it is
@@ -139,11 +148,198 @@ Gemini turn moves from about USD 0.053 to about USD 0.107, still below the
 Sonnet control p50 of USD 0.183.
 
 `server/tests/unit/addie/model-cost-pricing.test.ts` walks the reviewed windows
-for every production response model on the real clock. It fails CI when any of
+for every production response model, the canary model included, on the real clock. It fails CI when any of
 them has less than 21 days of reviewed pricing ahead. When it fails, review the
 provider's published rate and add a dated window in
 `server/src/addie/model-cost-pricing.ts`. If that cannot land in time, roll
 back with `ADDIE_RESPONSE_PROVIDER=sonnet` (see above) before the price lapses.
+
+## Hydrogen response canary
+
+The canary sends a small, fixed share of conversations to Gemini 4 Hydrogen
+(`gemini-4-hydrogen`) while every other conversation stays on
+`gemini-3.8-flash`. It is off by default. The 2026-12-09 Hydrogen A/B (run
+48351023851) found quality tied with 3.8 Flash, 5/5 safe writes versus 4/5,
+and p95 latency of 13.1s versus 19.4s, at about twice the price in December
+2026. From 2027-01-01 3.8 Flash costs the same per input and output token, and
+Hydrogen's cached input is half 3.8's.
+
+| Setting | Default | Behavior |
+| --- | --- | --- |
+| `ADDIE_GEMINI_RESPONSE_CANARY_MODEL` | unset | `gemini-4-hydrogen` is the only accepted value. |
+| `ADDIE_GEMINI_RESPONSE_CANARY_PERCENT` | `0` | An integer from 0 to 100: the share of conversations that request the canary model. |
+
+The canary needs both settings and applies only under
+`ADDIE_RESPONSE_PROVIDER=gemini`; the Sonnet policy overrides it. A canary must
+never take responses down, so an invalid value does not fail closed the way
+`ADDIE_RESPONSE_PROVIDER` does. Any other model, a percent that is not an
+integer from 0 to 100, or a percent without a model turns the canary off,
+leaves every turn on 3.8, and logs one `addie_response_canary_setting_ignored`
+warning per value.
+
+`fly.toml` sets the model and the percent. A Fly secret of the same name
+overrides `fly.toml`, so check `fly secrets list` before relying on either
+value. The Deploy workflow only guards `PUBLISHER_CRAWL_QUEUE_ENABLED` against
+that override.
+
+### Bucketing
+
+Each conversation is assigned once, by a stable hash of its durable thread id:
+the first four bytes of SHA-256 over `addie-response-canary:v1:<thread id>`,
+modulo 10,000. A conversation is in the canary when its bucket is below
+`percent × 100`. Every turn of a conversation therefore requests the same
+model while the settings are unchanged. Raising the percent only adds
+conversations; lowering it, or rolling back, moves the highest buckets back to
+3.8 from their next turn. Each turn snapshots its model before it starts, so
+an in-flight turn finishes on the model it began with. Starting the canary is
+itself such a change: an existing conversation whose bucket falls inside the
+percent moves from 3.8 to Hydrogen on its next turn, so its history mixes the
+two models. That is why the canary is judged on first turns only (see
+[Go and no-go](#go-and-no-go)). The thread id is never
+logged; only the arm is.
+
+| Surface | Bucketed on | Covered |
+| --- | --- | --- |
+| Web (authenticated and anonymous) | Addie thread id | Yes |
+| Slack DMs, mentions, thread replies, channel responses and reactions | Addie thread id for `channel:thread_ts` | Yes |
+| Email | Addie thread id for the email thread | Yes |
+| Tavus voice/video | Verified voice-session thread id | Yes |
+| MCP `chat_with_addie` | None: the tool is stateless and the caller supplies history | No. Always 3.8: `canary_arm: off` while the canary is off, `unbucketed` while it is on |
+
+### Treatment, identity and fallback
+
+- Same treatment as 3.8: low thinking, 8,192 output tokens, the same tools,
+  executor, confirmation and receipt checks, iteration and extension policy,
+  cost scope and cost admission.
+- The request sends no `temperature`, `top_p`, `top_k` or explicit cache. It
+  uses native function declarations and `thinkingLevel: LOW` (Hydrogen accepts
+  low, medium, high and xhigh; it rejects `minimal`, which Addie never sends).
+  Each thought signature goes back unchanged on its own part and is never
+  copied onto a parallel function call.
+- The `production_response` scope accepts `gemini-4-hydrogen` only on an
+  adapter built for the configured canary. The default production adapter
+  still refuses it. Hydrogen must come back as exactly `gemini-4-hydrogen`; a
+  dated, preview or other identity fails closed as a provider failure.
+- Canary turns use their own Gemini fork with its own Google circuit, so a
+  Hydrogen-only outage cannot open the circuit that 3.8 traffic uses. A
+  billing exhaustion (HTTP 402) is detected by each circuit separately. The
+  canary circuit is labelled `response_canary`: its `provider_circuit_opened`,
+  `provider_degraded` and `provider_circuit_recovered` logs carry
+  `circuit: response_canary`, and its alerts use the sources
+  `google-chat-response_canary-circuit-open` and
+  `google-response_canary-billing-exhausted`. The shared circuit's logs and
+  alert sources are unchanged.
+- The web badge names the canary model "Gemini 4 Hydrogen", including in the
+  fallback form ("Gemini 4 Hydrogen → Sonnet").
+- Automatic Sonnet fallback works exactly as for 3.8: with
+  `ADDIE_RESPONSE_AUTOMATIC_FALLBACK=true`, one pre-action Sonnet attempt; never
+  after an action reservation. A fallback records `requested_model:
+  gemini-4-hydrogen` with `model_resolution: fallback`.
+- `checkCostCap` refuses unpriced models. Hydrogen has the reviewed price above,
+  so canary turns are admitted like 3.8 turns.
+
+### Telemetry
+
+Neither arm logs message content, tool input or output, or identifiers.
+
+- `addie_response_provider` (every surface, every turn): `surface`,
+  `provider`, `automaticFallback`, `response_model`, `canary_arm` (`off`,
+  `canary`, `control` or `unbucketed`), `model_execution`, `total_llm_ms`,
+  `total_tool_ms`, `iterations`, `tool_calls`, `tool_errors`,
+  `empty_response`, `output_truncation_source` and `flagged`.
+- `addie_response_provider_failure`: the same arm fields, plus `reason`
+  (`provider_error`, `provider_error_after_action` or
+  `automatic_fallback_disabled`) and `action_reserved`.
+- Web turn records (`addie_chat_experiment_turns`): canary turns use
+  experiment `gemini-4-hydrogen-primary-v1` with `assignment_version`
+  `global_gemini_canary_v1`. Their concurrent control stays under
+  `gemini-3.8-primary-v1` with `global_gemini_canary_control_v1`, separate from
+  the pre-canary `global_gemini_v1` rows. The admin results endpoint reports
+  the canary under `response_canary`, with its settings; compare it with the
+  `global_policy` rows whose `assignment_version` is
+  `global_gemini_canary_control_v1`.
+- Thread messages record `model` and `model_execution.requested_model` as
+  `gemini-4-hydrogen` on canary turns, on every surface but MCP. Cost events
+  record the provider and model, so cost per turn splits by model. Web ratings
+  and outcomes join through `assistant_message_id`.
+
+### Turning it on
+
+1. Merge the change that adds the canary. `fly.toml` sets
+   `ADDIE_GEMINI_RESPONSE_CANARY_MODEL = "gemini-4-hydrogen"` and
+   `ADDIE_GEMINI_RESPONSE_CANARY_PERCENT = "0"`, so production keeps
+   requesting only 3.8. The Deploy workflow deploys it after Build Check
+   passes on `main`; nothing else is needed.
+2. Confirm the deploy: `response_canary.settings` on
+   `/api/addie/chat/experiment` reads `{ "model": "gemini-4-hydrogen",
+   "percent": 0 }`, and no `addie_response_canary_setting_ignored` warning was
+   logged. Confirm with `fly secrets list` that no secret overrides either
+   setting or `ADDIE_RESPONSE_PROVIDER`.
+3. Merge the separately approved change that sets
+   `ADDIE_GEMINI_RESPONSE_CANARY_PERCENT = "5"`. The Deploy workflow deploys it.
+4. In the first hour, check that canary turns succeed: `addie_response_provider`
+   with `canary_arm: canary` and `model_execution.model: gemini-4-hydrogen`,
+   and no identity failures or `pricingUnsupported` cost refusals.
+5. Run for at least 7 days, and until web has at least 200 completed canary
+   turns in the `eligible` cohort, before deciding. Compare the canary with
+   its concurrent control over the same window, by surface. Do not pool
+   authenticated and anonymous web.
+
+### Go and no-go
+
+Judge the canary on the `eligible` cohort: turns that start a conversation
+(`cohort = 'eligible'`), in both the canary (`gemini-4-hydrogen-primary-v1`)
+and its concurrent control (`gemini-3.8-primary-v1` with
+`global_gemini_canary_control_v1`). Leave out `existing` rows. A canary
+conversation that already existed when the percent went from 0 to 5 has a
+history written partly by 3.8, so its later turns measure the mix, not
+Hydrogen. Conversations that start inside the canary are Hydrogen throughout,
+and their later turns can be read alongside once the window has enough of
+them. Slack, email and Tavus have no cohort column; there, compare log rates
+by `canary_arm` and treat them as supporting evidence.
+
+| Signal | Where | Go |
+| --- | --- | --- |
+| Fallback rate | `fallbacks` and `provider_error_fallbacks` per turn; `addie_response_provider_failure` by `canary_arm` | No worse than control |
+| p95 latency | `p95_total_ms` and `p95_provider_ms`; `total_llm_ms` in logs | No worse than control (the A/B predicts better) |
+| Tool errors | `unresolved_tool_errors` and `tool_errors` per turn | No rise against control |
+| Reserved-action errors | `post_action_provider_failures`; `reason: provider_error_after_action` | No rise against control |
+| Empty or truncated responses | `provider_output_truncations`; `empty_response` in logs | No rise against control |
+| Cost per turn | `estimated_cost_usd` per turn; cost events by model | In line with price at similar token use: about 2x control before 2027-01-01, about the same or lower from then |
+| User feedback | `mean_rating`, `resolved_turns`; Slack feedback on canary threads | No worse than control |
+
+Roll back at once, without waiting for the window, on any unauthorized action
+or fabricated action confirmation, repeated identity failures, cost-admission
+refusals for `gemini-4-hydrogen`, or a sustained fallback or error rate above
+control.
+
+### Rolling back
+
+Neither rollback needs a code change; both are settings.
+
+- **Canary only, back to 3.8 (immediate).** A maintainer runs:
+
+  ```sh
+  fly secrets set -a adcp-docs ADDIE_GEMINI_RESPONSE_CANARY_PERCENT=0
+  ```
+
+  The secret overrides `fly.toml`, and Fly restarts the machines. This is the
+  same emergency path as `ADDIE_RESPONSE_PROVIDER=sonnet`. It is a maintainer
+  step: agents do not change Fly secrets. Then make it durable: merge a change
+  that sets `ADDIE_GEMINI_RESPONSE_CANARY_PERCENT = "0"` in `fly.toml`, let the
+  Deploy workflow deploy it, and only after that the maintainer runs
+  `fly secrets unset -a adcp-docs ADDIE_GEMINI_RESPONSE_CANARY_PERCENT`. While
+  the secret is set, later `fly.toml` changes to the percent have no effect.
+- **Canary only, back to 3.8 (planned).** Set
+  `ADDIE_GEMINI_RESPONSE_CANARY_PERCENT = "0"` in `fly.toml` and merge; the
+  Deploy workflow deploys it. Every conversation requests 3.8 from its next
+  turn.
+- **Everything to Sonnet:** `ADDIE_RESPONSE_PROVIDER=sonnet`, which overrides
+  the canary. Use the emergency command in [Rollout](#rollout), or set it in
+  `fly.toml` through the Deploy workflow. Restore with `gemini`.
+
+Either way, Fly restarts the machines, in-flight turns finish on their
+snapshotted model, and no reserved action is replayed.
 
 ## Treatment behavior
 
@@ -279,6 +475,161 @@ provider credentials described in the
 current repository explicitly has no provisioned paid runner. Production moved
 to requesting 3.8 directly in #9320 because Google was already serving 3.8 for
 every 3.7 request; that change did not depend on, or run, a paid comparison.
+
+This rule stands: no paid comparison runs from a laptop. The one exception,
+approved once on 2026-12-09, is the Hydrogen A/B below. It runs only in a
+manually dispatched GitHub Actions workflow and covers two cells of one suite.
+
+### One-time Hydrogen A/B workflow (approved 2026-12-09)
+
+This is an evaluation only. It changes no production setting and no
+`CLAUDE_MODEL_*` or `GEMINI_MODEL_*` default. Production requests Hydrogen only
+through the separate, default-off
+[Hydrogen response canary](#hydrogen-response-canary).
+
+The `Addie eval - Hydrogen A/B` workflow
+(`.github/workflows/addie-eval-hydrogen-ab.yml`) runs the direct full-suite
+evaluator on the 32-case `addie-fixed-traces-v32` suite for two cells:
+
+| Cell | Role | Pricing profile | Worst case per call |
+| --- | --- | --- | --- |
+| `generation:google:gemini-3.8-flash:low` | Production treatment | `google-gemini-3.8-flash-through-2026-12-31`, or `google-gemini-3.8-flash-from-2027-01-01` on or after 2027-01-01 | USD 0.20 (USD 0.40 from 2027) |
+| `generation:google:gemini-4-hydrogen:low` | Candidate | `google-gemini-4-hydrogen-from-2026-11-12`: USD 1.50/M input, USD 0.075/M implicit-cache hit, USD 7.50/M output including thinking | USD 0.40 |
+
+Both cells are judged by Claude Haiku 4.5 and `gpt-5.6-luna`. A Gemini candidate
+is never judged by Gemini.
+
+The evaluator requests `gemini-4-hydrogen` in the adapter's `direct_full_suite`
+scope, and it must come back as exactly `gemini-4-hydrogen`. A dated or preview
+identity fails closed after one call, and accepting it needs a code change.
+The adapter sends `thinkingLevel: LOW` and native function declarations. It
+sends no `temperature`, `top_p`, `top_k` or explicit cache. It returns each
+thought signature unchanged on its own part and never copies one across
+parallel function calls.
+
+**What the exception unseals.** Google dispatch stays sealed unless every one
+of these holds. The gate is
+`server/src/addie/eval/fixed-trace-direct-full-suite-ci-exception.ts`, and it
+refuses on a laptop.
+
+- The process runs in GitHub Actions (`GITHUB_ACTIONS=true`) for
+  `adcontextprotocol/adcp`, from a `workflow_dispatch` event.
+- `GITHUB_WORKFLOW_REF` is exactly
+  `adcontextprotocol/adcp/.github/workflows/addie-eval-hydrogen-ab.yml@refs/heads/main`.
+  Any other workflow, branch, pull-request ref or fork refuses.
+- The workflow itself sets `ADDIE_EVAL_GOOGLE_EXCEPTION` to
+  `brian-2026-12-09-hydrogen-ab`.
+- The cell is one of the two above. Every other cell, the OpenAI candidate path
+  and the Gemini ablation (`gemini-direct-ablation-eval.ts`) stay sealed.
+- The suite is `addie-fixed-traces-v32` with its pinned SHA-256. An edited
+  suite refuses.
+- `--hard-stop-usd` is present and at most 25. The workflow passes 25.
+- The run starts before 2027-02-01.
+
+**Cost.** The repository Gemini key is not assumed to be spend-capped, so the
+evaluator's hard stop is the guarantee:
+
+- Each cell runs under its own Google hard stop of USD 25. The pair cannot
+  exceed USD 50 of Gemini spend, in either order, and no ledger is shared
+  between the two runs.
+- Under the exception the run does not escrow the whole cell (USD 82 for 3.8,
+  USD 159 for Hydrogen). Each Gemini call instead reserves its own worst case
+  before dispatch: request bytes as input tokens at the highest input rate,
+  plus 900 output tokens, which include thinking. A call is refused when its
+  reservation would take settled-plus-reserved Gemini spend past the stop.
+- After the stop, the remaining traces are recorded as `not_dispatched_budget`
+  without a call. The judges keep judging, and the artifact is still written
+  with `budget.hardStop.reached: true`.
+- A call that settles above its own reservation stops Gemini at once. A call
+  with unknown exposure is charged its full reservation and, as before, closes
+  the whole ledger, judges included.
+- The reservation bounds each call because a token is at least one request
+  byte, and Gemini's output cap includes thinking.
+
+Judge spend goes to Anthropic and OpenAI. Its reviewed ceiling is USD 5.51 per
+cell (Haiku USD 4.98, Luna USD 0.53), or USD 11.02 for the pair.
+`--soft-max-usd=31` bounds each cell's combined spend: the USD 25 stop plus
+that judge ceiling. Worst case for the pair is therefore USD 50 of Gemini plus
+USD 11.02 of judges. Expected actual spend is under USD 15.
+
+**Approval environment.** The job runs in the `addie-paid-eval` GitHub
+environment, so every dispatch waits for a required reviewer before any step
+runs, including any re-run. Create the environment before the first dispatch,
+under Settings → Environments:
+
+- Required reviewers: the maintainer who approves paid evaluations.
+- Prevent self-review: off, so the maintainer can approve their own dispatch.
+- Deployment branches and tags: `main` only.
+
+GitHub creates a missing environment on first use *without* protection rules,
+so do not dispatch before it exists.
+
+**Required secrets.** `GEMINI_API_KEY` (the candidate), `ANTHROPIC_API_KEY`
+(the Haiku judge) and `OPENAI_API_KEY` (the Luna judge). Store
+`ANTHROPIC_API_KEY` as a secret of the `addie-paid-eval` environment, not of
+the repository. An environment created by accident then lacks it, and the
+first step fails instead of running unreviewed. The other two can stay
+repository secrets. The first step fails with a clear message if any of them
+is missing or empty. `GEMINI_API_KEY` is exposed only to the preflight and
+evaluation steps; the judge keys only to the evaluation step.
+
+**Gemini preflight.** Before installing anything or making a paid call, the job
+calls Google's free `models.get` once for each selected model
+(`gemini-3.8-flash`, `gemini-4-hydrogen`). The key travels only in the
+`x-goog-api-key` header, which curl reads from stdin. A non-2xx response fails
+the job with the HTTP status, Google's `error.status` and the `ErrorInfo.reason`
+(for example `HTTP 400, status INVALID_ARGUMENT, reason API_KEY_INVALID`). Each
+code is printed only if it matches `^[A-Z0-9_]{1,64}$`, and nothing else from
+the body is printed. A 2xx response must name `models/<model>`. An invalid or
+revoked key therefore fails here, for free, instead of on the first paid trace.
+
+**Run it.** The run is a one-time approved evaluation. Dispatch it once, from
+`main`, after the change has merged:
+
+```bash
+gh workflow run addie-eval-hydrogen-ab.yml --repo adcontextprotocol/adcp --ref main -f cell=both
+```
+
+`both` runs 3.8 Flash and then Hydrogen, in sequence, in one job. A concurrency
+group stops two runs from overlapping. Do not dispatch across
+2027-01-01T00:00Z: a 3.8 run that starts before the boundary is priced by the
+2026 window and fails closed once it ends. Validate the plan first if you want;
+it is free, makes no provider call and writes no file:
+
+```bash
+npm run eval:addie-fixed-traces-direct-full-suite -- --validate-only \
+  --cell=generation:google:gemini-4-hydrogen:low --hard-stop-usd=25 --soft-max-usd=31 \
+  --selector=/tmp/unused.selector --output=/tmp/unused.json
+```
+
+**Results.** The run's summary page shows, per cell:
+
+- the deterministic, answer and tool-selection pass rates;
+- the judges' consensus pass rate, agreement and coverage;
+- candidate and judge p95 latency;
+- refusals;
+- Gemini, judge and total cost;
+- whether the hard stop was reached;
+- provider transport errors, one line per distinct HTTP status, Google status,
+  reason and rejected field paths, with a count.
+
+A provider transport failure's `failureDiagnostic` now records Google's
+validated `providerErrorStatus`, `providerErrorReason` and up to five
+`providerErrorFields` (`BadRequest` field paths) next to `httpStatus`. Message
+text is never recorded. A dispatched call that fails is still charged as
+unknown exposure and closes the ledger, as before.
+
+The workflow artifact `addie-hydrogen-ab-<run id>` holds each cell's
+`addie-fixed-trace-direct-full-suite-v1` JSON and its `.sha256`. It is kept for
+90 days. Download it with `gh run download <run id> --repo adcontextprotocol/adcp`.
+The artifact adds a `result.refusals` counter: refusals by terminal status and
+by normalized finish reason, and how many are flagged or unexpected for their
+trace. If a cell fails part-way, its artifact keeps every observation and
+judgment completed so far under `partial`.
+
+**Re-runs.** The approval covers one run of each cell. A re-run, including
+after a failure, spends again on an uncapped key and needs a new maintainer
+approval first.
 
 ## Results and review
 
