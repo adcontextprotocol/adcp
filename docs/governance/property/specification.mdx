@@ -76,14 +76,16 @@ Property types include: `website`, `mobile_app`, `ctv_app`, `desktop_app`, `dooh
 
 ### Property List References
 
-For large property sets, use property list references instead of embedding properties:
+For large property sets, use property list references instead of embedding properties. A request carries the reference in `targeting_overlay.property_list` (or `targeting_overlay.property_list_exclude` for a do-not-run list):
 
 ```json
 {
-  "property_list_ref": {
-    "agent_url": "https://lists.example.com",
-    "list_id": "premium_news_sites",
-    "auth_token": "eyJhbGciOiJIUzI1NiIs..."
+  "targeting_overlay": {
+    "property_list": {
+      "agent_url": "https://lists.example.com",
+      "list_id": "premium_news_sites",
+      "auth_token": "eyJhbGciOiJIUzI1NiIs..."
+    }
   }
 }
 ```
@@ -143,13 +145,20 @@ When calling `get_property_list`, buyers receive a compact list of identifiers (
 
 ```json
 {
-  "list_id": "pl_abc123",
+  "list": {
+    "list_id": "pl_abc123",
+    "name": "UK Premium News Q1"
+  },
   "identifiers": [
     { "type": "domain", "value": "bbc.co.uk" },
     { "type": "domain", "value": "theguardian.com" },
     { "type": "domain", "value": "ft.com" }
   ],
-  "total_count": 847
+  "pagination": {
+    "has_more": true,
+    "cursor": "eyJvZmZzZXQiOjN9",
+    "total_count": 847
+  }
 }
 ```
 
@@ -363,9 +372,13 @@ All AdCP Governance responses follow a consistent structure:
 ### Error Codes
 
 - `REFERENCE_NOT_FOUND`: Referenced property, policy, or property list does not exist or is not accessible by the caller. Returned uniformly for both "does not exist" and "exists but unauthorized" — see [Uniform response for inaccessible references](/docs/building/by-layer/L3/error-handling#standard-error-codes).
+
+### Per-Property Errors
+
+`PROPERTY_NOT_MONITORED` and `METHODOLOGY_NOT_SUPPORTED` are not task-level error codes. They are values of `code` in per-property [property-error](https://adcontextprotocol.org/schemas/v3/property/property-error.json) objects, which report a single property that could not be evaluated:
+
 - `PROPERTY_NOT_MONITORED`: Governance agent doesn't cover this property
 - `METHODOLOGY_NOT_SUPPORTED`: Requested methodology version unavailable
-- `PARTIAL_RESULTS`: Some properties couldn't be evaluated
 
 ### Partial Success
 
@@ -395,7 +408,7 @@ Governance decisions are highly cacheable:
 #### Orchestrator-Side Caching
 - **Score cache**: Store scores with TTL from `valid_until` field
 - **Decision cache**: Pre-compute pass/fail for campaigns
-- **List cache**: Cache property lists from `property_list_ref`
+- **List cache**: Cache property lists resolved from `targeting_overlay.property_list` and `property_list_exclude` references
 
 #### Agent-Side Caching
 - **Profile cache**: Maintain pre-computed property profiles
@@ -596,38 +609,31 @@ The buyer doesn't need to know the specific rules - they declare who they are, a
 
 ### Property Lists in Media Buys
 
-The Media Buy Protocol accepts property list references:
+The Media Buy Protocol accepts property list references in each package's `targeting_overlay`: `property_list` restricts delivery to the list's properties, and `property_list_exclude` removes the list's properties from delivery. The same `targeting_overlay.property_list` field filters inventory in `get_products`. The seller resolves each reference with [`get_property_list`](/docs/governance/property/tasks/property_lists#get_property_list).
+
+A `buy_products` purchase entry (tool arguments, abbreviated to the targeting fields):
 
 ```json
 {
-  "task": "create_media_buy",
-  "arguments": {
-    "packages": [{
-      "property_list_ref": {
-        "agent_url": "https://governance.example.com",
-        "list_id": "approved_q1_campaign",
-        "auth_token": "..."
-      }
-    }]
-  }
-}
-```
-
-### Policy Compliance
-
-Media buys can reference governance policies via property list references:
-
-```json
-{
-  "compliance_requirements": {
-    "property_list_ref": {
+  "product_id": "prod_uk_news_display",
+  "pricing_option_id": "cpm_standard",
+  "budget": 25000,
+  "targeting_overlay": {
+    "property_list": {
+      "agent_url": "https://governance.example.com",
+      "list_id": "approved_q1_campaign",
+      "auth_token": "eyJhbGciOiJIUzI1NiIs..."
+    },
+    "property_list_exclude": {
       "agent_url": "https://compliance.example.com",
-      "list_id": "pl_q1_compliant",
+      "list_id": "pl_q1_blocklist",
       "auth_token": "eyJhbGciOiJIUzI1NiIs..."
     }
   }
 }
 ```
+
+See [Using Lists in Media Buys](/docs/governance/property/tasks/property_lists#using-lists-in-media-buys) for a complete `buy_products` request.
 
 ## Best Practices
 
