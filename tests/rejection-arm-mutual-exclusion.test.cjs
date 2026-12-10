@@ -15,7 +15,6 @@
  * Closes adcontextprotocol/adcp#3998.
  */
 
-const fs = require('fs');
 const path = require('path');
 const Ajv = require('ajv');
 const addFormats = require('ajv-formats');

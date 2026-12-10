@@ -1,4 +1,3 @@
-const fs = require('node:fs');
 const path = require('node:path');
 const Ajv = require('ajv');
 const { before, describe, it } = require('node:test');

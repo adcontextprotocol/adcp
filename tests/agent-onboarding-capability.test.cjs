@@ -1,6 +1,5 @@
 // account.agent_onboarding (experimental): shape, experimental gating, and closed modes / billing keys.
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 const Ajv = require('ajv');

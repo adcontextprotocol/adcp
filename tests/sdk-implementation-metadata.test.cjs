@@ -1,5 +1,4 @@
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const path = require('node:path');
 const { before, test } = require('node:test');
 const Ajv = require('ajv');

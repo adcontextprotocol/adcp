@@ -131,8 +131,13 @@ function buildTaskResponseSchema(sourceDir, protocol, toolBase) {
   const completed = readJson(path.join(sourceDir, ...completedBodyRel(protocol, toolBase).split('/')));
   // `declared` content: the response's declared properties and no
   // requirement, for statuses the response left to an `else` that required
-  // nothing. Each property is the completed body's declaration.
+  // nothing. Each property is the completed body's declaration. Like every
+  // body, it composes the protocol envelope, so each branch reaches the
+  // envelope fields (context, task_id, message) through its members; the
+  // response root composes the envelope already, so nothing more is accepted
+  // or refused.
   const declaredMember = {
+    allOf: [{ $ref: PROTOCOL_ENVELOPE_REF }],
     properties: Object.fromEntries(Object.keys(completed.properties || {}).map((name) => [
       name, { $ref: `/schemas/${bodyOf('completed')}#/properties/${name.replace(/~/g, '~0').replace(/\//g, '~1')}` },
     ])),

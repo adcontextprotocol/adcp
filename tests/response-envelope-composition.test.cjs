@@ -920,10 +920,12 @@ test('every task response is a disjoint oneOf discriminated by status', () => {
       assert.ok(!(branch.allOf && branch.anyOf) && Array.isArray(members) && members.length > 0, `${tool.name}: a branch composes its bodies through allOf or anyOf`);
       if (branch.allOf) assert.equal(branch.allOf.length, 1, `${tool.name}: a branch with a body composes that one body`);
       // A status the response left to an `else` that required nothing also
-      // composes the completed body's declared properties, each by reference.
+      // composes the completed body's declared properties, each by reference,
+      // and, like every body, the protocol envelope.
       for (const member of members) {
         if (member.$ref === undefined) {
-          assert.deepEqual(Object.keys(member), ['properties'], `${tool.name}: an inline member declares only properties`);
+          assert.deepEqual(Object.keys(member), ['allOf', 'properties'], `${tool.name}: an inline member composes the envelope and declares properties`);
+          assert.deepEqual(member.allOf.map((m) => m.$ref.replace(BUILT_ORIGIN, '/schemas/')), [PROTOCOL_ENVELOPE_REF], `${tool.name}: an inline member composes the protocol envelope`);
           for (const value of Object.values(member.properties)) assert.deepEqual(Object.keys(value), ['$ref'], `${tool.name}: a declared property is a reference`);
         } else {
           assert.deepEqual(Object.keys(member), ['$ref'], `${tool.name}: a branch composes its bodies by reference only`);
@@ -1150,7 +1152,7 @@ function statusFiles(tool, baseDir, statuses) {
  * scored on the async surface when it carries that file's status.
  */
 function surfacesOf(instance, context) {
-  const { baseDir, statuses, files } = context;
+  const { baseDir, files } = context;
   const status = instance.data && typeof instance.data === 'object' ? instance.data.status : undefined;
   const tool = TOOLS.find((t) => instance.schema === t.response_schema || instance.schema === t.completed_response_schema);
   if (tool) {
@@ -1245,7 +1247,6 @@ test('differential validation: every response instance keeps its verdict on each
       }
     }
     const expectedTool = EXPECTED_DIFFERENCES.tool;
-    const branchStatuses = new Map(TOOLS.map((tool) => [tool.name, new Set(readBuilt(tool.response_schema).oneOf.map((b) => b.properties.status.const))]));
     const observedTool = new Set();
     async function explained(pair, data, result) {
       if (pair.surface === 'tool') {
