@@ -1,5 +1,5 @@
 id: sales_dooh
-version: "1.0.0"
+version: "1.1.0"
 title: "Digital out-of-home — non-guaranteed"
 protocol: media-buy
 category: sales_dooh
@@ -23,7 +23,17 @@ requires_scenarios:
 invariants:
   - status.monotonic
 
+# The fixture discovery sweep reads context.account; without it a runner
+# falls back to the test kit's default account, which this storyboard
+# never provisions. This is the same sandbox account fixtures.accounts seeds.
 context:
+  account:
+    brand:
+      domain: "acmeoutdoor.example"
+    operator: "pinnacle-agency.example"
+    operator_unit:
+      id: "compliance-sales_dooh-ef2eba07"
+    sandbox: true
   governance_agent_url: "https://test-agent.adcontextprotocol.org"
 
 narrative: |
@@ -43,6 +53,13 @@ narrative: |
 
   This storyboard intentionally does not require click, conversion, browser-pixel,
   or persistent-person identifiers. Those are not inherent to DOOH delivery.
+
+  The product and its two pricing options are run-scoped fixture handles. The
+  runner seeds them when the seller advertises seed_product and
+  seed_pricing_option; otherwise it discovers a sandbox DOOH product that
+  carries the facts the discovery step asserts. Identities, the loop timing
+  and the flat-rate allocation are compared with the bound entity, so a seeded
+  run still checks the reference loop's exact values.
 
 agent:
   interaction_model: media_buy_seller
@@ -155,6 +172,121 @@ fixtures:
         slot_span: 2
         loop_position: "adjacent_to_content_break"
 
+# Seed first, so a seller that implements seed_* sees no change. Discovery
+# requires the product facts the steps assert exactly, the portrait image
+# format the test-kit creative targets at format_options[0], and the first
+# placement the steps read. The loop timing and the flat-rate allocation
+# (slot duration, loop duration, sov_percentage, slot_span, loop_position)
+# describe the reference seller's own loop, so discovery requires them to be
+# present and the steps compare the listed values with the bound entity. The
+# injected simulate_delivery values stay exact.
+fixture_resolution:
+  products:
+    - handle: "dooh_transit_concourse_loop"
+      strategies: [seed, discover]
+      match:
+        - path: /channels
+          operator: contains_all
+          value: [dooh]
+        - path: /delivery_type
+          operator: equals
+          value: non_guaranteed
+        - path: /identity/persistent_identifier
+          operator: equals
+          value: false
+        - path: /identity/reach_methodology
+          operator: present
+        - path: /overlay_support/geo_countries
+          operator: equals
+          value: true
+        - path: /format_options/0/format_option_id
+          operator: present
+        - path: /format_options/0/format_kind
+          operator: equals
+          value: image
+        - path: /format_options/0/params/width
+          operator: equals
+          value: 1080
+        - path: /format_options/0/params/height
+          operator: equals
+          value: 1920
+        - path: /publisher_properties/0/publisher_domain
+          operator: present
+        - path: /placements/0/placement_id
+          operator: present
+        - path: /placements/0/identifiers/0/type
+          operator: equals
+          value: venue_id
+        - path: /placements/0/dooh_placement_attributes/slot_duration_seconds
+          operator: present
+        - path: /placements/0/dooh_placement_attributes/loop_duration_seconds
+          operator: present
+        - path: /placements/0/dooh_placement_attributes/screen_resolution
+          operator: equals
+          value:
+            width: 1080
+            height: 1920
+        - path: /placements/0/dooh_placement_attributes/motion
+          operator: equals
+          value: full_motion
+        - path: /reporting_capabilities/available_metrics
+          operator: contains_all
+          value: [plays, dooh_metrics]
+        - path: /pricing_options
+          operator: any_match
+          where: &dooh_flat_rate_match
+            - path: /pricing_model
+              operator: equals
+              value: flat_rate
+            - path: /currency
+              operator: equals
+              value: USD
+            - path: /parameters/type
+              operator: equals
+              value: dooh
+            - path: /parameters/sov_percentage
+              operator: present
+            - path: /parameters/slot_span
+              operator: present
+            - path: /parameters/loop_position
+              operator: present
+        - path: /pricing_options
+          operator: any_match
+          where: &dooh_cpm_match
+            - path: /pricing_model
+              operator: equals
+              value: cpm
+            - path: /currency
+              operator: equals
+              value: USD
+      context_outputs:
+        - key: __adcp_fixture_dooh_product_id
+          path: product_id
+        - key: __adcp_fixture_dooh_format_option_id
+          path: format_options[0].format_option_id
+        - key: __adcp_fixture_dooh_slot_duration_seconds
+          path: placements[0].dooh_placement_attributes.slot_duration_seconds
+        - key: __adcp_fixture_dooh_loop_duration_seconds
+          path: placements[0].dooh_placement_attributes.loop_duration_seconds
+  pricing_options:
+    - product_handle: "dooh_transit_concourse_loop"
+      handle: "dooh_transit_cpm_auction"
+      strategies: [seed, discover]
+      match: *dooh_cpm_match
+    - product_handle: "dooh_transit_concourse_loop"
+      handle: "dooh_transit_flat_unequal_loop"
+      strategies: [seed, discover]
+      match: *dooh_flat_rate_match
+      context_outputs:
+        - key: __adcp_fixture_dooh_flat_rate_id
+          path: pricing_option_id
+        - key: __adcp_fixture_dooh_sov_percentage
+          path: parameters.sov_percentage
+        - key: __adcp_fixture_dooh_slot_span
+          path: parameters.slot_span
+        - key: __adcp_fixture_dooh_loop_position
+          path: parameters.loop_position
+
 phases:
   - id: capability_discovery
     title: "Discover the DOOH seller"
@@ -209,7 +341,7 @@ phases:
       At least one discovery must succeed, and a broken advertised surface
       remains a failure. Exact fixture assertions apply to the filtered list
       read; brief curation may return another matching product or no product.
-      Later purchases use the fixture already established by controller seeding.
+      Later purchases use the fixture handle already bound by seeding or discovery.
       The returned product must be independently actionable: placement attributes
       describe the physical screen and loop, while its canonical format declaration
       independently supplies accepted asset constraints without a legacy
@@ -229,7 +361,7 @@ phases:
         stateful: false
         contributes_to: dooh_product_discovery
         expected: |
-          Return the seeded DOOH product with:
+          Return the bound DOOH product with:
           - channels containing dooh
           - delivery_type set to non_guaranteed
           - canonical format_options with concrete screen dimensions
@@ -252,9 +384,12 @@ phases:
         validations:
           - check: response_schema
             description: "Response matches the discovery task's response schema"
-          - check: field_value
+          - check: field_present
             path: "products[0].product_id"
-            value: "dooh_transit_concourse_loop"
+            description: "The listed product carries its product ID"
+          - check: field_equals_context
+            path: "products[0].product_id"
+            context_key: "__adcp_fixture_dooh_product_id"
             description: "Exact fixture selection makes discovery independent of catalog order"
           - check: field_contains
             path: "products[0].channels[*]"
@@ -300,25 +435,34 @@ phases:
             path: "products[0].placements[0].identifiers[0].type"
             value: "venue_id"
             description: "Placement exposes an optional public venue identifier"
-          - check: field_value
+          - check: field_equals_context
             path: "products[0].placements[0].dooh_placement_attributes.slot_duration_seconds"
-            value: 10
+            context_key: "__adcp_fixture_dooh_slot_duration_seconds"
             description: "Placement declares the scheduled slot duration"
-          - check: field_value
+          - check: field_equals_context
             path: "products[0].placements[0].dooh_placement_attributes.loop_duration_seconds"
-            value: 80
+            context_key: "__adcp_fixture_dooh_loop_duration_seconds"
             description: "Placement declares the canonical loop duration"
-          - check: field_value
-            path: "products[0].pricing_options[1].parameters.sov_percentage"
-            value: 25
+          - check: field_contains
+            path: "products[0].pricing_options[*]"
+            value:
+              pricing_option_id: "$context.__adcp_fixture_dooh_flat_rate_id"
+              parameters:
+                sov_percentage: "$context.__adcp_fixture_dooh_sov_percentage"
             description: "Unequal-segment loop offer uses reserved duration divided by loop duration"
-          - check: field_value
-            path: "products[0].pricing_options[1].parameters.slot_span"
-            value: 2
-            description: "Flat-rate offer guarantees two consecutive slots"
-          - check: field_value
-            path: "products[0].pricing_options[1].parameters.loop_position"
-            value: "adjacent_to_content_break"
+          - check: field_contains
+            path: "products[0].pricing_options[*]"
+            value:
+              pricing_option_id: "$context.__adcp_fixture_dooh_flat_rate_id"
+              parameters:
+                slot_span: "$context.__adcp_fixture_dooh_slot_span"
+            description: "Flat-rate offer guarantees consecutive slots"
+          - check: field_contains
+            path: "products[0].pricing_options[*]"
+            value:
+              pricing_option_id: "$context.__adcp_fixture_dooh_flat_rate_id"
+              parameters:
+                loop_position: "$context.__adcp_fixture_dooh_loop_position"
             description: "Flat-rate offer discloses its seller-defined loop position"
           - check: field_value
             path: "products[0].placements[0].dooh_placement_attributes.screen_resolution.width"
@@ -471,7 +615,7 @@ phases:
         stateful: false
         expected: |
           When the seller offers validate_input, validate the complete portrait
-          image manifest against the exact seeded DOOH product
+          image manifest against the exact bound DOOH product
           and return validated_pass.
         sample_request:
           account:
@@ -485,7 +629,7 @@ phases:
             format_kind: "image"
             format_option_ref:
               scope: "product"
-              format_option_id: "dooh_portrait_image_1080x1920"
+              format_option_id: "$context.__adcp_fixture_dooh_format_option_id"
             assets:
               image_main:
                 asset_type: "image"
@@ -495,7 +639,7 @@ phases:
                 mime_type: "image/jpeg"
           targets:
             - kind: "product"
-              id: "dooh_transit_concourse_loop"
+              id: "$context.__adcp_fixture_dooh_product_id"
           context:
             correlation_id: "sales_dooh--validate_input"
         validations:
@@ -509,10 +653,10 @@ phases:
             path: "results[0].target.kind"
             value: "product"
             description: "Validation result is scoped to a product target"
-          - check: field_value
+          - check: field_equals_context
             path: "results[0].target.id"
-            value: "dooh_transit_concourse_loop"
-            description: "Validation result identifies the seeded DOOH product"
+            context_key: "__adcp_fixture_dooh_product_id"
+            description: "Validation result identifies the bound DOOH product"
           - check: field_value
             path: "context.correlation_id"
             value: "sales_dooh--validate_input"

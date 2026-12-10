@@ -139,6 +139,50 @@ fixture_resolution:
 `), []);
 });
 
+test('a discoverable handle cannot be asserted as a validation literal', () => {
+  const doc = (strategies) => `
+fixtures:
+  products:
+    - { product_id: lifecycle_video }
+  pricing_options:
+    - { product_id: lifecycle_video, pricing_option_id: video_cpm }
+fixture_resolution:
+  products:
+    - handle: lifecycle_video
+      strategies: ${strategies}
+      match:
+        - { path: /delivery_type, operator: equals, value: non_guaranteed }
+  pricing_options:
+    - product_handle: lifecycle_video
+      handle: video_cpm
+      strategies: ${strategies}
+      match:
+        - { path: /currency, operator: equals, value: USD }
+phases:
+  - id: discover
+    steps:
+      - id: list
+        sample_request:
+          criteria:
+            product_ids: [lifecycle_video]
+        validations:
+          - { check: field_value, path: "products[0].product_id", value: lifecycle_video }
+          - check: field_contains
+            path: "products[0].pricing_options[*]"
+            value: { pricing_option_id: video_cpm }
+          - { check: field_value, path: "outcome", allowed_values: [listed, lifecycle_video] }
+          - { check: field_equals_context, path: "products[0].product_id", context_key: bound_product_id }
+`;
+  // Request literals are fine: x-entity substitution rewrites them.
+  assert.deepEqual(rules(doc('[seed, discover]')), [
+    'literal_handle_validation',
+    'literal_handle_validation',
+    'literal_handle_validation',
+  ]);
+  // A seed-only fixture keeps its authored literal, so the check stays valid.
+  assert.deepEqual(rules(doc('[seed]').replace(/      match:\n.*\n/g, '')), []);
+});
+
 function collectionDoc(value) {
   return { fixtures: { products: [{ product_id: 'p' }] }, fixture_resolution: {
     products: [{ handle: 'p', strategies: ['discover'], match: [{ path: '', operator: 'collection_selection_satisfies', value }] }],

@@ -2,7 +2,7 @@
   "contract_version": "3.3",
   "feature": "media_buy.reporting_subscriptions",
   "status": "experimental",
-  "description": "Canonical, SDK-independent coverage vectors for experimental principal-level reporting subscriptions: for each input, every period the seller owes. Each case gives the buyer-side input and either the exact owed periods (expected, one row per buy, resolved offering, and period, and expected_obligations, the same rows grouped the way obligations carry them) or the input error (expected_error). Every expected row is derived from the spec text cited in spec_refs. scripts/reference/reporting-coverage is a brute-force reference model, written from the same text, that reproduces every case; tests/reporting-subscription-coverage-vectors.test.cjs runs it. Each case validates against case.schema.json in this directory. Like the feature, the vectors are experimental and change with it.",
+  "description": "Canonical, SDK-independent vectors for experimental principal-level reporting subscriptions. cases covers every period the seller owes: each entry gives the buyer-side input and either the exact owed periods (expected, one row per buy, resolved offering, and period, and expected_obligations, the same rows grouped the way obligations carry them) or the input error (expected_error). ledger_notification_cases covers the reporting.ledger_changed recommendation for committed records; status_notification_cases covers the reporting.status_changed recommendation for health transitions. Every expected result is derived from the spec text cited in spec_refs. scripts/reference/reporting-coverage is a brute-force reference model for the coverage cases; tests/reporting-subscription-coverage-vectors.test.cjs runs it. Each coverage case validates against case.schema.json in this directory. Like the feature, the vectors are experimental and change with it.",
   "tzdata": {
     "version": "2026f",
     "source": "https://data.iana.org/time-zones/releases/tzdata2026f.tar.gz",
@@ -16,8 +16,313 @@
     "now": "Only resolved periods are expected: those whose period_end is at or before input.now.",
     "input": "The input is what the buyer holds: its subscription versions as the get_principal readback shows them, the account's grants and timezone, the buys it can see through get_media_buys, the seller's offerings, and this subscription's get_reporting_status subscription_coverage entry for the account. case.schema.json describes each field.",
     "expected_error": "When the input cannot determine coverage, expected_error gives the error code and detail an SDK raises, from error-codes.json in this directory (COVERAGE_INPUT_INCOMPLETE or COVERAGE_INPUT_INVALID). wire_valid is false when the input also fails AdCP schema validation.",
-    "vocabularies": "error-codes.json freezes the error codes SDKs raise for subscriptions and coverage; reason-codes.json freezes the reasons a period is or is not owed. Both SDKs use them verbatim."
+    "vocabularies": "error-codes.json freezes the error codes SDKs raise for subscriptions and coverage; reason-codes.json freezes the reasons a period is or is not owed. Both SDKs use them verbatim.",
+    "ledger_notifications": "ledger_notification_cases freezes the recommended reporting.ledger_changed decision for a committed record. slice_commit_count_before is the number of revisions previously committed for the same logical slice, including revisions whose retention window has ended. should_not_fire is an advisory SHOULD NOT outcome; fire identifies records outside that exception.",
+    "status_notifications": "status_notification_cases freezes the recommended reporting.status_changed decision for a health transition. slice_commit_count_before is the number of revisions previously committed for the same logical slice, including revisions whose retention window has ended. should_not_fire is an advisory SHOULD NOT outcome; fire identifies transitions outside that exception."
   },
+  "ledger_notification_cases": [
+    {
+      "id": "empty-first-snapshot-zero-rows",
+      "rule": "A rowless snapshot is the first revision because the slice has no earlier commit, so the seller should not fire reporting.ledger_changed; control totals do not change emptiness.",
+      "spec_refs": [
+        "static/schemas/source/core/reporting-ledger-changed-webhook.json#/x-adcp-validation/empty_first_snapshot"
+      ],
+      "slice_commit_count_before": 0,
+      "record": {
+        "kind": "revision",
+        "finality": "snapshot",
+        "row_count": 0,
+        "control_totals": [
+          { "name": "spend", "value": "12.00" }
+        ]
+      },
+      "expected": "should_not_fire"
+    },
+    {
+      "id": "empty-first-snapshot-without-control-totals",
+      "rule": "A rowless snapshot is the first revision because the slice has no earlier commit, so the seller should not fire reporting.ledger_changed.",
+      "spec_refs": [
+        "static/schemas/source/core/reporting-ledger-changed-webhook.json#/x-adcp-validation/empty_first_snapshot"
+      ],
+      "slice_commit_count_before": 0,
+      "record": {
+        "kind": "revision",
+        "finality": "snapshot",
+        "row_count": 0,
+        "control_totals": []
+      },
+      "expected": "should_not_fire"
+    },
+    {
+      "id": "first-snapshot-with-rows-and-zero-control-total",
+      "rule": "A first snapshot with rows fires reporting.ledger_changed even when its profile-specific control total is zero.",
+      "spec_refs": [
+        "static/schemas/source/core/reporting-ledger-changed-webhook.json#/x-adcp-validation/empty_first_snapshot"
+      ],
+      "slice_commit_count_before": 0,
+      "record": {
+        "kind": "revision",
+        "finality": "snapshot",
+        "row_count": 2,
+        "control_totals": [
+          { "name": "spend", "value": "0.00" }
+        ]
+      },
+      "expected": "fire"
+    },
+    {
+      "id": "empty-correction-after-predecessor-retention",
+      "rule": "A rowless correction fires because the slice has an earlier commit, even after that predecessor aged out and supersedes_reporting_revision_id is absent.",
+      "spec_refs": [
+        "static/schemas/source/core/reporting-ledger-changed-webhook.json#/x-adcp-validation/empty_first_snapshot"
+      ],
+      "slice_commit_count_before": 1,
+      "record": {
+        "kind": "revision",
+        "finality": "snapshot",
+        "row_count": 0,
+        "control_totals": []
+      },
+      "expected": "fire"
+    },
+    {
+      "id": "empty-superseding-snapshot",
+      "rule": "A rowless superseding snapshot fires because the logical slice already has an earlier committed revision.",
+      "spec_refs": [
+        "static/schemas/source/core/reporting-ledger-changed-webhook.json#/x-adcp-validation/empty_first_snapshot"
+      ],
+      "slice_commit_count_before": 1,
+      "record": {
+        "kind": "revision",
+        "finality": "snapshot",
+        "row_count": 0,
+        "control_totals": [],
+        "supersedes_reporting_revision_id": "rrv_prior"
+      },
+      "expected": "fire"
+    },
+    {
+      "id": "zero-row-first-official",
+      "rule": "An official revision fires even when it is the slice's first commit and has zero rows.",
+      "spec_refs": [
+        "static/schemas/source/core/reporting-ledger-changed-webhook.json#/x-adcp-validation/empty_first_snapshot"
+      ],
+      "slice_commit_count_before": 0,
+      "record": {
+        "kind": "revision",
+        "finality": "official",
+        "row_count": 0,
+        "control_totals": []
+      },
+      "expected": "fire"
+    },
+    {
+      "id": "reporting-adjustment",
+      "rule": "Every reporting adjustment fires reporting.ledger_changed.",
+      "spec_refs": [
+        "static/schemas/source/core/reporting-ledger-changed-webhook.json#/x-adcp-validation/empty_first_snapshot"
+      ],
+      "record": {
+        "kind": "adjustment"
+      },
+      "expected": "fire"
+    }
+  ],
+  "status_notification_cases": [
+    {
+      "id": "empty-first-snapshot-waiting-to-healthy",
+      "rule": "A rowless snapshot is the slice's first revision and its only health effect is waiting to healthy, so the seller should not fire reporting.status_changed; control totals do not change emptiness.",
+      "spec_refs": [
+        "static/schemas/source/core/reporting-status-changed-webhook.json#/x-adcp-validation/empty_first_snapshot"
+      ],
+      "slice_commit_count_before": 0,
+      "transition": {
+        "scope": "obligation",
+        "previous_health": "waiting",
+        "health": "healthy"
+      },
+      "cause": {
+        "kind": "revision",
+        "finality": "snapshot",
+        "row_count": 0,
+        "control_totals": [
+          { "name": "spend", "value": "12.00" }
+        ]
+      },
+      "expected": "should_not_fire"
+    },
+    {
+      "id": "empty-first-snapshot-waiting-to-complete",
+      "rule": "A rowless snapshot is the slice's first revision and its only health effect is waiting to complete, so the seller should not fire reporting.status_changed.",
+      "spec_refs": [
+        "static/schemas/source/core/reporting-status-changed-webhook.json#/x-adcp-validation/empty_first_snapshot"
+      ],
+      "slice_commit_count_before": 0,
+      "transition": {
+        "scope": "obligation",
+        "previous_health": "waiting",
+        "health": "complete"
+      },
+      "cause": {
+        "kind": "revision",
+        "finality": "snapshot",
+        "row_count": 0,
+        "control_totals": []
+      },
+      "expected": "should_not_fire"
+    },
+    {
+      "id": "non-empty-first-snapshot",
+      "rule": "A first snapshot with rows fires reporting.status_changed when it moves the obligation from waiting to healthy, even when its profile-specific control total is zero.",
+      "spec_refs": [
+        "static/schemas/source/core/reporting-status-changed-webhook.json#/x-adcp-validation/empty_first_snapshot"
+      ],
+      "slice_commit_count_before": 0,
+      "transition": {
+        "scope": "obligation",
+        "previous_health": "waiting",
+        "health": "healthy"
+      },
+      "cause": {
+        "kind": "revision",
+        "finality": "snapshot",
+        "row_count": 2,
+        "control_totals": [
+          { "name": "spend", "value": "0.00" }
+        ]
+      },
+      "expected": "fire"
+    },
+    {
+      "id": "empty-later-snapshot-after-predecessor-retention",
+      "rule": "A rowless later snapshot fires because the slice has an earlier commit, even after that predecessor aged out and supersedes_reporting_revision_id is absent.",
+      "spec_refs": [
+        "static/schemas/source/core/reporting-status-changed-webhook.json#/x-adcp-validation/empty_first_snapshot"
+      ],
+      "slice_commit_count_before": 1,
+      "transition": {
+        "scope": "obligation",
+        "previous_health": "waiting",
+        "health": "healthy"
+      },
+      "cause": {
+        "kind": "revision",
+        "finality": "snapshot",
+        "row_count": 0,
+        "control_totals": []
+      },
+      "expected": "fire"
+    },
+    {
+      "id": "empty-superseding-snapshot",
+      "rule": "A rowless superseding snapshot fires because the logical slice already has an earlier committed revision.",
+      "spec_refs": [
+        "static/schemas/source/core/reporting-status-changed-webhook.json#/x-adcp-validation/empty_first_snapshot"
+      ],
+      "slice_commit_count_before": 1,
+      "transition": {
+        "scope": "obligation",
+        "previous_health": "waiting",
+        "health": "complete"
+      },
+      "cause": {
+        "kind": "revision",
+        "finality": "snapshot",
+        "row_count": 0,
+        "control_totals": [],
+        "supersedes_reporting_revision_id": "rrv_prior"
+      },
+      "expected": "fire"
+    },
+    {
+      "id": "zero-row-first-official",
+      "rule": "An official revision fires reporting.status_changed when it moves the obligation from waiting to complete, even when it is the slice's first commit and has zero rows.",
+      "spec_refs": [
+        "static/schemas/source/core/reporting-status-changed-webhook.json#/x-adcp-validation/empty_first_snapshot"
+      ],
+      "slice_commit_count_before": 0,
+      "transition": {
+        "scope": "obligation",
+        "previous_health": "waiting",
+        "health": "complete"
+      },
+      "cause": {
+        "kind": "revision",
+        "finality": "official",
+        "row_count": 0,
+        "control_totals": []
+      },
+      "expected": "fire"
+    },
+    {
+      "id": "obligation-becomes-late",
+      "rule": "A clock-driven transition from waiting to delayed fires reporting.status_changed.",
+      "spec_refs": [
+        "static/schemas/source/core/reporting-status-changed-webhook.json#/x-adcp-validation/empty_first_snapshot"
+      ],
+      "transition": {
+        "scope": "obligation",
+        "previous_health": "waiting",
+        "health": "delayed"
+      },
+      "cause": {
+        "kind": "clock"
+      },
+      "expected": "fire"
+    },
+    {
+      "id": "obligation-becomes-overdue",
+      "rule": "A clock-driven transition from delayed to action_required fires reporting.status_changed.",
+      "spec_refs": [
+        "static/schemas/source/core/reporting-status-changed-webhook.json#/x-adcp-validation/empty_first_snapshot"
+      ],
+      "transition": {
+        "scope": "obligation",
+        "previous_health": "delayed",
+        "health": "action_required"
+      },
+      "cause": {
+        "kind": "clock"
+      },
+      "expected": "fire"
+    },
+    {
+      "id": "obligation-failure",
+      "rule": "A failure that moves a healthy obligation to action_required fires reporting.status_changed.",
+      "spec_refs": [
+        "static/schemas/source/core/reporting-status-changed-webhook.json#/x-adcp-validation/empty_first_snapshot"
+      ],
+      "transition": {
+        "scope": "obligation",
+        "previous_health": "healthy",
+        "health": "action_required"
+      },
+      "cause": {
+        "kind": "failure"
+      },
+      "expected": "fire"
+    },
+    {
+      "id": "empty-first-snapshot-recovery",
+      "rule": "Recovery from delayed to healthy fires reporting.status_changed even when the recovering record is a rowless first snapshot.",
+      "spec_refs": [
+        "static/schemas/source/core/reporting-status-changed-webhook.json#/x-adcp-validation/empty_first_snapshot"
+      ],
+      "slice_commit_count_before": 0,
+      "transition": {
+        "scope": "obligation",
+        "previous_health": "delayed",
+        "health": "healthy"
+      },
+      "cause": {
+        "kind": "revision",
+        "finality": "snapshot",
+        "row_count": 0,
+        "control_totals": []
+      },
+      "expected": "fire"
+    }
+  ],
   "cases": [
     {
       "id": "baseline",

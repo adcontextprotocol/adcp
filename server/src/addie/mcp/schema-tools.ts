@@ -28,7 +28,7 @@ const SCHEMA_HOST = 'https://adcontextprotocol.org';
 // requires the default version first). Legacy aliases remain available for
 // callers that already use them.
 export const DOCS_SCHEMA_RELEASES: Readonly<Record<string, string>> = Object.freeze({
-  '3.3': '3.3.2',
+  '3.3': '3.3.4',
   '3.2': '3.2.12',
   '3.1': '3.1.34',
   '3.0': '3.0.28',
@@ -426,7 +426,7 @@ async function resolveSchemaPath(
   schemaPath: string,
   version: string,
 ): Promise<{ resolved: string; corrected: boolean; registry: SchemaRegistry | null }> {
-  let registry: SchemaRegistry | null = null;
+  let registry: SchemaRegistry | null;
   try {
     registry = await fetchRegistry(version);
   } catch (error) {
@@ -838,7 +838,7 @@ ${formatCandidates(requestedPath, registry)}`);
     const version = resolveSchemaVersion(input.version);
     const baseUrl = SCHEMA_BASE_URLS[version];
 
-    let registry: SchemaRegistry | null = null;
+    let registry: SchemaRegistry | null;
     try {
       registry = await fetchRegistry(version);
     } catch (error) {
@@ -933,7 +933,6 @@ ${formatCandidates(requestedPath, registry)}`;
 
       const added = [...toKeys].filter((k) => !fromKeys.has(k));
       const removed = [...fromKeys].filter((k) => !toKeys.has(k));
-      const common = [...fromKeys].filter((k) => toKeys.has(k));
 
       if (added.length > 0) {
         report += `### Added in ${toVersion}\n`;
