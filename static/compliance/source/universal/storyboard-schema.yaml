@@ -617,6 +617,16 @@
 #       `get_products` wholesale request, scoped to the run's resolved sandbox
 #       account when one exists. The request omits `brief`, filters, and `fields`
 #       so matching operates on the complete returned product objects.
+#       A run at AdCP 3.2 or later MAY instead sweep with `list_products`, but
+#       ONLY when the agent does not advertise `get_products`. That request
+#       omits `criteria` and `fields`, sets `max_results: 100`, is scoped to the
+#       same resolved sandbox account, and follows `next_cursor` (sent back as
+#       `cursor`) until a page carries none. The `list_products` sweep uses the
+#       same response validation, deterministic selection, and
+#       unavailable/failed rules as the `get_products` sweep. An agent that
+#       advertises `get_products` is swept with `get_products`; an agent that
+#       advertises neither tool has no qualifying discovery surface, so its
+#       discover strategy is unavailable.
 #     - construct: execute the entity-type-specific buyer lifecycle declared by
 #       the runner contract, then apply required force_* transitions. A runner
 #       MUST NOT invent a generic construct path for an entity type whose setup

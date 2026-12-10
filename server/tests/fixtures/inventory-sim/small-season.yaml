@@ -10,7 +10,7 @@ start_date: 2026-11-01
 days: 365
 currency: USD
 
-# Where traffic comes from. Shares must sum to 1.
+# Where traffic comes from. Shares must be positive.
 regions:
   - { region_id: us, country: US, name: United States, share: 1 }
 

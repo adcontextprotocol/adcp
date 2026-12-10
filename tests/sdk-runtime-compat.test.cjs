@@ -16,7 +16,7 @@ const CURRENT_SDK_CHECKPOINT_FILES = ['server/src/addie/mcp/certification-tools.
 // published, so the page names the stable release the installed prerelease
 // leads to (17.0.0 while package.json runs 17.0.0-beta.N), or the installed
 // SDK itself once it is stable.
-const RELEASE_SDK_CHECKPOINT_VERSION = '17.0.2';
+const RELEASE_SDK_CHECKPOINT_VERSION = '17.1.0';
 const RELEASE_SDK_CHECKPOINT_FILES = ['docs/building/by-layer/L4/choose-your-sdk.mdx'];
 
 // GA history and minimum-version guidance retain the stable SDK that shipped

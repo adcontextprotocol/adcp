@@ -127,17 +127,17 @@ describe('parseOverlay: countries and places', () => {
 
   it('subtracts excluded countries and places', () => {
     expect(parseOverlay({ geo_countries_exclude: ['CA'] }, seed, full, PREFIX).targeting.region_ids)
-      .toEqual(['us_northeast', 'us_south', 'us_west']);
+      .toEqual(['gb', 'us_northeast', 'us_south', 'us_west']);
     expect(parseOverlay({ geo_countries: ['US'], geo_places_exclude: [place(['us_west'])] }, seed, full, PREFIX).targeting.region_ids)
       .toEqual(['us_northeast', 'us_south']);
     expect(parseOverlay({ geo_countries_exclude: ['CA'], geo_places_exclude: [place(['us_west'])] }, seed, full, PREFIX).targeting.region_ids)
-      .toEqual(['us_northeast', 'us_south']);
+      .toEqual(['gb', 'us_northeast', 'us_south']);
   });
 
   it('keeps a valid country with no seed region out of the result', () => {
-    expect(parseOverlay({ geo_countries: ['US', 'GB'] }, seed, full, PREFIX).targeting.region_ids).toHaveLength(3);
-    expect(parseOverlay({ geo_countries_exclude: ['GB'] }, seed, full, PREFIX).targeting.region_ids).toHaveLength(4);
-    expect(() => validateOverlayGlobally({ geo_countries: ['GB'] }, seed, PREFIX)).not.toThrow();
+    expect(parseOverlay({ geo_countries: ['US', 'FR'] }, seed, full, PREFIX).targeting.region_ids).toHaveLength(3);
+    expect(parseOverlay({ geo_countries_exclude: ['FR'] }, seed, full, PREFIX).targeting.region_ids).toHaveLength(5);
+    expect(() => validateOverlayGlobally({ geo_countries: ['FR'] }, seed, PREFIX)).not.toThrow();
   });
 
   it('is available to countries products too', () => {
@@ -245,14 +245,14 @@ describe('parseOverlay: refusals', () => {
     ['signals on a countries product', { signal_targeting_groups: groups(['any', ['news_loyalists']]) }, takeover, 'UNSUPPORTED_FEATURE', `${PREFIX}.signal_targeting_groups`],
     ['a place system outside the product support', { geo_places: [place(['us_west'], { system: 'https://other.example/places' })] }, full, 'UNSUPPORTED_FEATURE', `${PREFIX}.geo_places[0].system`],
     ['a place type outside the product support', { geo_places: [place(['us_west'], { place_type: 'city' })] }, full, 'UNSUPPORTED_FEATURE', `${PREFIX}.geo_places[0].place_type`],
-    ['a place country outside the product support', { geo_places_exclude: [place(['us_west'], { country: 'GB' })] }, full, 'UNSUPPORTED_FEATURE', `${PREFIX}.geo_places_exclude[0].country`],
+    ['a place country outside the product support', { geo_places_exclude: [place(['us_west'], { country: 'FR' })] }, full, 'UNSUPPORTED_FEATURE', `${PREFIX}.geo_places_exclude[0].country`],
     ['a signal that is the product segment itself', { signal_targeting_groups: groups(['any', ['sports_fans']]) }, full, 'UNSUPPORTED_FEATURE', `${PREFIX}.signal_targeting_groups.groups[0].signals[0].signal_ref`],
     ['a signal with a non-product scope', { signal_targeting_groups: { operator: 'all', groups: [{ operator: 'any', signals: [{ signal_ref: { scope: 'data_provider', data_provider_domain: 'x.example', signal_id: 'x' }, value_type: 'binary', value: true }] }] } }, full, 'UNSUPPORTED_FEATURE', `${PREFIX}.signal_targeting_groups.groups[0].signals[0].signal_ref`],
 
-    ['a country with no seed region', { geo_countries: ['GB'] }, full, 'PRODUCT_UNAVAILABLE', `${PREFIX}.geo_countries`],
+    ['a country with no seed region', { geo_countries: ['FR'] }, full, 'PRODUCT_UNAVAILABLE', `${PREFIX}.geo_countries`],
     ['countries disjoint from places', { geo_countries: ['CA'], geo_places: [place(['us_west'])] }, full, 'PRODUCT_UNAVAILABLE', `${PREFIX}.geo_countries`],
-    ['every region excluded', { geo_countries_exclude: ['US', 'CA'] }, full, 'PRODUCT_UNAVAILABLE', `${PREFIX}.geo_countries_exclude`],
-    ['every country excluded on a countries product', { geo_countries_exclude: ['US', 'CA'] }, takeover, 'PRODUCT_UNAVAILABLE', `${PREFIX}.geo_countries_exclude`],
+    ['every region excluded', { geo_countries_exclude: ['US', 'CA', 'GB'] }, full, 'PRODUCT_UNAVAILABLE', `${PREFIX}.geo_countries_exclude`],
+    ['every country excluded on a countries product', { geo_countries_exclude: ['US', 'CA', 'GB'] }, takeover, 'PRODUCT_UNAVAILABLE', `${PREFIX}.geo_countries_exclude`],
     ['signals that leave no profiles', { signal_targeting_groups: groups(['any', ['household_decision_makers']], ['none', ['news_loyalists']]) }, product('sports_fans_display_guaranteed'), 'PRODUCT_UNAVAILABLE', `${PREFIX}.signal_targeting_groups`],
   ];
 
@@ -320,7 +320,7 @@ describe('parseOverlay: refusals', () => {
   });
 
   it('never returns an empty region or profile list', () => {
-    for (const overlay of [{ geo_countries: ['GB'] }, { signal_targeting_groups: groups(['none', ['sports_fans', 'news_loyalists', 'household_decision_makers']]) }]) {
+    for (const overlay of [{ geo_countries: ['FR'] }, { signal_targeting_groups: groups(['none', ['sports_fans', 'news_loyalists', 'household_decision_makers']]) }]) {
       const error = refusal(() => parseOverlay(overlay, seed, unsegmented, PREFIX));
       expect(error.code).toBe('PRODUCT_UNAVAILABLE');
     }
@@ -386,7 +386,7 @@ describe('productTargetingFields', () => {
   const placeSupport = {
     systems: {
       [system]: {
-        countries: { US: [placeType(system)], CA: [placeType(system)] },
+        countries: { US: [placeType(system)], CA: [placeType(system)], GB: [placeType(system)] },
         current_version: '1',
         system_versions: ['1'],
       },
@@ -456,7 +456,7 @@ describe('supportsOverlayRequirements', () => {
     ['a nested requirement against the declared support', support, { geo_places: { systems: { [system]: { countries: { US: [placeType(system)] } } } } }, true],
     ['an array subset', support, { geo_places: { systems: { [system]: { system_versions: ['1'] } } } }, true],
     ['an array that is not a subset', support, { geo_places: { systems: { [system]: { system_versions: ['1', '2'] } } } }, false],
-    ['a country the support lacks', support, { geo_places: { systems: { [system]: { countries: { GB: [placeType(system)] } } } } }, false],
+    ['a country the support lacks', support, { geo_places: { systems: { [system]: { countries: { FR: [placeType(system)] } } } } }, false],
     ['a system the support lacks', support, { geo_places: { systems: { 'https://other.example/p': { countries: { US: ['city'] } } } } }, false],
     ['a place type the support lacks', support, { geo_places: { systems: { [system]: { countries: { US: ['city'] } } } } }, false],
     ['an unknown dimension', support, { geo_regions: true }, false],
@@ -518,7 +518,7 @@ describe('resolveGeoPlaces', () => {
     expect(ok({ q: 'us', country: 'CA' }).matches).toEqual([]);
     expect(ok({ value: 'ca', country: 'US' }).matches).toEqual([]);
     expect(ok({ q: 'canada', country: 'CA' }).matches.map(match => match.value)).toEqual(['ca']);
-    expect(ok({ q: 'x', country: 'GB' }).matches).toEqual([]);
+    expect(ok({ q: 'x', country: 'FR' }).matches).toEqual([]);
   });
 
   it('applies limit and normalises the request echo', () => {

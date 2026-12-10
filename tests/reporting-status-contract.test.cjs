@@ -1734,6 +1734,65 @@ describe('managed reporting status contract', () => {
     assert.equal(validateLedgerWebhook(event), true, JSON.stringify(validateLedgerWebhook.errors));
   });
 
+  it('drives the empty-first-snapshot ledger recommendation from conformance vectors', () => {
+    const validation = readSchema('/schemas/core/reporting-ledger-changed-webhook.json')['x-adcp-validation'].empty_first_snapshot;
+    assert.match(validation, /SHOULD NOT fire this event/);
+    assert.match(validation, /no earlier revision of the logical slice was ever committed/);
+    assert.match(validation, /row_count is 0/);
+    assert.doesNotMatch(validation, /control_totals.*zero/i);
+
+    const vectors = JSON.parse(fs.readFileSync(
+      path.join(__dirname, '..', 'static', 'compliance', 'source', 'test-vectors', 'reporting-subscriptions', 'vectors.json'),
+      'utf8',
+    )).ledger_notification_cases;
+    const recommendation = ({ slice_commit_count_before: priorCommits, record }) => {
+      if (record.kind === 'adjustment') return 'fire';
+      return priorCommits === 0 && record.finality === 'snapshot' && record.row_count === 0
+        ? 'should_not_fire'
+        : 'fire';
+    };
+    assert.equal(new Set(vectors.map(vector => vector.id)).size, vectors.length, 'vector ids are unique');
+    for (const vector of vectors) {
+      assert.ok(vector.rule, `${vector.id}: rule`);
+      assert.deepEqual(vector.spec_refs, [
+        'static/schemas/source/core/reporting-ledger-changed-webhook.json#/x-adcp-validation/empty_first_snapshot',
+      ], `${vector.id}: spec_refs`);
+      assert.equal(recommendation(vector), vector.expected, vector.id);
+    }
+  });
+
+  it('drives the empty-first-snapshot status recommendation from conformance vectors', () => {
+    const validation = readSchema('/schemas/core/reporting-status-changed-webhook.json')['x-adcp-validation'].empty_first_snapshot;
+    assert.match(validation, /SHOULD NOT fire this event/);
+    assert.match(validation, /no earlier revision of the logical slice was ever committed/);
+    assert.match(validation, /row_count is 0/);
+    assert.match(validation, /waiting to healthy or complete/);
+    assert.doesNotMatch(validation, /control_totals.*zero/i);
+
+    const vectors = JSON.parse(fs.readFileSync(
+      path.join(__dirname, '..', 'static', 'compliance', 'source', 'test-vectors', 'reporting-subscriptions', 'vectors.json'),
+      'utf8',
+    )).status_notification_cases;
+    const recommendation = ({ slice_commit_count_before: priorCommits, transition, cause }) => {
+      const emptyFirstSnapshotCompletion = transition.scope === 'obligation'
+        && transition.previous_health === 'waiting'
+        && ['healthy', 'complete'].includes(transition.health)
+        && cause.kind === 'revision'
+        && priorCommits === 0
+        && cause.finality === 'snapshot'
+        && cause.row_count === 0;
+      return emptyFirstSnapshotCompletion ? 'should_not_fire' : 'fire';
+    };
+    assert.equal(new Set(vectors.map(vector => vector.id)).size, vectors.length, 'vector ids are unique');
+    for (const vector of vectors) {
+      assert.ok(vector.rule, `${vector.id}: rule`);
+      assert.deepEqual(vector.spec_refs, [
+        'static/schemas/source/core/reporting-status-changed-webhook.json#/x-adcp-validation/empty_first_snapshot',
+      ], `${vector.id}: spec_refs`);
+      assert.equal(recommendation(vector), vector.expected, vector.id);
+    }
+  });
+
   it('uses readiness as a secret-free account doorbell repaired through status', () => {
     assert.equal(validateNotificationConfig({
       subscriber_id: 'reporting-ingest',
