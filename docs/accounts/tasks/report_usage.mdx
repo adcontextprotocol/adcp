@@ -18,7 +18,7 @@ Each usage record is self-contained — it carries its own `account` and `media_
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `idempotency_key` | string | Recommended | Client-generated unique key for this request (UUID recommended). If a request with the same key has already been accepted, the server returns the original response without re-processing. Prevents duplicate billing on retries. |
+| `idempotency_key` | string | Yes | Client-generated unique key for this request (UUID recommended). If a request with the same key has already been accepted, the server returns the original response without re-processing. Prevents duplicate billing on retries. |
 | `reporting_period` | object | Yes | `start` and `end` as ISO 8601 date-time in UTC. Applies to all records in the request. |
 | `usage` | UsageRecord[] | Yes | One or more usage records. |
 
@@ -170,7 +170,7 @@ If some records fail validation, the response identifies how many were accepted:
 
 ## Retry Safety
 
-Always include `idempotency_key` in production usage. If a request times out or returns a network error, retry with the same key — the server will return the original result without double-counting.
+`idempotency_key` is required on every request. If a request times out or returns a network error, retry with the same key — the server will return the original result without double-counting.
 
 An idempotent replay is transparent: the server returns the original response unchanged and does not emit a `DUPLICATE_REQUEST` error or advisory.
 
