@@ -578,7 +578,7 @@ function validateBaseline(value) {
   const byKey = new Map();
   entries.forEach((entry, index) => {
     const label = `baseline entries[${index}]`;
-    let key = null;
+    let key;
     if (entry && entry.check === 'kernel-twin' && typeof entry.site === 'string' && typeof entry.kernel_type === 'string') {
       key = `kernel-twin: ${entry.site} = ${entry.kernel_type}`;
     } else if (entry && entry.check === 'named-twin' && Array.isArray(entry.types) && entry.types.length > 1) {
