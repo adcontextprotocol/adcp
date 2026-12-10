@@ -63,7 +63,7 @@ Send either `account_id` (to change or select), or `brand` and `operator` (to op
 {/* schema-example: #/examples/0 */}
 ```json
 {
-  "$schema": "https://adcontextprotocol.org/schemas/latest/account/request-account-request.json",
+  "$schema": "https://adcontextprotocol.org/schemas/v3/account/request-account-request.json",
   "adcp_version": "3.3",
   "idempotency_key": "3f1d2a8c-6b0e-4c7a-9d51-8e2f4a6b9c10",
   "brand": {
@@ -86,7 +86,7 @@ Send the `account_id` and only the attributes to change. The seller lists the at
 {/* schema-example: #/examples/2 */}
 ```json
 {
-  "$schema": "https://adcontextprotocol.org/schemas/latest/account/request-account-request.json",
+  "$schema": "https://adcontextprotocol.org/schemas/v3/account/request-account-request.json",
   "adcp_version": "3.3",
   "idempotency_key": "9d4e1b7a-2c6f-4a83-b5e0-7f1a3c8d2b64",
   "account_id": "acc_nova_pinnacle",
@@ -124,7 +124,7 @@ A completed response always carries the request, whatever its state. `in_review`
 {/* schema-example: #/examples/0 */}
 ```json
 {
-  "$schema": "https://adcontextprotocol.org/schemas/latest/account/request-account-response.json",
+  "$schema": "https://adcontextprotocol.org/schemas/v3/account/request-account-response.json",
   "status": "completed",
   "request": {
     "request_id": "areq_01K4F8M2Q7",
