@@ -8,6 +8,7 @@ import { types as utilTypes } from 'node:util';
 import { ModelConfig } from '../../config/models.js';
 import { resolveKnownClaudePricingModel } from '../claude-pricing.js';
 import {
+  GOOGLE_DIRECT_FULL_SUITE_HYDROGEN_MODEL,
   GOOGLE_DIRECT_FULL_SUITE_MODEL,
   GOOGLE_ROUTER_MODEL,
   googleReturnedModelIdentityMatches,
@@ -23,6 +24,12 @@ const PROFILE_DIGEST_DOMAIN = 'adcp:addie:dated-prospective-pricing-profile:v1\0
 const CHECKED_AT = '2026-09-05T23:55:26.000Z';
 /** Separate evidence date for the direct full-suite-only candidate expansion. */
 const DIRECT_FULL_SUITE_CHECKED_AT = '2026-09-08T09:00:00.000Z';
+/** Evidence date of the reviewed 2027 Gemini 3.8 Flash rate (model-cost-pricing.ts). */
+const GOOGLE_3_8_2027_CHECKED_AT = '2026-12-04T00:00:00.000Z';
+/** Evidence date of the Hydrogen A/B approval that recorded the candidate rate. */
+const GOOGLE_HYDROGEN_CHECKED_AT = '2026-12-09T00:00:00.000Z';
+/** Evidence date of the Claude Sonnet 5.5 rate on the Anthropic pricing page. */
+const ANTHROPIC_SONNET_5_5_CHECKED_AT = '2026-12-08T00:00:00.000Z';
 
 export type EvaluationPricingCandidateId =
   | 'anthropic-router'
@@ -32,7 +39,10 @@ export type EvaluationPricingCandidateId =
   | 'openai-direct-full-suite-sol'
   | 'google-router-generator'
   | 'google-direct-full-suite-3-8'
-  | 'anthropic-direct-full-suite-opus';
+  | 'google-direct-full-suite-3-8-from-2027'
+  | 'google-direct-full-suite-hydrogen'
+  | 'anthropic-direct-full-suite-opus'
+  | 'anthropic-direct-full-suite-sonnet-5-5';
 export type CacheAccounting = 'additive' | 'subset' | 'unsupported';
 
 export interface OfficialPricingSource {
@@ -151,7 +161,10 @@ const CANDIDATE_PROVIDERS: Readonly<Record<EvaluationPricingCandidateId, ModelPr
   'openai-direct-full-suite-sol': 'openai',
   'google-router-generator': 'google',
   'google-direct-full-suite-3-8': 'google',
+  'google-direct-full-suite-3-8-from-2027': 'google',
+  'google-direct-full-suite-hydrogen': 'google',
   'anthropic-direct-full-suite-opus': 'anthropic',
+  'anthropic-direct-full-suite-sonnet-5-5': 'anthropic',
 });
 
 const OFFICIAL_PRICING_RECORDS: readonly DatedPricingRecord[] = deepFreeze([
@@ -296,6 +309,65 @@ const OFFICIAL_PRICING_RECORDS: readonly DatedPricingRecord[] = deepFreeze([
     sourceLabel: 'Google Gemini 3.8 Flash introductory standard, checked 2026-09-08.',
     identityDependency: 'exact_returned_model_identity_enforced',
   },
+  // Additive successor window. The through-2026 record above is unchanged so
+  // evidence priced under it stays comparable; this one starts where it ends.
+  {
+    candidateId: 'google-direct-full-suite-3-8-from-2027', provider: 'google', model: GOOGLE_DIRECT_FULL_SUITE_MODEL,
+    serviceTier: 'standard', effectiveFrom: '2027-01-01T00:00:00.000Z', effectiveBefore: null,
+    profileId: 'google-gemini-3.8-flash-from-2027-01-01',
+    rates: {
+      inputUsdPerMillionTokens: 1.5, outputUsdPerMillionTokens: 7.5,
+      cacheReadUsdPerMillionTokens: 0.15, cacheWriteUsdPerMillionTokens: null,
+      cacheReadAccounting: 'subset', cacheWriteAccounting: 'unsupported',
+    },
+    source: {
+      provider: 'google', url: 'https://ai.google.dev/gemini-api/docs/pricing',
+      retrievedAt: GOOGLE_3_8_2027_CHECKED_AT, unit: 'USD per 1M tokens', serviceTier: 'standard', currency: 'USD',
+      evidence: 'Standard paid tier starting January 1, 2027: $1.50 input, $0.15 cached input, $7.50 output including thinking tokens; no long-context tier and no published end date. Same evidence as the production 2027 window in model-cost-pricing.ts.',
+    },
+    sourceLabel: 'Google Gemini 3.8 Flash standard from 2027-01-01, checked 2026-12-04.',
+    identityDependency: 'exact_returned_model_identity_enforced',
+  },
+  // Evaluator-only candidate priced for the one-time Hydrogen A/B.
+  // Implicit-cache hits are a subset of prompt tokens; explicit caching is
+  // never requested by the adapter, so there is no cache-write category.
+  {
+    candidateId: 'google-direct-full-suite-hydrogen', provider: 'google', model: GOOGLE_DIRECT_FULL_SUITE_HYDROGEN_MODEL,
+    serviceTier: 'standard', effectiveFrom: '2026-11-12T00:00:00.000Z', effectiveBefore: null,
+    profileId: 'google-gemini-4-hydrogen-from-2026-11-12',
+    rates: {
+      inputUsdPerMillionTokens: 1.5, outputUsdPerMillionTokens: 7.5,
+      cacheReadUsdPerMillionTokens: 0.075, cacheWriteUsdPerMillionTokens: null,
+      cacheReadAccounting: 'subset', cacheWriteAccounting: 'unsupported',
+    },
+    source: {
+      provider: 'google', url: 'https://ai.google.dev/gemini-api/docs/pricing',
+      retrievedAt: GOOGLE_HYDROGEN_CHECKED_AT, unit: 'USD per 1M tokens', serviceTier: 'standard', currency: 'USD',
+      evidence: 'Gemini 4 Hydrogen standard paid tier from 2026-11-12, open-ended: $1.50 input, $0.075 implicit-cache hit, $7.50 output including thinking tokens. Recorded in the 2026-12-09 approval for the one-time Hydrogen A/B.',
+    },
+    sourceLabel: 'Google Gemini 4 Hydrogen standard from 2026-11-12, recorded 2026-12-09.',
+    identityDependency: 'exact_returned_model_identity_enforced',
+  },
+  // Direct full-suite-only candidate. Additive window from the evidence date,
+  // open-ended; nothing earlier was edited. Sonnet 5.5 keeps Sonnet 5's
+  // input/output rates but halves cache reads.
+  {
+    candidateId: 'anthropic-direct-full-suite-sonnet-5-5', provider: 'anthropic', model: 'claude-sonnet-5-5',
+    serviceTier: 'standard', effectiveFrom: ANTHROPIC_SONNET_5_5_CHECKED_AT, effectiveBefore: null,
+    profileId: 'anthropic-standard-2026-12:claude-sonnet-5-5',
+    rates: {
+      inputUsdPerMillionTokens: 2, outputUsdPerMillionTokens: 10,
+      cacheReadUsdPerMillionTokens: 0.1, cacheWriteUsdPerMillionTokens: 2.5,
+      cacheReadAccounting: 'additive', cacheWriteAccounting: 'additive',
+    },
+    source: {
+      provider: 'anthropic', url: 'https://platform.claude.com/docs/en/about-claude/pricing',
+      retrievedAt: ANTHROPIC_SONNET_5_5_CHECKED_AT, unit: 'USD per 1M tokens', serviceTier: 'standard', currency: 'USD',
+      evidence: 'Claude Sonnet 5.5 standard rate: $2 input, $10 output, $0.10 cache read (0.05x base input) and $2.50 five-minute cache write (1.25x base input), both additive provider usage categories.',
+    },
+    sourceLabel: 'Anthropic pricing page: Claude Sonnet 5.5 standard (5-minute cache write), checked 2026-12-08.',
+    identityDependency: 'not_required',
+  },
 ]);
 
 function deepFreeze<T>(value: T): T {
@@ -410,7 +482,7 @@ function assertRecord(record: unknown): asserts record is DatedPricingRecord {
   const source = ownData(record, 'source');
   const sourceLabel = ownData(record, 'sourceLabel');
   const identityDependency = ownData(record, 'identityDependency');
-  if (!['anthropic-router', 'anthropic-generation', 'openai-router-generator', 'openai-direct-full-suite-terra', 'openai-direct-full-suite-sol', 'google-router-generator', 'google-direct-full-suite-3-8', 'anthropic-direct-full-suite-opus'].includes(candidateId as string)
+  if (!['anthropic-router', 'anthropic-generation', 'openai-router-generator', 'openai-direct-full-suite-terra', 'openai-direct-full-suite-sol', 'google-router-generator', 'google-direct-full-suite-3-8', 'google-direct-full-suite-3-8-from-2027', 'google-direct-full-suite-hydrogen', 'anthropic-direct-full-suite-opus', 'anthropic-direct-full-suite-sonnet-5-5'].includes(candidateId as string)
     || !['anthropic', 'openai', 'google'].includes(provider as string)
     || typeof model !== 'string' || !model.trim() || serviceTier !== 'standard'
     || typeof profileId !== 'string' || !profileId.trim() || typeof sourceLabel !== 'string' || !sourceLabel.trim()
@@ -457,16 +529,7 @@ export function buildDatedPricingCohort(
     return { status: 'unavailable', reasons: deepFreeze([{ candidateId: 'anthropic-router', reason: 'pricing_record_invalid' }]) };
   }
   try {
-    const copied = recordValues.map((record) => {
-      assertRecord(record);
-      return profileFrom(record);
-    });
-    const keys = new Set<string>();
-    for (const profile of copied) {
-      const key = `${profile.provider}\0${profile.model}\0${profile.serviceTier ?? 'standard'}\0${profile.effectiveFrom}\0${profile.effectiveBefore ?? ''}`;
-      if (keys.has(key)) throw new Error('duplicate price record');
-      keys.add(key);
-    }
+    const copied = validatedProfiles(recordValues);
     const at = Date.parse(requestedAtIso);
     const reasons = copied
       .filter((profile) => at < Date.parse(profile.effectiveFrom)
@@ -481,6 +544,21 @@ export function buildDatedPricingCohort(
   }
 }
 
+/** Validate and copy every record; throws on any invalid or duplicate record. */
+function validatedProfiles(recordValues: readonly unknown[]): DatedPricingProfile[] {
+  const copied = recordValues.map((record) => {
+    assertRecord(record);
+    return profileFrom(record);
+  });
+  const keys = new Set<string>();
+  for (const profile of copied) {
+    const key = `${profile.provider}\0${profile.model}\0${profile.serviceTier ?? 'standard'}\0${profile.effectiveFrom}\0${profile.effectiveBefore ?? ''}`;
+    if (keys.has(key)) throw new Error('duplicate price record');
+    keys.add(key);
+  }
+  return copied;
+}
+
 function byCandidate<T extends { candidateId: string }>(left: T, right: T): number {
   return left.candidateId.localeCompare(right.candidateId);
 }
@@ -490,11 +568,58 @@ function cohortDigest(profiles: readonly DatedPricingProfile[]): string {
   return `sha256:${createHash('sha256').update(COHORT_DIGEST_DOMAIN, 'utf8').update(JSON.stringify(canonical), 'utf8').digest('hex')}`;
 }
 
-/** Review-only profiles for fixed-trace artifact validation; this grants no provider admission. */
+/**
+ * Candidates whose evidence postdates the fixed-trace registry date. Each is
+ * an additive window; no earlier profile was edited to make room for it.
+ */
+const DATED_SUCCESSOR_CANDIDATES = new Set<EvaluationPricingCandidateId>([
+  'google-direct-full-suite-3-8-from-2027',
+  'google-direct-full-suite-hydrogen',
+  'anthropic-direct-full-suite-sonnet-5-5',
+]);
+
+/**
+ * Review-only profiles for fixed-trace artifact validation; this grants no
+ * provider admission. Every record is validated, and each profile keeps its
+ * own effective interval: a successor window does not have to be effective
+ * yet (nor a predecessor still effective) to be listed. Callers that price a
+ * dispatch select by instant with `datedPricingProfileForFixedTraceAt`.
+ */
 export function datedPricingProfilesForFixedTrace(): readonly DatedPricingProfile[] {
-  const result = buildDatedPricingCohort(OFFICIAL_PRICING_RECORDS, new Date(DIRECT_FULL_SUITE_CHECKED_AT));
-  if (result.status !== 'available') throw new Error('built-in dated pricing registry is invalid');
-  return result.cohort.profiles;
+  let profiles: DatedPricingProfile[];
+  try {
+    profiles = validatedProfiles(OFFICIAL_PRICING_RECORDS);
+  } catch {
+    throw new Error('built-in dated pricing registry is invalid');
+  }
+  if (profiles.some((profile) => Date.parse(profile.effectiveFrom) > Date.parse(DIRECT_FULL_SUITE_CHECKED_AT)
+    && !DATED_SUCCESSOR_CANDIDATES.has(profile.candidateId))) {
+    throw new Error('built-in dated pricing registry is invalid');
+  }
+  return deepFreeze(profiles.sort(byCandidate));
+}
+
+
+/**
+ * The one reviewed profile for a provider/model whose effective interval
+ * contains `at` (inclusive start, exclusive end), or undefined. Overlapping
+ * windows for one identity are a registry defect and fail closed.
+ */
+export function datedPricingProfileForFixedTraceAt(
+  provider: ModelProviderId,
+  model: string,
+  at: Date = new Date(),
+): DatedPricingProfile | undefined {
+  const instant = at.getTime();
+  if (!Number.isFinite(instant)) throw new Error('Dated pricing instant is invalid');
+  const matches = datedPricingProfilesForFixedTrace().filter((profile) => (
+    profile.provider === provider
+    && profile.model === model
+    && instant >= Date.parse(profile.effectiveFrom)
+    && (profile.effectiveBefore === null || instant < Date.parse(profile.effectiveBefore))
+  ));
+  if (matches.length > 1) throw new Error('Dated pricing windows overlap for one model identity');
+  return matches[0];
 }
 
 /** Immutable evidence copies for audit and deterministic downstream planning. */
@@ -526,7 +651,7 @@ export function resolveCurrentEvaluationPricingCohort(
 ): ResolveDatedPricingCohortResult {
   const candidateValues = ownArrayValues(candidateIds);
   const allowed = new Set<EvaluationPricingCandidateId>([
-    'anthropic-router', 'anthropic-generation', 'openai-router-generator', 'openai-direct-full-suite-terra', 'openai-direct-full-suite-sol', 'google-router-generator', 'google-direct-full-suite-3-8', 'anthropic-direct-full-suite-opus',
+    'anthropic-router', 'anthropic-generation', 'openai-router-generator', 'openai-direct-full-suite-terra', 'openai-direct-full-suite-sol', 'google-router-generator', 'google-direct-full-suite-3-8', 'google-direct-full-suite-3-8-from-2027', 'google-direct-full-suite-hydrogen', 'anthropic-direct-full-suite-opus', 'anthropic-direct-full-suite-sonnet-5-5',
   ]);
   if (!candidateValues || candidateValues.length === 0
     || candidateValues.some((candidate) => typeof candidate !== 'string' || !allowed.has(candidate as EvaluationPricingCandidateId))
