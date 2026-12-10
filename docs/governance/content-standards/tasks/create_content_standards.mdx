@@ -16,6 +16,7 @@ Create a new content standards configuration.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
+| `idempotency_key` | string | Yes | Client-generated unique key for this request (UUID v4 recommended). A retry with the same key returns the original response without re-executing. |
 | `scope` | object | Yes | Where this standards configuration applies (must include `languages_any`) |
 | `policies` | PolicyEntry[] | One-of | Bespoke policies, same shape as registry entries. Each has `{policy_id, enforcement, policy, ...optional: version/name/category/policy_categories/channels/jurisdictions/exemplars}`. At least one of `policies` or `registry_policy_ids` is required. |
 | `registry_policy_ids` | string[] | One-of | References to shared policies in the registry. Combines with `policies` when both are provided. At least one of `policies` or `registry_policy_ids` is required. |
@@ -101,10 +102,10 @@ Implementors MUST apply a brand safety floor regardless of what policy is define
   "errors": [
     {
       "code": "SCOPE_CONFLICT",
-      "message": "Standards already exist for country 'DE' on channel 'display'",
-      "conflicting_standards_id": "emea_digital_safety"
+      "message": "Standards already exist for country 'DE' on channel 'display'"
     }
-  ]
+  ],
+  "conflicting_standards_id": "emea_digital_safety"
 }
 ```
 
