@@ -500,7 +500,12 @@ test('the task-input-required rule does not match the request-proposals response
     .find((site) => site.root && site.file === 'media-buy/request-proposals-response.json');
   assert.ok(root, 'expected the request-proposals response schema');
   assert.equal(matchesConcept(root, match), false);
-  assert.equal(matchesConcept(root, { ...match, exact: false }), true, 'a presence rule would match it');
+  // #8547 moved `message` into core/protocol-envelope.json, so the root no longer
+  // declares it. A response root that still declares it holds every name the rule
+  // lists plus its own fields: only the exact rule keeps it out.
+  const withMessage = { ...root, node: { ...root.node, properties: { ...root.node.properties, message: { type: 'string' } } } };
+  assert.equal(matchesConcept(withMessage, match), false);
+  assert.equal(matchesConcept(withMessage, { ...match, exact: false }), true, 'a presence rule would match it');
 });
 
 test('schemas that only reference another schema are aliases, not twins', () => {
