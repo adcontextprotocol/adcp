@@ -29,7 +29,7 @@ When a user sends a message in a conversation, the AI platform sends a Context M
   "type": "context_match_request",
   "request_id": "ctx-a1b2c3d4",
   "property_rid": "01916f3a-f8cb-7000-8000-000000000050",
-  "property_id": "chatplatform-assistant",
+  "property_id": "chatplatform_assistant",
   "property_type": "ai_assistant",
   "placement_id": "chat-inline-recommendation",
   "seller_agent_url": "https://chatplatform.example",
@@ -67,7 +67,7 @@ The buyer agent responds with an offer:
         "assets": {
           "title": { "asset_type": "text", "content": "Trending for spring" },
           "body_text": { "asset_type": "text", "content": "Apex Classic Low — clean lines, tons of colorways. Free shipping this month." },
-          "source_catalog": { "asset_type": "catalog", "catalog_id": "catalog-sneakers" },
+          "source_catalog": { "asset_type": "catalog", "type": "product", "catalog_id": "catalog-sneakers" },
           "landing_page_url": { "asset_type": "url", "url": "https://apexathletics.example.com/classic-low?utm_source=chatplatform" }
         }
       }
@@ -100,7 +100,7 @@ The platform sends an Identity Match request with a session token and the platfo
 }
 ```
 
-The buyer responds with the IDs of eligible packages and a TTL. The buyer computes eligibility from frequency caps, audience membership, and other signals — the reasons are opaque to the publisher.
+The buyer responds with the IDs of eligible packages and a `serve_window_sec` serve window. The buyer computes eligibility from frequency caps, audience membership, and other signals — the reasons are opaque to the publisher.
 
 ```json
 {
