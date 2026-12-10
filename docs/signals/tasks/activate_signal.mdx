@@ -222,28 +222,23 @@ For asynchronous operations like activation, both protocols support:
 
 ## Response Data
 
+A successful response carries `deployments`. A failed one carries `errors` instead; the two are mutually exclusive (see [Error Response](#error-response-failed)).
+
 ```json
 {
+  "$schema": "/schemas/signals/activate-signal-response.json",
+  "status": "completed",
   "deployments": [
     {
       "type": "platform",
-      "platform": "string",
-      "account": "string",
+      "platform": "nova-dsp",
+      "account": "agency-123-nova",
+      "is_live": true,
       "activation_key": {
         "type": "segment_id",
-        "segment_id": "string"
+        "segment_id": "nova_agency123_lux_auto"
       },
-      "estimated_activation_duration_minutes": "number",
-      "deployed_at": "string"
-    }
-  ],
-  "errors": [
-    {
-      "code": "string",
-      "message": "string",
-      "field": "string",
-      "suggestion": "string",
-      "details": {}
+      "deployed_at": "2025-01-15T14:30:00Z"
     }
   ]
 }
@@ -306,9 +301,9 @@ The AdCP payload is identical across protocols. Only the request/response wrappe
 {
   "tool": "activate_signal",
   "arguments": {
-    "idempotency_key": "678004c3-d3ab-4c21-9bd9-f91fbe952b90",
     "signal_agent_segment_id": "luxury_auto_intenders",
     "pricing_option_id": "po_cpm_usd",
+    "idempotency_key": "4e7b2d9a-1c3f-4a8e-b5d6-0f9a2c7e3b18",
     "destinations": [{
       "type": "agent",
       "agent_url": "https://wonderstruck.salesagents.com"
@@ -344,9 +339,9 @@ Immediate response with activation key:
 {
   "tool": "activate_signal",
   "arguments": {
-    "idempotency_key": "4f5f77c4-ac2c-4a8b-b4c8-9cc55750664f",
     "signal_agent_segment_id": "luxury_auto_intenders",
     "pricing_option_id": "po_cpm_usd",
+    "idempotency_key": "8a3c5e1f-6b2d-4f7a-9c0e-2d4b6a8f1e53",
     "destinations": [{
       "type": "platform",
       "platform": "the-trade-desk",
@@ -627,7 +622,7 @@ Warnings about suboptimal configuration are conveyed in the `message` field. The
     {
       "code": "DEPLOYMENT_UNAUTHORIZED",
       "message": "Account brand-456-pm not authorized for Peer39 data on PubMatic",
-      "field": "deployment.account",
+      "field": "destinations[0].account",
       "suggestion": "Contact your PubMatic account manager to enable Peer39 data access for your account",
       "details": {
         "account_id": "brand-456-pm",

@@ -291,7 +291,7 @@ Governance agents SHOULD return `denied` after 3 unsuccessful intent re-calls fo
 
 When the governance agent determines that human review is required (e.g., the action exceeds the plan's `reallocation_threshold`, or the plan carries `human_review_required: true`), it handles the escalation internally. The `check_governance` task goes async — the caller receives standard async task lifecycle statuses (`submitted`, `working`) and eventually gets `approved` or `denied` once the human acts. The caller does not need special handling for this case beyond supporting async tasks (see [task lifecycle](/docs/building/by-layer/L3/task-lifecycle)).
 
-For `committed` checks (seller-side), the seller sets a timeout. If the governance agent does not respond within the timeout, the seller treats it as `denied` and returns an error to the orchestrator. The orchestrator can re-initiate the media buy after the governance agent resolves.
+For execution checks (seller-side), the seller sets a timeout. If the governance agent does not respond within the timeout, the seller treats it as `denied` and returns an error to the orchestrator. The orchestrator can re-initiate the media buy after the governance agent resolves.
 
 ### Linking to outcomes
 
@@ -330,7 +330,7 @@ The presence of `next_check` in a response is the signal that the governance age
 }
 ```
 
-On the first `check_governance` call, the governance agent extracts what it needs from `payload`. The response includes a `governance_context` string that the caller attaches to the protocol envelope and includes on all subsequent governance calls for this governed action. In 3.0 the governance agent MUST emit a compact JWS signed per the [AdCP JWS profile](/docs/building/by-layer/L1/security#signed-governance-context) so sellers can verify authenticity, authorization scope, and freshness (the 15-step seller checklist). Action-authorizing tokens critically bind `authorized_task` and the canonical `authorized_payload_hash`, so the receiving service can verify the request without access to governance-private state. The token also carries a required `plan_hash` audit-layer claim — see [Plan binding and audit](/docs/governance/campaign/specification#plan-binding-and-audit) for canonicalization rules, retention obligations, and the eleven reference vectors governance-agent implementers SHOULD validate against before shipping.
+On the first `check_governance` call, the governance agent extracts what it needs from `payload`. The response includes a `governance_context` string that the caller attaches to the protocol envelope and includes on all subsequent governance calls for this governed action. The governance agent MUST emit a compact JWS signed per the [AdCP JWS profile](/docs/building/by-layer/L1/security#signed-governance-context) so sellers can verify authenticity, authorization scope, and freshness (the 15-step seller checklist). Action-authorizing tokens critically bind `authorized_task` and the canonical `authorized_payload_hash`, so the receiving service can verify the request without access to governance-private state. The token also carries a required `plan_hash` audit-layer claim — see [Plan binding and audit](/docs/governance/campaign/specification#plan-binding-and-audit) for canonicalization rules, retention obligations, and the eleven reference vectors governance-agent implementers SHOULD validate against before shipping.
 
 ### Intent check (rights license)
 
@@ -382,7 +382,7 @@ On the first `check_governance` call, the governance agent extracts what it need
       "end_time": "2026-06-15T00:00:00Z",
       "total_budget": 150000,
       "currency": "USD",
-      "frequency_cap": { "max_impressions": 3, "per": "user", "window": { "interval": 1, "unit": "days" } },
+      "frequency_cap": { "max_impressions": 3, "per": "individuals", "window": { "interval": 1, "unit": "days" } },
       "audience_summary": "Adults 25-54, US, premium video inventory",
       "enforced_policies": ["us_coppa"]
     }
@@ -409,7 +409,7 @@ On the first `check_governance` call, the governance agent extracts what it need
       "end_time": "2026-07-15T00:00:00Z",
       "total_budget": 200000,
       "currency": "USD",
-      "frequency_cap": { "max_impressions": 3, "per": "user", "window": { "interval": 1, "unit": "days" } },
+      "frequency_cap": { "max_impressions": 3, "per": "individuals", "window": { "interval": 1, "unit": "days" } },
       "audience_summary": "Adults 25-54, US, premium video inventory",
       "enforced_policies": ["us_coppa"]
     }
@@ -434,7 +434,7 @@ On the first `check_governance` call, the governance agent extracts what it need
       "end_time": "2026-06-15T00:00:00Z",
       "total_budget": 150000,
       "currency": "USD",
-      "frequency_cap": { "max_impressions": 3, "per": "user", "window": { "interval": 1, "unit": "days" } },
+      "frequency_cap": { "max_impressions": 3, "per": "individuals", "window": { "interval": 1, "unit": "days" } },
       "audience_summary": "Adults 25-54, US, premium video inventory",
       "enforced_policies": ["us_coppa"]
     },

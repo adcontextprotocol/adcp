@@ -12,9 +12,6 @@ Retrieve brand identity data from a brand agent. Core identity (house, names, de
 - **Request**: [`get-brand-identity-request.json`](https://adcontextprotocol.org/schemas/v3/brand/get-brand-identity-request.json)
 - **Response**: [`get-brand-identity-response.json`](https://adcontextprotocol.org/schemas/v3/brand/get-brand-identity-response.json)
 
-{/* Using latest because these schemas are not yet released in any version.
-     Update to correct version alias after the next release. */}
-
 ## Response time
 
 Typically under 2 seconds for identity data. Authorized responses with large asset collections may take longer.
@@ -131,7 +128,7 @@ If a request includes `fields` that require authorization the caller does not ha
   },
   "visual_guidelines": {
     "photography": {
-      "realism": "photorealistic",
+      "realism": "natural",
       "lighting": "bright, natural",
       "framing": ["medium shot", "action shot"]
     },

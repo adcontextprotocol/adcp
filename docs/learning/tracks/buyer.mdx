@@ -71,7 +71,7 @@ How buyer agents orchestrate across multiple sales agents simultaneously: discov
 
 - **Multi-agent buying** — query multiple sellers in parallel, compare, allocate, execute
 - **Orchestration pattern** — discover, evaluate, allocate, execute, monitor
-- **Order lifecycle** — `pending_creatives` → `pending_start` → `active`; check `valid_actions` from `get_media_buys` before acting. S1 covers the full state machine and recovery
+- **Order lifecycle** — `pending_creatives` → `pending_start` → `active`; check `available_actions` from `get_media_buys` before acting. S1 covers the full state machine and recovery
 - **Version negotiation** — declare `adcp_major_version` on every request; handle `VERSION_UNSUPPORTED` by selecting a compatible seller or downgrading the payload
 - **Pricing selection** — products return `pricing_options[]`; buyer selects one via `pricing_option_id` in `create_media_buy`
 - **Structured-first discovery** — on the compact 3.2 tasks, use `criteria.offer_filters` to decide which offers may be returned, `criteria.targeting_overlay` to constrain delivery, and `criteria.required_overlay_support` for dimensions selected on packages later. The 3.x `get_products` compatibility facade keeps the equivalent top-level fields

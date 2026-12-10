@@ -100,10 +100,10 @@ The progression above is AdCP application state. MCP Tasks and A2A task state ar
 const createResult = await mcp.callTool({
   name: "create_media_buy",
   arguments: {
-    context: { buyer_ref: "acme_q1" },
     packages: [...],
     push_notification_config: {  // Optional: webhook for session-outliving ops
-      url: "https://buyer.com/webhooks/adcp/create_media_buy/op_123"
+      url: "https://buyer.example.com/webhooks/adcp",
+      operation_id: "op_123"
     }
   },
   task: { ttl: 86400000 }  // Request task-augmented execution

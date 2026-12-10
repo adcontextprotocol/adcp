@@ -40,12 +40,12 @@ Push campaign plans to the governance agent. A plan defines the authorized param
         },
         "channels": {
           "required": ["olv"],
-          "allowed": ["olv", "display", "ctv", "audio"],
+          "allowed": ["olv", "display", "ctv", "streaming_audio"],
           "mix_targets": {
             "olv": { "min_pct": 40, "max_pct": 70 },
             "display": { "min_pct": 10, "max_pct": 30 },
             "ctv": { "min_pct": 0, "max_pct": 20 },
-            "audio": { "min_pct": 0, "max_pct": 10 }
+            "streaming_audio": { "min_pct": 0, "max_pct": 10 }
           }
         },
         "flight": {
@@ -183,6 +183,7 @@ Each plan item a buyer supplies here is the preimage the governance agent hashes
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
+| `idempotency_key` | string | Yes | Client-generated unique key for this request (UUID v4 recommended). A retry with the same key returns the original response without re-executing. |
 | `plans` | array | Yes | One or more campaign plans to sync. |
 | `plans[].plan_id` | string | Yes | Identifier for this plan, unique per owner principal. See [How it works](#how-it-works). |
 | `plans[].brand` | BrandRef | Yes | Brand being governed. The governance agent resolves the brand's compliance configuration to determine applicable policies. |

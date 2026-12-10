@@ -14,6 +14,7 @@ Send a message within an active SI session. The host invokes this task to relay 
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
+| `idempotency_key` | string | Yes | Client-generated unique key for this turn (16-255 characters). A retry after a timeout reuses it, so the brand agent does not record a duplicate turn. Use a fresh UUID v4 for each user turn. |
 | `session_id` | string | Yes | Session ID from [`si_initiate_session`](/docs/sponsored-intelligence/tasks/si_initiate_session) |
 | `message` | string | No | User's text message |
 | `action_response` | object | No | Response to a UI action (button click, form submit) |
@@ -28,7 +29,6 @@ When the user interacts with a UI element:
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `action` | string | Yes | The action identifier from the UI element |
-| `element_id` | string | No | ID of the specific UI element |
 | `payload` | object | No | Additional data from the interaction |
 
 ## Response
@@ -75,7 +75,8 @@ When `session_status` is `pending_handoff`:
 
 ```json
 {
-  "idempotency_key": "df891f99-b791-4f30-a093-0d1ba44e2bd6",
+  "$schema": "/schemas/sponsored-intelligence/si-send-message-request.json",
+  "idempotency_key": "3d9f2a7c-5e1b-4c8a-b6d0-9f4e2a1c7b35",
   "session_id": "sess_abc123",
   "message": "Do you have any earlier flights?"
 }
@@ -85,6 +86,7 @@ When `session_status` is `pending_handoff`:
 
 ```json
 {
+  "$schema": "/schemas/sponsored-intelligence/si-send-message-response.json",
   "status": "completed",
   "session_id": "sess_abc123",
   "response": {
@@ -121,7 +123,8 @@ When `session_status` is `pending_handoff`:
 
 ```json
 {
-  "idempotency_key": "e4aba36e-9546-4bba-99b2-dbc0ececbf95",
+  "$schema": "/schemas/sponsored-intelligence/si-send-message-request.json",
+  "idempotency_key": "7a1e4c9b-2d6f-4e3a-8c5b-1f0d7e9a4c62",
   "session_id": "sess_abc123",
   "action_response": {
     "action": "select_flight",
@@ -137,6 +140,7 @@ When `session_status` is `pending_handoff`:
 
 ```json
 {
+  "$schema": "/schemas/sponsored-intelligence/si-send-message-response.json",
   "status": "completed",
   "session_id": "sess_abc123",
   "response": {
@@ -166,6 +170,8 @@ When the user is ready to purchase:
 
 ```json
 {
+  "$schema": "/schemas/sponsored-intelligence/si-send-message-request.json",
+  "idempotency_key": "c4b8e2f1-9a3d-4f7c-a1e6-5d2b8c0f3a97",
   "session_id": "sess_abc123",
   "action_response": {
     "action": "checkout"
@@ -177,6 +183,7 @@ When the user is ready to purchase:
 
 ```json
 {
+  "$schema": "/schemas/sponsored-intelligence/si-send-message-response.json",
   "status": "completed",
   "session_id": "sess_abc123",
   "response": {

@@ -80,8 +80,8 @@ A property list contains:
     }
   ],
   "filters": {
-    "countries_all": ["UK"],
-    "channels_any": ["display", "video"],
+    "countries_all": ["GB"],
+    "channels_any": ["display", "olv"],
     "feature_requirements": [
       { "feature_id": "mfa_score", "min_value": 90, "max_value": 100 }
     ]
@@ -195,7 +195,7 @@ Filters are applied when the list is resolved (via [`get_property_list`](/docs/g
 
 | Filter | Type | Description |
 |--------|------|-------------|
-| `countries_all` | string[] | ISO 3166-1 alpha-2 country codes (case-insensitive, uppercase recommended) - property must have feature data for ALL. Optional — omit for global lists. |
+| `countries_all` | string[] | Uppercase ISO 3166-1 alpha-2 country codes (schema pattern `^[A-Z]{2}$`) - property must have feature data for ALL. Optional — omit for global lists. |
 | `channels_any` | string[] | Advertising channels - property must support ANY. Optional — omit for all-channel lists. |
 | `property_types` | string[] | Property types (website, mobile_app, ctv_app, etc.) |
 | `feature_requirements` | FeatureRequirement[] | Requirements based on agent-provided features |
@@ -253,13 +253,9 @@ When `if_not_covered: "include"` is used, the response includes a `coverage_gaps
 
 This transparency helps agencies distinguish between properties that passed a requirement vs. those that couldn't be evaluated.
 
-### Required Filters
+### Optional Filters
 
-Every property list must include at least:
-- One country in `countries_all` (ISO 3166-1 alpha-2 code, case-insensitive)
-- One channel in `channels_any` (display, video, audio, etc.)
-
-These are required because governance agents need to know which jurisdiction and context to evaluate properties against.
+`countries_all` and `channels_any` are both optional. When `countries_all` is omitted, no country restriction is applied; when `channels_any` is omitted, no channel restriction is applied. Country codes are uppercase ISO 3166-1 alpha-2 (for example `GB`, `DE`). Channel values come from the [channels enum](https://adcontextprotocol.org/schemas/v3/enums/channels.json) (for example `display`, `olv`, `ctv`, `streaming_audio`).
 
 ### Filter Logic
 
@@ -321,7 +317,7 @@ Create a new property list.
 {
   "tool": "create_property_list",
   "arguments": {
-    "idempotency_key": "bcaa9cb2-e868-4b07-ad17-eb06d6446f53",
+    "idempotency_key": "a3e1c7f0-5b2d-4c9e-8f61-2d4b7a9c0e13",
     "name": "UK Premium News Q1",
     "description": "High-quality UK news sites for Q1 campaign",
     "base_properties": [
@@ -332,8 +328,8 @@ Create a new property list.
       }
     ],
     "filters": {
-      "countries_all": ["UK"],
-      "channels_any": ["display", "video"],
+      "countries_all": ["GB"],
+      "channels_any": ["display", "olv"],
       "feature_requirements": [
         { "feature_id": "mfa_score", "min_value": 85, "max_value": 100 }
       ]
@@ -361,8 +357,8 @@ Create a new property list.
       }
     ],
     "filters": {
-      "countries_all": ["UK"],
-      "channels_any": ["display", "video"],
+      "countries_all": ["GB"],
+      "channels_any": ["display", "olv"],
       "feature_requirements": [
         { "feature_id": "mfa_score", "min_value": 85, "max_value": 100 }
       ]
@@ -383,11 +379,12 @@ Create a list that dynamically queries the governance agent's database (no base_
 {
   "tool": "create_property_list",
   "arguments": {
+    "idempotency_key": "b8d2f4a6-1c3e-4a5b-9d7f-3e5c8b1a2d46",
     "name": "GDPR-Compliant DE Video",
     "description": "All DE properties supporting video with strong consent",
     "filters": {
       "countries_all": ["DE"],
-      "channels_any": ["video"],
+      "channels_any": ["olv"],
       "feature_requirements": [
         { "feature_id": "mfa_score", "min_value": 90, "max_value": 100 }
       ]
@@ -408,11 +405,11 @@ Modify an existing property list.
 {
   "tool": "update_property_list",
   "arguments": {
-    "idempotency_key": "dff23810-2483-4bce-bb9e-e22773b776ff",
+    "idempotency_key": "c4f6a8b0-2d4e-4f6a-8b0c-4e6f8a0b2c79",
     "list_id": "pl_abc123",
     "filters": {
-      "countries_all": ["UK"],
-      "channels_any": ["display", "video"],
+      "countries_all": ["GB"],
+      "channels_any": ["display", "olv"],
       "feature_requirements": [
         { "feature_id": "mfa_score", "min_value": 80, "max_value": 100 }
       ]
@@ -427,6 +424,7 @@ Modify an existing property list.
 {
   "tool": "update_property_list",
   "arguments": {
+    "idempotency_key": "d5a7b9c1-3e5f-4a7b-9c1d-5f7a9b1c3d80",
     "list_id": "pl_abc123",
     "base_properties": [
       {
@@ -441,12 +439,20 @@ Modify an existing property list.
 
 ### Request - Add Exclusions
 
+`filters` is a complete replacement, not a patch. To add exclusions, send the full filters object with `exclude_identifiers` added; any filter you leave out is removed from the list.
+
 ```json
 {
   "tool": "update_property_list",
   "arguments": {
+    "idempotency_key": "e6b8c0d2-4f6a-4b8c-8d2e-6a8b0c2d4e91",
     "list_id": "pl_abc123",
     "filters": {
+      "countries_all": ["GB"],
+      "channels_any": ["display", "olv"],
+      "feature_requirements": [
+        { "feature_id": "mfa_score", "min_value": 80, "max_value": 100 }
+      ],
       "exclude_identifiers": [
         { "type": "domain", "value": "excluded-site.com" }
       ]
@@ -539,7 +545,11 @@ The response returns a compact list of **identifiers only** (not full property o
 {
   "message": "Retrieved property list 'UK Premium News Q1' with 847 resolved identifiers.",
   "context_id": "ctx-gov-list-789",
-  "list_id": "pl_abc123",
+  "list": {
+    "list_id": "pl_abc123",
+    "name": "UK Premium News Q1",
+    "property_count": 847
+  },
   "identifiers": [
     { "type": "domain", "value": "bbc.co.uk" },
     { "type": "domain", "value": "news.sky.com" },
@@ -590,8 +600,8 @@ The `auth_token` is only returned when the list is created via [`create_property
       }
     ],
     "filters": {
-      "countries_all": ["UK"],
-      "channels_any": ["display", "video"],
+      "countries_all": ["GB"],
+      "channels_any": ["display", "olv"],
       "feature_requirements": [
         { "feature_id": "mfa_score", "min_value": 85, "max_value": 100 }
       ]
@@ -689,19 +699,37 @@ Delete a property list.
 
 ### Using Lists in Media Buys
 
-Pass property lists to media buy creation:
+Pass a property list to a media buy through each package's `targeting_overlay`: `property_list` restricts delivery to the list's properties and `property_list_exclude` removes the list's properties from delivery. The seller resolves each reference with [`get_property_list`](#get_property_list). The same `targeting_overlay.property_list` field filters inventory in [`get_products`](/docs/media-buy/task-reference/get_products).
+
+[`buy_products`](/docs/media-buy/task-reference/buy_products) request arguments:
 
 ```json
 {
-  "tool": "create_media_buy",
-  "arguments": {
-    "packages": [{
-      "property_list_ref": {
-        "agent_url": "https://governance.example.com",
-        "list_id": "pl_abc123"
+  "idempotency_key": "4f1c9a2e-7b3d-4e8f-a1c5-9d2e6b0f3a71",
+  "account": { "account_id": "acc_brand_x_direct_01" },
+  "brand": { "domain": "acmecorp.com" },
+  "feed_version": "fv_2026_01_03",
+  "purchases": [
+    {
+      "product_id": "prod_uk_news_display",
+      "pricing_option_id": "cpm_standard",
+      "budget": 25000,
+      "targeting_overlay": {
+        "property_list": {
+          "agent_url": "https://governance.example.com",
+          "list_id": "pl_abc123",
+          "auth_token": "eyJhbGciOiJIUzI1NiIs..."
+        },
+        "property_list_exclude": {
+          "agent_url": "https://governance.example.com",
+          "list_id": "pl_blocklist_q1",
+          "auth_token": "eyJhbGciOiJIUzI1NiIs..."
+        }
       }
-    }]
-  }
+    }
+  ],
+  "start_time": "2026-01-15T00:00:00Z",
+  "end_time": "2026-03-31T23:59:59Z"
 }
 ```
 
@@ -728,13 +756,13 @@ The [`get_property_list`](/docs/governance/property/tasks/property_lists#get_pro
 ```python
 # Initial setup
 response = governance_agent.get_property_list(list_id, resolve=True)
-local_cache = build_property_lookup(response.properties)
+local_cache = build_property_lookup(response.identifiers)
 cache_expiry = response.cache_valid_until
 
 # Periodic refresh (background job)
 if now() >= cache_expiry:
     response = governance_agent.get_property_list(list_id, resolve=True)
-    local_cache = build_property_lookup(response.properties)
+    local_cache = build_property_lookup(response.identifiers)
     cache_expiry = response.cache_valid_until
 
 # Bid time (no external calls)
