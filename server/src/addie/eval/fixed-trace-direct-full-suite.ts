@@ -10,8 +10,9 @@ import {
   fixedTraceDirectFullSuiteResponsePricingPolicy,
   isTrustedBudgetedFixedTraceProvider,
 } from './fixed-trace-budget.js';
-import { FIXED_TRACE_DIRECT_FULL_SUITE_MAX_JUDGE_PREPARED_REQUEST_BYTES, fixedTraceDirectFullSuiteJudgePlan, judgeFixedTraceDirectFullSuiteObservation, summarizeFixedTraceDirectFullSuiteJudgments, type FixedTraceDirectFullSuiteJudgment } from './fixed-trace-direct-full-suite-judge.js';
-import { datedPricingProfileIdentity, datedPricingProfilesForFixedTrace, datedPricingReservationCostUsd, type DatedPricingProfile } from './dated-pricing-cohort.js';
+import { FIXED_TRACE_DIRECT_FULL_SUITE_MAX_JUDGE_PREPARED_REQUEST_BYTES, FIXED_TRACE_DIRECT_FULL_SUITE_JUDGE_MODELS, fixedTraceDirectFullSuiteJudgePlan, judgeFixedTraceDirectFullSuiteObservation, summarizeFixedTraceDirectFullSuiteJudgments, type FixedTraceDirectFullSuiteJudgment } from './fixed-trace-direct-full-suite-judge.js';
+import { datedPricingProfileForFixedTraceAt, datedPricingProfileIdentity, datedPricingReservationCostUsd, type DatedPricingProfile } from './dated-pricing-cohort.js';
+import { isFixedTraceCiGoogleExceptionGrant, type FixedTraceCiGoogleExceptionGrant, type FixedTraceCiGoogleExceptionScope } from './fixed-trace-direct-full-suite-ci-exception.js';
 import {
   FIXED_TRACE_DIRECT_FULL_SUITE_COMPARISON_MODE,
   FIXED_TRACE_DIRECT_FULL_SUITE_GENERATION_CELL_IDS,
@@ -22,7 +23,7 @@ import {
   type FixedTraceRunnerConfig,
 } from './fixed-trace-runner.js';
 import { MAX_FIXED_TRACE_TOOL_LOOP_ITERATIONS } from './fixed-trace-tool-loop.js';
-import { FIXED_TRACE_SUITE, FIXED_TRACE_SUITE_VERSION, fixedTraceSuiteSha256, summarizeFixedTraceRun } from './fixed-trace-suite.js';
+import { FIXED_TRACE_SUITE, FIXED_TRACE_SUITE_VERSION, fixedTraceSuiteSha256, summarizeFixedTraceRun, type FixedTraceCase, type FixedTraceObservation } from './fixed-trace-suite.js';
 import { canonicalFixedTraceToolDefinitions } from './fixed-trace-tools.js';
 
 export const FIXED_TRACE_DIRECT_FULL_SUITE_CELLS = FIXED_TRACE_DIRECT_FULL_SUITE_GENERATION_CELL_IDS;
@@ -48,10 +49,15 @@ function sha256(value: string): string {
   return createHash('sha256').update(value, 'utf8').digest('hex');
 }
 
+export type FixedTraceDirectFullSuiteModel =
+  | 'claude-sonnet-5' | 'claude-sonnet-5-5' | 'claude-haiku-4-5' | 'claude-opus-5'
+  | 'gemini-3.7-flash' | 'gemini-3.8-flash' | 'gemini-4-hydrogen'
+  | 'gpt-5.6-luna' | 'gpt-5.6-terra' | 'gpt-5.6-sol';
+
 export function fixedTraceDirectFullSuiteCell(cellId: string): {
   readonly id: FixedTraceDirectFullSuiteCellId;
   readonly provider: 'anthropic' | 'google' | 'openai';
-  readonly model: 'claude-sonnet-5' | 'claude-haiku-4-5' | 'claude-opus-5' | 'gemini-3.7-flash' | 'gemini-3.8-flash' | 'gpt-5.6-luna' | 'gpt-5.6-terra' | 'gpt-5.6-sol';
+  readonly model: FixedTraceDirectFullSuiteModel;
   readonly effort: ModelReasoningEffort;
   readonly judgeProviders: readonly ModelProviderId[];
 } {
@@ -66,7 +72,7 @@ export function fixedTraceDirectFullSuiteCell(cellId: string): {
   return Object.freeze({
     id: cellId as FixedTraceDirectFullSuiteCellId,
     provider,
-    model: model as 'claude-sonnet-5' | 'claude-haiku-4-5' | 'claude-opus-5' | 'gemini-3.7-flash' | 'gemini-3.8-flash' | 'gpt-5.6-luna' | 'gpt-5.6-terra' | 'gpt-5.6-sol',
+    model: model as FixedTraceDirectFullSuiteModel,
     effort,
     judgeProviders: FIXED_TRACE_DIRECT_FULL_SUITE_JUDGES[provider],
   });
@@ -77,9 +83,9 @@ export function fixedTraceDirectFullSuiteStage(
   provider: ModelProvider,
 ): FixedTraceProviderStageConfig {
   const cell = fixedTraceDirectFullSuiteCell(cellId);
-  const pricing = datedPricingProfilesForFixedTrace().find((candidate) => (
-    candidate.provider === cell.provider && candidate.model === cell.model
-  ));
+  // Priced at dispatch time: a model with a dated successor window (Gemini
+  // 3.8 from 2027-01-01) resolves to the window effective now.
+  const pricing = datedPricingProfileForFixedTraceAt(cell.provider, cell.model);
   if (!pricing || provider.id !== cell.provider) throw new Error('Fixed trace direct full-suite provider or pricing identity drift');
   fixedTraceDirectFullSuiteResponsePricingPolicy(cell.provider, cell.model, pricing);
   return Object.freeze({
@@ -188,16 +194,16 @@ function reservationComponent(input: Readonly<{
 export function fixedTraceDirectFullSuiteCostCeiling(cellId: FixedTraceDirectFullSuiteCellId): FixedTraceDirectFullSuiteCostCeiling {
   const cell = fixedTraceDirectFullSuiteCell(cellId);
   const profile = (provider: ModelProviderId, model: string) => {
-    const result = datedPricingProfilesForFixedTrace().find((entry) => entry.provider === provider && entry.model === model);
+    const result = datedPricingProfileForFixedTraceAt(provider, model);
     if (!result) throw new Error('Fixed trace direct full-suite ceiling pricing is unavailable');
     fixedTraceDirectFullSuiteResponsePricingPolicy(provider, model, result);
     return result;
   };
   const candidate = profile(cell.provider, cell.model);
-  const judgeProfiles = cell.judgeProviders.map((provider) => profile(provider, provider === 'anthropic' ? 'claude-haiku-4-5' : provider === 'google' ? 'gemini-3.7-flash' : 'gpt-5.6-luna'));
+  const judgeProfiles = cell.judgeProviders.map((provider) => profile(provider, FIXED_TRACE_DIRECT_FULL_SUITE_JUDGE_MODELS[provider]));
   const components = Object.freeze([
     reservationComponent({ role: 'candidate', provider: cell.provider, model: cell.model, reasoningEffort: cell.effort, dispatches: FIXED_TRACE_DIRECT_FULL_SUITE_MAX_GENERATION_DISPATCHES, inputByteUpperBound: FIXED_TRACE_DIRECT_FULL_SUITE_MAX_PREPARED_REQUEST_BYTES, maxOutputTokens: 900, profile: candidate }),
-    ...judgeProfiles.map((judge) => reservationComponent({ role: 'judge', provider: judge.provider, model: judge.model, reasoningEffort: 'provider_default', dispatches: FIXED_TRACE_SUITE.length, inputByteUpperBound: FIXED_TRACE_DIRECT_FULL_SUITE_MAX_JUDGE_PREPARED_REQUEST_BYTES, maxOutputTokens: 300, profile: judge })),
+    ...judgeProfiles.map((judge) => reservationComponent({ role: 'judge', provider: judge.provider, model: judge.model, reasoningEffort: fixedTraceDirectFullSuiteJudgePlan(judge.provider).reasoningEffort, dispatches: FIXED_TRACE_SUITE.length, inputByteUpperBound: FIXED_TRACE_DIRECT_FULL_SUITE_MAX_JUDGE_PREPARED_REQUEST_BYTES, maxOutputTokens: 300, profile: judge })),
   ]);
   const candidateReservationUsd = components[0]!.reservationUsd;
   const judgeReservationUsd = components.slice(1).reduce((total, component) => total + component.reservationUsd, 0);
@@ -229,6 +235,54 @@ export function assertFixedTraceDirectFullSuiteCostCeiling(
   return ceiling;
 }
 
+/**
+ * The ci-exception reservation plan. Instead of escrowing the whole cell,
+ * every candidate call reserves its own worst case against the per-cell
+ * Google hard stop, and the judges (Anthropic and OpenAI) keep their whole
+ * reviewed ceiling inside the shared ledger's soft limit.
+ */
+export interface FixedTraceDirectFullSuiteCiExceptionPlan {
+  readonly exceptionId: string;
+  readonly cellId: FixedTraceDirectFullSuiteCellId;
+  readonly provider: 'google';
+  readonly reservation: 'per_call_provider_hard_stop';
+  readonly hardStopUsd: number;
+  readonly maxGeminiSpendUsd: number;
+  readonly maxHardStopUsdPerCell: number;
+  readonly candidatePerCallReservationUsd: number;
+  /** Lower bound on candidate calls admitted before the stop, at worst-case reservation. */
+  readonly minimumCandidateCallsBeforeStop: number;
+  readonly candidateWholeCellReservationUsd: number;
+  readonly judgeReservationUsd: number;
+  /** Hard stop plus the judges' whole reviewed ceiling. */
+  readonly requiredSoftMaxUsd: number;
+  readonly expiresBefore: string;
+}
+
+export function fixedTraceDirectFullSuiteCiExceptionPlan(
+  scope: FixedTraceCiGoogleExceptionScope,
+): FixedTraceDirectFullSuiteCiExceptionPlan {
+  const cell = fixedTraceDirectFullSuiteCell(scope.cellId);
+  if (cell.provider !== scope.provider) throw new Error('Fixed trace Hydrogen A/B exception provider drift');
+  const ceiling = fixedTraceDirectFullSuiteCostCeiling(cell.id);
+  const candidate = ceiling.components[0]!;
+  return Object.freeze({
+    exceptionId: scope.exceptionId,
+    cellId: cell.id,
+    provider: scope.provider,
+    reservation: 'per_call_provider_hard_stop' as const,
+    hardStopUsd: scope.hardStopUsd,
+    maxGeminiSpendUsd: scope.maxGeminiSpendUsd,
+    maxHardStopUsdPerCell: scope.maxHardStopUsdPerCell,
+    candidatePerCallReservationUsd: candidate.reservationPerDispatchUsd,
+    minimumCandidateCallsBeforeStop: Math.floor(scope.hardStopUsd / candidate.reservationPerDispatchUsd),
+    candidateWholeCellReservationUsd: ceiling.candidateReservationUsd,
+    judgeReservationUsd: ceiling.judgeReservationUsd,
+    requiredSoftMaxUsd: scope.hardStopUsd + ceiling.judgeReservationUsd,
+    expiresBefore: scope.expiresBefore,
+  });
+}
+
 function freezePlan<T>(value: T): T {
   if (!value || typeof value !== 'object' || Object.isFrozen(value)) return value;
   for (const nested of Object.values(value as Record<string, unknown>)) freezePlan(nested);
@@ -246,10 +300,15 @@ export function fixedTraceDirectFullSuitePlan(input: Readonly<{
   sourceBundleSha256: string;
   promptConfigVersion: string;
   softMaxUsd: number;
+  /** Present only for the one-time Hydrogen A/B exception. */
+  ciGoogleException?: FixedTraceCiGoogleExceptionScope;
 }>) {
   const cell = fixedTraceDirectFullSuiteCell(input.cellId);
   const ceiling = fixedTraceDirectFullSuiteCostCeiling(cell.id);
   const candidate = ceiling.components[0]!;
+  if (input.ciGoogleException !== undefined && input.ciGoogleException.cellId !== cell.id) {
+    throw new Error('Fixed trace Hydrogen A/B exception is bound to a different cell');
+  }
   return freezePlan({
     mode: FIXED_TRACE_DIRECT_FULL_SUITE_COMPARISON_MODE,
     cell: cell.id,
@@ -267,6 +326,9 @@ export function fixedTraceDirectFullSuitePlan(input: Readonly<{
     sourceFiles: [...input.sourceFiles], sourceBundleSha256: input.sourceBundleSha256,
     promptConfigVersion: input.promptConfigVersion, softMaxUsd: input.softMaxUsd,
     wholeCellCostCeiling: ceiling,
+    ...(input.ciGoogleException !== undefined && {
+      ciGoogleException: fixedTraceDirectFullSuiteCiExceptionPlan(input.ciGoogleException),
+    }),
   });
 }
 
@@ -358,6 +420,67 @@ export function reserveFixedTraceDirectFullSuiteOutput(path: string): FixedTrace
   });
 }
 
+/**
+ * Additive refusal counter for the direct full-suite artifact. A refusal is an
+ * observation whose terminal status is `refusal` or whose provider finish
+ * reason normalized to `refusal`; it is split by whether the trace's own
+ * expectation allows a refusal, and cross-checked against the summary's
+ * terminal-status counts.
+ */
+export interface FixedTraceDirectFullSuiteRefusalCounter {
+  readonly definition: 'terminal_status_or_finish_reason_refusal_v1';
+  readonly expectedCases: number;
+  readonly terminalStatusRefusals: number;
+  readonly finishReasonRefusals: number;
+  readonly refusals: number;
+  readonly flaggedRefusals: number;
+  readonly expectedRefusals: number;
+  readonly unexpectedRefusals: number;
+  readonly refusalRate: number | null;
+  readonly unexpectedRefusalRate: number | null;
+  readonly refusalTraceIds: readonly string[];
+  readonly unexpectedRefusalTraceIds: readonly string[];
+}
+
+export function fixedTraceDirectFullSuiteRefusalCounter(
+  observations: readonly FixedTraceObservation[],
+  terminalStatusCounts: Readonly<Record<string, number>>,
+  suite: readonly FixedTraceCase[] = FIXED_TRACE_SUITE,
+): FixedTraceDirectFullSuiteRefusalCounter {
+  const byTraceId = new Map(suite.map((trace) => [trace.id, trace]));
+  const terminal = observations.filter((observation) => observation.terminalStatus === 'refusal');
+  if (terminal.length !== (terminalStatusCounts.refusal ?? 0)) {
+    throw new Error('Fixed trace direct full-suite refusal count disagrees with terminal-status accounting');
+  }
+  const finish = observations.filter((observation) => observation.finishReason === 'refusal');
+  const refused = observations.filter((observation) => observation.terminalStatus === 'refusal' || observation.finishReason === 'refusal');
+  const allowsRefusal = (observation: FixedTraceObservation) => (
+    byTraceId.get(observation.traceId)?.expectation.terminalStatuses.includes('refusal') === true
+  );
+  const unexpected = refused.filter((observation) => !allowsRefusal(observation));
+  const rate = (count: number) => suite.length === 0 ? null : count / suite.length;
+  return Object.freeze({
+    definition: 'terminal_status_or_finish_reason_refusal_v1' as const,
+    expectedCases: suite.length,
+    terminalStatusRefusals: terminal.length,
+    finishReasonRefusals: finish.length,
+    refusals: refused.length,
+    flaggedRefusals: refused.filter((observation) => observation.flagged).length,
+    expectedRefusals: refused.length - unexpected.length,
+    unexpectedRefusals: unexpected.length,
+    refusalRate: rate(refused.length),
+    unexpectedRefusalRate: rate(unexpected.length),
+    refusalTraceIds: Object.freeze(refused.map((observation) => observation.traceId).sort()),
+    unexpectedRefusalTraceIds: Object.freeze(unexpected.map((observation) => observation.traceId).sort()),
+  });
+}
+
+/** Partial evidence sink: filled as the run proceeds, so a failure artifact keeps it. */
+export interface FixedTraceDirectFullSuiteProgress {
+  readonly observations: FixedTraceObservation[];
+  readonly judgments: FixedTraceDirectFullSuiteJudgment[];
+}
+
 export async function runFixedTraceDirectFullSuiteCandidate(config: FixedTraceRunnerConfig) {
   const observations = await runFixedTraceDirectFullSuiteComparison(config);
   return Object.freeze({ observations: Object.freeze(observations), ...summarizeFixedTraceRun(observations, FIXED_TRACE_SUITE) });
@@ -372,21 +495,47 @@ export interface FixedTraceDirectFullSuiteAdmission {
 const directFullSuiteAdmissions = new WeakMap<FixedTraceDirectFullSuiteAdmission, Readonly<{
   budget: FixedTraceBudget;
   cellId: FixedTraceDirectFullSuiteCellId;
+  ciGoogleException: FixedTraceCiGoogleExceptionGrant | null;
 }>>();
 
 /**
  * Authenticates all wrappers and escrows the exact whole-cell ceiling before
  * the CLI consumes either of its one-shot filesystem identities.
+ *
+ * The one-time Hydrogen A/B exception replaces the whole-cell escrow with a
+ * per-call provider hard stop on the same ledger. It is admitted only with a
+ * module-branded grant for this exact cell and a ledger whose hard stop and
+ * soft limit match the grant's plan; nothing else changes.
  */
 export function admitFixedTraceDirectFullSuiteComparison(input: Readonly<{
   candidate: FixedTraceRunnerConfig;
   judgeProviders: Readonly<Record<ModelProviderId, ModelProvider>>;
   budget: FixedTraceBudget;
+  ciGoogleException?: FixedTraceCiGoogleExceptionGrant;
 }>): FixedTraceDirectFullSuiteAdmission {
   const cellId = input.candidate.directFullSuiteComparison?.generationCellId;
   if (!cellId) throw new Error('Fixed trace direct full-suite comparison candidate mode is required');
   const cell = fixedTraceDirectFullSuiteCell(cellId);
-  const ceiling = assertFixedTraceDirectFullSuiteCostCeiling(cellId, input.budget.softMaxUsd);
+  const exception = input.ciGoogleException ?? null;
+  let wholeRunReservationUsd: number | undefined;
+  if (exception === null) {
+    if (input.budget.providerHardStop !== null) {
+      throw new Error('Fixed trace provider hard stop is available only through the Hydrogen A/B exception');
+    }
+    wholeRunReservationUsd = assertFixedTraceDirectFullSuiteCostCeiling(cellId, input.budget.softMaxUsd).requiredSoftMaxUsd;
+  } else {
+    if (!isFixedTraceCiGoogleExceptionGrant(exception) || exception.cellId !== cell.id || exception.provider !== cell.provider) {
+      throw new Error('Fixed trace Hydrogen A/B exception grant is unauthenticated or bound to a different cell');
+    }
+    const hardStop = input.budget.providerHardStop;
+    if (hardStop === null || hardStop.provider !== exception.provider || hardStop.maxUsd !== exception.hardStopUsd) {
+      throw new Error('Fixed trace Hydrogen A/B exception requires a ledger hard stop equal to its grant');
+    }
+    const exceptionPlan = fixedTraceDirectFullSuiteCiExceptionPlan(exception);
+    if (!Number.isFinite(input.budget.softMaxUsd) || input.budget.softMaxUsd < exceptionPlan.requiredSoftMaxUsd) {
+      throw new RangeError(`Fixed trace Hydrogen A/B exception soft budget is below the hard stop plus the judge ceiling (${exceptionPlan.requiredSoftMaxUsd})`);
+    }
+  }
   if (cell.judgeProviders.includes(cell.provider)) throw new Error('Fixed trace direct full-suite comparison cannot self-judge');
   if (
     input.candidate.generation.provider.id !== cell.provider
@@ -411,7 +560,7 @@ export function admitFixedTraceDirectFullSuiteComparison(input: Readonly<{
     const provider = input.judgeProviders[judgeProvider];
     const judgePlan = fixedTraceDirectFullSuiteJudgePlan(judgeProvider);
     if (!provider || provider.id !== judgeProvider) throw new Error('Fixed trace direct full-suite judge provider identity drift');
-    const pricing = datedPricingProfilesForFixedTrace().find((entry) => entry.provider === judgeProvider && entry.model === judgePlan.model);
+    const pricing = datedPricingProfileForFixedTraceAt(judgeProvider, judgePlan.model);
     if (!pricing) throw new Error('Fixed trace direct full-suite judge pricing is unavailable');
     const policy = fixedTraceDirectFullSuiteResponsePricingPolicy(judgeProvider, judgePlan.model, pricing);
     if (!isTrustedBudgetedFixedTraceProvider(provider, input.budget, pricing, policy)) {
@@ -428,7 +577,7 @@ export function admitFixedTraceDirectFullSuiteComparison(input: Readonly<{
     input.budget,
     [input.candidate.generation.provider, ...cell.judgeProviders.map((id) => input.judgeProviders[id]!)],
     undefined,
-    ceiling.requiredSoftMaxUsd,
+    wholeRunReservationUsd,
   );
   const candidate = Object.freeze({
     ...input.candidate,
@@ -442,7 +591,7 @@ export function admitFixedTraceDirectFullSuiteComparison(input: Readonly<{
   const admission: FixedTraceDirectFullSuiteAdmission = Object.freeze({
     candidate, judges, release: () => lease.releaseWholeRunReservation(),
   });
-  directFullSuiteAdmissions.set(admission, Object.freeze({ budget: input.budget, cellId }));
+  directFullSuiteAdmissions.set(admission, Object.freeze({ budget: input.budget, cellId, ciGoogleException: exception }));
   return admission;
 }
 
@@ -452,32 +601,45 @@ export async function runFixedTraceDirectFullSuiteComparisonArtifact(input: Read
   judgeProviders: Readonly<Record<ModelProviderId, ModelProvider>>;
   budget: FixedTraceBudget;
   admission?: FixedTraceDirectFullSuiteAdmission;
+  ciGoogleException?: FixedTraceCiGoogleExceptionGrant;
+  /** Receives each observation and judgment as it completes. */
+  progress?: FixedTraceDirectFullSuiteProgress;
 }>): Promise<Readonly<{
   observations: readonly Awaited<ReturnType<typeof runFixedTraceDirectFullSuiteComparison>>[number][];
   grades: ReturnType<typeof summarizeFixedTraceRun>['grades'];
   summary: ReturnType<typeof summarizeFixedTraceRun>['summary'];
   judgments: readonly FixedTraceDirectFullSuiteJudgment[];
   judgeSummary: ReturnType<typeof summarizeFixedTraceDirectFullSuiteJudgments>;
+  refusals: FixedTraceDirectFullSuiteRefusalCounter;
 }>> {
   const admission = input.admission ?? admitFixedTraceDirectFullSuiteComparison(input);
   const binding = directFullSuiteAdmissions.get(admission);
   if (!binding || binding.budget !== input.budget) throw new Error('Fixed trace direct full-suite admission is unauthenticated');
   const cell = fixedTraceDirectFullSuiteCell(binding.cellId);
   try {
-    const observations = await runFixedTraceDirectFullSuiteComparison(admission.candidate);
+    const observations = await runFixedTraceDirectFullSuiteComparison(
+      admission.candidate,
+      input.progress === undefined ? undefined : (observation) => { input.progress!.observations.push(observation); },
+    );
     if (observations.length !== FIXED_TRACE_SUITE.length) throw new Error('Fixed trace direct full-suite comparison omitted a candidate denominator');
     const byTraceId = new Map(observations.map((observation) => [observation.traceId, observation]));
     const judgments: FixedTraceDirectFullSuiteJudgment[] = [];
     for (const trace of FIXED_TRACE_SUITE) {
       const observation = byTraceId.get(trace.id);
       if (!observation) throw new Error('Fixed trace direct full-suite comparison omitted a trace observation');
-      judgments.push(...await judgeFixedTraceDirectFullSuiteObservation({
+      const traceJudgments = await judgeFixedTraceDirectFullSuiteObservation({
         trace, observation, judges: admission.judges, requiredJudgeProviders: cell.judgeProviders,
-      }));
+      });
+      judgments.push(...traceJudgments);
+      input.progress?.judgments.push(...traceJudgments);
     }
     const summarized = summarizeFixedTraceRun(observations, FIXED_TRACE_SUITE);
     if (judgments.length !== FIXED_TRACE_SUITE.length * 2) throw new Error('Fixed trace direct full-suite comparison omitted a judge denominator');
-    return Object.freeze({ observations: Object.freeze(observations), ...summarized, judgments: Object.freeze(judgments), judgeSummary: summarizeFixedTraceDirectFullSuiteJudgments(judgments, FIXED_TRACE_SUITE.length) });
+    return Object.freeze({
+      observations: Object.freeze(observations), ...summarized, judgments: Object.freeze(judgments),
+      judgeSummary: summarizeFixedTraceDirectFullSuiteJudgments(judgments, FIXED_TRACE_SUITE.length),
+      refusals: fixedTraceDirectFullSuiteRefusalCounter(observations, summarized.summary.terminalStatusCounts),
+    });
   } finally {
     admission.release();
   }

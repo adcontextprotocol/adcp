@@ -1,20 +1,16 @@
 /**
- * MCP tool handlers for the reference creative agent.
+ * Tool handlers for the reference creative agent.
  *
  * Implements canonical capability discovery and preview_creative using the
  * shared format library and template-based rendering. list_creative_formats
  * remains as a deprecated 3.x compatibility projection.
  *
- * Uses the low-level Server class (like the training agent) so tool
- * schemas are plain JSON Schema objects — no Zod round-trip that drops
- * adcp_major_version and additionalProperties.
+ * The handlers here are pure: they return response bodies (or `{ errors }`)
+ * and know nothing about MCP. `server.ts` mounts them on `@adcp/sdk`'s
+ * `createAdcpServer`, which owns version negotiation, the response envelope,
+ * context echo and the error shape.
  */
 
-import { Server } from '@modelcontextprotocol/sdk/server/index.js';
-import {
-  CallToolRequestSchema,
-  ListToolsRequestSchema,
-} from '@modelcontextprotocol/sdk/types.js';
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { canonicalDefaultSlots } from './canonical-formats.js';
@@ -169,23 +165,23 @@ export function buildCreativeCapabilities(formats: Format[]): Array<Record<strin
   });
 }
 
-export function handleGetAdcpCapabilities(formats: Format[]): Record<string, unknown> {
+/**
+ * The agent-specific part of the `creative` capability block: the canonical
+ * preview routes. The SDK adds the envelope, the `adcp` block and the
+ * creative feature flags around it.
+ */
+export function buildCreativeCapabilityBlock(formats: Format[]): {
+  supported_formats: Array<Record<string, unknown>>;
+  preview: { routes: Array<{ capability_id: unknown; rendering_origin: 'agent_approximation' }> };
+} {
   const supportedFormats = buildCreativeCapabilities(formats);
   return {
-    adcp_version: '3.2',
-    adcp: {
-      major_versions: [3],
-      supported_versions: ['3.2'],
-    },
-    supported_protocols: ['creative'],
-    creative: {
-      supported_formats: supportedFormats,
-      preview: {
-        routes: supportedFormats.map(capability => ({
-          capability_id: capability.capability_id,
-          rendering_origin: 'agent_approximation',
-        })),
-      },
+    supported_formats: supportedFormats,
+    preview: {
+      routes: supportedFormats.map(capability => ({
+        capability_id: capability.capability_id,
+        rendering_origin: 'agent_approximation',
+      })),
     },
   };
 }
@@ -292,16 +288,57 @@ interface PreviewRequest {
   item_limit?: number;
 }
 
-class PreviewFormatNotSupportedError extends Error {
-  readonly code = 'FORMAT_NOT_SUPPORTED';
+export type PreviewErrorRecovery = 'transient' | 'correctable' | 'terminal';
+
+/**
+ * One entry of a preview `errors[]`. Codes are kept as the agent has always
+ * returned them (buyers key on `FORMAT_NOT_SUPPORTED`, `CREATIVE_NOT_FOUND`
+ * and `PREVIEW_CAPACITY_EXCEEDED`); `recovery` and `field` tell a buyer
+ * agent what to do next.
+ */
+export interface PreviewError {
+  code: string;
+  message: string;
+  recovery: PreviewErrorRecovery;
+  field?: string;
 }
 
-class PreviewCreativeNotFoundError extends Error {
-  readonly code = 'CREATIVE_NOT_FOUND';
+function previewError(
+  code: string,
+  message: string,
+  recovery: PreviewErrorRecovery,
+  field?: string,
+): PreviewError {
+  return { code, message, recovery, ...(field !== undefined && { field }) };
 }
 
-class PreviewAssetCapacityError extends Error {
-  readonly code = 'PREVIEW_CAPACITY_EXCEEDED';
+class PreviewResolutionError extends Error {
+  constructor(
+    readonly code: string,
+    readonly recovery: PreviewErrorRecovery,
+    message: string,
+    readonly field?: string,
+  ) {
+    super(message);
+  }
+}
+
+class PreviewFormatNotSupportedError extends PreviewResolutionError {
+  constructor(message: string, field?: string) {
+    super('FORMAT_NOT_SUPPORTED', 'correctable', message, field);
+  }
+}
+
+class PreviewCreativeNotFoundError extends PreviewResolutionError {
+  constructor(message: string) {
+    super('CREATIVE_NOT_FOUND', 'correctable', message, 'creative_id');
+  }
+}
+
+class PreviewAssetCapacityError extends PreviewResolutionError {
+  constructor(message: string) {
+    super('PREVIEW_CAPACITY_EXCEEDED', 'transient', message);
+  }
 }
 
 interface CanonicalSlot {
@@ -608,16 +645,18 @@ function resolveCanonicalPreviewFormat(req: PreviewRequest, formats: Format[]): 
     throw new PreviewCreativeNotFoundError(`Creative "${req.creative_id ?? 'unknown'}" was not found in this agent's creative library.`);
   }
   const selector = req.target_capability_id ?? req.capability_id;
+  const selectorField = req.target_capability_id !== undefined ? 'target_capability_id' : 'capability_id';
   if (selector) {
     const legacyId = selector.startsWith('preview_') ? selector.slice('preview_'.length) : '';
     const selected = formats.find(format => getFormatId(format).id === legacyId);
     const selectedKind = (selected?.canonical as { kind?: string } | undefined)?.kind;
     if (!selected || !selectedKind) {
-      throw new PreviewFormatNotSupportedError(`Unknown preview capability_id "${selector}".`);
+      throw new PreviewFormatNotSupportedError(`Unknown preview capability_id "${selector}".`, selectorField);
     }
     if (req.creative_manifest.format_kind && req.creative_manifest.format_kind !== selectedKind) {
       throw new PreviewFormatNotSupportedError(
         `Preview capability_id "${selector}" renders format_kind "${selectedKind}", not "${req.creative_manifest.format_kind}".`,
+        'creative_manifest.format_kind',
       );
     }
     assertManifestCompatibleWithFormat(req.creative_manifest, selected, `Preview capability_id "${selector}"`);
@@ -633,6 +672,7 @@ function resolveCanonicalPreviewFormat(req: PreviewRequest, formats: Format[]): 
       if (manifest.format_kind && selectedKind && manifest.format_kind !== selectedKind) {
         throw new PreviewFormatNotSupportedError(
           `Format "${formatId.id}" renders format_kind "${selectedKind}", not "${manifest.format_kind}".`,
+          'creative_manifest.format_kind',
         );
       }
       if (manifest.format_kind) {
@@ -649,6 +689,7 @@ function resolveCanonicalPreviewFormat(req: PreviewRequest, formats: Format[]): 
   if (candidates.length === 0) {
     throw new PreviewFormatNotSupportedError(
       `No advertised preview capability matches canonical format_kind "${manifest.format_kind}".`,
+      'creative_manifest.format_kind',
     );
   }
   if (candidates.length === 1) {
@@ -684,6 +725,7 @@ function resolveCanonicalPreviewFormat(req: PreviewRequest, formats: Format[]): 
   }
   throw new PreviewFormatNotSupportedError(
     `Canonical format_kind "${manifest.format_kind}" matches multiple preview capabilities; provide target_capability_id.`,
+    'target_capability_id',
   );
 }
 
@@ -693,7 +735,7 @@ function assertManifestCompatibleWithFormat(
   label: string,
 ): void {
   const issue = manifestCompatibilityIssue(manifest, format);
-  if (issue) throw new PreviewFormatNotSupportedError(`${label} is incompatible: ${issue}.`);
+  if (issue) throw new PreviewFormatNotSupportedError(`${label} is incompatible: ${issue}.`, 'creative_manifest');
 }
 
 function withBatchDefaults(args: Record<string, unknown>, req: PreviewRequest): PreviewRequest {
@@ -722,15 +764,13 @@ function withBatchDefaults(args: Record<string, unknown>, req: PreviewRequest): 
   };
 }
 
-function previewResolutionError(err: unknown, fallback: string): { code: string; message: string } {
-  return {
-    code: err instanceof PreviewFormatNotSupportedError
-      || err instanceof PreviewCreativeNotFoundError
-      || err instanceof PreviewAssetCapacityError
-      ? err.code
-      : 'render_error',
-    message: err instanceof Error ? err.message : fallback,
-  };
+function previewResolutionError(err: unknown, fallback: string): PreviewError {
+  if (err instanceof PreviewResolutionError) {
+    return previewError(err.code, err.message, err.recovery, err.field);
+  }
+  // An unexpected renderer failure. The code predates the SDK migration and
+  // is kept; `transient` lets a buyer retry once before giving up.
+  return previewError('render_error', err instanceof Error ? err.message : fallback, 'transient');
 }
 
 function renderSinglePreview(
@@ -813,26 +853,26 @@ export function handlePreviewCreative(
   const requestType = args.request_type as string;
 
   if (args.creative_manifest && args.creative_id) {
-    return { errors: [{ code: 'validation_error', message: 'Provide creative_manifest or creative_id, not both.' }] };
+    return { errors: [previewError('validation_error', 'Provide creative_manifest or creative_id, not both.', 'correctable', 'creative_id')] };
   }
   if ((args.target_capability_id || args.capability_id) && args.format_id) {
-    return { errors: [{ code: 'validation_error', message: 'Use target_capability_id or deprecated format_id routing, not both.' }] };
+    return { errors: [previewError('validation_error', 'Use target_capability_id or deprecated format_id routing, not both.', 'correctable', 'format_id')] };
   }
 
   if (requestType === 'batch') {
     const requests = args.requests as PreviewRequest[];
     if (!requests?.length) {
-      return { errors: [{ code: 'validation_error', message: 'Batch request requires at least one request in requests array.' }] };
+      return { errors: [previewError('validation_error', 'Batch request requires at least one request in requests array.', 'correctable', 'requests')] };
     }
     if (requests.length > MAX_BATCH_SIZE) {
-      return { errors: [{ code: 'validation_error', message: `Batch limited to ${MAX_BATCH_SIZE} requests.` }] };
+      return { errors: [previewError('validation_error', `Batch limited to ${MAX_BATCH_SIZE} requests.`, 'correctable', 'requests')] };
     }
     const usesCanonicalRouting = Boolean(args.target_capability_id || args.capability_id)
       || requests.some(req => Boolean(req.target_capability_id || req.capability_id));
     const usesLegacyRouting = Boolean(args.format_id)
       || requests.some(req => Boolean(req.format_id));
     if (usesCanonicalRouting && usesLegacyRouting) {
-      return { errors: [{ code: 'validation_error', message: 'Use one routing generation across the batch: target_capability_id or deprecated format_id.' }] };
+      return { errors: [previewError('validation_error', 'Use one routing generation across the batch: target_capability_id or deprecated format_id.', 'correctable', 'requests')] };
     }
 
     const results = requests.map((req, i) => {
@@ -840,7 +880,7 @@ export function handlePreviewCreative(
         return {
           success: false,
           creative_id: req.creative_id,
-          errors: [{ code: 'validation_error', message: 'Provide creative_manifest or creative_id, not both.' }],
+          errors: [previewError('validation_error', 'Provide creative_manifest or creative_id, not both.', 'correctable', 'creative_id')],
         };
       }
       try {
@@ -866,16 +906,18 @@ export function handlePreviewCreative(
 
   if (requestType === 'variant') {
     return {
-      errors: [{
-        code: 'not_supported',
-        message: 'Variant preview mode requires delivery state. The reference creative agent does not support variant previews.',
-      }],
+      errors: [previewError(
+        'not_supported',
+        'Variant preview mode requires delivery state. The reference creative agent does not support variant previews.',
+        'correctable',
+        'request_type',
+      )],
     };
   }
 
   // Single preview (default)
   if (!args.creative_manifest && !args.creative_id) {
-    return { errors: [{ code: 'validation_error', message: 'creative_manifest is required.' }] };
+    return { errors: [previewError('validation_error', 'creative_manifest is required.', 'correctable', 'creative_manifest')] };
   }
 
   try {
@@ -888,219 +930,3 @@ export function handlePreviewCreative(
   }
 }
 
-// ── Tool definitions (plain JSON Schema — matches canonical specs) ───
-
-const ADCP_MAJOR_VERSION_PROP = {
-  type: 'integer',
-  description: 'The AdCP major version the buyer\'s payloads conform to. When omitted, the seller assumes its highest supported version.',
-  minimum: 1,
-  maximum: 99,
-} as const;
-
-const FORMAT_ID_SCHEMA = {
-  type: 'object',
-  properties: {
-    agent_url: { type: 'string', format: 'uri' },
-    id: { type: 'string' },
-    width: { type: 'integer' },
-    height: { type: 'integer' },
-  },
-  additionalProperties: true,
-} as const;
-
-const TOOLS = [
-  {
-    name: 'get_adcp_capabilities',
-    description: 'Discover this endpoint\'s canonical AdCP 3.2 creative preview capabilities.',
-    inputSchema: {
-      type: 'object' as const,
-      properties: { adcp_major_version: ADCP_MAJOR_VERSION_PROP },
-      additionalProperties: true,
-    },
-    outputSchema: {
-      type: 'object' as const,
-      properties: {
-        adcp_version: { type: 'string' },
-        adcp: { type: 'object', additionalProperties: true },
-        supported_protocols: { type: 'array', items: { type: 'string' } },
-        creative: { type: 'object', additionalProperties: true },
-      },
-      required: ['adcp', 'supported_protocols', 'creative'],
-      additionalProperties: true,
-    },
-  },
-  {
-    name: 'list_creative_formats',
-    description: 'DEPRECATED in AdCP 3.2. Legacy named-format compatibility projection; use get_adcp_capabilities creative.supported_formats[].',
-    inputSchema: {
-      type: 'object' as const,
-      properties: {
-        adcp_major_version: ADCP_MAJOR_VERSION_PROP,
-        format_ids: { type: 'array', description: 'Return only these specific format IDs', items: FORMAT_ID_SCHEMA, minItems: 1 },
-        type: { type: 'string', description: 'Filter by format type', enum: ['audio', 'video', 'display', 'dooh'] },
-        asset_types: { type: 'array', description: 'Filter to formats that include these asset types', items: { type: 'string', enum: ['image', 'video', 'audio', 'text', 'html', 'javascript', 'url'] }, minItems: 1 },
-        name_search: { type: 'string', description: 'Case-insensitive partial match on name or description' },
-        min_width: { type: 'integer', description: 'Minimum width in pixels (inclusive)' },
-        max_width: { type: 'integer', description: 'Maximum width in pixels (inclusive)' },
-        min_height: { type: 'integer', description: 'Minimum height in pixels (inclusive)' },
-        max_height: { type: 'integer', description: 'Maximum height in pixels (inclusive)' },
-        is_responsive: { type: 'boolean', description: 'Filter for responsive formats that adapt to container size' },
-      },
-      additionalProperties: true,
-    },
-    outputSchema: {
-      type: 'object' as const,
-      properties: {
-        formats: { type: 'array', items: { type: 'object', additionalProperties: true } },
-      },
-      required: ['formats'],
-      additionalProperties: true,
-    },
-  },
-  {
-    name: 'preview_creative',
-    description: 'Generate HTML previews of creative manifests. Supports single and batch modes. Returns preview URLs (iframe-embeddable) and/or raw HTML. Previews expire after 1 hour. Not for production ad serving.',
-    inputSchema: {
-      type: 'object' as const,
-      properties: {
-        adcp_major_version: ADCP_MAJOR_VERSION_PROP,
-        request_type: { type: 'string', enum: ['single', 'batch', 'variant'], description: 'Request type. Defaults to single.' },
-        creative_manifest: { type: 'object', description: 'Canonical creative manifest with format_kind and typed assets (required for single mode)', additionalProperties: true },
-        creative_id: { type: 'string', description: 'Creative-library identifier used instead of creative_manifest.' },
-        target_capability_id: { type: 'string', pattern: '^[a-zA-Z0-9_-]+$', description: 'Exact preview capability advertised by get_adcp_capabilities.' },
-        capability_id: { type: 'string', pattern: '^[a-zA-Z0-9_-]+$', description: 'Alias for target_capability_id.' },
-        format_id: { ...FORMAT_ID_SCHEMA, deprecated: true, description: 'Deprecated named-format override for older 3.x peers.' },
-        inputs: {
-          type: 'array', description: 'Array of input sets for multiple preview variants', minItems: 1,
-          items: {
-            type: 'object',
-            properties: { name: { type: 'string' }, macros: { type: 'object', additionalProperties: { type: 'string' } }, context_description: { type: 'string' } },
-            required: ['name'], additionalProperties: true,
-          },
-        },
-        output_format: { type: 'string', enum: ['url', 'html', 'both'], description: 'Output format. Defaults to url.' },
-        quality: { type: 'string', enum: ['draft', 'production'], description: 'Render quality. In batch mode, defaults items that omit quality.' },
-        requests: {
-          type: 'array', description: 'Array of preview requests (batch mode, max 50)', minItems: 1, maxItems: 50,
-          items: {
-            type: 'object',
-            properties: {
-              creative_manifest: { type: 'object', additionalProperties: true },
-              creative_id: { type: 'string' },
-              target_capability_id: { type: 'string', pattern: '^[a-zA-Z0-9_-]+$' },
-              capability_id: { type: 'string', pattern: '^[a-zA-Z0-9_-]+$' },
-              format_id: { ...FORMAT_ID_SCHEMA, deprecated: true },
-              output_format: { type: 'string', enum: ['url', 'html', 'both'] },
-              quality: { type: 'string', enum: ['draft', 'production'] },
-              inputs: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] } },
-              template_id: { type: 'string' },
-              item_limit: { type: 'integer', minimum: 1 },
-            },
-            oneOf: [{ required: ['creative_manifest'] }, { required: ['creative_id'] }], additionalProperties: true,
-          },
-        },
-        variant_id: { type: 'string', description: 'Variant ID (variant mode)' },
-        template_id: { type: 'string', description: 'Specific template ID for custom format rendering' },
-        item_limit: { type: 'integer', minimum: 1, description: 'Max catalog items to render' },
-      },
-      allOf: [{
-        if: { properties: { request_type: { const: 'single' } } },
-        then: { oneOf: [{ required: ['creative_manifest'] }, { required: ['creative_id'] }] },
-      }, {
-        not: { required: ['target_capability_id', 'format_id'] },
-      }, {
-        not: {
-          anyOf: [{
-            allOf: [
-              { required: ['target_capability_id', 'requests'] },
-              { properties: { requests: { contains: { required: ['format_id'] } } } },
-            ],
-          }, {
-            allOf: [
-              { required: ['format_id', 'requests'] },
-              { properties: { requests: { contains: { required: ['target_capability_id'] } } } },
-            ],
-          }, {
-            allOf: [
-              { required: ['requests'] },
-              { properties: { requests: { contains: { required: ['target_capability_id'] } } } },
-              { properties: { requests: { contains: { required: ['format_id'] } } } },
-            ],
-          }],
-        },
-      }],
-      additionalProperties: true,
-    },
-    outputSchema: {
-      type: 'object' as const,
-      properties: {
-        response_type: { type: 'string' },
-        previews: { type: 'array', items: { type: 'object', additionalProperties: true } },
-        results: { type: 'array', items: { type: 'object', additionalProperties: true } },
-        errors: { type: 'array', items: { type: 'object', properties: { code: { type: 'string' }, message: { type: 'string' } } } },
-        expires_at: { type: 'string', format: 'date-time' },
-      },
-      additionalProperties: true,
-    },
-  },
-];
-
-type ToolArgs = Record<string, unknown>;
-type ToolHandler = (args: ToolArgs) => Record<string, unknown>;
-
-// ── Server factory ──────────────────────────────────────────────────
-
-export function createCreativeAgentServer(agentBaseUrl: string, principalId = 'in-process') {
-  const formats = buildReferenceFormats(agentBaseUrl);
-
-  const handlers: Record<string, ToolHandler> = {
-    get_adcp_capabilities: () => handleGetAdcpCapabilities(formats),
-    list_creative_formats: (args) => handleListCreativeFormats(args, formats),
-    preview_creative: (args) => handlePreviewCreative(args, formats, agentBaseUrl, principalId),
-  };
-
-  const server = new Server(
-    { name: 'AdCP Reference Creative Agent', version: '1.0.0' },
-    { capabilities: { tools: {} } },
-  );
-
-  server.setRequestHandler(ListToolsRequestSchema, async () => {
-    return { tools: TOOLS };
-  });
-
-  server.setRequestHandler(CallToolRequestSchema, async (request) => {
-    const { name, arguments: args } = request.params;
-    const handler = handlers[name];
-
-    if (!handler) {
-      return {
-        content: [{ type: 'text' as const, text: JSON.stringify({ errors: [{ code: 'INVALID_REQUEST', message: `Unknown tool: ${name}` }] }) }],
-        isError: true,
-      };
-    }
-
-    try {
-      const result = handler((args as ToolArgs) || {});
-      const reportedErrors = Array.isArray((result as { errors?: unknown[] }).errors)
-        ? (result as { errors: unknown[] }).errors.length
-        : 0;
-      return {
-        structuredContent: result,
-        content: [{
-          type: 'text' as const,
-          text: reportedErrors > 0
-            ? `${name} completed with ${reportedErrors} reported error${reportedErrors === 1 ? '' : 's'}.`
-            : `${name} completed successfully.`,
-        }],
-      };
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Internal error';
-      return {
-        content: [{ type: 'text' as const, text: JSON.stringify({ errors: [{ code: 'INTERNAL_ERROR', message }] }) }],
-        isError: true,
-      };
-    }
-  });
-
-  return server;
-}

@@ -19,6 +19,63 @@ export interface ModelProviderAdapterFailure {
 /** The only message an adapter failure is allowed to expose to evaluators. */
 export const MODEL_PROVIDER_ADAPTER_FAILURE_MESSAGE = 'Model provider adapter failure';
 
+/**
+ * Structured codes a provider attached to a failed request, for evaluator
+ * diagnostics only. Every value is a validated code or path; provider message
+ * text, descriptions and metadata are never carried.
+ */
+export interface ModelProviderErrorReceipt {
+  /** Provider status name, e.g. a gRPC code such as `INVALID_ARGUMENT`. */
+  readonly status?: string;
+  /** Machine-readable reason, e.g. Google `ErrorInfo.reason` `API_KEY_INVALID`. */
+  readonly reason?: string;
+  /** Request field paths the provider rejected (`BadRequest.fieldViolations[].field`). */
+  readonly fields?: readonly string[];
+}
+
+const PROVIDER_ERROR_CODE = /^[A-Z0-9_]{1,64}$/;
+const PROVIDER_ERROR_FIELD = /^[A-Za-z_][A-Za-z0-9_]*(?:\[[0-9]{1,6}\])*(?:\.[A-Za-z_][A-Za-z0-9_]*(?:\[[0-9]{1,6}\])*)*$/;
+export const MODEL_PROVIDER_ERROR_RECEIPT_MAX_FIELDS = 5;
+const PROVIDER_ERROR_FIELD_MAX_LENGTH = 128;
+
+/** A provider error code is kept only when it is entirely a short upper-case code. */
+export function validModelProviderErrorCode(value: unknown): string | undefined {
+  return typeof value === 'string' && PROVIDER_ERROR_CODE.test(value) ? value : undefined;
+}
+
+/** A field path is kept only when it is a short dotted/indexed identifier path. */
+export function validModelProviderErrorField(value: unknown): string | undefined {
+  return typeof value === 'string'
+    && value.length <= PROVIDER_ERROR_FIELD_MAX_LENGTH
+    && PROVIDER_ERROR_FIELD.test(value)
+    ? value
+    : undefined;
+}
+
+/**
+ * Returns a frozen receipt holding only fields that pass validation, or
+ * undefined when none do. Invalid values are dropped, never truncated; a field
+ * list with any invalid entry is dropped as a whole, and a valid list keeps at
+ * most `MODEL_PROVIDER_ERROR_RECEIPT_MAX_FIELDS` paths.
+ */
+export function validModelProviderErrorReceipt(value: unknown): ModelProviderErrorReceipt | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const record = value as Record<string, unknown>;
+  const status = validModelProviderErrorCode(record.status);
+  const reason = validModelProviderErrorCode(record.reason);
+  const rawFields = Array.isArray(record.fields) ? record.fields : [];
+  const fields = rawFields.map(validModelProviderErrorField);
+  const safeFields = fields.length > 0 && fields.every((field) => field !== undefined)
+    ? [...new Set(fields as string[])].slice(0, MODEL_PROVIDER_ERROR_RECEIPT_MAX_FIELDS)
+    : [];
+  if (status === undefined && reason === undefined && safeFields.length === 0) return undefined;
+  return Object.freeze({
+    ...(status === undefined ? {} : { status }),
+    ...(reason === undefined ? {} : { reason }),
+    ...(safeFields.length === 0 ? {} : { fields: Object.freeze(safeFields) }),
+  });
+}
+
 function validHttpStatus(value: unknown): number | undefined {
   return typeof value === 'number'
     && Number.isInteger(value)
@@ -33,10 +90,13 @@ function validHttpStatus(value: unknown): number | undefined {
 // data through Error serialization.
 class ModelProviderAdapterError extends Error {
   readonly #failure: ModelProviderAdapterFailure;
+  // Kept apart from `failure()`, whose shape production logs already spread.
+  readonly #providerErrorReceipt: ModelProviderErrorReceipt | undefined;
 
   constructor(
     kind: ModelProviderAdapterFailureKind,
     httpStatus?: number,
+    providerErrorReceipt?: ModelProviderErrorReceipt,
   ) {
     super(MODEL_PROVIDER_ADAPTER_FAILURE_MESSAGE);
     this.name = 'ModelProviderAdapterError';
@@ -45,22 +105,38 @@ class ModelProviderAdapterError extends Error {
       kind,
       ...(safeHttpStatus === undefined ? {} : { httpStatus: safeHttpStatus }),
     });
+    this.#providerErrorReceipt = validModelProviderErrorReceipt(providerErrorReceipt);
   }
 
   failure(): ModelProviderAdapterFailure {
     return this.#failure;
   }
+
+  providerErrorReceipt(): ModelProviderErrorReceipt | undefined {
+    return this.#providerErrorReceipt;
+  }
 }
 
 /**
  * Creates an adapter-owned error without preserving the caught provider value
- * or any provider-controlled diagnostic text.
+ * or any provider-controlled diagnostic text. An optional receipt carries only
+ * validated provider codes and field paths (see `ModelProviderErrorReceipt`).
  */
 export function createModelProviderAdapterError(
   kind: ModelProviderAdapterFailureKind,
   httpStatus?: number,
+  providerErrorReceipt?: ModelProviderErrorReceipt,
 ): Error {
-  return new ModelProviderAdapterError(kind, httpStatus);
+  return new ModelProviderAdapterError(kind, httpStatus, providerErrorReceipt);
+}
+
+/** The validated provider error receipt on an adapter-owned error, if any. */
+export function modelProviderAdapterErrorReceipt(error: unknown): ModelProviderErrorReceipt | undefined {
+  try {
+    return error instanceof ModelProviderAdapterError ? error.providerErrorReceipt() : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /**

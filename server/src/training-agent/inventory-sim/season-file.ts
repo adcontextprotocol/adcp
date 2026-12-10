@@ -12,8 +12,9 @@
  *    every collection's installments and postponements fall inside the season
  *    and, when the host lists the formats it supports, placement formats. It
  *    also reports every `forecastErrorProblems` problem, with its path.
- * 3. The engine's own checks run through `trafficFor` (shares sum to 1, ids
- *    resolve), which also primes the traffic cache for the returned seed.
+ * 3. The engine's own checks run through `trafficFor` (region shares are positive,
+ *    profile shares sum to 1, ids resolve), which also primes the traffic cache
+ *    for the returned seed.
  * 4. Every product must cover some inventory.
  * Nothing is defaulted here, so a loaded seed equals the one that was written.
  */

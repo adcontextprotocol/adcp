@@ -2,7 +2,7 @@ id: version_negotiation
 version: "1.0.0"
 title: "Release-precision version negotiation"
 category: version_negotiation
-summary: "Sellers advertise supported releases on capabilities and echo the served release on every response."
+summary: "Validates that get_adcp_capabilities advertises supported releases and echoes the served release. The spec asks for the echo on every response at SHOULD; only the capabilities echo is graded here."
 track: core
 required_tools: []  # protocol-level: get_adcp_capabilities is mandatory for all agents
 
