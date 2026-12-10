@@ -8,7 +8,6 @@ import type {
   Proposal,
   BrandReference,
   LegacyFormatID as FormatID,
-  LegacyCreateMediaBuyRequest as CreateMediaBuyRequest,
   EventType,
   CanonicalProposal,
 } from '@adcp/sdk';
@@ -124,6 +123,32 @@ export const TRAINING_AGENT_STABLE_REGISTRY_VERSIONS: readonly string[] = Object
   TRAINING_AGENT_SUPPORTED_RELEASE_VERSIONS.filter(version => !(
     TRAINING_AGENT_SERVES_HOSTED_PREVIEW && version === TRAINING_AGENT_PREVIEW_ADCP_VERSION
   )),
+);
+
+/**
+ * SDK-facing `capabilities.supported_versions` for the platforms that do not
+ * declare their releases. Those platforms leave @adcp/sdk to derive the
+ * negotiable releases from the configured pin's major, which covers every
+ * 3.x request while the pin is on 3.x (deployed, or a 3.x storyboard
+ * candidate). A candidate on a newer major (`4.0-beta.0`) would advertise
+ * only `"4"` there and refuse the stable `3.2` default, so in that case those
+ * platforms declare the registry's releases explicitly, as the sales platform
+ * always does. Empty otherwise, so deployed and 3.x behaviour is unchanged.
+ */
+export const TRAINING_AGENT_CROSS_MAJOR_CANDIDATE_CAPABILITIES: Readonly<{ supported_versions?: string[] }> = (() => {
+  const candidate = parseAdcpReleaseVersion(TRAINING_AGENT_CANDIDATE_ADCP_VERSION);
+  const current = parseAdcpReleaseVersion(TRAINING_AGENT_CURRENT_ADCP_VERSION);
+  if (!candidate || !current || candidate.major === current.major) return Object.freeze({});
+  return Object.freeze({ supported_versions: [...TRAINING_AGENT_STABLE_REGISTRY_VERSIONS] });
+})();
+
+/**
+ * Release lines served by the inventory tenant registries. Their capability
+ * declarations select the bundled GA lines for major 3, so exact prerelease
+ * pins are not mutually supported.
+ */
+export const TRAINING_AGENT_INVENTORY_SUPPORTED_RELEASE_VERSIONS: readonly string[] = Object.freeze(
+  TRAINING_AGENT_STABLE_REGISTRY_VERSIONS.filter(version => !version.includes('-')),
 );
 
 export const PROPOSAL_NEGOTIATION_PROFILES = [
@@ -328,9 +353,6 @@ export function servesOutcomeInEnvelopeStatus(servedVersion: string | undefined)
   const parsed = parseAdcpReleaseVersion(servedVersion);
   return parsed !== undefined && parsed.major === 3 && parsed.minor === 0;
 }
-
-/** AccountReference from SDK — identifies an account on create_media_buy */
-type AccountReference = CreateMediaBuyRequest['account'];
 
 export interface TrainingContext {
   mode: 'open' | 'training';

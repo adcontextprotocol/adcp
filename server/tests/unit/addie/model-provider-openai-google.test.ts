@@ -848,7 +848,9 @@ describe('GoogleGenerateContentProvider', () => {
     expect(() => normalizeGoogleResponse(googleResponse({ candidates: [{ finishReason: 'STOP', content: { parts: [{ functionCall: { name: 'x' } }] } }] }))).toThrow('Malformed Google function call');
     expect(() => normalizeGoogleResponse(googleResponse({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: 'hidden', functionCall: { id: 'x', name: 'search_docs', args: {} } }] } }] }))).toThrow('exactly one payload');
     expect(() => normalizeGoogleResponse(googleResponse({ candidates: [{ finishReason: 'STOP', content: { parts: [{ functionCall: { id: 'x', name: 'search_docs', args: [] } }] } }] }))).toThrow('Malformed Google function call');
-    expect(() => normalizeGoogleResponse(googleResponse({ candidates: [{ finishReason: 'MAX_TOKENS', content: { role: 'model', parts: [{ functionCall: { id: 'x', name: 'search_docs', args: {} }, thoughtSignature: 'sig' }] } }] }))).toThrow('incompatible finish reason');
+    // A call cut off by MAX_TOKENS is discarded, never executed: the receipt stays truncated.
+    expect(normalizeGoogleResponse(googleResponse({ candidates: [{ finishReason: 'MAX_TOKENS', content: { role: 'model', parts: [{ functionCall: { id: 'x', name: 'search_docs', args: {} }, thoughtSignature: 'sig' }] } }] })))
+      .toMatchObject({ finishReason: 'length', content: [] });
     expect(normalizeGoogleResponse(googleResponse({
       candidates: [{ finishReason: 'MAX_TOKENS', content: { role: 'model', parts: [] } }],
       usageMetadata: { promptTokenCount: 4, candidatesTokenCount: 32, totalTokenCount: 36 },
@@ -882,8 +884,12 @@ describe('GoogleGenerateContentProvider', () => {
     expect(() => normalizeGoogleResponse(googleResponse({
       candidates: [{ finishReason: 'SAFETY' }],
     }))).toThrow('Malformed Google response content');
-    expect(() => normalizeGoogleResponse(googleResponse({
+    // Gemini 3 reports a reasoning-exhausted cap as a role with no parts.
+    expect(normalizeGoogleResponse(googleResponse({
       candidates: [{ finishReason: 'MAX_TOKENS', content: { role: 'model' } }],
+    }))).toMatchObject({ finishReason: 'length', content: [] });
+    expect(() => normalizeGoogleResponse(googleResponse({
+      candidates: [{ finishReason: 'STOP', content: { role: 'model' } }],
     }))).toThrow('Malformed Google response content');
   });
 

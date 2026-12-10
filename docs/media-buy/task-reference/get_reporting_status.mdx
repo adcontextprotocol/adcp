@@ -417,14 +417,44 @@ offered. Three doorbells exist, with different purposes:
   `issue_ids` matching `issues[].issue_id`, so consumers can project AdCP
   reporting issues into durable work items. Repair it with a non-incremental
   current summary or periods read: a clock-only transition may have no new
-  immutable ledger record and therefore no `changes_after` delta.
+  immutable ledger record and therefore no `changes_after` delta. It SHOULD NOT
+  fire when the only health change is an empty first snapshot moving the
+  obligation from `waiting` to `healthy` or `complete` (see below).
 - **`reporting.delivery_ready`** (managed-delivery tier only) — positive
   readiness for one materialization at a destination. Core configurations
   never fire it.
 - **`reporting.ledger_changed`** (any tier, including Core) — invalidation
-  for every new revision or adjustment, even when an already-healthy period
+  for each new revision or adjustment, even when an already-healthy period
   remains healthy. Its record identity lets receivers deduplicate; repair uses
   the receiver's own durable checkpoint rather than trusting event order.
+  It SHOULD NOT fire for an empty first snapshot (see below).
+
+A seller SHOULD NOT fire `reporting.ledger_changed` for a `snapshot` revision
+with `row_count` `0` when no earlier revision of the same logical slice was ever
+committed. Firstness comes from the slice's commit history, not from whether
+`supersedes_reporting_revision_id` is present: a later correction still fires
+when its predecessor has aged out of retention and the field is absent. Control
+totals do not affect whether a revision is empty. A short-period
+pacing feed commits one of these for every quiet period, and a doorbell for each
+one announces nothing. The period still gets its obligation and its revision,
+and a `changes_after` read still returns that revision; receivers learn about
+empty periods by reading. Every other revision fires: one with rows, any later
+snapshot, and every `official` revision, including a zero-row one. Every
+adjustment fires. Health transitions remain the separate concern of
+`reporting.status_changed`.
+
+A seller SHOULD NOT fire `reporting.status_changed` when the only health change
+is an obligation moving from `waiting` to `healthy` or `complete` because a
+`snapshot` revision has `row_count` `0` and no earlier revision of the same
+logical slice was ever committed. Firstness comes from the slice's commit
+history, not from whether `supersedes_reporting_revision_id` is present: a
+later revision still fires when its predecessor has aged out of retention and
+the field is absent. Control totals do not affect whether a revision is empty.
+Every other health transition fires, including becoming `delayed` or
+`action_required`, a failure that changes health, a recovery from `delayed` or
+`action_required`, a non-empty first revision, and a health transition caused
+by any later revision. A later revision that leaves health unchanged remains
+the separate concern of `reporting.ledger_changed`.
 
 When offered (advertised via `readiness_notification`),
 `reporting.delivery_ready` is an account-anchored doorbell registered through

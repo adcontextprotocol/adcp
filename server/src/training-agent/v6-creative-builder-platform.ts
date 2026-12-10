@@ -29,6 +29,7 @@ import {
 import { syncAccountsUpsert } from './v6-account-helpers.js';
 import { trainingBuyerAgentRegistry } from './buyer-agent-registry.js';
 import type { ToolArgs, TrainingContext } from './types.js';
+import { TRAINING_AGENT_CROSS_MAJOR_CANDIDATE_CAPABILITIES } from './types.js';
 
 interface TrainingCreativeBuilderMeta {
   brand_domain?: string;
@@ -139,6 +140,7 @@ export class TrainingCreativeBuilderPlatform
 
   get capabilities() {
     return {
+    ...TRAINING_AGENT_CROSS_MAJOR_CANDIDATE_CAPABILITIES,
     specialisms: this.storyboardCompat?.version === '3.0'
       ? ['creative-template', 'creative-generative'] as const
       : ['creative-template', 'creative-generative', 'creative-transformers'] as const,
