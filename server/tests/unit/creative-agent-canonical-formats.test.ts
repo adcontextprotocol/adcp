@@ -13,8 +13,8 @@ import {
 import {
   buildCreativeCapabilities,
   buildReferenceFormats,
-  createCreativeAgentServer,
 } from '../../src/creative-agent/task-handlers.js';
+import { createCreativeAgentServer } from '../../src/creative-agent/server.js';
 
 const TEST_AGENT_URL = 'http://localhost:3000/api/creative-agent';
 const MEDIA_ASSET_TYPES = new Set(['image', 'video', 'audio']);
