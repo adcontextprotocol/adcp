@@ -50,6 +50,30 @@ function openChat(authenticated = true, geminiAvailable = true, storage: Record<
   return { window: dom.window, requests, infos };
 }
 
+describe('Web chat model badge', () => {
+  function badge(info: Record<string, unknown>) {
+    dom = new JSDOM('<div id="message"><div class="message-feedback"></div></div>', { runScripts: 'dangerously' });
+    dom.window.eval(helper);
+    const container = dom.window.document.getElementById('message')!;
+    (dom.window as unknown as { AddieChatModels: { appendInfo: (c: Element, i: unknown) => void } })
+      .AddieChatModels.appendInfo(container, info);
+    return container.querySelector('.message-model')?.textContent;
+  }
+
+  it('names the Hydrogen canary model rather than showing its raw id', () => {
+    expect(badge({ source: 'provider', model: 'gemini-4-hydrogen', requested_model: 'gemini-4-hydrogen', latency_ms: 1200 }))
+      .toBe('Gemini 4 Hydrogen · 1.2s');
+    expect(badge({ source: 'provider', model: 'gemini-3.8-flash', requested_model: 'gemini-3.8-flash' })).toBe('Gemini 3.8');
+  });
+
+  it('names Hydrogen in the provider-fallback form too', () => {
+    expect(badge({
+      source: 'provider', model: 'claude-sonnet-5-5', requested_model: 'gemini-4-hydrogen',
+      fallback: true, fallback_reason: 'primary_unavailable',
+    })).toBe('Gemini 4 Hydrogen → Sonnet · provider fallback');
+  });
+});
+
 describe('Web chat model selector', () => {
   it('hides the global-policy selector and ignores a stored Sonnet preference when sending', async () => {
     const { window, requests } = openChat(true, true, {

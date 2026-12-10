@@ -30,6 +30,7 @@ import { getCachedComplianceStoryboardById } from '../../compliance/storyboard-c
 import {
   hostedComplianceTarget,
   hostedComplianceOptions,
+  hostedComplianceOptionsForRecordedVersion,
   hostedAuthProbeTaskForProfile,
   hostedStaticApiKeyForProfile,
   agentAdvertisesHostedComplianceTarget,
@@ -1010,7 +1011,7 @@ function pinnedStoryboard(result: ComplianceResult, storyboardId: string) {
   if (!context.has(key)) {
     try {
       context.set(key, getCachedComplianceStoryboardById(storyboardId,
-        hostedComplianceOptions(hostedComplianceTarget(result.adcp_version))));
+        hostedComplianceOptionsForRecordedVersion(result.adcp_version)));
     } catch {
       context.set(key, undefined);
     }

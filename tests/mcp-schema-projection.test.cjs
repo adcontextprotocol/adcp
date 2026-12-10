@@ -325,8 +325,9 @@ const MODEL_CONTEXT_BUDGET_KIB = {
 // One definition per task and error field: 1_487_288 bytes; bound at 1_488_000.
 // Giving three shared definitions their own documents: 1_488_278 bytes; bound
 // at 1_489_000. Merged with the 4.0 line (main's #8512 size caps): 1_492_538
-// bytes; bound at 1_493_000.
-const PARITY_COMPILE_LIMIT = 1_493_000;
+// bytes; bound at 1_493_000. Main's empty-first-snapshot webhook rules bring
+// it to 1_494_679 bytes; bound at 1_495_000.
+const PARITY_COMPILE_LIMIT = 1_495_000;
 
 function readJson(filename) {
   return JSON.parse(fs.readFileSync(filename, 'utf8'));
