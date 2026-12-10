@@ -63,18 +63,26 @@ https://streamhaus.tv/.well-known/adagents.json
 
 ```json
 {
-  "version": "1.0",
-  "publisher": {
-    "name": "StreamHaus",
-    "domain": "streamhaus.tv"
-  },
-  "agents": [
+  "$schema": "https://adcontextprotocol.org/schemas/v3/adagents.json",
+  "contact": { "name": "StreamHaus Ad Sales", "domain": "streamhaus.tv" },
+  "properties": [
+    {
+      "property_id": "streamhaus_ctv",
+      "property_type": "website",
+      "name": "StreamHaus",
+      "identifiers": [{ "type": "domain", "value": "streamhaus.tv" }],
+      "publisher_domain": "streamhaus.tv"
+    }
+  ],
+  "authorized_agents": [
     {
       "url": "https://ads.streamhaus.tv/mcp",
-      "protocol": "mcp",
-      "capabilities": ["get_products", "create_media_buy", "sync_creatives"]
+      "authorized_for": "Official StreamHaus sales agent",
+      "authorization_type": "property_ids",
+      "property_ids": ["streamhaus_ctv"]
     }
-  ]
+  ],
+  "last_updated": "2026-03-01T00:00:00Z"
 }
 ```
 
@@ -175,22 +183,47 @@ Every seller responds in the same format — products with pricing, forecasts, t
 
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/media-buy/get-products-response.json",
+  "status": "completed",
+  "cache_scope": "public",
   "products": [
     {
       "product_id": "streamhaus_sports_ctv_q2",
       "name": "StreamHaus Sports Premium",
+      "description": "Live and on-demand sports programming on StreamHaus CTV apps.",
+      "publisher_properties": [{ "publisher_domain": "streamhaus.tv", "selection_type": "all" }],
       "channels": ["ctv"],
+      "delivery_type": "guaranteed",
       "pricing_options": [
         {
-          "model": "cpm",
-          "price": 28.50,
-          "currency": "USD"
+          "pricing_option_id": "cpm_standard",
+          "pricing_model": "cpm",
+          "currency": "USD",
+          "fixed_price": 28.50
         }
       ],
       "forecast": {
-        "impressions": { "min": 500000, "max": 750000 }
+        "method": "estimate",
+        "currency": "USD",
+        "points": [
+          { "metrics": { "impressions": { "low": 500000, "high": 750000 } } }
+        ]
       },
-      "format_option_refs": [{ "scope": "product", "format_option_id": "video_16x9_30s" }]
+      "format_options": [
+        {
+          "format_option_id": "video_16x9_30s",
+          "format_kind": "video_hosted",
+          "params": { "width": 1920, "height": 1080, "duration_ms_exact": 30000 }
+        }
+      ],
+      "reporting_capabilities": {
+        "available_reporting_frequencies": ["daily"],
+        "expected_delay_minutes": 240,
+        "timezone": "America/New_York",
+        "supports_webhooks": false,
+        "available_metrics": ["impressions", "spend", "completion_rate"],
+        "date_range_support": "date_range"
+      }
     }
   ]
 }
@@ -416,24 +449,53 @@ After the campaign runs, `get_plan_audit_logs` provides the complete decision tr
 
 ```json
 {
-  "entries": [
+  "$schema": "https://adcontextprotocol.org/schemas/v3/governance/get-plan-audit-logs-response.json",
+  "status": "completed",
+  "plans": [
     {
-      "timestamp": "2026-03-15T14:30:00Z",
-      "actor": "buyer_agent",
-      "action": "submit_plan",
-      "details": { "budget": 50000, "channels": ["ctv", "olv"] }
-    },
-    {
-      "timestamp": "2026-03-15T14:30:01Z",
-      "actor": "governance_agent",
-      "action": "escalate",
-      "reason": "Budget exceeds auto-approval threshold ($20,000)"
-    },
-    {
-      "timestamp": "2026-03-15T15:12:00Z",
-      "actor": "jordan@pinnacleagency.com",
-      "action": "approve_with_conditions",
-      "conditions": ["Weekly spend cap of $15,000", "CTV only — no OLV until brand safety review"]
+      "plan_id": "acme_outdoor_q2_plan",
+      "plan_version": 1,
+      "status": "active",
+      "budget": { "authorized": 50000, "committed": 35000, "remaining": 15000, "utilization_pct": 70 },
+      "governed_actions": [
+        {
+          "governance_context": "6f1d2c3b-8a4e-4f7b-9c1d-2e3f4a5b6c7d",
+          "purchase_type": "media_buy",
+          "status": "active",
+          "committed": 35000,
+          "check_count": 1
+        }
+      ],
+      "summary": {
+        "checks_performed": 1,
+        "outcomes_reported": 1,
+        "statuses": { "approved": 0, "denied": 0, "conditions": 1 },
+        "findings_count": 0
+      },
+      "entries": [
+        {
+          "id": "chk_acme_q2_001",
+          "type": "check",
+          "timestamp": "2026-03-15T15:12:00Z",
+          "caller": "https://ads.streamhaus.tv/mcp",
+          "tool": "create_media_buy",
+          "check_type": "execution",
+          "mode": "enforce",
+          "purchase_type": "media_buy",
+          "governance_context": "6f1d2c3b-8a4e-4f7b-9c1d-2e3f4a5b6c7d",
+          "verdict": "conditions",
+          "explanation": "Budget exceeds the $20,000 auto-approval threshold. Approved by campaign ops with a $15,000 weekly spend cap, CTV only until brand safety review."
+        },
+        {
+          "id": "out_acme_q2_001",
+          "type": "outcome",
+          "timestamp": "2026-03-15T15:12:04Z",
+          "outcome": "completed",
+          "committed_budget": 35000,
+          "purchase_type": "media_buy",
+          "governance_context": "6f1d2c3b-8a4e-4f7b-9c1d-2e3f4a5b6c7d"
+        }
+      ]
     }
   ]
 }
@@ -455,14 +517,34 @@ Sam's campaign is live. In the old world, he'd check four dashboards. Now, `get_
 
 ```json
 {
-  "impressions": 1250000,
-  "clicks": 18750,
-  "spend": { "amount": 34200, "currency": "USD" },
-  "by_package": [
+  "$schema": "https://adcontextprotocol.org/schemas/v3/media-buy/get-media-buy-delivery-response.json",
+  "status": "completed",
+  "reporting_period": { "start": "2026-04-01T00:00:00Z", "end": "2026-05-01T00:00:00Z" },
+  "currency": "USD",
+  "media_buy_deliveries": [
     {
-      "product_id": "streamhaus_sports_ctv_q2",
-      "impressions": 750000,
-      "completion_rate": 0.87
+      "media_buy_id": "mb_acme_q2_001",
+      "status": "active",
+      "totals": { "impressions": 1250000, "clicks": 18750, "spend": 34200 },
+      "by_package": [
+        {
+          "package_id": "pkg_sports_ctv",
+          "pricing_model": "cpm",
+          "rate": 28.50,
+          "currency": "USD",
+          "impressions": 750000,
+          "spend": 21375,
+          "completion_rate": 0.87
+        },
+        {
+          "package_id": "pkg_sports_olv",
+          "pricing_model": "cpm",
+          "rate": 25.65,
+          "currency": "USD",
+          "impressions": 500000,
+          "spend": 12825
+        }
+      ]
     }
   ]
 }
@@ -557,10 +639,13 @@ https://novamotors.com/.well-known/brand.json
     {
       "id": "acme_outdoor",
       "names": [{ "en": "Acme Outdoor" }],
-      "identity_agent": {
-        "url": "https://brand.novamotors.com/mcp",
-        "id": "nova_brand_agent"
-      }
+      "agents": [
+        {
+          "type": "brand",
+          "url": "https://brand.novamotors.com/mcp",
+          "id": "nova_brand_agent"
+        }
+      ]
     }
   ]
 }
@@ -726,7 +811,7 @@ npm install @adcp/sdk
 pip install adcp
 ```
 ```bash Go
-go get github.com/adcontextprotocol/adcp-go/adcp
+go get github.com/adcontextprotocol/adcp-go/adcp/v3@v3.2.1
 ```
 </CodeGroup>
 
