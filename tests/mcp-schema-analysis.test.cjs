@@ -75,12 +75,16 @@ test("input-field weight report attributes the largest transitive schema graphs"
   // Naming money (#8471), reached from the media-buy budgets and the
   // governance commitments, adds 3 instances and 1 unique, repeated
   // definition: 1,193, 308 and 207.
+  // The account operator's domain references core/registrable-domain.json
+  // (#8951), reached by 15 inputs (+15 instances, +1 unique, repeated), and
+  // installment_id references core/installment-id.json (+1 instance, +1
+  // unique): 1,209, 310 and 208.
   // Replacing repeated inline object copies with shared core definitions adds
   // 31 definitions the media-buy inputs reach, 27 of them repeated, and 103
-  // instances: 1,296, 339 and 234.
-  assert.equal(report.definition_instances, 1296);
-  assert.equal(report.unique_definitions, 339);
-  assert.equal(report.repeated_definitions, 234);
+  // instances: 1,312, 341 and 235.
+  assert.equal(report.definition_instances, 1312);
+  assert.equal(report.unique_definitions, 341);
+  assert.equal(report.repeated_definitions, 235);
   assert.ok(report.repeated_definition_bytes > 180_000);
 
   assert.deepEqual(
@@ -207,7 +211,7 @@ test("shared dictionary resolves every experimental tool schema when explicitly 
 
   assert.equal(view.dictionary.$id, DICTIONARY_ID);
   // Must match the intentionally pinned unique-definition inventory above.
-  assert.equal(Object.keys(view.dictionary.$defs).length, 339);
+  assert.equal(Object.keys(view.dictionary.$defs).length, 341);
   for (const tool of Object.values(view.tools)) {
     assert.equal(tool.inputSchema.$defs, undefined);
     assert.match(
