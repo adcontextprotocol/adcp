@@ -61,6 +61,15 @@ const BUILDER_CONTEXT = new Context({
 let cachedSigner: LocalSigner | null = null;
 let misconfigWarned = false;
 
+// Trusted timestamps are not supported yet (#9407). A LocalSigner built with a
+// TSA URL makes the synchronous Builder.sign fail with "the sync http resolver
+// is not implemented", and signAsync accepts only a CallbackSigner. Until
+// signing moves to that async path, C2PA_TSA_URL is ignored rather than
+// breaking every signature.
+const C2PA_TSA_URL_UNSUPPORTED_MESSAGE =
+  'C2PA_TSA_URL is set but trusted timestamps are not supported yet (#9407); ' +
+  'images are signed without a timestamp. Unset C2PA_TSA_URL.';
+
 /**
  * True when signing is wired in and the cert/key secrets are present. Callers
  * must gate every signC2PA call on this — the helper throws on missing secrets.
@@ -95,8 +104,10 @@ function getSigner(): LocalSigner {
   }
   const certBuf = Buffer.from(certB64, 'base64');
   const keyBuf = Buffer.from(keyB64, 'base64');
-  const tsaUrl = process.env.C2PA_TSA_URL || undefined;
-  cachedSigner = LocalSigner.newSigner(certBuf, keyBuf, 'es256', tsaUrl);
+  if (process.env.C2PA_TSA_URL) {
+    logger.error(C2PA_TSA_URL_UNSUPPORTED_MESSAGE);
+  }
+  cachedSigner = LocalSigner.newSigner(certBuf, keyBuf, 'es256');
   return cachedSigner;
 }
 
