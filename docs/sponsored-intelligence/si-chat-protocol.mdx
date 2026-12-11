@@ -104,9 +104,9 @@ flowchart LR
 5. **Conversational engagement** → Brand agent interacts via text, voice, video, or embedded UI (`si_send_message`)
 6. **Session termination** → Handoff back for transaction (via ACP) or conversation complete (`si_terminate_session`)
 
-## SI Manifest: What Brands Declare
+## What Brands Declare
 
-Brands publish an SI manifest declaring their agent's capabilities:
+Brands declare their agent's capabilities in the `sponsored_intelligence` block of their [`get_adcp_capabilities`](/docs/protocol/get_adcp_capabilities) response:
 
 ```json
 {
@@ -133,7 +133,7 @@ Brands publish an SI manifest declaring their agent's capabilities:
       "acp_checkout": true
     }
   },
-  "brand": { "domain": "delta.com" }
+  "brand_url": "https://delta.com/.well-known/brand.json"
 }
 ```
 

@@ -25,7 +25,7 @@ When a page loads, the TMP Prebid module sends a Context Match request to the ro
   "type": "context_match_request",
   "request_id": "ctx-7f2a-oakwood-91b3",
   "property_rid": "01916f3a-9c4e-7000-8000-000000000010",
-  "property_id": "oakwood-publishing-main",
+  "property_id": "oakwood_publishing_main",
   "property_type": "website",
   "placement_id": "article-sidebar-300x250",
   "seller_agent_url": "https://oakwood.example",
@@ -112,7 +112,7 @@ Key points:
 
 ### Identity Match Response
 
-The buyer evaluates the user against all requested packages and returns the IDs of eligible packages, plus a TTL defining how long the router can cache this response.
+The buyer evaluates the user against all requested packages and returns the IDs of eligible packages, plus a `serve_window_sec` serve window.
 
 ```json
 {
@@ -132,7 +132,7 @@ The buyer evaluates the user against all requested packages and returns the IDs 
 Key points:
 
 - Only eligible packages are listed. Packages absent from the list (e.g., `pkg-display-0043`, `pkg-display-0103`, `pkg-video-0201`) are ineligible. The buyer computes eligibility from frequency caps, audience membership, purchase history, and any other identity-based signals. The reasons are opaque to the publisher.
-- `serve_window_sec` tells the router how long to cache this response. During that window, the router returns cached eligibility without re-querying the buyer. The publisher uses cached eligibility to allocate across all placements on the page.
+- `serve_window_sec` is a per-package single-shot frequency cap, not a cache TTL. Within the window the publisher MAY serve the user at most one impression on each eligible package, allocating across all placements on the page, and re-queries Identity Match before serving from those packages again.
 - There is no `frequency_capped`, `audience_match`, or `recency` field. The buyer's internal reasons stay with the buyer.
 
 ## Activation: Joining Context and Identity
