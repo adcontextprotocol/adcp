@@ -185,7 +185,7 @@ describe("seller offers (media_buy.seller_offers)", () => {
       });
     });
 
-    it("closes offer_reason to the five declared values", () => {
+    it("closes offer_reason to the five offer values and term_applied", () => {
       const reasons = readSchema("/schemas/enums/offer-reason.json");
       assert.deepEqual(reasons.enum, [
         "installment_postponed",
@@ -193,6 +193,7 @@ describe("seller offers (media_buy.seller_offers)", () => {
         "preemption",
         "under_delivery",
         "seller_request",
+        "term_applied",
       ]);
       assert.deepEqual(Object.keys(reasons.enumDescriptions), reasons.enum);
     });
@@ -370,7 +371,7 @@ describe("seller offers (media_buy.seller_offers)", () => {
     const docText = (...parts) =>
       fs.readFileSync(path.join(__dirname, "..", ...parts), "utf8");
 
-    it("adds holder, purchase_index and two constraint kinds, and nothing beyond the terms", () => {
+    it("adds holder, purchase_index and two constraint kinds on the terms", () => {
       const changeTerm = readSchema("/schemas/media-buy/change-term.json");
       for (const field of ["holder", "purchase_index"]) {
         assert.equal(changeTerm.properties[field]["x-status"], "experimental", field);
@@ -383,7 +384,6 @@ describe("seller offers (media_buy.seller_offers)", () => {
       assert.deepEqual(kinds, ["budget", "flight", "package_count", "effective_timing", "volume", "alternates"]);
       for (const removed of [
         ["core", "seller-adjustable-term.json"],
-        ["core", "applied-seller-adjustment.json"],
         ["core", "allowance-applied-webhook.json"],
         ["enums", "adjustment-direction.json"],
       ]) {
@@ -391,8 +391,6 @@ describe("seller offers (media_buy.seller_offers)", () => {
       }
       const notifications = readSchema("/schemas/enums/notification-type.json");
       assert.ok(!notifications.enum.includes("media_buy.allowance_applied"));
-      const offerReasons = readSchema("/schemas/enums/offer-reason.json").enum;
-      assert.ok(!offerReasons.includes("term_applied"));
     });
 
     it("records the design in the 4.0 registry and the proposal-negotiation guide", () => {

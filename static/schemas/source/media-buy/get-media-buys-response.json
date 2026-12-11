@@ -53,6 +53,15 @@
             ],
             "description": "Current accepted compact proposal, including the complete digested commercial envelope. Required whenever accepted_proposal_id is present so restarted SDKs can recover control-versus-refinement routing without reconstructing historical offers."
           },
+          "applied_adjustments": {
+            "type": "array",
+            "maxItems": 100,
+            "minItems": 1,
+            "items": { "$ref": "/schemas/core/applied-seller-adjustment.json" },
+            "x-status": "experimental",
+            "x-added-in": "4.0.0",
+            "description": "Experimental (media_buy.seller_adjustment_allowances). Changes the seller applied under the buy's accepted seller-held change_terms[] entries, oldest first. Each one minted an accepted successor proposal, which is the buy's accepted_proposal_id after it. Omit when empty. Sent only to callers negotiating AdCP 4.0 or later."
+          },
           "account": {
             "$ref": "/schemas/core/account.json",
             "description": "Account billed for this media buy"
@@ -311,10 +320,32 @@
                   "description": "Package affected, when the change targeted a specific package.",
                   "x-entity": "package"
                 },
+                "term_id": {
+                  "$ref": "/schemas/media-buy/change-term.json#/properties/term_id",
+                  "x-status": "experimental",
+                  "x-added-in": "4.0.0",
+                  "description": "Experimental (media_buy.seller_adjustment_allowances). The seller-held change_terms[] entry that authorized this change. With it, origin.kind is seller_system or seller_operator and reason is present. The applied_adjustments[] entry and the account change feed record for the same change carry the same term_id."
+                },
+                "reason": {
+                  "$ref": "/schemas/core/account-change.json#/properties/reason",
+                  "x-status": "experimental",
+                  "x-added-in": "4.0.0",
+                  "description": "Experimental (media_buy.seller_adjustment_allowances). Short machine-readable reason code, in the form of the reason on an account change record. Human-readable text goes in summary. Required with term_id."
+                },
                 "ext": {
                   "$ref": "/schemas/core/ext.json"
                 }
               },
+              "allOf": [
+                {
+                  "description": "A change applied under a seller-held change term names the term, a reason, and a seller origin.",
+                  "if": { "required": ["term_id"] },
+                  "then": {
+                    "required": ["origin", "reason"],
+                    "properties": { "origin": { "properties": { "kind": { "enum": ["seller_system", "seller_operator"] } } } }
+                  }
+                }
+              ],
               "required": [
                 "revision",
                 "timestamp",

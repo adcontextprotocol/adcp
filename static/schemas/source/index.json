@@ -1009,6 +1009,10 @@
           "$ref": "/schemas/core/indicators-changed-webhook.json",
           "description": "Account-level invalidation payload for a semantic indicator snapshot change"
         },
+        "applied-seller-adjustment": {
+          "$ref": "/schemas/core/applied-seller-adjustment.json",
+          "description": "Record of one change the seller applied under a seller-held change term. Experimental."
+        },
         "proposal-offered-webhook": {
           "$ref": "/schemas/core/proposal-offered-webhook.json",
           "description": "Account-level invalidation payload for a seller offer against an accepted media buy. Experimental."
