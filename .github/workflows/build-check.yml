@@ -99,6 +99,12 @@ jobs:
           ADCP_ADDITIVE_MINOR_BASELINE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
         run: npm run test:additive-minor
 
+      - name: Schema ownership guard (no new cross-domain $refs)
+        run: npm run test:schema-ownership
+
+      - name: Schema value-domain guard (no new inline copies of kernel types)
+        run: npm run test:schema-value-domains
+
       - name: Schema bounds guard (new and experimental lists and strings are bounded)
         # Fails when an array or string that is new in 3.3 or experimental has no
         # maxItems/maxLength. Fix: node scripts/audit-schema-bounds.cjs --apply
