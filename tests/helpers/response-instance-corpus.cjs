@@ -162,6 +162,11 @@ const VECTOR_SOURCES = [
     instances: (v) => [['response', schemaPathOf(v.schema_ref), v.response]],
   },
   {
+    file: 'static/test-vectors/media-buy/creative-approval-rejection.json',
+    consumer: 'tests/media-buy-creative-approval-rejection-vectors.test.cjs',
+    instances: (v) => v.vectors.map((vector) => [`vectors/${vector.id}`, 'media-buy/get-media-buys-response.json', vector.payload]),
+  },
+  {
     file: 'static/compliance/source/test-vectors/trusted-match-context-merge/vectors.json',
     consumer: 'tests/trusted-match-context-merge.test.cjs',
     instances: (v) => (v.provider_responses || []).map((r, i) => [`provider_responses/${i}`, 'trusted-match/provider-context-match-response.json', r.response]),
