@@ -198,7 +198,7 @@ datamodel-codegen \
 
 ## Bundled schemas
 
-For tools that don't support `$ref` resolution, use bundled schemas with all references resolved inline. Bundled schemas are available from both the website and GitHub:
+For tools that can't resolve a `$ref` to another file, use the bundled schemas. Each one is a single document whose references point within it: a schema it uses more than once is stated once under `$defs`, and every other schema is inlined. Bundled schemas are available from both the website and GitHub:
 
 ### MCP 2026 tool-schema projection
 
@@ -402,7 +402,7 @@ curl https://raw.githubusercontent.com/adcontextprotocol/adcp/main/dist/schemas/
 
 ```
 dist/schemas/{VERSION}/
-├── bundled/                      # Fully dereferenced schemas
+├── bundled/                      # Self-contained schemas, one document each
 │   ├── media-buy/                # Media buying tasks
 │   ├── creative/                 # Creative tasks
 │   ├── signals/                  # Signal protocol tasks
