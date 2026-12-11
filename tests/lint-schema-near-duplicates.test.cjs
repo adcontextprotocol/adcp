@@ -220,3 +220,61 @@ test('bodies with different union tags are different concepts', () => {
     },
   }, (result) => assert.equal(result.status, 0, result.stderr));
 });
+
+const metricUnion = {
+  type: 'object',
+  discriminator: { propertyName: 'scope' },
+  oneOf: [
+    { properties: { scope: { type: 'string', const: 'standard' }, metric_id: { type: 'string' } }, required: ['scope', 'metric_id'] },
+    { properties: { scope: { type: 'string', const: 'vendor' }, vendor: { type: 'string' }, metric_id: { type: 'string' } }, required: ['scope', 'vendor', 'metric_id'] },
+  ],
+};
+
+test('a union restated inline with one branch refined is a repeated union branch, and composing the union passes', () => {
+  const restated = {
+    ...metricUnion,
+    oneOf: [
+      { ...metricUnion.oneOf[0], description: 'Request-side standard metric.' },
+      { ...metricUnion.oneOf[1], properties: { ...metricUnion.oneOf[1].properties, methodology_version: { type: 'string' } } },
+    ],
+  };
+  withTree({
+    'core/metric-identity.json': { title: 'Metric Identity', ...metricUnion },
+    'media-buy/order.json': { type: 'object', properties: { metrics: { type: 'array', items: restated } } },
+  }, (result) => {
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /Repeated union branch: 2 union branches/);
+    assert.match(result.stderr, /media-buy\/order\.json#\/properties\/metrics\/items\/oneOf\/0/);
+    assert.match(result.stderr, /core\/metric-identity\.json#\/oneOf\/0/);
+  });
+  withTree({
+    'core/metric-identity.json': { title: 'Metric Identity', ...metricUnion },
+    'media-buy/order.json': {
+      type: 'object',
+      properties: {
+        metrics: {
+          type: 'array',
+          items: {
+            allOf: [
+              { $ref: '/schemas/core/metric-identity.json' },
+              { if: { properties: { scope: { const: 'vendor' } }, required: ['scope'] }, then: { properties: { methodology_version: { type: 'string' } } } },
+            ],
+          },
+        },
+      },
+    },
+  }, (result) => assert.equal(result.status, 0, result.stderr));
+});
+
+test('unions whose own keywords differ around an equal branch pass', () => {
+  const delivery = (assetType) => ({
+    type: 'object',
+    properties: { asset_type: { type: 'string', const: assetType } },
+    required: ['asset_type'],
+    oneOf: [{ properties: { delivery_type: { type: 'string', const: 'url' }, url: { type: 'string' } }, required: ['delivery_type', 'url'] }],
+  });
+  withTree({
+    'core/vast-asset.json': { title: 'VAST Asset', ...delivery('vast') },
+    'core/daast-asset.json': { title: 'DAAST Asset', ...delivery('daast') },
+  }, (result) => assert.equal(result.status, 0, result.stderr));
+});
