@@ -384,13 +384,10 @@ describe("seller offers (media_buy.seller_offers)", () => {
       assert.deepEqual(kinds, ["budget", "flight", "package_count", "effective_timing", "volume", "alternates"]);
       for (const removed of [
         ["core", "seller-adjustable-term.json"],
-        ["core", "allowance-applied-webhook.json"],
         ["enums", "adjustment-direction.json"],
       ]) {
         assert.ok(!fs.existsSync(path.join(SCHEMA_ROOT, ...removed)), removed.join("/"));
       }
-      const notifications = readSchema("/schemas/enums/notification-type.json");
-      assert.ok(!notifications.enum.includes("media_buy.allowance_applied"));
     });
 
     it("records the design in the 4.0 registry and the proposal-negotiation guide", () => {

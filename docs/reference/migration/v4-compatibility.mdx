@@ -228,7 +228,7 @@ Nothing here is graded. 3.3 has no wire form for any of it after beta.1, so a ru
 
 **Detects:** a seller that changes a signed purchase on its own authority carries no seller-held entry in `commercial_terms.change_terms[]` naming the bounded change.
 
-In 3.3 a seller-initiated change to a signed buy is always a [seller offer](/docs/media-buy/product-discovery/proposal-negotiation#seller-offers) that the buyer accepts. 4.0 adds `holder` and `purchase_index` to `change-term.json`, with the `volume` and `alternates` constraint kinds, as experimental `media_buy.seller_adjustment_allowances` ([Seller-held change terms](/docs/media-buy/product-discovery/proposal-negotiation#seller-held-change-terms-experimental), DR-0040).
+In 3.3 a seller-initiated change to a signed buy is always a [seller offer](/docs/media-buy/product-discovery/proposal-negotiation#seller-offers) that the buyer accepts. 4.0 adds `holder` and `purchase_index` to `change-term.json`, with the `volume` and `alternates` constraint kinds, as experimental `media_buy.seller_adjustment_allowances` ([Seller-held change terms](/docs/media-buy/product-discovery/proposal-negotiation#seller-held-change-terms-experimental), DR-0040). Each application is recorded in `get_media_buys` `applied_adjustments[]`, minted as an accepted successor that `list_proposals` lists with `offer_reason: "term_applied"`, and announced by the `media_buy.allowance_applied` notification.
 
 **Fix:** until 4.0, send a seller offer for every seller-initiated change to a signed buy. A 3.x run cannot observe this check, so it reports as not observable.
 

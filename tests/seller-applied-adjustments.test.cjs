@@ -270,3 +270,50 @@ it('documents the record in the negotiation guide and get_media_buys', () => {
   assert.match(doc('media-buy', 'task-reference', 'get_media_buys.mdx'), /^\| `applied_adjustments` \|/m);
   assert.match(doc('media-buy', 'task-reference', 'get_media_buys.mdx'), /^\| `term_id` \| No \|/m);
 });
+
+describe('media_buy.allowance_applied', () => {
+  let validate;
+  before(async () => { validate = await compile('/schemas/core/allowance-applied-webhook.json'); });
+  const fire = () => ({
+    idempotency_key: 'whk_01K2ALLOWANCE4EXAMPLE8Q7',
+    notification_id: 'adj_mb_a_0003',
+    notification_type: 'media_buy.allowance_applied',
+    fired_at: '2026-11-12T09:30:00Z',
+    subscriber_id: 'buyer-primary',
+    account_id: 'acc_example',
+    media_buy_id: 'mb_a',
+    adjustment_id: 'adj_mb_a_0003',
+    term_id: 'release_budget_1',
+    revision: 6,
+    reason: 'forecast_shortfall',
+    action: 'decrease_budget',
+  });
+
+  it('accepts an identifiers-only fire', () => {
+    assert.equal(validate(fire()), true, JSON.stringify(validate.errors));
+  });
+  const cases = {
+    'a fire without adjustment_id': () => { const f = fire(); delete f.adjustment_id; return f; },
+    'a fire without term_id': () => { const f = fire(); delete f.term_id; return f; },
+    'another notification type': () => ({ ...fire(), notification_type: 'proposal.offered' }),
+    'an action a seller-held term does not take': () => ({ ...fire(), action: 'increase_budget' }),
+    'a fire that carries the new value': () => ({ ...fire(), value: 4600 }),
+    'a fire that carries the previous value': () => ({ ...fire(), previous_value: 5000 }),
+  };
+  for (const [name, build] of Object.entries(cases)) {
+    it(`rejects ${name}`, () => assert.equal(validate(build()), false));
+  }
+
+  it('is an account-anchored type a buyer can subscribe to', () => {
+    const type = readSchema('/schemas/enums/notification-type.json');
+    assert.ok(type.enum.includes('media_buy.allowance_applied'));
+    const description = type.enumDescriptions['media_buy.allowance_applied'];
+    for (const marker of ['**anchor**: account', '**notification_id**: `adjustment_id`', '**repair key**: `media_buy_id` via `get_media_buys`', '**classification**: invalidation']) {
+      assert.ok(description.includes(marker), marker);
+    }
+    const config = readSchema('/schemas/core/notification-config.json');
+    assert.ok(JSON.stringify(config).includes('"media_buy.allowance_applied"'));
+    const agentConfig = readSchema('/schemas/core/agent-notification-config.json');
+    assert.ok(JSON.stringify(agentConfig).includes('"media_buy.allowance_applied"'));
+  });
+});
