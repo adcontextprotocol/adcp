@@ -1,0 +1,13 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/reporting-existing-destination.json",
+  "title": "Existing binding",
+  "description": "A reporting destination the seller already bound, named by its seller-issued reference.",
+  "x-status": "experimental",
+  "properties": {
+    "mode": { "type": "string", "const": "existing", "default": "existing" },
+    "destination_ref": { "$ref": "/schemas/core/reporting-destination-ref.json", "x-entity": "reporting_destination", "description": "Seller-issued immutable recipient or destination-generation reference returned by sync_agent_configuration, an earlier sync, or bilateral setup." }
+  },
+  "required": ["mode", "destination_ref"],
+  "additionalProperties": false
+}

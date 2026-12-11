@@ -2,10 +2,10 @@
   "meta": {
     "schema_version": "3.3.4",
     "last_stable_release": "3.2.12",
-    "source_files": 1818,
+    "source_files": 1819,
     "already_bounded_arrays": 463,
     "skipped_strings": {
-      "const": 565,
+      "const": 562,
       "enum": 804,
       "format:uri": 209,
       "format:date-time": 454,
@@ -2736,8 +2736,8 @@
     {"file":"media-buy/package-request.json","pointer":"/properties/optimization_goals","kind":"array","property":"optimization_goals","side":"request","stability":"stable","in_last_stable":"yes","items":"$ref /schemas/core/optimization-goal.json","proposed_limit":100,"tier":"array-batch","rationale":"Request batch or nested list; 100 matches creative_ids, accounts and changes.","action":"tighten in 4.0"},
     {"file":"media-buy/package-request.json","pointer":"/properties/audience_evidence_pins","kind":"array","property":"audience_evidence_pins","side":"request","stability":"stable","in_last_stable":"yes","items":"$ref /schemas/core/audience-evidence-pin.json","proposed_limit":100,"tier":"array-batch","rationale":"Request batch or nested list; 100 matches creative_ids, accounts and changes.","action":"tighten in 4.0"},
     {"file":"media-buy/package-request.json","pointer":"/properties/performance_standards","kind":"array","property":"performance_standards","side":"request","stability":"stable","in_last_stable":"yes","items":"$ref /schemas/core/performance-standard.json","proposed_limit":100,"tier":"array-batch","rationale":"Request batch or nested list; 100 matches creative_ids, accounts and changes.","action":"tighten in 4.0"},
-    {"file":"media-buy/package-request.json","pointer":"/properties/committed_metrics","kind":"array","property":"committed_metrics","side":"request","stability":"stable","in_last_stable":"yes","items":"object","proposed_limit":32,"tier":"array-small","rationale":"Closed or near-closed vocabulary; a payload naming more than 32 is a modelling error.","action":"tighten in 4.0"},
-    {"file":"media-buy/package-request.json","pointer":"/properties/committed_metrics/items/oneOf/1/properties/methodology_version","kind":"string","property":"methodology_version","side":"request","stability":"stable","in_last_stable":"yes","proposed_limit":64,"tier":"string-code","rationale":"Short code or version; 64 covers every registered value with room.","action":"tighten in 4.0"},
+    {"file":"media-buy/package-request.json","pointer":"/properties/committed_metrics","kind":"array","property":"committed_metrics","side":"request","stability":"stable","in_last_stable":"yes","items":"schema","proposed_limit":32,"tier":"array-small","rationale":"Closed or near-closed vocabulary; a payload naming more than 32 is a modelling error.","action":"tighten in 4.0"},
+    {"file":"media-buy/package-request.json","pointer":"/properties/committed_metrics/items/allOf/1/then/properties/methodology_version","kind":"string","property":"methodology_version","side":"request","stability":"stable","in_last_stable":"unknown","proposed_limit":64,"tier":"string-code","rationale":"Short code or version; 64 covers every registered value with room.","action":"tighten in 4.0"},
     {"file":"media-buy/package-request.json","pointer":"/properties/creative_assignments","kind":"array","property":"creative_assignments","side":"request","stability":"stable","in_last_stable":"yes","items":"$ref /schemas/core/creative-assignment.json","proposed_limit":100,"tier":"array-batch","rationale":"Request batch or nested list; 100 matches creative_ids, accounts and changes.","action":"tighten in 4.0"},
     {"file":"media-buy/package-update.json","pointer":"/properties/package_id","kind":"string","property":"package_id","side":"request","stability":"stable","in_last_stable":"yes","proposed_limit":255,"tier":"string-id","rationale":"Identifier or name; 255 is the repository default (262 fields).","action":"tighten in 4.0"},
     {"file":"media-buy/package-update.json","pointer":"/properties/catalogs","kind":"array","property":"catalogs","side":"request","stability":"stable","in_last_stable":"yes","items":"$ref /schemas/core/catalog.json","proposed_limit":100,"tier":"array-batch","rationale":"Request batch or nested list; 100 matches creative_ids, accounts and changes.","action":"tighten in 4.0"},
