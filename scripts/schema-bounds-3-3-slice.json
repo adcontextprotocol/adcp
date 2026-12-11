@@ -91,7 +91,7 @@
     {"file":"core/account-request-record.json","pointer":"/properties/errors","keyword":"maxItems","limit":100,"stability":"experimental","tier":"array-typical"},
     {"file":"core/account-request-record.json","pointer":"/properties/requested/properties/account_id","keyword":"maxLength","limit":255,"stability":"experimental","tier":"string-id"},
     {"file":"core/account-request-record.json","pointer":"/properties/requested/properties/operator","keyword":"maxLength","limit":255,"stability":"experimental","tier":"string-id"},
-    {"file":"core/account-setup.json","pointer":"/properties/message","keyword":"maxLength","limit":2000,"stability":"experimental","tier":"string-text"},
+    {"file":"core/setup-step.json","pointer":"/properties/message","keyword":"maxLength","limit":2000,"stability":"experimental","tier":"string-text"},
     {"file":"core/agent-reporting-destination.json","pointer":"/oneOf/0/properties/accepted_formats","keyword":"maxItems","limit":32,"stability":"experimental","tier":"array-enum"},
     {"file":"core/assets/display-tag-asset.json","pointer":"/properties/sizes","keyword":"maxItems","limit":32,"stability":"new-3.3","tier":"array-small"},
     {"file":"core/assets/html-asset.json","pointer":"/properties/sizes","keyword":"maxItems","limit":32,"stability":"new-3.3","tier":"array-small"},

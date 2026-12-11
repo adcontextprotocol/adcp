@@ -117,7 +117,7 @@
                 "$ref": "/schemas/enums/account-scope.json"
               },
               "setup": {
-                "$ref": "/schemas/core/account-setup.json",
+                "$ref": "/schemas/core/setup-step.json",
                 "description": "Setup information for pending accounts. Provides the agent (or human) with next steps to complete account activation."
               },
               "rate_card": {
