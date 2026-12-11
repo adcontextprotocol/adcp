@@ -1,12 +1,11 @@
 /**
  * Contract test for the 3.3 features withdrawn to 4.0 (adcp#8501).
  *
- * commercial-terms and the term objects inside it are held closed until 4.0
- * (DR-0036), so definition pins, purchase rights and installment selection
- * wait for 4.0, where commercial_terms gets a declared extension point with
- * must-understand. This test fails if any of them returns to a 3.x schema,
- * and checks that the release story and the 4.0 registry say where the
- * designs went.
+ * commercial-terms was held closed until 4.0 (DR-0036), so definition pins,
+ * purchase rights and installment selection left 3.3. 4.0 opens the terms and
+ * restores them as ordinary optional properties (DR-0040); their own tests
+ * cover the schemas. This test checks that the 3.3 release story and the 4.0
+ * registry still say what was withdrawn and where the designs went.
  */
 'use strict';
 
@@ -17,55 +16,7 @@ const test = require('node:test');
 const yaml = require('js-yaml');
 
 const ROOT = path.join(__dirname, '..');
-const SCHEMAS = path.join(ROOT, 'static/schemas/source');
-const readSchema = (relative) => JSON.parse(fs.readFileSync(path.join(SCHEMAS, relative), 'utf8'));
 const readDoc = (relative) => fs.readFileSync(path.join(ROOT, 'docs', relative), 'utf8');
-const exists = (relative) => fs.existsSync(path.join(SCHEMAS, relative));
-
-test('commercial-terms carries no withdrawn term', () => {
-  const terms = readSchema('media-buy/commercial-terms.json');
-  assert.equal(terms.properties.definition_pins, undefined);
-
-  const purchase = readSchema('media-buy/product-purchase.json');
-  assert.equal(purchase.properties.rights, undefined, 'purchase rights wait for 4.0');
-  assert.equal(purchase.properties.installments, undefined, 'installment selection waits for 4.0');
-});
-
-test('the withdrawn schemas, enum values and error code are gone', () => {
-  for (const file of [
-    'core/definition-pin.json',
-    'enums/definition-pin-ref-kind.json',
-    'error-details/reference-definition-changed.json',
-    'brand/rights-scope.json',
-  ]) {
-    assert.equal(exists(file), false, `${file} is withdrawn`);
-  }
-
-  assert.equal(readSchema('enums/error-code.json').enum.includes('REFERENCE_DEFINITION_CHANGED'), false);
-  assert.equal(readSchema('enums/proposal-refinement-reason.json').enum.includes('definition_changed'), false);
-  const rightUse = readSchema('enums/right-use.json').enum;
-  assert.ok(!rightUse.includes('paid_amplification') && !rightUse.includes('content_reuse'));
-
-  // installment_changes and unsatisfied_installment_changes returned as the
-  // experimental media_buy.installment_refinement surface (adcp#8967); see
-  // tests/installment-refinement.test.cjs. Only the signed field stays withdrawn.
-  const row = readSchema('media-buy/refine-proposals-response.json').properties.results.items.properties;
-  assert.equal(row.drifted_pins, undefined);
-
-});
-
-test('rights-terms keeps its 3.2 shape without the hoisted scope', () => {
-  const terms = readSchema('brand/rights-terms.json');
-  assert.deepEqual(terms.required, ['pricing_option_id', 'amount', 'currency', 'uses']);
-  assert.equal(terms.allOf, undefined);
-});
-
-test('installments stay on the canonical product and installment holds stay on the proposal', () => {
-  assert.ok(readSchema('core/canonical-product.json').properties.installments);
-  assert.ok(exists('core/canonical-installment.json'));
-  assert.ok(exists('core/canonical-installment-ref.json'), 'derivative_of still uses the closed reference');
-  assert.ok(readSchema('core/canonical-proposal.json').properties.holds);
-});
 
 test('the release story says what was withdrawn, from which beta, and why', () => {
   const migration = readDoc('reference/migration/3-2-to-3-3.mdx');

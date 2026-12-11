@@ -286,8 +286,10 @@ checks:
       3.3.0-beta.1 and are withdrawn after beta.1 because commercial_terms is
       closed in 3.x (adcp#8501). Do not emit definition_pins, the
       definition_changed refinement reason, or REFERENCE_DEFINITION_CHANGED
-      to a peer on a later 3.3 release. 4.0 reintroduces the design through a declared
-      commercial_terms extension point that the buyer must understand.
+      to a peer on a later 3.3 release. 4.0 restores the design as the
+      ordinary optional property commercial_terms.definition_pins
+      (DR-0040); a buyer that cannot interpret a pin does not accept the
+      terms.
     observed_by:
       none:
         reason: >-
@@ -304,8 +306,8 @@ checks:
       Nothing in 3.3. Purchase rights (purchases[].rights[]) shipped in
       3.3.0-beta.1 and are withdrawn after it because commercial_terms is closed in
       3.x (adcp#8501). Carry rights through the brand protocol's
-      acquire_rights until 4.0 reintroduces them through a declared
-      commercial_terms extension point that the buyer must understand.
+      acquire_rights until 4.0, which restores purchases[].rights[] as an
+      ordinary optional property (DR-0040).
     observed_by:
       none:
         reason: >-
@@ -323,9 +325,9 @@ checks:
       with installment_changes on refine_proposals
       (media_buy.installment_refinement, adcp#8967), and the seller answers
       with a product whose installments are the chosen set. Naming the bought
-      installments inside purchases[] waits for 4.0, where commercial_terms
-      gets a declared extension point that the buyer must understand
-      (adcp#8501).
+      installments inside purchases[] waits for 4.0, which restores
+      purchases[].installments as an ordinary optional property under
+      media_buy.installment_selection (DR-0040).
     observed_by:
       none:
         reason: >-
