@@ -1652,6 +1652,8 @@ function findSchemaFiles(dir, baseDir = dir) {
  * `options.hoistRefs` (a Map of `/schemas/...` ref -> `{ defName, count }`)
  * is set only by `hoistBySourceIdentity`: listed refs are rewritten to
  * `#/$defs/<defName>` instead of inlined, and `count` tallies call-sites.
+ * `options.inlineNodes` (a Set of source nodes) names `$ref` nodes that are
+ * inlined even when their target is listed.
  */
 function resolveRefs(schema, sourceDir, ancestorRefs = new Set(), options = {}) {
   if (!schema || typeof schema !== 'object') {
@@ -1665,7 +1667,8 @@ function resolveRefs(schema, sourceDir, ancestorRefs = new Set(), options = {}) 
   const result = {};
 
   for (const [key, value] of Object.entries(schema)) {
-    if (key === '$ref' && typeof value === 'string' && options.hoistRefs && options.hoistRefs.has(value)) {
+    if (key === '$ref' && typeof value === 'string' && options.hoistRefs && options.hoistRefs.has(value)
+      && !(options.inlineNodes && options.inlineNodes.has(schema))) {
       // Source-identity hoist (see `hoistBySourceIdentity`): point at the
       // root `$defs` entry instead of inlining. Sibling keys (notably the
       // per-call-site `description`) are visited as ordinary keys of this
@@ -1769,6 +1772,12 @@ function resolveRefs(schema, sourceDir, ancestorRefs = new Set(), options = {}) 
  */
 function hoistBySourceIdentity(schema, sourceDir, refPaths, ancestorRefs = new Set()) {
   const hoistRefs = new Map();
+  // The documents a root composes in its own `allOf` stay inline, so the
+  // bundle root states what it composes (title and all) where a reader looks
+  // for it, as before this hoist.
+  const inlineNodes = new Set(
+    schema && Array.isArray(schema.allOf) ? schema.allOf.filter(m => m && typeof m === 'object' && typeof m.$ref === 'string') : []
+  );
   const bodies = new Map();
   for (const refPath of refPaths) {
     if (!refPath.startsWith('/schemas/') || refPath.includes('#')) {
@@ -1787,7 +1796,7 @@ function hoistBySourceIdentity(schema, sourceDir, refPaths, ancestorRefs = new S
     bodies.set(refPath, source);
   }
 
-  let options = { hoistRefs };
+  let options = { hoistRefs, inlineNodes };
   let result = resolveRefs(schema, sourceDir, ancestorRefs, options);
   // A listed ref is written once, so call-sites inside its body count once:
   // resolve the body of every listed ref the bundle reaches, once each, and
@@ -1817,7 +1826,7 @@ function hoistBySourceIdentity(schema, sourceDir, refPaths, ancestorRefs = new S
   if (hasSingleton) {
     for (const refPath of [...bodies.keys()]) if (!hoistRefs.has(refPath)) bodies.delete(refPath);
     for (const entry of hoistRefs.values()) entry.count = 0;
-    options = { hoistRefs };
+    options = { hoistRefs, inlineNodes };
     result = resolveRefs(schema, sourceDir, ancestorRefs, options);
   }
   if (!result || typeof result !== 'object' || Array.isArray(result)) return result;

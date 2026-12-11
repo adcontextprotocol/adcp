@@ -286,3 +286,39 @@ test('sharedDocumentRefs leaves enum documents, x-adcp-hoist documents and share
   };
   assert.deepEqual(sharedDocumentRefs(schema, dir, path.join(dir, 'root.json')), [PROV]);
 });
+
+test('generateBundledSchemas keeps the documents a root composes in its allOf inline', async (t) => {
+  const dir = makeSourceDir();
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'hoist-identity-out-'));
+  t.after(() => {
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(out, { recursive: true, force: true });
+  });
+  fs.writeFileSync(path.join(dir, 'core/envelope.json'), JSON.stringify({
+    $schema: 'http://json-schema.org/draft-07/schema#',
+    $id: '/schemas/core/envelope.json',
+    title: 'Envelope',
+    type: 'object',
+    properties: { status: { type: 'string' } },
+    required: ['status'],
+  }));
+  const rel = path.join('media-buy', 'z-response.json');
+  fs.mkdirSync(path.join(dir, 'media-buy'), { recursive: true });
+  fs.writeFileSync(path.join(dir, rel), JSON.stringify({
+    $schema: 'http://json-schema.org/draft-07/schema#',
+    $id: '/schemas/media-buy/z-response.json',
+    type: 'object',
+    allOf: [{ $ref: '/schemas/core/envelope.json' }],
+    properties: {
+      a: { $ref: '/schemas/core/envelope.json' },
+      b: { $ref: '/schemas/core/envelope.json' },
+    },
+  }));
+
+  assert.deepEqual(await generateBundledSchemas(dir, out, '3.2.1'), { successCount: 1, failures: [] });
+  const bundled = JSON.parse(fs.readFileSync(path.join(out, rel), 'utf8'));
+  assert.equal(bundled.allOf[0].title, 'Envelope');
+  assert.equal(bundled.allOf[0].$ref, undefined);
+  assert.equal(bundled.properties.a.$ref, '#/$defs/Envelope');
+  assert.equal(bundled.properties.b.$ref, '#/$defs/Envelope');
+});
