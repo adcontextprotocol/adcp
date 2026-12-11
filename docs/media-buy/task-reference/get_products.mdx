@@ -860,6 +860,8 @@ When the seller can attribute exclusions to specific filters, the response MAY i
 
 ```json
 {
+  "status": "completed",
+  "cache_scope": "public",
   "products": [],
   "filter_diagnostics": {
     "semantics": "only",
@@ -922,6 +924,7 @@ Response (wholesale product feed changed — full payload returned, abbreviated)
 
 ```json test=false
 {
+  "status": "completed",
   "message": "Returning 50 of 312 products (wholesale feed version advanced).",
   "context_id": "ctx-abc-790",
   "wholesale_feed_version": "v2026-05-18T10:15:00Z-acme-rev415",
@@ -1062,6 +1065,8 @@ A response with incomplete data — products are returned but some scopes are mi
 
 ```json test=false
 {
+  "status": "completed",
+  "cache_scope": "public",
   "products": [
     {
       "product_id": "prog-display-ros",
@@ -1899,11 +1904,7 @@ POST /api/mcp/call_tool
     "brief": "Premium inventory across all formats for luxury automotive brand",
     "brand": { "domain": "acmecorp.com" },
     "push_notification_config": {
-      "url": "https://buyer.com/webhooks/adcp/get_products",
-      "authentication": {
-        "schemes": ["Bearer"],
-        "credentials": "secret_token_32_chars"
-      }
+      "url": "https://buyer.com/webhooks/adcp/get_products"
     }
   }
 }

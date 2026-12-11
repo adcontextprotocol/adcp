@@ -46,7 +46,8 @@ Sales agents MUST declare Media Buy Protocol support via `get_adcp_capabilities`
   "$schema": "https://adcontextprotocol.org/schemas/v3/protocol/get-adcp-capabilities-response.json",
   "status": "completed",
   "adcp": {
-    "major_versions": [2],
+    "major_versions": [3],
+    "supported_versions": ["3.3"],
     "idempotency": { "supported": true, "replay_ttl_seconds": 86400 }
   },
   "supported_protocols": ["media_buy"],
@@ -693,7 +694,7 @@ When a seller has a legitimate reason to keep a set of buys outside a caller's o
 - Expose the hidden subset as a separate account (or sub-account) the caller is not authorized to reference.
 - Within any account the caller *is* authorized on, return the full set of buys that account owns per the rules above.
 
-The account boundary is the AdCP primitive for access partitioning; `get_agent_capabilities` is the introspection surface for the scope granted on a given account. Callers can see what they can see; what they cannot see lives behind an account reference they do not hold. Within-account filtering — returning only a subset of an account's buys to a caller who is authorized on that account — reintroduces the shadow-ledger problem this rule forbids.
+The account boundary is the AdCP primitive for access partitioning; [`get_adcp_capabilities`](/docs/protocol/get_adcp_capabilities) is the introspection surface for the scope granted on a given account. Callers can see what they can see; what they cannot see lives behind an account reference they do not hold. Within-account filtering — returning only a subset of an account's buys to a caller who is authorized on that account — reintroduces the shadow-ledger problem this rule forbids.
 
 ### Media Buy Lineage
 

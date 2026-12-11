@@ -50,7 +50,7 @@ describe('AdCP CLI guidance', () => {
 
   it('keeps key local validation commands on the current SDK package', () => {
     expect(readRepoFile('docs/registry/maintaining-your-agent.mdx')).toContain(
-      'npx @adcp/sdk@latest storyboard run signed_requests --agent-url'
+      'npx @adcp/sdk@latest storyboard run https://your-agent-url.example/mcp signed_requests'
     );
     expect(readRepoFile('docs/building/verification/validate-with-mock-fixtures.mdx')).toContain(
       'npx @adcp/sdk@latest mock-server'
