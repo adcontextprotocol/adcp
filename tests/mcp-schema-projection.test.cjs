@@ -1313,7 +1313,7 @@ test('generated MCP projection covers every tool within AdCP safety bounds', () 
   // grows it; the 23 MiB cap holds both. 4.0 restores definition pins,
   // purchase rights and purchase installments in every proposal-bearing tool
   // (DR-0040), taking it from 24,116,158 bytes past 23 MiB, so the cap moves
-  // to 24 MiB.
+  // to 24 MiB. Seller-held change terms bring it to 24,338,635 bytes.
   assert.ok(totalBytes < 24 * 1024 * 1024, `projection is unexpectedly large: ${totalBytes} bytes`);
 
   const draft07 = createValidator(AjvDraft07);

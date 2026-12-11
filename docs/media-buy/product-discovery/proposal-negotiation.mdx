@@ -503,7 +503,7 @@ Acceptance mints no rights grant. At serving time, amplification runs on a `publ
 
 Experimental in AdCP 3.3 (`media_buy.seller_offers` in `experimental_features`). Until now only the buyer could start a change to a signed buy. A seller can also send an **offer** against an accepted media buy: a firm, committed proposal the buyer can accept, decline, revise, or ignore. A creator cannot publish on the agreed date, an episode is cancelled, linear inventory was preempted, or the buy is forecast to under-deliver. **Silence is never acceptance, and no consent is inferred.**
 
-A signed buy changes only by agreement: a seller that wants a different outcome sends an offer, and the buyer decides. Pre-agreed leeway the seller could use without an offer is [planned for 4.0](#planned-for-40-seller-held-change-terms); until then it has no unilateral leeway beyond what the accepted `cancellation_terms` and `makegood_policy` already allow.
+A signed buy changes only by agreement: a seller that wants a different outcome sends an offer, and the buyer decides. Pre-agreed leeway the seller can use without an offer is a [seller-held change term](#seller-held-change-terms-experimental); without one it has no unilateral leeway beyond what the accepted `cancellation_terms` and `makegood_policy` already allow.
 
 **Dependency (#8103).** Seller offers use the read task and notification family that `media_buy.open_opportunities` defines in #8103 (#8096, merged): `list_proposals` is the one read path, and `proposal.offered` is the buy-scoped sibling of `proposal.created`. A seller that declares `media_buy.seller_offers` MUST also declare `media_buy.open_opportunities` in `experimental_features` and advertise `list_proposals` (`open_opportunities.list_proposals: true`). The seller-offer rules, not the open-opportunity consent rules, govern offers: an offer needs no buyer consent beyond the signed buy, and it carries no `opportunity_id`, so accepting it never changes the state of an opportunity. Offers into a buyer-opened open opportunity, and the buyer's consent and limits on them, belong to #8103 and are not part of this section. Unsolicited pitches with no opportunity remain #5989.
 
@@ -550,16 +550,42 @@ flowchart LR
 
 **What an offer is not.** An [indicator](/docs/media-buy/media-buys/indicators) stays advisory. A seller that wants the buyer's agreement sends an offer. A new buy that replaces an old one is lineage, not an offer: offers amend the same buy. Control-rejection alternatives (#7631) are planned for 4.x on this same shape.
 
-## Planned for 4.0: seller-held change terms
+## Seller-held change terms (experimental)
 
-Not in 3.3. The group considered letting a seller state, in the committed terms, bounded changes it may make to a purchase without an offer (a budget release, a schedule shift, ordered line alternates), which the buyer would bind through `accept_proposal`. That design needs new members on `commercial_terms.change_terms[]`, and `commercial_terms` is held closed until 4.0, so it ships in 4.0 and is recorded in the [4.0 compatibility registry](/docs/reference/migration/v4-compatibility#seller_held_change_terms_required_in_4_0) ([#8087](https://github.com/adcontextprotocol/adcp/issues/8087)). The shape it is expected to take:
+Experimental (`media_buy.seller_adjustment_allowances` in `experimental_features`, [#8660](https://github.com/adcontextprotocol/adcp/issues/8660)). A seller can state, in the committed terms, bounded changes it may make to one purchase without an offer: a budget release, a schedule shift, or ordered line alternates. The buyer binds them through `accept_proposal`, with `terms_digest`, as it binds `cancellation_terms`. Anything outside a bound is a [seller offer](#seller-offers). Without a seller-held term the seller has no unilateral leeway.
 
-- **One vocabulary.** `change_terms[]` entries gain `holder` (`buyer` or `seller`, default `buyer`) and `purchase_index`, rather than a second array. A seller-held term is limited to `decrease_budget`, `update_impression_goal`, `update_flight_dates` and `update_targeting`, plus an `alternates` constraint kind for television line alternates.
-- **Absolute bounds.** Every seller-held term carries at least one bound on the result (`min_result_amount`, `earliest_result` / `latest_result`, a minimum impression goal, or an ordered alternates chain), never a change measured from a base, so successive applications cannot compound.
-- **Rules.** A seller MUST NOT lengthen a purchase whose `pricing_model` is `time`, or shorten one whose `pricing_model` is `flat_rate`. Decreasing a purchase `budget` decreases `total_budget`, when present, by the same amount. No application changes a price or goes below delivered-to-date plus in-flight.
-- **Authorship and audit.** The seller states the terms in the committed proposal and the buyer binds them through `accept_proposal`. Each application mints an accepted successor proposal, advances `revision`, and makes every committed proposal against the prior revision stale, whichever party initiated it.
+Seller-held terms reuse `commercial_terms.change_terms[]` with two members: `holder` (`buyer` or `seller`, default `buyer`) and `purchase_index`, the position in `purchases`. A seller-held term is never a buyer right: it doesn't project into `available_actions[]` or `change_term_id`, and a buyer reads `holder` before treating a term as something it may exercise. Entries are keyed by `holder`, `purchase_index` and `action`, and `term_id` is unique.
 
-Until then, every seller-initiated change to a signed buy is a [seller offer](#seller-offers).
+A seller-held term takes `term_id`, `action`, `purchase_index` and `constraints`, and no `service_mode` or `processing_sla`. Four actions are available, each with one constraint kind and at least one absolute bound:
+
+| `action` | `constraints.kind` | Required bound | Also allowed |
+|---|---|---|---|
+| `decrease_budget` | `budget` | `min_result_amount`: the purchase budget MUST NOT fall below it | Nothing else. `max_delta_amount`, `max_delta_percent` and `max_result_amount` are rejected. |
+| `update_impression_goal` | `volume` | `min_result_impressions` | Nothing else. |
+| `update_flight_dates` | `flight` | `earliest_result` or `latest_result`: every resulting `start_time` and `end_time` MUST satisfy it | `minimum_notice`. `max_change` is rejected. |
+| `update_targeting` | `alternates` | `alternates[]`, an ordered chain of complete replacement `targeting_overlay` values | `minimum_notice` |
+
+Bounds are absolute results, never a change measured from a base, so successive applications can't compound. An amendment preserves the position of every purchase a term references. An `alternates[]` chain is forward-only after the value in force: the seller MUST use the first available entry after the one in effect and records each skipped entry. Going back to the primary needs an offer.
+
+Whatever the bounds say, these rules hold:
+
+- **No price change and no added spend.** An application never changes a unit price. The purchase window stays inside the root `start_time` and `end_time`. A seller MUST NOT lengthen a purchase whose `pricing_model` is `time`, or shorten one whose `pricing_model` is `flat_rate`.
+- **Budget and `total_budget`.** Decreasing a purchase `budget` decreases `total_budget`, when present, by the same amount. Released budget returns to the buyer.
+- **Delivered floor.** A reduction MUST NOT take the result below delivered-to-date plus in-flight, and a change never applies to a time that has already passed.
+- **Seller-caused shortfalls are offers.** A seller MUST NOT reduce a commitment to cover a shortfall it caused, such as a preemption.
+
+```json
+{
+  "$schema": "/schemas/media-buy/change-term.json",
+  "term_id": "release_budget_1",
+  "holder": "seller",
+  "purchase_index": 0,
+  "action": "decrease_budget",
+  "constraints": { "kind": "budget", "min_result_amount": { "amount": 4000, "currency": "USD" } }
+}
+```
+
+Each application mints an accepted successor proposal: a `media_buy_update` with `proposal_status: "accepted"` and `proposal_initiator: "seller"`, whose `parent_proposal_id` is the previously accepted proposal and whose `base_media_buy_revision` is the revision before the change. It carries `change_terms[]` forward unchanged, advances the buy's `revision`, and makes every committed proposal against the prior revision stale, whichever party initiated it.
 
 ## Seller implementation
 

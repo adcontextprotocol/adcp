@@ -265,8 +265,9 @@ checks:
       decrease_budget, update_impression_goal, update_flight_dates or
       update_targeting, and at least one absolute bound (a minimum result, an
       earliest or latest result, or an ordered alternates chain), stated in the
-      committed terms and bound by the buyer through accept_proposal. 3.3 has
-      no such lane, because commercial_terms and change-term.json are closed
+      committed terms and bound by the buyer through accept_proposal
+      (experimental media_buy.seller_adjustment_allowances, DR-0040). 3.3 has
+      no such lane, because commercial_terms and change-term.json were closed
       and a minor release does not change a closed schema. Until 4.0, send a
       seller offer (media_buy.seller_offers) for every seller-initiated change
       to a signed buy.
