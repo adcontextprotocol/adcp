@@ -2561,11 +2561,11 @@ fields the schema enforces nothing new in 3.x. Each carries the bound as an
 annotation instead, `x-max-items-4.0`, `x-max-length-4.0`, or
 `x-max-properties-4.0`, which becomes the keyword in 4.0. Through 3.x a producer
 **SHOULD** stay within the annotated limit, and a document above it stays
-schema-valid. A position can carry both, when a 3.x release published a
-keyword and 4.0 plans a lower limit: an IANA timezone identifier enforces
-`maxLength: 255`, which 3.2.8 published, and annotates `x-max-length-4.0: 64`.
-An annotation never sits above the keyword, because that would plan a
-loosening. The annotations are registered as a 4.0 tightening in the
+schema-valid. A position can carry both a keyword and a lower annotation, and
+the 4.0 limit is the lower of the two. An annotation never sits above the
+keyword, because that would plan a loosening. A keyword a 3.x release
+published drops only in a major release: an IANA timezone identifier, which
+3.2.8 published at `maxLength: 255`, enforces `maxLength: 64` in 4.0. The annotations are registered as a 4.0 tightening in the
 [4.0 compatibility checks](/docs/reference/migration/v4-compatibility#capabilities-stay-within-their-structural-bounds).
 
 **Worst case.** With the 4.0 bounds applied, the largest schema-valid
