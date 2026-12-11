@@ -75,21 +75,18 @@
     {
       "context_id": "ctx_abc123",
       "status": "completed",
-      "message": "Found 3 products matching your criteria for CTV inventory in California",
+      "message": "Found 1 product matching your criteria for CTV inventory in California",
       "timestamp": "2025-10-14T14:25:30Z",
       "payload": {
+        "outcome": "listed",
         "products": [
           {
             "product_id": "ctv_premium_ca",
-            "name": "CTV Premium - California",
-            "description": "Premium connected TV inventory across California",
-            "pricing": {
-              "model": "cpm",
-              "amount": 45.0,
-              "currency": "USD"
-            }
+            "name": "CTV Premium - California"
           }
-        ]
+        ],
+        "feed_version": "fv_1",
+        "cache_scope": "public"
       }
     },
     {
@@ -106,9 +103,6 @@
           ],
           "credentials": "shared_secret_exchanged_during_onboarding_min_32_chars"
         }
-      },
-      "payload": {
-        "account": { "account_id": "acct_123" }
       }
     },
     {
@@ -118,19 +112,7 @@
       "message": "This media buy requires manual approval. Please review the terms and confirm to proceed.",
       "timestamp": "2025-10-14T14:32:15Z",
       "payload": {
-        "media_buy_id": "mb_123456",
-        "packages": [
-          {
-            "package_id": "pkg_001"
-          }
-        ],
-        "errors": [
-          {
-            "code": "APPROVAL_REQUIRED",
-            "message": "Budget exceeds auto-approval threshold",
-            "severity": "warning"
-          }
-        ]
+        "reason": "APPROVAL_REQUIRED"
       }
     },
     {
@@ -140,7 +122,14 @@
       "timestamp": "2025-10-14T14:35:00Z",
       "replayed": true,
       "payload": {
-        "media_buy_id": "mb_01HW7J8K9P0Q1R2S3T4U5V6W7X"
+        "media_buy_id": "mb_01HW7J8K9P0Q1R2S3T4U5V6W7X",
+        "confirmed_at": "2025-10-14T14:34:58Z",
+        "revision": 1,
+        "packages": [
+          {
+            "package_id": "pkg_001"
+          }
+        ]
       }
     },
     {
@@ -151,10 +140,9 @@
       "payload": {
         "errors": [
           {
-            "code": "INVALID_TARGETING",
+            "code": "INVALID_REQUEST",
             "message": "Geographic targeting codes are invalid",
-            "field": "targeting.geo_countries",
-            "severity": "error"
+            "field": "packages[0].targeting_overlay.geo_countries"
           }
         ]
       }
