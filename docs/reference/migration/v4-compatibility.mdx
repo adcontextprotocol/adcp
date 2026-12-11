@@ -179,7 +179,7 @@ Nothing here is graded. 3.3 has no wire form for any of it after beta.1, so a ru
 
 **Where it is preserved:** commit `9632c4a73` (#7960) carries `core/definition-pin.json`, `enums/definition-pin-ref-kind.json`, `error-details/reference-definition-changed.json`, the normative text in `docs/media-buy/specification.mdx#definition-pins`, the vectors in `static/compliance/source/test-vectors/definition-pins/` with their reference implementation `tests/helpers/reference-definition-pin.cjs` and replay test, and the `definition_pin_drift` storyboard. The released `3.3.0-beta.0` and `3.3.0-beta.1` bundles under `dist/` keep the same files.
 
-**In 4.0:** restored from these files as `commercial_terms.definition_pins`, with the exclusion lists unchanged (DR-0040). A buyer that does not understand a pin cannot interpret a signed member, so it refuses the terms instead of ignoring the pin. The `definition_pin_drift` storyboard and its controller scenario are not restored yet.
+**In 4.0:** restored from these files as `commercial_terms.definition_pins`, with the exclusion lists unchanged (DR-0040). A buyer that does not understand a pin cannot interpret a signed member, so it refuses the terms instead of ignoring the pin. The `media_buy_seller/definition_pin_drift` storyboard returns with it, introduced in 4.0 and gated on the `definition_pin_probe` [controller scenario](/docs/building/by-layer/L3/comply-test-controller#definition_pin_probe), so a 4.0 run grades a seller that advertises the scenario.
 
 <a id="purchase_rights_required_in_4_0"></a>
 ### Purchase rights

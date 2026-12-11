@@ -243,3 +243,38 @@ test('REFERENCE_DEFINITION_CHANGED ships on both error-code surfaces', () => {
   assert.ok(details({ ref_kind: 'publisher_collection', pin_index: 0 }), 'withdrawn definitions omit the digest');
   assert.equal(details({ current_content_digest: 'C'.repeat(64) }), false);
 });
+
+test('controller scenario definition_pin_probe requires its operation params', () => {
+  const validate = ajv.getSchema('/schemas/compliance/comply-test-controller-request.json');
+  const account = { brand: { domain: 'acmeoutdoor.example' }, operator: 'pinnacle-agency.example', sandbox: true };
+  const ok = params => validate({ account, scenario: 'definition_pin_probe', params });
+  const prepare = { operation: 'prepare', product_id: 'news_video' };
+  const mutate = { operation: 'mutate_definition', proposal_id: 'prop_1', ref_kind: 'publisher_collection', mutation: 'material' };
+  assert.ok(ok(prepare), JSON.stringify(validate.errors));
+  assert.ok(ok(mutate), JSON.stringify(validate.errors));
+  // Each negative changes one member of a passing baseline.
+  const { product_id: _product, ...prepareWithoutProduct } = prepare;
+  assert.equal(ok(prepareWithoutProduct), false, 'prepare requires product_id');
+  assert.equal(ok({ ...prepare, proposal_id: 'prop_1' }), false, 'prepare takes no proposal_id');
+  const { mutation: _mutation, ...mutateWithoutMutation } = mutate;
+  assert.equal(ok(mutateWithoutMutation), false, 'mutate_definition requires mutation');
+  assert.equal(ok({ ...mutate, mutation: 'partial' }), false, 'mutation is material or cosmetic');
+  assert.equal(ok({ ...mutate, product_id: 'news_video' }), false, 'mutate_definition takes no product_id');
+});
+
+test('the definition_pin_drift storyboard is a 4.0 scenario gated on definition_pin_probe', () => {
+  const YAML = require('yaml');
+  const storyboard = YAML.parse(fs.readFileSync(
+    path.join(ROOT, 'static/compliance/source/protocols/media-buy/scenarios/definition_pin_drift.yaml'), 'utf8'));
+  assert.equal(storyboard.introduced_in, '4.0');
+  assert.deepEqual(storyboard.requires_capability, { path: 'compliance_testing.scenarios', contains: 'definition_pin_probe' });
+  const steps = storyboard.phases.flatMap(phase => phase.steps);
+  const checks = steps.flatMap(step => step.validations.map(v => v.value)).filter(Boolean);
+  for (const expected of ['REFERENCE_DEFINITION_CHANGED', 'definition_changed']) {
+    assert.ok(checks.includes(expected), expected);
+  }
+  const validate = ajv.getSchema('/schemas/compliance/comply-test-controller-request.json');
+  for (const step of steps.filter(s => s.task === 'comply_test_controller')) {
+    assert.ok(validate(step.sample_request), `${step.id}: ${JSON.stringify(validate.errors)}`);
+  }
+});
