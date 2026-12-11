@@ -69,8 +69,8 @@
           "type": "object",
           "description": "User's shipping address for accurate pricing",
           "properties": {
-            "street": { "type": "string", "maxLength": 200 },
-            "city": { "type": "string", "maxLength": 100 },
+            "street": { "$ref": "/schemas/core/address-street.json" },
+            "city": { "$ref": "/schemas/core/address-city.json" },
             "state": { "type": "string", "maxLength": 100 },
             "postal_code": { "type": "string", "maxLength": 64 },
             "country": { "type": "string", "maxLength": 64 }

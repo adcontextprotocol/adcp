@@ -1,0 +1,50 @@
+title: get_reporting_status declares ledger_snapshot_id, ledger_as_of and account_id on the success branch (#9267)
+changes:
+  - location: media-buy/get-reporting-status-response.json#/oneOf/0
+    keyword: properties
+    new:
+      maxLength: 255
+      minLength: 1
+      type:
+        - string
+    direction: none
+    side: response
+    note: >-
+      Masked, so no payload changes verdict because of this line: ledger_snapshot_id and account_id move from the
+      response root to the "Successful lookup" branch with the same schema. A success payload meets the same
+      constraint there. Both failed branches forbid the two names with a sibling not (anyOf of required), so no
+      failed payload carries them before or after.
+  - location: media-buy/get-reporting-status-response.json#/oneOf/0
+    keyword: properties
+    new:
+      format: date-time
+      type:
+        - string
+    direction: none
+    side: response
+    note: >-
+      Masked, so no payload changes verdict because of this line: ledger_as_of moves from the response root to the
+      "Successful lookup" branch with the same schema, and both failed branches forbid it with their sibling not.
+  - location: core/version-envelope.json#
+    keyword: properties
+    old:
+      maxLength: 255
+      minLength: 1
+      type:
+        - string
+    direction: none
+    side: response
+    note: >-
+      Masked: the root's ledger_snapshot_id and account_id declarations, which now sit on the "Successful lookup"
+      branch. Every payload that reaches oneOf/0 meets them there, and oneOf/1 forbids both names.
+  - location: core/version-envelope.json#
+    keyword: properties
+    old:
+      format: date-time
+      type:
+        - string
+    direction: none
+    side: response
+    note: >-
+      Masked: the root's ledger_as_of declaration, which now sits on the "Successful lookup" branch. oneOf/1 forbids
+      the name.

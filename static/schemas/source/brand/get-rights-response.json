@@ -47,9 +47,7 @@
                 "$ref": "/schemas/enums/right-type.json"
               },
               "match_score": {
-                "type": "number",
-                "minimum": 0,
-                "maximum": 1,
+                "$ref": "/schemas/core/rights-match-score.json",
                 "description": "Relevance score from 0 to 1"
               },
               "match_reasons": {
@@ -74,8 +72,7 @@
                 "maxItems": 256,
                 "description": "Countries where rights are available (ISO 3166-1 alpha-2). When both countries and excluded_countries are present, the effective set is countries minus excluded_countries. If neither is present, all countries are available.",
                 "items": {
-                  "type": "string",
-                  "pattern": "^[A-Z]{2}$"
+                  "$ref": "/schemas/core/country-code.json"
                 }
               },
               "excluded_countries": {
@@ -83,8 +80,7 @@
                 "maxItems": 256,
                 "description": "Countries excluded from availability",
                 "items": {
-                  "type": "string",
-                  "pattern": "^[A-Z]{2}$"
+                  "$ref": "/schemas/core/country-code.json"
                 }
               },
               "exclusivity_status": {
@@ -163,6 +159,7 @@
           "maxItems": 100,
           "description": "Results that matched but were filtered out, with reasons",
           "items": {
+            "title": "Excluded Rights Result",
             "type": "object",
             "properties": {
               "brand_id": {
@@ -215,26 +212,14 @@
     },
     {
       "title": "GetRightsError",
-      "properties": {
-        "errors": {
-          "type": "array",
-          "maxItems": 100,
-          "items": {
-            "$ref": "/schemas/core/error.json"
-          },
-          "minItems": 1
-        },
-        "context": {
-          "$ref": "/schemas/core/context.json"
-        },
-        "ext": {
-          "$ref": "/schemas/core/ext.json"
+      "allOf": [
+        {
+          "$ref": "/schemas/core/task-error-response.json"
         }
-      },
+      ],
       "required": [
         "errors"
       ],
-      "additionalProperties": true,
       "not": {
         "anyOf": [
           {
