@@ -542,7 +542,7 @@ flowchart LR
 - **Revise** with [`refine_proposals`](/docs/media-buy/task-reference/refine_proposals), passing the offer's `proposal_id`. The draft is buyer-initiated (`proposal_initiator` absent), its `parent_proposal_id` is the offer, it inherits `proposal_kind`, `media_buy_id` and `base_media_buy_revision`, and `change_kind` is not required. It follows the ordinary finalize-then-accept path.
 - **Do nothing.** The seller holds any replacement inventory until `expires_at`, and at `expires_at` the offer lapses (disposition `expired`) and the signed terms stand.
 
-**Silence never equals acceptance.** Signed terms stand until the buyer accepts. A seller that wants a different outcome without the buyer's agreement may act only where the accepted `cancellation_terms` or `makegood_policy` already allows it. That action is reported through delivery (the installment's `status`, and `spot_status` on `by_spot` rows), not as an offer and not as a deemed acceptance. The protocol does not adjudicate deemed acceptance.
+**Silence never equals acceptance.** Signed terms stand until the buyer accepts. A seller that wants a different outcome without the buyer's agreement may act only where the accepted `cancellation_terms`, `makegood_policy`, or a [seller-held change term](#seller-held-change-terms-experimental) already allows it. That action is reported through delivery (the installment's `status`, and `spot_status` on `by_spot` rows), not as an offer and not as a deemed acceptance. The protocol does not adjudicate deemed acceptance.
 
 **Linear preemption.** An accepted offer with `offer_reason: "preemption"` leads to a replacement airing, which delivery reports as a `by_spot` row with `replaces_spot_id` (see [spot lifecycle](/docs/media-buy/media-buys/optimization-reporting#spot-lifecycle-makegoods-and-break-position)). The offer and acceptance loop is this section; the report-time half is already specified there.
 
@@ -552,9 +552,9 @@ flowchart LR
 
 ## Seller-held change terms (experimental)
 
-Experimental (`media_buy.seller_adjustment_allowances` in `experimental_features`, [#8660](https://github.com/adcontextprotocol/adcp/issues/8660)). A seller can state, in the committed terms, bounded changes it may make to one purchase without an offer: a budget release, a schedule shift, or ordered line alternates. The buyer binds them through `accept_proposal`, with `terms_digest`, as it binds `cancellation_terms`. Anything outside a bound is a [seller offer](#seller-offers). Without a seller-held term the seller has no unilateral leeway.
+Experimental (`media_buy.seller_adjustment_allowances` in `experimental_features`, [#8660](https://github.com/adcontextprotocol/adcp/issues/8660)). Leeway on a signed buy is agreed up front, the way cancellation terms are, and like radio make-good rules it can differ per order. A seller can state, in the committed terms, bounded changes it may make to one purchase without an offer: a budget release, a schedule shift, or ordered line alternates. The buyer binds them through `accept_proposal`, with `terms_digest`, as it binds `cancellation_terms`. Within a bound the seller applies the change as a new media buy revision with no offer. Anything outside a bound is a [seller offer](#seller-offers). Without a seller-held term the seller has no unilateral leeway.
 
-Seller-held terms reuse `commercial_terms.change_terms[]` with two members: `holder` (`buyer` or `seller`, default `buyer`) and `purchase_index`, the position in `purchases`. A seller-held term is never a buyer right: it doesn't project into `available_actions[]` or `change_term_id`, and a buyer reads `holder` before treating a term as something it may exercise. Entries are keyed by `holder`, `purchase_index` and `action`, and `term_id` is unique.
+Seller-held terms reuse `commercial_terms.change_terms[]` with two members: `holder` (`buyer` or `seller`, default `buyer`) and `purchase_index`, the position in `purchases`. A seller-held term is never a buyer right: it doesn't project into `available_actions[]` or `change_term_id`, and a buyer reads `holder` before treating a term as something it may exercise. Entries are keyed by `holder`, `purchase_index` and `action`, and `term_id` is unique, so a purchase has at most one seller-held term per action.
 
 A seller-held term takes `term_id`, `action`, `purchase_index` and `constraints`, and no `service_mode` or `processing_sla`. Four actions are available, each with one constraint kind and at least one absolute bound:
 
@@ -565,14 +565,18 @@ A seller-held term takes `term_id`, `action`, `purchase_index` and `constraints`
 | `update_flight_dates` | `flight` | `earliest_result` or `latest_result`: every resulting `start_time` and `end_time` MUST satisfy it | `minimum_notice`. `max_change` is rejected. |
 | `update_targeting` | `alternates` | `alternates[]`, an ordered chain of complete replacement `targeting_overlay` values | `minimum_notice` |
 
-Bounds are absolute results, never a change measured from a base, so successive applications can't compound. An amendment preserves the position of every purchase a term references. An `alternates[]` chain is forward-only after the value in force: the seller MUST use the first available entry after the one in effect and records each skipped entry. Going back to the primary needs an offer.
+Bounds are absolute results, never a change measured from a base, so a bound needs no history and successive applications or amendments can't compound. A seller-held term with no absolute bound doesn't validate, so no term lets the seller shorten a 36-day flight to one day at the same fee. An amendment preserves the position of every purchase a term references. Trigger conditions, such as a forecast threshold, are contractual and not encoded.
+
+An `alternates[]` chain is forward-only after the value in force; the primary isn't listed. The seller MUST use the first entry after the one in effect that is available: not itself preempted, sellable in the same slot, inside the flight, and cleared against the buyer's creative and brand-suitability policy. It records each skipped entry with a reason. Each entry replaces the purchase's whole `targeting_overlay`, so the buyer sees exactly what it binds. Going back to the primary needs an offer.
 
 Whatever the bounds say, these rules hold:
 
-- **No price change and no added spend.** An application never changes a unit price. The purchase window stays inside the root `start_time` and `end_time`. A seller MUST NOT lengthen a purchase whose `pricing_model` is `time`, or shorten one whose `pricing_model` is `flat_rate`.
-- **Budget and `total_budget`.** Decreasing a purchase `budget` decreases `total_budget`, when present, by the same amount. Released budget returns to the buyer.
-- **Delivered floor.** A reduction MUST NOT take the result below delivered-to-date plus in-flight, and a change never applies to a time that has already passed.
-- **Seller-caused shortfalls are offers.** A seller MUST NOT reduce a commitment to cover a shortfall it caused, such as a preemption.
+- **No price change and no added spend.** An application never changes a unit price, never re-rates the purchase, and never drops it below a volume tier or minimum-spend commitment. The purchase window stays inside the root `start_time` and `end_time`. A seller MUST NOT lengthen a purchase whose `pricing_model` is `time`, or shorten one whose `pricing_model` is `flat_rate`: the first raises what the buyer pays and the second cuts what the buyer gets at the same fee. Every alternate is held to the same rules.
+- **Budget and `total_budget`.** Decreasing a purchase `budget` decreases `total_budget`, when present, by the same amount. Released budget returns to the buyer, and the seller can't spend it elsewhere, including under seller-optimized allocation.
+- **Delivered floor.** A reduction to the budget or to a volume or spend commitment MUST NOT take the result below delivered-to-date plus in-flight. Delivered-to-date is the delivery the seller bills against under the buy's accepted measurement terms. A change never applies to a time that has already passed.
+- **Seller-caused shortfalls are offers.** A seller MUST NOT reduce a commitment to cover a shortfall it caused, such as a preemption or reallocating the inventory to another buyer. The schema can't check this; it's a contractual rule.
+
+A budget release looks like this. The floor is the lowest budget the seller may reach:
 
 ```json
 {
@@ -585,7 +589,21 @@ Whatever the bounds say, these rules hold:
 }
 ```
 
-Each application mints an accepted successor proposal: a `media_buy_update` with `proposal_status: "accepted"` and `proposal_initiator: "seller"`, whose `parent_proposal_id` is the previously accepted proposal and whose `base_media_buy_revision` is the revision before the change. It carries `change_terms[]` forward unchanged, advances the buy's `revision`, and makes every committed proposal against the prior revision stale, whichever party initiated it.
+Released budget is no longer billable. It's the contract-time form of cancelling the unfulfilled balance, and it applies to committed budgets; a non-guaranteed budget is already a cap. A release carries no make-good obligation, cancellation fee, or short-rate. The seller SHOULD surface a `pacing_risk` [indicator](/docs/media-buy/media-buys/indicators) on the package first; that's guidance, and the bounds are what the seller MUST respect.
+
+A schedule shift keeps the agreed rate and any delivery guarantee. A moved spot keeps its `spot_id` with a new `scheduled_at`. A spot replaced by a different airing is reported under the [spot lifecycle](/docs/media-buy/media-buys/optimization-reporting#spot-lifecycle-makegoods-and-break-position) rules: the original `preempted`, the replacement a `makegood` row with `replaces_spot_id`. The term, not the row status, shows it was pre-authorized, and it creates no make-good credit. A flight window doesn't pre-approve brand suitability the way a named alternate does.
+
+Each application:
+
+- **mints an accepted successor proposal.** It follows the [accepted-proposal coherence rule](/docs/media-buy/task-reference/update_media_buy#accepted-proposal-coherence). The successor is a `media_buy_update` with `proposal_status: "accepted"` and `proposal_initiator: "seller"`. Its `parent_proposal_id` is the previously accepted proposal and its `base_media_buy_revision` is the revision before the change. It carries `change_terms[]` forward unchanged and holds the new purchase values, and the buy's `accepted_proposal_id`, `accepted_proposal_terms_digest` and `accepted_proposal` advance with the revision. Because the bounds are absolute, carrying them forward can't let the seller go further than the buyer bound.
+- **advances the buy's `revision`.**
+- **makes every committed proposal against the prior revision stale, whichever party initiated it.** An outstanding seller offer is listed `withdrawn`, and the buyer's own committed amendment keeps its listed disposition. Accepting either fails the base-revision check, and the seller releases its hold. Either party re-issues against the new revision with a new `proposal_id`.
+
+A seller that declares `media_buy.seller_adjustment_allowances` also declares `media_buy.seller_offers`, because anything outside a bound is an offer. A `media_buy_cancellation` proposal carries no seller-held terms.
+
+**Not covered.** Conditions that trigger a change, a floor on delivery beyond the delivered floor above, proration by week, a per-airing key for alternates, a notice period on a budget or volume reduction, and a remaining-headroom readback aren't expressed. Splitting a package, or adding one such as a $0 make-good package, changes what is reported and billed per package, so it needs an offer.
+
+**Version gate.** A seller sends `holder`, `purchase_index` and seller-held terms only to callers negotiating AdCP 4.0 or later.
 
 ## Seller implementation
 

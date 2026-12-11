@@ -215,7 +215,7 @@
     },
     {
       "if": { "properties": { "proposal_kind": { "const": "media_buy_cancellation" } }, "required": ["proposal_kind"] },
-      "then": { "properties": { "commercial_terms": { "required": ["cancellation_terms"], "not": { "required": ["definition_pins"] } } } }
+      "then": { "properties": { "commercial_terms": { "required": ["cancellation_terms"], "not": { "required": ["definition_pins"] }, "properties": { "change_terms": { "items": { "not": { "properties": { "holder": { "const": "seller" } }, "required": ["holder"] } } } } } } }
     }
   ],
   "additionalProperties": true

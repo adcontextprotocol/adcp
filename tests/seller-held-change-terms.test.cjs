@@ -90,3 +90,41 @@ it('change_terms entries are keyed by holder, purchase_index and action', () => 
   const field = readSchema('/schemas/media-buy/commercial-terms.json').properties.change_terms;
   assert.deepEqual(field['x-adcp-validation'].unique_by, ['holder', 'purchase_index', 'action']);
 });
+
+describe('a cancellation proposal carries no seller-held terms', () => {
+  const { termsDigest } = require('./helpers/terms-digest.cjs');
+  const vectors = require('../static/compliance/source/test-vectors/definition-pins/vectors.json');
+  let validateProposal;
+  before(async () => {
+    const ajv = new Ajv({ allErrors: true, strict: false, loadSchema: async (uri) => readSchema(uri.split('#')[0]) });
+    addFormats(ajv);
+    validateProposal = await ajv.compileAsync(readSchema('/schemas/core/canonical-proposal.json'));
+  });
+  const proposal = (kind, changeTerms) => {
+    const { definition_pins: _pins, ...base } = vectors.collection_mutation_vector.commercial_terms;
+    const terms = { ...base, change_terms: changeTerms };
+    if (kind === 'media_buy_cancellation') terms.cancellation_terms = { effective_at: '2099-02-01T00:00:00Z' };
+    return {
+      proposal_id: 'prop_amend_1',
+      proposal_kind: kind,
+      proposal_status: 'draft',
+      parent_proposal_id: 'prop_accepted_1',
+      media_buy_id: 'mb_1',
+      base_media_buy_revision: 1,
+      name: 'Amendment',
+      commercial_terms: terms,
+      terms_digest: termsDigest(terms),
+    };
+  };
+  it('accepts a cancellation with a buyer-held term', () => {
+    const p = proposal('media_buy_cancellation', [buyerTerm()]);
+    assert.equal(validateProposal(p), true, JSON.stringify(validateProposal.errors));
+  });
+  it('accepts an update with a seller-held term', () => {
+    const p = proposal('media_buy_update', [release()]);
+    assert.equal(validateProposal(p), true, JSON.stringify(validateProposal.errors));
+  });
+  it('rejects a cancellation with a seller-held term', () => {
+    assert.equal(validateProposal(proposal('media_buy_cancellation', [release()])), false);
+  });
+});
