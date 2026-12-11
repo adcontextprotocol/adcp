@@ -17,7 +17,7 @@
       "description": "When the relationship lapses unless renewed. Absent means no scheduled expiry. principal.changed fires with reason relationship_expiring at a seller-chosen lead time before this instant."
     },
     "setup": {
-      "$ref": "/schemas/core/account-setup.json",
+      "$ref": "/schemas/core/setup-step.json",
       "description": "The caller's next step while status is pending_approval, in the same shape as sync_accounts setup. Specific to the authenticated caller, never seller-wide."
     },
     "ext": {
