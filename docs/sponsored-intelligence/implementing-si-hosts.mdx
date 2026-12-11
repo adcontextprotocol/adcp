@@ -10,7 +10,7 @@ This guide helps AI platforms implement Sponsored Intelligence host capabilities
 
 An SI host needs to:
 
-1. **Discover** brand agents via SI manifests
+1. **Discover** brand agents via `get_adcp_capabilities`
 2. **Get offering details** before handoff (optional but recommended)
 3. **Negotiate** capabilities with brand agents
 4. **Manage** sessions (initiate, message, terminate)
@@ -119,7 +119,7 @@ npx @adcontextprotocol/si-simulator
 
 ### Integration Checklist
 
-- [ ] Can discover brand agents via SI manifest
+- [ ] Can discover brand agents via `get_adcp_capabilities`
 - [ ] Can get offering details (anonymous, no PII)
 - [ ] Can initiate sessions with/without identity
 - [ ] Can send messages and receive responses

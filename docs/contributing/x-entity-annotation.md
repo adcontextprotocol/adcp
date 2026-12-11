@@ -104,12 +104,14 @@ High-level groupings (see the registry for full descriptions). *Categories below
 | Category | Values |
 |---|---|
 | Brand & rights | `advertiser_brand`, `rights_holder_brand`, `rights_grant` |
-| Account & party | `account`, `operator` |
-| Media buy | `media_buy`, `media_buy_issue`, `business_calendar`, `package`, `product`, `proposal`, `product_pricing_option`, `spot_airing` |
-| Creative | `creative`, `creative_revision`, `creative_seller_revision`, `creative_representation`, `macro_declaration`, `tracker_execution_selector`, `creative_locale_variant`, `creative_format`, `creative_evaluation`, `build_variant`, `served_variant` |
+| Account & party | `account`, `operator`, `operator_unit` |
+| Identity | `identity_relying_party` |
+| Media buy | `media_buy`, `media_buy_issue`, `media_buy_change_term`, `business_calendar`, `package`, `product`, `proposal`, `opportunity`, `placement`, `impairment`, `product_pricing_option`, `spot_airing` |
+| Creative | `creative`, `creative_revision`, `creative_seller_revision`, `creative_representation`, `macro_declaration`, `tracker_execution_selector`, `creative_locale_variant`, `creative_format`, `transformer`, `creative_evaluation`, `build_variant`, `served_variant`, `evaluator` (deprecated in 3.3; no 3.3 field carries it) |
 | Data & targeting | `audience`, `audience_evidence`, `audience_evidence_snapshot`, `signal`, `signal_activation_id`, `demographic_interval_id`, `event_source` |
 | Lists & catalogs | `collection_list`, `property_list`, `catalog`, `catalog_generation`, `catalog_item`, `property`, `collection`, `installment` |
-| Plans & governance | `media_plan`, `governance_plan`, `governance_budget_period`, `governance_registry_policy`, `governance_inline_policy`, `governance_check`, `governance_delivery_statement`, `governance_delivery_observation`, `governance_outcome`, `governance_adjustment`, `governance_adjustment_evidence`, `seller_adjustment`, `content_standards`, `task`, `attestation_credential` |
+| Reporting | `reporting_destination`, `reporting_offering`, `reporting_delivery_config`, `reporting_subscription`, `reporting_definition`, `reporting_obligation`, `reporting_revision`, `reporting_adjustment`, `reporting_materialization`, `reporting_receipt`, `reporting_consumer_status`, `reporting_resource` |
+| Plans & governance | `media_plan`, `governance_plan`, `governance_budget_period`, `governance_registry_policy`, `governance_inline_policy`, `governance_check`, `governance_delivery_statement`, `governance_delivery_observation`, `governance_outcome`, `governance_adjustment`, `governance_adjustment_evidence`, `seller_adjustment`, `governance_policy_category`, `governance_policy_category_facet`, `acceptance_policy_profile`, `acceptance_policy_rule`, `content_standards`, `task`, `attestation_credential` |
 | Vendor services | `vendor_pricing_option`, `vendor_metric` |
 | SI | `si_session`, `offering` |
 

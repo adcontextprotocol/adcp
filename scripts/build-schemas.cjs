@@ -943,7 +943,7 @@ function generateExtensionRegistry(extensions, targetVersion, sourceDir = SOURCE
     $schema: 'http://json-schema.org/draft-07/schema#',
     $id: `/schemas/${targetVersion}/extensions/index.json`,
     title: 'AdCP Extension Registry',
-    description: 'Auto-generated registry of formal AdCP extensions. Extensions provide typed schemas for vendor-specific or domain-specific data within the ext field. Agents declare which extensions they support in their agent card.',
+    description: 'Auto-generated registry of formal AdCP extensions. Extensions provide typed schemas for vendor-specific or domain-specific data within the ext field. Agents declare which extensions they support in `extensions_supported` on the get_adcp_capabilities response.',
     ...readExtensionRegistrySchema(sourceDir),
     _generated: true,
     _generatedAt: BUILD_TIMESTAMP,
