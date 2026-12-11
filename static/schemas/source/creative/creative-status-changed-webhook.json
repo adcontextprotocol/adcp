@@ -140,7 +140,7 @@
     },
     "reason_code": {
       "$ref": "/schemas/enums/creative-event-reason-code.json",
-      "description": "Categorical reason for the transition. Per-transition valid subsets are constrained by impairment.coherence-style narrative rules — see docs/creative/creative-lifecycle-webhooks.mdx. Receivers MUST treat unknown reason codes as forward-compatible additions and not reject the fire."
+      "description": "Categorical reason for the transition. Per-transition valid subsets are constrained by impairment.coherence-style narrative rules — see docs/creative/specification.mdx#lifecycle-webhooks. Receivers MUST treat unknown reason codes as forward-compatible additions and not reject the fire."
     },
     "reason_detail": {
       "$ref": "/schemas/core/reason-detail.json",
