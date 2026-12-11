@@ -1400,6 +1400,116 @@ describe('inventory tenants', () => {
       }
     });
 
+    describe('product_cell_shares', () => {
+      const tenants = ['inventory-adserver', 'inventory-content', 'adserver-us'];
+      const shares = (on: string, token: string, include: unknown = ['product_cell_shares'], account: Record<string, unknown> = ACCOUNT) =>
+        call(on, 'comply_test_controller', { scenario: 'simulation_truth', account, params: include === null ? {} : { include } }, token);
+      /** The clock is unpinned, so `simulated_now` moves with the wall clock between calls. */
+      const untimed = ({ simulated_now: _now, ...rest }: Structured) => rest;
+      const provisionOn = async (on: string, token: string) => {
+        const synced = await call(on, 'sync_accounts', {
+          idempotency_key: `inventory-shares-provision-${on}-${token}`, accounts: [{ ...ACCOUNT, billing: 'operator' }],
+        }, token);
+        if (synced.adcp_error || synced.__envelope) throw new Error(`sync_accounts failed: ${JSON.stringify(synced).slice(0, 500)}`);
+      };
+
+      it.each(tenants)('splits every season product of %s over its cells, each summing to one', async on => {
+        const token = `demo-truth-shares-${on}-v1`;
+        await provisionOn(on, token);
+        const truth = await shares(on, token);
+        expect(truth.success, JSON.stringify(truth).slice(0, 400)).toBe(true);
+        const listed = truth.product_cell_shares as Structured[];
+        const seasonProducts = INVENTORY_TENANT_PROFILES[on].seed.products.map(product => product.product_id);
+        expect(listed.length).toBeGreaterThan(0);
+        const ids = listed.map(entry => entry.product_id);
+        expect(ids).toEqual([...ids].sort());
+        for (const id of ids) expect(seasonProducts, id).toContain(id);
+        for (const entry of listed) {
+          expect(entry.cells.length, entry.product_id).toBeGreaterThan(0);
+          expect(entry.cells.reduce((sum: number, cell: Structured) => sum + Math.round(cell.share * 1_000_000), 0), entry.product_id).toBe(1_000_000);
+          for (const cell of entry.cells) expect(Object.keys(cell)).toEqual(['region_id', 'profile_id', 'share']);
+        }
+        expect(Object.keys(truth).at(-1)).toBe('product_cell_shares');
+        expectCanonicalAll('comply_test_controller', truth);
+      });
+
+      it('is constant for a season, whatever the caller has booked, seeded or run', async () => {
+        const token = 'demo-truth-shares-constant-v1';
+        await provision(token);
+        const before = (await shares(tenant, token)).product_cell_shares;
+        const seeded = await call(tenant, 'comply_test_controller', {
+          scenario: 'seed_product', account: ACCOUNT,
+          params: {
+            product_id: 'seeded_shares_rectangle',
+            fixture: {
+              delivery_type: 'non_guaranteed', channels: ['display'], name: 'Seeded rectangle',
+              format_options: [{ format_option_id: 'display_300x250', format_kind: 'image', params: { width: 300, height: 250 } }],
+            },
+          },
+        }, token);
+        expect(seeded.success, JSON.stringify(seeded).slice(0, 300)).toBe(true);
+        const bought = await book(token, 'shares-0000000001', [{
+          product_id: 'ros_display_guaranteed', pricing_option_id: 'ros_display_guaranteed_cpm', budget: 2000, impressions: 100_000,
+        }]);
+        expectCanonicalAll('create_media_buy', bought);
+        expect((await advanceTo(token, new Date(truthEnd.getTime() + DAY_MS).toISOString())).success).toBe(true);
+        const after = (await shares(tenant, token)).product_cell_shares as Structured[];
+        expect(after).toEqual(before);
+        expect(after.map(entry => entry.product_id)).not.toContain('seeded_shares_rectangle');
+        const other = (await shares(tenant, 'demo-truth-shares-constant-other-v1')).product_cell_shares;
+        expect(other).toEqual(before);
+      });
+
+      it('adds nothing without the include, however an empty include is spelled', async () => {
+        const token = 'demo-truth-shares-absent-v1';
+        await provision(token);
+        const absent = await shares(tenant, token, null);
+        expect(absent.success).toBe(true);
+        expect(absent).not.toHaveProperty('product_cell_shares');
+        expect(untimed(await shares(tenant, token, []))).toEqual(untimed(absent));
+        const daily = await shares(tenant, token, ['cell_daily_actuals']);
+        expect(daily).not.toHaveProperty('product_cell_shares');
+        const both = await shares(tenant, token, ['product_cell_shares', 'cell_daily_actuals', 'product_cell_shares']);
+        expect(both.success).toBe(true);
+        const { product_cell_shares: asked, ...rest } = both;
+        expect(asked.length).toBeGreaterThan(0);
+        expect(untimed(rest)).toEqual(untimed(daily));
+        expect(Object.keys(both).slice(0, -1)).toEqual(Object.keys(daily));
+        expect(Object.keys(both).at(-1)).toBe('product_cell_shares');
+      });
+
+      it('refuses an unknown include, and a non-sandbox account', async () => {
+        const token = 'demo-truth-shares-refused-v1';
+        await provision(token);
+        for (const include of [['product_cell_shares', 'whatever'], ['cell_shares'], 'product_cell_shares', [1]]) {
+          const refused = await shares(tenant, token, include);
+          expect(refused.success, JSON.stringify(include)).toBe(false);
+          expect(refused.error).toBe('INVALID_PARAMS');
+        }
+        const named = await shares(tenant, token, ['whatever']);
+        expect(named.error_detail).toBe('params.include may only list cell_daily_actuals or product_cell_shares');
+        const forbidden = await shares(tenant, token, ['product_cell_shares'], { ...ACCOUNT, sandbox: false });
+        expect(forbidden.success).toBe(false);
+        expect(forbidden.error).toBe('FORBIDDEN');
+      });
+
+      it('stays off every AdCP read', async () => {
+        const token = 'demo-truth-shares-leak-v1';
+        await provision(token);
+        const created = await book(token, 'shares-leak-00001', [{
+          product_id: 'ros_display_guaranteed', pricing_option_id: 'ros_display_guaranteed_cpm', budget: 2000, impressions: 100_000,
+        }]);
+        await advanceTo(token, new Date(truthEnd.getTime() + DAY_MS).toISOString());
+        expect((await shares(tenant, token)).product_cell_shares.length).toBeGreaterThan(0);
+        const reads = [
+          await call(tenant, 'get_products', { buying_mode: 'wholesale', account: ACCOUNT, brand: BRAND }, token),
+          await call(tenant, 'get_media_buy_delivery', { account: ACCOUNT, media_buy_ids: [created.media_buy_id] }, token),
+          await call(tenant, 'get_adcp_capabilities', {}, token),
+        ];
+        for (const read of reads) expect(JSON.stringify(read)).not.toContain('product_cell_shares');
+      });
+    });
+
     it('answers the place resolver per its schema, and only for the ad server', async () => {
       const resolver = `${baseUrl}/inventory-adserver/geo-places`;
       const byQuery = await fetch(`${resolver}?q=west&country=US`);

@@ -3,7 +3,7 @@
  * tenants. It reads what the caller's simulated market actually did, per
  * package and per cell, up to the last processed day:
  *
- *   { "scenario": "simulation_truth", "params": { "media_buy_ids": ["mb_0001"], "include": ["cell_daily_actuals"], "start_date": "2026-12-01", "end_date": "2026-12-31" } }
+ *   { "scenario": "simulation_truth", "params": { "media_buy_ids": ["mb_0001"], "include": ["cell_daily_actuals", "product_cell_shares"], "start_date": "2026-12-01", "end_date": "2026-12-31" } }
  *
  * It is sandbox-only and read-only: the market is opened caught up to the
  * clock and never saved, and the clock is untouched.
@@ -18,6 +18,8 @@ export const SIMULATION_TRUTH_SCENARIO = 'simulation_truth';
 export const MAX_TRUTH_PACKAGES = 200;
 /** Longest window of daily actuals, in days. */
 export const MAX_TRUTH_WINDOW_DAYS = 92;
+
+const INCLUDES = ['cell_daily_actuals', 'product_cell_shares'];
 
 type Json = Record<string, unknown>;
 
@@ -48,8 +50,8 @@ export async function handleSimulationTruth(
   let include: string[] = [];
   if (params.include !== undefined) {
     const listed = stringList(params.include);
-    if (!listed || listed.some(item => item !== 'cell_daily_actuals')) {
-      return failure('INVALID_PARAMS', 'params.include may only list cell_daily_actuals');
+    if (!listed || listed.some(item => !INCLUDES.includes(item))) {
+      return failure('INVALID_PARAMS', 'params.include may only list cell_daily_actuals or product_cell_shares');
     }
     include = listed;
   }
@@ -104,7 +106,11 @@ export async function handleSimulationTruth(
     dailyActuals = { startDay, endDay };
   }
 
-  const truth = simulationTruth(open.sim, { bookingIds, ...(dailyActuals && { dailyActuals }) });
+  const truth = simulationTruth(open.sim, {
+    bookingIds,
+    ...(dailyActuals && { dailyActuals }),
+    ...(include.includes('product_cell_shares') && { productCellShares: true }),
+  });
   const packages = truth.bookings.flatMap(({ booking_id, ...rest }) => {
     const who = owner.get(booking_id);
     return who ? [{ package_id: booking_id, media_buy_id: who.media_buy_id, account_id: who.account_id, ...rest }] : [];
@@ -125,5 +131,6 @@ export async function handleSimulationTruth(
       cell_index: truth.dailyActuals.cell_index,
       cell_daily_actuals: truth.dailyActuals.cell_daily_actuals,
     }),
+    ...(truth.productCellShares && { product_cell_shares: truth.productCellShares }),
   };
 }

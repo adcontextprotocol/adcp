@@ -29,10 +29,13 @@ export {
   coversCell,
   isInstallmentChannel,
   forecastErrorProblems,
+  roundSharesToMicros,
   MAX_REVISION_DRAWS,
   MAX_SPIKES_PER_PUBLISHER,
   type CellScope,
   type DayTables,
+  type ProductCellShare,
+  type ProductCellShares,
   type SeedProblem,
 } from './traffic.js';
 export {

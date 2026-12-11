@@ -229,7 +229,7 @@ Both count toward each package's budget and goal, so the days that follow serve 
   "scenario": "simulation_truth",
   "params": {
     "media_buy_ids": ["mb_0001"],
-    "include": ["cell_daily_actuals"],
+    "include": ["cell_daily_actuals", "product_cell_shares"],
     "start_date": "2027-01-01",
     "end_date": "2027-01-31"
   }
@@ -237,7 +237,7 @@ Both count toward each package's budget and goal, so the days that follow serve 
 ```
 
 - `media_buy_ids` limits the response to those buys. Without it, it covers all your buys on the tenant. More than 200 packages fails with `INVALID_PARAMS`; narrow it with `media_buy_ids`. An unknown id fails with `NOT_FOUND`.
-- `include` can list `cell_daily_actuals`. Without it, the response has no daily data.
+- `include` can list `cell_daily_actuals` and `product_cell_shares`, in any combination. Without `cell_daily_actuals`, the response has no daily data. Without `product_cell_shares`, it has no product shares. Any other item fails with `INVALID_PARAMS`.
 - `start_date` and `end_date` (`YYYY-MM-DD`, both inclusive) bound the daily actuals. Days that have not run yet are left out. The default is the last 92 processed days, and a window is at most 92 days. The 92-day limit applies to the window after it is clamped to processed days. A longer window, a reversed one (start after end), or a malformed or impossible date fails with `INVALID_PARAMS`.
 - A request on an account that is not a sandbox fails with `FORBIDDEN`.
 
@@ -248,6 +248,7 @@ The response has:
 - `packages`: for each package, its `package_id`, `media_buy_id`, `account_id`, `product_id`, `kind`, `status`, `impression_goal` (guaranteed packages), `cpm` and the `targeting` it booked as region and profile ids, with what it `delivered`. Its `cells` break delivery down by region, property, placement and audience profile. Each cell has the `rates` it is drawn around and the `delivered_rates` the package saw.
 - Delivery you inject with `simulate_delivery` or `simulate_budget_spend` has no cell: a package's `delivered` impressions are its cells' served impressions plus its `simulated` impressions. The other counts match within each day's rounding, and the cells carry no spend. `simulated` holds the injected totals (`impressions`, `spend`, `clicks`, `viewable_impressions`, `completed_views` and `conversions`), and is absent until you inject something.
 - With `cell_daily_actuals`: a `cell_index` that labels each cell by `cell_id`, and `cell_daily_actuals`, one entry per day: `[{ "date": "2027-01-01", "actuals": [[cell_id, impressions], ...] }]`. A `cell_id` is an index into one season's cells, so it is not stable across season versions. Join cells by their region, property, placement and audience profile ids instead.
+- With `product_cell_shares`: `product_cell_shares`, the last key of the response, with one entry per product: `[{ "product_id": "ros_display_guaranteed", "cells": [{ "region_id": "us_west", "profile_id": "families", "share": 0.05 }, ...] }]`. A `share` is the product's expected base impressions in one region and audience profile, over its expected base impressions in all the cells it can serve. It is built from the season's total expected traffic, not a single day, and before any booking, cut or fault, so it does not move as you book, cut, seed or advance the clock. A product's shares sum to exactly 1 (each is rounded to six decimals). Products are sorted by `product_id` and cells by `region_id`, then `profile_id`. A cell with no expected traffic is left out, and so is a product with zero total expected traffic. Only the season file's products are listed; products you seed yourself are not. For one `season_fingerprint`, `product_cell_shares` is always the same, so you can compare it across runs.
 
 The cells are the simulation's own, so an oracle can compare a forecast, a delivery report or a buyer's own estimate to the rates that generated them.
 

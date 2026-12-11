@@ -253,6 +253,47 @@ function roundCounts(raw: Map<number, number>): CellCounts {
   return rounded;
 }
 
+/** One (region, profile) cell's share of a product's season traffic. */
+export interface ProductCellShare {
+  region_id: string;
+  profile_id: string;
+  share: number;
+}
+
+/** A product's season traffic split over its (region, profile) cells; the shares sum to 1. */
+export interface ProductCellShares {
+  product_id: string;
+  cells: ProductCellShare[];
+}
+
+const SHARE_MICROS = 1_000_000;
+
+function compareText(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/**
+ * Rounds weights to shares in micro-units that sum to exactly one million: each cell gets
+ * the floor of its exact share, and the units left over go to the largest remainders, ties
+ * broken by region then profile. Cells with no weight, or that end at zero, are left out.
+ * Returned in region then profile order.
+ */
+export function roundSharesToMicros(
+  weights: ReadonlyArray<{ region_id: string; profile_id: string; weight: number }>,
+): Array<{ region_id: string; profile_id: string; micros: number }> {
+  const cells = weights
+    .filter(cell => cell.weight > 0)
+    .sort((a, b) => compareText(a.region_id, b.region_id) || compareText(a.profile_id, b.profile_id));
+  const total = cells.reduce((sum, cell) => sum + cell.weight, 0);
+  if (!(total > 0)) return [];
+  const exact = cells.map(cell => (cell.weight / total) * SHARE_MICROS);
+  const micros = exact.map(Math.floor);
+  const byRemainder = exact.map((_, i) => i).sort((a, b) => (exact[b] - micros[b]) - (exact[a] - micros[a]) || a - b);
+  const leftover = SHARE_MICROS - micros.reduce((sum, value) => sum + value, 0);
+  for (const i of byRemainder.slice(0, Math.max(0, leftover))) micros[i] += 1;
+  return cells.flatMap(({ region_id, profile_id }, i) => (micros[i] > 0 ? [{ region_id, profile_id, micros: micros[i] }] : []));
+}
+
 export class SeasonTraffic {
   readonly calendar: SeasonCalendar;
   readonly slots: CellSlot[] = [];
@@ -269,6 +310,10 @@ export class SeasonTraffic {
   private trafficEvents: Array<{ event: TrafficMultiplierEvent; first: number; last: number }> = [];
   /** Unrounded expected impressions `B` per cell-day; a cell with none is absent. */
   private readonly expectedRaw: Array<Map<number, number>> = [];
+  /** The traffic built from the seed. A `withProducts` view inherits it, so the season totals are held once. */
+  private readonly root: SeasonTraffic = this;
+  /** Unrounded expected impressions per slot summed over the season; built on the first `productCellShares`. */
+  private seasonSlotTotals?: Float64Array;
   private readonly publisherIds: string[] = [];
   private readonly slotPublisher: number[] = [];
   /** `a(c) = σ_ch · k_p` per slot. */
@@ -804,6 +849,45 @@ export class SeasonTraffic {
     const view = Object.create(this) as SeasonTraffic;
     Object.defineProperty(view, 'products', { value: products });
     return view;
+  }
+
+  /**
+   * How each of the seed's products spreads its season over its (region, profile) cells: the
+   * unrounded expected traffic of a pair, summed over the product's eligible slots and every
+   * season day, as a share of the product's total. Events, bookings, cuts and faults play no
+   * part. Products with no expected traffic are left out, and caller-seeded products are not
+   * listed, so the result depends on the season alone.
+   */
+  productCellShares(): ProductCellShares[] {
+    const totals = this.slotSeasonTotals();
+    return this.seed.products
+      .map(product => product.product_id)
+      .sort(compareText)
+      .flatMap(productId => {
+        const weights = new Map<string, Map<string, number>>();
+        for (const cell of this.eligibleCells(productId)) {
+          const weight = totals[cell];
+          if (!(weight > 0)) continue;
+          const { region_id, profile_id } = this.slots[cell];
+          const byProfile = weights.get(region_id) ?? new Map<string, number>();
+          byProfile.set(profile_id, (byProfile.get(profile_id) ?? 0) + weight);
+          weights.set(region_id, byProfile);
+        }
+        const cells = roundSharesToMicros(
+          [...weights].flatMap(([region_id, byProfile]) => [...byProfile].map(([profile_id, weight]) => ({ region_id, profile_id, weight }))),
+        ).map(({ region_id, profile_id, micros }) => ({ region_id, profile_id, share: micros / SHARE_MICROS }));
+        return cells.length > 0 ? [{ product_id: productId, cells }] : [];
+      });
+  }
+
+  private slotSeasonTotals(): Float64Array {
+    const root = this.root;
+    if (!root.seasonSlotTotals) {
+      const totals = new Float64Array(root.slots.length);
+      for (const day of root.expectedRaw) for (const [cell, value] of day) totals[cell] += value;
+      root.seasonSlotTotals = totals;
+    }
+    return root.seasonSlotTotals;
   }
 
   requireProduct(productId: string): SeedProduct {

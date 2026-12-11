@@ -15,6 +15,7 @@ import {
   allocateAuction,
   allocateHighWaterMark,
   audienceCurve,
+  roundSharesToMicros,
   takeEqualShare,
   standardNormal,
   takeShareOfVoice,
@@ -25,6 +26,7 @@ import {
   type SeasonSeed,
 } from '../../src/training-agent/inventory-sim/engine/index.js';
 
+const MICROS = 1_000_000;
 const at = (iso: string) => Date.parse(iso);
 const counts = (entries: Array<[number, number]>): CellCounts => new Map(entries);
 const total = (taken: CellCounts | undefined) => [...(taken ?? new Map()).values()].reduce((sum, value) => sum + value, 0);
@@ -2844,5 +2846,263 @@ describe('simulation truth', () => {
     expect(truth.dailyActuals!.cell_daily_actuals.map(entry => entry.date)).toEqual([sim.traffic.calendar.dateOf(3), sim.traffic.calendar.dateOf(4)]);
     const none = simulationTruth(sim, { dailyActuals: { startDay: 10, endDay: 20 } });
     expect(none.dailyActuals).toEqual({ cell_index: [], cell_daily_actuals: [] });
+  });
+
+  describe('product cell shares', () => {
+    const microsOf = (cells: Array<{ share: number }>) => cells.map(cell => Math.round(cell.share * MICROS));
+    const sumOf = (values: number[]) => values.reduce((sum, value) => sum + value, 0);
+    const placement = (placementId: string, base: number, propertyIds = ['site']): SeasonSeed['placements'][number] => ({
+      ...scarceSeed().placements[0],
+      placement_id: placementId,
+      name: placementId,
+      property_ids: propertyIds,
+      base_daily_impressions: base,
+    });
+    const product = (productId: string, placementIds: string[], extra: Partial<SeasonSeed['products'][number]> = {}): SeasonSeed['products'][number] => ({
+      product_id: productId,
+      name: productId,
+      description: productId,
+      delivery_type: 'non_guaranteed',
+      placement_ids: placementIds,
+      ...extra,
+    });
+    /** Two regions with unequal shares, two profiles, two placements of different size, over a week with an uneven shape. */
+    const sharesSeed = (overrides: Partial<SeasonSeed> = {}): SeasonSeed => scarceSeed({
+      days: 7,
+      regions: [
+        { region_id: 'r_b', country: 'GB', name: 'Region b', share: 0.25 },
+        { region_id: 'r_a', country: 'US', name: 'Region a', share: 0.6 },
+      ],
+      audience_profiles: [
+        { profile_id: 'p2', name: 'Profile two', share: 0.3 },
+        { profile_id: 'p1', name: 'Profile one', share: 0.7 },
+      ],
+      segments: [{ segment_id: 's1', name: 'Segment one', profile_ids: ['p1'] }],
+      placements: [placement('video', 30_000), placement('banner', 10_000)],
+      products: [
+        product('z_both', ['banner', 'video']),
+        product('a_p1_only', ['banner'], { segment_id: 's1' }),
+      ],
+      traffic: { weekday_shape: [0.5, 1, 1, 1, 1, 1, 2] },
+      events: [],
+      ...overrides,
+    });
+    const sharesOf = (seed: SeasonSeed) => new SeasonTraffic(seed).productCellShares();
+    const truthShares = (sim: InventorySimulation) => simulationTruth(sim, { productCellShares: true }).productCellShares;
+
+    it('shares sum to exactly 1 in micro-units for every product of every shipped season', () => {
+      for (const seed of [ADSERVER_SEASON, CONTENT_SEASON]) {
+        const shares = new SeasonTraffic(seed).productCellShares();
+        expect(shares.length).toBeGreaterThan(0);
+        for (const { product_id, cells } of shares) {
+          expect(sumOf(microsOf(cells)), `${seed.seed_id} ${product_id}`).toBe(MICROS);
+          for (const cell of cells) expect(Math.round(cell.share * MICROS)).toBeGreaterThan(0);
+        }
+      }
+    });
+
+    it('matches a hand calculation over two placements, two regions and two profiles', () => {
+      // Weight of a (region, profile) pair is (30000 + 10000) × region share × profile share × 7.5 weekday units,
+      // so the pairs weigh 16800 : 7200 : 7000 : 3000 of 34000, which rounds to 494117.647, 211764.706,
+      // 205882.353 and 88235.294 micros. The two units left over go to the largest remainders: .706 then .647.
+      const [aP1Only, zBoth] = sharesOf(sharesSeed());
+      expect(zBoth).toEqual({
+        product_id: 'z_both',
+        cells: [
+          { region_id: 'r_a', profile_id: 'p1', share: 0.494118 },
+          { region_id: 'r_a', profile_id: 'p2', share: 0.211765 },
+          { region_id: 'r_b', profile_id: 'p1', share: 0.205882 },
+          { region_id: 'r_b', profile_id: 'p2', share: 0.088235 },
+        ],
+      });
+      // banner alone: the same pairs, because every placement spreads over the same regions and profiles.
+      expect(aP1Only.product_id).toBe('a_p1_only');
+    });
+
+    it('restricts a segment product to the segment profiles', () => {
+      // p1 only: 0.6 : 0.25 of 0.85 is 705882.353 and 294117.647 micros; the one left over goes to the larger remainder.
+      const [aP1Only] = sharesOf(sharesSeed());
+      expect(aP1Only).toEqual({
+        product_id: 'a_p1_only',
+        cells: [
+          { region_id: 'r_a', profile_id: 'p1', share: 0.705882 },
+          { region_id: 'r_b', profile_id: 'p1', share: 0.294118 },
+        ],
+      });
+    });
+
+    it('weighs by unrounded expected traffic, not the rounded day tables', () => {
+      const seed = sharesSeed({
+        regions: [
+          { region_id: 'r_a', country: 'US', name: 'Region a', share: 0.6 },
+          { region_id: 'r_c', country: 'CA', name: 'Region c', share: 0.00001 },
+        ],
+      });
+      const traffic = new SeasonTraffic(seed);
+      const tiny = traffic.slots.filter(slot => slot.region_id === 'r_c').map(slot => slot.index);
+      for (let day = 0; day < seed.days; day++) {
+        for (const cell of tiny) expect(traffic.day(day).expected.has(cell)).toBe(false);
+      }
+      const both = traffic.productCellShares().find(entry => entry.product_id === 'z_both')!;
+      const tinyShares = both.cells.filter(cell => cell.region_id === 'r_c');
+      expect(tinyShares.map(cell => cell.profile_id)).toEqual(['p1', 'p2']);
+      for (const cell of tinyShares) expect(cell.share).toBeGreaterThan(0);
+      expect(sumOf(microsOf(both.cells))).toBe(MICROS);
+    });
+
+    it('omits cells with no traffic and products with none at all', () => {
+      const underflow = sharesSeed({
+        regions: [
+          { region_id: 'r_a', country: 'US', name: 'Region a', share: 0.6 },
+          // 0.3 × this share underflows to zero, so the p2 cell has no traffic; the p1 cell has too little to reach a micro-unit.
+          { region_id: 'r_dead', country: 'CA', name: 'Region dead', share: Number.MIN_VALUE },
+        ],
+      });
+      const traffic = new SeasonTraffic(underflow);
+      const deadP2 = traffic.slots.filter(slot => slot.region_id === 'r_dead' && slot.profile_id === 'p2');
+      expect(deadP2.length).toBeGreaterThan(0);
+      for (let day = 0; day < underflow.days; day++) for (const slot of deadP2) expect(traffic.day(day).expected.has(slot.index)).toBe(false);
+      const both = traffic.productCellShares().find(entry => entry.product_id === 'z_both')!;
+      expect(both.cells.map(cell => `${cell.region_id}/${cell.profile_id}`)).toEqual(['r_a/p1', 'r_a/p2']);
+      expect(sumOf(microsOf(both.cells))).toBe(MICROS);
+
+      const silent = sharesSeed({
+        properties: [
+          { property_id: 'site', name: 'Site', domain: 'site.example' },
+          { property_id: 'quiet', name: 'Quiet', domain: 'quiet.example', traffic_multiplier: 0 },
+        ],
+        placements: [placement('banner', 10_000), placement('quiet_banner', 10_000, ['quiet'])],
+        products: [product('quiet_only', ['quiet_banner']), product('loud', ['banner']), product('mixed', ['banner', 'quiet_banner'])],
+      });
+      const ids = sharesOf(silent).map(entry => entry.product_id);
+      expect(ids).toEqual(['loud', 'mixed']);
+    });
+
+    it('serves an installment product, weighted by the installments scheduled in the season', () => {
+      const traffic = new SeasonTraffic(CONTENT_SEASON);
+      const podcast = traffic.productCellShares().find(entry => entry.product_id === 'morning_brief_midroll')!;
+      expect(podcast.cells.length).toBeGreaterThan(0);
+      expect(sumOf(microsOf(podcast.cells))).toBe(MICROS);
+      const regions = new Set(podcast.cells.map(cell => cell.region_id));
+      expect(regions).toEqual(new Set([...traffic.regions.keys()]));
+    });
+
+    it('sorts products by id and cells by region then profile', () => {
+      const shares = sharesOf(sharesSeed());
+      expect(shares.map(entry => entry.product_id)).toEqual(['a_p1_only', 'z_both']);
+      for (const { cells } of shares) {
+        const keys = cells.map(cell => `${cell.region_id}\u0000${cell.profile_id}`);
+        expect(keys).toEqual([...keys].sort());
+      }
+      const real = new SeasonTraffic(ADSERVER_SEASON).productCellShares();
+      expect(real.map(entry => entry.product_id)).toEqual([...real.map(entry => entry.product_id)].sort());
+    });
+
+    it('is the same whatever has booked, cut, faulted or run', () => {
+      const seed = sharesSeed({ forecast_error: NOISY_FORECAST_ERROR, products: [
+        product('z_both', ['banner', 'video'], { delivery_type: 'guaranteed', rate_cpm: 10 }),
+        product('a_p1_only', ['banner'], { segment_id: 's1' }),
+      ] });
+      const baseline = sharesOf(seed);
+      const sim = InventorySimulation.create(seed, now);
+      expect(truthShares(sim)).toEqual(baseline);
+      const week = { flight_start_ms: at('2027-01-01T00:00:00Z'), flight_end_ms: at('2027-01-08T00:00:00Z') };
+      sim.book({ booking_id: 'g', product_id: 'z_both', ...week, budget: 10_000, impression_goal: 50_000 }, now);
+      sim.book({ booking_id: 'n', product_id: 'a_p1_only', targeting: { region_ids: ['r_a'] }, ...week, budget: 1_000_000, bid_cpm: 3 }, now);
+      expect(truthShares(sim)).toEqual(baseline);
+      sim.setWinShareCut({ cut_id: 'outbid', win_share: 0.25, start_date: '2027-01-02', end_date: '2027-01-06' }, now);
+      sim.setConversionCut({ cut_id: 'landing', conversion_factor: 0.5, start_date: '2027-01-02', end_date: '2027-01-06', delivery_types: ['non_guaranteed', 'guaranteed'] }, now);
+      sim.setReportingGap({ gap_id: 'gap', start_date: '2027-01-02', end_date: '2027-01-04' }, now);
+      expect(truthShares(sim)).toEqual(baseline);
+      sim.advanceTo(at('2027-01-04T00:00:00Z'));
+      expect(truthShares(sim)).toEqual(baseline);
+      sim.advanceTo(at('2027-01-09T00:00:00Z'));
+      expect(truthShares(sim)).toEqual(baseline);
+    });
+
+    it('does not depend on the instance, a seeded-product view or the order of access', () => {
+      const seed = sharesSeed();
+      const extra = product('caller_seeded', ['video']);
+      const reference = sharesOf(seed);
+
+      const viewFirst = new SeasonTraffic(seed);
+      const view = viewFirst.withProducts([extra]);
+      expect(view.productCellShares()).toEqual(reference);
+      expect(viewFirst.productCellShares()).toEqual(reference);
+
+      const baseFirst = new SeasonTraffic(seed);
+      expect(baseFirst.productCellShares()).toEqual(reference);
+      const later = baseFirst.withProducts([extra]);
+      expect(later.productCellShares()).toEqual(reference);
+      expect(later.eligibleCells('caller_seeded').length).toBeGreaterThan(0);
+
+      for (const shares of [view.productCellShares(), later.productCellShares()]) {
+        expect(shares.map(entry => entry.product_id)).not.toContain('caller_seeded');
+      }
+      const sim = InventorySimulation.create(seed, now, [extra]);
+      expect(truthShares(sim)).toEqual(reference);
+    });
+
+    it('is absent unless asked for, and leaves the other keys and their order alone', () => {
+      const plain = simulationTruth(run());
+      expect(Object.keys(plain)).toEqual(['seed_id', 'processed_through_day', 'world', 'bookings']);
+      expect(simulationTruth(run(), { productCellShares: false })).not.toHaveProperty('productCellShares');
+      const asked = simulationTruth(run(), { productCellShares: true });
+      expect(Object.keys(asked)).toEqual(['seed_id', 'processed_through_day', 'world', 'bookings', 'productCellShares']);
+      expect(asked.productCellShares).toEqual(new SeasonTraffic(noisy()).productCellShares());
+    });
+
+    it('computes nothing until asked', () => {
+      const traffic = new SeasonTraffic(sharesSeed());
+      const sim = InventorySimulation.create(sharesSeed(), now);
+      simulationTruth(sim);
+      expect((traffic as unknown as { seasonSlotTotals?: unknown }).seasonSlotTotals).toBeUndefined();
+      expect((sim.traffic as unknown as { seasonSlotTotals?: unknown }).seasonSlotTotals).toBeUndefined();
+      traffic.productCellShares();
+      expect((traffic as unknown as { seasonSlotTotals?: unknown }).seasonSlotTotals).toBeDefined();
+    });
+  });
+
+  describe('roundSharesToMicros', () => {
+    const cell = (region_id: string, profile_id: string, weight: number) => ({ region_id, profile_id, weight });
+
+    it('gives the largest remainders the units left over', () => {
+      expect(roundSharesToMicros([cell('a', 'p', 1), cell('b', 'p', 2)])).toEqual([
+        { region_id: 'a', profile_id: 'p', micros: 333_333 },
+        { region_id: 'b', profile_id: 'p', micros: 666_667 },
+      ]);
+    });
+
+    it('breaks a tie by region then profile, and returns cells in that order', () => {
+      const rounded = roundSharesToMicros([cell('r2', 'p1', 1), cell('r1', 'p2', 1), cell('r1', 'p1', 1)]);
+      expect(rounded).toEqual([
+        { region_id: 'r1', profile_id: 'p1', micros: 333_334 },
+        { region_id: 'r1', profile_id: 'p2', micros: 333_333 },
+        { region_id: 'r2', profile_id: 'p1', micros: 333_333 },
+      ]);
+      const sevenWays = roundSharesToMicros(Array.from({ length: 7 }, (_, n) => cell(`r${6 - n}`, 'p', 1)));
+      expect(sevenWays.map(entry => entry.micros)).toEqual([142_858, 142_857, 142_857, 142_857, 142_857, 142_857, 142_857]);
+      expect(sevenWays.map(entry => entry.region_id)).toEqual(['r0', 'r1', 'r2', 'r3', 'r4', 'r5', 'r6']);
+    });
+
+    it('drops a cell that ends at zero micro-units and keeps the total at one', () => {
+      expect(roundSharesToMicros([cell('a', 'p', 1), cell('b', 'p', 1e-9)])).toEqual([{ region_id: 'a', profile_id: 'p', micros: MICROS }]);
+      const rounded = roundSharesToMicros([cell('a', 'p', 0.5), cell('b', 'p', 0.4999996), cell('c', 'p', 0.0000004)]);
+      expect(rounded).toEqual([
+        { region_id: 'a', profile_id: 'p', micros: 500_000 },
+        { region_id: 'b', profile_id: 'p', micros: 500_000 },
+      ]);
+    });
+
+    it('keeps a tiny share that rounds up to one micro-unit', () => {
+      const rounded = roundSharesToMicros([cell('a', 'p', 1), cell('b', 'p', 2e-6)]);
+      expect(rounded.map(entry => entry.micros)).toEqual([999_998, 2]);
+    });
+
+    it('returns nothing for no weight, and skips zero weights', () => {
+      expect(roundSharesToMicros([])).toEqual([]);
+      expect(roundSharesToMicros([cell('a', 'p', 0), cell('b', 'p', 0)])).toEqual([]);
+      expect(roundSharesToMicros([cell('a', 'p', 0), cell('b', 'p', 3)])).toEqual([{ region_id: 'b', profile_id: 'p', micros: MICROS }]);
+    });
   });
 });

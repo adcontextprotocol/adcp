@@ -1,10 +1,13 @@
 /**
  * Sandbox readout of what the simulated world actually did: the seed's
  * regions, profiles and segments, each booking's delivery by cell, and
- * optionally the day-by-day actual traffic. It reads only processed days
- * and never forecasts, so it reveals nothing about days still to come.
+ * optionally the day-by-day actual traffic and how each season product's
+ * expected traffic splits over its cells. Bookings and actuals read only
+ * processed days and never forecast, so they reveal nothing about days still
+ * to come; the product split is a property of the season file alone.
  */
 import type { InventorySimulation } from './simulation.js';
+import type { ProductCellShares } from './traffic.js';
 import { conversionFactorOn } from './conversion-cut.js';
 import { bookingDeliveryType } from './faults.js';
 import type { BookingKind, BookingStatus, BookingTargeting, CellRates, ConversionCut, DeliveryMetrics, ReportingGap, WinShareCut } from './types.js';
@@ -14,6 +17,8 @@ export interface SimulationTruthOptions {
   bookingIds?: string[];
   /** Season day window `[startDay, endDay)` of actual impressions per cell. */
   dailyActuals?: { startDay: number; endDay: number };
+  /** Each season product's traffic split over its region and profile cells. */
+  productCellShares?: boolean;
 }
 
 export interface TruthCell {
@@ -78,6 +83,8 @@ export interface SimulationTruth {
     }>;
     cell_daily_actuals: Array<{ date: string; actuals: Array<[number, number]> }>;
   };
+  /** Present only when asked for. */
+  productCellShares?: ProductCellShares[];
 }
 
 interface CellSums {
@@ -201,5 +208,6 @@ export function simulationTruth(sim: InventorySimulation, options: SimulationTru
       cell_daily_actuals,
     };
   }
+  if (options.productCellShares) truth.productCellShares = traffic.productCellShares();
   return truth;
 }
