@@ -17,9 +17,8 @@
  *     `x-max-properties-4.0`), used on a field that was stable before 3.3.
  *     Adding a bound there is a tightening, which a minor release may not
  *     make, so 3.x states it as a SHOULD and 4.0 enforces it. A position can
- *     carry both, when 4.0 plans a lower limit than the keyword a 3.x release
- *     published, such as the 64-character IANA timezone identifier that 3.x
- *     enforces at 255.
+ *     carry both a keyword and a lower annotation, and the 4.0 limit is the
+ *     lower of the two.
  *
  * Exempt from a keyword, because the schema already bounds them:
  *   - a string with `enum`, `const`, or `format` (a format is priced with the
