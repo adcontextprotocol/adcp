@@ -6271,6 +6271,12 @@ async function runTests() {
     baseRowAuthorizationEvent({}),
     'Registry authorization event accepts null collections and signing_keys on an unconstrained base row'
   );
+  // Manager fan-out rows (migration 488) carry evidence "adagents_authoritative".
+  await testSchemaValidation(
+    '/schemas/core/registry-event.json',
+    baseRowAuthorizationEvent({ evidence: 'adagents_authoritative' }),
+    'Registry authorization event accepts manager-asserted adagents_authoritative evidence'
+  );
   await testSchemaValidation(
     '/schemas/core/registry-event.json',
     baseRowAuthorizationEvent({

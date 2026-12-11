@@ -729,7 +729,8 @@
         "effective_until": { "type": "string", "format": "date-time" },
         "evidence": {
           "type": "string",
-          "enum": ["adagents_json", "agent_claim", "community", "override"]
+          "enum": ["adagents_json", "agent_claim", "community", "override", "adagents_authoritative"],
+          "description": "Source of the authorization. `adagents_authoritative` is manager-asserted: it comes from a managing entity's adagents.json fanned out to the domains it manages, without the publisher's own file confirming it. It is lower trust than `adagents_json`; consumers SHOULD filter by evidence when bilateral verification matters."
         },
         "disputed": { "type": "boolean" },
         "created_by": { "type": ["string", "null"] },
