@@ -126,6 +126,7 @@ Buyers create **property lists on governance agents** - the agents manage these 
 {
   "tool": "create_property_list",
   "arguments": {
+    "idempotency_key": "ec712d42-f2f2-421e-b450-033d004b86e2",
     "name": "Q1 Campaign - UK Premium",
     "base_properties": [
       {
@@ -135,8 +136,8 @@ Buyers create **property lists on governance agents** - the agents manage these 
       }
     ],
     "filters": {
-      "countries_all": ["UK"],
-      "channels_any": ["display", "video"],
+      "countries_all": ["GB"],
+      "channels_any": ["display", "olv"],
       "feature_requirements": [
         { "feature_id": "mfa_score", "min_value": 70, "max_value": 100 }
       ]

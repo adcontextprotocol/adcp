@@ -11,8 +11,6 @@ testable: false
 
 `list_proposals` returns the seller's current proposals for one account, narrowed to opportunities, media buys, or proposal IDs when the buyer supplies them. It is a synchronous read that never changes proposal or opportunity state. It is the repair read for [`proposal.created`](/docs/media-buy/product-discovery/proposal-negotiation#open-opportunities-and-later-proposals) notifications, for `proposal.offered` (the buy-scoped sibling for seller offers against accepted media buys, defined under `media_buy.seller_offers`), and for `proposal` records in [`list_account_changes`](/docs/accounts/tasks/list_account_changes). Buyers learn that something changed from those signals and use `list_proposals` for current state, not for routine polling.
 
-{/* Using latest because this schema is not yet released in any version.
-    Update to the correct version alias after the next release. */}
 **Request schema:** [`/schemas/v3/media-buy/list-proposals-request.json`](https://adcontextprotocol.org/schemas/v3/media-buy/list-proposals-request.json)
 
 {/* schema-example: #/examples/0 */}
@@ -50,7 +48,7 @@ To repair after a `proposal.offered` notification, read the proposal named in it
 | `dispositions` | Optional. Defaults to every disposition the seller still retains. |
 | `cursor`, `max_results` | Paging, as on [`list_products`](/docs/media-buy/task-reference/list_products). |
 
-**Response schema:** [`/schemas/latest/media-buy/list-proposals-response.json`](https://adcontextprotocol.org/schemas/v3/media-buy/list-proposals-response.json)
+**Response schema:** [`/schemas/v3/media-buy/list-proposals-response.json`](https://adcontextprotocol.org/schemas/v3/media-buy/list-proposals-response.json)
 
 ```json
 {

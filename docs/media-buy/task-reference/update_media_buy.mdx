@@ -240,7 +240,7 @@ asyncio.run(create_and_pause_campaign())
 | `cancellation_reason` | string | No | Reason for cancellation |
 | `packages` | PackageUpdate[] | No | Package-level updates (see below) |
 | `reporting_webhook` | object | No | Update reporting webhook configuration (see below) |
-| `idempotency_key` | string | No | Unique key for safe retries. If an update with the same key has already been processed, the seller returns the original response. MUST be unique per (seller, request) pair. Min 16 chars. |
+| `idempotency_key` | string | Yes | Unique key for safe retries. If an update with the same key has already been processed, the seller returns the original response. MUST be unique per (seller, request) pair. Min 16 chars. |
 | `invoice_recipient` | [BusinessEntity](/docs/building/by-layer/L2/accounts-and-agents#billing-entity-and-invoice-recipient) | No | Override who receives the invoice for this buy. The seller MUST validate authorization and include in [`check_governance`](/docs/governance/campaign/tasks/check_governance) when governance agents are configured. |
 | `new_packages` | PackageRequest[] | No | New packages to add to this media buy. Same shape as [`create_media_buy`](/docs/media-buy/task-reference/create_media_buy) packages. When `budget_allocation` is omitted or fixed, each new package requires `budget` and cannot use `min_spend_target`. To add an uncapped package to an existing seller-optimized buy, include the resulting seller-optimized `budget_allocation` block so the allocation context is explicit. Only supported by sellers that advertise `add_packages` in `valid_actions`. If the buy has a root `frequency_cap`, every added product must support that exact aggregate cap or the whole update is rejected with [`UNSUPPORTED_FEATURE`](/docs/building/verification/compliance-catalog#error-code-unsupported-feature), preserving counter history. |
 | `total_budget` | TotalBudget | No | Updated hard aggregate lifetime budget. When supplied alone, in fixed mode the seller atomically scales active package budgets proportionally; when supplied with `packages` or `new_packages`, `total_budget.amount` must equal the resulting package sum (assertion path). In seller-optimized mode, updates the shared pool without treating package caps as allocations. Already-spent amounts continue to count against the new total. `currency` must equal the existing media-buy currency. |
@@ -759,6 +759,7 @@ The body-level `media_buy_status` is the canonical field for the buy's lifecycle
 **[`NOT_CANCELLABLE`](/docs/building/verification/compliance-catalog#error-code-not-cancellable) error response:**
 ```json
 {
+  "status": "failed",
   "errors": [{
     "code": "NOT_CANCELLABLE",
     "message": "Media buy mb_12345 has contractual obligations preventing cancellation",
@@ -770,6 +771,7 @@ The body-level `media_buy_status` is the canonical field for the buy's lifecycle
 **[`INVALID_STATE`](/docs/building/verification/compliance-catalog#error-code-invalid-state) error response** (e.g., trying to update a completed media buy):
 ```json
 {
+  "status": "failed",
   "errors": [{
     "code": "INVALID_STATE",
     "message": "Media buy mb_12345 is in terminal state 'completed' and cannot be modified",
@@ -781,6 +783,7 @@ The body-level `media_buy_status` is the canonical field for the buy's lifecycle
 **[`REQUOTE_REQUIRED`](/docs/building/verification/compliance-catalog#error-code-requote-required) error response** (update changes the parameter envelope the quote was priced against):
 ```json
 {
+  "status": "failed",
   "errors": [{
     "code": "REQUOTE_REQUIRED",
     "message": "The requested package budget exceeds the seller's share-of-voice policy for the current flight",
@@ -880,6 +883,7 @@ Example error response:
 
 ```json
 {
+  "status": "failed",
   "errors": [{
     "code": "UNSUPPORTED_FEATURE",
     "message": "Cannot change product_id for existing package",
@@ -1006,10 +1010,11 @@ Updates may be asynchronous, especially with seller approval.
 }
 ```
 
-**Asynchronous (processing)**:
+**Asynchronous (processing)**, an interim progress payload ([`update-media-buy-async-response-working.json`](https://adcontextprotocol.org/schemas/v3/media-buy/update-media-buy-async-response-working.json)) rather than an arm of the final response:
 ```json
 {
   "status": "working",
+  "task_id": "task_upd_789",
   "message": "Processing update..."
 }
 ```
@@ -1019,6 +1024,7 @@ Poll for completion or use webhooks/streaming.
 ```json
 {
   "status": "submitted",
+  "task_id": "task_upd_789",
   "message": "Update requires seller approval (2-4 hours)"
 }
 ```

@@ -47,7 +47,8 @@ Creative agents MUST declare Creative Protocol support via `get_adcp_capabilitie
   "$schema": "https://adcontextprotocol.org/schemas/v3/protocol/get-adcp-capabilities-response.json",
   "status": "completed",
   "adcp": {
-    "major_versions": [2],
+    "major_versions": [3],
+    "supported_versions": ["3.3"],
     "idempotency": {
       "supported": true,
       "replay_ttl_seconds": 86400
@@ -430,9 +431,9 @@ When an accepted buyer update moves an approved creative into processing or
 review, that buyer-initiated transition is acknowledged by the
 `sync_creatives` result and does not fire `creative.status_changed`. A later
 seller/system review approval or rejection uses the existing webhook contract.
-This minimal revision contract does not
-keep the prior approved revision serving during review; that behavior belongs
-to the separately deferred staged-activation RFC.
+Without staged live updates, the prior approved revision does not keep serving
+during review; a seller that declares `creative.live_updates` with
+`serving: "staged"` keeps it serving as described above.
 
 `dry_run: true` evaluates the candidate against existing revision bindings and
 may echo a simulated revision result, but it MUST NOT create or update a
@@ -530,7 +531,7 @@ Buyer-initiated transitions (archive, unarchive, resubmit) do NOT fire — those
 
 `creative.status_changed` and `creative.purged` carry a categorical `reason_code` drawn from [`creative-event-reason-code.json`](https://adcontextprotocol.org/schemas/v3/enums/creative-event-reason-code.json). Buyer-side remediation per reason code is documented inline on the enum's `enumDescriptions`.
 
-When a creative transitions to a state that breaks active serving (`approved → suspended`, `approved → rejected`, `suspended → rejected`, or seller-initiated `approved → archived` while assignments exist — which is non-conformant; see the transition rules above), the seller MUST also surface a corresponding `impairment` on every media buy referencing the creative (see [Media buy health](/docs/media-buy/media-buys/lifecycle#health-and-impairments)). The creative-side `creative.status_changed` and the buy-side `impairment` are paired but distinct signals; buyers correlate by `creative_id`. The two surfaces have different anchors: creative events fire account-level (subscriptions outlive any one buy); impairments fire per-buy. **No ordering guarantee** between the paired fires — buyers MUST NOT assume one arrives before the other; reconcile via the snapshot (`list_creatives` and `get_media_buys`).
+When a creative transitions to a state that breaks active serving (`approved → suspended`, `approved → rejected`, `suspended → rejected`, or seller-initiated `approved → archived` while assignments exist — which is non-conformant; see the transition rules above), the seller MUST also surface a corresponding `impairment` on every media buy referencing the creative (see [Media buy health](/docs/media-buy/media-buys/lifecycle#health-and-dependency-impairment)). The creative-side `creative.status_changed` and the buy-side `impairment` are paired but distinct signals; buyers correlate by `creative_id`. The two surfaces have different anchors: creative events fire account-level (subscriptions outlive any one buy); impairments fire per-buy. **No ordering guarantee** between the paired fires — buyers MUST NOT assume one arrives before the other; reconcile via the snapshot (`list_creatives` and `get_media_buys`).
 
 Sellers declare which event types they support and per-type coalescence windows via `get_adcp_capabilities`. Default coalescence is 5 minutes for `creative.status_changed`; sellers MUST NOT coalesce `creative.purged`; `creative.staged_update_changed` is not coalesced either, since each outcome is a discrete review decision. Retroactive contract: when a seller declares support for these event types, the obligation covers all creatives in the library — no grace period for pre-existing creatives.
 

@@ -16,6 +16,7 @@ Update an existing content standards configuration. Creates a new version.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
+| `idempotency_key` | string | Yes | Client-generated unique key for this request (UUID v4 recommended). A retry with the same key returns the original response without re-executing. |
 | `standards_id` | string | Yes | ID of the standards configuration to update |
 | `scope` | object | No | Updated scope |
 | `policies` | PolicyEntry[] | No | Updated array of policies. Replaces existing policies; use stable `policy_id` values to track policies across versions. |

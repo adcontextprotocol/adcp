@@ -117,6 +117,7 @@ asyncio.run(main())
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|--------------|
+| `idempotency_key` | string | Yes | Client-generated unique key for this request (UUID v4 recommended). A retry with the same key returns the original response without re-executing. |
 | `accounts` | array | Yes | Per-account governance agent entries. Each pairs an account reference with governance agents for that account. |
 
 **Each account entry:**
@@ -307,8 +308,7 @@ Earlier drafts of 3.0 allowed up to 10 governance agents per account with per-ag
 
 | Error Code | Description | Resolution |
 |------------|-------------|------------|
-| [`ACCOUNT_NOT_FOUND`](/docs/building/verification/compliance-catalog#error-code-account-not-found) | Referenced account does not exist or is not accessible | Verify account reference via [`list_accounts`](/docs/accounts/tasks/list_accounts) or [`sync_accounts`](/docs/accounts/tasks/sync_accounts) |
-| `UNAUTHORIZED` | Agent does not have authority over the referenced account | Check that you are authenticated as an agent with access to this account |
+| [`ACCOUNT_NOT_FOUND`](/docs/building/verification/compliance-catalog#error-code-account-not-found) | Referenced account does not exist, or the agent does not have authority over it. Both cases return the same response; see [Uniform response for inaccessible references](/docs/building/by-layer/L3/error-handling#standard-error-codes). | Verify account reference via [`list_accounts`](/docs/accounts/tasks/list_accounts) or [`sync_accounts`](/docs/accounts/tasks/sync_accounts), and check that you are authenticated as an agent with access to this account |
 
 ## Next Steps
 

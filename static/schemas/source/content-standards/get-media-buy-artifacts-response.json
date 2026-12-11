@@ -191,7 +191,7 @@
             "brand_id": "nike_global",
             "sku_id": "air_max_2025"
           },
-          "local_verdict": "pass"
+          "local_verdict": "passed"
         },
         {
           "record_id": "imp_12346",

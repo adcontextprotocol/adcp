@@ -14,6 +14,7 @@ Send a message within an active SI session. The host invokes this task to relay 
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
+| `idempotency_key` | string | Yes | Client-generated unique key for this turn (16-255 characters). A retry after a timeout reuses it, so the brand agent does not record a duplicate turn. Use a fresh UUID v4 for each user turn. |
 | `session_id` | string | Yes | Session ID from [`si_initiate_session`](/docs/sponsored-intelligence/tasks/si_initiate_session) |
 | `message` | string | No | User's text message |
 | `action_response` | object | No | Response to a UI action (button click, form submit) |
@@ -28,7 +29,6 @@ When the user interacts with a UI element:
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `action` | string | Yes | The action identifier from the UI element |
-| `element_id` | string | No | ID of the specific UI element |
 | `payload` | object | No | Additional data from the interaction |
 
 ## Response

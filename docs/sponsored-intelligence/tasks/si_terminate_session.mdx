@@ -34,9 +34,9 @@ Fields depend on the reason:
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `summary` | string | Summary of the conversation |
-| `transaction_intent` | object | For `handoff_transaction`: what the user wants to buy, with `action` (`purchase` or `subscribe`) and `product` |
-| `cause` | string | For `host_terminated`: why the host ended the session |
+| `summary` | string | Summary of the conversation (max 2,000 characters) |
+| `transaction_intent` | object | For `handoff_transaction`: what the user wants to buy. `action` is `purchase` or `subscribe`; `product` carries the product or service details. |
+| `cause` | string | For `host_terminated`: why the host ended the session (max 500 characters) |
 
 ## Response
 
@@ -44,6 +44,7 @@ Fields depend on the reason:
 |-------|------|-------------|
 | `session_id` | string | Confirms which session was terminated |
 | `terminated` | boolean | Always `true` on success |
+| `session_status` | string | Resulting session state: `complete` for `handoff_transaction` and `handoff_complete`, `terminated` for `user_exit`, `session_timeout` and `host_terminated` |
 | `acp_handoff` | object | Present for transaction handoffs |
 | `follow_up` | object | Optional actions for future engagement |
 
@@ -64,7 +65,7 @@ Suggestions for future engagement:
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `action` | string | What the host might do next: `save_for_later`, `set_reminder`, `subscribe_updates`, or `none` |
+| `action` | string | What the host might do next: `save_for_later`, `set_reminder`, `subscribe_updates` or `none` |
 | `data` | object | Relevant data for the action |
 
 ## Examples
@@ -102,6 +103,7 @@ After receiving `pending_handoff` with `type: "transaction"`:
   "status": "completed",
   "session_id": "sess_abc123",
   "terminated": true,
+  "session_status": "complete",
   "acp_handoff": {
     "checkout_url": "https://delta.com/acp/checkout",
     "payload": {
@@ -146,6 +148,7 @@ When the conversation naturally ends without a transaction:
   "status": "completed",
   "session_id": "sess_abc123",
   "terminated": true,
+  "session_status": "complete",
   "follow_up": {
     "action": "save_for_later",
     "data": {
@@ -184,6 +187,7 @@ When the user changes topic or explicitly leaves:
   "status": "completed",
   "session_id": "sess_abc123",
   "terminated": true,
+  "session_status": "terminated",
   "follow_up": {
     "action": "set_reminder",
     "data": {
@@ -222,7 +226,8 @@ When the session times out due to inactivity:
   "$schema": "https://adcontextprotocol.org/schemas/v3/sponsored-intelligence/si-terminate-session-response.json",
   "status": "completed",
   "session_id": "sess_abc123",
-  "terminated": true
+  "terminated": true,
+  "session_status": "terminated"
 }
 ```
 
@@ -252,7 +257,8 @@ When the host ends the session for policy or error reasons:
   "$schema": "https://adcontextprotocol.org/schemas/v3/sponsored-intelligence/si-terminate-session-response.json",
   "status": "completed",
   "session_id": "sess_abc123",
-  "terminated": true
+  "terminated": true,
+  "session_status": "terminated"
 }
 ```
 

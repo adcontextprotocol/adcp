@@ -191,6 +191,7 @@ Every company that owns targetable data can publish **signal definitions** via `
   "arguments": {
     "signal_agent_segment_id": "meridian_trade_area_residents",
     "pricing_option_id": "po_meridian_trade_cpm",
+    "idempotency_key": "2b8e4f1a-7c3d-4e9b-a6f0-5d1c8b3e9a27",
     "destinations": [
       {
         "type": "platform",
@@ -405,9 +406,7 @@ The CDP operates a signal agent that serves brand-specific custom segments. Each
   "tool": "get_signals",
   "arguments": {
     "signal_spec": "High lifetime value customers for retargeting",
-    "account": {
-      "brand": { "domain": "acme-brand.example" }
-    }
+    "account": { "account_id": "acc_acme_brand_cdp" }
   }
 }
 ```
@@ -453,9 +452,7 @@ Your buying agents use `get_signals` to find targeting data for client campaigns
   "tool": "get_signals",
   "arguments": {
     "signal_spec": "In-market luxury auto intenders",
-    "account": {
-      "brand": { "domain": "client-brand.example" }
-    },
+    "account": { "account_id": "acc_client_brand_agency" },
     "destinations": [
       { "type": "platform", "platform": "the-trade-desk", "account": "agency-ttd-seat" }
     ]
@@ -492,6 +489,7 @@ A buyer or agency wants to match a signal provider's audience against data that 
   "arguments": {
     "signal_agent_segment_id": "trident_likely_ev_buyers",
     "pricing_option_id": "po_trident_ev_cpm",
+    "idempotency_key": "9d4a1c7e-2f6b-4b8a-8e3d-7c5f0a2b1e64",
     "destinations": [
       {
         "type": "platform",

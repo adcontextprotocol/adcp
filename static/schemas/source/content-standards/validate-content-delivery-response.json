@@ -138,7 +138,7 @@
       "results": [
         {
           "record_id": "imp_12345",
-          "verdict": "pass",
+          "verdict": "passed",
           "features": [
             {
               "feature_id": "brand_safety",

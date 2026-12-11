@@ -96,6 +96,7 @@
       "status": "completed",
       "session_id": "sess_abc123",
       "terminated": true,
+      "session_status": "complete",
       "acp_handoff": {
         "checkout_url": "https://delta.com/acp/checkout",
         "payload": {
@@ -120,6 +121,7 @@
       "status": "completed",
       "session_id": "sess_abc123",
       "terminated": true,
+      "session_status": "complete",
       "follow_up": {
         "action": "save_for_later",
         "data": {
@@ -136,6 +138,7 @@
       "status": "completed",
       "session_id": "sess_abc123",
       "terminated": true,
+      "session_status": "terminated",
       "follow_up": {
         "action": "set_reminder",
         "data": {
@@ -149,7 +152,8 @@
     {
       "status": "completed",
       "session_id": "sess_abc123",
-      "terminated": true
+      "terminated": true,
+      "session_status": "terminated"
     }
   ]
 }

@@ -4548,7 +4548,10 @@
       "status": "completed",
       "adcp": {
         "major_versions": [
-          2
+          3
+        ],
+        "supported_versions": [
+          "3.3"
         ],
         "idempotency": {
           "supported": true,
@@ -4594,7 +4597,10 @@
       "status": "completed",
       "adcp": {
         "major_versions": [
-          2
+          3
+        ],
+        "supported_versions": [
+          "3.3"
         ],
         "idempotency": {
           "supported": true,
@@ -4739,25 +4745,11 @@
             "type": "binary",
             "description": "Detects credential harvesting patterns"
           }
-        ],
-        "content_standards": {
-          "supported": true,
-          "calibration_formats": [
-            "text",
-            "image",
-            "video"
-          ]
-        },
-        "policy_registry": {
-          "supported": true,
-          "domains": [
-            "campaign",
-            "property",
-            "creative",
-            "content_standards"
-          ]
-        }
-      }
+        ]
+      },
+      "specialisms": [
+        "content-standards"
+      ]
     },
     {
       "status": "completed",
@@ -5290,7 +5282,7 @@
       "status": "completed",
       "adcp": {
         "major_versions": [
-          2
+          3
         ],
         "idempotency": {
           "supported": true,

@@ -2076,6 +2076,71 @@
         }
       ],
       "last_updated": "2026-04-12T10:00:00Z"
+    },
+    {
+      "properties": [
+        {
+          "property_id": "publisher_main_site",
+          "property_type": "website",
+          "name": "Publisher Example",
+          "identifiers": [
+            {
+              "type": "domain",
+              "value": "publisher.example.com"
+            }
+          ]
+        }
+      ],
+      "authorized_agents": [
+        {
+          "url": "https://ads.publisher.example.com",
+          "authorized_for": "All publisher.example.com inventory",
+          "authorization_type": "property_ids",
+          "property_ids": [
+            "publisher_main_site"
+          ],
+          "delegation_type": "direct"
+        }
+      ],
+      "signals": [
+        {
+          "id": "sports_enthusiasts",
+          "name": "Sports Enthusiasts",
+          "description": "First-party audience signal from publisher.example.com",
+          "value_type": "binary"
+        }
+      ]
+    },
+    {
+      "contact": {
+        "name": "StreamHaus Ad Sales",
+        "domain": "streamhaus.tv"
+      },
+      "properties": [
+        {
+          "property_id": "streamhaus_ctv",
+          "property_type": "website",
+          "name": "StreamHaus",
+          "identifiers": [
+            {
+              "type": "domain",
+              "value": "streamhaus.tv"
+            }
+          ],
+          "publisher_domain": "streamhaus.tv"
+        }
+      ],
+      "authorized_agents": [
+        {
+          "url": "https://ads.streamhaus.tv/mcp",
+          "authorized_for": "Official StreamHaus sales agent",
+          "authorization_type": "property_ids",
+          "property_ids": [
+            "streamhaus_ctv"
+          ]
+        }
+      ],
+      "last_updated": "2026-03-01T00:00:00Z"
     }
   ]
 }

@@ -49,7 +49,7 @@ A fitness app triggers an interstitial after a workout completes:
   "type": "context_match_request",
   "request_id": "ctx-mob-7f3a91",
   "property_rid": "01916f3a-b4e7-7000-8000-000000000030",
-  "property_id": "pulsefit-ios",
+  "property_id": "pulsefit_ios",
   "property_type": "mobile_app",
   "placement_id": "interstitial_main",
   "seller_agent_url": "https://pulsefit.example",
@@ -94,7 +94,7 @@ A recipe app shows sponsored content cards in its recipe feed:
   "type": "context_match_request",
   "request_id": "ctx-mob-b2c419",
   "property_rid": "01916f3a-c5f8-7000-8000-000000000031",
-  "property_id": "tastecraft-android",
+  "property_id": "tastecraft_android",
   "property_type": "mobile_app",
   "placement_id": "banner_feed",
   "seller_agent_url": "https://tastecraft.example",
@@ -204,7 +204,7 @@ Seven package IDs — the example uses all-active mode (every active package for
 
 Only eligible packages are listed. The buyer computes eligibility from frequency caps, audience membership, purchase history, and any other identity-based signals. The reasons are opaque to the publisher. The publisher does not learn why `pkg-telecom-inter-03` is ineligible — just that it is absent from the list.
 
-The `serve_window_sec` tells the router how long to cache this response. During the TTL window, the router uses cached eligibility to fill interstitials, banners, and rewarded ads without re-querying the buyer.
+The `serve_window_sec` is a per-package single-shot frequency cap, not a cache TTL. Within the window the app MAY serve the user at most one impression on each eligible package across interstitials, banners, and rewarded ads, then re-queries Identity Match before serving from those packages again.
 
 ## Joining and Activation
 
@@ -249,7 +249,7 @@ Rewarded video follows the same activation pattern as interstitials. The placeme
   "type": "context_match_request",
   "request_id": "ctx-mob-c8f201",
   "property_rid": "01916f3a-d6a9-7000-8000-000000000032",
-  "property_id": "puzzlequest-ios",
+  "property_id": "puzzlequest_ios",
   "property_type": "mobile_app",
   "placement_id": "rewarded_video",
   "seller_agent_url": "https://puzzlequest.example",

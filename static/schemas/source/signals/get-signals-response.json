@@ -724,7 +724,7 @@
         {
           "code": "PRICING_UNAVAILABLE",
           "message": "Pricing data temporarily unavailable for Amazon DSP",
-          "field": "filters.platforms",
+          "field": "destinations",
           "suggestion": "Pricing will be available during activation, or try again later",
           "details": {
             "affected_platform": "amazon-dsp",
@@ -740,6 +740,100 @@
       "cache_scope": "public",
       "wholesale_feed_version": "sig_v2026-05-18T08:00:00Z-public-rev12",
       "signals": []
+    },
+    {
+      "status": "completed",
+      "cache_scope": "public",
+      "signals": [
+        {
+          "signal_ref": {
+            "scope": "data_provider",
+            "data_provider_domain": "weather-data.example",
+            "signal_id": "weather"
+          },
+          "signal_agent_segment_id": "weather_conditions",
+          "name": "Local Weather Conditions",
+          "description": "Current weather condition at the user's location",
+          "value_type": "categorical",
+          "signal_type": "marketplace",
+          "data_provider": "Weather Data Co",
+          "coverage_forecast": {
+            "method": "estimate",
+            "forecast_range_unit": "availability",
+            "scope": {
+              "kind": "inventory",
+              "label": "network price-priority inventory"
+            },
+            "bucket_semantics": "exclusive",
+            "bucket_completeness": "partial",
+            "points": [
+              {
+                "label": "not present",
+                "dimensions": [
+                  {
+                    "kind": "signal",
+                    "signal_ref": {
+                      "scope": "data_provider",
+                      "data_provider_domain": "weather-data.example",
+                      "signal_id": "weather"
+                    },
+                    "signal_value": null,
+                    "presence": "absent"
+                  }
+                ],
+                "metrics": {
+                  "impressions": {
+                    "mid": 280000
+                  },
+                  "coverage_rate": {
+                    "mid": 0.28
+                  }
+                }
+              },
+              {
+                "label": "hot",
+                "dimensions": [
+                  {
+                    "kind": "signal",
+                    "signal_ref": {
+                      "scope": "data_provider",
+                      "data_provider_domain": "weather-data.example",
+                      "signal_id": "weather"
+                    },
+                    "signal_value": "hot",
+                    "presence": "present"
+                  }
+                ],
+                "metrics": {
+                  "impressions": {
+                    "mid": 180000
+                  },
+                  "coverage_rate": {
+                    "mid": 0.18
+                  }
+                }
+              }
+            ]
+          },
+          "deployments": [
+            {
+              "type": "agent",
+              "agent_url": "https://sales.pinnacle-media.example",
+              "account": "agency-123",
+              "is_live": false,
+              "estimated_activation_duration_minutes": 30
+            }
+          ],
+          "pricing_options": [
+            {
+              "pricing_option_id": "po_weather_cpm_usd",
+              "model": "cpm",
+              "cpm": 1.25,
+              "currency": "USD"
+            }
+          ]
+        }
+      ]
     }
   ]
 }

@@ -48,23 +48,23 @@ The router sits between StreamHaus's ad server and the buyer agents. When a user
 
 Priya registers Sam's buyer agent (Pinnacle) as a TMP provider on the router:
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
-  "providers": [
-    {
-      "name": "Pinnacle (Acme Outdoor)",
-      "endpoint": "https://pinnacle.acme.example/tmp",
-      "context_match": true,
-      "identity_match": true,
-      "properties": ["01J5A2B3C4-streamhaus-web", "01J5A2B3C5-streamhaus-ios"],
-      "latency_budget_ms": 50,
-      "priority": 1
-    }
-  ]
+  "$schema": "/schemas/trusted-match/provider-registration.json",
+  "provider_id": "pinnacle_acme_outdoor",
+  "endpoint": "https://pinnacle.acme.example/tmp",
+  "context_match": true,
+  "identity_match": true,
+  "countries": ["US"],
+  "uid_types": ["uid2", "id5"],
+  "properties": ["01920f3a-7b2c-7d4e-8f10-2a3b4c5d6e7f", "01920f3a-7b2c-7d4e-8f10-2a3b4c5d6e80"],
+  "timeout_ms": 50,
+  "priority": 1
 }
 ```
 
-`context_match: true` means the router sends content context to Pinnacle for targeting. `identity_match: true` means it also sends opaque user tokens so Pinnacle can enforce frequency caps and audience eligibility. `properties` scopes which StreamHaus properties this provider serves — Pinnacle evaluates web and iOS, not CTV. `latency_budget_ms` sets a per-provider timeout; if Pinnacle consistently exceeds it, the router deprioritizes it.
+`provider_id` is the publisher-assigned key for this registration. `context_match: true` means the router sends content context to Pinnacle for targeting. `identity_match: true` means it also sends opaque user tokens so Pinnacle can enforce frequency caps and audience eligibility; `countries` and `uid_types` say which Identity Match requests Pinnacle can resolve. `properties` lists the property RIDs this provider serves — Pinnacle evaluates StreamHaus web and iOS, not CTV. `timeout_ms` sets a per-provider timeout; if Pinnacle consistently exceeds it, the router deprioritizes it.
 
 The router fans out to all configured providers in parallel and merges their responses.
 
@@ -167,7 +167,7 @@ Response from Sam's buyer agent:
 }
 ```
 
-Only eligible packages are listed — `pkg-outdoor-audio` passes the buyer's checks. The `serve_window_sec: 60` tells the router to cache this eligibility for 60 seconds.
+Only eligible packages are listed — `pkg-outdoor-audio` passes the buyer's checks. The `serve_window_sec: 60` is a per-package single-shot frequency cap: within 60 seconds StreamHaus serves the user at most one impression on each eligible package, then re-queries Identity Match before serving from those packages again.
 
 The example sends `package_ids` explicitly, but the publisher MAY omit it — Sam's identity-match service resolves the active package set from `seller_agent_url`. When `package_ids` IS sent, its composition MUST be independent of the current page — either all-active (every Sam package at StreamHaus) or fuzzed (a random sample padded with synthetic IDs that Sam will silently drop). A page-specific subset is forbidden; it would let the buyer correlate package sets across Context Match and Identity Match, breaking the structural separation.
 

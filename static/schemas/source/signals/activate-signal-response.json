@@ -273,7 +273,7 @@
         {
           "code": "DEPLOYMENT_UNAUTHORIZED",
           "message": "Account brand-456-pm not authorized for Peer39 data on PubMatic",
-          "field": "deployment.account",
+          "field": "destinations[0].account",
           "suggestion": "Contact your PubMatic account manager to enable Peer39 data access for your account",
           "details": {
             "account_id": "brand-456-pm",
@@ -281,6 +281,22 @@
             "data_provider": "peer39",
             "required_permission": "third_party_data_access"
           }
+        }
+      ]
+    },
+    {
+      "status": "completed",
+      "deployments": [
+        {
+          "type": "platform",
+          "platform": "nova-dsp",
+          "account": "agency-123-nova",
+          "is_live": true,
+          "activation_key": {
+            "type": "segment_id",
+            "segment_id": "nova_agency123_lux_auto"
+          },
+          "deployed_at": "2025-01-15T14:30:00Z"
         }
       ]
     }

@@ -102,7 +102,7 @@
   "examples": [
     {
       "status": "completed",
-      "verdict": "pass",
+      "verdict": "passed",
       "explanation": "This content aligns well with the brand's fitness-focused positioning. Health and fitness content is explicitly marked as 'ideal' in the policy. The discussion is constructive and educational.",
       "features": [
         {

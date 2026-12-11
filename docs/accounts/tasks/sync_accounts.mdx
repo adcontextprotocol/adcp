@@ -94,6 +94,7 @@ asyncio.run(main())
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
+| `idempotency_key` | string | Yes | Client-generated unique key for this request (UUID v4 recommended). A retry with the same key returns the original response without re-executing. |
 | `accounts` | array | Yes | Array of account entries to sync (see below). |
 | `delete_missing` | boolean | No | When true, the seller deactivates accounts this agent previously synced that this request does not include. An account counts as included only when an entry names it by `account` or the seller returns its `account_id` for an entry. A provisioning entry can open an account, so list each account you keep as an `{ "account": { "account_id": "..." } }` entry. Scoped to the authenticated agent. Default: `false`. |
 | `dry_run` | boolean | No | When true, preview what would change without applying. Default: `false`. |
