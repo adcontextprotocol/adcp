@@ -164,14 +164,21 @@ stateDiagram-v2
 
 ### Discovering valid actions at runtime
 
-Rather than hardcoding the state machine, read `valid_actions` from `get_media_buys`. The seller returns exactly what the buyer can do in the current state:
+Rather than hardcoding the state machine, read `available_actions` from `get_media_buys`. The seller returns exactly what the buyer can do in the current state, and the task that carries each action:
 
 ```json
 {
   "media_buy_id": "mb_12345",
   "status": "active",
   "revision": 3,
-  "valid_actions": ["pause", "cancel", "update_budget", "update_dates", "update_packages", "add_packages", "sync_creatives"]
+  "available_actions": [
+    { "task": "control_media_buy", "action": "pause", "mode": "self_serve" },
+    { "task": "control_media_buy", "action": "cancel", "mode": "self_serve" },
+    { "task": "control_media_buy", "action": "increase_budget", "mode": "conditional_self_serve" },
+    { "task": "refine_proposals", "action": "extend_flight", "mode": "seller_managed" },
+    { "task": "refine_proposals", "action": "add_packages", "mode": "seller_managed" },
+    { "task": "sync_creatives", "action": "replace_creative", "mode": "self_serve" }
+  ]
 }
 ```
 
