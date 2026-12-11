@@ -8,10 +8,11 @@ import { registerExternalSchemaRoot, unregisterExternalSchemaRoot } from '@adcp/
 
 // The first 4.0 cut from main: Version Packages produces 4.0.0-beta.0, and
 // the storyboard runner derives the wire candidate 4.0-beta.0 from it.
+// candidate-version.ts reads both at import; unstubEnvs
+// (server/vitest.projects.ts) restores them before the first test.
 vi.hoisted(() => {
-  process.env.ADCP_STORYBOARD_CANDIDATE_VERSION_MODE = '1';
-  process.env.ADCP_TRAINING_CANDIDATE_VERSION = '4.0-beta.0';
-  process.env.PUBLIC_TEST_AGENT_TOKEN = 'candidate-4x-test-token';
+  vi.stubEnv('ADCP_STORYBOARD_CANDIDATE_VERSION_MODE', '1');
+  vi.stubEnv('ADCP_TRAINING_CANDIDATE_VERSION', '4.0-beta.0');
 });
 
 import {
@@ -26,11 +27,13 @@ import {
   TRAINING_AGENT_SUPPORTED_RELEASE_VERSIONS,
 } from '../../src/training-agent/types.js';
 import { stopSessionCleanup } from '../../src/training-agent/state.js';
+import { listenOnLoopback } from '../../src/testing/loopback-server.js';
 import { createRegistryHolder } from '../../src/training-agent/tenants/registry.js';
 
 const CANDIDATE = '4.0-beta.0';
 const BUNDLE = '4.0.0-beta.0';
-const TOKEN = 'candidate-4x-test-token';
+/** PUBLIC_TEST_AGENT_TOKEN, set for every file in tests/setup/revenue-tracking-env.ts. */
+const TOKEN = 'test-token';
 /** Tenants whose SDK servers do not configure proposal negotiation. */
 const NON_PROPOSAL_TENANTS = ['signals', 'governance', 'creative', 'creative-builder', 'brand', 'si'];
 const SDK_PROPOSAL_MAJOR_GATE = /proposalNegotiation requires adcpVersion 3\.2 or newer/;
@@ -72,10 +75,8 @@ describe('local 4.x candidate wire contract', () => {
     } }));
     app.use('/api/training-agent', createTrainingAgentRouter({ disableRateLimit: true }));
     server = http.createServer(app);
-    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
-    const address = server.address();
-    if (!address || typeof address === 'string') throw new Error('Missing test server address');
-    baseUrl = `http://127.0.0.1:${address.port}/api/training-agent`;
+    const { origin } = await listenOnLoopback(server);
+    baseUrl = `${origin}/api/training-agent`;
   }, 60_000);
 
   afterAll(async () => {

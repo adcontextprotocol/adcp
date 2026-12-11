@@ -18,6 +18,7 @@ import {
   openaiReturnedModelIdentityMatches,
 } from '../model-providers/openai-responses-provider.js';
 import type { ModelProviderId } from '../model-providers/model-provider.js';
+import { isDeepFrozenJsonData } from '../model-providers/capabilities.js';
 
 const COHORT_DIGEST_DOMAIN = 'adcp:addie:dated-prospective-pricing-cohort:v1\0';
 const PROFILE_DIGEST_DOMAIN = 'adcp:addie:dated-prospective-pricing-profile:v1\0';
@@ -578,6 +579,8 @@ const DATED_SUCCESSOR_CANDIDATES = new Set<EvaluationPricingCandidateId>([
   'anthropic-direct-full-suite-sonnet-5-5',
 ]);
 
+let fixedTraceProfiles: readonly DatedPricingProfile[] | undefined;
+
 /**
  * Review-only profiles for fixed-trace artifact validation; this grants no
  * provider admission. Every record is validated, and each profile keeps its
@@ -586,6 +589,7 @@ const DATED_SUCCESSOR_CANDIDATES = new Set<EvaluationPricingCandidateId>([
  * dispatch select by instant with `datedPricingProfileForFixedTraceAt`.
  */
 export function datedPricingProfilesForFixedTrace(): readonly DatedPricingProfile[] {
+  if (fixedTraceProfiles) return fixedTraceProfiles;
   let profiles: DatedPricingProfile[];
   try {
     profiles = validatedProfiles(OFFICIAL_PRICING_RECORDS);
@@ -596,7 +600,14 @@ export function datedPricingProfilesForFixedTrace(): readonly DatedPricingProfil
     && !DATED_SUCCESSOR_CANDIDATES.has(profile.candidateId))) {
     throw new Error('built-in dated pricing registry is invalid');
   }
-  return deepFreeze(profiles.sort(byCandidate));
+  const result = deepFreeze(profiles.sort(byCandidate));
+  // A pure function of frozen constants: keep the frozen result once both the
+  // records and the profiles are proven deep-frozen JSON data. Only a success
+  // is kept, so an invalid registry still throws on every call.
+  if (isDeepFrozenJsonData(OFFICIAL_PRICING_RECORDS) && isDeepFrozenJsonData(result)) {
+    fixedTraceProfiles = result;
+  }
+  return result;
 }
 
 
