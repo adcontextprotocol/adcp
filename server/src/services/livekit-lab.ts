@@ -21,6 +21,8 @@ import {
 } from 'livekit-server-sdk';
 
 export const DEFAULT_LIVEKIT_AGENT_NAME = 'addie-voice';
+/** livekit-server-sdk's requestTimeout is in seconds. */
+export const LIVEKIT_API_TIMEOUT_SEC = 10;
 
 export interface LiveKitLabConfig {
   /** wss:// URL handed to the browser and used (as https://) for server APIs. */
@@ -59,6 +61,8 @@ export interface DispatchMetadata {
   thread_id: string;
   display_name: string;
   greeting: string;
+  /** The worker ends the session (deletes the room) when this runs out. */
+  max_duration_sec: number;
   language?: string;
 }
 
@@ -88,9 +92,12 @@ function egressStatusName(status: EgressStatus | undefined): string {
 
 export function createLiveKitLabApi(config: LiveKitLabConfig): LiveKitLabApi {
   const host = liveKitApiHost(config.url);
-  const rooms = new RoomServiceClient(host, config.apiKey, config.apiSecret);
-  const dispatch = new AgentDispatchClient(host, config.apiKey, config.apiSecret);
-  const egress = new EgressClient(host, config.apiKey, config.apiSecret);
+  // Bounded like the Tavus provider calls: a hung control-plane request must
+  // not hold an admin's request open.
+  const clientOptions = { requestTimeout: LIVEKIT_API_TIMEOUT_SEC };
+  const rooms = new RoomServiceClient(host, config.apiKey, config.apiSecret, clientOptions);
+  const dispatch = new AgentDispatchClient(host, config.apiKey, config.apiSecret, clientOptions);
+  const egress = new EgressClient(host, config.apiKey, config.apiSecret, clientOptions);
   return {
     async createRoom({ name, emptyTimeoutSec, maxParticipants }) {
       await rooms.createRoom({ name, emptyTimeout: emptyTimeoutSec, departureTimeout: 20, maxParticipants });
@@ -136,12 +143,13 @@ export function resolveRtmpDestination(input: {
   env?: NodeJS.ProcessEnv;
 }): { ok: true; rtmpUrl: string; secrets: string[] } | { ok: false; reason: string } {
   const env = input.env ?? process.env;
-  const rawUrl = typeof input.requestUrl === 'string' && input.requestUrl.trim()
-    ? input.requestUrl.trim()
-    : env.LIVEKIT_EGRESS_RTMP_URL?.trim();
-  const rawKey = typeof input.requestKey === 'string' && input.requestKey.trim()
-    ? input.requestKey.trim()
-    : env.LIVEKIT_EGRESS_STREAM_KEY?.trim();
+  const requestUrl = typeof input.requestUrl === 'string' && input.requestUrl.trim() ? input.requestUrl.trim() : undefined;
+  const requestKey = typeof input.requestKey === 'string' && input.requestKey.trim() ? input.requestKey.trim() : undefined;
+  // The configured stream key belongs to the configured ingest URL only.
+  // A caller-supplied URL must bring its own key (or none), otherwise the
+  // org's key would be pushed to a server the caller chose.
+  const rawUrl = requestUrl ?? env.LIVEKIT_EGRESS_RTMP_URL?.trim();
+  const rawKey = requestUrl ? requestKey : (requestKey ?? (env.LIVEKIT_EGRESS_STREAM_KEY?.trim() || undefined));
   if (!rawUrl) return { ok: false, reason: 'rtmp_url_required' };
   if (rawUrl.length > 1024 || !/^rtmps?:\/\/[^\s/]+(\/[^\s]*)?$/.test(rawUrl)) {
     return { ok: false, reason: 'rtmp_url_invalid' };

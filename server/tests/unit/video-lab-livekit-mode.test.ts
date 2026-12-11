@@ -14,12 +14,13 @@ const PUBLIC_DIR = path.resolve(__dirname, '../../public');
 const PAGE = readFileSync(path.join(PUBLIC_DIR, 'video-lab.html'), 'utf8');
 const LIVEKIT_SCRIPT = readFileSync(path.join(PUBLIC_DIR, 'js/video-lab-livekit.js'), 'utf8');
 
-type FetchCall = { url: string; method: string; body?: string };
+type FetchCall = { url: string; method: string; body?: string; keepalive?: boolean };
+const ROOM = 'addie-11111111-1111-4111-8111-111111111111';
 
 function inlineScript(): string {
-  const scripts = [...PAGE.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  const scripts = [...parseHTML(PAGE).document.querySelectorAll('script')].filter((el) => !el.hasAttribute('src'));
   expect(scripts).toHaveLength(1);
-  return scripts[0][1];
+  return scripts[0].textContent ?? '';
 }
 
 const flush = async () => {
@@ -27,11 +28,11 @@ const flush = async () => {
 };
 
 /** Boot the page with the given /status answer and record every fetch. */
-async function bootPage(status: { available: boolean }) {
+async function bootPage(status: { available: boolean }, options: { livekitSession?: boolean; livekitClient?: unknown } = {}) {
   const { document } = parseHTML(PAGE);
   const calls: FetchCall[] = [];
-  const fetch = vi.fn(async (url: string, init?: { method?: string; body?: string }) => {
-    calls.push({ url, method: init?.method ?? 'GET', body: init?.body });
+  const fetch = vi.fn(async (url: string, init?: { method?: string; body?: string; keepalive?: boolean }) => {
+    calls.push({ url, method: init?.method ?? 'GET', body: init?.body, keepalive: init?.keepalive });
     if (url.endsWith('/livekit/status')) return new Response(JSON.stringify(status), { status: 200 });
     if (url === '/api/addie/video/session') {
       return new Response(JSON.stringify({
@@ -40,6 +41,12 @@ async function bootPage(status: { available: boolean }) {
         thread_id: 't',
       }), { status: 200 });
     }
+    if (url.endsWith('/livekit/session') && options.livekitSession) {
+      return new Response(JSON.stringify({
+        server_url: 'wss://lab.livekit.cloud', participant_token: 'jwt', conversation_id: ROOM, thread_id: 't',
+      }), { status: 200 });
+    }
+    if (url.endsWith('/end')) return new Response(JSON.stringify({ ended: true }), { status: 200 });
     return new Response(JSON.stringify({ error: 'unexpected' }), { status: 500 });
   });
   const dailyCall = { on: vi.fn(), join: vi.fn(async () => undefined), participants: () => ({}) };
@@ -56,6 +63,7 @@ async function bootPage(status: { available: boolean }) {
     MediaStream: class {},
     fetch,
     DailyIframe,
+    LivekitClient: options.livekitClient,
     console,
     setTimeout,
     clearTimeout,
@@ -79,7 +87,7 @@ async function bootPage(status: { available: boolean }) {
   vm.runInContext(inlineScript(), context);
   await Promise.all((listeners.DOMContentLoaded ?? []).map((fn) => fn()));
   await flush();
-  return { document, calls, DailyIframe, dailyCall, context: win };
+  return { document, calls, DailyIframe, dailyCall, context: win, listeners };
 }
 
 async function clickJoin(document: Document) {
@@ -132,7 +140,7 @@ describe('/video/lab LiveKit mode switch', () => {
   });
 
   it('routes the join to the LiveKit session endpoint only when LiveKit is selected', async () => {
-    const { document, calls, DailyIframe } = await bootPage({ available: true });
+    const { document, calls, DailyIframe } = await bootPage({ available: true }, { livekitClient: {} });
     const livekit = document.getElementById('mode-livekit') as HTMLInputElement;
     livekit.checked = true;
     (document.getElementById('mode-tavus') as HTMLInputElement).checked = false;
@@ -144,5 +152,35 @@ describe('/video/lab LiveKit mode switch', () => {
     expect(calls.some((c) => c.method === 'POST' && c.url === '/api/addie/video/lab/livekit/session')).toBe(true);
     expect(calls.some((c) => c.url === '/api/addie/video/session')).toBe(false);
     expect(DailyIframe.createCallObject).not.toHaveBeenCalled();
+  });
+
+  it('ends the server session when the LiveKit start fails after the session exists', async () => {
+    const livekitClient = {
+      RoomEvent: {},
+      Room: class {
+        on() {}
+        async connect() { throw new Error('signal connection failed'); }
+        disconnect() {}
+      },
+    };
+    const { document, calls } = await bootPage({ available: true }, { livekitSession: true, livekitClient });
+    (document.getElementById('mode-livekit') as HTMLInputElement).checked = true;
+
+    await clickJoin(document);
+
+    expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([
+      'GET /api/addie/video/lab/livekit/status',
+      'POST /api/addie/video/lab/livekit/session',
+      `POST /api/addie/video/lab/livekit/session/${ROOM}/end`,
+    ]);
+  });
+
+  it('ends the Tavus session on tab close with a keepalive fetch that csrf.js can sign', async () => {
+    const { document, calls, listeners } = await bootPage({ available: false });
+    await clickJoin(document);
+    await Promise.all((listeners.beforeunload ?? []).map((fn) => fn()));
+
+    const end = calls.find((c) => c.url === `/api/addie/video/session/${ROOM}/end`);
+    expect(end).toEqual({ url: `/api/addie/video/session/${ROOM}/end`, method: 'POST', body: undefined, keepalive: true });
   });
 });

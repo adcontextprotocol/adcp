@@ -12,17 +12,14 @@
     "typecheck": "tsc --project tsconfig.json --noEmit",
     "test": "vitest run",
     "dev": "tsx src/livekit-worker.ts dev",
-    "start": "node dist/livekit-worker.js start",
-    "download-files": "livekit-agents download-files"
+    "start": "node dist/livekit-worker.js start"
   },
   "dependencies": {
     "@livekit/agents": "1.12.0",
     "@livekit/agents-plugin-cartesia": "1.12.0",
     "@livekit/agents-plugin-deepgram": "1.12.0",
     "@livekit/agents-plugin-elevenlabs": "1.12.0",
-    "@livekit/agents-plugin-livekit": "1.12.0",
     "@livekit/agents-plugin-openai": "1.12.0",
-    "@livekit/agents-plugin-silero": "1.12.0",
     "@livekit/agents-plugin-tavus": "1.12.0",
     "@livekit/rtc-node": "1.2.4",
     "openai": "6.49.0",

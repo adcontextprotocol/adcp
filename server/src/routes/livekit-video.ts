@@ -241,6 +241,7 @@ export function createLiveKitVideoRouter(options: LiveKitVideoRouterOptions = {}
           thread_id: prepared.threadId,
           display_name: prepared.displayName,
           greeting: prepared.greeting,
+          max_duration_sec: prepared.maxDurationSec,
           ...(prepared.language ? { language: prepared.language } : {}),
         },
       });
@@ -315,32 +316,70 @@ export function createLiveKitVideoRouter(options: LiveKitVideoRouterOptions = {}
     return res.json({ ended: true });
   });
 
-  // RTMP egress (e.g. LinkedIn Live / YouTube). Admin only. The ingest URL and
-  // stream key are secrets: never logged, never returned.
+  /**
+   * Load the LiveKit lab thread for a room and require that the caller owns
+   * it. Answers the response itself and returns null otherwise.
+   */
+  const loadOwnedLiveKitThread = async (res: Response, user: SessionUser, roomName: unknown) => {
+    if (typeof roomName !== 'string' || !CONVERSATION_NAME_PATTERN.test(roomName)) {
+      res.status(400).json({ error: 'Invalid conversation id' });
+      return null;
+    }
+    const thread = await getThreadService().getThreadByExternalId('video', roomName).catch(() => null);
+    if (!thread || thread.context?.voice_provider !== 'livekit') {
+      res.status(404).json({ error: 'Conversation not found' });
+      return null;
+    }
+    if (!isVoiceSessionOwner(thread.context?.voice_authorization, user)) {
+      res.status(403).json({ error: 'Only the admin who started this call can stream it.' });
+      return null;
+    }
+    return thread;
+  };
+
+  const recordedEgressIds = (context: Record<string, unknown> | null | undefined): string[] => {
+    const ids = context?.livekit_egress_ids;
+    return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string') : [];
+  };
+
+  // RTMP egress (e.g. LinkedIn Live / YouTube). Admin only, and only for a
+  // LiveKit lab call the caller started. The ingest URL and stream key are
+  // secrets: never logged, never returned.
   router.post('/egress', optionalAuth, controlRateLimiter, async (req, res) => {
     const user = await requireAdmin(req, res);
     if (!user) return;
     const config = requireConfig(res);
     if (!config) return;
     const body = (req.body ?? {}) as { conversation_id?: unknown; stream_url?: unknown; stream_key?: unknown; layout?: unknown };
-    const roomName = typeof body.conversation_id === 'string' ? body.conversation_id : '';
-    if (!CONVERSATION_NAME_PATTERN.test(roomName)) {
-      return res.status(400).json({ error: 'Invalid conversation id' });
-    }
+    const thread = await loadOwnedLiveKitThread(res, user, body.conversation_id);
+    if (!thread) return;
+    const roomName = thread.external_id;
     const layout: EgressLayout = EGRESS_LAYOUTS.includes(body.layout as EgressLayout)
       ? body.layout as EgressLayout
       : 'speaker';
     const destination = resolveRtmpDestination({ requestUrl: body.stream_url, requestKey: body.stream_key });
     if (!destination.ok) return res.status(400).json({ error: destination.reason });
+    const api = createApi(config);
+    let started: { egressId: string; status: string };
     try {
-      const started = await createApi(config).startRtmpEgress({ roomName, rtmpUrl: destination.rtmpUrl, layout });
-      logger.info({ conversationName: roomName, egressId: started.egressId, layout, adminUserId: user.id }, 'LiveKit: RTMP egress started');
-      return res.json({ egress_id: started.egressId, status: started.status });
+      started = await api.startRtmpEgress({ roomName, rtmpUrl: destination.rtmpUrl, layout });
     } catch (error) {
       const message = error instanceof Error ? redactSecrets(error.message, destination.secrets) : 'unknown';
       logger.error({ errorName: (error as Error)?.name, message, conversationName: roomName }, 'LiveKit: RTMP egress start failed');
       return res.status(502).json({ error: 'Failed to start stream' });
     }
+    try {
+      // Stop may only act on egresses recorded here.
+      await getThreadService().patchThreadContext(thread.thread_id, {
+        livekit_egress_ids: [...recordedEgressIds(thread.context), started.egressId],
+      });
+    } catch {
+      await api.stopEgress(started.egressId).catch(() => undefined);
+      logger.error({ conversationName: roomName, egressId: started.egressId }, 'LiveKit: could not record egress; stopped it');
+      return res.status(503).json({ error: 'Failed to start stream' });
+    }
+    logger.info({ conversationName: roomName, egressId: started.egressId, layout, adminUserId: user.id }, 'LiveKit: RTMP egress started');
+    return res.json({ egress_id: started.egressId, status: started.status });
   });
 
   router.post('/egress/:egressId/stop', optionalAuth, controlRateLimiter, async (req, res) => {
@@ -350,8 +389,15 @@ export function createLiveKitVideoRouter(options: LiveKitVideoRouterOptions = {}
     if (!config) return;
     const egressId = String(req.params.egressId);
     if (!EGRESS_ID_PATTERN.test(egressId)) return res.status(400).json({ error: 'Invalid egress id' });
+    const thread = await loadOwnedLiveKitThread(res, user, (req.body ?? {}).conversation_id);
+    if (!thread) return;
+    const recorded = recordedEgressIds(thread.context);
+    if (!recorded.includes(egressId)) return res.status(404).json({ error: 'Stream not found for this call' });
     try {
       const stopped = await createApi(config).stopEgress(egressId);
+      await getThreadService().patchThreadContext(thread.thread_id, {
+        livekit_egress_ids: recorded.filter((id) => id !== egressId),
+      }).catch(() => undefined);
       logger.info({ egressId, adminUserId: user.id }, 'LiveKit: RTMP egress stopped');
       return res.json({ egress_id: stopped.egressId, status: stopped.status });
     } catch (error) {

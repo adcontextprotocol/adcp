@@ -14,6 +14,7 @@
   var SDK_INTEGRITY = 'sha384-eouj+XYEvNyK57uIXG6Mm8ezzAFObb0/f4uMNWsZdQT2cghns/Mvq7QWCnzv6T/B';
   var AVATAR_IDENTITY = 'addie-avatar';
   var INTERRUPT_RPC = 'addie.interrupt';
+  var JOIN_TIMEOUT_MS = 30000;
 
   var ui = null;
   var available = false;
@@ -23,6 +24,7 @@
   var muted = false;
   var camOn = false;
   var sdkPromise = null;
+  var joinTimer = null;
 
   function byId(id) { return document.getElementById(id); }
 
@@ -95,6 +97,7 @@
 
   function attachTrack(track, participant) {
     if (!isAddie(participant)) return;
+    if (joinTimer) { clearTimeout(joinTimer); joinTimer = null; }
     if (track.kind === 'video') {
       track.attach(byId('addie-video'));
       byId('stage-empty').style.display = 'none';
@@ -141,11 +144,14 @@
       language: settings.language || undefined,
       disableFillers: settings.disableFillers || undefined,
     };
-    ui.log('info', 'POST ' + API + '/session');
-    var session;
-    return Promise.all([postJson('/session', body), loadSdk()]).then(function (results) {
-      session = results[0];
-      var sdk = results[1];
+    var sdk;
+    // Load the SDK before creating anything server-side, and record the
+    // session id the moment it exists, so every failure below can call /end.
+    return loadSdk().then(function (loaded) {
+      sdk = loaded;
+      ui.log('info', 'POST ' + API + '/session');
+      return postJson('/session', body);
+    }).then(function (session) {
       conversationId = session.conversation_id;
       ui.log('info', 'livekit session created: ' + conversationId + ' thread=' + session.thread_id);
       ui.onCallStarted();
@@ -167,6 +173,15 @@
         // Addie does not watch video on this pipeline, so the camera starts off.
         byId('mute-btn').textContent = '🎤 Mute';
         byId('cam-btn').textContent = '📷 Camera on';
+        // A missing or unregistered worker would otherwise leave the user
+        // waiting forever while the room and capability stay live.
+        joinTimer = setTimeout(function () {
+          joinTimer = null;
+          if (!room) return;
+          ui.showError('Addie did not join within 30 seconds. The session was ended; try again or check the voice worker.');
+          ui.log('error', 'join timeout: no Addie tracks after ' + (JOIN_TIMEOUT_MS / 1000) + 's');
+          leave();
+        }, JOIN_TIMEOUT_MS);
         return room.localParticipant.setMicrophoneEnabled(true);
       }).then(function () {
         if (input.spkId && room.switchActiveDevice) {
@@ -185,6 +200,7 @@
   }
 
   function teardownRoom() {
+    if (joinTimer) { clearTimeout(joinTimer); joinTimer = null; }
     if (room) {
       try { room.disconnect(); } catch (_) { /* already closed */ }
     }
@@ -256,7 +272,7 @@
   function stopStream() {
     if (!egressId) return Promise.resolve();
     var id = egressId;
-    return postJson('/egress/' + encodeURIComponent(id) + '/stop').then(function (data) {
+    return postJson('/egress/' + encodeURIComponent(id) + '/stop', { conversation_id: conversationId }).then(function (data) {
       egressId = null;
       byId('lk-stream-status').textContent = 'Stopped (' + data.status + ')';
     }).catch(function (err) {
@@ -269,6 +285,14 @@
     var tavus = byId('mode-tavus');
     var livekit = byId('mode-livekit');
     [tavus, livekit].forEach(function (el) { if (el) el.addEventListener('change', applyModeLabels); });
+    // The device test writes Tavus-specific copy into the hint; keep it
+    // accurate while the LiveKit mode is selected.
+    var hint = byId('prejoin-hint');
+    if (hint && window.MutationObserver) {
+      new window.MutationObserver(function () {
+        if (selectedMode() === 'livekit' && /Tavus session/.test(hint.textContent)) applyModeLabels();
+      }).observe(hint, { childList: true, characterData: true, subtree: true });
+    }
     var startBtn = byId('lk-stream-start');
     if (startBtn) startBtn.addEventListener('click', startStream);
     var stopBtn = byId('lk-stream-stop');
@@ -296,10 +320,16 @@
     toggleMute: toggleMute,
     toggleCam: toggleCam,
     interrupt: interrupt,
-    /** Best-effort teardown from beforeunload. */
+    /**
+     * Best-effort teardown from beforeunload. A keepalive fetch (not
+     * sendBeacon) so csrf.js can attach the X-CSRF-Token header.
+     */
     unload: function () {
-      if (conversationId && navigator.sendBeacon) {
-        try { navigator.sendBeacon(API + '/session/' + encodeURIComponent(conversationId) + '/end'); } catch (_) { /* best effort */ }
+      if (conversationId) {
+        try {
+          fetch(API + '/session/' + encodeURIComponent(conversationId) + '/end', { method: 'POST', keepalive: true })
+            .catch(function () { /* best effort */ });
+        } catch (_) { /* best effort */ }
       }
       teardownRoom();
     },

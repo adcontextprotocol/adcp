@@ -8,6 +8,7 @@ const VALID = {
   thread_id: '22222222-2222-4222-8222-222222222222',
   display_name: 'Ada Lovelace',
   greeting: 'Hi Ada!',
+  max_duration_sec: 900,
   language: 'spanish',
 };
 
@@ -19,6 +20,7 @@ describe('parseJobMetadata', () => {
       threadId: VALID.thread_id,
       displayName: 'Ada Lovelace',
       greeting: 'Hi Ada!',
+      maxDurationSec: 900,
       language: 'spanish',
     });
   });
@@ -29,6 +31,13 @@ describe('parseJobMetadata', () => {
     expect(parseJobMetadata(JSON.stringify({ ...VALID, version: 2 }))).toBeNull();
     expect(parseJobMetadata(JSON.stringify({ ...VALID, voice_session: 'has spaces]' }))).toBeNull();
     expect(parseJobMetadata(JSON.stringify({ ...VALID, conversation_id: 'some-other-room' }))).toBeNull();
+  });
+
+  it('clamps the session lifetime and defaults it when absent', () => {
+    expect(parseJobMetadata(JSON.stringify({ ...VALID, max_duration_sec: 999_999 }))?.maxDurationSec).toBe(7200);
+    expect(parseJobMetadata(JSON.stringify({ ...VALID, max_duration_sec: 5 }))?.maxDurationSec).toBe(60);
+    const { max_duration_sec: _omit, ...withoutDuration } = VALID;
+    expect(parseJobMetadata(JSON.stringify(withoutDuration))?.maxDurationSec).toBe(1500);
   });
 
   it('falls back to a default greeting', () => {

@@ -59,22 +59,11 @@ export function buildTts(config: WorkerConfig['tts']): ttsTypes.TTS {
 }
 
 /**
- * End-of-turn detection. `audio` is LiveKit's audio EOT detector (cloud model
- * with a local fallback), which 1.12 recommends over the text-based detectors
- * in @livekit/agents-plugin-livekit. Those stay selectable for A/B rehearsal
- * and are loaded lazily so their deprecation notice and model weights only
- * appear when chosen.
+ * End-of-turn detection. `audio` is LiveKit's audio end-of-turn model, which
+ * 1.12 recommends over the deprecated text detectors in
+ * @livekit/agents-plugin-livekit (not installed: it pulls in Transformers.js
+ * and an unpatched sharp). `vad` ends the turn on silence alone.
  */
-export async function buildTurnDetector(kind: WorkerConfig['turnDetector']): Promise<TurnDetector> {
-  switch (kind) {
-    case 'english':
-      return new (await import('@livekit/agents-plugin-livekit')).turnDetector.EnglishModel();
-    case 'multilingual':
-      return new (await import('@livekit/agents-plugin-livekit')).turnDetector.MultilingualModel();
-    case 'vad':
-      return 'vad';
-    case 'audio':
-    default:
-      return new inference.TurnDetector();
-  }
+export function buildTurnDetector(kind: WorkerConfig['turnDetector']): TurnDetector {
+  return kind === 'vad' ? 'vad' : new inference.TurnDetector();
 }

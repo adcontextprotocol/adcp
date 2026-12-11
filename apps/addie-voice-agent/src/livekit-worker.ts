@@ -3,7 +3,6 @@
  *
  *   npm run dev              # connect to LiveKit Cloud, hot reload
  *   npm run start            # production (after npm run build)
- *   npm run download-files   # fetch VAD / turn-detector weights (livekit-agents CLI)
  *
  * Inert without LIVEKIT_URL / LIVEKIT_API_KEY / LIVEKIT_API_SECRET: the
  * process logs why and exits 0 instead of registering with LiveKit.

@@ -87,9 +87,9 @@ describe('createLiveKitLabApi (mocked livekit-server-sdk)', () => {
   it('builds clients against the HTTPS API host', () => {
     createLiveKitLabApi(CONFIG);
     expect(sdk.clients).toEqual([
-      { kind: 'rooms', args: ['https://addie-lab.livekit.cloud', 'lk-key', 'lk-secret'] },
-      { kind: 'dispatch', args: ['https://addie-lab.livekit.cloud', 'lk-key', 'lk-secret'] },
-      { kind: 'egress', args: ['https://addie-lab.livekit.cloud', 'lk-key', 'lk-secret'] },
+      { kind: 'rooms', args: ['https://addie-lab.livekit.cloud', 'lk-key', 'lk-secret', { requestTimeout: 10 }] },
+      { kind: 'dispatch', args: ['https://addie-lab.livekit.cloud', 'lk-key', 'lk-secret', { requestTimeout: 10 }] },
+      { kind: 'egress', args: ['https://addie-lab.livekit.cloud', 'lk-key', 'lk-secret', { requestTimeout: 10 }] },
     ]);
   });
 
@@ -104,6 +104,7 @@ describe('createLiveKitLabApi (mocked livekit-server-sdk)', () => {
       thread_id: 't',
       display_name: 'Ada',
       greeting: 'Hi',
+      max_duration_sec: 1500,
     };
     await expect(api.dispatchAgent({ roomName: 'addie-room', agentName: 'addie-voice', metadata })).resolves.toEqual({ dispatchId: 'AD_1' });
     await expect(api.createParticipantToken({ roomName: 'addie-room', identity: 'aao-t', name: 'Ada', ttlSec: 1800 })).resolves.toBe('signed.jwt');
@@ -140,6 +141,9 @@ describe('resolveRtmpDestination', () => {
     });
     expect(resolveRtmpDestination({ env, requestUrl: 'rtmp://req.example.test/app', requestKey: 'reqkey' }))
       .toMatchObject({ ok: true, rtmpUrl: 'rtmp://req.example.test/app/reqkey' });
+    // The configured key is only ever paired with the configured URL.
+    expect(resolveRtmpDestination({ env, requestUrl: 'rtmp://other.example.test/live' }))
+      .toEqual({ ok: true, rtmpUrl: 'rtmp://other.example.test/live', secrets: ['rtmp://other.example.test/live', 'rtmp://other.example.test/live'] });
     expect(resolveRtmpDestination({ env: {}, requestUrl: 'rtmp://ingest.example.test/app/full-key-in-url' }))
       .toMatchObject({ ok: true, rtmpUrl: 'rtmp://ingest.example.test/app/full-key-in-url' });
   });

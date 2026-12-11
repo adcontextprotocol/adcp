@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { initializeLogger, llm } from '@livekit/agents';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createAddieLlm, withVoiceSession } from './addie-llm.js';
 
 const SECRET = 'livekit-llm-secret-0123456789abcdefghijklmnop';
@@ -104,6 +104,27 @@ describe('Addie LLM node', () => {
 });
 
 describe('withVoiceSession', () => {
+  it('reports a revoked or expired capability so the worker can end the call', async () => {
+    const revoked = vi.fn();
+    const respond = (status: number, body: unknown) => async () => new Response(JSON.stringify(body), { status });
+    const url = 'https://example.test/api/addie/v1/chat/completions';
+    const init = { method: 'POST', body: JSON.stringify({ messages: [] }) };
+
+    const reauth = withVoiceSession(respond(409, { error: { code: 'voice_reauthentication_required' } }), {
+      voiceSession: VOICE_SESSION, conversationId: CONVERSATION_ID, onSessionRevoked: revoked,
+    });
+    const response = await reauth(url, init);
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: { code: 'voice_reauthentication_required' } });
+    expect(revoked).toHaveBeenCalledTimes(1);
+
+    // A turn already in progress elsewhere is a retryable 409, not a revocation.
+    await withVoiceSession(respond(409, { error: { code: 'voice_turn_in_progress' } }), {
+      voiceSession: VOICE_SESSION, conversationId: CONVERSATION_ID, onSessionRevoked: revoked,
+    })(url, init);
+    expect(revoked).toHaveBeenCalledTimes(1);
+  });
+
   it('leaves non chat-completions requests untouched', async () => {
     const seen: Array<{ url: string; body?: unknown }> = [];
     const wrapped = withVoiceSession(async (input, init) => {

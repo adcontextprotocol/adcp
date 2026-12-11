@@ -17,6 +17,11 @@ export const ADDIE_MODEL = 'addie';
 export interface VoiceSessionBinding {
   voiceSession: string;
   conversationId: string;
+  /**
+   * Called when the endpoint answers 409 voice_reauthentication_required:
+   * the capability expired or was revoked, so every later turn would fail too.
+   */
+  onSessionRevoked?: () => void;
 }
 
 type FetchLike = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
@@ -47,7 +52,12 @@ export function withVoiceSession(baseFetch: FetchLike, binding: VoiceSessionBind
     const messages = Array.isArray(body.messages) ? body.messages : [];
     body.messages = [{ role: 'system', content: marker }, ...messages];
     body.conversation_id = binding.conversationId;
-    return baseFetch(input, { ...init, body: JSON.stringify(body) });
+    const response = await baseFetch(input, { ...init, body: JSON.stringify(body) });
+    if (response.status === 409 && binding.onSessionRevoked) {
+      const payload = await response.clone().json().catch(() => null) as { error?: { code?: unknown } } | null;
+      if (payload?.error?.code === 'voice_reauthentication_required') binding.onSessionRevoked();
+    }
+    return response;
   };
 }
 

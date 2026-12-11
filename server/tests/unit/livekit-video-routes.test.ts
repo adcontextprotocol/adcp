@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   addMessage: vi.fn(),
   getOrCreateThread: vi.fn(),
   getThreadByExternalId: vi.fn(),
+  patchThreadContext: vi.fn(),
   claimClientTurn: vi.fn(),
   getMessagesByClientRequestId: vi.fn(),
   renewClientTurnLease: vi.fn(),
@@ -65,6 +66,7 @@ vi.mock('../../src/addie/thread-service.js', () => ({
     addMessage: mocks.addMessage,
     getOrCreateThread: mocks.getOrCreateThread,
     getThreadByExternalId: mocks.getThreadByExternalId,
+    patchThreadContext: mocks.patchThreadContext,
     claimClientTurn: mocks.claimClientTurn,
     getMessagesByClientRequestId: mocks.getMessagesByClientRequestId,
     renewClientTurnLease: mocks.renewClientTurnLease,
@@ -232,6 +234,9 @@ describe('LiveKit lab routes', () => {
       }
       return { rows: [thread()] };
     });
+    mocks.patchThreadContext.mockImplementation(async (_threadId: string, patch: Record<string, unknown>) => {
+      storedContext = { ...storedContext, ...patch };
+    });
     mocks.isAdmin.mockResolvedValue(true);
     mocks.captureVoiceAuthorization.mockResolvedValue(VOICE_AUTHORIZATION);
     mocks.resolveVoiceAuthorization.mockResolvedValue({
@@ -365,6 +370,7 @@ describe('LiveKit lab routes', () => {
         thread_id: THREAD_ID,
         display_name: 'Ada Lovelace',
         greeting: 'Happy birthday, Addie!',
+        max_duration_sec: 900,
         language: 'spanish',
       });
       expect(metadata.voice_session).toMatch(/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/);
@@ -481,39 +487,73 @@ describe('LiveKit lab routes', () => {
   });
 
   describe('RTMP egress', () => {
-    const ROOM = `addie-${THREAD_ID}`;
+    const EGRESS = '/api/addie/video/lab/livekit/egress';
+
+    async function startCall(api: LiveKitLabApi) {
+      const app = mountApp({ api });
+      const created = await request(app).post('/api/addie/video/lab/livekit/session').send({});
+      expect(created.status).toBe(200);
+      return { app, room: created.body.conversation_id as string };
+    }
 
     it('is admin-only', async () => {
-      mocks.isAdmin.mockResolvedValue(false);
       const { api } = fakeApi();
-      const app = mountApp({ api });
-      const start = await request(app).post('/api/addie/video/lab/livekit/egress').send({ conversation_id: ROOM, stream_url: RTMP_URL, stream_key: STREAM_KEY });
-      const stop = await request(app).post('/api/addie/video/lab/livekit/egress/EG_abc123/stop');
+      const { app, room } = await startCall(api);
+      mocks.isAdmin.mockResolvedValue(false);
+      const start = await request(app).post(EGRESS).send({ conversation_id: room, stream_url: RTMP_URL, stream_key: STREAM_KEY });
+      const stop = await request(app).post(`${EGRESS}/EG_abc123/stop`).send({ conversation_id: room });
       expect(start.status).toBe(403);
       expect(stop.status).toBe(403);
       expect(api.startRtmpEgress).not.toHaveBeenCalled();
       expect(api.stopEgress).not.toHaveBeenCalled();
     });
 
-    it('starts from env destination, never returning or logging the stream key', async () => {
+    it("refuses another admin's call and rooms that are not LiveKit lab calls", async () => {
+      const { api } = fakeApi();
+      const { app, room } = await startCall(api);
+      mocks.sessionUser = { id: 'other-admin', email: 'grace@example.test' };
+      expect((await request(app).post(EGRESS).send({ conversation_id: room, stream_url: RTMP_URL })).status).toBe(403);
+
+      mocks.sessionUser = { ...ADMIN };
+      storedContext = { ...storedContext, voice_provider: undefined };
+      expect((await request(app).post(EGRESS).send({ conversation_id: room, stream_url: RTMP_URL })).status).toBe(404);
+      expect(api.startRtmpEgress).not.toHaveBeenCalled();
+    });
+
+    it('starts from env destination, records the egress, never returning or logging the stream key', async () => {
       process.env.LIVEKIT_EGRESS_RTMP_URL = RTMP_URL;
       process.env.LIVEKIT_EGRESS_STREAM_KEY = STREAM_KEY;
       const { api } = fakeApi();
-      const response = await request(mountApp({ api })).post('/api/addie/video/lab/livekit/egress').send({ conversation_id: ROOM, layout: 'grid' });
+      const { app, room } = await startCall(api);
+      const response = await request(app).post(EGRESS).send({ conversation_id: room, layout: 'grid' });
 
       expect(response.status).toBe(200);
       expect(response.body).toEqual({ egress_id: 'EG_abc123', status: 'EGRESS_STARTING' });
-      expect(api.startRtmpEgress).toHaveBeenCalledWith({ roomName: ROOM, rtmpUrl: `${RTMP_URL}/${STREAM_KEY}`, layout: 'grid' });
+      expect(api.startRtmpEgress).toHaveBeenCalledWith({ roomName: room, rtmpUrl: `${RTMP_URL}/${STREAM_KEY}`, layout: 'grid' });
+      expect(storedContext.livekit_egress_ids).toEqual(['EG_abc123']);
       expect(JSON.stringify(response.body)).not.toContain(STREAM_KEY);
       expect(mocks.routeLog.some((entry) => entry.level === 'info')).toBe(true);
       expect(JSON.stringify(mocks.routeLog)).not.toContain(STREAM_KEY);
       expect(JSON.stringify(mocks.routeLog)).not.toContain('live.example.test');
     });
 
+    it('never sends the configured stream key to a caller-supplied ingest URL', async () => {
+      process.env.LIVEKIT_EGRESS_RTMP_URL = RTMP_URL;
+      process.env.LIVEKIT_EGRESS_STREAM_KEY = STREAM_KEY;
+      const { api } = fakeApi();
+      const { app, room } = await startCall(api);
+      const response = await request(app).post(EGRESS).send({ conversation_id: room, stream_url: 'rtmp://attacker.example.test/live' });
+
+      expect(response.status).toBe(200);
+      expect(api.startRtmpEgress).toHaveBeenCalledWith({ roomName: room, rtmpUrl: 'rtmp://attacker.example.test/live', layout: 'speaker' });
+      expect(JSON.stringify(api.startRtmpEgress.mock.calls)).not.toContain(STREAM_KEY);
+    });
+
     it('redacts the key and URL from provider errors before logging', async () => {
       const { api } = fakeApi();
       api.startRtmpEgress.mockRejectedValueOnce(new Error(`could not connect to ${RTMP_URL}/${STREAM_KEY} (key ${STREAM_KEY})`));
-      const response = await request(mountApp({ api })).post('/api/addie/video/lab/livekit/egress').send({ conversation_id: ROOM, stream_url: RTMP_URL, stream_key: STREAM_KEY });
+      const { app, room } = await startCall(api);
+      const response = await request(app).post(EGRESS).send({ conversation_id: room, stream_url: RTMP_URL, stream_key: STREAM_KEY });
 
       expect(response.status).toBe(502);
       expect(JSON.stringify(response.body)).not.toContain(STREAM_KEY);
@@ -525,21 +565,27 @@ describe('LiveKit lab routes', () => {
 
     it('validates the destination and the egress id', async () => {
       const { api } = fakeApi();
-      const app = mountApp({ api });
-      expect((await request(app).post('/api/addie/video/lab/livekit/egress').send({ conversation_id: ROOM })).body.error).toBe('rtmp_url_required');
-      expect((await request(app).post('/api/addie/video/lab/livekit/egress').send({ conversation_id: ROOM, stream_url: 'https://not-rtmp.example.test' })).body.error).toBe('rtmp_url_invalid');
-      expect((await request(app).post('/api/addie/video/lab/livekit/egress').send({ conversation_id: ROOM, stream_url: RTMP_URL, stream_key: 'a b' })).body.error).toBe('stream_key_invalid');
-      expect((await request(app).post('/api/addie/video/lab/livekit/egress').send({ conversation_id: 'room-x', stream_url: RTMP_URL })).status).toBe(400);
-      expect((await request(app).post('/api/addie/video/lab/livekit/egress/not-an-id/stop')).status).toBe(400);
+      const { app, room } = await startCall(api);
+      expect((await request(app).post(EGRESS).send({ conversation_id: room })).body.error).toBe('rtmp_url_required');
+      expect((await request(app).post(EGRESS).send({ conversation_id: room, stream_url: 'https://not-rtmp.example.test' })).body.error).toBe('rtmp_url_invalid');
+      expect((await request(app).post(EGRESS).send({ conversation_id: room, stream_url: RTMP_URL, stream_key: 'a b' })).body.error).toBe('stream_key_invalid');
+      expect((await request(app).post(EGRESS).send({ conversation_id: 'room-x', stream_url: RTMP_URL })).status).toBe(400);
+      expect((await request(app).post(`${EGRESS}/not-an-id/stop`).send({ conversation_id: room })).status).toBe(400);
       expect(api.startRtmpEgress).not.toHaveBeenCalled();
     });
 
-    it('stops an egress for an admin', async () => {
+    it('stops only egresses this call started', async () => {
       const { api } = fakeApi();
-      const response = await request(mountApp({ api })).post('/api/addie/video/lab/livekit/egress/EG_abc123/stop');
+      const { app, room } = await startCall(api);
+      expect((await request(app).post(`${EGRESS}/EG_someoneelse/stop`).send({ conversation_id: room })).status).toBe(404);
+      expect(api.stopEgress).not.toHaveBeenCalled();
+
+      await request(app).post(EGRESS).send({ conversation_id: room, stream_url: RTMP_URL, stream_key: STREAM_KEY });
+      const response = await request(app).post(`${EGRESS}/EG_abc123/stop`).send({ conversation_id: room });
       expect(response.status).toBe(200);
       expect(response.body).toEqual({ egress_id: 'EG_abc123', status: 'EGRESS_ENDING' });
       expect(api.stopEgress).toHaveBeenCalledWith('EG_abc123');
+      expect(storedContext.livekit_egress_ids).toEqual([]);
     });
   });
 });

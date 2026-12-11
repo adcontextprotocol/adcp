@@ -7,7 +7,7 @@ export const DEFAULT_AGENT_NAME = 'addie-voice';
 
 export type SttProvider = 'livekit' | 'deepgram' | 'openai';
 export type TtsProvider = 'livekit' | 'cartesia' | 'elevenlabs' | 'openai';
-export type TurnDetectorKind = 'audio' | 'multilingual' | 'english' | 'vad';
+export type TurnDetectorKind = 'audio' | 'vad';
 
 export interface WorkerConfig {
   agentName: string;
@@ -28,7 +28,7 @@ export type WorkerConfigResult =
 
 const STT_PROVIDERS: readonly SttProvider[] = ['livekit', 'deepgram', 'openai'];
 const TTS_PROVIDERS: readonly TtsProvider[] = ['livekit', 'cartesia', 'elevenlabs', 'openai'];
-const TURN_DETECTORS: readonly TurnDetectorKind[] = ['audio', 'multilingual', 'english', 'vad'];
+const TURN_DETECTORS: readonly TurnDetectorKind[] = ['audio', 'vad'];
 
 /** API key each self-hosted provider plugin reads from the environment. */
 const PROVIDER_KEY: Record<string, string> = {

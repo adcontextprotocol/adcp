@@ -204,6 +204,8 @@ async function initializeTavusClient(): Promise<void> {
  * Fails closed — if TAVUS_LLM_SECRET is not configured, all requests are rejected.
  * Uses HMAC comparison to avoid timing attacks regardless of token length.
  */
+let warnedUnusableLiveKitSecret = false;
+
 function validateLlmSecret(req: Request): boolean {
   const secret = process.env.TAVUS_LLM_SECRET;
   if (!secret) {
@@ -218,11 +220,14 @@ function validateLlmSecret(req: Request): boolean {
   const matches = (candidate: string) =>
     crypto.timingSafeEqual(crypto.createHmac("sha256", key).update(candidate).digest(), actual);
   const liveKitSecret = process.env.LIVEKIT_LLM_SECRET;
+  const liveKitSecretUsable = typeof liveKitSecret === "string" && liveKitSecret.length >= 32 && liveKitSecret !== secret;
+  if (liveKitSecret && !liveKitSecretUsable && !warnedUnusableLiveKitSecret) {
+    warnedUnusableLiveKitSecret = true;
+    logger.warn("LIVEKIT_LLM_SECRET is ignored: it must be at least 32 characters and differ from TAVUS_LLM_SECRET");
+  }
   // Evaluate both comparisons so the response time does not reveal which matched.
   const tavusMatch = matches(secret);
-  const liveKitMatch = typeof liveKitSecret === "string" && liveKitSecret.length >= 32 && liveKitSecret !== secret
-    ? matches(liveKitSecret)
-    : false;
+  const liveKitMatch = liveKitSecretUsable ? matches(liveKitSecret) : false;
   return tavusMatch || liveKitMatch;
 }
 

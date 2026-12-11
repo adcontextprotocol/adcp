@@ -717,7 +717,7 @@
       const line = document.createElement('div');
       const klass = kind === 'emit' ? 'evt-emit' : kind === 'recv' ? 'evt-recv' : kind === 'error' ? 'evt-error' : 'evt-info';
       const dataStr = data ? ' ' + JSON.stringify(data) : '';
-      line.innerHTML = `<span class="ts">${ts}</span> <span class="${klass}">${kind}</span> ${msg}${dataStr ? ' <span class="evt-info">' + escapeHtml(dataStr) + '</span>' : ''}`;
+      line.innerHTML = `<span class="ts">${ts}</span> <span class="${klass}">${kind}</span> ${escapeHtml(String(msg))}${dataStr ? ' <span class="evt-info">' + escapeHtml(dataStr) + '</span>' : ''}`;
       el.appendChild(line);
       el.scrollTop = el.scrollHeight;
     };
@@ -1199,11 +1199,12 @@
 
     window.addEventListener('beforeunload', () => {
       window.AddieLiveKitLab?.unload();
-      // Best-effort end-session ping. Use sendBeacon since fetch promises
-      // can be cancelled when the page unloads.
-      if (conversationId && navigator.sendBeacon) {
+      // Best-effort end-session ping. A keepalive fetch survives the unload
+      // and, unlike sendBeacon, carries csrf.js's X-CSRF-Token header.
+      if (conversationId) {
         try {
-          navigator.sendBeacon(`/api/addie/video/session/${encodeURIComponent(conversationId)}/end`);
+          fetch(`/api/addie/video/session/${encodeURIComponent(conversationId)}/end`, { method: 'POST', keepalive: true })
+            .catch(() => {});
         } catch (_) {}
       }
       if (call) {

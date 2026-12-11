@@ -69,7 +69,7 @@ describe('readWorkerConfig', () => {
     const result = readWorkerConfig({ ...READY, ADDIE_LIVEKIT_STT: 'whisper.cpp', ADDIE_LIVEKIT_TURN_DETECTOR: 'magic' });
     expect(result.status === 'invalid' && result.errors).toEqual([
       'ADDIE_LIVEKIT_STT must be one of livekit, deepgram, openai',
-      'ADDIE_LIVEKIT_TURN_DETECTOR must be one of audio, multilingual, english, vad',
+      'ADDIE_LIVEKIT_TURN_DETECTOR must be one of audio, vad',
     ]);
   });
 });
