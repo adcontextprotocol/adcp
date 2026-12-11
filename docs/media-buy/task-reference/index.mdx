@@ -29,6 +29,8 @@ Complete reference for all AdCP Media Buy tasks. Each task is designed for AI ag
 | [`sync_creatives`](/docs/creative/task-reference/sync_creatives) | Upload and manage creative assets | Minutes-Days | Creatives |
 | [`list_creatives`](/docs/creative/task-reference/list_creatives) | Query creative library with filtering | ~1s | Creatives |
 | [`get_media_buys`](/docs/media-buy/task-reference/get_media_buys) | Retrieve media buy status, creative approvals, and delivery snapshots | ~1s | Monitoring |
+| [`report_media_buy_issue`](/docs/media-buy/task-reference/report_media_buy_issue) | Ask the seller to investigate an operational problem against a media buy | ~1s | Monitoring |
+| [`get_media_buy_issue`](/docs/media-buy/task-reference/get_media_buy_issue) | Read acknowledgement and resolution of a reported issue | ~1s | Monitoring |
 | [`get_media_buy_delivery`](/docs/media-buy/task-reference/get_media_buy_delivery) | Retrieve performance and delivery data | ~60s | Reporting |
 | [`get_reporting_status`](/docs/media-buy/task-reference/get_reporting_status) | Check Reliable Reporting health and repair missed ledger changes | ~1s | Reporting |
 | [`sync_reporting_status`](/docs/media-buy/task-reference/sync_reporting_status) | Tell a seller whether expected reporting was received, omitted, missing, unreadable, or contradictory | ~1s | Reporting |
@@ -161,10 +163,7 @@ Task names use snake_case and follow verb-first semantics consistently across Me
 - `provide_*`: Submit optimization or feedback signals ([`provide_performance_feedback`](/docs/media-buy/task-reference/provide_performance_feedback))
 
 ### Error Handling
-All tasks follow consistent error patterns with:
-- HTTP status codes for different error types
-- Structured error messages with context
-- Retry guidance for transient failures
+Failures return an `errors[]` array of structured errors. Each error carries a `code` from the [compliance catalog](/docs/building/verification/compliance-catalog) and a `recovery` classification that tells the caller whether to retry, correct the request, or stop. See [Error handling](/docs/building/by-layer/L3/error-handling).
 
 ### Authentication  
 Tasks require proper authentication via:
@@ -173,10 +172,7 @@ Tasks require proper authentication via:
 - Permission validation for resource access
 
 ### Asynchronous Operations
-Long-running tasks provide:
-- Immediate response with operation ID
-- Status polling endpoints for progress
-- Webhook notifications for completion
+A long-running task returns `status: "submitted"` with a `task_id`. Poll it with [`get_task_status`](https://adcontextprotocol.org/schemas/v3/protocol/get-task-status-request.json), or register `push_notification_config` to receive the result by webhook. See [Task lifecycle](/docs/building/by-layer/L3/task-lifecycle) and [Webhooks](/docs/building/by-layer/L3/webhooks).
 
 ## Getting Started
 

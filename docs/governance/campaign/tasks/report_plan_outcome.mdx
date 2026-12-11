@@ -57,6 +57,7 @@ Sellers do not call this task. They report delivery data via [`check_governance`
 
 ```json
 {
+  "status": "completed",
   "outcome_id": "out_001",
   "outcome_state": "accepted",
   "committed_budget": 150000,
@@ -85,6 +86,7 @@ In this alternative scenario for the same action, the seller modified the reques
 
 ```json
 {
+  "status": "completed",
   "outcome_id": "out_002",
   "outcome_state": "findings",
   "committed_budget": 150000,
@@ -159,6 +161,7 @@ Authoritative seller monitoring uses [`check_governance`](/docs/governance/campa
 
 ```json
 {
+  "status": "completed",
   "outcome_id": "out_del_001",
   "outcome_state": "accepted",
   "delivery_reconciliation_status": "consistent",
@@ -172,6 +175,7 @@ A `seller_statement_copy` whose statement ID or digest differs from what the sel
 
 ```json
 {
+  "status": "completed",
   "outcome_id": "out_del_002",
   "outcome_state": "findings",
   "delivery_reconciliation_status": "disputed",
@@ -199,6 +203,7 @@ A `buyer_measurement` with a matching period and currency but a different `cumul
 
 ```json
 {
+  "status": "completed",
   "outcome_id": "out_del_004",
   "outcome_state": "findings",
   "delivery_reconciliation_status": "measurement_variance",
@@ -228,6 +233,7 @@ The plan owner may submit a new observation for the same seller statement and `r
 
 ```json
 {
+  "status": "completed",
   "outcome_id": "out_del_003",
   "outcome_state": "findings",
   "delivery_reconciliation_status": "closed_unresolved",
