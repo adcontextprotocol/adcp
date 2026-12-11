@@ -2745,9 +2745,9 @@
           "$ref": "/schemas/core/account-change-resource.json",
           "description": "The stable identity of a changed resource: resource type, account ID, resource ID, and any parent IDs needed to disambiguate nested resources. Resource types are open for forward compatibility."
         },
-        "account-setup": {
-          "$ref": "/schemas/core/account-setup.json",
-          "description": "Next steps a human must complete before an account can activate."
+        "setup-step": {
+          "$ref": "/schemas/core/setup-step.json",
+          "description": "Next steps a human must complete before an account or seller relationship can activate."
         },
         "account-setup-message": {
           "$ref": "/schemas/core/account-setup-message.json",

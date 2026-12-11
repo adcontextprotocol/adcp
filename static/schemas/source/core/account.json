@@ -83,7 +83,7 @@
       "description": "Maximum outstanding balance allowed"
     },
     "setup": {
-      "$ref": "/schemas/core/account-setup.json",
+      "$ref": "/schemas/core/setup-step.json",
       "description": "Present when status is 'pending_approval'. Contains next steps for completing account activation."
     },
     "account_scope": {

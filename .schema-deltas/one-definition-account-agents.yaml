@@ -9,5 +9,5 @@ changes:
     direction: tighten
     side: both
     note: >-
-      core/account.json#/properties/setup -> new:core/account-setup.json. Witness: core/account.json /setup/url =
+      core/account.json#/properties/setup -> new:core/setup-step.json. Witness: core/account.json /setup/url =
       "HTTPS://EXAMPLE.COM/X" (tighten).
