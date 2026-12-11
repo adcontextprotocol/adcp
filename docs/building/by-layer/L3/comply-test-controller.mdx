@@ -304,6 +304,7 @@ the other operation is invalid.
 
 ```json
 {
+  "status": "completed",
   "success": true,
   "simulated": {
     "prepared": true,
@@ -331,6 +332,7 @@ the other operation is invalid.
 
 ```json
 {
+  "status": "completed",
   "success": true,
   "simulated": {
     "expiry_processed": true,
@@ -406,6 +408,7 @@ out-of-envelope increase valid.
 
 ```json
 {
+  "status": "completed",
   "success": true,
   "simulated": {
     "prepared": true,
@@ -774,6 +777,7 @@ One scenario covers both halves through `action`.
 
 ```json
 {
+  "status": "completed",
   "success": true,
   "simulated": { "action": "hold" },
   "message": "Next create_media_buy call from this sandbox account will return synchronous success with confirmed_at null"
@@ -784,6 +788,7 @@ One scenario covers both halves through `action`.
 
 ```json
 {
+  "status": "completed",
   "success": true,
   "previous_state": "unconfirmed",
   "current_state": "confirmed",
@@ -991,6 +996,7 @@ The submitted → completed lifecycle is otherwise non-deterministic — real ta
 
 ```json
 {
+  "status": "completed",
   "success": true,
   "previous_state": "submitted",
   "current_state": "completed",
@@ -1376,6 +1382,7 @@ and defines what it resets.
 
 ```json
 {
+  "status": "completed",
   "success": true,
   "previous_state": "processing",
   "current_state": "approved",
@@ -1411,6 +1418,7 @@ and defines what it resets.
 
 ```json
 {
+  "status": "completed",
   "success": true,
   "simulated": {
     "delivery_date": "2026-04-15",
@@ -1453,6 +1461,7 @@ The `simulated` field echoes back the values injected by this call. The `cumulat
 
 ```json
 {
+  "status": "completed",
   "success": true,
   "simulated": {
     "spend_percentage": 95,

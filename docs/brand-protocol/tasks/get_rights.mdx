@@ -16,9 +16,6 @@ Search for licensable rights across a brand agent's roster. Returns matches with
 - **Request**: [`get-rights-request.json`](https://adcontextprotocol.org/schemas/v3/brand/get-rights-request.json)
 - **Response**: [`get-rights-response.json`](https://adcontextprotocol.org/schemas/v3/brand/get-rights-response.json)
 
-{/* Using latest because these schemas are not yet released in any version.
-     Update to correct version alias after the next release. */}
-
 ## Response time
 
 Typically 2-10 seconds. The agent may perform compatibility checks against the buyer's brand.json, which adds latency.
@@ -37,6 +34,7 @@ Typically 2-10 seconds. The agent may perform compatibility checks against the b
 
 ```json Response
 {
+  "status": "completed",
   "rights": [
     {
       "rights_id": "janssen_likeness_voice",

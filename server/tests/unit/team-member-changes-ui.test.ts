@@ -60,7 +60,7 @@ function setup(mutate: (url: string, options?: RequestInit) => Promise<Response>
       }),
     },
     window: { location: new URL('https://example.test/team'), history: { replaceState: vi.fn() } },
-    fetch, URL, URLSearchParams,
+    fetch, URL, URLSearchParams, AbortController, setTimeout, clearTimeout,
     console: { error: vi.fn() }, alert: vi.fn(), confirm,
   }, { timeout: 1000 });
 
@@ -96,7 +96,7 @@ describe('team member changes', () => {
     await page.edit();
 
     expect(page.fetch).toHaveBeenNthCalledWith(1, `${membersUrl}/${target.id}`, expect.objectContaining({ method: 'PATCH' }));
-    expect(page.fetch).toHaveBeenNthCalledWith(2, membersUrl, { cache: 'no-store' });
+    expect(page.fetch).toHaveBeenNthCalledWith(2, membersUrl, expect.objectContaining({ cache: 'no-store' }));
     expect(page.element('membersTableBody').innerHTML).toContain('data-role="admin"');
     expect(page.element('editRoleModal').classList.contains('show')).toBe(false);
     expect(page.element('editRoleError').style.display).toBe('none');
@@ -110,8 +110,8 @@ describe('team member changes', () => {
     const page = setup(mutate, () => list(actor));
     await page.remove();
 
-    expect(page.fetch).toHaveBeenNthCalledWith(1, `${membersUrl}/${target.id}`, { method: 'DELETE' });
-    expect(page.fetch).toHaveBeenNthCalledWith(2, membersUrl, { cache: 'no-store' });
+    expect(page.fetch).toHaveBeenNthCalledWith(1, `${membersUrl}/${target.id}`, expect.objectContaining({ method: 'DELETE' }));
+    expect(page.fetch).toHaveBeenNthCalledWith(2, membersUrl, expect.objectContaining({ cache: 'no-store' }));
     expect(page.element('membersTableBody').innerHTML).toContain(actor.email);
     expect(page.element('membersTableBody').innerHTML).not.toContain(target.email);
     expect(page.element('removeModal').classList.contains('show')).toBe(false);
@@ -156,6 +156,33 @@ describe('team member changes', () => {
     expect(page.element('membersTableBody').innerHTML).toContain('data-role="admin"');
     expect(page.element('editRoleModal').classList.contains('show')).toBe(false);
     expect(page.element('memberChangeStatus').style.display).toBe('none');
+  });
+
+  it('verifies a write that never settles instead of locking later changes', async () => {
+    vi.useFakeTimers();
+    try {
+      const hang = (_url: string, options?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+        options?.signal?.addEventListener('abort', () => reject(new DOMException('The operation was aborted.', 'AbortError')));
+      });
+      const page = setup(hang, () => list(actor, promoted));
+      const pending = page.edit();
+      await vi.advanceTimersByTimeAsync(30_000);
+      await pending;
+
+      expect(page.fetch).toHaveBeenNthCalledWith(2, membersUrl, expect.objectContaining({ cache: 'no-store' }));
+      expect(page.element('membersTableBody').innerHTML).toContain('data-role="admin"');
+      expect(page.element('memberChangeStatus').style.display).toBe('block');
+      expect(page.button.disabled).toBe(false);
+
+      // The page is not wedged: a later change dispatches a new write.
+      const writes = page.fetch.mock.calls.filter(([url]) => url === `${membersUrl}/${target.id}`).length;
+      const next = page.remove();
+      await vi.advanceTimersByTimeAsync(30_000);
+      await next;
+      expect(page.fetch.mock.calls.filter(([url]) => url === `${membersUrl}/${target.id}`).length).toBe(writes + 1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

@@ -666,8 +666,35 @@
       }
     }
 
-    async function fetchTeamMembers(orgId) {
-      const response = await fetch(`/api/organizations/${orgId}/members`, { cache: 'no-store' });
+    // A member change that never settles must not keep the page locked: after
+    // these limits the write falls through to a verification read, and the
+    // verification read gives up and asks the admin to check the list.
+    const MEMBER_CHANGE_WRITE_TIMEOUT_MS = 30000;
+    const MEMBER_CHANGE_VERIFY_TIMEOUT_MS = 15000;
+
+    async function fetchWithTimeout(url, options, timeoutMs) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const response = await fetch(url, { ...options, signal: controller.signal });
+        // Read the body under the same deadline so a stalled body cannot hang either.
+        const body = await response.text();
+        return {
+          ok: response.ok,
+          status: response.status,
+          redirected: response.redirected,
+          json: async () => JSON.parse(body),
+        };
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    async function fetchTeamMembers(orgId, { timeoutMs } = {}) {
+      const url = `/api/organizations/${orgId}/members`;
+      const response = timeoutMs
+        ? await fetchWithTimeout(url, { cache: 'no-store' }, timeoutMs)
+        : await fetch(url, { cache: 'no-store' });
       if (!response.ok) throw new Error('Failed to load team members');
       return response.json();
     }
@@ -1123,7 +1150,7 @@
     }
 
     async function requestMemberChange(orgId, membershipId, request) {
-      const response = await fetch(`/api/organizations/${orgId}/members/${membershipId}`, request)
+      const response = await fetchWithTimeout(`/api/organizations/${orgId}/members/${membershipId}`, request, MEMBER_CHANGE_WRITE_TIMEOUT_MS)
         .catch(networkError => {
           console.error('Membership change response unavailable:', networkError);
           return null;
@@ -1138,7 +1165,7 @@
     }
 
     async function readMembershipAfterChange(orgId) {
-      const team = await fetchTeamMembers(orgId).catch(readError => {
+      const team = await fetchTeamMembers(orgId, { timeoutMs: MEMBER_CHANGE_VERIFY_TIMEOUT_MS }).catch(readError => {
         console.error('Unable to verify the membership change:', readError);
         return null;
       });

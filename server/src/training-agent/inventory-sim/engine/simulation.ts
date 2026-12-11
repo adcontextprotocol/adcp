@@ -1399,7 +1399,7 @@ export class InventorySimulation {
     };
     let capacity = 0;
     let booked = 0;
-    let available = 0;
+    let available: number;
     let refused = false;
     if (goalProduct) {
       const goal = this.goalAvailable(candidate, today, undefined, reader);

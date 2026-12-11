@@ -929,7 +929,7 @@ function generateExtensionRegistry(extensions, targetVersion) {
     $schema: 'http://json-schema.org/draft-07/schema#',
     $id: `/schemas/${targetVersion}/extensions/index.json`,
     title: 'AdCP Extension Registry',
-    description: 'Auto-generated registry of formal AdCP extensions. Extensions provide typed schemas for vendor-specific or domain-specific data within the ext field. Agents declare which extensions they support in their agent card.',
+    description: 'Auto-generated registry of formal AdCP extensions. Extensions provide typed schemas for vendor-specific or domain-specific data within the ext field. Agents declare which extensions they support in `extensions_supported` on the get_adcp_capabilities response.',
     _generated: true,
     _generatedAt: BUILD_TIMESTAMP,
     extensions: {}
@@ -2468,10 +2468,10 @@ function stripIdsFromSubtreesWithLocalRefs(schema) {
  */
 function dedupBundledSchemaIds(schema) {
   const seen = new Set();
-  function walk(node, isRoot) {
+  function walk(node) {
     if (!node || typeof node !== 'object') return;
     if (Array.isArray(node)) {
-      for (const item of node) walk(item, false);
+      for (const item of node) walk(item);
       return;
     }
     if (typeof node.$id === 'string') {
@@ -2482,10 +2482,10 @@ function dedupBundledSchemaIds(schema) {
       }
     }
     for (const value of Object.values(node)) {
-      if (value && typeof value === 'object') walk(value, false);
+      if (value && typeof value === 'object') walk(value);
     }
   }
-  walk(schema, true);
+  walk(schema);
 }
 
 /**
@@ -2655,18 +2655,22 @@ function generateMcpProjectionForVersion(versionDir, urlVersion) {
   );
 
   const canonicalManifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  // A surface is a release line, never a prerelease checkpoint: an x.y
+  // prerelease (the manifest's adcp_version during a beta, such as
+  // 4.0.0-beta.0) exposes the x.y.0 surface, as the package cap below does.
+  const surfaceOf = version => (semver.prerelease(version)
+    ? `${semver.major(version)}.${semver.minor(version)}.0`
+    : version);
   const declaredSurfaceVersion = [
     canonicalManifest.adcp_version,
     ...Object.values(canonicalManifest.tools || {}).map(tool => tool.added_in).filter(Boolean),
-  ].filter(version => semver.valid(version)).sort(semver.rcompare)[0];
+  ].filter(version => semver.valid(version)).map(surfaceOf).sort(semver.rcompare)[0];
   // A tool added for the next minor (for example added_in 3.3.0 while the
   // package is still 3.2.x) is not part of the active surface until the
   // package enters that line, so cap the surface at the package's active
   // version: x.y.0 for an x.y prerelease, otherwise the released version.
   const packageVersion = JSON.parse(fs.readFileSync(PACKAGE_JSON, 'utf8')).version;
-  const packageSurfaceVersion = semver.prerelease(packageVersion)
-    ? `${semver.major(packageVersion)}.${semver.minor(packageVersion)}.0`
-    : packageVersion;
+  const packageSurfaceVersion = surfaceOf(packageVersion);
   const surfaceVersion = semver.lte(declaredSurfaceVersion, packageSurfaceVersion)
     ? declaredSurfaceVersion
     : packageSurfaceVersion;
@@ -2859,7 +2863,6 @@ function generateSkillSchemas(versionDir, version) {
 async function main() {
   const version = getVersion();
   const majorVersion = getMajorVersion(version);
-  const minorVersion = getMinorVersion(version);
   const latestReleasedVersion = findLatestReleasedVersion();
 
   if (isRelease) {
