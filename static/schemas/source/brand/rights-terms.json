@@ -9,8 +9,7 @@
     "pricing_option_id": { "type": "string", "maxLength": 255 },
     "amount": { "type": "number", "minimum": 0 },
     "currency": {
-      "type": "string",
-      "pattern": "^[A-Z]{3}$"
+      "$ref": "/schemas/core/currency-code.json"
     },
     "period": {
       "$ref": "/schemas/enums/rights-billing-period.json"
@@ -45,8 +44,7 @@
           "type": "array",
           "maxItems": 256,
           "items": {
-            "type": "string",
-            "pattern": "^[A-Z]{2}$"
+            "$ref": "/schemas/core/country-code.json"
           }
         }
       },

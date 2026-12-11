@@ -9,9 +9,7 @@
     "async_adcp_versions": {
       "type": "array",
       "items": {
-        "type": "string",
-        "maxLength": 64,
-        "pattern": "^\\d+\\.\\d+$"
+        "$ref": "/schemas/core/adcp-minor-version.json"
       },
       "minItems": 1,
       "maxItems": 8,
@@ -22,8 +20,7 @@
       "type": "array",
       "maxItems": 32,
       "items": {
-        "type": "string",
-        "enum": ["ed25519", "ecdsa-p256-sha256"]
+        "$ref": "/schemas/enums/webhook-signing-algorithm.json"
       },
       "minItems": 1,
       "uniqueItems": true,
