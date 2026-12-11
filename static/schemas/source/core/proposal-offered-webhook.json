@@ -60,7 +60,7 @@
     },
     "offer_reason": {
       "$ref": "/schemas/enums/offer-reason.json",
-      "description": "Why the seller made this offer. One of installment_postponed, installment_cancelled, preemption, under_delivery, or seller_request."
+      "description": "Why the seller made this offer. Any offer_reason value except term_applied, which marks an accepted successor and is never announced."
     },
     "ext": {
       "$ref": "/schemas/core/ext.json"
@@ -99,16 +99,9 @@
   ],
   "allOf": [
     {
+      "description": "term_applied marks the accepted successor of an applied seller-held change term, which is never an offer.",
       "properties": {
-        "offer_reason": {
-          "enum": [
-            "installment_postponed",
-            "installment_cancelled",
-            "preemption",
-            "under_delivery",
-            "seller_request"
-          ]
-        }
+        "offer_reason": { "not": { "const": "term_applied" } }
       }
     }
   ]

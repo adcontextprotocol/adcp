@@ -55,18 +55,17 @@ const calendar = {
 
 const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
 
-test('SLA windows keep their 3.2.8 elapsed-time shape (#8501)', async () => {
+test('SLA windows keep their 3.2.8 elapsed-time shape (#8501), open from 4.0 (DR-0040)', async () => {
   const source = readJson(path.join(SOURCE, 'core/sla-window.json'));
   const released = readJson(path.join(ROOT, 'dist/schemas/3.2.8/core/sla-window.json'));
-  const { $id: sourceId, ...sourceRest } = source;
-  const { $id: releasedId, ...releasedRest } = released;
-  assert.equal(sourceId, '/schemas/core/sla-window.json');
-  assert.match(releasedId, /\/3\.2\.8\/core\/sla-window\.json$/);
-  assert.deepEqual(sourceRest, releasedRest, 'core/sla-window.json must match its 3.2.8 publication');
+  assert.equal(source.$id, '/schemas/core/sla-window.json');
+  assert.match(released.$id, /\/3\.2\.8\/core\/sla-window\.json$/);
+  assert.deepEqual(source.properties, released.properties, 'core/sla-window.json keeps its 3.2.8 properties');
+  assert.equal(released.additionalProperties, false);
+  assert.equal(source.additionalProperties, true, 'sla-window sits inside the commercial terms, which are open from 4.0');
 
   const validate = await compile('core/sla-window.json');
   for (const value of [{}, escalation, { completion_max: 'PT24H' }, { response_max: 'PT4H', completion_max: 'PT2H' }]) accepts(validate, value);
-  rejects(validate, { response_time_minutes: 15 });
   for (const value of [
     { clock: 'elapsed', completion_max: 'P1D' },
     business,

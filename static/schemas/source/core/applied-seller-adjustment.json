@@ -1,0 +1,180 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/applied-seller-adjustment.json",
+  "title": "Applied Seller Adjustment",
+  "x-status": "experimental",
+  "x-added-in": "4.0.0",
+  "description": "Experimental (media_buy.seller_adjustment_allowances). Record of one change the seller applied to a live media buy under a seller-held change term (commercial_terms.change_terms[] with holder seller), read in get_media_buys applied_adjustments[]. Each application advances the buy's revision and mints an accepted successor proposal, named by accepted_proposal_id, that carries the terms forward. The revision history entry for the same revision carries the same term_id and reason, with origin.kind seller_system for automation or seller_operator when a person applied it, and the account change feed record carries the same origin.kind, term_id and reason. previous_value and value take the form the action changes: a number for decrease_budget (the purchase budget) and update_impression_goal (the purchase impressions), start_time and end_time for update_flight_dates, and the purchase targeting_overlay for update_targeting.",
+  "type": "object",
+  "properties": {
+    "adjustment_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255,
+      "pattern": "^[A-Za-z0-9_.:-]{1,255}$",
+      "x-entity": "applied_seller_adjustment",
+      "description": "Seller-assigned identifier, unique within the seller's account namespace and stable across re-emissions."
+    },
+    "term_id": {
+      "$ref": "/schemas/media-buy/change-term.json#/properties/term_id",
+      "description": "The seller-held change_terms[] entry in the accepted commercial_terms that authorized this change."
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The media buy revision this application created."
+    },
+    "accepted_proposal_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255,
+      "x-entity": "proposal",
+      "description": "The accepted successor proposal this application minted. Its parent_proposal_id is the proposal accepted before, its base_media_buy_revision is revision minus one, and list_proposals lists it with offer_reason term_applied. It becomes the buy's accepted_proposal_id."
+    },
+    "applied_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "reason": {
+      "$ref": "/schemas/core/account-change.json#/properties/reason",
+      "description": "Short machine-readable reason code, such as forecast_shortfall, in the form of the reason on an account change record. Human-readable text goes in the history entry's summary."
+    },
+    "purchase_index": {
+      "$ref": "/schemas/media-buy/change-term.json#/properties/purchase_index",
+      "description": "Echoes the term's purchase_index."
+    },
+    "action": {
+      "allOf": [{ "$ref": "/schemas/enums/canonical-media-buy-action.json" }],
+      "enum": ["decrease_budget", "update_impression_goal", "update_flight_dates", "update_targeting"],
+      "description": "The term's action, one of the four a seller-held term takes."
+    },
+    "package_id": {
+      "type": "string",
+      "maxLength": 255,
+      "x-entity": "package",
+      "description": "The package the changed purchase maps to, when the seller assigned one."
+    },
+    "previous_value": {
+      "description": "The changed purchase value before this application, in the form the action changes."
+    },
+    "value": {
+      "description": "The changed purchase value after this application, in the same form as previous_value."
+    },
+    "alternate_index": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Position in the term's constraints.alternates[] that this application used. Present exactly when action is update_targeting."
+    },
+    "skipped_alternates": {
+      "type": "array",
+      "maxItems": 100,
+      "minItems": 1,
+      "description": "Alternates after the one in force that were not used, each with why it was unavailable, so the first-available rule is auditable. Only with alternate_index.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "alternate_index": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          }
+        },
+        "required": ["alternate_index", "reason"],
+        "additionalProperties": true
+      }
+    },
+    "ext": {
+      "$ref": "/schemas/core/ext.json"
+    }
+  },
+  "required": [
+    "adjustment_id",
+    "term_id",
+    "revision",
+    "accepted_proposal_id",
+    "applied_at",
+    "reason",
+    "purchase_index",
+    "action",
+    "previous_value",
+    "value"
+  ],
+  "allOf": [
+    {
+      "description": "Budget and impression goal changes record a number.",
+      "if": {
+        "properties": { "action": { "enum": ["decrease_budget", "update_impression_goal"] } },
+        "required": ["action"]
+      },
+      "then": {
+        "properties": {
+          "previous_value": { "type": "number", "minimum": 0 },
+          "value": { "type": "number", "minimum": 0 }
+        }
+      }
+    },
+    {
+      "description": "A flight change records the purchase window.",
+      "if": {
+        "properties": { "action": { "const": "update_flight_dates" } },
+        "required": ["action"]
+      },
+      "then": {
+        "properties": {
+          "previous_value": { "$ref": "#/definitions/flight" },
+          "value": { "$ref": "#/definitions/flight" }
+        }
+      }
+    },
+    {
+      "description": "A targeting change records the whole targeting_overlay and the alternate it used.",
+      "if": {
+        "properties": { "action": { "const": "update_targeting" } },
+        "required": ["action"]
+      },
+      "then": {
+        "required": ["alternate_index"],
+        "properties": {
+          "previous_value": { "$ref": "/schemas/core/targeting.json" },
+          "value": { "$ref": "/schemas/core/targeting.json" }
+        }
+      },
+      "else": {
+        "not": { "anyOf": [{ "required": ["alternate_index"] }, { "required": ["skipped_alternates"] }] }
+      }
+    }
+  ],
+  "definitions": {
+    "flight": {
+      "type": "object",
+      "properties": {
+        "start_time": { "type": "string", "format": "date-time" },
+        "end_time": { "type": "string", "format": "date-time" }
+      },
+      "required": ["start_time", "end_time"],
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": true,
+  "examples": [
+    {
+      "description": "A budget release applied within a seller-held decrease_budget term with a 4,000 USD floor",
+      "data": {
+        "adjustment_id": "adj_mb_a_0003",
+        "term_id": "release_budget_1",
+        "revision": 6,
+        "accepted_proposal_id": "prop_accepted_mb_a_0006",
+        "applied_at": "2026-11-12T09:30:00Z",
+        "reason": "forecast_shortfall",
+        "purchase_index": 0,
+        "action": "decrease_budget",
+        "previous_value": 5000,
+        "value": 4600
+      }
+    }
+  ]
+}

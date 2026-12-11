@@ -48,5 +48,5 @@
       "then": { "required": ["custom_event_name"] }
     }
   ],
-  "additionalProperties": false
+  "additionalProperties": true
 }

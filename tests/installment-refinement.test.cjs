@@ -3,9 +3,9 @@
  * media_buy.installment_refinement).
  *
  * A buyer names installments during refine_proposals; the seller answers with a
- * product whose installments are the chosen set. Nothing enters
- * commercial_terms, so the signed-terms shape stays closed
- * (tests/withdrawn-to-4-0.test.cjs pins the withdrawn signed field).
+ * product whose installments are the chosen set. From 4.0 a seller that also
+ * declares media_buy.installment_selection can answer with purchase
+ * installments instead (DR-0040).
  */
 'use strict';
 
@@ -171,9 +171,12 @@ test('metadata: the new surfaces are experimental and added in 3.3.0', () => {
   }
 });
 
-test('signed terms are untouched: purchases carry no installments, and only the refinement id has a status row', () => {
-  assert.equal(readSchema('media-buy/product-purchase.json').properties.installments, undefined);
+test('from 4.0 the signed selection is purchase installments, under its own feature id (DR-0040)', () => {
+  const field = readSchema('media-buy/product-purchase.json').properties.installments;
+  assert.equal(field.items.$ref, '/schemas/core/canonical-installment-ref.json');
+  assert.match(field.description, /media_buy\.installment_selection/);
+  assert.match(readSchema('media-buy/proposal-refinement.json').properties.installment_changes.description, /media_buy\.installment_selection/);
   const doc = fs.readFileSync(path.join(ROOT, 'docs/reference/experimental-status.mdx'), 'utf8');
   assert.match(doc, /^\| `media_buy\.installment_refinement` \|/m);
-  assert.doesNotMatch(doc, /^\| `media_buy\.installment_selection` \|/m);
+  assert.match(doc, /^\| `media_buy\.installment_selection` \|/m);
 });

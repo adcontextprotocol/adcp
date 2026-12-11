@@ -158,7 +158,7 @@ No storyboard step inspects every annotated field, so the suite reports this che
 
 ## Planned for 4.0: withdrawn from 3.3
 
-The three checks below record 3.3 features that are withdrawn and planned for 4.0. All three add terms to `commercial_terms`. The `commercial-terms` schema is held closed until 4.0 ([DR-0036](https://github.com/adcontextprotocol/adcp/blob/main/governance/decisions/DR-0036-closed-schemas-stay-closed-within-a-major.md)), so these features wait for 4.0, where `commercial_terms` gets a declared extension point with must-understand. The decision and its reasoning are in [adcp#8501](https://github.com/adcontextprotocol/adcp/issues/8501). The [3.3 migration guide](/docs/reference/migration/3-2-to-3-3#withdrawn-from-3-3-planned-for-4-0) says what changed between `3.3.0-beta.0` and `3.3.0-beta.1`.
+The three checks below record 3.3 features that are withdrawn and planned for 4.0. All three add terms to `commercial_terms`. The `commercial-terms` schema was held closed until 4.0 ([DR-0036](https://github.com/adcontextprotocol/adcp/blob/main/governance/decisions/DR-0036-closed-schemas-stay-closed-within-a-major.md)). 4.0 opens it and restores all three as ordinary optional properties ([DR-0040](https://github.com/adcontextprotocol/adcp/blob/main/governance/decisions/DR-0040-commercial-terms-open-with-signed-fields.md)): a party that cannot interpret a signed member does not accept the terms. The decision and its reasoning are in [adcp#8501](https://github.com/adcontextprotocol/adcp/issues/8501). The [3.3 migration guide](/docs/reference/migration/3-2-to-3-3#withdrawn-from-3-3-planned-for-4-0) says what changed between `3.3.0-beta.0` and `3.3.0-beta.1`.
 
 Nothing here is graded. 3.3 has no wire form for any of it after beta.1, so a run cannot observe it. The designs are preserved at the merge commits named below, so the 4.0 work starts from them instead of from a blank page: `git show <commit>:<path>` prints any file.
 
@@ -179,7 +179,7 @@ Nothing here is graded. 3.3 has no wire form for any of it after beta.1, so a ru
 
 **Where it is preserved:** commit `9632c4a73` (#7960) carries `core/definition-pin.json`, `enums/definition-pin-ref-kind.json`, `error-details/reference-definition-changed.json`, the normative text in `docs/media-buy/specification.mdx#definition-pins`, the vectors in `static/compliance/source/test-vectors/definition-pins/` with their reference implementation `tests/helpers/reference-definition-pin.cjs` and replay test, and the `definition_pin_drift` storyboard. The released `3.3.0-beta.0` and `3.3.0-beta.1` bundles under `dist/` keep the same files.
 
-**What 4.0 needs:** the declared `commercial_terms` extension point, and a rule for a buyer that does not understand a pin: it must refuse the terms, not ignore the pin.
+**In 4.0:** restored from these files as `commercial_terms.definition_pins`, with the exclusion lists unchanged (DR-0040). A buyer that does not understand a pin cannot interpret a signed member, so it refuses the terms instead of ignoring the pin. The `media_buy_seller/definition_pin_drift` storyboard returns with it, introduced in 4.0 and gated on the `definition_pin_probe` [controller scenario](/docs/building/by-layer/L3/comply-test-controller#definition_pin_probe), so a 4.0 run grades a seller that advertises the scenario.
 
 <a id="purchase_rights_required_in_4_0"></a>
 ### Purchase rights
@@ -199,6 +199,8 @@ Nothing here is graded. 3.3 has no wire form for any of it after beta.1, so a ru
 
 **Until then:** carry rights through the brand protocol, where `acquire_rights` already returns `rights-terms`. The `right-use` additions left with the feature because their only consumer was `purchases[].rights[]`; 4.0 restores them with it.
 
+**In 4.0:** restored as `purchases[].rights[]` with the `rights-scope` hoist and both `right-use` values (DR-0040). The creator-deal gaps on [#8090](https://github.com/adcontextprotocol/adcp/issues/8090) stay open.
+
 <a id="installment_selection_required_in_4_0"></a>
 ### Installment selection
 
@@ -217,6 +219,8 @@ Nothing here is graded. 3.3 has no wire form for any of it after beta.1, so a ru
 
 **Where it is preserved:** commit `0555b8a99` (#8246) carries `core/installment-change-set.json`, the `product-purchase.json` and `proposal-refinement.json` fields, the `refine_proposals` section "Change installments", and `tests/canonical-installments.test.cjs`.
 
+**In 4.0:** `purchases[].installments` returns under `media_buy.installment_selection` (DR-0040). `installment_changes` stays the `media_buy.installment_refinement` surface; a seller that declares both may answer it with a purchase whose `installments` is the chosen set.
+
 <a id="seller_held_change_terms_required_in_4_0"></a>
 ### Seller-held change terms
 
@@ -224,7 +228,7 @@ Nothing here is graded. 3.3 has no wire form for any of it after beta.1, so a ru
 
 **Detects:** a seller that changes a signed purchase on its own authority carries no seller-held entry in `commercial_terms.change_terms[]` naming the bounded change.
 
-In 3.3 a seller-initiated change to a signed buy is always a [seller offer](/docs/media-buy/product-discovery/proposal-negotiation#seller-offers) that the buyer accepts. A way for the buyer to pre-agree bounded seller changes (a budget release, a schedule shift, ordered line alternates) would add `holder` and `purchase_index` to `change-term.json` and new constraint kinds. `commercial_terms` and `change-term.json` are held closed until 4.0, so the lane ships in 4.0. The expected shape is in [Planned for 4.0](/docs/media-buy/product-discovery/proposal-negotiation#planned-for-40-seller-held-change-terms).
+In 3.3 a seller-initiated change to a signed buy is always a [seller offer](/docs/media-buy/product-discovery/proposal-negotiation#seller-offers) that the buyer accepts. 4.0 adds `holder` and `purchase_index` to `change-term.json`, with the `volume` and `alternates` constraint kinds, as experimental `media_buy.seller_adjustment_allowances` ([Seller-held change terms](/docs/media-buy/product-discovery/proposal-negotiation#seller-held-change-terms-experimental), DR-0040). Each application is recorded in `get_media_buys` `applied_adjustments[]`, minted as an accepted successor that `list_proposals` lists with `offer_reason: "term_applied"`, and announced by the `media_buy.allowance_applied` notification.
 
 **Fix:** until 4.0, send a seller offer for every seller-initiated change to a signed buy. A 3.x run cannot observe this check, so it reports as not observable.
 

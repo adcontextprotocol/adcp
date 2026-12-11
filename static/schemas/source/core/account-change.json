@@ -170,6 +170,12 @@
       "maxLength": 100,
       "pattern": "^[a-z][a-z0-9_.-]{0,99}$"
     },
+    "term_id": {
+      "$ref": "/schemas/media-buy/change-term.json#/properties/term_id",
+      "x-status": "experimental",
+      "x-added-in": "4.0.0",
+      "description": "Experimental (media_buy.seller_adjustment_allowances). The seller-held change_terms[] entry that authorized this change when the seller applied it under the term. With it, resource.type is media_buy, origin.kind is seller_system or seller_operator, and reason is present. The media buy history entry for the same revision carries the same term_id."
+    },
     "summary": {
       "type": "string",
       "description": "Optional brief, untrusted human-readable summary. MUST NOT contain secrets or sensitive payload data.",
@@ -183,6 +189,19 @@
   },
   "required": ["change_id", "recorded_at", "resource", "action", "origin", "repair"],
   "allOf": [
+    {
+      "description": "A change applied under a seller-held change term names the term, a reason, and a seller origin.",
+      "if": {
+        "required": ["term_id"]
+      },
+      "then": {
+        "required": ["reason"],
+        "properties": {
+          "resource": { "properties": { "type": { "const": "media_buy" } } },
+          "origin": { "properties": { "kind": { "enum": ["seller_system", "seller_operator"] } } }
+        }
+      }
+    },
     {
       "if": {
         "properties": {"origin": {"properties": {"kind": {"enum": ["adcp", "seller_operator"]}}, "required": ["kind"]}},

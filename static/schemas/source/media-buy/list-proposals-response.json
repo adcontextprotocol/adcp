@@ -30,7 +30,7 @@
           "origin": {
             "type": "string",
             "enum": ["request", "refinement", "later", "seller_offer"],
-            "description": "How the snapshot was created: in a request_proposals response, by refine_proposals, by the seller after the creating task completed under later_proposals consent, or by the seller as an offer against an accepted media buy (media_buy.seller_offers, distinct from later proposals). Always seller_offer for a snapshot with proposal_initiator seller."
+            "description": "How the snapshot was created: in a request_proposals response, by refine_proposals, by the seller after the creating task completed under later_proposals consent, by the seller as an offer against an accepted media buy (media_buy.seller_offers, distinct from later proposals), or by the seller as the accepted successor of an applied seller-held change term (offer_reason term_applied). Always seller_offer for a snapshot with proposal_initiator seller."
           },
           "later_reason": { "$ref": "/schemas/enums/later-proposal-reason.json" },
           "offer_reason": {
@@ -59,6 +59,24 @@
         },
         "else": { "not": { "required": ["later_reason"] } },
         "allOf": [
+          {
+            "description": "term_applied marks the accepted successor of an applied seller-held change term, never an offer.",
+            "if": {
+              "properties": { "offer_reason": { "const": "term_applied" } },
+              "required": ["offer_reason"]
+            },
+            "then": {
+              "properties": {
+                "disposition": { "const": "accepted" },
+                "proposal": {
+                  "properties": {
+                    "proposal_kind": { "const": "media_buy_update" },
+                    "proposal_status": { "const": "accepted" }
+                  }
+                }
+              }
+            }
+          },
           {
             "if": {
               "properties": { "origin": { "const": "seller_offer" } },

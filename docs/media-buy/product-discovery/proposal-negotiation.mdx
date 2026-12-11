@@ -66,7 +66,7 @@ Do not flatten task errors and negotiation outcomes into one exception type.
 |---|---|---|---|
 | Task-level error | Malformed payload, more than 25 refinements, duplicate source IDs, count above 10 or `max_alternatives`, explicitly unsupported dimension, unauthorized source | No sibling may mutate | Correct the whole request and retry with a new key. |
 | Per-proposal outcome | `revised`, `partial`, `unable`, `finalized` | One ordered result per source; revision outcomes are independent | Verify the typed result, then select, revise, finalize, or decline. |
-| Atomic finalize outcome | `finalized`, `hold_unavailable`, `batch_aborted` | Every hold is created or none are | Retry the exact batch only for an exact replay; otherwise form a new request. |
+| Atomic finalize outcome | `finalized`, `hold_unavailable`, `definition_changed`, `batch_aborted` | Every hold is created or none are | Retry the exact batch only for an exact replay; otherwise form a new request. |
 | Atomic extend outcome (experimental) | `finalized` (the committed successor), `hold_unavailable`, `batch_aborted` | Every hold is extended or none are; a failed extension leaves the source and its hold unchanged | Accept the successor, or accept the unchanged source before its `expires_at`. |
 
 `constraint_unsatisfiable` means the seller accepted the dimension but did not satisfy it. `unsupported_dimension` is used per proposal only when capabilities were unknown; an explicitly omitted dimension is a task-level `UNSUPPORTED_FEATURE`. `commercially_declined` applies only to `ask`, never to a typed constraint.
@@ -324,15 +324,18 @@ An honest refusal that produces no draft uses the same response envelope but no 
 
 For every returned proposal:
 
-1. Recompute `sha256:base64url(SHA-256(JCS(commercial_terms)))` using RFC 8785 JSON Canonicalization Scheme bytes, over the `commercial_terms` JSON value as received. Never compute it over a re-serialized parsed model, which can drop members the model does not declare.
+1. Take the signed members of `commercial_terms` as received: the members `signed_fields` names, plus `signed_fields` itself, or every member when `signed_fields` is absent. Reject the proposal if `signed_fields` names a member the terms don't carry, or isn't sorted. Recompute `sha256:base64url(SHA-256(JCS(signed members)))` using RFC 8785 JSON Canonicalization Scheme bytes. Never compute it over a re-serialized parsed model, which can drop members the model does not declare.
 2. Compare the recomputed digest byte-for-byte with `terms_digest`.
 3. Verify `parent_proposal_id` equals `source_proposal_id`.
 4. Re-evaluate budgets, fixed rates, impression totals, flight bounds, product membership, and structured criteria from `commercial_terms`.
 5. Verify any `targeting_resolution.brief_targeting` against the hard targeting in `ask`, and review every sparse product `targeting_resolution.modifications` departure before selecting that configured product.
 6. On `partial`, enforce the partial invariant: every requirement absent from the unsatisfied sets still passes.
 7. Treat `reason`, `description`, `suggestions`, and `ask` as non-contractual prose.
+8. Keep `commercial_terms.definition_pins[]`. A matching `terms_digest` proves the terms are unchanged, not that the third-party definitions they name are; finalize and acceptance re-verify the pins.
 
-`terms_digest` covers the entire `commercial_terms` value: every member at every depth, including `ext` and members you don't recognize. Several schemas inside `commercial_terms` are open, so the terms can carry members your release does not define. Accepting the terms binds you to every member, so a buyer that cannot interpret every member MUST NOT accept them. Decline the proposal with [`decline_proposals`](/docs/media-buy/task-reference/decline_proposals) reason `unrecognized_terms` instead. A member whose schema defines it as opaque, such as `context`, is interpreted by that definition. The same rule binds every party: a seller rejects a request carrying terms it cannot interpret with error code [`UNRECOGNIZED_TERMS`](/docs/building/verification/compliance-catalog#error-code-unrecognized-terms) (see [`buy_products`](/docs/media-buy/task-reference/buy_products)), and a governance agent denies the check (see [`check_governance`](/docs/governance/campaign/tasks/check_governance)).
+`terms_digest` covers every signed member at every depth, including `ext` and members you don't recognize. `commercial_terms` and the schemas inside it are open, so the terms can carry members your release does not define. Accepting the terms binds you to every signed member, so a buyer that cannot interpret every signed member MUST NOT accept them. Decline the proposal with [`decline_proposals`](/docs/media-buy/task-reference/decline_proposals) reason `unrecognized_terms` instead. A member whose schema defines it as opaque, such as `context`, is interpreted by that definition. The same rule binds every party: a seller rejects a request carrying terms it cannot interpret with error code [`UNRECOGNIZED_TERMS`](/docs/building/verification/compliance-catalog#error-code-unrecognized-terms) (see [`buy_products`](/docs/media-buy/task-reference/buy_products)), and a governance agent denies the check (see [`check_governance`](/docs/governance/campaign/tasks/check_governance)).
+
+`signed_fields` lists the signed top-level members, as HTTP Message Signatures ([RFC 9421](https://www.rfc-editor.org/rfc/rfc9421)) list the components a signature covers. A member it doesn't name is not a term: accepting binds no party to it, and no party treats it as agreed. Adding or dropping such a member doesn't change `terms_digest`, so a party that doesn't recognize it can ignore it.
 
 Digest uniqueness alone is not enough for alternatives. Verify that `commercial_terms` are distinct after canonicalization; a seller cannot create fake diversity by changing only IDs, names, descriptions, or digest strings.
 
@@ -359,7 +362,7 @@ Finalization changes no terms:
 }
 ```
 
-A finalize batch contains only finalize entries. The seller preflights every source and creates every hold or none. `hold_unavailable` identifies the source that could not be reserved; otherwise eligible siblings use `batch_aborted`.
+A finalize batch contains only finalize entries. The seller preflights every source and creates every hold or none. `hold_unavailable` identifies the source that could not be reserved and `definition_changed` the source whose pinned definition drifted; otherwise eligible siblings use `batch_aborted`.
 
 The successful result is singular and committed; its commercial terms and digest are unchanged:
 
@@ -418,7 +421,7 @@ Accept the returned committed proposal and its exact digest before `expires_at`:
 }
 ```
 
-The seller atomically verifies the proposal ID, digest, hold expiry, authorization, and any base MediaBuy revision. Expired holds return `PROPOSAL_EXPIRED`; the buyer requests and finalizes fresh terms rather than retrying acceptance against a lapsed hold.
+The seller atomically verifies the proposal ID, digest, hold expiry, authorization, and any base MediaBuy revision. Expired holds return `PROPOSAL_EXPIRED`; the buyer requests and finalizes fresh terms rather than retrying acceptance against a lapsed hold. If a pinned third-party definition changed after the hold was taken, acceptance returns `REFERENCE_DEFINITION_CHANGED` before mutation even though the digest verifies; finalizing a draft over a changed definition returns `unable` with `reason_code: "definition_changed"` and `drifted_pins[]`. In both cases the buyer revises to re-pin, reviews the changed definition, and finalizes again. See [Definition pins](/docs/media-buy/specification#definition-pins).
 
 ### 6. Amend, cancel, or decline
 
@@ -458,11 +461,49 @@ When cancellation requires agreement, fork the accepted snapshot with `change_ki
 
 Both successors must be finalized and accepted. Direct [`control_media_buy`](/docs/media-buy/task-reference/control_media_buy) cancellation is reserved for rights already granted by the accepted terms. When Sam stops pursuing a draft instead, [`decline_proposals`](/docs/media-buy/task-reference/decline_proposals) records terminal feedback; it does not mutate the proposal into another state.
 
+### Rights in the purchase
+
+**Experimental (`media_buy.purchase_rights`).** A creator or influencer purchase can carry the rights that make the deal worth doing: whether the brand may run the creator's post as paid media, how it may reuse the content, for how long, and whether competitors are excluded. A purchase declares them in an optional `rights[]` array. Each entry is a [`brand/rights-scope.json`](https://adcontextprotocol.org/schemas/latest/brand/rights-scope.json): `uses`, `start_date`, `end_date`, and `exclusivity`. That is the same scope shape `acquire_rights` returns in `rights-terms`, without the rights-agent pricing fields.
+
+```json
+{
+  "$schema": "/schemas/media-buy/product-purchase.json",
+  "product_id": "creator_video_series",
+  "pricing_option_id": "flat_rate_usd",
+  "pricing": {
+    "pricing_option_id": "flat_rate_usd",
+    "pricing_model": "flat_rate",
+    "currency": "USD",
+    "fixed_price": 5000
+  },
+  "start_time": "2026-11-01T00:00:00Z",
+  "end_time": "2027-01-31T23:59:59Z",
+  "rights": [
+    {
+      "uses": ["paid_amplification", "content_reuse"],
+      "start_date": "2026-11-01",
+      "end_date": "2027-01-31",
+      "exclusivity": { "scope": "competing_beverage_brands", "countries": ["US"] }
+    }
+  ]
+}
+```
+
+- **Bound by the digest.** `rights[]` sits inside `commercial_terms.purchases[]`, so `terms_digest` covers it and [`accept_proposal`](/docs/media-buy/task-reference/accept_proposal) binds it with the price. Verify it in step 3 like any other purchase term.
+- **Priced in the purchase.** There is no separate rights `pricing_option_id` or `amount`. The purchase's `pricing` is the price for media and rights together.
+- **The media seller is the grantor.** It warrants that it holds, or will procure, the rights it lists, for example as the creator's agent or network, or by obtaining the creator's platform authorization. A rights agent and `acquire_rights` are not involved.
+- **Seller-authored.** `rights[]` appears in seller proposals and accepted terms. `buy_products` input must match a published offer, which carries no rights, so `product-purchase-input.json` does not accept it and a buyer has no typed way to request or counter rights. Product-level rights offers are a later path.
+- **Dates.** `start_date` and `end_date` are calendar dates. The purchase's flight SHOULD fall inside them.
+- **Exclusivity is per purchase.** It applies to the buy it appears on, not to the product.
+- **Two new uses.** `paid_amplification` is the brand running the creator's published content as paid media from the creator's identity (Spark Ads, Partnership Ads, YouTube partnerships). `content_reuse` is the brand republishing the content from its own identity. A rights price differs between the two, which is why `commercial` alone is not enough.
+
+Acceptance mints no rights grant. At serving time, amplification runs on a `published_post` asset; see [published-post reference creatives](/docs/creative/published-post-reference-creatives). `rights[]` is the contract. `reference_authorization` is the seller's runtime evidence of the platform authorization, and the two are independent: the window in `rights[]` is contractual and no field enforces it, so the platform authorization SHOULD cover it. Attested grants that a `rights-constraint` can cite are open on [#8090](https://github.com/adcontextprotocol/adcp/issues/8090) and [#5543](https://github.com/adcontextprotocol/adcp/issues/5543). Sellers that emit `rights[]` MUST list `media_buy.purchase_rights` in `experimental_features`.
+
 ## Seller offers
 
 Experimental in AdCP 3.3 (`media_buy.seller_offers` in `experimental_features`). Until now only the buyer could start a change to a signed buy. A seller can also send an **offer** against an accepted media buy: a firm, committed proposal the buyer can accept, decline, revise, or ignore. A creator cannot publish on the agreed date, an episode is cancelled, linear inventory was preempted, or the buy is forecast to under-deliver. **Silence is never acceptance, and no consent is inferred.**
 
-A signed buy changes only by agreement: a seller that wants a different outcome sends an offer, and the buyer decides. Pre-agreed leeway the seller could use without an offer is [planned for 4.0](#planned-for-40-seller-held-change-terms); until then it has no unilateral leeway beyond what the accepted `cancellation_terms` and `makegood_policy` already allow.
+A signed buy changes only by agreement: a seller that wants a different outcome sends an offer, and the buyer decides. Pre-agreed leeway the seller can use without an offer is a [seller-held change term](#seller-held-change-terms-experimental); without one it has no unilateral leeway beyond what the accepted `cancellation_terms` and `makegood_policy` already allow.
 
 **Dependency (#8103).** Seller offers use the read task and notification family that `media_buy.open_opportunities` defines in #8103 (#8096, merged): `list_proposals` is the one read path, and `proposal.offered` is the buy-scoped sibling of `proposal.created`. A seller that declares `media_buy.seller_offers` MUST also declare `media_buy.open_opportunities` in `experimental_features` and advertise `list_proposals` (`open_opportunities.list_proposals: true`). The seller-offer rules, not the open-opportunity consent rules, govern offers: an offer needs no buyer consent beyond the signed buy, and it carries no `opportunity_id`, so accepting it never changes the state of an opportunity. Offers into a buyer-opened open opportunity, and the buyer's consent and limits on them, belong to #8103 and are not part of this section. Unsolicited pitches with no opportunity remain #5989.
 
@@ -501,7 +542,7 @@ flowchart LR
 - **Revise** with [`refine_proposals`](/docs/media-buy/task-reference/refine_proposals), passing the offer's `proposal_id`. The draft is buyer-initiated (`proposal_initiator` absent), its `parent_proposal_id` is the offer, it inherits `proposal_kind`, `media_buy_id` and `base_media_buy_revision`, and `change_kind` is not required. It follows the ordinary finalize-then-accept path.
 - **Do nothing.** The seller holds any replacement inventory until `expires_at`, and at `expires_at` the offer lapses (disposition `expired`) and the signed terms stand.
 
-**Silence never equals acceptance.** Signed terms stand until the buyer accepts. A seller that wants a different outcome without the buyer's agreement may act only where the accepted `cancellation_terms` or `makegood_policy` already allows it. That action is reported through delivery (the installment's `status`, and `spot_status` on `by_spot` rows), not as an offer and not as a deemed acceptance. The protocol does not adjudicate deemed acceptance.
+**Silence never equals acceptance.** Signed terms stand until the buyer accepts. A seller that wants a different outcome without the buyer's agreement may act only where the accepted `cancellation_terms`, `makegood_policy`, or a [seller-held change term](#seller-held-change-terms-experimental) already allows it. That action is reported through delivery (the installment's `status`, and `spot_status` on `by_spot` rows), not as an offer and not as a deemed acceptance. The protocol does not adjudicate deemed acceptance.
 
 **Linear preemption.** An accepted offer with `offer_reason: "preemption"` leads to a replacement airing, which delivery reports as a `by_spot` row with `replaces_spot_id` (see [spot lifecycle](/docs/media-buy/media-buys/optimization-reporting#spot-lifecycle-makegoods-and-break-position)). The offer and acceptance loop is this section; the report-time half is already specified there.
 
@@ -509,16 +550,63 @@ flowchart LR
 
 **What an offer is not.** An [indicator](/docs/media-buy/media-buys/indicators) stays advisory. A seller that wants the buyer's agreement sends an offer. A new buy that replaces an old one is lineage, not an offer: offers amend the same buy. Control-rejection alternatives (#7631) are planned for 4.x on this same shape.
 
-## Planned for 4.0: seller-held change terms
+## Seller-held change terms (experimental)
 
-Not in 3.3. The group considered letting a seller state, in the committed terms, bounded changes it may make to a purchase without an offer (a budget release, a schedule shift, ordered line alternates), which the buyer would bind through `accept_proposal`. That design needs new members on `commercial_terms.change_terms[]`, and `commercial_terms` is held closed until 4.0, so it ships in 4.0 and is recorded in the [4.0 compatibility registry](/docs/reference/migration/v4-compatibility#seller_held_change_terms_required_in_4_0) ([#8087](https://github.com/adcontextprotocol/adcp/issues/8087)). The shape it is expected to take:
+Experimental (`media_buy.seller_adjustment_allowances` in `experimental_features`, [#8660](https://github.com/adcontextprotocol/adcp/issues/8660)). Leeway on a signed buy is agreed up front, the way cancellation terms are, and like radio make-good rules it can differ per order. A seller can state, in the committed terms, bounded changes it may make to one purchase without an offer: a budget release, a schedule shift, or ordered line alternates. The buyer binds them through `accept_proposal`, with `terms_digest`, as it binds `cancellation_terms`. Within a bound the seller applies the change as a new media buy revision with no offer. Anything outside a bound is a [seller offer](#seller-offers). Without a seller-held term the seller has no unilateral leeway.
 
-- **One vocabulary.** `change_terms[]` entries gain `holder` (`buyer` or `seller`, default `buyer`) and `purchase_index`, rather than a second array. A seller-held term is limited to `decrease_budget`, `update_impression_goal`, `update_flight_dates` and `update_targeting`, plus an `alternates` constraint kind for television line alternates.
-- **Absolute bounds.** Every seller-held term carries at least one bound on the result (`min_result_amount`, `earliest_result` / `latest_result`, a minimum impression goal, or an ordered alternates chain), never a change measured from a base, so successive applications cannot compound.
-- **Rules.** A seller MUST NOT lengthen a purchase whose `pricing_model` is `time`, or shorten one whose `pricing_model` is `flat_rate`. Decreasing a purchase `budget` decreases `total_budget`, when present, by the same amount. No application changes a price or goes below delivered-to-date plus in-flight.
-- **Authorship and audit.** The seller states the terms in the committed proposal and the buyer binds them through `accept_proposal`. Each application mints an accepted successor proposal, advances `revision`, and makes every committed proposal against the prior revision stale, whichever party initiated it.
+Seller-held terms reuse `commercial_terms.change_terms[]` with two members: `holder` (`buyer` or `seller`, default `buyer`) and `purchase_index`, the position in `purchases`. A seller-held term is never a buyer right: it doesn't project into `available_actions[]` or `change_term_id`, and a buyer reads `holder` before treating a term as something it may exercise. Entries are keyed by `holder`, `purchase_index` and `action`, and `term_id` is unique, so a purchase has at most one seller-held term per action.
 
-Until then, every seller-initiated change to a signed buy is a [seller offer](#seller-offers).
+A seller-held term takes `term_id`, `action`, `purchase_index` and `constraints`, and no `service_mode` or `processing_sla`. Four actions are available, each with one constraint kind and at least one absolute bound:
+
+| `action` | `constraints.kind` | Required bound | Also allowed |
+|---|---|---|---|
+| `decrease_budget` | `budget` | `min_result_amount`: the purchase budget MUST NOT fall below it | Nothing else. `max_delta_amount`, `max_delta_percent` and `max_result_amount` are rejected. |
+| `update_impression_goal` | `volume` | `min_result_impressions` | Nothing else. |
+| `update_flight_dates` | `flight` | `earliest_result` or `latest_result`: every resulting `start_time` and `end_time` MUST satisfy it | `minimum_notice`. `max_change` is rejected. |
+| `update_targeting` | `alternates` | `alternates[]`, an ordered chain of complete replacement `targeting_overlay` values | `minimum_notice` |
+
+Bounds are absolute results, never a change measured from a base, so a bound needs no history and successive applications or amendments can't compound. A seller-held term with no absolute bound doesn't validate, so no term lets the seller shorten a 36-day flight to one day at the same fee. An amendment preserves the position of every purchase a term references. Trigger conditions, such as a forecast threshold, are contractual and not encoded.
+
+An `alternates[]` chain is forward-only after the value in force; the primary isn't listed. The seller MUST use the first entry after the one in effect that is available: not itself preempted, sellable in the same slot, inside the flight, and cleared against the buyer's creative and brand-suitability policy. It records each skipped entry with a reason. Each entry replaces the purchase's whole `targeting_overlay`, so the buyer sees exactly what it binds. Going back to the primary needs an offer.
+
+Whatever the bounds say, these rules hold:
+
+- **No price change and no added spend.** An application never changes a unit price, never re-rates the purchase, and never drops it below a volume tier or minimum-spend commitment. The purchase window stays inside the root `start_time` and `end_time`. A seller MUST NOT lengthen a purchase whose `pricing_model` is `time`, or shorten one whose `pricing_model` is `flat_rate`: the first raises what the buyer pays and the second cuts what the buyer gets at the same fee. Every alternate is held to the same rules.
+- **Budget and `total_budget`.** Decreasing a purchase `budget` decreases `total_budget`, when present, by the same amount. Released budget returns to the buyer, and the seller can't spend it elsewhere, including under seller-optimized allocation.
+- **Delivered floor.** A reduction to the budget or to a volume or spend commitment MUST NOT take the result below delivered-to-date plus in-flight. Delivered-to-date is the delivery the seller bills against under the buy's accepted measurement terms. A change never applies to a time that has already passed.
+- **Seller-caused shortfalls are offers.** A seller MUST NOT reduce a commitment to cover a shortfall it caused, such as a preemption or reallocating the inventory to another buyer. The schema can't check this; it's a contractual rule.
+
+A budget release looks like this. The floor is the lowest budget the seller may reach:
+
+```json
+{
+  "$schema": "/schemas/media-buy/change-term.json",
+  "term_id": "release_budget_1",
+  "holder": "seller",
+  "purchase_index": 0,
+  "action": "decrease_budget",
+  "constraints": { "kind": "budget", "min_result_amount": { "amount": 4000, "currency": "USD" } }
+}
+```
+
+Released budget is no longer billable. It's the contract-time form of cancelling the unfulfilled balance, and it applies to committed budgets; a non-guaranteed budget is already a cap. A release carries no make-good obligation, cancellation fee, or short-rate. The seller SHOULD surface a `pacing_risk` [indicator](/docs/media-buy/media-buys/indicators) on the package first; that's guidance, and the bounds are what the seller MUST respect.
+
+A schedule shift keeps the agreed rate and any delivery guarantee. A moved spot keeps its `spot_id` with a new `scheduled_at`. A spot replaced by a different airing is reported under the [spot lifecycle](/docs/media-buy/media-buys/optimization-reporting#spot-lifecycle-makegoods-and-break-position) rules: the original `preempted`, the replacement a `makegood` row with `replaces_spot_id`. The term, not the row status, shows it was pre-authorized, and it creates no make-good credit. A flight window doesn't pre-approve brand suitability the way a named alternate does.
+
+Each application:
+
+- **mints an accepted successor proposal.** It follows the [accepted-proposal coherence rule](/docs/media-buy/task-reference/update_media_buy#accepted-proposal-coherence). The successor is a `media_buy_update` with `proposal_status: "accepted"` and `proposal_initiator: "seller"`. [`list_proposals`](/docs/media-buy/task-reference/list_proposals) lists it `accepted` with `offer_reason: "term_applied"`: it's never an offer and never listed `available`. Its `parent_proposal_id` is the previously accepted proposal and its `base_media_buy_revision` is the revision before the change. It carries `change_terms[]` forward unchanged and holds the new purchase values, and the buy's `accepted_proposal_id`, `accepted_proposal_terms_digest` and `accepted_proposal` advance with the revision. Because the bounds are absolute, carrying them forward can't let the seller go further than the buyer bound.
+- **advances the buy's `revision`.**
+- **makes every committed proposal against the prior revision stale, whichever party initiated it.** An outstanding seller offer is listed `withdrawn`, and the buyer's own committed amendment keeps its listed disposition. Accepting either fails the base-revision check, and the seller releases its hold. Either party re-issues against the new revision with a new `proposal_id`.
+- **is appended to `applied_adjustments[]`** on the media buy in [`get_media_buys`](/docs/media-buy/task-reference/get_media_buys), with `adjustment_id` (unique in the seller's account namespace), `term_id`, `revision`, `accepted_proposal_id` (the successor), `applied_at`, a machine-readable `reason`, `purchase_index`, the `action`, and `previous_value` and `value` in the form the action changes. An `update_targeting` application also records the `alternate_index` it used and any `skipped_alternates` with their reasons.
+- **is recorded on its revision history entry** with `origin.kind` `seller_system` for seller automation, or `seller_operator` when a person applied it, plus the `term_id` and `reason`, with the human-readable text in `summary`. A seller that implements the account change feed records it as a `media_buy` change with the same `origin.kind`, `term_id` and `reason`.
+- **is announced by the account-anchored `media_buy.allowance_applied` notification**, payload `allowance-applied-webhook.json`, once `get_media_buys` lists the adjustment. Its `notification_id` equals `adjustment_id`, it carries identifiers only, and the buyer repairs through `get_media_buys`. Push is optional; reading sees every adjustment.
+
+`media_buy.allowance_applied` doesn't change governance state itself, so a buyer under a governance plan reconciles a reduced budget through the plan's adjustment flow. A seller that declares `media_buy.seller_adjustment_allowances` also declares `media_buy.seller_offers`, because anything outside a bound is an offer. A `media_buy_cancellation` proposal carries no seller-held terms.
+
+**Not covered.** Conditions that trigger a change, a floor on delivery beyond the delivered floor above, proration by week, a per-airing key for alternates, a notice period on a budget or volume reduction, and a remaining-headroom readback aren't expressed. Splitting a package, or adding one such as a $0 make-good package, changes what is reported and billed per package, so it needs an offer.
+
+**Version gate.** A seller sends `holder`, `purchase_index`, seller-held terms, `applied_adjustments[]`, the `term_id` and `reason` history fields, `offer_reason: "term_applied"`, and `media_buy.allowance_applied` only to callers negotiating AdCP 4.0 or later.
 
 ## Seller implementation
 
@@ -586,7 +674,7 @@ For revision batches:
 2. Build candidate `commercial_terms` without mutating the source.
 3. Evaluate every typed constraint and product action against every candidate.
 4. Classify the ordered result as `revised`, `partial`, or `unable`.
-5. Generate new proposal IDs, set `parent_proposal_id`, compute JCS digests, and validate the full response.
+5. Resolve every covered third-party definition (publisher-catalog format options and placements, `adagents.json` collections, data-provider signals), write `commercial_terms.definition_pins[]` in canonical order, generate new proposal IDs, set `parent_proposal_id`, compute JCS digests, and validate the full response.
 6. Commit staged successors only after response validation succeeds.
 
 For `partial`, include every failed constraint key and failed product action. Every unlisted requirement must pass for every returned draft. `constraint_unsatisfiable` takes precedence when it coexists with an alternatives shortfall or uninterpreted prose.
@@ -845,6 +933,7 @@ Keep the following boundaries in your adapter:
 - [ ] Reuse a key only for the exact same request; use a new key for changed payloads.
 - [ ] Stage successors and validate responses before commit.
 - [ ] Create finalize holds atomically and enforce expiry during acceptance.
+- [ ] Pin covered third-party definitions on every draft and revision, verify the pins before taking a hold, and re-verify them before `accept_proposal` mutates state.
 - [ ] Fork accepted snapshots for amendments and negotiated cancellation.
 - [ ] Fence `ask`, authorize every source, rate-limit probing, and avoid sensitive logs.
 - [ ] Run the typed proposal negotiation storyboard against the implementation.

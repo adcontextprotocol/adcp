@@ -11,7 +11,7 @@
       "$ref": "/schemas/enums/proposal-initiator.json",
       "x-status": "experimental",
       "x-added-in": "3.3.0",
-      "description": "Experimental (media_buy.seller_offers). Absent means buyer. A seller proposal is an offer to amend or cancel an accepted media buy: it takes a media_buy_update or media_buy_cancellation kind, status committed (accepted once the buyer accepts) and a proposal_id matching the proposal.offered notification_id pattern. The reason for the offer is not part of the canonical terms: it is the offer_reason on the list_proposals row and the proposal.offered notification. Sellers MUST NOT emit it to callers pinned below AdCP 3.3; no declared pin counts as below 3.3."
+      "description": "Experimental (media_buy.seller_offers). Absent means buyer. A seller proposal is an offer to amend or cancel an accepted media buy: it takes a media_buy_update or media_buy_cancellation kind, status committed (accepted once the buyer accepts) and a proposal_id matching the proposal.offered notification_id pattern. The exception is the accepted successor minted when the seller applies a seller-held change term, which list_proposals lists with offer_reason term_applied. The reason for the offer is not part of the canonical terms: it is the offer_reason on the list_proposals row and the proposal.offered notification. Sellers MUST NOT emit it to callers pinned below AdCP 3.3; no declared pin counts as below 3.3."
     },
     "parent_proposal_id": {
       "type": "string",
@@ -100,7 +100,7 @@
     "terms_digest": {
       "type": "string",
       "pattern": "^sha256:[A-Za-z0-9_-]{43}$",
-      "description": "Base64url SHA-256 digest of the RFC 8785 JCS serialization of commercial_terms, prefixed with sha256:. It covers the entire commercial_terms JSON value: every member at every depth, including ext and members a party does not recognize. A party computes or verifies it over the JSON value as received, never over a re-serialized parsed model, which can drop members the model does not declare. Accepting the terms binds the accepting party to every member, and a party that cannot interpret every member MUST NOT accept them (see commercial-terms.json)."
+      "description": "Base64url SHA-256 digest of the RFC 8785 JCS serialization of the signed members of commercial_terms, prefixed with sha256:. The signed members are those commercial_terms.signed_fields names, together with signed_fields itself, or every member when signed_fields is absent. It covers each signed member at every depth, including ext and members a party does not recognize. A party computes or verifies it over the JSON value as received, never over a re-serialized parsed model, which can drop members the model does not declare. Accepting the terms binds the accepting party to every signed member, and a party that cannot interpret every signed member MUST NOT accept them (see commercial-terms.json)."
     },
     "insertion_order": { "$ref": "/schemas/core/insertion-order.json" },
     "total_budget_guidance": {
@@ -215,7 +215,7 @@
     },
     {
       "if": { "properties": { "proposal_kind": { "const": "media_buy_cancellation" } }, "required": ["proposal_kind"] },
-      "then": { "properties": { "commercial_terms": { "required": ["cancellation_terms"] } } }
+      "then": { "properties": { "commercial_terms": { "required": ["cancellation_terms"], "not": { "required": ["definition_pins"] }, "properties": { "change_terms": { "items": { "not": { "properties": { "holder": { "const": "seller" } }, "required": ["holder"] } } } } } } }
     }
   ],
   "additionalProperties": true
