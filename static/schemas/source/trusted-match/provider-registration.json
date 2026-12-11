@@ -116,5 +116,26 @@
     { "properties": { "context_match": { "const": true } }, "required": ["context_match"] },
     { "properties": { "identity_match": { "const": true } }, "required": ["identity_match"] }
   ],
-  "additionalProperties": true
+  "additionalProperties": true,
+  "examples": [
+    {
+      "provider_id": "pinnacle_acme_outdoor",
+      "endpoint": "https://pinnacle.acme.example/tmp",
+      "context_match": true,
+      "identity_match": true,
+      "countries": [
+        "US"
+      ],
+      "uid_types": [
+        "uid2",
+        "id5"
+      ],
+      "properties": [
+        "01920f3a-7b2c-7d4e-8f10-2a3b4c5d6e7f",
+        "01920f3a-7b2c-7d4e-8f10-2a3b4c5d6e80"
+      ],
+      "timeout_ms": 50,
+      "priority": 1
+    }
+  ]
 }

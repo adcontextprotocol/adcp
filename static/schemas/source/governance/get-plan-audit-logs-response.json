@@ -793,5 +793,130 @@
   "required": [
     "plans"
   ],
-  "additionalProperties": true
+  "additionalProperties": true,
+  "examples": [
+    {
+      "status": "completed",
+      "plans": [
+        {
+          "plan_id": "plan_q1_2027_acme",
+          "plan_version": 1,
+          "status": "active",
+          "budget": {
+            "authorized": 500000,
+            "committed": 150000,
+            "remaining": 350000,
+            "utilization_pct": 30
+          },
+          "governed_actions": [
+            {
+              "governance_context": "11ab64d0-2e20-4b62-8964-b024cfc98d36",
+              "purchase_type": "media_buy",
+              "status": "active",
+              "committed": 150000,
+              "check_count": 1
+            }
+          ],
+          "summary": {
+            "checks_performed": 2,
+            "outcomes_reported": 1,
+            "statuses": {
+              "approved": 2,
+              "denied": 0,
+              "conditions": 0
+            },
+            "findings_count": 0
+          },
+          "entries": [
+            {
+              "id": "chk_378be2f1",
+              "type": "check",
+              "timestamp": "2027-01-15T14:32:41.008Z",
+              "caller": "https://ads.seller-a.example",
+              "tool": "create_media_buy",
+              "check_type": "execution",
+              "mode": "enforce",
+              "purchase_type": "media_buy",
+              "governance_context": "11ab64d0-2e20-4b62-8964-b024cfc98d36",
+              "verdict": "approved",
+              "explanation": "All governance checks passed.",
+              "policies_evaluated": [],
+              "categories_evaluated": [
+                "delegation_authority"
+              ],
+              "findings": []
+            },
+            {
+              "id": "out_9b2c1f04",
+              "type": "outcome",
+              "timestamp": "2027-01-15T14:32:41.105Z",
+              "outcome": "completed",
+              "committed_budget": 150000,
+              "purchase_type": "media_buy",
+              "governance_context": "11ab64d0-2e20-4b62-8964-b024cfc98d36"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "status": "completed",
+      "plans": [
+        {
+          "plan_id": "acme_outdoor_q2_plan",
+          "plan_version": 1,
+          "status": "active",
+          "budget": {
+            "authorized": 50000,
+            "committed": 35000,
+            "remaining": 15000,
+            "utilization_pct": 70
+          },
+          "governed_actions": [
+            {
+              "governance_context": "6f1d2c3b-8a4e-4f7b-9c1d-2e3f4a5b6c7d",
+              "purchase_type": "media_buy",
+              "status": "active",
+              "committed": 35000,
+              "check_count": 1
+            }
+          ],
+          "summary": {
+            "checks_performed": 1,
+            "outcomes_reported": 1,
+            "statuses": {
+              "approved": 0,
+              "denied": 0,
+              "conditions": 1
+            },
+            "findings_count": 0
+          },
+          "entries": [
+            {
+              "id": "chk_acme_q2_001",
+              "type": "check",
+              "timestamp": "2026-03-15T15:12:00Z",
+              "caller": "https://ads.streamhaus.tv/mcp",
+              "tool": "create_media_buy",
+              "check_type": "execution",
+              "mode": "enforce",
+              "purchase_type": "media_buy",
+              "governance_context": "6f1d2c3b-8a4e-4f7b-9c1d-2e3f4a5b6c7d",
+              "verdict": "conditions",
+              "explanation": "Budget exceeds the $20,000 auto-approval threshold. Approved by campaign ops with a $15,000 weekly spend cap, CTV only until brand safety review."
+            },
+            {
+              "id": "out_acme_q2_001",
+              "type": "outcome",
+              "timestamp": "2026-03-15T15:12:04Z",
+              "outcome": "completed",
+              "committed_budget": 35000,
+              "purchase_type": "media_buy",
+              "governance_context": "6f1d2c3b-8a4e-4f7b-9c1d-2e3f4a5b6c7d"
+            }
+          ]
+        }
+      ]
+    }
+  ]
 }

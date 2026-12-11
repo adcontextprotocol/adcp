@@ -73,10 +73,11 @@ When `session_status` is `pending_handoff`:
 
 **Request:**
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
-  "$schema": "/schemas/sponsored-intelligence/si-send-message-request.json",
-  "idempotency_key": "3d9f2a7c-5e1b-4c8a-b6d0-9f4e2a1c7b35",
+  "$schema": "https://adcontextprotocol.org/schemas/v3/sponsored-intelligence/si-send-message-request.json",
+  "idempotency_key": "eb81b10c-9cec-4b9a-a7bd-4d199ce28a9b",
   "session_id": "sess_abc123",
   "message": "Do you have any earlier flights?"
 }
@@ -84,9 +85,10 @@ When `session_status` is `pending_handoff`:
 
 **Response:**
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
-  "$schema": "/schemas/sponsored-intelligence/si-send-message-response.json",
+  "$schema": "https://adcontextprotocol.org/schemas/v3/sponsored-intelligence/si-send-message-response.json",
   "status": "completed",
   "session_id": "sess_abc123",
   "response": {
@@ -121,10 +123,11 @@ When `session_status` is `pending_handoff`:
 
 **Request:**
 
+{/* schema-example: #/examples/1 */}
 ```json
 {
-  "$schema": "/schemas/sponsored-intelligence/si-send-message-request.json",
-  "idempotency_key": "7a1e4c9b-2d6f-4e3a-8c5b-1f0d7e9a4c62",
+  "$schema": "https://adcontextprotocol.org/schemas/v3/sponsored-intelligence/si-send-message-request.json",
+  "idempotency_key": "6c6e031a-65b0-4528-94a8-6d1188b852f0",
   "session_id": "sess_abc123",
   "action_response": {
     "action": "select_flight",
@@ -138,9 +141,10 @@ When `session_status` is `pending_handoff`:
 
 **Response:**
 
+{/* schema-example: #/examples/1 */}
 ```json
 {
-  "$schema": "/schemas/sponsored-intelligence/si-send-message-response.json",
+  "$schema": "https://adcontextprotocol.org/schemas/v3/sponsored-intelligence/si-send-message-response.json",
   "status": "completed",
   "session_id": "sess_abc123",
   "response": {
@@ -153,7 +157,10 @@ When `session_status` is `pending_handoff`:
           "subtitle": "Tue Jan 27, 5:30 AM → 8:57 AM",
           "price": "$199",
           "badge": "Premium Economy",
-          "cta": { "label": "Book Now", "action": "checkout" }
+          "cta": {
+            "label": "Book Now",
+            "action": "checkout"
+          }
         }
       }
     ]
@@ -168,10 +175,11 @@ When the user is ready to purchase:
 
 **Request:**
 
+{/* schema-example: #/examples/2 */}
 ```json
 {
-  "$schema": "/schemas/sponsored-intelligence/si-send-message-request.json",
-  "idempotency_key": "c4b8e2f1-9a3d-4f7c-a1e6-5d2b8c0f3a97",
+  "$schema": "https://adcontextprotocol.org/schemas/v3/sponsored-intelligence/si-send-message-request.json",
+  "idempotency_key": "76eed0d6-1fb3-44e1-b5a1-46e75dab1f7c",
   "session_id": "sess_abc123",
   "action_response": {
     "action": "checkout"
@@ -181,9 +189,10 @@ When the user is ready to purchase:
 
 **Response:**
 
+{/* schema-example: #/examples/2 */}
 ```json
 {
-  "$schema": "/schemas/sponsored-intelligence/si-send-message-response.json",
+  "$schema": "https://adcontextprotocol.org/schemas/v3/sponsored-intelligence/si-send-message-response.json",
   "status": "completed",
   "session_id": "sess_abc123",
   "response": {
