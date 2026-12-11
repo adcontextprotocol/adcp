@@ -708,8 +708,8 @@
           "uniqueItems": true
         },
         "collections": {
-          "type": "array",
-          "description": "Collection constraints from authorized_agents[*].collections. When set, the event does NOT authorize the property unqualified — consumers building a local authorization index MUST scope the grant to these selectors and fail closed when a query carries no collection scope. A selector without collection_ids is a bulk grant for all collections declared at that publisher_domain.",
+          "type": ["array", "null"],
+          "description": "Collection constraints from authorized_agents[*].collections. `null` when the adagents.json entry declares no collections (an unconstrained grant); a non-null value always holds at least one selector. absent on events that carry no authorization row: the crawler's per-domain `authorization.granted` and `authorization.revoked` events, and events for authorizations added by a registry override. When set, the event does NOT authorize the property unqualified — consumers building a local authorization index MUST scope the grant to these selectors and fail closed when a query carries no collection scope. A selector without collection_ids is a bulk grant for all collections declared at that publisher_domain.",
           "items": { "$ref": "/schemas/core/collection-selector.json" },
           "minItems": 1
         },
@@ -723,7 +723,7 @@
           "type": ["array", "null"],
           "items": { "$ref": "/schemas/core/agent-signing-key.json" },
           "minItems": 1,
-          "description": "Publisher-attested signing keys copied from adagents.json when the registry has them. `null` when the publisher's adagents.json entry declares no keys; absent on events for authorizations added by a registry override, which have no adagents.json entry. Advisory in feed events; verifiers MUST re-fetch the authoritative publisher artifact before treating keys as a trust anchor."
+          "description": "Publisher-attested signing keys copied from adagents.json when the registry has them. `null` when the publisher's adagents.json entry declares no keys; absent on events that carry no authorization row: the crawler's per-domain `authorization.granted` and `authorization.revoked` events, and events for authorizations added by a registry override. Advisory in feed events; verifiers MUST re-fetch the authoritative publisher artifact before treating keys as a trust anchor."
         },
         "effective_from": { "type": "string", "format": "date-time" },
         "effective_until": { "type": "string", "format": "date-time" },
