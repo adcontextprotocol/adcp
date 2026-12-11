@@ -89,11 +89,11 @@ describe("metric qualifier parity across reporting surfaces", () => {
         findScopeBranch(performanceFeedback.properties.metric, "standard")
           .properties.qualifier
       ),
-      // package-request.json's committed_metrics array items carry their own
-      // inline (scope, metric_id, qualifier) oneOf under properties.committed_metrics.items.
+      // package-request.json's committed_metrics entries compose the shared
+      // metric identity (allOf[0]) and add the vendor methodology_version pin.
       "package-request.json (committed_metrics, standard)": keySet(
         findScopeBranch(
-          packageRequest.properties.committed_metrics.items,
+          packageRequest.properties.committed_metrics.items.allOf[0],
           "standard"
         ).properties.qualifier
       ),
@@ -131,7 +131,7 @@ describe("metric qualifier parity across reporting surfaces", () => {
       "package-request.json (committed_metrics, vendor)",
       findScopeBranch(
         readSchema("/schemas/media-buy/package-request.json").properties
-          .committed_metrics.items,
+          .committed_metrics.items.allOf[0],
         "vendor"
       ).properties.qualifier,
     ]);
@@ -221,7 +221,7 @@ describe("metric qualifier parity across reporting surfaces", () => {
         "standard"
       ).properties.qualifier,
       "package-request.json (committed_metrics, standard)": findScopeBranch(
-        packageRequest.properties.committed_metrics.items,
+        packageRequest.properties.committed_metrics.items.allOf[0],
         "standard"
       ).properties.qualifier,
       "canonical-metric-qualifier.json": canonicalMetricQualifier,
