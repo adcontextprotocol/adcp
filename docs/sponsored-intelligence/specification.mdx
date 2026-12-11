@@ -6,7 +6,7 @@ sidebarTitle: Specification
 ---
 
 <Note>
-**Experimental.** Sponsored Intelligence is part of AdCP 3.0 as an experimental surface (feature id `sponsored_intelligence.core`) — the protocol surface (session lifecycle, UI components, identity/consent object shape, and capability negotiation) may change between 3.x releases with at least 6 weeks' notice. Sellers implementing SI MUST declare `sponsored_intelligence.core` in `experimental_features`. See [experimental status](/docs/reference/experimental-status) for the full contract and the [3.1.0 roadmap](https://github.com/adcontextprotocol/adcp/issues/2201) for planned changes.
+**Experimental.** Sponsored Intelligence is part of AdCP 3.0 as an experimental surface (feature id `sponsored_intelligence.core`) — the protocol surface (session lifecycle, UI components, identity/consent object shape, and capability negotiation) may change between 3.x releases with at least 6 weeks' notice. Sellers implementing SI MUST declare `sponsored_intelligence.core` in `experimental_features`. See [experimental status](/docs/reference/experimental-status) for the full contract.
 </Note>
 
 This document defines the Sponsored Intelligence (SI) Protocol specification. The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be interpreted as described in [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119).
@@ -40,7 +40,7 @@ Brand agents declare supported transports via `get_adcp_capabilities`:
 
 ```json
 {
-  "adcp": { "major_versions": [2] },
+  "adcp": { "major_versions": [3] },
   "supported_protocols": ["sponsored_intelligence"],
   "sponsored_intelligence": {
     "endpoint": {
@@ -50,7 +50,7 @@ Brand agents declare supported transports via `get_adcp_capabilities`:
       "preferred": "mcp"
     },
     "capabilities": { ... },
-    "brand": { "domain": "brand.example" }
+    "brand_url": "https://brand.example/.well-known/brand.json"
   }
 }
 ```
@@ -70,7 +70,7 @@ Brand agents MUST implement the `get_adcp_capabilities` task to declare SI suppo
 
 The response SHOULD include:
 
-- `brand` - Brand reference (domain-based identity)
+- `brand_url` - URL of the brand's `brand.json`
 
 ## Get Offering
 
@@ -342,7 +342,7 @@ Brand agents MAY also return a `follow_up` object with post-session context (e.g
 
 ### Negotiation Process
 
-1. Brand declares capabilities in SI manifest
+1. Brand declares capabilities in the `sponsored_intelligence` block of its `get_adcp_capabilities` response
 2. Host sends supported capabilities in session initiation
 3. Brand returns negotiated (intersection) capabilities in response
 4. Session uses only negotiated capabilities
@@ -531,7 +531,7 @@ All SI communications MUST use HTTPS with TLS 1.2 or higher.
 
 ### Token Security
 
-- Availability tokens MUST be opaque and unpredictable
+- Offering tokens (`offering_token`) MUST be opaque and unpredictable
 - Session IDs MUST be unique and unpredictable
 - Tokens SHOULD expire within a reasonable timeframe
 
@@ -561,7 +561,7 @@ A conformant SI host MUST:
 
 A conformant SI brand agent MUST:
 
-1. Publish an SI manifest
+1. Declare SI support in `get_adcp_capabilities` (the `sponsored_intelligence` block)
 2. Support at least one specified transport
 3. Support conversational modality
 4. Return valid session IDs

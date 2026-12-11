@@ -13,13 +13,15 @@ AdCP separates hosted video bytes (`video_hosted`) from VAST delivery (`video_va
   "format_option_id": "preroll_30s_hosted",
   "format_kind": "video_hosted",
   "params": {
-    "width": 1920,
-    "height": 1080,
+    "min_width": 1920,
+    "max_width": 1920,
+    "min_height": 1080,
+    "max_height": 1080,
     "duration_ms_exact": 30000,
     "containers": ["mp4"],
     "video_codecs": ["h264"],
     "audio_codecs": ["aac"],
-    "max_file_size_kb": 51200,
+    "max_file_size_mb": 50,
     "slots": [
       { "asset_group_id": "video_main", "asset_type": "video", "required": true },
       { "asset_group_id": "landing_page_url", "asset_type": "url", "required": false }

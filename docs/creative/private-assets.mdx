@@ -25,14 +25,17 @@ The recommended pattern is **presigned URLs**. Most cloud storage providers supp
   "format_kind": "image",
   "assets": {
     "banner_image": {
+      "asset_type": "image",
       "url": "https://my-bucket.s3.amazonaws.com/brand/logo.png?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Expires=3600&X-Amz-Signature=...",
       "width": 300,
       "height": 250
     },
     "headline": {
+      "asset_type": "text",
       "content": "Spring collection"
     },
     "clickthrough_url": {
+      "asset_type": "url",
       "url": "https://shop.example.com/spring"
     }
   }

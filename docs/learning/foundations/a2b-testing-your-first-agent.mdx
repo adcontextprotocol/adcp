@@ -59,7 +59,7 @@ Walk through four calls in sequence. Addie demonstrates each call, shows the raw
 1. **Discover** — `get_products` with a brief; read proposals
 2. **Buy** — `create_media_buy`; handle all three response shapes
 3. **Attach creatives** — `sync_creatives`; validate with dry-run first
-4. **Poll status** — `get_media_buys` until `valid_actions` shows the buy is serving
+4. **Poll status** — `get_media_buys` until `media_buys[0].status` shows the buy is serving
 
 The public test agent uses stateless HTTP transport: every request is a direct `tools/call`, with no `initialize` exchange or `mcp-session-id` header. Durable sandbox state is keyed by the authenticated caller and the `account` reference in each task, not by an MCP transport session. Use the same `account` object throughout the workflow.
 
@@ -104,11 +104,11 @@ curl -X POST https://test-agent.adcontextprotocol.org/sales/mcp \
   }'
 ```
 
-The result is in `content[0].text` as JSON. Look for `proposals[0].proposal_id` — you'll pass it to `create_media_buy`.
+The result is in `content[0].text` as JSON. Look for `proposals[0].proposal_id` — you'll pass it to `create_media_buy`. Check `proposals[0].proposal_status` first: a `committed` proposal (or one with no status) is ready to buy, while a `draft` carries indicative pricing and must be finalized with `refine_proposals` before the seller will execute it.
 
 ### Step 2 — Place a media buy
 
-Pass the `proposal_id` from Step 1 and a `total_budget`. The `idempotency_key` lets you safely retry if the network drops — use a fresh UUID v4 per request.
+Pass the `proposal_id` from Step 1, a `total_budget`, the `brand`, and the flight dates (`start_time`, `end_time`). The `idempotency_key` lets you safely retry if the network drops — use a fresh UUID v4 per request.
 
 ```bash
 curl -X POST https://test-agent.adcontextprotocol.org/sales/mcp \
@@ -126,7 +126,10 @@ curl -X POST https://test-agent.adcontextprotocol.org/sales/mcp \
           "brand": { "domain": "nova-motors.com" },
           "operator": "pinnacle-media.com"
         },
-        "proposal_id": "<proposal-id-from-step-2>",
+        "brand": { "domain": "nova-motors.com" },
+        "start_time": "2027-02-01T00:00:00Z",
+        "end_time": "2027-03-31T23:59:59Z",
+        "proposal_id": "<proposal-id-from-step-1>",
         "total_budget": { "amount": 50000, "currency": "USD" }
       }
     },
@@ -210,7 +213,7 @@ Match each upload to the package's canonical creative requirement. The create re
 
 ### Step 4 — Check status
 
-Poll `get_media_buys` with the `media_buy_id` from Step 2 to see lifecycle state and `valid_actions`.
+Poll `get_media_buys` with the `media_buy_id` from Step 2 to see lifecycle state and `available_actions`.
 
 ```bash
 curl -X POST https://test-agent.adcontextprotocol.org/sales/mcp \
@@ -234,7 +237,7 @@ curl -X POST https://test-agent.adcontextprotocol.org/sales/mcp \
   }'
 ```
 
-The `media_buys[0].status` field is one of `pending_creatives`, `pending_start`, `active`, `paused`, `completed`, `rejected`, or `canceled`. The `valid_actions` array tells you what the buyer can do next.
+The `media_buys[0].status` field is one of `pending_creatives`, `pending_start`, `active`, `paused`, `completed`, `rejected`, or `canceled`. The `available_actions` array tells you what the buyer can do next; each entry carries the `action` and the `mode` the seller honors it in. (The flat `valid_actions` array is deprecated and removed in 4.0.)
 
 ## Async polling
 
