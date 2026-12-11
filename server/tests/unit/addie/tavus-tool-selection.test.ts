@@ -169,6 +169,30 @@ describe('authenticated Tavus voice Addie tool routing', () => {
     }
   });
 
+  it('falls back, without leaking the deadline, when a router throws synchronously', async () => {
+    const router = {
+      quickMatch: vi.fn().mockReturnValue(null),
+      route: vi.fn(() => {
+        throw new Error('router misconfigured');
+      }),
+    };
+    const selected = await selectRoutedTavusVoiceTools({
+      message: 'Test spoken request',
+      memberContext: null,
+      threadId: 'thread-1',
+      isAAOAdmin: false,
+      requestTools: { tools, handlers },
+      router: router as never,
+      globalToolNames: pairedGlobalToolNames,
+      routerDeadlineMs: 20,
+    });
+
+    expect(selected.routerOutcome).toBe('error');
+    expect(selected.selectedToolSets).toEqual(['knowledge', 'community_research', 'schema_reference']);
+    // The cleared deadline never fires as an unhandled rejection.
+    await new Promise((resolve) => setTimeout(resolve, 40));
+  });
+
   it('uses a router plan that arrives within the deadline', async () => {
     const router = routerFor(['member_billing']);
     const selected = await selectRoutedTavusVoiceTools({

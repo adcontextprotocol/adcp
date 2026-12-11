@@ -407,8 +407,11 @@ async function routeWithinDeadline(
       reject(error);
     }, deadlineMs);
   });
-  const routed = router.route(routingContext, { signal: controller.signal });
-  // A late rejection after the deadline won is expected; never leave it unhandled.
+  // A late rejection from whichever side loses the race is expected; never
+  // leave it unhandled. Starting the route inside the promise chain also turns
+  // a synchronous throw into a rejection that still clears the timer.
+  deadline.catch(() => undefined);
+  const routed = Promise.resolve().then(() => router.route(routingContext, { signal: controller.signal }));
   routed.catch(() => undefined);
   try {
     return await Promise.race([routed, deadline]);
@@ -979,7 +982,8 @@ export function createTavusRouter(options?: {
         surface: 'tavus',
         ...responseSelectionLogFields(responseSelection),
         thread_id: threadId,
-        outcome: voiceTurnOutcome === 'in_progress' && res.statusCode >= 400 ? 'rejected' : voiceTurnOutcome,
+        outcome: !res.writableFinished ? 'client_disconnected'
+          : voiceTurnOutcome === 'in_progress' && res.statusCode >= 400 ? 'rejected' : voiceTurnOutcome,
         status: res.statusCode,
         filler: voiceFillerSent,
         router_outcome: voiceRouterOutcome,
@@ -1608,11 +1612,19 @@ export function createTavusRouter(options?: {
     voiceTurnOutcome = leaseOwnershipLost ? 'lease_lost'
       : streamError ? 'stream_error'
         : terminalResponse ? 'completed' : 'ended_without_done';
-    if (streamError && voiceFillerSent && !fullResponse && !leaseOwnershipLost) {
-      // The model failed before saying anything: never end on the filler alone.
-      logger.warn({ event: 'addie_voice_filler_fallback', threadId, reason: 'model_stream_error' },
-        'Tavus: Voice turn failed after its filler; speaking the fallback line');
-      sendChunk({ content: VOICE_FILLER_FALLBACK_LINE });
+    if (!fullResponse && !leaseOwnershipLost) {
+      if (!streamError && terminalResponse?.text) {
+        // Some replies (a cost-cap refusal, an open circuit) arrive only in
+        // the terminal event. Speak them rather than ending in silence.
+        sendChunk({ content: terminalResponse.text });
+      } else if (voiceFillerSent) {
+        // Nothing was said after the filler: never end on the filler alone.
+        const reason = streamError ? 'model_stream_error' : terminalResponse ? 'model_empty_response' : 'ended_without_done';
+        logger.warn({ event: 'addie_voice_filler_fallback', threadId, reason },
+          'Tavus: Voice turn failed after its filler; speaking the fallback line');
+        sendChunk({ content: VOICE_FILLER_FALLBACK_LINE });
+        if (streamError) sendChunk({}, "stop");
+      }
     }
     if (!streamError && !leaseOwnershipLost) {
       sendChunk({}, "stop");

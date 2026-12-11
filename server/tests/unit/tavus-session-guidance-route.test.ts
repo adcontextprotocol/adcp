@@ -1036,10 +1036,19 @@ describe("Tavus session guidance route boundary", () => {
     });
   });
 
-  it('speaks the fallback line when the model fails before saying anything after the filler', async () => {
-    mocks.processMessageStream.mockImplementationOnce(async function* () {
+  it.each([
+    ['fails', async function* () {
       yield { type: 'error', error: 'provider failed' };
-    });
+    }],
+    ['ends without a terminal event', async function* () {
+      // No text and no done.
+      yield* [];
+    }],
+    ['returns an empty reply', async function* () {
+      yield { type: 'done', response: { text: '', tools_used: [], tool_executions: [], flagged: false } };
+    }],
+  ] as const)('speaks the fallback line when the model %s before saying anything after the filler', async (_label, stream) => {
+    mocks.processMessageStream.mockImplementationOnce(stream);
 
     const response = await voiceTurn(mountApp());
 
@@ -1048,7 +1057,27 @@ describe("Tavus session guidance route boundary", () => {
       expect.stringMatching(FILLER_PATTERN),
       VOICE_FILLER_FALLBACK_LINE,
     ]);
+    expect(response.text).toContain('"finish_reason":"stop"');
     expect(response.text.trimEnd().endsWith('data: [DONE]')).toBe(true);
+  });
+
+  it.each([
+    ['with a filler', SPOKEN_MESSAGE, true],
+    ['without a filler', 'Yes', false],
+  ] as const)('speaks a reply that arrives only in the terminal event, %s', async (_label, spoken, filler) => {
+    // A cost-cap refusal or an open circuit answers without any text event.
+    mocks.processMessageStream.mockImplementationOnce(async function* () {
+      yield { type: 'done', response: { text: "You've reached today's limit.", tools_used: [], tool_executions: [], flagged: false } };
+    });
+
+    const response = await voiceTurnSaying(mountApp(), spoken);
+
+    expect(response.status).toBe(200);
+    expect(spokenContent(response.text)).toEqual([
+      ...(filler ? [expect.stringMatching(FILLER_PATTERN)] : []),
+      "You've reached today's limit.",
+    ]);
+    expect(response.text).toContain('"finish_reason":"stop"');
   });
 
   it('keeps video turns off the response canary, even for a canary-bucketed thread', async () => {
