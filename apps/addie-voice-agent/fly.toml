@@ -1,0 +1,48 @@
+# PROPOSAL — not deployed. A separate Fly app for the experimental Addie
+# LiveKit worker, so its ~1 GB of agent/ONNX dependencies stay out of the
+# main adcp-docs image. Create the app and secrets before the first deploy:
+#
+#   fly apps create adcp-addie-voice
+#   fly secrets set -a adcp-addie-voice LIVEKIT_URL=... LIVEKIT_API_KEY=... \
+#     LIVEKIT_API_SECRET=... LIVEKIT_LLM_SECRET=... TAVUS_API_KEY=... \
+#     ADDIE_LIVEKIT_TAVUS_PAL_ID=...
+#   fly deploy -c apps/addie-voice-agent/fly.toml apps/addie-voice-agent
+#
+# Without the LiveKit secrets the process logs "inert" and exits 0, and the
+# on-failure restart policy leaves the machine stopped.
+app = 'adcp-addie-voice'
+primary_region = 'iad'
+
+[build]
+  dockerfile = 'Dockerfile'
+
+[env]
+  NODE_ENV = 'production'
+  ADDIE_API_BASE_URL = 'https://agenticadvertising.org'
+  ADDIE_LIVEKIT_AGENT_NAME = 'addie-voice'
+
+[processes]
+  worker = 'node dist/livekit-worker.js start'
+
+# The worker only dials out (LiveKit Cloud websocket, Addie's API, Tavus);
+# it serves no public traffic. Its health server listens on 8081.
+[[restart]]
+  policy = 'on-failure'
+  retries = 5
+  processes = ['worker']
+
+[checks]
+  [checks.agent_health]
+    type = 'http'
+    port = 8081
+    path = '/'
+    interval = '30s'
+    timeout = '5s'
+    grace_period = '60s'
+    processes = ['worker']
+
+[[vm]]
+  processes = ['worker']
+  memory = '4gb'
+  cpu_kind = 'performance'
+  cpus = 2

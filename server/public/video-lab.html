@@ -426,6 +426,48 @@
       font-size: 13px;
     }
 
+    /* Pipeline switch (LiveKit mode is admin-only and hidden unless available) */
+    fieldset.lab-mode {
+      border: 1px solid var(--color-border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      align-items: center;
+      font-size: 13px;
+    }
+    fieldset.lab-mode[hidden] { display: none; }
+    fieldset.lab-mode legend {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--color-text-secondary);
+      padding: 0 4px;
+    }
+    fieldset.lab-mode label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+    .stream-panel {
+      margin-top: 16px;
+      border-top: 1px solid var(--color-border);
+      padding-top: 12px;
+      display: grid;
+      gap: 8px;
+    }
+    .stream-panel[hidden] { display: none; }
+    .stream-panel .stream-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .stream-panel input,
+    .stream-panel select {
+      padding: 6px 8px;
+      border: 1px solid var(--color-border);
+      border-radius: 6px;
+      background: var(--color-bg-page);
+      color: var(--color-text);
+      font-size: 13px;
+      font-family: inherit;
+      min-width: 0;
+      flex: 1 1 180px;
+    }
+
     .hint {
       color: var(--color-text-secondary);
       font-size: 12px;
@@ -437,7 +479,7 @@
 <body>
   <header class="lab-header">
     <img src="/addie-avatar.svg" alt="Addie">
-    <h1>Video chat with Addie · Daily SDK</h1>
+    <h1 id="lab-title">Video chat with Addie · Daily SDK</h1>
     <span class="lab-badge">Beta</span>
     <div class="lab-header-spacer"></div>
     <a href="/video">→ Standard version</a>
@@ -449,6 +491,11 @@
     <!-- ============ Pre-call ============ -->
     <section id="pre-call" class="panel">
       <h2>Pre-call device test</h2>
+      <fieldset class="lab-mode" id="lab-mode" hidden>
+        <legend>Pipeline</legend>
+        <label><input type="radio" name="lab-mode" id="mode-tavus" value="tavus" checked> Tavus (Daily)</label>
+        <label><input type="radio" name="lab-mode" id="mode-livekit" value="livekit"> LiveKit pipeline (admin beta)</label>
+      </fieldset>
       <div class="device-test">
         <div class="preview-tile" id="preview-tile">
           <video id="preview-video" autoplay muted playsinline></video>
@@ -555,6 +602,27 @@
             <button class="btn danger" id="leave-btn" type="button">End call</button>
           </div>
           <p class="hint">Push-to-interrupt: hold <kbd>Space</kbd> to send an interrupt app-message to the Tavus persona while she's speaking.</p>
+          <div class="stream-panel" id="livekit-stream-panel" hidden>
+            <h2>Live stream (RTMP)</h2>
+            <div class="stream-row">
+              <label for="lk-rtmp-url" class="hint">Ingest URL</label>
+              <input type="text" id="lk-rtmp-url" placeholder="rtmps://… (blank uses the server default)" autocomplete="off">
+            </div>
+            <div class="stream-row">
+              <label for="lk-stream-key" class="hint">Stream key</label>
+              <input type="password" id="lk-stream-key" placeholder="Blank uses the server default" autocomplete="off">
+              <select id="lk-stream-layout" aria-label="Stream layout">
+                <option value="speaker">Speaker layout</option>
+                <option value="grid">Grid layout</option>
+                <option value="single-speaker">Single speaker</option>
+              </select>
+            </div>
+            <div class="stream-row">
+              <button class="btn" id="lk-stream-start" type="button">Start stream</button>
+              <button class="btn" id="lk-stream-stop" type="button">Stop stream</button>
+              <span class="hint" id="lk-stream-status">Not streaming</span>
+            </div>
+          </div>
         </div>
 
         <div class="panel">
@@ -566,6 +634,7 @@
     </section>
   </main>
 
+  <script src="/js/video-lab-livekit.js"></script>
   <script>
     // ====================================================================
     // State + helpers
@@ -731,6 +800,17 @@
     async function startSession() {
       clearError();
       $('join-btn').disabled = true;
+
+      // Experimental LiveKit pipeline (admin only; see /js/video-lab-livekit.js).
+      if (window.AddieLiveKitLab?.isSelected()) {
+        await window.AddieLiveKitLab.start({
+          settings: readSettingsFromForm(),
+          micId: $('mic-select').value,
+          camId: $('cam-select').value,
+          spkId: $('spk-select').value,
+        });
+        return;
+      }
 
       // Bundle the advanced-settings form values into the session create body
       // so this user's settings shape this Tavus session only.
@@ -957,6 +1037,7 @@
     // Controls
     // ====================================================================
     function toggleMute() {
+      if (window.AddieLiveKitLab?.isActive()) return window.AddieLiveKitLab.toggleMute();
       if (!call) return;
       muted = !muted;
       call.setLocalAudio(!muted);
@@ -965,6 +1046,7 @@
     }
 
     function toggleCam() {
+      if (window.AddieLiveKitLab?.isActive()) return window.AddieLiveKitLab.toggleCam();
       if (!call) return;
       camOff = !camOff;
       call.setLocalVideo(!camOff);
@@ -973,6 +1055,7 @@
     }
 
     function sendInterrupt() {
+      if (window.AddieLiveKitLab?.isActive()) return window.AddieLiveKitLab.interrupt();
       if (!call) return;
       // Tavus listens for this app-message and stops the replica mid-utterance.
       const payload = {
@@ -989,6 +1072,7 @@
     }
 
     async function leave() {
+      if (window.AddieLiveKitLab?.isActive()) return window.AddieLiveKitLab.leave();
       if (!call) return;
       // Tell Tavus to end the conversation server-side so the session
       // releases immediately instead of holding a concurrent slot until
@@ -1068,16 +1152,45 @@
       $('fullscreen-btn').addEventListener('click', toggleFullscreen);
       $('leave-btn').addEventListener('click', leave);
 
+      // LiveKit mode: hidden unless the server says this admin may use it.
+      window.AddieLiveKitLab?.init({
+        log,
+        showError,
+        startResolutionPolling,
+        onCallStarted() {
+          if (localPreviewStream) {
+            localPreviewStream.getTracks().forEach(t => t.stop());
+            localPreviewStream = null;
+          }
+          $('pre-call').style.display = 'none';
+          $('in-call').classList.add('active');
+        },
+        onCallEnded(message) {
+          if (resolutionPollTimer) { clearInterval(resolutionPollTimer); resolutionPollTimer = null; }
+          $('resolution-pill').style.display = 'none';
+          $('addie-video').srcObject = null;
+          $('stage-empty').style.display = 'flex';
+          $('stage-empty').textContent = 'Waiting for Addie to join…';
+          $('in-call').classList.remove('active');
+          $('pre-call').style.display = '';
+          $('join-btn').disabled = true;
+          $('prejoin-hint').textContent = message;
+          $('preview-tile').classList.remove('streaming');
+          $('preview-video').srcObject = null;
+        },
+      });
+
       // Keyboard shortcuts during a call:
       //   Space → interrupt
       //   F     → toggle fullscreen
       window.addEventListener('keydown', (e) => {
         const t = e.target;
         if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
-        if (e.code === 'Space' && call) {
+        const inCall = call || window.AddieLiveKitLab?.isActive();
+        if (e.code === 'Space' && inCall) {
           e.preventDefault();
           sendInterrupt();
-        } else if ((e.key === 'f' || e.key === 'F') && call) {
+        } else if ((e.key === 'f' || e.key === 'F') && inCall) {
           e.preventDefault();
           toggleFullscreen();
         }
@@ -1085,6 +1198,7 @@
     });
 
     window.addEventListener('beforeunload', () => {
+      window.AddieLiveKitLab?.unload();
       // Best-effort end-session ping. Use sendBeacon since fetch promises
       // can be cancelled when the page unloads.
       if (conversationId && navigator.sendBeacon) {

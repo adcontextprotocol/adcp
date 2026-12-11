@@ -197,7 +197,10 @@ async function initializeTavusClient(): Promise<void> {
 }
 
 /**
- * Validates the Bearer token sent by Tavus's LLM layer.
+ * Validates the Bearer token sent by Tavus's LLM layer, or by the
+ * experimental LiveKit voice worker (LIVEKIT_LLM_SECRET, a separate caller
+ * credential so either can be rotated alone). The signed voice-session
+ * capability is still required per request either way.
  * Fails closed — if TAVUS_LLM_SECRET is not configured, all requests are rejected.
  * Uses HMAC comparison to avoid timing attacks regardless of token length.
  */
@@ -211,9 +214,16 @@ function validateLlmSecret(req: Request): boolean {
   if (!authHeader?.startsWith("Bearer ")) return false;
   const token = authHeader.slice(7);
   const key = Buffer.from("tavus-token-comparison");
-  const expected = crypto.createHmac("sha256", key).update(secret).digest();
   const actual = crypto.createHmac("sha256", key).update(token).digest();
-  return crypto.timingSafeEqual(expected, actual);
+  const matches = (candidate: string) =>
+    crypto.timingSafeEqual(crypto.createHmac("sha256", key).update(candidate).digest(), actual);
+  const liveKitSecret = process.env.LIVEKIT_LLM_SECRET;
+  // Evaluate both comparisons so the response time does not reveal which matched.
+  const tavusMatch = matches(secret);
+  const liveKitMatch = typeof liveKitSecret === "string" && liveKitSecret.length >= 32 && liveKitSecret !== secret
+    ? matches(liveKitSecret)
+    : false;
+  return tavusMatch || liveKitMatch;
 }
 
 /**

@@ -1,0 +1,307 @@
+/*
+ * LiveKit mode for /video/lab (experimental, AAO admins only).
+ *
+ * The Daily/Tavus mode in video-lab.html stays the default. This module only
+ * reveals its mode switch when GET /api/addie/video/lab/livekit/status says
+ * the caller may use it, and it loads the LiveKit client SDK (pinned, with
+ * SRI) only when a LiveKit call actually starts.
+ */
+(function () {
+  'use strict';
+
+  var API = '/api/addie/video/lab/livekit';
+  var SDK_URL = 'https://cdn.jsdelivr.net/npm/livekit-client@2.25.0/dist/livekit-client.umd.js';
+  var SDK_INTEGRITY = 'sha384-eouj+XYEvNyK57uIXG6Mm8ezzAFObb0/f4uMNWsZdQT2cghns/Mvq7QWCnzv6T/B';
+  var AVATAR_IDENTITY = 'addie-avatar';
+  var INTERRUPT_RPC = 'addie.interrupt';
+
+  var ui = null;
+  var available = false;
+  var room = null;
+  var conversationId = null;
+  var egressId = null;
+  var muted = false;
+  var camOn = false;
+  var sdkPromise = null;
+
+  function byId(id) { return document.getElementById(id); }
+
+  function selectedMode() {
+    var radio = byId('mode-livekit');
+    return available && radio && radio.checked ? 'livekit' : 'tavus';
+  }
+
+  function applyModeLabels() {
+    var livekit = selectedMode() === 'livekit';
+    var title = byId('lab-title');
+    if (title) title.textContent = livekit ? 'Video chat with Addie · LiveKit pipeline' : 'Video chat with Addie · Daily SDK';
+    var hint = byId('prejoin-hint');
+    if (hint && !byId('join-btn').disabled) {
+      hint.textContent = livekit
+        ? 'Devices look good. Click "Start call with Addie" to create a LiveKit room and dispatch the Addie voice agent.'
+        : 'Devices look good. Click "Start call with Addie" to provision the Tavus session and join.';
+    }
+    var greenscreen = byId('opt-greenscreen');
+    if (greenscreen) greenscreen.disabled = livekit;
+  }
+
+  function loadSdk() {
+    if (window.LivekitClient) return Promise.resolve(window.LivekitClient);
+    if (sdkPromise) return sdkPromise;
+    sdkPromise = new Promise(function (resolve, reject) {
+      var script = document.createElement('script');
+      script.src = SDK_URL;
+      script.integrity = SDK_INTEGRITY;
+      script.crossOrigin = 'anonymous';
+      script.onload = function () {
+        if (window.LivekitClient) resolve(window.LivekitClient);
+        else reject(new Error('LiveKit client SDK did not initialize'));
+      };
+      script.onerror = function () {
+        sdkPromise = null;
+        reject(new Error('Could not load the LiveKit client SDK'));
+      };
+      document.head.appendChild(script);
+    });
+    return sdkPromise;
+  }
+
+  function postJson(path, body) {
+    return fetch(API + path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body || {}),
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (data) {
+        if (!res.ok) throw new Error(data.message || data.error || ('HTTP ' + res.status));
+        return data;
+      });
+    });
+  }
+
+  function isAddie(participant) {
+    // The Tavus avatar publishes audio+video on behalf of the agent.
+    return participant && (participant.identity === AVATAR_IDENTITY || participant.kind === 4 || participant.isAgent === true);
+  }
+
+  function agentIdentity() {
+    if (!room) return null;
+    var found = null;
+    room.remoteParticipants.forEach(function (p) {
+      if (!found && p.identity !== AVATAR_IDENTITY && isAddie(p)) found = p.identity;
+    });
+    return found;
+  }
+
+  function attachTrack(track, participant) {
+    if (!isAddie(participant)) return;
+    if (track.kind === 'video') {
+      track.attach(byId('addie-video'));
+      byId('stage-empty').style.display = 'none';
+      if (ui.startResolutionPolling && track.mediaStreamTrack) ui.startResolutionPolling(track.mediaStreamTrack);
+    } else if (track.kind === 'audio') {
+      track.attach(byId('addie-audio'));
+    }
+    ui.log('recv', 'track subscribed: ' + track.kind + ' from ' + participant.identity);
+  }
+
+  function wireRoom(sdk) {
+    var E = sdk.RoomEvent;
+    room.on(E.TrackSubscribed, function (track, _pub, participant) { attachTrack(track, participant); });
+    room.on(E.TrackUnsubscribed, function (track) { track.detach(); });
+    room.on(E.ParticipantConnected, function (p) { ui.log('recv', 'participant joined: ' + p.identity); });
+    room.on(E.ParticipantDisconnected, function (p) {
+      ui.log('recv', 'participant left: ' + p.identity);
+      if (p.identity === AVATAR_IDENTITY) {
+        byId('stage-empty').style.display = 'flex';
+        byId('stage-empty').textContent = 'Addie left the call.';
+      }
+    });
+    room.on(E.ActiveSpeakersChanged, function (speakers) {
+      var speaking = speakers.some(function (s) { return isAddie(s); });
+      byId('speaking-pill').classList.toggle('active', speaking);
+    });
+    room.on(E.ConnectionQualityChanged, function (quality, participant) {
+      if (!participant || !participant.isLocal) return;
+      var dot = byId('quality-dot');
+      dot.classList.remove('warn', 'bad');
+      if (quality === 'poor') dot.classList.add('warn');
+      if (quality === 'lost') dot.classList.add('bad');
+      byId('quality-label').textContent = 'Network: ' + quality;
+    });
+    room.on(E.Disconnected, function (reason) { ui.log('recv', 'disconnected', { reason: reason }); });
+  }
+
+  function start(input) {
+    var settings = input.settings;
+    var body = {
+      greeting: settings.greeting || undefined,
+      extraContext: settings.extraContext || undefined,
+      maxDurationSec: settings.durationMin ? settings.durationMin * 60 : undefined,
+      language: settings.language || undefined,
+      disableFillers: settings.disableFillers || undefined,
+    };
+    ui.log('info', 'POST ' + API + '/session');
+    var session;
+    return Promise.all([postJson('/session', body), loadSdk()]).then(function (results) {
+      session = results[0];
+      var sdk = results[1];
+      conversationId = session.conversation_id;
+      ui.log('info', 'livekit session created: ' + conversationId + ' thread=' + session.thread_id);
+      ui.onCallStarted();
+      room = new sdk.Room({
+        adaptiveStream: true,
+        dynacast: true,
+        audioCaptureDefaults: {
+          deviceId: input.micId || undefined,
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+        videoCaptureDefaults: { deviceId: input.camId || undefined },
+      });
+      wireRoom(sdk);
+      return room.connect(session.server_url, session.participant_token).then(function () {
+        ui.log('info', 'joined LiveKit room');
+        byId('livekit-stream-panel').hidden = false;
+        // Addie does not watch video on this pipeline, so the camera starts off.
+        byId('mute-btn').textContent = '🎤 Mute';
+        byId('cam-btn').textContent = '📷 Camera on';
+        return room.localParticipant.setMicrophoneEnabled(true);
+      }).then(function () {
+        if (input.spkId && room.switchActiveDevice) {
+          return room.switchActiveDevice('audiooutput', input.spkId).catch(function (e) {
+            ui.log('error', 'switchActiveDevice(audiooutput) failed: ' + e.message);
+          });
+        }
+      });
+    }).catch(function (err) {
+      ui.showError('Could not start the LiveKit session: ' + err.message);
+      ui.log('error', 'livekit start failed: ' + err.message);
+      if (conversationId) endSession(conversationId).catch(function () {});
+      teardownRoom();
+      ui.onCallEnded('Could not start the call. Click "Test camera & mic" to try again.');
+    });
+  }
+
+  function teardownRoom() {
+    if (room) {
+      try { room.disconnect(); } catch (_) { /* already closed */ }
+    }
+    room = null;
+    conversationId = null;
+    egressId = null;
+    muted = false;
+    camOn = false;
+    var panel = byId('livekit-stream-panel');
+    if (panel) panel.hidden = true;
+  }
+
+  function endSession(id) {
+    ui.log('emit', 'POST ' + API + '/session/' + id + '/end');
+    return postJson('/session/' + encodeURIComponent(id) + '/end');
+  }
+
+  function leave() {
+    var id = conversationId;
+    if (egressId) stopStream().catch(function () {});
+    if (id) endSession(id).catch(function (err) { ui.log('error', 'end-session call failed: ' + err.message); });
+    teardownRoom();
+    ui.onCallEnded('Call ended. Click "Test camera & mic" again to start a new session.');
+    return Promise.resolve();
+  }
+
+  function toggleMute() {
+    if (!room) return;
+    muted = !muted;
+    room.localParticipant.setMicrophoneEnabled(!muted);
+    byId('mute-btn').textContent = muted ? '🔇 Unmute' : '🎤 Mute';
+    ui.log('emit', 'setMicrophoneEnabled(' + !muted + ')');
+  }
+
+  function toggleCam() {
+    if (!room) return;
+    camOn = !camOn;
+    room.localParticipant.setCameraEnabled(camOn);
+    byId('cam-btn').textContent = camOn ? '📹 Camera off' : '📷 Camera on';
+    ui.log('emit', 'setCameraEnabled(' + camOn + ')');
+  }
+
+  function interrupt() {
+    var identity = agentIdentity();
+    if (!room || !identity) return;
+    room.localParticipant.performRpc({ destinationIdentity: identity, method: INTERRUPT_RPC, payload: '' })
+      .then(function (r) { ui.log('emit', 'rpc ' + INTERRUPT_RPC + ': ' + r); })
+      .catch(function (e) { ui.log('error', 'interrupt rpc failed: ' + e.message); });
+  }
+
+  function startStream() {
+    if (!conversationId) return Promise.resolve();
+    var body = {
+      conversation_id: conversationId,
+      stream_url: byId('lk-rtmp-url').value.trim() || undefined,
+      stream_key: byId('lk-stream-key').value.trim() || undefined,
+      layout: byId('lk-stream-layout').value,
+    };
+    ui.log('emit', 'POST ' + API + '/egress (layout: ' + body.layout + ')');
+    return postJson('/egress', body).then(function (data) {
+      egressId = data.egress_id;
+      byId('lk-stream-status').textContent = 'Streaming (' + data.status + ')';
+      byId('lk-stream-key').value = '';
+    }).catch(function (err) {
+      byId('lk-stream-status').textContent = 'Stream failed: ' + err.message;
+    });
+  }
+
+  function stopStream() {
+    if (!egressId) return Promise.resolve();
+    var id = egressId;
+    return postJson('/egress/' + encodeURIComponent(id) + '/stop').then(function (data) {
+      egressId = null;
+      byId('lk-stream-status').textContent = 'Stopped (' + data.status + ')';
+    }).catch(function (err) {
+      byId('lk-stream-status').textContent = 'Stop failed: ' + err.message;
+    });
+  }
+
+  function init(hooks) {
+    ui = hooks;
+    var tavus = byId('mode-tavus');
+    var livekit = byId('mode-livekit');
+    [tavus, livekit].forEach(function (el) { if (el) el.addEventListener('change', applyModeLabels); });
+    var startBtn = byId('lk-stream-start');
+    if (startBtn) startBtn.addEventListener('click', startStream);
+    var stopBtn = byId('lk-stream-stop');
+    if (stopBtn) stopBtn.addEventListener('click', stopStream);
+    return fetch(API + '/status', { credentials: 'same-origin' })
+      .then(function (res) { return res.ok ? res.json() : { available: false }; })
+      .catch(function () { return { available: false }; })
+      .then(function (status) {
+        available = status && status.available === true;
+        var fieldset = byId('lab-mode');
+        if (fieldset) fieldset.hidden = !available;
+        applyModeLabels();
+        return available;
+      });
+  }
+
+  window.AddieLiveKitLab = {
+    init: init,
+    /** True only while the LiveKit mode is offered and selected. */
+    isSelected: function () { return selectedMode() === 'livekit'; },
+    /** True while a LiveKit call is connected. */
+    isActive: function () { return room !== null; },
+    start: start,
+    leave: leave,
+    toggleMute: toggleMute,
+    toggleCam: toggleCam,
+    interrupt: interrupt,
+    /** Best-effort teardown from beforeunload. */
+    unload: function () {
+      if (conversationId && navigator.sendBeacon) {
+        try { navigator.sendBeacon(API + '/session/' + encodeURIComponent(conversationId) + '/end'); } catch (_) { /* best effort */ }
+      }
+      teardownRoom();
+    },
+  };
+})();
