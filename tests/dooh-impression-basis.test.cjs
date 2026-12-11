@@ -4,6 +4,7 @@ const Ajv = require("ajv");
 const addFormats = require("ajv-formats");
 const { describe, it, before } = require("node:test");
 const assert = require("node:assert/strict");
+const { readSchemaFile } = require("../scripts/task-responses.cjs");
 
 // DOOH impression basis (media_buy.dooh_impression_basis, RFC #7253): discovery, forecast and
 // delivery payloads of a product mixing sensor-equipped screens and screens without a sensor.
@@ -14,7 +15,8 @@ const FIXTURES = path.join(__dirname, "fixtures", "dooh-impression-basis");
 const FEATURE_ID = "media_buy.dooh_impression_basis";
 
 function readSchema(uri) {
-  return JSON.parse(fs.readFileSync(path.join(SCHEMA_ROOT, uri.slice("/schemas/".length)), "utf8"));
+  // A task's <task>-response.json is generated from its status bodies.
+  return readSchemaFile(path.join(SCHEMA_ROOT, uri.slice("/schemas/".length)));
 }
 
 function fixture(name) {
