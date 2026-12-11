@@ -1,6 +1,7 @@
 /**
- * adcp#8501 entries 6 and 26: 3.3 adds no property to a schema held closed
- * in 3.x, and removes no existing enum value (DR-0036).
+ * adcp#8501 entries 6 and 26: 3.3 added no property to a schema held closed
+ * in 3.x, and removes no existing enum value (DR-0036). The commercial terms
+ * are open from 4.0 (DR-0040).
  *
  * - metric_id leaves the performance standards and the
  *   required_performance_standards filter; 4.0 adds it back.
@@ -43,10 +44,10 @@ describe('metric_id on performance standards (entry 6)', () => {
     });
   }
 
-  it('the canonical standard is closed, so it rejects metric_id', async () => {
+  it('the canonical standard is open from 4.0 (DR-0040) and still defines no metric_id', async () => {
     const validate = await compile(readSchema('/schemas/core/canonical-performance-standard.json'));
     assert.equal(validate({ metric: 'ivt', threshold: 0.03, vendor: VENDOR }), true, JSON.stringify(validate.errors));
-    assert.equal(validate({ metric: 'ivt', threshold: 0.03, vendor: VENDOR, metric_id: 'givt_rate' }), false);
+    assert.equal(validate({ metric: 'ivt', threshold: 0.03, vendor: VENDOR, metric_id: 'givt_rate' }), true);
   });
 
   it('the performance-standard-metric description no longer refers to metric_id', () => {

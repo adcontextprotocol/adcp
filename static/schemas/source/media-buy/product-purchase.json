@@ -128,7 +128,7 @@
     }
   },
   "required": ["product_id", "pricing_option_id"],
-  "additionalProperties": false,
+  "additionalProperties": true,
   "not": {
     "anyOf": [
       { "required": ["creatives"] },

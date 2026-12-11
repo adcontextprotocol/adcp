@@ -14,7 +14,7 @@
         "finalization_deadline_hours": { "type": "integer", "minimum": 0 }
       },
       "required": ["vendor"],
-      "additionalProperties": false
+      "additionalProperties": true
     },
     "makegood_policy": {
       "type": "object",
@@ -27,8 +27,8 @@
         }
       },
       "required": ["available_remedies"],
-      "additionalProperties": false
+      "additionalProperties": true
     }
   },
-  "additionalProperties": false
+  "additionalProperties": true
 }

@@ -37,7 +37,7 @@
         { "required": ["min_result_amount"] },
         { "required": ["max_result_amount"] }
       ],
-      "additionalProperties": false
+      "additionalProperties": true
     },
     {
       "title": "Flight change constraints",
@@ -70,7 +70,7 @@
         { "required": ["latest_result"] },
         { "required": ["minimum_notice"] }
       ],
-      "additionalProperties": false
+      "additionalProperties": true
     },
     {
       "title": "Package count constraints",
@@ -99,7 +99,7 @@
         { "required": ["max_removals"] },
         { "required": ["max_result_count"] }
       ],
-      "additionalProperties": false
+      "additionalProperties": true
     },
     {
       "title": "Effective timing constraints",
@@ -125,7 +125,7 @@
         { "required": ["earliest_effective_at"] },
         { "required": ["latest_effective_at"] }
       ],
-      "additionalProperties": false
+      "additionalProperties": true
     }
   ],
   "definitions": {
@@ -136,7 +136,7 @@
         "currency": { "type": "string", "pattern": "^[A-Z]{3}$" }
       },
       "required": ["amount", "currency"],
-      "additionalProperties": false
+      "additionalProperties": true
     }
   }
 }

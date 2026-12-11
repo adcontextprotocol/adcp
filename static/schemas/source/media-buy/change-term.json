@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/media-buy/change-term.json",
   "title": "Media Buy Change Term",
-  "description": "A proposal-bound buyer change right. It binds to the resulting media buy and account, not personally to the caller, and may be exercised by any caller admitted by both seller account authorization and applicable signed governance delegation.",
+  "description": "A proposal-bound buyer change right. It binds to the resulting media buy and account, not personally to the caller, and may be exercised by any caller admitted by both seller account authorization and applicable signed governance delegation. It carries no review_sla: a review commitment is a product declaration, not a negotiated change right.",
   "x-adcp-validation": {
     "verifier_constraints": {
       "allowed_statuses": "Every value is a non-terminal MediaBuy status. The current buy projection omits the action outside these statuses without extinguishing the negotiated right.",
@@ -52,5 +52,6 @@
     "ext": { "$ref": "/schemas/core/ext.json" }
   },
   "required": ["term_id", "action", "service_mode"],
-  "additionalProperties": false
+  "not": { "required": ["review_sla"] },
+  "additionalProperties": true
 }

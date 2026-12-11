@@ -16,7 +16,7 @@
         "effective_at": { "type": "string", "format": "date-time" }
       },
       "required": ["scope", "metric_id"],
-      "additionalProperties": false
+      "additionalProperties": true
     },
     {
       "properties": {
@@ -27,7 +27,7 @@
         "effective_at": { "type": "string", "format": "date-time" }
       },
       "required": ["scope", "vendor", "metric_id"],
-      "additionalProperties": false
+      "additionalProperties": true
     }
   ]
 }

@@ -22,9 +22,8 @@ const readSchema = (relative) => JSON.parse(fs.readFileSync(path.join(SCHEMAS, r
 const readDoc = (relative) => fs.readFileSync(path.join(ROOT, 'docs', relative), 'utf8');
 const exists = (relative) => fs.existsSync(path.join(SCHEMAS, relative));
 
-test('commercial-terms stays closed and carries no withdrawn term', () => {
+test('commercial-terms carries no withdrawn term', () => {
   const terms = readSchema('media-buy/commercial-terms.json');
-  assert.equal(terms.additionalProperties, false, 'commercial-terms is closed within 3.x');
   assert.equal(terms.properties.definition_pins, undefined);
 
   const purchase = readSchema('media-buy/product-purchase.json');

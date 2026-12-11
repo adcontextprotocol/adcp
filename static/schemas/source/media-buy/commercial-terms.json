@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/media-buy/commercial-terms.json",
   "title": "Commercial Terms",
-  "description": "Complete typed commercial envelope for a compact-lifecycle proposal. This is the authoritative audit and refinement snapshot; allocations and narrative fields are explanatory views rather than substitutes for these terms. terms_digest covers this entire JSON value: every member at every depth, including ext and members a party does not recognize. Accepting the terms binds the accepting party to every member, so a party that cannot interpret every member MUST NOT accept them: a buyer declines the proposal with decline_proposals reason unrecognized_terms, a seller rejects the request that carries them (such as buy_products purchases) with error code UNRECOGNIZED_TERMS, and a governance agent denies through its existing deny path. A member whose schema defines it as opaque, such as context, is interpreted by that definition. A party computes or verifies terms_digest over the JSON value as received, never over a re-serialized parsed model, which can drop members the model does not declare.",
+  "description": "Complete typed commercial envelope for a compact-lifecycle proposal. This is the authoritative audit and refinement snapshot; allocations and narrative fields are explanatory views rather than substitutes for these terms. terms_digest covers the signed members: the members signed_fields names, at every depth, including ext and members a party does not recognize, and signed_fields itself. Without signed_fields every member is signed. Accepting the terms binds the accepting party to every signed member, so a party that cannot interpret every signed member MUST NOT accept them: a buyer declines the proposal with decline_proposals reason unrecognized_terms, a seller rejects the request that carries them (such as buy_products purchases) with error code UNRECOGNIZED_TERMS, and a governance agent denies through its existing deny path. A member whose schema defines it as opaque, such as context, is interpreted by that definition. A member that signed_fields does not name is not a term: accepting binds no party to it, and no party treats it as agreed. A party computes or verifies terms_digest over the JSON value as received, never over a re-serialized parsed model, which can drop members the model does not declare.",
   "type": "object",
   "x-adcp-validation": {
     "verifier_constraints": {
@@ -53,7 +53,7 @@
         "currency": { "type": "string", "pattern": "^[A-Z]{3}$" }
       },
       "required": ["amount", "currency"],
-      "additionalProperties": false
+      "additionalProperties": true
     },
     "daily_budget_cap": {
       "type": "number",
@@ -91,7 +91,7 @@
           }
         },
         "required": ["purchase_index", "metrics"],
-        "additionalProperties": false
+        "additionalProperties": true
       },
       "minItems": 1,
       "description": "Binding reporting contract keyed by position in purchases. Amendments preserve prior entries and add metrics with effective_at; seller-assigned package IDs live in the execution binding, outside this digest."
@@ -107,12 +107,12 @@
             "currency": { "type": "string", "pattern": "^[A-Z]{3}$" }
           },
           "required": ["amount", "currency"],
-          "additionalProperties": false
+          "additionalProperties": true
         },
         "reason": { "type": "string", "minLength": 1, "maxLength": 500 }
       },
       "required": ["effective_at"],
-      "additionalProperties": false
+      "additionalProperties": true
     },
     "change_terms": {
       "type": "array",
@@ -122,8 +122,35 @@
       "x-adcp-validation": {
         "unique_by": "action"
       }
+    },
+    "signed_fields": {
+      "type": "array",
+      "x-added-in": "4.0.0",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]*$",
+        "maxLength": 64,
+        "not": { "const": "signed_fields" }
+      },
+      "minItems": 4,
+      "maxItems": 64,
+      "uniqueItems": true,
+      "allOf": [
+        { "contains": { "const": "brand" } },
+        { "contains": { "const": "purchases" } },
+        { "contains": { "const": "start_time" } },
+        { "contains": { "const": "end_time" } }
+      ],
+      "description": "Names of the top-level members of these terms that terms_digest covers, as HTTP Message Signatures (RFC 9421) list their covered components. The party that computes terms_digest sets it. Every name is a member present in these terms, and the names are sorted in ascending order of their UTF-8 bytes, so equal terms always produce equal digests. signed_fields is always signed and never names itself. terms_digest is computed over the object that holds exactly the named members and signed_fields, so a party can add or drop a member that is not named without changing the digest. Absent, every member is signed. A party that receives terms whose signed_fields names a member the terms do not carry, or is not sorted, MUST NOT accept them.",
+      "x-adcp-validation": {
+        "verifier_constraints": {
+          "signed_fields_present": "every_name_is_a_member_of_these_terms",
+          "signed_fields_order": "ascending_utf8_bytes",
+          "on_violation": "reject_proposal"
+        }
+      }
     }
   },
   "required": ["brand", "purchases", "start_time", "end_time"],
-  "additionalProperties": false
+  "additionalProperties": true
 }
