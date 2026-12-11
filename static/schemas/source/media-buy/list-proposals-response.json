@@ -15,6 +15,7 @@
       "type": "array",
       "maxItems": 100,
       "items": {
+        "title": "Proposal Listing Entry",
         "type": "object",
         "properties": {
           "proposal": {
@@ -70,8 +71,8 @@
                 "proposal": {
                   "properties": {
                     "proposal_initiator": { "const": "seller" },
-                    "proposal_kind": { "enum": ["media_buy_update", "media_buy_cancellation"] },
-                    "proposal_status": { "enum": ["committed", "accepted"] }
+                    "proposal_kind": { "$ref": "/schemas/enums/seller-proposal-kind.json" },
+                    "proposal_status": { "$ref": "/schemas/enums/seller-proposal-status.json" }
                   },
                   "required": ["proposal_initiator"]
                 }
@@ -98,24 +99,11 @@
         "type": "object",
         "properties": {
           "opportunity_id": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 255,
-            "pattern": "^[A-Za-z0-9_.:-]{1,255}$",
-            "x-entity": "opportunity"
+            "$ref": "/schemas/core/opportunity-id.json"
           },
-          "status": { "type": "string", "enum": ["open", "closed"] },
+          "status": { "$ref": "/schemas/enums/opportunity-status.json" },
           "close_reason": {
-            "type": "string",
-            "enum": [
-              "accepted_with_seller",
-              "purchased_elsewhere",
-              "selected_alternative",
-              "not_pursued",
-              "budget_changed",
-              "timing_changed",
-              "other"
-            ]
+            "$ref": "/schemas/enums/opportunity-close-reason.json"
           },
           "later_proposals": { "$ref": "/schemas/core/later-proposals-state.json" }
         },
@@ -129,7 +117,7 @@
         "additionalProperties": true
       }
     },
-    "next_cursor": { "type": "string", "maxLength": 4096, "minLength": 1 },
+    "next_cursor": { "$ref": "/schemas/core/page-cursor.json" },
     "context": { "$ref": "/schemas/core/context.json" },
     "ext": { "$ref": "/schemas/core/ext.json" }
   },

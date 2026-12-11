@@ -137,6 +137,21 @@ The working group decided to bound list sizes and string lengths across the prot
 | Cursors, tokens, consent strings | 4,096 characters |
 | Long bodies (asset content, briefs, preview markup) | 100,000 characters |
 
+4.0 states each bound once, on the named schema for its concept, so every site of a concept carries the same bound ([#8536](https://github.com/adcontextprotocol/adcp/pull/8536)). A domain name (`core/domain-name.json`) is at most 253 characters, and each label at most 63, the RFC 1035 limits. A timezone identifier (`core/iana-timezone.json`) is 1 to 64 characters and must resolve in the implementation's IANA Time Zone Database. A concept that 3.x bounded at some sites, such as `proposal_id`, `account_id`, `media_buy_id`, `package_id`, or a webhook `token`, carries that bound at every site, and `governance_context` is printable ASCII on every request.
+
+4.0 also states bounds that no earlier published text sets, so that each concept has one contract ([#9202](https://github.com/adcontextprotocol/adcp/pull/9202)). Each rejects only a value that no conforming peer sends:
+
+- **An account setup message is at most 1,000 characters**, on the account, on `sync_accounts` results, and in the account status webhook. The pending action for the same onboarding step already caps its message at 1,000 characters.
+- **A color role lists at most 16 hex colors.** A role names the few colors a brand uses for one purpose; every published palette sends one color per role.
+- **An artifact webhook counts at least 1 batch and no negative artifacts.** The payload that carries `total_batches` is itself batch 1 or later, and `total_artifacts` is a count.
+- **Compact audience evidence lists at most 10 attestation digests**, in `attestation_digests` and `verified_attestation_digests`. Each digest stands for one of the snapshot's attestation references, which the full evidence caps at 10, and repeats are rejected.
+- **An audience ID is non-empty.** It is the buyer's key for the audience `sync_audiences` upserts; an empty string names no audience.
+- **A provenance declarant's `agent_url` is an `https` URL**, as every AdCP agent is reached over HTTPS.
+- **A creative listing's applied sort names its field and direction.** A seller that sorted did so by some field in some direction, as the task listing's applied sort already requires.
+- **Daypart days are unique.** A day listed twice adds no window.
+- **An open-ended numeric range states at least one end**: the audience characteristic range and the capabilities `matching_latency_hours`. A range with neither end states no interval.
+- **A `report_plan_outcome` plan summary carries the full plan budget summary**, the nine fields `report_plan_adjustment` already requires. This surface is experimental (`governance.campaign`).
+
 The limits are proposals until the owning working groups confirm them. The same release moves property and collection lists out of band: they are passed by reference (`agent_url` and `list_id`) and never inline.
 
 **Fix:** keep lists and strings inside these limits, and send property and collection lists by reference. The per-field inventory and the reasoning are in [the proposal](https://github.com/adcontextprotocol/adcp/blob/main/specs/collection-bounds-proposal.md).

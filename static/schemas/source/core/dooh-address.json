@@ -1,0 +1,33 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/dooh-address.json",
+  "title": "DOOH Address",
+  "description": "Structured street address for a DOOH/OOH placement, for display and geocoding fallback when coordinates are absent or imprecise.",
+  "type": "object",
+  "properties": {
+    "line1": {
+      "type": "string",
+      "maxLength": 200,
+      "description": "Street address line (e.g., '89 E 42nd St')."
+    },
+    "city": {
+      "$ref": "/schemas/core/address-city.json",
+      "description": "City name."
+    },
+    "region": {
+      "type": "string",
+      "maxLength": 64,
+      "description": "State, province, or region. ISO 3166-2 subdivision code preferred (e.g., 'US-NY')."
+    },
+    "postal_code": {
+      "type": "string",
+      "maxLength": 64,
+      "description": "Postal or ZIP code."
+    },
+    "country": {
+      "$ref": "/schemas/core/country-code.json",
+      "description": "ISO 3166-1 alpha-2 country code."
+    }
+  },
+  "additionalProperties": true
+}
