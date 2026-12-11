@@ -13,7 +13,7 @@
       "type": "string",
       "format": "date-time",
       "not": { "const": "asap" },
-      "description": "Scheduled start date/time in ISO 8601 format. The `not` keeps the branches disjoint for validators that treat `format` as an annotation; it removes no date-time value."
+      "description": "Scheduled start date/time in ISO 8601 format."
     }
   ]
 }

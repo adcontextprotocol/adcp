@@ -84,11 +84,10 @@
           "products": [
             {
               "product_id": "ctv_premium_ca",
-              "name": "CTV Premium - California",
-              "description": "Premium connected TV inventory across California"
+              "name": "CTV Premium - California"
             }
           ],
-          "feed_version": "fv_2025_10_14_a",
+          "feed_version": "fv_1",
           "cache_scope": "public"
         }
       }
@@ -109,9 +108,6 @@
             ],
             "credentials": "shared_secret_exchanged_during_onboarding_min_32_chars"
           }
-        },
-        "payload": {
-          "expected_confirmation_at": "2025-10-14T14:40:00Z"
         }
       }
     },
@@ -138,13 +134,11 @@
         "replayed": true,
         "payload": {
           "media_buy_id": "mb_01HW7J8K9P0Q1R2S3T4U5V6W7X",
-          "media_buy_status": "pending_creatives",
           "confirmed_at": "2025-10-14T14:34:58Z",
           "revision": 1,
           "packages": [
             {
-              "package_id": "pkg_001",
-              "product_id": "ctv_premium_ca"
+              "package_id": "pkg_001"
             }
           ]
         }
