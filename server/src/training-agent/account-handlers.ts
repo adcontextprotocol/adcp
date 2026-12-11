@@ -2432,7 +2432,7 @@ export async function handleSyncAccounts(args: ToolArgs, ctx: TrainingContext) {
     }
 
     if (status === 'pending_approval') {
-      // core/account-setup.json takes an https URL. Local and CI runs serve the
+      // core/setup-step.json takes an https URL. Local and CI runs serve the
       // agent on an http loopback, so the human-facing setup link uses the public
       // training-agent origin there.
       const setupBase = agentUrl.startsWith('https://') ? agentUrl.replace('/mcp', '') : TRAINING_AGENT_URL;
