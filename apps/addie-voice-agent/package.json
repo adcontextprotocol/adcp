@@ -30,5 +30,8 @@
     "tsx": "4.23.15",
     "typescript": "6.0.2",
     "vitest": "5.1.2"
+  },
+  "overrides": {
+    "glob": "14.0.9"
   }
 }
