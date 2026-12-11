@@ -8,9 +8,9 @@
  *
  * A field new in 3.3 or experimental enforces its bound with a schema keyword.
  * A field that was stable before 3.3 carries the bound as a 4.0 annotation,
- * because a minor release may not tighten it. A position can carry both: the
- * keyword a 3.x release published and a lower 4.0 annotation, which the worst
- * case takes as the 4.0 limit. The worst-case document the
+ * because a minor release may not tighten it. A position can carry both a
+ * keyword and a lower 4.0 annotation, which the worst case takes as the 4.0
+ * limit. The worst-case document the
  * bounds allow is computed by `scripts/capabilities-structural-bounds.cjs`
  * and pinned here so the figure in security.mdx cannot drift.
  */
