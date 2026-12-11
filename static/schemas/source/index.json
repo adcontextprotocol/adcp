@@ -3285,6 +3285,10 @@
           "$ref": "/schemas/core/media-buy-submitted.json",
           "description": "An async task envelope for a media buy that is not yet confirmed. The media buy ID and packages arrive in the terminal result."
         },
+        "reporting-existing-destination": {
+          "$ref": "/schemas/core/reporting-existing-destination.json",
+          "description": "A reporting destination the seller already bound, named by its seller-issued reference."
+        },
         "metric-identity": {
           "$ref": "/schemas/core/metric-identity.json",
           "description": "The identity of one metric: a standard or vendor metric, discriminated by `scope`, with an optional qualifier. Rows join on `(scope, metric_id, qualifier)`."

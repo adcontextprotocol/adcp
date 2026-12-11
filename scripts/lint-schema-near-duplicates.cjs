@@ -38,6 +38,12 @@
  *         against anything else;
  *      d. different concepts: both have a `title`, the titles differ, and so
  *         do the property names.
+ *   3. Repeated union branches. A branch of a `oneOf` or `anyOf` (a member
+ *      with properties and no `type`) whose written form equals a branch of
+ *      another union, where the two unions also state the same keywords
+ *      around their branches: one union restates the other's branch, so it
+ *      composes that union instead. Unions that one composes from the other,
+ *      or whose surrounding keywords differ (a parent's own tag), pass.
  *
  * There is no allowlist. A pair that means the same thing becomes one
  * definition; a pair that doesn't says so in the schema.
@@ -629,11 +635,43 @@ function checkTree(documents) {
       }
     }
   }
-  return { objects, repeats, failures, parallels };
+  // 3. Repeated union branches.
+  const branchesByForm = new Map();
+  for (const site of sites) {
+    if (site.conditional) continue;
+    for (const key of ['oneOf', 'anyOf']) {
+      if (!Array.isArray(site.node[key])) continue;
+      const around = Object.fromEntries(Object.entries(site.node).filter(([name]) => name !== key));
+      const context = stableStringify(written(around, site.file));
+      site.node[key].forEach((member, i) => {
+        if (!isObject(member) || member.type !== undefined || !isObject(member.properties)) return;
+        if (Object.keys(member.properties).length === 0) return;
+        const form = `${key} ${context} ${stableStringify(written(member, site.file))}`;
+        if (!branchesByForm.has(form)) branchesByForm.set(form, []);
+        branchesByForm.get(form).push({ union: site, key: `${site.file}#${site.pointer}/${key}/${i}` });
+      });
+    }
+  }
+  const unionKey = (union) => `${union.file}#${union.pointer}`;
+  const branchRepeats = [...branchesByForm.values()].filter((group) => {
+    const unions = [...new Map(group.map((b) => [unionKey(b.union), b.union])).values()];
+    if (unions.length < 2) return false;
+    // Unions joined by composition are one definition.
+    return unions.some((u) => unions.some((v) => u !== v && !composes(u).has(unionKey(v)) && !composes(v).has(unionKey(u))));
+  });
+
+  return { objects, repeats, failures, parallels, branchRepeats };
 }
 
-function report({ repeats, failures, parallels }) {
+function report({ repeats, failures, parallels, branchRepeats = [] }) {
   const lines = [];
+  for (const group of branchRepeats) {
+    lines.push([
+      `Repeated union branch: ${group.length} union branches with the same contract, in unions that state the same keywords around them:`,
+      ...group.map((branch) => `    ${branch.key}`),
+      '  Fix: keep the union in one definition and replace the other with a $ref to it, or compose it: allOf: [{"$ref": <the union>}, {<what it adds>}].',
+    ].join('\n'));
+  }
   for (const group of repeats) {
     lines.push([
       `Exact repeat: ${group.length} object schemas with the same contract:`,
@@ -653,6 +691,7 @@ function report({ repeats, failures, parallels }) {
   const sites = new Set();
   for (const group of repeats) for (const site of group) sites.add(site.key);
   for (const f of failures) { sites.add(f.a.key); sites.add(f.b.key); }
+  for (const group of branchRepeats) for (const branch of group) sites.add(branch.key);
   const info = parallels.map((p) => `    ${p.a.key} | ${p.b.key}: ${p.keys.join(', ')}`);
   return { lines, sites, info };
 }
@@ -671,6 +710,7 @@ function main() {
     const out = readArg(args, '--json');
     fs.writeFileSync(out, JSON.stringify({
       repeats: result.repeats.map((g) => g.map((s) => s.key)),
+      branch_repeats: result.branchRepeats.map((g) => g.map((b) => b.key)),
       failures: result.failures.map((f) => ({ label: f.label, a: f.a.key, b: f.b.key, why: f.why, diffs: f.diffs })),
       parallels: result.parallels.map((p) => ({ a: p.a.key, b: p.b.key, keys: p.keys })),
     }, null, 1));
@@ -679,7 +719,7 @@ function main() {
     console.log(`Parallel variants that differ only in object-level keywords (role variants, guards):\n${info.join('\n')}\n`);
   }
   if (lines.length > 0) {
-    console.error(`Schema near-duplicate lint: ${result.repeats.length} exact repeat group(s), ${result.failures.length} near-duplicate pair(s), ${sites.size} site(s)\n\n${lines.join('\n\n')}`);
+    console.error(`Schema near-duplicate lint: ${result.repeats.length} exact repeat group(s), ${result.failures.length} near-duplicate pair(s), ${result.branchRepeats.length} repeated union branch group(s), ${sites.size} site(s)\n\n${lines.join('\n\n')}`);
     process.exit(1);
   }
   console.log(`✓ schema near-duplicate lint: ${result.objects.length} object schemas, one definition per concept, ${result.parallels.length} parallel role variants`);
