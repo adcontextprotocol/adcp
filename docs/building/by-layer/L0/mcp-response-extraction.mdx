@@ -32,7 +32,7 @@ function extractAdcpResponseFromMcp(response) {
   // 1. Error responses go through transport-errors extraction
   if (response.isError) return null;
 
-  // 2. structuredContent (preferred — MCP 2025-03-26+)
+  // 2. structuredContent (preferred — MCP 2025-06-18+)
   if (response.structuredContent != null
       && typeof response.structuredContent === 'object'
       && !Array.isArray(response.structuredContent)) {
@@ -70,7 +70,7 @@ function extractAdcpResponseFromMcp(response) {
 
 ### structuredContent (Preferred)
 
-MCP 2025-03-26 introduced `structuredContent` for typed tool results. AdCP servers return the full response payload here:
+MCP 2025-06-18 introduced `structuredContent` for typed tool results. AdCP servers return the full response payload here:
 
 ```json
 {
@@ -92,7 +92,7 @@ When `structuredContent` carries the authoritative success payload, `content` MA
 
 ### Text Fallback
 
-Older MCP servers (pre-2025-03-26) serialize the response as JSON in `content[].text`:
+Older MCP servers (pre-2025-06-18) serialize the response as JSON in `content[].text`:
 
 ```json
 {
