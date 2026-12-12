@@ -132,6 +132,12 @@ import {
   TAVUS_SETTING_LIMITS,
   type TavusRawMessage,
 } from "../services/tavus-conversational-context.js";
+import {
+  buildEventVoiceRequestContext,
+  buildEventVoiceToolSurface,
+  eventSessionCostScope,
+  type EventVoiceToolSurface,
+} from "../addie/event-voice-session.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -967,6 +973,9 @@ export function createTavusRouter(options?: {
     }
     const thread = callback.thread;
     const threadId = thread.thread_id;
+    // Event mode comes only from the verified token signature and its matching
+    // stored binding; nothing in the request body can select or clear it.
+    const eventSession = callback.mode === 'event';
     // Video always requests the control response model: the response canary
     // excludes the latency-bound `tavus` surface, whatever the thread's bucket.
     const responseSelection = selectResponseModel(threadId, process.env, { surface: 'tavus' });
@@ -980,6 +989,7 @@ export function createTavusRouter(options?: {
       logger.info({
         event: 'addie_voice_turn_timing',
         surface: 'tavus',
+        session_mode: eventSession ? 'event' : 'member',
         ...responseSelectionLogFields(responseSelection),
         thread_id: threadId,
         outcome: !res.writableFinished ? 'client_disconnected'
@@ -1069,9 +1079,14 @@ export function createTavusRouter(options?: {
     let voiceUserId: string | null;
     let voiceFillersDisabled: boolean;
     let sessionGuidance: string;
-    let authorization: Awaited<ReturnType<typeof resolveVoiceAuthorization>>;
+    let authorization: Awaited<ReturnType<typeof resolveVoiceAuthorization>> | { status: 'event_guest' };
+    // Event sessions run as the public guest: there is no member credential
+    // to revalidate, and none is ever loaded.
+    let eventToolSurface: EventVoiceToolSurface | null = null;
     try {
-      authorization = await resolveVoiceAuthorization(thread.context?.voice_authorization);
+      authorization = eventSession
+        ? { status: 'event_guest' }
+        : await resolveVoiceAuthorization(thread.context?.voice_authorization);
     } catch (error) {
       logger.error({ error, threadId }, 'Tavus: Credential authorization failed unexpectedly');
       await releaseVoiceTurn('credential_authorization_unavailable');
@@ -1173,7 +1188,24 @@ export function createTavusRouter(options?: {
       timing.mark('filler');
     }
 
-    try {
+    if (authorization.status === 'event_guest') {
+      try {
+        eventToolSurface = buildEventVoiceToolSurface();
+      } catch (error) {
+        // An event turn never falls back to a broader surface: answer with no tools.
+        logger.warn({ error, threadId }, 'Tavus: Event tool surface unavailable; answering without tools');
+        eventToolSurface = {
+          requestTools: { tools: [], handlers: new Map() },
+          selectedToolSets: [],
+          allowedToolNames: [],
+          unavailableHint: '',
+        };
+      }
+      memberRequestContext = [
+        buildAuthoritativeTemporalContext(null),
+        buildEventVoiceRequestContext(),
+      ].join('\n\n');
+    } else try {
       const result = await buildVoiceRequestTools(thread.user_id, threadId, authorization.principal);
       memberRequestContext = result.requestContext;
       try {
@@ -1297,7 +1329,7 @@ export function createTavusRouter(options?: {
     const voiceContextLines = [
       "VOICE MODE: This is a live video call. Your response will be spoken aloud.",
     ];
-    if (userDisplayName) {
+    if (userDisplayName && !eventSession) {
       voiceContextLines.push(`You are speaking with ${userDisplayName}. You already know their name — never ask for it.`);
     }
     if (sessionGuidance) {
@@ -1316,9 +1348,11 @@ export function createTavusRouter(options?: {
     // yet) or finishes the stream with the spoken fallback line.
     let voiceScope: { userId: string; tier: Awaited<ReturnType<typeof resolveUserTierFromDb>> } | null;
     try {
-      voiceScope = voiceUserId
-        ? { userId: voiceUserId, tier: await resolveUserTierFromDb(voiceUserId) }
-        : null;
+      voiceScope = eventSession
+        ? eventSessionCostScope(threadId)
+        : voiceUserId
+          ? { userId: voiceUserId, tier: await resolveUserTierFromDb(voiceUserId) }
+          : null;
     } catch (error) {
       logger.error({ error, threadId }, 'Tavus: Voice cost scope unavailable');
       await releaseVoiceTurn('cost_scope_unavailable');
@@ -1342,16 +1376,21 @@ export function createTavusRouter(options?: {
       timing.mark('pre_model_db');
       const routerForTurn = costAdmission.ok ? resolveRouter() : null;
 
-      routedVoiceTools = await selectRoutedTavusVoiceTools({
-        message: spokenMessage,
-        threadId: threadId!,
-        threadMessages: threadContext.slice(-6).map((turn) => `${turn.user}: ${turn.text}`),
-        router: pendingVoiceToolSelection.forceSafeFallback ? null : routerForTurn,
-        routerDeadlineMs: resolveVoiceRouterDeadlineMs(),
-        ...pendingVoiceToolSelection,
-      });
-      timing.mark('router');
-      voiceRouterOutcome = routedVoiceTools.routerOutcome;
+      // Event turns never consult the router, so they record no router timing.
+      routedVoiceTools = eventToolSurface
+        ? { ...eventToolSurface, routerOutcome: 'unavailable' }
+        : await selectRoutedTavusVoiceTools({
+          message: spokenMessage,
+          threadId: threadId!,
+          threadMessages: threadContext.slice(-6).map((turn) => `${turn.user}: ${turn.text}`),
+          router: pendingVoiceToolSelection.forceSafeFallback ? null : routerForTurn,
+          routerDeadlineMs: resolveVoiceRouterDeadlineMs(),
+          ...pendingVoiceToolSelection,
+        });
+      if (!eventToolSurface) {
+        timing.mark('router');
+        voiceRouterOutcome = routedVoiceTools.routerOutcome;
+      }
       voiceRequestTools = routedVoiceTools.requestTools;
       logger.debug(
         {

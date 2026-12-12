@@ -30,12 +30,13 @@ import { createLogger } from '../../logger.js';
 import { requireGlobalAdmin } from '../../middleware/auth.js';
 import { getPool } from '../../db/client.js';
 import { TIER_PRESERVING_STATUSES } from '../../db/organization-db.js';
-import { DAILY_BUDGET_USD } from '../../addie/claude-cost-tracker.js';
+import { DAILY_BUDGET_USD, resolveEventSessionDailyBudgetUsd } from '../../addie/claude-cost-tracker.js';
 import {
   inferDisplayTier,
   isValidScopeKey,
   microsToUsd,
   NAMESPACE_FALLBACK_TIER,
+  type DisplayTier,
   type Namespace,
 } from './addie-costs-helpers.js';
 
@@ -52,6 +53,13 @@ const MAX_EVENTS_PER_SCOPE = 200;
  * so the default LIKE wildcard on `_` doesn't drift from the JS
  * `startsWith('user_')` semantics.
  */
+/** Daily cap shown for a display tier; event sessions use their configured budget. */
+function displayTierCapUsd(tier: DisplayTier): number | null {
+  if (tier === 'aao_team') return null;
+  if (tier === 'event_session') return resolveEventSessionDailyBudgetUsd();
+  return DAILY_BUDGET_USD[tier];
+}
+
 function namespaceCaseSql(col: string): string {
   return `
     CASE
@@ -60,6 +68,7 @@ function namespaceCaseSql(col: string): string {
       WHEN ${col} LIKE 'slack:%' THEN 'slack'
       WHEN ${col} LIKE 'mcp:%' THEN 'mcp'
       WHEN ${col} LIKE 'tavus:ip:%' THEN 'tavus'
+      WHEN ${col} LIKE 'event-session:%' THEN 'event_session'
       WHEN ${col} LIKE 'anon:%' THEN 'anon'
       WHEN ${col} LIKE 'user\\_%' ESCAPE '\\' THEN 'workos'
       ELSE 'unknown'
@@ -136,7 +145,7 @@ export function setupAddieCostRoutes(apiRouter: Router): void {
           events: Number(row.event_count),
           spent_usd: microsToUsd(Number(row.total_micros)),
           fallback_tier: NAMESPACE_FALLBACK_TIER[row.namespace],
-          fallback_cap_usd: DAILY_BUDGET_USD[NAMESPACE_FALLBACK_TIER[row.namespace]],
+          fallback_cap_usd: displayTierCapUsd(NAMESPACE_FALLBACK_TIER[row.namespace]),
         })),
       });
     } catch (err) {
@@ -252,7 +261,7 @@ export function setupAddieCostRoutes(apiRouter: Router): void {
       const leaderboard = rows.map(row => {
         const namespace = row.namespace;
         const inferredTier = inferDisplayTier(namespace, row.org_has_entitled_subscription, row.is_aao_team);
-        const capUsd = inferredTier === 'aao_team' ? null : DAILY_BUDGET_USD[inferredTier];
+        const capUsd = displayTierCapUsd(inferredTier);
         const spentUsd = microsToUsd(Number(row.total_micros));
         const percentOfCap = capUsd && capUsd > 0 ? Math.round((spentUsd / capUsd) * 1000) / 10 : null;
 
