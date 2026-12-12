@@ -17,6 +17,15 @@ import { createLogger } from '../logger.js';
 import { optionalAuth } from '../middleware/auth.js';
 import { CachedPostgresStore } from '../middleware/pg-rate-limit-store.js';
 import { getThreadService } from '../addie/thread-service.js';
+import {
+  bindEventVoiceSessionProvider,
+  createEventVoiceSession,
+} from '../addie/event-voice-session.js';
+import {
+  EVENT_GUEST_PRINCIPAL_ID,
+  EVENT_GUEST_USER_TYPE,
+  readEventVoiceSessionMarker,
+} from '../addie/event-voice-principal.js';
 import { isAuthenticatedUserAAOAdmin } from '../addie/admin-status-lookup.js';
 import { respondToAdminAuthorizationError } from '../auth/admin-authorization-response.js';
 import {
@@ -40,6 +49,7 @@ import {
   resolveRtmpDestination,
   type EgressLayout,
   type LiveKitLabApi,
+  type DispatchMetadata,
   type LiveKitLabConfig,
 } from '../services/livekit-lab.js';
 
@@ -49,6 +59,8 @@ const CONVERSATION_NAME_PATTERN = /^addie-[0-9a-f-]{36}$/;
 const EGRESS_ID_PATTERN = /^EG_[A-Za-z0-9]{4,64}$/;
 const EGRESS_LAYOUTS: readonly EgressLayout[] = ['speaker', 'grid', 'single-speaker'];
 const DEFAULT_MAX_DURATION_SEC = 25 * 60;
+/** Event (guest) sessions default to 15 minutes, matching the Tavus Builder plan's call cap. */
+export const LIVEKIT_EVENT_DEFAULT_DURATION_SEC = 15 * 60;
 
 type SessionUser = NonNullable<Request['user']>;
 
@@ -156,6 +168,36 @@ export interface LiveKitVideoRouterOptions {
   sessionFactory?: VoiceSessionFactory;
 }
 
+/**
+ * Create the room, bind the session capability to it, dispatch the agent
+ * with the capability in job metadata (agent only, never in the browser's
+ * token) and mint the host's participant token. The binding commits before
+ * dispatch so the worker's first callback verifies.
+ */
+async function launchRoom(api: LiveKitLabApi, config: LiveKitLabConfig, input: {
+  roomName: string;
+  bindRoom: () => Promise<void>;
+  onRoomCreated: () => void;
+  metadata: DispatchMetadata;
+  participantName: string;
+}): Promise<{ dispatchId: string; participantToken: string }> {
+  await api.createRoom({ name: input.roomName, emptyTimeoutSec: 300, maxParticipants: 8 });
+  input.onRoomCreated();
+  await input.bindRoom();
+  const { dispatchId } = await api.dispatchAgent({
+    roomName: input.roomName,
+    agentName: config.agentName,
+    metadata: input.metadata,
+  });
+  const participantToken = await api.createParticipantToken({
+    roomName: input.roomName,
+    identity: `aao-${input.metadata.thread_id}`,
+    name: input.participantName,
+    ttlSec: input.metadata.max_duration_sec + 300,
+  });
+  return { dispatchId, participantToken };
+}
+
 export function createLiveKitVideoRouter(options: LiveKitVideoRouterOptions = {}): Router {
   const readConfig = options.readConfig ?? (() => readLiveKitLabConfig());
   const createApi = options.createApi ?? createLiveKitLabApi;
@@ -222,35 +264,24 @@ export function createLiveKitVideoRouter(options: LiveKitVideoRouterOptions = {}
       prepared = await sessionFactory({ user, body: req.body, provider: 'livekit' });
       const roomName = prepared.conversationName;
 
-      await api.createRoom({ name: roomName, emptyTimeoutSec: 300, maxParticipants: 8 });
-      roomCreated = true;
-
-      // The provider conversation id is the room name. Commit it before the
-      // agent is dispatched: the worker's first callback must verify.
-      await persistVoiceCallbackBinding(prepared.threadId, roomName, prepared.callback.binding, roomName);
-
-      // Explicit dispatch keeps the capability in job metadata (agent only),
-      // never in the browser's participant token.
-      const { dispatchId } = await api.dispatchAgent({
+      const callback = prepared.callback;
+      const { dispatchId, participantToken } = await launchRoom(api, config, {
         roomName,
-        agentName: config.agentName,
+        // The provider conversation id is the room name.
+        bindRoom: () => persistVoiceCallbackBinding(prepared!.threadId, roomName, callback.binding, roomName),
+        onRoomCreated: () => { roomCreated = true; },
         metadata: {
           version: 1,
-          voice_session: prepared.callback.token,
+          voice_session: callback.token,
           conversation_id: roomName,
           thread_id: prepared.threadId,
           display_name: prepared.displayName,
           greeting: prepared.greeting,
           max_duration_sec: prepared.maxDurationSec,
+          session_mode: 'member',
           ...(prepared.language ? { language: prepared.language } : {}),
         },
-      });
-
-      const participantToken = await api.createParticipantToken({
-        roomName,
-        identity: `aao-${prepared.threadId}`,
-        name: prepared.displayName,
-        ttlSec: prepared.maxDurationSec + 300,
+        participantName: prepared.displayName,
       });
 
       logger.info({ conversationName: roomName, threadId: prepared.threadId, dispatchId }, 'LiveKit: lab session created');
@@ -273,6 +304,91 @@ export function createLiveKitVideoRouter(options: LiveKitVideoRouterOptions = {}
       }
       // Provider errors are logged by class only; messages can carry request data.
       logger.error({ errorName: (error as Error)?.name, conversationName: prepared?.conversationName }, 'LiveKit: lab session creation failed');
+      return res.status(502).json({ error: 'Failed to create LiveKit session' });
+    }
+  });
+
+  // A LiveKit party/recording session in which every turn runs as the
+  // public event guest (#9502): knowledge-only tools, no member context, no
+  // router, the event cost scope. The mode is fixed by the token's signing
+  // domain; nothing the browser sends can select or clear it later.
+  router.post('/event-session', optionalAuth, sessionRateLimiter, async (req, res) => {
+    const user = await requireAdmin(req, res);
+    if (!user) return;
+    const config = requireConfig(res);
+    if (!config) return;
+    const body = (req.body ?? {}) as { label?: unknown; greeting?: unknown; extraContext?: unknown; maxDurationSec?: unknown };
+    const greeting = boundedTrimmedTavusSetting(body.greeting, TAVUS_SETTING_LIMITS.greeting)
+      || "Hi everyone, I'm Addie! Happy to be here.";
+    const sessionGuidance = createTavusSessionGuidance(body.extraContext);
+
+    let api: LiveKitLabApi;
+    try {
+      api = createApi(config);
+    } catch (error) {
+      logger.error({ errorName: (error as Error)?.name }, 'LiveKit: client construction failed');
+      return res.status(503).json({ error: 'livekit_not_configured' });
+    }
+    let session: Awaited<ReturnType<typeof createEventVoiceSession>> | null = null;
+    let roomCreated = false;
+    try {
+      session = await createEventVoiceSession({
+        transport: 'livekit',
+        label: body.label,
+        // 15 minutes unless the admin asks for more; the factory caps it at the event limit.
+        maxDurationSeconds: typeof body.maxDurationSec === 'number' ? body.maxDurationSec : LIVEKIT_EVENT_DEFAULT_DURATION_SEC,
+        context: {
+          voice_provider: 'livekit',
+          ...(sessionGuidance ? { video_session_guidance: sessionGuidance } : {}),
+        },
+      });
+      const eventSession = session;
+      const roomName = eventSession.externalId;
+      const { dispatchId, participantToken } = await launchRoom(api, config, {
+        roomName,
+        bindRoom: () => bindEventVoiceSessionProvider(eventSession, roomName),
+        onRoomCreated: () => { roomCreated = true; },
+        metadata: {
+          version: 1,
+          voice_session: eventSession.token,
+          conversation_id: roomName,
+          thread_id: eventSession.thread.thread_id,
+          display_name: '',
+          greeting,
+          max_duration_sec: eventSession.maxDurationSeconds,
+          session_mode: 'event',
+        },
+        participantName: 'Event host',
+      });
+      // Who started it is an operational fact for logs only (as for Tavus events).
+      logger.info({
+        conversationName: roomName,
+        threadId: eventSession.thread.thread_id,
+        eventId: eventSession.marker.event_id,
+        createdBy: user.id,
+        dispatchId,
+        maxDurationSeconds: eventSession.maxDurationSeconds,
+      }, 'LiveKit: event session created');
+      return res.json({
+        mode: 'event',
+        server_url: liveKitClientUrl(config.url),
+        participant_token: participantToken,
+        conversation_id: roomName,
+        thread_id: eventSession.thread.thread_id,
+        event_id: eventSession.marker.event_id,
+        label: eventSession.marker.label,
+        max_duration_sec: eventSession.maxDurationSeconds,
+      });
+    } catch (error) {
+      if (session) {
+        await persistVoiceCallbackBinding(session.thread.thread_id, session.externalId, null).catch(() => undefined);
+        if (roomCreated) await api.deleteRoom(session.externalId).catch(() => undefined);
+      }
+      if (error instanceof VoiceAuthorizationUnavailableError) {
+        res.setHeader('Retry-After', '5');
+        return res.status(503).json({ error: error.code, message: 'Voice authorization is temporarily unavailable. Please try again.' });
+      }
+      logger.error({ errorName: (error as Error)?.name, conversationName: session?.externalId }, 'LiveKit: event session creation failed');
       return res.status(502).json({ error: 'Failed to create LiveKit session' });
     }
   });
@@ -330,7 +446,13 @@ export function createLiveKitVideoRouter(options: LiveKitVideoRouterOptions = {}
       res.status(404).json({ error: 'Conversation not found' });
       return null;
     }
-    if (!isVoiceSessionOwner(thread.context?.voice_authorization, user)) {
+    // Event (guest) sessions belong to no member, so any admin may stream
+    // them; the egress routes are admin-only before this point.
+    // Same test as resolveVoiceCallback: guest-owned with a valid server marker.
+    const eventSession = thread.user_type === EVENT_GUEST_USER_TYPE
+      && thread.user_id === EVENT_GUEST_PRINCIPAL_ID
+      && readEventVoiceSessionMarker(thread.context) !== null;
+    if (!eventSession && !isVoiceSessionOwner(thread.context?.voice_authorization, user)) {
       res.status(403).json({ error: 'Only the admin who started this call can stream it.' });
       return null;
     }

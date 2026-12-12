@@ -380,6 +380,18 @@
       text-transform: uppercase;
     }
     .speaking-pill.active { display: inline-flex; }
+    /* Shown only when the server confirmed a guest (event) session. */
+    .guest-pill {
+      display: inline-flex;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--color-warning-50, #fef3c7);
+      color: var(--color-warning-700, #92400e);
+      border: 1px solid var(--color-warning-100, #fde68a);
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .guest-pill[hidden], .guest-row[hidden] { display: none; }
 
     .call-controls {
       display: flex;
@@ -495,6 +507,7 @@
         <legend>Pipeline</legend>
         <label><input type="radio" name="lab-mode" id="mode-tavus" value="tavus" checked> Tavus (Daily)</label>
         <label><input type="radio" name="lab-mode" id="mode-livekit" value="livekit"> LiveKit pipeline (admin beta)</label>
+        <label class="guest-row" id="lk-guest-row" hidden><input type="checkbox" id="lk-guest-session" checked> Guest session (knowledge-only, 15 min): Addie answers as the public event guest, with no member data or account tools</label>
       </fieldset>
       <div class="device-test">
         <div class="preview-tile" id="preview-tile">
@@ -591,6 +604,7 @@
                 <span id="resolution-label">—</span>
               </span>
               <span class="speaking-pill" id="speaking-pill">Speaking</span>
+              <span class="guest-pill" id="lk-guest-pill" hidden>Guest session · knowledge-only</span>
             </div>
           </div>
           <div class="call-controls">
