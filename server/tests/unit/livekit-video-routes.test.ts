@@ -479,6 +479,36 @@ describe('LiveKit lab routes', () => {
       expect(response.text.trimEnd().endsWith('data: [DONE]')).toBe(true);
     });
 
+    it('records first_token on a LiveKit turn when the first streamed sentence is sent', async () => {
+      let clock = 0;
+      const now = vi.spyOn(performance, 'now').mockImplementation(() => clock);
+      try {
+        mocks.processMessageStream.mockImplementationOnce(async function* () {
+          clock = 100;
+          yield { type: 'text', text: 'AdCP is open. ', incremental: true };
+          clock = 5000;
+          yield { type: 'text', text: 'Agents use it.' };
+          yield { type: 'done', response: { text: 'AdCP is open. Agents use it.', tools_used: [], tool_executions: [], flagged: false,
+          model_execution: { source: 'provider', requested_provider: 'anthropic', requested_model: 'claude-sonnet-5',
+            provider: 'anthropic', model: 'claude-sonnet-5', model_resolution: 'exact', fallback_reason: null } } };
+        });
+        const { app, metadata } = await createSession();
+        clock = 0;
+        mocks.tavusInfo.length = 0;
+        expect((await workerTurn(app, metadata, LIVEKIT_SECRET)).status).toBe(200);
+        const timingLines = () => mocks.tavusInfo.filter(
+          (line): line is Record<string, unknown> => (line as { event?: string })?.event === 'addie_voice_turn_timing',
+        );
+        await vi.waitFor(() => expect(timingLines()).toHaveLength(1));
+        const [line] = timingLines();
+        expect(line).toMatchObject({ transport: 'livekit', first_token_ms: expect.any(Number) });
+        expect(line.first_token_ms).toBeLessThan(5000);
+        expect(line.total_ms).toBeGreaterThanOrEqual(5000);
+      } finally {
+        now.mockRestore();
+      }
+    });
+
     it('tags the turn timing line with the authenticated transport', async () => {
       const { app, metadata } = await createSession();
       expect((await workerTurn(app, metadata, LIVEKIT_SECRET)).status).toBe(200);

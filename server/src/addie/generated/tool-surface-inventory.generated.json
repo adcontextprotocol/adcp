@@ -72,7 +72,7 @@
     "server/src/addie/register-baseline-tools.ts": "52893917fa19fa8904e1667857a7c4bfc2dc90bd3341e60d1ff45a40400d17aa",
     "server/src/addie/bolt-app.ts": "7e55c61bf16a3d3941a16618287e34bfc7a612fe5ab591b0118f1a58f94942fd",
     "server/src/routes/addie-chat.ts": "4657351904fce70a030dba7c7065642e36d439ca10eb645611bed6b5b0a783d3",
-    "server/src/routes/tavus.ts": "cbacf8d9e8b3bb9e6b254ab17b9b054af4e2b70e752f6e8a270bcc28e90a8ce8",
+    "server/src/routes/tavus.ts": "27689b2d4b33e1dba4746d19b5c5e384f9ac029364702803144f05940bd7ef15",
     "server/src/addie/email-conversation-handler.ts": "b1148a8ee4c4b6cadf59510fd3da768bf8ccfc40754ec9e6b6cfdb2a9235daa2",
     "server/src/mcp/chat-tool.ts": "93a8abe2da65b66578fce29c60ebfec73c8ee38cd7e2d0bfbfd4a80ab5321e87",
     "server/src/addie/jobs/shadow-replay-cohort.ts": "316d0764cd65e4c631d6efef7d090fd46a6a8fff22d4c917a40b44a7a69eee1f",

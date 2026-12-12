@@ -528,6 +528,37 @@ describe('Tavus event sessions', () => {
       expect(mocks.processMessageStream).not.toHaveBeenCalled();
     });
 
+    it('records first_token when the first streamed sentence is sent on an event turn', async () => {
+      const lines: Array<Record<string, unknown>> = [];
+      setLogHook((_level, _message, attributes) => {
+        if (attributes.event === 'addie_voice_turn_timing') lines.push(attributes);
+      });
+      let clock = 0;
+      const now = vi.spyOn(performance, 'now').mockImplementation(() => clock);
+      try {
+        const app = mountApp();
+        await startedEvent(app);
+        mocks.processMessageStream.mockImplementationOnce(async function* () {
+          clock = 100;
+          yield { type: 'text', text: 'AdCP is open. ', incremental: true };
+          clock = 5000;
+          yield { type: 'text', text: 'Agents use it.' };
+          yield { type: 'done', response: { text: 'AdCP is open. Agents use it.', tools_used: [], tool_executions: [], flagged: false,
+          model_execution: { source: 'provider', requested_provider: 'anthropic', requested_model: 'claude-sonnet-5',
+            provider: 'anthropic', model: 'claude-sonnet-5', model_resolution: 'exact', fallback_reason: null } } };
+        });
+        clock = 0;
+        expect((await eventTurn(app)).status).toBe(200);
+        await vi.waitFor(() => expect(lines).toHaveLength(1));
+        expect(lines[0]).toMatchObject({ session_mode: 'event', first_token_ms: expect.any(Number) });
+        expect(lines[0].first_token_ms).toBeLessThan(5000);
+        expect(lines[0].total_ms).toBeGreaterThanOrEqual(5000);
+      } finally {
+        now.mockRestore();
+        setLogHook(() => undefined);
+      }
+    });
+
     it('logs an event-marked timing line with no router timing', async () => {
       const lines: Array<Record<string, unknown>> = [];
       setLogHook((_level, _message, attributes) => {
