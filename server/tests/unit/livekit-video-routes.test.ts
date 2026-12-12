@@ -27,6 +27,7 @@ const mocks = vi.hoisted(() => ({
     email: string;
   },
   routeLog: [] as Array<{ level: string; args: unknown[] }>,
+  tavusInfo: [] as unknown[],
 }));
 
 vi.mock('express-rate-limit', () => ({
@@ -50,9 +51,20 @@ vi.mock('../../src/logger.js', async (importOriginal) => {
   const capture = (level: string) => (...args: unknown[]) => { mocks.routeLog.push({ level, args }); };
   return {
     ...actual,
-    createLogger: (context: string) => context === 'livekit-video-routes'
-      ? { info: capture('info'), warn: capture('warn'), error: capture('error'), debug: capture('debug') }
-      : actual.createLogger(context),
+    createLogger: (context: string) => {
+      if (context === 'livekit-video-routes') {
+        return { info: capture('info'), warn: capture('warn'), error: capture('error'), debug: capture('debug') };
+      }
+      const real = actual.createLogger(context);
+      if (context !== 'tavus-routes') return real;
+      // Record the Tavus route's info lines (turn timing) without silencing them.
+      return new Proxy(real, {
+        get(target, prop, receiver) {
+          if (prop === 'info') return (...args: unknown[]) => { mocks.tavusInfo.push(args[0]); return target.info(...(args as [object])); };
+          return Reflect.get(target, prop, receiver);
+        },
+      });
+    },
   };
 });
 
@@ -196,6 +208,7 @@ describe('LiveKit lab routes', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.routeLog.length = 0;
+    mocks.tavusInfo.length = 0;
     process.env.ADDIE_RESPONSE_PROVIDER = 'sonnet';
     process.env.TAVUS_LLM_SECRET = TAVUS_SECRET;
     process.env.LIVEKIT_LLM_SECRET = LIVEKIT_SECRET;
@@ -435,6 +448,17 @@ describe('LiveKit lab routes', () => {
       expect(mocks.addMessage).toHaveBeenCalledWith(expect.objectContaining({
         thread_id: THREAD_ID, role: 'user', content: 'What is AdCP?', message_source: 'voice',
       }));
+    });
+
+    it('tags the turn timing line with the authenticated transport', async () => {
+      const { app, metadata } = await createSession();
+      expect((await workerTurn(app, metadata, LIVEKIT_SECRET)).status).toBe(200);
+      expect((await workerTurn(app, { ...metadata }, TAVUS_SECRET)).status).toBe(200);
+      const timingLines = () => mocks.tavusInfo.filter(
+        (line): line is { event: string; transport: string } => (line as { event?: string })?.event === 'addie_voice_turn_timing',
+      );
+      await vi.waitFor(() => expect(timingLines()).toHaveLength(2));
+      expect(timingLines().map((line) => line.transport)).toEqual(['livekit', 'tavus']);
     });
 
     it('still accepts the Tavus secret and rejects any other bearer', async () => {

@@ -206,14 +206,17 @@ async function initializeTavusClient(): Promise<void> {
  */
 let warnedUnusableLiveKitSecret = false;
 
-function validateLlmSecret(req: Request): boolean {
+/** Which authenticated transport sent an LLM callback; logged on the turn timing line. */
+type VoiceLlmTransport = 'tavus' | 'livekit';
+
+function authenticateLlmCaller(req: Request): VoiceLlmTransport | null {
   const secret = process.env.TAVUS_LLM_SECRET;
   if (!secret) {
     logger.warn("Tavus: TAVUS_LLM_SECRET not configured — rejecting LLM request");
-    return false;
+    return null;
   }
   const authHeader = req.headers.authorization;
-  if (!authHeader?.startsWith("Bearer ")) return false;
+  if (!authHeader?.startsWith("Bearer ")) return null;
   const token = authHeader.slice(7);
   const key = Buffer.from("tavus-token-comparison");
   const actual = crypto.createHmac("sha256", key).update(token).digest();
@@ -228,7 +231,7 @@ function validateLlmSecret(req: Request): boolean {
   // Evaluate both comparisons so the response time does not reveal which matched.
   const tavusMatch = matches(secret);
   const liveKitMatch = liveKitSecretUsable ? matches(liveKitSecret) : false;
-  return tavusMatch || liveKitMatch;
+  return tavusMatch ? 'tavus' : liveKitMatch ? 'livekit' : null;
 }
 
 /**
@@ -941,7 +944,8 @@ export function createTavusRouter(options?: {
 
   llmRouter.post("/chat/completions", llmRateLimiter, async (req, res) => {
     const timing = createVoiceTurnTimer();
-    if (!validateLlmSecret(req)) {
+    const transport = authenticateLlmCaller(req);
+    if (!transport) {
       return res.status(401).json({ error: { message: "Unauthorized" } });
     }
 
@@ -1004,6 +1008,8 @@ export function createTavusRouter(options?: {
       logger.info({
         event: 'addie_voice_turn_timing',
         surface: 'tavus',
+        // Tavus persona or the LiveKit worker, so rehearsal timings compare side by side.
+        transport,
         session_mode: eventSession ? 'event' : 'member',
         ...responseSelectionLogFields(responseSelection),
         thread_id: threadId,
