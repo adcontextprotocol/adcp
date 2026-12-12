@@ -307,6 +307,23 @@ describe('LiveKit lab routes', () => {
       expect(mocks.captureVoiceAuthorization).not.toHaveBeenCalled();
     });
 
+    it('tells admins the Tavus guest session is available, independent of LiveKit config', async () => {
+      const saved = { key: process.env.TAVUS_API_KEY, persona: process.env.TAVUS_EVENT_PERSONA_ID };
+      process.env.TAVUS_API_KEY = 'tavus-key';
+      process.env.TAVUS_EVENT_PERSONA_ID = 'party-persona';
+      try {
+        const app = express();
+        app.use('/lab', createLiveKitVideoRouter({ createApi: vi.fn() }));
+        expect((await request(app).get('/lab/status')).body)
+          .toEqual({ available: false, configured: false, tavus_event_session: true });
+        mocks.isAdmin.mockResolvedValue(false);
+        expect((await request(app).get('/lab/status')).body).toEqual({ available: false });
+      } finally {
+        if (saved.key === undefined) delete process.env.TAVUS_API_KEY; else process.env.TAVUS_API_KEY = saved.key;
+        if (saved.persona === undefined) delete process.env.TAVUS_EVENT_PERSONA_ID; else process.env.TAVUS_EVENT_PERSONA_ID = saved.persona;
+      }
+    });
+
     it('treats a partial LiveKit env as unconfigured', async () => {
       process.env.LIVEKIT_URL = 'wss://addie-lab.livekit.cloud';
       process.env.LIVEKIT_API_KEY = 'lk-key';

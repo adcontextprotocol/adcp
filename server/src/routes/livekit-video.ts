@@ -38,6 +38,7 @@ import {
 import {
   boundedTrimmedTavusSetting,
   createTavusSessionGuidance,
+  isTavusEventSessionConfigured,
   sanitizeTavusDisplayName,
   TAVUS_SETTING_LIMITS,
 } from '../services/tavus-conversational-context.js';
@@ -242,7 +243,13 @@ export function createLiveKitVideoRouter(options: LiveKitVideoRouterOptions = {}
     const admin = await isAuthenticatedUserAAOAdmin(req.user).catch(() => false);
     if (!admin) return res.json({ available: false });
     const configured = readConfig() !== null;
-    return res.json({ available: configured, configured });
+    // The lab page also offers the Tavus guest session from this admin-only
+    // answer; the event route itself still enforces requireAdmin.
+    return res.json({
+      available: configured,
+      configured,
+      ...(isTavusEventSessionConfigured() ? { tavus_event_session: true } : {}),
+    });
   });
 
   router.post('/session', optionalAuth, sessionRateLimiter, async (req, res) => {
