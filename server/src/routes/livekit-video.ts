@@ -21,6 +21,11 @@ import {
   bindEventVoiceSessionProvider,
   createEventVoiceSession,
 } from '../addie/event-voice-session.js';
+import {
+  EVENT_GUEST_PRINCIPAL_ID,
+  EVENT_GUEST_USER_TYPE,
+  readEventVoiceSessionMarker,
+} from '../addie/event-voice-principal.js';
 import { isAuthenticatedUserAAOAdmin } from '../addie/admin-status-lookup.js';
 import { respondToAdminAuthorizationError } from '../auth/admin-authorization-response.js';
 import {
@@ -443,7 +448,10 @@ export function createLiveKitVideoRouter(options: LiveKitVideoRouterOptions = {}
     }
     // Event (guest) sessions belong to no member, so any admin may stream
     // them; the egress routes are admin-only before this point.
-    const eventSession = (thread.context?.event_session as { mode?: unknown } | undefined)?.mode === 'event';
+    // Same test as resolveVoiceCallback: guest-owned with a valid server marker.
+    const eventSession = thread.user_type === EVENT_GUEST_USER_TYPE
+      && thread.user_id === EVENT_GUEST_PRINCIPAL_ID
+      && readEventVoiceSessionMarker(thread.context) !== null;
     if (!eventSession && !isVoiceSessionOwner(thread.context?.voice_authorization, user)) {
       res.status(403).json({ error: 'Only the admin who started this call can stream it.' });
       return null;

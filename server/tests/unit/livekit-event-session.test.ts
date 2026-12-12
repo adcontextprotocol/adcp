@@ -486,6 +486,20 @@ describe('LiveKit guest (event) sessions', () => {
       expect(api.deleteRoom).toHaveBeenCalledWith(metadata.conversation_id);
     });
 
+    it('keeps the owner rule for a member call even if its context claims an event marker', async () => {
+      const app = mountApp();
+      const { metadata } = await startMember(app);
+      const thread = threads.get(metadata.thread_id)!;
+      thread.context = { ...thread.context, event_session: { mode: 'event' } };
+      const otherAdmin = { id: 'user_other_admin', email: 'other@example.test' };
+      mocks.isWebUserAdmin.mockResolvedValue(true);
+      const response = await asAdmin(request(app).post('/lab/egress'), otherAdmin).send({
+        conversation_id: metadata.conversation_id, stream_url: 'rtmps://live.example.test/app', stream_key: 'k123',
+      });
+      expect(response.status).toBe(403);
+      expect(api.startRtmpEgress).not.toHaveBeenCalled();
+    });
+
     it('lets an admin stream an event session', async () => {
       const app = mountApp();
       const { metadata } = await startEvent(app);
