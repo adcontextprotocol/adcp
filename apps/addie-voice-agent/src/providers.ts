@@ -7,18 +7,16 @@ import { inference, type stt as sttTypes, type tts as ttsTypes, type voice } fro
 import * as cartesia from '@livekit/agents-plugin-cartesia';
 import * as deepgram from '@livekit/agents-plugin-deepgram';
 import * as elevenlabs from '@livekit/agents-plugin-elevenlabs';
+import * as google from '@livekit/agents-plugin-google';
 import * as openai from '@livekit/agents-plugin-openai';
 import type { WorkerConfig } from './config.js';
 
 export const DEFAULT_MODELS = {
-  stt: { livekit: 'deepgram/nova-3', deepgram: 'nova-3', openai: 'gpt-4o-mini-transcribe' },
+  stt: { livekit: 'deepgram/nova-3', deepgram: 'nova-3', openai: 'gpt-4o-mini-transcribe', gemini: 'gemini-transcribe-live-1' },
   tts: { livekit: 'cartesia/sonic-3', cartesia: 'sonic-3', elevenlabs: 'eleven_flash_v2_5', openai: 'gpt-4o-mini-tts' },
 } as const;
 
 type TurnDetector = NonNullable<NonNullable<ConstructorParameters<typeof voice.AgentSession>[0]>['turnHandling']>['turnDetection'];
-
-/** Vocabulary the STT should bias toward; ignored by providers without keyterm support. */
-export const ADDIE_KEYTERMS = ['AdCP', 'Addie', 'AgenticAdvertising.org', 'agentic advertising', 'MCP', 'A2A'];
 
 export function buildStt(config: WorkerConfig['stt'], language: string): sttTypes.STT {
   switch (config.provider) {
@@ -26,6 +24,19 @@ export function buildStt(config: WorkerConfig['stt'], language: string): sttType
       return new deepgram.STT({ model: config.model ?? DEFAULT_MODELS.stt.deepgram, language });
     case 'openai':
       return new openai.STT({ model: config.model ?? DEFAULT_MODELS.stt.openai, language });
+    case 'gemini':
+      // Gemini Transcribe Live over the Gemini Live API with an API key (not
+      // Vertex / Cloud Speech). The plugin streams interim and final
+      // transcripts and reconnects when a session hits its duration limit.
+      // The Live API has no `store` flag; sessions are not stored for reuse.
+      return new google.beta.GeminiSTT({
+        model: config.model ?? DEFAULT_MODELS.stt.gemini,
+        language,
+        customVocabulary: config.vocabulary,
+        apiKey: config.apiKey,
+        vertexai: false,
+        sampleRate: 16000,
+      });
     case 'livekit':
     default:
       return new inference.STT({ model: config.model ?? DEFAULT_MODELS.stt.livekit, language });

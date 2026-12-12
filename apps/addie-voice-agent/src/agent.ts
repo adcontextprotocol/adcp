@@ -11,7 +11,7 @@ import * as tavus from '@livekit/agents-plugin-tavus';
 import { createAddieLlm } from './addie-llm.js';
 import { languageCode, readWorkerConfig } from './config.js';
 import { parseJobMetadata } from './job-metadata.js';
-import { ADDIE_KEYTERMS, buildStt, buildTts, buildTurnDetector } from './providers.js';
+import { buildStt, buildTts, buildTurnDetector } from './providers.js';
 import { TurnTimingTracker, type TimedItem } from './turn-timing.js';
 
 // The server builds Addie's real prompt; this only satisfies the framework.
@@ -88,7 +88,8 @@ export default defineAgent({
 
     const session = new voice.AgentSession({
       vad: new inference.VAD({ model: 'silero' }),
-      stt: buildStt(config.stt, languageCode(metadata.language)),
+      // A language picked in the lab wins over the worker default.
+      stt: buildStt(config.stt, metadata.language ? languageCode(metadata.language) : (config.stt.language ?? 'en')),
       llm: createAddieLlm({
         baseURL: config.addieLlmBaseUrl,
         secret: config.addieLlmSecret,
@@ -109,7 +110,7 @@ export default defineAgent({
       connOptions: {
         llmConnOptions: { maxRetry: 1, retryIntervalMs: 1500, timeoutMs: 30_000 },
       },
-      keytermsOptions: { keyterms: ADDIE_KEYTERMS },
+      keytermsOptions: { keyterms: config.stt.vocabulary },
     });
 
     const timing = new TurnTimingTracker();

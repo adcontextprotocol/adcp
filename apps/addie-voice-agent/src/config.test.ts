@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addieLlmBaseUrl, languageCode, readWorkerConfig } from './config.js';
+import { ADDIE_VOCABULARY } from './vocabulary.js';
 
 const LIVEKIT = {
   LIVEKIT_URL: 'wss://example.livekit.cloud',
@@ -31,7 +32,7 @@ describe('readWorkerConfig', () => {
         agentName: 'addie-voice',
         addieLlmBaseUrl: 'https://agenticadvertising.org/api/addie/v1',
         addieLlmSecret: 'x'.repeat(48),
-        stt: { provider: 'livekit', model: undefined },
+        stt: { provider: 'livekit', model: undefined, language: undefined, vocabulary: [...ADDIE_VOCABULARY] },
         tts: { provider: 'livekit', model: undefined, voice: undefined },
         turnDetector: 'audio',
         avatar: { provider: 'tavus', palId: 'p_echo_livekit', faceId: undefined },
@@ -68,9 +69,51 @@ describe('readWorkerConfig', () => {
   it('rejects unknown provider names', () => {
     const result = readWorkerConfig({ ...READY, ADDIE_LIVEKIT_STT: 'whisper.cpp', ADDIE_LIVEKIT_TURN_DETECTOR: 'magic' });
     expect(result.status === 'invalid' && result.errors).toEqual([
-      'ADDIE_LIVEKIT_STT must be one of livekit, deepgram, openai',
+      'ADDIE_LIVEKIT_STT must be one of livekit, deepgram, openai, gemini',
       'ADDIE_LIVEKIT_TURN_DETECTOR must be one of audio, vad',
     ]);
+  });
+});
+
+describe('Gemini speech-to-text selection', () => {
+  it('selects Gemini Transcribe Live with the worker GEMINI_API_KEY, language and vocabulary', () => {
+    const result = readWorkerConfig({
+      ...READY,
+      ADDIE_LIVEKIT_STT: 'gemini',
+      GEMINI_API_KEY: 'gemini-key',
+      ADDIE_LIVEKIT_STT_LANGUAGE: 'en-US',
+      ADDIE_LIVEKIT_STT_VOCABULARY: 'Pinnacle Media, adcp , Nova Brands',
+    });
+    expect(result.status).toBe('ready');
+    const stt = result.status === 'ready' ? result.config.stt : null;
+    expect(stt).toMatchObject({ provider: 'gemini', model: undefined, language: 'en-US', apiKey: 'gemini-key' });
+    // Built-in terms first, extras appended, case-insensitive duplicates dropped.
+    expect(stt?.vocabulary).toEqual([...ADDIE_VOCABULARY, 'Pinnacle Media', 'Nova Brands']);
+  });
+
+  it('fails at startup without GEMINI_API_KEY, with a clear message', () => {
+    const result = readWorkerConfig({ ...READY, ADDIE_LIVEKIT_STT: 'gemini', GOOGLE_API_KEY: 'not-the-one-we-read' });
+    expect(result).toEqual({ status: 'invalid', errors: ['GEMINI_API_KEY is required for the gemini provider'] });
+  });
+
+  it('honours a model override and rejects a bad language code or oversized vocabulary', () => {
+    const ok = readWorkerConfig({ ...READY, ADDIE_LIVEKIT_STT: 'gemini', GEMINI_API_KEY: 'k', ADDIE_LIVEKIT_STT_MODEL: 'gemini-3.5-transcribe-live' });
+    expect(ok.status === 'ready' && ok.config.stt.model).toBe('gemini-3.5-transcribe-live');
+
+    const many = Array.from({ length: 1000 }, (_, i) => `term${i}`).join(',');
+    const bad = readWorkerConfig({
+      ...READY, ADDIE_LIVEKIT_STT: 'gemini', GEMINI_API_KEY: 'k',
+      ADDIE_LIVEKIT_STT_LANGUAGE: 'English please', ADDIE_LIVEKIT_STT_VOCABULARY: many,
+    });
+    expect(bad.status === 'invalid' && bad.errors).toEqual([
+      'ADDIE_LIVEKIT_STT_LANGUAGE must be a BCP-47 language code such as en or en-US',
+      `STT vocabulary has ${1000 + ADDIE_VOCABULARY.length} terms; the limit is 1000`,
+    ]);
+  });
+
+  it('does not attach the Gemini key to other providers', () => {
+    const result = readWorkerConfig({ ...READY, GEMINI_API_KEY: 'k' });
+    expect(result.status === 'ready' && result.config.stt.apiKey).toBeUndefined();
   });
 });
 
