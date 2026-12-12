@@ -1199,6 +1199,67 @@ describe("Tavus session guidance route boundary", () => {
     }
   });
 
+  describe('first_token timing', () => {
+    // A controllable clock for the turn timer: the scripted model advances it,
+    // so marker offsets show exactly when the first words were sent.
+    let clock = 0;
+    const done = { type: 'done', response: { text: '', tools_used: [], tool_executions: [], flagged: false,
+      model_execution: { source: 'provider', requested_provider: 'anthropic', requested_model: 'claude-sonnet-5',
+        provider: 'anthropic', model: 'claude-sonnet-5', model_resolution: 'exact', fallback_reason: null } } };
+
+    async function timingLine(stream: () => AsyncGenerator<unknown>): Promise<Record<string, unknown>> {
+      const lines: Array<Record<string, unknown>> = [];
+      setLogHook((_level, _message, attributes) => {
+        if (attributes.event === 'addie_voice_turn_timing') lines.push(attributes);
+      });
+      clock = 0;
+      const now = vi.spyOn(performance, 'now').mockImplementation(() => clock);
+      try {
+        mocks.processMessageStream.mockImplementation(stream);
+        expect((await voiceTurnSaying(mountApp(), 'Hi')).status).toBe(200);
+        await vi.waitFor(() => expect(lines).toHaveLength(1));
+        return lines[0];
+      } finally {
+        now.mockRestore();
+        setLogHook(() => undefined);
+      }
+    }
+
+    it('records first_token when the first streamed sentence is sent, before the model finishes', async () => {
+      const line = await timingLine(async function* () {
+        clock = 100;
+        yield { type: 'text', text: 'AdCP is an open protocol. ', incremental: true };
+        clock = 5000; // the model keeps generating
+        yield { type: 'text', text: 'Agents use it.' };
+        yield { ...done, response: { ...done.response, text: 'AdCP is an open protocol. Agents use it.' } };
+      });
+      expect(line.first_token_ms).toBe(100);
+      expect(line.total_ms).toBeGreaterThanOrEqual(5000);
+    });
+
+    it('records first_token at the single final text event of a buffered turn', async () => {
+      const line = await timingLine(async function* () {
+        clock = 5000; // the whole answer was generated before anything is sent
+        yield { type: 'text', text: 'AdCP is an open protocol. Agents use it.' };
+        yield { ...done, response: { ...done.response, text: 'AdCP is an open protocol. Agents use it.' } };
+      });
+      expect(line.first_token_ms).toBe(5000);
+    });
+
+    it('does not let an empty or whitespace-only delta set first_token early', async () => {
+      const line = await timingLine(async function* () {
+        clock = 100;
+        yield { type: 'text', text: '' };
+        clock = 200;
+        yield { type: 'text', text: '  ' };
+        clock = 300;
+        yield { type: 'text', text: 'AdCP is an open protocol.' };
+        yield { ...done, response: { ...done.response, text: 'AdCP is an open protocol.' } };
+      });
+      expect(line.first_token_ms).toBe(300);
+    });
+  });
+
   it('refuses an over-budget voice turn before it can invoke the live router', async () => {
     mocks.checkCostCap.mockResolvedValueOnce({
       ok: false,

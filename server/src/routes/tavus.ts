@@ -1597,7 +1597,10 @@ export function createTavusRouter(options?: {
         const event = next.value;
         if (connectionClosed || leaseOwnershipLost) break;
         if (event.type === "text") {
-          timing.mark('first_token');
+          // First words actually sent to speech: with sentence delivery that
+          // is the first released sentence, otherwise the whole answer. An
+          // empty or whitespace-only delta is not speech and must not count.
+          if (event.text.trim()) timing.mark('first_token');
           fullResponse += event.text;
           if (event.incremental) spokenIncrementally += event.text;
           sendChunk({ content: event.text });
