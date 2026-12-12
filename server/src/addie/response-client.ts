@@ -151,6 +151,12 @@ export function responseClient(client: ResponseClient, surface: Surface, hooks: 
         sonnetOptions(fallback?.options ?? options)), selection.model));
     },
     async *processMessageStream(message, history, tools, options) {
+      // Sentence delivery is live voice only. Every other surface keeps
+      // whole-turn buffering even if a caller passes the option by mistake.
+      if (surface !== 'tavus' && options?.incrementalTextDelivery) {
+        options = { ...options, incrementalTextDelivery: undefined };
+      }
+      const liveText = options?.incrementalTextDelivery === 'sentence';
       if (selection.provider === 'sonnet') {
         for await (const event of client.processMessageStream(message, history, tools, sonnetOptions(options))) {
           if (event.type === 'done') report(event.response);
@@ -160,6 +166,7 @@ export function responseClient(client: ResponseClient, surface: Surface, hooks: 
       }
       const buffered: StreamEvent[] = [];
       let actionReserved = false;
+      let textSpoken = false;
       let response: AddieResponse | undefined;
       let failedStream = false;
       let iterator: AsyncGenerator<StreamEvent> | undefined;
@@ -174,6 +181,14 @@ export function responseClient(client: ResponseClient, surface: Surface, hooks: 
           catch { failedStream = true; break; }
           if (next.done) break;
           const event = next.value;
+          // Live voice: a released sentence goes to speech now. Once one has
+          // been spoken the turn is committed to this provider, like an
+          // action reservation: a fallback would repeat or contradict it.
+          if (liveText && event.type === 'text' && event.incremental) {
+            textSpoken = true;
+            yield event;
+            continue;
+          }
           buffered.push(event);
           // Yield receipts before advancing the provider: consumer checkpoint
           // failure/return must close this generator without fallback.
@@ -192,6 +207,15 @@ export function responseClient(client: ResponseClient, surface: Surface, hooks: 
         return;
       }
       const executions = buffered.flatMap(event => event.type === 'tool_end' ? [event.execution] : []);
+      if (textSpoken) {
+        hooks?.onFailure?.('provider_error_after_speech', executions);
+        logger.warn({ event: 'addie_response_provider_failure', surface, ...logFields,
+          reason: 'provider_error_after_speech', action_reserved: actionReserved }, 'Addie response provider failed');
+        yield { type: 'stream_error', deltasBeforeError: 0, tool_executions: executions,
+          certification_reserve_used: buffered.some(event => event.type === 'stream_error' && event.certification_reserve_used),
+          reason: 'Gemini stopped after part of the answer was spoken. The spoken part was not repeated by another provider.' };
+        return;
+      }
       if (!failed(actionReserved, executions)) {
         yield { type: 'stream_error', deltasBeforeError: 0, tool_executions: executions,
           certification_reserve_used: buffered.some(event => event.type === 'stream_error' && event.certification_reserve_used),

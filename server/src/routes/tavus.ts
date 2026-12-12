@@ -1058,24 +1058,34 @@ export function createTavusRouter(options?: {
         logger.error({ error, threadId, reason }, 'Tavus: Failed to release interrupted voice turn');
       }
     };
-    const persistInterruptedVoiceTurn = async (reason: string): Promise<void> => {
+    const persistInterruptedVoiceTurn = async (reason: string, spokenBeforeInterruption = ''): Promise<void> => {
       const claimed = claimedVoiceTurn;
       if (!claimed) return;
+      const spokenAfterInterruption = spokenBeforeInterruption.trim();
+      const turnStatus = spokenAfterInterruption ? 'completed' as const : 'interrupted' as const;
       try {
         await threadService.addMessage({
           thread_id: threadId,
           role: 'assistant',
-          content: 'Voice reply interrupted before completion. The provider may safely retry this turn.',
+          // Sentence delivery may already have spoken part of the answer. Keep
+          // exactly what the user heard, and finalize the turn so a provider
+          // retry replays that text instead of re-running (and re-speaking or
+          // contradicting) the turn. Nothing else is safe once speech started.
+          content: spokenAfterInterruption
+            ? spokenAfterInterruption
+            : 'Voice reply interrupted before completion. The provider may safely retry this turn.',
           model: responseSelection.model,
           model_execution: {
             source: 'local', requested_provider: responseSelection.providerId, requested_model: responseSelection.model, reason: 'stream_interrupted',
           },
           flagged: true,
-          flag_reason: `stream_interrupted: ${reason}`,
+          flag_reason: spokenAfterInterruption
+            ? `stream_interrupted_after_speech: ${reason}`
+            : `stream_interrupted: ${reason}`,
           client_request_id: clientRequestId,
-          delivery_status: 'interrupted',
+          delivery_status: turnStatus,
           client_turn_lease_id: claimed.leaseId,
-          finalize_client_turn_status: 'interrupted',
+          finalize_client_turn_status: turnStatus,
         });
         claimedVoiceTurn = null;
       } catch (error) {
@@ -1535,6 +1545,8 @@ export function createTavusRouter(options?: {
 
     // Any filler went out right after authentication, above.
     let fullResponse = "";
+    // Sentences released while the turn was still running (already spoken).
+    let spokenIncrementally = "";
     timing.mark('model_start');
 
     let streamError = false;
@@ -1552,6 +1564,9 @@ export function createTavusRouter(options?: {
           clientRequestId,
           ...(replayPolicy ? { toolExecutionPolicy: replayPolicy } : {}),
           costScope,
+          // Speak each sentence as soon as it clears the terminal safety
+          // pipeline. Turns whose tools can act stay buffered (claude-client).
+          incrementalTextDelivery: 'sentence',
           reserveSideEffect: async ({ toolName, parameters }) => {
             if (!threadId) throw new Error('A durable conversation thread is required for an external action');
             await withLeaseCriticalSection(async () => {
@@ -1584,6 +1599,7 @@ export function createTavusRouter(options?: {
         if (event.type === "text") {
           timing.mark('first_token');
           fullResponse += event.text;
+          if (event.incremental) spokenIncrementally += event.text;
           sendChunk({ content: event.text });
         } else if (event.type === "stream_error") {
           // Mid-stream upstream failure (#4797). streamError keeps the
@@ -1641,6 +1657,16 @@ export function createTavusRouter(options?: {
     // The completed assistant row and turn state commit atomically. Until this
     // durable receipt exists, the session capability alone never suppresses a
     // retry; persisted tool checkpoints still block repeated successful work.
+    // With sentence delivery the client returns the exact spoken text as the
+    // terminal answer. A mismatch would mean the transcript no longer matches
+    // the audio, so make it loud rather than silent.
+    if (terminalResponse && fullResponse && fullResponse.trim() !== terminalResponse.text.trim()) {
+      logger.error(
+        { event: 'tavus_spoken_transcript_mismatch', threadId, spokenChars: fullResponse.length, transcriptChars: terminalResponse.text.length },
+        'Tavus: Spoken text differs from the stored voice answer',
+      );
+    }
+
     if (threadId && terminalResponse && !streamError && !leaseOwnershipLost) {
       const claimed = claimedVoiceTurn;
       try {
@@ -1666,7 +1692,7 @@ export function createTavusRouter(options?: {
     }
 
     if ((streamError || !terminalResponse) && !leaseOwnershipLost) {
-      await persistInterruptedVoiceTurn(streamError ? 'stream_error' : 'ended_without_done');
+      await persistInterruptedVoiceTurn(streamError ? 'stream_error' : 'ended_without_done', spokenIncrementally);
     }
 
     voiceTurnOutcome = leaseOwnershipLost ? 'lease_lost'

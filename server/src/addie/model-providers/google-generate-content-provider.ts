@@ -189,6 +189,10 @@ async function collectGoogleStream(
   const result = {} as GenerateContentResponse;
   const parts: Part[] = [];
   let bytes = 0;
+  // Mirrors normalizeGoogleResponse: contiguous text parts form one text
+  // block, and only a function call starts the next one.
+  let textBlock = -1;
+  let inTextBlock = false;
   for await (const chunk of chunks) {
     if (options.signal?.aborted) throw options.signal.reason;
     for (const key of ['responseId', 'modelVersion'] as const) {
@@ -213,6 +217,17 @@ async function collectGoogleStream(
         }
         parts.push(part);
         options.onStreamProgress?.({ type: 'content_delta' });
+        if (options.onTextDelta) {
+          if (part.functionCall !== undefined) {
+            inTextBlock = false;
+          } else if (typeof part.text === 'string' && (part.thought === undefined || part.thought === false)) {
+            if (!inTextBlock) {
+              textBlock++;
+              inTextBlock = true;
+            }
+            options.onTextDelta({ block: textBlock, text: part.text });
+          }
+        }
       }
       result.candidates = [{
         ...previous, ...candidate,

@@ -450,6 +450,35 @@ describe('LiveKit lab routes', () => {
       }));
     });
 
+    it('streams sentence by sentence to the worker in OpenAI chat-completion chunks', async () => {
+      const answer = 'AdCP is the Ad Context Protocol. Agents use it to buy media.';
+      mocks.processMessageStream.mockImplementationOnce(async function* () {
+        yield { type: 'text', text: 'AdCP is the Ad Context Protocol. ', incremental: true };
+        yield { type: 'text', text: 'Agents use it to buy media.' };
+        yield { type: 'done', response: { text: answer, tools_used: [], tool_executions: [], flagged: false,
+          model_execution: { source: 'provider', requested_provider: 'anthropic', requested_model: 'claude-sonnet-5',
+            provider: 'anthropic', model: 'claude-sonnet-5', model_resolution: 'exact', fallback_reason: null } } };
+      });
+      const { app, metadata } = await createSession();
+      const response = await workerTurn(app, metadata, LIVEKIT_SECRET);
+      expect(response.status).toBe(200);
+      expect(mocks.processMessageStream.mock.calls[0][3]).toMatchObject({ incrementalTextDelivery: 'sentence' });
+      // The livekit-plugins-openai client parses standard chat.completion.chunk frames.
+      const chunks = response.text.split('\n')
+        .filter((line) => line.startsWith('data: {'))
+        .map((line) => JSON.parse(line.slice('data: '.length)) as {
+          object: string; choices: Array<{ index: number; delta: { content?: string }; finish_reason: string | null }>;
+        });
+      for (const chunk of chunks) {
+        expect(chunk.object).toBe('chat.completion.chunk');
+        expect(chunk.choices[0].index).toBe(0);
+      }
+      const contents = chunks.map((chunk) => chunk.choices[0].delta.content).filter((content) => content);
+      expect(contents.slice(-2)).toEqual(['AdCP is the Ad Context Protocol. ', 'Agents use it to buy media.']);
+      expect(chunks.at(-1)?.choices[0].finish_reason).toBe('stop');
+      expect(response.text.trimEnd().endsWith('data: [DONE]')).toBe(true);
+    });
+
     it('tags the turn timing line with the authenticated transport', async () => {
       const { app, metadata } = await createSession();
       expect((await workerTurn(app, metadata, LIVEKIT_SECRET)).status).toBe(200);

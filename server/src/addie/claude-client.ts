@@ -5,8 +5,8 @@
  * with tool reference always appended from code.
  */
 
-import { enforceOutcomeClaims, outcomeClaimContext } from './outcome-claims.js';
-import { enforceJsonValidationClaims } from './json-validation-evidence.js';
+import { enforceOutcomeClaims, mayContainOutcomeClaim, outcomeClaimContext } from './outcome-claims.js';
+import { enforceJsonValidationClaims, mayClaimJsonValidation } from './json-validation-evidence.js';
 import Anthropic from '@anthropic-ai/sdk';
 import { createHash, createHmac } from 'node:crypto';
 import { createLogger } from '../logger.js';
@@ -111,6 +111,7 @@ import { assembleAddieRequestTools } from './request-tool-assembly.js';
 import { assembleAddieFallbackPrompt } from './prompt-assembly.js';
 import {
   MAX_OUTPUT_LENGTH,
+  OUTPUT_TRUNCATION_SUFFIX,
   formatTruncatedOutput,
 } from './security.js';
 import {
@@ -126,6 +127,15 @@ import {
   renderGithubIssueCreationOutcome,
   type GithubIssueRetryReceipt,
 } from './github-issue-receipt.js';
+import {
+  findSentenceBoundaries,
+  invocationMayStream,
+  isExplicitlyReadOnlyTool,
+  planSentenceDelivery,
+  ReleasedTextPump,
+  SentenceReleaser,
+  type SentenceDeliveryPlan,
+} from './voice-sentence-stream.js';
 
 export interface InvocationPreparedSnapshot {
   execution_mode: AddieExecutionMode;
@@ -398,11 +408,13 @@ function applyResponsePipelineWithEmptyMonitoring(
   question: string,
   rawText: string,
   toolExecutions: readonly ToolExecution[],
+  quiet = false,
 ): { text: string; reason: string | null } {
   const stripped = stripBannedRituals(rawText);
   const reason = detectEmptyResponse(stripped, toolExecutions);
   if (reason) {
     const toolFallback = renderToolExecutionsFallback(toolExecutions, (toolName, renderReason) => {
+      if (quiet) return;
       logger.warn(
         { event: 'addie_tool_result_display_degraded', toolName, reason: renderReason },
         'Addie: Tool result renderer failed; safe text fallback used',
@@ -414,7 +426,7 @@ function applyResponsePipelineWithEmptyMonitoring(
   // to scrub a model/provider disclosure — rare by design. A rising rate means
   // the prompt-level identity rule is slipping (e.g. after a model change).
   const personaCollapsed = hasPersonaCollapse(rawText);
-  if (personaCollapsed) {
+  if (personaCollapsed && !quiet) {
     logger.warn(
       { toolExecutionCount: toolExecutions.length },
       'Addie: persona-collapse disclosure scrubbed from response',
@@ -488,14 +500,22 @@ function finalizeAssistantText(
   forceTruncation: boolean = false,
   conversationContext: string = question,
   groundingContext: string = '',
+  /**
+   * Live-voice probes: `quiet` suppresses the monitoring events (the terminal
+   * pass logs them once), and `assumeValidationContext` checks JSON validation
+   * claims as if validation context were already present.
+   */
+  probe: { quiet?: boolean; assumeValidationContext?: boolean } = {},
 ): FinalizedAssistantText {
+  const quiet = probe.quiet === true;
+  const validationOptions = { assumeValidationContext: probe.assumeValidationContext === true };
   // This list is supplied only by the same client-request retry path.
   const retryExecutions = rehydratedGithubIssueRetryExecutions(githubIssueRetryReceipts, clientRequestId);
   const githubIssueOutcome = renderGithubIssueCreationOutcome({
     creationRequested: githubIssueCreationRequested,
     executions: [...retryExecutions, ...toolExecutions],
   });
-  if (githubIssueOutcome.reason) {
+  if (githubIssueOutcome.reason && !quiet) {
     logger.error(
       { event: 'addie_github_issue_not_confirmed' },
       'Addie: Replaced an unconfirmed GitHub issue outcome',
@@ -503,7 +523,7 @@ function finalizeAssistantText(
   }
   const terminalText = githubIssueOutcome.text ?? rawText;
   const evidenceBoundary = enforceFailedLookupEvidenceBoundary(terminalText, toolExecutions);
-  if (evidenceBoundary.enforced) {
+  if (evidenceBoundary.enforced && !quiet) {
     logger.warn(
       {
         event: 'addie_failed_lookup_evidence_boundary',
@@ -513,7 +533,7 @@ function finalizeAssistantText(
     );
   }
   const outcome = enforceOutcomeClaims(evidenceBoundary.text, toolExecutions, conversationContext);
-  if (outcome.reason) {
+  if (outcome.reason && !quiet) {
     logger.warn({ event: 'addie_unconfirmed_outcome_replaced', reason: outcome.reason }, 'Addie: Replaced unsupported outcome claim');
   }
   const personClaims = enforceUnverifiedPersonClaims(
@@ -522,23 +542,24 @@ function finalizeAssistantText(
     conversationContext,
     groundingContext,
   );
-  if (personClaims.reason) {
+  if (personClaims.reason && !quiet) {
     logger.warn({ event: 'addie_unverified_person_claim_replaced' }, 'Addie: Replaced an unverified person affiliation claim');
   }
   const processed = applyResponsePipelineWithEmptyMonitoring(
     question,
     personClaims.text,
     toolExecutions,
+    quiet,
   );
   // Match receipts to the final rendered candidate after all prose transforms.
-  const validation = enforceJsonValidationClaims(processed.text, toolExecutions);
+  const validation = enforceJsonValidationClaims(processed.text, toolExecutions, validationOptions);
   const lengthExceeded = validation.text.length > MAX_OUTPUT_LENGTH;
   const truncated = forceTruncation || lengthExceeded;
   let delivered = validation;
   if (truncated) {
     let contentBudget = MAX_OUTPUT_LENGTH;
     do {
-      delivered = enforceJsonValidationClaims(formatTruncatedOutput(validation.text, contentBudget), toolExecutions);
+      delivered = enforceJsonValidationClaims(formatTruncatedOutput(validation.text, contentBudget), toolExecutions, validationOptions);
       // Removing a payload can turn its short confirmation into a longer
       // disclaimer. Reserve that expansion and recheck the newly cut candidate.
       // The budget strictly decreases; at zero only the continuation cue remains.
@@ -552,6 +573,42 @@ function finalizeAssistantText(
       ?? personClaims.reason ?? validation.reason ?? delivered.reason,
     lengthExceeded,
   };
+}
+
+/**
+ * Terminal events for the stream path. Without sentence delivery (every
+ * surface except live voice) this is exactly the buffered pair: the whole
+ * text, then done. With it, only the unspoken remainder is yielded and the
+ * done response's text is exactly what was spoken, so the caller's transcript
+ * cannot differ from the audio.
+ */
+function terminalStreamEvents(
+  response: AddieResponse,
+  releaser: SentenceReleaser | null,
+  logicalRaw: string,
+  finalizeRemainder: (rawRemainder: string, spoken: string) => string,
+): StreamEvent[] {
+  if (!releaser) return [{ type: 'text', text: response.text }, { type: 'done', response }];
+  const reconciled = releaser.reconcileTerminal(response.text, logicalRaw, finalizeRemainder);
+  const fields = {
+    event: 'addie_voice_sentence_stream',
+    released_chars: releaser.released.length,
+    remainder_chars: reconciled.remainder.length,
+    halt_reason: releaser.halted,
+    diverged: reconciled.diverged,
+  };
+  if (reconciled.diverged) {
+    logger.warn(fields, 'Addie Stream: Terminal answer rewrote spoken text; delivered the checked remainder');
+  } else {
+    logger.info(fields, 'Addie Stream: Voice answer released by sentence');
+  }
+  const events: StreamEvent[] = [];
+  if (reconciled.remainder || !releaser.released) events.push({ type: 'text', text: reconciled.remainder });
+  events.push({
+    type: 'done',
+    response: reconciled.transcript === response.text ? response : { ...response, text: reconciled.transcript },
+  });
+  return events;
 }
 
 function reportEmptyResponseFallback(
@@ -914,6 +971,14 @@ export interface ProcessMessageOptions {
     toolName: string;
     parameters: Record<string, unknown>;
   }) => void | Promise<void>;
+  /**
+   * Live-voice delivery. With 'sentence', `processMessageStream` yields answer
+   * text one sentence at a time while the provider generates it, gated by the
+   * full terminal pipeline (see voice-sentence-stream.ts). A turn whose tool
+   * surface can perform an action stays buffered. `responseClient` forwards
+   * this only for the 'tavus' surface; `processMessage` ignores it.
+   */
+  incrementalTextDelivery?: 'sentence';
   /**
    * Called immediately before a provider invocation with hashes of the exact,
    * ordered system and tool payloads. Transcript content is intentionally absent.
@@ -1320,7 +1385,15 @@ function providerUnavailableResponse(
  * Event types emitted during streaming
  */
 export type StreamEvent =
-  | { type: 'text'; text: string }
+  | {
+      type: 'text';
+      text: string;
+      /**
+       * Set only on live-voice sentence releases yielded while the turn is
+       * still running (`incrementalTextDelivery`). Unmarked text is terminal.
+       */
+      incremental?: true;
+    }
   | { type: 'tool_start'; tool_name: string; parameters: Record<string, unknown> }
   | {
       type: 'tool_end';
@@ -2723,6 +2796,14 @@ export class AddieClaudeClient {
       }
     };
 
+    // Live voice yields while a provider call is in flight. If the consumer
+    // closes the stream then (lease loss, hang-up), abort that call so it stops
+    // generating and gating text nobody will hear.
+    const voiceInvocationAbort = new AbortController();
+    // A holder, not a local: the generator can be closed at a yield inside
+    // the in-flight call, so the finally below observes the call it set.
+    const voiceCall: { inFlight: boolean } = { inFlight: false };
+
     try {
 
     // Timing metrics
@@ -2734,6 +2815,37 @@ export class AddieClaudeClient {
     const configVersionId = operationalExecution
       ? await getCurrentConfigVersionId()
       : undefined;
+
+    // Live voice decides before prompt and tool assembly whether this turn
+    // can stream, so a streamed turn's prompt and tools are read-only from the
+    // first invocation (see planSentenceDelivery).
+    let sentencePlan: SentenceDeliveryPlan | null = null;
+    if (options?.incrementalTextDelivery === 'sentence') {
+      const surface = assembleAddieRequestTools(this.tools, this.toolHandlers, requestTools, options).tools;
+      sentencePlan = planSentenceDelivery({
+        operationalExecution,
+        githubIssueCreationRequested,
+        hasDirectReplayContract: options.directReplayContractFacts !== undefined,
+        tools: surface,
+        userMessage,
+        previousAssistantText: [...(threadContext ?? [])].reverse().find(entry => entry.user === 'Addie')?.text,
+      });
+      if (sentencePlan.kind === 'stream' && sentencePlan.withheld.length > 0) {
+        const withheld = new Set(sentencePlan.withheld);
+        options = {
+          ...options,
+          allowedToolNames: surface.map((tool) => tool.name).filter((name) => !withheld.has(name)),
+        };
+      }
+    }
+    if (sentencePlan) {
+      logger.info(
+        sentencePlan.kind === 'buffer'
+          ? { event: 'addie_voice_sentence_stream_plan', plan: 'buffer', reason: sentencePlan.reason }
+          : { event: 'addie_voice_sentence_stream_plan', plan: 'stream', withheld_tools: sentencePlan.withheld },
+        'Addie Stream: Voice turn delivery planned',
+      );
+    }
 
     const prepared = this.prepareFirstInvocation(
       userMessage,
@@ -2787,6 +2899,102 @@ export class AddieClaudeClient {
       },
     );
 
+    // Live voice: release sentences as they are generated, each gated by the
+    // same terminal pipeline over the whole raw prefix. Turns that could take
+    // an action keep whole-turn buffering, because spoken text cannot be
+    // retracted by a later claim check.
+    const terminalConversationContext = outcomeClaimContext(
+      [userMessage, ...(threadContext ?? []).map(entry => entry.text)],
+      options?.requestContext,
+    );
+    // The remainder after a rewrite of spoken text: checked with the spoken
+    // text as context. A truncated answer never runs the cut over the
+    // unspoken remainder; it keeps only its confirmed sentences, then the cue.
+    const finalizeVoiceRemainder = (rawRemainder: string, spoken: string, truncated = false): string => {
+      const checkedRaw = truncated
+        ? rawRemainder.slice(0, findSentenceBoundaries(rawRemainder).at(-1) ?? 0)
+        : rawRemainder;
+      const finalized = checkedRaw.trim()
+        ? finalizeAssistantText(
+            userMessage,
+            checkedRaw,
+            toolExecutions,
+            githubIssueCreationRequested,
+            options?.githubIssueRetryReceipts,
+            options?.clientRequestId,
+            false,
+            `${terminalConversationContext}\n${spoken}`,
+            options?.requestContext,
+            { quiet: true },
+          )
+        : null;
+      const checked = finalized && !finalized.emptyReason ? finalized.text : '';
+      if (!truncated) return checked;
+      return checked.trim() ? `${checked.trimEnd()}\n\n${OUTPUT_TRUNCATION_SUFFIX}` : `\n\n${OUTPUT_TRUNCATION_SUFFIX}`;
+    };
+    // The per-sentence gate assumes the worst future context: every trigger
+    // the outcome checks look for, and JSON validation context, as if the
+    // rest of the answer, history or tools could supply them.
+    const worstCaseConversationContext = [
+      terminalConversationContext,
+      'support registration sign-up verification certification capstone credential',
+      'Active certification module.',
+    ].join('\n');
+    let releaser: SentenceReleaser | null = null;
+    const releasedText = new ReleasedTextPump();
+    if (sentencePlan?.kind === 'stream') {
+      // Defense in depth: never stream over an executor surface that can act.
+      if ([...toolsByName.values()].some(tool => !isExplicitlyReadOnlyTool(tool))) {
+        logger.error(
+          { event: 'addie_voice_sentence_stream_plan', plan: 'buffer', reason: 'assembled_unreviewed_tools' },
+          'Addie Stream: Read-only voice surface held a tool outside the allowlist; buffering this turn',
+        );
+      } else {
+        releaser = new SentenceReleaser((rawPrefix, unreleasedRaw) => {
+          try {
+            if (!stripBannedRituals(rawPrefix).trim()) return { text: '', clean: true };
+            // A sentence any outcome or validation check could later replace
+            // is never spoken early, whatever the current context says. Code
+            // and JSON payloads are data, not speech, and drive validation
+            // checks over the whole answer, so they stop streaming too.
+            if (
+              mayContainOutcomeClaim(unreleasedRaw)
+              || mayClaimJsonValidation(unreleasedRaw)
+              || /```|~~~|`[[{]/.test(unreleasedRaw)
+            ) {
+              return { text: '', clean: false };
+            }
+            const finalized = finalizeAssistantText(
+              userMessage,
+              rawPrefix,
+              toolExecutions,
+              githubIssueCreationRequested,
+              options?.githubIssueRetryReceipts,
+              options?.clientRequestId,
+              false,
+              worstCaseConversationContext,
+              options?.requestContext,
+              { quiet: true, assumeValidationContext: true },
+            );
+            return {
+              text: finalized.text,
+              // Ritual stripping is the only transform allowed on spoken text;
+              // any other change (including a rendered validation receipt,
+              // which carries no replacement reason) halts streaming.
+              clean: !finalized.emptyReason
+                && !finalized.localReplacementReason
+                && !finalized.lengthExceeded
+                && !hasPersonaCollapse(rawPrefix)
+                && finalized.text === stripBannedRituals(rawPrefix),
+            };
+          } catch (gateError) {
+            logger.warn({ error: gateError }, 'Addie Stream: Voice sentence gate failed; buffering the rest of the turn');
+            return { text: '', clean: false };
+          }
+        });
+      }
+    }
+
     if (messageTurnsResult.wasTrimmed) {
       logger.info(
         {
@@ -2825,12 +3033,19 @@ export class AddieClaudeClient {
         let streamRetryCount = 0;
         let streamSucceeded = false;
         let receivedDeltaCount = 0;
+        releaser?.beginIteration(logicalText);
 
         while (!streamSucceeded && streamRetryCount <= maxStreamRetries) {
+          // A failed attempt released nothing (see the catch below), so its
+          // unreleased deltas are discarded with the rest of the sample.
+          releaser?.discardIteration();
           const recoveryInvocation = modelLoop.emptyResponseRecovery.prepareInvocation();
           const invocationTools = !finalAnswerOnly && recoveryInvocation.toolsAllowed
             ? modelTools.filter(tool => !options?.directToolSession
               || options.directToolSession.visibleToolNames().has(tool.name)) : [];
+          // Hold this invocation's text while a tool that could change the
+          // terminal checks is still unsettled (see invocationMayStream).
+          releaser?.setHold(!invocationMayStream(invocationTools.map(tool => tool.name), toolExecutions));
           const modelRequest = this.buildModelRequest(
             activeModel,
             this.invocationSystemBlocks(systemBlocks, invocationTools, options, finalAnswerOnly),
@@ -2847,7 +3062,7 @@ export class AddieClaudeClient {
             const provider = isExactlyOnceExecution(options) || recoveryInvocation.requiresExactlyOnce
               ? this.exactlyOnceModelProvider
               : this.modelProvider;
-            currentResponse = await activeTurn.invoke(
+            const invocation = activeTurn.invoke(
               provider,
               modelRequest,
               {
@@ -2856,6 +3071,12 @@ export class AddieClaudeClient {
                   totalReceivedDeltas++;
                   receivedDeltaCount++;
                 },
+                ...(releaser && {
+                  onTextDelta: ({ block, text }: { block: number; text: string }) => {
+                    releasedText.push(releaser!.appendIterationText(block, text));
+                  },
+                  signal: voiceInvocationAbort.signal,
+                }),
                 beforeDispatch: async (preparedInvocation) => {
                   await this.notifyInvocationPrepared(
                     options,
@@ -2867,12 +3088,39 @@ export class AddieClaudeClient {
                 },
               },
             );
+            if (releaser) {
+              // While this generator is suspended at a yielded sentence, a
+              // consumer return() lands here; the finally below aborts the call.
+              voiceCall.inFlight = true;
+              currentResponse = yield* releasedText.drain(invocation);
+              voiceCall.inFlight = false;
+            } else {
+              currentResponse = await invocation;
+            }
 
             if (operationalExecution) this.providerHealth.recordSuccess(this.modelProvider.id, 'chat');
             streamSucceeded = true;
             lastProviderModel = currentResponse.model;
             modelLoop.emptyResponseRecovery.completeInvocation(recoveryInvocation);
           } catch (streamError) {
+            voiceCall.inFlight = false;
+            if (releaser?.releasedDuringIteration) {
+              // Spoken sentences cannot be retracted, so neither a fresh sample
+              // nor a sibling model may replace this attempt. End the turn the
+              // way any mid-reply failure ends; the caller marks it interrupted.
+              if (operationalExecution) {
+                this.providerHealth.recordFailure(this.modelProvider.id, 'chat', streamError);
+              }
+              streamErrorEmitted = true;
+              yield {
+                type: 'stream_error',
+                reason: 'Connection broke mid-reply',
+                deltasBeforeError: receivedDeltaCount,
+                tool_executions: [...toolExecutions],
+                certification_reserve_used: certificationReserveUsed,
+              };
+              throw streamError;
+            }
             const fallbackResponse = modelLoop.emptyResponseRecovery
               .fallbackAfterInvocationFailure(recoveryInvocation);
             if (fallbackResponse) {
@@ -3018,6 +3266,17 @@ export class AddieClaudeClient {
                   // A terminal provider response is separate from any partial
                   // prose already emitted. Surface it as a final chunk so every
                   // consumer retains the recovery and mutation-safety warning.
+                  if (releaser?.released) {
+                    // Voice already spoke earlier iterations; the transcript
+                    // keeps them ahead of the notice, exactly as heard.
+                    const notice = `\n\n${terminalResponse.text}`;
+                    yield { type: 'text', text: notice };
+                    yield {
+                      type: 'done',
+                      response: { ...terminalResponse, text: `${releaser.released}${notice}` },
+                    };
+                    return;
+                  }
                   if (receivedDeltaCount > 0) {
                     yield { type: 'text', text: `\n\n${terminalResponse.text}` };
                   }
@@ -3115,6 +3374,7 @@ export class AddieClaudeClient {
         }
         const acceptedTurnText = turn.textBlocks.map((block) => block.text).join('\n\n');
         const toolExecutionStartIndex = toolExecutions.length;
+        releaser?.acceptIteration(acceptedTurnText);
 
         let turnDecision: AddieAcceptedTurnDecision | undefined;
         for await (const event of orchestrateAcceptedAddieTurn({
@@ -3134,6 +3394,21 @@ export class AddieClaudeClient {
             },
           },
         })) {
+          if (event.type === 'turn_decision' && releaser) {
+            // Runs before the orchestrator dispatches this turn's tools. A
+            // turn that calls (read-only) tools has finished speaking, so its
+            // last segment is complete; release it now rather than after the
+            // tools, through the same gate. Text a disposition drops from the
+            // transcript must not stay counted as spoken.
+            const decision = event.decision;
+            if (decision.disposition.type === 'continue' && decision.disposition.reason === 'execute_tools') {
+              for (const chunk of releaser.flushCompletedIteration(logicalText + decision.text)) {
+                yield { type: 'text', text: chunk, incremental: true };
+              }
+            } else if (decision.disposition.type !== 'terminal') {
+              releaser.dropIteration(logicalText);
+            }
+          }
           if (event.type === 'provider_tool') {
             yield {
               type: 'tool_start',
@@ -3317,11 +3592,12 @@ export class AddieClaudeClient {
             'Addie Stream: Response stopped before completion',
           );
           await chargeStreamCost();
-          yield { type: 'text', text: terminal.response.text };
-          yield {
-            type: 'done',
-            response: terminal.response,
-          };
+          yield* terminalStreamEvents(
+            terminal.response,
+            releaser,
+            logicalText,
+            (rawRemainder, spoken) => finalizeVoiceRemainder(rawRemainder, spoken, true),
+          );
           return;
         }
 
@@ -3379,11 +3655,7 @@ export class AddieClaudeClient {
             );
           }
           await chargeStreamCost();
-          yield { type: 'text', text: terminal.response.text };
-          yield {
-            type: 'done',
-            response: terminal.response,
-          };
+          yield* terminalStreamEvents(terminal.response, releaser, logicalText, finalizeVoiceRemainder);
           return;
         }
 
@@ -3429,11 +3701,7 @@ export class AddieClaudeClient {
           'Addie Stream: Max-iteration response exceeded output cap',
         );
       }
-      yield { type: 'text', text: terminal.response.text };
-      yield {
-        type: 'done',
-        response: terminal.response,
-      };
+      yield* terminalStreamEvents(terminal.response, releaser, logicalText, finalizeVoiceRemainder);
     } catch (error) {
       if (isIsolatedExecution(options)) {
         logger.error(
@@ -3460,6 +3728,14 @@ export class AddieClaudeClient {
         };
       }
     } finally {
+      if (voiceCall.inFlight) {
+        // Providers report usage only with a completed response, so an
+        // aborted call adds no accountable usage; stopping it bounds the spend.
+        // Not awaited: closing must not wait on a provider that is slow to
+        // honour the abort. The pump already handles the call's rejection.
+        voiceInvocationAbort.abort(new Error('Voice stream closed by consumer'));
+        logger.warn({ event: 'addie_voice_sentence_stream_abandoned' }, 'Addie Stream: Voice consumer closed mid-call; provider call aborted');
+      }
       await recordAccumulatedCost();
       if (certificationLeaseHeartbeat) clearInterval(certificationLeaseHeartbeat);
       if (operationalExecution) {
