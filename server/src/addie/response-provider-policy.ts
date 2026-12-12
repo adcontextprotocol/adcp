@@ -93,8 +93,20 @@ export function getResponseCanaryPolicy(env = process.env): ResponseCanaryPolicy
  * - `control`: the canary is on and the conversation stays on the control model.
  * - `unbucketed`: the canary is on, but the surface has no stable conversation
  *   id to bucket on, so the turn stays on the control model.
+ * - `excluded`: the canary is on, but the surface never takes part in it (see
+ *   `RESPONSE_CANARY_EXCLUDED_SURFACES`), so the turn stays on the control model.
  */
-export type ResponseCanaryArm = 'off' | 'canary' | 'control' | 'unbucketed';
+export type ResponseCanaryArm = 'off' | 'canary' | 'control' | 'unbucketed' | 'excluded';
+
+/** Delivery surfaces that request responses through this policy. */
+export type ResponseSurface = 'web' | 'slack' | 'mcp' | 'email' | 'tavus';
+
+/**
+ * Surfaces that always request the control model. Live video (Tavus) is
+ * latency-bound and the canary model's voice latency is unmeasured, so a video
+ * turn never joins the canary, whatever its thread's bucket.
+ */
+export const RESPONSE_CANARY_EXCLUDED_SURFACES: ReadonlySet<ResponseSurface> = new Set(['tavus']);
 
 export interface ResponseModelSelection {
   readonly provider: 'gemini' | 'sonnet';
@@ -126,11 +138,13 @@ export function responseCanaryBucket(conversationId: string): number {
 /**
  * Snapshot the response policy and model for one turn. `conversationId` is the
  * durable thread id (web, Slack, email, Tavus); pass null where a surface has
- * none (MCP), which keeps the turn on the control model.
+ * none (MCP), which keeps the turn on the control model. A `surface` in
+ * `RESPONSE_CANARY_EXCLUDED_SURFACES` always gets the control model.
  */
 export function selectResponseModel(
   conversationId: string | null | undefined,
   env = process.env,
+  options: { surface?: ResponseSurface } = {},
 ): ResponseModelSelection {
   const policy = getResponseProviderPolicy(env);
   if (policy.provider === 'sonnet') {
@@ -142,6 +156,9 @@ export function selectResponseModel(
   const canary = getResponseCanaryPolicy(env);
   if (!canary.model || canary.percent === 0) {
     return frozen({ ...control, canaryArm: 'off', canaryBucket: null });
+  }
+  if (options.surface && RESPONSE_CANARY_EXCLUDED_SURFACES.has(options.surface)) {
+    return frozen({ ...control, canaryArm: 'excluded', canaryBucket: null });
   }
   const id = conversationId?.trim();
   if (!id) return frozen({ ...control, canaryArm: 'unbucketed', canaryBucket: null });

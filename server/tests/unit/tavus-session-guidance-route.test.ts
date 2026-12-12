@@ -136,6 +136,9 @@ vi.mock("../../src/db/working-group-db.js", () => ({
 import { buildVoiceRequestTools, createTavusRouter } from "../../src/routes/tavus.js";
 import { AAOAdminLookupUnavailableError } from '../../src/addie/admin-status-lookup.js';
 import { issueVoiceCallbackBinding, VoiceAuthorizationUnavailableError } from '../../src/addie/voice-authorization.js';
+import { VOICE_FILLER_FALLBACK_LINE, VOICE_FILLERS } from '../../src/addie/voice-filler.js';
+import { GOOGLE_RESPONSE_CANARY_MODEL, GOOGLE_RESPONSE_MODEL } from '../../src/addie/model-providers/google-generate-content-provider.js';
+import { setLogHook } from '../../src/logger.js';
 
 const THREAD_ID = "11111111-1111-4111-8111-111111111111";
 const FAKE_THREAD_ID = "22222222-2222-4222-8222-222222222222";
@@ -161,15 +164,30 @@ const VOICE_PRINCIPAL = {
 };
 
 function voiceTurn(app: express.Express) {
+  return voiceTurnSaying(app, SPOKEN_MESSAGE);
+}
+
+function voiceTurnSaying(app: express.Express, spoken: string) {
   return request(app)
     .post('/api/addie/v1/chat/completions')
     .set('Authorization', 'Bearer test-llm-secret')
     .send({
       messages: [
         { role: 'system', content: voiceSystemContext() },
-        { role: 'user', content: SPOKEN_MESSAGE },
+        { role: 'user', content: spoken },
       ],
     });
+}
+
+const FILLER_PATTERN = new RegExp(`^(${VOICE_FILLERS.map((filler) => filler.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})$`);
+
+/** The spoken text deltas of an SSE body, in order. */
+function spokenContent(sse: string): string[] {
+  return sse.split('\n')
+    .filter((line) => line.startsWith('data: {'))
+    .map((line) => JSON.parse(line.slice('data: '.length)) as { choices: Array<{ delta: { content?: string } }> })
+    .map((chunk) => chunk.choices[0].delta.content)
+    .filter((content): content is string => typeof content === 'string' && content.length > 0);
 }
 
 function mountApp(
@@ -481,6 +499,32 @@ describe("Tavus session guidance route boundary", () => {
     expect(response.body).not.toHaveProperty('callback_token');
   });
 
+  it.each([
+    ['spanish', ['es']],
+    ['Japanese', ['ja']],
+    ['pt', ['pt']],
+    ['en-gb', ['en-gb']],
+  ] as const)('sends the %j language as Tavus languages, never the deprecated fields', async (language, languages) => {
+    const response = await request(mountApp()).post('/api/addie/video/session')
+      .send({ language, greenscreen: true, maxDurationSec: 600 });
+
+    expect(response.status).toBe(200);
+    expect(tavusRequestBody.properties).toEqual({ max_call_duration: 600, languages });
+    expect(tavusRequestBody.properties).not.toHaveProperty('language');
+    expect(tavusRequestBody.properties).not.toHaveProperty('apply_greenscreen');
+  });
+
+  it.each([undefined, '', 'klingon', 'multilingual', 42, 'es; drop table'])(
+    'omits languages for an unsupported setting %j so the persona default applies',
+    async (language) => {
+      const response = await request(mountApp()).post('/api/addie/video/session')
+        .send({ language, greenscreen: true });
+
+      expect(response.status).toBe(200);
+      expect(tavusRequestBody.properties).toEqual({ max_call_duration: 3600 });
+    },
+  );
+
   it.each(['missing_provenance', 'epoch_changed', 'credential_deleted'] as const)(
     'requires a fresh sign-in for %s before model or tool execution',
     async (reason) => {
@@ -529,7 +573,8 @@ describe("Tavus session guidance route boundary", () => {
     const writes: string[] = [];
     const router = { quickMatch: () => null, route: vi.fn() };
 
-    const response = await voiceTurn(mountApp(router, undefined, chunk => writes.push(chunk)));
+    // A bare acknowledgement gets no filler, so the turn still fails as HTTP.
+    const response = await voiceTurnSaying(mountApp(router, undefined, chunk => writes.push(chunk)), 'Thanks!');
 
     expect(response.status).toBe(503);
     expect(response.headers['retry-after']).toBe('5');
@@ -539,6 +584,22 @@ describe("Tavus session guidance route boundary", () => {
     expect(mocks.listEscalations).not.toHaveBeenCalled();
     expect(mocks.resolveEscalation).not.toHaveBeenCalled();
     expect(writes).toEqual([]);
+  });
+
+  it('speaks the fallback line, without model dispatch, when platform-admin lookup fails after the filler', async () => {
+    mocks.isWebUserAdmin.mockRejectedValueOnce(new AAOAdminLookupUnavailableError());
+    const router = { quickMatch: () => null, route: vi.fn() };
+
+    const response = await voiceTurn(mountApp(router));
+
+    expect(response.status).toBe(200);
+    expect(spokenContent(response.text)).toEqual([expect.stringMatching(FILLER_PATTERN), VOICE_FILLER_FALLBACK_LINE]);
+    expect(response.text).toContain('"finish_reason":"stop"');
+    expect(response.text.trimEnd().endsWith('data: [DONE]')).toBe(true);
+    expect(router.route).not.toHaveBeenCalled();
+    expect(mocks.processMessageStream).not.toHaveBeenCalled();
+    expect(mocks.listEscalations).not.toHaveBeenCalled();
+    expect(mocks.setClientTurnStatus).toHaveBeenCalledWith(THREAD_ID, expect.any(String), expect.any(String), 'interrupted');
   });
 
   it.each([
@@ -759,6 +820,7 @@ describe("Tavus session guidance route boundary", () => {
         isThread: true,
         isAAOAdmin: false,
       }),
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
     const [_message, _history, requestTools, options] = mocks.processMessageStream.mock.calls[0] as [
       string,
@@ -772,13 +834,29 @@ describe("Tavus session guidance route boundary", () => {
     expect([...requestTools.handlers.keys()]).toContain('create_payment_link');
   });
 
-  it('completes live routing before opening the SSE stream', async () => {
+  it('streams the filler after authentication and before member context, persistence, cost scope and routing', async () => {
     const writes: string[] = [];
-    let fillerWasWrittenBeforeRouting = false;
+    const spokenSoFar = () => spokenContent(writes.join(''));
+    const seen: Record<string, string[]> = {};
+    mocks.resolveVoiceAuthorization.mockImplementationOnce(async () => {
+      seen.authorization = spokenSoFar();
+      return { status: 'authorized', principal: VOICE_PRINCIPAL };
+    });
+    mocks.getWebMemberContext.mockImplementationOnce(async () => {
+      seen.memberContext = spokenSoFar();
+      return null;
+    });
+    mocks.addMessage.mockImplementation(async (message: { role: string }) => {
+      if (message.role === 'user') seen.persistence = spokenSoFar();
+    });
+    mocks.checkCostCap.mockImplementationOnce(async () => {
+      seen.costCap = spokenSoFar();
+      return { ok: true, tier: 'member_free' };
+    });
     const router = {
       quickMatch: () => null,
       route: vi.fn().mockImplementation(async () => {
-        fillerWasWrittenBeforeRouting = writes.some((chunk) => /"content":"[^"\\]+/.test(chunk));
+        seen.routing = spokenSoFar();
         return {
           action: 'respond' as const,
           tool_sets: ['member_billing'],
@@ -789,44 +867,286 @@ describe("Tavus session guidance route boundary", () => {
       }),
     };
 
-    const response = await request(mountApp(router, undefined, (chunk) => writes.push(chunk)))
-      .post('/api/addie/v1/chat/completions')
-      .set('Authorization', 'Bearer test-llm-secret')
-      .send({
-        messages: [
-          { role: 'system', content: voiceSystemContext() },
-          { role: 'user', content: 'Could you explain how I should pay an invoice for my membership?' },
-        ],
-      });
+    const response = await voiceTurnSaying(
+      mountApp(router, undefined, (chunk) => writes.push(chunk)),
+      'How do I pay an invoice?',
+    );
+
+    expect(response.status).toBe(200);
+    // Nothing is streamed until the bearer, the signed session and the exact
+    // credential are verified.
+    expect(seen.authorization).toEqual([]);
+    for (const step of ['memberContext', 'persistence', 'costCap', 'routing']) {
+      expect(seen[step], step).toEqual([expect.stringMatching(FILLER_PATTERN)]);
+    }
+    expect(spokenContent(response.text)).toEqual([
+      expect.stringMatching(FILLER_PATTERN),
+      'Publishers can use AdCP programmatically.',
+    ]);
+    // The filler is spoken only; the stored transcript never includes it.
+    expect(mocks.addMessage).toHaveBeenCalledWith(expect.objectContaining({
+      role: 'assistant', content: 'Publishers can use AdCP programmatically.',
+    }));
+  });
+
+  it.each([
+    ['a bare acknowledgement', 'Yes.', false],
+    ['thanks', 'Okay, thanks so much!', false],
+    ['a short question', 'Why?', true],
+    ['a short request', 'Tell me more', true],
+    ['a statement', 'I run a publisher network', true],
+  ] as const)('decides the filler for %s', async (_label, spoken, expectFiller) => {
+    const response = await voiceTurnSaying(mountApp(), spoken);
+
+    expect(response.status).toBe(200);
+    const spokenParts = spokenContent(response.text);
+    expect(spokenParts[0]).toEqual(expectFiller ? expect.stringMatching(FILLER_PATTERN) : 'Publishers can use AdCP programmatically.');
+    expect(spokenParts).toHaveLength(expectFiller ? 2 : 1);
+  });
+
+  it('answers from the knowledge-only fast path, without side-effect tools, when routing fails', async () => {
+    const router = {
+      quickMatch: () => null,
+      route: vi.fn().mockRejectedValue(new Error('router unavailable')),
+    };
+
+    const response = await voiceTurnSaying(mountApp(router), 'Please send me an invoice payment link.');
 
     expect(response.status).toBe(200);
     expect(router.route).toHaveBeenCalledOnce();
-    expect(fillerWasWrittenBeforeRouting).toBe(false);
+    const [_message, _history, requestTools, options] = mocks.processMessageStream.mock.calls[0] as [
+      string,
+      unknown,
+      { tools: Array<{ name: string }> },
+      { selectedToolSetNames: string[]; allowedToolNames: string[] },
+    ];
+    expect(options.selectedToolSetNames).toEqual(['knowledge', 'community_research', 'schema_reference']);
+    expect(options.allowedToolNames).not.toContain('create_payment_link');
+    expect(requestTools.tools.map((tool) => tool.name)).not.toContain('create_payment_link');
+    expect(response.text).toContain('Publishers can use AdCP programmatically.');
   });
 
-  it('returns 503 without opening a stream or dispatching the model when routing fails', async () => {
-    const writes: string[] = [];
-    const router = {
-      quickMatch: () => null,
-      route: vi.fn().mockRejectedValue(new Error('router timeout')),
-    };
+  it('stops waiting for a slow router at the voice deadline and answers knowledge-only', async () => {
+    process.env.ADDIE_VOICE_ROUTER_DEADLINE_MS = '100';
+    try {
+      let routerSignal: AbortSignal | undefined;
+      const router = {
+        quickMatch: () => null,
+        route: vi.fn((_ctx: unknown, routeOptions?: { signal?: AbortSignal }) => {
+          routerSignal = routeOptions?.signal;
+          return new Promise(() => undefined);
+        }),
+      };
 
-    const response = await request(mountApp(router, undefined, (chunk) => writes.push(chunk)))
-      .post('/api/addie/v1/chat/completions')
-      .set('Authorization', 'Bearer test-llm-secret')
-      .send({
-        messages: [
-          { role: 'system', content: voiceSystemContext() },
-          { role: 'user', content: 'Could you explain how I should pay an invoice for my membership?' },
-        ],
+      const started = Date.now();
+      const response = await voiceTurnSaying(mountApp(router), 'Please send me an invoice payment link.');
+
+      expect(response.status).toBe(200);
+      expect(Date.now() - started).toBeLessThan(2_000);
+      expect(routerSignal?.aborted).toBe(true);
+      const options = mocks.processMessageStream.mock.calls[0][3] as { selectedToolSetNames: string[]; allowedToolNames: string[] };
+      expect(options.selectedToolSetNames).toEqual(['knowledge', 'community_research', 'schema_reference']);
+      expect(options.allowedToolNames).not.toContain('create_payment_link');
+    } finally {
+      delete process.env.ADDIE_VOICE_ROUTER_DEADLINE_MS;
+    }
+  });
+
+  describe('a pre-model failure after the filler', () => {
+    const failures = {
+      checkpoint_lookup_failed: () => {
+        mocks.getMessagesByClientRequestId.mockRejectedValueOnce(new Error('database unavailable'));
+      },
+      turn_id_conflict: () => {
+        mocks.getMessagesByClientRequestId.mockResolvedValueOnce([{ role: 'user', content: 'different input' }]);
+      },
+      user_message_persistence_failed: () => {
+        mocks.addMessage.mockRejectedValueOnce(new Error('database unavailable'));
+      },
+      routing_unavailable: () => {
+        mocks.checkCostCap.mockRejectedValueOnce(new Error('cost ledger unavailable'));
+      },
+      lease_lost_before_model_stream: () => {
+        mocks.renewClientTurnLease.mockResolvedValueOnce(false);
+      },
+    } as const;
+
+    it.each(Object.keys(failures) as Array<keyof typeof failures>)(
+      'finishes the stream with the spoken fallback line for %s',
+      async (failure) => {
+        failures[failure]();
+
+        const response = await voiceTurn(mountApp());
+
+        expect(response.status).toBe(200);
+        expect(spokenContent(response.text)).toEqual([
+          expect.stringMatching(FILLER_PATTERN),
+          VOICE_FILLER_FALLBACK_LINE,
+        ]);
+        expect(response.text).toContain('"finish_reason":"stop"');
+        expect(response.text.trimEnd().endsWith('data: [DONE]')).toBe(true);
+        expect(mocks.processMessageStream).not.toHaveBeenCalled();
+        expect(mocks.setClientTurnStatus).toHaveBeenCalledWith(
+          THREAD_ID, expect.any(String), '11111111-1111-4111-8111-111111111112', 'interrupted',
+        );
+      },
+    );
+
+    it.each([
+      ['checkpoint_lookup_failed', 503],
+      ['turn_id_conflict', 409],
+      ['user_message_persistence_failed', 503],
+      ['routing_unavailable', 503],
+      ['lease_lost_before_model_stream', 409],
+    ] as const)('keeps the HTTP error for %s when no filler was spoken', async (failure, status) => {
+      failures[failure]();
+      const writes: string[] = [];
+
+      const response = await voiceTurnSaying(mountApp(null, undefined, (chunk) => writes.push(chunk)), 'Yes');
+
+      expect(response.status).toBe(status);
+      expect(writes).toEqual([]);
+      expect(mocks.processMessageStream).not.toHaveBeenCalled();
+    });
+
+    it('closes the stream with the fallback line on an unexpected error after the filler', async () => {
+      mocks.getMessagesByClientRequestId.mockImplementationOnce(() => {
+        throw new Error('unexpected synchronous failure');
       });
 
-    expect(response.status).toBe(503);
-    expect(response.body).toEqual({
-      error: { message: 'LLM routing temporarily unavailable' },
+      const response = await voiceTurn(mountApp());
+
+      expect(response.status).toBe(200);
+      expect(spokenContent(response.text)).toEqual([
+        expect.stringMatching(FILLER_PATTERN),
+        VOICE_FILLER_FALLBACK_LINE,
+      ]);
+      expect(response.text.trimEnd().endsWith('data: [DONE]')).toBe(true);
+      expect(mocks.processMessageStream).not.toHaveBeenCalled();
     });
-    expect(writes).toEqual([]);
-    expect(mocks.processMessageStream).not.toHaveBeenCalled();
+
+    it('keeps the HTTP error when the caller disabled fillers', async () => {
+      storedContext = { ...storedContext, disable_fillers: true };
+      failures.routing_unavailable();
+
+      const response = await voiceTurn(mountApp());
+
+      expect(response.status).toBe(503);
+      expect(response.body).toEqual({ error: { message: 'LLM routing temporarily unavailable' } });
+    });
+  });
+
+  it.each([
+    ['fails', async function* () {
+      yield { type: 'error', error: 'provider failed' };
+    }],
+    ['ends without a terminal event', async function* () {
+      // No text and no done.
+      yield* [];
+    }],
+    ['returns an empty reply', async function* () {
+      yield { type: 'done', response: { text: '', tools_used: [], tool_executions: [], flagged: false } };
+    }],
+  ] as const)('speaks the fallback line when the model %s before saying anything after the filler', async (_label, stream) => {
+    mocks.processMessageStream.mockImplementationOnce(stream);
+
+    const response = await voiceTurn(mountApp());
+
+    expect(response.status).toBe(200);
+    expect(spokenContent(response.text)).toEqual([
+      expect.stringMatching(FILLER_PATTERN),
+      VOICE_FILLER_FALLBACK_LINE,
+    ]);
+    expect(response.text).toContain('"finish_reason":"stop"');
+    expect(response.text.trimEnd().endsWith('data: [DONE]')).toBe(true);
+  });
+
+  it.each([
+    ['with a filler', SPOKEN_MESSAGE, true],
+    ['without a filler', 'Yes', false],
+  ] as const)('speaks a reply that arrives only in the terminal event, %s', async (_label, spoken, filler) => {
+    // A cost-cap refusal or an open circuit answers without any text event.
+    mocks.processMessageStream.mockImplementationOnce(async function* () {
+      yield { type: 'done', response: { text: "You've reached today's limit.", tools_used: [], tool_executions: [], flagged: false } };
+    });
+
+    const response = await voiceTurnSaying(mountApp(), spoken);
+
+    expect(response.status).toBe(200);
+    expect(spokenContent(response.text)).toEqual([
+      ...(filler ? [expect.stringMatching(FILLER_PATTERN)] : []),
+      "You've reached today's limit.",
+    ]);
+    expect(response.text).toContain('"finish_reason":"stop"');
+  });
+
+  it('keeps video turns off the response canary, even for a canary-bucketed thread', async () => {
+    process.env.ADDIE_RESPONSE_PROVIDER = 'gemini';
+    process.env.GEMINI_API_KEY = 'test-only';
+    process.env.ADDIE_GEMINI_RESPONSE_CANARY_MODEL = GOOGLE_RESPONSE_CANARY_MODEL;
+    process.env.ADDIE_GEMINI_RESPONSE_CANARY_PERCENT = '100';
+    try {
+      mocks.geminiStream.mockImplementation(async function* () {
+        yield { type: 'text', text: 'Control answer.' };
+        yield { type: 'done', response: { text: 'Control answer.', tools_used: [], tool_executions: [], model_execution: {
+          source: 'provider', requested_provider: 'google', requested_model: GOOGLE_RESPONSE_MODEL,
+          provider: 'google', model: GOOGLE_RESPONSE_MODEL, model_resolution: 'exact', fallback_reason: null,
+        } } };
+      });
+
+      const response = await voiceTurn(mountApp());
+
+      expect(response.status).toBe(200);
+      expect(mocks.checkCostCap).toHaveBeenCalledWith(expect.any(String), expect.any(String), {
+        selection: { provider: 'google', model: GOOGLE_RESPONSE_MODEL },
+      });
+      expect(mocks.geminiStream.mock.calls[0][3]).toMatchObject({ modelOverride: GOOGLE_RESPONSE_MODEL });
+      expect(mocks.addMessage).toHaveBeenCalledWith(expect.objectContaining({
+        role: 'assistant', model: GOOGLE_RESPONSE_MODEL,
+      }));
+    } finally {
+      delete process.env.ADDIE_GEMINI_RESPONSE_CANARY_MODEL;
+      delete process.env.ADDIE_GEMINI_RESPONSE_CANARY_PERCENT;
+    }
+  });
+
+  it('logs one content-free timing line per video turn', async () => {
+    const lines: Array<Record<string, unknown>> = [];
+    setLogHook((_level, _message, attributes) => {
+      if (attributes.event === 'addie_voice_turn_timing') lines.push(attributes);
+    });
+    try {
+      const router = {
+        quickMatch: () => null,
+        route: vi.fn().mockResolvedValue({
+          action: 'respond' as const, tool_sets: ['knowledge'], confidence: 'high' as const, reason: 'docs', decision_method: 'llm' as const,
+        }),
+      };
+
+      const response = await voiceTurn(mountApp(router));
+      expect(response.status).toBe(200);
+      await vi.waitFor(() => expect(lines).toHaveLength(1));
+
+      const [line] = lines;
+      expect(line).toMatchObject({
+        surface: 'tavus',
+        outcome: 'completed',
+        status: 200,
+        filler: true,
+        router_outcome: 'llm',
+        canary_arm: 'off',
+      });
+      const offsets = ['auth_ms', 'filler_ms', 'pre_model_db_ms', 'router_ms', 'model_start_ms', 'first_token_ms', 'total_ms']
+        .map((field) => {
+          expect(line[field], field).toEqual(expect.any(Number));
+          return line[field] as number;
+        });
+      expect(offsets).toEqual([...offsets].sort((a, b) => a - b));
+      expect(JSON.stringify(line)).not.toContain(SPOKEN_MESSAGE);
+      expect(JSON.stringify(line)).not.toContain('Publishers can use AdCP');
+    } finally {
+      setLogHook(() => undefined);
+    }
   });
 
   it('refuses an over-budget voice turn before it can invoke the live router', async () => {
@@ -1272,10 +1592,9 @@ describe("Tavus session guidance route boundary", () => {
   it('releases a failed pre-model callback and reclaims the same turn for retry', async () => {
     const router = {
       quickMatch: () => null,
-      route: vi.fn()
-        .mockRejectedValueOnce(new Error('router unavailable'))
-        .mockResolvedValueOnce(null),
+      route: vi.fn().mockResolvedValue(null),
     };
+    mocks.checkCostCap.mockRejectedValueOnce(new Error('cost ledger unavailable'));
     mocks.claimClientTurn
       .mockResolvedValueOnce({ state: 'claimed', leaseId: '11111111-1111-4111-8111-111111111112' })
       .mockResolvedValueOnce({ state: 'not_retryable' })
@@ -1287,7 +1606,11 @@ describe("Tavus session guidance route boundary", () => {
     const first = await voiceTurn(mountApp(router));
     const retry = await voiceTurn(mountApp(router));
 
-    expect(first.status).toBe(503);
+    // The first attempt had already spoken its filler, so it ends with the
+    // spoken fallback line instead of an HTTP error; the claim is released
+    // either way, so a provider retry of the same turn is admitted.
+    expect(first.status).toBe(200);
+    expect(spokenContent(first.text)).toEqual([expect.stringMatching(FILLER_PATTERN), VOICE_FILLER_FALLBACK_LINE]);
     expect(retry.status).toBe(200);
     expect(mocks.setClientTurnStatus).toHaveBeenCalledWith(
       THREAD_ID,
