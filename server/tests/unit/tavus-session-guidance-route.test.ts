@@ -790,6 +790,56 @@ describe("Tavus session guidance route boundary", () => {
     expect(mocks.addMessage).toHaveBeenCalledWith(expect.objectContaining({ role: 'assistant', model_execution, finalize_client_turn_status: 'completed' }));
   });
 
+  it('requests sentence delivery, forwards each sentence as it arrives, and stores exactly what was spoken', async () => {
+    process.env.ADDIE_RESPONSE_PROVIDER = 'gemini';
+    process.env.GEMINI_API_KEY = 'test-only';
+    const model_execution = { source: 'provider', requested_provider: 'google', requested_model: 'gemini-3.8-flash',
+      provider: 'google', model: 'gemini-3.8-flash', model_resolution: 'exact', fallback_reason: null };
+    const answer = 'AdCP is an open protocol. Agents use it to buy media. Ask me anything.';
+    mocks.geminiStream.mockImplementation(async function* () {
+      yield { type: 'text', text: 'AdCP is an open protocol. ', incremental: true };
+      yield { type: 'text', text: 'Agents use it to buy media. ', incremental: true };
+      yield { type: 'text', text: 'Ask me anything.' };
+      yield { type: 'done', response: { text: answer, tools_used: [], tool_executions: [], model_execution } };
+    });
+    const writes: string[] = [];
+    const result = await request(mountApp(null, undefined, (chunk) => writes.push(chunk)))
+      .post('/api/addie/v1/chat/completions')
+      .set('Authorization', 'Bearer test-llm-secret')
+      .send({ messages: [{ role: 'system', content: voiceSystemContext() }, { role: 'user', content: 'Hi' }] });
+    expect(result.status).toBe(200);
+    expect(mocks.geminiStream.mock.calls[0][3]).toMatchObject({ incrementalTextDelivery: 'sentence' });
+    const contents = writes
+      .filter((chunk) => chunk.startsWith('data: {'))
+      .map((chunk) => JSON.parse(chunk.slice('data: '.length)).choices[0].delta.content)
+      .filter((content): content is string => typeof content === 'string' && content.length > 0);
+    expect(contents).toEqual(['AdCP is an open protocol. ', 'Agents use it to buy media. ', 'Ask me anything.']);
+    expect(mocks.addMessage).toHaveBeenCalledWith(expect.objectContaining({
+      role: 'assistant', content: contents.join(''), finalize_client_turn_status: 'completed',
+    }));
+  });
+
+  it('finalizes an interrupted streamed voice reply with exactly the spoken sentences', async () => {
+    process.env.ADDIE_RESPONSE_PROVIDER = 'gemini';
+    process.env.GEMINI_API_KEY = 'test-only';
+    mocks.geminiStream.mockImplementation(async function* () {
+      yield { type: 'text', text: 'AdCP is an open protocol. ', incremental: true };
+      yield { type: 'stream_error', reason: 'Connection broke mid-reply', deltasBeforeError: 3, tool_executions: [], certification_reserve_used: false };
+    });
+    const result = await request(mountApp()).post('/api/addie/v1/chat/completions')
+      .set('Authorization', 'Bearer test-llm-secret')
+      .send({ messages: [{ role: 'system', content: voiceSystemContext() }, { role: 'user', content: 'Hi' }] });
+    expect(result.status).toBe(200);
+    // Finalized (not reclaimable) so a provider retry replays what was heard
+    // instead of re-running the turn.
+    const stored = mocks.addMessage.mock.calls.map(([message]) => message)
+      .find((message) => message.role === 'assistant');
+    expect(stored).toMatchObject({
+      content: 'AdCP is an open protocol.', delivery_status: 'completed', finalize_client_turn_status: 'completed',
+      flagged: true, flag_reason: expect.stringContaining('stream_interrupted_after_speech'),
+    });
+  });
+
   it("routes the sanitized spoken turn and passes its bounded tool provenance into the Tavus stream", async () => {
     const router = {
       quickMatch: () => null,

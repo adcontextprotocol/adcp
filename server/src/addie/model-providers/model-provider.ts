@@ -429,6 +429,15 @@ export interface ModelRespondOptions {
    * Callers must not expose buffered content or execute tools from this hook.
    */
   onStreamProgress?: (event: { type: 'content_delta' }) => void;
+  /**
+   * Visible reply text as the provider streams it, before terminal
+   * validation. `block` identifies the reply text block the delta belongs to;
+   * concatenating the deltas of each block and joining blocks with a blank
+   * line reproduces the accepted turn's text. Reasoning text is never sent.
+   * Only the voice surface's sentence releaser consumes this, and it re-checks
+   * the accepted response before relying on anything it released.
+   */
+  onTextDelta?: (event: { block: number; text: string }) => void;
   /** Runs immediately before the one SDK dispatch made by this iterator. */
   beforeDispatch?: (prepared: PreparedModelInvocation) => void | Promise<void>;
 }

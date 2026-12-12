@@ -3,6 +3,7 @@
  * admin-only creation, knowledge-only tools, no member context, a separate
  * cost scope, and a transcript that names no member.
  */
+import { planSentenceDelivery } from '../../src/addie/voice-sentence-stream.js';
 import express from 'express';
 import request from 'supertest';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -428,6 +429,19 @@ describe('Tavus event sessions', () => {
         expect(EXPECTED_EVENT_TOOLS).toContain(name);
       }
       expect(options.reserveSideEffect).toBeTypeOf('function');
+    });
+
+    it('requests sentence delivery, and its read-only surface is planned to stream', async () => {
+      const app = mountApp();
+      await startedEvent(app);
+
+      expect((await eventTurn(app)).status).toBe(200);
+      const [, , requestTools, options] = mocks.processMessageStream.mock.calls[0];
+      expect(options.incrementalTextDelivery).toBe('sentence');
+      expect(planSentenceDelivery({
+        operationalExecution: true, githubIssueCreationRequested: false, hasDirectReplayContract: false,
+        tools: requestTools.tools, userMessage: 'What is AdCP?',
+      })).toEqual({ kind: 'stream', withheld: [] });
     });
 
     it('loads no member context, credential or admin status', async () => {
