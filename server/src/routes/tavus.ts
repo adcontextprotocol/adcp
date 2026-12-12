@@ -133,7 +133,9 @@ import {
   type TavusRawMessage,
 } from "../services/tavus-conversational-context.js";
 import {
+  buildEventBriefingContext,
   buildEventVoiceRequestContext,
+  readEventBriefing,
   buildEventVoiceToolSurface,
   eventSessionCostScope,
   type EventVoiceToolSurface,
@@ -1232,10 +1234,14 @@ export function createTavusRouter(options?: {
           unavailableHint: '',
         };
       }
+      // Host facts come only from the verified event thread's stored context,
+      // written at admin creation; nothing in the call can supply or change them.
+      const briefing = readEventBriefing(thread.context);
       memberRequestContext = [
         buildAuthoritativeTemporalContext(null),
         buildEventVoiceRequestContext(),
-      ].join('\n\n');
+        briefing ? buildEventBriefingContext(briefing) : '',
+      ].filter(Boolean).join('\n\n');
     } else try {
       const result = await buildVoiceRequestTools(thread.user_id, threadId, authorization.principal);
       memberRequestContext = result.requestContext;

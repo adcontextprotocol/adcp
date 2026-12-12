@@ -52,6 +52,8 @@
     var tavusGuestRow = byId('tavus-guest-row');
     if (tavusGuestRow) tavusGuestRow.hidden = livekit || !tavusGuestAvailable;
     var guestOn = livekit ? guestSelected() : tavusGuestSelected();
+    var briefingRow = byId('guest-briefing-row');
+    if (briefingRow) briefingRow.hidden = !guestOn;
     if (hint && guestOn && !byId('join-btn').disabled) {
       hint.textContent += ' Guest session: every turn runs knowledge-only as the public event guest.';
     }
@@ -61,6 +63,19 @@
   function tavusGuestSelected() {
     var box = byId('tavus-guest-session');
     return tavusGuestAvailable && selectedMode() === 'tavus' && !!(box && box.checked);
+  }
+
+  /** The optional host briefing, trimmed; undefined when empty. Sent only with a guest session. */
+  function guestBriefing() {
+    var box = byId('guest-briefing');
+    var text = box ? String(box.value || '').trim() : '';
+    return text ? text : undefined;
+  }
+
+  function updateBriefingCount() {
+    var box = byId('guest-briefing');
+    var count = byId('guest-briefing-count');
+    if (box && count) count.textContent = String(String(box.value || '').length);
   }
 
   /** Show the guest indicator only for a server-confirmed event session. */
@@ -172,6 +187,7 @@
       label: 'Addie lab guest session',
       greeting: settings.greeting || undefined,
       extraContext: settings.extraContext || undefined,
+      briefing: guestBriefing(),
     } : {
       greeting: settings.greeting || undefined,
       extraContext: settings.extraContext || undefined,
@@ -331,6 +347,8 @@
         if (selectedMode() === 'livekit' && /Tavus session/.test(hint.textContent)) applyModeLabels();
       }).observe(hint, { childList: true, characterData: true, subtree: true });
     }
+    var briefingBox = byId('guest-briefing');
+    if (briefingBox) briefingBox.addEventListener('input', updateBriefingCount);
     var startBtn = byId('lk-stream-start');
     if (startBtn) startBtn.addEventListener('click', startStream);
     var stopBtn = byId('lk-stream-stop');
@@ -357,6 +375,8 @@
     isSelected: function () { return selectedMode() === 'livekit'; },
     /** True when the admin chose a Tavus guest (event) session. */
     tavusGuestSelected: tavusGuestSelected,
+    /** The optional host briefing for a guest session (Tavus or LiveKit). */
+    guestBriefing: guestBriefing,
     /** Show or hide the shared guest indicator from a server-confirmed answer. */
     setGuestPill: setGuestPill,
     /** True while a LiveKit call is connected. */

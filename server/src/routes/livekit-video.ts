@@ -20,6 +20,8 @@ import { getThreadService } from '../addie/thread-service.js';
 import {
   bindEventVoiceSessionProvider,
   createEventVoiceSession,
+  EventBriefingInvalidError,
+  parseEventBriefing,
 } from '../addie/event-voice-session.js';
 import {
   EVENT_GUEST_PRINCIPAL_ID,
@@ -324,7 +326,16 @@ export function createLiveKitVideoRouter(options: LiveKitVideoRouterOptions = {}
     if (!user) return;
     const config = requireConfig(res);
     if (!config) return;
-    const body = (req.body ?? {}) as { label?: unknown; greeting?: unknown; extraContext?: unknown; maxDurationSec?: unknown };
+    const body = (req.body ?? {}) as { label?: unknown; greeting?: unknown; extraContext?: unknown; maxDurationSec?: unknown; briefing?: unknown };
+    let briefing: string | undefined;
+    try {
+      briefing = parseEventBriefing(body.briefing);
+    } catch (error) {
+      if (error instanceof EventBriefingInvalidError) {
+        return res.status(400).json({ error: error.code, reason: error.reason });
+      }
+      throw error;
+    }
     const greeting = boundedTrimmedTavusSetting(body.greeting, TAVUS_SETTING_LIMITS.greeting)
       || "Hi everyone, I'm Addie! Happy to be here.";
     const sessionGuidance = createTavusSessionGuidance(body.extraContext);
@@ -342,6 +353,7 @@ export function createLiveKitVideoRouter(options: LiveKitVideoRouterOptions = {}
       session = await createEventVoiceSession({
         transport: 'livekit',
         label: body.label,
+        briefing,
         // 15 minutes unless the admin asks for more; the factory caps it at the event limit.
         maxDurationSeconds: typeof body.maxDurationSec === 'number' ? body.maxDurationSec : LIVEKIT_EVENT_DEFAULT_DURATION_SEC,
         context: {

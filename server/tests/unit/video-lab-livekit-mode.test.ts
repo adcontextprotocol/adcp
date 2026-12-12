@@ -310,6 +310,76 @@ describe('/video/lab LiveKit mode switch', () => {
     expect((document.getElementById('lk-guest-pill') as HTMLElement).hidden).toBe(true);
   });
 
+  describe('Briefing for Addie', () => {
+    const change = (document: Document, id: string) =>
+      document.getElementById(id)!.dispatchEvent(new (document.defaultView as unknown as { Event: typeof Event }).Event('change'));
+
+    it('is hidden unless a guest session is selected, and counts characters', async () => {
+      const { document } = await bootPage({ available: true, tavus_event_session: true }, { livekitClient: {} });
+      const row = document.getElementById('guest-briefing-row') as HTMLElement;
+      const tavusGuest = document.getElementById('tavus-guest-session') as HTMLInputElement;
+
+      tavusGuest.checked = false;
+      change(document, 'tavus-guest-session');
+      expect(row.hidden).toBe(true);
+
+      tavusGuest.checked = true;
+      change(document, 'tavus-guest-session');
+      expect(row.hidden).toBe(false);
+
+      const livekit = document.getElementById('mode-livekit') as HTMLInputElement;
+      livekit.checked = true;
+      (document.getElementById('lk-guest-session') as HTMLInputElement).checked = false;
+      change(document, 'mode-livekit');
+      expect(row.hidden).toBe(true);
+      (document.getElementById('lk-guest-session') as HTMLInputElement).checked = true;
+      change(document, 'lk-guest-session');
+      expect(row.hidden).toBe(false);
+
+      const box = document.getElementById('guest-briefing') as HTMLTextAreaElement;
+      expect(box.getAttribute('maxlength')).toBe('2000');
+      box.value = 'Twelve facts';
+      box.dispatchEvent(new (document.defaultView as unknown as { Event: typeof Event }).Event('input'));
+      expect(document.getElementById('guest-briefing-count')?.textContent).toBe('12');
+    });
+
+    it('sends the briefing with a Tavus guest session only', async () => {
+      const guestPage = await bootPage({ available: false, tavus_event_session: true }, { tavusEventMode: 'event' });
+      (guestPage.document.getElementById('tavus-guest-session') as HTMLInputElement).checked = true;
+      (guestPage.document.getElementById('guest-briefing') as HTMLTextAreaElement).value = '  Fact one.  ';
+      await clickJoin(guestPage.document);
+      const guestPost = guestPage.calls.find((c) => c.url === '/api/admin/addie/video/event-session');
+      expect(JSON.parse(guestPost!.body!).briefing).toBe('Fact one.');
+
+      const memberPage = await bootPage({ available: false, tavus_event_session: true });
+      (memberPage.document.getElementById('tavus-guest-session') as HTMLInputElement).checked = false;
+      (memberPage.document.getElementById('guest-briefing') as HTMLTextAreaElement).value = 'Fact one.';
+      await clickJoin(memberPage.document);
+      const memberPost = memberPage.calls.find((c) => c.url === '/api/addie/video/session');
+      expect(JSON.parse(memberPost!.body!)).not.toHaveProperty('briefing');
+    });
+
+    it('sends the briefing with a LiveKit guest session only', async () => {
+      const pending = new Promise(() => undefined);
+      const livekitClient = { RoomEvent: {}, Room: class { on() {} connect() { return pending; } disconnect() {} } };
+      const guestPage = await bootPage({ available: true }, { eventSession: true, livekitClient });
+      (guestPage.document.getElementById('mode-livekit') as HTMLInputElement).checked = true;
+      (guestPage.document.getElementById('lk-guest-session') as HTMLInputElement).checked = true;
+      (guestPage.document.getElementById('guest-briefing') as HTMLTextAreaElement).value = 'Fact one.';
+      await clickJoin(guestPage.document);
+      const guestPost = guestPage.calls.find((c) => c.url === '/api/addie/video/lab/livekit/event-session');
+      expect(JSON.parse(guestPost!.body!).briefing).toBe('Fact one.');
+
+      const memberPage = await bootPage({ available: true }, { livekitSession: true, livekitClient });
+      (memberPage.document.getElementById('mode-livekit') as HTMLInputElement).checked = true;
+      (memberPage.document.getElementById('lk-guest-session') as HTMLInputElement).checked = false;
+      (memberPage.document.getElementById('guest-briefing') as HTMLTextAreaElement).value = 'Fact one.';
+      await clickJoin(memberPage.document);
+      const memberPost = memberPage.calls.find((c) => c.url === '/api/addie/video/lab/livekit/session');
+      expect(JSON.parse(memberPost!.body!)).not.toHaveProperty('briefing');
+    });
+  });
+
   it('keeps the guest toggle hidden in Tavus mode', async () => {
     const { document } = await bootPage({ available: true });
     expect((document.getElementById('lk-guest-row') as HTMLElement).hidden).toBe(true);

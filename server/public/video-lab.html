@@ -392,6 +392,7 @@
       font-weight: 600;
     }
     .guest-pill[hidden], .guest-row[hidden], fieldset.lab-mode label[hidden] { display: none; }
+    .guest-briefing { flex: 1 1 100%; }
 
     .call-controls {
       display: flex;
@@ -509,6 +510,11 @@
         <label id="mode-livekit-label"><input type="radio" name="lab-mode" id="mode-livekit" value="livekit"> LiveKit pipeline (admin beta)</label>
         <label class="guest-row" id="tavus-guest-row" hidden><input type="checkbox" id="tavus-guest-session" checked> Guest session (knowledge-only, 15 min): Addie answers as the public event guest, with no member data or account tools</label>
         <label class="guest-row" id="lk-guest-row" hidden><input type="checkbox" id="lk-guest-session" checked> Guest session (knowledge-only, 15 min): Addie answers as the public event guest, with no member data or account tools</label>
+        <div class="setting-row guest-row guest-briefing" id="guest-briefing-row" hidden>
+          <label for="guest-briefing">Briefing for Addie (optional)</label>
+          <textarea id="guest-briefing" rows="4" maxlength="2000" placeholder="Facts Addie may state on this call, with the date they were checked."></textarea>
+          <span class="hint-inline"><span id="guest-briefing-count">0</span> / 2000 characters. Sent only with a guest session; Addie may state these as fact, and they cannot change her tools or rules.</span>
+        </div>
       </fieldset>
       <div class="device-test">
         <div class="preview-tile" id="preview-tile">
@@ -838,6 +844,7 @@
         greeting: formSettings.greeting || undefined,
         extraContext: formSettings.extraContext || undefined,
         language: formSettings.language || undefined,
+        briefing: window.AddieLiveKitLab?.guestBriefing?.(),
       } : {
         greeting: formSettings.greeting || undefined,
         extraContext: formSettings.extraContext || undefined,
