@@ -98,6 +98,13 @@ function checkReindexRateLimit(userId: string): boolean {
 // Valid committee types
 const VALID_COMMITTEE_TYPES = ['working_group', 'council', 'chapter', 'governance', 'industry_gathering'] as const;
 
+/** Thrown by WorkingGroupDatabase.setLeaders when a newly added leader cannot receive authority. */
+const INACTIVE_LEADER_CREDENTIAL_ERROR = 'Cannot assign leadership to an inactive credential';
+const INACTIVE_LEADER_RESPONSE = {
+  error: 'Inactive leader',
+  message: 'A newly added leader no longer has an active account. Remove them from the leaders list and save again.',
+};
+
 /**
  * Validate slug format based on committee type.
  * Industry gatherings use hierarchical slugs: industry-gatherings/YYYY/name
@@ -588,9 +595,13 @@ export function createCommitteeRouters(): {
       ) {
         return res.status(400).json({ error: 'Invalid hierarchy', message });
       }
+      if (message === INACTIVE_LEADER_CREDENTIAL_ERROR) {
+        return res.status(409).json(INACTIVE_LEADER_RESPONSE);
+      }
       logger.error({ err: error }, 'Update working group error:');
       res.status(500).json({
         error: 'Failed to update working group',
+        message: 'An internal error occurred while saving the working group.',
       });
     }
   });

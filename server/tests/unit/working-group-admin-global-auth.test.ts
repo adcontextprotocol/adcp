@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   getWorkingGroupIdBySlug: vi.fn(),
   isMember: vi.fn(),
   updateWorkingGroup: vi.fn(),
+  isSlugAvailable: vi.fn(),
   removeMembership: vi.fn(),
   invalidateMemberContextCache: vi.fn(),
   invalidateWebAdminStatusCache: vi.fn(),
@@ -86,6 +87,7 @@ vi.mock('../../src/db/working-group-db.js', () => ({
     getWorkingGroupIdBySlug = mocks.getWorkingGroupIdBySlug;
     isMember = mocks.isMember;
     updateWorkingGroup = mocks.updateWorkingGroup;
+    isSlugAvailable = mocks.isSlugAvailable;
     removeMembership = mocks.removeMembership;
   },
 }));
@@ -313,6 +315,119 @@ describe('working-group real global-admin boundary', () => {
       reason: 'cookie_expired',
     }));
     expect(mocks.addMembership).not.toHaveBeenCalled();
+  });
+});
+
+describe('admin committee save (adcp#9498)', () => {
+  const app = createApp();
+  const csrfToken = 'b'.repeat(64);
+  const chapter = {
+    id: 'wg_australia_chapter',
+    slug: 'australia-chapter',
+    name: 'Australia Chapter',
+    committee_type: 'chapter',
+    region: 'APAC',
+    slack_channel_url: null,
+    slack_channel_id: null,
+    leaders: [{ user_id: 'user_active_leader' }, { user_id: 'ULEGACYSLACK' }],
+  };
+  // The body admin-working-groups.html sends from saveGroup().
+  const savePayload = {
+    name: 'Australia Chapter',
+    slug: 'australia-chapter',
+    description: 'Shorter mission statement.',
+    slack_channel_url: null,
+    status: 'active',
+    committee_type: 'chapter',
+    region: 'APAC',
+    parent_id: null,
+    is_private: false,
+    display_order: 0,
+    leader_user_ids: ['user_active_leader', 'ULEGACYSLACK'],
+    topics: [],
+    event_start_date: null,
+    event_end_date: null,
+    event_location: null,
+    website_url: null,
+    logo_url: null,
+  };
+
+  function ssoSave() {
+    return request(app)
+      .put('/api/admin/working-groups/wg_australia_chapter')
+      .set('Cookie', ['wos-session=valid-sso-admin-session', `csrf-token=${csrfToken}`])
+      .set('X-CSRF-Token', csrfToken)
+      .send(savePayload);
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    clearWebAdminStatusCache();
+    mocks.resolveEffectiveMembership.mockResolvedValue({ is_member: true });
+    mocks.checkPlatformBan.mockResolvedValue({ banned: false });
+    mocks.checkPlatformBanForApiKey.mockResolvedValue({ banned: false });
+    mocks.createValidation.mockResolvedValue(validatedTenantKey('admin:*'));
+    mocks.getWorkingGroupIdBySlug.mockResolvedValue('wg_aao_admin');
+    mocks.isMember.mockResolvedValue(true);
+    mocks.getWorkingGroupById.mockResolvedValue(chapter);
+    mocks.isSlugAvailable.mockResolvedValue(true);
+    mocks.updateWorkingGroup.mockImplementation((_id: string, updates: Record<string, unknown>) =>
+      Promise.resolve({ ...chapter, ...updates }));
+  });
+
+  it('saves a chapter description for an SSO site admin', async () => {
+    const response = await ssoSave();
+
+    expect(response.status).toBe(200);
+    expect(response.body.description).toBe('Shorter mission statement.');
+    expect(mocks.updateWorkingGroup).toHaveBeenCalledWith(
+      'wg_australia_chapter',
+      expect.objectContaining({
+        description: 'Shorter mission statement.',
+        leader_user_ids: ['user_active_leader', 'ULEGACYSLACK'],
+      }),
+    );
+  });
+
+  it('tells the admin why a newly added inactive leader was refused', async () => {
+    mocks.updateWorkingGroup.mockRejectedValueOnce(
+      new Error('Cannot assign leadership to an inactive credential'),
+    );
+
+    const response = await ssoSave();
+
+    expect(response.status).toBe(409);
+    expect(response.body.message).toMatch(/no longer has an active account/);
+  });
+
+  it('gives a failed save a message the admin page can show', async () => {
+    mocks.updateWorkingGroup.mockRejectedValueOnce(new Error('connection reset'));
+
+    const response = await ssoSave();
+
+    expect(response.status).toBe(500);
+    expect(response.body.message).toEqual(expect.any(String));
+    expect(response.body.message).not.toContain('connection reset');
+  });
+
+  it('refuses an authenticated non-admin before saving', async () => {
+    mocks.isMember.mockResolvedValue(false);
+
+    const response = await ssoSave();
+
+    expect(response.status).toBe(403);
+    expect(mocks.updateWorkingGroup).not.toHaveBeenCalled();
+  });
+
+  it('refuses a tenant admin key before saving', async () => {
+    const response = await request(app)
+      .put('/api/admin/working-groups/wg_australia_chapter')
+      .set('Authorization', 'Bearer sk_tenant_full')
+      .send(savePayload);
+
+    expect(response.status).toBe(403);
+    expect(response.body.error).toBe('global_admin_required');
+    expect(mocks.updateWorkingGroup).not.toHaveBeenCalled();
   });
 });
 
