@@ -10,6 +10,10 @@
       "reason": "Simulation scenarios need a real Postgres (DATABASE_URL) and a single forked worker. Run them on demand with `npm run test:simulation`."
     },
     {
+      "path": "apps/addie-voice-agent/**",
+      "reason": "Separate npm package for the experimental LiveKit voice worker. Its ~500 MB of agent dependencies are deliberately not installed by the root `npm ci`, so the root CI jobs cannot load these tests. Run them with `npm run voice-agent:install && npm run voice-agent:test`."
+    },
+    {
       "path": "tests/e2e/**",
       "reason": "Playwright smoke scripts that drive a running app through dev login (TARGET_URL). Run them manually with `node tests/e2e/<name>.smoke.js` against a local server."
     }

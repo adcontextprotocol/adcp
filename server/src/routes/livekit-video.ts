@@ -1,0 +1,411 @@
+/**
+ * Experimental LiveKit pipeline for /video/lab (admin only).
+ *
+ * The browser joins a LiveKit room; a LiveKit Agents worker
+ * (apps/addie-voice-agent) is explicitly dispatched into it with the same
+ * signed voice-session capability the Tavus path hands to Tavus. The worker
+ * calls POST /api/addie/v1/chat/completions, so auth, cost caps, transcripts
+ * and routing stay in the existing endpoint.
+ *
+ * Inert until LIVEKIT_URL, LIVEKIT_API_KEY and LIVEKIT_API_SECRET are set.
+ * The Tavus routes in ./tavus.ts are untouched by this module.
+ */
+import { Router, type Request, type Response } from 'express';
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
+import { v4 as uuidv4 } from 'uuid';
+import { createLogger } from '../logger.js';
+import { optionalAuth } from '../middleware/auth.js';
+import { CachedPostgresStore } from '../middleware/pg-rate-limit-store.js';
+import { getThreadService } from '../addie/thread-service.js';
+import { isAuthenticatedUserAAOAdmin } from '../addie/admin-status-lookup.js';
+import { respondToAdminAuthorizationError } from '../auth/admin-authorization-response.js';
+import {
+  captureVoiceAuthorization,
+  issueVoiceCallbackBinding,
+  isVoiceSessionOwner,
+  persistVoiceCallbackBinding,
+  VoiceAuthorizationUnavailableError,
+} from '../addie/voice-authorization.js';
+import {
+  boundedTrimmedTavusSetting,
+  createTavusSessionGuidance,
+  sanitizeTavusDisplayName,
+  TAVUS_SETTING_LIMITS,
+} from '../services/tavus-conversational-context.js';
+import {
+  createLiveKitLabApi,
+  liveKitClientUrl,
+  readLiveKitLabConfig,
+  redactSecrets,
+  resolveRtmpDestination,
+  type EgressLayout,
+  type LiveKitLabApi,
+  type LiveKitLabConfig,
+} from '../services/livekit-lab.js';
+
+const logger = createLogger('livekit-video-routes');
+
+const CONVERSATION_NAME_PATTERN = /^addie-[0-9a-f-]{36}$/;
+const EGRESS_ID_PATTERN = /^EG_[A-Za-z0-9]{4,64}$/;
+const EGRESS_LAYOUTS: readonly EgressLayout[] = ['speaker', 'grid', 'single-speaker'];
+const DEFAULT_MAX_DURATION_SEC = 25 * 60;
+
+type SessionUser = NonNullable<Request['user']>;
+
+/**
+ * The provider-neutral half of a voice session: the Addie thread, its
+ * persisted authorization provenance, and the signed callback capability.
+ */
+export interface PreparedVoiceSession {
+  threadId: string;
+  conversationName: string;
+  displayName: string;
+  greeting: string;
+  maxDurationSec: number;
+  language?: string;
+  callback: ReturnType<typeof issueVoiceCallbackBinding>;
+}
+
+/**
+ * Seam for the reusable session-creation function (e.g. an admin-created
+ * guest "event session"). A replacement must create a `video` thread whose
+ * external_id is `conversationName` and issue its callback binding.
+ */
+export type VoiceSessionFactory = (input: {
+  user: SessionUser;
+  body: unknown;
+  provider: 'livekit';
+}) => Promise<PreparedVoiceSession>;
+
+/** Mirrors the Tavus session route's thread + capability creation. */
+export const prepareLabVoiceSession: VoiceSessionFactory = async ({ user, body, provider }) => {
+  const settings = (body && typeof body === 'object' ? body : {}) as {
+    greeting?: unknown;
+    extraContext?: unknown;
+    maxDurationSec?: unknown;
+    language?: unknown;
+    disableFillers?: unknown;
+  };
+  const conversationName = `addie-${uuidv4()}`;
+  const rawDisplayName = [user.firstName, user.lastName].filter(Boolean).join(' ') || user.email;
+  const displayName = sanitizeTavusDisplayName(rawDisplayName);
+  const greeting = boundedTrimmedTavusSetting(settings.greeting, TAVUS_SETTING_LIMITS.greeting)
+    || `Hi ${displayName.split(' ')[0]}, I'm Addie! How can I help you today?`;
+  const maxDurationSec = typeof settings.maxDurationSec === 'number' && Number.isFinite(settings.maxDurationSec)
+    ? Math.max(60, Math.min(7200, Math.round(settings.maxDurationSec)))
+    : DEFAULT_MAX_DURATION_SEC;
+  const language = typeof settings.language === 'string' && /^[a-z]{3,20}$/.test(settings.language)
+    ? settings.language
+    : undefined;
+  const sessionGuidance = createTavusSessionGuidance(settings.extraContext);
+
+  const threadContext: Record<string, unknown> = {
+    voice_provider: provider,
+    voice_authorization: await captureVoiceAuthorization(user),
+  };
+  if (settings.disableFillers === true) threadContext.disable_fillers = true;
+  if (sessionGuidance) threadContext.video_session_guidance = sessionGuidance;
+
+  const thread = await getThreadService().getOrCreateThread({
+    channel: 'video',
+    external_id: conversationName,
+    user_type: 'workos',
+    user_id: user.id,
+    user_display_name: displayName,
+    context: threadContext,
+  });
+  const callback = issueVoiceCallbackBinding(thread.thread_id, conversationName, maxDurationSec);
+  await persistVoiceCallbackBinding(thread.thread_id, conversationName, callback.binding);
+  return {
+    threadId: thread.thread_id,
+    conversationName,
+    displayName,
+    greeting,
+    maxDurationSec,
+    language,
+    callback,
+  };
+};
+
+const sessionRateLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 5,
+  store: new CachedPostgresStore('livekit-session:'),
+  keyGenerator: (req) => (req as Request & { user?: { id: string } }).user?.id || ipKeyGenerator(req.ip || ''),
+  message: { error: 'Too many requests' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+const controlRateLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 20,
+  store: new CachedPostgresStore('livekit-control:'),
+  keyGenerator: (req) => (req as Request & { user?: { id: string } }).user?.id || ipKeyGenerator(req.ip || ''),
+  message: { error: 'Too many requests' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+export interface LiveKitVideoRouterOptions {
+  /** Test seam; production reads LIVEKIT_* from the environment per request. */
+  readConfig?: () => LiveKitLabConfig | null;
+  /** Test seam; production wraps livekit-server-sdk. */
+  createApi?: (config: LiveKitLabConfig) => LiveKitLabApi;
+  /** Pluggable thread + capability creation (see VoiceSessionFactory). */
+  sessionFactory?: VoiceSessionFactory;
+}
+
+export function createLiveKitVideoRouter(options: LiveKitVideoRouterOptions = {}): Router {
+  const readConfig = options.readConfig ?? (() => readLiveKitLabConfig());
+  const createApi = options.createApi ?? createLiveKitLabApi;
+  const sessionFactory = options.sessionFactory ?? prepareLabVoiceSession;
+  const router = Router();
+
+  /**
+   * Resolve the caller to an AAO admin. Answers the response itself (401,
+   * 403, retryable 503) and returns null when the caller may not proceed.
+   */
+  const requireAdmin = async (req: Request, res: Response): Promise<SessionUser | null> => {
+    if (!req.user) {
+      res.status(401).json({ error: 'Authentication required' });
+      return null;
+    }
+    try {
+      if (!await isAuthenticatedUserAAOAdmin(req.user)) {
+        res.status(403).json({ error: 'The LiveKit lab is limited to AgenticAdvertising.org admins.' });
+        return null;
+      }
+    } catch (error) {
+      if (respondToAdminAuthorizationError(error, res)) return null;
+      throw error;
+    }
+    return req.user;
+  };
+
+  const requireConfig = (res: Response): LiveKitLabConfig | null => {
+    const config = readConfig();
+    if (!config) {
+      res.status(503).json({ error: 'livekit_not_configured', message: 'The LiveKit pipeline is not configured on this server.' });
+      return null;
+    }
+    return config;
+  };
+
+  // Feature probe for the lab page. Never errors: anyone who cannot use the
+  // LiveKit mode simply sees it as unavailable.
+  router.get('/status', optionalAuth, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!req.user) return res.json({ available: false });
+    const admin = await isAuthenticatedUserAAOAdmin(req.user).catch(() => false);
+    if (!admin) return res.json({ available: false });
+    const configured = readConfig() !== null;
+    return res.json({ available: configured, configured });
+  });
+
+  router.post('/session', optionalAuth, sessionRateLimiter, async (req, res) => {
+    const user = await requireAdmin(req, res);
+    if (!user) return;
+    const config = requireConfig(res);
+    if (!config) return;
+
+    let prepared: PreparedVoiceSession | null = null;
+    let roomCreated = false;
+    let api: LiveKitLabApi;
+    try {
+      api = createApi(config);
+    } catch (error) {
+      logger.error({ errorName: (error as Error)?.name }, 'LiveKit: client construction failed');
+      return res.status(503).json({ error: 'livekit_not_configured' });
+    }
+    try {
+      prepared = await sessionFactory({ user, body: req.body, provider: 'livekit' });
+      const roomName = prepared.conversationName;
+
+      await api.createRoom({ name: roomName, emptyTimeoutSec: 300, maxParticipants: 8 });
+      roomCreated = true;
+
+      // The provider conversation id is the room name. Commit it before the
+      // agent is dispatched: the worker's first callback must verify.
+      await persistVoiceCallbackBinding(prepared.threadId, roomName, prepared.callback.binding, roomName);
+
+      // Explicit dispatch keeps the capability in job metadata (agent only),
+      // never in the browser's participant token.
+      const { dispatchId } = await api.dispatchAgent({
+        roomName,
+        agentName: config.agentName,
+        metadata: {
+          version: 1,
+          voice_session: prepared.callback.token,
+          conversation_id: roomName,
+          thread_id: prepared.threadId,
+          display_name: prepared.displayName,
+          greeting: prepared.greeting,
+          max_duration_sec: prepared.maxDurationSec,
+          ...(prepared.language ? { language: prepared.language } : {}),
+        },
+      });
+
+      const participantToken = await api.createParticipantToken({
+        roomName,
+        identity: `aao-${prepared.threadId}`,
+        name: prepared.displayName,
+        ttlSec: prepared.maxDurationSec + 300,
+      });
+
+      logger.info({ conversationName: roomName, threadId: prepared.threadId, dispatchId }, 'LiveKit: lab session created');
+      return res.json({
+        server_url: liveKitClientUrl(config.url),
+        participant_token: participantToken,
+        conversation_id: roomName,
+        thread_id: prepared.threadId,
+        display_name: prepared.displayName,
+        max_duration_sec: prepared.maxDurationSec,
+      });
+    } catch (error) {
+      if (prepared) {
+        await persistVoiceCallbackBinding(prepared.threadId, prepared.conversationName, null).catch(() => undefined);
+        if (roomCreated) await api.deleteRoom(prepared.conversationName).catch(() => undefined);
+      }
+      if (error instanceof VoiceAuthorizationUnavailableError) {
+        res.setHeader('Retry-After', '5');
+        return res.status(503).json({ error: error.code, message: 'Voice authorization is temporarily unavailable. Please try again.' });
+      }
+      // Provider errors are logged by class only; messages can carry request data.
+      logger.error({ errorName: (error as Error)?.name, conversationName: prepared?.conversationName }, 'LiveKit: lab session creation failed');
+      return res.status(502).json({ error: 'Failed to create LiveKit session' });
+    }
+  });
+
+  router.post('/session/:conversationName/end', optionalAuth, controlRateLimiter, async (req, res) => {
+    if (!req.user) return res.status(401).json({ error: 'Authentication required' });
+    const config = requireConfig(res);
+    if (!config) return;
+    const conversationName = String(req.params.conversationName);
+    if (!CONVERSATION_NAME_PATTERN.test(conversationName)) {
+      return res.status(400).json({ error: 'Invalid conversation id' });
+    }
+    const thread = await getThreadService().getThreadByExternalId('video', conversationName).catch(() => null);
+    if (!thread || thread.context?.voice_provider !== 'livekit') {
+      return res.status(404).json({ error: 'Conversation not found' });
+    }
+    if (!isVoiceSessionOwner(thread.context?.voice_authorization, req.user)) {
+      try {
+        if (!await isAuthenticatedUserAAOAdmin(req.user)) return res.status(403).json({ error: 'Forbidden' });
+      } catch (error) {
+        if (respondToAdminAuthorizationError(error, res)) return;
+        throw error;
+      }
+    }
+    // Revoke the callback capability before tearing down the room so a
+    // lingering worker cannot keep calling Addie for this session.
+    try {
+      await persistVoiceCallbackBinding(thread.thread_id, thread.external_id, null);
+    } catch {
+      res.setHeader('Retry-After', '5');
+      return res.status(503).json({ error: 'voice_authorization_unavailable' });
+    }
+    try {
+      await createApi(config).deleteRoom(conversationName);
+    } catch (error) {
+      // A room that already emptied out is fine; the capability is revoked.
+      logger.warn({ errorName: (error as Error)?.name, conversationName }, 'LiveKit: room delete failed');
+      return res.json({ ended: false, reason: 'not_active' });
+    }
+    logger.info({ conversationName }, 'LiveKit: lab session ended');
+    return res.json({ ended: true });
+  });
+
+  /**
+   * Load the LiveKit lab thread for a room and require that the caller owns
+   * it. Answers the response itself and returns null otherwise.
+   */
+  const loadOwnedLiveKitThread = async (res: Response, user: SessionUser, roomName: unknown) => {
+    if (typeof roomName !== 'string' || !CONVERSATION_NAME_PATTERN.test(roomName)) {
+      res.status(400).json({ error: 'Invalid conversation id' });
+      return null;
+    }
+    const thread = await getThreadService().getThreadByExternalId('video', roomName).catch(() => null);
+    if (!thread || thread.context?.voice_provider !== 'livekit') {
+      res.status(404).json({ error: 'Conversation not found' });
+      return null;
+    }
+    if (!isVoiceSessionOwner(thread.context?.voice_authorization, user)) {
+      res.status(403).json({ error: 'Only the admin who started this call can stream it.' });
+      return null;
+    }
+    return thread;
+  };
+
+  const recordedEgressIds = (context: Record<string, unknown> | null | undefined): string[] => {
+    const ids = context?.livekit_egress_ids;
+    return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string') : [];
+  };
+
+  // RTMP egress (e.g. LinkedIn Live / YouTube). Admin only, and only for a
+  // LiveKit lab call the caller started. The ingest URL and stream key are
+  // secrets: never logged, never returned.
+  router.post('/egress', optionalAuth, controlRateLimiter, async (req, res) => {
+    const user = await requireAdmin(req, res);
+    if (!user) return;
+    const config = requireConfig(res);
+    if (!config) return;
+    const body = (req.body ?? {}) as { conversation_id?: unknown; stream_url?: unknown; stream_key?: unknown; layout?: unknown };
+    const thread = await loadOwnedLiveKitThread(res, user, body.conversation_id);
+    if (!thread) return;
+    const roomName = thread.external_id;
+    const layout: EgressLayout = EGRESS_LAYOUTS.includes(body.layout as EgressLayout)
+      ? body.layout as EgressLayout
+      : 'speaker';
+    const destination = resolveRtmpDestination({ requestUrl: body.stream_url, requestKey: body.stream_key });
+    if (!destination.ok) return res.status(400).json({ error: destination.reason });
+    const api = createApi(config);
+    let started: { egressId: string; status: string };
+    try {
+      started = await api.startRtmpEgress({ roomName, rtmpUrl: destination.rtmpUrl, layout });
+    } catch (error) {
+      const message = error instanceof Error ? redactSecrets(error.message, destination.secrets) : 'unknown';
+      logger.error({ errorName: (error as Error)?.name, message, conversationName: roomName }, 'LiveKit: RTMP egress start failed');
+      return res.status(502).json({ error: 'Failed to start stream' });
+    }
+    try {
+      // Stop may only act on egresses recorded here.
+      await getThreadService().patchThreadContext(thread.thread_id, {
+        livekit_egress_ids: [...recordedEgressIds(thread.context), started.egressId],
+      });
+    } catch {
+      await api.stopEgress(started.egressId).catch(() => undefined);
+      logger.error({ conversationName: roomName, egressId: started.egressId }, 'LiveKit: could not record egress; stopped it');
+      return res.status(503).json({ error: 'Failed to start stream' });
+    }
+    logger.info({ conversationName: roomName, egressId: started.egressId, layout, adminUserId: user.id }, 'LiveKit: RTMP egress started');
+    return res.json({ egress_id: started.egressId, status: started.status });
+  });
+
+  router.post('/egress/:egressId/stop', optionalAuth, controlRateLimiter, async (req, res) => {
+    const user = await requireAdmin(req, res);
+    if (!user) return;
+    const config = requireConfig(res);
+    if (!config) return;
+    const egressId = String(req.params.egressId);
+    if (!EGRESS_ID_PATTERN.test(egressId)) return res.status(400).json({ error: 'Invalid egress id' });
+    const thread = await loadOwnedLiveKitThread(res, user, (req.body ?? {}).conversation_id);
+    if (!thread) return;
+    const recorded = recordedEgressIds(thread.context);
+    if (!recorded.includes(egressId)) return res.status(404).json({ error: 'Stream not found for this call' });
+    try {
+      const stopped = await createApi(config).stopEgress(egressId);
+      await getThreadService().patchThreadContext(thread.thread_id, {
+        livekit_egress_ids: recorded.filter((id) => id !== egressId),
+      }).catch(() => undefined);
+      logger.info({ egressId, adminUserId: user.id }, 'LiveKit: RTMP egress stopped');
+      return res.json({ egress_id: stopped.egressId, status: stopped.status });
+    } catch (error) {
+      // Stop errors can echo egress info, including the destination.
+      logger.error({ errorName: (error as Error)?.name, egressId }, 'LiveKit: RTMP egress stop failed');
+      return res.status(502).json({ error: 'Failed to stop stream' });
+    }
+  });
+
+  return router;
+}

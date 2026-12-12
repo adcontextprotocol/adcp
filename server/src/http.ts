@@ -106,6 +106,7 @@ import { createSecretariatAdminRouter } from "./routes/secretariat-admin.js";
 import { createAddieChatRouter, isWebChatReady, webChatReadiness } from "./routes/addie-chat.js";
 import { createTavusRouter } from "./routes/tavus.js";
 import { createTavusEventSessionRouter } from "./routes/tavus-event-session.js";
+import { createLiveKitVideoRouter } from "./routes/livekit-video.js";
 import { createSiChatRoutes } from "./routes/si-chat.js";
 import { sendAccountLinkedMessage, invalidateMemberContextCache, isAddieBoltReady } from "./addie/index.js";
 import {
@@ -1847,6 +1848,8 @@ export class HTTPServer {
     this.app.use('/api/addie/v1', videoLlmRouter);      // LLM routes: /api/addie/v1/chat/completions
     // Admin-only event sessions run every turn as a public guest principal.
     this.app.use('/api/admin/addie/video', createTavusEventSessionRouter()); // POST /api/admin/addie/video/event-session
+    // Experimental LiveKit pipeline for /video/lab (admin only; inert without LIVEKIT_* env)
+    this.app.use('/api/addie/video/lab/livekit', createLiveKitVideoRouter());
 
     // Mount SI (Sponsored Intelligence) chat routes
     const { apiRouter: siChatApiRouter } = createSiChatRoutes();
