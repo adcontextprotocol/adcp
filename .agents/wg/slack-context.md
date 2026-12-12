@@ -7,42 +7,74 @@ channels per `.agents/wg/constitution.md` §Information sources and the
 record: never quote or attribute this content in public output; Slack
 informs, GitHub decides.
 
-- Generated: 2026-11-16
+- Generated: 2026-12-12
 - Window: last 14 days
-- Channels: 22 public WG channels swept (4 private excluded)
+- Channels: 21 public WG channels swept (4 private excluded)
 
 ---
 
-### 3.3 GA release readiness and versioning rules
+### AdCP 4.0 schema structure changes (T2)
 - **Status:** active
-- **Summary:** The working group is closing out 3.3 against the GA criteria: SDKs are on beta.4, storyboards are green, and closed-schema triage PRs are up with a consent window closing Nov 13. A versioning discussion is underway on whether cross-release translation in SDKs should be normative. One proposal does this, a counter-proposal offers three rules instead (minors only add, and only to open schemas; replacing a field means adding the new one alongside), and a concession has been posted to reconcile them. Decisions on this were slated for the Nov 9 working group session, with 4.0 planning opening in the final minutes. Several 3.3 PRs (DOOH, enum replacements, reporting, 3.2.x governance backport) are waiting on maintainer approvals or review.
-- **Related:** #8519, #8704, #8600, #8501, #8736, #8915, #8793, #8149, #8980
-- **Thread:** https://agenticads.slack.com/archives/C09BK148CLU/p1794605247121259, https://agenticads.slack.com/archives/C09BK148CLU/p1793989289197729
+- **Summary:** Following the 4.0 kickoff, a thread opened on reorganizing the schemas into a cleaner structure, building on an earlier proposal with a walkthrough deck and example. Review work is split into a review track (reorganization PRs landing in early January, each listing its effect on valid payloads, so domain owners check only their own schemas) and a decision track with three calls before the January 4 freeze: layers and modules, names and values, and responses and unions. A single tracking issue collects all items to watch and comment on.
+- **Related:** #8359, #9451
+- **Thread:** https://agenticads.slack.com/archives/C09BK148CLU/p1796844580683479
 
-### Campaign governance documentation coherence
+### AdCP 4.0 goals and release framing
 - **Status:** active
-- **Summary:** A review of the campaign-governance docs found that task, audit-trail, and safety-model pages contradict the specification in several places, the spec contradicts its own schemas in a couple of spots, and a number of behaviors every governance agent must implement are undefined. Examples include inconsistent handling of budget cuts below committed spend, audit mode semantics versus mandatory escalation for plans requiring human review, and a schema that rejects a case the prose says is valid. Issues were filed against the spec repo and the Python SDK repo.
-- **Related:** #8733
-- **Thread:** https://agenticads.slack.com/archives/C09NUQS93DF/p1793805096456139
+- **Summary:** With 3.3 generally available (alongside new releases of both SDKs), the working group's focus moves to 4.0, a cleanup-first major release aimed at making AdCP easier to integrate. The goal is one way to do each thing in place of today's duplicates (buying flows, format systems, signal identification, signing profiles, webhook auth schemes), plus compatibility rules so a 4.x release never breaks a buyer that works today. A 3.3 GA delay was also noted earlier in the cycle.
+- **Thread:** https://agenticads.slack.com/archives/C09BK148CLU/p1796423320998759, https://agenticads.slack.com/archives/C09BK148CLU/p1796136617862419
 
-### Beta SDK version pinning and capabilities discovery
+### Seller working group: inventory vs. proposal/order-management split
 - **Status:** active
-- **Summary:** A reader built on the 3.3 beta SDK pinned a prerelease version in its capabilities call and failed outright when the seller returned a version-unsupported error, rather than retrying unpinned. Beta guidance says prerelease pins should only be sent to peers advertising that exact value, never negotiate down, and that buyers should retry unpinned on version-unsupported errors; the stable SDK already behaves this way. A related point is that the capabilities task is expected to be readable without credentials, so sellers locking down auth should still allow anonymous probes.
-- **Thread:** https://agenticads.slack.com/archives/C09J28K9K29/p1794418915773829
+- **Summary:** A proposal to form a seller working group for 4.0 to examine splitting inventory/storefront agents from proposal/order-management agents and how the two compose (ad server versus SSP use cases). The group would also decide which related breaking changes must land in 4.0 versus later in the 4.x cycle. Core decisions need to be locked by early January, so a first session is being scheduled.
+- **Related:** #8993
+- **Thread:** https://agenticads.slack.com/archives/C09BK148CLU/p1796839704777879
 
-### Averaged daily budget targets and acceptance matrix
+### Platform identities for social advertising
 - **Status:** active
-- **Summary:** A contributor proposed drafting a small acceptance matrix covering discovery through authorization and readback for replacing a hard daily cap with an averaged target. The proposal calls for preserving existing constraint-relaxation rules and making the accepted window and timezone explicit on readback.
-- **Related:** #8685
-- **Thread:** https://agenticads.slack.com/archives/C09BK148CLU/p1793645362619399
+- **Summary:** A proposal to make social identities (Pages, profiles, channels, creator/business identities) a first-class, reusable resource scoped to the buyer's account. Today the spec can only hint at identity on an already-published post, which does not prove authorization. The proposal introduces a `PlatformIdentity` object with a stable reference, handle, owner role, authorization status with expiry, and permitted actions, so buyer agents can discover which identities they may advertise as.
+- **Related:** #6538
+- **Thread:** https://agenticads.slack.com/archives/C09BK148CLU/p1796898641941269
 
-### Synthetic population-model approach to audience signals
-- **Status:** parked
-- **Summary:** A member proposed an alternative to ID-based audience matching: buyers plan reach and frequency on a large population model, pass virtual IDs to sellers, and sellers map their audiences to those IDs, sidestepping match-rate and consent-state problems. A neutral party would provide the model, with others enriching attributes. A follow-up agreed the topic merits its own working group and noted that buy-side planning already happens independently of media currency.
-- **Thread:** https://agenticads.slack.com/archives/C09BF378H8A/p1793902771260599, https://agenticads.slack.com/archives/C09BF378H8A/p1793913489046689
-
-### Website redesign proposals
+### Request signing requirements in 4.0
 - **Status:** active
-- **Summary:** Several proposals for redesigning the project's website pages (main page, story page, and a related proposal) were posted for member review. These concern documentation and site presentation rather than protocol schemas.
-- **Related:** #8999, #8994, #8990
-- **Thread:** https://agenticads.slack.com/archives/C09PK59GUCB/p1794607683281879, https://agenticads.slack.com/archives/C09PK59GUCB/p1794605518294669, https://agenticads.slack.com/archives/C09PK59GUCB/p1794601322954509
+- **Summary:** Builders discussed whether 4.0 should mandate request signing. The leading position is that 4.0 buyers must be able to sign while sellers decide whether to require signatures, so a 4.0 seller can still accept demand from a 3.2 buyer that cannot sign. Supporting arguments include human-accountable assistant-driven buys using bearer tokens, where signing is not possible, with sellers requiring signatures only from autonomous agents.
+- **Thread:** https://agenticads.slack.com/archives/C09J28K9K29/p1796927601762839, https://agenticads.slack.com/archives/C09J28K9K29/p1796978807134679
+
+### Compact tool surface and deprecating the old tools
+- **Status:** active
+- **Summary:** An implementer reported shipping the compact tools (`list_products`, `buy_products`, `control_media_buy`) alongside the legacy tools, and said the mapping was one-to-one and smooth. With both surfaces declared, the tool list exceeded the 128 KB target and schemas had to be slimmed, which supports deprecating the legacy tools in 4.0.
+- **Thread:** https://agenticads.slack.com/archives/C09J28K9K29/p1796978807134679
+
+### Optional `register_interest` task for seller onboarding
+- **Status:** active
+- **Summary:** A proposal for an optional task a buying agent may serve so that a qualified seller agent can announce itself, using a signed call that carries the seller's role, organization, and agent URL. The call carries no authority and creates no relationship, and buyers that declare nothing receive nothing. Open questions include whether this should be a task or a signed POST.
+- **Related:** #9330
+- **Thread:** https://agenticads.slack.com/archives/C09NUQS93DF/p1796377229993369
+
+### Buying agent registration and capabilities at compliance target 3.1
+- **Status:** active
+- **Summary:** An implementer asked what a `buying` agent should return in `get_adcp_capabilities.supported_protocols`, since the field requires at least one value but 3.1 defines no buyer specialisms. They also asked whether the registered agent type persists once a crawler reads the agent's capabilities or can be overwritten. The thread had substantial discussion, but the source does not show a resolution.
+- **Thread:** https://agenticads.slack.com/archives/C09J28K9K29/p1796047743831259
+
+### Viability of raw chatbots as buyer agents
+- **Status:** active
+- **Summary:** A discussion on whether raw chatbots are viable buyer agents compared with using the SDK/CLI. The prevailing design assumption is an orchestrator layer that coordinates buying rather than a bare chatbot. A broadcast TV member supported compliance-aware entry handling so that assembling missing information avoids invoking input-required flows.
+- **Thread:** https://agenticads.slack.com/archives/C09J28K9K29/p1796993066917309, https://agenticads.slack.com/archives/C09J28K9K29/p1797005800894849
+
+### Linear/broadcast pilot feedback
+- **Status:** active
+- **Summary:** A linear TV pilot in the Netherlands is underway, and the working group is soliciting broad feedback and additional contributors on the related issues.
+- **Related:** #9439, #8652
+- **Thread:** https://agenticads.slack.com/archives/C0ACHCU5210/p1796822039382949
+
+### Escalated CI/DX pull requests awaiting maintainer review
+- **Status:** active
+- **Summary:** Several developer-experience PRs with green CI are waiting in the escalated maintainer queue: Windows test execution fixes, stale index fixes, and linting to catch dead code. A separate contributor PR was also flagged as going stale and in need of review.
+- **Related:** #9108, #9114, #9322, #9158
+- **Thread:** https://agenticads.slack.com/archives/C09J28K9K29/p1796783507369869, https://agenticads.slack.com/archives/C09J28K9K29/p1796782997120809
+
+### Sales agent documentation relocation
+- **Status:** resolved
+- **Summary:** Sales agent documentation was moved out of the main repository and synced to a separate documentation site.
+- **Thread:** https://agenticads.slack.com/archives/C09J28K9K29/p1796836428677619
