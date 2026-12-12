@@ -28,7 +28,7 @@ const flush = async () => {
 };
 
 /** Boot the page with the given /status answer and record every fetch. */
-async function bootPage(status: { available: boolean }, options: { livekitSession?: boolean; livekitClient?: unknown } = {}) {
+async function bootPage(status: { available: boolean }, options: { livekitSession?: boolean; eventSession?: boolean; livekitClient?: unknown } = {}) {
   const { document } = parseHTML(PAGE);
   const calls: FetchCall[] = [];
   const fetch = vi.fn(async (url: string, init?: { method?: string; body?: string; keepalive?: boolean }) => {
@@ -44,6 +44,11 @@ async function bootPage(status: { available: boolean }, options: { livekitSessio
     if (url.endsWith('/livekit/session') && options.livekitSession) {
       return new Response(JSON.stringify({
         server_url: 'wss://lab.livekit.cloud', participant_token: 'jwt', conversation_id: ROOM, thread_id: 't',
+      }), { status: 200 });
+    }
+    if (url.endsWith('/livekit/event-session') && options.eventSession) {
+      return new Response(JSON.stringify({
+        mode: 'event', server_url: 'wss://lab.livekit.cloud', participant_token: 'jwt', conversation_id: ROOM, thread_id: 't',
       }), { status: 200 });
     }
     if (url.endsWith('/end')) return new Response(JSON.stringify({ ended: true }), { status: 200 });
@@ -182,5 +187,34 @@ describe('/video/lab LiveKit mode switch', () => {
 
     const end = calls.find((c) => c.url === `/api/addie/video/session/${ROOM}/end`);
     expect(end).toEqual({ url: `/api/addie/video/session/${ROOM}/end`, method: 'POST', body: undefined, keepalive: true });
+  });
+
+  it('offers the guest (knowledge-only) session to admins, on by default, and shows the server-confirmed indicator', async () => {
+    const pending = new Promise(() => undefined);
+    const livekitClient = { RoomEvent: {}, Room: class { on() {} connect() { return pending; } disconnect() {} } };
+    const { document, calls } = await bootPage({ available: true }, { eventSession: true, livekitClient });
+    const guest = document.getElementById('lk-guest-session') as HTMLInputElement;
+    // linkedom does not reflect the checked attribute; browsers do.
+    expect(guest.hasAttribute('checked')).toBe(true);
+    expect((document.getElementById('lk-guest-pill') as HTMLElement).hidden).toBe(true);
+
+    const livekit = document.getElementById('mode-livekit') as HTMLInputElement;
+    livekit.checked = true;
+    guest.checked = true;
+    livekit.dispatchEvent(new (document.defaultView as unknown as { Event: typeof Event }).Event('change'));
+    expect((document.getElementById('lk-guest-row') as HTMLElement).hidden).toBe(false);
+
+    await clickJoin(document);
+
+    const post = calls.find((c) => c.method === 'POST' && c.url.startsWith('/api/addie/video/lab/livekit/'));
+    expect(post?.url).toBe('/api/addie/video/lab/livekit/event-session');
+    expect(JSON.parse(post!.body!)).not.toHaveProperty('maxDurationSec');
+    expect(calls.some((c) => c.url === '/api/addie/video/lab/livekit/session')).toBe(false);
+    expect((document.getElementById('lk-guest-pill') as HTMLElement).hidden).toBe(false);
+  });
+
+  it('keeps the guest toggle hidden in Tavus mode', async () => {
+    const { document } = await bootPage({ available: true });
+    expect((document.getElementById('lk-guest-row') as HTMLElement).hidden).toBe(true);
   });
 });

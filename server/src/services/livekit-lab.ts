@@ -63,6 +63,11 @@ export interface DispatchMetadata {
   greeting: string;
   /** The worker ends the session (deletes the room) when this runs out. */
   max_duration_sec: number;
+  /**
+   * Informational for the worker (logging). Authority comes only from the
+   * capability's signing domain, checked on every chat-completions turn.
+   */
+  session_mode: 'member' | 'event';
   language?: string;
 }
 

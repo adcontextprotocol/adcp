@@ -21,6 +21,7 @@ describe('parseJobMetadata', () => {
       displayName: 'Ada Lovelace',
       greeting: 'Hi Ada!',
       maxDurationSec: 900,
+      sessionMode: 'member',
       language: 'spanish',
     });
   });
@@ -38,6 +39,11 @@ describe('parseJobMetadata', () => {
     expect(parseJobMetadata(JSON.stringify({ ...VALID, max_duration_sec: 5 }))?.maxDurationSec).toBe(60);
     const { max_duration_sec: _omit, ...withoutDuration } = VALID;
     expect(parseJobMetadata(JSON.stringify(withoutDuration))?.maxDurationSec).toBe(1500);
+  });
+
+  it('reads an event session mode and treats anything else as member', () => {
+    expect(parseJobMetadata(JSON.stringify({ ...VALID, session_mode: 'event' }))?.sessionMode).toBe('event');
+    expect(parseJobMetadata(JSON.stringify({ ...VALID, session_mode: 'admin' }))?.sessionMode).toBe('member');
   });
 
   it('falls back to a default greeting', () => {

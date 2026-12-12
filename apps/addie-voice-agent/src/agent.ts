@@ -118,7 +118,7 @@ export default defineAgent({
       const item = event.item as unknown as TimedItem & { type?: string };
       if (item.type !== undefined && item.type !== 'message') return;
       const turn = timing.observe(item);
-      if (turn) logger.info({ conversationId, ...turn }, 'addie voice turn timing');
+      if (turn) logger.info({ conversationId, sessionMode: metadata.sessionMode, ...turn }, 'addie voice turn timing');
     });
     session.on(voice.AgentSessionEventTypes.Error, (event) => {
       logger.warn({ conversationId, source: (event.source as { constructor?: { name?: string } } | undefined)?.constructor?.name }, 'agent session error');
@@ -152,7 +152,7 @@ export default defineAgent({
       return 'ok';
     });
 
-    logger.info({ conversationId, threadId: metadata.threadId }, 'addie voice session started');
+    logger.info({ conversationId, threadId: metadata.threadId, sessionMode: metadata.sessionMode }, 'addie voice session started');
     // Spoken directly by TTS (no LLM turn), like the Tavus custom greeting.
     session.say(metadata.greeting, { allowInterruptions: true });
   },

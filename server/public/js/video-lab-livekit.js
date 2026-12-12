@@ -45,6 +45,17 @@
     }
     var greenscreen = byId('opt-greenscreen');
     if (greenscreen) greenscreen.disabled = livekit;
+    var guestRow = byId('lk-guest-row');
+    if (guestRow) guestRow.hidden = !livekit;
+    if (hint && livekit && guestSelected() && !byId('join-btn').disabled) {
+      hint.textContent += ' Guest session: every turn runs knowledge-only as the public event guest.';
+    }
+  }
+
+  /** The guest (event) toggle; on by default for admins. */
+  function guestSelected() {
+    var box = byId('lk-guest-session');
+    return !!(box && box.checked);
   }
 
   function loadSdk() {
@@ -137,7 +148,14 @@
 
   function start(input) {
     var settings = input.settings;
-    var body = {
+    var guest = guestSelected();
+    // Guest sessions take the server's 15-minute event default.
+    var path = guest ? '/event-session' : '/session';
+    var body = guest ? {
+      label: 'Addie lab guest session',
+      greeting: settings.greeting || undefined,
+      extraContext: settings.extraContext || undefined,
+    } : {
       greeting: settings.greeting || undefined,
       extraContext: settings.extraContext || undefined,
       maxDurationSec: settings.durationMin ? settings.durationMin * 60 : undefined,
@@ -149,11 +167,14 @@
     // session id the moment it exists, so every failure below can call /end.
     return loadSdk().then(function (loaded) {
       sdk = loaded;
-      ui.log('info', 'POST ' + API + '/session');
-      return postJson('/session', body);
+      ui.log('info', 'POST ' + API + path);
+      return postJson(path, body);
     }).then(function (session) {
       conversationId = session.conversation_id;
-      ui.log('info', 'livekit session created: ' + conversationId + ' thread=' + session.thread_id);
+      // Trust only the server's answer for the indicator.
+      var pill = byId('lk-guest-pill');
+      if (pill) pill.hidden = session.mode !== 'event';
+      ui.log('info', 'livekit ' + (session.mode === 'event' ? 'guest ' : '') + 'session created: ' + conversationId + ' thread=' + session.thread_id);
       ui.onCallStarted();
       room = new sdk.Room({
         adaptiveStream: true,
@@ -211,6 +232,8 @@
     camOn = false;
     var panel = byId('livekit-stream-panel');
     if (panel) panel.hidden = true;
+    var pill = byId('lk-guest-pill');
+    if (pill) pill.hidden = true;
   }
 
   function endSession(id) {
@@ -284,7 +307,7 @@
     ui = hooks;
     var tavus = byId('mode-tavus');
     var livekit = byId('mode-livekit');
-    [tavus, livekit].forEach(function (el) { if (el) el.addEventListener('change', applyModeLabels); });
+    [tavus, livekit, byId('lk-guest-session')].forEach(function (el) { if (el) el.addEventListener('change', applyModeLabels); });
     // The device test writes Tavus-specific copy into the hint; keep it
     // accurate while the LiveKit mode is selected.
     var hint = byId('prejoin-hint');

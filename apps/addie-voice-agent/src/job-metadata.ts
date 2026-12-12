@@ -11,6 +11,11 @@ export interface AddieJobMetadata {
   greeting: string;
   /** Session lifetime the server granted; the worker ends the call after it. */
   maxDurationSec: number;
+  /**
+   * Informational only (logs). The server enforces the mode on every turn
+   * from the capability's signing domain; the worker never relies on this.
+   */
+  sessionMode: 'member' | 'event';
   language?: string;
 }
 
@@ -30,7 +35,7 @@ export function parseJobMetadata(raw: string | undefined): AddieJobMetadata | nu
   if (!value || typeof value !== 'object') return null;
   const record = value as Record<string, unknown>;
   if (record.version !== 1) return null;
-  const { voice_session, conversation_id, thread_id, display_name, greeting, language, max_duration_sec } = record;
+  const { voice_session, conversation_id, thread_id, display_name, greeting, language, max_duration_sec, session_mode } = record;
   if (typeof voice_session !== 'string' || !VOICE_SESSION_PATTERN.test(voice_session)) return null;
   if (typeof conversation_id !== 'string' || !CONVERSATION_PATTERN.test(conversation_id)) return null;
   if (typeof thread_id !== 'string' || !/^[0-9a-f-]{36}$/.test(thread_id)) return null;
@@ -43,6 +48,7 @@ export function parseJobMetadata(raw: string | undefined): AddieJobMetadata | nu
     maxDurationSec: typeof max_duration_sec === 'number' && Number.isFinite(max_duration_sec)
       ? Math.max(60, Math.min(7200, Math.round(max_duration_sec)))
       : DEFAULT_MAX_DURATION_SEC,
+    sessionMode: session_mode === 'event' ? 'event' : 'member',
     language: typeof language === 'string' && /^[a-z]{3,20}$/.test(language) ? language : undefined,
   };
 }
