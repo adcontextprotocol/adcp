@@ -345,7 +345,8 @@ describe('Tavus event sessions', () => {
         thread_id: THREAD_ID,
         conversation_url: 'https://tavus.example.test/event',
         persona: 'event',
-        max_call_duration: 3600,
+        // The Tavus Builder plan caps calls at 15 minutes.
+        max_call_duration: 900,
       });
 
       const input = mocks.getOrCreateThread.mock.calls[0][0];
@@ -378,7 +379,7 @@ describe('Tavus event sessions', () => {
       expect(tavusRequestBody).toMatchObject({ max_participants: 20, properties: { max_call_duration: 900 } });
 
       await createEvent(mountApp(), {});
-      expect(tavusRequestBody).toMatchObject({ max_participants: 10, properties: { max_call_duration: 3600 } });
+      expect(tavusRequestBody).toMatchObject({ max_participants: 10, properties: { max_call_duration: 900 } });
     });
 
     it('bounds the provider call and revokes the session token when it fails', async () => {

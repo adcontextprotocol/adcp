@@ -18,6 +18,8 @@
 
   var ui = null;
   var available = false;
+  // The Tavus guest (event) session, offered to admins when the server says so.
+  var tavusGuestAvailable = false;
   var room = null;
   var conversationId = null;
   var egressId = null;
@@ -47,9 +49,24 @@
     if (greenscreen) greenscreen.disabled = livekit;
     var guestRow = byId('lk-guest-row');
     if (guestRow) guestRow.hidden = !livekit;
-    if (hint && livekit && guestSelected() && !byId('join-btn').disabled) {
+    var tavusGuestRow = byId('tavus-guest-row');
+    if (tavusGuestRow) tavusGuestRow.hidden = livekit || !tavusGuestAvailable;
+    var guestOn = livekit ? guestSelected() : tavusGuestSelected();
+    if (hint && guestOn && !byId('join-btn').disabled) {
       hint.textContent += ' Guest session: every turn runs knowledge-only as the public event guest.';
     }
+  }
+
+  /** The Tavus-mode guest toggle; on by default for admins it is offered to. */
+  function tavusGuestSelected() {
+    var box = byId('tavus-guest-session');
+    return tavusGuestAvailable && selectedMode() === 'tavus' && !!(box && box.checked);
+  }
+
+  /** Show the guest indicator only for a server-confirmed event session. */
+  function setGuestPill(confirmed) {
+    var pill = byId('lk-guest-pill');
+    if (pill) pill.hidden = !confirmed;
   }
 
   /** The guest (event) toggle; on by default for admins. */
@@ -172,8 +189,7 @@
     }).then(function (session) {
       conversationId = session.conversation_id;
       // Trust only the server's answer for the indicator.
-      var pill = byId('lk-guest-pill');
-      if (pill) pill.hidden = session.mode !== 'event';
+      setGuestPill(session.mode === 'event');
       ui.log('info', 'livekit ' + (session.mode === 'event' ? 'guest ' : '') + 'session created: ' + conversationId + ' thread=' + session.thread_id);
       ui.onCallStarted();
       room = new sdk.Room({
@@ -232,8 +248,7 @@
     camOn = false;
     var panel = byId('livekit-stream-panel');
     if (panel) panel.hidden = true;
-    var pill = byId('lk-guest-pill');
-    if (pill) pill.hidden = true;
+    setGuestPill(false);
   }
 
   function endSession(id) {
@@ -307,7 +322,7 @@
     ui = hooks;
     var tavus = byId('mode-tavus');
     var livekit = byId('mode-livekit');
-    [tavus, livekit, byId('lk-guest-session')].forEach(function (el) { if (el) el.addEventListener('change', applyModeLabels); });
+    [tavus, livekit, byId('lk-guest-session'), byId('tavus-guest-session')].forEach(function (el) { if (el) el.addEventListener('change', applyModeLabels); });
     // The device test writes Tavus-specific copy into the hint; keep it
     // accurate while the LiveKit mode is selected.
     var hint = byId('prejoin-hint');
@@ -325,8 +340,12 @@
       .catch(function () { return { available: false }; })
       .then(function (status) {
         available = status && status.available === true;
+        tavusGuestAvailable = !!status && status.tavus_event_session === true;
         var fieldset = byId('lab-mode');
-        if (fieldset) fieldset.hidden = !available;
+        if (fieldset) fieldset.hidden = !(available || tavusGuestAvailable);
+        // Without LiveKit the admin still gets the Tavus guest toggle, but no LiveKit choice.
+        var livekitLabel = byId('mode-livekit-label');
+        if (livekitLabel) livekitLabel.hidden = !available;
         applyModeLabels();
         return available;
       });
@@ -336,6 +355,10 @@
     init: init,
     /** True only while the LiveKit mode is offered and selected. */
     isSelected: function () { return selectedMode() === 'livekit'; },
+    /** True when the admin chose a Tavus guest (event) session. */
+    tavusGuestSelected: tavusGuestSelected,
+    /** Show or hide the shared guest indicator from a server-confirmed answer. */
+    setGuestPill: setGuestPill,
     /** True while a LiveKit call is connected. */
     isActive: function () { return room !== null; },
     start: start,

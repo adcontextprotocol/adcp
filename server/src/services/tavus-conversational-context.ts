@@ -199,3 +199,18 @@ export function buildTavusThreadContext(messages: TavusRawMessage[]): {
       })),
   };
 }
+
+/** Persona for event sessions: `TAVUS_EVENT_PERSONA_ID`, else the normal persona. */
+export function resolveEventPersonaId(env: NodeJS.ProcessEnv = process.env): {
+  personaId: string | undefined;
+  source: "event" | "default";
+} {
+  const eventPersona = env.TAVUS_EVENT_PERSONA_ID?.trim();
+  if (eventPersona) return { personaId: eventPersona, source: "event" };
+  return { personaId: env.TAVUS_PERSONA_ID?.trim() || undefined, source: "default" };
+}
+
+/** True when the Tavus event (guest) session route has what it needs to create a call. */
+export function isTavusEventSessionConfigured(env: NodeJS.ProcessEnv = process.env): boolean {
+  return Boolean(env.TAVUS_API_KEY?.trim() && resolveEventPersonaId(env).personaId);
+}

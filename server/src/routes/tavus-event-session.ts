@@ -23,6 +23,7 @@ import {
   boundedTrimmedTavusSetting,
   createTavusSessionGuidance,
   escapeTavusContextText,
+  resolveEventPersonaId,
   TAVUS_SETTING_LIMITS,
 } from '../services/tavus-conversational-context.js';
 import { tavusLanguagesForSetting } from './tavus.js';
@@ -34,6 +35,8 @@ export const EVENT_MIN_PARTICIPANTS = 2;
 export const EVENT_MAX_PARTICIPANTS = 20;
 /** Always bound the room: an omitted value must not leave Tavus's default in force. */
 export const EVENT_DEFAULT_PARTICIPANTS = 10;
+/** Our Tavus plan (Builder) caps calls at 15 minutes, so that is the default; admins may ask for up to the event cap. */
+export const TAVUS_EVENT_DEFAULT_DURATION_SEC = 900;
 const TAVUS_CREATE_TIMEOUT_MS = 15_000;
 
 const eventSessionRateLimiter = rateLimit({
@@ -46,15 +49,7 @@ const eventSessionRateLimiter = rateLimit({
   legacyHeaders: false,
 });
 
-/** Persona for event sessions: `TAVUS_EVENT_PERSONA_ID`, else the normal persona. */
-export function resolveEventPersonaId(env: NodeJS.ProcessEnv = process.env): {
-  personaId: string | undefined;
-  source: 'event' | 'default';
-} {
-  const eventPersona = env.TAVUS_EVENT_PERSONA_ID?.trim();
-  if (eventPersona) return { personaId: eventPersona, source: 'event' };
-  return { personaId: env.TAVUS_PERSONA_ID?.trim() || undefined, source: 'default' };
-}
+export { resolveEventPersonaId };
 
 export function clampEventMaxParticipants(value: unknown): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) return EVENT_DEFAULT_PARTICIPANTS;
@@ -93,7 +88,7 @@ export function createTavusEventSessionRouter(): Router {
       session = await createEventVoiceSession({
         transport: 'tavus',
         label: body.label,
-        maxDurationSeconds: body.maxDurationSec,
+        maxDurationSeconds: typeof body.maxDurationSec === 'number' ? body.maxDurationSec : TAVUS_EVENT_DEFAULT_DURATION_SEC,
         context: {
           persona_id: personaId,
           ...(sessionGuidance ? { video_session_guidance: sessionGuidance } : {}),

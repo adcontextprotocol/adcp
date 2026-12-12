@@ -28,7 +28,10 @@ const flush = async () => {
 };
 
 /** Boot the page with the given /status answer and record every fetch. */
-async function bootPage(status: { available: boolean }, options: { livekitSession?: boolean; eventSession?: boolean; livekitClient?: unknown } = {}) {
+async function bootPage(
+  status: { available: boolean; tavus_event_session?: boolean },
+  options: { livekitSession?: boolean; eventSession?: boolean; livekitClient?: unknown; tavusEventMode?: string } = {},
+) {
   const { document } = parseHTML(PAGE);
   const calls: FetchCall[] = [];
   const fetch = vi.fn(async (url: string, init?: { method?: string; body?: string; keepalive?: boolean }) => {
@@ -39,6 +42,15 @@ async function bootPage(status: { available: boolean }, options: { livekitSessio
         conversation_url: 'https://tavus.daily.co/room',
         conversation_id: 'addie-11111111-1111-4111-8111-111111111111',
         thread_id: 't',
+      }), { status: 200 });
+    }
+    if (url === '/api/admin/addie/video/event-session') {
+      return new Response(JSON.stringify({
+        ...(options.tavusEventMode ? { mode: options.tavusEventMode } : {}),
+        conversation_url: 'https://tavus.daily.co/event-room',
+        conversation_id: ROOM,
+        thread_id: 't',
+        max_call_duration: 900,
       }), { status: 200 });
     }
     if (url.endsWith('/livekit/session') && options.livekitSession) {
@@ -211,6 +223,91 @@ describe('/video/lab LiveKit mode switch', () => {
     expect(JSON.parse(post!.body!)).not.toHaveProperty('maxDurationSec');
     expect(calls.some((c) => c.url === '/api/addie/video/lab/livekit/session')).toBe(false);
     expect((document.getElementById('lk-guest-pill') as HTMLElement).hidden).toBe(false);
+  });
+
+  it('never shows the Tavus guest control to callers the server does not mark as admins', async () => {
+    const { document, calls } = await bootPage({ available: false });
+    expect((document.getElementById('lab-mode') as HTMLFieldSetElement).hidden).toBe(true);
+    expect((document.getElementById('tavus-guest-row') as HTMLElement).hidden).toBe(true);
+    // Even a checked box the server never offered cannot reroute the join.
+    (document.getElementById('tavus-guest-session') as HTMLInputElement).checked = true;
+
+    await clickJoin(document);
+
+    expect(calls.some((c) => c.url === '/api/admin/addie/video/event-session')).toBe(false);
+    expect(calls.some((c) => c.method === 'POST' && c.url === '/api/addie/video/session')).toBe(true);
+  });
+
+  it('offers admins the Tavus guest session, on by default, without a LiveKit choice when LiveKit is unconfigured', async () => {
+    const { document } = await bootPage({ available: false, tavus_event_session: true });
+    expect((document.getElementById('lab-mode') as HTMLFieldSetElement).hidden).toBe(false);
+    expect((document.getElementById('mode-livekit-label') as HTMLElement).hidden).toBe(true);
+    const row = document.getElementById('tavus-guest-row') as HTMLElement;
+    expect(row.hidden).toBe(false);
+    expect(row.textContent).toContain('Guest session (knowledge-only, 15 min)');
+    // linkedom does not reflect the checked attribute; browsers do.
+    expect(document.getElementById('tavus-guest-session')?.hasAttribute('checked')).toBe(true);
+  });
+
+  it('starts a Tavus guest session on the admin event route and shows the confirmed indicator', async () => {
+    const { document, calls, DailyIframe, dailyCall } = await bootPage(
+      { available: true, tavus_event_session: true },
+      { tavusEventMode: 'event' },
+    );
+    (document.getElementById('tavus-guest-session') as HTMLInputElement).checked = true;
+    expect((document.getElementById('lk-guest-pill') as HTMLElement).hidden).toBe(true);
+
+    await clickJoin(document);
+
+    const post = calls.find((c) => c.method === 'POST' && c.url === '/api/admin/addie/video/event-session');
+    expect(post).toBeDefined();
+    // The server applies its 15-minute default; the page sends no duration or member-only settings.
+    const body = JSON.parse(post!.body!);
+    expect(body).not.toHaveProperty('maxDurationSec');
+    expect(body).not.toHaveProperty('greenscreen');
+    expect(body.label).toBe('Addie lab guest session');
+    expect(calls.some((c) => c.url === '/api/addie/video/session')).toBe(false);
+    expect(calls.some((c) => c.url.includes('/livekit/session') || c.url.includes('/livekit/event-session'))).toBe(false);
+    expect(DailyIframe.createCallObject).toHaveBeenCalledTimes(1);
+    expect(dailyCall.join).toHaveBeenCalledWith(expect.objectContaining({ url: 'https://tavus.daily.co/event-room' }));
+    expect((document.getElementById('lk-guest-pill') as HTMLElement).hidden).toBe(false);
+  });
+
+  it('shows no indicator unless the server confirms event mode', async () => {
+    const { document, calls } = await bootPage({ available: false, tavus_event_session: true });
+    (document.getElementById('tavus-guest-session') as HTMLInputElement).checked = true;
+
+    await clickJoin(document);
+
+    expect(calls.some((c) => c.url === '/api/admin/addie/video/event-session')).toBe(true);
+    expect((document.getElementById('lk-guest-pill') as HTMLElement).hidden).toBe(true);
+  });
+
+  it('keeps the member Tavus flow when the admin turns the guest toggle off', async () => {
+    const { document, calls } = await bootPage({ available: false, tavus_event_session: true });
+    (document.getElementById('tavus-guest-session') as HTMLInputElement).checked = false;
+
+    await clickJoin(document);
+
+    expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([
+      'GET /api/addie/video/lab/livekit/status',
+      'POST /api/addie/video/session',
+    ]);
+    expect((document.getElementById('lk-guest-pill') as HTMLElement).hidden).toBe(true);
+  });
+
+  it('ends a Tavus guest session from the page and on tab close', async () => {
+    const { document, calls, listeners } = await bootPage({ available: false, tavus_event_session: true }, { tavusEventMode: 'event' });
+    (document.getElementById('tavus-guest-session') as HTMLInputElement).checked = true;
+    await clickJoin(document);
+    await Promise.all((listeners.beforeunload ?? []).map((fn) => fn()));
+    expect(calls.find((c) => c.url === `/api/addie/video/session/${ROOM}/end`))
+      .toEqual({ url: `/api/addie/video/session/${ROOM}/end`, method: 'POST', body: undefined, keepalive: true });
+
+    document.getElementById('leave-btn')!.dispatchEvent(new (document.defaultView as unknown as { Event: typeof Event }).Event('click'));
+    await flush();
+    expect(calls.filter((c) => c.url === `/api/addie/video/session/${ROOM}/end` && !c.keepalive)).toHaveLength(1);
+    expect((document.getElementById('lk-guest-pill') as HTMLElement).hidden).toBe(true);
   });
 
   it('keeps the guest toggle hidden in Tavus mode', async () => {

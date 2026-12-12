@@ -391,7 +391,7 @@
       font-size: 11px;
       font-weight: 600;
     }
-    .guest-pill[hidden], .guest-row[hidden] { display: none; }
+    .guest-pill[hidden], .guest-row[hidden], fieldset.lab-mode label[hidden] { display: none; }
 
     .call-controls {
       display: flex;
@@ -506,7 +506,8 @@
       <fieldset class="lab-mode" id="lab-mode" hidden>
         <legend>Pipeline</legend>
         <label><input type="radio" name="lab-mode" id="mode-tavus" value="tavus" checked> Tavus (Daily)</label>
-        <label><input type="radio" name="lab-mode" id="mode-livekit" value="livekit"> LiveKit pipeline (admin beta)</label>
+        <label id="mode-livekit-label"><input type="radio" name="lab-mode" id="mode-livekit" value="livekit"> LiveKit pipeline (admin beta)</label>
+        <label class="guest-row" id="tavus-guest-row" hidden><input type="checkbox" id="tavus-guest-session" checked> Guest session (knowledge-only, 15 min): Addie answers as the public event guest, with no member data or account tools</label>
         <label class="guest-row" id="lk-guest-row" hidden><input type="checkbox" id="lk-guest-session" checked> Guest session (knowledge-only, 15 min): Addie answers as the public event guest, with no member data or account tools</label>
       </fieldset>
       <div class="device-test">
@@ -829,7 +830,15 @@
       // Bundle the advanced-settings form values into the session create body
       // so this user's settings shape this Tavus session only.
       const formSettings = readSettingsFromForm();
-      const body = {
+      // Admin guest (event) session: knowledge-only, run as the public event
+      // guest, on the server's 15-minute default (the Tavus plan's call cap).
+      const guest = window.AddieLiveKitLab?.tavusGuestSelected?.() === true;
+      const body = guest ? {
+        label: 'Addie lab guest session',
+        greeting: formSettings.greeting || undefined,
+        extraContext: formSettings.extraContext || undefined,
+        language: formSettings.language || undefined,
+      } : {
         greeting: formSettings.greeting || undefined,
         extraContext: formSettings.extraContext || undefined,
         maxDurationSec: formSettings.durationMin ? formSettings.durationMin * 60 : undefined,
@@ -838,15 +847,19 @@
         disableFillers: formSettings.disableFillers || undefined,
       };
       const sentKeys = Object.keys(body).filter((k) => body[k] !== undefined);
-      log('info', `POST /api/addie/video/session${sentKeys.length ? ` (settings: ${sentKeys.join(', ')})` : ''}`);
+      const sessionPath = guest ? '/api/admin/addie/video/event-session' : '/api/addie/video/session';
+      log('info', `POST ${sessionPath}${sentKeys.length ? ` (settings: ${sentKeys.join(', ')})` : ''}`);
 
       let conversationUrl;
       try {
-        const res = await fetch('/api/addie/video/session', {
+        const init = {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
-        });
+        };
+        const res = guest
+          ? await fetch('/api/admin/addie/video/event-session', init)
+          : await fetch('/api/addie/video/session', init);
         if (!res.ok) {
           const data = await res.json().catch(() => ({}));
           throw new Error(data.error || `HTTP ${res.status}`);
@@ -855,7 +868,9 @@
         conversationUrl = data.conversation_url;
         conversationId = data.conversation_id;
         threadId = data.thread_id;
-        log('info', `session created: ${conversationId} thread=${threadId}`);
+        // The indicator trusts only the server's answer, never the toggle.
+        window.AddieLiveKitLab?.setGuestPill(data.mode === 'event');
+        log('info', `${data.mode === 'event' ? 'guest ' : ''}session created: ${conversationId} thread=${threadId}`);
       } catch (err) {
         showError(`Could not create Tavus session: ${err.message}`);
         $('join-btn').disabled = false;
@@ -1109,6 +1124,7 @@
       threadId = null;
       if (resolutionPollTimer) { clearInterval(resolutionPollTimer); resolutionPollTimer = null; }
       $('resolution-pill').style.display = 'none';
+      window.AddieLiveKitLab?.setGuestPill(false);
       $('in-call').classList.remove('active');
       $('pre-call').style.display = '';
       $('join-btn').disabled = true;
