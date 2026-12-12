@@ -651,6 +651,7 @@ describe('GoogleGenerateContentProvider', () => {
       model: GOOGLE_ROUTER_MODEL,
       contents: [{ role: 'user', parts: [{ text: 'hello' }] }],
       config: {
+        store: false,
         systemInstruction: 'Route this request.',
         maxOutputTokens: 300,
         responseMimeType: 'application/json',

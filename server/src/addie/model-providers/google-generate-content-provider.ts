@@ -447,6 +447,12 @@ function toGoogleRequest(
         parts: [{ text: textOnly(message.content, 'messages') }],
       })),
     config: {
+      // Never let Google keep Addie's conversations. Since 26 Oct 2026 new
+      // paid-tier projects log generateContent/streamGenerateContent requests
+      // and responses by default (up to 55 days, readable in AI Studio Logs).
+      // A request-level `store: false` overrides the project setting; the SDK
+      // sends it top-level on both the unary and the streaming endpoint.
+      store: false,
       systemInstruction: request.system.map((block) => block.text).join('\n\n'),
       maxOutputTokens: request.maxOutputTokens,
       ...(request.reasoning?.effort && request.reasoning.effort !== 'provider_default' && {
