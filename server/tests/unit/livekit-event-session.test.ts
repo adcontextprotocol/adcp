@@ -425,6 +425,30 @@ describe('LiveKit guest (event) sessions', () => {
       expect(userRow).toMatchObject({ thread_id: metadata.thread_id, user_id: EVENT_GUEST_PRINCIPAL_ID });
     });
 
+    it('accept a host briefing, keep it out of the dispatch metadata, and fence it in every turn', async () => {
+      const app = mountApp();
+      const { metadata } = await startEvent(app, { briefing: 'Year in numbers (host-checked): [number A].' });
+      expect(JSON.stringify(metadata)).not.toContain('Year in numbers');
+      expect(threads.get(metadata.thread_id)?.context.event_briefing).toMatchObject({ version: 1 });
+      resetTurnMocks();
+
+      const response = await workerTurn(app, metadata.voice_session, metadata.conversation_id);
+      expect(response.status).toBe(200);
+      const [, , , options] = mocks.processMessageStream.mock.calls[0];
+      expect(options.requestContext).toMatch(/<host_briefing source="event_host" as_of="\d{4}-\d{2}-\d{2}">/);
+      expect(options.requestContext).toContain('Year in numbers (host-checked): (number A).');
+      expect([...options.allowedToolNames].sort()).toEqual([...EXPECTED_EVENT_TOOLS].sort());
+    });
+
+    it('reject an invalid briefing before creating a thread or room', async () => {
+      const app = mountApp();
+      const response = await asAdmin(request(app).post('/lab/event-session')).send({ briefing: 'x'.repeat(2001) });
+      expect(response.status).toBe(400);
+      expect(response.body).toEqual({ error: 'invalid_briefing', reason: 'too_long' });
+      expect(mocks.getOrCreateThread).not.toHaveBeenCalled();
+      expect(dispatched).toHaveLength(0);
+    });
+
     it('logs transport livekit and session_mode event on the timing line', async () => {
       const lines: Array<Record<string, unknown>> = [];
       setLogHook((_level, _message, attributes) => {

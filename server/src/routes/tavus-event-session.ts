@@ -14,6 +14,8 @@ import { CachedPostgresStore } from '../middleware/pg-rate-limit-store.js';
 import {
   bindEventVoiceSessionProvider,
   createEventVoiceSession,
+  EventBriefingInvalidError,
+  parseEventBriefing,
 } from '../addie/event-voice-session.js';
 import {
   persistVoiceCallbackBinding,
@@ -73,7 +75,17 @@ export function createTavusEventSessionRouter(): Router {
       maxDurationSec?: unknown;
       maxParticipants?: unknown;
       language?: unknown;
+      briefing?: unknown;
     };
+    let briefing: string | undefined;
+    try {
+      briefing = parseEventBriefing(body.briefing);
+    } catch (error) {
+      if (error instanceof EventBriefingInvalidError) {
+        return res.status(400).json({ error: error.code, reason: error.reason });
+      }
+      throw error;
+    }
     const greeting = boundedTrimmedTavusSetting(body.greeting, TAVUS_SETTING_LIMITS.greeting)
       || "Hi everyone, I'm Addie! Happy to be here.";
     // Same mapping as member sessions: the deprecated `language` becomes `languages`.
@@ -88,6 +100,7 @@ export function createTavusEventSessionRouter(): Router {
       session = await createEventVoiceSession({
         transport: 'tavus',
         label: body.label,
+        briefing,
         maxDurationSeconds: typeof body.maxDurationSec === 'number' ? body.maxDurationSec : TAVUS_EVENT_DEFAULT_DURATION_SEC,
         context: {
           persona_id: personaId,
