@@ -1780,7 +1780,7 @@
         },
         "metro-system": {
           "$ref": "/schemas/enums/metro-system.json",
-          "description": "Metro area classification systems for geographic targeting (nielsen_dma, uk_itl1, uk_itl2, eurostat_nuts2)"
+          "description": "Metro area classification systems for geographic targeting (nielsen_dma, uk_itl1, uk_itl2, eurostat_nuts2, comscore_market)"
         },
         "postal-system": {
           "$ref": "/schemas/enums/postal-system.json",

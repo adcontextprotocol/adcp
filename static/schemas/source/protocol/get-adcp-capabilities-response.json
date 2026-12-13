@@ -2267,6 +2267,9 @@
                     },
                     "eurostat_nuts2": {
                       "type": "boolean"
+                    },
+                    "comscore_market": {
+                      "type": "boolean"
                     }
                   },
                   "additionalProperties": true
