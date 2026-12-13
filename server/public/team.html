@@ -129,6 +129,19 @@
       display: flex;
       gap: var(--space-2);
     }
+    .bulk-member-form {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-3);
+      margin-bottom: var(--space-4);
+    }
+    .bulk-member-form[hidden] {
+      display: none;
+    }
+    .bulk-member-checkbox {
+      margin-inline-end: var(--space-2);
+    }
     .loading {
       text-align: center;
       padding: var(--space-10);
@@ -388,6 +401,10 @@
         <div role="status">
           <p id="memberChangeStatus" class="ds-alert ds-alert-info" style="display: none;"></p>
         </div>
+        <section id="bulkMemberResults" aria-label="Bulk action results" hidden>
+          <p id="bulkMemberSummary" role="status"></p>
+          <ul id="bulkMemberDetails"></ul>
+        </section>
         <div id="seatUsageSummary" style="display: none; margin-bottom: var(--space-4);"></div>
 
         <div id="membersLoading" class="loading">
@@ -395,6 +412,20 @@
         </div>
 
         <div id="membersContent" style="display: none;">
+          <form id="bulkMemberForm" class="bulk-member-form" hidden>
+            <label><input id="selectAllBulkMembers" type="checkbox"> Select all eligible members</label>
+            <span id="bulkMemberCount" aria-live="polite"></span>
+            <label for="bulkMemberAction">Bulk action</label>
+            <select id="bulkMemberAction">
+              <option value="">Choose an action</option>
+              <option value="member">Set role to Member</option>
+              <option value="admin">Set role to Admin</option>
+              <option value="community_only">Set seat to Community</option>
+              <option value="contributor">Set seat to Contributor</option>
+              <option value="remove">Remove members</option>
+            </select>
+            <button id="applyBulkMemberAction" type="submit" class="btn btn-primary" disabled>Apply</button>
+          </form>
           <table class="members-table">
             <thead>
               <tr>
@@ -410,7 +441,6 @@
             </tbody>
           </table>
         </div>
-
         <div id="noMembers" class="empty-state" style="display: none;">
           <p>No team members yet. Invite your first team member!</p>
         </div>
@@ -542,6 +572,7 @@
     let availableRoles = [];
     let userOrganizations = [];
     let memberChangeInProgress = false;
+    let bulkEligibleMembers = new Map();
 
     async function loadUserData() {
       try {
@@ -931,6 +962,11 @@
     }
 
     function renderMembers(members, canManage) {
+      bulkEligibleMembers = new Map(members
+        .filter(member => canManage && member.status === 'active'
+          && member.user_id !== currentUser.id && member.role !== 'owner')
+        .map(member => [member.id, member]));
+      document.getElementById('bulkMemberForm').hidden = bulkEligibleMembers.size === 0;
       const tbody = document.getElementById('membersTableBody');
       tbody.innerHTML = members.map(member => {
         const isCurrentUser = member.user_id === currentUser.id;
@@ -979,7 +1015,10 @@
         return `
           <tr>
             <td>
-              <div class="member-email" style="display: flex; align-items: center;">${escapeHtml(member.email)}${slackIcon}</div>
+              <div class="member-email" style="display: flex; align-items: center;">
+                ${bulkEligibleMembers.has(member.id) ? `<input type="checkbox" class="bulk-member-checkbox" value="${escapeHtml(member.id)}" aria-label="Select ${escapeHtml(member.email)}">` : ''}
+                ${escapeHtml(member.email)}${slackIcon}
+              </div>
               ${displayName ? `<div class="member-name">${escapeHtml(displayName)}</div>` : ''}
             </td>
             <td>${seatBadge}</td>
@@ -994,6 +1033,7 @@
           </tr>
         `;
       }).join('');
+      updateBulkMemberControls();
     }
 
     function renderInvitations(invitations, canManage) {
@@ -1109,6 +1149,29 @@
       document.getElementById('editRoleModal').classList.remove('show');
     }
 
+    async function requestMemberChange(orgId, membershipId, request) {
+      const response = await fetchWithTimeout(`/api/organizations/${orgId}/members/${membershipId}`, request, MEMBER_CHANGE_WRITE_TIMEOUT_MS)
+        .catch(networkError => {
+          console.error('Membership change response unavailable:', networkError);
+          return null;
+        });
+      if (response?.ok && !response.redirected) return { state: 'applied' };
+      if (!response || response.redirected || response.status >= 500 || response.status === 408) {
+        return { state: 'unconfirmed' };
+      }
+      const data = await response.json().catch(() => null);
+      const message = data?.message || (response.status === 403 ? 'Permission denied' : undefined);
+      return { state: 'rejected', message };
+    }
+
+    async function readMembershipAfterChange(orgId) {
+      const team = await fetchTeamMembers(orgId, { timeoutMs: MEMBER_CHANGE_VERIFY_TIMEOUT_MS }).catch(readError => {
+        console.error('Unable to verify the membership change:', readError);
+        return null;
+      });
+      return Array.isArray(team?.members) ? team : null;
+    }
+
     async function submitMemberChange({ membershipId, request, button, errorId, fallback, matches, close }) {
       if (memberChangeInProgress) return;
       memberChangeInProgress = true;
@@ -1119,33 +1182,24 @@
       error.style.display = 'none';
       status.style.display = 'none';
       try {
-        const response = await fetchWithTimeout(`/api/organizations/${orgId}/members/${membershipId}`, request, MEMBER_CHANGE_WRITE_TIMEOUT_MS)
-          .catch(networkError => {
-            console.error('Membership change response unavailable:', networkError);
-            return null;
-          });
+        const result = await requestMemberChange(orgId, membershipId, request);
 
-        if (response?.ok && !response.redirected) {
+        if (result.state === 'applied') {
           close();
           await loadTeamMembers();
           return;
         }
 
-        if (response && !response.redirected && response.status < 500 && response.status !== 408) {
-          const data = await response.json().catch(() => null);
-          error.textContent = data?.message || fallback;
+        if (result.state === 'rejected') {
+          error.textContent = result.message || fallback;
           error.style.display = 'block';
           return;
         }
 
         // The provider may have applied the change before we lost confirmation.
         // Read the current state before showing a result, without repeating the write.
-        const team = await fetchTeamMembers(orgId, { timeoutMs: MEMBER_CHANGE_VERIFY_TIMEOUT_MS }).catch(readError => {
-          console.error('Unable to verify the membership change:', readError);
-          return null;
-        });
-        const hasMemberList = Array.isArray(team?.members);
-        if (hasMemberList && matches(team.members)) {
+        const team = await readMembershipAfterChange(orgId);
+        if (team && matches(team.members)) {
           close();
           status.textContent = 'The member list shows the requested change. The server could not confirm that all records were updated.';
           status.style.display = 'block';
@@ -1153,7 +1207,7 @@
           error.textContent = 'The change could not be confirmed. Check the member list before trying again.';
           error.style.display = 'block';
         }
-        if (hasMemberList) await loadTeamMembers(team);
+        if (team) await loadTeamMembers(team);
       } finally {
         memberChangeInProgress = false;
         if (button) button.disabled = false;
@@ -1211,6 +1265,102 @@
         close: closeRemoveModal,
       });
     }
+
+    function bulkMemberCheckboxes() {
+      return Array.from(document.querySelectorAll('#membersTableBody .bulk-member-checkbox'));
+    }
+
+    function updateBulkMemberControls() {
+      const checkboxes = bulkMemberCheckboxes();
+      const selected = checkboxes.filter(checkbox => checkbox.checked).length;
+      const selectAll = document.getElementById('selectAllBulkMembers');
+      selectAll.checked = selected > 0 && selected === checkboxes.length;
+      selectAll.indeterminate = selected > 0 && selected < checkboxes.length;
+      selectAll.disabled = memberChangeInProgress;
+      for (const checkbox of checkboxes) checkbox.disabled = memberChangeInProgress;
+      const action = document.getElementById('bulkMemberAction');
+      action.disabled = memberChangeInProgress;
+      document.getElementById('applyBulkMemberAction').disabled = memberChangeInProgress || selected === 0 || !action.value;
+      document.getElementById('bulkMemberCount').textContent = `${selected} selected`;
+    }
+
+    document.getElementById('selectAllBulkMembers').addEventListener('change', event => {
+      for (const checkbox of bulkMemberCheckboxes()) checkbox.checked = event.target.checked;
+      updateBulkMemberControls();
+    });
+    document.getElementById('membersTableBody').addEventListener('change', updateBulkMemberControls);
+    document.getElementById('bulkMemberAction').addEventListener('change', updateBulkMemberControls);
+
+    document.getElementById('bulkMemberForm').addEventListener('submit', async event => {
+      event.preventDefault();
+      if (memberChangeInProgress) return;
+
+      const orgId = currentOrg;
+      const action = document.getElementById('bulkMemberAction').value;
+      const selected = bulkMemberCheckboxes()
+        .filter(checkbox => checkbox.checked)
+        .map(checkbox => bulkEligibleMembers.get(checkbox.value))
+        .filter(Boolean);
+      if (selected.length === 0 || !['member', 'admin', 'community_only', 'contributor', 'remove'].includes(action)) return;
+
+      const removal = action === 'remove';
+      if (removal && !confirm(`Remove ${selected.length} selected members from this organization?`)) return;
+      const field = ['member', 'admin'].includes(action) ? 'role' : 'seat_type';
+      const request = removal ? { method: 'DELETE' } : {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ [field]: action }),
+      };
+
+      memberChangeInProgress = true;
+      updateBulkMemberControls();
+      const results = document.getElementById('bulkMemberResults');
+      const summary = document.getElementById('bulkMemberSummary');
+      const details = document.getElementById('bulkMemberDetails');
+      results.hidden = false;
+      summary.textContent = `Updating ${selected.length} selected members…`;
+      details.replaceChildren();
+      try {
+        const outcomes = [];
+        // The server checks authorization and seat capacity on every request.
+        for (const member of selected) {
+          const result = await requestMemberChange(orgId, member.id, request);
+          outcomes.push({ member, ...result });
+        }
+        const team = await readMembershipAfterChange(orgId);
+        let applied = 0;
+        let rejected = 0;
+        for (const outcome of outcomes) {
+          const { member, state, message } = outcome;
+          let detail = 'Could not confirm the change';
+          if (state === 'applied') {
+            applied++;
+            detail = removal ? 'Removed' : 'Updated';
+          } else if (state === 'rejected') {
+            rejected++;
+            detail = message || 'Request rejected';
+          } else if (team && (removal
+            ? !team.members.some(entry => entry.id === member.id || entry.user_id === member.user_id)
+            : team.members.some(entry => entry.id === member.id && entry[field] === action))) {
+            detail = 'Requested change is visible in the member list. Full completion remains unconfirmed';
+          }
+          const item = document.createElement('li');
+          item.textContent = `${member.email} — ${detail}`;
+          details.append(item);
+        }
+        const unconfirmed = outcomes.length - applied - rejected;
+        summary.textContent = `${applied} completed, ${rejected} rejected, ${unconfirmed} unconfirmed.`;
+        if (team) {
+          await loadTeamMembers(team);
+        } else {
+          summary.textContent += ' The member list could not be refreshed.';
+        }
+        for (const checkbox of bulkMemberCheckboxes()) checkbox.checked = false;
+      } finally {
+        memberChangeInProgress = false;
+        updateBulkMemberControls();
+      }
+    });
 
     // Invitation actions
     async function resendInvitation(invitationId) {
