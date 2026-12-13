@@ -1175,6 +1175,7 @@
     async function submitMemberChange({ membershipId, request, button, errorId, fallback, matches, close }) {
       if (memberChangeInProgress) return;
       memberChangeInProgress = true;
+      updateBulkMemberControls();
       if (button) button.disabled = true;
       const orgId = currentOrg;
       const error = document.getElementById(errorId);
@@ -1211,6 +1212,7 @@
       } finally {
         memberChangeInProgress = false;
         if (button) button.disabled = false;
+        updateBulkMemberControls();
       }
     }
 

@@ -101,6 +101,8 @@ describe('team member changes', () => {
     expect(page.element('editRoleModal').classList.contains('show')).toBe(false);
     expect(page.element('editRoleError').style.display).toBe('none');
     expect(page.element('memberChangeStatus').style.display).toBe('block');
+    expect(page.element('bulkMemberAction')).toHaveProperty('disabled', false);
+    expect(page.element('selectAllBulkMembers')).toHaveProperty('disabled', false);
   });
 
   it.each([
