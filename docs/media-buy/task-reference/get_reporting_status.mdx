@@ -131,6 +131,13 @@ explicit so adding a filter never silently changes the response type.
 
 ## Health semantics
 
+Revision `coverage.not_owed_media_buy_ids[]` and, for package-grain reports,
+`coverage.not_owed_package_ids[]` classify frozen constituents proved outside
+their effective flight for that period. A `full` revision can contain measured
+and not-owed constituents. Not owed contributes no row, measured zero, or
+control total; a later snapshot may restate it as measured. An Official pins
+the classification. These optional arrays are absent when empty.
+
 | Health | Meaning |
 | --- | --- |
 | `healthy` | Due obligations in this active scope are current and automatic delivery is working. |
