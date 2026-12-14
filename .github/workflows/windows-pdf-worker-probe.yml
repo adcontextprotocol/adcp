@@ -1,0 +1,113 @@
+name: Windows PDF worker probe
+
+on:
+  push:
+    branches: [codex/windows-pdf-worker-probe-20261214]
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    name: "PDF worker probe (${{ matrix.variant }})"
+    runs-on: windows-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: control-zlib
+            package: ""
+            module: node:zlib
+          - variant: pdfjs-5
+            package: pdfjs-dist@5.4.296
+            module: pdfjs-dist/legacy/build/pdf.mjs
+          - variant: pdfjs-6
+            package: pdfjs-dist@6.3.289
+            module: pdfjs-dist/legacy/build/pdf.mjs
+          - variant: pdf-parse
+            package: pdf-parse@2.4.5
+            module: pdf-parse
+          - variant: canvas
+            package: "@napi-rs/canvas@0.1.80"
+            module: "@napi-rs/canvas"
+    steps:
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: "24.23.0"
+
+      - name: Install probe dependency
+        env:
+          PROBE_PACKAGE: ${{ matrix.package }}
+        run: |
+          if ($env:PROBE_PACKAGE) {
+            npm install --no-audit --no-fund --no-package-lock --no-save $env:PROBE_PACKAGE
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+      - name: Run worker batches
+        env:
+          PROBE_MODULE: ${{ matrix.module }}
+        run: |
+          @'
+          import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
+
+          if (!isMainThread) {
+            await import(workerData.module);
+            parentPort.postMessage('ready');
+            parentPort.close();
+          } else {
+            const done = [];
+            for (let i = 0; i < 30; i++) {
+              const worker = new Worker(new URL(import.meta.url), { workerData: { module: process.env.PROBE_MODULE } });
+              let readyResolve;
+              let readyReject;
+              const ready = new Promise((resolve, reject) => { readyResolve = resolve; readyReject = reject; });
+              const exited = new Promise((resolve, reject) => {
+                worker.once('message', readyResolve);
+                worker.once('error', (error) => { readyReject(error); reject(error); });
+                worker.once('exit', (code) => {
+                  if (code === 0) resolve();
+                  else {
+                    const error = new Error('Worker exited with code ' + code);
+                    readyReject(error);
+                    reject(error);
+                  }
+                });
+              });
+              done.push(exited);
+              await ready;
+            }
+            console.log('ALL_WORKERS_IMPORTED');
+            await Promise.all(done);
+          }
+          '@ | Set-Content -Encoding utf8 worker-probe.mjs
+
+          @'
+          import { spawn } from 'node:child_process';
+
+          for (let batch = 1; batch <= 5; batch++) {
+            const child = spawn(process.execPath, ['worker-probe.mjs'], { stdio: 'inherit', env: process.env });
+            const outcome = await new Promise((resolve, reject) => {
+              child.once('error', reject);
+              child.once('close', (code, signal) => resolve({ code, signal }));
+            });
+            const hex = outcome.code === null ? null : '0x' + (outcome.code >>> 0).toString(16).padStart(8, '0');
+            console.log('PROBE_RESULT', JSON.stringify({ batch, module: process.env.PROBE_MODULE, ...outcome, hex }));
+          }
+          '@ | Set-Content -Encoding utf8 worker-controller.mjs
+          node worker-controller.mjs
+
+      - name: Capture Windows application crash events
+        if: always()
+        shell: pwsh
+        run: |
+          Start-Sleep -Seconds 5
+          $since = (Get-Date).AddMinutes(-10)
+          $events = Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Id = 1000; StartTime = $since } -ErrorAction SilentlyContinue |
+            Where-Object { $_.Message -match 'node\.exe' }
+          if ($events) {
+            $events | Select-Object TimeCreated, Message | Format-List
+          } else {
+            Write-Host 'No node.exe application crash event was found.'
+          }
