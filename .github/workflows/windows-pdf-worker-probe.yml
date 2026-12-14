@@ -1,113 +1,69 @@
-name: Windows PDF worker probe
-
+name: Windows PDF extraction compatibility
 on:
   push:
     branches: [codex/windows-pdf-worker-probe-20261214]
-
 permissions:
   contents: read
-
 jobs:
-  probe:
-    name: "PDF worker probe (${{ matrix.variant }})"
+  extract:
+    name: "PDF extraction (${{ matrix.variant }})"
     runs-on: windows-latest
-    timeout-minutes: 12
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
         include:
-          - variant: control-zlib
-            package: ""
-            module: node:zlib
-          - variant: pdfjs-5
-            package: pdfjs-dist@5.4.296
-            module: pdfjs-dist/legacy/build/pdf.mjs
-          - variant: pdfjs-6
-            package: pdfjs-dist@6.3.289
-            module: pdfjs-dist/legacy/build/pdf.mjs
-          - variant: pdf-parse
-            package: pdf-parse@2.4.5
-            module: pdf-parse
-          - variant: canvas
-            package: "@napi-rs/canvas@0.1.80"
-            module: "@napi-rs/canvas"
+          - variant: pinned-v5
+            override: ""
+          - variant: pdfjs-6-0
+            override: "6.0.227"
+          - variant: pdfjs-6-3
+            override: "6.3.289"
     steps:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
           node-version: "24.23.0"
-
-      - name: Install probe dependency
+      - name: Install parser
         env:
-          PROBE_PACKAGE: ${{ matrix.package }}
+          PDFJS_OVERRIDE: ${{ matrix.override }}
         run: |
-          if ($env:PROBE_PACKAGE) {
-            npm install --no-audit --no-fund --no-package-lock --no-save $env:PROBE_PACKAGE
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $package = @{
+            private = $true
+            type = 'module'
+            dependencies = @{ 'pdf-parse' = '2.4.5' }
           }
-
-      - name: Run worker batches
-        env:
-          PROBE_MODULE: ${{ matrix.module }}
+          if ($env:PDFJS_OVERRIDE) {
+            $package.overrides = @{ 'pdf-parse' = @{ 'pdfjs-dist' = $env:PDFJS_OVERRIDE } }
+          }
+          $package | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 package.json
+          npm install --no-package-lock --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Read PDF text and image and clean up
         run: |
+          [IO.File]::WriteAllBytes("sample.pdf", [Convert]::FromBase64String("JVBERi0xLjMKJZOMi54gUmVwb3J0TGFiIEdlbmVyYXRlZCBQREYgZG9jdW1lbnQgKG9wZW5zb3VyY2UpCjEgMCBvYmoKPDwKL0YxIDIgMCBSCj4+CmVuZG9iagoyIDAgb2JqCjw8Ci9CYXNlRm9udCAvSGVsdmV0aWNhIC9FbmNvZGluZyAvV2luQW5zaUVuY29kaW5nIC9OYW1lIC9GMSAvU3VidHlwZSAvVHlwZTEgL1R5cGUgL0ZvbnQKPj4KZW5kb2JqCjMgMCBvYmoKPDwKL0JpdHNQZXJDb21wb25lbnQgOCAvQ29sb3JTcGFjZSAvRGV2aWNlUkdCIC9GaWx0ZXIgWyAvQVNDSUk4NURlY29kZSAvRmxhdGVEZWNvZGUgXSAvSGVpZ2h0IDkwIC9MZW5ndGggNDIxIC9TdWJ0eXBlIC9JbWFnZSAKICAvVHlwZSAvWE9iamVjdCAvV2lkdGggMTIwCj4+CnN0cmVhbQpHYiIwSlltZ2IjJjQ9aT9PUV9rMUxhZTkiJmxNS2dmWDhFTER1QmBMaFdyLHRAdVJcPVkuJEolJCJvY3RfQVZPNkU1b0Y7UzhpRVJCOktLWTR0YmB1aG1VLGZKU2ktcyckX2tYZSRSI2BydE5jK05jY0JrUz1sRzs0OjBcMypVI1UjZmdWSW8vM3BYPzdsZWJTcCFjIklAVXEzOUxwSTdmOFkrZFU3JF5eMV1TV3M4PVtTMj8lYUs2KCkpXV80Yz88OzkyOW4yQU46U09FRyNDJVBjOGFqQzFYN3U/TiYvYT1qLixTLjhObE5GUzhsT2RrQ29HVFcyRyolbysnJitlP2UmTkduXT9EQztHcmpuKU5jMmVpWGYvbSVUZW9RZkcwRjxrXUAyWEo/WDNRMCwwQWVpc281NEliJ3E7NVdxSUM9YlBQY0dSJydPK11TKmRDLnJJTVh0UCFxb3BXUHMoSDtiWGlZayFFNW9GO1M4aUVSQjpQSS4pPFtsOWBqbU9nRUdjK3JTPUBBNWtHRTQ8XFonKE9gWWAzJVgxXE5FX0woLH4+ZW5kc3RyZWFtCmVuZG9iago0IDAgb2JqCjw8Ci9Db250ZW50cyA5IDAgUiAvTWVkaWFCb3ggWyAwIDAgNDAwIDMwMCBdIC9QYXJlbnQgOCAwIFIgL1Jlc291cmNlcyA8PAovRm9udCAxIDAgUiAvUHJvY1NldCBbIC9QREYgL1RleHQgL0ltYWdlQiAvSW1hZ2VDIC9JbWFnZUkgXSAvWE9iamVjdCA8PAovRm9ybVhvYi4zMTIwMDg5NGU1NzViZDFlNDgwN2NmMmU3ZTc1Y2YyMyAzIDAgUgo+Pgo+PiAvUm90YXRlIDAgL1RyYW5zIDw8Cgo+PiAKICAvVHlwZSAvUGFnZQo+PgplbmRvYmoKNSAwIG9iago8PAovQ29udGVudHMgMTAgMCBSIC9NZWRpYUJveCBbIDAgMCA0MDAgMzAwIF0gL1BhcmVudCA4IDAgUiAvUmVzb3VyY2VzIDw8Ci9Gb250IDEgMCBSIC9Qcm9jU2V0IFsgL1BERiAvVGV4dCAvSW1hZ2VCIC9JbWFnZUMgL0ltYWdlSSBdCj4+IC9Sb3RhdGUgMCAvVHJhbnMgPDwKCj4+IAogIC9UeXBlIC9QYWdlCj4+CmVuZG9iago2IDAgb2JqCjw8Ci9QYWdlTW9kZSAvVXNlTm9uZSAvUGFnZXMgOCAwIFIgL1R5cGUgL0NhdGFsb2cKPj4KZW5kb2JqCjcgMCBvYmoKPDwKL0F1dGhvciAoYW5vbnltb3VzKSAvQ3JlYXRpb25EYXRlIChEOjIwMjYxMjE0MTQzNzU1LTA1JzAwJykgL0NyZWF0b3IgKGFub255bW91cykgL0tleXdvcmRzICgpIC9Nb2REYXRlIChEOjIwMjYxMjE0MTQzNzU1LTA1JzAwJykgL1Byb2R1Y2VyIChSZXBvcnRMYWIgUERGIExpYnJhcnkgLSBcKG9wZW5zb3VyY2VcKSkgCiAgL1N1YmplY3QgKHVuc3BlY2lmaWVkKSAvVGl0bGUgKEFkQ1AgUERGIGNvbXBhdGliaWxpdHkgZml4dHVyZSkgL1RyYXBwZWQgL0ZhbHNlCj4+CmVuZG9iago4IDAgb2JqCjw8Ci9Db3VudCAyIC9LaWRzIFsgNCAwIFIgNSAwIFIgXSAvVHlwZSAvUGFnZXMKPj4KZW5kb2JqCjkgMCBvYmoKPDwKL0ZpbHRlciBbIC9BU0NJSTg1RGVjb2RlIC9GbGF0ZURlY29kZSBdIC9MZW5ndGggMjA0Cj4+CnN0cmVhbQpHYXEzXVltUz8lJ0xoYkRgPyFMJjoiIl4lTmAlciEtajRYL2RvN08yZUAkTSFda0xAKV8wdCpbaUByVydDZTxaPFNPUWQ7MEZsb2lNKnNUTlloLnNWamhnVVJBUkBfbV8uP2s3PGc9V0QkJTc2MD5GYU5FJUJnQWFaQFdDc1k6JXIzXTo3WW1rU3MvK1tRRmxWRk86ZUVwPDpkK1AjYyNcUWRAIVwiPmhjYlB0RXFkWlFjPGlGUEpASEFHZD1mNVlfSUMiKDA7LkQjfj5lbmRzdHJlYW0KZW5kb2JqCjEwIDAgb2JqCjw8Ci9GaWx0ZXIgWyAvQVNDSUk4NURlY29kZSAvRmxhdGVEZWNvZGUgXSAvTGVuZ3RoIDEzNAo+PgpzdHJlYW0KR2FwUWgwRT1GLDBVXEgzVFxwTllUXlFLaz90Yz5JUCw7VyNVMV4yM2loUEVNX00oTTgmOEhtJ0pWJyNgV0JzLllKanNdb0VkaD5QNjojKCxXZyxuYzc3Zz9jRV8wa2xTakZWdDBLNkJiMGRYKE07LFxWYDktSFwyQTtDOichIUsmP0Vyfj5lbmRzdHJlYW0KZW5kb2JqCnhyZWYKMCAxMQowMDAwMDAwMDAwIDY1NTM1IGYgCjAwMDAwMDAwNjEgMDAwMDAgbiAKMDAwMDAwMDA5MiAwMDAwMCBuIAowMDAwMDAwMTk5IDAwMDAwIG4gCjAwMDAwMDA4MDkgMDAwMDAgbiAKMDAwMDAwMTA2NSAwMDAwMCBuIAowMDAwMDAxMjU5IDAwMDAwIG4gCjAwMDAwMDEzMjcgMDAwMDAgbiAKMDAwMDAwMTYxMCAwMDAwMCBuIAowMDAwMDAxNjc1IDAwMDAwIG4gCjAwMDAwMDE5NjkgMDAwMDAgbiAKdHJhaWxlcgo8PAovSUQgCls8M2E2MDVjYmU4Nzk5OGU4ZjFlMzgwOWEyOGNiZGUxM2M+PDNhNjA1Y2JlODc5OThlOGYxZTM4MDlhMjhjYmRlMTNjPl0KJSBSZXBvcnRMYWIgZ2VuZXJhdGVkIFBERiBkb2N1bWVudCAtLSBkaWdlc3QgKG9wZW5zb3VyY2UpCgovSW5mbyA3IDAgUgovUm9vdCA2IDAgUgovU2l6ZSAxMQo+PgpzdGFydHhyZWYKMjE5NAolJUVPRgo="))
           @'
-          import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
-
-          if (!isMainThread) {
-            await import(workerData.module);
-            parentPort.postMessage('ready');
-            parentPort.close();
-          } else {
-            const done = [];
-            for (let i = 0; i < 30; i++) {
-              const worker = new Worker(new URL(import.meta.url), { workerData: { module: process.env.PROBE_MODULE } });
-              let readyResolve;
-              let readyReject;
-              const ready = new Promise((resolve, reject) => { readyResolve = resolve; readyReject = reject; });
-              const exited = new Promise((resolve, reject) => {
-                worker.once('message', readyResolve);
-                worker.once('error', (error) => { readyReject(error); reject(error); });
-                worker.once('exit', (code) => {
-                  if (code === 0) resolve();
-                  else {
-                    const error = new Error('Worker exited with code ' + code);
-                    readyReject(error);
-                    reject(error);
-                  }
-                });
-              });
-              done.push(exited);
-              await ready;
-            }
-            console.log('ALL_WORKERS_IMPORTED');
-            await Promise.all(done);
+          import assert from 'node:assert/strict';
+          import { readFile } from 'node:fs/promises';
+          import { createRequire } from 'node:module';
+          import { PDFParse } from 'pdf-parse';
+          
+          const requireForPdfParse = createRequire(import.meta.resolve('pdf-parse'));
+          const version = JSON.parse(await readFile(requireForPdfParse.resolve('pdfjs-dist/package.json'), 'utf8')).version;
+          const data = await readFile('./sample.pdf');
+          const parser = new PDFParse({ data: new Uint8Array(data) });
+          console.log('PDFJS_VERSION', version);
+          try {
+            const text = await parser.getText();
+            assert.equal(text.total, 2);
+            assert.match(text.text, /First page: Windows PDF compatibility/);
+            const images = await parser.getImage({ imageBuffer: true, imageThreshold: 50 });
+            const image = images.pages.flatMap(page => page.images).find(img => img.width === 120 && img.height === 90);
+            assert.ok(image, 'expected embedded image');
+            assert.deepEqual([...image.data.slice(0, 8)], [137,80,78,71,13,10,26,10]);
+            console.log('TEXT_AND_IMAGE_OK', JSON.stringify({ pages: text.total, imageBytes: image.data.length }));
+          } finally {
+            await parser.destroy();
           }
-          '@ | Set-Content -Encoding utf8 worker-probe.mjs
-
-          @'
-          import { spawn } from 'node:child_process';
-
-          for (let batch = 1; batch <= 5; batch++) {
-            const child = spawn(process.execPath, ['worker-probe.mjs'], { stdio: 'inherit', env: process.env });
-            const outcome = await new Promise((resolve, reject) => {
-              child.once('error', reject);
-              child.once('close', (code, signal) => resolve({ code, signal }));
-            });
-            const hex = outcome.code === null ? null : '0x' + (outcome.code >>> 0).toString(16).padStart(8, '0');
-            console.log('PROBE_RESULT', JSON.stringify({ batch, module: process.env.PROBE_MODULE, ...outcome, hex }));
-          }
-          '@ | Set-Content -Encoding utf8 worker-controller.mjs
-          node worker-controller.mjs
-
-      - name: Capture Windows application crash events
-        if: always()
-        shell: pwsh
-        run: |
-          Start-Sleep -Seconds 5
-          $since = (Get-Date).AddMinutes(-10)
-          $events = Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Id = 1000; StartTime = $since } -ErrorAction SilentlyContinue |
-            Where-Object { $_.Message -match 'node\.exe' }
-          if ($events) {
-            $events | Select-Object TimeCreated, Message | Format-List
-          } else {
-            Write-Host 'No node.exe application crash event was found.'
-          }
+          console.log('PDF_CLEANUP_OK');
+          '@ | Set-Content -Encoding utf8 evaluate.mjs
+          node evaluate.mjs
