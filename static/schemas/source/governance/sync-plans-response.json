@@ -38,6 +38,7 @@
           },
           "errors": {
             "type": "array",
+            "maxItems": 100,
             "description": "Why this plan's sync failed. Required when `status` is `error`.",
             "items": {
               "$ref": "/schemas/core/error.json"
