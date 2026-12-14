@@ -1,0 +1,110 @@
+name: Windows unit diagnostic
+
+on:
+  push:
+    branches: [codex/windows-unit-diagnostic-20261214]
+
+permissions:
+  contents: read
+
+jobs:
+  diagnose:
+    name: "Windows diagnostic (${{ matrix.variant }})"
+    runs-on: windows-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: threads-1
+            pool: threads
+          - variant: threads-2
+            pool: threads
+          - variant: threads-3
+            pool: threads
+          - variant: threads-4
+            pool: threads
+          - variant: forks-1
+            pool: forks
+          - variant: forks-2
+            pool: forks
+    steps:
+      - name: Configure git for the Windows checkout
+        shell: bash
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.longpaths true
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          sparse-checkout: |
+            /*
+            !/dist/protocol/
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: "24.23.0"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: "true"
+
+      - name: Run preceding unit stages
+        run: |
+          npm run test:canonical-pixel-ratio
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run test:governance-jws-vectors
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Trace Vitest process
+        env:
+          DIAGNOSTIC_POOL: ${{ matrix.pool }}
+        run: |
+          @'
+          export default class TraceReporter {
+            onTestModuleQueued(m) {
+              console.log('TRACE_MODULE_QUEUED', m.relativeModuleId);
+            }
+            onTestModuleStart(m) {
+              console.log('TRACE_MODULE_START', m.relativeModuleId);
+            }
+            onTestCaseReady(t) {
+              console.log('TRACE_TEST_START', JSON.stringify({ file: t.module.relativeModuleId, name: t.fullName }));
+            }
+            onTestCaseResult(t) {
+              console.log('TRACE_TEST_END', JSON.stringify({ file: t.module.relativeModuleId, name: t.fullName, state: t.result().state }));
+            }
+            onTestModuleEnd(m) {
+              console.log('TRACE_MODULE_END', m.relativeModuleId);
+            }
+            onTestRunEnd(_modules, _errors, reason) {
+              console.log('TRACE_RUN_END', reason);
+            }
+          }
+          '@ | Set-Content -Encoding utf8 windows-diagnostic-reporter.mjs
+
+          @'
+          import { spawn } from 'node:child_process';
+          const args = [
+            'node_modules/vitest/vitest.mjs', 'run', '--dir', 'tests/',
+            '--pool=' + process.env.DIAGNOSTIC_POOL,
+            '--reporter=default', '--reporter=./windows-diagnostic-reporter.mjs',
+          ];
+          console.log('VITEST_LAUNCH', JSON.stringify({ node: process.version, args }));
+          const child = spawn(process.execPath, args, { stdio: 'inherit', env: process.env });
+          child.once('error', (error) => {
+            console.error('VITEST_LAUNCH_ERROR', error);
+            process.exitCode = 1;
+          });
+          child.once('close', (code, signal) => {
+            const hex = code === null ? null : '0x' + (code >>> 0).toString(16).padStart(8, '0');
+            console.error('VITEST_CHILD_EXIT', JSON.stringify({ code, hex, signal }));
+            process.exitCode = code === 0 ? 0 : 1;
+          });
+          '@ | Set-Content -Encoding utf8 windows-diagnostic-runner.mjs
+          node windows-diagnostic-runner.mjs
