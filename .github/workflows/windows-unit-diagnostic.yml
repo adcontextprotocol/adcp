@@ -16,18 +16,24 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - variant: threads-1
+          - variant: threads-a
             pool: threads
-          - variant: threads-2
+            workers: ""
+          - variant: threads-b
             pool: threads
-          - variant: threads-3
+            workers: ""
+          - variant: threads-single-a
             pool: threads
-          - variant: threads-4
+            workers: "1"
+          - variant: threads-single-b
             pool: threads
-          - variant: forks-1
+            workers: "1"
+          - variant: forks-a
             pool: forks
-          - variant: forks-2
+            workers: ""
+          - variant: forks-b
             pool: forks
+            workers: ""
     steps:
       - name: Configure git for the Windows checkout
         shell: bash
@@ -64,6 +70,7 @@ jobs:
       - name: Trace Vitest process
         env:
           DIAGNOSTIC_POOL: ${{ matrix.pool }}
+          DIAGNOSTIC_MAX_WORKERS: ${{ matrix.workers }}
         run: |
           @'
           export default class TraceReporter {
@@ -94,6 +101,7 @@ jobs:
             'node_modules/vitest/vitest.mjs', 'run', '--dir', 'tests/',
             '--pool=' + process.env.DIAGNOSTIC_POOL,
             '--reporter=default', '--reporter=./windows-diagnostic-reporter.mjs',
+            ...(process.env.DIAGNOSTIC_MAX_WORKERS ? ['--maxWorkers=' + process.env.DIAGNOSTIC_MAX_WORKERS] : []),
           ];
           console.log('VITEST_LAUNCH', JSON.stringify({ node: process.version, args }));
           const child = spawn(process.execPath, args, { stdio: 'inherit', env: process.env });
@@ -108,3 +116,17 @@ jobs:
           });
           '@ | Set-Content -Encoding utf8 windows-diagnostic-runner.mjs
           node windows-diagnostic-runner.mjs
+
+      - name: Capture Windows application crash events
+        if: failure()
+        shell: pwsh
+        run: |
+          Start-Sleep -Seconds 5
+          $since = (Get-Date).AddMinutes(-15)
+          $events = Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Id = 1000; StartTime = $since } -ErrorAction SilentlyContinue |
+            Where-Object { $_.Message -match 'node\.exe' }
+          if ($events) {
+            $events | Select-Object TimeCreated, Message | Format-List
+          } else {
+            Write-Host 'No node.exe application crash event was found.'
+          }
