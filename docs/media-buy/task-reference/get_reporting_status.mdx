@@ -206,7 +206,18 @@ The periods view keeps six facts distinct:
   lineage. An official revision is immutable billing-purpose reporting evidence.
 - An **adjustment** is one immutable accounting-only post-official correction.
   It carries signed control-total deltas in a period derived from a pinned billing
-  calendar/correction policy; it cannot reopen books or alter invoices.
+  calendar/correction policy; it cannot reopen books or alter invoices. A seller
+  may also include `media_buy_deltas` to attribute the correction to every
+  changed media buy in the adjusted revision. Each entry uses only top-level
+  control-total names with matching units and value types; across entries,
+  values for each name sum exactly to the
+  top-level deltas. `package_id` may qualify an entry only when the pinned report
+  definition includes that dimension. For example, buy A's `+4.25 USD` and buy
+  B's `-1.25 USD` explain a `+3.00 USD` aggregate spend delta. The breakdown
+  does not replace or edit the official revision's rows or totals. Consumers
+  that do not use this optional evidence continue to process the aggregate
+  adjustment, but still include the complete received adjustment when verifying
+  `canonical_adjustment_sha256`.
 - A **materialization** is one attempt to expose that revision through a durable file
   transfer, dataset share, or warehouse for one obligation and destination. A retry
   gets a new materialization ID but keeps the same revision ID.

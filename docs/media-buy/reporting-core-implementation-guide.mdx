@@ -232,7 +232,11 @@ digest is intentionally retained).
    periods. Snapshot restatements create superseding revisions. Official
    revisions are terminal; publish any later source correction as a signed
    delta in a `reporting-adjustment` record applied to an open accounting
-   period.
+   period. When the source can identify changed media buys, include the optional
+   `media_buy_deltas` breakdown for every changed buy in the official revision's
+   frozen scope. Its values must sum exactly to the aggregate deltas. Include
+   `package_id` only when the pinned definition declares that dimension; keep
+   the official rows and totals unchanged.
 5. **Opt in to consumer status.** When implemented, advertise
    `consumer_status_task: "sync_reporting_status"` and accept it idempotently.
    Validate the expected period from the authenticated caller's immutable

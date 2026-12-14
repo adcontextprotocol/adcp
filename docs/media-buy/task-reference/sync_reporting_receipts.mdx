@@ -29,7 +29,8 @@ MAY retain `reporting_revision_id` as supporting evidence.
 publishes a separate accounting-only reporting adjustment into a period
 derived from its pinned billing calendar and correction policy; that metadata does not
 authorize reopening books or altering invoices. The consumer recomputes the adjustment's
-`canonical_adjustment_sha256` and submits an `adjustment_receipts[]` accepted
+`canonical_adjustment_sha256` over the complete adjustment, including
+`media_buy_deltas` when present, and submits an `adjustment_receipts[]` accepted
 or rejected result. Reconciled Billing does not treat the correction as agreed
 until that exact adjustment digest has an accepted receipt.
 
