@@ -37,7 +37,7 @@ At least one scoping filter (`media_buy_ids` or `creative_ids`) is required.
 | `currency` | ISO 4217 currency code for monetary values (e.g., 'USD', 'EUR') |
 | `reporting_period` | Date range with start/end timestamps and `timezone` (IANA identifier — platforms report in their native timezone) |
 | `creatives` | Array of creative delivery data with variant breakdowns |
-| `pagination` | (Optional) Pagination info with `max_results`, `cursor`, and `has_more`. Present when the request included pagination parameters. |
+| `pagination` | (Optional) Cursor pagination: `has_more`, `cursor` (present whenever `has_more` is true; pass it back as `pagination.cursor` for the next page) and `total_count`. Present when the request included pagination parameters. `limit`, `offset` and `total` are deprecated 3.x echoes, removed in 4.0. |
 
 ### Creative Object
 

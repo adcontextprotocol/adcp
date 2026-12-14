@@ -141,14 +141,14 @@ Preview multiple creatives in one API call (5-10x faster):
 }
 ```
 
-Response contains results in order:
+The response returns one result per request item, in request order: `results[0]` answers `requests[0]`, and so on. Correlate by position. A result carries `creative_id` only when its request item named one; these items sent inline manifests, so their results have none:
 
 ```json
 {
   "response_type": "batch",
   "results": [
-    { "success": true, "creative_id": "creative_1", "response": { "previews": [...], "expires_at": "..." } },
-    { "success": true, "creative_id": "creative_2", "response": { "previews": [...], "expires_at": "..." } }
+    { "success": true, "response": { "previews": [...], "expires_at": "..." } },
+    { "success": true, "response": { "previews": [...], "expires_at": "..." } }
   ]
 }
 ```
@@ -291,7 +291,7 @@ Generate multiple preview variants by providing different contexts:
   response_type: "batch";
   results: Array<{
     success: boolean;
-    creative_id: string;
+    creative_id?: string; // Present when the request item named a creative_id; correlate by position
     quality_used?: "draft" | "production"; // Required when effective request supplied quality
     response?: {
       previews: Preview[];

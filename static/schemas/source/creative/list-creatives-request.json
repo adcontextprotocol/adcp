@@ -152,7 +152,9 @@
           "variables",
           "concept",
           "pricing_options",
-          "staged_update"
+          "staged_update",
+          "revision_id",
+          "seller_revision"
         ]
       }
     },

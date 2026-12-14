@@ -132,7 +132,7 @@
               },
               "creative_id": {
                 "type": "string",
-                "description": "ID of the creative this result corresponds to. Enables correlation when processing batch results.",
+                "description": "ID of the creative this result corresponds to. Present when the matching request item named a `creative_id`; absent for a request item that supplied only an inline `creative_manifest`, which has no creative ID. Correlate results with requests by array position, which is always reliable; use this field as a cross-check.",
                 "x-entity": "creative"
               },
               "quality_used": {
@@ -212,8 +212,7 @@
               }
             },
             "required": [
-              "success",
-              "creative_id"
+              "success"
             ],
             "oneOf": [
               {

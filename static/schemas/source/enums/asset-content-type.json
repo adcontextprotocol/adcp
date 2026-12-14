@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/enums/asset-content-type.json",
   "title": "Asset Content Type",
-  "description": "Types of content that can be used as creative assets. Describes what KIND of content an asset contains (image, video, code, etc.), not where it displays.",
+  "description": "Types of content that can be used as creative assets. Describes what KIND of content an asset contains (image, video, code, etc.), not where it displays. The values match the `asset_type` discriminators of the asset variants in `core/assets/asset-union.json`, so a filter on this enum can select any asset a creative carries.",
   "type": "string",
   "enum": [
     "image",
@@ -21,6 +21,11 @@
     "brief",
     "video_brief",
     "catalog",
-    "published_post"
+    "published_post",
+    "display_tag",
+    "card",
+    "pixel_tracker",
+    "vast_tracker",
+    "daast_tracker"
   ]
 }
