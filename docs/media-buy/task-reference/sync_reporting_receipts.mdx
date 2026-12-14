@@ -33,6 +33,9 @@ authorize reopening books or altering invoices. The consumer recomputes the adju
 `media_buy_deltas` when present, and submits an `adjustment_receipts[]` accepted
 or rejected result. Reconciled Billing does not treat the correction as agreed
 until that exact adjustment digest has an accepted receipt.
+When the pinned definition includes `package_id`, every breakdown entry must
+name a package and each buy's delta is the sum of its package entries. Without
+that dimension, every entry must omit `package_id`.
 
 For example, a buyer can retain `reporting_revision_id` next to a monthly external
 billing-system record while reconciling a `spend` control-total delta. Acceptance only

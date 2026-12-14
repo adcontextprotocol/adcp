@@ -234,9 +234,11 @@ digest is intentionally retained).
    delta in a `reporting-adjustment` record applied to an open accounting
    period. When the source can identify changed media buys, include the optional
    `media_buy_deltas` breakdown for every changed buy in the official revision's
-   frozen scope. Its values must sum exactly to the aggregate deltas. Include
-   `package_id` only when the pinned definition declares that dimension; keep
-   the official rows and totals unchanged.
+   frozen scope. When the pinned definition includes `package_id`, every entry
+   must identify a package and every changed package must appear; sum a buy's
+   package entries to get its buy-level correction. Without that dimension,
+   entries are buy-level and must omit `package_id`. All entries must sum exactly
+   to the aggregate deltas. Keep the official rows and totals unchanged.
 5. **Opt in to consumer status.** When implemented, advertise
    `consumer_status_task: "sync_reporting_status"` and accept it idempotently.
    Validate the expected period from the authenticated caller's immutable

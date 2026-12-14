@@ -70,7 +70,7 @@ function validatesBreakdown(record, target, dimensions) {
   const values = new Map();
   for (const buy of record.media_buy_deltas) {
     if (!target.media_buy_ids.includes(buy.media_buy_id)) return false;
-    if (buy.package_id !== undefined && !dimensions.includes('package_id')) return false;
+    if (dimensions.includes('package_id') !== (buy.package_id !== undefined)) return false;
     if (buy.package_id !== undefined && !target.coverage.package_ids.includes(buy.package_id)) return false;
     const key = JSON.stringify([buy.media_buy_id, buy.package_id ?? null]);
     if (seen.has(key)) return false;
@@ -152,6 +152,56 @@ describe('reporting adjustment media-buy breakdown', () => {
       revision,
       ['media_buy_id'],
     ), false);
+  });
+
+  it('rejects an unqualified buy delta when the pinned definition has a package dimension', () => {
+    const packageRevision = {
+      ...revision,
+      media_buy_ids: ['mb_a'],
+      coverage: { package_ids: ['pkg_a', 'pkg_b'] },
+    };
+    const unqualified = {
+      ...adjustment,
+      media_buy_deltas: [{ media_buy_id: 'mb_a', control_total_deltas: adjustment.control_total_deltas }],
+    };
+    assert.equal(validatesBreakdown(unqualified, packageRevision, ['media_buy_id', 'package_id']), false);
+    const mixed = {
+      ...adjustment,
+      media_buy_deltas: [
+        structuredClone(breakdown[0]),
+        { media_buy_id: 'mb_a', control_total_deltas: structuredClone(breakdown[1].control_total_deltas) },
+      ],
+    };
+    assert.equal(validatesBreakdown(mixed, packageRevision, ['media_buy_id', 'package_id']), false);
+    assert.match(sourceSchema['x-adcp-validation'].media_buy_breakdown, /MUST carry package_id/);
+  });
+
+  it('accepts an exact package breakdown with every changed package listed', async () => {
+    const packageRevision = {
+      ...revision,
+      media_buy_ids: ['mb_a'],
+      coverage: { package_ids: ['pkg_a', 'pkg_b'] },
+    };
+    const complete = {
+      ...adjustment,
+      media_buy_deltas: [
+        structuredClone(breakdown[0]),
+        { ...structuredClone(breakdown[1]), media_buy_id: 'mb_a' },
+      ],
+    };
+    const ajv = new Ajv({ allErrors: true, strict: false, loadSchema: async ref => readBuiltSchema(ref) });
+    addFormats(ajv);
+    const validate = await ajv.compileAsync(readBuiltSchema('/schemas/core/reporting-adjustment.json'));
+    assert.equal(validate(complete), true, JSON.stringify(validate.errors));
+    assert.equal(validatesBreakdown(complete, packageRevision, ['media_buy_id', 'package_id']), true);
+  });
+
+  it('accepts an unqualified buy delta when the pinned definition has no package dimension', () => {
+    const buyOnly = {
+      ...adjustment,
+      media_buy_deltas: [{ media_buy_id: 'mb_a', control_total_deltas: adjustment.control_total_deltas }],
+    };
+    assert.equal(validatesBreakdown(buyOnly, revision, ['media_buy_id']), true);
   });
 
   it('rejects duplicate entries and units that differ from the aggregate', () => {
