@@ -117,7 +117,7 @@
     },
     "revocation_webhook": {
       "$ref": "/schemas/core/push-notification-config.json",
-      "description": "Webhook for rights revocation notifications. If the rights holder needs to revoke rights (talent scandal, contract violation, etc.), they POST a revocation-notification to this URL. The buyer is responsible for stopping creative delivery upon receipt."
+      "description": "Webhook for rights revocation notifications. If the rights holder needs to revoke rights (talent scandal, contract violation, etc.), they POST a revocation-notification to this URL. The buyer is responsible for stopping creative delivery upon receipt. Revocation notifications identify the grant by rights_id and carry no operation_id, so `operation_id` is optional here: the rule that a seller rejects a webhook registration without it applies to `push_notification_config`, not to this registration."
     },
     "push_notification_config": {
       "$ref": "/schemas/core/push-notification-config.json",
