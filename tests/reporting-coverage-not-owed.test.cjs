@@ -67,6 +67,7 @@ test('classifies a frozen out-of-flight buy and package without calling them mea
   assert.match(coverageSource['x-adcp-validation'].partition, /not_owed_media_buy_ids/);
   assert.match(coverageSource['x-adcp-validation'].partition, /not_owed_package_ids/);
   assert.match(coverageSource['x-adcp-validation'].status, /not owed/);
+  assert.match(coverageSource['x-adcp-validation'].status, /partial.*not owed item/);
   assert.match(coverageSource['x-adcp-validation'].aggregation, /no row.*measured zero.*control total/i);
 });
 
