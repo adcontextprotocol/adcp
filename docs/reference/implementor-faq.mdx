@@ -45,6 +45,19 @@ after fully consuming a periods read, persist `changes_checkpoint` and pass it
 as `changes_after` to repair missed, duplicate, or out-of-order events without
 re-reading the entire retained history.
 
+### Q: Does an empty period need a reporting status doorbell?
+
+**A:** Not when its only health change is the ordinary completion of an empty
+first snapshot. A seller SHOULD NOT fire `reporting.status_changed` when a
+`snapshot` revision with `row_count` `0` moves its obligation from `waiting` to
+`healthy` or `complete` and no earlier revision of that logical slice was ever
+committed. Use the slice's commit history for firstness, not the presence of
+`supersedes_reporting_revision_id`; control totals do not determine emptiness.
+Late and overdue transitions, failures that change health, and recoveries still
+fire, as do transitions caused by a non-empty first revision or any later
+revision. Polling remains the authoritative path for learning that the empty
+period completed.
+
 ### Q: Can I reuse a published SDK reporting ledger instead of hand-rolling one?
 
 **A:** Partly, and the honest answer depends on which contract version the SDK
