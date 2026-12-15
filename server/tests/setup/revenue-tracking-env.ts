@@ -1,7 +1,7 @@
 // Test environment setup for vitest
 // Sets up mock environment variables for testing
 
-import { vi } from 'vitest';
+import { afterAll, vi } from 'vitest';
 
 // This file runs before every test file, in the same worker process. Unit
 // test files share workers (`isolate: false` in server/vitest.config.ts),
@@ -14,6 +14,23 @@ import { vi } from 'vitest';
 // tracks the files that still write it directly).
 vi.unstubAllEnvs();
 vi.unstubAllGlobals();
+
+// `vi.stubEnv` undoes a stub of an unset variable by deleting it from the
+// object `process.env` was when the worker started (vitest's import.meta.env
+// proxy has no delete trap of its own). A file that replaces `process.env`
+// (`process.env = { ...saved }`) therefore leaves such stubs set for every
+// later file in the worker: a training-agent candidate version stubbed by one
+// file reached the next file's tenant registry. Fail the file that replaces it,
+// and put the worker's object back so later files run clean.
+const WORKER_ENV = Symbol.for('adcp.tests.workerProcessEnv');
+const workerEnvHolder = globalThis as { [WORKER_ENV]?: NodeJS.ProcessEnv };
+workerEnvHolder[WORKER_ENV] ??= process.env;
+afterAll(() => {
+  const workerEnv = workerEnvHolder[WORKER_ENV]!;
+  if (process.env === workerEnv) return;
+  process.env = workerEnv;
+  throw new Error('This file replaced process.env; change variables with vi.stubEnv, which unstubEnvs undoes.');
+});
 
 // Developer shells (Conductor's `.env.local`, local `.env` files) commonly
 // export dev-login and break-glass admin credentials. `server/src/middleware/
