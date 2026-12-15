@@ -1,6 +1,6 @@
 {
   "description": "Bounds added by the 3.3 slice: arrays and strings that are new in 3.3 or experimental. Written by `node scripts/audit-schema-bounds.cjs --apply`; scripts/schema-bounds-inventory.json describes the tree after these edits.",
-  "count": 657,
+  "count": 658,
   "applied": [
     {"file":"account/get-account-financials-response.json","pointer":"/oneOf/0/properties/invoices/items/properties/adjusts_invoice_id","keyword":"maxLength","limit":255,"stability":"experimental","tier":"string-id"},
     {"file":"account/get-account-financials-response.json","pointer":"/oneOf/0/properties/invoices/items/properties/lines","keyword":"maxItems","limit":100,"stability":"experimental","tier":"array-typical"},
@@ -423,6 +423,7 @@
     {"file":"governance/sync-plans-response.json","pointer":"/properties/plans","keyword":"maxItems","limit":100,"stability":"experimental","tier":"array-typical"},
     {"file":"governance/sync-plans-response.json","pointer":"/properties/plans/items/properties/categories","keyword":"maxItems","limit":32,"stability":"experimental","tier":"array-small"},
     {"file":"governance/sync-plans-response.json","pointer":"/properties/plans/items/properties/categories/items/properties/category_id","keyword":"maxLength","limit":255,"stability":"experimental","tier":"string-id"},
+    {"file":"governance/sync-plans-response.json","pointer":"/properties/plans/items/properties/errors","keyword":"maxItems","limit":100,"stability":"experimental","tier":"array-typical"},
     {"file":"governance/sync-plans-response.json","pointer":"/properties/plans/items/properties/plan_id","keyword":"maxLength","limit":255,"stability":"experimental","tier":"string-id"},
     {"file":"governance/sync-plans-response.json","pointer":"/properties/plans/items/properties/resolved_policies","keyword":"maxItems","limit":100,"stability":"experimental","tier":"array-typical"},
     {"file":"governance/sync-plans-response.json","pointer":"/properties/plans/items/properties/resolved_policies/items/properties/policy_id","keyword":"maxLength","limit":255,"stability":"experimental","tier":"string-id"},
