@@ -351,6 +351,9 @@
     "ws": "$ws",
     "gaxios": {
       "uuid": "11.1.1"
+    },
+    "@contentauth/c2pa-node": {
+      "unzipper": "^0.12.5"
     }
   }
 }
