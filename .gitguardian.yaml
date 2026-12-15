@@ -42,3 +42,14 @@ matches-ignore:
       test-gov-2026 in the request-signing fixture to prove cross-purpose
       rejection. It has no production authority; the governance fixture and
       catalog explicitly forbid installing it as a production trust anchor.
+  - name: Forged governance_context compact-JWS (compliance negative probe)
+    match: eyJhbGciOiJFUzI1NiIsImtpZCI6Im5vdC1pc3N1ZWQtYnktdGhpcy1hZ2VudCJ9.eyJwaGFzZSI6ImludGVudCIsInN1YiI6ImZvcmdlZCJ9.Zm9yZ2VkLXNpZ25hdHVyZQ
+    comment: |
+      Deliberately forged, unsigned-equivalent compact JWS used by the
+      governance/plan_access_and_validation storyboard
+      (check_foreign_governance_context) to prove that a governance agent
+      refuses a governance_context it did not issue with PERMISSION_DENIED.
+      The header decodes to {"alg":"ES256","kid":"not-issued-by-this-agent"},
+      the payload to {"phase":"intent","sub":"forged"}, and the signature
+      segment is the base64url text "forged-signature". No key signed it and
+      it carries no authority anywhere.
