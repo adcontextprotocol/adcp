@@ -2074,6 +2074,8 @@ export const MEMBER_TOOLS: AddieTool[] = [
   },
   {
     name: 'test_io_execution',
+    // With execute: true this sends a real create_media_buy to the agent.
+    replaySafety: 'mutation',
     description:
       'Test whether a buyer agent can execute a real IO or proposal through the publisher\'s agent. Addie parses the IO document first, then calls this tool with structured line items. Maps each line item to agent products using deterministic scoring, constructs the exact create_media_buy JSON a buyer agent would send, and optionally dry-runs it.',
     usage_hints: 'use when publisher shares an IO, insertion order, proposal, or media plan. Parse the document first to extract line items. The output includes the exact create_media_buy JSON — share it with the publisher so they can take it to their engineering team.',
