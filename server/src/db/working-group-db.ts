@@ -289,6 +289,13 @@ export class WorkingGroupDatabase {
       }
     }
 
+    // Update leaders first: a refused leader change (a newly added leader
+    // without an active credential) then rejects the save before any other
+    // field is written, instead of persisting half of it.
+    if (updates.leader_user_ids !== undefined) {
+      await this.setLeaders(id, updates.leader_user_ids);
+    }
+
     const setClauses: string[] = [];
     const params: unknown[] = [];
     let paramIndex = 1;
@@ -323,11 +330,6 @@ export class WorkingGroupDatabase {
         RETURNING *
       `;
       await query<WorkingGroup>(sql, params);
-    }
-
-    // Update leaders if provided
-    if (updates.leader_user_ids !== undefined) {
-      await this.setLeaders(id, updates.leader_user_ids);
     }
 
     return this.getWorkingGroupById(id);
@@ -1351,7 +1353,14 @@ export class WorkingGroupDatabase {
   }
 
   /**
-   * Set leaders for a working group (replaces existing leaders)
+   * Set leaders for a working group (replaces existing leaders).
+   *
+   * Only leaders being newly added receive authority here, so only they pass
+   * the active-credential guard. Leaders the caller keeps are left as they
+   * are: the admin UI re-sends the full leader list on every save, and a kept
+   * legacy row (an unlinked Slack ID, or an account deleted since it was made
+   * a leader) must not block unrelated edits such as the description
+   * (adcp#9498). Removing leaders never needs the guard.
    */
   async setLeaders(workingGroupId: string, userIds: string[]): Promise<void> {
     await this.assertGenericMutationAllowed(workingGroupId);
@@ -1361,37 +1370,54 @@ export class WorkingGroupDatabase {
     );
     // Dedupe in case multiple Slack IDs resolve to the same WorkOS ID
     const uniqueUserIds = [...new Set(canonicalUserIds)];
+    const requested = new Set(uniqueUserIds);
 
-    // Get old leaders before replacing (for journey recomputation)
-    const oldLeadersResult = await query<{ user_id: string }>(
-      'SELECT user_id FROM working_group_leaders WHERE working_group_id = $1',
+    // Get old leaders before replacing (for journey recomputation), with the
+    // same read-time Slack -> WorkOS resolution getLeaders() uses.
+    const oldLeadersResult = await query<{ user_id: string; canonical_user_id: string }>(
+      `SELECT wgl.user_id, COALESCE(sm.workos_user_id, wgl.user_id) AS canonical_user_id
+         FROM working_group_leaders wgl
+         LEFT JOIN slack_user_mappings sm
+           ON wgl.user_id = sm.slack_user_id AND sm.workos_user_id IS NOT NULL
+        WHERE wgl.working_group_id = $1`,
       [workingGroupId]
     );
     const oldLeaderIds = oldLeadersResult.rows.map(r => r.user_id);
 
-    if (uniqueUserIds.length === 0) {
-      await query('DELETE FROM working_group_leaders WHERE working_group_id = $1', [workingGroupId]);
-    } else {
-      const guarded = await withActiveCredentialSetMutation(uniqueUserIds, async (client) => {
-        await client.query(
-          'DELETE FROM working_group_leaders WHERE working_group_id = $1',
-          [workingGroupId],
+    const keptRows = oldLeadersResult.rows.filter(
+      r => requested.has(r.user_id) || requested.has(r.canonical_user_id),
+    );
+    const kept = new Set(keptRows.flatMap(r => [r.user_id, r.canonical_user_id]));
+    const removedIds = oldLeaderIds.filter(id => !keptRows.some(r => r.user_id === id));
+    const addedIds = uniqueUserIds.filter(id => !kept.has(id));
+
+    if (addedIds.length === 0) {
+      if (removedIds.length > 0) {
+        await query(
+          'DELETE FROM working_group_leaders WHERE working_group_id = $1 AND user_id = ANY($2)',
+          [workingGroupId, removedIds],
         );
-        const values = uniqueUserIds.map((_, i) => `($1, $${i + 2})`).join(', ');
+      }
+    } else {
+      const guarded = await withActiveCredentialSetMutation(addedIds, async (client) => {
+        if (removedIds.length > 0) {
+          await client.query(
+            'DELETE FROM working_group_leaders WHERE working_group_id = $1 AND user_id = ANY($2)',
+            [workingGroupId, removedIds],
+          );
+        }
         await client.query(
           `INSERT INTO working_group_leaders (working_group_id, user_id)
-           VALUES ${values}
+           SELECT $1, unnest($2::text[])
            ON CONFLICT DO NOTHING`,
-          [workingGroupId, ...uniqueUserIds],
+          [workingGroupId, addedIds],
         );
         await client.query(
           `INSERT INTO working_group_memberships (working_group_id, workos_user_id, status)
-           SELECT $1, user_id, 'active'
-             FROM working_group_leaders
-            WHERE working_group_id = $1
+           SELECT $1, unnest($2::text[]), 'active'
            ON CONFLICT (working_group_id, workos_user_id)
            DO UPDATE SET status = 'active', updated_at = NOW()`,
-          [workingGroupId],
+          [workingGroupId, addedIds],
         );
       });
       if (!guarded.applied) {
