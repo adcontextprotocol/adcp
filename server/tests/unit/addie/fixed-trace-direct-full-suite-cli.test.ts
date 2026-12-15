@@ -30,6 +30,7 @@ describe('fixed-trace direct full-suite CLI', () => {
     'generation:google:gemini-3.8-flash:low',
     'generation:google:gemini-4-hydrogen:low',
     'generation:anthropic:claude-sonnet-5-5:medium',
+    'generation:openai:gpt-6.2-sol:provider_default',
   ])('keeps validate-only provider-free and stdout to one exact JSON line for %s', (cell) => {
     const result = spawnSync(process.execPath, [
       tsx, 'server/tests/manual/fixed-trace-direct-full-suite-eval.ts', '--validate-only',

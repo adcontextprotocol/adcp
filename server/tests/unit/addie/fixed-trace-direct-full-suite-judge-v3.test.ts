@@ -236,8 +236,9 @@ describe('Google eval judge scope', () => {
 describe('claude-sonnet-5-5 direct full-suite cell', () => {
   it('is registered in the runner, suite generation controls and plan', () => {
     expect(FIXED_TRACE_DIRECT_FULL_SUITE_GENERATION_CELL_IDS).toContain(SONNET_55);
-    expect(FIXED_TRACE_DIRECT_FULL_SUITE_CELLS).toHaveLength(14);
-    expect(FIXED_TRACE_DIRECT_FULL_SUITE_GENERATION_CONTROL_TUPLES.size).toBe(14);
+    // 15 with the later gpt-6.2-sol cell.
+    expect(FIXED_TRACE_DIRECT_FULL_SUITE_CELLS).toHaveLength(15);
+    expect(FIXED_TRACE_DIRECT_FULL_SUITE_GENERATION_CONTROL_TUPLES.size).toBe(15);
     expect(FIXED_TRACE_DIRECT_FULL_SUITE_GENERATION_CONTROL_TUPLES.has('anthropic:claude-sonnet-5-5:medium')).toBe(true);
     expect(fixedTraceDirectFullSuiteCell(SONNET_55)).toMatchObject({ provider: 'anthropic', model: 'claude-sonnet-5-5', effort: 'medium' });
     for (const unsupported of ['generation:anthropic:claude-sonnet-5-5:provider_default', 'generation:anthropic:claude-sonnet-5-5:high', 'generation:anthropic:claude-sonnet-5-5:low']) {
