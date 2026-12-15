@@ -639,6 +639,26 @@
       "pullRequestNo": 9142,
       "comment_id": 7049338345,
       "comment_url": "https://github.com/adcontextprotocol/adcp/pull/9142#issuecomment-7049338345"
+    },
+    {
+      "name": "aa71200",
+      "id": 289114463,
+      "created_at": "2026-12-12T23:23:01Z",
+      "method": "pr_comment",
+      "repo": "adcontextprotocol/adcp-client",
+      "pullRequestNo": 3907,
+      "comment_id": 7661920517,
+      "comment_url": "https://github.com/adcontextprotocol/adcp-client/pull/3907#issuecomment-7661920517"
+    },
+    {
+      "name": "dasilvaidm",
+      "id": 51078420,
+      "created_at": "2026-12-14T18:19:17Z",
+      "method": "pr_comment",
+      "repo": "adcontextprotocol/adcp-client",
+      "pullRequestNo": 3945,
+      "comment_id": 7709337775,
+      "comment_url": "https://github.com/adcontextprotocol/adcp-client/pull/3945#issuecomment-7709337775"
     }
   ]
 }
