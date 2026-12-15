@@ -512,6 +512,16 @@ schema_removals_not_checked:
     sites:
       - "creative/get-creative-delivery-response.json#/properties/pagination/properties/total"
 
+  - change: "get_creative_delivery pagination.limit and pagination.offset"
+    issue: 9471
+    reason: >-
+      The request paginates by cursor, so no buyer can drive these page-based
+      echoes. The response's cursor replaces them, and buyers that page
+      already read it.
+    sites:
+      - "creative/get-creative-delivery-response.json#/properties/pagination/properties/limit"
+      - "creative/get-creative-delivery-response.json#/properties/pagination/properties/offset"
+
   - change: "property_list_changed signature marker"
     issue: 8384
     reason: >-

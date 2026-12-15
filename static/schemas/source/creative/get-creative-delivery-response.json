@@ -123,26 +123,34 @@
     },
     "pagination": {
       "type": "object",
-      "description": "Pagination information. Present when the request included pagination parameters. **Note:** `get_creative_delivery` uses page-based pagination (`limit`/`offset`) for historical reasons, distinct from the cursor-based [`PaginationResponse`](/schemas/v3/core/pagination-response.json) used by `list_*` tools. Field naming aligned with `PaginationResponse.total_count` in 3.1; the legacy `total` field is retained as a deprecated alias until 4.0. Sellers MUST populate both fields identically; buyers SHOULD prefer `total_count` (the canonical name) and ignore `total` if both are present.",
+      "description": "Cursor-based pagination for the `creatives` array, matching the request's `pagination` ([`PaginationRequest`](/schemas/v3/core/pagination-request.json)) and the [`PaginationResponse`](/schemas/v3/core/pagination-response.json) shape that the `list_*` tasks use. Present when the request included pagination parameters. When `has_more` is true, sellers MUST return `cursor`, and the buyer passes it as `pagination.cursor` to get the next page. `limit` and `offset` are a deprecated page-based echo that no request field can drive; they are removed in 4.0. The legacy `total` field is a deprecated alias of `total_count`; sellers that populate both MUST populate them identically, and buyers SHOULD prefer `total_count`.",
       "properties": {
-        "limit": {
-          "type": "integer",
-          "description": "Maximum number of creatives requested",
-          "minimum": 1
-        },
-        "offset": {
-          "type": "integer",
-          "description": "Number of creatives skipped",
-          "minimum": 0
-        },
         "has_more": {
           "type": "boolean",
           "description": "Whether more creatives are available beyond this page"
+        },
+        "cursor": {
+          "type": "string",
+          "description": "Opaque cursor to pass as `pagination.cursor` in the next request to fetch the next page. Required when `has_more` is true."
         },
         "total_count": {
           "type": "integer",
           "description": "Total number of creatives matching the request filters. Canonical field name (matches `PaginationResponse.total_count`). Sellers SHOULD populate this and the deprecated `total` field identically until 4.0; buyers SHOULD prefer this field.",
           "minimum": 0
+        },
+        "limit": {
+          "type": "integer",
+          "description": "**Deprecated** — page size echo from the 3.x page-based model; use `cursor`. No request field sets it, because the request paginates by cursor. Removed in AdCP 4.0.",
+          "minimum": 1,
+          "deprecated": true,
+          "x-removed-in": "4.0.0"
+        },
+        "offset": {
+          "type": "integer",
+          "description": "**Deprecated** — number of creatives skipped, from the 3.x page-based model; use `cursor`. No request field sets it, because the request paginates by cursor. Removed in AdCP 4.0.",
+          "minimum": 0,
+          "deprecated": true,
+          "x-removed-in": "4.0.0"
         },
         "total": {
           "type": "integer",
@@ -153,10 +161,15 @@
         }
       },
       "required": [
-        "limit",
-        "offset",
         "has_more"
       ],
+      "if": {
+        "properties": { "has_more": { "const": true } },
+        "required": ["has_more"]
+      },
+      "then": {
+        "required": ["cursor"]
+      },
       "additionalProperties": true
     },
     "errors": {
