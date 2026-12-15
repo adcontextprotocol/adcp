@@ -1,7 +1,13 @@
-import { selectResponseModel } from '../addie/response-provider-policy.js';
+import { responseSelectionLogFields, selectResponseModel } from '../addie/response-provider-policy.js';
 import { responseClient } from '../addie/response-client.js';
+import {
+  pickVoiceFiller,
+  shouldSendVoiceFiller,
+  VOICE_FILLER_FALLBACK_LINE,
+} from '../addie/voice-filler.js';
+import { createVoiceTurnTimer } from '../addie/voice-turn-timing.js';
 import crypto from "crypto";
-import { Router, type Request, type Response } from "express";
+import { Router, type NextFunction, type Request, type Response } from "express";
 import path from "path";
 import { fileURLToPath } from "url";
 import { v4 as uuidv4 } from "uuid";
@@ -16,7 +22,7 @@ import {
 } from "../addie/router.js";
 import {
   createProductionRouter,
-  LUNA_VOICE_ROUTER_PRIMARY_DEADLINE_MS,
+  resolveVoiceRouterDeadlineMs,
 } from "../addie/router-runtime.js";
 import { selectBoundedRoutedToolSets } from "../addie/slack-tool-selection.js";
 import { sanitizeSpeakerName } from "../addie/prompts.js";
@@ -126,6 +132,14 @@ import {
   TAVUS_SETTING_LIMITS,
   type TavusRawMessage,
 } from "../services/tavus-conversational-context.js";
+import {
+  buildEventBriefingContext,
+  buildEventVoiceRequestContext,
+  readEventBriefing,
+  buildEventVoiceToolSurface,
+  eventSessionCostScope,
+  type EventVoiceToolSurface,
+} from "../addie/event-voice-session.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -152,7 +166,7 @@ async function initializeTavusClient(): Promise<void> {
     tavusRouter = createProductionRouter(
       process.env.OPENAI_API_KEY?.trim(),
       undefined,
-      LUNA_VOICE_ROUTER_PRIMARY_DEADLINE_MS,
+      resolveVoiceRouterDeadlineMs(),
     ).router;
     await initializeKnowledgeSearch();
     const knowledgeHandlers = createKnowledgeToolHandlers({
@@ -185,23 +199,77 @@ async function initializeTavusClient(): Promise<void> {
 }
 
 /**
- * Validates the Bearer token sent by Tavus's LLM layer.
+ * Validates the Bearer token sent by Tavus's LLM layer, or by the
+ * experimental LiveKit voice worker (LIVEKIT_LLM_SECRET, a separate caller
+ * credential so either can be rotated alone). The signed voice-session
+ * capability is still required per request either way.
  * Fails closed — if TAVUS_LLM_SECRET is not configured, all requests are rejected.
  * Uses HMAC comparison to avoid timing attacks regardless of token length.
  */
-function validateLlmSecret(req: Request): boolean {
+let warnedUnusableLiveKitSecret = false;
+
+/** Which authenticated transport sent an LLM callback; logged on the turn timing line. */
+type VoiceLlmTransport = 'tavus' | 'livekit';
+
+function authenticateLlmCaller(req: Request): VoiceLlmTransport | null {
   const secret = process.env.TAVUS_LLM_SECRET;
   if (!secret) {
     logger.warn("Tavus: TAVUS_LLM_SECRET not configured — rejecting LLM request");
-    return false;
+    return null;
   }
   const authHeader = req.headers.authorization;
-  if (!authHeader?.startsWith("Bearer ")) return false;
+  if (!authHeader?.startsWith("Bearer ")) return null;
   const token = authHeader.slice(7);
   const key = Buffer.from("tavus-token-comparison");
-  const expected = crypto.createHmac("sha256", key).update(secret).digest();
   const actual = crypto.createHmac("sha256", key).update(token).digest();
-  return crypto.timingSafeEqual(expected, actual);
+  const matches = (candidate: string) =>
+    crypto.timingSafeEqual(crypto.createHmac("sha256", key).update(candidate).digest(), actual);
+  const liveKitSecret = process.env.LIVEKIT_LLM_SECRET;
+  const liveKitSecretUsable = typeof liveKitSecret === "string" && liveKitSecret.length >= 32 && liveKitSecret !== secret;
+  if (liveKitSecret && !liveKitSecretUsable && !warnedUnusableLiveKitSecret) {
+    warnedUnusableLiveKitSecret = true;
+    logger.warn("LIVEKIT_LLM_SECRET is ignored: it must be at least 32 characters and differ from TAVUS_LLM_SECRET");
+  }
+  // Evaluate both comparisons so the response time does not reveal which matched.
+  const tavusMatch = matches(secret);
+  const liveKitMatch = liveKitSecretUsable ? matches(liveKitSecret) : false;
+  return tavusMatch ? 'tavus' : liveKitMatch ? 'livekit' : null;
+}
+
+/**
+ * Tavus spoken-language codes (docs: conversational-video-interface/language-support),
+ * keyed by the full names the deprecated `properties.language` used.
+ */
+const TAVUS_LANGUAGE_CODES_BY_NAME: Readonly<Record<string, string>> = {
+  arabic: 'ar', bengali: 'bn', bulgarian: 'bg', chinese: 'zh', croatian: 'hr',
+  czech: 'cs', danish: 'da', dutch: 'nl', english: 'en', finnish: 'fi',
+  french: 'fr', german: 'de', greek: 'el', gujarati: 'gu', hebrew: 'he',
+  hindi: 'hi', hungarian: 'hu', indonesian: 'id', italian: 'it', japanese: 'ja',
+  kannada: 'kn', korean: 'ko', malay: 'ms', malayalam: 'ml', marathi: 'mr',
+  norwegian: 'no', polish: 'pl', portuguese: 'pt', punjabi: 'pa', romanian: 'ro',
+  russian: 'ru', slovak: 'sk', spanish: 'es', swedish: 'sv', tagalog: 'tl',
+  tamil: 'ta', telugu: 'te', thai: 'th', turkish: 'tr', ukrainian: 'uk',
+  urdu: 'ur', vietnamese: 'vi',
+};
+const TAVUS_LANGUAGE_CODES = new Set([
+  ...Object.values(TAVUS_LANGUAGE_CODES_BY_NAME),
+  'en-us', 'en-gb', 'en-au', 'en-in', 'en-us-x-southern',
+]);
+
+/**
+ * Map the lab page's language setting (a full name such as "spanish", or a
+ * Tavus code such as "es") to the `properties.languages` list that replaces
+ * the deprecated `properties.language`. Anything else is omitted, which keeps
+ * the persona's own languages.
+ */
+export function tavusLanguagesForSetting(setting: unknown): string[] | undefined {
+  if (typeof setting !== 'string') return undefined;
+  const value = setting.trim().toLowerCase();
+  if (!value || value.length > 20) return undefined;
+  const code = Object.hasOwn(TAVUS_LANGUAGE_CODES_BY_NAME, value)
+    ? TAVUS_LANGUAGE_CODES_BY_NAME[value]
+    : value;
+  return TAVUS_LANGUAGE_CODES.has(code) ? [code] : undefined;
 }
 
 /**
@@ -327,11 +395,55 @@ export async function buildVoiceRequestTools(
   };
 }
 
+/**
+ * How the voice turn's capability plan was decided. `timeout` and `error` are
+ * the knowledge-only fast path: the turn answers with the safe read-only tool
+ * set instead of waiting on, or failing with, the router.
+ */
+export type TavusVoiceRouterOutcome = 'llm' | 'quick_match' | 'unavailable' | 'timeout' | 'error';
+
 export interface RoutedTavusVoiceTools {
   requestTools: RequestTools;
   selectedToolSets: string[];
   allowedToolNames: string[];
   unavailableHint: string;
+  routerOutcome: TavusVoiceRouterOutcome;
+}
+
+class TavusVoiceRouterDeadlineError extends Error {
+  constructor(deadlineMs: number) {
+    super(`Voice router missed its ${deadlineMs}ms deadline`);
+    this.name = 'TavusVoiceRouterDeadlineError';
+  }
+}
+
+/** Resolve the router's plan, or reject once `deadlineMs` passes and cancel the request. */
+async function routeWithinDeadline(
+  router: TavusVoiceRouter,
+  routingContext: RoutingContext,
+  deadlineMs: number | undefined,
+): Promise<ExecutionPlan> {
+  if (deadlineMs === undefined) return router.route(routingContext);
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      const error = new TavusVoiceRouterDeadlineError(deadlineMs);
+      controller.abort(error);
+      reject(error);
+    }, deadlineMs);
+  });
+  // A late rejection from whichever side loses the race is expected; never
+  // leave it unhandled. Starting the route inside the promise chain also turns
+  // a synchronous throw into a rejection that still clears the timer.
+  deadline.catch(() => undefined);
+  const routed = Promise.resolve().then(() => router.route(routingContext, { signal: controller.signal }));
+  routed.catch(() => undefined);
+  try {
+    return await Promise.race([routed, deadline]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /**
@@ -339,6 +451,10 @@ export interface RoutedTavusVoiceTools {
  * direct response. This owns only provider-neutral routing and exact
  * definition/handler pairing; Tavus delivery, SSE, transcripts, billing, and
  * conversation lifecycle remain at the route boundary.
+ *
+ * A router that misses `routerDeadlineMs`, or fails, does not fail the turn:
+ * it gets the same safe read-only (knowledge-only, no side-effect) fallback as
+ * an unavailable router.
  */
 export async function selectRoutedTavusVoiceTools(input: {
   message: string;
@@ -350,9 +466,12 @@ export async function selectRoutedTavusVoiceTools(input: {
   /** Globally registered definitions whose handlers were paired at registration time. */
   globalToolNames?: readonly string[];
   threadMessages?: string[];
+  /** Answer from the knowledge-only fast path once the live router takes longer than this. */
+  routerDeadlineMs?: number;
 }): Promise<RoutedTavusVoiceTools> {
   let plan: ExecutionPlan | null = null;
-  const routerAvailable = input.router !== null;
+  let routerAvailable = input.router !== null;
+  let routerOutcome: TavusVoiceRouterOutcome = 'unavailable';
 
   if (input.router) {
     const routingContext: RoutingContext = {
@@ -363,8 +482,30 @@ export async function selectRoutedTavusVoiceTools(input: {
       isAAOAdmin: input.isAAOAdmin,
       threadMessages: input.threadMessages,
     };
-    plan = input.router.quickMatch(routingContext)
-      ?? await input.router.route(routingContext);
+    plan = input.router.quickMatch(routingContext);
+    routerOutcome = 'quick_match';
+    if (!plan) {
+      const routeStartedAt = Date.now();
+      try {
+        plan = await routeWithinDeadline(input.router, routingContext, input.routerDeadlineMs);
+        routerOutcome = 'llm';
+      } catch (error) {
+        routerOutcome = error instanceof TavusVoiceRouterDeadlineError ? 'timeout' : 'error';
+        routerAvailable = false;
+        plan = null;
+        logger.warn(
+          {
+            event: 'addie_voice_router_fast_path',
+            threadId: input.threadId,
+            routerOutcome,
+            routerMs: Date.now() - routeStartedAt,
+            deadlineMs: input.routerDeadlineMs,
+            error: routerOutcome === 'error' ? error : undefined,
+          },
+          'Tavus: Voice router unavailable in time; answering from the knowledge-only fast path',
+        );
+      }
+    }
   }
 
   const definitions = new Map(input.requestTools.tools.map((tool) => [tool.name, tool]));
@@ -397,6 +538,7 @@ export async function selectRoutedTavusVoiceTools(input: {
     // has no custom handler. The client scopes global tools with this list.
     allowedToolNames: selection.allowedToolNames,
     unavailableHint: selection.unavailableHint,
+    routerOutcome,
   };
 }
 
@@ -696,11 +838,10 @@ export function createTavusRouter(options?: {
       const maxDurationSec = typeof settings.maxDurationSec === "number" && Number.isFinite(settings.maxDurationSec)
         ? Math.max(60, Math.min(7200, Math.round(settings.maxDurationSec)))
         : 3600;
-      const greenscreen = settings.greenscreen === true;
-      // Tavus expects the full language name ("spanish") not an ISO code.
-      const language = typeof settings.language === "string" && /^[a-z]{3,20}$/.test(settings.language)
-        ? settings.language
-        : undefined;
+      // `greenscreen` is still accepted from older lab clients but never
+      // forwarded: Tavus's `apply_greenscreen` has no effect on Phoenix-4.5
+      // faces. The deprecated single `language` becomes `languages`.
+      const languages = tavusLanguagesForSetting(settings.language);
       const disableFillers = settings.disableFillers === true;
       const sessionGuidance = createTavusSessionGuidance(
         settings.extraContext
@@ -743,8 +884,7 @@ export function createTavusRouter(options?: {
       };
       const properties: Record<string, unknown> = {};
       if (maxDurationSec) properties.max_call_duration = maxDurationSec;
-      if (greenscreen) properties.apply_greenscreen = true;
-      if (language) properties.language = language;
+      if (languages) properties.languages = languages;
       if (Object.keys(properties).length) tavusBody.properties = properties;
 
       const response = await fetch("https://tavusapi.com/v2/conversations", {
@@ -805,7 +945,9 @@ export function createTavusRouter(options?: {
   const llmRouter = Router();
 
   llmRouter.post("/chat/completions", llmRateLimiter, async (req, res) => {
-    if (!validateLlmSecret(req)) {
+    const timing = createVoiceTurnTimer();
+    const transport = authenticateLlmCaller(req);
+    if (!transport) {
       return res.status(401).json({ error: { message: "Unauthorized" } });
     }
 
@@ -852,8 +994,35 @@ export function createTavusRouter(options?: {
     }
     const thread = callback.thread;
     const threadId = thread.thread_id;
-    // One model per verified voice thread for every turn (sticky canary bucketing).
-    const responseSelection = selectResponseModel(threadId);
+    // Event mode comes only from the verified token signature and its matching
+    // stored binding; nothing in the request body can select or clear it.
+    const eventSession = callback.mode === 'event';
+    // Video always requests the control response model: the response canary
+    // excludes the latency-bound `tavus` surface, whatever the thread's bucket.
+    const responseSelection = selectResponseModel(threadId, process.env, { surface: 'tavus' });
+
+    // One content-free timing line per verified video turn, whichever path
+    // ends it. Offsets are milliseconds since the request arrived.
+    let voiceTurnOutcome = 'in_progress';
+    let voiceRouterOutcome: TavusVoiceRouterOutcome | null = null;
+    let voiceFillerSent = false;
+    res.once('close', () => {
+      logger.info({
+        event: 'addie_voice_turn_timing',
+        surface: 'tavus',
+        // Tavus persona or the LiveKit worker, so rehearsal timings compare side by side.
+        transport,
+        session_mode: eventSession ? 'event' : 'member',
+        ...responseSelectionLogFields(responseSelection),
+        thread_id: threadId,
+        outcome: !res.writableFinished ? 'client_disconnected'
+          : voiceTurnOutcome === 'in_progress' && res.statusCode >= 400 ? 'rejected' : voiceTurnOutcome,
+        status: res.statusCode,
+        filler: voiceFillerSent,
+        router_outcome: voiceRouterOutcome,
+        ...timing.fields(),
+      }, 'Tavus: voice turn timing');
+    });
 
     const parsed = buildTavusThreadContext(messages);
     if (!parsed) {
@@ -891,24 +1060,34 @@ export function createTavusRouter(options?: {
         logger.error({ error, threadId, reason }, 'Tavus: Failed to release interrupted voice turn');
       }
     };
-    const persistInterruptedVoiceTurn = async (reason: string): Promise<void> => {
+    const persistInterruptedVoiceTurn = async (reason: string, spokenBeforeInterruption = ''): Promise<void> => {
       const claimed = claimedVoiceTurn;
       if (!claimed) return;
+      const spokenAfterInterruption = spokenBeforeInterruption.trim();
+      const turnStatus = spokenAfterInterruption ? 'completed' as const : 'interrupted' as const;
       try {
         await threadService.addMessage({
           thread_id: threadId,
           role: 'assistant',
-          content: 'Voice reply interrupted before completion. The provider may safely retry this turn.',
+          // Sentence delivery may already have spoken part of the answer. Keep
+          // exactly what the user heard, and finalize the turn so a provider
+          // retry replays that text instead of re-running (and re-speaking or
+          // contradicting) the turn. Nothing else is safe once speech started.
+          content: spokenAfterInterruption
+            ? spokenAfterInterruption
+            : 'Voice reply interrupted before completion. The provider may safely retry this turn.',
           model: responseSelection.model,
           model_execution: {
             source: 'local', requested_provider: responseSelection.providerId, requested_model: responseSelection.model, reason: 'stream_interrupted',
           },
           flagged: true,
-          flag_reason: `stream_interrupted: ${reason}`,
+          flag_reason: spokenAfterInterruption
+            ? `stream_interrupted_after_speech: ${reason}`
+            : `stream_interrupted: ${reason}`,
           client_request_id: clientRequestId,
-          delivery_status: 'interrupted',
+          delivery_status: turnStatus,
           client_turn_lease_id: claimed.leaseId,
-          finalize_client_turn_status: 'interrupted',
+          finalize_client_turn_status: turnStatus,
         });
         claimedVoiceTurn = null;
       } catch (error) {
@@ -933,9 +1112,14 @@ export function createTavusRouter(options?: {
     let voiceUserId: string | null;
     let voiceFillersDisabled: boolean;
     let sessionGuidance: string;
-    let authorization: Awaited<ReturnType<typeof resolveVoiceAuthorization>>;
+    let authorization: Awaited<ReturnType<typeof resolveVoiceAuthorization>> | { status: 'event_guest' };
+    // Event sessions run as the public guest: there is no member credential
+    // to revalidate, and none is ever loaded.
+    let eventToolSurface: EventVoiceToolSurface | null = null;
     try {
-      authorization = await resolveVoiceAuthorization(thread.context?.voice_authorization);
+      authorization = eventSession
+        ? { status: 'event_guest' }
+        : await resolveVoiceAuthorization(thread.context?.voice_authorization);
     } catch (error) {
       logger.error({ error, threadId }, 'Tavus: Credential authorization failed unexpectedly');
       await releaseVoiceTurn('credential_authorization_unavailable');
@@ -953,6 +1137,7 @@ export function createTavusRouter(options?: {
       return res.status(409).json({ error: { code: 'voice_reauthentication_required', message: 'Your sign-in authorization changed. Please sign in again and start a new video call.' } });
     }
     if (admittedTurn.state === 'completed') {
+      voiceTurnOutcome = 'replayed';
       replayCompletedVoiceTurn(res, clientRequestId, admittedTurn.content);
       return;
     }
@@ -960,7 +1145,104 @@ export function createTavusRouter(options?: {
     voiceUserId = thread.user_id;
     voiceFillersDisabled = thread.context?.disable_fillers === true;
     sessionGuidance = readTavusSessionGuidance(thread.context?.video_session_guidance);
-    try {
+    // The bearer secret, the signed session capability and its database
+    // binding, the turn claim and the exact credential are all verified.
+    // Nothing is streamed before this point.
+    timing.mark('auth');
+
+    const completionId = `chatcmpl-${uuidv4().replace(/-/g, "").slice(0, 28)}`;
+    const created = Math.floor(Date.now() / 1000);
+    let leaseOwnershipLost = false;
+    let connectionClosed = false;
+    res.on("close", () => {
+      if (res.writableFinished) return;
+      connectionClosed = true;
+      logger.debug("Tavus: Client disconnected during stream");
+    });
+    const writeChunk = (delta: Record<string, unknown>, finishReason: string | null = null) => {
+      const chunk = JSON.stringify({
+        id: completionId,
+        object: "chat.completion.chunk",
+        created,
+        model: "addie",
+        choices: [{ index: 0, delta, finish_reason: finishReason }],
+      });
+      res.write(`data: ${chunk}\n\n`);
+    };
+    const sendChunk = (delta: Record<string, unknown>, finishReason: string | null = null) => {
+      if (connectionClosed || leaseOwnershipLost) return;
+      writeChunk(delta, finishReason);
+    };
+    let voiceStreamOpened = false;
+    const openVoiceStream = (): void => {
+      if (voiceStreamOpened) return;
+      voiceStreamOpened = true;
+      res.setHeader("Content-Type", "text/event-stream");
+      res.setHeader("Cache-Control", "no-cache");
+      res.setHeader("Connection", "keep-alive");
+      res.setHeader('X-Addie-Client-Turn-Id', clientRequestId);
+      sendChunk({ role: "assistant", content: "" });
+    };
+    /**
+     * End a turn that cannot reach the model. Before the filler, this is the
+     * step's own HTTP error, so Tavus can retry. After the filler, the stream
+     * is already a 200: finish it with a short spoken line instead of leaving
+     * the avatar on "So..." alone. Callers release the turn claim first, so a
+     * repeated utterance starts cleanly.
+     */
+    const failVoiceTurn = (reason: string, respond: () => unknown): void => {
+      if (!voiceStreamOpened) {
+        voiceTurnOutcome = `rejected:${reason}`;
+        respond();
+        return;
+      }
+      voiceTurnOutcome = `filler_fallback:${reason}`;
+      logger.warn(
+        { event: 'addie_voice_filler_fallback', threadId, reason },
+        'Tavus: Voice turn failed after its filler; speaking the fallback line',
+      );
+      if (!connectionClosed) {
+        writeChunk({ content: VOICE_FILLER_FALLBACK_LINE });
+        writeChunk({}, "stop");
+        res.write("data: [DONE]\n\n");
+      }
+      res.end();
+    };
+
+    // Speak a filler as soon as the caller is authenticated, so the avatar
+    // starts talking while member context, transcript persistence, cost
+    // admission, routing and the model run. Short acknowledgements get none.
+    // video-lab.html can set thread.context.disable_fillers to skip this.
+    if (!voiceFillersDisabled && shouldSendVoiceFiller(spokenMessage)) {
+      openVoiceStream();
+      // Streamed to TTS only; the stored transcript never includes it.
+      sendChunk({ content: pickVoiceFiller() });
+      voiceFillerSent = true;
+      timing.mark('filler');
+    }
+
+    if (authorization.status === 'event_guest') {
+      try {
+        eventToolSurface = buildEventVoiceToolSurface();
+      } catch (error) {
+        // An event turn never falls back to a broader surface: answer with no tools.
+        logger.warn({ error, threadId }, 'Tavus: Event tool surface unavailable; answering without tools');
+        eventToolSurface = {
+          requestTools: { tools: [], handlers: new Map() },
+          selectedToolSets: [],
+          allowedToolNames: [],
+          unavailableHint: '',
+        };
+      }
+      // Host facts come only from the verified event thread's stored context,
+      // written at admin creation; nothing in the call can supply or change them.
+      const briefing = readEventBriefing(thread.context);
+      memberRequestContext = [
+        buildAuthoritativeTemporalContext(null),
+        buildEventVoiceRequestContext(),
+        briefing ? buildEventBriefingContext(briefing) : '',
+      ].filter(Boolean).join('\n\n');
+    } else try {
       const result = await buildVoiceRequestTools(thread.user_id, threadId, authorization.principal);
       memberRequestContext = result.requestContext;
       try {
@@ -982,9 +1264,9 @@ export function createTavusRouter(options?: {
         };
       }
     } catch (err) {
-      if (respondToAdminAuthorizationError(err, res)) {
+      if (err instanceof AAOAdminLookupUnavailableError) {
         await releaseVoiceTurn('admin_authorization_unavailable');
-        return;
+        return failVoiceTurn('admin_authorization_unavailable', () => respondToAdminAuthorizationError(err, res));
       }
       logger.warn({ err, threadId }, "Tavus: Failed to build user-scoped tools; using safe read-only fallback");
       // A verified video thread still represents an authenticated direct
@@ -1034,13 +1316,17 @@ export function createTavusRouter(options?: {
       return null;
     });
     if (!requestMessages) {
-      res.setHeader('Retry-After', '5');
-      return res.status(503).json({ error: { code: 'voice_authorization_unavailable', message: 'Voice turn state is temporarily unavailable. Please try again.' } });
+      return failVoiceTurn('checkpoint_lookup_failed', () => {
+        res.setHeader('Retry-After', '5');
+        res.status(503).json({ error: { code: 'voice_authorization_unavailable', message: 'Voice turn state is temporarily unavailable. Please try again.' } });
+      });
     }
     const existingUserMessage = requestMessages.find((message) => message.role === 'user');
     if (existingUserMessage && existingUserMessage.content !== spokenMessage) {
       await releaseVoiceTurn('turn_id_conflict');
-      return res.status(409).json({ error: { code: 'voice_turn_conflict', message: 'The voice turn identifier belongs to different input.' } });
+      return failVoiceTurn('turn_id_conflict', () => {
+        res.status(409).json({ error: { code: 'voice_turn_conflict', message: 'The voice turn identifier belongs to different input.' } });
+      });
     }
     const retryCheckpointToolCalls: StoredToolCall[] = requestMessages
       .filter((message) => message.role === 'assistant' && message.delivery_status === 'interrupted')
@@ -1063,8 +1349,10 @@ export function createTavusRouter(options?: {
       } catch (error) {
         logger.error({ error, threadId }, 'Tavus: Failed to persist voice user turn');
         await releaseVoiceTurn('user_message_persistence_failed');
-        res.setHeader('Retry-After', '5');
-        return res.status(503).json({ error: { code: 'voice_authorization_unavailable', message: 'Voice turn persistence is temporarily unavailable. Please try again.' } });
+        return failVoiceTurn('user_message_persistence_failed', () => {
+          res.setHeader('Retry-After', '5');
+          res.status(503).json({ error: { code: 'voice_authorization_unavailable', message: 'Voice turn persistence is temporarily unavailable. Please try again.' } });
+        });
       }
     }
 
@@ -1078,7 +1366,7 @@ export function createTavusRouter(options?: {
     const voiceContextLines = [
       "VOICE MODE: This is a live video call. Your response will be spoken aloud.",
     ];
-    if (userDisplayName) {
+    if (userDisplayName && !eventSession) {
       voiceContextLines.push(`You are speaking with ${userDisplayName}. You already know their name — never ask for it.`);
     }
     if (sessionGuidance) {
@@ -1091,18 +1379,23 @@ export function createTavusRouter(options?: {
     );
     const voiceContext = voiceContextLines.join("\n");
 
-    // Complete provider-neutral admission and routing before opening the SSE
-    // response. If routing is unavailable, Tavus must receive an explicit HTTP
-    // error rather than a successful stream containing only a filler and DONE.
+    // Complete provider-neutral admission and routing before dispatching the
+    // model. A failure here never leaves Tavus with a stream holding only a
+    // filler and DONE: failVoiceTurn either returns the HTTP error (no filler
+    // yet) or finishes the stream with the spoken fallback line.
     let voiceScope: { userId: string; tier: Awaited<ReturnType<typeof resolveUserTierFromDb>> } | null;
     try {
-      voiceScope = voiceUserId
-        ? { userId: voiceUserId, tier: await resolveUserTierFromDb(voiceUserId) }
-        : null;
+      voiceScope = eventSession
+        ? eventSessionCostScope(threadId)
+        : voiceUserId
+          ? { userId: voiceUserId, tier: await resolveUserTierFromDb(voiceUserId) }
+          : null;
     } catch (error) {
       logger.error({ error, threadId }, 'Tavus: Voice cost scope unavailable');
       await releaseVoiceTurn('cost_scope_unavailable');
-      return res.status(503).json({ error: { message: 'LLM routing temporarily unavailable' } });
+      return failVoiceTurn('cost_scope_unavailable', () => {
+        res.status(503).json({ error: { message: 'LLM routing temporarily unavailable' } });
+      });
     }
     const costScope = voiceScope ?? {
       userId: `tavus:ip:${req.ip ?? 'unknown'}`,
@@ -1117,15 +1410,24 @@ export function createTavusRouter(options?: {
       const costAdmission = await checkCostCap(costScope.userId, costScope.tier, {
         selection: { provider: responseSelection.providerId, model: responseSelection.model },
       });
+      timing.mark('pre_model_db');
       const routerForTurn = costAdmission.ok ? resolveRouter() : null;
 
-      routedVoiceTools = await selectRoutedTavusVoiceTools({
-        message: spokenMessage,
-        threadId: threadId!,
-        threadMessages: threadContext.slice(-6).map((turn) => `${turn.user}: ${turn.text}`),
-        router: pendingVoiceToolSelection.forceSafeFallback ? null : routerForTurn,
-        ...pendingVoiceToolSelection,
-      });
+      // Event turns never consult the router, so they record no router timing.
+      routedVoiceTools = eventToolSurface
+        ? { ...eventToolSurface, routerOutcome: 'unavailable' }
+        : await selectRoutedTavusVoiceTools({
+          message: spokenMessage,
+          threadId: threadId!,
+          threadMessages: threadContext.slice(-6).map((turn) => `${turn.user}: ${turn.text}`),
+          router: pendingVoiceToolSelection.forceSafeFallback ? null : routerForTurn,
+          routerDeadlineMs: resolveVoiceRouterDeadlineMs(),
+          ...pendingVoiceToolSelection,
+        });
+      if (!eventToolSurface) {
+        timing.mark('router');
+        voiceRouterOutcome = routedVoiceTools.routerOutcome;
+      }
       voiceRequestTools = routedVoiceTools.requestTools;
       logger.debug(
         {
@@ -1145,16 +1447,15 @@ export function createTavusRouter(options?: {
     } catch (err) {
       logger.error({ err }, 'Tavus: Routing unavailable');
       await releaseVoiceTurn('routing_unavailable');
-      return res.status(503).json({
-        error: { message: 'LLM routing temporarily unavailable' },
+      return failVoiceTurn('routing_unavailable', () => {
+        res.status(503).json({
+          error: { message: 'LLM routing temporarily unavailable' },
+        });
       });
     }
 
-    const completionId = `chatcmpl-${uuidv4().replace(/-/g, "").slice(0, 28)}`;
-    const created = Math.floor(Date.now() / 1000);
     const startTime = Date.now();
 
-    let leaseOwnershipLost = false;
     let activeVoiceIterator: AsyncIterator<StreamEvent> | null = null;
     const markLeaseOwnershipLost = (reason: string, error?: unknown): void => {
       if (leaseOwnershipLost) return;
@@ -1196,15 +1497,14 @@ export function createTavusRouter(options?: {
       await proveVoiceTurnLease('before_model_stream');
     } catch {
       await releaseVoiceTurn('lease_lost_before_model_stream');
-      return res.status(409).json({
-        error: { code: 'voice_turn_lease_lost', message: 'This voice turn moved to another worker. Please retry shortly.' },
+      return failVoiceTurn('lease_lost_before_model_stream', () => {
+        res.status(409).json({
+          error: { code: 'voice_turn_lease_lost', message: 'This voice turn moved to another worker. Please retry shortly.' },
+        });
       });
     }
 
-    res.setHeader("Content-Type", "text/event-stream");
-    res.setHeader("Cache-Control", "no-cache");
-    res.setHeader("Connection", "keep-alive");
-    res.setHeader('X-Addie-Client-Turn-Id', clientRequestId);
+    openVoiceStream();
 
     const inFlightLeaseRenewals = new Set<Promise<void>>();
     let leaseCriticalSection = Promise.resolve();
@@ -1249,52 +1549,11 @@ export function createTavusRouter(options?: {
           return () => clearInterval(leaseRenewal);
         })();
 
-    let connectionClosed = false;
-    req.on("close", () => {
-      connectionClosed = true;
-      logger.debug("Tavus: Client disconnected during stream");
-    });
-
-    const sendChunk = (delta: Record<string, unknown>, finishReason: string | null = null) => {
-      if (connectionClosed || leaseOwnershipLost) return;
-      const chunk = JSON.stringify({
-        id: completionId,
-        object: "chat.completion.chunk",
-        created,
-        model: "addie",
-        choices: [{ index: 0, delta, finish_reason: finishReason }],
-      });
-      res.write(`data: ${chunk}\n\n`);
-    };
-
-    sendChunk({ role: "assistant", content: "" });
-
-    // For substantive questions, send a filler phrase immediately so Addie starts
-    // speaking while the model processes. Tavus TTS picks this up with near-zero latency.
-    // Neutral conversational fillers — no ritual praise ("great question") which
-    // reads as canned across a session. video-lab.html exposes a toggle that sets
-    // thread.context.disable_fillers to skip this entirely for users who'd rather
-    // hear a half-second of silence than any preamble.
-    const questionPattern = /\b(what|how|why|explain|tell me|describe|walk me through|can you|could you)\b/i;
-    const isSubstantive = spokenMessage.length > 30 && questionPattern.test(spokenMessage);
+    // Any filler went out right after authentication, above.
     let fullResponse = "";
-    if (isSubstantive && !voiceFillersDisabled) {
-      const fillers = [
-        "So... ",
-        "Well... ",
-        "Hmm... ",
-        "Okay, so... ",
-        "Sure... ",
-        "Let me think... ",
-        "Funny enough... ",
-        "Yeah, so... ",
-        "Alright... ",
-      ];
-      const filler = fillers[Math.floor(Math.random() * fillers.length)];
-      sendChunk({ content: filler });
-      // Filler is streamed to TTS but not included in fullResponse
-      // so the stored transcript stays clean.
-    }
+    // Sentences released while the turn was still running (already spoken).
+    let spokenIncrementally = "";
+    timing.mark('model_start');
 
     let streamError = false;
     let terminalResponse: AddieResponse | undefined;
@@ -1311,6 +1570,9 @@ export function createTavusRouter(options?: {
           clientRequestId,
           ...(replayPolicy ? { toolExecutionPolicy: replayPolicy } : {}),
           costScope,
+          // Speak each sentence as soon as it clears the terminal safety
+          // pipeline. Turns whose tools can act stay buffered (claude-client).
+          incrementalTextDelivery: 'sentence',
           reserveSideEffect: async ({ toolName, parameters }) => {
             if (!threadId) throw new Error('A durable conversation thread is required for an external action');
             await withLeaseCriticalSection(async () => {
@@ -1341,7 +1603,12 @@ export function createTavusRouter(options?: {
         const event = next.value;
         if (connectionClosed || leaseOwnershipLost) break;
         if (event.type === "text") {
+          // First words actually sent to speech: with sentence delivery that
+          // is the first released sentence, otherwise the whole answer. An
+          // empty or whitespace-only delta is not speech and must not count.
+          if (event.text.trim()) timing.mark('first_token');
           fullResponse += event.text;
+          if (event.incremental) spokenIncrementally += event.text;
           sendChunk({ content: event.text });
         } else if (event.type === "stream_error") {
           // Mid-stream upstream failure (#4797). streamError keeps the
@@ -1399,6 +1666,16 @@ export function createTavusRouter(options?: {
     // The completed assistant row and turn state commit atomically. Until this
     // durable receipt exists, the session capability alone never suppresses a
     // retry; persisted tool checkpoints still block repeated successful work.
+    // With sentence delivery the client returns the exact spoken text as the
+    // terminal answer. A mismatch would mean the transcript no longer matches
+    // the audio, so make it loud rather than silent.
+    if (terminalResponse && fullResponse && fullResponse.trim() !== terminalResponse.text.trim()) {
+      logger.error(
+        { event: 'tavus_spoken_transcript_mismatch', threadId, spokenChars: fullResponse.length, transcriptChars: terminalResponse.text.length },
+        'Tavus: Spoken text differs from the stored voice answer',
+      );
+    }
+
     if (threadId && terminalResponse && !streamError && !leaseOwnershipLost) {
       const claimed = claimedVoiceTurn;
       try {
@@ -1424,13 +1701,54 @@ export function createTavusRouter(options?: {
     }
 
     if ((streamError || !terminalResponse) && !leaseOwnershipLost) {
-      await persistInterruptedVoiceTurn(streamError ? 'stream_error' : 'ended_without_done');
+      await persistInterruptedVoiceTurn(streamError ? 'stream_error' : 'ended_without_done', spokenIncrementally);
     }
 
+    voiceTurnOutcome = leaseOwnershipLost ? 'lease_lost'
+      : streamError ? 'stream_error'
+        : terminalResponse ? 'completed' : 'ended_without_done';
+    if (!fullResponse && !leaseOwnershipLost) {
+      if (!streamError && terminalResponse?.text) {
+        // Some replies (a cost-cap refusal, an open circuit) arrive only in
+        // the terminal event. Speak them rather than ending in silence.
+        sendChunk({ content: terminalResponse.text });
+      } else if (voiceFillerSent) {
+        // Nothing was said after the filler: never end on the filler alone.
+        const reason = streamError ? 'model_stream_error' : terminalResponse ? 'model_empty_response' : 'ended_without_done';
+        logger.warn({ event: 'addie_voice_filler_fallback', threadId, reason },
+          'Tavus: Voice turn failed after its filler; speaking the fallback line');
+        sendChunk({ content: VOICE_FILLER_FALLBACK_LINE });
+        if (streamError) sendChunk({}, "stop");
+      }
+    }
     if (!streamError && !leaseOwnershipLost) {
       sendChunk({}, "stop");
     }
     if (!leaseOwnershipLost) res.write("data: [DONE]\n\n");
+    res.end();
+  });
+
+  // Express 5 forwards an unexpected rejection here. Once a filler has gone
+  // out the response is already a 200 stream, so close it with the spoken
+  // fallback line rather than cutting the avatar off mid-filler.
+  llmRouter.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
+    if (!res.headersSent || res.writableEnded) return next(err);
+    logger.error(
+      { err, event: 'addie_voice_filler_fallback', reason: 'unexpected_error' },
+      'Tavus: Unexpected voice turn failure after the stream opened; speaking the fallback line',
+    );
+    const chunk = (delta: Record<string, unknown>, finishReason: string | null = null) => res.write(`data: ${JSON.stringify({
+      id: `chatcmpl-${uuidv4().replace(/-/g, '').slice(0, 28)}`,
+      object: 'chat.completion.chunk',
+      created: Math.floor(Date.now() / 1000),
+      model: 'addie',
+      choices: [{ index: 0, delta, finish_reason: finishReason }],
+    })}\n\n`);
+    if (!res.destroyed) {
+      chunk({ content: VOICE_FILLER_FALLBACK_LINE });
+      chunk({}, 'stop');
+      res.write('data: [DONE]\n\n');
+    }
     res.end();
   });
 

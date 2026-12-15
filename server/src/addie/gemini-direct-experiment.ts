@@ -48,6 +48,8 @@ export function responseAssignmentVersion(selection: ResponseModelSelection): st
     case 'canary': return 'global_gemini_canary_v1';
     case 'control': return 'global_gemini_canary_control_v1';
     case 'unbucketed': return 'global_gemini_canary_unbucketed_v1';
+    // Web turns are never excluded; kept distinct so a pooled cohort is visible.
+    case 'excluded': return 'global_gemini_canary_excluded_v1';
   }
 }
 type Client = Pick<AddieClaudeClient, 'processMessage' | 'processMessageStream'>

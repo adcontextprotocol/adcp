@@ -138,7 +138,25 @@ const DAILY_BUDGET_MICROS: Record<CappedTier, number> = {
   public_community: DAILY_BUDGET_USD.public_community * MICROS_PER_DOLLAR,
 };
 
-export type UserTier = CappedTier | 'aao_team';
+/**
+ * Event voice sessions (admin-created public livestreams that run as a public
+ * guest) are capped per session, never against the creating admin's or any
+ * member's scope. The daily budget is configurable because a long event call
+ * costs more than ordinary chat; `ADDIE_EVENT_SESSION_DAILY_BUDGET_USD`
+ * accepts a positive number up to the ceiling below.
+ */
+export const EVENT_SESSION_DAILY_BUDGET_USD_DEFAULT = 25;
+export const EVENT_SESSION_DAILY_BUDGET_USD_MAX = 500;
+
+export function resolveEventSessionDailyBudgetUsd(
+  raw: string | undefined = process.env.ADDIE_EVENT_SESSION_DAILY_BUDGET_USD,
+): number {
+  const value = raw === undefined || raw.trim() === '' ? NaN : Number(raw);
+  if (!Number.isFinite(value) || value <= 0) return EVENT_SESSION_DAILY_BUDGET_USD_DEFAULT;
+  return Math.min(value, EVENT_SESSION_DAILY_BUDGET_USD_MAX);
+}
+
+export type UserTier = CappedTier | 'aao_team' | 'event_session';
 
 export interface CostCheckResult {
   ok: boolean;
@@ -340,7 +358,9 @@ export async function checkCostCap(
   if (SYSTEM_USER_IDS.has(userId)) return { ok: true };
   if (tier === 'aao_team') return { ok: true, tier };
 
-  const baseBudgetMicros = DAILY_BUDGET_MICROS[tier];
+  const baseBudgetMicros = tier === 'event_session'
+    ? Math.round(resolveEventSessionDailyBudgetUsd() * MICROS_PER_DOLLAR)
+    : DAILY_BUDGET_MICROS[tier];
   const reserveMicros = Math.max(0, options?.certificationReserveUsd ?? 0) * MICROS_PER_DOLLAR;
   const budgetMicros = baseBudgetMicros + reserveMicros;
   const { totalMicros } = await store.sumSinceUtcMidnight(userId);
@@ -554,6 +574,9 @@ export function formatCapExceededMessage(result: CostCheckResult): string {
     : `Please try again in about ${retryHours} ${retryHours === 1 ? 'hour' : 'hours'}.`;
   if (tier === 'aao_team') {
     return 'AAO team usage is uncapped.';
+  }
+  if (tier === 'event_session') {
+    return `This event session has reached its conversation budget for today. ${retryMessage}`;
   }
   if (tier === 'public_community') {
     return (

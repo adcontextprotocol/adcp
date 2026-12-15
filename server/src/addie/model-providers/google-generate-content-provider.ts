@@ -189,6 +189,10 @@ async function collectGoogleStream(
   const result = {} as GenerateContentResponse;
   const parts: Part[] = [];
   let bytes = 0;
+  // Mirrors normalizeGoogleResponse: contiguous text parts form one text
+  // block, and only a function call starts the next one.
+  let textBlock = -1;
+  let inTextBlock = false;
   for await (const chunk of chunks) {
     if (options.signal?.aborted) throw options.signal.reason;
     for (const key of ['responseId', 'modelVersion'] as const) {
@@ -213,6 +217,17 @@ async function collectGoogleStream(
         }
         parts.push(part);
         options.onStreamProgress?.({ type: 'content_delta' });
+        if (options.onTextDelta) {
+          if (part.functionCall !== undefined) {
+            inTextBlock = false;
+          } else if (typeof part.text === 'string' && (part.thought === undefined || part.thought === false)) {
+            if (!inTextBlock) {
+              textBlock++;
+              inTextBlock = true;
+            }
+            options.onTextDelta({ block: textBlock, text: part.text });
+          }
+        }
       }
       result.candidates = [{
         ...previous, ...candidate,
@@ -447,6 +462,12 @@ function toGoogleRequest(
         parts: [{ text: textOnly(message.content, 'messages') }],
       })),
     config: {
+      // Never let Google keep Addie's conversations. Since 26 Oct 2026 new
+      // paid-tier projects log generateContent/streamGenerateContent requests
+      // and responses by default (up to 55 days, readable in AI Studio Logs).
+      // A request-level `store: false` overrides the project setting; the SDK
+      // sends it top-level on both the unary and the streaming endpoint.
+      store: false,
       systemInstruction: request.system.map((block) => block.text).join('\n\n'),
       maxOutputTokens: request.maxOutputTokens,
       ...(request.reasoning?.effort && request.reasoning.effort !== 'provider_default' && {
