@@ -1,12 +1,12 @@
 {
   "meta": {
-    "schema_version": "3.3.0-rc.3",
+    "schema_version": "4.0.0-beta.0",
     "last_stable_release": "3.2.12",
     "source_files": 1116,
-    "already_bounded_arrays": 475,
+    "already_bounded_arrays": 476,
     "skipped_strings": {
       "const": 604,
-      "enum": 985,
+      "enum": 986,
       "format:uri": 308,
       "format:date-time": 517,
       "bounded-pattern": 526,
