@@ -9,9 +9,7 @@ testable: true
 
 `brand` contains only the stable BrandKey (`domain`, optional `brand_id`, and optional ISO country `countries[]`); the seller resolves the canonical brand manifest rather than receiving a full brand file in every call. `domain` and `brand_id` identify the brand; countries are an account attribute and do not target delivery. `account` is optional and adds seller-specific commercial terms. A natural-key account can supply the request's sole brand and select the account by its operator-owned unit and fixed account currency.
 
-{/* Using latest because this schema is not yet released in any version.
-    Update to the correct version alias after the next release. */}
-**Request schema:** [`/schemas/3.2.1/media-buy/request-proposals-request.json`](https://adcontextprotocol.org/schemas/3.2.1/media-buy/request-proposals-request.json)
+**Request schema:** [`/schemas/v3/media-buy/request-proposals-request.json`](https://adcontextprotocol.org/schemas/v3/media-buy/request-proposals-request.json)
 
 ```json
 {

@@ -40,12 +40,12 @@ The campaign plan is the source of truth for all validation. Plans are pushed to
   },
   "channels": {
     "required": ["olv"],
-    "allowed": ["olv", "display", "ctv", "audio"],
+    "allowed": ["olv", "display", "ctv", "streaming_audio"],
     "mix_targets": {
       "olv": { "min_pct": 40, "max_pct": 70 },
       "display": { "min_pct": 10, "max_pct": 30 },
       "ctv": { "min_pct": 0, "max_pct": 20 },
-      "audio": { "min_pct": 0, "max_pct": 10 }
+      "streaming_audio": { "min_pct": 0, "max_pct": 10 }
     }
   },
   "flight": {
@@ -390,7 +390,7 @@ The governance agent validates member plan actions against both the member plan'
 When a portfolio plan references a `member_plan_id` that the governance agent does not yet recognize, the governance agent SHOULD accept the portfolio plan and begin enforcing portfolio constraints as member plans are synced. This allows portfolio plans to be synced before their member plans without requiring a specific ordering.
 
 <Note>
-**Concurrency**: An orchestrator may send `create_media_buy` requests to multiple sellers simultaneously, each triggering a `committed` check. Budget checks are point-in-time and do not reserve budget, so concurrent approvals may together exceed the plan budget. The governance agent detects overspend at outcome reporting time. To prevent concurrent overspend, use [delegations](#delegations) with per-agent `budget_limit` to partition the budget across executing agents.
+**Concurrency**: An orchestrator may send `create_media_buy` requests to multiple sellers simultaneously, each triggering an execution check. Budget checks are point-in-time and do not reserve budget, so concurrent approvals may together exceed the plan budget. The governance agent detects overspend at outcome reporting time. To prevent concurrent overspend, use [delegations](#delegations) with per-agent `budget_limit` to partition the budget across executing agents.
 </Note>
 
 ### Aggregated-spend evaluation (fragmentation defense)
@@ -725,40 +725,14 @@ Governance agents declare their Campaign Governance support in `get_adcp_capabil
           "https://claims.example/audience/population-stability"
         ]
       }
-    },
-    "campaign_governance": {
-      "categories": [
-        {
-          "category_id": "budget_authority",
-          "description": "Validates spend against plan budget limits and allocation rules."
-        },
-        {
-          "category_id": "strategic_alignment",
-          "description": "Validates that purchases match campaign brief and channel mix targets."
-        },
-        {
-          "category_id": "bias_fairness",
-          "description": "Checks targeting for discriminatory patterns and protected category compliance.",
-          "jurisdictions": ["US", "EU", "UK"]
-        },
-        {
-          "category_id": "regulatory_compliance",
-          "description": "Validates jurisdiction-specific advertising regulations.",
-          "jurisdictions": ["US", "EU", "UK"]
-        },
-        {
-          "category_id": "seller_verification",
-          "description": "Compares seller setup against original requests to detect discrepancies."
-        },
-        {
-          "category_id": "brand_policy",
-          "description": "Enforces brand-level compliance policies resolved from the brand configuration and policy registry."
-        }
-      ]
     }
-  }
+  },
+  "specialisms": ["governance-spend-authority"],
+  "experimental_features": ["governance.campaign"]
 }
 ```
+
+Campaign governance support is declared through the `governance-spend-authority` specialism (and `governance-delivery-monitor` for delivery monitoring) plus the `governance.campaign` experimental feature id. The capabilities schema has no per-category declaration; the categories a governance agent evaluates are described in [validation categories](/docs/governance/campaign/index#validation-categories).
 
 `adcp.attestations` is the shared portable-attestation trust and delivery allowlist. `governance.runtime_attestations` is the action-specific policy: presence enables `check_governance.runtime_attestations[]` for signal activation, `requirement` controls whether omission is allowed, and `claim_types` MUST be a subset of the shared accepted claims. Governance capabilities do not duplicate resolver URLs or verifier trust; those remain centralized in the shared block.
 
@@ -793,11 +767,14 @@ The buyer includes `governance_context` on the protocol envelope. It does not di
 {
   "tool": "create_media_buy",
   "arguments": {
-    "account": { "agent_url": "https://seller.example.com", "id": "acc_123" },
+    "idempotency_key": "9b2e4c6a-8d0f-4a1b-9c3e-5f7a9b1d3e5f",
+    "account": { "account_id": "acc_123" },
     "brand": { "domain": "acmecorp.com" },
     "start_time": "2026-03-15T00:00:00Z",
     "end_time": "2026-06-15T00:00:00Z",
-    "packages": ["..."]
+    "packages": [
+      { "product_id": "prod_premium_olv", "pricing_option_id": "cpm_standard", "budget": 150000 }
+    ]
   }
 }
 ```
@@ -806,7 +783,7 @@ The seller's response includes `planned_delivery` -- what the seller will actual
 
 ```json
 {
-  "seller_reference": "mb_seller_456",
+  "media_buy_id": "mb_seller_456",
   "packages": ["..."],
   "planned_delivery": {
     "geo": { "countries": ["US"] },
@@ -815,7 +792,7 @@ The seller's response includes `planned_delivery` -- what the seller will actual
     "end_time": "2026-06-15T00:00:00Z",
     "total_budget": 150000,
     "currency": "USD",
-    "frequency_cap": { "max_impressions": 3, "per": "user", "window": { "interval": 1, "unit": "days" } },
+    "frequency_cap": { "max_impressions": 3, "per": "individuals", "window": { "interval": 1, "unit": "days" } },
     "audience_summary": "Adults 25-54, US, premium video inventory",
     "enforced_policies": ["us_coppa"]
   }
@@ -852,6 +829,7 @@ The buyer syncs governance agents via [`sync_governance`](/docs/accounts/tasks/s
 {
   "tool": "sync_governance",
   "arguments": {
+    "idempotency_key": "53ea588f-16c7-492b-95d3-86cf29ab1252",
     "accounts": [
       {
         "account": {
@@ -904,7 +882,7 @@ On the first `check_governance` call (before any context exists), the governance
 
 Governance agents SHOULD treat `governance_context` as a lookup key into server-side state or a signed token, not as a plain-text encoding of governance state. If state is encoded directly, it MUST be signed (e.g., HMAC) so tampering by intermediaries is detectable.
 
-In AdCP 3.0 the encoded value is a compact JWS signed per the [AdCP JWS profile](/docs/building/by-layer/L1/security#adcp-jws-profile). The token carries a required `plan_hash` claim that binds the attestation to the exact plan state the governance agent evaluated (see [Plan binding and audit](#plan-binding-and-audit) below). Callers still treat the value as opaque for correlation; sellers that opt into verification follow the [seller verification checklist](/docs/building/by-layer/L1/security#seller-verification-checklist), which verifies the token's authenticity, authorization scope, and freshness — not the buyer's plan.
+The encoded value is a compact JWS signed per the [AdCP JWS profile](/docs/building/by-layer/L1/security#adcp-jws-profile). The token carries a required `plan_hash` claim that binds the attestation to the exact plan state the governance agent evaluated (see [Plan binding and audit](#plan-binding-and-audit) below). Callers still treat the value as opaque for correlation; sellers that opt into verification follow the [seller verification checklist](/docs/building/by-layer/L1/security#seller-verification-checklist), which verifies the token's authenticity, authorization scope, and freshness — not the buyer's plan.
 
 ### Plan binding and audit
 
@@ -1104,7 +1082,7 @@ The governance agent controls the reporting cadence through `next_check`. It can
       "end_time": "2026-06-15T00:00:00Z",
       "total_budget": 150000,
       "currency": "USD",
-      "frequency_cap": { "max_impressions": 3, "per": "user", "window": { "interval": 1, "unit": "days" } },
+      "frequency_cap": { "max_impressions": 3, "per": "individuals", "window": { "interval": 1, "unit": "days" } },
       "audience_summary": "Adults 25-54, US, premium video inventory",
       "enforced_policies": ["us_coppa"]
     }
@@ -1277,7 +1255,7 @@ This audit trail serves compliance and reporting needs. For regulated categories
 
 ## Conformance testing
 
-A conformance test suite for governance agent implementations is planned. Test vectors provide structured input/output pairs -- a plan, a set of policies, a `check_governance` request, and the expected response status and findings. Governance agents can run these vectors to verify that their policy evaluation produces consistent results.
+Governance agent implementations are tested with the governance protocol storyboard and the governance specialism storyboards listed in the [compliance catalog](/docs/building/verification/compliance-catalog#governance), and `plan_hash` canonicalization is pinned by the [plan-hash vectors](#plan-binding-and-audit). Policy-evaluation test vectors provide structured input/output pairs -- a plan, a set of policies, a `check_governance` request, and the expected response status and findings. Governance agents can run these vectors to verify that their policy evaluation produces consistent results.
 
 The policy registry's exemplars (pass/fail scenarios per policy) provide the raw material. Test vectors formalize these into executable assertions that any governance agent can validate against. The AdCP client test library will include these vectors as part of its standard test suite.
 

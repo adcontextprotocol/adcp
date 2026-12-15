@@ -31,6 +31,11 @@ const { checkoutGitEnv } = gitObjectFixture;
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DEFAULT_CACHE = join(REPO_ROOT, 'node_modules', '.cache', 'adcp-sdk-validators');
 const CONFIGS = ['server/vitest.config.ts', 'vitest.config.ts'];
+// Configs whose workers never load @adcp/sdk, each with the reason.
+const CONFIGS_WITHOUT_SDK: Record<string, string> = {
+  'apps/addie-voice-agent/vitest.config.ts':
+    'a separate npm package with its own dependencies; it does not depend on @adcp/sdk',
+};
 
 const dirs: string[] = [];
 
@@ -85,8 +90,8 @@ describe.each(CONFIGS)('%s: ADCP_VALIDATOR_CACHE_DIR', (config) => {
 });
 
 // A vitest config file at any depth: vitest.config.*, vitest.<name>.config.*
-// or a workspace file. Every one must be in CONFIGS, so a new config cannot
-// start workers without the shared cache unnoticed.
+// or a workspace file. Every one must be in CONFIGS or CONFIGS_WITHOUT_SDK,
+// so a new config cannot start workers without the shared cache unnoticed.
 const VITEST_CONFIG = /(^|\/)vitest(\.[\w-]+)?\.(config|workspace)\.[cm]?[jt]s$/;
 
 describe('every vitest config in the repository', () => {
@@ -104,7 +109,7 @@ describe('every vitest config in the repository', () => {
     const result = spawnSync('git', ['ls-files'], { cwd: REPO_ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, env: checkoutGitEnv() });
     expect(result.status, result.stderr).toBe(0);
     const configs = result.stdout.split('\n').filter((file) => VITEST_CONFIG.test(file)).sort();
-    expect(configs).toEqual([...CONFIGS].sort());
+    expect(configs).toEqual([...CONFIGS, ...Object.keys(CONFIGS_WITHOUT_SDK)].sort());
   });
 });
 

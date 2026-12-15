@@ -137,10 +137,14 @@ test('the SDK page names the SDK release paired with the documented protocol rel
   assert.equal(release?.version, RELEASE_SDK_CHECKPOINT_VERSION, 'the paired SDK release must be an exact version');
   assert.equal(release.prerelease.length, 0, 'the paired SDK release must be stable');
   const installedVersion = semver.parse(installed);
-  assert.equal(
-    `${installedVersion.major}.${installedVersion.minor}.${installedVersion.patch}`,
-    RELEASE_SDK_CHECKPOINT_VERSION,
-    `package.json installs @adcp/sdk ${installed}, which is neither ${RELEASE_SDK_CHECKPOINT_VERSION} nor one of its prereleases`,
+  // A prerelease of a later SDK major previews the next protocol major (SDK
+  // 18 betas for AdCP 4.0 betas) while the docs still describe the released
+  // line, so the page keeps naming that line's SDK until the docs flip.
+  const previewsLaterMajor = installedVersion.prerelease.length > 0 && installedVersion.major > release.major;
+  assert.ok(
+    previewsLaterMajor
+      || `${installedVersion.major}.${installedVersion.minor}.${installedVersion.patch}` === RELEASE_SDK_CHECKPOINT_VERSION,
+    `package.json installs @adcp/sdk ${installed}, which is neither ${RELEASE_SDK_CHECKPOINT_VERSION}, one of its prereleases, nor a later major's prerelease`,
   );
 
   for (const relativePath of RELEASE_SDK_CHECKPOINT_FILES) {
@@ -155,6 +159,13 @@ test('the SDK page names the SDK release paired with the documented protocol rel
       [],
       `${relativePath} must not pin a ${RELEASE_SDK_CHECKPOINT_VERSION} prerelease`,
     );
+    if (previewsLaterMajor) {
+      assert.deepEqual(
+        sdkCheckpointVersions(source, installed),
+        [],
+        `${relativePath} must not send readers to the prerelease ${installed}`,
+      );
+    }
     if (stable !== RELEASE_SDK_CHECKPOINT_VERSION) {
       assert.deepEqual(
         sdkCheckpointVersions(source, stable),

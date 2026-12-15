@@ -76,10 +76,18 @@ Include `push_notification_config` as a task argument, merged with the rest of y
 
 ```json
 {
-  "brand": { "brand_id": "acme" },
-  "start_time": { "type": "date", "date": "2025-03-01" },
-  "end_time": "2025-06-30T23:59:59Z",
-  "packages": [...],
+  "idempotency_key": "4f8b2a1c-6d3e-4a7b-9c2d-1e5f3a6b8c9d",
+  "account": { "account_id": "acct_acme" },
+  "brand": { "domain": "acmecorp.com" },
+  "start_time": "2027-03-01T00:00:00Z",
+  "end_time": "2027-06-30T23:59:59Z",
+  "packages": [
+    {
+      "product_id": "ctv_sports_premium",
+      "budget": 50000,
+      "pricing_option_id": "cpm_standard"
+    }
+  ],
   "push_notification_config": {
     "url": "https://you.com/webhooks/adcp/create_media_buy/route_abc123",
     "operation_id": "op_abc123"

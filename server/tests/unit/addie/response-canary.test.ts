@@ -232,6 +232,23 @@ describe('sticky canary bucketing', () => {
         .toMatchObject({ model: GOOGLE_RESPONSE_MODEL, canaryArm: 'unbucketed', canaryBucket: null });
     }
   });
+
+  it('keeps live video on the control model even for a canary-bucketed thread', () => {
+    const everyone = { ...CANARY_ON, ADDIE_GEMINI_RESPONSE_CANARY_PERCENT: '100' };
+    for (const id of [CANARY_AT_5, CONTROL_AT_5, 'conversation-1']) {
+      expect(selectResponseModel(id, everyone, { surface: 'tavus' }))
+        .toMatchObject({ provider: 'gemini', model: GOOGLE_RESPONSE_MODEL, canaryArm: 'excluded', canaryBucket: null });
+    }
+    // The same thread on any other surface keeps its canary bucket.
+    expect(selectResponseModel(CANARY_AT_5, CANARY_ON, { surface: 'tavus' }).model).toBe(GOOGLE_RESPONSE_MODEL);
+    for (const surface of SURFACES.filter((name) => name !== 'tavus')) {
+      expect(selectResponseModel(CANARY_AT_5, CANARY_ON, { surface }))
+        .toMatchObject({ model: HYDROGEN, canaryArm: 'canary', canaryBucket: 255 });
+    }
+    // With the canary off, video is labelled like every other surface.
+    expect(selectResponseModel(CANARY_AT_5, { ADDIE_RESPONSE_PROVIDER: 'gemini' }, { surface: 'tavus' }))
+      .toMatchObject({ model: GOOGLE_RESPONSE_MODEL, canaryArm: 'off' });
+  });
 });
 
 describe('production scope and exact identity', () => {

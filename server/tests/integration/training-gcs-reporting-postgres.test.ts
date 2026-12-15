@@ -84,11 +84,11 @@ describe.skipIf(!testUrl)('training GCS reporting against disposable PostgreSQL'
       await client.query('BEGIN');
       await client.query(`DROP SCHEMA IF EXISTS ${TRAINING_REPORTING_SCHEMA} CASCADE`);
       await client.query(`CREATE SCHEMA ${TRAINING_REPORTING_SCHEMA}`);
-      for (const migration of ['620_training_gcs_reporting.sql', '621_training_gcs_reporting_obligation_tombstones.sql', '624_training_gcs_reporting_destination_contract.sql', '630_training_gcs_reporting_history_start.sql', '637_training_gcs_reporting_subscription_key.sql', '638_training_gcs_reporting_obligation_priority_indexes.sql']) {
+      for (const migration of ['620_training_gcs_reporting.sql', '621_training_gcs_reporting_obligation_tombstones.sql', '624_training_gcs_reporting_destination_contract.sql', '630_training_gcs_reporting_history_start.sql', '637_training_gcs_reporting_subscription_key.sql', '638_training_gcs_reporting_obligation_priority_indexes.sql', '644_training_gcs_reporting_revision_slice_history.sql']) {
         await client.query(await readFile(new URL(`../../src/db/migrations/${migration}`, import.meta.url), 'utf8'));
       }
       // Replay the upgrades to verify they are safe when their columns, indexes and dropped constraints already exist.
-      for (const migration of ['630_training_gcs_reporting_history_start.sql', '637_training_gcs_reporting_subscription_key.sql', '638_training_gcs_reporting_obligation_priority_indexes.sql']) {
+      for (const migration of ['630_training_gcs_reporting_history_start.sql', '637_training_gcs_reporting_subscription_key.sql', '638_training_gcs_reporting_obligation_priority_indexes.sql', '644_training_gcs_reporting_revision_slice_history.sql']) {
         await client.query(await readFile(new URL(`../../src/db/migrations/${migration}`, import.meta.url), 'utf8'));
       }
       const legacy = await readFile(new URL('../../src/db/migrations/575_reporting_reliability_curriculum.sql', import.meta.url), 'utf8');
@@ -99,6 +99,11 @@ describe.skipIf(!testUrl)('training GCS reporting against disposable PostgreSQL'
         await client.query(await readFile(new URL(`../../src/db/migrations/${migration}`, import.meta.url), 'utf8'));
       }
       await client.query('TRUNCATE public.adcp_idempotency');
+      // The MCP buyer test reaches tenant routing, which keeps training sessions in adcp_state.
+      for (const migration of ['408_adcp_state_store.sql', '410_adcp_state_version.sql', '466_adcp_state.sql']) {
+        await client.query(await readFile(new URL(`../../src/db/migrations/${migration}`, import.meta.url), 'utf8'));
+      }
+      await client.query('TRUNCATE public.adcp_state');
       await client.query('COMMIT');
     } catch (error) { await client.query('ROLLBACK'); throw error; } finally { client.release(); }
     const sourceConfig = { delivery_config_id: 'source-daily', delivery_config_version: 1, offering_id: 'analytics-daily-managed', active: true, scope: { media_buy_ids: [mediaBuyId] } };
@@ -195,6 +200,22 @@ describe.skipIf(!testUrl)('training GCS reporting against disposable PostgreSQL'
         ORDER BY (COALESCE(data->>'history', 'false') = 'true'), next_attempt_at, obligation_id LIMIT 1`);
       expect(plan.rows.map(row => row['QUERY PLAN']).join('\n')).toContain('adcp_reporting_obligations_priority_due');
     } finally { await client.query('ROLLBACK'); client.release(); }
+  });
+  it('keeps the revision slice history table from migration 644 that reporting-storage 0.4 commits into', async () => {
+    const columns = await db.query(`SELECT column_name, data_type, is_nullable FROM information_schema.columns
+      WHERE table_schema = $1 AND table_name = 'adcp_reporting_revision_slice_history' ORDER BY ordinal_position`,
+      [TRAINING_REPORTING_SCHEMA]);
+    expect(columns.rows).toEqual([
+      { column_name: 'slice_key', data_type: 'text', is_nullable: 'NO' },
+      { column_name: 'slice_identity', data_type: 'jsonb', is_nullable: 'NO' },
+      { column_name: 'revision_count', data_type: 'bigint', is_nullable: 'NO' },
+    ]);
+    const primaryKey = await db.query(`SELECT array_agg(att.attname::text) AS columns FROM pg_constraint con
+      JOIN pg_class cls ON cls.oid = con.conrelid JOIN pg_namespace ns ON ns.oid = cls.relnamespace
+      JOIN pg_attribute att ON att.attrelid = con.conrelid AND att.attnum = ANY(con.conkey)
+      WHERE ns.nspname = $1 AND cls.relname = 'adcp_reporting_revision_slice_history' AND con.contype = 'p'`,
+      [TRAINING_REPORTING_SCHEMA]);
+    expect(primaryKey.rows).toEqual([{ columns: ['slice_key'] }]);
   });
   it('retains real source rows and manifest bytes across executor reconstruction', async () => {
     const offering = trainingGcsAdapter(db, config.bucket, host.contractPrefix).sourceOffering;

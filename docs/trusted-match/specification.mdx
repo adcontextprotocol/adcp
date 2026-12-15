@@ -7,12 +7,12 @@ description: Authoritative message type definitions, field tables, privacy requi
 # Trusted Match Protocol Specification
 
 <Note>
-**Experimental.** The Trusted Match Protocol is part of AdCP 3.0 as an experimental surface — it may change between 3.x releases with at least 6 weeks' notice. Sellers implementing TMP MUST declare `trusted_match.core` in `experimental_features`. See [experimental status](/docs/reference/experimental-status) for the full contract. Fields on this surface are not subject to deprecation cycles until 3.0.0 GA.
+**Experimental.** The Trusted Match Protocol is part of AdCP 3.0 as an experimental surface — it may change between 3.x releases with at least 6 weeks' notice. Sellers implementing TMP MUST declare `trusted_match.core` in `experimental_features`. See [experimental status](/docs/reference/experimental-status) for the full contract.
 </Note>
 
 This is the authoritative reference for the Trusted Match Protocol (TMP). For conceptual introductions, see the [overview](/docs/trusted-match/) and [core concepts](/docs/trusted-match/context-and-identity).
 
-Specific areas expected to evolve include TMPX exposure tokens, country-partitioned identity, and Offer creative data — see the [3.1.0 roadmap](https://github.com/adcontextprotocol/adcp/issues/2201) for planned changes.
+Specific areas expected to evolve include TMPX exposure tokens, country-partitioned identity, and Offer creative data.
 
 ## Definitions
 
@@ -491,7 +491,7 @@ Publishers declare TMP support on their products via the `trusted_match` field. 
 Package metadata is synced from seller agents to TMP providers at media buy creation time and whenever the media buy materially changes. Providers cache the `AvailablePackage` set per placement and use it at request time — no package metadata flows through `context_match_request` or `identity_match_request`. The sync transport, authentication, and batch-error shape are deployment-specific; this section defines the payload contract and the obligations each participant inherits.
 
 <Note>
-`seller_agent` on `AvailablePackage` is required under the experimental `trusted_match.core` surface. Sellers running TMP in existing deployments must update their sync payloads to populate it — see the [experimental feature contract](/docs/reference/experimental-status) for the 3.x-to-3.x evolution policy.
+`seller_agent` on `AvailablePackage` is required under the experimental `trusted_match.core` surface. Sellers running TMP in existing deployments must update their sync payloads to populate it — see the [experimental feature contract](/docs/reference/experimental-status) for the evolution policy.
 </Note>
 
 ### AvailablePackage
@@ -890,7 +890,7 @@ Routers MAY prefix `context_hash` with `property_rid` for cache-store sharding, 
 
 All of Basic, plus:
 - Supports `identity_match` capability
-- Responds to IdentityMatchRequest with valid IdentityMatchResponse (eligible package IDs + TTL)
+- Responds to IdentityMatchRequest with valid IdentityMatchResponse (eligible package IDs + `serve_window_sec`)
 - Supports rich offers (brand, price, summary, creative manifest) when the product declares matching `response_types`
 
 ### TMP Router (Basic)

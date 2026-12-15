@@ -1650,23 +1650,9 @@ Array of creative features this governance agent can evaluate. Same field schema
 
 Creative governance agents evaluate creatives for security, content categorization, and regulatory compliance. Buyers filter creatives by feature requirements — for example, blocking creatives flagged for `auto_redirect` or requiring `registry:eu_ai_act_article_50` compliance.
 
-#### content_standards
+#### Content standards and policy registry
 
-Content standards verification capabilities. See [Content Standards](/docs/governance/content-standards/index).
-
-| Field                 | Type     | Description                                                                            |
-| --------------------- | -------- | -------------------------------------------------------------------------------------- |
-| `supported`           | boolean  | Whether this agent can serve as a content standards verification agent                 |
-| `calibration_formats` | string[] | Artifact asset types this agent can evaluate (e.g., `text`, `image`, `video`, `audio`) |
-
-#### policy_registry
-
-Policy registry integration capabilities. See [Policy Registry](/docs/governance/policy-registry).
-
-| Field       | Type     | Description                                                                                          |
-| ----------- | -------- | ---------------------------------------------------------------------------------------------------- |
-| `supported` | boolean  | Whether this agent consumes policies from the AdCP Policy Registry                                   |
-| `domains`   | string[] | Governance domains this agent covers (e.g., `campaign`, `property`, `creative`, `content_standards`) |
+The `governance` block has no `content_standards` or `policy_registry` field. A governance agent that provides [content standards](/docs/governance/content-standards/index) services declares `specialisms: ["content-standards"]`. Seller-side content standards support is the [`media_buy.content_standards`](#content_standards) object. Features mapped to [Policy Registry](/docs/governance/policy-registry) entries use the `registry:{policy_id}` prefix in `property_features` and `creative_features`.
 
 **Example governance agent response:**
 
@@ -1727,16 +1713,9 @@ Policy registry integration capabilities. See [Policy Registry](/docs/governance
         "type": "binary",
         "description": "Detects credential harvesting patterns"
       }
-    ],
-    "content_standards": {
-      "supported": true,
-      "calibration_formats": ["text", "image", "video"]
-    },
-    "policy_registry": {
-      "supported": true,
-      "domains": ["campaign", "property", "creative", "content_standards"]
-    }
-  }
+    ]
+  },
+  "specialisms": ["content-standards"]
 }
 ```
 
@@ -1905,7 +1884,7 @@ Array of extension namespaces this agent supports. Buyers can expect meaningful 
 | ---------------------- | -------- | ----------------------------------------------------- |
 | `extensions_supported` | string[] | Extension namespaces (e.g., `["iab_tcf", "iab_gpp"]`) |
 
-Extension schemas are published in the [AdCP extension registry](/docs/building/by-layer/L2/context-sessions#extensions). When an agent declares support for an extension, buyers know to look for and process `ext.{namespace}` data in responses.
+Extension schemas are published in the [AdCP extension registry](/docs/building/by-layer/L2/context-sessions#extension-fields-ext). When an agent declares support for an extension, buyers know to look for and process `ext.{namespace}` data in responses.
 
 **Example:**
 
@@ -2634,5 +2613,5 @@ After discovering capabilities:
 
 - [Accounts and Agents](/docs/building/by-layer/L2/accounts-and-agents) - Auth models, account setup, billing
 - [adagents.json Specification](/docs/governance/property/adagents) - Publisher authorization files
-- [Product Filters](/docs/media-buy/task-reference/get_products#filters) - Capability-aware filtering
+- [Product Filters](/docs/media-buy/task-reference/get_products#filters-object) - Capability-aware filtering
 - [Content Standards](/docs/governance/content-standards) - Brand safety configuration
