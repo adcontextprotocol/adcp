@@ -374,7 +374,7 @@ test('3.0 compatibility floors are capability-resolved and mirrored locally', ()
   const baselines = [
     ['signals', 24, 97],
     ['sales', 39, 219],
-    ['governance', 27, 146],
+    ['governance', 27, 145],
     ['creative', 22, 108],
     ['creative-builder', 24, 112],
     ['brand', 22, 76],

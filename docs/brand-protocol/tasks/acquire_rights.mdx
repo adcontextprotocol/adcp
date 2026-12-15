@@ -16,9 +16,6 @@ Binding contractual request to acquire rights from a brand agent. Parallels [`cr
 - **Request**: [`acquire-rights-request.json`](https://adcontextprotocol.org/schemas/v3/brand/acquire-rights-request.json)
 - **Response**: [`acquire-rights-response.json`](https://adcontextprotocol.org/schemas/v3/brand/acquire-rights-response.json)
 
-{/* Using latest because these schemas are not yet released in any version.
-     Update to correct version alias after the next release. */}
-
 ## Response time
 
 Seconds to minutes for `acquired` or `rejected`. The `pending_approval` status means the rights holder needs to review — resolution may take hours to days.
@@ -44,25 +41,18 @@ Seconds to minutes for `acquired` or `rejected`. The `pending_approval` status m
     "end_date": "2026-06-30"
   },
   "revocation_webhook": {
-    "url": "https://buyer.bistro-oranje.nl/webhooks/revocation",
-    "authentication": {
-      "schemes": ["HMAC-SHA256"],
-      "credentials": "whsk_bo_abc123...shared_secret_min_32_chars"
-    }
+    "url": "https://buyer.bistro-oranje.nl/webhooks/revocation"
   },
   "idempotency_key": "acq_bo_janssen_2026q2_001",
   "push_notification_config": {
-    "url": "https://buyer.bistro-oranje.nl/webhooks/adcp/acquire_rights/op_abc123",
-    "authentication": {
-      "schemes": ["HMAC-SHA256"],
-      "credentials": "whsk_bo_xyz789...shared_secret_min_32_chars"
-    }
+    "url": "https://buyer.bistro-oranje.nl/webhooks/adcp/acquire_rights/op_abc123"
   }
 }
 ```
 
 ```json Response (acquired)
 {
+  "status": "completed",
   "rights_id": "janssen_likeness_voice",
   "rights_status": "acquired",
   "brand_id": "daan_janssen",
@@ -150,6 +140,7 @@ Seconds to minutes for `acquired` or `rejected`. The `pending_approval` status m
 
 ```json Response (pending approval)
 {
+  "status": "completed",
   "rights_id": "janssen_likeness_voice",
   "rights_status": "pending_approval",
   "brand_id": "daan_janssen",
@@ -160,6 +151,7 @@ Seconds to minutes for `acquired` or `rejected`. The `pending_approval` status m
 
 ```json Response (rejected — actionable)
 {
+  "status": "completed",
   "rights_id": "janssen_likeness_voice",
   "rights_status": "rejected",
   "brand_id": "daan_janssen",
@@ -173,6 +165,7 @@ Seconds to minutes for `acquired` or `rejected`. The `pending_approval` status m
 
 ```json Response (rejected — final)
 {
+  "status": "completed",
   "rights_id": "janssen_likeness_voice",
   "rights_status": "rejected",
   "brand_id": "daan_janssen",
@@ -182,6 +175,7 @@ Seconds to minutes for `acquired` or `rejected`. The `pending_approval` status m
 
 ```json Response (error)
 {
+  "status": "failed",
   "errors": [
     {
       "code": "pricing_option_unavailable",

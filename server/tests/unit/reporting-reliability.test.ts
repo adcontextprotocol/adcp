@@ -204,6 +204,31 @@ describe('training-agent Core reporting reliability ledger', () => {
     expectReliableReportingWireShape(delayed);
   });
 
+  it('bounds status issues while preserving the complete obligation summary and highest severities', () => {
+    prepareReportingCoreLifecycleProbe('buyer:alpha', ACCOUNT_ID);
+    setReportingCoreLifecycleProbeClock('buyer:alpha', ACCOUNT_ID, '2026-08-05T06:05:00.000Z');
+
+    const summary = getReportingStatusForAccount(
+      { ...BASE_REQUEST, view: 'summary' },
+      'buyer:alpha',
+      ACCOUNT_ID,
+    );
+
+    expect(summary.obligation_counts).toMatchObject({
+      total: 102,
+      waiting: 1,
+      delayed: 2,
+      action_required: 99,
+    });
+    expect(summary.issues).toHaveLength(100);
+    expect(summary.issues?.filter(issue => issue.severity === 'action_required')).toHaveLength(99);
+    expect(summary.issues?.at(-1)).toMatchObject({
+      severity: 'delayed',
+      expected_at: '2026-08-05T06:00:00.000Z',
+    });
+    expectReliableReportingWireShape(summary);
+  });
+
   it('treats a zero-row revision as a completed report, not a missing report', () => {
     const prepared = prepareReportingCoreLifecycleProbe('buyer:alpha', ACCOUNT_ID);
     const beforePublication = getReportingStatusForAccount({ ...BASE_REQUEST, view: 'periods' }, 'buyer:alpha', ACCOUNT_ID);

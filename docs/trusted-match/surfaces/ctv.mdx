@@ -25,7 +25,7 @@ When a pod break approaches, the broadcaster sends a context match request. The 
   "type": "context_match_request",
   "request_id": "ctx-9f3a-e7b2",
   "property_rid": "01916f3a-a1d3-7000-8000-000000000020",
-  "property_id": "riverview-streaming",
+  "property_id": "riverview_streaming",
   "property_type": "ctv_app",
   "placement_id": "mid_roll_1",
   "seller_agent_url": "https://riverview.example",
@@ -123,7 +123,7 @@ The list includes packages from other surfaces (web display, mobile native, audi
 
 ### Identity Match Response
 
-Each buyer agent evaluates the household token against its own data (frequency caps, audience membership, purchase history) and returns the IDs of eligible packages plus a TTL. The buyer does not disclose the reasons — the publisher only needs to know whether the household qualifies.
+Each buyer agent evaluates the household token against its own data (frequency caps, audience membership, purchase history) and returns the IDs of eligible packages plus a `serve_window_sec` serve window. The buyer does not disclose the reasons — the publisher only needs to know whether the household qualifies.
 
 ```json
 {
@@ -142,7 +142,7 @@ Each buyer agent evaluates the household token against its own data (frequency c
 }
 ```
 
-The response covers all packages, not just CTV ones. The `serve_window_sec: 90` covers the duration of the ad break — the router uses cached eligibility to fill all pod slots without re-querying. The publisher extracts only the package IDs relevant to the current pod.
+The response covers all packages, not just CTV ones. The `serve_window_sec: 90` covers the duration of the ad break: the broadcaster fills the pod from this eligibility list, serving at most one impression per eligible package within the window. The publisher extracts only the package IDs relevant to the current pod.
 
 ## Pod Composition
 

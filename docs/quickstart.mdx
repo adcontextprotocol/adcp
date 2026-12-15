@@ -178,7 +178,7 @@ curl -X POST $AGENT_URL \
         \"account\": { \"account_id\": \"test_account\" },
         \"brand\": { \"domain\": \"premiumpetfoods.com\" },
         \"start_time\": \"asap\",
-        \"end_time\": \"2026-04-30T00:00:00Z\",
+        \"end_time\": \"2027-04-30T00:00:00Z\",
         \"packages\": [{
           \"product_id\": \"pinnacle_news_video_premium\",
           \"budget\": 5000,
@@ -192,7 +192,7 @@ curl -X POST $AGENT_URL \
 Replay the same request (same key, same payload) and the seller returns the original response with `replayed: true`. Send the same key with a different payload and you get `IDEMPOTENCY_CONFLICT`. Check a seller's window via `get_adcp_capabilities`:
 
 ```json
-{ "idempotency": { "supported": true, "replay_ttl_seconds": 86400 } }
+{ "adcp": { "idempotency": { "supported": true, "replay_ttl_seconds": 86400 } } }
 ```
 
 See the [Security guide](/docs/building/by-layer/L1/security) for the full retry model, including `IDEMPOTENCY_CONFLICT`, `IDEMPOTENCY_EXPIRED`, and UUID v4 guidance for AdCP Verified agents.
@@ -207,7 +207,7 @@ See the [Security guide](/docs/building/by-layer/L1/security) for the full retry
     "content": [
       {
         "type": "text",
-        "text": "{\"media_buy_id\":\"mb_f4139524\",\"status\":\"active\",\"revision\":1,\"packages\":[{\"package_id\":\"pkg_3df649f0\",\"product_id\":\"pinnacle_news_video_premium\",\"budget\":5000,\"pricing_option_id\":\"pinnacle_news_video_premium_pricing_0\"}],\"valid_actions\":[\"pause\",\"cancel\",\"update_budget\",\"update_dates\",\"update_packages\",\"add_packages\",\"sync_creatives\"],\"sandbox\":true}"
+        "text": "{\"status\":\"completed\",\"media_buy_id\":\"mb_f4139524\",\"media_buy_status\":\"active\",\"confirmed_at\":\"2026-12-10T15:00:00Z\",\"revision\":1,\"packages\":[{\"package_id\":\"pkg_3df649f0\",\"product_id\":\"pinnacle_news_video_premium\",\"budget\":5000,\"pricing_option_id\":\"pinnacle_news_video_premium_pricing_0\"}],\"available_actions\":[{\"action\":\"pause\",\"mode\":\"self_serve\"},{\"action\":\"cancel\",\"mode\":\"self_serve\"},{\"action\":\"update_budget\",\"mode\":\"self_serve\"},{\"action\":\"sync_creatives\",\"mode\":\"self_serve\"}],\"sandbox\":true}"
       }
     ]
   }
@@ -221,9 +221,10 @@ const response = /* parsed JSON-RPC response */;
 const buy = JSON.parse(response.result.content[0].text);
 
 console.log(buy.media_buy_id);     // "mb_f4139524"
-console.log(buy.status);           // "active"
+console.log(buy.status);           // "completed" (task status)
+console.log(buy.media_buy_status); // "active" (media buy lifecycle state)
 console.log(buy.packages[0].budget); // 5000
-console.log(buy.valid_actions);    // ["pause", "cancel", "update_budget", ...]
+console.log(buy.available_actions.map((a) => a.action)); // ["pause", "cancel", "update_budget", ...]
 ```
 
 ## 4. Push notifications (signed webhooks)
@@ -236,30 +237,42 @@ Point the agent at your webhook endpoint and advertise your JWKS. The agent sign
 {
   "name": "create_media_buy",
   "arguments": {
-    "idempotency_key": "5c4c6f29-...",
+    "idempotency_key": "5c4c6f29-8d2e-4b1a-9f3c-7e6d5a4b3c2d",
     "account": { "account_id": "your_account" },
     "brand": { "domain": "premiumpetfoods.com" },
+    "start_time": "2027-01-04T00:00:00Z",
+    "end_time": "2027-04-30T00:00:00Z",
+    "packages": [{
+      "product_id": "pinnacle_news_video_premium",
+      "budget": 5000,
+      "pricing_option_id": "pinnacle_news_video_premium_pricing_0"
+    }],
     "push_notification_config": {
       "url": "https://you.example.com/webhooks/adcp",
-      "authentication": {
-        "schemes": ["HTTP_MESSAGE_SIGNATURES"]
-      }
+      "operation_id": "op_7f3a2c1e"
     }
   }
 }
 ```
 
+`operation_id` is required: the seller rejects a webhook registration without it (`INVALID_REQUEST`) and echoes it into every webhook payload, so correlate on the payload field rather than the URL. Omit the deprecated `authentication` block; without it the seller signs with the RFC 9421 profile.
+
 When the operation completes, the agent POSTs a signed request to your URL. The payload carries its own `idempotency_key` so your receiver can dedupe retries:
 
 ```json
 {
+  "idempotency_key": "whk_01HW9D3H8FZP2N6R8T0V4X6Z9B",
+  "operation_id": "op_7f3a2c1e",
   "task_id": "task_456",
-  "idempotency_key": "webhook_evt_8f2a...",
   "task_type": "create_media_buy",
   "status": "completed",
-  "timestamp": "2026-04-22T10:30:00Z",
+  "timestamp": "2026-12-10T10:30:00Z",
   "result": {
+    "status": "completed",
     "media_buy_id": "mb_12345",
+    "media_buy_status": "pending_creatives",
+    "confirmed_at": "2026-12-10T10:30:00Z",
+    "revision": 1,
     "packages": [{ "package_id": "pkg_001" }]
   }
 }

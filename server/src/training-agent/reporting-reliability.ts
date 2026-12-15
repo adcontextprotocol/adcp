@@ -52,6 +52,22 @@ export interface TrainingReportingAdjustment {
 }
 
 type PendingReportingRevision = Omit<ReportingRevision, 'revision_content_sha256'>;
+type ReportingStatusIssue = NonNullable<TrainingGetReportingStatusResponse['issues']>[number];
+
+const REPORTING_STATUS_ISSUE_LIMIT = 100;
+const REPORTING_STATUS_ISSUE_SEVERITY_PRIORITY = { action_required: 0, delayed: 1 } as const;
+
+function boundedReportingStatusIssues(issues: ReportingStatusIssue[]): ReportingStatusIssue[] {
+  if (issues.length <= REPORTING_STATUS_ISSUE_LIMIT) return issues;
+  return [...issues]
+    .sort((left, right) => (
+      REPORTING_STATUS_ISSUE_SEVERITY_PRIORITY[left.severity]
+      - REPORTING_STATUS_ISSUE_SEVERITY_PRIORITY[right.severity]
+      || (right.opened_at ?? right.expected_at ?? '').localeCompare(left.opened_at ?? left.expected_at ?? '')
+      || left.issue_id.localeCompare(right.issue_id)
+    ))
+    .slice(0, REPORTING_STATUS_ISSUE_LIMIT);
+}
 
 /** Validate the RC.1 Reliable Reporting wire shape at the handler seam. */
 export function validateReliableReportingResponse(
@@ -3115,7 +3131,7 @@ function consumerMismatchExternalRef(
 
 interface ConsumerStatusProjection {
   records: LedgerRecord[];
-  standaloneIssues: Array<Record<string, unknown>>;
+  standaloneIssues: ReportingStatusIssue[];
   statuses: ConsumerStatusRecord[];
   pending: number;
   /** Open mismatches with their derived boundaries, for controller fixtures. */
@@ -3184,8 +3200,8 @@ function projectConsumerStatus(
     if (!disclosedChain(chainKey, stored)) continue;
     statuses.push(...(index.get(chainKey) ?? []));
   }
-  const standaloneIssues: Array<Record<string, unknown>> = [];
-  const issueByChain = new Map<string, Record<string, unknown>>();
+  const standaloneIssues: ReportingStatusIssue[] = [];
+  const issueByChain = new Map<string, ReportingStatusIssue>();
   const severityByChain = new Map<string, 'delayed' | 'action_required'>();
   const diagnoses: ConsumerStatusProjection['diagnoses'] = [];
   for (const [chainKey, stored] of chainKeys) {
@@ -3205,7 +3221,7 @@ function projectConsumerStatus(
       parseInstant(leaf.period.start),
       parseInstant(leaf.period.end),
     );
-    const issue: Record<string, unknown> = {
+    const issue: ReportingStatusIssue = {
       issue_id: issueId,
       code: 'CONSUMER_STATUS_MISMATCH',
       severity: diagnosis.severity,
@@ -3922,12 +3938,12 @@ export function getReportingStatusForAccount(
       },
     } as TrainingGetReportingStatusResponse;
   }
-  const issues = [
+  const issues = boundedReportingStatusIssues([
     ...projectedRecords.flatMap(record => record.obligation.issues),
     // A mismatch the seller has no obligation for still has to be readable:
     // an omitted expected period is exactly what this loop exists to surface.
     ...consumerProjection.standaloneIssues,
-  ];
+  ]);
   const periodEnd = params.period ? parseInstant(params.period.end) : floorHour(nowMs);
   const subscriptionStarts = subscriptionRecords.map(record => parseInstant(record.obligation.period.start));
   const periodStart = params.period

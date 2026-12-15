@@ -936,7 +936,7 @@ function generateExtensionRegistry(extensions, targetVersion) {
     $schema: 'http://json-schema.org/draft-07/schema#',
     $id: `/schemas/${targetVersion}/extensions/index.json`,
     title: 'AdCP Extension Registry',
-    description: 'Auto-generated registry of formal AdCP extensions. Extensions provide typed schemas for vendor-specific or domain-specific data within the ext field. Agents declare which extensions they support in their agent card.',
+    description: 'Auto-generated registry of formal AdCP extensions. Extensions provide typed schemas for vendor-specific or domain-specific data within the ext field. Agents declare which extensions they support in `extensions_supported` on the get_adcp_capabilities response.',
     _generated: true,
     _generatedAt: BUILD_TIMESTAMP,
     extensions: {}
@@ -1678,6 +1678,8 @@ function findSchemaFiles(dir, baseDir = dir) {
  * `options.hoistRefs` (a Map of `/schemas/...` ref -> `{ defName, count }`)
  * is set only by `hoistBySourceIdentity`: listed refs are rewritten to
  * `#/$defs/<defName>` instead of inlined, and `count` tallies call-sites.
+ * `options.inlineNodes` (a Set of source nodes) names `$ref` nodes that are
+ * inlined even when their target is listed.
  */
 function resolveRefs(schema, sourceDir, ancestorRefs = new Set(), options = {}) {
   if (!schema || typeof schema !== 'object') {
@@ -1699,7 +1701,8 @@ function resolveRefs(schema, sourceDir, ancestorRefs = new Set(), options = {}) 
       // A pointer into a document kept once in root $defs points into that
       // entry instead of copying the node it names.
       result[key] = `#/$defs/${hoistedDocument.defName}${value.slice(hashAt + 1)}`;
-    } else if (key === '$ref' && typeof value === 'string' && options.hoistRefs && options.hoistRefs.has(value)) {
+    } else if (key === '$ref' && typeof value === 'string' && options.hoistRefs && options.hoistRefs.has(value)
+      && !(options.inlineNodes && options.inlineNodes.has(schema))) {
       // Source-identity hoist (see `hoistBySourceIdentity`): point at the
       // root `$defs` entry instead of inlining. Sibling keys (notably the
       // per-call-site `description`) are visited as ordinary keys of this
@@ -1805,6 +1808,12 @@ function resolveRefs(schema, sourceDir, ancestorRefs = new Set(), options = {}) 
  */
 function hoistBySourceIdentity(schema, sourceDir, refPaths, ancestorRefs = new Set(), { alwaysHoist = new Set() } = {}) {
   const hoistRefs = new Map();
+  // The documents a root composes in its own `allOf` stay inline, so the
+  // bundle root states what it composes (title and all) where a reader looks
+  // for it, as before this hoist.
+  const inlineNodes = new Set(
+    schema && Array.isArray(schema.allOf) ? schema.allOf.filter(m => m && typeof m === 'object' && typeof m.$ref === 'string') : []
+  );
   const bodies = new Map();
   for (const refPath of refPaths) {
     if (!refPath.startsWith('/schemas/') || refPath.includes('#')) {
@@ -1823,14 +1832,22 @@ function hoistBySourceIdentity(schema, sourceDir, refPaths, ancestorRefs = new S
     bodies.set(refPath, source);
   }
 
-  let options = { hoistRefs, alwaysHoist };
+  let options = { hoistRefs, inlineNodes, alwaysHoist };
   let result = resolveRefs(schema, sourceDir, ancestorRefs, options);
-  // An always-hoisted document is written once, below; count the call-sites
-  // inside it too, since the schema itself only points at it.
-  for (const refPath of alwaysHoist) {
-    if (!bodies.has(refPath)) continue;
-    const refFile = path.join(sourceDir, refPath.replace('/schemas/', ''));
-    resolveRefs(bodies.get(refPath), sourceDir, new Set([...ancestorRefs, refFile]), options);
+  // A listed ref is written once, so call-sites inside its body count once:
+  // resolve the body of every listed ref the bundle reaches, once each, and
+  // count the listed refs it holds. An always-hoisted document is reached
+  // through its call-site, so its body counts here too.
+  const counted = new Set();
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const [refPath, entry] of hoistRefs) {
+      if (entry.count === 0 || counted.has(refPath)) continue;
+      counted.add(refPath);
+      changed = true;
+      const refFile = path.join(sourceDir, refPath.replace('/schemas/', ''));
+      resolveRefs(bodies.get(refPath), sourceDir, new Set([...ancestorRefs, refFile]), options);
+    }
   }
 
   // Like `hoistDuplicateInlineEnums`, only hoist what repeats. A single
@@ -1847,7 +1864,7 @@ function hoistBySourceIdentity(schema, sourceDir, refPaths, ancestorRefs = new S
   if (hasSingleton) {
     for (const refPath of [...bodies.keys()]) if (!hoistRefs.has(refPath)) bodies.delete(refPath);
     for (const entry of hoistRefs.values()) entry.count = 0;
-    options = { hoistRefs, alwaysHoist };
+    options = { hoistRefs, inlineNodes, alwaysHoist };
     result = resolveRefs(schema, sourceDir, ancestorRefs, options);
   }
   if (!result || typeof result !== 'object' || Array.isArray(result)) return result;
@@ -2546,37 +2563,57 @@ function dedupBundledSchemaIds(schema) {
  * from ~25 asset/manifest schemas, so inlining multiplied its ~300-line
  * body 40-80x per bundled response. See #4875.
  */
-const IDENTITY_HOISTED_REFS = ['/schemas/core/provenance.json'];
-
 /**
- * The whole documents that a task response's status bodies name directly
- * (core/product.json from both the completed and the input-required
- * get_products bodies, say). Each is kept once in root $defs when two or more
- * call-sites use it, instead of inlined into every body. A document whose
- * title is missing or shared with another candidate is left inline, and so is
- * a document the response's own root composes (the protocol envelope): the
- * root keeps the composition it publishes.
+ * The source documents a bundle states once, under root `$defs`, instead of
+ * inlining at every call-site: every whole document the root reaches through
+ * `$ref`, except enum documents (`hoistDuplicateInlineEnums` names those),
+ * `x-adcp-hoist` documents (`hoistMarkedSchemas` names those), documents
+ * with no usable `title`, and documents whose title another reached document
+ * shares. `hoistBySourceIdentity` hoists the ones the bundle references
+ * twice or more and inlines the rest, so each document's body appears once.
+ * Started with `core/provenance.json` (#4875); generalized for #9129.
  */
-function sharedBodyDocumentRefs(schema, sourceDir, bodyRefs) {
-  const rootComposes = new Set((Array.isArray(schema.allOf) ? schema.allOf : []).map((member) => member && member.$ref));
-  const refs = new Set();
-  (function walk(node) {
-    if (Array.isArray(node)) return node.forEach(walk);
+function sharedDocumentRefs(schema, sourceDir, rootFile) {
+  const visited = new Set();
+  const byTitle = new Map();
+  const visit = (node) => {
     if (!node || typeof node !== 'object') return;
-    if (typeof node.$ref === 'string' && node.$ref.startsWith('/schemas/') && !node.$ref.includes('#')) refs.add(node.$ref);
-    Object.values(node).forEach(walk);
-  })(bodyRefs.map((ref) => readSourceSchemaDocument(path.join(sourceDir, ref.replace('/schemas/', '')), sourceDir)));
-  const byName = new Map();
-  for (const ref of refs) {
-    if (bodyRefs.includes(ref) || IDENTITY_HOISTED_REFS.includes(ref) || rootComposes.has(ref)) continue;
-    const file = path.join(sourceDir, ref.replace('/schemas/', ''));
-    if (!fs.existsSync(file)) continue;
-    const title = JSON.parse(fs.readFileSync(file, 'utf8')).title;
-    const name = typeof title === 'string' ? title.replace(/[^A-Za-z0-9_]/g, '') : '';
-    if (!name) continue;
-    byName.set(name, byName.has(name) ? null : ref);
-  }
-  return [...byName.values()].filter(Boolean);
+    if (Array.isArray(node)) {
+      node.forEach(visit);
+      return;
+    }
+    for (const [key, value] of Object.entries(node)) {
+      if (key !== '$ref' || typeof value !== 'string') {
+        visit(value);
+        continue;
+      }
+      if (!value.startsWith('/schemas/') || visited.has(value)) continue;
+      visited.add(value);
+      const [docRef, fragment = ''] = value.split('#');
+      const file = path.join(sourceDir, docRef.replace('/schemas/', ''));
+      if (!fs.existsSync(file)) continue; // resolveRefs reports a dangling ref
+      const doc = JSON.parse(fs.readFileSync(file, 'utf8'));
+      if (fragment) {
+        // A fragment ref inlines that node only; follow what it reaches.
+        const target = fragment.slice(1).split('/').reduce(
+          (n, seg) => (n && typeof n === 'object' ? n[seg.replace(/~1/g, '/').replace(/~0/g, '~')] : undefined),
+          doc
+        );
+        visit(target);
+        continue;
+      }
+      if (file === rootFile) continue;
+      const defName = typeof doc.title === 'string' ? doc.title.replace(/[^A-Za-z0-9_]/g, '') : '';
+      const isEnum = Array.isArray(doc.enum);
+      if (defName && !isEnum && doc[HOIST_MARKER] !== true && !['__proto__', 'constructor', 'prototype'].includes(defName)) {
+        if (!byTitle.has(defName)) byTitle.set(defName, []);
+        byTitle.get(defName).push(value);
+      }
+      visit(doc);
+    }
+  };
+  visit(schema);
+  return [...byTitle.values()].filter(refs => refs.length === 1).map(([ref]) => ref);
 }
 
 /** The status bodies a generated task response's branches name, once each. */
@@ -2640,23 +2677,23 @@ async function generateBundledSchemas(sourceDir, bundledDir, version) {
       // Read the schema (a task response is generated, not on disk)
       const schema = readSourceSchemaDocument(schemaPath, sourceDir);
 
-      // Resolve all $refs. Schemas listed in IDENTITY_HOISTED_REFS are
-      // written once to root $defs instead of being inlined at every
-      // call-site, keeping per-call-site `description` siblings. See #4875.
-      // A task response keeps each status body once in root $defs: its
-      // branches name the bodies by reference, so a validator compiles each
-      // body on its own (inlined, the get_products bodies compile into one
-      // function whose call stack overflows), and a body's pointers into
-      // another body (the failed body's completed fields) point into that
-      // entry instead of copying it.
+      // Resolve all $refs. A document the bundle references twice or more
+      // is written once to root $defs instead of being inlined at every
+      // call-site, keeping per-call-site `description` siblings. See #4875
+      // and #9129.
+      // A task response keeps each status body once in root $defs however
+      // often it is referenced: its branches name the bodies by reference, so
+      // a validator compiles each body on its own (inlined, the get_products
+      // bodies compile into one function whose call stack overflows), and a
+      // body's pointers into another body (the failed body's completed
+      // fields) point into that entry instead of copying it.
       const statusBodies = statusBodyRefs(schema);
       const dereferenced = hoistBySourceIdentity(
         schema, sourceDir,
-        [...IDENTITY_HOISTED_REFS, ...statusBodies, ...sharedBodyDocumentRefs(schema, sourceDir, statusBodies)],
+        [...new Set([...sharedDocumentRefs(schema, sourceDir, schemaPath), ...statusBodies])],
         new Set([schemaPath]),
         { alwaysHoist: new Set(statusBodies) },
       );
-
 
       // After inlining, referenced schemas that carried local `#/$defs/...`
       // pointers leave their `$defs` nested wherever they were inlined —
@@ -2710,7 +2747,7 @@ async function generateBundledSchemas(sourceDir, bundledDir, version) {
       // Add metadata indicating this is bundled
       dereferenced._bundled = {
         generatedAt: BUILD_TIMESTAMP,
-        note: 'This is a bundled schema with all $ref resolved inline. For the modular version with references, use the parent directory.'
+        note: 'This is a bundled schema: every $ref resolves within this document. A schema it uses more than once is stated once under $defs. For the modular version with references, use the parent directory.'
       };
 
       // Write bundled schema
@@ -3211,6 +3248,7 @@ module.exports = {
   hoistDuplicateInlineEnums,
   hoistMarkedSchemas,
   hoistBySourceIdentity,
+  sharedDocumentRefs,
   resolveRefs,
   versionInlineSchemaIds,
   dedupBundledSchemaIds,

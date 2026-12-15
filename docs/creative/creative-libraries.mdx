@@ -34,7 +34,7 @@ These lifecycles are tracked independently:
 
 - A creative in the library has **zero or more** active assignments at any time.
 - Rejecting, canceling, or completing a media buy releases its assignments. It does not change the creative's review state, remove the creative from the library, or affect the creative's use in other media buys.
-- When a creative's review state changes after assignments exist (e.g., a seller revokes an approval, or approves a previously rejected creative), sellers MAY continue or stop in-flight serving based on the new state. Buyers SHOULD re-fetch `approval_status` per package via [`get_media_buys`](/docs/media-buy/task-reference/get_media_buys) after a creative-state change to detect assignment-level impact. See [creative review](/docs/creative/sales-agent-creative-capabilities#creative-review).
+- When a creative's review state changes after assignments exist (e.g., a seller revokes an approval, or approves a previously rejected creative), sellers MAY continue or stop in-flight serving based on the new state. Buyers SHOULD re-fetch `approval_status` per package via [`get_media_buys`](/docs/media-buy/task-reference/get_media_buys) after a creative-state change to detect assignment-level impact. See [creative status lifecycle](/docs/creative/specification#creative-status-lifecycle).
 
 Buyer agents reusing a library creative on a new media buy check **creative state** to know whether the asset is usable, and **assignment state** to know where it is currently in flight.
 
@@ -45,7 +45,7 @@ A creative MUST persist in the library independently of the buys that reference 
 Retention beyond active assignments is seller-defined. An agent MAY archive an unassigned creative due to inactivity, post-flight expiry, or storage policy (see [creative status lifecycle](/docs/creative/specification#creative-status-lifecycle)), MAY transition `approved` → `suspended` for recoverable dependency loss such as a published-post authorization expiring, and MAY transition `approved` → `rejected` for policy revocation, takedown, or content drift. Whenever a creative's state changes after it has been synced by a buyer, the seller MUST make the new state observable so the buyer can resync, replace, or stop relying on the asset before reuse:
 
 - For state changes affecting an active media buy (e.g., `approved` → `suspended` or `approved` → `rejected` on a creative with live assignments), sellers MUST surface a corresponding `impairment` on the buy. See [media buy health](/docs/media-buy/media-buys/lifecycle#health-and-dependency-impairment).
-- For state changes on creatives with no active assignments (e.g., seller archives an unassigned creative for inactivity), sellers MUST reflect the new `status` on the next [`list_creatives`](/docs/creative/task-reference/list_creatives) read — that snapshot is the conformant signal today, per the [snapshot-and-log contract](/docs/protocol/snapshot-and-log). A push channel for account-scoped creative state changes is being defined under the [creative lifecycle webhooks RFC](https://github.com/adcontextprotocol/adcp/issues/2261); when that channel ships, sellers SHOULD additionally fire on it.
+- For state changes on creatives with no active assignments (e.g., seller archives an unassigned creative for inactivity), sellers MUST reflect the new `status` on the next [`list_creatives`](/docs/creative/task-reference/list_creatives) read — that snapshot is the conformant signal today, per the [snapshot-and-log contract](/docs/protocol/snapshot-and-log). Sellers that declare support for the account-scoped [lifecycle webhooks](/docs/creative/specification#lifecycle-webhooks) also fire `creative.status_changed` (or `creative.purged`) for these changes.
 
 Buyers SHOULD confirm availability via [`list_creatives`](/docs/creative/task-reference/list_creatives) before reuse on a new buy. A library creative is the bundle of inputs the buyer supplied — uploaded assets, a brief, brand and catalog pointers, or any combination. Retention applies to the bundle; whether the format's rendered outputs are individually addressable is a format-level concern and is independent of library retention.
 
@@ -78,10 +78,8 @@ Use [`list_creatives`](/docs/creative/task-reference/list_creatives) to browse t
     "statuses": ["approved"],
     "format_kinds": ["image"]
   },
-  "include": {
-    "variables": true,
-    "assignments": true
-  }
+  "include_variables": true,
+  "include_assignments": true
 }
 ```
 
@@ -102,17 +100,24 @@ Each creative in the response includes:
     {
       "variable_id": "headline",
       "name": "Headline text",
-      "type": "text",
+      "variable_type": "text",
       "default_value": "Holiday Sale — Up to 40% Off"
     }
   ],
-  "assignments": [
-    { "package_id": "pkg_premium_display", "weight": 100 }
-  ]
+  "assignments": {
+    "assignment_count": 1,
+    "assigned_packages": [
+      {
+        "package_id": "pkg_premium_display",
+        "media_buy_id": "mb_holiday_q4",
+        "assigned_date": "2026-11-01T12:00:00Z"
+      }
+    ]
+  }
 }
 ```
 
-The `status` field reflects the creative's current state in the library: `processing`, `pending_review`, `approved`, `rejected`, or `archived`. See [creative review](/docs/creative/sales-agent-creative-capabilities#creative-review) for how status transitions work.
+The `status` field reflects the creative's current state in the library: `processing`, `pending_review`, `approved`, `rejected`, or `archived`. See [creative status lifecycle](/docs/creative/specification#creative-status-lifecycle) for how status transitions work.
 
 ## Uploading creatives
 
@@ -120,6 +125,8 @@ Use [`sync_creatives`](/docs/creative/task-reference/sync_creatives) to upload n
 
 ```json
 {
+  "idempotency_key": "2ac3ed80-c2ca-4526-bea2-c83d3795d8e4",
+  "account": { "account_id": "acct_acme_2026" },
   "creatives": [
     {
       "creative_id": "acme_video_001",
@@ -127,12 +134,14 @@ Use [`sync_creatives`](/docs/creative/task-reference/sync_creatives) to upload n
       "format_kind": "video_hosted",
       "assets": {
         "video": {
+          "asset_type": "video",
           "url": "https://cdn.acme-example.com/holiday-sale-30s.mp4",
           "width": 1920,
           "height": 1080,
           "duration_ms": 30000
         },
         "click_url": {
+          "asset_type": "url",
           "url": "https://acme-example.com/holiday-sale"
         }
       }
@@ -242,6 +251,7 @@ When you need a serving tag for a creative in the library, use [`build_creative`
 
 ```json
 {
+  "idempotency_key": "17c2f425-3f06-4867-829b-7d2764c93440",
   "creative_id": "ft_88201",
   "concept_id": "concept_holiday_2026",
   "target_capability_id": "display_300x250"
@@ -255,6 +265,7 @@ The creative agent resolves the `creative_id` from its library and returns a man
 
 ```json
 {
+  "idempotency_key": "7468276b-e67c-483e-a5f6-fac0cd99672f",
   "creative_id": "cm360_creative_12345",
   "target_capability_id": "display_300x250",
   "media_buy_id": "buy_holiday_q4",
@@ -321,6 +332,7 @@ When you work with multiple sellers, build creatives once and distribute them:
 1. **Build** on your creative agent:
 ```json
 {
+  "idempotency_key": "d0f08c2f-f884-488a-a4ff-76c2c602248c",
   "message": "Create a holiday promotion banner",
   "target_capability_ids": ["display_300x250", "display_728x90"]
 }
@@ -357,7 +369,7 @@ A creative can be `approved` in the library but `rejected` at the package level 
 
 ## Dynamic creative optimization (DCO)
 
-Creatives with dynamic content variables appear in the library with a `variables` array when you request `include: { variables: true }`. Each variable defines a slot that the ad server fills at serve time:
+Creatives with dynamic content variables appear in the library with a `variables` array when you request `include_variables: true`. Each variable defines a slot that the ad server fills at serve time:
 
 ```json
 {
@@ -365,19 +377,19 @@ Creatives with dynamic content variables appear in the library with a `variables
     {
       "variable_id": "headline",
       "name": "Headline text",
-      "type": "text",
+      "variable_type": "text",
       "default_value": "Holiday Sale — Up to 40% Off"
     },
     {
       "variable_id": "product_image",
       "name": "Product image",
-      "type": "image",
+      "variable_type": "image",
       "default_value": "https://cdn.acme-example.com/hero.jpg"
     },
     {
       "variable_id": "cta_color",
       "name": "CTA button color",
-      "type": "color",
+      "variable_type": "color",
       "default_value": "#FF6600"
     }
   ]

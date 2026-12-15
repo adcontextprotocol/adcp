@@ -1551,6 +1551,7 @@ module.exports = {
   historyPairs,
   lintAdditiveMinor,
   loadComparedTrees,
+  loadSourceTree,
 };
 
 if (require.main === module) main();

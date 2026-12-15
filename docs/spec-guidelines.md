@@ -349,27 +349,15 @@ The rule to apply: if the name asks "which vendor-equivalent version of somethin
 
 ### What Constitutes a Breaking Change
 
-**Major version bump required**:
-- Removing enum values
-- Renaming fields
-- Changing field types
-- Making optional fields required
-- Removing fields entirely
+[What can change in a release](/docs/reference/versioning#what-can-change-in-a-release) and [Version tiers](/docs/reference/versioning#version-tiers) are the authority. In short:
 
-**Minor version bump allowed**:
-- Adding new enum values (append-only)
-- Adding new optional fields
-- Clarifying descriptions
-- Adding new tasks/endpoints
+- **Major (version):** removals, renames, type changes, newly required fields, and other breaking changes.
+- **Minor (release):** only adds. New fields go on open schemas; new enum values, tasks, and capabilities are allowed. A minor never adds a field to a mutating request if an older seller that ignores it would commit to something different.
+- **Patch:** bug fixes, clarifications, and corrections.
 
 ### Migration Strategy
 
-When making breaking changes:
-
-1. **Create v2 directory**: `/schemas/v3/`
-2. **Maintain v1**: Keep old schemas functional
-3. **Document migration**: Provide before/after examples
-4. **Deprecation period**: Support both versions for defined period
+To replace a field, add the new one and deprecate the old one, following the [deprecation policy](/docs/reference/versioning#deprecation-policy). Any change that requires implementations to adapt ships with the items listed under [Breaking-change notice](/docs/reference/versioning#breaking-change-notice).
 
 ## JSON Schema Conventions
 

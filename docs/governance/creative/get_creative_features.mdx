@@ -49,9 +49,9 @@ Evaluates a creative manifest and returns feature values from a creative governa
 `get_creative_features` can allocate provider compute, an evaluation record, consumption, and cost metadata even when the caller-facing price is zero. To preserve 3.x wire compatibility, `idempotency_key` is optional until AdCP 4.0, but clients SHOULD send one for every logical evaluation. When a key is supplied to a provider that advertises replay support, the provider MUST retain its replay record for at least 24 hours. An unkeyed 3.x request remains valid, but cannot be retried safely after an ambiguous result.
 
 - With a supplied key, the same key and the same RFC 8785 canonical payload returns the cached initial response with `replayed: true`. The provider performs no second evaluation and records no second consumption or charge.
-- Reusing a supplied key with a different `creative_manifest`, `account`, or `feature_ids` payload returns [`IDEMPOTENCY_CONFLICT`](/docs/building/by-layer/L3/error-handling#idempotency-errors). Array order remains significant; `feature_ids` does not receive set-like canonicalization.
+- Reusing a supplied key with a different `creative_manifest`, `account`, or `feature_ids` payload returns [`IDEMPOTENCY_CONFLICT`](/docs/building/verification/compliance-catalog#error-code-idempotency-conflict). Array order remains significant; `feature_ids` does not receive set-like canonicalization.
 - For a keyed request, `context` is opaque echo data: it is excluded from the canonical replay hash and MUST NOT be used as a replay fence. Changing only `context` does not authorize a new evaluation.
-- An in-flight keyed duplicate follows the provider's declared wait-and-replay policy or returns [`IDEMPOTENCY_IN_FLIGHT`](/docs/building/by-layer/L3/error-handling#idempotency-errors). Callers retry with the same key after `error.retry_after`; they MUST NOT mint a new key.
+- An in-flight keyed duplicate follows the provider's declared wait-and-replay policy or returns [`IDEMPOTENCY_IN_FLIGHT`](/docs/building/verification/compliance-catalog#error-code-idempotency-in-flight). Callers retry with the same key after `error.retry_after`; they MUST NOT mint a new key.
 - Replaying a keyed async request returns the original submitted acknowledgement with the same `task_id` and, when present, the same `evaluation_id`. Poll `task_id` for current state.
 
 Providers advertise replay support through `adcp.idempotency` in [`get_adcp_capabilities`](/docs/protocol/get_adcp_capabilities). A client MUST treat an omitted key, `supported: false`, or a replay window below 24 hours as unsafe for automatic `get_creative_features` retry. After an ambiguous timeout it must fail closed and reconcile out of band rather than minting a new key.
@@ -196,6 +196,7 @@ When this call was initiated by [`build_creative`](/docs/creative/task-reference
 
 ```json
 {
+  "status": "failed",
   "errors": [
     {
       "code": "CREATIVE_INACCESSIBLE",

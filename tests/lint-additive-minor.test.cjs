@@ -30,6 +30,7 @@ const {
   historyPairs,
   lintAdditiveMinor,
   loadComparedTrees,
+  loadSourceTree,
   readBaselineAtRef,
 } = require('../scripts/lint-additive-minor.cjs');
 const { fixtureEnv, gitFixture } = require('./helpers/git-object-fixture.cjs');
@@ -639,9 +640,13 @@ test('the repository corrections list is valid', () => {
   // A correction names a location in the trees the CI check compares: the
   // default base release and the source tree as the release publishes it,
   // generated task responses included. Version 9.9.9 puts every correction
-  // in effect.
-  const { base, baseTree, candTree } = loadComparedTrees();
-  assert.ok(base, 'the source major line has a stable release to compare against');
+  // in effect. A major line with no stable release yet (the 4.0
+  // prereleases) has no base, so the corrections then name locations in the
+  // source tree as the release publishes it, on both sides.
+  const compared = loadComparedTrees();
+  const { base } = compared;
+  const candTree = compared.candTree || loadSourceTree(path.join(__dirname, '..', 'static', 'schemas', 'source'));
+  const baseTree = compared.baseTree || candTree;
   const result = analyze({
     base,
     baseTree,
