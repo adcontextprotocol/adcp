@@ -96,6 +96,7 @@ test('codegen-facing schema titles remain stable', () => {
     ['core/creative-asset.json', ['oneOf', 1, 'title'], 'Canonical-format creative'],
     ['core/creative-manifest.json', ['oneOf', 0, 'title'], 'Named-format manifest'],
     ['core/creative-manifest.json', ['oneOf', 1, 'title'], 'Canonical-format manifest'],
+    ['core/canonical-format-manifest.json', ['title'], 'Canonical Format Manifest'],
     ['creative/list-creatives-response.json', ['properties', 'creatives', 'items', 'oneOf', 0, 'title'], 'Listed creative (named-format reference)'],
     ['creative/list-creatives-response.json', ['properties', 'creatives', 'items', 'oneOf', 1, 'title'], 'Listed creative (canonical format kind)'],
   ];
