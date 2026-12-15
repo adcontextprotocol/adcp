@@ -34,22 +34,19 @@
   "additionalProperties": true,
   "examples": [
     {
-      "description": "A buyer that considers sellers holding an AAO Verified media-buy badge for AdCP 3.2 and offering a sandbox account",
-      "data": {
-        "mode": "application",
-        "requirements": [
-          {
-            "kind": "aao_verified",
-            "role": "media-buy",
-            "adcp_version": "3.2"
-          },
-          {
-            "kind": "sandbox"
-          }
-        ],
-        "url": "https://buyer.example/sellers/apply",
-        "message": "Sellers need an AAO Verified media-buy badge for AdCP 3.2 and a sandbox account."
-      }
+      "mode": "application",
+      "requirements": [
+        {
+          "kind": "aao_verified",
+          "role": "media-buy",
+          "adcp_version": "3.2"
+        },
+        {
+          "kind": "sandbox"
+        }
+      ],
+      "url": "https://buyer.example/sellers/apply",
+      "message": "Sellers need an AAO Verified media-buy badge for AdCP 3.2 and a sandbox account."
     }
   ]
 }
