@@ -56,8 +56,8 @@
   "required": ["status", "evaluated_at", "media_buy_ids", "fully_covered_media_buy_ids", "partially_covered_media_buy_ids", "unsupported_media_buy_ids", "unknown_media_buy_ids", "package_ids", "covered_package_ids", "unsupported_package_ids", "unknown_package_ids", "limitations"],
   "x-adcp-validation": {
     "partition": "Media-buy arrays (optional not_owed_media_buy_ids) MUST be pairwise disjoint; their union MUST equal media_buy_ids. Package arrays (optional not_owed_package_ids) MUST be pairwise disjoint; their union MUST equal package_ids. Omitted optional arrays are empty; not_owed_package_ids requires pinned package_id. Limitation IDs MUST be in the denominator.",
-    "status": "full: all buys fully covered or not owed, all packages covered or not owed (empty is full). partial: a covered, partially covered, or not owed item and a partial, unsupported, or unknown item. none: nonempty, no settled item, some unsupported, no unknown. unknown: nonempty, no settled item, some unknown. Partially covered buys count as covered when ruling out none or unknown. Not owed is settled, neither measured zero nor unsupported.",
-    "aggregation": "Not owed contributes no row, measured zero, or control total. Metrics over covered_package_ids are partial unless status is full; never label them complete buy or campaign totals. Do not weaken the selected definition."
+    "status": "full: buys fully covered or not owed, packages covered or not owed; explicit empty denominator is full. partial: a covered, partially covered, or not owed item and a partial, unsupported, or unknown item. none: nonempty, no settled, some unsupported, no unknown. unknown: nonempty, no settled, some unknown. A fully covered or partially covered media buy counts as a covered item when excluding none and unknown. Not owed is settled, neither measured zero nor unsupported.",
+    "aggregation": "Not owed contributes no row, measured zero, or control total. Metrics over covered_package_ids are partial unless full; never label them complete buy/campaign totals. Do not weaken the selected definition."
   },
   "additionalProperties": true
 }
