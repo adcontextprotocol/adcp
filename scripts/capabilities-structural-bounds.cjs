@@ -175,6 +175,21 @@ function resolveRef(ref, currentFile) {
   return { file, pointer: fragment ? `#${fragment}` : '#', node: resolvePointer(load(file), fragment ? `#${fragment}` : '#') };
 }
 
+// A document that only composes one named schema (`allOf: [{ $ref }]` beside its
+// title and description, as core/task-message.json composes core/agent-text.json)
+// is that schema.
+const ALIAS_KEYS = new Set(['$schema', '$id', 'title', 'description', 'allOf']);
+function resolveAlias(ref, file) {
+  let t = resolveRef(ref, file);
+  while (
+    t.node && Array.isArray(t.node.allOf) && t.node.allOf.length === 1 && t.node.allOf[0].$ref
+    && Object.keys(t.node).every((k) => ALIAS_KEYS.has(k))
+  ) {
+    t = resolveRef(t.node.allOf[0].$ref, t.file);
+  }
+  return t;
+}
+
 /**
  * A site that references a named scalar document, overlaid with the annotations
  * it keeps, such as `x-max-length-4.0`. The site is the position, so the bound
@@ -191,7 +206,7 @@ function overlayScalarRef(node, file) {
     if (!overlaid.$ref) return overlaid;
   }
   if (!node || !node.$ref) return node;
-  const { node: target } = resolveRef(node.$ref, file);
+  const { node: target } = resolveAlias(node.$ref, file);
   if (!target || !['string', 'number', 'integer'].includes(target.type) || target.properties) return node;
   const { $schema, $id, title, description, ...constraints } = target;
   const { $ref, ...siblings } = node;

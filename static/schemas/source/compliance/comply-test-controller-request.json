@@ -1443,7 +1443,7 @@
           "description": "Deterministic provider evaluation identity the seller MUST emit on the next forced get_creative_features submitted acknowledgement and preserve on its terminal completion result."
         },
         "message": {
-          "$ref": "/schemas/core/task-message.json",
+          "$ref": "/schemas/core/agent-text.json",
           "description": "Optional human-readable explanation surfaced on the next forced operation response. Used by force_create_media_buy_arm, force_get_products_arm, force_get_signals_arm, and force_get_creative_features_arm for the submitted arm. Plain text only."
         },
         "reason": {
