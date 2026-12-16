@@ -40,6 +40,17 @@ test('a suffix that promises another type', () => {
   assert.deepEqual(run({ expires_at: { type: 'integer' } }), ['suffix-type core/thing.json#/properties/expires_at']);
 });
 
+test('an `_at` name holding a calendar date, and a `_date` name holding a timestamp', () => {
+  assert.deepEqual(run({ occurred_at: { type: 'string', format: 'date' } }), [
+    'suffix-type core/thing.json#/properties/occurred_at',
+    'type-suffix core/thing.json#/properties/occurred_at',
+  ]);
+  assert.deepEqual(run({ posted_date: dateTime }), [
+    'suffix-type core/thing.json#/properties/posted_date',
+    'type-suffix core/thing.json#/properties/posted_date',
+  ]);
+});
+
 test('a date-time whose name does not say so', () => {
   assert.deepEqual(run({ cutoff: dateTime }), ['type-suffix core/thing.json#/properties/cutoff']);
 });
