@@ -4,7 +4,7 @@
   "title": "Pending Action Party",
   "x-status": "experimental",
   "x-added-in": "3.3.0",
-  "description": "Whose turn it is on a pending account request or relationship (experimental): the seller, or a buyer-side human at url.",
+  "description": "A party to the commercial relationship: the seller or the buyer (experimental). On a pending account request or relationship it names whose turn it is, and buyer means a buyer-side human acts at url. On a media buy change term (holder) it names the party that holds the right.",
   "type": "string",
   "enum": [
     "seller",

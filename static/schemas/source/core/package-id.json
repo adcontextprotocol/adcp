@@ -5,5 +5,6 @@
   "description": "Identifier of a package within a media buy.",
   "type": "string",
   "maxLength": 255,
+  "minLength": 1,
   "x-entity": "package"
 }
