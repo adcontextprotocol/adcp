@@ -60,8 +60,7 @@
             "description": "Retained generation references of the revoked destination, newest first, still resolvable for retained reporting history but ineligible for delivery and for new bindings."
           },
           "revoked_at": {
-            "type": "string",
-            "format": "date-time"
+            "$ref": "/schemas/core/timestamp.json"
           }
         },
         "required": ["destination_id", "destination_refs"],

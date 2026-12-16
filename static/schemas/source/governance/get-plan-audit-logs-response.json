@@ -178,8 +178,7 @@
                       "description": "How it was resolved (e.g., 'approved_by_human', 'rejected_by_human')."
                     },
                     "resolved_at": {
-                      "type": "string",
-                      "format": "date-time",
+                      "$ref": "/schemas/core/timestamp.json",
                       "description": "ISO 8601 resolution timestamp."
                     }
                   },
@@ -286,8 +285,7 @@
                   "description": "Entry type."
                 },
                 "timestamp": {
-                  "type": "string",
-                  "format": "date-time",
+                  "$ref": "/schemas/core/timestamp.json",
                   "description": "ISO 8601 timestamp."
                 },
                 "plan_id": {
@@ -410,15 +408,15 @@
                     "statement_id": { "type": "string", "maxLength": 255, "x-entity": "governance_delivery_statement" },
                     "statement_digest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
                     "sequence": { "type": "integer", "minimum": 1 },
-                    "issued_at": { "type": "string", "format": "date-time" },
+                    "issued_at": { "$ref": "/schemas/core/timestamp.json" },
                     "seller_reference": { "type": "string", "maxLength": 255 },
                     "cumulative_spend": { "type": "number", "minimum": 0 },
                     "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
                     "reporting_period": {
                       "type": "object",
                       "properties": {
-                        "start": { "type": "string", "format": "date-time" },
-                        "end": { "type": "string", "format": "date-time" }
+                        "start": { "$ref": "/schemas/core/timestamp.json" },
+                        "end": { "$ref": "/schemas/core/timestamp.json" }
                       },
                       "required": ["start", "end"],
                       "additionalProperties": true
@@ -497,8 +495,7 @@
                   "description": "Seller-supplied adjustment reason."
                 },
                 "effective_at": {
-                  "type": "string",
-                  "format": "date-time",
+                  "$ref": "/schemas/core/timestamp.json",
                   "description": "When the seller's adjustment became effective."
                 },
                 "committed_budget": {
@@ -535,8 +532,7 @@
                       "description": "Whether the buyer is forwarding the seller statement it received or reporting an independently measured observation. A forwarded seller statement is not independent evidence."
                     },
                     "observed_at": {
-                      "type": "string",
-                      "format": "date-time"
+                      "$ref": "/schemas/core/timestamp.json"
                     },
                     "seller_statement_id": {
                       "type": "string",
@@ -554,12 +550,10 @@
                       "description": "Start and end timestamps for the reporting window.",
                       "properties": {
                         "start": {
-                          "type": "string",
-                          "format": "date-time"
+                          "$ref": "/schemas/core/timestamp.json"
                         },
                         "end": {
-                          "type": "string",
-                          "format": "date-time"
+                          "$ref": "/schemas/core/timestamp.json"
                         }
                       },
                       "required": [
@@ -649,13 +643,13 @@
                     "evidence_id": { "type": "string", "maxLength": 255, "x-entity": "governance_adjustment_evidence" },
                     "evidence_type": { "type": "string", "enum": ["decommitment_agreement", "refund_settlement", "credit_note", "makegood_agreement"] },
                     "digest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
-                    "issued_at": { "type": "string", "format": "date-time" }
+                    "issued_at": { "$ref": "/schemas/core/timestamp.json" }
                   },
                   "required": ["evidence_id", "evidence_type", "digest", "issued_at"],
                   "additionalProperties": true
                 },
                 "reviewed_by": { "type": "string", "format": "uri" },
-                "reviewed_at": { "type": "string", "format": "date-time" },
+                "reviewed_at": { "$ref": "/schemas/core/timestamp.json" },
                 "review_reason": { "type": "string", "maxLength": 2000 }
               },
               "required": [
@@ -730,8 +724,8 @@
                 "delivery_reporting_period": {
                   "type": "object",
                   "properties": {
-                    "start": { "type": "string", "format": "date-time" },
-                    "end": { "type": "string", "format": "date-time" }
+                    "start": { "$ref": "/schemas/core/timestamp.json" },
+                    "end": { "$ref": "/schemas/core/timestamp.json" }
                   },
                   "required": ["start", "end"],
                   "additionalProperties": true,

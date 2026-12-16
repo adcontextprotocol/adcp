@@ -52,7 +52,7 @@ function sha256(value: string): string {
 export type FixedTraceDirectFullSuiteModel =
   | 'claude-sonnet-5' | 'claude-sonnet-5-5' | 'claude-haiku-4-5' | 'claude-opus-5'
   | 'gemini-3.7-flash' | 'gemini-3.8-flash' | 'gemini-4-hydrogen'
-  | 'gpt-5.6-luna' | 'gpt-5.6-terra' | 'gpt-5.6-sol';
+  | 'gpt-5.6-luna' | 'gpt-5.6-terra' | 'gpt-5.6-sol' | 'gpt-6.2-sol';
 
 export function fixedTraceDirectFullSuiteCell(cellId: string): {
   readonly id: FixedTraceDirectFullSuiteCellId;

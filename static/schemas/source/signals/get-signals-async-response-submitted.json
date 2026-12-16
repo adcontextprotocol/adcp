@@ -10,8 +10,7 @@
   ],
   "properties": {
     "estimated_completion": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "Estimated completion time for the signal discovery task."
     },
     "errors": {

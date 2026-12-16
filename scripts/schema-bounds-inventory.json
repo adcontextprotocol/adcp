@@ -1,19 +1,19 @@
 {
   "meta": {
-    "schema_version": "3.3.0-rc.3",
+    "schema_version": "4.0.0-beta.0",
     "last_stable_release": "3.2.12",
-    "source_files": 1116,
-    "already_bounded_arrays": 475,
+    "source_files": 1118,
+    "already_bounded_arrays": 476,
     "skipped_strings": {
       "const": 604,
-      "enum": 985,
+      "enum": 986,
       "format:uri": 308,
-      "format:date-time": 517,
       "bounded-pattern": 526,
-      "format:date": 32,
-      "bounded": 858,
+      "bounded": 860,
       "format:email": 11,
-      "format:uuid": 18
+      "format:date": 1,
+      "format:uuid": 18,
+      "format:date-time": 2
     },
     "unbounded_uri_strings": 304,
     "unresolved_refs": [],
@@ -3650,7 +3650,7 @@
     {"file":"property/validation-result.json","pointer":"/properties/features/items/properties/policy_id","kind":"string","property":"policy_id","side":"response","stability":"stable","in_last_stable":"yes","proposed_limit":255,"tier":"string-id","rationale":"Identifier or name; 255 is the repository default (262 fields).","action":"tighten in 4.0"},
     {"file":"property/validation-result.json","pointer":"/properties/features/items/properties/explanation","kind":"string","property":"explanation","side":"response","stability":"stable","in_last_stable":"yes","proposed_limit":2000,"tier":"string-text","rationale":"Prose for a human or model; 2,000 is the repository default (41 fields).","action":"tighten in 4.0"},
     {"file":"property/validation-result.json","pointer":"/properties/features/items/properties/requirement/properties/allowed_values","kind":"array","property":"allowed_values","side":"response","stability":"stable","in_last_stable":"yes","items":"schema","proposed_limit":100,"tier":"array-typical","rationale":"Typical nested list; 100 until the owning group names a real ceiling.","action":"tighten in 4.0"},
-    {"file":"protocol/get-adcp-capabilities-request.json","pointer":"/properties/protocols","kind":"array","property":"protocols","side":"request","stability":"stable","in_last_stable":"yes","items":"string","proposed_limit":32,"tier":"array-enum","rationale":"Enum-valued items (5 values), so the enum bounds it; 32 floor.","action":"tighten in 4.0"},
+    {"file":"protocol/get-adcp-capabilities-request.json","pointer":"/properties/protocols","kind":"array","property":"protocols","side":"request","stability":"stable","in_last_stable":"yes","items":"string","proposed_limit":32,"tier":"array-enum","rationale":"Enum-valued items (7 values), so the enum bounds it; 32 floor.","action":"tighten in 4.0"},
     {"file":"protocol/get-adcp-capabilities-response.json","pointer":"/allOf/22/if/allOf/1/anyOf/0/properties/adcp_version","kind":"string","property":"adcp_version","side":"response","stability":"stable","in_last_stable":"unknown","pattern":"^(?:3\\.(?:[2-9]|[1-9][0-9]+)|(?:[4-9]|[1-9][0-9]+)\\.\\d+)(?:-[a-zA-Z0-9.-]+)?$","proposed_limit":64,"tier":"string-code","rationale":"Short code or version; 64 covers every registered value with room.","action":"tighten in 4.0"},
     {"file":"protocol/get-adcp-capabilities-response.json","pointer":"/allOf/22/if/allOf/1/anyOf/1/properties/adcp/properties/supported_versions/contains","kind":"string","property":"supported_versions","side":"response","stability":"stable","in_last_stable":"unknown","pattern":"^(?:3\\.(?:[2-9]|[1-9][0-9]+)|(?:[4-9]|[1-9][0-9]+)\\.\\d+)(?:-[a-zA-Z0-9.-]+)?$","proposed_limit":255,"tier":"string-id","rationale":"Pattern-constrained but unbounded value; 255 is the repository default.","action":"tighten in 4.0"},
     {"file":"protocol/get-adcp-capabilities-response.json","pointer":"/properties/adcp/properties/major_versions","kind":"array","property":"major_versions","side":"response","stability":"stable","in_last_stable":"yes","items":"integer","proposed_limit":100,"tier":"array-typical","rationale":"Typical nested list; 100 until the owning group names a real ceiling.","action":"tighten in 4.0"},

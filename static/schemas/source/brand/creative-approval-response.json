@@ -32,8 +32,7 @@
           "format": "uri"
         },
         "approved_at": {
-          "type": "string",
-          "format": "date-time"
+          "$ref": "/schemas/core/timestamp.json"
         },
         "conditions": {
           "type": "array",

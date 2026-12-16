@@ -31,6 +31,9 @@ export const OPENAI_DIRECT_FULL_SUITE_MODELS = Object.freeze([
   OPENAI_ROUTER_MODEL,
   'gpt-5.6-terra',
   'gpt-5.6-sol',
+  // Recommended successor to gpt-5.6-sol. gpt-5.6-sol stays so earlier runs
+  // can be reproduced.
+  'gpt-6.2-sol',
 ] as const);
 const FIXED_TRACE_DIRECT_FULL_SUITE_SCOPE = Symbol('fixed-trace-direct-full-suite');
 

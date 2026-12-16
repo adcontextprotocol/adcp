@@ -25,8 +25,7 @@
       "description": "Fixed notification type discriminator. Matches the value registered on the subscriber's `event_types`."
     },
     "fired_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "ISO 8601 timestamp when the seller initiated this fire. Distinct from when the transition was observed (`transition.observed_at`) — fires MAY be coalesced or delayed up to the seller's declared coalescence window for `creative.status_changed`."
     },
     "subscriber_id": {
@@ -81,8 +80,7 @@
           "description": "New status."
         },
         "observed_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "ISO 8601 timestamp when the seller observed the transition. Distinct from `fired_at` — `fired_at` reflects when the webhook was emitted, which may lag `observed_at` by up to the seller's coalescence window. **Ordering with `media-buy.impairment`:** when a creative transition also causes a media-buy impairment (e.g., `approved → suspended` or `approved → rejected` while assignments exist), the `creative.status_changed` and `impairment` fires are not ordered — buyers MUST NOT assume one arrives before the other. Reconcile via the snapshot (`list_creatives` and `get_media_buys`) when the two fires reference the same `creative_id`."
         }
       },
@@ -184,63 +182,54 @@
   "not": { "required": ["staged_update"] },
   "examples": [
     {
-      "description": "Approved → rejected post-approval revocation (paired with a media-buy impairment)",
-      "data": {
-        "idempotency_key": "whk_01HW9D2T3VXQ5M7K9N1P3R5S7U",
-        "notification_id": "cs_ft88201_2026_05_18a",
-        "notification_type": "creative.status_changed",
-        "fired_at": "2026-05-18T14:20:00Z",
-        "subscriber_id": "buyer-primary",
-        "account_id": "acc_acme_pinnacle",
-        "creative_id": "ft_88201",
-        "transition": {
-          "from": "approved",
-          "to": "rejected",
-          "observed_at": "2026-05-18T14:18:42Z"
-        },
-        "reason_code": "policy_revocation",
-        "reason_detail": "Landing page now references competitor brand; violates seller content policy.",
-        "initiator": "seller"
-      }
+      "idempotency_key": "whk_01HW9D2T3VXQ5M7K9N1P3R5S7U",
+      "notification_id": "cs_ft88201_2026_05_18a",
+      "notification_type": "creative.status_changed",
+      "fired_at": "2026-05-18T14:20:00Z",
+      "subscriber_id": "buyer-primary",
+      "account_id": "acc_acme_pinnacle",
+      "creative_id": "ft_88201",
+      "transition": {
+        "from": "approved",
+        "to": "rejected",
+        "observed_at": "2026-05-18T14:18:42Z"
+      },
+      "reason_code": "policy_revocation",
+      "reason_detail": "Landing page now references competitor brand; violates seller content policy.",
+      "initiator": "seller"
     },
     {
-      "description": "Approved → pending_review (seller pulled back for re-review)",
-      "data": {
-        "idempotency_key": "whk_01HW9F2V3XYR6P8L0M2Q4S6T8V",
-        "notification_id": "cs_ft88202_2026_05_18b",
-        "notification_type": "creative.status_changed",
-        "fired_at": "2026-05-18T15:00:00Z",
-        "subscriber_id": "buyer-primary",
-        "account_id": "acc_acme_pinnacle",
-        "creative_id": "ft_88202",
-        "transition": {
-          "from": "approved",
-          "to": "pending_review",
-          "observed_at": "2026-05-18T14:55:10Z"
-        },
-        "reason_code": "seller_rereview",
-        "initiator": "seller"
-      }
+      "idempotency_key": "whk_01HW9F2V3XYR6P8L0M2Q4S6T8V",
+      "notification_id": "cs_ft88202_2026_05_18b",
+      "notification_type": "creative.status_changed",
+      "fired_at": "2026-05-18T15:00:00Z",
+      "subscriber_id": "buyer-primary",
+      "account_id": "acc_acme_pinnacle",
+      "creative_id": "ft_88202",
+      "transition": {
+        "from": "approved",
+        "to": "pending_review",
+        "observed_at": "2026-05-18T14:55:10Z"
+      },
+      "reason_code": "seller_rereview",
+      "initiator": "seller"
     },
     {
-      "description": "System-initiated rejection on processing failure",
-      "data": {
-        "idempotency_key": "whk_01HW9G3W4YSP7Q9N1O3R5T7U9W",
-        "notification_id": "cs_ft88203_proc_fail",
-        "notification_type": "creative.status_changed",
-        "fired_at": "2026-05-18T15:02:11Z",
-        "subscriber_id": "buyer-primary",
-        "account_id": "acc_acme_pinnacle",
-        "creative_id": "ft_88203",
-        "transition": {
-          "from": "processing",
-          "to": "rejected",
-          "observed_at": "2026-05-18T15:02:09Z"
-        },
-        "reason_code": "processing_failure",
-        "reason_detail": "Video transcode failed: unsupported codec 'av1' for VAST 4.2.",
-        "initiator": "system"
-      }
+      "idempotency_key": "whk_01HW9G3W4YSP7Q9N1O3R5T7U9W",
+      "notification_id": "cs_ft88203_proc_fail",
+      "notification_type": "creative.status_changed",
+      "fired_at": "2026-05-18T15:02:11Z",
+      "subscriber_id": "buyer-primary",
+      "account_id": "acc_acme_pinnacle",
+      "creative_id": "ft_88203",
+      "transition": {
+        "from": "processing",
+        "to": "rejected",
+        "observed_at": "2026-05-18T15:02:09Z"
+      },
+      "reason_code": "processing_failure",
+      "reason_detail": "Video transcode failed: unsupported codec 'av1' for VAST 4.2.",
+      "initiator": "system"
     }
   ]
 }
