@@ -6,7 +6,7 @@
   "type": "object",
   "properties": {
     "catalog_version": { "type": "string", "minLength": 1 },
-    "generated_at": { "type": "string", "format": "date-time" },
+    "generated_at": { "$ref": "/schemas/core/timestamp.json" },
     "profiles": {
       "type": "array",
       "items": { "$ref": "/schemas/media-buy/acceptance-policy-profile.json" },

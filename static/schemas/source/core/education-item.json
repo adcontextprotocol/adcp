@@ -44,8 +44,7 @@
       "description": "Program duration as a human-readable string (e.g., '4 weeks', '2 years', '6 months')."
     },
     "start_date": {
-      "type": "string",
-      "format": "date",
+      "$ref": "/schemas/core/date.json",
       "description": "Next available start date (ISO 8601 date)."
     },
     "language": {

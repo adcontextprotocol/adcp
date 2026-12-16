@@ -1,0 +1,5 @@
+---
+"adcontextprotocol": major
+---
+
+Every timestamp is now `core/timestamp.json`: an RFC 3339 date-time in UTC, with an uppercase `T` and `Z`. Fractional seconds stay valid; a numeric offset such as `-04:00` or `+00:00` is rejected. Every calendar date is now `core/date.json` (`format: date`), with no change in what it accepts. `core/start-timing.json` is `"asap"` or a timestamp.

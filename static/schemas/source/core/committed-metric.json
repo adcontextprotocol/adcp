@@ -47,8 +47,7 @@
           "additionalProperties": false
         },
         "committed_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "ISO 8601 timestamp when this metric became part of the contract. Day-1 commitments use `create_media_buy.confirmed_at`; mid-flight additions use the time the amendment was accepted."
         }
       },
@@ -102,8 +101,7 @@
           "additionalProperties": false
         },
         "committed_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "ISO 8601 timestamp when this vendor metric became part of the contract."
         }
       },

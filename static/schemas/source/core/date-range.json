@@ -6,13 +6,11 @@
   "type": "object",
   "properties": {
     "start": {
-      "type": "string",
-      "format": "date",
+      "$ref": "/schemas/core/date.json",
       "description": "Start date (inclusive), ISO 8601"
     },
     "end": {
-      "type": "string",
-      "format": "date",
+      "$ref": "/schemas/core/date.json",
       "description": "End date (inclusive), ISO 8601"
     }
   },

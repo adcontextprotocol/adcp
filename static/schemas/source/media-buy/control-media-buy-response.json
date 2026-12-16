@@ -19,7 +19,7 @@
         "media_buy_id": { "type": "string", "minLength": 1, "x-entity": "media_buy" },
         "revision": { "type": "integer", "minimum": 1 },
         "media_buy_status": { "$ref": "/schemas/enums/media-buy-status.json" },
-        "implementation_date": { "type": ["string", "null"], "format": "date-time" },
+        "implementation_date": { "anyOf": [{ "$ref": "/schemas/core/timestamp.json" }, { "type": "null" }] },
         "affected_package_ids": {
           "type": "array",
           "items": { "type": "string", "minLength": 1, "x-entity": "package" },

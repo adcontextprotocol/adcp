@@ -29,12 +29,10 @@
       "minimum": 0
     },
     "start_date": {
-      "type": "string",
-      "format": "date"
+      "$ref": "/schemas/core/date.json"
     },
     "end_date": {
-      "type": "string",
-      "format": "date"
+      "$ref": "/schemas/core/date.json"
     },
     "exclusivity": {
       "type": "object",

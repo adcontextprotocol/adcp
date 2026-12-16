@@ -803,7 +803,15 @@
         },
         "start-timing": {
           "$ref": "/schemas/core/start-timing.json",
-          "description": "Campaign start timing: 'asap' or ISO 8601 date-time"
+          "description": "Campaign start timing: 'asap' or a UTC timestamp"
+        },
+        "timestamp": {
+          "$ref": "/schemas/core/timestamp.json",
+          "description": "An instant: an RFC 3339 date-time in UTC with a Z offset"
+        },
+        "date": {
+          "$ref": "/schemas/core/date.json",
+          "description": "A calendar date: an RFC 3339 full-date (YYYY-MM-DD)"
         },
         "pricing-option": {
           "$ref": "/schemas/core/pricing-option.json",

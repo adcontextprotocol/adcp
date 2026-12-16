@@ -61,9 +61,12 @@ test("input-field weight report attributes the largest transitive schema graphs"
   // Experimental installment refinement (#8967) adds installment-change-set,
   // installment-change and the closed canonical-installment-ref to the
   // refine_proposals input (+3 instances, +3 unique).
-  assert.equal(report.definition_instances, 714);
-  assert.equal(report.unique_definitions, 195);
-  assert.equal(report.repeated_definitions, 136);
+  // core/timestamp.json, the one UTC timestamp definition, replaces inline
+  // date-times and is reached by 17 inputs (+17 instances, +1 unique,
+  // +1 repeated).
+  assert.equal(report.definition_instances, 731);
+  assert.equal(report.unique_definitions, 196);
+  assert.equal(report.repeated_definitions, 137);
   assert.ok(report.repeated_definition_bytes > 180_000);
 
   assert.deepEqual(
@@ -190,7 +193,7 @@ test("shared dictionary resolves every experimental tool schema when explicitly 
 
   assert.equal(view.dictionary.$id, DICTIONARY_ID);
   // Must match the intentionally pinned unique-definition inventory above.
-  assert.equal(Object.keys(view.dictionary.$defs).length, 195);
+  assert.equal(Object.keys(view.dictionary.$defs).length, 196);
   for (const tool of Object.values(view.tools)) {
     assert.equal(tool.inputSchema.$defs, undefined);
     assert.match(

@@ -52,8 +52,7 @@
                   "description": "Stable brand identifier the leaf uses for itself. Optional but recommended."
                 },
                 "observed_at": {
-                  "type": "string",
-                  "format": "date-time",
+                  "$ref": "/schemas/core/timestamp.json",
                   "description": "When the caller observed the leaf's claim."
                 }
               },
@@ -85,8 +84,7 @@
                   "description": "Optional context — what the claimant published or said."
                 },
                 "observed_at": {
-                  "type": "string",
-                  "format": "date-time"
+                  "$ref": "/schemas/core/timestamp.json"
                 }
               },
               "required": ["parent_domain"],

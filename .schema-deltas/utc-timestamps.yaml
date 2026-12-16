@@ -1,0 +1,457 @@
+title: Require every timestamp in UTC with a Z offset (core/timestamp.json)
+changes:
+  - location: core/timestamp.json#
+    keyword: pattern
+    new: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+    direction: tighten
+    side: both
+    note: 'Every date-time position now refs core/timestamp.json, which requires UTC with an uppercase T and Z: a numeric offset such as +02:00 or +00:00, and a lowercase t or z, are rejected. Fractional seconds stay valid.'
+  - location: aao/agent-publishers.json#/properties/directory_indexed_at
+    keyword: format
+    old: date-time
+    direction: none
+    side: none
+    note: 'Masked: the anyOf branch beside it carries format date-time.'
+  - location: aao/agent-publishers.json#/properties/directory_indexed_at
+    keyword: type
+    old:
+      - 'null'
+      - string
+    direction: none
+    side: none
+    note: 'Masked: the anyOf beside it admits exactly string and null.'
+  - location: aao/agent-publishers.json#/properties/directory_indexed_at
+    keyword: anyOf
+    new:
+      - format: date-time
+        pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+        type:
+          - string
+      - type:
+          - 'null'
+    direction: tighten
+    side: none
+    note: 'A nullable date-time becomes anyOf [timestamp, null]; the only verdict change is the timestamp pattern.'
+  - location: core/webhook-activity-record.json#/properties/completed_at
+    keyword: format
+    old: date-time
+    direction: none
+    side: both
+    note: 'Masked: the anyOf branch beside it carries format date-time.'
+  - location: core/webhook-activity-record.json#/properties/completed_at
+    keyword: type
+    old:
+      - 'null'
+      - string
+    direction: none
+    side: both
+    note: 'Masked: the anyOf beside it admits exactly string and null.'
+  - location: core/webhook-activity-record.json#/properties/completed_at
+    keyword: anyOf
+    new:
+      - format: date-time
+        pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+        type:
+          - string
+      - type:
+          - 'null'
+    direction: tighten
+    side: both
+    note: 'A nullable date-time becomes anyOf [timestamp, null]; the only verdict change is the timestamp pattern.'
+  - location: brand/update-rights-response.json#/oneOf/0/properties/implementation_date
+    keyword: format
+    old: date-time
+    direction: none
+    side: response
+    note: 'Masked: the anyOf branch beside it carries format date-time.'
+  - location: brand/update-rights-response.json#/oneOf/0/properties/implementation_date
+    keyword: type
+    old:
+      - 'null'
+      - string
+    direction: none
+    side: response
+    note: 'Masked: the anyOf beside it admits exactly string and null.'
+  - location: brand/update-rights-response.json#/oneOf/0/properties/implementation_date
+    keyword: anyOf
+    new:
+      - format: date-time
+        pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+        type:
+          - string
+      - type:
+          - 'null'
+    direction: tighten
+    side: response
+    note: 'A nullable date-time becomes anyOf [timestamp, null]; the only verdict change is the timestamp pattern.'
+  - location: media-buy/create-media-buy-response.json#/oneOf/0/properties/confirmed_at
+    keyword: format
+    old: date-time
+    direction: none
+    side: both
+    note: 'Masked: the anyOf branch beside it carries format date-time.'
+  - location: media-buy/create-media-buy-response.json#/oneOf/0/properties/confirmed_at
+    keyword: type
+    old:
+      - 'null'
+      - string
+    direction: none
+    side: both
+    note: 'Masked: the anyOf beside it admits exactly string and null.'
+  - location: media-buy/create-media-buy-response.json#/oneOf/0/properties/confirmed_at
+    keyword: anyOf
+    new:
+      - format: date-time
+        pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+        type:
+          - string
+      - type:
+          - 'null'
+    direction: tighten
+    side: both
+    note: 'A nullable date-time becomes anyOf [timestamp, null]; the only verdict change is the timestamp pattern.'
+  - location: core/timestamp.json#
+    keyword: not
+    old:
+      const: asap
+    direction: none
+    side: both
+    note: 'The removed not: {const: asap} on the package-level start_time positions and the start-timing date-time branch is masked: asap never matches the timestamp pattern.'
+  - location: media-buy/update-media-buy-response.json#/oneOf/0/properties/implementation_date
+    keyword: format
+    old: date-time
+    direction: none
+    side: response
+    note: 'Masked: the anyOf branch beside it carries format date-time.'
+  - location: media-buy/update-media-buy-response.json#/oneOf/0/properties/implementation_date
+    keyword: type
+    old:
+      - 'null'
+      - string
+    direction: none
+    side: response
+    note: 'Masked: the anyOf beside it admits exactly string and null.'
+  - location: media-buy/update-media-buy-response.json#/oneOf/0/properties/implementation_date
+    keyword: anyOf
+    new:
+      - format: date-time
+        pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+        type:
+          - string
+      - type:
+          - 'null'
+    direction: tighten
+    side: response
+    note: 'A nullable date-time becomes anyOf [timestamp, null]; the only verdict change is the timestamp pattern.'
+  - location: media-buy/media-buy-commitment-response.json#/oneOf/0/properties/confirmed_at
+    keyword: format
+    old: date-time
+    direction: none
+    side: response
+    note: 'Masked: the anyOf branch beside it carries format date-time.'
+  - location: media-buy/media-buy-commitment-response.json#/oneOf/0/properties/confirmed_at
+    keyword: type
+    old:
+      - 'null'
+      - string
+    direction: none
+    side: response
+    note: 'Masked: the anyOf beside it admits exactly string and null.'
+  - location: media-buy/media-buy-commitment-response.json#/oneOf/0/properties/confirmed_at
+    keyword: anyOf
+    new:
+      - format: date-time
+        pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+        type:
+          - string
+      - type:
+          - 'null'
+    direction: tighten
+    side: response
+    note: 'A nullable date-time becomes anyOf [timestamp, null]; the only verdict change is the timestamp pattern.'
+  - location: media-buy/control-media-buy-response.json#/oneOf/0/properties/implementation_date
+    keyword: format
+    old: date-time
+    direction: none
+    side: response
+    note: 'Masked: the anyOf branch beside it carries format date-time.'
+  - location: media-buy/control-media-buy-response.json#/oneOf/0/properties/implementation_date
+    keyword: type
+    old:
+      - 'null'
+      - string
+    direction: none
+    side: response
+    note: 'Masked: the anyOf beside it admits exactly string and null.'
+  - location: media-buy/control-media-buy-response.json#/oneOf/0/properties/implementation_date
+    keyword: anyOf
+    new:
+      - format: date-time
+        pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+        type:
+          - string
+      - type:
+          - 'null'
+    direction: tighten
+    side: response
+    note: 'A nullable date-time becomes anyOf [timestamp, null]; the only verdict change is the timestamp pattern.'
+  - location: core/media-buy.json#/properties/confirmed_at
+    keyword: format
+    old: date-time
+    direction: none
+    side: none
+    note: 'Masked: the anyOf branch beside it carries format date-time.'
+  - location: core/media-buy.json#/properties/confirmed_at
+    keyword: type
+    old:
+      - 'null'
+      - string
+    direction: none
+    side: none
+    note: 'Masked: the anyOf beside it admits exactly string and null.'
+  - location: core/media-buy.json#/properties/confirmed_at
+    keyword: anyOf
+    new:
+      - format: date-time
+        pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+        type:
+          - string
+      - type:
+          - 'null'
+    direction: tighten
+    side: none
+    note: 'A nullable date-time becomes anyOf [timestamp, null]; the only verdict change is the timestamp pattern.'
+  - location: core/registry-event.json#/$defs/authorizationPayload/properties/created_at
+    keyword: format
+    old: date-time
+    direction: none
+    side: response
+    note: 'Masked: the anyOf branch beside it carries format date-time.'
+  - location: core/registry-event.json#/$defs/authorizationPayload/properties/created_at
+    keyword: type
+    old:
+      - 'null'
+      - string
+    direction: none
+    side: response
+    note: 'Masked: the anyOf beside it admits exactly string and null.'
+  - location: core/registry-event.json#/$defs/authorizationPayload/properties/created_at
+    keyword: anyOf
+    new:
+      - format: date-time
+        pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+        type:
+          - string
+      - type:
+          - 'null'
+    direction: tighten
+    side: response
+    note: 'A nullable date-time becomes anyOf [timestamp, null]; the only verdict change is the timestamp pattern.'
+  - location: core/registry-event.json#/$defs/authorizationPayload/properties/expires_at
+    keyword: format
+    old: date-time
+    direction: none
+    side: response
+    note: 'Masked: the anyOf branch beside it carries format date-time.'
+  - location: core/registry-event.json#/$defs/authorizationPayload/properties/expires_at
+    keyword: type
+    old:
+      - 'null'
+      - string
+    direction: none
+    side: response
+    note: 'Masked: the anyOf beside it admits exactly string and null.'
+  - location: core/registry-event.json#/$defs/authorizationPayload/properties/expires_at
+    keyword: anyOf
+    new:
+      - format: date-time
+        pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+        type:
+          - string
+      - type:
+          - 'null'
+    direction: tighten
+    side: response
+    note: 'A nullable date-time becomes anyOf [timestamp, null]; the only verdict change is the timestamp pattern.'
+  - location: core/registry-event.json#/$defs/authorizationPayload/properties/updated_at
+    keyword: format
+    old: date-time
+    direction: none
+    side: response
+    note: 'Masked: the anyOf branch beside it carries format date-time.'
+  - location: core/registry-event.json#/$defs/authorizationPayload/properties/updated_at
+    keyword: type
+    old:
+      - 'null'
+      - string
+    direction: none
+    side: response
+    note: 'Masked: the anyOf beside it admits exactly string and null.'
+  - location: core/registry-event.json#/$defs/authorizationPayload/properties/updated_at
+    keyword: anyOf
+    new:
+      - format: date-time
+        pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+        type:
+          - string
+      - type:
+          - 'null'
+    direction: tighten
+    side: response
+    note: 'A nullable date-time becomes anyOf [timestamp, null]; the only verdict change is the timestamp pattern.'
+  - location: core/registry-feed-response.json#/properties/freshness/properties/latest_event_created_at
+    keyword: format
+    old: date-time
+    direction: none
+    side: response
+    note: 'Masked: the anyOf branch beside it carries format date-time.'
+  - location: core/registry-feed-response.json#/properties/freshness/properties/latest_event_created_at
+    keyword: type
+    old:
+      - 'null'
+      - string
+    direction: none
+    side: response
+    note: 'Masked: the anyOf beside it admits exactly string and null.'
+  - location: core/registry-feed-response.json#/properties/freshness/properties/latest_event_created_at
+    keyword: anyOf
+    new:
+      - format: date-time
+        pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+        type:
+          - string
+      - type:
+          - 'null'
+    direction: tighten
+    side: response
+    note: 'A nullable date-time becomes anyOf [timestamp, null]; the only verdict change is the timestamp pattern.'
+  - location: core/reporting-delivery-ready-webhook.json#/properties/data_through
+    keyword: format
+    old: date-time
+    direction: none
+    side: none
+    note: 'Masked: the anyOf branch beside it carries format date-time.'
+  - location: core/reporting-delivery-ready-webhook.json#/properties/data_through
+    keyword: type
+    old:
+      - 'null'
+      - string
+    direction: none
+    side: none
+    note: 'Masked: the anyOf beside it admits exactly string and null.'
+  - location: core/reporting-delivery-ready-webhook.json#/properties/data_through
+    keyword: anyOf
+    new:
+      - format: date-time
+        pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+        type:
+          - string
+      - type:
+          - 'null'
+    direction: tighten
+    side: none
+    note: 'A nullable date-time becomes anyOf [timestamp, null]; the only verdict change is the timestamp pattern.'
+  - location: core/reporting-revision.json#/properties/data_through
+    keyword: format
+    old: date-time
+    direction: none
+    side: response
+    note: 'Masked: the anyOf branch beside it carries format date-time.'
+  - location: core/reporting-revision.json#/properties/data_through
+    keyword: type
+    old:
+      - 'null'
+      - string
+    direction: none
+    side: response
+    note: 'Masked: the anyOf beside it admits exactly string and null.'
+  - location: core/reporting-revision.json#/properties/data_through
+    keyword: anyOf
+    new:
+      - format: date-time
+        pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+        type:
+          - string
+      - type:
+          - 'null'
+    direction: tighten
+    side: response
+    note: 'A nullable date-time becomes anyOf [timestamp, null]; the only verdict change is the timestamp pattern.'
+  - location: media-buy/get-media-buys-response.json#/properties/media_buys/items/properties/confirmed_at
+    keyword: format
+    old: date-time
+    direction: none
+    side: response
+    note: 'Masked: the anyOf branch beside it carries format date-time.'
+  - location: media-buy/get-media-buys-response.json#/properties/media_buys/items/properties/confirmed_at
+    keyword: type
+    old:
+      - 'null'
+      - string
+    direction: none
+    side: response
+    note: 'Masked: the anyOf beside it admits exactly string and null.'
+  - location: media-buy/get-media-buys-response.json#/properties/media_buys/items/properties/confirmed_at
+    keyword: anyOf
+    new:
+      - format: date-time
+        pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+        type:
+          - string
+      - type:
+          - 'null'
+    direction: tighten
+    side: response
+    note: 'A nullable date-time becomes anyOf [timestamp, null]; the only verdict change is the timestamp pattern.'
+  - location: media-buy/get-media-buys-response.json#/properties/media_buys/items/properties/status_as_of
+    keyword: format
+    old: date-time
+    direction: none
+    side: response
+    note: 'Masked: the anyOf branch beside it carries format date-time.'
+  - location: media-buy/get-media-buys-response.json#/properties/media_buys/items/properties/status_as_of
+    keyword: type
+    old:
+      - 'null'
+      - string
+    direction: none
+    side: response
+    note: 'Masked: the anyOf beside it admits exactly string and null.'
+  - location: media-buy/get-media-buys-response.json#/properties/media_buys/items/properties/status_as_of
+    keyword: anyOf
+    new:
+      - format: date-time
+        pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+        type:
+          - string
+      - type:
+          - 'null'
+    direction: tighten
+    side: response
+    note: 'A nullable date-time becomes anyOf [timestamp, null]; the only verdict change is the timestamp pattern.'
+  - location: media-buy/get-reporting-status-response.json#/properties/data_through
+    keyword: format
+    old: date-time
+    direction: none
+    side: response
+    note: 'Masked: the anyOf branch beside it carries format date-time.'
+  - location: media-buy/get-reporting-status-response.json#/properties/data_through
+    keyword: type
+    old:
+      - 'null'
+      - string
+    direction: none
+    side: response
+    note: 'Masked: the anyOf beside it admits exactly string and null.'
+  - location: media-buy/get-reporting-status-response.json#/properties/data_through
+    keyword: anyOf
+    new:
+      - format: date-time
+        pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+        type:
+          - string
+      - type:
+          - 'null'
+    direction: tighten
+    side: response
+    note: 'A nullable date-time becomes anyOf [timestamp, null]; the only verdict change is the timestamp pattern.'

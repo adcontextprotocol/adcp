@@ -138,19 +138,16 @@
             "description": "Current approval status of the creative"
           },
           "status_as_of": {
-            "type": "string",
-            "format": "date-time",
+            "$ref": "/schemas/core/timestamp.json",
             "x-added-in": "3.3.0",
             "description": "When the seller last refreshed status from its source of truth. Travels with status and is not separately selectable in fields. MUST NOT be later than the oldest upstream observation that could affect status. Accepting an AdCP write MUST NOT by itself advance this value; it advances only when the seller observes the resulting status in its source of truth (at commit time when the seller's AdCP store is that source). A value earlier than the buyer's last accepted write for this creative means the seller has not yet confirmed that write. Sellers SHOULD include it when status is served from a cache or from a source that confirms asynchronously. Omit to make no freshness assertion; buyers MUST NOT infer that status is live. A change that only advances this value MUST NOT fire creative.status_changed and MUST NOT write an account change record."
           },
           "created_date": {
-            "type": "string",
-            "format": "date-time",
+            "$ref": "/schemas/core/timestamp.json",
             "description": "When the creative was created"
           },
           "updated_date": {
-            "type": "string",
-            "format": "date-time",
+            "$ref": "/schemas/core/timestamp.json",
             "description": "When the creative was last modified"
           },
           "assets": {
@@ -305,8 +302,7 @@
                       "x-entity": "media_buy"
                     },
                     "assigned_date": {
-                      "type": "string",
-                      "format": "date-time",
+                      "$ref": "/schemas/core/timestamp.json",
                       "description": "When this assignment was created"
                     },
                     "trackers": {
@@ -356,8 +352,7 @@
                       }
                     },
                     "approval_status_as_of": {
-                      "type": "string",
-                      "format": "date-time",
+                      "$ref": "/schemas/core/timestamp.json",
                       "x-added-in": "3.3.0",
                       "description": "When the seller last refreshed approval_status, rejection_reason, and approval_scopes for this assignment from its source of truth. Same rules as get_media_buys creative_approvals[].approval_status_as_of: never later than the oldest upstream observation that could affect them; not advanced by accepting an AdCP write alone; earlier than the buyer's last accepted write for this relationship means that write is not yet confirmed; omitted means no freshness assertion and buyers MUST NOT infer that the state is live. When both reads carry it for the same relationship, the values MUST agree, like the approval fields they describe. A change that only advances this value MUST NOT fire creative.assignment_changed and MUST NOT write an account change record."
                     },
@@ -379,8 +374,7 @@
                       "uniqueItems": true
                     },
                     "indicators_as_of": {
-                      "type": "string",
-                      "format": "date-time",
+                      "$ref": "/schemas/core/timestamp.json",
                       "description": "When the seller last completed the evaluation represented by indicators for this relationship. Required whenever indicators is present, including an empty array."
                     },
                     "indicators_evaluated_scope": {
@@ -512,8 +506,7 @@
             "description": "Lightweight delivery snapshot (included when include_snapshot=true). For detailed performance analytics, use get_creative_delivery.",
             "properties": {
               "as_of": {
-                "type": "string",
-                "format": "date-time",
+                "$ref": "/schemas/core/timestamp.json",
                 "description": "When this snapshot was captured by the platform"
               },
               "staleness_seconds": {
@@ -527,8 +520,7 @@
                 "minimum": 0
               },
               "last_served": {
-                "type": "string",
-                "format": "date-time",
+                "$ref": "/schemas/core/timestamp.json",
                 "description": "Last time this creative served an impression. Absent when the creative has never served."
               }
             },
@@ -570,8 +562,7 @@
                 "description": "Always `soft` on tombstones — hard purges do not surface on this read."
               },
               "at": {
-                "type": "string",
-                "format": "date-time",
+                "$ref": "/schemas/core/timestamp.json",
                 "description": "ISO 8601 timestamp when the creative was destroyed. Matches the `purged_at` field on the corresponding `creative.purged` webhook fire."
               },
               "reason_code": {

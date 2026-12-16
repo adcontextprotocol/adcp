@@ -432,18 +432,15 @@
           }
         },
         "posting_period_start": {
-          "type": "string",
-          "format": "date",
+          "$ref": "/schemas/core/date.json",
           "description": "First in-charge date of the posting period this row covers"
         },
         "posting_period_end": {
-          "type": "string",
-          "format": "date",
+          "$ref": "/schemas/core/date.json",
           "description": "Last date of the posting period this row covers"
         },
         "average_posted_date": {
-          "type": "string",
-          "format": "date",
+          "$ref": "/schemas/core/date.json",
           "description": "Average actual posting date across the row's units — the date the display term runs from under OAAA Bulletin §2.2 / Poster §3.2(a) when materials were timely. Read with materials_timely to know whether that rule was in force."
         },
         "materials_timely": {
@@ -491,8 +488,7 @@
                 "description": "What the record attests: initial posting, rotary rotation to a new face, repair/reposting after damage, or removal at flight end"
               },
               "occurred_at": {
-                "type": "string",
-                "format": "date",
+                "$ref": "/schemas/core/date.json",
                 "description": "Date the attested event happened. For posted events this is the posting date — display terms customarily run from the average posting date across units."
               },
               "evidence": {

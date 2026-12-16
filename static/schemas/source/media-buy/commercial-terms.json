@@ -45,7 +45,7 @@
       }
     },
     "start_time": { "$ref": "/schemas/core/start-timing.json" },
-    "end_time": { "type": "string", "format": "date-time" },
+    "end_time": { "$ref": "/schemas/core/timestamp.json" },
     "total_budget": {
       "type": "object",
       "properties": {
@@ -99,7 +99,7 @@
     "cancellation_terms": {
       "type": "object",
       "properties": {
-        "effective_at": { "type": "string", "format": "date-time" },
+        "effective_at": { "$ref": "/schemas/core/timestamp.json" },
         "fee": {
           "type": "object",
           "properties": {
