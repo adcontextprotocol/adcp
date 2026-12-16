@@ -5,10 +5,16 @@
  *
  * A task response is the protocol envelope plus one body. A body declares
  * only its own fields: it neither composes `core/protocol-envelope.json` nor
- * declares an envelope field; the envelope declares them all, `status`
- * included, and the generated response composes it once, at its root. The
- * submitted, working and input-required bodies are the exception: they are
- * task-lifecycle schemas, compose `core/task-<status>.json`, and compose the
+ * declares, requires or excludes an envelope field; the envelope declares
+ * them all, `status` included, and the generated response composes it once,
+ * at its root. A rule a status sets on an envelope field (a failed
+ * request_account response carries `adcp_error`, a completed refine_proposals
+ * response carries no `task_id`) is the response's, not the body's: it lives
+ * in scripts/task-response-rules.json, keyed by task and status, and the
+ * generated response conjoins it with that status's body wherever it
+ * composes the body. The task-lifecycle schemas are the exception: the
+ * submitted, working and input-required bodies, which compose
+ * `core/task-<status>.json`, and the get_task_status bodies compose the
  * envelope as the published status files did. The file name says which
  * status a body serves:
  *
@@ -62,6 +68,12 @@ const TASK_RESPONSE_SUFFIX = '-response.json';
 const TASK_ANNOTATIONS = ['deprecated', 'x-status', 'x-added-in', 'x-deprecated-in'];
 // The statuses each task's response admitted before the bodies were split.
 const ADMITTED_STATUSES = readJson(path.join(__dirname, 'task-response-statuses.json'));
+// Rules a response states about envelope fields for one status, keyed by
+// `<protocol>/<task>` and the status of the body they go with. The envelope
+// is composed only at the response root, so these rules live beside the
+// generator, not in the bodies.
+const STATUS_RULES = readJson(path.join(__dirname, 'task-response-rules.json')).rules;
+const RULE_KEYWORDS = new Set(['required', 'not', 'if', 'then', 'else']);
 
 function readJson(file) {
   return JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -109,6 +121,59 @@ function taskStatusSchemas(sourceDir, protocol, toolBase) {
   return out;
 }
 
+/**
+ * The envelope-field rule for one body of a task, checked: a JSON Schema
+ * using only `required`, `not`, `if`, `then` and `else` (a `then` or `else`
+ * may also constrain body fields through `properties`). It names an envelope
+ * field, and the names it requires or excludes outside an `if` and outside
+ * `properties` are envelope fields. Null when the body has none.
+ */
+function statusRule(sourceDir, protocol, toolBase, status) {
+  const rule = (STATUS_RULES[`${protocol}/${toolBase}`] || {})[status];
+  if (rule === undefined) return null;
+  const where = `scripts/task-response-rules.json ${protocol}/${toolBase} ${status}`;
+  const envelope = envelopeFieldNames(sourceDir);
+  (function check(node, at, consequent) {
+    if (!node || typeof node !== 'object' || Array.isArray(node)) throw new Error(`${where}${at}: not a schema object`);
+    for (const key of Object.keys(node)) {
+      if (!RULE_KEYWORDS.has(key) && !(consequent && key === 'properties')) {
+        throw new Error(`${where}${at}: keyword ${key} is not one of ${[...RULE_KEYWORDS].join(', ')}`);
+      }
+    }
+    for (const name of node.required || []) {
+      if (!envelope.has(name)) throw new Error(`${where}${at}: ${name} is not an envelope field`);
+    }
+    if ('not' in node) check(node.not, `${at}/not`, false);
+    for (const key of ['then', 'else']) if (key in node) check(node[key], `${at}/${key}`, true);
+    if ('if' in node && !('then' in node || 'else' in node)) throw new Error(`${where}${at}: an if with no then or else`);
+  })(rule, '', false);
+  const names = (function collect(node, out) {
+    if (Array.isArray(node)) node.forEach((item) => collect(item, out));
+    else if (node && typeof node === 'object') {
+      (Array.isArray(node.required) ? node.required : []).forEach((name) => out.add(name));
+      Object.keys(node.properties || {}).forEach((name) => out.add(name));
+      Object.values(node).forEach((value) => collect(value, out));
+    }
+    return out;
+  })(rule, new Set());
+  if (![...names].some((name) => envelope.has(name))) throw new Error(`${where}: names no envelope field, so it belongs in the body`);
+  return rule;
+}
+
+/** The names the protocol envelope declares, its composed schemas included. */
+function envelopeFieldNames(sourceDir) {
+  const names = new Set();
+  const seen = new Set();
+  (function collect(ref) {
+    if (seen.has(ref)) return;
+    seen.add(ref);
+    const schema = readJson(path.join(sourceDir, ...ref.slice('/schemas/'.length).split('/')));
+    Object.keys(schema.properties || {}).forEach((name) => names.add(name));
+    for (const member of schema.allOf || []) if (member && typeof member.$ref === 'string') collect(member.$ref);
+  })(PROTOCOL_ENVELOPE_REF);
+  return names;
+}
+
 function titleCase(toolBase) {
   return toolBase.split('-').map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
 }
@@ -144,7 +209,18 @@ function buildTaskResponseSchema(sourceDir, protocol, toolBase) {
       name, { $ref: `/schemas/${bodyOf('completed')}#/properties/${name.replace(/~/g, '~0').replace(/\//g, '~1')}` },
     ])),
   };
-  const memberOf = (schema) => (typeof schema === 'string' ? { $ref: `/schemas/${schema}` } : schema);
+  // A body is composed by reference, with the envelope-field rule for its
+  // status (scripts/task-response-rules.json) conjoined wherever it appears.
+  const statusOfBody = new Map(statuses.map(({ status, schema }) => [schema, status]));
+  const rules = new Map(statuses.map(({ status }) => [status, statusRule(sourceDir, protocol, toolBase, status)]));
+  for (const status of Object.keys(STATUS_RULES[`${protocol}/${toolBase}`] || {})) {
+    if (!rules.has(status)) throw new Error(`scripts/task-response-rules.json ${protocol}/${toolBase}: no ${status} body`);
+  }
+  const memberOf = (schema) => {
+    if (typeof schema !== 'string') return schema;
+    const rule = rules.get(statusOfBody.get(schema));
+    return rule ? { allOf: [{ $ref: `/schemas/${schema}` }], ...rule } : { $ref: `/schemas/${schema}` };
+  };
   const contentLabel = (kind) => (kind === 'declared' ? `${bodyOf('completed')} (declared properties)` : contentBody[kind]);
   // The completed body is titled `<Task> - Completed`; the task response
   // takes the task's response title, `<Task> Response`.
@@ -196,6 +272,7 @@ function buildTaskResponseSchema(sourceDir, protocol, toolBase) {
     'x-generated': {
       by: 'scripts/task-responses.cjs',
       status_schemas: Object.fromEntries(statuses.map(({ status, schema }) => [status, schema])),
+      ...([...rules.values()].some(Boolean) ? { status_rules: Object.fromEntries([...rules].filter(([, rule]) => rule)) } : {}),
       ...(openBefore.size ? { open_statuses: Object.fromEntries(branchStatuses.filter((status) => openBefore.has(status)).map((status) => [status, openBefore.get(status).map(contentLabel)])) } : {}),
     },
   };
@@ -258,13 +335,97 @@ function generatedSchemaAt(filePath, sourceDir) {
   return generatedSchemaDocuments(sourceDir).get(rel);
 }
 
-/** A source document as written, or the generated document at that path. */
+const ruledBodiesBySourceDir = new Map();
+
+/**
+ * Every status body with an envelope-field rule (scripts/task-response-rules.json),
+ * as `Map(source-relative body path -> { rule, task })`, where `task` holds
+ * the source-relative paths of all of that task's status bodies. Empty for a
+ * tree without the task-status enum or without the tasks the rules name.
+ */
+function ruledBodies(sourceDir) {
+  const key = path.resolve(sourceDir);
+  if (!ruledBodiesBySourceDir.has(key)) {
+    const bodies = new Map();
+    ruledBodiesBySourceDir.set(key, bodies);
+    if (taskStatuses(key) && fs.existsSync(path.join(key, ...PROTOCOL_ENVELOPE_REF.slice('/schemas/'.length).split('/')))) {
+      for (const [task, byStatus] of Object.entries(STATUS_RULES)) {
+        const [protocol, toolBase] = task.split('/');
+        if (!fs.existsSync(path.join(key, protocol, `${toolBase}${COMPLETED_BODY_SUFFIX}`))) continue;
+        const statuses = taskStatusSchemas(key, protocol, toolBase);
+        const taskBodies = new Set(statuses.map(({ schema }) => schema));
+        for (const { status, schema } of statuses) {
+          if (byStatus[status] !== undefined) bodies.set(schema, { rule: statusRule(key, protocol, toolBase, status), task: taskBodies });
+        }
+      }
+    }
+  }
+  return ruledBodiesBySourceDir.get(key);
+}
+
+/**
+ * The sites in one source document where a schema outside a task's own
+ * bodies composes a body that has an envelope-field rule: whole-document
+ * `$ref`s to the body, as `{ pointer, body }`. The registry (index.json)
+ * lists schemas and composes none. The generated task responses carry the
+ * rules already.
+ */
+function statusRuleSites(schema, rel, sourceDir) {
+  const bodies = ruledBodies(sourceDir);
+  const sites = [];
+  if (!bodies.size || rel === 'index.json') return sites;
+  (function walk(node, pointer) {
+    if (Array.isArray(node)) return node.forEach((item, index) => walk(item, `${pointer}/${index}`));
+    if (!node || typeof node !== 'object') return;
+    if (typeof node.$ref === 'string' && node.$ref.startsWith('/schemas/') && !node.$ref.includes('#')) {
+      const body = node.$ref.slice('/schemas/'.length);
+      const ruled = bodies.get(body);
+      if (ruled && !ruled.task.has(rel)) sites.push({ pointer, body });
+    }
+    for (const [key, value] of Object.entries(node)) walk(value, `${pointer}/${key.replace(/~/g, '~0').replace(/\//g, '~1')}`);
+  })(schema, '');
+  return sites;
+}
+
+/**
+ * A source document as the build publishes it: every site where it composes
+ * a status body that has an envelope-field rule conjoins that rule with the
+ * body (`{ allOf: [{ $ref: body }], ...rule }`, keeping the site's other
+ * keywords), as the generated task responses do. The rules have one source,
+ * scripts/task-response-rules.json; a document with no such site is returned
+ * as written.
+ */
+function withStatusRules(schema, rel, sourceDir) {
+  const sites = statusRuleSites(schema, rel, sourceDir);
+  if (!sites.length) return schema;
+  const bodies = ruledBodies(sourceDir);
+  const out = structuredClone(schema);
+  for (const { pointer } of sites) {
+    const segments = pointer.split('/').slice(1).map((s) => s.replace(/~1/g, '/').replace(/~0/g, '~'));
+    const parent = segments.slice(0, -1).reduce((node, segment) => node[segment], out);
+    const last = segments[segments.length - 1];
+    const site = segments.length ? parent[last] : out;
+    const { $ref, ...rest } = site;
+    const replaced = { ...rest, allOf: [{ $ref }, ...(rest.allOf || [])], ...bodies.get($ref.slice('/schemas/'.length)).rule };
+    if (segments.length) parent[last] = replaced;
+    else return replaced;
+  }
+  return out;
+}
+
+/**
+ * A source document as the release publishes it: the generated document at
+ * that path, or the file on disk with the envelope-field rules attached
+ * where it composes a ruled body (see `withStatusRules`).
+ */
 function readSourceSchemaDocument(filePath, sourceDir) {
   if (!fs.existsSync(filePath)) {
     const generated = generatedSchemaAt(filePath, sourceDir);
     if (generated) return structuredClone(generated);
   }
-  return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+  const schema = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+  const rel = path.relative(path.resolve(sourceDir), path.resolve(filePath)).split(path.sep).join('/');
+  return rel.startsWith('..') ? schema : withStatusRules(schema, rel, sourceDir);
 }
 
 /**
@@ -290,7 +451,10 @@ module.exports = {
   generatedSchemaDocuments,
   readSchemaFile,
   readSourceSchemaDocument,
+  ruledBodies,
   sourceSchemaExists,
+  statusRuleSites,
+  withStatusRules,
   taskResponseRel,
   taskResponseSchemaFor,
   taskStatusSchemas,

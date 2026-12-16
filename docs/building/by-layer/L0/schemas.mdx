@@ -137,15 +137,27 @@ declares one body per envelope status. The file name carries the status:
 | `<task>-failed.json` | `failed` |
 
 Bodies declare no envelope field, never test `status`, and stay open. A
-submitted body composes `core/task-submitted.json`, which requires
-`task_id`.
+completed, failed or rejected body doesn't compose the envelope either; the
+generated response does, at its root. A submitted body composes
+`core/task-submitted.json`, which requires `task_id`, and the submitted,
+working and input-required bodies compose the envelope, since they are part of
+the task lifecycle, as the `get_task_status` bodies are.
+
+A rule a status sets on an envelope field belongs to the response, not the
+body: a failed `request_account` response carries `adcp_error`, and a
+completed `refine_proposals` response carries no `task_id`.
+`scripts/task-response-rules.json` lists these rules by task and status. The
+build attaches each rule wherever a published schema composes that status's
+body: in the generated response and in schemas such as
+`core/async-response-data.json`.
 
 The schema build generates each task's response,
 `<protocol>/<task>-response.json`: a `oneOf` discriminated by `status`,
 with one branch per status that has a body or that the task's response
 admitted before the bodies were split (`scripts/task-response-statuses.json`).
 The response composes the protocol envelope at its root, as every task
-response did. Each branch requires `status` and pins it to its own value, so
+response did, and each status's envelope-field rule beside that status's
+body. Each branch requires `status` and pins it to its own value, so
 the branches are disjoint, and it also requires what its status's own body
 requires at its root (a failed response carries the failed body's
 `errors`). A status the earlier response admitted only through a branch

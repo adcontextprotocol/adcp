@@ -32,11 +32,6 @@
         "required": [
           "sandbox"
         ]
-      },
-      {
-        "required": [
-          "task_id"
-        ]
       }
     ]
   }

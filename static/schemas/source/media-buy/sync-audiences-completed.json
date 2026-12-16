@@ -212,17 +212,8 @@
       ],
       "additionalProperties": true,
       "not": {
-        "anyOf": [
-          {
-            "required": [
-              "errors"
-            ]
-          },
-          {
-            "required": [
-              "task_id"
-            ]
-          }
+        "required": [
+          "errors"
         ]
       }
     },

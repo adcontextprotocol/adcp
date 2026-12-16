@@ -179,8 +179,7 @@
         "anyOf": [
           { "required": ["reason"] },
           { "required": ["suggestions"] },
-          { "required": ["purchase_continuation"] },
-          { "required": ["task_id"] }
+          { "required": ["purchase_continuation"] }
         ]
       }
     },
@@ -222,8 +221,7 @@
         "anyOf": [
           { "required": ["proposals"] },
           { "required": ["reason"] },
-          { "required": ["suggestions"] },
-          { "required": ["task_id"] }
+          { "required": ["suggestions"] }
         ]
       }
     },
@@ -238,8 +236,7 @@
           { "required": ["products"] },
           { "required": ["collections"] },
           { "required": ["incomplete"] },
-          { "required": ["purchase_continuation"] },
-          { "required": ["task_id"] }
+          { "required": ["purchase_continuation"] }
         ]
       }
     }

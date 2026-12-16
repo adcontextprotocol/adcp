@@ -24,10 +24,7 @@
       "then": {
         "properties": {
           "result": {
-            "allOf": [
-              { "$ref": "/schemas/core/protocol-envelope.json" },
-              { "$ref": "/schemas/media-buy/get-products-rejected.json" }
-            ]
+            "$ref": "/schemas/media-buy/get-products-response.json"
           }
         }
       }

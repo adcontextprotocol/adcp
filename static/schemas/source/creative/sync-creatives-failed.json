@@ -45,11 +45,6 @@
       },
       {
         "required": [
-          "task_id"
-        ]
-      },
-      {
-        "required": [
           "warnings"
         ]
       }

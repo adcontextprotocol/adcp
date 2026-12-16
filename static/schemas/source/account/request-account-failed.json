@@ -22,7 +22,6 @@
     }
   },
   "required": [
-    "adcp_error",
     "errors"
   ],
   "additionalProperties": true

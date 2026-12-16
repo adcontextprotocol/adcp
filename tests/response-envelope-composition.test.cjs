@@ -99,11 +99,12 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { isDeepStrictEqual } = require('node:util');
 const Ajv = require('ajv');
 const addFormats = require('ajv-formats');
 
 const { discoverTools } = require('../scripts/build-schemas.cjs');
-const { taskStatusSchemas } = require('../scripts/task-responses.cjs');
+const { taskStatusSchemas, ruledBodies } = require('../scripts/task-responses.cjs');
 const { deriveTaskResponseStatuses } = require('../scripts/derive-task-response-statuses.cjs');
 const { collectResponseInstances } = require('./helpers/response-instance-corpus.cjs');
 
@@ -421,6 +422,10 @@ test('every task-lifecycle status body composes protocol-envelope through its ro
   assert.deepEqual(missing, [], `Submitted, working and input-required bodies must list ${PROTOCOL_ENVELOPE_REF} in their root allOf`);
 });
 
+// Tasks whose bodies are task-lifecycle schemas, like the submitted, working
+// and input-required bodies: they compose the envelope themselves.
+const LIFECYCLE_TOOLS = new Set(['get_task_status']);
+
 test('no other status body composes protocol-envelope; the task response composes it at its root', () => {
   // The completed, failed, rejected and other bodies declare only the body:
   // nothing that applies to the response object itself refers to the
@@ -443,7 +448,7 @@ test('no other status body composes protocol-envelope; the task response compose
     return found;
   };
   const composing = RESPONSES
-    .filter(({ status }) => !STATUS_BODY_STATUSES.includes(status))
+    .filter(({ status, tool }) => !STATUS_BODY_STATUSES.includes(status) && !LIFECYCLE_TOOLS.has(tool))
     .filter(({ rel }) => refersToEnvelope(rel))
     .map(({ tool, rel }) => `${tool}: ${rel}`);
   assert.deepEqual(composing, [], `Only the generated task response composes ${PROTOCOL_ENVELOPE_REF}`);
@@ -841,6 +846,15 @@ test('every request that carries a task_id rejects an empty one, single fault', 
 // The statuses each task's response admitted before the bodies were split.
 const ADMITTED_STATUSES = readJson(path.join(REPO_ROOT, 'scripts', 'task-response-statuses.json'));
 
+/**
+ * The body a branch member composes: the member's `$ref`, or, for a body
+ * with an envelope-field rule, the `$ref` the member composes beside its rule.
+ */
+function memberBodyRef(member) {
+  if (member.$ref !== undefined) return member.$ref;
+  return Array.isArray(member.allOf) && member.allOf.length === 1 ? member.allOf[0].$ref : undefined;
+}
+
 test('every tool response has one branch per status with a body or admitted before the split', () => {
   const statuses = readSource('enums/task-status.json').enum;
   for (const tool of TOOLS) {
@@ -894,7 +908,7 @@ test('every tool response has one branch per status with a body or admitted befo
         assert.deepEqual(branch.required, ['status'], `${tool.name} ${status}: declared content requires nothing`);
         members = members.slice(0, -1);
       }
-      const rels = members.map((member) => documentOf(member.$ref));
+      const rels = members.map((member) => documentOf(memberBodyRef(member)));
       for (const rel of rels) assert.ok(rel && fs.existsSync(path.join(BUILT_DIR, rel)), `${tool.name}: branch body ${rel} is published`);
       assert.deepEqual(rels, want, `${tool.name} ${status}: bodies`);
       if (branch.allOf) assert.ok(want.length === 1 && expected.has(status), `${tool.name} ${status}: allOf names its own body`);
@@ -923,7 +937,7 @@ test('a schema tree without the task-status enum has no status bodies', () => {
 
 /** True for a branch that composes declared content: an inline member of properties only. */
 function composesDeclaredContent(branch) {
-  return (branch.allOf || branch.anyOf || []).some((member) => member.$ref === undefined);
+  return (branch.allOf || branch.anyOf || []).some((member) => memberBodyRef(member) === undefined);
 }
 
 test('every task response is a disjoint oneOf discriminated by status', () => {
@@ -956,11 +970,18 @@ test('every task response is a disjoint oneOf discriminated by status', () => {
       // composes the completed body's declared properties, each by reference;
       // like every body, it leaves the envelope to the response root.
       for (const member of members) {
-        if (member.$ref === undefined) {
+        if (memberBodyRef(member) === undefined) {
           assert.deepEqual(Object.keys(member), ['properties'], `${tool.name}: an inline member declares properties only`);
           for (const value of Object.values(member.properties)) assert.deepEqual(Object.keys(value), ['$ref'], `${tool.name}: a declared property is a reference`);
-        } else {
+        } else if (member.$ref !== undefined) {
           assert.deepEqual(Object.keys(member), ['$ref'], `${tool.name}: a branch composes its bodies by reference only`);
+          assert.equal(ruledBodies(SOURCE_DIR).get(documentOf(member.$ref)), undefined, `${tool.name}: ${member.$ref} has a status rule the branch leaves out`);
+        } else {
+          // A body with an envelope-field rule: the body by reference, and its rule.
+          const { allOf: [body, ...more], ...rule } = member;
+          assert.deepEqual(more, [], `${tool.name}: a ruled member composes one body`);
+          assert.deepEqual(Object.keys(body), ['$ref'], `${tool.name}: a ruled member composes its body by reference`);
+          assert.deepEqual(rule, ruledBodies(SOURCE_DIR).get(documentOf(body.$ref))?.rule, `${tool.name}: ${body.$ref} carries its status rule`);
         }
       }
       consts.push(branch.properties.status.const);
@@ -1222,6 +1243,87 @@ function isResponseInstance(instance) {
   if (TOOLS.some((t) => instance.schema === t.response_schema || instance.schema === t.completed_response_schema)) return true;
   return fs.existsSync(path.join(SOURCE_DIR, instance.schema)) && composesEnvelopeThroughRootAllOf(instance.schema);
 }
+
+const RULES = readJson(path.join(REPO_ROOT, 'scripts', 'task-response-rules.json')).rules;
+
+test('every envelope-field rule goes with a status body of its task', () => {
+  const missing = [];
+  for (const [task, byStatus] of Object.entries(RULES)) {
+    const [protocol, toolBase] = task.split('/');
+    const bodies = taskStatusSchemas(SOURCE_DIR, protocol, toolBase);
+    for (const status of Object.keys(byStatus)) {
+      if (!bodies.some((entry) => entry.status === status)) missing.push(`${task} ${status}`);
+    }
+  }
+  assert.deepEqual(missing, []);
+  assert.ok(ruledBodies(SOURCE_DIR).size > 0, 'the rules reach status bodies');
+});
+
+test('no status body states a rule on an envelope field; scripts/task-response-rules.json does', () => {
+  // A body requires or excludes only its own fields. Conditions (`if`) and
+  // nested values (properties, items) are other positions, so the walk
+  // follows only what applies to the response object itself.
+  const offenders = [];
+  for (const { tool, status, rel } of RESPONSES) {
+    if (STATUS_BODY_STATUSES.includes(status) || LIFECYCLE_TOOLS.has(tool)) continue;
+    (function scan(node, pointer) {
+      if (Array.isArray(node)) return node.forEach((item, index) => scan(item, `${pointer}/${index}`));
+      if (!node || typeof node !== 'object') return;
+      for (const name of node.required || []) if (ENVELOPE_NAMES.has(name)) offenders.push(`${rel}#${pointer}/required ${name}`);
+      for (const key of ['allOf', 'anyOf', 'oneOf', 'not', 'then', 'else']) if (has(node, key)) scan(node[key], `${pointer}/${key}`);
+    })(readSource(rel), '');
+  }
+  assert.deepEqual(offenders, []);
+});
+
+test('every schema that composes a body with an envelope-field rule publishes the rule beside it', () => {
+  // Found, not listed: every whole-document reference to a ruled body in the
+  // published tree. A schema outside the body's task (a generated task
+  // response, the async webhook data union, ...) conjoins the rule with the
+  // body; a status body of the same task composes it only where its own rule
+  // is the same, so the rule holds wherever that body is composed; no status
+  // body composes another task's ruled body.
+  const ruled = ruledBodies(SOURCE_DIR);
+  const sites = [];
+  const problems = [];
+  (function walkDir(directory) {
+    for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+      const full = path.join(directory, entry.name);
+      if (entry.isDirectory()) { if (entry.name !== 'bundled') walkDir(full); continue; }
+      if (!entry.name.endsWith('.json')) continue;
+      const rel = path.relative(BUILT_DIR, full).split(path.sep).join('/');
+      if (rel === 'index.json') continue;
+      const own = ruled.get(rel);
+      (function scan(node, pointer) {
+        if (Array.isArray(node)) return node.forEach((item, index) => scan(item, `${pointer}/${index}`));
+        if (!node || typeof node !== 'object') return;
+        const target = documentOf(node.$ref);
+        const body = target && ruled.get(target);
+        if (body) {
+          sites.push(`${rel}#${pointer}`);
+          // A bundle or projection keeps a copy of each document it composes
+          // under `$defs/external:<path>`; the copy is the referrer.
+          const copied = [...pointer.matchAll(/\/\$defs\/external:([^/]+)/g)].map((match) => match[1].replace(/~1/g, '/').replace(/~0/g, '~')).pop();
+          const referrer = copied || rel;
+          const referrerRule = copied ? ruled.get(copied)?.rule : own?.rule;
+          if (body.task.has(referrer)) {
+            if (!isDeepStrictEqual(referrerRule, body.rule)) problems.push(`${rel}#${pointer}: composes ${target}, whose rule differs from its own`);
+          } else if (/-(completed|failed|rejected|async-response-[a-z-]+)\.json$/.test(referrer)) {
+            problems.push(`${rel}#${pointer}: a status body composes another task's ruled body ${target}`);
+          } else {
+            const wrapper = pointer.endsWith('/allOf/0') ? pointerGet(readBuilt(rel), pointer.slice(0, -'/allOf/0'.length)) : null;
+            const { allOf, ...rule } = wrapper || {};
+            const ruleOnly = Object.fromEntries(Object.entries(rule).filter(([key]) => ['required', 'not', 'if', 'then', 'else'].includes(key)));
+            if (!wrapper || !isDeepStrictEqual(ruleOnly, body.rule)) problems.push(`${rel}#${pointer}: composes ${target} without its rule`);
+          }
+        }
+        for (const [key, value] of Object.entries(node)) scan(value, `${pointer}/${key.replace(/~/g, '~0').replace(/\//g, '~1')}`);
+      })(readBuilt(rel), '');
+    }
+  })(BUILT_DIR);
+  assert.deepEqual(problems, []);
+  assert.ok(sites.some((site) => site.startsWith('core/async-response-data.json#')), 'the async webhook data union composes ruled bodies');
+});
 
 test('differential validation: every response instance keeps its verdict on each surface', { timeout: 900000 }, async (t) => {
   const base = baseTree();

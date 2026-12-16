@@ -1522,7 +1522,7 @@ function writeManifest(sourceDir, targetDir, urlVersion, semverVersion, repoRoot
   return stats;
 }
 
-function copyAndTransformSchemas(sourceDir, targetDir, version) {
+function copyAndTransformSchemas(sourceDir, targetDir, version, rootDir = sourceDir) {
   const entries = fs.readdirSync(sourceDir, { withFileTypes: true });
 
   for (const entry of entries) {
@@ -1535,10 +1535,12 @@ function copyAndTransformSchemas(sourceDir, targetDir, version) {
         continue;
       }
       ensureDir(targetPath);
-      copyAndTransformSchemas(sourcePath, targetPath, version);
+      copyAndTransformSchemas(sourcePath, targetPath, version, rootDir);
     } else if (entry.name.endsWith('.json')) {
+      // A document that composes a status body with an envelope-field rule
+      // publishes the rule beside the body (scripts/task-responses.cjs).
       let content = transformPublishedSchemaText(
-        fs.readFileSync(sourcePath, 'utf8'),
+        JSON.stringify(readSourceSchemaDocument(sourcePath, rootDir)),
         version,
       );
 

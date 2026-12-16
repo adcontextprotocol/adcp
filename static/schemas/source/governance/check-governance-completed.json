@@ -16,12 +16,7 @@
             },
             "then": {
               "required": ["conditions", "consultation_context"],
-              "not": {
-                "anyOf": [
-                  { "required": ["governance_context"] },
-                  { "required": ["expires_at"] }
-                ]
-              },
+              "not": { "required": ["expires_at"] },
               "properties": {
                 "check_type": { "const": "intent" },
                 "conditions": { "minItems": 1 }
@@ -51,14 +46,9 @@
               "properties": { "verdict": { "const": "approved" } },
               "required": ["verdict"]
             },
-            "then": { "required": ["expires_at", "governance_context"] },
+            "then": { "required": ["expires_at"] },
             "else": {
-              "not": {
-                "anyOf": [
-                  { "required": ["governance_context"] },
-                  { "required": ["expires_at"] }
-                ]
-              }
+              "not": { "required": ["expires_at"] }
             }
           }
         ]

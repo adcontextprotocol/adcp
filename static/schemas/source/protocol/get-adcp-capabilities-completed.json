@@ -518,66 +518,6 @@
     },
     {
       "if": {
-        "allOf": [
-          {
-            "properties": {
-              "request_signing": {
-                "properties": {
-                  "supported": {
-                    "const": true
-                  }
-                },
-                "required": ["supported"]
-              }
-            },
-            "required": ["request_signing"]
-          },
-          {
-            "anyOf": [
-              {
-                "properties": {
-                  "adcp_version": {
-                    "type": "string",
-                    "pattern": "^(?:3\\.(?:[2-9]|[1-9][0-9]+)|(?:[4-9]|[1-9][0-9]+)\\.\\d+)(?:-[a-zA-Z0-9.-]+)?$"
-                  }
-                },
-                "required": ["adcp_version"]
-              },
-              {
-                "properties": {
-                  "adcp": {
-                    "properties": {
-                      "supported_versions": {
-                        "contains": {
-                          "type": "string",
-                          "pattern": "^(?:3\\.(?:[2-9]|[1-9][0-9]+)|(?:[4-9]|[1-9][0-9]+)\\.\\d+)(?:-[a-zA-Z0-9.-]+)?$"
-                        }
-                      }
-                    },
-                    "required": ["supported_versions"]
-                  }
-                },
-                "required": ["adcp"]
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "properties": {
-          "request_signing": {
-            "properties": {
-              "covers_content_digest": {
-                "const": "required"
-              }
-            },
-            "required": ["covers_content_digest"]
-          }
-        }
-      }
-    },
-    {
-      "if": {
         "properties": {
           "governance": {
             "required": ["runtime_attestations"]

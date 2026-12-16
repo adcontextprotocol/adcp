@@ -203,7 +203,6 @@
       { "required": ["proposals"] },
       { "required": ["refinement_applied"] },
       { "required": ["pagination"] },
-      { "required": ["task_id"] },
       { "required": ["expected_confirmation_at"] }
     ]
   },

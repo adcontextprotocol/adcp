@@ -62,11 +62,6 @@
       },
       {
         "required": [
-          "adcp_error"
-        ]
-      },
-      {
-        "required": [
           "incomplete"
         ]
       },
