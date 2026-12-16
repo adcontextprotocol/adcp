@@ -3,6 +3,7 @@ const test = require('node:test');
 const Ajv = require('ajv');
 const addFormats = require('ajv-formats');
 const { ensureBuiltSchemas, readBuiltSchema } = require('../scripts/built-schemas.cjs');
+const { resolveScalar } = require('./helpers/named-scalar-schemas.cjs');
 
 ensureBuiltSchemas();
 
@@ -121,9 +122,10 @@ test('human_override is declared on the plan item with reason and approver requi
   const field = planItem().properties.human_override;
   assert.equal(field.type, 'object');
   assert.deepEqual([...field.required].sort(), ['approver', 'reason']);
-  assert.equal(field.properties.reason.type, 'string');
-  assert.equal(field.properties.reason.minLength, 1);
-  assert.equal(field.properties.reason.maxLength, 2000);
+  const reason = resolveScalar(field.properties.reason);
+  assert.equal(reason.type, 'string');
+  assert.equal(reason.minLength, 1);
+  assert.equal(reason.maxLength, 2000);
   assert.equal(field.properties.approver.maxLength, 500);
   assert.equal(field.properties.approver.type, 'string');
   assert.equal(field.properties.approved_at.format, 'date-time');
