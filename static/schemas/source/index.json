@@ -809,9 +809,9 @@
           "$ref": "/schemas/core/timestamp.json",
           "description": "An instant: an RFC 3339 date-time in UTC with a Z offset"
         },
-        "date": {
-          "$ref": "/schemas/core/date.json",
-          "description": "A calendar date: an RFC 3339 full-date (YYYY-MM-DD)"
+        "calendar-date": {
+          "$ref": "/schemas/core/calendar-date.json",
+          "description": "Calendar date in YYYY-MM-DD form, without a timezone."
         },
         "pricing-option": {
           "$ref": "/schemas/core/pricing-option.json",

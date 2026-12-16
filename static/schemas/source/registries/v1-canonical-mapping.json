@@ -13,7 +13,7 @@
       "description": "Semver of this registry. Bumped on every published change."
     },
     "last_updated": {
-      "$ref": "/schemas/core/date.json",
+      "$ref": "/schemas/core/calendar-date.json",
       "description": "ISO date of the last published change."
     },
     "mappings": {

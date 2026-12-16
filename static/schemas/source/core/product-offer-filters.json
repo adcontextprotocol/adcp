@@ -42,11 +42,11 @@
     "standard_formats_only": { "type": "boolean" },
     "min_exposures": { "type": "integer", "minimum": 1 },
     "start_date": {
-      "$ref": "/schemas/core/date.json",
+      "$ref": "/schemas/core/calendar-date.json",
       "description": "Fixed-flight availability filter: with end_date, declares the exact flight the buyer intends to run. Returned products MUST be able to serve that flight, and pricing and forecasts are scoped to it. Mutually exclusive with availability_horizon."
     },
     "end_date": {
-      "$ref": "/schemas/core/date.json",
+      "$ref": "/schemas/core/calendar-date.json",
       "description": "Fixed-flight availability filter end. See start_date. Mutually exclusive with availability_horizon."
     },
     "availability_horizon": {

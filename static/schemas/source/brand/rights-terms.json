@@ -29,10 +29,10 @@
       "minimum": 0
     },
     "start_date": {
-      "$ref": "/schemas/core/date.json"
+      "$ref": "/schemas/core/calendar-date.json"
     },
     "end_date": {
-      "$ref": "/schemas/core/date.json"
+      "$ref": "/schemas/core/calendar-date.json"
     },
     "exclusivity": {
       "type": "object",

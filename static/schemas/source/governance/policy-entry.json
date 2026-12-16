@@ -71,11 +71,11 @@
       "description": "Governance sub-domains this policy applies to. Determines which types of governance agents can declare registry:{policy_id} features. For example, a policy with domains [\"creative\", \"property\"] can be declared as a feature by both creative and property governance agents."
     },
     "effective_date": {
-      "$ref": "/schemas/core/date.json",
+      "$ref": "/schemas/core/calendar-date.json",
       "description": "ISO 8601 date when the regulation or standard takes effect. Before this date, governance agents treat the policy as informational (evaluate but do not block). After this date, the policy is enforced at its declared enforcement level."
     },
     "sunset_date": {
-      "$ref": "/schemas/core/date.json",
+      "$ref": "/schemas/core/calendar-date.json",
       "description": "ISO 8601 date when the regulation or standard is no longer enforced. After this date, governance agents stop evaluating this policy. Omit if the policy has no expiration."
     },
     "source_url": {

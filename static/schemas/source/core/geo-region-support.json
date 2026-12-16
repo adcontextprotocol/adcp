@@ -58,7 +58,7 @@
       "x-max-length-4.0": 32
     },
     "as_of": {
-      "$ref": "/schemas/core/date.json",
+      "$ref": "/schemas/core/calendar-date.json",
       "description": "Optional date on which the seller last validated this support declaration."
     },
     "max_values_per_package": {

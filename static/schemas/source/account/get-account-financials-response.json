@@ -95,7 +95,7 @@
                   "description": "Top-up amount"
                 },
                 "date": {
-                  "$ref": "/schemas/core/date.json",
+                  "$ref": "/schemas/core/calendar-date.json",
                   "description": "Date of top-up"
                 }
               },
@@ -153,11 +153,11 @@
                 "description": "Invoice status"
               },
               "due_date": {
-                "$ref": "/schemas/core/date.json",
+                "$ref": "/schemas/core/calendar-date.json",
                 "description": "Payment due date"
               },
               "paid_date": {
-                "$ref": "/schemas/core/date.json",
+                "$ref": "/schemas/core/calendar-date.json",
                 "description": "Date payment was received. Present when status is 'paid'."
               },
               "invoice_kind": {
