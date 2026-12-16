@@ -600,15 +600,31 @@ function declaredNames(node, docKey, tree, keyword, seen = new Set()) {
 
 /**
  * The status bodies of a generated task response (scripts/task-responses.cjs),
- * as `Map(status -> { node, docKey })`, or null for any other document.
+ * as `Map(status -> { node, docKey })`, or null for any other document. The
+ * response root's own `allOf` (the protocol envelope) holds for every status,
+ * and the bodies leave it to the root, so each node is the body with the
+ * root's `allOf` entries it does not already compose appended to its own:
+ * the response with that status. Appending keeps the body's own `allOf`
+ * pointers.
  */
 function generatedStatusBodies(schema, docKey, tree) {
   const generated = isObject(schema) ? schema['x-generated'] : null;
   if (!isObject(generated) || generated.by !== 'scripts/task-responses.cjs' || !isObject(generated.status_schemas)) return null;
+  const rootAllOf = Array.isArray(schema.allOf) ? schema.allOf : [];
   const bodies = new Map();
   for (const [status, rel] of Object.entries(generated.status_schemas)) {
     const resolved = resolveNode({ $ref: `/schemas/${rel}` }, docKey, tree);
-    if (resolved && isObject(resolved.node)) bodies.set(status, resolved);
+    if (!resolved || !isObject(resolved.node)) continue;
+    const own = Array.isArray(resolved.node.allOf) ? resolved.node.allOf : [];
+    const ownRefs = new Set(own.map((entry) => isObject(entry) && typeof entry.$ref === 'string' ? normalizeRef(entry.$ref, resolved.docKey) : null));
+    const inherited = rootAllOf.filter((entry) => !(isObject(entry) && typeof entry.$ref === 'string' && ownRefs.has(normalizeRef(entry.$ref, docKey))));
+    if (!inherited.length) {
+      bodies.set(status, resolved);
+      continue;
+    }
+    const node = { ...resolved.node, allOf: [...own, ...inherited] };
+    inheritLocation(tree, node, resolved.node);
+    bodies.set(status, { ...resolved, node });
   }
   return bodies.has('completed') ? bodies : null;
 }
