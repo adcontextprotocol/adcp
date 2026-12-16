@@ -6,11 +6,17 @@
   "anyOf": [
     {
       "title": "GetProductsCompletion",
-      "$ref": "/schemas/media-buy/get-products-completed.json"
+      "allOf": [
+        { "$ref": "/schemas/core/protocol-envelope.json" },
+        { "$ref": "/schemas/media-buy/get-products-completed.json" }
+      ]
     },
     {
       "title": "GetSignalsCompletion",
-      "$ref": "/schemas/signals/get-signals-completed.json"
+      "allOf": [
+        { "$ref": "/schemas/core/protocol-envelope.json" },
+        { "$ref": "/schemas/signals/get-signals-completed.json" }
+      ]
     },
     {
       "title": "CreateMediaBuyCompletion",

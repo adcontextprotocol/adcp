@@ -423,8 +423,11 @@ test('every task-lifecycle status body composes protocol-envelope through its ro
 
 test('no other status body composes protocol-envelope; the task response composes it at its root', () => {
   // The completed, failed, rejected and other bodies declare only the body:
-  // no reference to the envelope at any depth, and none through a document
-  // they compose by whole-document reference.
+  // nothing that applies to the response object itself refers to the
+  // envelope, directly or through a document composed by whole-document
+  // reference. A nested value (get_task_status's `result`, say) is another
+  // instance, so the walk does not enter properties or items.
+  const SAME_INSTANCE = ['allOf', 'anyOf', 'oneOf', 'not', 'if', 'then', 'else'];
   const refersToEnvelope = (rel, seen = new Set()) => {
     if (seen.has(rel)) return false;
     seen.add(rel);
@@ -435,7 +438,7 @@ test('no other status body composes protocol-envelope; the task response compose
       if (node.$ref === PROTOCOL_ENVELOPE_REF) { found = true; return; }
       const target = documentOf(node.$ref);
       if (target && !ENVELOPE_DOCUMENTS.has(target) && fs.existsSync(path.join(SOURCE_DIR, target)) && refersToEnvelope(target, seen)) { found = true; return; }
-      Object.values(node).forEach(scan);
+      for (const key of SAME_INSTANCE) if (has(node, key)) scan(node[key]);
     })(readSource(rel));
     return found;
   };
