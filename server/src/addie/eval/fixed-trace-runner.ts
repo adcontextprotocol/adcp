@@ -175,7 +175,10 @@ export type FixedTraceDirectFullSuiteGenerationCellId =
   // Production Sonnet treatment: no thinking parameter (adaptive), effort
   // medium, as claude-client.ts sends it. Its adapter never sends forced
   // tool_choice, `thinking: disabled` or sampling parameters.
-  | 'generation:anthropic:claude-sonnet-5-5:medium';
+  | 'generation:anthropic:claude-sonnet-5-5:medium'
+  // OpenAI's recommended successor to gpt-5.6-sol, at the same provider
+  // default effort as the 5.6 Sol cell, which stays for reproducing runs.
+  | 'generation:openai:gpt-6.2-sol:provider_default';
 export const FIXED_TRACE_DIRECT_FULL_SUITE_GENERATION_CELL_IDS = Object.freeze([
   'generation:anthropic:claude-sonnet-5:provider_default',
   'generation:anthropic:claude-haiku-4-5:provider_default',
@@ -191,6 +194,7 @@ export const FIXED_TRACE_DIRECT_FULL_SUITE_GENERATION_CELL_IDS = Object.freeze([
   'generation:google:gemini-3.8-flash:low',
   'generation:google:gemini-4-hydrogen:low',
   'generation:anthropic:claude-sonnet-5-5:medium',
+  'generation:openai:gpt-6.2-sol:provider_default',
 ] as const satisfies readonly FixedTraceDirectFullSuiteGenerationCellId[]);
 export type FixedTraceGoogleThreeTurnGenerationCellId =
   | 'generation:google:gemini-3.7-flash:provider_default'

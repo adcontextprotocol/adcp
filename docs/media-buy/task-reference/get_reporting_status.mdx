@@ -688,7 +688,7 @@ Supported patterns are:
 Orchestration is declared separately as `producer_managed` or `consumer_managed`.
 It does not imply who owns the destination or which platform service writes it.
 
-When `sync_agent_configuration` is supported, its `destination_ref` identifies one
+When the seller supports the [`sync_principal`](/docs/protocol/sync_principal) `reporting_destinations` section, its `destination_ref` identifies one
 immutable destination generation owned by the stable authenticated caller and may be
 reused across that caller's separately authorized seller accounts. The account feed
 configuration—not possession of the reference—is the disclosure authorization.

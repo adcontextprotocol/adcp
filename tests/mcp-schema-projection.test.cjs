@@ -154,13 +154,18 @@ const ACTIVE_SURFACE_VERSION = semver.prerelease(PACKAGE_VERSION)
 // PROPOSAL_TERMS_CHANGED (#9171), the media-buy inputs measure 571,034 bytes
 // (557.65 KiB); bound it at 558 KiB. Merged with the 4.0 line (main's #8512
 // size caps), it measures 574,310 bytes (560.85 KiB); bound it at 561 KiB.
+// Merged with main 38e4ef3ab3 (#9551's protocols filter, now
+// enums/supported-protocol.json), it measures 574,481 bytes (561.02 KiB);
+// bound it at 562 KiB.
 const MODEL_CONTEXT_BUDGET_KIB = {
-  'media-buy': 561,
+  'media-buy': 562,
   // The further repeated scalar concepts of #8525 bring it to 434,267 bytes /
   // 424.09 KiB, repeated enums to 436,047 bytes / 425.83 KiB, and every remaining
   // repeat to 446,778 bytes / 436.31 KiB, and pointing every site at one
-  // definition to 453,051 bytes / 442.43 KiB.
-  creative: 443,
+  // definition to 453,051 bytes / 442.43 KiB. Merged with main 38e4ef3ab3
+  // (#9551's protocols filter, now enums/supported-protocol.json), the
+  // one-definition-per-object tree measures 453,701 bytes / 443.07 KiB.
+  creative: 444,
 };
 // Keep parity compilation materially tighter than the 4 MiB protocol schema
 // bound while allowing example-bearing schemas to carry the complete Product

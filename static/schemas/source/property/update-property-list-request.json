@@ -44,8 +44,9 @@
       "description": "Update brand reference. Resolved to full brand identity at execution time."
     },
     "webhook_url": {
-      "$ref": "/schemas/core/webhook-url.json",
-      "description": "Update the webhook URL for list change notifications (set to empty string to remove)"
+      "type": ["string", "null"],
+      "format": "uri",
+      "description": "Set or replace the webhook URL for list change notifications. Send `null` to remove the webhook; omit the field to leave it unchanged."
     },
     "context": {
       "$ref": "/schemas/core/context.json"
