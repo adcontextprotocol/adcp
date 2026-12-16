@@ -1,6 +1,6 @@
 {
   "description": "Bounds added by the 3.3 slice: arrays and strings that are new in 3.3 or experimental. Written by `node scripts/audit-schema-bounds.cjs --apply`; scripts/schema-bounds-inventory.json describes the tree after these edits.",
-  "count": 658,
+  "count": 660,
   "applied": [
     {"file":"account/get-account-financials-response.json","pointer":"/oneOf/0/properties/invoices/items/properties/adjusts_invoice_id","keyword":"maxLength","limit":255,"stability":"experimental","tier":"string-id"},
     {"file":"account/get-account-financials-response.json","pointer":"/oneOf/0/properties/invoices/items/properties/lines","keyword":"maxItems","limit":100,"stability":"experimental","tier":"array-typical"},
@@ -404,6 +404,8 @@
     {"file":"governance/sync-plans-request.json","pointer":"/properties/plans/items/properties/delegations/items/properties/budget_limit/properties/currency","keyword":"maxLength","limit":64,"stability":"experimental","tier":"string-code"},
     {"file":"governance/sync-plans-request.json","pointer":"/properties/plans/items/properties/delegations/items/properties/markets","keyword":"maxItems","limit":100,"stability":"experimental","tier":"array-batch"},
     {"file":"governance/sync-plans-request.json","pointer":"/properties/plans/items/properties/delegations/items/properties/markets/items","keyword":"maxLength","limit":500,"stability":"experimental","tier":"string-generic"},
+    {"file":"governance/sync-plans-request.json","pointer":"/properties/plans/items/properties/human_override/properties/approver","keyword":"maxLength","limit":500,"stability":"experimental","tier":"string-generic"},
+    {"file":"governance/sync-plans-request.json","pointer":"/properties/plans/items/properties/human_override/properties/reason","keyword":"maxLength","limit":2000,"stability":"experimental","tier":"string-text"},
     {"file":"governance/sync-plans-request.json","pointer":"/properties/plans/items/properties/plan_id","keyword":"maxLength","limit":255,"stability":"experimental","tier":"string-id"},
     {"file":"governance/sync-plans-request.json","pointer":"/properties/plans/items/properties/policy_categories","keyword":"maxItems","limit":32,"stability":"experimental","tier":"array-small"},
     {"file":"governance/sync-plans-request.json","pointer":"/properties/plans/items/properties/policy_categories/items","keyword":"maxLength","limit":500,"stability":"experimental","tier":"string-generic"},
