@@ -118,6 +118,7 @@
       "minItems": 1,
       "description": "Seller-authored integrity pins over the third-party-published definitions these terms reference (publisher-catalog format options, publisher-catalog placements, adagents.json collections, data-provider signals). Present on new_media_buy and media_buy_update proposals whenever any purchase carries a covered reference; omitted otherwise and on media_buy_cancellation proposals, which commit no new reference. Part of commercial_terms and signed with them, so terms_digest covers the pin; it does not detect later changes to the published definitions themselves. Entries are unique by (ref_kind, reference) and ordered by ref_kind then by the JCS bytes of reference, so equal terms always serialize to equal digests. Requests never author pins: request_proposals, refine_proposals, accept_proposal, and buy_products inputs carrying definition_pins are rejected with INVALID_REQUEST (check_governance carries the seller-authored proposal and is exempt). Verified against the current published entries at finalize and before accept_proposal mutates state; accepted terms retain them as the historical record.",
       "x-adcp-validation": {
+        "spec": "docs/media-buy/specification.mdx#definition-pins",
         "unique_items": [{ "key": ["ref_kind", "reference"] }],
         "verifier_constraints": {
           "pin_coverage": "for_new_media_buy_and_media_buy_update_every_covered_reference_in_purchases_has_exactly_one_pin",
@@ -145,6 +146,7 @@
       ],
       "description": "Names of the top-level members of these terms that terms_digest covers, as HTTP Message Signatures (RFC 9421) list their covered components. The party that computes terms_digest sets it. Every name is a member present in these terms, and the names are sorted in ascending order of their UTF-8 bytes, so equal terms always produce equal digests. signed_fields is always signed and never names itself. terms_digest is computed over the object that holds exactly the named members and signed_fields, so a party can add or drop a member that is not named without changing the digest. Absent, every member is signed. A party that receives terms whose signed_fields names a member the terms do not carry, or is not sorted, MUST NOT accept them.",
       "x-adcp-validation": {
+        "spec": "docs/media-buy/product-discovery/proposal-negotiation.mdx#3-verify-terms-independently",
         "verifier_constraints": {
           "signed_fields_present": "every_name_is_a_member_of_these_terms",
           "signed_fields_order": "ascending_utf8_bytes",

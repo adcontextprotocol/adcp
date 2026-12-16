@@ -45,9 +45,10 @@
       "maxItems": 500,
       "uniqueItems": true,
       "x-adcp-validation": {
+        "spec": "docs/media-buy/product-discovery/collections-and-installments.mdx#buying-a-product-that-names-installments",
         "unique_items": [{ "key": ["collection_ref", "installment_id"] }],
-        "ordered_by": "jcs_bytes_of_entry",
         "verifier_constraints": {
+          "installment_order": "jcs_bytes_of_entry",
           "installment_membership": "every_entry_is_declared_by_the_allocated_products_installments",
           "on_violation": "reject_before_commitment"
         }

@@ -117,8 +117,8 @@
       },
       "then": {
         "properties": {
-          "previous_value": { "$ref": "#/definitions/flight" },
-          "value": { "$ref": "#/definitions/flight" }
+          "previous_value": { "$ref": "#/$defs/flight" },
+          "value": { "$ref": "#/$defs/flight" }
         }
       }
     },
@@ -140,7 +140,7 @@
       }
     }
   ],
-  "definitions": {
+  "$defs": {
     "flight": {
       "type": "object",
       "properties": {

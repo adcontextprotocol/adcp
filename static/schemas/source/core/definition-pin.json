@@ -9,6 +9,7 @@
     "propertyName": "ref_kind"
   },
   "x-adcp-validation": {
+    "spec": "docs/media-buy/specification.mdx#definition-pin-preimage",
     "verifier_constraints": {
       "pin_projection": "content_digest is computed over the published entry minus its kind's exclusion list, with the kind's named set arrays de-duplicated and sorted by JCS bytes",
       "on_violation": "REFERENCE_DEFINITION_CHANGED"
