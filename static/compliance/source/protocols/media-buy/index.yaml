@@ -365,7 +365,7 @@ phases:
       targeting options, and creative requirements.
 
       This is where seller differentiation happens. The same brief sent to three sellers
-      produces three different product sets. Your AI interprets "premium video on sports
+      produces three different product sets. Your AI interprets "premium display on sports
       and outdoor lifestyle" against your specific inventory, audiences, and pricing.
 
     steps:
@@ -404,7 +404,7 @@ phases:
         sample_request:
           idempotency_key: "$generate:uuid_v4#media_buy_seller_product_discovery_get_products_brief"
           buying_mode: "brief"
-          brief: "Premium video inventory on sports and outdoor lifestyle publishers. Q2 flight, $50K budget. Adults 25-54, US and Canada."
+          brief: "Premium display inventory on sports and outdoor lifestyle publishers. Q2 flight, $50K budget. Adults 25-54, US and Canada."
           pagination:
             max_results: 5
           account:
@@ -733,7 +733,7 @@ phases:
         sample_request:
           idempotency_key: "$generate:uuid_v4#media_buy_seller_buyer_timezone_get_products"
           buying_mode: "brief"
-          brief: "Premium video inventory on sports and outdoor lifestyle publishers. Q2 flight, $50K budget. Adults 25-54, US and Canada."
+          brief: "Premium display inventory on sports and outdoor lifestyle publishers. Q2 flight, $50K budget. Adults 25-54, US and Canada."
           pagination:
             max_results: 5
           account:
