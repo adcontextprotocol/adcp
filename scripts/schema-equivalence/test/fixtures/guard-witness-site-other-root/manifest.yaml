@@ -1,0 +1,8 @@
+title: guard-witness-site-other-root
+changes:
+  - location: c.json#/definitions/name
+    keyword: pattern
+    old: ^[a-z]+$
+    new: ^[a-z0-9]{1,5}$
+    direction: tighten
+    side: none

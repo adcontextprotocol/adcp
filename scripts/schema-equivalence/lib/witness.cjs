@@ -149,6 +149,19 @@ function memberProperties(tree, doc, members, depth = 0) {
   return out;
 }
 
+/**
+ * Schema `s` with each property that union branch `b` also declares given
+ * both schemas, so an instance built from `s` satisfies the branch there too.
+ */
+function refined(s, b) {
+  if (!isObj(s.properties) || !isObj(b) || !isObj(b.properties)) return s;
+  const properties = { ...s.properties };
+  for (const [name, ps] of Object.entries(b.properties)) {
+    if (name in properties) properties[name] = { allOf: [properties[name], ps] };
+  }
+  return { ...s, properties };
+}
+
 /** An instance of raw schema `s` (in document `doc`), guided along pointer segments `segs`. */
 function synth(tree, doc, s, segs, depth = 0, choice = 0, props0 = {}) {
   if (depth > MAX_DEPTH) return segs.length ? FAIL : null;
@@ -193,8 +206,10 @@ function synth(tree, doc, s, segs, depth = 0, choice = 0, props0 = {}) {
     const order = s[key].map((_, i) => (i + start) % len);
     for (const i of order) {
       const v = synth(tree, doc, s[key][i], [], depth + 1, choice, ctxProps);
-      // The branch is more specific than its siblings: its values win.
-      if (v !== FAIL) return merge(v, synth(tree, doc, restSchema, segs, depth + 1, choice, ctxProps));
+      // The branch is more specific than its siblings: its values win. A
+      // property the node declares and the branch refines (a `reference`
+      // object whose members the branch requires) takes both schemas.
+      if (v !== FAIL) return merge(v, synth(tree, doc, refined(restSchema, s[key][i]), segs, depth + 1, choice, ctxProps));
     }
     return FAIL;
   }
@@ -684,6 +699,20 @@ function violations(tree, doc, s, depth = 0) {
   return out;
 }
 
+/**
+ * Instances of a `not` operand, with placeholder values ({}) and with values
+ * the site's own property schemas (`pool`) accept: either can be the one the
+ * base admits.
+ */
+function notInstances(tree, doc, not, pool) {
+  const out = [];
+  for (const [choice, props] of [[0, {}], [0, pool], [1, pool], [2, pool]]) {
+    const v = synth(tree, doc, not, [], 0, choice, props);
+    if (v !== FAIL) out.push(v);
+  }
+  return out;
+}
+
 /** Instance steps a schema pointer names, and whether the path ends in a branch. */
 function instancePath(pointer) {
   const segs = pointer.split('/').slice(1).map(unescapePointer);
@@ -870,9 +899,10 @@ async function generateWitnesses({ baseTree, headTree, manifest, match, corpus, 
       continue;
     }
     const site = siteOf(m.entries[0]);
-    if (!sites.has(site)) sites.set(site, { lines: [], entries: [] });
+    if (!sites.has(site)) sites.set(site, { lines: [], entries: [], lineEntries: new Map() });
     sites.get(site).lines.push(change);
     sites.get(site).entries.push(...m.entries);
+    sites.get(site).lineEntries.set(change.index, m.entries);
 
     // Per-line, attributed search over the line's own entries.
     const entries = [];
@@ -993,8 +1023,37 @@ async function generateWitnesses({ baseTree, headTree, manifest, match, corpus, 
     results.set(change.index, res);
   }
 
-  // Per-site search in both directions, without attribution: a direction
-  // the site shows that none of its lines declares is an undeclared change.
+  // Per-site search in both directions: a direction that the site's lines
+  // show together and that none of them declares is an undeclared change.
+  // The payload counts for the site only when reverting all of the site's
+  // lines restores the base verdict, so a payload that a line at a nested or
+  // enclosing site changes belongs to that line's own site, not this one.
+  const siteHybrids = new Map();
+  const siteValidator = async (group, entry) => {
+    const key = `${siteOf(entry)}|${entry.root}`;
+    if (!siteHybrids.has(key)) {
+      // Each of the site's lines reverted in turn, on the head the previous
+      // revert left; a line that cannot be reverted alone reverts the whole
+      // schema at the site instead.
+      let tree = headTree;
+      for (const line of group.lines) {
+        const e = (group.lineEntries.get(line.index) || []).find(x => x.root === entry.root);
+        if (!e) continue;
+        const r = revertedHead({ base: baseTree, head: tree }, e);
+        if (!r.tree) {
+          const whole = revertedHead(trees, { ...entry, keyword: '(schema)' });
+          tree = whole.tree || null;
+          break;
+        }
+        tree = r.tree;
+      }
+      siteHybrids.set(key, tree && tree !== headTree ? new TreeValidator(tree, { lazy: true }) : null);
+    }
+    const hv = siteHybrids.get(key);
+    if (!hv) return null;
+    const h = await hv.get(`${entry.root}#`);
+    return typeof h === 'function' ? h : null;
+  };
   for (const [site, group] of sites) {
     const declared = new Set(group.lines.flatMap(l => (l.direction === 'both' ? ['tighten', 'loosen'] : l.direction === 'none' ? [] : [l.direction])));
     const roots = [...new Set([...group.entries].sort(byPointer).map(e => e.root))].slice(0, 6);
@@ -1005,7 +1064,14 @@ async function generateWitnesses({ baseTree, headTree, manifest, match, corpus, 
       let hit = null;
       for (const root of roots) {
         for (const entry of group.entries.filter(e => e.root === root)) {
+          // Most sites show no undeclared direction at all, so the reverted
+          // head is compiled only once a payload turns up. Without one the
+          // site cannot attribute, and any payload counts.
           hit = await search(entry, accept, reject, ctx, () => true);
+          if (!hit) continue;
+          const h = await siteValidator(group, entry);
+          const attributed = (p) => (dir === 'tighten' ? h(p) : !h(p));
+          if (h && !attributed(hit.payload)) hit = await search(entry, accept, reject, ctx, attributed);
           if (hit) break;
         }
         if (hit) break;
@@ -1167,7 +1233,8 @@ function revertedHead(trees, entry) {
       const r = docKey.slice(4);
       const copy = r.replace(/\.json$/, '') + PRIVATE_SUFFIX;
       if (!edits.has(copy)) {
-        edits.set(copy, structuredClone(trees.head.files.get(r)));
+        // A head that an earlier revert left may hold the copy already.
+        edits.set(copy, structuredClone(trees.head.files.get(copy) || trees.head.files.get(r)));
         privateRels.add(copy);
       }
       return copy;
@@ -1371,11 +1438,7 @@ async function search(entry, accept, reject, { trees, validators, corpus, corpus
     // Property values come from the schemas the site and its sibling
     // branches declare, so the merged instance stays valid elsewhere.
     if (isObj(raw) && isObj(raw.not)) {
-      // With placeholder values ({}) and with values the site's own
-      // property schemas accept: either can be the one the base admits.
-      for (const [choice, props] of [[0, {}], [0, pool], [1, pool], [2, pool]]) {
-        const v = synth(trees[side], loc.doc, raw.not, [], 0, choice, props);
-        if (v === FAIL) continue;
+      for (const v of notInstances(trees[side], loc.doc, raw.not, pool)) {
         synthesized.push(v);
         if (isObj(v)) overlays.push(v);
       }
@@ -1415,6 +1478,15 @@ async function search(entry, accept, reject, { trees, validators, corpus, corpus
           else if (!isObj(ifv)) synthesized.push(bad);
         }
       }
+    }
+    // An `else`: what it rejects, merged into a valid instance, which the
+    // `if` does not select when the base accepts it (a property the `else`
+    // forbids, on an instance without the value the `if` asks for). A
+    // forbidden property also gets values its own schema accepts, so that
+    // reverting the `else` alone restores the base verdict.
+    if (isObj(raw) && raw.if !== undefined && isObj(raw.else)) {
+      for (const bad of violations(trees[side], loc.doc, raw.else)) if (isObj(bad)) overlays.push(bad);
+      if (isObj(raw.else.not)) for (const v of notInstances(trees[side], loc.doc, raw.else.not, pool)) if (isObj(v)) overlays.push(v);
     }
     if (isObj(raw)) for (const bad of violations(trees[side], loc.doc, raw)) if (!isObj(bad)) synthesized.push(bad);
     for (const choice of [0, 1]) {

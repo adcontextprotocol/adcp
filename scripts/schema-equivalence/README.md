@@ -496,7 +496,10 @@ The search starts from corpus instances of the root and from an instance
 synthesized from the raw schema along the entry's pointer. A property that one
 `allOf` member declares, also behind the member's `$ref`, gives its schema to
 the other members, so a member that only requires the property gets a valid
-value. An object with `minProperties` gets optional properties, then names
+value. A property that a node declares and the chosen `oneOf` or `anyOf`
+branch refines takes both schemas: a `reference` that the node declares as
+any object and each branch closes with its own required members gets the
+branch's members. An object with `minProperties` gets optional properties, then names
 its `patternProperties` or `additionalProperties` admit.
 
 Each synthesized instance is also conformed to the whole root, and both
@@ -527,6 +530,10 @@ merges them into the valid instance at the location:
 - For an added `if`/`then`, an instance that satisfies `if` and violates
   `then`: wrong-typed values, and values that another branch of the
   property's own schema accepts (video requirements on an image).
+- For an `else`, what it rejects, merged into a valid instance that the `if`
+  does not select. A property that the `else` forbids also gets values that
+  its own schema accepts, so that reverting the `else` alone restores the
+  base verdict even when the `if` selects a value only the head accepts.
 - For a `properties` map added or removed as a whole, objects whose
   properties take a value of each JSON type.
 - For a schema that gains constraints where it had none, a value of each JSON
@@ -553,9 +560,13 @@ values of every JSON type. More candidates come from the changed keyword:
 
 Ajv with the repo configuration confirms every witness on both roots.
 
-Each site is also searched in both directions without attribution. A
-direction found there that no line at the site declares fails every line at
-the site. The search is not exhaustive: a missing witness is not a proof that
+Each site is also searched in both directions, over up to six of its roots.
+A payload found there counts for the site only when reverting all of the
+site's lines restores the base verdict, so a payload that a line at a nested
+or enclosing site changes belongs to that line's own site. A direction that
+the site's lines show and none of them declares fails every line at the
+site. When the site's lines cannot be reverted, the whole schema at the site
+is reverted instead, and when that fails too, any payload counts. The search is not exhaustive: a missing witness is not a proof that
 no such payload exists.
 
 ## Limits

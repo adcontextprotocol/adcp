@@ -56,6 +56,7 @@ describe('schema-equivalence CLI fixtures', { concurrency: 8 }, () => {
       if (expect.corpusChanges !== undefined) assert.equal(report.corpus.changes.length, expect.corpusChanges);
       if (expect.corpusExplained !== undefined) assert.equal(report.corpus.changes.filter(ch => ch.explained_by).length, expect.corpusExplained, JSON.stringify(report.corpus.changes));
       if (expect.probeHits !== undefined) assert.equal(report.corpus.probe_hits.length, expect.probeHits, JSON.stringify(report.corpus.probe_hits));
+      if (expect.siteUndeclared !== undefined) assert.equal(report.witnesses.filter(w => w.site_undeclared).length, expect.siteUndeclared, JSON.stringify(report.witnesses, null, 1));
       if (expect.observed !== undefined) assert.deepEqual(report.witnesses[0].observed, expect.observed);
       if (expect.witnesses !== undefined) {
         assert.equal(report.witnesses.filter(w => w.ok).length, expect.witnesses, JSON.stringify(report.witnesses, null, 1));
