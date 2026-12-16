@@ -514,8 +514,12 @@ test('every task-level message refers to core/task-message.json', () => {
   const carriers = ['core/protocol-envelope.json', 'core/mcp-webhook-payload.json', 'core/response.json'];
   const own = carriers.filter((rel) => readSource(rel).properties?.message?.$ref !== TASK_MESSAGE_REF);
   assert.deepEqual(own, [], 'a task-level message refers to the one definition, so its bound does not depend on the delivery path');
-  const definition = readSource('core/task-message.json');
-  assert.equal(definition.maxLength, MESSAGE_MAX_LENGTH);
+  // core/task-message.json states its bound itself or through a schema it composes
+  // (core/agent-text.json).
+  const boundOf = (node) => node.maxLength ?? (node.allOf || [])
+    .map((member) => boundOf(readSource(member.$ref.replace(/^\/schemas\//, ''))))
+    .find((bound) => bound !== undefined);
+  assert.equal(boundOf(readSource('core/task-message.json')), MESSAGE_MAX_LENGTH);
 });
 
 const OVERLONG_MESSAGE = 'm'.repeat(MESSAGE_MAX_LENGTH + 1);
