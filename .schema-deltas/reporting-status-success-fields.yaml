@@ -25,7 +25,7 @@ changes:
     note: >-
       Masked, so no payload changes verdict because of this line: ledger_as_of moves from the response root to the
       "Successful lookup" branch with the same schema, and both failed branches forbid it with their sibling not.
-  - location: core/version-envelope.json#
+  - location: media-buy/get-reporting-status-response.json#
     keyword: properties
     old:
       maxLength: 255
@@ -37,7 +37,7 @@ changes:
     note: >-
       Masked: the root's ledger_snapshot_id and account_id declarations, which now sit on the "Successful lookup"
       branch. Every payload that reaches oneOf/0 meets them there, and oneOf/1 forbids both names.
-  - location: core/version-envelope.json#
+  - location: media-buy/get-reporting-status-response.json#
     keyword: properties
     old:
       format: date-time
