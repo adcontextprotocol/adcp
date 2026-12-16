@@ -12,7 +12,7 @@
     {"rule":"enum-protocol-name","site":"signals/get-signals-request.json#/properties/fields/items/enum (name)"},
     {"rule":"enum-protocol-name","site":"sponsored-intelligence/si-identity.json#/properties/consent_scope/items/enum (name)"},
     {"rule":"fold-collision","site":"formats/canonical/html5.json#/properties/clicktag_macro/enum (clickTAG|clickTag)"},
-    {"rule":"reserved-word","site":"account/get-account-financials-response.json#/oneOf/0/properties/invoices/items/properties/status/enum (void)"},
+    {"rule":"reserved-word","site":"account/get-account-financials-completed.json#/oneOf/0/properties/invoices/items/properties/status/enum (void)"},
     {"rule":"reserved-word","site":"brand.json#/definitions/photography_style/properties/realism/enum (abstract)"},
     {"rule":"reserved-word","site":"core/agent-notification-config-state.json#/properties/event_types/items/allOf/1/not/enum (final)"},
     {"rule":"reserved-word","site":"core/agent-notification-config.json#/properties/event_types/items/allOf/1/not/enum (final)"},
@@ -50,14 +50,14 @@
     {"rule":"reserved-word","site":"governance/reported-outcome-error.json#/properties/recovery/enum (transient)"},
     {"rule":"reserved-word","site":"manifest.schema.json#/properties/error_code_policy/properties/default_unknown_recovery/enum (transient)"},
     {"rule":"reserved-word","site":"manifest.schema.json#/properties/error_codes/additionalProperties/properties/recovery/enum (transient)"},
-    {"rule":"reserved-word","site":"media-buy/get-media-buy-delivery-response.json#/properties/notification_type/enum (final)"},
-    {"rule":"reserved-word","site":"media-buy/get-products-response.json#/properties/cache_scope/enum (public)"},
-    {"rule":"reserved-word","site":"media-buy/list-collections-response.json#/properties/cache_scope/enum (public)"},
-    {"rule":"reserved-word","site":"media-buy/list-products-response.json#/properties/cache_scope/enum (public)"},
+    {"rule":"reserved-word","site":"media-buy/get-media-buy-delivery-completed.json#/properties/notification_type/enum (final)"},
+    {"rule":"reserved-word","site":"media-buy/get-products-completed.json#/properties/cache_scope/enum (public)"},
+    {"rule":"reserved-word","site":"media-buy/list-collections-completed.json#/properties/cache_scope/enum (public)"},
+    {"rule":"reserved-word","site":"media-buy/list-products-completed.json#/properties/cache_scope/enum (public)"},
     {"rule":"reserved-word","site":"media-buy/media-buy-delivery-webhook-result.json#/properties/notification_type/enum (final)"},
-    {"rule":"reserved-word","site":"protocol/get-adcp-capabilities-response.json#/properties/adcp/properties/principal/properties/caller_event_types/items/allOf/1/not/enum (final)"},
-    {"rule":"reserved-word","site":"protocol/get-adcp-capabilities-response.json#/properties/media_buy/properties/budget_capping/properties/supported_scopes/items/enum (package)"},
-    {"rule":"reserved-word","site":"signals/get-signals-request.json#/properties/fields/items/enum (range)"},
-    {"rule":"reserved-word","site":"signals/get-signals-response.json#/properties/cache_scope/enum (public)"}
+    {"rule":"reserved-word","site":"protocol/get-adcp-capabilities-completed.json#/properties/adcp/properties/principal/properties/caller_event_types/items/allOf/1/not/enum (final)"},
+    {"rule":"reserved-word","site":"protocol/get-adcp-capabilities-completed.json#/properties/media_buy/properties/budget_capping/properties/supported_scopes/items/enum (package)"},
+    {"rule":"reserved-word","site":"signals/get-signals-completed.json#/properties/cache_scope/enum (public)"},
+    {"rule":"reserved-word","site":"signals/get-signals-request.json#/properties/fields/items/enum (range)"}
   ]
 }
