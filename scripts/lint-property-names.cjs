@@ -14,6 +14,9 @@
  *                   its suffix (instants and dates may also end in a time
  *                   preposition: _from, _until, _before, _after, _since,
  *                   _through, as_of)
+ *                   Neither suffix rule judges a registry canonical name that
+ *                   holds the type its synonym group declares: `start_time`
+ *                   and `end_time` are the reviewed names for instants.
  *   synonym         one spelling per concept: names and words listed as
  *                   variants in the registry, and counts not named
  *                   `<thing>_count`
@@ -355,6 +358,10 @@ function expectedFromSuffix(name, nameTools) {
   return null;
 }
 
+// The types a synonym group may declare for its canonical name: the ones the
+// suffix rules judge.
+const TYPED_CANONICAL_SIGNATURES = new Set(['string:date-time', 'string:date', 'string:time', 'string:duration']);
+
 function expectedSuffixForType(sig) {
   if (sig === 'string:date-time' || sig === 'array<string:date-time>') return { kind: 'date-time', suffixes: ['_at'] };
   if (sig === 'string:date' || sig === 'array<string:date>') return { kind: 'date', suffixes: ['_date', '_dates'] };
@@ -379,8 +386,10 @@ function analyze(registry, config) {
   const nameTools = makeNameTools(config);
   const sites = collectProperties(registry);
   const variantToCanonical = new Map();
+  const typedCanonical = new Map();
   for (const group of config.synonyms || []) {
     for (const variant of group.variants) variantToCanonical.set(variant, group);
+    if (group.type) typedCanonical.set(group.canonical, group.type);
   }
   const tokenToCanonical = new Map();
   for (const group of config.tokenSynonyms || []) {
@@ -414,14 +423,17 @@ function analyze(registry, config) {
     }
     if (site.refinement) continue;
 
-    const fromSuffix = expectedFromSuffix(name, nameTools);
+    // A registry canonical name holding its declared type is a reviewed
+    // choice, so the suffix heuristics don't judge it.
+    const reviewedName = typedCanonical.get(name) === site.sig;
+    const fromSuffix = reviewedName ? null : expectedFromSuffix(name, nameTools);
     if (fromSuffix) {
       if (!fromSuffix.expect.includes(site.sig)) {
         add('suffix-type', site, `\`${name}\` ends in \`${fromSuffix.suffix}\`, which means ${fromSuffix.expect.join(' or ')}, but the schema is ${site.sig}`);
       }
     }
 
-    const forType = expectedSuffixForType(site.sig);
+    const forType = reviewedName ? null : expectedSuffixForType(site.sig);
     if (forType && !nameCarriesSuffix(name, forType.kind)) {
       add('type-suffix', site, `\`${name}\` holds ${forType.kind.startsWith('ISO') ? 'an' : 'a'} ${forType.kind} value, so its name ends in \`${forType.suffixes[0]}\``);
     }
@@ -513,6 +525,9 @@ function validateConfig(config) {
       }
     }
     if (typeof group.concept !== 'string' || group.concept.length < 8) errors.push(`${label}.concept must say what the name means`);
+    if (group.type !== undefined && !TYPED_CANONICAL_SIGNATURES.has(group.type)) {
+      errors.push(`${label}.type must be one of ${[...TYPED_CANONICAL_SIGNATURES].join(', ')}`);
+    }
   }
   for (const [index, group] of (config.tokenSynonyms || []).entries()) {
     const label = `tokenSynonyms[${index}]`;

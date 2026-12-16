@@ -1,5 +1,5 @@
 {
-  "$comment": "Reviewed registry for lint-property-names.cjs. Synonym groups say which spelling of a concept is canonical; exemptions are permanent and carry a reason each. Word lists only tune the plural heuristics. Existing violations are not listed here: they live in lint-property-names-baseline.json, which is empty at 4.0.0.",
+  "$comment": "Reviewed registry for lint-property-names.cjs. Synonym groups say which spelling of a concept is canonical; a group with a `type` names the type its canonical spelling holds, and that spelling is then exempt from the suffix rules for that type. Exemptions are permanent and carry a reason each. Word lists only tune the plural heuristics. Existing violations are not listed here: they live in lint-property-names-baseline.json, which is empty at 4.0.0.",
   "synonyms": [
     {
       "canonical": "created_at",
@@ -17,14 +17,16 @@
       "concept": "the instant after which an object no longer applies"
     },
     {
-      "canonical": "starts_at",
-      "variants": ["start_time", "starts"],
-      "concept": "the instant something begins"
+      "canonical": "start_time",
+      "type": "string:date-time",
+      "variants": ["starts_at", "starts"],
+      "concept": "the instant something begins; `start_time` is used 17 times as an instant, including media-buy flight dates, and `starts_at` once"
     },
     {
-      "canonical": "ends_at",
-      "variants": ["end_time", "ends", "stop_time"],
-      "concept": "the instant something ends"
+      "canonical": "end_time",
+      "type": "string:date-time",
+      "variants": ["ends_at", "ends", "stop_time"],
+      "concept": "the instant something ends; `end_time` is used 15 times as an instant, including media-buy flight dates, and `ends_at` once"
     },
     {
       "canonical": "occurred_at",

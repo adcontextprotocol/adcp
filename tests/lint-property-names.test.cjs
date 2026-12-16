@@ -48,6 +48,16 @@ test('a registry variant of a canonical name', () => {
   assert.deepEqual(run({ last_modified: { type: 'string' } }), ['synonym core/thing.json#/properties/last_modified']);
 });
 
+// The registry names `start_time` and `end_time` as the instants something
+// begins and ends, so the suffix rules don't judge them as date-times.
+test('a typed canonical name holding its declared type', () => {
+  assert.deepEqual(run({ start_time: dateTime, end_time: dateTime }), []);
+});
+
+test('a variant of a typed canonical name', () => {
+  assert.deepEqual(run({ starts_at: dateTime }), ['synonym core/thing.json#/properties/starts_at']);
+});
+
 test('a plural name holding one string, and a singular name holding an array', () => {
   assert.deepEqual(run({ countries: { type: 'string' } }), ['plural-scalar core/thing.json#/properties/countries']);
   assert.deepEqual(run({ country: { type: 'array', items: { type: 'string' } } }), [
