@@ -3,6 +3,5 @@
   "$id": "/schemas/core/brand-agent-query.json",
   "title": "Brand Agent Query",
   "description": "Natural-language discovery query that a brand agent interprets against its roster.",
-  "type": "string",
-  "maxLength": 2000
+  "allOf": [{ "$ref": "/schemas/core/agent-text.json" }]
 }

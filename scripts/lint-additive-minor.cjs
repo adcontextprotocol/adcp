@@ -956,7 +956,9 @@ function readCorrections(value, candidateVersion) {
  * Each correction in effect must be applied in the candidate tree: a
  * corrected bound has its value there, and a required name is in the
  * composed required set there, both through a `$ref` if the location refers
- * to a shared definition. A location is the path the comparison reports, so it
+ * to a shared definition. A bound may also come from a definition that the
+ * shared definition composes, such as core/task-message.json composing
+ * core/agent-text.json. A location is the path the comparison reports, so it
  * passes through any `$ref` on the way, and through the `allOf` of a document
  * that only composes a shared definition: a site that now references a shared
  * definition keeps the location of the copy it replaced.
@@ -994,18 +996,31 @@ function checkCorrectionsApplied({ bounds = new Map(), required = new Map() }, c
     }
     return current;
   };
-  for (const [location, expected] of bounds) {
-    let node = nodeAt(location);
-    if (isObject(node) && typeof node.$ref === 'string') {
-      const resolved = resolveNode(node, location.split('#')[0], candTree);
-      node = resolved ? resolved.node : undefined;
+  // A bound a site states itself, or that the definition it refers to or composes states.
+  const boundThrough = (node, docKey, keyword, seen = new Set()) => {
+    if (!isObject(node) || seen.has(node)) return undefined;
+    seen.add(node);
+    if (keyword in node) return node[keyword];
+    const targets = [];
+    if (typeof node.$ref === 'string') targets.push(node);
+    if (Array.isArray(node.allOf)) targets.push(...node.allOf);
+    for (const target of targets) {
+      const resolved = typeof target.$ref === 'string' ? resolveNode(target, docKey, candTree) : { node: target, docKey };
+      const value = resolved ? boundThrough(resolved.node, resolved.docKey, keyword, seen) : undefined;
+      if (value !== undefined) return value;
     }
+    return undefined;
+  };
+  for (const [location, expected] of bounds) {
+    const node = nodeAt(location);
     if (!isObject(node)) {
       errors.push(`correction ${location} does not exist in ${candTree.label}`);
       continue;
     }
     for (const [keyword, value] of expected) {
-      if (node[keyword] !== value) errors.push(`correction ${location} does not carry ${keyword}: ${value} in ${candTree.label}`);
+      if (boundThrough(node, location.split('#')[0], keyword) !== value) {
+        errors.push(`correction ${location} does not carry ${keyword}: ${value} in ${candTree.label}`);
+      }
     }
   }
   for (const [location, names] of required) {

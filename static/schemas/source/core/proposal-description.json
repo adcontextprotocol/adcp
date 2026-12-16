@@ -3,6 +3,5 @@
   "$id": "/schemas/core/proposal-description.json",
   "title": "Proposal Description",
   "description": "Explanation of a proposal's media-plan strategy and what it achieves.",
-  "type": "string",
-  "maxLength": 2000
+  "allOf": [{ "$ref": "/schemas/core/agent-text.json" }]
 }

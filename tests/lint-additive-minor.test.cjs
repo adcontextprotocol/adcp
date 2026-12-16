@@ -470,6 +470,19 @@ test('a correction location passes through the allOf of a document that composes
   assert.deepEqual([result.findings, result.errors], [[], []]);
 });
 
+/** Points core/explicit-open.json's name at core/name-text.json, which only composes core/short-text.json (maxLength 50). */
+function boundThroughComposedDefinition(t) {
+  t['core/short-text.json'] = { $id: '/schemas/core/short-text.json', type: 'string', maxLength: 50 };
+  t['core/name-text.json'] = { $id: '/schemas/core/name-text.json', allOf: [{ $ref: '/schemas/core/short-text.json' }] };
+  t['core/explicit-open.json'].properties.name = { $ref: '/schemas/core/name-text.json' };
+}
+
+test('a bound correction is applied by a definition the referenced definition composes', () => {
+  const entry = correction({ file: 'core/explicit-open.json', pointer: '/properties/name', bound: 'maxLength', value: 50 });
+  const result = analyzePair(boundThroughComposedDefinition, { correctionsValue: corrections(entry) });
+  assert.deepEqual([result.findings, result.errors], [[], []]);
+});
+
 /** Makes core/open.json a $ref to core/open-def.json, a copy of its body that also requires note. */
 function requireNoteThroughRef(t) {
   const { $schema, $id, ...body } = t['core/open.json'];

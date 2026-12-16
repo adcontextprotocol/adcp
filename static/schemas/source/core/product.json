@@ -600,9 +600,8 @@
           "description": "Email address for creative material submission"
         },
         "instructions": {
-          "type": "string",
-          "description": "Human-readable instructions for material submission (file naming conventions, shipping address, etc.)",
-          "maxLength": 2000
+          "$ref": "/schemas/core/agent-text.json",
+          "description": "Human-readable instructions for material submission (file naming conventions, shipping address, etc.)"
         },
         "ext": {
           "$ref": "/schemas/core/ext.json"
