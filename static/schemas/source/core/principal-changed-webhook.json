@@ -26,8 +26,7 @@
       "description": "Fixed notification type discriminator. Matches the value registered on the subscriber's `event_types`."
     },
     "fired_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "ISO 8601 timestamp when the seller initiated this fire. Distinct from `changed_at`, which is when the seller recorded the state transition."
     },
     "subscriber_id": {
@@ -43,8 +42,7 @@
       "description": "Canonical seller agent URL whose principal state changed. Receivers connected to multiple agents use this to select which principal record to re-read."
     },
     "changed_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "ISO 8601 timestamp when the seller recorded the principal-state transition."
     },
     "reason": {

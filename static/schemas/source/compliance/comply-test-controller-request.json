@@ -730,8 +730,7 @@
             "type": "object",
             "properties": {
               "since_timestamp": {
-                "type": "string",
-                "format": "date-time",
+                "$ref": "/schemas/core/timestamp.json",
                 "description": "ISO 8601 timestamp; only return calls recorded at or after this time. Default: session start. Used by storyboard runners to scope upstream_traffic assertions to a specific step's window."
               },
               "endpoint_pattern": {
@@ -1257,8 +1256,7 @@
           "description": "reporting_subscription_probe set_account_timezone: the account's new IANA timezone."
         },
         "target_time": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "Deterministic sandbox clock target used by catalog_item_availability_probe advance_time and reporting_subscription_probe advance_time."
         },
         "status": {
@@ -1369,8 +1367,7 @@
           "description": "Conversions to simulate. Used by simulate_delivery."
         },
         "delivery_date": {
-          "type": "string",
-          "format": "date",
+          "$ref": "/schemas/core/calendar-date.json",
           "description": "Calendar date, in the product's reporting_capabilities.timezone, attributable to this simulated delivery batch. Used by simulate_delivery to seed deterministic date-range tests. When get_media_buy_delivery supplies start_date or end_date, dated batches are included when delivery_date is greater than or equal to start_date and strictly less than end_date. Omit to preserve cumulative, unfiltered simulation behavior."
         },
         "conversion_value": {

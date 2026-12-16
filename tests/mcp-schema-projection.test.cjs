@@ -236,7 +236,10 @@ const MODEL_CONTEXT_BUDGET_KIB = {
 // The 3.3 bounds slice (#8512) adds maxItems/maxLength to the new and
 // experimental fields in the controller closure; rebased on the above, the
 // controller measures 1_352_802 bytes, within the bound.
-const PARITY_COMPILE_LIMIT = 1_388_000;
+// Merged with #9122 (core/timestamp.json and core/calendar-date.json in the
+// controller closure) and this branch's schema examples, the controller
+// measures 1_390_903 bytes; bound at 1_391_000.
+const PARITY_COMPILE_LIMIT = 1_391_000;
 
 function readJson(filename) {
   return JSON.parse(fs.readFileSync(filename, 'utf8'));
@@ -1045,7 +1048,9 @@ test('generated MCP projection covers every tool within AdCP safety bounds', () 
   const canonicalManifest = readJson(path.join(LATEST_DIR, 'manifest.json'));
   const projectionManifest = readJson(path.join(PROJECTION_DIR, 'manifest.json'));
   const storyboardFixtures = collectStoryboardRequestFixtures();
-  const validateCanonicalManifest = createValidator(AjvDraft07).compile(
+  const manifestValidator = createValidator(AjvDraft07);
+  manifestValidator.addSchema(readJson(path.join(SOURCE_DIR, 'core', 'timestamp.json')));
+  const validateCanonicalManifest = manifestValidator.compile(
     readJson(path.join(SOURCE_DIR, 'manifest.schema.json'))
   );
   assert.equal(
@@ -1310,12 +1315,19 @@ test('generated MCP projection covers every tool within AdCP safety bounds', () 
   // requests, reached from request_account and list_accounts (23,090,968 bytes
   // measured), so the cap moves to 23 MiB. Composing the protocol envelope
   // into every task response (every response bundles the envelope) also
-  // grows it; the 23 MiB cap holds both.
+  // grows it; the 23 MiB cap holds both. Requiring every timestamp in UTC
+  // through core/timestamp.json, and calendar dates through
+  // core/calendar-date.json (#9122), takes main's 24,020,832 bytes to
+  // 24,202,695 (+181,863): each tool bundles its own copy of the two
+  // definitions (180 copies, 64,800 bytes), and each of the 1,715 references
+  // is longer than the inline format it replaces (117,436 bytes; most are
+  // absolute schema URLs inside nested definitions); the nullable rewrites,
+  // dropped guards and renamed fields save 373. That is past 23 MiB, so the
+  // cap moves to 24 MiB.
   // Docs payload examples moved into the schema `examples`, so the docs
   // render from them. A shared definition such as core/error.json carries its
-  // examples into every tool that bundles it: `examples` grow from 532,089 to
-  // 1,057,980 bytes, and the projection grows from 24,021,083 to 24,552,662
-  // bytes, so the cap moves to 24 MiB. Model-context views strip `examples`.
+  // examples into every tool that bundles it: the projection grows to
+  // 24,824,643 bytes (621,948 more); model-context views strip `examples`.
   assert.ok(totalBytes < 24 * 1024 * 1024, `projection is unexpectedly large: ${totalBytes} bytes`);
 
   const draft07 = createValidator(AjvDraft07);

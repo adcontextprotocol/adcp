@@ -109,6 +109,11 @@ describe('OpenAIResponsesProvider', () => {
     const provider = new OpenAIResponsesProvider('unused', {} as OpenAIResponsesTransport);
     expect(provider.prepare(request(OPENAI_ROUTER_MODEL)).providerRequest).toMatchObject({ model: OPENAI_ROUTER_MODEL });
     expect(() => provider.prepare(request('gpt-5.6-terra'))).toThrow('Unsupported OpenAI router model');
+    expect(() => provider.prepare(request('gpt-6.2-sol'))).toThrow('Unsupported OpenAI router model');
+  });
+
+  it('adds gpt-6.2-sol to the direct full-suite pool without dropping gpt-5.6-sol', () => {
+    expect(OPENAI_DIRECT_FULL_SUITE_MODELS).toEqual(['gpt-5.6-luna', 'gpt-5.6-terra', 'gpt-5.6-sol', 'gpt-6.2-sol']);
   });
 
   it.each(OPENAI_DIRECT_FULL_SUITE_MODELS)('allows only the reviewed exact direct full-suite OpenAI request ID %s', (model) => {
@@ -223,7 +228,7 @@ describe('OpenAIResponsesProvider', () => {
     expect(normalizeOpenAIResponse(openAIResponse({ model }))).toMatchObject({ model });
   });
 
-  it.each(['gpt-5.6-luna-latest', 'gpt-5.6-terra-20260901', 'gpt-5.6-sol-preview'])('rejects an OpenAI request alias %s', (model) => {
+  it.each(['gpt-5.6-luna-latest', 'gpt-5.6-terra-20260901', 'gpt-5.6-sol-preview', 'gpt-6.2-sol-latest'])('rejects an OpenAI request alias %s', (model) => {
     const provider = new OpenAIResponsesProvider('unused', {} as OpenAIResponsesTransport);
     expect(() => provider.prepare(request(model))).toThrow('Unsupported OpenAI router model');
   });

@@ -56,13 +56,11 @@
       "description": "Route description or promotional text."
     },
     "departure_time": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "Departure date and time (ISO 8601)."
     },
     "arrival_time": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "Arrival date and time (ISO 8601)."
     },
     "image_url": {

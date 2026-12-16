@@ -116,13 +116,11 @@
       "minItems": 1
     },
     "valid_from": {
-      "type": "string",
-      "format": "date",
+      "$ref": "/schemas/core/calendar-date.json",
       "description": "Date from which this item is available or this rate applies (ISO 8601, e.g., '2025-03-01'). Used for seasonal availability windows in feed imports."
     },
     "valid_to": {
-      "type": "string",
-      "format": "date",
+      "$ref": "/schemas/core/calendar-date.json",
       "description": "Date until which this item is available or this rate applies (ISO 8601, e.g., '2025-09-30'). Used for seasonal availability windows in feed imports."
     },
     "assets": {

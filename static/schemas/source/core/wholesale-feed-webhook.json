@@ -46,8 +46,7 @@
       "description": "Wholesale feed notification type discriminator. MUST match event.event_type."
     },
     "fired_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "ISO 8601 timestamp when the seller initiated this webhook fire. Distinct from event.created_at, which is when the seller observed or recorded the feed change."
     },
     "subscriber_id": {

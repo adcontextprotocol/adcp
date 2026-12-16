@@ -97,8 +97,7 @@
           "description": "What the seller said it will deliver. When seller-side governance is not configured, this is the governance agent's only view of the seller's delivery parameters."
         },
         "creative_deadline": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "ISO 8601 deadline for creative submission."
         }
       },
@@ -124,8 +123,7 @@
           "description": "Whether the buyer is forwarding the seller statement it received or reporting an independently measured observation. A forwarded seller statement is not independent evidence."
         },
         "observed_at": {
-          "type": "string",
-          "format": "date-time"
+          "$ref": "/schemas/core/timestamp.json"
         },
         "seller_statement_id": {
           "type": "string",
@@ -143,12 +141,10 @@
           "description": "Start and end timestamps for the reporting window.",
           "properties": {
             "start": {
-              "type": "string",
-              "format": "date-time"
+              "$ref": "/schemas/core/timestamp.json"
             },
             "end": {
-              "type": "string",
-              "format": "date-time"
+              "$ref": "/schemas/core/timestamp.json"
             }
           },
           "required": [

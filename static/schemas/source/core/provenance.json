@@ -78,13 +78,11 @@
       "required": ["role"]
     },
     "declared_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "When this provenance claim was made (ISO 8601). Distinct from created_time, which records when the content itself was produced. A provenance claim may be attached well after content creation, for example when retroactively declaring AI involvement for regulatory compliance."
     },
     "created_time": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "When this content was created or generated (ISO 8601)"
     },
     "c2pa": {
@@ -140,8 +138,7 @@
             "additionalProperties": true
           },
           "embedded_at": {
-            "type": "string",
-            "format": "date-time",
+            "$ref": "/schemas/core/timestamp.json",
             "description": "When the provenance data was embedded (ISO 8601)"
           }
         },
@@ -189,8 +186,7 @@
             "description": "C2PA action classification for this watermark"
           },
           "embedded_at": {
-            "type": "string",
-            "format": "date-time",
+            "$ref": "/schemas/core/timestamp.json",
             "description": "When the watermark was applied (ISO 8601)"
           }
         },
@@ -282,8 +278,7 @@
             "x-max-length-4.0": 128
           },
           "verified_time": {
-            "type": "string",
-            "format": "date-time",
+            "$ref": "/schemas/core/timestamp.json",
             "description": "When the verification was performed (ISO 8601)"
           },
           "result": {

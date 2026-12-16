@@ -157,8 +157,7 @@
           "description": "The io_id from the proposal's insertion_order being accepted"
         },
         "accepted_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "ISO 8601 timestamp when the IO was accepted"
         },
         "signatory": {
@@ -199,8 +198,7 @@
       "$ref": "/schemas/core/start-timing.json"
     },
     "end_time": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "Campaign end date/time in ISO 8601 format"
     },
     "pacing": {

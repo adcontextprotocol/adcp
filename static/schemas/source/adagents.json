@@ -19,8 +19,7 @@
           "description": "HTTPS URL of the authoritative adagents.json file. When present, this file is a reference and the authoritative location contains the actual agent authorization data. Because one deploy can change authorization across every publisher in the network, validators MUST cap response size, refuse redirects on the fetch, enforce short timeouts, and serve the previously cached file on transient 5xx. Two-tier size cap: pointer files served at `/.well-known/adagents.json` use the general 5 MB SSRF cap; dereferenced authoritative files (this URL's response, after the indirection) use a recommended 20 MB cap because the origin has explicitly opted in to fanning out across a publisher network. See docs/governance/property/managed-networks#security-considerations."
         },
         "last_updated": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "ISO 8601 timestamp indicating when this reference was last updated"
         }
       },
@@ -116,8 +115,7 @@
                 "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$"
               },
               "revoked_at": {
-                "type": "string",
-                "format": "date-time",
+                "$ref": "/schemas/core/timestamp.json",
                 "description": "ISO 8601 timestamp when this publisher was revoked. Validators MAY use this to order revocations against their own cached state."
               },
               "reason": {
@@ -316,13 +314,11 @@
                     "uniqueItems": true
                   },
                   "effective_from": {
-                    "type": "string",
-                    "format": "date-time",
+                    "$ref": "/schemas/core/timestamp.json",
                     "description": "Optional start time for this authorization window."
                   },
                   "effective_until": {
-                    "type": "string",
-                    "format": "date-time",
+                    "$ref": "/schemas/core/timestamp.json",
                     "description": "Optional end time for this authorization window."
                   }
                 },
@@ -402,13 +398,11 @@
                     "uniqueItems": true
                   },
                   "effective_from": {
-                    "type": "string",
-                    "format": "date-time",
+                    "$ref": "/schemas/core/timestamp.json",
                     "description": "Optional start time for this authorization window."
                   },
                   "effective_until": {
-                    "type": "string",
-                    "format": "date-time",
+                    "$ref": "/schemas/core/timestamp.json",
                     "description": "Optional end time for this authorization window."
                   }
                 },
@@ -488,13 +482,11 @@
                     "uniqueItems": true
                   },
                   "effective_from": {
-                    "type": "string",
-                    "format": "date-time",
+                    "$ref": "/schemas/core/timestamp.json",
                     "description": "Optional start time for this authorization window."
                   },
                   "effective_until": {
-                    "type": "string",
-                    "format": "date-time",
+                    "$ref": "/schemas/core/timestamp.json",
                     "description": "Optional end time for this authorization window."
                   }
                 },
@@ -574,13 +566,11 @@
                     "uniqueItems": true
                   },
                   "effective_from": {
-                    "type": "string",
-                    "format": "date-time",
+                    "$ref": "/schemas/core/timestamp.json",
                     "description": "Optional start time for this authorization window."
                   },
                   "effective_until": {
-                    "type": "string",
-                    "format": "date-time",
+                    "$ref": "/schemas/core/timestamp.json",
                     "description": "Optional end time for this authorization window."
                   }
                 },
@@ -659,8 +649,7 @@
           }
         },
         "last_updated": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "ISO 8601 timestamp indicating when this file was last updated"
         },
         "property_features": {

@@ -193,7 +193,7 @@ Products declare optimization support via `metric_optimization`:
     Set `priority: 1` for single-goal packages. For multi-goal packages, assign ascending priority values (1 = highest).
   </Step>
   <Step title="Update response parsing">
-    When reading optimization goals from responses (e.g., `get_media_buy`), switch on `kind` to determine the goal type before accessing type-specific fields.
+    When reading optimization goals from responses (e.g., `get_media_buys`), switch on `kind` to determine the goal type before accessing type-specific fields.
   </Step>
   <Step title="Check product capabilities">
     Before submitting goals, check `metric_optimization.supported_metrics` and `max_optimization_goals` on the product. Sellers reject unsupported metrics and goals exceeding the limit.
