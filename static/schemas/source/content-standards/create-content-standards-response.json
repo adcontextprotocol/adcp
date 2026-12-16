@@ -28,8 +28,7 @@
       },
       "required": [
         "standards_id"
-      ],
-      "title": "CreateContentStandardsSuccess"
+      ]
     },
     {
       "type": "object",
