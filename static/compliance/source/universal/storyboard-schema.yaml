@@ -1656,7 +1656,13 @@
 #       runner-output-contract.yaml > skip_result.reasons.peer_branch_taken).
 #       They MUST NOT surface as `failed` in the storyboard summary, and
 #       MUST NOT be conflated with `not_applicable` (reserved for coverage
-#       gaps — agent didn't declare the protocol).
+#       gaps — agent didn't declare the protocol). This includes steps of
+#       the non-contributing branch that skipped `prerequisite_failed`
+#       because an earlier stateful step in the same phase failed: they
+#       are part of the moot branch, so they also grade
+#       `peer_branch_taken` and are not coverage gaps. A
+#       `prerequisite_failed` cascade that reached the branch from another
+#       phase keeps its grade.
 #     - If no branch contributed, the final `assert_contribution` step
 #       fails the storyboard. Individual branch step failures still grade
 #       `failed` so the implementor sees what each branch observed.

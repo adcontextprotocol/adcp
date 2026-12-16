@@ -189,3 +189,51 @@ for (const { label, branches } of EXEMPLAR_SITES) {
     await assertValid(branches.replace(/\/oneOf$/, ''), artifact);
   });
 }
+
+// core/start-timing.json: `asap` or a date-time. The date-time branch carries
+// `not: { const: 'asap' }` so the two branches stay disjoint when a validator
+// treats `format` as an annotation (draft-07 makes format assertion optional;
+// Python jsonschema and many Go validators do not assert it by default). Under
+// such a validator the old schema rejected `asap` as "valid under each of" both
+// branches. Under a format-asserting validator the accepted set is unchanged.
+const START_TIMING = 'core/start-timing.json';
+const START_TIMING_BEFORE = {
+  $schema: 'http://json-schema.org/draft-07/schema#',
+  oneOf: [
+    { type: 'string', const: 'asap' },
+    { type: 'string', format: 'date-time' },
+  ],
+};
+const START_TIMING_CORPUS = [
+  'asap', 'ASAP', ' asap', 'asap ', '', 'now', 'tomorrow',
+  '2026-01-01T00:00:00Z', '2026-01-01T09:30:00.123+02:00', '2026-01-01T00:00:00',
+  '2026-01-01', '2026-13-01T00:00:00Z', '2026-02-30T00:00:00Z',
+  null, 0, 1735689600, true, {}, [], ['asap'],
+];
+
+test('start timing `asap` matches only the asap branch', async () => {
+  await assertValid(START_TIMING, 'asap');
+  await assertValid(`${START_TIMING}#/oneOf/0`, 'asap');
+  await assertInvalid(`${START_TIMING}#/oneOf/1`, 'asap');
+});
+
+test('start timing accepts exactly the values it accepted before, under a format-asserting validator', async () => {
+  const before = new Ajv({ strict: false });
+  addFormats(before);
+  const validateBefore = before.compile(START_TIMING_BEFORE);
+  for (const value of START_TIMING_CORPUS) {
+    const { valid } = await check(START_TIMING, value);
+    assert.equal(valid, validateBefore(value), `accepted set changed for ${JSON.stringify(value)}`);
+  }
+});
+
+test('start timing `asap` is accepted by a validator that treats format as an annotation', () => {
+  const annotationOnly = new Ajv({ strict: false, validateFormats: false });
+  const validateBefore = annotationOnly.compile(START_TIMING_BEFORE);
+  const validateAfter = annotationOnly.compile(read(START_TIMING));
+  assert.equal(validateBefore('asap'), false, 'the old schema matched both branches');
+  assert.equal(validateAfter('asap'), true, validateAfter.errors && JSON.stringify(validateAfter.errors));
+  for (const value of START_TIMING_CORPUS.filter((v) => v !== 'asap')) {
+    assert.equal(validateAfter(value), validateBefore(value), `annotation-only result changed for ${JSON.stringify(value)}`);
+  }
+});
