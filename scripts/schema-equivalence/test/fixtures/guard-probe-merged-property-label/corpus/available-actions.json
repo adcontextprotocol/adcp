@@ -1,0 +1,25 @@
+{
+  "probe": {
+    "fixtures": {
+      "products": [
+        {
+          "allowed_actions": [
+            {
+              "action": "pause",
+              "sla": {
+                "response_max": "PT5M",
+                "completion_max": "PT1H"
+              }
+            },
+            {
+              "action": "escalate",
+              "sla": {
+                "response_max": "PT5M"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -447,7 +447,13 @@ samples. Values inside a bound sample are left out, because the bound
 differential validates them in their real context. The tool probes a changed
 site with a value only when the value appears under the same parent property
 and property that the roots reach the site under (`selector.system`, not
-`geo.system`). An unbound probe hit is a heuristic, not evidence: the report
+`geo.system`), and only where both of the site's locations govern that
+instance location: the same node at base and head, or a schema that one side
+writes inline and the other names through a `$ref` (or an `allOf` whose only
+member is a `$ref`). A merged node can be labelled with one of its conjuncts,
+such as a parent object whose definition contributes a property's schema;
+testing a value there against that label would test a property's value
+against its parent's schema, so such a site is not probed. An unbound probe hit is a heuristic, not evidence: the report
 lists it, and it never fails the check.
 
 In directory mode, `--corpus` reads the non-schema corpus from this

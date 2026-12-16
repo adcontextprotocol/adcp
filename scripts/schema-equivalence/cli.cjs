@@ -255,7 +255,7 @@ async function main() {
       headTree: head,
       corpus,
       changedRoots: result.changedRoots,
-      sites: sitesFromEntries(result.entries),
+      sites: sitesFromEntries(result.entries, { base, head }),
       all: values['corpus-all'],
       validators: getValidators(),
     });

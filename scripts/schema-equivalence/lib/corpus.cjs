@@ -27,7 +27,8 @@
 const yaml = require('js-yaml');
 const { createAjv } = require('./ajv.cjs');
 const { git, readBlobs, isRootFile } = require('./tree.cjs');
-const { stableStringify, escapePointer } = require('./json.cjs');
+const { stableStringify, escapePointer, getPointer } = require('./json.cjs');
+const { refTarget, readDoc } = require('./graph.cjs');
 
 const { SUBSTITUTION_RE } = require('../../lint-storyboard-sample-request-schema.cjs');
 
@@ -430,16 +431,135 @@ function propertyName(entry) {
 }
 
 /**
+ * The instance steps a schema path takes: a property name for
+ * `properties/<name>`, `[]` for `items`, `*` for `additionalProperties` and
+ * `patternProperties/<pattern>`. Combinators, `$ref`, and conditionals take
+ * none.
+ */
+function instanceSteps(segs) {
+  const out = [];
+  for (let i = 0; i < segs.length; i++) {
+    if (segs[i] === 'properties' && i + 1 < segs.length) out.push(`.${segs[++i]}`);
+    else if (segs[i] === 'items' || segs[i] === 'additionalItems' || segs[i] === 'contains') out.push('[]');
+    else if (segs[i] === 'additionalProperties') out.push('*');
+    else if (segs[i] === 'patternProperties') {
+      i++;
+      out.push('*');
+    }
+  }
+  return out;
+}
+
+const splitPointer = (ptr) => (ptr ? ptr.split('/').slice(1).map(x => x.replace(/~1/g, '/').replace(/~0/g, '~')) : []);
+
+const ANNOTATIONS = new Set(['$schema', '$id', '$comment', 'title', 'description', 'examples', 'default', 'deprecated', 'readOnly', 'writeOnly', 'definitions']);
+
+/**
+ * The target of `node` when it only aliases another schema: a `$ref`, or an
+ * `allOf` with one `$ref` member and no assertion of its own. Null otherwise.
+ */
+function aliasRef(node) {
+  if (!node || typeof node !== 'object' || Array.isArray(node)) return null;
+  if (typeof node.$ref === 'string') return node.$ref;
+  if (Array.isArray(node.allOf) && node.allOf.length === 1 && node.allOf[0] && typeof node.allOf[0].$ref === 'string'
+    && Object.keys(node).every(k => k === 'allOf' || ANNOTATIONS.has(k) || k.startsWith('x-'))) return node.allOf[0].$ref;
+  return null;
+}
+
+/**
+ * Whether the path of location `from`, walked in `tree`, leads to location
+ * `to`: each step that the node does not write goes through the node's alias
+ * first, and the node reached may alias `to` in turn. A site whose other side
+ * wrote a schema inline where this side refers to a definition passes. A
+ * definition that adds constraints beside the one it builds on does not,
+ * since the two then accept different values.
+ */
+function refersTo(tree, from, to) {
+  const hash = from.indexOf('#');
+  let loc = { doc: `src:${from.slice(0, hash)}`, ptr: '' };
+  const at = (l) => {
+    const d = readDoc(tree, l.doc);
+    return d === undefined || d === null ? undefined : getPointer(d, l.ptr);
+  };
+  const label = (l) => `${l.doc.slice(4)}#${l.ptr}`;
+  const follow = (l) => {
+    const ref = aliasRef(at(l));
+    const t = ref === null ? null : refTarget(l.doc, ref);
+    return t && t.doc.startsWith('src:') ? t : null;
+  };
+  for (const seg of splitPointer(from.slice(hash + 1))) {
+    let hops = 0;
+    for (;;) {
+      const node = at(loc);
+      if (node && typeof node === 'object' && Object.prototype.hasOwnProperty.call(node, seg)) break;
+      const next = hops++ < 8 ? follow(loc) : null;
+      if (!next) return false;
+      loc = next;
+    }
+    loc = { doc: loc.doc, ptr: `${loc.ptr}/${escapePointer(seg)}` };
+  }
+  for (let hop = 0; hop < 8; hop++) {
+    if (label(loc) === to) return true;
+    const next = follow(loc);
+    if (!next) return false;
+    loc = next;
+  }
+  return false;
+}
+
+/**
+ * Whether a difference entry's location names the node its pointer reaches,
+ * on the side given: the instance steps the pointer takes after its last
+ * `$ref` (the part written in the location's document) must end the steps of
+ * the location's own path. A rendered location can name another node, as
+ * when a conjunction merges a definition's property with a parent's and the
+ * render labels it with the parent object: such a site would test a
+ * property's value against its parent's schema. A presence entry
+ * (…/properties/x) sits on the node that holds the property.
+ */
+function governsEntry(entry, location) {
+  let segs = splitPointer(entry.pointer);
+  if (['properties', 'patternProperties', 'dependencies'].includes(entry.keyword) && segs.length >= 2
+    && ['properties', 'patternProperties', 'dependencies'].includes(segs[segs.length - 2])) segs = segs.slice(0, -2);
+  const lastRef = segs.lastIndexOf('$ref');
+  const tail = instanceSteps(lastRef < 0 ? segs : segs.slice(lastRef + 1));
+  const hash = location.indexOf('#');
+  const own = instanceSteps(splitPointer(location.slice(hash + 1)));
+  if (tail.length > own.length) return false;
+  return tail.every((step, i) => own[own.length - tail.length + i] === step);
+}
+
+/**
+ * Whether an entry's base and head locations both govern the instance
+ * location its pointer names, so that a value found there can be tested
+ * against them. One location must name the node the pointer reaches
+ * (`governsEntry`), and the other must be the same location or the
+ * definition it refers to at that side: a schema written inline at one side
+ * and extracted at the other. Two different locations are otherwise two
+ * conjuncts of a merged node (a definition's property beside a parent's, or
+ * a conditional's schema beside the property's own), and neither alone
+ * decides a value there.
+ */
+function governsSite(e, trees) {
+  const b = e.base_location;
+  const h = e.head_location;
+  if (b === h) return governsEntry(e, b);
+  return (governsEntry(e, b) && refersTo(trees.head, b, h)) || (governsEntry(e, h) && refersTo(trees.base, h, b));
+}
+
+/**
  * Probe sites from difference entries: distinct (base, head) source locations,
  * each with the property names the roots reach it under. Only corpus values
  * found under one of those names are probed, so prose and unrelated IDs do
- * not count as payloads of an ID schema.
+ * not count as payloads of an ID schema. An entry counts only when its
+ * locations govern the instance location its pointer names (`governsSite`).
  */
-function sitesFromEntries(entries) {
+function sitesFromEntries(entries, trees) {
   const out = new Map();
   for (const e of entries) {
     if (!e.base_location || !e.head_location) continue;
     if (e.base_location.startsWith('dist/') || e.head_location.startsWith('dist/')) continue;
+    if (!governsSite(e, trees)) continue;
     const key = `${e.base_location} ${e.head_location}`;
     if (!out.has(key)) out.set(key, { base: e.base_location, head: e.head_location, props: new Set() });
     const name = propertyName(e);
