@@ -9,9 +9,9 @@
       "enum": 803,
       "format:uri": 211,
       "format:date-time": 455,
-      "format:date": 32,
+      "format:date": 33,
       "bounded": 537,
-      "bounded-pattern": 66,
+      "bounded-pattern": 65,
       "format:email": 5,
       "format:uuid": 16
     },
