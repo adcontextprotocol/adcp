@@ -107,8 +107,11 @@ test("input-field weight report attributes the largest transitive schema graphs"
   // unique definitions, none of them repeated: 1,458, 384 and 259. Giving the
   // age intent, event goal target, and publisher domains their own documents
   // adds 5 instances and 1 unique, repeated definition: 1,463, 385 and 260.
-  assert.equal(report.definition_instances, 1463);
-  assert.equal(report.unique_definitions, 385);
+  // Merged with main 38e4ef3ab3 through #8536: the get_adcp_capabilities
+  // protocols filter references enums/supported-protocol.json (+1 instance,
+  // +1 unique): 1,464, 386 and 260.
+  assert.equal(report.definition_instances, 1464);
+  assert.equal(report.unique_definitions, 386);
   assert.equal(report.repeated_definitions, 260);
   assert.ok(report.repeated_definition_bytes > 180_000);
 
@@ -236,7 +239,7 @@ test("shared dictionary resolves every experimental tool schema when explicitly 
 
   assert.equal(view.dictionary.$id, DICTIONARY_ID);
   // Must match the intentionally pinned unique-definition inventory above.
-  assert.equal(Object.keys(view.dictionary.$defs).length, 385);
+  assert.equal(Object.keys(view.dictionary.$defs).length, 386);
   for (const tool of Object.values(view.tools)) {
     assert.equal(tool.inputSchema.$defs, undefined);
     assert.match(
