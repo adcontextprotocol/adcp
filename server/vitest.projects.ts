@@ -145,9 +145,10 @@ export function serverProjects({ prefix = '', unitFilter = () => true, serial = 
       // Workers are reused across files (`isolate: false`): modules, and
       // the caches they hold, load once per worker instead of once per
       // file. Files must leave env, globals, timers and module state as
-      // they found them.
+      // they found them; tests/setup/module-graph-guard.ts fails a file that
+      // leaves a module graph it rebuilt with vi.resetModules().
       name: 'unit-shared',
-      test: { include: keep(unitFiles.filter((file) => !freshFiles.has(file))), isolate: false },
+      test: { include: keep(unitFiles.filter((file) => !freshFiles.has(file))), isolate: false, setupFiles: ['./tests/setup/module-graph-guard.ts'] },
     },
     {
       // vitest queues the files of a group by project name, so this
