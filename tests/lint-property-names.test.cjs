@@ -41,27 +41,29 @@ test('a suffix that promises another type', () => {
 });
 
 test('an `_at` name holding a calendar date, and a `_date` name holding a timestamp', () => {
-  assert.deepEqual(run({ occurred_at: { type: 'string', format: 'date' } }), [
-    'suffix-type core/thing.json#/properties/occurred_at',
-    'type-suffix core/thing.json#/properties/occurred_at',
-  ]);
-  assert.deepEqual(run({ posted_date: dateTime }), [
-    'suffix-type core/thing.json#/properties/posted_date',
-    'type-suffix core/thing.json#/properties/posted_date',
-  ]);
+  assert.deepEqual(run({ occurred_at: { type: 'string', format: 'date' } }), ['suffix-type core/thing.json#/properties/occurred_at']);
+  assert.deepEqual(run({ posted_date: dateTime }), ['suffix-type core/thing.json#/properties/posted_date']);
 });
 
-test('a date-time whose name does not say so', () => {
-  assert.deepEqual(run({ cutoff: dateTime }), ['type-suffix core/thing.json#/properties/cutoff']);
+test('a `_time` name holding a time of day', () => {
+  assert.deepEqual(run({ opens_time: { type: 'string', format: 'time' } }), ['suffix-type core/thing.json#/properties/opens_time']);
+});
+
+test('a timestamp or date whose name has no suffix is free', () => {
+  assert.deepEqual(run({ cutoff: dateTime, valid_through: { type: 'string', format: 'date' } }), []);
+});
+
+test('a duration whose name does not say so', () => {
+  assert.deepEqual(run({ hold: { type: 'string', format: 'duration' } }), ['type-suffix core/thing.json#/properties/hold']);
 });
 
 test('a registry variant of a canonical name', () => {
   assert.deepEqual(run({ last_modified: { type: 'string' } }), ['synonym core/thing.json#/properties/last_modified']);
 });
 
-// The registry names `start_time` and `end_time` as the instants something
-// begins and ends, so the suffix rules don't judge them as date-times.
-test('a typed canonical name holding its declared type', () => {
+// `_time` names a timestamp, as `_at` does, so start_time and end_time holding
+// timestamps have no finding.
+test('a `_time` name holding a timestamp', () => {
   assert.deepEqual(run({ start_time: dateTime, end_time: dateTime }), []);
 });
 
