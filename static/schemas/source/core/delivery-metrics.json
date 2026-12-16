@@ -487,7 +487,7 @@
                 "default": "posted",
                 "description": "What the record attests: initial posting, rotary rotation to a new face, repair/reposting after damage, or removal at flight end"
               },
-              "occurred_at": {
+              "occurred_date": {
                 "$ref": "/schemas/core/date.json",
                 "description": "Date the attested event happened. For posted events this is the posting date — display terms customarily run from the average posting date across units."
               },
@@ -496,7 +496,7 @@
                 "description": "Evidence artifact for this event (completion photograph); capture time and location ride the artifact"
               }
             },
-            "required": ["panel_id", "occurred_at"],
+            "required": ["panel_id", "occurred_date"],
             "additionalProperties": true
           }
         },

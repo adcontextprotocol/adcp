@@ -1,4 +1,4 @@
-title: Require every timestamp in UTC with a Z offset (core/timestamp.json)
+title: Require every timestamp in UTC with a Z offset (core/timestamp.json), and name the OOH posting date occurred_date
 changes:
   - location: core/timestamp.json#
     keyword: pattern
@@ -455,3 +455,32 @@ changes:
     direction: tighten
     side: response
     note: 'A nullable date-time becomes anyOf [timestamp, null]; the only verdict change is the timestamp pattern.'
+  - location: core/delivery-metrics.json#/properties/ooh_metrics/properties/postings/items
+    keyword: required
+    old:
+      - occurred_at
+      - panel_id
+    new:
+      - occurred_date
+      - panel_id
+    direction: both
+    side: response
+    note: 'Deliberate 4.0 rename: the posting record''s date-only occurred_at becomes occurred_date, because _at names a timestamp and _date a calendar date.'
+  - location: core/delivery-metrics.json#/properties/ooh_metrics/properties/postings/items
+    keyword: properties
+    old:
+      format: date
+      type:
+        - string
+    direction: loosen
+    side: response
+    note: 'The rename removes the occurred_at declaration; with additionalProperties true, an occurred_at value is no longer checked.'
+  - location: core/delivery-metrics.json#/properties/ooh_metrics/properties/postings/items
+    keyword: properties
+    new:
+      format: date
+      type:
+        - string
+    direction: tighten
+    side: response
+    note: 'The rename declares occurred_date as a core/date.json calendar date.'

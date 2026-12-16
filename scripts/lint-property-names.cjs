@@ -7,9 +7,11 @@
  * applies seven rules:
  *
  *   casing          names are lower_snake_case
- *   suffix-type     a time suffix fixes the type: _at date-time, _date date,
- *                   _time time of day, _duration ISO 8601 duration, and a
- *                   unit suffix (_ms, _seconds, ... _days) a number
+ *   suffix-type     a time suffix fixes the type: _at a timestamp
+ *                   (core/timestamp.json) and _date a date (core/date.json),
+ *                   as the registry's suffixTypes say; _time time of day,
+ *                   _duration ISO 8601 duration, and a unit suffix (_ms,
+ *                   _seconds, ... _days) a number
  *   type-suffix     a date-time, date, time-of-day or duration value carries
  *                   its suffix (instants and dates may also end in a time
  *                   preposition: _from, _until, _before, _after, _since,
@@ -335,7 +337,8 @@ function makeNameTools(config) {
     return `${noun.join('_')}_count`;
   }
 
-  return { headNouns, isPluralWord, isSingularWord, countSpelling, unitTokens };
+  const suffixTypes = config.suffixTypes || [];
+  return { headNouns, isPluralWord, isSingularWord, countSpelling, unitTokens, suffixTypes };
 }
 
 // Instants and calendar dates may also be named by a preposition that takes
@@ -346,9 +349,12 @@ const TIME_PREPOSITION = /(?:^|_)(?:after|before|from|until|since|through|as_of)
 function expectedFromSuffix(name, nameTools) {
   const parts = tokens(name);
   const last = parts[parts.length - 1];
-  if (name.endsWith('_at')) return { suffix: '_at', expect: ['string:date-time'] };
+  // The registry names the schema an `_at` instant and a `_date` calendar
+  // date hold (core/timestamp.json, core/date.json).
+  for (const entry of nameTools.suffixTypes) {
+    if (name.endsWith(entry.suffix)) return { suffix: entry.suffix, expect: [entry.type], schema: entry.schema };
+  }
   if (name === 'timestamp' || name.endsWith('_timestamp')) return { suffix: 'timestamp', expect: ['string:date-time'] };
-  if (name.endsWith('_date')) return { suffix: '_date', expect: ['string:date'] };
   if (name.endsWith('_dates')) return { suffix: '_dates', expect: ['array<string:date>'] };
   if (name.endsWith('_time')) return { suffix: '_time', expect: ['string:time'] };
   if (name.endsWith('_times')) return { suffix: '_times', expect: ['array<string:time>'] };
@@ -429,7 +435,8 @@ function analyze(registry, config) {
     const fromSuffix = reviewedName ? null : expectedFromSuffix(name, nameTools);
     if (fromSuffix) {
       if (!fromSuffix.expect.includes(site.sig)) {
-        add('suffix-type', site, `\`${name}\` ends in \`${fromSuffix.suffix}\`, which means ${fromSuffix.expect.join(' or ')}, but the schema is ${site.sig}`);
+        const holds = fromSuffix.schema ? `${fromSuffix.schema} (${fromSuffix.expect[0]})` : fromSuffix.expect.join(' or ');
+        add('suffix-type', site, `\`${name}\` ends in \`${fromSuffix.suffix}\`, which means ${holds}, but the schema is ${site.sig}`);
       }
     }
 
@@ -528,6 +535,12 @@ function validateConfig(config) {
     if (group.type !== undefined && !TYPED_CANONICAL_SIGNATURES.has(group.type)) {
       errors.push(`${label}.type must be one of ${[...TYPED_CANONICAL_SIGNATURES].join(', ')}`);
     }
+  }
+  for (const [index, entry] of (config.suffixTypes || []).entries()) {
+    const label = `suffixTypes[${index}]`;
+    if (typeof entry.suffix !== 'string' || !/^_[a-z]+$/.test(entry.suffix)) errors.push(`${label}.suffix must be a suffix such as _at`);
+    if (!TYPED_CANONICAL_SIGNATURES.has(entry.type)) errors.push(`${label}.type must be one of ${[...TYPED_CANONICAL_SIGNATURES].join(', ')}`);
+    if (typeof entry.schema !== 'string' || !entry.schema.startsWith('/schemas/')) errors.push(`${label}.schema must name the schema the suffix holds`);
   }
   for (const [index, group] of (config.tokenSynonyms || []).entries()) {
     const label = `tokenSynonyms[${index}]`;

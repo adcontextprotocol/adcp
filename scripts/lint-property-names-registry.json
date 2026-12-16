@@ -54,6 +54,10 @@
       "concept": "the maximum number of characters in a text value"
     }
   ],
+  "suffixTypes": [
+    { "suffix": "_at", "type": "string:date-time", "schema": "/schemas/core/timestamp.json", "concept": "an instant, as a UTC timestamp" },
+    { "suffix": "_date", "type": "string:date", "schema": "/schemas/core/date.json", "concept": "a calendar date" }
+  ],
   "tokenSynonyms": [
     { "canonical": "min", "variants": ["minimum"], "concept": "lower bound; `min` is used 120 times and `minimum` 14" },
     { "canonical": "max", "variants": ["maximum"], "concept": "upper bound; `max` is used 224 times and `maximum` 5" },
