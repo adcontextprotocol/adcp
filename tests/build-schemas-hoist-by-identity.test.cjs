@@ -18,7 +18,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const { hoistBySourceIdentity, resolveRefs, generateBundledSchemas } = require('../scripts/build-schemas.cjs');
+const { hoistBySourceIdentity, resolveRefs, generateBundledSchemas, sharedDocumentRefs } = require('../scripts/build-schemas.cjs');
 
 const PROV = '/schemas/core/provenance.json';
 
@@ -221,4 +221,104 @@ test('real source tree: core/provenance.json is hoisted (guards the missing-file
   const result = hoistBySourceIdentity(schema, sourceDir, [PROV]);
   assert.equal(result.properties.a.$ref, '#/$defs/Provenance');
   assert.equal(result.$defs.Provenance.title, 'Provenance');
+});
+
+test('generateBundledSchemas states each document the bundle references twice once, counting refs inside hoisted bodies', async (t) => {
+  const Ajv = require('ajv');
+  const dir = makeSourceDir();
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'hoist-identity-out-'));
+  t.after(() => {
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(out, { recursive: true, force: true });
+  });
+  const doc = (name, title, body) => fs.writeFileSync(path.join(dir, `core/${name}.json`), JSON.stringify({
+    $schema: 'http://json-schema.org/draft-07/schema#', $id: `/schemas/core/${name}.json`, title, ...body,
+  }));
+  // A is referenced twice. B is referenced once inside A's body and once
+  // inside C's, so the bundle holds it twice only if A's body is counted.
+  // C is referenced once and stays inline.
+  doc('b', 'Leaf B', { type: 'object', properties: { n: { type: 'integer' } } });
+  doc('a', 'Shared A', { type: 'object', properties: { b: { $ref: '/schemas/core/b.json' } } });
+  doc('c', 'Single C', { type: 'object', properties: { b: { $ref: '/schemas/core/b.json' } } });
+  const rel = path.join('media-buy', 'y-response.json');
+  fs.mkdirSync(path.join(dir, 'media-buy'), { recursive: true });
+  fs.writeFileSync(path.join(dir, rel), JSON.stringify({
+    $schema: 'http://json-schema.org/draft-07/schema#',
+    $id: '/schemas/media-buy/y-response.json',
+    type: 'object',
+    properties: {
+      a1: { $ref: '/schemas/core/a.json' },
+      a2: { $ref: '/schemas/core/a.json', description: 'second site' },
+      c: { $ref: '/schemas/core/c.json' },
+    },
+  }));
+
+  assert.deepEqual(await generateBundledSchemas(dir, out, '3.2.1'), { successCount: 1, failures: [] });
+  const bundled = JSON.parse(fs.readFileSync(path.join(out, rel), 'utf8'));
+  assert.deepEqual(Object.keys(bundled.$defs).sort(), ['LeafB', 'SharedA']);
+  assert.equal(bundled.properties.a1.$ref, '#/$defs/SharedA');
+  assert.equal(bundled.properties.a2.description, 'second site');
+  assert.equal(bundled.$defs.SharedA.properties.b.$ref, '#/$defs/LeafB');
+  assert.equal(bundled.properties.c.title, 'Single C');
+  assert.equal(bundled.properties.c.properties.b.$ref, '#/$defs/LeafB');
+
+  const validate = new Ajv({ strict: false }).compile(bundled);
+  assert.equal(validate({ a1: { b: { n: 1 } }, c: { b: { n: 2 } } }), true);
+  assert.equal(validate({ a2: { b: { n: 'x' } } }), false);
+  assert.equal(validate({ c: { b: { n: 'x' } } }), false);
+});
+
+test('sharedDocumentRefs leaves enum documents, x-adcp-hoist documents and shared titles to the other passes', (t) => {
+  const dir = makeSourceDir();
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const doc = (name, body) => fs.writeFileSync(path.join(dir, `core/${name}.json`), JSON.stringify({ $id: `/schemas/core/${name}.json`, ...body }));
+  doc('marked', { title: 'Marked', 'x-adcp-hoist': true, type: 'object' });
+  doc('twin-1', { title: 'Twin', type: 'object' });
+  doc('twin-2', { title: 'Twin', type: 'object' });
+  const schema = {
+    properties: {
+      p: { $ref: PROV },
+      e: { $ref: '/schemas/enums/source-type.json' },
+      m: { $ref: '/schemas/core/marked.json' },
+      t1: { $ref: '/schemas/core/twin-1.json' },
+      t2: { $ref: '/schemas/core/twin-2.json' },
+    },
+  };
+  assert.deepEqual(sharedDocumentRefs(schema, dir, path.join(dir, 'root.json')), [PROV]);
+});
+
+test('generateBundledSchemas keeps the documents a root composes in its allOf inline', async (t) => {
+  const dir = makeSourceDir();
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'hoist-identity-out-'));
+  t.after(() => {
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(out, { recursive: true, force: true });
+  });
+  fs.writeFileSync(path.join(dir, 'core/envelope.json'), JSON.stringify({
+    $schema: 'http://json-schema.org/draft-07/schema#',
+    $id: '/schemas/core/envelope.json',
+    title: 'Envelope',
+    type: 'object',
+    properties: { status: { type: 'string' } },
+    required: ['status'],
+  }));
+  const rel = path.join('media-buy', 'z-response.json');
+  fs.mkdirSync(path.join(dir, 'media-buy'), { recursive: true });
+  fs.writeFileSync(path.join(dir, rel), JSON.stringify({
+    $schema: 'http://json-schema.org/draft-07/schema#',
+    $id: '/schemas/media-buy/z-response.json',
+    type: 'object',
+    allOf: [{ $ref: '/schemas/core/envelope.json' }],
+    properties: {
+      a: { $ref: '/schemas/core/envelope.json' },
+      b: { $ref: '/schemas/core/envelope.json' },
+    },
+  }));
+
+  assert.deepEqual(await generateBundledSchemas(dir, out, '3.2.1'), { successCount: 1, failures: [] });
+  const bundled = JSON.parse(fs.readFileSync(path.join(out, rel), 'utf8'));
+  assert.equal(bundled.allOf[0].title, 'Envelope');
+  assert.equal(bundled.allOf[0].$ref, undefined);
+  assert.equal(bundled.properties.a.$ref, '#/$defs/Envelope');
+  assert.equal(bundled.properties.b.$ref, '#/$defs/Envelope');
 });
