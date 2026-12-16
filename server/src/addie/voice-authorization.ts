@@ -6,10 +6,22 @@ import { queryWithTimeout, withDatabaseDeadline } from '../db/client.js';
 import { createLogger } from '../logger.js';
 import type { AAOAdminPrincipal } from './admin-status-lookup.js';
 import type { Thread } from './thread-service.js';
+import {
+  EVENT_GUEST_PRINCIPAL_ID,
+  EVENT_GUEST_USER_TYPE,
+  hasEventVoiceSessionKey,
+  readEventVoiceSessionMarker,
+  type VoiceSessionMode,
+} from './event-voice-principal.js';
 
 const logger = createLogger('voice-authorization');
 
 const CALLBACK_TOKEN_DOMAIN = 'adcp:tavus-callback:v1\0';
+// Event (public guest) sessions sign under their own domain, so no member
+// token can be re-read as an event token or the reverse, whatever its claims.
+const EVENT_CALLBACK_TOKEN_DOMAIN = 'adcp:tavus-callback:event:v1\0';
+/** Event sessions are bounded to one hour regardless of what the caller asks for. */
+export const EVENT_VOICE_SESSION_MAX_DURATION_SECONDS = 3600;
 const CALLBACK_TURN_DOMAIN = 'adcp:tavus-callback-turn:v1\0';
 const verifiedCallback = Symbol('verified voice callback');
 type VerifiedVoiceThread = Readonly<Omit<Thread, 'user_id'>> & {
@@ -22,6 +34,8 @@ interface VoiceCallbackBinding {
   nonce: string;
   expires_at: number;
   provider_conversation_id?: string;
+  /** Present only on event sessions; member bindings never carry a mode. */
+  mode?: 'event';
 }
 
 interface VoiceCallbackClaims extends VoiceCallbackBinding {
@@ -30,7 +44,7 @@ interface VoiceCallbackClaims extends VoiceCallbackBinding {
 }
 
 export type VoiceCallbackDecision =
-  | { status: 'verified'; thread: VerifiedVoiceThread }
+  | { status: 'verified'; thread: VerifiedVoiceThread; mode: VoiceSessionMode }
   | { status: 'invalid' }
   | { status: 'unavailable' };
 
@@ -104,19 +118,23 @@ export function issueVoiceCallbackBinding(
   threadId: string,
   externalId: string,
   maxDurationSeconds: number,
+  mode: VoiceSessionMode = 'member',
 ): { token: string; binding: VoiceCallbackBinding } {
   const secret = process.env.TAVUS_LLM_SECRET;
-  if (!secret || !Number.isInteger(maxDurationSeconds) || maxDurationSeconds < 60 || maxDurationSeconds > 7200) {
+  const maxAllowed = mode === 'event' ? EVENT_VOICE_SESSION_MAX_DURATION_SECONDS : 7200;
+  if (!secret || !Number.isInteger(maxDurationSeconds) || maxDurationSeconds < 60 || maxDurationSeconds > maxAllowed) {
     throw new VoiceAuthorizationUnavailableError();
   }
   const binding: VoiceCallbackBinding = {
     version: 1,
     nonce: crypto.randomBytes(32).toString('base64url'),
     expires_at: Date.now() + maxDurationSeconds * 1000,
+    ...(mode === 'event' ? { mode: 'event' as const } : {}),
   };
   const claims: VoiceCallbackClaims = { ...binding, thread_id: threadId, external_id: externalId };
   const encoded = Buffer.from(JSON.stringify(claims)).toString('base64url');
-  const mac = crypto.createHmac('sha256', secret).update(CALLBACK_TOKEN_DOMAIN).update(encoded).digest('base64url');
+  const domain = mode === 'event' ? EVENT_CALLBACK_TOKEN_DOMAIN : CALLBACK_TOKEN_DOMAIN;
+  const mac = crypto.createHmac('sha256', secret).update(domain).update(encoded).digest('base64url');
   return { token: `${encoded}.${mac}`, binding };
 }
 
@@ -171,16 +189,23 @@ export async function resolveVoiceCallback(
   const parts = token.split('.');
   if (parts.length !== 2) return { status: 'invalid' };
   const [encoded, suppliedMac] = parts;
-  const expectedMac = crypto.createHmac('sha256', secret).update(CALLBACK_TOKEN_DOMAIN).update(encoded).digest();
+  // The session mode comes only from which signing domain verifies. Claims,
+  // stored context and request content can confirm that mode but never set it.
   const actualMac = Buffer.from(suppliedMac, 'base64url');
-  if (actualMac.length !== expectedMac.length || !crypto.timingSafeEqual(actualMac, expectedMac)) {
-    return { status: 'invalid' };
-  }
+  const macMatches = (domain: string): boolean => {
+    const expectedMac = crypto.createHmac('sha256', secret).update(domain).update(encoded).digest();
+    return actualMac.length === expectedMac.length && crypto.timingSafeEqual(actualMac, expectedMac);
+  };
+  const memberMac = macMatches(CALLBACK_TOKEN_DOMAIN);
+  const eventMac = macMatches(EVENT_CALLBACK_TOKEN_DOMAIN);
+  if (memberMac === eventMac) return { status: 'invalid' };
+  const mode: VoiceSessionMode = eventMac ? 'event' : 'member';
 
   let claims: VoiceCallbackClaims;
   try {
     claims = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'));
     if (!claims || claims.version !== 1
+      || (mode === 'event' ? claims.mode !== 'event' : claims.mode !== undefined)
       || typeof claims.thread_id !== 'string' || !/^[0-9a-f-]{36}$/.test(claims.thread_id)
       || typeof claims.external_id !== 'string' || !/^addie-[0-9a-f-]{36}$/.test(claims.external_id)
       || typeof claims.nonce !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(claims.nonce)
@@ -200,16 +225,29 @@ export async function resolveVoiceCallback(
     const thread = result.rows[0];
     const binding = thread?.context?.voice_callback_binding as Partial<VoiceCallbackBinding> | undefined;
     const conversationId = thread?.context?.tavus_conversation_id;
-    if (result.rows.length !== 1 || !thread || thread.channel !== 'video' || thread.user_type !== 'workos'
+    const principalMatchesMode = mode === 'event'
+      // An event thread runs only as the public guest and must carry its
+      // server-written marker; nothing about it names a member.
+      ? thread?.user_type === EVENT_GUEST_USER_TYPE
+        && thread.user_id === EVENT_GUEST_PRINCIPAL_ID
+        && readEventVoiceSessionMarker(thread.context) !== null
+      // A member token never resolves an event thread, even one it could name.
+      : thread?.user_type === 'workos' && !hasEventVoiceSessionKey(thread.context);
+    if (result.rows.length !== 1 || !thread || thread.channel !== 'video' || !principalMatchesMode
       || typeof thread.user_id !== 'string' || !thread.user_id || thread.thread_id !== claims.thread_id || thread.external_id !== claims.external_id
       || binding?.version !== 1 || binding.nonce !== claims.nonce || binding.expires_at !== claims.expires_at
+      || (mode === 'event' ? binding.mode !== 'event' : binding.mode !== undefined)
       || typeof conversationId !== 'string' || conversationId.length === 0
       || binding.provider_conversation_id !== conversationId
       || (presentedConversationId !== undefined && presentedConversationId !== conversationId)
       || claims.expires_at <= Date.now()) {
       return { status: 'invalid' };
     }
-    return { status: 'verified', thread: Object.freeze({ ...thread, user_id: thread.user_id, [verifiedCallback]: true as const }) };
+    return {
+      status: 'verified',
+      mode,
+      thread: Object.freeze({ ...thread, user_id: thread.user_id, [verifiedCallback]: true as const }),
+    };
   } catch {
     // Neither the bearer capability nor caller text belongs in logs.
     logger.error({ code: 'voice_authorization_unavailable' }, 'Voice callback binding lookup unavailable');

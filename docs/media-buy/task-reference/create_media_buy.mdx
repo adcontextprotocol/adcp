@@ -204,7 +204,7 @@ npx @adcp/sdk@latest \
 | `invoice_recipient` | [BusinessEntity](/docs/building/by-layer/L2/accounts-and-agents#billing-entity-and-invoice-recipient) | No | Override the account's default billing entity for this buy. The seller MUST validate the recipient is authorized and include it in [`check_governance`](/docs/governance/campaign/tasks/check_governance) when governance agents are configured. |
 | `po_number` | string | No | Purchase order number |
 | `name` | string | No | Human-readable shared label for trafficking UI display and buyer-seller communication (maximum 255 characters). Sellers persist and echo it unchanged; it is not a purchase-order, reconciliation, or identity key. |
-| `idempotency_key` | string | No | Unique key for safe retries. If a request with the same key and account has already been processed, the seller returns the existing media buy. MUST be unique per (seller, request) pair. Min 16 chars. |
+| `idempotency_key` | string | Yes | Unique key for safe retries. If a request with the same key and account has already been processed, the seller returns the existing media buy. MUST be unique per (seller, request) pair. Min 16 chars. |
 | `context` | object | No | Opaque correlation data echoed unchanged in the response. Use for internal tracking, trace IDs, or other caller-specific identifiers. |
 | `reporting_webhook` | ReportingWebhook | No | Automated reporting delivery configuration. Include a buyer-supplied `operation_id` ([Reporting webhooks](/docs/building/by-layer/L3/webhooks#reporting-webhooks)); sellers MUST NOT send reports to a registration that omits it. |
 | `artifact_webhook` | object | No | Content-artifact delivery configuration established with the buy. This compatibility field has no compact purchase or later control equivalent; adapters MUST NOT silently discard it. |
@@ -1195,6 +1195,7 @@ Example error response:
 
 ```json
 {
+  "status": "failed",
   "errors": [{
     "code": "UNSUPPORTED_FEATURE",
     "message": "Product 'prod_d979b543' does not accept image creatives at 728×90",
@@ -1475,14 +1476,17 @@ Invalid canonical format-option example:
 
 ```json
 {
+  "status": "failed",
   "errors": [{
     "code": "UNSUPPORTED_FEATURE",
     "message": "Product 'ctv_sports_premium' has no format_options[] entry for format option 'audio_standard'",
     "field": "packages[0].format_option_refs[0]",
-    "supported_format_option_refs": [
-      { "scope": "publisher", "publisher_domain": "streamhaus.example", "format_option_id": "ctv_video_30s_premium" },
-      { "scope": "publisher", "publisher_domain": "streamhaus.example", "format_option_id": "ctv_video_15s_premium" }
-    ]
+    "details": {
+      "accepted_values": [
+        { "scope": "publisher", "publisher_domain": "streamhaus.example", "format_option_id": "ctv_video_30s_premium" },
+        { "scope": "publisher", "publisher_domain": "streamhaus.example", "format_option_id": "ctv_video_15s_premium" }
+      ]
+    }
   }]
 }
 ```
@@ -1631,7 +1635,7 @@ const response = await session.call('create_media_buy',
     "revision": 1,
     "packages": [
       {
-        "package_id": "pkg_002",
+        "package_id": "pkg_002"
       }
     ]
   }

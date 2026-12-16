@@ -1,0 +1,38 @@
+{
+  "name": "@adcp/addie-voice-agent",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Experimental LiveKit Agents worker for Addie's /video/lab voice and video pipeline.",
+  "type": "module",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "build": "tsc --project tsconfig.build.json",
+    "typecheck": "tsc --project tsconfig.json --noEmit",
+    "test": "vitest run",
+    "dev": "tsx src/livekit-worker.ts dev",
+    "start": "node dist/livekit-worker.js start"
+  },
+  "dependencies": {
+    "@livekit/agents": "1.12.0",
+    "@livekit/agents-plugin-cartesia": "1.12.0",
+    "@livekit/agents-plugin-deepgram": "1.12.0",
+    "@livekit/agents-plugin-elevenlabs": "1.12.0",
+    "@livekit/agents-plugin-google": "1.12.0",
+    "@livekit/agents-plugin-openai": "1.12.0",
+    "@livekit/agents-plugin-tavus": "1.12.0",
+    "@livekit/rtc-node": "1.2.4",
+    "openai": "6.49.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "tsx": "4.23.15",
+    "typescript": "6.0.2",
+    "vitest": "5.1.2"
+  },
+  "overrides": {
+    "glob": "14.0.9"
+  }
+}

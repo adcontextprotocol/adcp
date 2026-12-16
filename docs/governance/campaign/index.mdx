@@ -133,7 +133,7 @@ The webhook covers the full media buy lifecycle:
 
 The governance agent maintains all state. The seller just posts what's happening -- no chaining, no conversation history, no state to track across servers.
 
-Seller-side lifecycle checks are optional unless the task advertises `online_execution_check`; that mode makes the purchase/modification pre-commit check mandatory for the claimed task. Delivery monitoring remains separately opt-in. Sellers can otherwise start with signed-context verification and add online phases incrementally. See the [specification](/docs/governance/campaign/specification#governance-checks) for the full protocol.
+Seller-side lifecycle checks are optional unless the task advertises `online_execution_check`; that mode makes the purchase/modification pre-commit check mandatory for the claimed task. Delivery monitoring remains separately opt-in. Sellers can otherwise start with signed-context verification and add online phases incrementally. See the [specification](/docs/governance/campaign/specification#governance-checks-and-the-governance-loop) for the full protocol.
 
 Sellers that implement governance checks gain a competitive advantage: they can prove to buyers that purchases were independently verified before execution. This reduces dispute risk, automates compliance verification, and signals trust to buyers with strict oversight requirements.
 

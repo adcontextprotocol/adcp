@@ -145,10 +145,13 @@ export const TRAINING_AGENT_CROSS_MAJOR_CANDIDATE_CAPABILITIES: Readonly<{ suppo
 /**
  * Release lines served by the inventory tenant registries. Their capability
  * declarations select the bundled GA lines for major 3, so exact prerelease
- * pins are not mutually supported.
+ * pins are not mutually supported. The one exception is a storyboard
+ * candidate (candidate-version.ts): the inventory registries are pinned to
+ * it, so a prerelease candidate such as `4.0-beta.0` stays listed.
  */
 export const TRAINING_AGENT_INVENTORY_SUPPORTED_RELEASE_VERSIONS: readonly string[] = Object.freeze(
-  TRAINING_AGENT_STABLE_REGISTRY_VERSIONS.filter(version => !version.includes('-')),
+  TRAINING_AGENT_STABLE_REGISTRY_VERSIONS.filter(version =>
+    !version.includes('-') || version === TRAINING_AGENT_CANDIDATE_ADCP_VERSION),
 );
 
 export const PROPOSAL_NEGOTIATION_PROFILES = [

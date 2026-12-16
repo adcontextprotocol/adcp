@@ -106,7 +106,7 @@ The exception is a signed insertion order: `io_acceptance.signatory` records the
 <Accordion title="How mature is the protocol?">
 AdCP **3.3** is the current stable release line (release `3.3.0`, wire pin `"3.3"`), and 3.2 remains supported. The protocol is stable and production-ready. See [What's new in AdCP 3.3](/docs/reference/whats-new-in-3-3), the [schema registry](https://adcontextprotocol.org/schemas/) for the latest patches, [Release notes](/docs/reference/release-notes) for the full change log, and [What's new in v3](/docs/reference/whats-new-in-v3) for the 2.5 → 3.0 migration summary.
 
-3.3 is the last planned 3.x minor. The next major version (4.0) is targeted for early 2027. Under the [release cadence policy](/docs/reference/versioning#release-cadence), majors are at least 18 months apart, and the previous major receives security patches for at least 12 months after successor GA. A deprecated feature is never removed within its major, and the next major may remove it with no minimum notice period. See [Versioning & Governance](/docs/reference/versioning) for the full policy and 3.x stability guarantees. AdCP 2.5 reached end of life on 2026-08-01 and no longer receives security patches — see the [v2 sunset page](/docs/reference/v2-sunset).
+3.3 is the last planned 3.x minor. The next major version (4.0) is targeted for early 2027. Under the [release cadence policy](/docs/reference/versioning#release-cadence), majors from 4.0 onward are at least 18 months apart (the spacing commitment does not apply to the 3.x-to-4.0 transition), and the previous major receives security patches for at least 12 months after successor GA. A deprecated feature is never removed within its major, and the next major may remove it with no minimum notice period. See [Versioning & Governance](/docs/reference/versioning) for the full policy and 3.x stability guarantees. AdCP 2.5 reached end of life on 2026-08-01 and no longer receives security patches — see the [v2 sunset page](/docs/reference/v2-sunset).
 </Accordion>
 
 <Accordion title="I built against AdCP 2.5 — what changed?">
@@ -228,7 +228,7 @@ See [CHARTER.md](https://github.com/adcontextprotocol/adcp/blob/main/CHARTER.md)
 </Accordion>
 
 <Accordion title="What if my buyer agent is compromised?">
-AdCP supports bearer-token authentication and optional RFC 9421 request signing; see [authentication](/docs/building/by-layer/L2/authentication) and [request signing](/docs/building/by-layer/L1/request-signing). When signing is used in 3.2, the signature must cover the request content digest. Signing is optional through AdCP 3.2 and is planned to become mandatory for spend-committing operations in 4.0.
+AdCP supports bearer-token authentication and optional RFC 9421 request signing; see [authentication](/docs/building/by-layer/L2/authentication) and [request signing](/docs/building/by-layer/L1/request-signing). When signing is used in 3.2, the signature must cover the request content digest. Signing is optional throughout AdCP 3.x and is planned to become mandatory for spend-committing operations in 4.0.
 
 These controls authenticate a caller and protect a request in transit; they do not make a compromised, already-authorized buyer safe. Sellers should apply least-privilege account grants, budget and inventory limits, short-lived credentials, idempotency checks, anomaly detection, and human or governance approval at consequential boundaries. Revoke the compromised credential or key immediately and use audit records to identify affected operations.
 </Accordion>

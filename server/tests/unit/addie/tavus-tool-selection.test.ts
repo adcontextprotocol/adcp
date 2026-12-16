@@ -112,13 +112,106 @@ describe('authenticated Tavus voice Addie tool routing', () => {
     expect(selected.requestTools.tools.map((tool) => tool.name)).toEqual(['search_docs']);
   });
 
-  it('propagates a voice router failure', async () => {
+  it('answers a failed voice router from the knowledge-only fast path', async () => {
     const router = {
       quickMatch: vi.fn().mockReturnValue(null),
       route: vi.fn().mockRejectedValue(new Error('router unavailable')),
     };
 
-    await expect(select(router)).rejects.toThrow('router unavailable');
+    const selected = await select(router);
+
+    expect(selected.routerOutcome).toBe('error');
+    expect(selected.selectedToolSets).toEqual(['knowledge', 'community_research', 'schema_reference']);
+    expect(selected.allowedToolNames).not.toEqual(expect.arrayContaining([
+      'capture_learning', 'set_outreach_preference', 'create_payment_link', 'add_prospect',
+    ]));
+    expect(selected.requestTools.tools.map((tool) => tool.name)).toEqual(['search_docs']);
+  });
+
+  it('stops waiting for a voice router at its deadline and cancels the request', async () => {
+    vi.useFakeTimers();
+    try {
+      let signal: AbortSignal | undefined;
+      const router = {
+        quickMatch: vi.fn().mockReturnValue(null),
+        // A router that would eventually pick a side-effect domain, too late.
+        route: vi.fn((_ctx: unknown, options?: { signal?: AbortSignal }) => {
+          signal = options?.signal;
+          return new Promise((resolve) => setTimeout(() => resolve({
+            action: 'respond', tool_sets: ['member_billing'], confidence: 'high', reason: 'late', decision_method: 'llm',
+          }), 5_000));
+        }),
+      };
+      const pending = selectRoutedTavusVoiceTools({
+        message: 'Test spoken request',
+        memberContext: null,
+        threadId: 'thread-1',
+        isAAOAdmin: false,
+        requestTools: { tools, handlers },
+        router: router as never,
+        globalToolNames: pairedGlobalToolNames,
+        routerDeadlineMs: 1_000,
+      });
+
+      await vi.advanceTimersByTimeAsync(999);
+      expect(signal?.aborted).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      const selected = await pending;
+
+      expect(signal?.aborted).toBe(true);
+      expect(selected.routerOutcome).toBe('timeout');
+      expect(selected.selectedToolSets).toEqual(['knowledge', 'community_research', 'schema_reference']);
+      expect(selected.allowedToolNames).not.toContain('create_payment_link');
+      expect(selected.requestTools.tools.map((tool) => tool.name)).toEqual(['search_docs']);
+      await vi.advanceTimersByTimeAsync(5_000);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('falls back, without leaking the deadline, when a router throws synchronously', async () => {
+    const router = {
+      quickMatch: vi.fn().mockReturnValue(null),
+      route: vi.fn(() => {
+        throw new Error('router misconfigured');
+      }),
+    };
+    const selected = await selectRoutedTavusVoiceTools({
+      message: 'Test spoken request',
+      memberContext: null,
+      threadId: 'thread-1',
+      isAAOAdmin: false,
+      requestTools: { tools, handlers },
+      router: router as never,
+      globalToolNames: pairedGlobalToolNames,
+      routerDeadlineMs: 20,
+    });
+
+    expect(selected.routerOutcome).toBe('error');
+    expect(selected.selectedToolSets).toEqual(['knowledge', 'community_research', 'schema_reference']);
+    // The cleared deadline never fires as an unhandled rejection.
+    await new Promise((resolve) => setTimeout(resolve, 40));
+  });
+
+  it('uses a router plan that arrives within the deadline', async () => {
+    const router = routerFor(['member_billing']);
+    const selected = await selectRoutedTavusVoiceTools({
+      message: 'Test spoken request',
+      memberContext: null,
+      threadId: 'thread-1',
+      isAAOAdmin: false,
+      requestTools: { tools, handlers },
+      router,
+      globalToolNames: pairedGlobalToolNames,
+      routerDeadlineMs: 1_000,
+    });
+
+    expect(selected.routerOutcome).toBe('llm');
+    expect(selected.selectedToolSets).toEqual(['member_billing']);
+    expect(router.route).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'Test spoken request' }),
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
   });
 
   it('falls back when a selected voice domain has an incomplete registration', async () => {

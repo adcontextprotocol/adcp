@@ -26,6 +26,7 @@ describe('classifyScopeKey', () => {
     ['slack:U12345', 'slack'],
     ['mcp:oauth-user-001', 'mcp'],
     ['tavus:ip:10.0.0.1', 'tavus'],
+    ['event-session:33333333-3333-4333-8333-333333333333', 'event_session'],
     ['anon:hashed-ip-abc', 'anon'],
     ['user_01H2ABC', 'workos'],
     ['something-else', 'unknown'],

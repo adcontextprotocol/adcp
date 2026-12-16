@@ -13,7 +13,7 @@
     "agent_url": {
       "type": "string",
       "format": "uri",
-      "description": "Canonicalized echo of the agent_url that was looked up. Lowercase host, default port stripped, trailing slash on path component normalized — matches the canonicalization the SDK applies in `verify_agent_authorization`."
+      "description": "Canonicalized echo of the agent_url that was looked up, per AdCP URL canonicalization: scheme and host lowercased, a trailing root-label dot and a default port dropped, dot segments resolved, percent-encoded unreserved characters decoded, and an empty path written as `/`. Path case and a non-root trailing slash are preserved, because they are significant: `https://a.example/mcp` and `https://a.example/mcp/` are different agents and can return different publisher sets. Matches the agent URL rule the SDK applies in `verify_agent_authorization`. See docs/reference/url-canonicalization and docs/aao/directory-api."
     },
     "directory_indexed_at": {
       "type": ["string", "null"],

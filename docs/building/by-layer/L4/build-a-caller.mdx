@@ -125,7 +125,7 @@ const products = await client.getProducts({
 
 const buy = await client.createMediaBuy({
   idempotency_key: crypto.randomUUID(),
-  account: { brand: { domain: 'acme.com' }, operator: 'sales.example' },
+  account: { brand: { domain: 'acme.com' }, operator: 'pinnacle-agency.com' },
   packages: [/* … */],
 });
 ```
@@ -133,7 +133,7 @@ const buy = await client.createMediaBuy({
 Two things worth knowing on the first call:
 
 - **Generate a fresh `idempotency_key` per logical operation.** Same key on retry → server replays the same response. Fresh key after a failure creates duplicate buys. See the [Idempotency rules](/docs/protocol/calling-an-agent#idempotency-replay-vs-new-operation).
-- **`account` is a discriminated `oneOf`.** Pick one variant (`{account_id}` from `sync_accounts` / `list_accounts`, or `{brand, operator}` as the natural key — `brand.domain` is the buyer's brand domain, `operator` is the seller agent's deployment hostname or brand.json identifier) and send only its required fields. Merging them fails both. See [`account` is `oneOf`](/docs/protocol/calling-an-agent#account-is-oneof--pick-exactly-one-variant).
+- **`account` is a discriminated `oneOf`.** Pick one variant (`{account_id}` from `sync_accounts` / `list_accounts`, or `{brand, operator}` as the natural key — `brand.domain` is the buyer's brand domain, `operator` is the registrable domain of the buyer-side organization operating for the brand, or the brand's own domain when it buys directly) and send only its required fields. Merging them fails both. See [`account` is `oneOf`](/docs/protocol/calling-an-agent#account-is-oneof--pick-exactly-one-variant).
 
 ## Handle the three response shapes
 
@@ -225,6 +225,6 @@ The [SDK stack reference](/docs/building/cross-cutting/sdk-stack) decomposes eac
 Per-protocol task references:
 
 - [Media buy task reference](/docs/media-buy/task-reference/index)
-- [Creative task reference](/docs/creative/task-reference)
+- [Creative task reference](/docs/creative/task-reference/build_creative)
 - [Signals task reference](/docs/signals/tasks/get_signals)
 - [Brand protocol tasks](/docs/brand-protocol)

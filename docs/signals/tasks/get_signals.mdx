@@ -97,21 +97,26 @@ The response structure is identical across protocols, with only the transport wr
 
 ## Response Data
 
+A completed response carries `status`, `cache_scope` and `signals`. Each signal lists its deployments and pricing options. This example shows one categorical signal with a coverage forecast by value:
+
 ```json
 {
+  "$schema": "/schemas/signals/get-signals-response.json",
+  "status": "completed",
+  "cache_scope": "public",
   "signals": [
     {
       "signal_ref": {
         "scope": "data_provider",
-        "data_provider_domain": "string",
-        "signal_id": "string"
+        "data_provider_domain": "weather-data.example",
+        "signal_id": "weather"
       },
-      "signal_agent_segment_id": "string",
-      "name": "string",
-      "description": "string",
-      "signal_type": "string",
-      "data_provider": "string",
-      "coverage_percentage": "number (optional, deprecated)",
+      "signal_agent_segment_id": "weather_conditions",
+      "name": "Local Weather Conditions",
+      "description": "Current weather condition at the user's location",
+      "value_type": "categorical",
+      "signal_type": "marketplace",
+      "data_provider": "Weather Data Co",
       "coverage_forecast": {
         "method": "estimate",
         "forecast_range_unit": "availability",
@@ -165,21 +170,18 @@ The response structure is identical across protocols, with only the transport wr
       "deployments": [
         {
           "type": "agent",
-          "agent_url": "string",
-          "account": "string",
-          "is_live": "boolean",
-          "activation_key": {
-            "type": "segment_id",
-            "segment_id": "string"
-          },
-          "estimated_activation_duration_minutes": "number"
+          "agent_url": "https://sales.pinnacle-media.example",
+          "account": "agency-123",
+          "is_live": false,
+          "estimated_activation_duration_minutes": 30
         }
       ],
       "pricing_options": [
         {
-          "pricing_option_id": "string",
-          "model": "cpm | percent_of_media | flat_fee | per_unit | custom",
-          "...": "..."
+          "pricing_option_id": "po_weather_cpm_usd",
+          "model": "cpm",
+          "cpm": 1.25,
+          "currency": "USD"
         }
       ]
     }
@@ -626,7 +628,7 @@ A non-streaming `SendMessage` response selects the Task branch:
         { "text": "Found one matching luxury segment." },
         { "data": {
           "status": "completed",
-          "cache_scope": "account",
+          "cache_scope": "public",
           "signals": [{
             "signal_ref": {
               "scope": "data_provider",
@@ -1020,7 +1022,7 @@ When `unchanged: true`, `signals[]` MUST be omitted and consumers MUST NOT mutat
 - A returned `wholesale_feed_version` is scope-keyed via `cache_scope`. Callers cache `(cache_scope, wholesale_feed_version)` pairs alongside the `(account, filters, discovery_mode, destinations, countries)` tuple used. See [Cache layering](#cache-layering) for the two-layer model.
 - `pricing_version` is an optional finer-grained token: when present, it changes when prices move but `wholesale_feed_version` changes only when structure/metadata moves. Common for rate-card sweeps that don't change segment metadata.
 - **`if_pricing_version` requires `if_wholesale_feed_version`.** Pricing has no structural baseline of its own. Sending `if_pricing_version` without `if_wholesale_feed_version` is a schema-level error. The agent's evaluation is two-stage: wholesale feed mismatch returns the full payload; wholesale feed match with pricing mismatch also returns the full payload (so the caller sees updated `pricing_options`); both match → `unchanged: true`.
-- **`filters` canonicalization.** Agents MUST treat the `filters` object as canonicalized before hashing into the `wholesale_feed_version` keyspace: keys sorted lexicographically, omitted-and-default values treated identically, array values sorted where the filter has set semantics (e.g., `catalog_types`, `data_providers`). Callers that pass equivalent-but-differently-shaped filter objects MUST receive the same `wholesale_feed_version`. Prevents silent stale-mirror bugs from key-order or default-elision differences. **Forward-compat default:** new filter fields added in 3.x minor versions MUST declare set-vs-sequence semantics; absent an explicit declaration, the rule defaults to **set-semantics**.
+- **`filters` canonicalization.** Agents MUST treat the `filters` object as canonicalized before hashing into the `wholesale_feed_version` keyspace: keys sorted lexicographically, omitted-and-default values treated identically, array values sorted where the filter has set semantics (e.g., `catalog_types`, `data_providers`). Callers that pass equivalent-but-differently-shaped filter objects MUST receive the same `wholesale_feed_version`. Prevents silent stale-mirror bugs from key-order or default-elision differences. **Forward-compat default:** new filter fields added in minor versions MUST declare set-vs-sequence semantics; absent an explicit declaration, the rule defaults to **set-semantics**.
 - **Pagination interaction.** Agents MUST return `wholesale_feed_version` on every paginated page (not only the first) when they declare `wholesale_feed_versioning.supported: true`; agents that do not declare versioning SHOULD do the same. If the wholesale feed mutates between pages, the new version surfaces on the next page and the caller MUST restart pagination from `cursor: null` — the partial pages already received describe a stale version.
 - **`unchanged: true` and in-progress pagination.** A caller mid-pagination MAY send `if_wholesale_feed_version` matching the version their pages so far were drawn from. If the agent confirms `unchanged: true`, the response omits `signals[]` and pagination envelope entirely; the caller abandons their in-progress walk under that version. Agents MAY NOT use the conditional-fetch short-circuit to skip individual pages within an active pagination — `unchanged` is feed-versus-cached-version, not per-page.
 - A change to a signal's `signal_status` is a metadata change: agents that emit `processing` or `failed` MUST change `wholesale_feed_version` when it moves (see [Custom segments built from a seed audience](#custom-segments-built-from-a-seed-audience)).
@@ -1107,8 +1109,10 @@ The signal agent uses the provided IDs as a starting point and the spec as adjus
 
 ```json
 {
+  "status": "completed",
   "message": "I found 3 signals matching your luxury goods criteria. The best option is 'Affluent Shoppers' with 22% coverage, already live across all requested platforms. 'High Income Households' offers broader reach (35%) but requires activation on OpenX. All signals are priced between $2-4 CPM.",
   "context_id": "ctx-signals-abc123",
+  "cache_scope": "public",
   "signals": [
     {
       "signal_ref": {
@@ -1217,7 +1221,7 @@ The signal agent uses the provided IDs as a starting point and the spec as adjus
     {
       "code": "PRICING_UNAVAILABLE", 
       "message": "Pricing data temporarily unavailable for Amazon DSP",
-      "field": "filters.platforms",
+      "field": "destinations",
       "suggestion": "Pricing will be available during activation, or try again later",
       "details": {
         "affected_platform": "amazon-dsp",
@@ -1260,7 +1264,7 @@ def generate_signals_message(signals, request):
         deployment_status = get_deployment_summary(signal, request.destinations)
         pricing = signal.pricing_options[0] if signal.pricing_options else None
         if pricing:
-            p = pricing.pricing
+            p = pricing
             if p.model == "cpm":
                 price_commentary = f"Priced at ${p.cpm:.2f} CPM {p.currency}."
             elif p.model == "percent_of_media":
