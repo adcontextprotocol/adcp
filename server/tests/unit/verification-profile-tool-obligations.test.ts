@@ -122,9 +122,15 @@ function requestSchemaAttribution(): Map<string, Set<string>> {
   return attribution;
 }
 
+function readSourceSchema(id: string) {
+  return JSON.parse(readFileSync(join(schemaRoot, id.replace(/^\/schemas\//, '')), 'utf8'));
+}
+
 function supportedProtocols(): string[] {
-  const schema = JSON.parse(readFileSync(join(schemaRoot, 'protocol', 'get-adcp-capabilities-response.json'), 'utf8'));
-  return schema.properties.supported_protocols.items.enum;
+  const schema = readSourceSchema('/schemas/protocol/get-adcp-capabilities-response.json');
+  const items = schema.properties.supported_protocols.items;
+  // The item enum is a named schema (enums/supported-protocol.json).
+  return (items.$ref ? readSourceSchema(items.$ref) : items).enum;
 }
 
 describe('verification profile tool obligations', () => {
