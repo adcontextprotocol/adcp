@@ -2823,6 +2823,7 @@ export const FIXED_TRACE_DIRECT_FULL_SUITE_GENERATION_CONTROL_TUPLES: ReadonlySe
   'google:gemini-3.8-flash:low',
   'google:gemini-4-hydrogen:low',
   'anthropic:claude-sonnet-5-5:medium',
+  'openai:gpt-6.2-sol:provider_default',
 ]);
 const directFullSuiteGenerationCells = FIXED_TRACE_DIRECT_FULL_SUITE_GENERATION_CONTROL_TUPLES;
 

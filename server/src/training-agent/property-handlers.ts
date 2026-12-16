@@ -93,7 +93,7 @@ export const PROPERTY_TOOLS = [
         base_properties: { type: 'array', description: 'Complete replacement for the base properties list' },
         filters: { type: 'object', description: 'Complete replacement for the filters' },
         brand: { type: 'object', properties: { domain: { type: 'string' } }, description: 'Update brand reference (campaign metadata)' },
-        webhook_url: { type: 'string', description: 'Update the webhook URL for list change notifications (set to empty string to remove)' },
+        webhook_url: { type: ['string', 'null'], description: 'Set or replace the webhook URL for list change notifications. Send null to remove it; omit to leave it unchanged.' },
       },
       required: ['list_id'],
     },
@@ -370,7 +370,7 @@ export async function handleUpdatePropertyList(
   args: ToolArgs,
   ctx: TrainingContext,
 ) {
-  const req = args as { list_id: string; name?: string; description?: string; base_properties?: unknown[]; filters?: unknown; brand?: unknown; webhook_url?: string; idempotency_key?: string };
+  const req = args as { list_id: string; name?: string; description?: string; base_properties?: unknown[]; filters?: unknown; brand?: unknown; webhook_url?: string | null; idempotency_key?: string };
   const session = await getSession(sessionKeyFromArgs(args, ctx.mode, ctx.userId, ctx.moduleId));
 
   const state = session.propertyLists.get(req.list_id);
@@ -378,8 +378,11 @@ export async function handleUpdatePropertyList(
     return { errors: [{ code: 'REFERENCE_NOT_FOUND', message: 'Property list not found', field: 'list_id' }] };
   }
 
-  if (req.webhook_url !== undefined && req.webhook_url !== '') {
-    const webhookError = await validateWebhookUrl(req.webhook_url, {
+  // null removes the webhook. The empty string is the pre-4.0 removal form,
+  // still accepted from 3.x callers.
+  const newWebhookUrl = typeof req.webhook_url === 'string' && req.webhook_url !== '' ? req.webhook_url : undefined;
+  if (newWebhookUrl !== undefined) {
+    const webhookError = await validateWebhookUrl(newWebhookUrl, {
       allowLoopback: isWebhookTestOrDevelopment(process.env.NODE_ENV),
     });
     if (webhookError) return { errors: [webhookError] };
@@ -416,7 +419,7 @@ export async function handleUpdatePropertyList(
   }
 
   if (req.webhook_url !== undefined) {
-    state.webhookUrl = req.webhook_url === '' ? undefined : req.webhook_url;
+    state.webhookUrl = newWebhookUrl;
   }
 
   state.propertyCount = state.baseProperties.length;

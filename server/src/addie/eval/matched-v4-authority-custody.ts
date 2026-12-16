@@ -26,6 +26,7 @@ import {
   datedPricingCostMicros,
   datedPricingCostUsd,
   datedPricingProfileIdentity,
+  datedPricingProfileForFixedTraceAt,
   datedPricingProfilesForFixedTrace,
   type DatedPricingProfile,
 } from "./dated-pricing-cohort.js";
@@ -1220,16 +1221,12 @@ class AddieMatchedV4PrivateAuthority {
               if (++count > cap) throw Error("pre-network cap");
               assignmentDispatches++;
               const at = new Date().toISOString();
-              const profile = datedPricingProfilesForFixedTrace().find(
-                (x) =>
-                  x.provider === d.provider &&
-                  x.model === d.model &&
-                  x.serviceTier === "standard" &&
-                  Date.parse(at) >= Date.parse(x.effectiveFrom) &&
-                  (!x.effectiveBefore ||
-                    Date.parse(at) < Date.parse(x.effectiveBefore)),
+              // The ledger intent and the evaluator artifact both price this
+              // dispatch from the one profile effective at `at`.
+              const profile = pricingAt(
+                { provider: d.provider, model: d.model },
+                at,
               );
-              if (!profile) throw Error("dated pricing unavailable");
               const requestSha256 = this.#transport!.requestCommitment(q);
               const attemptId = `mv4_attempt_${hash({
                 reservationId,
@@ -1293,7 +1290,7 @@ class AddieMatchedV4PrivateAuthority {
                 // This exact pre-dispatch hash is also retained in the
                 // evaluator artifact. It is the join key to the durable
                 // intent row, never a caller-supplied assertion.
-                return frozen({ ...response, requestSha256 });
+                return frozen({ ...response, requestSha256, dispatchedAt: at });
               } catch (error) {
                 // Parsing and normalization happen after the network boundary.
                 // Preserve a recovery state instead of stranding an intent row.
@@ -1326,6 +1323,7 @@ class AddieMatchedV4PrivateAuthority {
                 returnedIdentity: { provider: d.provider, model: r.model },
                 providerResponseId: r.providerResponseId,
                 recording: "response_usage_recorded" as const,
+                dispatchedAt: r.dispatchedAt,
                 usage,
               });
               if (r.toolCalls.length > 0) {
@@ -1366,6 +1364,7 @@ class AddieMatchedV4PrivateAuthority {
                   returnedIdentity: { provider: d.provider, model: r.model },
                   providerResponseId: r.providerResponseId,
                   recording: "response_usage_recorded" as const,
+                  dispatchedAt: r.dispatchedAt,
                   usage: r.usage,
                 });
                 latencyMs += r.latencyMs;
@@ -2001,6 +2000,8 @@ interface AddieMatchedV4ExecutedDispatch {
   readonly providerResponseId: string;
   /** This records a successful response and usage, never provider billing. */
   readonly recording: "response_usage_recorded" | "unknown_exposure";
+  /** ISO instant written to the ledger intent; selects the dated price profile. */
+  readonly dispatchedAt: string;
   readonly usage: Readonly<{
     inputTokens: number;
     outputTokens: number;
@@ -2350,7 +2351,11 @@ function selectAddieMatchedV4Execution(
   return selector;
 }
 
-function pricingFor(identity: ReturnedIdentity): DatedPricingProfile {
+/**
+ * Any reviewed profile for this identity. Only for the returned-model
+ * predicate, which depends on provider and model alone; never for pricing.
+ */
+function reviewedProfileFor(identity: ReturnedIdentity): DatedPricingProfile {
   const pricing = datedPricingProfilesForFixedTrace().find(
     (profile) =>
       profile.provider === identity.provider &&
@@ -2359,6 +2364,33 @@ function pricingFor(identity: ReturnedIdentity): DatedPricingProfile {
   if (!pricing)
     throw new Error(
       `Matched v4 lacks reviewed pricing for ${identity.provider}/${identity.model}`,
+    );
+  return pricing;
+}
+
+/**
+ * The reviewed profile effective at the dispatch instant, so a run on either
+ * side of a dated price change (GPT-5.6 Sol on 2026-12-01) records the rate
+ * that applied when the call was made.
+ */
+function pricingAt(
+  identity: ReturnedIdentity,
+  at: string,
+): DatedPricingProfile {
+  const instant =
+    typeof at === "string" && /^\d{4}-\d{2}-\d{2}T/.test(at)
+      ? new Date(at)
+      : new Date(Number.NaN);
+  if (!Number.isFinite(instant.getTime()))
+    throw new Error("Matched v4 dispatch instant is malformed");
+  const pricing = datedPricingProfileForFixedTraceAt(
+    identity.provider,
+    identity.model,
+    instant,
+  );
+  if (!pricing)
+    throw new Error(
+      `Matched v4 lacks reviewed pricing for ${identity.provider}/${identity.model} at ${at}`,
     );
   return pricing;
 }
@@ -2438,10 +2470,10 @@ function recordExecution(
       // Price the evaluator's requested, frozen cohort member. The returned
       // identity is then checked exclusively through the reviewed adapter
       // predicate, which includes the dated Gemini 3.7 revision allowlist.
-      const profile = pricingFor({
-        provider: expected.provider,
-        model: expected.model,
-      });
+      const profile = pricingAt(
+        { provider: expected.provider, model: expected.model },
+        dispatched.dispatchedAt,
+      );
       if (
         !cohortReturnedModelMatches(profile, dispatched.returnedIdentity.model)
       )
@@ -2503,10 +2535,10 @@ function recordExecution(
       throw new Error(
         "Matched v4 continuation requires complete separate usage accounting",
       );
-    const profile = pricingFor({
-      provider: expected.provider,
-      model: expected.model,
-    });
+    const profile = pricingAt(
+      { provider: expected.provider, model: expected.model },
+      continuation.dispatchedAt,
+    );
     if (
       !cohortReturnedModelMatches(profile, continuation.returnedIdentity.model)
     )
@@ -2745,7 +2777,7 @@ function validateAddieMatchedV4Observations(
     if (
       observation.returnedIdentity.provider !== cell.provider ||
       !cohortReturnedModelMatches(
-        pricingFor({ provider: cell.provider, model: cell.model }),
+        reviewedProfileFor({ provider: cell.provider, model: cell.model }),
         observation.returnedIdentity.model,
       )
     )

@@ -65,7 +65,7 @@ export const COLLECTION_LIST_TOOLS = [
         description: { type: 'string' },
         base_collections: { type: 'array' },
         filters: { type: 'object' },
-        webhook_url: { type: 'string' },
+        webhook_url: { type: ['string', 'null'], description: 'Set or replace the webhook URL. Send null to remove it; omit to leave it unchanged.' },
         brand: { type: 'object', properties: { domain: { type: 'string' } }, description: 'Update brand reference (campaign metadata)' },
       },
       required: ['list_id'],
@@ -128,7 +128,7 @@ interface UpdateCollectionListInput extends ToolArgs {
   description?: string;
   base_collections?: unknown[];
   filters?: Record<string, unknown>;
-  webhook_url?: string;
+  webhook_url?: string | null;
   brand?: { domain: string };
 }
 
@@ -214,8 +214,11 @@ export async function handleUpdateCollectionList(args: ToolArgs, ctx: TrainingCo
   const list = session.collectionLists.get(input.list_id);
   if (!list) return { errors: [{ code: 'NOT_FOUND', message: `Collection list ${input.list_id} not found` }] };
 
-  if (input.webhook_url !== undefined && input.webhook_url !== '') {
-    const webhookError = await validateWebhookUrl(input.webhook_url, {
+  // null removes the webhook. The empty string is the pre-4.0 removal form,
+  // still accepted from 3.x callers.
+  const newWebhookUrl = typeof input.webhook_url === 'string' && input.webhook_url !== '' ? input.webhook_url : undefined;
+  if (newWebhookUrl !== undefined) {
+    const webhookError = await validateWebhookUrl(newWebhookUrl, {
       allowLoopback: isWebhookTestOrDevelopment(process.env.NODE_ENV),
     });
     if (webhookError) return { errors: [webhookError] };
@@ -229,7 +232,7 @@ export async function handleUpdateCollectionList(args: ToolArgs, ctx: TrainingCo
     list.collection_count = countSources(clamped);
   }
   if (input.filters !== undefined) list.filters = input.filters;
-  if (input.webhook_url !== undefined) list.webhook_url = input.webhook_url === '' ? undefined : input.webhook_url;
+  if (input.webhook_url !== undefined) list.webhook_url = newWebhookUrl;
   if (input.brand !== undefined) list.brand = input.brand;
   list.updated_at = new Date().toISOString();
 

@@ -31,6 +31,10 @@ const GOOGLE_3_8_2027_CHECKED_AT = '2026-12-04T00:00:00.000Z';
 const GOOGLE_HYDROGEN_CHECKED_AT = '2026-12-09T00:00:00.000Z';
 /** Evidence date of the Claude Sonnet 5.5 rate on the Anthropic pricing page. */
 const ANTHROPIC_SONNET_5_5_CHECKED_AT = '2026-12-08T00:00:00.000Z';
+/** Evidence date of the GPT-5.6 Sol standard rate and the GPT-6.2 Sol rate on OpenAI's model pages. */
+const OPENAI_SOL_2026_12_CHECKED_AT = '2026-12-14T00:00:00.000Z';
+/** GPT-5.6 Sol promotional pricing ran through 2026-11-30; standard pricing applies from here. */
+const OPENAI_GPT_5_6_SOL_STANDARD_FROM = '2026-12-01T00:00:00.000Z';
 
 export type EvaluationPricingCandidateId =
   | 'anthropic-router'
@@ -43,7 +47,9 @@ export type EvaluationPricingCandidateId =
   | 'google-direct-full-suite-3-8-from-2027'
   | 'google-direct-full-suite-hydrogen'
   | 'anthropic-direct-full-suite-opus'
-  | 'anthropic-direct-full-suite-sonnet-5-5';
+  | 'anthropic-direct-full-suite-sonnet-5-5'
+  | 'openai-direct-full-suite-sol-from-2026-12-01'
+  | 'openai-direct-full-suite-sol-6-2';
 export type CacheAccounting = 'additive' | 'subset' | 'unsupported';
 
 export interface OfficialPricingSource {
@@ -166,6 +172,8 @@ const CANDIDATE_PROVIDERS: Readonly<Record<EvaluationPricingCandidateId, ModelPr
   'google-direct-full-suite-hydrogen': 'google',
   'anthropic-direct-full-suite-opus': 'anthropic',
   'anthropic-direct-full-suite-sonnet-5-5': 'anthropic',
+  'openai-direct-full-suite-sol-from-2026-12-01': 'openai',
+  'openai-direct-full-suite-sol-6-2': 'openai',
 });
 
 const OFFICIAL_PRICING_RECORDS: readonly DatedPricingRecord[] = deepFreeze([
@@ -259,9 +267,12 @@ const OFFICIAL_PRICING_RECORDS: readonly DatedPricingRecord[] = deepFreeze([
     sourceLabel: 'OpenAI gpt-5.6-terra standard, checked 2026-09-08.',
     identityDependency: 'exact_returned_model_identity_enforced',
   },
+  // The rate checked on 2026-09-08 was OpenAI's promotional price, which ran
+  // through 2026-11-30. Its window now closes there; the rates, profileId and
+  // evidence are unchanged, so dispatches before 1 December price as before.
   {
     candidateId: 'openai-direct-full-suite-sol', provider: 'openai', model: 'gpt-5.6-sol',
-    serviceTier: 'standard', effectiveFrom: DIRECT_FULL_SUITE_CHECKED_AT, effectiveBefore: null,
+    serviceTier: 'standard', effectiveFrom: DIRECT_FULL_SUITE_CHECKED_AT, effectiveBefore: OPENAI_GPT_5_6_SOL_STANDARD_FROM,
     profileId: 'openai-gpt-5.6-sol-standard-2026-09-08',
     rates: {
       inputUsdPerMillionTokens: 4, outputUsdPerMillionTokens: 20,
@@ -274,6 +285,45 @@ const OFFICIAL_PRICING_RECORDS: readonly DatedPricingRecord[] = deepFreeze([
       evidence: 'Responses API model card lists input, cached-input, and output rates; cache writes are billed at 1.25x uncached input and are a subset of input_tokens.',
     },
     sourceLabel: 'OpenAI gpt-5.6-sol standard, checked 2026-09-08.',
+    identityDependency: 'exact_returned_model_identity_enforced',
+  },
+  // Successor window for the same model, starting where the promotional
+  // window ends. Requests stay below 272K input tokens (the prepared request
+  // is capped at 262,144 bytes), so the long-context tier never applies.
+  {
+    candidateId: 'openai-direct-full-suite-sol-from-2026-12-01', provider: 'openai', model: 'gpt-5.6-sol',
+    serviceTier: 'standard', effectiveFrom: OPENAI_GPT_5_6_SOL_STANDARD_FROM, effectiveBefore: null,
+    profileId: 'openai-gpt-5.6-sol-standard-from-2026-12-01',
+    rates: {
+      inputUsdPerMillionTokens: 5, outputUsdPerMillionTokens: 30,
+      cacheReadUsdPerMillionTokens: 0.5, cacheWriteUsdPerMillionTokens: 6.25,
+      cacheReadAccounting: 'subset', cacheWriteAccounting: 'subset',
+    },
+    source: {
+      provider: 'openai', url: 'https://developers.openai.com/api/docs/models/gpt-5.6-sol',
+      retrievedAt: OPENAI_SOL_2026_12_CHECKED_AT, unit: 'USD per 1M tokens', serviceTier: 'standard', currency: 'USD',
+      evidence: 'Standard pricing from 2026-12-01, after the promotional rate that ran through 2026-11-30: $5 input, $0.50 cached input, $30 output, $6.25 cache write (1.25x uncached input, 30-minute lifetime) per 1M tokens for requests up to 272K input tokens. Cache reads and writes are subsets of input_tokens.',
+    },
+    sourceLabel: 'OpenAI gpt-5.6-sol standard from 2026-12-01, checked 2026-12-14.',
+    identityDependency: 'exact_returned_model_identity_enforced',
+  },
+  // Direct full-suite-only candidate. Additive window from the evidence date,
+  // open-ended; it does not replace gpt-5.6-sol, which past runs still use.
+  {
+    candidateId: 'openai-direct-full-suite-sol-6-2', provider: 'openai', model: 'gpt-6.2-sol',
+    serviceTier: 'standard', effectiveFrom: OPENAI_SOL_2026_12_CHECKED_AT, effectiveBefore: null,
+    profileId: 'openai-gpt-6.2-sol-standard-2026-12-14',
+    rates: {
+      inputUsdPerMillionTokens: 2, outputUsdPerMillionTokens: 10,
+      cacheReadUsdPerMillionTokens: 0.1, cacheWriteUsdPerMillionTokens: 2.5,
+      cacheReadAccounting: 'subset', cacheWriteAccounting: 'subset',
+    },
+    source: {
+      provider: 'openai', url: 'https://developers.openai.com/api/docs/models/gpt-6.2-sol',
+      retrievedAt: OPENAI_SOL_2026_12_CHECKED_AT, unit: 'USD per 1M tokens', serviceTier: 'standard', currency: 'USD',
+      evidence: 'Responses API model card: $2 input, $0.10 cached input, $10 output, $2.50 cache write (30-minute retention, 1.25x uncached input) per 1M tokens for requests up to 272K input tokens. Cache reads and writes are subsets of input_tokens.',
+    },
+    sourceLabel: 'OpenAI gpt-6.2-sol standard, checked 2026-12-14.',
     identityDependency: 'exact_returned_model_identity_enforced',
   },
   {
@@ -483,7 +533,7 @@ function assertRecord(record: unknown): asserts record is DatedPricingRecord {
   const source = ownData(record, 'source');
   const sourceLabel = ownData(record, 'sourceLabel');
   const identityDependency = ownData(record, 'identityDependency');
-  if (!['anthropic-router', 'anthropic-generation', 'openai-router-generator', 'openai-direct-full-suite-terra', 'openai-direct-full-suite-sol', 'google-router-generator', 'google-direct-full-suite-3-8', 'google-direct-full-suite-3-8-from-2027', 'google-direct-full-suite-hydrogen', 'anthropic-direct-full-suite-opus', 'anthropic-direct-full-suite-sonnet-5-5'].includes(candidateId as string)
+  if (!['anthropic-router', 'anthropic-generation', 'openai-router-generator', 'openai-direct-full-suite-terra', 'openai-direct-full-suite-sol', 'google-router-generator', 'google-direct-full-suite-3-8', 'google-direct-full-suite-3-8-from-2027', 'google-direct-full-suite-hydrogen', 'anthropic-direct-full-suite-opus', 'anthropic-direct-full-suite-sonnet-5-5', 'openai-direct-full-suite-sol-from-2026-12-01', 'openai-direct-full-suite-sol-6-2'].includes(candidateId as string)
     || !['anthropic', 'openai', 'google'].includes(provider as string)
     || typeof model !== 'string' || !model.trim() || serviceTier !== 'standard'
     || typeof profileId !== 'string' || !profileId.trim() || typeof sourceLabel !== 'string' || !sourceLabel.trim()
@@ -577,6 +627,8 @@ const DATED_SUCCESSOR_CANDIDATES = new Set<EvaluationPricingCandidateId>([
   'google-direct-full-suite-3-8-from-2027',
   'google-direct-full-suite-hydrogen',
   'anthropic-direct-full-suite-sonnet-5-5',
+  'openai-direct-full-suite-sol-from-2026-12-01',
+  'openai-direct-full-suite-sol-6-2',
 ]);
 
 let fixedTraceProfiles: readonly DatedPricingProfile[] | undefined;
@@ -662,7 +714,7 @@ export function resolveCurrentEvaluationPricingCohort(
 ): ResolveDatedPricingCohortResult {
   const candidateValues = ownArrayValues(candidateIds);
   const allowed = new Set<EvaluationPricingCandidateId>([
-    'anthropic-router', 'anthropic-generation', 'openai-router-generator', 'openai-direct-full-suite-terra', 'openai-direct-full-suite-sol', 'google-router-generator', 'google-direct-full-suite-3-8', 'google-direct-full-suite-3-8-from-2027', 'google-direct-full-suite-hydrogen', 'anthropic-direct-full-suite-opus', 'anthropic-direct-full-suite-sonnet-5-5',
+    'anthropic-router', 'anthropic-generation', 'openai-router-generator', 'openai-direct-full-suite-terra', 'openai-direct-full-suite-sol', 'google-router-generator', 'google-direct-full-suite-3-8', 'google-direct-full-suite-3-8-from-2027', 'google-direct-full-suite-hydrogen', 'anthropic-direct-full-suite-opus', 'anthropic-direct-full-suite-sonnet-5-5', 'openai-direct-full-suite-sol-from-2026-12-01', 'openai-direct-full-suite-sol-6-2',
   ]);
   if (!candidateValues || candidateValues.length === 0
     || candidateValues.some((candidate) => typeof candidate !== 'string' || !allowed.has(candidate as EvaluationPricingCandidateId))

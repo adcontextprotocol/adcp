@@ -187,6 +187,7 @@ describe('fixed-trace direct full-suite main() in-process', () => {
     'generation:google:gemini-3.8-flash:low',
     'generation:google:gemini-4-hydrogen:low',
     'generation:anthropic:claude-sonnet-5-5:medium',
+    'generation:openai:gpt-6.2-sol:provider_default',
   ])('in-process: validate-only for %s emits exactly one io record, writes nothing else and consumes no file', async (cell) => {
     const paths = uniquePaths();
     try {
