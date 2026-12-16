@@ -231,7 +231,9 @@ describe('fixed-trace direct full-suite comparison', () => {
   }, 30_000);
 
   it('publishes deterministic per-cell whole-run ceilings with all 384 candidate and 64 judge calls', () => {
-    vi.useFakeTimers({ now: new Date('2026-12-09T12:00:00.000Z'), toFake: ['Date'] });
+    // 2026-12-14 is the first day GPT-6.2 Sol has a reviewed price; every
+    // other row is identical to its 2026-12-09 value.
+    vi.useFakeTimers({ now: new Date('2026-12-14T12:00:00.000Z'), toFake: ['Date'] });
     try {
     expect(FIXED_TRACE_DIRECT_FULL_SUITE_CELLS.map((cellId) => [cellId, fixedTraceDirectFullSuiteCostCeiling(cellId).requiredSoftMaxUsd])).toEqual([
       ['generation:anthropic:claude-sonnet-5:provider_default', 478.71816320000005],
@@ -243,12 +245,18 @@ describe('fixed-trace direct full-suite comparison', () => {
       ['generation:anthropic:claude-opus-5:provider_default', 1193.5783999999999],
       ['generation:openai:gpt-5.6-luna:provider_default', 32.165715199999994],
       ['generation:openai:gpt-5.6-terra:provider_default', 262.39061119999997],
-      ['generation:openai:gpt-5.6-sol:provider_default', 516.8136512],
+      // GPT-5.6 Sol standard pricing from 2026-12-01 ($5/$30, $6.25 cache write).
+      ['generation:openai:gpt-5.6-sol:provider_default', 646.0987712],
       ['generation:google:gemini-3.8-flash:provider_default', 82.30558719999999],
       ['generation:google:gemini-3.8-flash:low', 82.30558719999999],
       ['generation:google:gemini-4-hydrogen:low', 159.0990592],
       ['generation:anthropic:claude-sonnet-5-5:medium', 468.6518336],
+      ['generation:openai:gpt-6.2-sol:provider_default', 261.6994112],
     ]);
+    expect(fixedTraceDirectFullSuiteCostCeiling('generation:openai:gpt-6.2-sol:provider_default')).toMatchObject({
+      candidateReservationUsd: 255.11424, judgeReservationUsd: 6.5851712,
+      candidatePricingProfileId: 'openai-gpt-6.2-sol-standard-2026-12-14',
+    });
     // Anthropic and OpenAI candidates are judged by Gemini 3.8 Flash at its
     // through-2026 rate (the 2027 window doubles it) and by Luna.
     expect(fixedTraceDirectFullSuiteCostCeiling('generation:anthropic:claude-sonnet-5-5:medium')).toMatchObject({
@@ -260,6 +268,28 @@ describe('fixed-trace direct full-suite comparison', () => {
     expect(ceiling).toMatchObject({ candidateMaxDispatches: 384, judgeMaxDispatches: 64, requiredSoftMaxUsd: ceiling.totalUsd });
     expect(ceiling.components.reduce((calls, component) => calls + component.dispatches, 0)).toBe(448);
     expect(ceiling.components.flatMap((component) => component.pricingBuckets).some((bucket) => bucket.accounting === 'additive')).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the GPT-5.6 Sol promotional ceiling for an instant before 2026-12-01', () => {
+    vi.useFakeTimers({ now: new Date('2026-11-15T12:00:00.000Z'), toFake: ['Date'] });
+    try {
+      expect(fixedTraceDirectFullSuiteCostCeiling('generation:openai:gpt-5.6-sol:provider_default')).toMatchObject({
+        requiredSoftMaxUsd: 516.8136512, candidateReservationUsd: 510.22848,
+        candidatePricingProfileId: 'openai-gpt-5.6-sol-standard-2026-09-08',
+      });
+      expect(() => fixedTraceDirectFullSuiteCostCeiling('generation:openai:gpt-6.2-sol:provider_default'))
+        .toThrow('Fixed trace direct full-suite ceiling pricing is unavailable');
+    } finally {
+      vi.useRealTimers();
+    }
+    vi.useFakeTimers({ now: new Date('2026-12-01T00:00:00.000Z'), toFake: ['Date'] });
+    try {
+      expect(fixedTraceDirectFullSuiteCostCeiling('generation:openai:gpt-5.6-sol:provider_default')).toMatchObject({
+        requiredSoftMaxUsd: 646.0987712, candidatePricingProfileId: 'openai-gpt-5.6-sol-standard-from-2026-12-01',
+      });
     } finally {
       vi.useRealTimers();
     }

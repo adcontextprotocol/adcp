@@ -12,6 +12,6 @@
   "enumDescriptions": {
     "signals": "Not all matching signals were returned.",
     "pricing": "Signals were returned, but pricing is absent or unconfirmed.",
-    "wholesale_feed": "In wholesale mode, full feed enumeration could not complete in the time budget."
+    "wholesale_feed": "In wholesale mode, full feed enumeration could not complete within the agent's limits."
   }
 }

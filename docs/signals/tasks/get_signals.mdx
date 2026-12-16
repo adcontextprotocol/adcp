@@ -282,7 +282,7 @@ Select the pricing option that matches your billing model. For direct signal act
 | `pricing_version` | string | Optional finer-grained token. Changes when prices move while `wholesale_feed_version` only changes for structure/metadata. Agents not separating these MAY omit `pricing_version`. |
 | `cache_scope` | string | `"public"` or `"account"`. **REQUIRED on every response** (schema-enforced — the safety property of the two-layer cache depends on it). When the request had no `account`, MUST be `"public"`. When the request had `account`, the agent declares either `"public"` (account prices off the rate card — caller dedupes) or `"account"` (account-specific overrides). See [Cache layering](#cache-layering). |
 | `unchanged` | boolean | Present and `true` ONLY when the request carried `if_wholesale_feed_version` (and/or `if_pricing_version`) matching the agent's current version for the caller's `cache_scope`, in which case `signals[]` MUST be omitted; `wholesale_feed_version`, `cache_scope`, and `pricing_version` (when used) MUST still be echoed. Agents MUST NOT emit `unchanged: false` — absence of the field IS the "response carries signals" signal (one shape per state). Callers receiving `unchanged: true` MUST NOT mutate their local wholesale signals mirror. |
-| `incomplete` | IncompleteEntry[] | Declares what the agent could not finish within the caller's `time_budget` or due to internal limits. See [Incomplete array](#incomplete-array). |
+| `incomplete` | IncompleteEntry[] | Declares what the agent could not finish within its own time or resource limits. See [Incomplete array](#incomplete-array). |
 | `pagination` | PaginationResponse | `has_more`, `cursor`, optional `total_count`. Required for wholesale mode. |
 
 ### Activation Key Object
@@ -1061,7 +1061,9 @@ See `specs/wholesale-feed-webhooks.md` §"Cache layering and event scoping" for 
 
 ## Incomplete array
 
-When the agent cannot complete all work within the caller's `time_budget` (or due to internal limits), the response includes `incomplete` — an array declaring what is missing. Callers can use `estimated_wait` to decide whether to retry with a larger budget.
+When the agent cannot complete all work within its own time or resource limits (for example, an internal query timeout or an unavailable upstream source), the response includes `incomplete` — an array declaring what is missing. Callers can use `estimated_wait` to decide whether, and when, to repeat the request.
+
+Unlike [`get_products`](/docs/media-buy/task-reference/get_products), `get_signals` has no `time_budget` request field: the agent sets its own limits. A caller working to a deadline enforces it with its own client-side timeout.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|

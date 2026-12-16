@@ -49,7 +49,16 @@
         },
         "version": {
           "$ref": "/schemas/core/governance-plan-version.json",
-          "description": "Plan version (increments on each sync)."
+          "description": "Plan version (increments on each sync). Required when `status` is `active`. An `error` row carries it only when the plan already existed; a rejected sync leaves that version unchanged."
+        },
+        "errors": {
+          "type": "array",
+          "maxItems": 100,
+          "description": "Why this plan's sync failed. Required when `status` is `error`.",
+          "items": {
+            "$ref": "/schemas/core/error.json"
+          },
+          "minItems": 1
         },
         "categories": {
           "type": "array",
@@ -121,8 +130,27 @@
       },
       "required": [
         "plan_id",
-        "status",
-        "version"
+        "status"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": { "status": { "const": "active" } },
+            "required": ["status"]
+          },
+          "then": {
+            "required": ["version"]
+          }
+        },
+        {
+          "if": {
+            "properties": { "status": { "const": "error" } },
+            "required": ["status"]
+          },
+          "then": {
+            "required": ["errors"]
+          }
+        }
       ],
       "additionalProperties": true
     }

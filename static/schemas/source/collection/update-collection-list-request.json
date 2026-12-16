@@ -43,8 +43,9 @@
       "description": "Update brand reference. Resolved to full brand identity at execution time."
     },
     "webhook_url": {
-      "$ref": "/schemas/core/webhook-url.json",
-      "description": "Update the webhook URL for list change notifications (set to empty string to remove). Governance agents MUST validate this URL against SSRF per docs/building/by-layer/L1/security#webhook-url-validation-ssrf."
+      "type": ["string", "null"],
+      "format": "uri",
+      "description": "Set or replace the webhook URL for list change notifications. Send `null` to remove the webhook; omit the field to leave it unchanged. Governance agents MUST validate this URL against SSRF per docs/building/by-layer/L1/security#webhook-url-validation-ssrf."
     },
     "context": {
       "$ref": "/schemas/core/context.json"
