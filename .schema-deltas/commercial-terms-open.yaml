@@ -188,7 +188,7 @@ changes:
   - voice
   direction: loosen
   side: both
-  note: New rights uses paid_amplification and content_reuse. The tighten witness the search reports at this site is the uses minItems line of brand/rights-scope.json (an empty uses array).
+  note: New rights uses paid_amplification and content_reuse.
 - location: brand/rights-scope.json#/properties/uses
   keyword: minItems
   new: 1
@@ -202,7 +202,7 @@ changes:
     - material
   direction: tighten
   side: request
-  note: The definition_pin_probe controller scenario adds an operation value, new params members and an if/then for the scenario together; the witness search attributes its payloads across these nested sites.
+  note: The definition_pin_probe controller scenario adds an operation value, new params members and an if/then for the scenario together.
 - location: compliance/comply-test-controller-request.json#/properties/params/properties/operation
   keyword: enum
   old:
@@ -256,7 +256,7 @@ changes:
   - suppress_readiness
   direction: loosen
   side: request
-  note: The definition_pin_probe controller scenario adds an operation value, new params members and an if/then for the scenario together; the witness search attributes its payloads across these nested sites.
+  note: The definition_pin_probe controller scenario adds an operation value, new params members and an if/then for the scenario together.
 - location: compliance/comply-test-controller-request.json#/properties/params
   keyword: properties
   new:
@@ -267,7 +267,7 @@ changes:
     - publisher_placement
   direction: tighten
   side: request
-  note: The definition_pin_probe controller scenario adds an operation value, new params members and an if/then for the scenario together; the witness search attributes its payloads across these nested sites.
+  note: The definition_pin_probe controller scenario adds an operation value, new params members and an if/then for the scenario together.
 - location: core/sla-window.json#
   keyword: additionalProperties
   old: false
@@ -453,7 +453,7 @@ changes:
           - $at: compliance/comply-test-controller-request.json#/allOf/35/then/properties/params/allOf/1
   direction: tighten
   side: request
-  note: The definition_pin_probe controller scenario adds an operation value, new params members and an if/then for the scenario together; the witness search attributes its payloads across these nested sites.
+  note: The definition_pin_probe controller scenario adds an operation value, new params members and an if/then for the scenario together.
 - location: core/account-change.json#
   keyword: allOf
   new:
@@ -910,9 +910,9 @@ changes:
               $at: core/definition-pin.json#/properties/reference
             source_version:
               $at: core/definition-pin.json#/properties/source_version
-  direction: tighten
+  direction: none
   side: response
-  note: drifted_pins on a refinement result, restored with definition pins. The property and its if/then (the next allOf line) state the rule together, so neither reverts alone.
+  note: 'drifted_pins on a refinement result, restored with definition pins. No payload changes verdict because of this line alone: main rejects any result that carries drifted_pins, since its reason_code definition_changed is a new enum value, and otherwise the new else branch rejects drifted_pins.'
 - location: enums/proposal-refinement-reason.json#
   keyword: enum
   old:
