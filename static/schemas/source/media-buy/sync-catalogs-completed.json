@@ -91,13 +91,11 @@
                 }
               },
               "last_synced_at": {
-                "type": "string",
-                "format": "date-time",
+                "$ref": "/schemas/core/timestamp.json",
                 "description": "ISO 8601 timestamp of when the most recent sync was accepted by the platform"
               },
               "next_fetch_at": {
-                "type": "string",
-                "format": "date-time",
+                "$ref": "/schemas/core/timestamp.json",
                 "description": "ISO 8601 timestamp of when the platform will next fetch the feed URL. Only present for URL-based catalogs with update_frequency."
               },
               "changes": {

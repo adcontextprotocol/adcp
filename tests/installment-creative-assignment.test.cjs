@@ -47,9 +47,9 @@ const replace = { operation: 'replace', ...assignment, replaces_creative_id: 'ju
 const listCreatives = row => ({
   status: 'completed', query_summary: { total_matching: 1, returned: 1 }, pagination: { has_more: false },
   creatives: [{ creative_id: 'juniper_offer_brief', name: 'Offer brief', format_kind: 'image', status: 'approved',
-    created_date: '2026-11-13T12:00:00Z', updated_date: '2026-11-13T12:00:00Z',
+    created_at: '2026-11-13T12:00:00Z', updated_at: '2026-11-13T12:00:00Z',
     assignments: { assignment_count: 1, returned_assignment_count: 1, assignments_truncated: false,
-      assigned_packages: [{ package_id: 'pkg_juniper_vale', assigned_date: '2026-11-13T12:00:00Z', ...row }] } }]
+      assigned_packages: [{ package_id: 'pkg_juniper_vale', assigned_at: '2026-11-13T12:00:00Z', ...row }] } }]
 });
 const getMediaBuys = row => ({
   status: 'completed', media_buys: [{ media_buy_id: 'mb_juniper', status: 'active', currency: 'USD',

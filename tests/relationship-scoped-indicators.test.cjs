@@ -127,8 +127,8 @@ describe('relationship-scoped indicators', () => {
         name: 'Acme summer video',
         format_kind: 'image',
         status: 'approved',
-        created_date: '2026-08-01T00:00:00Z',
-        updated_date: '2026-08-03T09:00:00Z',
+        created_at: '2026-08-01T00:00:00Z',
+        updated_at: '2026-08-03T09:00:00Z',
         assignments: {
           assignment_count: 2,
           returned_assignment_count: 2,
@@ -137,7 +137,7 @@ describe('relationship-scoped indicators', () => {
             {
               package_id: 'pkg_publisher_a',
               media_buy_id: 'mb_1',
-              assigned_date: '2026-08-01T00:00:00Z',
+              assigned_at: '2026-08-01T00:00:00Z',
               approval_status: 'approved',
               indicator_types_evaluated: ['creative_fatigue'],
               indicators_as_of: '2026-08-04T12:00:00Z',
@@ -149,7 +149,7 @@ describe('relationship-scoped indicators', () => {
             {
               package_id: 'pkg_publisher_b',
               media_buy_id: 'mb_2',
-              assigned_date: '2026-08-01T00:00:00Z',
+              assigned_at: '2026-08-01T00:00:00Z',
               approval_status: 'pending_review'
             }
           ]
@@ -395,8 +395,8 @@ describe('relationship-scoped indicators', () => {
         name: 'Creative one',
         format_kind: 'image',
         status: 'approved',
-        created_date: '2026-08-01T00:00:00Z',
-        updated_date: '2026-08-04T12:00:00Z',
+        created_at: '2026-08-01T00:00:00Z',
+        updated_at: '2026-08-04T12:00:00Z',
         assignments: {
           assignment_count: 300,
           returned_assignment_count: 1,
@@ -405,7 +405,7 @@ describe('relationship-scoped indicators', () => {
           assigned_packages: [{
             package_id: 'pkg_1',
             media_buy_id: 'mb_1',
-            assigned_date: '2026-08-01T00:00:00Z',
+            assigned_at: '2026-08-01T00:00:00Z',
             approval_status: 'approved',
             indicator_types_evaluated: ['creative_fatigue'],
             indicators_as_of: '2026-08-04T12:00:00Z',
@@ -565,8 +565,8 @@ describe('relationship-scoped indicators', () => {
           name: 'test creative',
           format_kind: 'image',
           status: 'approved',
-          created_date: '2026-08-01T00:00:00Z',
-          updated_date: '2026-08-01T00:00:00Z',
+          created_at: '2026-08-01T00:00:00Z',
+          updated_at: '2026-08-01T00:00:00Z',
           assignments: vector.assignments
         }]
       });
@@ -609,8 +609,8 @@ describe('relationship-scoped indicators', () => {
         name: 'Acme summer image',
         format_kind: 'image',
         status: 'approved',
-        created_date: '2026-08-01T00:00:00Z',
-        updated_date: '2026-08-04T12:00:00Z',
+        created_at: '2026-08-01T00:00:00Z',
+        updated_at: '2026-08-04T12:00:00Z',
         assignments: {
           assignment_count: 2,
           returned_assignment_count: 2,
@@ -619,13 +619,13 @@ describe('relationship-scoped indicators', () => {
             {
               package_id: 'pkg_unknown',
               media_buy_id: 'mb_unknown',
-              assigned_date: '2026-08-01T00:00:00Z',
+              assigned_at: '2026-08-01T00:00:00Z',
               approval_status: 'pending_review'
             },
             {
               package_id: 'pkg_evaluated',
               media_buy_id: 'mb_1',
-              assigned_date: '2026-08-01T00:00:00Z',
+              assigned_at: '2026-08-01T00:00:00Z',
               approval_status: 'approved',
               indicators: [],
               indicator_types_evaluated: ['creative_fatigue'],
@@ -647,8 +647,8 @@ describe('relationship-scoped indicators', () => {
         name: 'Acme summer video',
         format_kind: 'image',
         status: 'approved',
-        created_date: '2026-08-01T00:00:00Z',
-        updated_date: '2026-08-04T12:00:00Z',
+        created_at: '2026-08-01T00:00:00Z',
+        updated_at: '2026-08-04T12:00:00Z',
         assignments: {
           assignment_count: 1,
           returned_assignment_count: 1,
@@ -656,7 +656,7 @@ describe('relationship-scoped indicators', () => {
           assigned_packages: [{
             package_id: 'pkg_social',
             media_buy_id: 'mb_1',
-            assigned_date: '2026-08-01T00:00:00Z',
+            assigned_at: '2026-08-01T00:00:00Z',
             approval_status: 'approved',
             indicator_types_evaluated: ['creative_fatigue'],
             indicators_as_of: '2026-08-04T12:00:00Z',
@@ -684,8 +684,8 @@ describe('relationship-scoped indicators', () => {
         name: 'Acme summer image',
         format_kind: 'image',
         status: 'approved',
-        created_date: '2026-08-01T00:00:00Z',
-        updated_date: '2026-08-04T12:00:00Z',
+        created_at: '2026-08-01T00:00:00Z',
+        updated_at: '2026-08-04T12:00:00Z',
         assignments: {
           assignment_count: 1,
           returned_assignment_count: 1,
@@ -693,7 +693,7 @@ describe('relationship-scoped indicators', () => {
           assigned_packages: [{
             package_id: 'pkg_social',
             media_buy_id: 'mb_1',
-            assigned_date: '2026-08-01T00:00:00Z',
+            assigned_at: '2026-08-01T00:00:00Z',
             approval_status: 'approved',
             indicator_types_evaluated: ['creative_fatigue'],
             indicators_as_of: '2026-08-04T12:00:00Z',
@@ -800,7 +800,7 @@ describe('relationship-scoped indicators', () => {
           assigned_packages: [{
             media_buy_id: 'mb_1',
             package_id: 'pkg_1',
-            assigned_date: '2026-08-01T00:00:00Z',
+            assigned_at: '2026-08-01T00:00:00Z',
             approval_status: 'approved',
             indicator_types_evaluated: ['scale_budget_opportunity'],
             indicators_as_of: '2026-08-04T12:00:00Z',
@@ -1028,15 +1028,15 @@ describe('relationship-scoped indicators', () => {
         name: 'Acme summer image',
         format_kind: 'image',
         status: 'approved',
-        created_date: '2026-08-01T00:00:00Z',
-        updated_date: '2026-08-04T12:00:00Z',
+        created_at: '2026-08-01T00:00:00Z',
+        updated_at: '2026-08-04T12:00:00Z',
         assignments: {
           assignment_count: 1,
           returned_assignment_count: 1,
           assignments_truncated: false,
           assigned_packages: [{
             package_id: 'pkg_1',
-            assigned_date: '2026-08-01T00:00:00Z',
+            assigned_at: '2026-08-01T00:00:00Z',
             indicators: [{ type: 'creative_fatigue' }]
           }]
         }

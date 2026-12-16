@@ -24,8 +24,7 @@
                 "description": "Unique identifier for this delivery record"
               },
               "timestamp": {
-                "type": "string",
-                "format": "date-time",
+                "$ref": "/schemas/core/timestamp.json",
                 "description": "When the delivery occurred"
               },
               "package_id": {

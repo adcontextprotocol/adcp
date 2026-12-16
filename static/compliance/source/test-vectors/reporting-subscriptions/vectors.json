@@ -16121,10 +16121,10 @@
       "expected_error": {"code": "COVERAGE_INPUT_INVALID", "detail": "invalid_period_duration", "wire_valid": false}
     },
     {
-      "id": "fractional-seconds-and-offsets",
-      "name": "Fractional seconds and non-Z offsets are instants",
+      "id": "fractional-seconds",
+      "name": "Fractional seconds of any precision are instants",
       "origin": "adcp",
-      "rule": "Every timestamp is an RFC 3339 instant; compare instants, never strings. accepted_at 2026-11-01T19:00:00.001-05:00 is one millisecond after the 11-02T00:00Z boundary, so the first owed boundary is 11-03. authorized_at, confirmed_at, the flight and now use +05:30, +01:00, -05:00 and +09:00 offsets and fractional seconds; the flight is 11-02T00:00Z to 11-05T00:00Z and now is 11-06T00:00Z. Expected instants are written in Z form.",
+      "rule": "Every timestamp is a UTC instant; compare instants, never strings. accepted_at 2026-11-02T00:00:00.001Z is one millisecond after the 11-02T00:00Z boundary, so the first owed boundary is 11-03. confirmed_at and the flight end carry fractional seconds of other precisions (.5 and .000); the flight is 11-02T00:00Z to 11-05T00:00Z and now is 11-06T00:00Z.",
       "spec_refs": [
         "static/schemas/source/core/reporting-subscription.json#/x-adcp-validation/coverage",
         "docs/media-buy/task-reference/get_reporting_status.mdx#which-periods-are-owed"
@@ -16135,7 +16135,7 @@
         "versions": [
           {
             "subscription_version": 1,
-            "accepted_at": "2026-11-01T19:00:00.001-05:00",
+            "accepted_at": "2026-11-02T00:00:00.001Z",
             "configuration": {
               "subscription_id": "analytics-daily",
               "subscription_version": 1,
@@ -16146,13 +16146,13 @@
             }
           }
         ],
-        "account": {"account_id": "acct_1", "timezone": "America/New_York", "grants": [{"authorized_at": "2026-10-01T05:30:00+05:30"}]},
+        "account": {"account_id": "acct_1", "timezone": "America/New_York", "grants": [{"authorized_at": "2026-10-01T00:00:00Z"}]},
         "buys": [
           {
             "media_buy_id": "mb_1",
-            "confirmed_at": "2026-11-01T10:00:00.5+01:00",
-            "start_time": "2026-11-01T19:00:00-05:00",
-            "end_time": "2026-11-05T01:00:00.000+01:00",
+            "confirmed_at": "2026-11-01T09:00:00.5Z",
+            "start_time": "2026-11-02T00:00:00Z",
+            "end_time": "2026-11-05T00:00:00.000Z",
             "packages": [{"package_id": "pkg_1", "reporting_delivery_offering_ids": ["off_a_pkg"]}]
           }
         ],
@@ -16179,7 +16179,7 @@
             "standard_dimensions": ["package"]
           }
         ],
-        "now": "2026-11-06T09:00:00+09:00"
+        "now": "2026-11-06T00:00:00Z"
       },
       "expected": [
         {
@@ -16352,7 +16352,7 @@
         "buys": [
           {
             "media_buy_id": "mb_1",
-            "confirmed_at": "2026-11-03T11:00:00.000+00:00",
+            "confirmed_at": "2026-11-03T11:00:00.000Z",
             "start_time": "2026-11-03T10:30:00Z",
             "end_time": "2026-11-03T13:00:00Z",
             "packages": [{"package_id": "pkg_1", "reporting_delivery_offering_ids": ["off_h_pkg_hourly"]}]

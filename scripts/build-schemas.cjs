@@ -1502,6 +1502,9 @@ function writeManifest(sourceDir, targetDir, urlVersion, semverVersion, repoRoot
   const manifest = buildManifest(sourceDir, urlVersion, semverVersion, repoRoot);
   const ajv = new Ajv({ allErrors: true, strict: false });
   addFormats(ajv);
+  // The manifest meta-schema's `generated_at` refs the shared timestamp schema.
+  const timestampPath = path.join(sourceDir, 'core', 'timestamp.json');
+  if (fs.existsSync(timestampPath)) ajv.addSchema(JSON.parse(fs.readFileSync(timestampPath, 'utf8')));
   const validateManifest = ajv.compile(
     JSON.parse(fs.readFileSync(path.join(sourceDir, 'manifest.schema.json'), 'utf8'))
   );

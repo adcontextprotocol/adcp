@@ -7922,8 +7922,8 @@ async function runTests() {
       id: 'localized_image'
     },
     status: 'pending_review',
-    created_date: '2026-07-19T10:00:00Z',
-    updated_date: '2026-07-19T10:00:00Z',
+    created_at: '2026-07-19T10:00:00Z',
+    updated_at: '2026-07-19T10:00:00Z',
     assets: localizedCreative.assets,
     localization: localizationReadback
   };

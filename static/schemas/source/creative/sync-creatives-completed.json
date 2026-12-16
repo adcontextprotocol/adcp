@@ -109,8 +109,7 @@
                 "description": "Preview URL for generative creatives (only present for generative formats)"
               },
               "expires_at": {
-                "type": "string",
-                "format": "date-time",
+                "$ref": "/schemas/core/timestamp.json",
                 "description": "ISO 8601 timestamp when preview link expires (only present when preview_url exists)"
               },
               "assigned_to": {

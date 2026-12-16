@@ -72,12 +72,11 @@
           ],
           "description": "Post-update media-buy-authored bidding policy when affected by the update, preserving explicit automatic mode, scope-specific goal binding, and media-buy-currency denomination. Omitted when the authored media-buy block was cleared."
         },
-        "implementation_date": {
-          "type": [
-            "string",
-            "null"
+        "effective_at": {
+          "anyOf": [
+            { "$ref": "/schemas/core/timestamp.json" },
+            { "type": "null" }
           ],
-          "format": "date-time",
           "description": "ISO 8601 timestamp when changes take effect (null if pending approval)"
         },
         "invoice_recipient": {

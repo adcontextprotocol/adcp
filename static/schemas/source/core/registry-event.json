@@ -72,8 +72,7 @@
       "description": "Internal producer label for audit and debugging, such as pipeline:crawler or trigger:caa_emit_event. Consumers MUST treat this as informational and not as an authorization principal."
     },
     "created_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "ISO 8601 timestamp when the registry emitted the event. Advisory only; consumers MUST order and cursor by event_id."
     }
   },
@@ -151,7 +150,7 @@
           "required": ["property_rid"],
           "properties": {
             "property_rid": { "type": "string", "format": "uuid" },
-            "last_resolved_at": { "type": "string", "format": "date-time" },
+            "last_resolved_at": { "$ref": "/schemas/core/timestamp.json" },
             "reason": { "type": "string" }
           },
           "additionalProperties": true
@@ -171,7 +170,7 @@
               "type": "object",
               "required": ["property_rid"],
               "properties": {
-                "reactivated_at": { "type": "string", "format": "date-time" }
+                "reactivated_at": { "$ref": "/schemas/core/timestamp.json" }
               }
             }
           ]
@@ -626,7 +625,7 @@
         "property_count": { "type": "integer", "minimum": 0 },
         "publisher_count": { "type": "integer", "minimum": 0 },
         "has_tmp": { "type": "boolean" },
-        "updated_at": { "type": "string", "format": "date-time" }
+        "updated_at": { "$ref": "/schemas/core/timestamp.json" }
       },
       "additionalProperties": true
     },
@@ -725,8 +724,8 @@
           "minItems": 1,
           "description": "Publisher-attested signing keys copied from adagents.json when the registry has them. `null` when the publisher's adagents.json entry declares no keys; absent on events that carry no authorization row: the crawler's per-domain `authorization.granted` and `authorization.revoked` events, and events for authorizations added by a registry override. Advisory in feed events; verifiers MUST re-fetch the authoritative publisher artifact before treating keys as a trust anchor."
         },
-        "effective_from": { "type": "string", "format": "date-time" },
-        "effective_until": { "type": "string", "format": "date-time" },
+        "effective_from": { "$ref": "/schemas/core/timestamp.json" },
+        "effective_until": { "$ref": "/schemas/core/timestamp.json" },
         "evidence": {
           "type": "string",
           "enum": ["adagents_json", "agent_claim", "community", "override", "adagents_authoritative"],
@@ -734,9 +733,9 @@
         },
         "disputed": { "type": "boolean" },
         "created_by": { "type": ["string", "null"] },
-        "expires_at": { "type": ["string", "null"], "format": "date-time" },
-        "created_at": { "type": ["string", "null"], "format": "date-time" },
-        "updated_at": { "type": ["string", "null"], "format": "date-time" },
+        "expires_at": { "anyOf": [{ "$ref": "/schemas/core/timestamp.json" }, { "type": "null" }] },
+        "created_at": { "anyOf": [{ "$ref": "/schemas/core/timestamp.json" }, { "type": "null" }] },
+        "updated_at": { "anyOf": [{ "$ref": "/schemas/core/timestamp.json" }, { "type": "null" }] },
         "override_applied": { "type": "boolean" },
         "override_reason": { "type": ["string", "null"] }
       },

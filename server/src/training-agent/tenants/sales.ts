@@ -95,7 +95,7 @@ const REPORTING_RECEIPT = z.object({
   reporting_receipt_id: RECEIPT_ID, reporting_obligation_id: REFERENCE_ID,
   reporting_revision_id: REFERENCE_ID, reporting_materialization_id: REFERENCE_ID,
   status: z.enum(['accepted', 'rejected']), verification_profile: z.enum(['canonical_digest', 'manifest_checksums', 'native_commit']),
-  observed_row_count: z.number().int().min(0), observed_control_totals: UNIQUE_CONTROL_TOTALS, observed_at: z.string().datetime({ offset: true }),
+  observed_row_count: z.number().int().min(0), observed_control_totals: UNIQUE_CONTROL_TOTALS, observed_at: z.string().datetime(),
   consumer_commit_ref: z.string().min(1).max(512).optional(), supersedes_reporting_receipt_id: RECEIPT_ID.optional(), rejection_codes: REJECTION_CODES.optional(),
   observed_canonical_content_digest: z.object({ algorithm: z.literal('sha256'), value: SHA256, canonicalization_id: z.string().min(1).max(128), canonicalization_uri: CANONICALIZATION_URI, canonicalization_sha256: SHA256 }).strict().optional(),
   observed_manifest_sha256: SHA256.optional(), observed_native_version_ref: z.string().min(1).max(512).optional(),
@@ -103,7 +103,7 @@ const REPORTING_RECEIPT = z.object({
 const ADJUSTMENT_RECEIPT = z.object({
   reporting_receipt_id: RECEIPT_ID, reporting_adjustment_id: REFERENCE_ID,
   adjusts_reporting_revision_id: REFERENCE_ID, status: z.enum(['accepted', 'rejected']),
-  observed_adjustment_sha256: SHA256, observed_at: z.string().datetime({ offset: true }),
+  observed_adjustment_sha256: SHA256, observed_at: z.string().datetime(),
   supersedes_reporting_receipt_id: RECEIPT_ID.optional(), rejection_codes: REJECTION_CODES.optional(),
 }).strict();
 export const SYNC_REPORTING_RECEIPTS_SCHEMA = z.object({

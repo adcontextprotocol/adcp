@@ -763,7 +763,7 @@ test('the stop time is the cancellation delivery stop, not when the cancellation
     ['media-buy/get-media-buys-completed.json', ['properties', 'media_buys', 'items', 'properties', 'cancellation_effective_at']],
   ]) {
     const field = keys.reduce((o, k) => o[k], read(file));
-    assert.equal(field.format, 'date-time', file);
+    assert.equal(field.$ref, '/schemas/core/timestamp.json', file);
     assert.equal(field['x-status'], 'experimental', file);
     assert.equal(field['x-added-in'], '3.3.0', file);
     assert.match(field.description, /MUST populate it/, file);
@@ -973,7 +973,7 @@ test('regranted_at, per-package offering snapshots, and offering availability ar
 
   const offering = read('core/reporting-delivery-offering.json').properties;
   for (const k of ['available_from', 'withdrawn_at']) {
-    assert.equal(offering[k].format, 'date-time', k);
+    assert.equal(offering[k].$ref, '/schemas/core/timestamp.json', k);
     assert.equal(offering[k]['x-added-in'], '3.3.0', k);
   }
   assert.match(offering.withdrawn_at.description, /stays in offerings, with withdrawn_at, while any obligation that resolved it is retained/);
@@ -1082,7 +1082,7 @@ test('the schema refuses exactly the mixed durations the period rule refuses und
 
 test('a package added after confirmation carries added_at, its own confirmed_at for coverage', () => {
   const field = read('media-buy/get-media-buys-completed.json').properties.media_buys.items.properties.packages.items.properties.added_at;
-  assert.equal(field.format, 'date-time');
+  assert.equal(field.$ref, '/schemas/core/timestamp.json');
   assert.equal(field['x-status'], 'experimental');
   assert.equal(field['x-added-in'], '3.3.0');
   assert.match(field.description, /It is the package's own confirmed_at for reporting-subscription coverage/);

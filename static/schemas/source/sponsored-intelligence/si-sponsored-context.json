@@ -131,8 +131,7 @@
       "additionalProperties": true
     },
     "declared_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "When this sponsored-context declaration was made."
     },
     "declared_by": {

@@ -117,7 +117,9 @@
               "proposal": {
                 "properties": {
                   "proposal_status": { "type": "string", "const": "committed" },
-                  "expires_at": { "type": "string", "format": "date-time" }
+                  "expires_at": {
+                    "$ref": "/schemas/core/timestamp.json"
+                  }
                 },
                 "required": ["proposal_status", "expires_at", "parent_proposal_id"]
               }

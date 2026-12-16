@@ -34,8 +34,14 @@
       "$ref": "/schemas/enums/media-buy-status.json"
     },
     "confirmed_at": {
-      "type": ["string", "null"],
-      "format": "date-time"
+      "anyOf": [
+        {
+          "$ref": "/schemas/core/timestamp.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "accepted_proposal": {
       "allOf": [

@@ -35,14 +35,12 @@
           "description": "Human-readable explanation when application_status is not_applied. May also explain material qualifications on accepted feedback."
         },
         "received_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "x-status": "experimental",
           "description": "When the receiving orchestrator gateway or seller stored the assertion."
         },
         "applied_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "x-status": "experimental",
           "description": "When the seller incorporated the assertion into its optimization inputs. Present only when application_status is applied."
         },

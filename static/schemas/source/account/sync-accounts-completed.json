@@ -137,8 +137,7 @@
                     "description": "Human-readable description of what's needed"
                   },
                   "expires_at": {
-                    "type": "string",
-                    "format": "date-time",
+                    "$ref": "/schemas/core/timestamp.json",
                     "description": "When this setup link expires"
                   },
                   "waiting_on": {

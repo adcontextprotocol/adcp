@@ -78,8 +78,7 @@ describe('get_media_buys status_as_of and creative state freshness vectors', () 
     const mediaBuySchema = rootSchema.properties.media_buys.items;
     const statusAsOf = mediaBuySchema.properties.status_as_of;
     assert.ok(statusAsOf, 'media_buys.items.properties.status_as_of must be declared');
-    assert.deepEqual(statusAsOf.type, ['string', 'null']);
-    assert.equal(statusAsOf.format, 'date-time');
+    assert.deepEqual(statusAsOf.anyOf, [{ $ref: '/schemas/core/timestamp.json' }, { type: 'null' }]);
     assert.ok(
       !mediaBuySchema.required.includes('status_as_of'),
       'status_as_of must remain optional'
@@ -101,8 +100,7 @@ describe('get_media_buys status_as_of and creative state freshness vectors', () 
     for (const [label, schema, name] of fields) {
       const field = schema.properties[name];
       assert.ok(field, `${label} must be declared`);
-      assert.equal(field.type, 'string', `${label} must not be nullable`);
-      assert.equal(field.format, 'date-time');
+      assert.equal(field.$ref, '/schemas/core/timestamp.json', `${label} must be a timestamp, not nullable`);
       assert.equal(field['x-added-in'], '3.3.0');
       assert.ok(!(schema.required || []).includes(name), `${label} must remain optional`);
     }

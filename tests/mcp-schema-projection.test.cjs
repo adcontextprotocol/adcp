@@ -1047,7 +1047,9 @@ test('generated MCP projection covers every tool within AdCP safety bounds', () 
   const canonicalManifest = readJson(path.join(LATEST_DIR, 'manifest.json'));
   const projectionManifest = readJson(path.join(PROJECTION_DIR, 'manifest.json'));
   const storyboardFixtures = collectStoryboardRequestFixtures();
-  const validateCanonicalManifest = createValidator(AjvDraft07).compile(
+  const manifestValidator = createValidator(AjvDraft07);
+  manifestValidator.addSchema(readJson(path.join(SOURCE_DIR, 'core', 'timestamp.json')));
+  const validateCanonicalManifest = manifestValidator.compile(
     readJson(path.join(SOURCE_DIR, 'manifest.schema.json'))
   );
   assert.equal(
@@ -1321,6 +1323,11 @@ test('generated MCP projection covers every tool within AdCP safety bounds', () 
   // Declaring task responses as status bodies, each output schema a
   // generated status union, and typing the get_products rejected body's
   // shared fields takes it to 24,427,253 bytes, so the cap moves to 24 MiB.
+  // Requiring every timestamp in UTC through core/timestamp.json, and
+  // calendar dates through core/calendar-date.json (#9122), adds about
+  // 180 KB on main (each tool bundles its own copy of the two definitions,
+  // and each reference is longer than the inline format it replaces);
+  // with both, 24,823,123 bytes, under the 24 MiB cap.
   assert.ok(totalBytes < 24 * 1024 * 1024, `projection is unexpectedly large: ${totalBytes} bytes`);
 
   const draft07 = createValidator(AjvDraft07);
