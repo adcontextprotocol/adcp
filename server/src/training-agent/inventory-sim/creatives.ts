@@ -18,14 +18,14 @@ export interface CreativeRecord {
   name: string;
   format_option_id: string;
   assets: Record<string, unknown>;
-  created_at: string;
-  updated_at: string;
+  created_date: string;
+  updated_date: string;
 }
 
 export interface AssignmentRecord {
   creative_id: string;
   weight?: number;
-  assigned_at: string;
+  assigned_date: string;
 }
 
 export interface CreativeError {
@@ -129,13 +129,13 @@ export function upsertCreative(doc: MarketDocument, accountId: string, parsed: C
   const existing = findCreative(doc, accountId, parsed.creative_id);
   if (existing) {
     if (sameContent(existing, parsed)) return 'unchanged';
-    Object.assign(existing, parsed, { updated_at: nowIso });
+    Object.assign(existing, parsed, { updated_date: nowIso });
     return 'updated';
   }
   if (libraryOf(doc).filter(creative => creative.account_id === accountId).length >= MAX_CREATIVES_PER_ACCOUNT) {
     throw new CreativeRequestError([{ code: 'INVALID_REQUEST', message: `The sandbox keeps at most ${MAX_CREATIVES_PER_ACCOUNT} creatives per account` }]);
   }
-  libraryOf(doc).push({ ...parsed, account_id: accountId, created_at: nowIso, updated_at: nowIso });
+  libraryOf(doc).push({ ...parsed, account_id: accountId, created_date: nowIso, updated_date: nowIso });
   return 'created';
 }
 
@@ -160,7 +160,7 @@ export function assign(pkg: PackageRecord, creativeId: string, weight: number | 
     if (weight !== undefined) existing.weight = weight;
     return;
   }
-  pkg.creative_assignments.push({ creative_id: creativeId, ...(weight !== undefined && { weight }), assigned_at: nowIso });
+  pkg.creative_assignments.push({ creative_id: creativeId, ...(weight !== undefined && { weight }), assigned_date: nowIso });
 }
 
 export function unassign(pkg: PackageRecord, creativeId: string): void {
@@ -329,7 +329,7 @@ export function listCreatives(doc: MarketDocument, accountId: string, req: Json,
   const packages = accountPackages(doc, accountId);
   const assignmentsOf = (creativeId: string) => [...packages.values()].flatMap(({ buy, pkg }) => {
     const assignment = pkg.creative_assignments?.find(candidate => candidate.creative_id === creativeId);
-    return assignment ? [{ package_id: pkg.package_id, media_buy_id: buy.media_buy_id, assigned_at: assignment.assigned_at, approval_status: 'approved' }] : [];
+    return assignment ? [{ package_id: pkg.package_id, media_buy_id: buy.media_buy_id, assigned_date: assignment.assigned_date, approval_status: 'approved' }] : [];
   });
   const matching = libraryOf(doc)
     .filter(creative => creative.account_id === accountId)
@@ -341,7 +341,7 @@ export function listCreatives(doc: MarketDocument, accountId: string, req: Json,
       if (packageIds && !assigned.some(assignment => packageIds.has(assignment.package_id))) return false;
       return !buyIds || assigned.some(assignment => buyIds.has(assignment.media_buy_id));
     })
-    .sort((a, b) => (a.created_at === b.created_at ? (a.creative_id < b.creative_id ? -1 : 1) : a.created_at < b.created_at ? -1 : 1));
+    .sort((a, b) => (a.created_date === b.created_date ? (a.creative_id < b.creative_id ? -1 : 1) : a.created_date < b.created_date ? -1 : 1));
   const pagination = isObject(req.pagination) ? req.pagination : {};
   const max = typeof pagination.max_results === 'number' ? Math.max(1, Math.min(100, pagination.max_results)) : 50;
   const offset = typeof pagination.cursor === 'string' && /^\d+$/.test(pagination.cursor) ? Number(pagination.cursor) : 0;
@@ -361,8 +361,8 @@ export function listCreatives(doc: MarketDocument, accountId: string, req: Json,
         name: creative.name,
         ...catalog.wire(creative.format_option_id),
         status: 'approved',
-        created_at: creative.created_at,
-        updated_at: creative.updated_at,
+        created_date: creative.created_date,
+        updated_date: creative.updated_date,
         assets: creative.assets,
         ...(includeAssignments && { assignments: { assignment_count: assigned.length, ...(assigned.length > 0 && { assigned_packages: assigned }) } }),
       };
