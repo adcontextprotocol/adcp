@@ -71,7 +71,7 @@ SI doesn't define attribution semantics, but it provides the correlation IDs tha
 | `media_buy_id` | Passed at initiate | Links to the campaign that triggered the session |
 | `offering_id` | Passed at initiate | Links to the specific offer/product promoted |
 
-The `session_id` flows through to ACP checkout via `context_for_checkout`, enabling close-loop attribution from impression → conversation → transaction.
+The brand agent carries the session into ACP checkout in the `acp_handoff` it returns from [`si_terminate_session`](/docs/sponsored-intelligence/tasks/si_terminate_session): in the opaque `checkout_token`, or as a field of `payload`. The host passes that value to the checkout endpoint unchanged, so the brand can join the order to the session. This closes the loop from impression → conversation → transaction. The `context_for_checkout` object on an `si_send_message` handoff carries conversation context, not the session correlation.
 
 ## How It Works
 
