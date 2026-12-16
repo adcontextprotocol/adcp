@@ -591,8 +591,10 @@ async function runTests() {
     const validateRequest = await testAjv.compileAsync(
       loadSchema(path.join(SCHEMA_BASE_DIR, 'governance/check-governance-request.json'))
     );
+    // The task response: governance_context is an envelope field, and the
+    // rule tying it to the verdict is the response's completed branch.
     const validateResponse = await testAjv.compileAsync(
-      loadSchema(path.join(SCHEMA_BASE_DIR, 'governance/check-governance-completed.json'))
+      loadSchema(path.join(SCHEMA_BASE_DIR, 'governance/check-governance-response.json'))
     );
     const validateOutcome = await testAjv.compileAsync(
       loadSchema(path.join(SCHEMA_BASE_DIR, 'governance/report-plan-outcome-request.json'))
@@ -1262,7 +1264,9 @@ async function runTests() {
 
   // Test 10: Validate provisional media-buy confirmation guards
   await test('provisional media buys cannot be active or carry committed_metrics', async () => {
-    const createSchema = loadSchema(path.join(SCHEMA_BASE_DIR, 'media-buy/create-media-buy-completed.json'));
+    // The task response: a top-level `status` is the envelope's task status,
+    // which the response composes at its root, not the completed body.
+    const createSchema = loadSchema(path.join(SCHEMA_BASE_DIR, 'media-buy/create-media-buy-response.json'));
     const getSchema = loadSchema(path.join(SCHEMA_BASE_DIR, 'media-buy/get-media-buys-completed.json'));
     const coreSchema = loadSchema(path.join(SCHEMA_BASE_DIR, 'core/media-buy.json'));
     const testAjv = new Ajv({
@@ -1387,8 +1391,14 @@ async function runTests() {
       loadSchema: loadExternalSchema
     });
     addFormats(testAjv);
-    const validateCreate = await testAjv.compileAsync(createSchema);
-    const validateUpdate = await testAjv.compileAsync(updateSchema);
+    // A top-level `status` is the envelope's task status, which the task
+    // response composes at its root: validate the response, not the body.
+    const validateCreate = await testAjv.compileAsync(
+      loadSchema(path.join(SCHEMA_BASE_DIR, 'media-buy/create-media-buy-response.json'))
+    );
+    const validateUpdate = await testAjv.compileAsync(
+      loadSchema(path.join(SCHEMA_BASE_DIR, 'media-buy/update-media-buy-response.json'))
+    );
 
     const createResponse = {
       status: 'completed',
