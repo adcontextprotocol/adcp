@@ -46,15 +46,7 @@
     },
     "start_time": { "$ref": "/schemas/core/start-timing.json" },
     "end_time": { "type": "string", "format": "date-time" },
-    "total_budget": {
-      "type": "object",
-      "properties": {
-        "amount": { "type": "number", "minimum": 0 },
-        "currency": { "type": "string", "pattern": "^[A-Z]{3}$" }
-      },
-      "required": ["amount", "currency"],
-      "additionalProperties": true
-    },
+    "total_budget": { "$ref": "/schemas/core/money.json" },
     "daily_budget_cap": {
       "type": "number",
       "minimum": 0,
@@ -100,15 +92,7 @@
       "type": "object",
       "properties": {
         "effective_at": { "type": "string", "format": "date-time" },
-        "fee": {
-          "type": "object",
-          "properties": {
-            "amount": { "type": "number", "minimum": 0 },
-            "currency": { "type": "string", "pattern": "^[A-Z]{3}$" }
-          },
-          "required": ["amount", "currency"],
-          "additionalProperties": true
-        },
+        "fee": { "$ref": "/schemas/core/money.json" },
         "reason": { "type": "string", "minLength": 1, "maxLength": 500 }
       },
       "required": ["effective_at"],

@@ -32,16 +32,14 @@
   "properties": {
     "term_id": { "type": "string", "pattern": "^[A-Za-z0-9_.:-]+$", "x-entity": "media_buy_change_term" },
     "holder": {
-      "type": "string",
-      "enum": ["buyer", "seller"],
+      "$ref": "/schemas/enums/pending-action-party.json",
       "default": "buyer",
       "x-status": "experimental",
       "x-added-in": "4.0.0",
       "description": "Experimental (media_buy.seller_adjustment_allowances). Absent means buyer. A seller-held term requires purchase_index and constraints, takes only decrease_budget, update_impression_goal, update_flight_dates or update_targeting, and no service_mode or processing_sla."
     },
     "purchase_index": {
-      "type": "integer",
-      "minimum": 0,
+      "$ref": "/schemas/core/purchase-index.json",
       "x-status": "experimental",
       "x-added-in": "4.0.0",
       "description": "Position in commercial_terms.purchases. Required when holder is seller; on a buyer-held term it narrows the right, and absent means the whole media buy."

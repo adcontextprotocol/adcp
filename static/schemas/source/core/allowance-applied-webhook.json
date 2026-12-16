@@ -41,17 +41,14 @@
       "x-entity": "account"
     },
     "media_buy_id": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 255,
-      "x-entity": "media_buy"
+      "$ref": "/schemas/core/media-buy-id.json"
     },
     "adjustment_id": {
-      "$ref": "/schemas/core/applied-seller-adjustment.json#/properties/adjustment_id",
+      "$ref": "/schemas/core/applied-seller-adjustment-id.json",
       "description": "The applied adjustment in get_media_buys applied_adjustments[]. notification_id equals it."
     },
     "term_id": {
-      "$ref": "/schemas/media-buy/change-term.json#/properties/term_id",
+      "$ref": "/schemas/core/media-buy-change-term-id.json",
       "description": "The seller-held change term the seller applied."
     },
     "revision": {
@@ -60,11 +57,11 @@
       "description": "The media buy revision the adjustment created."
     },
     "reason": {
-      "$ref": "/schemas/core/account-change.json#/properties/reason",
+      "$ref": "/schemas/core/change-reason-code.json",
       "description": "Short machine-readable reason code, the same as the applied adjustment's reason."
     },
     "action": {
-      "$ref": "/schemas/core/applied-seller-adjustment.json#/properties/action",
+      "$ref": "/schemas/core/seller-adjustment-action.json",
       "description": "The term's action."
     },
     "ext": {

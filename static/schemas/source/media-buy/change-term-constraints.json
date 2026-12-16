@@ -13,7 +13,7 @@
       "properties": {
         "kind": { "type": "string", "const": "budget" },
         "max_delta_amount": {
-          "$ref": "#/definitions/money",
+          "$ref": "/schemas/core/money.json",
           "description": "Maximum absolute amount by which the affected budget may change in the direction named by the action."
         },
         "max_delta_percent": {
@@ -22,11 +22,11 @@
           "description": "Maximum percentage change relative to the current committed value. Values above 100 are valid for increases greater than the current value."
         },
         "min_result_amount": {
-          "$ref": "#/definitions/money",
+          "$ref": "/schemas/core/money.json",
           "description": "Minimum resulting committed value after the change."
         },
         "max_result_amount": {
-          "$ref": "#/definitions/money",
+          "$ref": "/schemas/core/money.json",
           "description": "Maximum resulting committed value after the change."
         }
       },
@@ -192,16 +192,5 @@
       "required": ["kind", "alternates"],
       "additionalProperties": true
     }
-  ],
-  "definitions": {
-    "money": {
-      "type": "object",
-      "properties": {
-        "amount": { "type": "number", "minimum": 0 },
-        "currency": { "type": "string", "pattern": "^[A-Z]{3}$" }
-      },
-      "required": ["amount", "currency"],
-      "additionalProperties": true
-    }
-  }
+  ]
 }
