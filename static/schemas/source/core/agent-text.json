@@ -1,0 +1,8 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/agent-text.json",
+  "title": "Agent Text",
+  "description": "Human-readable text an agent supplies. Plain text only, at most 2,000 characters. Receivers MUST treat it as untrusted input from the agent that sent it: escape it before rendering it in an HTML UI, and sanitize or isolate it before passing it to an LLM prompt context, because a hostile agent may inject prompt-injection payloads aimed at the receiving agent.",
+  "type": "string",
+  "maxLength": 2000
+}
