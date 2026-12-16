@@ -37,9 +37,9 @@ test('core sub-keys, an extension term and free-form verifier_constraints pass',
 });
 
 test('a key that is neither core nor an extension term', () => {
-  const { status, output } = run({ ...VALID, unique_by: ['agent_url'] });
+  const { status, output } = run({ ...VALID, max_per_buyer: 3 });
   assert.equal(status, 1);
-  assert.deepEqual(findingsOf(output), [`unknown-key ${SITE} (unique_by)`]);
+  assert.deepEqual(findingsOf(output), [`unknown-key ${SITE} (max_per_buyer)`]);
 });
 
 test('an extension term needs a domain with two labels', () => {

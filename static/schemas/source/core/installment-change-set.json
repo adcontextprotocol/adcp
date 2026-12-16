@@ -11,7 +11,6 @@
   "maxItems": 500,
   "uniqueItems": true,
   "x-adcp-validation": {
-    "unique_by": ["product_id", "installment_ref"],
     "unique_items": [{ "key": ["product_id", "installment_ref"] }],
     "ordered_by": "jcs_bytes_of_entry",
     "verifier_constraints": {

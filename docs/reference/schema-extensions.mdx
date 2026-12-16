@@ -65,8 +65,6 @@ The keyword is most useful for fields whose description currently carries a "MUS
 
 A key that isn't in this table is an extension term, written `{domain}:{key}`: `domain` is a domain name with at least two labels that the term's definer controls, and `key` is lower_snake_case, for example `example.com:max_per_buyer`. The definer says what the term means. A one-off AdCP rule goes in `verifier_constraints`; a rule that generalizes becomes a new row in this table.
 
-`unique_by`, `unique_item_properties` and `unique_across` are earlier spellings of `unique_items`. Each schema that uses one of them also carries the same rule as `unique_items`, and new schemas use `unique_items` only.
-
 `scripts/x-adcp-validation.schema.json` states this vocabulary as a meta-schema, and `scripts/lint-x-adcp-validation.cjs` checks every `x-adcp-validation` annotation against it. Keys that predate the vocabulary are recorded in the lint's baseline; a new key outside it fails the build.
 
 ### Conformance

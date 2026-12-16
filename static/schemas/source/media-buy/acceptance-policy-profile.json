@@ -100,10 +100,6 @@
   },
   "required": ["profile_id", "version", "content_digest", "policy_refs", "coverage", "rules"],
   "x-adcp-validation": {
-    "unique_by": [
-      { "path": "policy_refs", "field": "policy_id" },
-      { "path": "rules", "field": "rule_id" }
-    ],
     "unique_items": [
       { "arrays": ["policy_refs"], "key": ["policy_id"] },
       { "arrays": ["rules"], "key": ["rule_id"] }

@@ -26,17 +26,6 @@
     { "required": ["registry_profiles"] }
   ],
   "x-adcp-validation": {
-    "unique_by": [
-      { "path": "profiles", "field": "profile_id" },
-      { "path": "registry_profiles", "field": "profile_id" }
-    ],
-    "unique_across": [
-      {
-        "paths": ["profiles", "registry_profiles"],
-        "field": "profile_id",
-        "description": "A profile_id MUST occur at most once across both local and registry profile lists."
-      }
-    ],
     "unique_items": [
       {
         "arrays": ["profiles", "registry_profiles"],

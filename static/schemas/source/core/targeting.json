@@ -226,7 +226,6 @@
       "x-status": "experimental",
       "x-added-in": "3.3.0",
       "x-adcp-validation": {
-        "unique_by": ["agent_url", "list_id"],
         "unique_items": [{ "key": ["agent_url", "list_id"] }],
         "spec": "docs/governance/collection/index.mdx#combining-several-collection-lists-experimental"
       },
@@ -240,7 +239,6 @@
       "x-status": "experimental",
       "x-added-in": "3.3.0",
       "x-adcp-validation": {
-        "unique_by": ["agent_url", "list_id"],
         "unique_items": [{ "key": ["agent_url", "list_id"] }],
         "spec": "docs/governance/collection/index.mdx#combining-several-collection-lists-experimental"
       },
