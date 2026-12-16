@@ -1279,10 +1279,12 @@ test('no status body states a rule on an envelope field; scripts/task-response-r
 test('every schema that composes a body with an envelope-field rule publishes the rule beside it', () => {
   // Found, not listed: every whole-document reference to a ruled body in the
   // published tree. A schema outside the body's task (a generated task
-  // response, the async webhook data union, ...) conjoins the rule with the
-  // body; a status body of the same task composes it only where its own rule
-  // is the same, so the rule holds wherever that body is composed; no status
+  // response, the async webhook data union, a task-lifecycle body such as
+  // get_task_status's `result`, ...) conjoins the rule with the body; a
+  // status body of the same task composes it only where its own rule is the
+  // same, so the rule holds wherever that body is composed; no other status
   // body composes another task's ruled body.
+  const lifecycleBody = (rel) => TOOLS.some((tool) => LIFECYCLE_TOOLS.has(tool.name) && tool.status_schemas.some(({ schema }) => schema === rel));
   const ruled = ruledBodies(SOURCE_DIR);
   const sites = [];
   const problems = [];
@@ -1308,7 +1310,7 @@ test('every schema that composes a body with an envelope-field rule publishes th
           const referrerRule = copied ? ruled.get(copied)?.rule : own?.rule;
           if (body.task.has(referrer)) {
             if (!isDeepStrictEqual(referrerRule, body.rule)) problems.push(`${rel}#${pointer}: composes ${target}, whose rule differs from its own`);
-          } else if (/-(completed|failed|rejected|async-response-[a-z-]+)\.json$/.test(referrer)) {
+          } else if (/-(completed|failed|rejected|async-response-[a-z-]+)\.json$/.test(referrer) && !lifecycleBody(referrer)) {
             problems.push(`${rel}#${pointer}: a status body composes another task's ruled body ${target}`);
           } else {
             const wrapper = pointer.endsWith('/allOf/0') ? pointerGet(readBuilt(rel), pointer.slice(0, -'/allOf/0'.length)) : null;
