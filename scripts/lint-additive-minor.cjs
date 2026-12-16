@@ -443,9 +443,17 @@ function readSourceVersion(repoRoot = REPO_ROOT) {
  * `<task>-response.json`, scripts/task-responses.cjs).
  */
 function loadSourceTree(sourceDir) {
-  const { generatedSchemaDocuments } = require('./task-responses.cjs');
+  const { generatedSchemaDocuments, withStatusRules } = require('./task-responses.cjs');
   const raw = new Map();
-  for (const file of walkJsonFiles(sourceDir)) raw.set(file, fs.readFileSync(path.join(sourceDir, file), 'utf8'));
+  for (const file of walkJsonFiles(sourceDir)) {
+    const text = fs.readFileSync(path.join(sourceDir, file), 'utf8');
+    // A document that composes a status body with an envelope-field rule is
+    // published with the rule beside the body.
+    let schema;
+    try { schema = JSON.parse(text); } catch { raw.set(file, text); continue; }
+    const published = withStatusRules(schema, file, sourceDir);
+    raw.set(file, published === schema ? text : JSON.stringify(published));
+  }
   for (const [rel, schema] of generatedSchemaDocuments(sourceDir)) {
     if (!raw.has(rel)) raw.set(rel, JSON.stringify(schema));
   }
@@ -602,15 +610,17 @@ function declaredNames(node, docKey, tree, keyword, seen = new Set()) {
  * The status bodies of a generated task response (scripts/task-responses.cjs),
  * as `Map(status -> { node, docKey })`, or null for any other document. The
  * response root's own `allOf` (the protocol envelope) holds for every status,
- * and the bodies leave it to the root, so each node is the body with the
- * root's `allOf` entries it does not already compose appended to its own:
- * the response with that status. Appending keeps the body's own `allOf`
- * pointers.
+ * and so does the status's envelope-field rule (`x-generated.status_rules`,
+ * from scripts/task-response-rules.json); the bodies leave both to the
+ * response. So each node is the body with the root's `allOf` entries it does
+ * not already compose, and its status rule, appended to its own `allOf`: the
+ * response with that status. Appending keeps the body's own `allOf` pointers.
  */
 function generatedStatusBodies(schema, docKey, tree) {
   const generated = isObject(schema) ? schema['x-generated'] : null;
   if (!isObject(generated) || generated.by !== 'scripts/task-responses.cjs' || !isObject(generated.status_schemas)) return null;
   const rootAllOf = Array.isArray(schema.allOf) ? schema.allOf : [];
+  const rules = isObject(generated.status_rules) ? generated.status_rules : {};
   const bodies = new Map();
   for (const [status, rel] of Object.entries(generated.status_schemas)) {
     const resolved = resolveNode({ $ref: `/schemas/${rel}` }, docKey, tree);
@@ -618,6 +628,7 @@ function generatedStatusBodies(schema, docKey, tree) {
     const own = Array.isArray(resolved.node.allOf) ? resolved.node.allOf : [];
     const ownRefs = new Set(own.map((entry) => isObject(entry) && typeof entry.$ref === 'string' ? normalizeRef(entry.$ref, resolved.docKey) : null));
     const inherited = rootAllOf.filter((entry) => !(isObject(entry) && typeof entry.$ref === 'string' && ownRefs.has(normalizeRef(entry.$ref, docKey))));
+    if (isObject(rules[status])) inherited.push(rules[status]);
     if (!inherited.length) {
       bodies.set(status, resolved);
       continue;
@@ -627,6 +638,17 @@ function generatedStatusBodies(schema, docKey, tree) {
     bodies.set(status, { ...resolved, node });
   }
   return bodies.has('completed') ? bodies : null;
+}
+
+/** The `$ref`s a node composes through `allOf`, at any depth of `allOf`, normalized. */
+function composedRefs(node, docKey) {
+  const out = [];
+  for (const member of isObject(node) && Array.isArray(node.allOf) ? node.allOf : []) {
+    if (!isObject(member)) continue;
+    if (typeof member.$ref === 'string') out.push(normalizeRef(member.$ref, docKey));
+    out.push(...composedRefs(member, docKey));
+  }
+  return out;
 }
 
 /** The status a composition branch pins with a `status` const, or null. */
@@ -799,6 +821,12 @@ function compareTrees(baseTree, candTree, {
     // comparison of the task response covers it.
     const bRef = typeof b.$ref === 'string' ? normalizeRef(b.$ref, bDoc) : null;
     const cRef = typeof c.$ref === 'string' ? normalizeRef(c.$ref, cDoc) : null;
+    // A binding schema publishes a status body it composes beside the
+    // protocol envelope and the status's envelope-field rule, through
+    // `allOf` (scripts/task-responses.cjs). A base reference to that body, or
+    // to the task response whose completed body it is, names the same
+    // schema: the comparison of that document covers it.
+    if (bRef && c.$ref === undefined && composedRefs(c, cDoc).some((ref) => ref === bRef || taskResponseRefOf(ref) === bRef)) return;
     if (b.$ref !== undefined || c.$ref !== undefined) {
       if (bRef && cRef && (bRef === cRef || bRef === taskResponseRefOf(cRef))) {
         const { $ref: _b, ...bRest } = b;
