@@ -2,7 +2,7 @@
   "meta": {
     "schema_version": "4.0.0-beta.0",
     "last_stable_release": "3.2.12",
-    "source_files": 1821,
+    "source_files": 1822,
     "already_bounded_arrays": 464,
     "skipped_strings": {
       "const": 562,
@@ -10,7 +10,7 @@
       "format:uri": 211,
       "format:date-time": 455,
       "format:date": 32,
-      "bounded": 543,
+      "bounded": 537,
       "bounded-pattern": 66,
       "format:email": 5,
       "format:uuid": 16
