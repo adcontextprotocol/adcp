@@ -28,8 +28,7 @@
       "description": "The accepted successor proposal this application minted. Its parent_proposal_id is the proposal accepted before, its base_media_buy_revision is revision minus one, and list_proposals lists it with offer_reason term_applied. It becomes the buy's accepted_proposal_id."
     },
     "applied_at": {
-      "type": "string",
-      "format": "date-time"
+      "$ref": "/schemas/core/timestamp.json"
     },
     "reason": {
       "$ref": "/schemas/core/change-reason-code.json",
@@ -145,8 +144,8 @@
     "flight": {
       "type": "object",
       "properties": {
-        "start_time": { "type": "string", "format": "date-time" },
-        "end_time": { "type": "string", "format": "date-time" }
+        "start_time": { "$ref": "/schemas/core/timestamp.json" },
+        "end_time": { "$ref": "/schemas/core/timestamp.json" }
       },
       "required": ["start_time", "end_time"],
       "additionalProperties": true

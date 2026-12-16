@@ -14,12 +14,10 @@
       "maxItems": 32
     },
     "start_date": {
-      "type": "string",
-      "format": "date"
+      "$ref": "/schemas/core/calendar-date.json"
     },
     "end_date": {
-      "type": "string",
-      "format": "date"
+      "$ref": "/schemas/core/calendar-date.json"
     },
     "exclusivity": {
       "type": "object",

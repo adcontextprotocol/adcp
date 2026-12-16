@@ -16,12 +16,10 @@
           "minimum": 1
         },
         "accepted_at": {
-          "type": "string",
-          "format": "date-time"
+          "$ref": "/schemas/core/timestamp.json"
         },
         "superseded_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "The next version's accepted_at, the cutover instant: this version owes its periods that start before it, in full."
         },
         "configuration": {
@@ -81,13 +79,11 @@
           "x-entity": "account"
         },
         "unauthorized_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "When the caller's authority for the account ended: the revocation, or the reduction of its grant to allowed_tasks without get_reporting_status. Nothing is delivered for periods ending after it, including on retries."
         },
         "last_owed_period_end": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "Last period boundary at or before unauthorized_at: the end of the last period owed before authority ended."
         },
         "withheld_period_count": {
@@ -132,8 +128,7 @@
       "description": "active: accepted and resolving per account. inactive: the caller set active false. action_required: the subscription cannot deliver anywhere until the caller acts, for example because its destination is suspended or not ready; issues names the cause. Moving to action_required fires principal.changed with reason reporting_subscription_changed."
     },
     "accepted_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "When the seller accepted the current subscription_version. Immutable for that version. Coverage starts at the first boundary at or after the later of this instant and the account's authorized_at; a buy is owed from the period in which it is confirmed."
     },
     "prior_versions": {
@@ -144,8 +139,7 @@
     },
     "prior_versions_count": { "type": "integer", "minimum": 0, "x-status": "experimental", "description": "Total retained prior versions. Present whenever prior_versions is. When larger than the number listed inline, page the rest through get_principal reporting_subscription_page with list prior_versions." },
     "deactivated_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "When active false was applied. Present when and only when state is inactive."
     },
     "inactive_intervals": {
@@ -155,8 +149,8 @@
       "items": {
         "type": "object",
         "properties": {
-          "deactivated_at": { "type": "string", "format": "date-time", "description": "When active false was applied." },
-          "reactivated_at": { "type": "string", "format": "date-time", "description": "When active true was applied again. Absent for the current interval while the subscription is inactive." }
+          "deactivated_at": { "$ref": "/schemas/core/timestamp.json", "description": "When active false was applied." },
+          "reactivated_at": { "$ref": "/schemas/core/timestamp.json", "description": "When active true was applied again. Absent for the current interval while the subscription is inactive." }
         },
         "required": ["deactivated_at"],
         "additionalProperties": true

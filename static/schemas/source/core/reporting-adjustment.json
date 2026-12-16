@@ -18,8 +18,8 @@
       "type": "object",
       "description": "Period derived from the pinned billing calendar and correction policy. It is evidence metadata only: it does not authorize reopening books or altering invoices.",
       "properties": {
-        "start": { "type": "string", "format": "date-time" },
-        "end": { "type": "string", "format": "date-time" }
+        "start": { "$ref": "/schemas/core/timestamp.json" },
+        "end": { "$ref": "/schemas/core/timestamp.json" }
       },
       "required": ["start", "end"],
       "additionalProperties": true
@@ -33,8 +33,8 @@
       "description": "Signed deltas to apply to the named official control totals. Names and units use the adjusted revision's pinned report definition. Names MUST be unique."
     },
     "canonical_adjustment_sha256": { "type": "string", "pattern": "^[A-Fa-f0-9]{64}$", "description": "SHA-256 of the RFC 8785 JCS serialization of this adjustment with canonical_adjustment_sha256 omitted. Reconciled Billing consumers recompute this digest before accepting or rejecting the adjustment." },
-    "correction_observed_at": { "type": "string", "format": "date-time" },
-    "created_at": { "type": "string", "format": "date-time" }
+    "correction_observed_at": { "$ref": "/schemas/core/timestamp.json" },
+    "created_at": { "$ref": "/schemas/core/timestamp.json" }
   },
   "required": ["reporting_adjustment_id", "adjusts_reporting_revision_id", "reason_code", "accounting_period", "control_total_deltas", "correction_observed_at", "created_at"],
   "x-adcp-validation": {

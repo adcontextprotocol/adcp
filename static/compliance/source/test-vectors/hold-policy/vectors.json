@@ -1054,8 +1054,8 @@
         ]
       },
       "observation": {
-        "request_received_at": "2026-03-07T11:59:59-05:00",
-        "response_at": "2026-03-07T12:00:01-05:00"
+        "request_received_at": "2026-03-07T16:59:59Z",
+        "response_at": "2026-03-07T17:00:01Z"
       },
       "response": {
         "adcp_version": "3.3",
@@ -1070,7 +1070,7 @@
               "proposal_status": "committed",
               "parent_proposal_id": "prop_draft_ctv_day",
               "name": "Committed prop_draft_ctv_day",
-              "expires_at": "2026-03-08T12:00:00-04:00",
+              "expires_at": "2026-03-08T16:00:00Z",
               "commercial_terms": {
                 "brand": {
                   "domain": "acmeoutdoor.example"
@@ -1103,7 +1103,7 @@
                 "max_duration": "P3D",
                 "extendable": false
               },
-              "hold_placed_at": "2026-03-07T12:00:00-05:00"
+              "hold_placed_at": "2026-03-07T17:00:00Z"
             }
           }
         ],
@@ -1192,8 +1192,8 @@
         ]
       },
       "observation": {
-        "request_received_at": "2026-03-07T11:59:59-05:00",
-        "response_at": "2026-03-07T12:00:01-05:00"
+        "request_received_at": "2026-03-07T16:59:59Z",
+        "response_at": "2026-03-07T17:00:01Z"
       },
       "response": {
         "adcp_version": "3.3",
@@ -1208,7 +1208,7 @@
               "proposal_status": "committed",
               "parent_proposal_id": "prop_draft_ctv_day",
               "name": "Committed prop_draft_ctv_day",
-              "expires_at": "2026-03-08T13:00:00-04:00",
+              "expires_at": "2026-03-08T17:00:00Z",
               "commercial_terms": {
                 "brand": {
                   "domain": "acmeoutdoor.example"
@@ -1241,7 +1241,7 @@
                 "max_duration": "P3D",
                 "extendable": false
               },
-              "hold_placed_at": "2026-03-07T12:00:00-05:00"
+              "hold_placed_at": "2026-03-07T17:00:00Z"
             }
           }
         ],

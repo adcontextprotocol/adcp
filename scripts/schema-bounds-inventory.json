@@ -2,18 +2,18 @@
   "meta": {
     "schema_version": "4.0.0-beta.0",
     "last_stable_release": "3.2.12",
-    "source_files": 1129,
+    "source_files": 1131,
     "already_bounded_arrays": 482,
     "skipped_strings": {
       "const": 611,
       "enum": 988,
       "format:uri": 308,
-      "format:date-time": 522,
       "bounded-pattern": 532,
-      "format:date": 32,
       "bounded": 876,
       "format:email": 11,
-      "format:uuid": 18
+      "format:date": 1,
+      "format:uuid": 18,
+      "format:date-time": 2
     },
     "unbounded_uri_strings": 304,
     "unresolved_refs": [],

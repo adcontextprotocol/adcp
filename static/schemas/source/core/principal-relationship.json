@@ -12,8 +12,7 @@
       "description": "Current state of the relationship."
     },
     "expires_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "When the relationship lapses unless renewed. Absent means no scheduled expiry. principal.changed fires with reason relationship_expiring at a seller-chosen lead time before this instant."
     },
     "setup": {
@@ -31,8 +30,7 @@
           "description": "Human-readable description of what is needed."
         },
         "expires_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "When this step expires."
         },
         "waiting_on": {

@@ -284,7 +284,7 @@ test('publisher placements can delegate preview authority by format route', asyn
   assert.equal(validate(placement), true, JSON.stringify(validate.errors, null, 2));
 
   const providerSchema = JSON.parse(fs.readFileSync(schemaPathFromId('/schemas/core/preview-provider.json'), 'utf8'));
-  assert.deepEqual(providerSchema.properties.routes['x-adcp-validation'].unique_item_properties, ['format_option_id']);
+  assert.deepEqual(providerSchema.properties.routes['x-adcp-validation'].unique_items, [{ key: ['format_option_id'] }]);
 
   placement.preview_provider.routes.push({
     format_option_id: 'canonical_image_300x250',

@@ -45,7 +45,7 @@
       "maxItems": 500,
       "uniqueItems": true,
       "x-adcp-validation": {
-        "unique_by": ["collection_ref", "installment_id"],
+        "unique_items": [{ "key": ["collection_ref", "installment_id"] }],
         "ordered_by": "jcs_bytes_of_entry",
         "verifier_constraints": {
           "installment_membership": "every_entry_is_declared_by_the_allocated_products_installments",
@@ -85,14 +85,11 @@
       "minimum": 0
     },
     "start_time": {
-      "type": "string",
-      "format": "date-time",
-      "not": { "const": "asap" },
+      "$ref": "/schemas/core/timestamp.json",
       "description": "Resolved package flight start. On direct-purchase input, omission inherits the MediaBuy start; accepted proposal snapshots carry the resolved timestamp."
     },
     "end_time": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "Resolved package flight end. On direct-purchase input, omission inherits the MediaBuy end; accepted proposal snapshots carry the resolved timestamp."
     },
     "pacing": {

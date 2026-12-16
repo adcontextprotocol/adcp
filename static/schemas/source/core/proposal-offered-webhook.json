@@ -26,8 +26,7 @@
       "const": "proposal.offered"
     },
     "fired_at": {
-      "type": "string",
-      "format": "date-time"
+      "$ref": "/schemas/core/timestamp.json"
     },
     "subscriber_id": {
       "type": "string",
@@ -54,8 +53,7 @@
       "description": "The offer's proposal_id. notification_id equals it."
     },
     "expires_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "Response deadline: the offer's expires_at. The seller holds any replacement inventory until then; at this instant the offer lapses and the signed terms stand."
     },
     "offer_reason": {

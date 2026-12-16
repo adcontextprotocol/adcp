@@ -26,8 +26,7 @@
       "const": "media_buy.allowance_applied"
     },
     "fired_at": {
-      "type": "string",
-      "format": "date-time"
+      "$ref": "/schemas/core/timestamp.json"
     },
     "subscriber_id": {
       "type": "string",

@@ -23,6 +23,7 @@ import {
   handleGetCreativeDelivery,
   handleSyncCreatives,
   projectListCreativesCompatibilityWire,
+  resolveServedAdcpVersion,
 } from './task-handlers.js';
 import { syncAccountsUpsert } from './v6-account-helpers.js';
 import { trainingBuyerAgentRegistry } from './buyer-agent-registry.js';
@@ -43,10 +44,23 @@ function buildTrainingCtx(
     account?: unknown;
     authInfo?: { clientId?: string };
     agent?: { agent_url: string };
+    input?: unknown;
+    servedAdcpVersion?: string;
   } | undefined,
   storyboardCompat?: TrainingContext['storyboardCompat'],
 ): TrainingContext {
   const account = ctx?.account as { authInfo?: { principal?: string } } | undefined;
+  // The release the caller is served, as the sales platform resolves it, so
+  // handlers can shape responses to it (3.x field names, #9122).
+  const requestInput = ctx?.input && typeof ctx.input === 'object' && !Array.isArray(ctx.input)
+    ? ctx.input as Record<string, unknown>
+    : undefined;
+  const requestVersion = requestInput !== undefined
+    && (requestInput.adcp_version !== undefined || requestInput.adcp_major_version !== undefined)
+    ? resolveServedAdcpVersion(requestInput)
+    : undefined;
+  const servedAdcpVersion = ctx?.servedAdcpVersion
+    ?? (requestVersion?.ok ? requestVersion.servedVersion : undefined);
   const legacySessionBrandDomain = storyboardCompat?.version === '3.0'
     ? (ctx?.account as { ctx_metadata?: TrainingCreativeMeta } | undefined)?.ctx_metadata?.brand_domain
     : undefined;
@@ -58,6 +72,7 @@ function buildTrainingCtx(
     creativeBillsThroughAdcp: false,
     ...(legacySessionBrandDomain && { legacySessionBrandDomain }),
     ...(storyboardCompat && { storyboardCompat }),
+    ...(servedAdcpVersion && { servedAdcpVersion }),
   };
 }
 

@@ -88,7 +88,7 @@ describe('invalid terms', () => {
 
 it('change_terms entries are keyed by holder, purchase_index and action', () => {
   const field = readSchema('/schemas/media-buy/commercial-terms.json').properties.change_terms;
-  assert.deepEqual(field['x-adcp-validation'].unique_by, ['holder', 'purchase_index', 'action']);
+  assert.deepEqual(field['x-adcp-validation'].unique_items, [{ key: ['holder', 'purchase_index', 'action'] }]);
 });
 
 describe('a cancellation proposal carries no seller-held terms', () => {
