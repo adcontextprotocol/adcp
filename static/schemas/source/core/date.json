@@ -5,6 +5,5 @@
   "description": "A calendar date with no time of day, written as an RFC 3339 full-date: `YYYY-MM-DD`.",
   "type": "string",
   "format": "date",
-  "examples": ["2026-04-15"],
-  "x-added-in": "4.0.0"
+  "examples": ["2026-04-15"]
 }
