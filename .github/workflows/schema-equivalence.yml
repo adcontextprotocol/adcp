@@ -79,9 +79,10 @@ jobs:
       # Proves or refutes every oneOf the published roots reach, at the PR
       # head: P (branches proved disjoint), W (a payload that matches two or
       # more branches, confirmed by Ajv), or U (undecided). This step stays
-      # report-only until the 16 overlaps on main are fixed in a separate PR;
-      # then drop --report-only so any W or U fails the job. The PR head is
-      # the merge commit's second parent, one of the two fetched commits.
+      # report-only until every oneOf on main is P (at 38e4ef3ab3, 2 of 223
+      # are W and none is U); then drop --report-only so any W or U fails
+      # the job. The PR head is the merge commit's second parent, one of the
+      # two fetched commits.
       - name: oneOf check (report only)
         if: always()
         env:
