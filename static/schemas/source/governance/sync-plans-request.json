@@ -303,9 +303,7 @@
             "x-added-in": "4.0.0",
             "properties": {
               "reason": {
-                "type": "string",
-                "maxLength": 2000,
-                "minLength": 1,
+                "$ref": "/schemas/core/human-review-override-reason.json",
                 "description": "Why the plan no longer needs human review."
               },
               "approver": {

@@ -2232,6 +2232,10 @@
           "$ref": "/schemas/core/plan-adjustment-reason.json",
           "description": "Seller reason for a reported governance plan adjustment, kept in the audit trail."
         },
+        "human-review-override-reason": {
+          "$ref": "/schemas/core/human-review-override-reason.json",
+          "description": "Why a governance plan no longer needs human review, recorded with the human decision that lowers human_review_required."
+        },
         "reporting-setup-message": {
           "$ref": "/schemas/core/reporting-setup-message.json",
           "description": "Untrusted display text describing the manual next step to finish reporting delivery setup."
@@ -3246,6 +3250,10 @@
         "agent-protocol": {
           "$ref": "/schemas/enums/agent-protocol.json",
           "description": "Agent protocol that an endpoint or integration speaks: mcp or a2a."
+        },
+        "supported-protocol": {
+          "$ref": "/schemas/enums/supported-protocol.json",
+          "description": "AdCP protocol named in get_adcp_capabilities supported_protocols and the request's protocols filter (snake_case)."
         },
         "error-recovery": {
           "$ref": "/schemas/enums/error-recovery.json",
