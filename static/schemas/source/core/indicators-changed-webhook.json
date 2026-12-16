@@ -24,8 +24,7 @@
       "const": "indicators.changed"
     },
     "fired_at": {
-      "type": "string",
-      "format": "date-time"
+      "$ref": "/schemas/core/timestamp.json"
     },
     "subscriber_id": {
       "type": "string",
@@ -80,8 +79,7 @@
       "description": "Types known to be affected. This is a reread hint, not a complete current set."
     },
     "observed_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "When the seller observed the semantic snapshot change."
     },
     "ext": {

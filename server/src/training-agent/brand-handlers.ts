@@ -6,6 +6,7 @@
  * Responses are deterministic — built from in-memory data, not LLM calls.
  */
 
+import { servesNamesBefore4_0 } from './served-field-renames.js';
 import { servesReleaseBefore, type TrainingContext, type ToolArgs } from './types.js';
 import { createHash } from 'node:crypto';
 import { canonicalize, enforceMapCap } from '@adcp/sdk';
@@ -1673,7 +1674,8 @@ export async function handleUpdateRights(
       disclosure,
       creativeApprovalRequired: true,
     }),
-    implementation_date: new Date().toISOString(),
+    // 3.x names it implementation_date (#9122).
+    [servesNamesBefore4_0(ctx.servedAdcpVersion) ? 'implementation_date' : 'effective_at']: new Date().toISOString(),
     ...(paused !== undefined && { paused }),
     sandbox: true,
   };

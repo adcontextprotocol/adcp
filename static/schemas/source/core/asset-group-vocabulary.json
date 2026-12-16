@@ -10,8 +10,7 @@
       "description": "Version of this registry. Bumped on every published change."
     },
     "lastUpdated": {
-      "type": "string",
-      "format": "date",
+      "$ref": "/schemas/core/calendar-date.json",
       "description": "Date of the last published change (YYYY-MM-DD)."
     },
     "vocabulary": {

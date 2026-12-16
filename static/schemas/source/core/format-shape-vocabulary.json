@@ -10,8 +10,7 @@
       "description": "Version of this registry. Bumped on every published change."
     },
     "lastUpdated": {
-      "type": "string",
-      "format": "date",
+      "$ref": "/schemas/core/calendar-date.json",
       "description": "Date of the last published change (YYYY-MM-DD)."
     },
     "vocabulary": {
@@ -46,13 +45,11 @@
             "description": "The AdCP release that promoted the shape."
           },
           "promotion_start": {
-            "type": "string",
-            "format": "date",
+            "$ref": "/schemas/core/calendar-date.json",
             "description": "First day of the transition window."
           },
           "transition_end": {
-            "type": "string",
-            "format": "date",
+            "$ref": "/schemas/core/calendar-date.json",
             "description": "Last day of the transition window."
           }
         },

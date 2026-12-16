@@ -1045,7 +1045,9 @@ test('generated MCP projection covers every tool within AdCP safety bounds', () 
   const canonicalManifest = readJson(path.join(LATEST_DIR, 'manifest.json'));
   const projectionManifest = readJson(path.join(PROJECTION_DIR, 'manifest.json'));
   const storyboardFixtures = collectStoryboardRequestFixtures();
-  const validateCanonicalManifest = createValidator(AjvDraft07).compile(
+  const manifestValidator = createValidator(AjvDraft07);
+  manifestValidator.addSchema(readJson(path.join(SOURCE_DIR, 'core', 'timestamp.json')));
+  const validateCanonicalManifest = manifestValidator.compile(
     readJson(path.join(SOURCE_DIR, 'manifest.schema.json'))
   );
   assert.equal(
@@ -1310,8 +1312,16 @@ test('generated MCP projection covers every tool within AdCP safety bounds', () 
   // requests, reached from request_account and list_accounts (23,090,968 bytes
   // measured), so the cap moves to 23 MiB. Composing the protocol envelope
   // into every task response (every response bundles the envelope) also
-  // grows it; the 23 MiB cap holds both.
-  assert.ok(totalBytes < 23 * 1024 * 1024, `projection is unexpectedly large: ${totalBytes} bytes`);
+  // grows it; the 23 MiB cap holds both. Requiring every timestamp in UTC
+  // through core/timestamp.json, and calendar dates through
+  // core/calendar-date.json (#9122), takes main's 24,020,832 bytes to
+  // 24,202,695 (+181,863): each tool bundles its own copy of the two
+  // definitions (180 copies, 64,800 bytes), and each of the 1,715 references
+  // is longer than the inline format it replaces (117,436 bytes; most are
+  // absolute schema URLs inside nested definitions); the nullable rewrites,
+  // dropped guards and renamed fields save 373. That is past 23 MiB, so the
+  // cap moves to 24 MiB.
+  assert.ok(totalBytes < 24 * 1024 * 1024, `projection is unexpectedly large: ${totalBytes} bytes`);
 
   const draft07 = createValidator(AjvDraft07);
   const draft2020 = createValidator(Ajv2020);

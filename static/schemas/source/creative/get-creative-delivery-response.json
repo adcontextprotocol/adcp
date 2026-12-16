@@ -30,13 +30,11 @@
       "description": "Date range for the report.",
       "properties": {
         "start": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "ISO 8601 start timestamp"
         },
         "end": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "ISO 8601 end timestamp"
         },
         "timezone": {

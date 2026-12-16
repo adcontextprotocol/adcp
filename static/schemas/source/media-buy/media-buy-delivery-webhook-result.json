@@ -40,8 +40,7 @@
       "description": "Sequential notification number for this reporting webhook stream."
     },
     "next_expected_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "ISO 8601 timestamp for the next expected notification. Omitted on final notifications."
     },
     "reporting_period": {
@@ -49,12 +48,10 @@
       "description": "Period covered by the delivery report. start and end are instants on the reporting timezone's period boundaries (the products' reporting_capabilities.timezone, echoed in timezone). They fall on UTC midnight only when that timezone is UTC.",
       "properties": {
         "start": {
-          "type": "string",
-          "format": "date-time"
+          "$ref": "/schemas/core/timestamp.json"
         },
         "end": {
-          "type": "string",
-          "format": "date-time"
+          "$ref": "/schemas/core/timestamp.json"
         },
         "timezone": {
           "type": "string",
@@ -116,8 +113,7 @@
             ]
           },
           "expected_availability": {
-            "type": "string",
-            "format": "date-time",
+            "$ref": "/schemas/core/timestamp.json",
             "description": "When delayed data is expected to be available. Present when status is reporting_delayed."
           },
           "is_adjusted": {
@@ -129,8 +125,7 @@
             "description": "Whether this row's delivery data is final for the reporting period."
           },
           "finalized_at": {
-            "type": "string",
-            "format": "date-time",
+            "$ref": "/schemas/core/timestamp.json",
             "description": "Timestamp when this row became final. Present only when is_final is true."
           },
           "pricing_model": {
@@ -202,8 +197,7 @@
                       "type": "boolean"
                     },
                     "finalized_at": {
-                      "type": "string",
-                      "format": "date-time"
+                      "$ref": "/schemas/core/timestamp.json"
                     },
                     "measurement_window": {
                       "type": "string",
