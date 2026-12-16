@@ -16,11 +16,15 @@ Classification of MCP session credentials as either "platform" (aggregator) or "
 **Audience** (AdCP context)
 A named group of users uploaded by a buyer for targeted advertising. Distinct from signals: audiences are buyer-owned first-party CRM data uploaded via `sync_audiences`; signals are named targeting dimensions discovered through product signal options, provider-published signal definitions, or `get_signals`. Audiences are account-scoped — an `audience_id` cannot be used across sellers. Reference audiences in `targeting_overlay.audience_include` or `audience_exclude` in `create_media_buy`. See also [Audience Member](#audience-member) and [Hashed Identifier](#hashed-identifier).
 
+<a id="audience-member"></a>
+
 **Audience Member**
 A hashed identifier record representing one person in a CRM audience. Contains at least one of: `hashed_email`, `hashed_phone`, or `uids`. All PII is normalized and hashed (SHA-256) by the buyer before transmission — the wire format never carries cleartext email or phone. Hashing is data minimization at the transport boundary, not anonymization: see [Hashed Identifier](#hashed-identifier) for the pseudonymous-PII caveat that governs retention and consent. Providing multiple identifiers for the same person improves match rates. See also [UID](#uid-universal-id).
 
 **Audience Constraints**
 Plan-level include/exclude rules that structurally prevent prohibited targeting patterns. Each constraint is an [Audience Selector](#audience-selector). The governance agent evaluates `check_governance` requests against these constraints to detect prohibited targeting before any ad is served.
+
+<a id="audience-selector"></a>
 
 **Audience Selector**
 A discriminated union describing one targeting criterion - either a `signal_ref` or a natural language description. Audience selectors appear in plan audience constraints and `planned_delivery.audience_targeting`.
@@ -121,6 +125,8 @@ A type of decisioning platform that allows advertisers to buy advertising invent
 
 ## E
 
+<a id="event"></a>
+
 **Event**
 A marketing event logged via `log_event` for attribution and optimization. Covers the full funnel from engagement (`page_view`, `view_content`, `content_view`, `follow`, `watch_milestone`, `search`) through intent (`add_to_cart`, `initiate_checkout`) to conversion (`purchase`, `lead`, `complete_registration`, `subscribe`). Each event has an `event_id` (for deduplication), `event_type`, `event_time`, and optional `user_match`, `custom_data`, `action_source`, and `surface`. Defined in the `event.json` schema.
 
@@ -150,6 +156,8 @@ The average number of times an individual is exposed to an advertisement during 
 A unit of measurement for television and radio advertising representing 1% of the target audience. Used in CPP pricing models. Total GRPs = Reach % × Average Frequency. Measured by third-party providers such as Nielsen, Comscore, iSpot.tv, or Triton Digital.
 
 ## H
+
+<a id="hashed-identifier"></a>
 
 **Hashed Identifier**
 Buyer-normalized personally identifiable information (PII) hashed with SHA-256 before transmission. Used in audience uploads (`sync_audiences`) and event attribution (`log_event`). Normalization: emails to lowercase+trim, phone numbers to E.164 format. The seller matches by independently hashing its own user data with the same algorithm. Unsalted SHA-256 of email or phone is **pseudonymous PII, not anonymous**: the input namespace is small enough that precomputed dictionaries recover plaintext, so hashed identifiers MUST be treated as PII for retention, consent, and access-control purposes. See [Privacy Considerations](/docs/reference/privacy-considerations#unsalted-hashed-identifiers-are-pseudonymous-not-anonymous). Distinct from [UIDs](#uid-universal-id), which are tokenized identifiers resolved by identity graph operators (e.g. UID2, RampID) under their own privacy architectures.
@@ -221,6 +229,8 @@ A buyer's response to a TMP context match request. Ranges from simple activation
 
 **Operator**
 The entity that drives buys for a brand: an agency, a trading desk, or the brand's own team. It's identified by domain. On a buyer-declared account (`require_operator_auth: false`), the operator is one of the account's parties, and the seller's `account_id` identifies the account. The buyer supplies the operator in `accounts[].operator` when it opens the account through `sync_accounts`. The operator isn't derived from the authenticated caller, because one agent can act for many operators. When `require_operator_auth` is `true`, the caller presents a credential the seller issued for the operator's access, and the account is referenced by `account_id`; the calling agent is still the [principal](#p). The word also shows up in "the agent's operator," meaning whoever publishes the brand.json that lists an agent in `agents[]` and its signing keys. That entity helps identify the caller. It isn't the account operator, and the two often differ. See [Seller walkthrough: buyer-declared accounts](/docs/building/by-layer/L2/accounts-and-agents#seller-walkthrough-buyer-declared-accounts).
+
+<a id="optimization-goal"></a>
 
 **Optimization Goal**
 A single entry in a package's `optimization_goals` array. Three kinds: `kind: "event"` (optimize for advertiser-tracked conversion events via an `event_sources` array of source-type pairs, with optional `cost_per`, `per_ad_spend`, or `maximize_value` target), `kind: "metric"` (optimize for a seller-native delivery metric — clicks, views, completed views, engagements, etc. — with optional `cost_per` or `threshold_rate` target), and `kind: "vendor_metric"` (optimize for a vendor-attested metric bound to a specific measurement vendor via `(vendor, metric_id)` — attention, panel-based brand lift, emissions, retail-media partner metrics — with optional `cost_per` or `threshold_rate` target). Event goals with `per_ad_spend` or `maximize_value` targets require `value_field` on event source entries. When the seller supports `multi_source_event_dedup` (declared in `get_adcp_capabilities`), they deduplicate by `event_id` across sources; otherwise buyers should use a single event source per goal. Vendor_metric goals require a matching `committed_metrics` entry on the same package — optimization without committed reporting is unverifiable and is rejected at the wire level. When multiple goals are present, `priority` (1 = highest) controls which the seller treats as primary.
@@ -326,6 +336,8 @@ The process of finding relevant data signals (audiences, contextual, geographica
 **Signal ID**
 Deprecated structured identifier previously used by the Signals Protocol for discovery and activation. New discovery, activation, product targeting, and buy-time surfaces use [Signal Ref](#signal-ref).
 
+<a id="signal-ref"></a>
+
 **Signal Ref**
 A structured signal reference using `scope` as the discriminator. `scope: "data_provider"` references a signal published in adagents.json `signals[]` (`data_provider_domain` + `signal_id`, verifiable). `scope: "signal_source"` references a source-native signal (`signal_source_url` + `signal_id`, trust-based). `scope: "product"` references a product-local signal option meaningful only inside the selected product/package context.
 
@@ -355,6 +367,8 @@ The data type of a signal's values: `binary` (user matches or doesn't), `categor
 
 **Size Unit** (Signals Protocol)
 The measurement type for signal size: individuals, devices, or households.
+
+<a id="specialism"></a>
 
 **Specialism**
 A specific capability claim an agent declares in `get_adcp_capabilities.specialisms`. Each specialism has a wire ID in `kebab-case` (e.g. `sales-guaranteed`, `property-lists`) and a matching storyboard bundle published at `/compliance/{version}/specialisms/{id}/`. The AAO compliance runner executes the matching storyboards to verify the claim. See [Compliance Catalog](/docs/building/verification/compliance-catalog) for the list of specialism IDs; claim one by adding it to your `get_adcp_capabilities.specialisms` array, then run [Validate Your Agent](/docs/building/verification/validate-your-agent) to see how the runner maps it to storyboards.
@@ -396,6 +410,8 @@ Infrastructure that fans out TMP requests to buyer agents and merges responses. 
 AdCP's real-time execution layer. Determines which pre-negotiated packages should activate for a given impression using two structurally separated operations: Context Match (content fit, no user identity) and Identity Match (user eligibility, no page context). The publisher joins both responses locally. Works across web, mobile, CTV, AI assistants, and retail media. Replaces AXE. See [Trusted Match Protocol](/docs/trusted-match).
 
 ## U
+
+<a id="uid-universal-id"></a>
 
 **UID (Universal ID)**
 AdCP's schema category for privacy-preserving user tokens. Most are already-resolved identity-graph tokens used for cross-platform matching. `pairid` is the exception: it is a URL-safe Base64-encoded KsKp Publisher Identifier that must be interpreted with the publisher ads.txt `ownerdomain` carried in OpenRTB `EID.matcher`, and it is not comparable across publisher scopes. A PAIR identifier is stable across a publisher's advertiser matches only within a Ks key epoch; Ks rotates every 30 days, with current and prior identifiers potentially overlapping during rollover. Distinct from [Hashed Identifiers](#hashed-identifier): UIDs are tokens (not raw PII); hashed identifiers are buyer-normalized PII hashed before sending. AdCP supports: `rampid` (LiveRamp RampID), `id5` (ID5), `uid2` (Unified ID 2.0), `euid` (European Unified ID), `pairid` (IAB Tech Lab PAIR), and `maid` (Mobile Advertising ID — IDFA/GAID). UIDs are accepted in audience uploads (`sync_audiences` → `audience_member.uids`) and event attribution (`log_event` → `user_match.uids`). Supported types vary by seller — check `get_adcp_capabilities` → `audience_targeting.supported_uid_types`.
@@ -472,7 +488,7 @@ The experimental AdCP 3.3 request-signing profile built on the IETF Web Bot Auth
 
 Common error codes across all AdCP implementations:
 
-- `REFERENCE_NOT_FOUND`: Invalid or expired segment ID (or any referenced resource that does not exist or is not accessible; `error.field` identifies the failing parameter). Replaces the removed-in-rc.5 codes: `SEGMENT_NOT_FOUND`, `SIGNAL_AGENT_SEGMENT_NOT_FOUND`, `AGENT_NOT_FOUND`, `AUDIENCE_NOT_FOUND`, `CATALOG_NOT_FOUND`, `EVENT_SOURCE_NOT_FOUND`, `FORMAT_NOT_FOUND`, `STANDARDS_NOT_FOUND`, `BRAND_NOT_FOUND`, `CHECK_NOT_FOUND`, `CAMPAIGN_NOT_FOUND`. See [release notes](/docs/reference/release-notes#version-3-0-0-rc-5) for the migration.
+- `REFERENCE_NOT_FOUND`: Invalid or expired segment ID (or any referenced resource that does not exist or is not accessible; `error.field` identifies the failing parameter). Replaces the removed-in-rc.5 codes: `SEGMENT_NOT_FOUND`, `SIGNAL_AGENT_SEGMENT_NOT_FOUND`, `AGENT_NOT_FOUND`, `AUDIENCE_NOT_FOUND`, `CATALOG_NOT_FOUND`, `EVENT_SOURCE_NOT_FOUND`, `FORMAT_NOT_FOUND`, `STANDARDS_NOT_FOUND`, `BRAND_NOT_FOUND`, `CHECK_NOT_FOUND`, `CAMPAIGN_NOT_FOUND`. See [release notes](/docs/reference/release-notes#version-3-0-0) for the migration.
 - `ACTIVATION_FAILED`: Unable to complete activation process
 - `ALREADY_ACTIVATED`: Signal already active for platform/seat
 - `DEPLOYMENT_UNAUTHORIZED`: Insufficient permissions for platform/seat

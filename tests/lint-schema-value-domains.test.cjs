@@ -188,7 +188,9 @@ test('the base fixture passes', () => {
 test('the repository tree passes against its inventory and baseline', () => {
   const result = lintSchemaValueDomains();
   assert.equal(result.ok, true, result.errors.join('\n'));
-  assert.ok(result.sourceCount > 1000, 'expected the lint to see the real inline sources');
+  // #9122 replaced the inline timestamps and calendar dates (548 sources)
+  // with core/timestamp.json and core/calendar-date.json; 683 remain.
+  assert.ok(result.sourceCount > 500, 'expected the lint to see the real inline sources');
 });
 
 const TWIN_FILES = {

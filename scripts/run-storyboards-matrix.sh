@@ -285,7 +285,9 @@ if [ "${FLOOR_SET}" = "3.0-compat" ]; then
     # SDK 14 beta.12 marks unsigned signing-required functional steps N/A for
     # immutable bundles that predate the functional_dispatch contract.
     "sales:39:219"
-    "governance:27:146"
+    # SDK 17.2.0 stops sending the 3.2 field target_agent at 3.0; the
+    # training agent still requires it (#9524): one step fewer, 146 -> 145.
+    "governance:27:145"
     "creative:22:108"
     "creative-builder:24:112"
     "brand:22:76"
@@ -369,6 +371,7 @@ REQUIRED_EXACT_CURRENT_SALES=(
 REQUIRED_EXACT_CURRENT_GOVERNANCE=(
   "governance/failed_outcome_audit_persistence:4:0"
   "governance/budget_periods:7:0"
+  "governance/human_review_downgrade:4:0"
 )
 REQUIRED_CLEAN_CURRENT_SIGNALS=(
   "wholesale_feed_signals"

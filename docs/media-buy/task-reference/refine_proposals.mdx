@@ -15,9 +15,7 @@ For an end-to-end buyer and seller implementation workflow, see [Proposal negoti
 
 Revision may target a draft, committed, or accepted proposal; finalization must target a draft. A request contains at most 25 refinements. Proposal IDs must be unique within the request, and results preserve request order. Every successful operation returns a new `proposal_id`; that ID is the complete version identity for the immutable commercial snapshot, and the source remains unchanged.
 
-{/* Using latest because this schema is not yet released in any version.
-    Update to the correct version alias after the next release. */}
-**Request schema:** [`/schemas/3.2.1/media-buy/refine-proposals-request.json`](https://adcontextprotocol.org/schemas/3.2.1/media-buy/refine-proposals-request.json)
+**Request schema:** [`/schemas/v3/media-buy/refine-proposals-request.json`](https://adcontextprotocol.org/schemas/v3/media-buy/refine-proposals-request.json)
 
 ```json
 {
@@ -70,7 +68,7 @@ Typed fields are deliberately small and mechanically verifiable:
 
 Each present `criteria` field replaces that field from the source proposal; omitted fields remain bound to the revision. This makes a targeting change deterministic and ensures the revised proposal's price and forecast use the new effective overlay. When hard targeting appears only in `ask`, the seller confirms any structured interpretation that materially affects the revision in that result's `targeting_resolution.brief_targeting`. Exact structured targeting is not repeated; product-specific alternatives remain sparse modifications on the returned configured products.
 
-**Response schema:** [`/schemas/3.2.1/media-buy/refine-proposals-response.json`](https://adcontextprotocol.org/schemas/3.2.1/media-buy/refine-proposals-response.json)
+**Response schema:** [`/schemas/v3/media-buy/refine-proposals-response.json`](https://adcontextprotocol.org/schemas/v3/media-buy/refine-proposals-response.json)
 
 For `revise`, the seller reevaluates returned products against the revision's effective criteria. When those criteria contain property or collection lists, each affected canonical product carries fresh `list_applications` receipts with new evaluation timestamps and counts. `finalize` changes no commercial terms and does not trigger product reevaluation; a finalize-only response MAY repeat the receipts already bound to the source proposal.
 
@@ -108,7 +106,7 @@ A `partial` response to the request above looks like:
 
 ```json
 {
-  "adcp_version": "3.2.0",
+  "adcp_version": "3.2",
   "status": "completed",
   "results": [
     {

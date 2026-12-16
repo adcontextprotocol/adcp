@@ -48,8 +48,7 @@
           "description": "When true, this response contains simulated data from sandbox mode."
         },
         "expires_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "ISO 8601 timestamp when generated asset URLs in the manifest expire. Set to the earliest expiration across all generated assets. Re-build the creative after this time to get fresh URLs."
         },
         "preview": {
@@ -114,8 +113,7 @@
               "description": "Optional URL to an interactive testing page that shows all preview variants with controls to switch between them."
             },
             "expires_at": {
-              "type": "string",
-              "format": "date-time",
+              "$ref": "/schemas/core/timestamp.json",
               "description": "ISO 8601 timestamp when preview URLs expire. May differ from the manifest's expires_at."
             }
           },
@@ -186,8 +184,7 @@
           "description": "When true, this response contains simulated data from sandbox mode."
         },
         "expires_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "ISO 8601 timestamp when the earliest generated asset URL expires across all manifests. Re-build after this time to get fresh URLs."
         },
         "preview": {
@@ -262,8 +259,7 @@
               "description": "Optional URL to an interactive testing page that shows all format previews with controls to switch between them."
             },
             "expires_at": {
-              "type": "string",
-              "format": "date-time",
+              "$ref": "/schemas/core/timestamp.json",
               "description": "ISO 8601 timestamp when preview URLs expire. May differ from the manifest's expires_at."
             }
           },
@@ -523,8 +519,7 @@
           "description": "When true, this response contains simulated data from sandbox mode."
         },
         "expires_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "ISO 8601 timestamp when the earliest generated asset URL expires across all variants. Re-build after this time to get fresh URLs."
         },
         "context": {
@@ -608,8 +603,7 @@
           "additionalProperties": true
         },
         "expires_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "ISO 8601 timestamp after which this estimate's inputs/prices may no longer hold."
         },
         "context": {

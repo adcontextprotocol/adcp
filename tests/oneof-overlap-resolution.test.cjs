@@ -189,3 +189,61 @@ for (const { label, branches } of EXEMPLAR_SITES) {
     await assertValid(branches.replace(/\/oneOf$/, ''), artifact);
   });
 }
+
+// core/start-timing.json: `asap` or a timestamp (core/timestamp.json). The
+// timestamp's pattern admits only UTC date-times with a `Z`, so `asap` never
+// matches the second branch, even under a validator that treats `format` as an
+// annotation (draft-07 makes format assertion optional; Python jsonschema and
+// many Go validators do not assert it by default). Under a format-asserting
+// validator the accepted set is the 3.x set minus numeric offsets, which 4.0
+// rejects.
+const START_TIMING = 'core/start-timing.json';
+const START_TIMING_BEFORE = {
+  $schema: 'http://json-schema.org/draft-07/schema#',
+  oneOf: [
+    { type: 'string', const: 'asap' },
+    { type: 'string', format: 'date-time' },
+  ],
+};
+const START_TIMING_CORPUS = [
+  'asap', 'ASAP', ' asap', 'asap ', '', 'now', 'tomorrow',
+  '2026-01-01T00:00:00Z', '2026-01-01T09:30:00.123+02:00', '2026-01-01T00:00:00',
+  '2026-01-01', '2026-13-01T00:00:00Z', '2026-02-30T00:00:00Z',
+  null, 0, 1735689600, true, {}, [], ['asap'],
+];
+
+test('start timing `asap` matches only the asap branch', async () => {
+  await assertValid(START_TIMING, 'asap');
+  await assertValid(`${START_TIMING}#/oneOf/0`, 'asap');
+  await assertInvalid(`${START_TIMING}#/oneOf/1`, 'asap');
+});
+
+// Values the 3.x schema accepted that 4.0 rejects: a numeric offset.
+const START_TIMING_OFFSETS = new Set(['2026-01-01T09:30:00.123+02:00']);
+
+test('start timing accepts the values it accepted before, except numeric offsets, under a format-asserting validator', async () => {
+  const before = new Ajv({ strict: false });
+  addFormats(before);
+  const validateBefore = before.compile(START_TIMING_BEFORE);
+  for (const value of START_TIMING_CORPUS) {
+    const { valid } = await check(START_TIMING, value);
+    const expected = validateBefore(value) && !START_TIMING_OFFSETS.has(value);
+    assert.equal(valid, expected, `accepted set changed for ${JSON.stringify(value)}`);
+  }
+});
+
+test('start timing `asap` is accepted by a validator that treats format as an annotation', () => {
+  const annotationOnly = new Ajv({ strict: false, validateFormats: false });
+  annotationOnly.addSchema(read('core/timestamp.json'));
+  const validateBefore = annotationOnly.compile(START_TIMING_BEFORE);
+  const validateAfter = annotationOnly.compile(read(START_TIMING));
+  const timestamp = new RegExp(read('core/timestamp.json').pattern);
+  assert.equal(validateBefore('asap'), false, 'the old schema matched both branches');
+  assert.equal(validateAfter('asap'), true, validateAfter.errors && JSON.stringify(validateAfter.errors));
+  // Without format assertion the timestamp pattern still decides: only `Z`
+  // date-times pass, so free text no longer slips through the second branch.
+  for (const value of START_TIMING_CORPUS.filter((v) => v !== 'asap')) {
+    const expected = typeof value === 'string' && timestamp.test(value);
+    assert.equal(validateAfter(value), expected, `annotation-only result for ${JSON.stringify(value)}`);
+  }
+});

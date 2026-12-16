@@ -60,7 +60,7 @@ Implemented by any agent that hosts a creative library — creative agents (ad s
 | `include_webhook_activity` | boolean | No | Include recent webhook fires per creative (default: false). See [Webhook activity](#webhook-activity). |
 | `webhook_activity_limit` | integer | No | Maximum `webhook_activity[]` records per creative when `include_webhook_activity: true` (default: 50, range 1–200). |
 | `account` | [AccountRef](/docs/building/by-layer/L2/accounts-and-agents#account-references) | No | Account reference for pricing. When provided with `include_pricing`, the agent returns `pricing_options` from this account's rate card on each creative. |
-| `fields` | array | No | Specific optional fields to return (omit for all fields). Every row still includes the released base envelope: `creative_id`, `name`, `status`, `created_date`, `updated_date`, and exactly one of `format_id` or `format_kind`. Optional selections include `"assignments"`, `"assets"`, `"pricing_options"`, the experimental `"staged_update"` (which also returns `status`), and `"rights"` / `"rights_attestation_evaluations"`; selecting rights evaluations automatically includes `rights`. |
+| `fields` | array | No | Specific optional fields to return (omit for all fields). Every row still includes the released base envelope: `creative_id`, `name`, `status`, `created_at`, `updated_at`, and exactly one of `format_id` or `format_kind`. Optional selections include `"assignments"`, `"assets"`, `"pricing_options"`, the experimental `"staged_update"` (which also returns `status`), and `"rights"` / `"rights_attestation_evaluations"`; selecting rights evaluations automatically includes `rights`. |
 
 ## Filtering options
 
@@ -137,15 +137,15 @@ Sort results by various fields with ascending or descending order:
 ```json
 {
   "sort": {
-    "field": "created_date",
+    "field": "created_at",
     "direction": "desc"
   }
 }
 ```
 
 **Available sort fields:**
-- `created_date` - When the creative was created (default)
-- `updated_date` - When creative was last modified
+- `created_at` - When the creative was created (default)
+- `updated_at` - When creative was last modified
 - `name` - Creative name (alphabetical)
 - `status` - Approval status
 - `assignment_count` - Number of package assignments
@@ -173,6 +173,7 @@ The response provides creative data with optional enrichment:
 
 ```json
 {
+  "status": "completed",
   "query_summary": {
     "total_matching": 1,
     "returned": 1,
@@ -191,8 +192,8 @@ The response provides creative data with optional enrichment:
       "name": "Holiday Sale - Medium Rectangle",
       "format_kind": "image",
       "status": "approved",
-      "created_date": "2026-01-15T10:30:00Z",
-      "updated_date": "2026-01-15T14:20:00Z",
+      "created_at": "2026-01-15T10:30:00Z",
+      "updated_at": "2026-01-15T14:20:00Z",
       "concept_id": "concept_holiday_2026",
       "concept_name": "Holiday 2026 Campaign",
       "variables": [
@@ -207,7 +208,7 @@ The response provides creative data with optional enrichment:
     }
   ],
   "format_summary": {
-    "display_static_300x250": 1
+    "image": 1
   },
   "status_summary": {
     "approved": 1
@@ -265,8 +266,8 @@ not maintain it omits it and the buyer falls back to rereading.
 | `status` | string | Approval status |
 | `staged_update` | object | Experimental. A change accepted in `staged` mode and not yet promoted. While present, `assets`, `revision_id`, and `status` describe the version that serves. See [Staged update readback](#staged-update-readback). |
 | `status_as_of` | string | When the seller last refreshed `status` from its source of truth. Optional; omission makes no freshness assertion. A value earlier than your last accepted write for this creative means the seller has not yet confirmed that write. See [creative state freshness](/docs/media-buy/specification#creative-state-freshness). |
-| `created_date` | string | Creation timestamp |
-| `updated_date` | string | Last modified timestamp |
+| `created_at` | string | Creation timestamp |
+| `updated_at` | string | Last modified timestamp |
 | `assets` | object | Creative assets (images, text, URLs, etc.) |
 | `localization` | object | Exact materialized locale assets, buyer-assigned variant identities, and default/unmatched policy for localized creatives. |
 | `localization_unavailable` | object | Fail-closed per-item errors and retryability when exact localization readback cannot be constructed. Mutually exclusive with `localization`. |
@@ -296,10 +297,10 @@ This row tracks a staged update. To learn what a seller does with a change, read
   "creative_id": "acme_hero_video",
   "revision_id": "rev_2026_10_01",
   "name": "Acme hero video",
-  "format_kind": "video",
+  "format_kind": "video_hosted",
   "status": "approved",
-  "created_date": "2026-10-01T12:00:00Z",
-  "updated_date": "2026-11-02T15:04:00Z",
+  "created_at": "2026-10-01T12:00:00Z",
+  "updated_at": "2026-11-02T15:04:00Z",
   "staged_update": {
     "status": "pending_review",
     "revision_id": "rev_2026_11_02",
@@ -552,7 +553,7 @@ List all approved creatives in a specific concept, including DCO variable defini
   },
   "include_variables": true,
   "sort": {
-    "field": "created_date",
+    "field": "created_at",
     "direction": "desc"
   }
 }
@@ -616,7 +617,7 @@ Find active creatives with delivery snapshots to identify stale or dormant asset
   "include_assignments": true,
   "include_snapshot": true,
   "sort": {
-    "field": "updated_date",
+    "field": "updated_at",
     "direction": "desc"
   }
 }

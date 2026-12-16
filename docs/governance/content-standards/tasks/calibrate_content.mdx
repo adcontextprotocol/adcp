@@ -23,6 +23,7 @@ Unlike high-volume runtime evaluation, calibration is a **dialogue-based process
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
+| `idempotency_key` | string | Yes | Client-generated unique key for this request (UUID v4 recommended). A retry with the same key returns the original response without re-executing. |
 | `standards_id` | string | Yes | Standards configuration to calibrate against |
 | `artifact` | artifact | Yes | Artifact to evaluate |
 
@@ -56,7 +57,7 @@ An artifact represents content context where ad placements occur - identified by
 {
   "$schema": "/schemas/content-standards/calibrate-content-response.json",
   "status": "completed",
-  "verdict": "pass",
+  "verdict": "passed",
   "explanation": "This content aligns well with the brand's fitness-focused positioning. Health and fitness content is explicitly marked as 'ideal' in the policy. The discussion is constructive and educational.",
   "features": [
     {

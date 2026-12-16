@@ -42,7 +42,7 @@ function main() {
     run('Server unit tests', 'node', ['scripts/precommit-server-unit.cjs', '--full']);
   } else {
     // vitest follows the import graph from the files changed since the ref.
-    run('Affected root tests', 'npx', ['vitest', 'run', '--dir', 'tests/', '--pool=threads', '--changed', since, '--passWithNoTests']);
+    run('Affected root tests', 'npx', ['vitest', 'run', '--dir', 'tests/', '--changed', since, '--passWithNoTests']);
     run('Affected server tests', 'npx', ['vitest', 'run', '--config', 'server/vitest.config.ts', '--changed', since, '--passWithNoTests']);
   }
   run('Typecheck', 'npm', ['run', 'typecheck']);

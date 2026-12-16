@@ -1,7 +1,7 @@
 import type { ToolExecution } from './model-providers/tool-orchestration.js';
 
 /** These are application-owned receipt formats, not assertions from chat history. */
-const CERTIFICATION_TOOLS = new Set([
+export const CERTIFICATION_TOOLS: ReadonlySet<string> = new Set([
   'complete_certification_module', 'complete_certification_exam', 'test_out_modules',
   'get_learner_progress', 'check_credentials',
 ]);
@@ -19,6 +19,21 @@ const GUARANTEED_NOTIFICATION = /\b(?:I(?:'ll| will)|we(?:'ll| will))\s+(?:make 
 
 export const UNCONFIRMED_CERTIFICATION = "You're making progress. I haven't confirmed a saved completion for this module or credential yet. We can keep working; completion needs to be recorded before I can confirm it.";
 export const DIRECT_SUPPORT = "I haven't created or escalated a support request. For help, email support@agenticadvertising.org with a brief description of what went wrong. Don't include passwords or sign-in codes.";
+
+/**
+ * Context-free screen for prose an outcome check could replace once more of
+ * the answer, history or tool results are known: escalation, notification,
+ * resolution, completion and credential predicates, negated or not. Used by
+ * live voice to stop speaking before such a sentence; it over-matches on
+ * purpose ("once you're done…"), because buffering more is always safe.
+ */
+export function mayContainOutcomeClaim(text: string): boolean {
+  const plain = text.replace(/\[([^\[\]\n]*)\]\([^\[\]\s()]+\)/g, '$1')
+    .replace(/[*_`]/g, '').replace(/[’‘]/g, "'");
+  return [ESCALATION_CLAIM, PASSIVE_ESCALATION, RESOLUTION_CLAIM, USER_NOTIFICATION_CLAIM,
+    GUARANTEED_NOTIFICATION, COMPLETION, CREDENTIAL, /\bmastery\b/i]
+    .some((pattern) => plain.search(pattern) >= 0);
+}
 
 /** Generic tool/sign-in boilerplate is not evidence of a teaching conversation. */
 export function outcomeClaimContext(messages: readonly string[], requestContext = ''): string {

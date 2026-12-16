@@ -48,14 +48,11 @@
       "description": "Replace this package's hard daily cap; null removes it. Numeric changes apply immediately with current-day package spend counted. A cap below that spend pauses the package for the day; the aggregate cap remains independently binding."
     },
     "start_time": {
-      "type": "string",
-      "format": "date-time",
-      "not": { "const": "asap" },
+      "$ref": "/schemas/core/timestamp.json",
       "description": "Updated flight start date/time for this package in ISO 8601 format. Must fall within the media buy's date range."
     },
     "end_time": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "Updated flight end date/time for this package in ISO 8601 format. Must fall within the media buy's date range."
     },
     "paused": {

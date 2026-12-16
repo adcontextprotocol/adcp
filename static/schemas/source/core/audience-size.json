@@ -21,8 +21,7 @@
       "description": "How precisely lower_bound and upper_bound are reported."
     },
     "as_of": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "ISO 8601 timestamp of when the seller or its platform computed this size. Omitted when the seller does not know. Sizes drift as membership and matching change, so buyers comparing two reads should compare as_of first."
     }
   },

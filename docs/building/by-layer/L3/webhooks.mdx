@@ -76,10 +76,18 @@ Include `push_notification_config` as a task argument, merged with the rest of y
 
 ```json
 {
-  "brand": { "brand_id": "acme" },
-  "start_time": { "type": "date", "date": "2025-03-01" },
-  "end_time": "2025-06-30T23:59:59Z",
-  "packages": [...],
+  "idempotency_key": "4f8b2a1c-6d3e-4a7b-9c2d-1e5f3a6b8c9d",
+  "account": { "account_id": "acct_acme" },
+  "brand": { "domain": "acmecorp.com" },
+  "start_time": "2027-03-01T00:00:00Z",
+  "end_time": "2027-06-30T23:59:59Z",
+  "packages": [
+    {
+      "product_id": "ctv_sports_premium",
+      "budget": 50000,
+      "pricing_option_id": "cpm_standard"
+    }
+  ],
   "push_notification_config": {
     "url": "https://you.com/webhooks/adcp/create_media_buy/route_abc123",
     "operation_id": "op_abc123"
@@ -138,7 +146,8 @@ Operation IDs let you correlate incoming webhooks to the right task invocation. 
 
 **Normative wire contract:**
 
-- **Buyers SHOULD** supply `operation_id` to the seller for every webhook registration and generate a unique value per task invocation (UUID recommended). Sellers MAY reject a webhook registration that omits `operation_id` with `INVALID_REQUEST`.
+- **Buyers MUST** supply `operation_id` in every `push_notification_config` they send, and SHOULD generate a unique value per task invocation (UUID recommended).
+- **Sellers MUST** reject a task whose `push_notification_config` omits `operation_id`, with `INVALID_REQUEST`, as [`push-notification-config.json`](https://adcontextprotocol.org/schemas/v3/core/push-notification-config.json) requires: without it the seller cannot emit the required webhook envelope. The schema keeps the field optional only for 3.x schema compatibility. The rule covers registrations whose deliveries use the AdCP webhook envelope. It does not cover `revocation_webhook` on [`acquire_rights`](/docs/brand-protocol/tasks/acquire_rights), whose deliveries are [`revocation-notification`](https://adcontextprotocol.org/schemas/v3/brand/revocation-notification.json) documents that identify the grant by `rights_id` and carry no `operation_id`.
 - **Sellers MUST** echo the buyer-supplied `operation_id` value in every webhook payload exactly as received. The payload field is the **only** source of truth for correlation.
 - **Sellers MUST NOT** derive `operation_id` by parsing `push_notification_config.url` — the URL structure (path template, query parameters, opaque token, etc.) is implementation-defined from the seller's point of view and cannot be reliably reversed across implementations. A buyer's URL convention is not part of the protocol.
 - **Receivers MAY** dispatch HTTP endpoints by URL path or query string, but **MUST NOT** use URL-derived values as the operation correlation key. The wire-level correlation identifier is the payload field.
