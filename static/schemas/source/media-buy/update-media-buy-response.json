@@ -77,7 +77,7 @@
           ],
           "description": "Post-update media-buy-authored bidding policy when affected by the update, preserving explicit automatic mode, scope-specific goal binding, and media-buy-currency denomination. Omitted when the authored media-buy block was cleared."
         },
-        "implementation_date": {
+        "effective_at": {
           "anyOf": [
             { "$ref": "/schemas/core/timestamp.json" },
             { "type": "null" }

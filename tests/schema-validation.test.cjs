@@ -1051,8 +1051,8 @@ async function runTests() {
           creative_id: 'creative_1',
           name: 'Canonical image',
           status: 'approved',
-          created_date: '2026-07-27T00:00:00Z',
-          updated_date: '2026-07-27T00:00:00Z'
+          created_at: '2026-07-27T00:00:00Z',
+          updated_at: '2026-07-27T00:00:00Z'
         }
       ]
     };
