@@ -55,13 +55,18 @@ function reachedDeclaration(node, name, root, seen = new Set()) {
   return null;
 }
 
-/** Task-response branches of every tool that do not reach `name`. */
-function branchesMissing(name) {
+/**
+ * Task-response branches of every tool that do not reach `name`. With
+ * `throughRoot`, a branch also reaches what the response composes at its
+ * root (the protocol envelope), since every branch is conjoined with it.
+ */
+function branchesMissing(name, { throughRoot = false } = {}) {
   const missing = [];
   for (const tool of discoverTools(SCHEMA_BASE_DIR)) {
     const wire = readSchemaRef(`/schemas/${tool.response_schema}`);
     for (const branch of wire.oneOf) {
-      if (!reachedDeclaration(branch, name, wire)) missing.push(`${tool.name} ${branch.properties.status.const}`);
+      const node = throughRoot ? { allOf: [...(wire.allOf || []), branch] } : branch;
+      if (!reachedDeclaration(node, name, wire)) missing.push(`${tool.name} ${branch.properties.status.const}`);
     }
   }
   return missing;
@@ -526,13 +531,14 @@ async function runTests() {
   });
 
   await test('Every task-response branch reaches context through the envelope', async () => {
-    // context is an envelope field: bodies do not declare it, and every
-    // branch reaches the envelope's declaration through its body.
-    const missing = branchesMissing('context');
+    // context is an envelope field: bodies do not declare it, and the task
+    // response composes the envelope at its root, which every branch is
+    // conjoined with.
+    const missing = branchesMissing('context', { throughRoot: true });
     if (missing.length) throw new Error(`branches without context: ${missing.join(', ')}`);
     const wire = readSchemaRef('/schemas/media-buy/create-media-buy-response.json');
     for (const branch of wire.oneOf) {
-      validateExtField(reachedDeclaration(branch, 'context', wire), '/schemas/core/context.json');
+      validateExtField(reachedDeclaration({ allOf: [...wire.allOf, branch] }, 'context', wire), '/schemas/core/context.json');
     }
     return true;
   });

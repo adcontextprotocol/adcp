@@ -81,7 +81,9 @@ describe('preview_creative opt-in async contract', () => {
   it('registers preview_creative and its terminal result with shared task infrastructure', () => {
     assert.ok(taskTypes.enum.includes('preview_creative'));
     assert.equal(taskTypes.enumDescriptions.preview_creative.includes('read-only'), true);
-    assert.ok(asyncData.anyOf.some((arm) => arm.$ref === '/schemas/creative/preview-creative-completed.json'));
+    // A member composes the body directly or beside the protocol envelope.
+    const composes = (arm, ref) => arm.$ref === ref || (arm.allOf || []).some((member) => member.$ref === ref);
+    assert.ok(asyncData.anyOf.some((arm) => composes(arm, '/schemas/creative/preview-creative-completed.json')));
   });
 
   it('validates the opt-in submit, poll, and terminal webhook lifecycle', async () => {

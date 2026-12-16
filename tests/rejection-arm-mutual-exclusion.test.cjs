@@ -218,10 +218,12 @@ async function runTests() {
     errors: [{ code: 'POLICY_VIOLATION', message: 'Declined' }]
   }, 'GetProductsRejected with errors[] — schema MUST reject');
 
-  await expectReject('/schemas/media-buy/get-products-rejected.json', {
+  // adcp_error is an envelope field: the rule excluding it is the rejected
+  // branch's (scripts/task-response-rules.json), so the task response holds it.
+  await expectReject('/schemas/media-buy/get-products-response.json', {
     ...productsRejected,
     adcp_error: { code: 'POLICY_VIOLATION', message: 'Declined' }
-  }, 'GetProductsRejected with envelope adcp_error — schema MUST reject');
+  }, 'get_products rejected response with envelope adcp_error — schema MUST reject');
   await expectReject('/schemas/media-buy/get-products-rejected.json', {
     ...productsRejected,
     suggestions: Array.from({ length: 21 }, (_, index) => `Alternative ${index + 1}`)
