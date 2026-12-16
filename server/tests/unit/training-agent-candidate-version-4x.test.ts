@@ -33,10 +33,8 @@ const BUNDLE = '4.0.0-beta.0';
 const TOKEN = 'candidate-4x-test-token';
 /** Tenants whose SDK servers do not configure proposal negotiation. */
 const NON_PROPOSAL_TENANTS = ['signals', 'governance', 'creative', 'creative-builder', 'brand', 'si'];
-const SDK_PROPOSAL_MAJOR_GATE = /proposalNegotiation requires adcpVersion 3\.2 or newer/;
 
 describe('local 4.x candidate wire contract', () => {
-  let sdkRefusesSalesOn4x = false;
   let schemaRoot: string;
   let server: http.Server;
   let baseUrl: string;
@@ -56,15 +54,11 @@ describe('local 4.x candidate wire contract', () => {
     const index = JSON.parse(readFileSync(indexPath, 'utf8'));
     writeFileSync(indexPath, JSON.stringify({ ...index, adcp_version: BUNDLE }));
     registerExternalSchemaRoot(BUNDLE, schemaRoot);
-    // @adcp/sdk 17.0.0 refuses proposal negotiation on any adcpVersion whose
-    // major is not 3, so the sales tenant cannot register on a 4.x candidate
-    // until the SDK relaxes that gate. Detect it rather than pin the SDK.
-    try {
-      await createRegistryHolder({ tenantIds: ['sales'] }).get();
-    } catch (err) {
-      if (!SDK_PROPOSAL_MAJOR_GATE.test(err instanceof Error ? err.message : String(err))) throw err;
-      sdkRefusesSalesOn4x = true;
-    }
+    // @adcp/sdk 17 refused proposal negotiation on any adcpVersion whose
+    // major is not 3, so the sales tenant could not register on a 4.x
+    // candidate. SDK 18 accepts 4.x pins at that gate; the shared registry
+    // (sales included) must now register.
+    await createRegistryHolder({ tenantIds: ['sales'] }).get();
     const { createTrainingAgentRouter } = await import('../../src/training-agent/index.js');
     const app = express();
     app.use(express.json({ verify: (req, _res, body) => {
@@ -123,12 +117,10 @@ describe('local 4.x candidate wire contract', () => {
     await expect(createRegistryHolder({ tenantIds: NON_PROPOSAL_TENANTS }).get()).resolves.toBeDefined();
   }, 60_000);
 
-  it.for(['sales', 'brand', 'signals', 'governance', 'creative'])(
+  it.for(['sales', 'brand', 'signals', 'governance', 'creative', 'inventory-adserver', 'inventory-content'])(
     'negotiates the 4.x candidate and explicit stable requests through /%s/mcp',
     { timeout: 60_000 },
-    async (tenant, { skip }) => {
-      // Every route shares one registry, which needs the sales tenant.
-      skip(sdkRefusesSalesOn4x, '@adcp/sdk refuses proposal negotiation on a 4.x adcpVersion');
+    async tenant => {
       const requests: Array<[string | undefined, string]> = [
         [CANDIDATE, CANDIDATE],
         ['3.2', '3.2'],
