@@ -2,8 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/core/date.json",
   "title": "Date",
-  "description": "A calendar date with no time of day, written as an RFC 3339 full-date: `YYYY-MM-DD`.",
+  "description": "A calendar date: an RFC 3339 full-date (YYYY-MM-DD).",
   "type": "string",
-  "format": "date",
-  "examples": ["2026-04-15"]
+  "format": "date"
 }

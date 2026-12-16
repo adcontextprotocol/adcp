@@ -1314,9 +1314,11 @@ test('generated MCP projection covers every tool within AdCP safety bounds', () 
   // into every task response (every response bundles the envelope) also
   // grows it; the 23 MiB cap holds both. Requiring every timestamp in UTC
   // through core/timestamp.json, and calendar dates through core/date.json
-  // (#9122), replaces inline formats with shared definitions and their local
-  // refs, taking main's 24,020,832 bytes to 24,258,905, so the cap moves to
-  // 24 MiB.
+  // (#9122), takes main's 24,020,832 bytes to 24,200,135 (+179,303): each
+  // tool bundles its own copy of the two definitions (180 copies, 62,910
+  // bytes), and each of the 1,715 references is longer than the inline format
+  // it replaces (116,707 bytes; most are absolute schema URLs inside nested
+  // definitions). That is past 23 MiB, so the cap moves to 24 MiB.
   assert.ok(totalBytes < 24 * 1024 * 1024, `projection is unexpectedly large: ${totalBytes} bytes`);
 
   const draft07 = createValidator(AjvDraft07);
