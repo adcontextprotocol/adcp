@@ -789,6 +789,7 @@ changes:
       properties:
         end_date:
           format: date
+          pattern: ^\d{4}-\d{2}-\d{2}$
           type:
           - string
         exclusivity:
@@ -801,6 +802,7 @@ changes:
               $at: brand/rights-scope.json#/properties/exclusivity/properties/scope
         start_date:
           format: date
+          pattern: ^\d{4}-\d{2}-\d{2}$
           type:
           - string
         uses:
@@ -1519,7 +1521,7 @@ changes:
           alternate_index:
             $at: core/applied-seller-adjustment.json#/properties/alternate_index
           applied_at:
-            $at: core/applied-seller-adjustment.json#/properties/applied_at
+            $at: core/timestamp.json#
           ext:
             $at: core/ext.json#
           package_id:
