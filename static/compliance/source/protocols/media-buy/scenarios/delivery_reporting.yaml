@@ -45,6 +45,12 @@ prerequisites:
 # Fixtures use non_guaranteed so sales-non-guaranteed-only sellers can run this
 # scenario (#7765). Auction CPM avoids requiring fixed-rate support; the runner
 # supplies bids from the discovered pricing options.
+#
+# Every fixture is display (#9542). The runner seeds all fixtures before the
+# first phase, including the viewability product that only the gated
+# viewability_delivery phase buys, so one video fixture failed display-only
+# sellers at seeding before any delivery check ran. viewed_seconds and the MRC
+# standard apply to display as well as video.
 fixtures:
   products:
     - product_id: "outdoor_display_q2"
@@ -56,22 +62,24 @@ fixtures:
           params:
             width: 300
             height: 250
-    - product_id: "outdoor_video_q2"
+    - product_id: "outdoor_leaderboard_q2"
       delivery_type: "non_guaranteed"
-      channels: ["olv"]
+      channels: ["display"]
       format_options:
-        - format_option_id: "video_15s"
-          format_kind: "video_hosted"
+        - format_option_id: "display_728x90"
+          format_kind: "image"
           params:
-            duration_ms_exact: 15000
-    - product_id: "video_viewability_q2"
+            width: 728
+            height: 90
+    - product_id: "display_viewability_q2"
       delivery_type: "non_guaranteed"
-      channels: ["olv"]
+      channels: ["display"]
       format_options:
-        - format_option_id: "video_15s"
-          format_kind: "video_hosted"
+        - format_option_id: "display_300x600"
+          format_kind: "image"
           params:
-            duration_ms_exact: 15000
+            width: 300
+            height: 600
       metric_optimization:
         supported_metrics: ["viewed_seconds"]
   pricing_options:
@@ -80,12 +88,12 @@ fixtures:
       pricing_model: "cpm"
       currency: "USD"
       floor_price: 8.0
-    - product_id: "outdoor_video_q2"
+    - product_id: "outdoor_leaderboard_q2"
       pricing_option_id: "cpm_standard"
       pricing_model: "cpm"
       currency: "USD"
       floor_price: 12.0
-    - product_id: "video_viewability_q2"
+    - product_id: "display_viewability_q2"
       pricing_option_id: "cpm_viewability"
       pricing_model: "cpm"
       currency: "USD"
@@ -284,7 +292,7 @@ phases:
       against a `viewed_seconds` optimization goal MUST populate this field.
 
       This phase creates a separate media buy for a viewability-capable
-      CPM video product, injects simulated delivery with a full viewability
+      CPM display product, injects simulated delivery with a full viewability
       block (measurable_impressions, viewable_impressions, viewable_rate,
       viewed_seconds, standard), and verifies that get_media_buy_delivery
       returns the viewed_seconds field inside the viewability block.
@@ -294,7 +302,7 @@ phases:
 
     steps:
       - id: create_media_buy_viewability
-        title: "Create media buy for viewability-capable video product"
+        title: "Create media buy for viewability-capable product"
         task: create_media_buy
         schema_ref: "media-buy/create-media-buy-request.json"
         response_schema_ref: "media-buy/create-media-buy-response.json"
