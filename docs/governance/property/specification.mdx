@@ -230,7 +230,6 @@ See the [base-property-source schema](https://adcontextprotocol.org/schemas/v3/p
 **Use Cases**:
 - Define compliant property sets with filters (country, channel, feature thresholds)
 - Provide brand reference for automatic rule application
-- Register webhook URL for change notifications
 
 #### update_property_list
 
@@ -239,7 +238,7 @@ Modify an existing property list.
 **Use Cases**:
 - Add or remove properties from base list
 - Adjust filters based on campaign needs
-- Update webhook URL
+- Set, replace or remove (`null`) the webhook URL for change notifications
 
 #### get_property_list
 
@@ -325,7 +324,7 @@ Webhooks provide **notification** that a property list has changed. The webhook 
 
 Consumers of property lists (orchestrators, sellers, buyer agents) should implement **at least one** of these patterns:
 
-1. **Webhook-driven updates** (recommended): Register a webhook URL when creating the property list. Re-fetch via `get_property_list` when notified of changes.
+1. **Webhook-driven updates** (recommended): Register a webhook URL with `update_property_list` after creating the list. Re-fetch via `get_property_list` when notified of changes.
 
 2. **Polling with cache hints**: Use `cache_valid_until` from `get_property_list` responses to schedule periodic re-fetches. Typical validity periods are 1-24 hours.
 

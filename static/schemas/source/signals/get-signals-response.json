@@ -37,14 +37,14 @@
     },
     "incomplete": {
       "type": "array",
-      "description": "Declares what the agent could not finish within the caller's time_budget or due to internal limits. Each entry identifies a scope that is missing or partial. Absent when the response is fully complete.",
+      "description": "Declares what the agent could not finish within its own time or resource limits (for example, an internal query timeout or an unavailable upstream source). get_signals has no caller-supplied time budget; the agent sets these limits. Each entry identifies a scope that is missing or partial. Absent when the response is fully complete.",
       "minItems": 1,
       "items": {
         "type": "object",
         "properties": {
           "scope": {
             "$ref": "/schemas/enums/signal-incomplete-scope.json",
-            "description": "'signals': not all matching signals were returned. 'pricing': signals returned but pricing is absent or unconfirmed. 'wholesale_feed': in wholesale mode, full feed enumeration could not complete in the time budget."
+            "description": "'signals': not all matching signals were returned. 'pricing': signals returned but pricing is absent or unconfirmed. 'wholesale_feed': in wholesale mode, full feed enumeration could not complete within the agent's limits."
           },
           "description": {
             "$ref": "/schemas/core/incomplete-scope-description.json",
@@ -52,7 +52,7 @@
           },
           "estimated_wait": {
             "$ref": "/schemas/core/duration.json",
-            "description": "How much additional time would resolve this scope. Allows the caller to decide whether to retry with a larger time_budget."
+            "description": "How much additional time the agent estimates would resolve this scope. Allows the caller to decide whether, and when, to repeat the request."
           }
         },
         "required": [
