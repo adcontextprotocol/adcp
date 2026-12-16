@@ -382,6 +382,31 @@ async function differential({ baseTree, headTree, corpus, changedRoots, sites, a
   };
 }
 
+/**
+ * Marks the verdict changes that the manifest explains. A change from invalid
+ * to valid is expected when a line that declares `loosen` or `both` has a
+ * difference entry in the instance's schema: the same root, at the
+ * instance's schema pointer or below it. A change from valid to invalid is
+ * expected on the same terms under `tighten` or `both`. A line declared
+ * `none` explains nothing. `matched` is the manifest match's lines, each with
+ * its difference entries. An explained change gets `explained_by`, the
+ * indexes of the lines that cover it.
+ */
+function explainChanges(changes, matched) {
+  for (const ch of changes) {
+    const hash = ch.schema.indexOf('#');
+    const root = hash < 0 ? ch.schema : ch.schema.slice(0, hash);
+    const ptr = hash < 0 ? '' : ch.schema.slice(hash + 1);
+    const dir = ch.base.v === 'invalid' && ch.head.v === 'valid' ? 'loosen'
+      : ch.base.v === 'valid' && ch.head.v === 'invalid' ? 'tighten' : null;
+    if (!dir) continue;
+    const covers = (e) => e.root === root && (e.pointer === ptr || e.pointer.startsWith(`${ptr}/`));
+    const lines = matched.filter(m => (m.change.direction === dir || m.change.direction === 'both') && m.entries.some(covers));
+    if (lines.length) ch.explained_by = [...new Set(lines.map(m => m.change.index))].sort((a, b) => a - b);
+  }
+  return changes;
+}
+
 /** Probe sites from difference entries: distinct (base, head) source locations. */
 /**
  * The "parent/property" pair a schema pointer reaches its node under (empty
@@ -423,4 +448,4 @@ function sitesFromEntries(entries) {
   return [...out.values()].filter(s => s.props.size);
 }
 
-module.exports = { collectCorpus, differential, sitesFromEntries, probeValues, TreeValidator, verdict, SOURCES };
+module.exports = { collectCorpus, differential, explainChanges, sitesFromEntries, probeValues, TreeValidator, verdict, SOURCES };

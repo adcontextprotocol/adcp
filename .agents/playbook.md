@@ -380,9 +380,9 @@ branch's key:
 The `Schema equivalence` workflow compares the PR's merge commit with `main`.
 It passes only when the differences equal the manifest lines exactly: an
 undeclared difference fails, and so does a line that matches no difference.
-It also reports any schema example or storyboard sample that changes verdict,
-and confirms each line with a payload that Ajv accepts on one side and
-rejects on the other.
+A schema example or storyboard sample that changes verdict must move in the
+direction of a line that covers its schema. Each line also needs a payload
+that Ajv accepts on one side and rejects on the other.
 
 To write the manifest, generate a skeleton from your branch, replace the
 `TODO` title, set each `direction`, and run the check the workflow runs:

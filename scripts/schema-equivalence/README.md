@@ -9,7 +9,8 @@ classes:
 - **Class 2, meaning-preserving rewrite.** The canonical forms are identical
   after guarded rewrite rules whose preconditions hold.
 - **Class 3, deliberate constraint change.** The differences equal the PR's
-  delta manifest exactly, no corpus instance changes verdict, and every
+  delta manifest exactly, every corpus instance that changes verdict does so
+  in the direction of a manifest line that covers its schema, and every
   manifest line has a witness payload.
 
 ## Run the check
@@ -416,6 +417,15 @@ the range-wide counts the lines left unmatched (`range`), and the side notes.
 instance whose verdict changes, for the roots that differ. `--corpus-all`
 validates every bound instance, which cross-checks the canonical form: an
 equal root must give equal verdicts.
+
+A verdict change is expected when the manifest declares it. An instance that
+fails at the base and passes at the head (an example of a feature the change
+adds) is explained by a line declared `loosen` or `both` with a difference in
+the instance's schema: the same root, at the instance's schema pointer or
+below it. An instance that passes at the base and fails at the head is
+explained on the same terms by a line declared `tighten` or `both`. A line
+declared `none` explains nothing. The report names the lines that explain
+each change, and any change that no line explains fails the check.
 
 The tool validates the following bound instances against the schema they name:
 

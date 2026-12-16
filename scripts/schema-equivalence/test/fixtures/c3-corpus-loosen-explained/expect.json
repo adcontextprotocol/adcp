@@ -1,0 +1,14 @@
+{
+  "why": "A loosening that a corpus instance needed (an example that failed at the base passes at the head), in the schema the declared loosening line covers: the change is explained by that line, and the check passes.",
+  "exit": 0,
+  "class": 3,
+  "args": [
+    "--manifest",
+    "manifest.yaml",
+    "--corpus",
+    "--corpus-dir",
+    "corpus"
+  ],
+  "corpusChanges": 1,
+  "corpusExplained": 1
+}

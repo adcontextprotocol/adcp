@@ -19,7 +19,7 @@ const { loadFromRef, loadFromDir, git } = require('./lib/tree.cjs');
 const { compare } = require('./lib/compare.cjs');
 const yaml = require('js-yaml');
 const { loadManifest, parseManifest, matchManifest, skeleton } = require('./lib/manifest.cjs');
-const { collectCorpus, differential, sitesFromEntries, probeValues, TreeValidator } = require('./lib/corpus.cjs');
+const { collectCorpus, differential, explainChanges, sitesFromEntries, probeValues, TreeValidator } = require('./lib/corpus.cjs');
 const { generateWitnesses } = require('./lib/witness.cjs');
 const { formatText } = require('./lib/report.cjs');
 const { checkOneOf, formatOneOf } = require('./lib/oneof.cjs');
@@ -96,6 +96,16 @@ function loadDirCorpus(dir) {
     else throw new Error(`${name}: expected "schema" with "instance", or "probe"`);
   }
   return { bound, probes: probeValues(probeDocs) };
+}
+
+/**
+ * Every manifest line with the difference entries it matched: from the range
+ * as a whole and, for a series checked commit by commit, from each commit.
+ */
+function matchedLines(rangeMatch, chain) {
+  const out = rangeMatch ? [...rangeMatch.matched] : [];
+  if (chain) for (const s of chain.steps) if (!s.merge && s.match) out.push(...s.match.matched);
+  return out;
 }
 
 async function main() {
@@ -250,8 +260,11 @@ async function main() {
       validators: getValidators(),
     });
     timings.corpus_ms = Date.now() - t0;
-    const realChanges = report.corpus.changes.filter(ch => !ch.negative);
-    if (realChanges.length) report.failures.push(`${realChanges.length} corpus instances change verdict`);
+    // A verdict change in the direction a manifest line declares, in that
+    // line's schema, is expected; any other change fails.
+    if (manifest) explainChanges(report.corpus.changes, matchedLines(rangeMatch, chain));
+    const realChanges = report.corpus.changes.filter(ch => !ch.negative && !ch.explained_by);
+    if (realChanges.length) report.failures.push(`${realChanges.length} corpus instances change verdict and no manifest line explains them`);
   } else if (values.corpus) {
     report.corpus_skipped = 'no root differs, so no corpus instance can change verdict';
   }

@@ -90,8 +90,9 @@ function formatText(report) {
     lines.push(`Corpus: ${k.bound_checked}/${k.bound_total} bound instances checked, ${k.probe_values} probe values against ${k.sites_probed} changed sites (${k.ms} ms)`);
     for (const [src, n] of Object.entries(k.counts)) lines.push(`  ${src}: ${n.checked} checked, ${n.valid_both} valid at both, ${n.invalid_both} invalid at both, ${n.changed} changed, ${n.unpaired} unpaired`);
     if (k.changes.length) {
-      lines.push(`  Verdict changes (${k.changes.length}):`);
-      for (const ch of k.changes.slice(0, 30)) lines.push(`    ${ch.source} ${ch.label} [${ch.schema}]: base ${ch.base.v}${ch.base.error ? ` (${ch.base.error})` : ''} -> head ${ch.head.v}${ch.head.error ? ` (${ch.head.error})` : ''}`);
+      const explained = k.changes.filter(ch => ch.explained_by).length;
+      lines.push(`  Verdict changes (${k.changes.length}${explained ? `, ${explained} explained by manifest lines` : ''}):`);
+      for (const ch of k.changes.slice(0, 30)) lines.push(`    ${ch.source} ${ch.label} [${ch.schema}]: base ${ch.base.v}${ch.base.error ? ` (${ch.base.error})` : ''} -> head ${ch.head.v}${ch.head.error ? ` (${ch.head.error})` : ''}${ch.explained_by ? ` (explained by entry ${ch.explained_by.join(', ')})` : ''}`);
     } else lines.push('  Verdict changes: none');
     if (k.probe_hits.length) {
       lines.push(`  Unbound probe hits (heuristic, not evidence; values found under the same parent and property name): ${k.probe_hits.length} sites`);
