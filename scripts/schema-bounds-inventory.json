@@ -9,10 +9,10 @@
       "enum": 810,
       "format:uri": 231,
       "format:date-time": 498,
-      "format:date": 32,
+      "format:date": 33,
       "bounded": 589,
       "format:email": 10,
-      "bounded-pattern": 67,
+      "bounded-pattern": 66,
       "format:uuid": 18
     },
     "unbounded_uri_strings": 228,
