@@ -284,7 +284,12 @@ A difference entry has the following fields:
 - `keyword`, `old`, and `new`. `old` or `new` is omitted when the keyword is
   absent on that side. Subschemas render two levels deep.
 - `base_location` and `head_location`: the source location of the node on
-  each side.
+  each side. A node merged from several schema objects reports the object
+  that writes the keyword, or the property for a `properties` entry. A
+  property one side does not have (removed or added) is reported at that
+  side under the object that writes it at the other side, when that object
+  is one of the node's members, so a renamed property's removal sits beside
+  its `required` change.
 
 A `oneOf` that a rule rewrites to `anyOf` on one side only is still compared
 as the source's `oneOf`, so a change inside its branches (a `not` guard that
@@ -348,7 +353,10 @@ Each entry has the following fields:
   whole schema at the line's site is reverted instead, and the report says
   `attribution: site`. A recorded
   witness that does not verify fails the line, and one that verifies is
-  reported with `from: recorded`. A prose note is not a witness.
+  reported with `from: recorded`. A prose note is not a witness. A malformed
+  recorded witness (not `{ root, instance }` with a string `root`, or one on a
+  `none` line) is reported as a problem of its line, and so is anything that
+  fails while it is checked; neither stops the run.
 
 The check passes only when the manifest and the differences match exactly. A
 difference that no entry covers fails, and an entry that covers no difference

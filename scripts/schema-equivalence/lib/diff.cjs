@@ -76,15 +76,35 @@ class Differ {
     const la = parentA !== undefined ? parentA : a && a.n !== undefined ? a.n : a;
     const lb = parentB !== undefined ? parentB : b && b.n !== undefined ? b.n : b;
     // A node merged from several schema objects reports the object that
-    // writes the keyword (or the property, for a presence entry).
-    const where = (id) => {
+    // writes the keyword (or the property, for a presence entry). A property
+    // that one side does not have (removed, or added) is reported at that
+    // side under the object that writes it at the other side, when that
+    // object is one of this node's members: a renamed property's removal
+    // then sits beside its `required` change, not under whichever member
+    // writes the first `properties` map.
+    const name = keyword === 'properties' ? pointer.split('/').pop().replace(/~1/g, '/').replace(/~0/g, '~') : null;
+    const writer = (id) => {
+      const o = g.nodes[id].kwOrigins || {};
+      return name !== null ? o[`properties/${name}`] : undefined;
+    };
+    const members = (id) => {
+      const node = g.nodes[id];
+      return [node.origin, ...Object.values(node.kwOrigins || {})].filter(Boolean);
+    };
+    const where = (id, otherId) => {
       const node = g.nodes[id];
       const o = node.kwOrigins || {};
-      const name = keyword === 'properties' ? pointer.split('/').pop().replace(/~1/g, '/').replace(/~0/g, '~') : null;
-      return originLabel((name !== null && o[`properties/${name}`]) || o[keyword] || node.origin);
+      const own = writer(id);
+      if (!own && name !== null && otherId !== null && otherId !== undefined) {
+        const theirs = writer(otherId);
+        const label = theirs && originLabel(theirs);
+        if (label && members(id).some(m => originLabel(m) === label)) return label;
+      }
+      return originLabel(own || o[keyword] || node.origin);
     };
-    e.base_location = la !== null && la !== undefined ? where(la) : null;
-    e.head_location = lb !== null && lb !== undefined ? where(lb) : null;
+    const has = (x) => x !== null && x !== undefined;
+    e.base_location = has(la) ? where(la, has(lb) ? lb : null) : null;
+    e.head_location = has(lb) ? where(lb, has(la) ? la : null) : null;
     if (isInfo(keyword.split('/')[0]) && keyword !== '(schema)' && keyword !== '(root)') e.info = true;
     return e;
   }

@@ -1,0 +1,28 @@
+title: Rename assigned_date to assigned_at
+changes:
+  - location: list-response.json#/properties/packages/items
+    keyword: required
+    old:
+      - assigned_date
+      - package_id
+    new:
+      - assigned_at
+      - package_id
+    direction: both
+    side: response
+  - location: list-response.json#/properties/packages/items
+    keyword: properties
+    new:
+      format: date-time
+      type:
+        - string
+    direction: tighten
+    side: response
+  - location: list-response.json#/properties/packages/items
+    keyword: properties
+    old:
+      format: date-time
+      type:
+        - string
+    direction: loosen
+    side: response
