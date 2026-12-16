@@ -4,11 +4,6 @@
   "title": "List Creatives - Completed",
   "description": "Response from creative library query with filtered results, metadata, and optional enriched data",
   "type": "object",
-  "allOf": [
-    {
-      "$ref": "/schemas/core/protocol-envelope.json"
-    }
-  ],
   "properties": {
     "query_summary": {
       "type": "object",

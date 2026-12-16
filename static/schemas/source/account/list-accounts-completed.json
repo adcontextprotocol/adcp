@@ -4,11 +4,6 @@
   "title": "List Accounts - Completed",
   "description": "Response payload for list_accounts task",
   "type": "object",
-  "allOf": [
-    {
-      "$ref": "/schemas/core/protocol-envelope.json"
-    }
-  ],
   "properties": {
     "accounts": {
       "type": "array",

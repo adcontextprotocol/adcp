@@ -3,11 +3,6 @@
   "$id": "/schemas/content-standards/update-content-standards-completed.json",
   "title": "Update Content Standards - Completed",
   "description": "Response from updating a content standards configuration",
-  "allOf": [
-    {
-      "$ref": "/schemas/core/protocol-envelope.json"
-    }
-  ],
   "oneOf": [
     {
       "title": "UpdateContentStandardsSuccess",

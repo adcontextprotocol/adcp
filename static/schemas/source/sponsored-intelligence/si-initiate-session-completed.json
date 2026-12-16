@@ -4,11 +4,6 @@
   "title": "SI Initiate Session - Completed",
   "description": "Brand agent's response to session initiation",
   "type": "object",
-  "allOf": [
-    {
-      "$ref": "/schemas/core/protocol-envelope.json"
-    }
-  ],
   "x-status": "experimental",
   "properties": {
     "session_id": {

@@ -5,11 +5,6 @@
   "description": "Body of a failed get_principal response: a result of any kind the completed body allows, or a failed result that carries the errors.",
   "x-status": "experimental",
   "type": "object",
-  "allOf": [
-    {
-      "$ref": "/schemas/core/protocol-envelope.json"
-    }
-  ],
   "properties": {
     "result": {
       "oneOf": [

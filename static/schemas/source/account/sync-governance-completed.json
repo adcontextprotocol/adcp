@@ -4,11 +4,6 @@
   "title": "Sync Governance - Completed",
   "description": "Response from governance agent sync. Returns per-account results confirming sync, or operation-level errors on complete failure.",
   "type": "object",
-  "allOf": [
-    {
-      "$ref": "/schemas/core/protocol-envelope.json"
-    }
-  ],
   "oneOf": [
     {
       "title": "SyncGovernanceSuccess",

@@ -216,10 +216,5 @@
       }
     },
     { "$ref": "/schemas/brand/search-brands-failed.json" }
-  ],
-  "allOf": [
-    {
-      "$ref": "/schemas/core/protocol-envelope.json"
-    }
   ]
 }

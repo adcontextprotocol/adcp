@@ -4,11 +4,6 @@
   "title": "Comply Test Controller - Completed",
   "description": "Response from the comply_test_controller tool. Shape varies by scenario type: list_scenarios returns available scenarios, force_* returns state transition results, simulate_* returns simulation results.",
   "type": "object",
-  "allOf": [
-    {
-      "$ref": "/schemas/core/protocol-envelope.json"
-    }
-  ],
   "definitions": {
     "SetAccountTimezoneResult": {
       "type": "object",

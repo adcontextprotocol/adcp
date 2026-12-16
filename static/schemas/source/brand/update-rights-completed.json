@@ -4,11 +4,6 @@
   "title": "Update Rights - Completed",
   "description": "Result of a rights update request. Returns updated terms and re-issued credentials on success, or errors if the update cannot be applied.",
   "type": "object",
-  "allOf": [
-    {
-      "$ref": "/schemas/core/protocol-envelope.json"
-    }
-  ],
   "x-status": "experimental",
   "oneOf": [
     {

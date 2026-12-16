@@ -4,11 +4,6 @@
   "title": "Get Products - Failed",
   "description": "Body of a failed get_products response: errors, with the completed body's fields declared by reference. A wholesale unchanged response carries the feed version and cache scope instead of errors.",
   "type": "object",
-  "allOf": [
-    {
-      "$ref": "/schemas/core/protocol-envelope.json"
-    }
-  ],
   "properties": {
     "products": {
       "$ref": "/schemas/media-buy/get-products-completed.json#/properties/products"

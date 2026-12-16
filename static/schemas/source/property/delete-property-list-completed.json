@@ -4,11 +4,6 @@
   "title": "Delete Property List - Completed",
   "description": "Response payload for delete_property_list task",
   "type": "object",
-  "allOf": [
-    {
-      "$ref": "/schemas/core/protocol-envelope.json"
-    }
-  ],
   "properties": {
     "deleted": {
       "type": "boolean",

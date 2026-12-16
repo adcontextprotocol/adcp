@@ -5,11 +5,6 @@
   "deprecated": true,
   "description": "**DEPRECATED in 3.2.** Compatibility response for legacy named formats. Use get_adcp_capabilities `creative.supported_formats[]` for canonical creative-agent discovery.",
   "type": "object",
-  "allOf": [
-    {
-      "$ref": "/schemas/core/protocol-envelope.json"
-    }
-  ],
   "properties": {
     "formats": {
       "type": "array",

@@ -19,11 +19,6 @@
     "spec": "docs/creative/representation-sets.mdx#seller-bound-resolution"
   },
   "type": "object",
-  "allOf": [
-    {
-      "$ref": "/schemas/core/protocol-envelope.json"
-    }
-  ],
   "oneOf": [
     {
       "title": "BuildCreativeSuccess",

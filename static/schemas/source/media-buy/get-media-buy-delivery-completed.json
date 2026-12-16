@@ -15,9 +15,6 @@
   "type": "object",
   "allOf": [
     {
-      "$ref": "/schemas/core/protocol-envelope.json"
-    },
-    {
       "if": {
         "required": [
           "aggregated_totals"

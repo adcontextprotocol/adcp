@@ -4,11 +4,6 @@
   "title": "SI Send Message - Completed",
   "description": "Brand agent's response to a user message",
   "type": "object",
-  "allOf": [
-    {
-      "$ref": "/schemas/core/protocol-envelope.json"
-    }
-  ],
   "x-status": "experimental",
   "properties": {
     "session_id": {

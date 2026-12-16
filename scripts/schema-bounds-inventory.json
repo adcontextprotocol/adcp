@@ -96,18 +96,18 @@
         "stable": 1838
       },
       "by_side": {
-        "both": 566,
+        "both": 565,
         "other": 414,
         "request": 291,
-        "response": 569
+        "response": 570
       },
       "by_stability_and_side": {
         "experimental/response": 1,
         "new-3.3/response": 1,
-        "stable/both": 566,
+        "stable/both": 565,
         "stable/other": 414,
         "stable/request": 291,
-        "stable/response": 567
+        "stable/response": 568
       },
       "by_tier": {
         "string-body": 15,
@@ -2150,7 +2150,7 @@
     {"file":"core/property.json","pointer":"/properties/publisher_domain","kind":"string","property":"publisher_domain","side":"response","stability":"stable","in_last_stable":"yes","proposed_limit":253,"tier":"string-domain","rationale":"DNS name, at most 253 octets (RFC 1035).","action":"tighten in 4.0"},
     {"file":"core/proposal.json","pointer":"/properties/allocations","kind":"array","property":"allocations","side":"both","stability":"stable","in_last_stable":"yes","items":"$ref /schemas/core/product-allocation.json","proposed_limit":100,"tier":"array-typical","rationale":"Typical nested list; 100 until the owning group names a real ceiling.","action":"tighten in 4.0"},
     {"file":"core/proposal.json","pointer":"/properties/total_budget_guidance/properties/currency","kind":"string","property":"currency","side":"both","stability":"stable","in_last_stable":"yes","proposed_limit":64,"tier":"string-code","rationale":"Standard short code or duration (ISO 8601, BCP 47, ISO 4217/3166, IANA): 64.","action":"tighten in 4.0"},
-    {"file":"core/protocol-envelope.json","pointer":"/properties/context_id","kind":"string","property":"context_id","side":"both","stability":"stable","in_last_stable":"yes","proposed_limit":255,"tier":"string-id","rationale":"Identifier or name; 255 is the repository default (262 fields).","action":"tighten in 4.0"},
+    {"file":"core/protocol-envelope.json","pointer":"/properties/context_id","kind":"string","property":"context_id","side":"response","stability":"stable","in_last_stable":"yes","proposed_limit":255,"tier":"string-id","rationale":"Identifier or name; 255 is the repository default (262 fields).","action":"tighten in 4.0"},
     {"file":"core/provenance.json","pointer":"/properties/ai_tool/properties/name","kind":"string","property":"name","side":"both","stability":"stable","in_last_stable":"yes","proposed_limit":255,"tier":"string-id","rationale":"Identifier or name; 255 is the repository default (262 fields).","action":"tighten in 4.0"},
     {"file":"core/provenance.json","pointer":"/properties/ai_tool/properties/version","kind":"string","property":"version","side":"both","stability":"stable","in_last_stable":"yes","proposed_limit":64,"tier":"string-code","rationale":"Short code or version; 64 covers every registered value with room.","action":"tighten in 4.0"},
     {"file":"core/provenance.json","pointer":"/properties/ai_tool/properties/provider","kind":"string","property":"provider","side":"both","stability":"stable","in_last_stable":"yes","proposed_limit":500,"tier":"string-generic","rationale":"No name signal: 500, to be confirmed by the owning working group.","action":"tighten in 4.0"},
@@ -3642,8 +3642,8 @@
     {"file":"property/validation-result.json","pointer":"/properties/features/items/properties/policy_id","kind":"string","property":"policy_id","side":"response","stability":"stable","in_last_stable":"yes","proposed_limit":255,"tier":"string-id","rationale":"Identifier or name; 255 is the repository default (262 fields).","action":"tighten in 4.0"},
     {"file":"property/validation-result.json","pointer":"/properties/features/items/properties/explanation","kind":"string","property":"explanation","side":"response","stability":"stable","in_last_stable":"yes","proposed_limit":2000,"tier":"string-text","rationale":"Prose for a human or model; 2,000 is the repository default (41 fields).","action":"tighten in 4.0"},
     {"file":"property/validation-result.json","pointer":"/properties/features/items/properties/requirement/properties/allowed_values","kind":"array","property":"allowed_values","side":"response","stability":"stable","in_last_stable":"yes","items":"schema","proposed_limit":100,"tier":"array-typical","rationale":"Typical nested list; 100 until the owning group names a real ceiling.","action":"tighten in 4.0"},
-    {"file":"protocol/get-adcp-capabilities-completed.json","pointer":"/allOf/22/if/allOf/1/anyOf/0/properties/adcp_version","kind":"string","property":"adcp_version","side":"response","stability":"stable","in_last_stable":"no","pattern":"^(?:3\\.(?:[2-9]|[1-9][0-9]+)|(?:[4-9]|[1-9][0-9]+)\\.\\d+)(?:-[a-zA-Z0-9.-]+)?$","proposed_limit":64,"tier":"string-code","rationale":"Short code or version; 64 covers every registered value with room.","action":"tighten in 4.0"},
-    {"file":"protocol/get-adcp-capabilities-completed.json","pointer":"/allOf/22/if/allOf/1/anyOf/1/properties/adcp/properties/supported_versions/contains","kind":"string","property":"supported_versions","side":"response","stability":"stable","in_last_stable":"no","pattern":"^(?:3\\.(?:[2-9]|[1-9][0-9]+)|(?:[4-9]|[1-9][0-9]+)\\.\\d+)(?:-[a-zA-Z0-9.-]+)?$","proposed_limit":255,"tier":"string-id","rationale":"Pattern-constrained but unbounded value; 255 is the repository default.","action":"tighten in 4.0"},
+    {"file":"protocol/get-adcp-capabilities-completed.json","pointer":"/allOf/21/if/allOf/1/anyOf/0/properties/adcp_version","kind":"string","property":"adcp_version","side":"response","stability":"stable","in_last_stable":"no","pattern":"^(?:3\\.(?:[2-9]|[1-9][0-9]+)|(?:[4-9]|[1-9][0-9]+)\\.\\d+)(?:-[a-zA-Z0-9.-]+)?$","proposed_limit":64,"tier":"string-code","rationale":"Short code or version; 64 covers every registered value with room.","action":"tighten in 4.0"},
+    {"file":"protocol/get-adcp-capabilities-completed.json","pointer":"/allOf/21/if/allOf/1/anyOf/1/properties/adcp/properties/supported_versions/contains","kind":"string","property":"supported_versions","side":"response","stability":"stable","in_last_stable":"no","pattern":"^(?:3\\.(?:[2-9]|[1-9][0-9]+)|(?:[4-9]|[1-9][0-9]+)\\.\\d+)(?:-[a-zA-Z0-9.-]+)?$","proposed_limit":255,"tier":"string-id","rationale":"Pattern-constrained but unbounded value; 255 is the repository default.","action":"tighten in 4.0"},
     {"file":"protocol/get-adcp-capabilities-completed.json","pointer":"/properties/adcp/properties/major_versions","kind":"array","property":"major_versions","side":"response","stability":"stable","in_last_stable":"no","items":"integer","proposed_limit":100,"tier":"array-typical","rationale":"Typical nested list; 100 until the owning group names a real ceiling.","action":"tighten in 4.0"},
     {"file":"protocol/get-adcp-capabilities-completed.json","pointer":"/properties/adcp/properties/supported_versions","kind":"array","property":"supported_versions","side":"response","stability":"stable","in_last_stable":"no","items":"string","proposed_limit":100,"tier":"array-typical","rationale":"Typical nested list; 100 until the owning group names a real ceiling.","action":"tighten in 4.0"},
     {"file":"protocol/get-adcp-capabilities-completed.json","pointer":"/properties/adcp/properties/supported_versions/items","kind":"string","property":"supported_versions","side":"response","stability":"stable","in_last_stable":"no","pattern":"^(?:0|[1-9]\\d*)\\.(?:0|[1-9]\\d*)(?:-[a-zA-Z0-9](?:[a-zA-Z0-9.-]*[a-zA-Z0-9])?)?$","proposed_limit":64,"tier":"string-code","rationale":"Short code or version; 64 covers every registered value with room.","action":"tighten in 4.0"},

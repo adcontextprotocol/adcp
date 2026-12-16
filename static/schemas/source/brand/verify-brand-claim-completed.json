@@ -4,11 +4,6 @@
   "title": "Verify Brand Claim - Completed",
   "description": "The brand-agent's authoritative answer to a verification claim. Always returns claim_type + verification_status; richer per-claim-type fields ride on the `details` object (shape varies by claim_type — see the task page).",
   "type": "object",
-  "allOf": [
-    {
-      "$ref": "/schemas/core/protocol-envelope.json"
-    }
-  ],
   "oneOf": [
     {
       "title": "VerifyBrandClaimSuccess",

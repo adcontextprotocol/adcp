@@ -4,11 +4,6 @@
   "title": "Sync Event Sources - Completed",
   "description": "Response from event source sync operation. Returns either per-source results OR operation-level errors.",
   "type": "object",
-  "allOf": [
-    {
-      "$ref": "/schemas/core/protocol-envelope.json"
-    }
-  ],
   "oneOf": [
     {
       "title": "SyncEventSourcesSuccess",

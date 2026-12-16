@@ -25,7 +25,11 @@
  * A response node is a root, an inline `allOf`/`anyOf`/`oneOf` member at any
  * depth, or a document such a member names by whole-document `$ref` (the
  * core/compact-task-* payloads, for example). The rules:
- *   1. every status body composes the envelope through its root `allOf`;
+ *   1. the generated task response composes the envelope once, at its
+ *      root; a completed, failed, rejected or other non-lifecycle status
+ *      body does not compose it at all, and the submitted, working and
+ *      input-required bodies (task-lifecycle schemas) compose it through
+ *      their root `allOf`;
  *   2. no response node is closed;
  *   3. a source response node declares no envelope field: no `status`
  *      discriminator (those appear only in the generated task responses), no
@@ -408,12 +412,38 @@ function excludes(node, name) {
   return lists.some((required) => required.length === 1 && required[0] === name);
 }
 
-test('every tool response and async status schema composes protocol-envelope through its root allOf', () => {
+test('every task-lifecycle status body composes protocol-envelope through its root allOf', () => {
   assert.ok(RESPONSES.length > 0, 'discoverTools found no response schemas');
   const missing = RESPONSES
+    .filter(({ status }) => STATUS_BODY_STATUSES.includes(status))
     .filter(({ rel }) => !composesEnvelopeThroughRootAllOf(rel))
     .map(({ tool, rel }) => `${tool}: ${rel}`);
-  assert.deepEqual(missing, [], `Response schemas must list ${PROTOCOL_ENVELOPE_REF} in their root allOf`);
+  assert.deepEqual(missing, [], `Submitted, working and input-required bodies must list ${PROTOCOL_ENVELOPE_REF} in their root allOf`);
+});
+
+test('no other status body composes protocol-envelope; the task response composes it at its root', () => {
+  // The completed, failed, rejected and other bodies declare only the body:
+  // no reference to the envelope at any depth, and none through a document
+  // they compose by whole-document reference.
+  const refersToEnvelope = (rel, seen = new Set()) => {
+    if (seen.has(rel)) return false;
+    seen.add(rel);
+    let found = false;
+    (function scan(node) {
+      if (found || !node || typeof node !== 'object') return;
+      if (Array.isArray(node)) return node.forEach(scan);
+      if (node.$ref === PROTOCOL_ENVELOPE_REF) { found = true; return; }
+      const target = documentOf(node.$ref);
+      if (target && !ENVELOPE_DOCUMENTS.has(target) && fs.existsSync(path.join(SOURCE_DIR, target)) && refersToEnvelope(target, seen)) { found = true; return; }
+      Object.values(node).forEach(scan);
+    })(readSource(rel));
+    return found;
+  };
+  const composing = RESPONSES
+    .filter(({ status }) => !STATUS_BODY_STATUSES.includes(status))
+    .filter(({ rel }) => refersToEnvelope(rel))
+    .map(({ tool, rel }) => `${tool}: ${rel}`);
+  assert.deepEqual(composing, [], `Only the generated task response composes ${PROTOCOL_ENVELOPE_REF}`);
 });
 
 test('response schemas get the version envelope through the protocol envelope only', () => {
@@ -920,12 +950,11 @@ test('every task response is a disjoint oneOf discriminated by status', () => {
       assert.ok(!(branch.allOf && branch.anyOf) && Array.isArray(members) && members.length > 0, `${tool.name}: a branch composes its bodies through allOf or anyOf`);
       if (branch.allOf) assert.equal(branch.allOf.length, 1, `${tool.name}: a branch with a body composes that one body`);
       // A status the response left to an `else` that required nothing also
-      // composes the completed body's declared properties, each by reference,
-      // and, like every body, the protocol envelope.
+      // composes the completed body's declared properties, each by reference;
+      // like every body, it leaves the envelope to the response root.
       for (const member of members) {
         if (member.$ref === undefined) {
-          assert.deepEqual(Object.keys(member), ['allOf', 'properties'], `${tool.name}: an inline member composes the envelope and declares properties`);
-          assert.deepEqual(member.allOf.map((m) => m.$ref.replace(BUILT_ORIGIN, '/schemas/')), [PROTOCOL_ENVELOPE_REF], `${tool.name}: an inline member composes the protocol envelope`);
+          assert.deepEqual(Object.keys(member), ['properties'], `${tool.name}: an inline member declares properties only`);
           for (const value of Object.values(member.properties)) assert.deepEqual(Object.keys(value), ['$ref'], `${tool.name}: a declared property is a reference`);
         } else {
           assert.deepEqual(Object.keys(member), ['$ref'], `${tool.name}: a branch composes its bodies by reference only`);

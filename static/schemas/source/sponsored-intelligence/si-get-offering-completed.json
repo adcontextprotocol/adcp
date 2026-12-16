@@ -4,11 +4,6 @@
   "title": "SI Get Offering - Completed",
   "description": "Offering details, availability status, and optionally matching products. Use the offering_token in si_initiate_session for correlation.",
   "type": "object",
-  "allOf": [
-    {
-      "$ref": "/schemas/core/protocol-envelope.json"
-    }
-  ],
   "x-status": "experimental",
   "properties": {
     "available": {

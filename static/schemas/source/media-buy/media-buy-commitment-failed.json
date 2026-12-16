@@ -4,7 +4,6 @@
   "title": "Media Buy Commitment - Failed",
   "description": "Shared body of a failed buy_products or accept_proposal response: at least one error, and no media buy or warnings.",
   "type": "object",
-  "allOf": [{ "$ref": "/schemas/core/protocol-envelope.json" }],
   "properties": {
     "errors": { "type": "array", "items": { "$ref": "/schemas/core/error.json" }, "minItems": 1 },
     "ext": { "$ref": "/schemas/core/ext.json" }

@@ -4,11 +4,6 @@
   "title": "List Content Standards - Completed",
   "description": "Response payload with list of content standards configurations",
   "type": "object",
-  "allOf": [
-    {
-      "$ref": "/schemas/core/protocol-envelope.json"
-    }
-  ],
   "oneOf": [
     {
       "type": "object",

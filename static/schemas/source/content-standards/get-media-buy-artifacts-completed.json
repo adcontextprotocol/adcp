@@ -4,11 +4,6 @@
   "title": "Get Media Buy Artifacts - Completed",
   "description": "Response containing content artifacts from a media buy for validation",
   "type": "object",
-  "allOf": [
-    {
-      "$ref": "/schemas/core/protocol-envelope.json"
-    }
-  ],
   "oneOf": [
     {
       "type": "object",

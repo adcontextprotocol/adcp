@@ -16,10 +16,5 @@
       "description": "Per-target validation results."
     }
   },
-  "additionalProperties": true,
-  "allOf": [
-    {
-      "$ref": "/schemas/core/protocol-envelope.json"
-    }
-  ]
+  "additionalProperties": true
 }

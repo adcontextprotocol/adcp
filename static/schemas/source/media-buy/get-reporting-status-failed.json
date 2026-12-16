@@ -5,11 +5,6 @@
   "x-status": "experimental",
   "description": "Body of a failed get_reporting_status response. failure_kind discriminates the two failure kinds. lookup_unavailable is identical for unknown and unauthorized identifiers: one NOT_FOUND error, the fixed message, and an adcp_error that carries the same code and message. operational covers every other failure and MUST NOT be used for identifier resolution or authorization failures. Neither kind carries a ledger result.",
   "type": "object",
-  "allOf": [
-    {
-      "$ref": "/schemas/core/protocol-envelope.json"
-    }
-  ],
   "properties": {
     "changes_checkpoint": {
       "$ref": "/schemas/media-buy/get-reporting-status-completed.json#/properties/changes_checkpoint"

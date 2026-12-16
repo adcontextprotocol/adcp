@@ -4,9 +4,6 @@
   "title": "VerifyBrandClaimsError",
   "description": "Body of a failed verify_brand_claims response: operation-level errors, and none of the success fields. The completed body also admits this body.",
   "type": "object",
-  "allOf": [
-    { "$ref": "/schemas/core/protocol-envelope.json" }
-  ],
   "properties": {
     "errors": {
       "type": "array",

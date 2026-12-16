@@ -4,9 +4,6 @@
   "title": "UpdateContentStandardsError",
   "description": "Body of a failed update_content_standards response: success false, at least one error, and the conflicting standards when the update conflicts. The completed body also admits this body.",
   "type": "object",
-  "allOf": [
-    { "$ref": "/schemas/core/protocol-envelope.json" }
-  ],
   "properties": {
     "success": {
       "type": "boolean",

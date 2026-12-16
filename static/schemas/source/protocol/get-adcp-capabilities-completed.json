@@ -44,9 +44,6 @@
       }
     },
     {
-      "$ref": "/schemas/core/protocol-envelope.json"
-    },
-    {
       "if": {
         "required": ["measurement_gateway"]
       },

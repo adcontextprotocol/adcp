@@ -4,9 +4,6 @@
   "title": "Refine Proposals - Completed",
   "description": "One ordered result per requested source proposal. Revision results may carry multiple immutable draft proposals when alternatives were requested; finalization and hold extension each return one committed proposal per source. Products contains the compact canonical products needed to evaluate the resulting terms.",
   "type": "object",
-  "allOf": [
-    { "$ref": "/schemas/core/protocol-envelope.json" }
-  ],
   "required": ["results", "products"],
   "properties": {
     "results": {

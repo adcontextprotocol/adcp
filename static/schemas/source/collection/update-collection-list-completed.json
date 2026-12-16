@@ -4,11 +4,6 @@
   "title": "Update Collection List - Completed",
   "description": "Response payload for update_collection_list task",
   "type": "object",
-  "allOf": [
-    {
-      "$ref": "/schemas/core/protocol-envelope.json"
-    }
-  ],
   "properties": {
     "list": {
       "$ref": "/schemas/collection/collection-list.json",

@@ -4,11 +4,6 @@
   "title": "List Collection Lists - Completed",
   "description": "Response payload for list_collection_lists task",
   "type": "object",
-  "allOf": [
-    {
-      "$ref": "/schemas/core/protocol-envelope.json"
-    }
-  ],
   "properties": {
     "lists": {
       "type": "array",

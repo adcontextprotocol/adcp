@@ -4,11 +4,6 @@
   "title": "Validate Content Delivery - Completed",
   "description": "Response payload with per-record verdicts and optional feature breakdown",
   "type": "object",
-  "allOf": [
-    {
-      "$ref": "/schemas/core/protocol-envelope.json"
-    }
-  ],
   "oneOf": [
     {
       "type": "object",

@@ -4,9 +4,6 @@
   "title": "Media Buy Commitment - Completed",
   "description": "Shared body of a completed buy_products or accept_proposal. A successful result returns the MediaBuy identity and the immutable accepted commercial snapshot without embedding creative or package graphs. Optional warnings report non-blocking observations at the commitment boundary; continuing conditions remain readable as indicators through get_media_buys. The failed body is media-buy-commitment-failed.json and the submitted, working and input-required bodies are each tool's async status payloads, through each tool's own status files. The schema build generates each tool's response from these status bodies.",
   "type": "object",
-  "allOf": [
-    { "$ref": "/schemas/core/protocol-envelope.json" }
-  ],
   "x-adcp-validation": {
     "verifier_constraints": {
       "accepted_proposal_binding": {

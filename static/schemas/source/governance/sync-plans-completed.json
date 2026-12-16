@@ -4,11 +4,6 @@
   "title": "Sync Plans - Completed",
   "description": "Response from syncing campaign plans. Returns status and active validation categories for each plan.",
   "type": "object",
-  "allOf": [
-    {
-      "$ref": "/schemas/core/protocol-envelope.json"
-    }
-  ],
   "x-status": "experimental",
   "properties": {
     "plans": {

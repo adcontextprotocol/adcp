@@ -4,9 +4,6 @@
   "title": "Decline Proposals - Completed",
   "description": "One ordered terminal result for each requested proposal decline.",
   "type": "object",
-  "allOf": [
-    { "$ref": "/schemas/core/protocol-envelope.json" }
-  ],
   "required": ["results"],
   "not": { "required": ["task_id"] },
   "properties": {

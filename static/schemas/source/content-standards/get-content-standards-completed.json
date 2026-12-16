@@ -4,11 +4,6 @@
   "title": "Get Content Standards - Completed",
   "description": "Response payload with content safety policies",
   "type": "object",
-  "allOf": [
-    {
-      "$ref": "/schemas/core/protocol-envelope.json"
-    }
-  ],
   "oneOf": [
     {
       "type": "object",

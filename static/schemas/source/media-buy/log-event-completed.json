@@ -4,11 +4,6 @@
   "title": "Log Event - Completed",
   "description": "Response from event logging operation. Returns either event processing results OR operation-level errors.",
   "type": "object",
-  "allOf": [
-    {
-      "$ref": "/schemas/core/protocol-envelope.json"
-    }
-  ],
   "oneOf": [
     {
       "title": "LogEventSuccess",

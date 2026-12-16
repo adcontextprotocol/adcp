@@ -5,7 +5,6 @@
   "description": "Body of a failed sync_catalogs response: operation-level errors with no catalog results. A REFERENCE_NOT_FOUND failure uses one normalized, non-enumerating error and carries nothing else. The completed body also admits this body.",
   "type": "object",
   "allOf": [
-    { "$ref": "/schemas/core/protocol-envelope.json" },
     {
       "if": {
         "properties": {

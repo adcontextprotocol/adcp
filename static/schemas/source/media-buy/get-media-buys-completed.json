@@ -4,11 +4,6 @@
   "title": "Get Media Buys - Completed",
   "description": "Response payload for get_media_buys task. Returns media buy configuration, creative approval state, current seller indicators at buy/package/assignment scope, and optional delivery snapshots.",
   "type": "object",
-  "allOf": [
-    {
-      "$ref": "/schemas/core/protocol-envelope.json"
-    }
-  ],
   "properties": {
     "media_buys": {
       "type": "array",

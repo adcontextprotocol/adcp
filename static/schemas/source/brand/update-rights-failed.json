@@ -4,9 +4,6 @@
   "title": "UpdateRightsError",
   "description": "Body of a failed update_rights response: operation-level errors, and none of the success fields. The completed body also admits this body.",
   "type": "object",
-  "allOf": [
-    { "$ref": "/schemas/core/protocol-envelope.json" }
-  ],
   "properties": {
     "errors": {
       "type": "array",

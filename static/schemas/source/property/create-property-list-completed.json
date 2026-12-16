@@ -4,11 +4,6 @@
   "title": "Create Property List - Completed",
   "description": "Response payload for create_property_list task",
   "type": "object",
-  "allOf": [
-    {
-      "$ref": "/schemas/core/protocol-envelope.json"
-    }
-  ],
   "properties": {
     "list": {
       "$ref": "/schemas/property/property-list.json",

@@ -4,11 +4,6 @@
   "title": "Calibrate Content - Completed",
   "description": "Response payload with verdict and detailed explanations for collaborative calibration",
   "type": "object",
-  "allOf": [
-    {
-      "$ref": "/schemas/core/protocol-envelope.json"
-    }
-  ],
   "oneOf": [
     {
       "type": "object",

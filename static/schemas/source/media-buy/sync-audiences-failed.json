@@ -4,9 +4,6 @@
   "title": "SyncAudiencesError",
   "description": "Body of a failed sync_audiences response: operation-level errors, and none of the success fields. The completed body also admits this body.",
   "type": "object",
-  "allOf": [
-    { "$ref": "/schemas/core/protocol-envelope.json" }
-  ],
   "properties": {
     "errors": {
       "type": "array",

@@ -4,9 +4,6 @@
   "title": "Get Media Buy Issue - Failed",
   "description": "Body of a failed get_media_buy_issue response: outcome failed and at least one error. The completed body also admits this body.",
   "type": "object",
-  "allOf": [
-    { "$ref": "/schemas/core/protocol-envelope.json" }
-  ],
   "properties": {
     "outcome": {
       "type": "string",

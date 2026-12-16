@@ -4,11 +4,6 @@
   "title": "Get Signals - Completed",
   "description": "Response payload for get_signals task",
   "type": "object",
-  "allOf": [
-    {
-      "$ref": "/schemas/core/protocol-envelope.json"
-    }
-  ],
   "properties": {
     "signals": {
       "type": "array",

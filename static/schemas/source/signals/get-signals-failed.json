@@ -4,11 +4,6 @@
   "title": "Get Signals - Failed",
   "description": "Body of a failed get_signals response: errors, with the completed body's fields declared by reference. A wholesale unchanged response carries the feed version and cache scope instead of errors.",
   "type": "object",
-  "allOf": [
-    {
-      "$ref": "/schemas/core/protocol-envelope.json"
-    }
-  ],
   "properties": {
     "signals": {
       "$ref": "/schemas/signals/get-signals-completed.json#/properties/signals"

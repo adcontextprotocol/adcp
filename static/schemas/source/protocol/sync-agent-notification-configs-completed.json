@@ -4,11 +4,6 @@
   "title": "Sync Agent Notification Configs - Completed",
   "description": "Response from caller-scoped agent-level notification subscriber replacement. Echoes the authenticated caller's persisted subscriber set with legacy credentials redacted, or reports operation-level errors when the replacement failed.",
   "type": "object",
-  "allOf": [
-    {
-      "$ref": "/schemas/core/protocol-envelope.json"
-    }
-  ],
   "properties": {
     "dry_run": {
       "type": "boolean",

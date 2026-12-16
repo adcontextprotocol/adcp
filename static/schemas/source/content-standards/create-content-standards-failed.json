@@ -4,9 +4,6 @@
   "title": "Create Content Standards - Failed",
   "description": "Body of a failed create_content_standards response: errors, and the conflicting standards when the new standards conflict. The completed body also admits this body.",
   "type": "object",
-  "allOf": [
-    { "$ref": "/schemas/core/protocol-envelope.json" }
-  ],
   "properties": {
     "errors": {
       "type": "array",

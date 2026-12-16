@@ -4,11 +4,6 @@
   "title": "SI Terminate Session - Completed",
   "description": "Confirmation of session termination",
   "type": "object",
-  "allOf": [
-    {
-      "$ref": "/schemas/core/protocol-envelope.json"
-    }
-  ],
   "x-status": "experimental",
   "properties": {
     "session_id": {

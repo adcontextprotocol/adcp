@@ -4,11 +4,6 @@
   "title": "Get Plan Audit Logs - Completed",
   "description": "Governance state and audit trail for one or more plans.",
   "type": "object",
-  "allOf": [
-    {
-      "$ref": "/schemas/core/protocol-envelope.json"
-    }
-  ],
   "x-status": "experimental",
   "properties": {
     "plans": {

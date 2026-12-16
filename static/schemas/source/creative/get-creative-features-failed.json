@@ -4,9 +4,6 @@
   "title": "GetCreativeFeaturesError",
   "description": "Body of a failed get_creative_features response: errors, with the evaluation_id when the evaluation was accepted. The completed body also admits this body.",
   "type": "object",
-  "allOf": [
-    { "$ref": "/schemas/core/protocol-envelope.json" }
-  ],
   "properties": {
     "evaluation_id": {
       "type": "string",

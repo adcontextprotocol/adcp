@@ -4,11 +4,6 @@
   "title": "Get Products - Completed",
   "description": "Completed body of a get_products response: completed results and wholesale unchanged responses. A failed response and the structured GetProductsRejected business outcome have their own bodies, get-products-failed.json and get-products-rejected.json.",
   "type": "object",
-  "allOf": [
-    {
-      "$ref": "/schemas/core/protocol-envelope.json"
-    }
-  ],
   "properties": {
     "products": {
       "type": "array",
