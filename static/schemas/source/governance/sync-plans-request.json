@@ -334,11 +334,13 @@
             "properties": {
               "reason": {
                 "type": "string",
+                "maxLength": 2000,
                 "minLength": 1,
                 "description": "Why the plan no longer needs human review."
               },
               "approver": {
                 "type": "string",
+                "maxLength": 500,
                 "description": "Who approved lowering the flag. A governance agent MAY require an email address or bind this to an authenticated identity."
               },
               "approved_at": {

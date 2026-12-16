@@ -123,6 +123,8 @@ test('human_override is declared on the plan item with reason and approver requi
   assert.deepEqual([...field.required].sort(), ['approver', 'reason']);
   assert.equal(field.properties.reason.type, 'string');
   assert.equal(field.properties.reason.minLength, 1);
+  assert.equal(field.properties.reason.maxLength, 2000);
+  assert.equal(field.properties.approver.maxLength, 500);
   assert.equal(field.properties.approver.type, 'string');
   assert.equal(field.properties.approved_at.format, 'date-time');
   assert.equal(field.additionalProperties, true);
