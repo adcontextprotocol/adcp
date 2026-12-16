@@ -17,6 +17,8 @@ const CELLS = [
   'generation:google:gemini-4-hydrogen:low',
   // Production Sonnet treatment (effort medium, adaptive thinking).
   'generation:anthropic:claude-sonnet-5-5:medium',
+  // Successor to gpt-5.6-sol.
+  'generation:openai:gpt-6.2-sol:provider_default',
 ] as const;
 type CellId = typeof CELLS[number];
 
