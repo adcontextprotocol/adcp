@@ -48,8 +48,7 @@
       }
     },
     "notes": {
-      "type": "string",
-      "maxLength": 2000,
+      "$ref": "/schemas/core/agent-text.json",
       "description": "Optional provider notes on how the disclosure should be interpreted. Informational only; buyers should not branch programmatically on this text."
     }
   },
