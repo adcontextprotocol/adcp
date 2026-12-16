@@ -131,8 +131,7 @@
                 "minItems": 1
               },
               "last_synced_at": {
-                "type": "string",
-                "format": "date-time",
+                "$ref": "/schemas/core/timestamp.json",
                 "description": "ISO 8601 timestamp of when the most recent sync operation was accepted by the platform. Useful for agents reasoning about audience freshness. Omitted if the seller does not track this. For externally sourced audiences, REQUIRED once counts populate (status ready or too_small): every count field is as-of this timestamp — it is the buyer's only anchor for what a count means, since two reads can differ because membership changed, match rate changed, or the seller re-read the source."
               },
               "source": {

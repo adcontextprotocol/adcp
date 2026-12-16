@@ -116,8 +116,7 @@
       "description": "Human-readable reason retained in the audit trail."
     },
     "effective_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "When the seller's adjustment became effective."
     },
     "evidence": {
@@ -136,7 +135,7 @@
           "enum": ["decommitment_agreement", "refund_settlement", "credit_note", "makegood_agreement"]
         },
         "digest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
-        "issued_at": { "type": "string", "format": "date-time" }
+        "issued_at": { "$ref": "/schemas/core/timestamp.json" }
       },
       "required": ["evidence_id", "evidence_type", "digest", "issued_at"],
       "additionalProperties": true

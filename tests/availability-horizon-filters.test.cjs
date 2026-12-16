@@ -19,8 +19,8 @@ async function compile(schema) {
 }
 
 const HORIZON = {
-  start_time: '2099-09-01T00:00:00-04:00',
-  end_time: '2099-10-01T00:00:00-04:00',
+  start_time: '2099-09-01T04:00:00Z',
+  end_time: '2099-10-01T04:00:00Z',
 };
 
 describe('flexible-window availability discovery', () => {

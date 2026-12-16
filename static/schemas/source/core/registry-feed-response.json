@@ -28,16 +28,14 @@
       "description": "Consumer-visible feed freshness metadata for the requested type filter.",
       "properties": {
         "generated_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "Server timestamp when this feed page was generated."
         },
         "latest_event_created_at": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            { "$ref": "/schemas/core/timestamp.json" },
+            { "type": "null" }
           ],
-          "format": "date-time",
           "description": "Newest event creation timestamp currently visible in the feed for the requested type filter. Null when no matching event exists inside retention."
         },
         "lag_seconds": {
