@@ -25,8 +25,7 @@
       "const": "reporting.delivery_ready"
     },
     "fired_at": {
-      "type": "string",
-      "format": "date-time"
+      "$ref": "/schemas/core/timestamp.json"
     },
     "subscriber_id": {
       "type": "string",
@@ -76,11 +75,10 @@
       "$ref": "/schemas/enums/reporting-finality.json"
     },
     "data_through": {
-      "type": [
-        "string",
-        "null"
-      ],
-      "format": "date-time"
+      "anyOf": [
+        { "$ref": "/schemas/core/timestamp.json" },
+        { "type": "null" }
+      ]
     },
     "feed_purpose": {
       "$ref": "/schemas/core/reporting-delivery-offering.json#/definitions/ReportingFeedPurpose"

@@ -1571,8 +1571,8 @@ Exact-date and flexible-date discovery are two readings of the same question. Wh
 {
   "offer_filters": {
     "availability_horizon": {
-      "start_time": "2026-09-01T00:00:00-04:00",
-      "end_time": "2026-10-01T00:00:00-04:00"
+      "start_time": "2026-09-01T04:00:00Z",
+      "end_time": "2026-10-01T04:00:00Z"
     }
   }
 }
@@ -1590,7 +1590,7 @@ The seller answers by partitioning the horizon into `time`-dimensioned forecast 
   "points": [
     {
       "dimensions": [
-        { "kind": "time", "start_time": "2026-09-01T00:00:00-04:00", "end_time": "2026-09-20T00:00:00-04:00" }
+        { "kind": "time", "start_time": "2026-09-01T04:00:00Z", "end_time": "2026-09-20T04:00:00Z" }
       ],
       "availability_status": "available",
       "metrics": {
@@ -1600,14 +1600,14 @@ The seller answers by partitioning the horizon into `time`-dimensioned forecast 
     },
     {
       "dimensions": [
-        { "kind": "time", "start_time": "2026-09-20T00:00:00-04:00", "end_time": "2026-09-27T00:00:00-04:00" }
+        { "kind": "time", "start_time": "2026-09-20T04:00:00Z", "end_time": "2026-09-27T04:00:00Z" }
       ],
       "availability_status": "unavailable",
       "metrics": {}
     },
     {
       "dimensions": [
-        { "kind": "time", "start_time": "2026-09-27T00:00:00-04:00", "end_time": "2026-10-01T00:00:00-04:00" }
+        { "kind": "time", "start_time": "2026-09-27T04:00:00Z", "end_time": "2026-10-01T04:00:00Z" }
       ],
       "availability_status": "available",
       "metrics": {

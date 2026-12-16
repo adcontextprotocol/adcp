@@ -25,8 +25,7 @@
       "description": "Fixed notification type discriminator. Matches the value registered on the subscriber's event_types."
     },
     "fired_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "ISO 8601 timestamp when the seller initiated this fire. Distinct from observed_at, which is when the seller recorded the account transition."
     },
     "subscriber_id": {
@@ -50,8 +49,7 @@
       "description": "Account status after this transition. Receivers SHOULD treat this as advisory and re-read list_accounts for the authoritative account snapshot."
     },
     "observed_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "ISO 8601 timestamp when the seller recorded the account status transition. Used in the notification_id stability key; this is seller wall time for the transition, not webhook fire time."
     },
     "reason_code": {
@@ -87,8 +85,7 @@
           "description": "Human-readable setup message safe to fan out to every active account notification subscriber."
         },
         "expires_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "When the setup action or hint expires, if known."
         }
       },

@@ -12,8 +12,7 @@
       "maxLength": 2048
     },
     "last_updated": {
-      "type": "string",
-      "format": "date-time"
+      "$ref": "/schemas/core/timestamp.json"
     },
     "acknowledgements": {
       "type": "array",

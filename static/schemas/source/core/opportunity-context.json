@@ -28,8 +28,7 @@
       "description": "Inclusive calendar range in which the buyer expects the campaign to run."
     },
     "response_deadline": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "Deadline by which the buyer needs a seller response."
     },
     "status": {
@@ -67,8 +66,7 @@
           "description": "Whether the seller may create later proposals."
         },
         "until": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "Later-proposal window end."
         },
         "max_count": {

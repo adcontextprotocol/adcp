@@ -53,13 +53,14 @@
       "description": "Reason provided by the seller when status is 'rejected'. Present only when status is 'rejected'."
     },
     "confirmed_at": {
-      "type": ["string", "null"],
-      "format": "date-time",
+      "anyOf": [
+        { "$ref": "/schemas/core/timestamp.json" },
+        { "type": "null" }
+      ],
       "description": "ISO 8601 timestamp when the seller committed to this media buy. May be null until seller commitment occurs in deferred/manual approval flows. Once populated, remains stable through later pause, resume, activation, completion, cancellation, and reporting transitions."
     },
     "expected_confirmation_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "x-added-in": "3.3.0",
       "description": "Optional, informational estimate of when the seller expects to confirm this provisional buy (`confirmed_at: null`). A seller MAY set it when it knows a booking round, review window, or ad-server read-back that confirmation waits on. Absent once `confirmed_at` is set. It is not an SLA or an expiry, no behavior depends on it, and a passed timestamp is not a failure. Buyers MUST key commitment off `confirmed_at`, never off this field."
     },
@@ -69,8 +70,7 @@
       "required": ["canceled_at", "canceled_by"],
       "properties": {
         "canceled_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "ISO 8601 timestamp when this media buy was canceled."
         },
         "canceled_by": {
@@ -86,15 +86,13 @@
       "additionalProperties": true
     },
     "cancellation_effective_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "x-status": "experimental",
       "x-added-in": "3.3.0",
       "description": "Present only when status is canceled: when delivery stops under the cancellation. It equals cancellation.canceled_at when delivery stops at once, and is later when the seller keeps delivering through a notice period (the product's cancellation_policy.notice_period) or to the end of a committed unit. Not later than end_time. Sellers advertising media_buy.reporting_subscriptions MUST populate it, because subscription reporting is owed through the period containing this instant, not the instant the cancellation was recorded. Buyers use cancellation.canceled_at when it is absent."
     },
     "completed_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "x-added-in": "3.3.0",
       "description": "When the seller moved the buy to completed; present when status is completed. Sellers advertising media_buy.reporting_subscriptions MUST populate it for completed buys, because a buy that completes before end_time stops being owed reporting at this instant."
     },
@@ -107,9 +105,9 @@
       "items": {
         "type": "object",
         "properties": {
-          "recorded_at": { "type": "string", "format": "date-time", "description": "When the seller recorded the edit, or ingested it when it was observed on a connected platform. Flight values change at this instant for every period resolved after it." },
-          "start_time": { "type": "string", "format": "date-time", "description": "start_time in force before the edit." },
-          "stop_time": { "type": "string", "format": "date-time", "description": "Stop time in force before the edit." }
+          "recorded_at": { "$ref": "/schemas/core/timestamp.json", "description": "When the seller recorded the edit, or ingested it when it was observed on a connected platform. Flight values change at this instant for every period resolved after it." },
+          "start_time": { "$ref": "/schemas/core/timestamp.json", "description": "start_time in force before the edit." },
+          "stop_time": { "$ref": "/schemas/core/timestamp.json", "description": "Stop time in force before the edit." }
         },
         "required": ["recorded_at", "start_time", "stop_time"],
         "additionalProperties": true
@@ -186,8 +184,7 @@
       "description": "Per-buy override for who receives the invoice. When provided, the seller invoices this entity instead of the account's default billing_entity. The seller MUST validate the invoice recipient is authorized for this account. When governance_agents are configured, the seller MUST include invoice_recipient in the check_governance request."
     },
     "creative_deadline": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "ISO 8601 timestamp for creative upload deadline"
     },
     "revision": {
@@ -196,13 +193,11 @@
       "minimum": 1
     },
     "created_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "Creation timestamp"
     },
     "updated_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "Last update timestamp"
     },
     "ext": {
