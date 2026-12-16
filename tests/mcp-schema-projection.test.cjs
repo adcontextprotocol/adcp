@@ -1313,9 +1313,10 @@ test('generated MCP projection covers every tool within AdCP safety bounds', () 
   // measured), so the cap moves to 23 MiB. Composing the protocol envelope
   // into every task response (every response bundles the envelope) also
   // grows it; the 23 MiB cap holds both. Requiring every timestamp in UTC
-  // through core/timestamp.json (#9122) replaces inline date-times with a
-  // shared definition and its local refs, taking main's 24,020,832 bytes to
-  // 24,245,230, so the cap moves to 24 MiB.
+  // through core/timestamp.json, and calendar dates through core/date.json
+  // (#9122), replaces inline formats with shared definitions and their local
+  // refs, taking main's 24,020,832 bytes to 24,258,905, so the cap moves to
+  // 24 MiB.
   assert.ok(totalBytes < 24 * 1024 * 1024, `projection is unexpectedly large: ${totalBytes} bytes`);
 
   const draft07 = createValidator(AjvDraft07);
