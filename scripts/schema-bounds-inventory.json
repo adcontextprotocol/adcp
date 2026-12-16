@@ -2,16 +2,16 @@
   "meta": {
     "schema_version": "4.0.0-beta.0",
     "last_stable_release": "3.2.12",
-    "source_files": 1116,
-    "already_bounded_arrays": 476,
+    "source_files": 1129,
+    "already_bounded_arrays": 482,
     "skipped_strings": {
-      "const": 604,
-      "enum": 986,
+      "const": 611,
+      "enum": 988,
       "format:uri": 308,
-      "format:date-time": 518,
-      "bounded-pattern": 526,
+      "format:date-time": 522,
+      "bounded-pattern": 532,
       "format:date": 32,
-      "bounded": 860,
+      "bounded": 876,
       "format:email": 11,
       "format:uuid": 18
     },
@@ -47,18 +47,18 @@
   },
   "summary": {
     "array": {
-      "total": 1481,
+      "total": 1483,
       "files": 396,
       "by_stability": {
         "experimental": 30,
         "new-3.3": 9,
-        "stable": 1442
+        "stable": 1444
       },
       "by_side": {
-        "both": 456,
+        "both": 457,
         "other": 232,
         "request": 234,
-        "response": 559
+        "response": 560
       },
       "by_stability_and_side": {
         "experimental/both": 5,
@@ -66,10 +66,10 @@
         "experimental/response": 24,
         "new-3.3/both": 4,
         "new-3.3/response": 5,
-        "stable/both": 447,
+        "stable/both": 448,
         "stable/other": 231,
         "stable/request": 234,
-        "stable/response": 530
+        "stable/response": 531
       },
       "by_tier": {
         "array-batch": 165,
@@ -77,14 +77,14 @@
         "array-enum": 409,
         "array-large": 61,
         "array-small": 131,
-        "array-typical": 657,
+        "array-typical": 659,
         "inline-property-list": 54
       },
       "by_action": {
         "deferred (#8198)": 27,
         "deferred (SDK generation)": 6,
         "move out of band (4.0)": 54,
-        "tighten in 4.0": 1394
+        "tighten in 4.0": 1396
       }
     },
     "string": {
@@ -707,10 +707,10 @@
     {"file":"brand.json","pointer":"/definitions/house/properties/identity_relying_parties","kind":"array","property":"identity_relying_parties","side":"other","stability":"stable","in_last_stable":"yes","items":"$ref #/definitions/identity_relying_party","proposed_limit":100,"tier":"array-typical","rationale":"Typical nested list; 100 until the owning group names a real ceiling.","action":"tighten in 4.0"},
     {"file":"brand.json","pointer":"/definitions/brand_agent/properties/id","kind":"string","property":"id","side":"other","stability":"stable","in_last_stable":"yes","pattern":"^[a-z0-9_]+$","proposed_limit":255,"tier":"string-id","rationale":"Identifier or name; 255 is the repository default (262 fields).","action":"tighten in 4.0"},
     {"file":"brand.json","pointer":"/definitions/rights_agent/properties/id","kind":"string","property":"id","side":"other","stability":"stable","in_last_stable":"yes","pattern":"^[a-z0-9_]+$","proposed_limit":255,"tier":"string-id","rationale":"Identifier or name; 255 is the repository default (262 fields).","action":"tighten in 4.0"},
-    {"file":"brand.json","pointer":"/definitions/rights_agent/properties/available_uses","kind":"array","property":"available_uses","side":"other","stability":"stable","in_last_stable":"yes","items":"$ref /schemas/enums/right-use.json","proposed_limit":32,"tier":"array-enum","rationale":"Enum-valued items (12 values), so the enum bounds it; 32 floor.","action":"tighten in 4.0"},
+    {"file":"brand.json","pointer":"/definitions/rights_agent/properties/available_uses","kind":"array","property":"available_uses","side":"other","stability":"stable","in_last_stable":"yes","items":"$ref /schemas/enums/right-use.json","proposed_limit":32,"tier":"array-enum","rationale":"Enum-valued items (14 values), so the enum bounds it; 32 floor.","action":"tighten in 4.0"},
     {"file":"brand.json","pointer":"/definitions/rights_agent/properties/right_types","kind":"array","property":"right_types","side":"other","stability":"stable","in_last_stable":"yes","items":"$ref /schemas/enums/right-type.json","proposed_limit":32,"tier":"array-enum","rationale":"Enum-valued items (5 values), so the enum bounds it; 32 floor.","action":"tighten in 4.0"},
     {"file":"brand.json","pointer":"/definitions/rights_agent/properties/countries","kind":"array","property":"countries","side":"other","stability":"stable","in_last_stable":"yes","items":"string","proposed_limit":256,"tier":"array-enum","rationale":"ISO 3166-1 alpha-2 codes (249 assigned): the code set bounds the list, like an enum.","action":"tighten in 4.0"},
-    {"file":"brand.json","pointer":"/definitions/brand_agent_entry/properties/available_uses","kind":"array","property":"available_uses","side":"other","stability":"stable","in_last_stable":"yes","items":"$ref /schemas/enums/right-use.json","proposed_limit":32,"tier":"array-enum","rationale":"Enum-valued items (12 values), so the enum bounds it; 32 floor.","action":"tighten in 4.0"},
+    {"file":"brand.json","pointer":"/definitions/brand_agent_entry/properties/available_uses","kind":"array","property":"available_uses","side":"other","stability":"stable","in_last_stable":"yes","items":"$ref /schemas/enums/right-use.json","proposed_limit":32,"tier":"array-enum","rationale":"Enum-valued items (14 values), so the enum bounds it; 32 floor.","action":"tighten in 4.0"},
     {"file":"brand.json","pointer":"/definitions/brand_agent_entry/properties/right_types","kind":"array","property":"right_types","side":"other","stability":"stable","in_last_stable":"yes","items":"$ref /schemas/enums/right-type.json","proposed_limit":32,"tier":"array-enum","rationale":"Enum-valued items (5 values), so the enum bounds it; 32 floor.","action":"tighten in 4.0"},
     {"file":"brand.json","pointer":"/definitions/brand_agent_entry/properties/countries","kind":"array","property":"countries","side":"other","stability":"stable","in_last_stable":"yes","items":"string","proposed_limit":256,"tier":"array-enum","rationale":"ISO 3166-1 alpha-2 codes (249 assigned): the code set bounds the list, like an enum.","action":"tighten in 4.0"},
     {"file":"brand.json","pointer":"/definitions/agents","kind":"array","property":"agents","side":"other","stability":"stable","in_last_stable":"yes","items":"$ref #/definitions/brand_agent_entry","proposed_limit":100,"tier":"array-typical","rationale":"Typical nested list; 100 until the owning group names a real ceiling.","action":"tighten in 4.0"},
@@ -877,7 +877,7 @@
     {"file":"brand/get-brand-identity-response.json","pointer":"/oneOf/0/properties/assets/items/properties/name","kind":"string","property":"name","side":"response","stability":"stable","in_last_stable":"yes","proposed_limit":255,"tier":"string-id","rationale":"Identifier or name; 255 is the repository default (262 fields).","action":"tighten in 4.0"},
     {"file":"brand/get-brand-identity-response.json","pointer":"/oneOf/0/properties/assets/items/properties/description","kind":"string","property":"description","side":"response","stability":"stable","in_last_stable":"yes","proposed_limit":2000,"tier":"string-text","rationale":"Prose for a human or model; 2,000 is the repository default (41 fields).","action":"tighten in 4.0"},
     {"file":"brand/get-brand-identity-response.json","pointer":"/oneOf/0/properties/assets/items/properties/format","kind":"string","property":"format","side":"response","stability":"stable","in_last_stable":"yes","proposed_limit":500,"tier":"string-generic","rationale":"No name signal: 500, to be confirmed by the owning working group.","action":"tighten in 4.0"},
-    {"file":"brand/get-brand-identity-response.json","pointer":"/oneOf/0/properties/rights/properties/available_uses","kind":"array","property":"available_uses","side":"response","stability":"stable","in_last_stable":"yes","items":"$ref /schemas/enums/right-use.json","proposed_limit":32,"tier":"array-enum","rationale":"Enum-valued items (12 values), so the enum bounds it; 32 floor.","action":"tighten in 4.0"},
+    {"file":"brand/get-brand-identity-response.json","pointer":"/oneOf/0/properties/rights/properties/available_uses","kind":"array","property":"available_uses","side":"response","stability":"stable","in_last_stable":"yes","items":"$ref /schemas/enums/right-use.json","proposed_limit":32,"tier":"array-enum","rationale":"Enum-valued items (14 values), so the enum bounds it; 32 floor.","action":"tighten in 4.0"},
     {"file":"brand/get-brand-identity-response.json","pointer":"/oneOf/0/properties/rights/properties/countries","kind":"array","property":"countries","side":"response","stability":"stable","in_last_stable":"yes","items":"string","proposed_limit":256,"tier":"array-enum","rationale":"ISO 3166-1 alpha-2 codes (249 assigned): the code set bounds the list, like an enum.","action":"tighten in 4.0"},
     {"file":"brand/get-brand-identity-response.json","pointer":"/oneOf/0/properties/rights/properties/excluded_countries","kind":"array","property":"excluded_countries","side":"response","stability":"stable","in_last_stable":"yes","items":"string","proposed_limit":256,"tier":"array-enum","rationale":"ISO 3166-1 alpha-2 codes (249 assigned): the code set bounds the list, like an enum.","action":"tighten in 4.0"},
     {"file":"brand/get-brand-identity-response.json","pointer":"/oneOf/0/properties/rights/properties/exclusivity_model","kind":"string","property":"exclusivity_model","side":"response","stability":"stable","in_last_stable":"yes","proposed_limit":500,"tier":"string-generic","rationale":"No name signal: 500, to be confirmed by the owning working group.","action":"tighten in 4.0"},
@@ -889,7 +889,7 @@
     {"file":"brand/revocation-notification.json","pointer":"/properties/rights_id","kind":"string","property":"rights_id","side":"other","stability":"stable","in_last_stable":"yes","proposed_limit":255,"tier":"string-id","rationale":"Identifier or name; 255 is the repository default (262 fields).","action":"tighten in 4.0"},
     {"file":"brand/revocation-notification.json","pointer":"/properties/brand_id","kind":"string","property":"brand_id","side":"other","stability":"stable","in_last_stable":"yes","proposed_limit":255,"tier":"string-id","rationale":"Identifier or name; 255 is the repository default (262 fields).","action":"tighten in 4.0"},
     {"file":"brand/revocation-notification.json","pointer":"/properties/reason","kind":"string","property":"reason","side":"other","stability":"stable","in_last_stable":"yes","proposed_limit":2000,"tier":"string-text","rationale":"Prose for a human or model; 2,000 is the repository default (41 fields).","action":"tighten in 4.0"},
-    {"file":"brand/revocation-notification.json","pointer":"/properties/revoked_uses","kind":"array","property":"revoked_uses","side":"other","stability":"stable","in_last_stable":"yes","items":"$ref /schemas/enums/right-use.json","proposed_limit":32,"tier":"array-enum","rationale":"Enum-valued items (12 values), so the enum bounds it; 32 floor.","action":"tighten in 4.0"},
+    {"file":"brand/revocation-notification.json","pointer":"/properties/revoked_uses","kind":"array","property":"revoked_uses","side":"other","stability":"stable","in_last_stable":"yes","items":"$ref /schemas/enums/right-use.json","proposed_limit":32,"tier":"array-enum","rationale":"Enum-valued items (14 values), so the enum bounds it; 32 floor.","action":"tighten in 4.0"},
     {"file":"brand/update-rights-response.json","pointer":"/oneOf/0/properties/generation_credentials","kind":"array","property":"generation_credentials","side":"response","stability":"experimental","in_last_stable":"yes","items":"$ref /schemas/core/generation-credential.json","proposed_limit":100,"tier":"array-typical","rationale":"Typical nested list; 100 until the owning group names a real ceiling.","action":"deferred (SDK generation)"},
     {"file":"brand/verify-brand-claim-request.json","pointer":"/oneOf/0/properties/claim/properties/subsidiary_domain","kind":"string","property":"subsidiary_domain","side":"request","stability":"stable","in_last_stable":"yes","format":"hostname","proposed_limit":253,"tier":"string-domain","rationale":"DNS name, at most 253 octets (RFC 1035).","action":"tighten in 4.0"},
     {"file":"brand/verify-brand-claim-request.json","pointer":"/oneOf/0/properties/claim/properties/subsidiary_brand_id","kind":"string","property":"subsidiary_brand_id","side":"request","stability":"stable","in_last_stable":"yes","pattern":"^[a-z0-9_]+$","proposed_limit":255,"tier":"string-id","rationale":"Identifier or name; 255 is the repository default (262 fields).","action":"tighten in 4.0"},
@@ -1724,7 +1724,7 @@
     {"file":"core/frequency-cap-requirements.json","pointer":"/properties/supported_suppression_units","kind":"array","property":"supported_suppression_units","side":"request","stability":"stable","in_last_stable":"yes","items":"$ref /schemas/core/frequency-cap-duration-unit.json","proposed_limit":32,"tier":"array-enum","rationale":"Enum-valued items (5 values), so the enum bounds it; 32 floor.","action":"tighten in 4.0"},
     {"file":"core/generation-credential.json","pointer":"/properties/provider","kind":"string","property":"provider","side":"response","stability":"stable","in_last_stable":"yes","proposed_limit":500,"tier":"string-generic","rationale":"No name signal: 500, to be confirmed by the owning working group.","action":"tighten in 4.0"},
     {"file":"core/generation-credential.json","pointer":"/properties/rights_key","kind":"string","property":"rights_key","side":"response","stability":"stable","in_last_stable":"yes","proposed_limit":255,"tier":"string-id","rationale":"Identifier or name; 255 is the repository default (262 fields).","action":"tighten in 4.0"},
-    {"file":"core/generation-credential.json","pointer":"/properties/uses","kind":"array","property":"uses","side":"response","stability":"stable","in_last_stable":"yes","items":"$ref /schemas/enums/right-use.json","proposed_limit":32,"tier":"array-enum","rationale":"Enum-valued items (12 values), so the enum bounds it; 32 floor.","action":"tighten in 4.0"},
+    {"file":"core/generation-credential.json","pointer":"/properties/uses","kind":"array","property":"uses","side":"response","stability":"stable","in_last_stable":"yes","items":"$ref /schemas/enums/right-use.json","proposed_limit":32,"tier":"array-enum","rationale":"Enum-valued items (14 values), so the enum bounds it; 32 floor.","action":"tighten in 4.0"},
     {"file":"core/geo-delivery-metrics.json","pointer":"/allOf/1/properties/system","kind":"string","property":"system","side":"response","stability":"stable","in_last_stable":"yes","proposed_limit":500,"tier":"string-generic","rationale":"No name signal: 500, to be confirmed by the owning working group.","action":"tighten in 4.0"},
     {"file":"core/geo-delivery-metrics.json","pointer":"/allOf/1/properties/geo_code","kind":"string","property":"geo_code","side":"response","stability":"stable","in_last_stable":"yes","proposed_limit":64,"tier":"string-code","rationale":"Standard short code or duration (ISO 8601, BCP 47, ISO 4217/3166, IANA): 64.","action":"tighten in 4.0"},
     {"file":"core/geo-delivery-metrics.json","pointer":"/allOf/1/properties/geo_name","kind":"string","property":"geo_name","side":"response","stability":"stable","in_last_stable":"yes","proposed_limit":255,"tier":"string-id","rationale":"Identifier or name; 255 is the repository default (262 fields).","action":"tighten in 4.0"},
@@ -1866,7 +1866,7 @@
     {"file":"core/media-buy.json","pointer":"/properties/budget_cap_timezone","kind":"string","property":"budget_cap_timezone","side":"other","stability":"stable","in_last_stable":"yes","proposed_limit":64,"tier":"string-code","rationale":"Standard short code or duration (ISO 8601, BCP 47, ISO 4217/3166, IANA): 64.","action":"tighten in 4.0"},
     {"file":"core/media-buy.json","pointer":"/properties/packages","kind":"array","property":"packages","side":"other","stability":"stable","in_last_stable":"yes","items":"$ref /schemas/core/package.json","proposed_limit":100,"tier":"array-typical","rationale":"Typical nested list; 100 until the owning group names a real ceiling.","action":"tighten in 4.0"},
     {"file":"core/negative-keyword.json","pointer":"/properties/keyword","kind":"string","property":"keyword","side":"both","stability":"stable","in_last_stable":"yes","proposed_limit":500,"tier":"string-generic","rationale":"No name signal: 500, to be confirmed by the owning working group.","action":"tighten in 4.0"},
-    {"file":"core/notification-config.json","pointer":"/properties/event_types","kind":"array","property":"event_types","side":"both","stability":"stable","in_last_stable":"yes","items":"string","proposed_limit":32,"tier":"array-enum","rationale":"Enum-valued items (24 values), so the enum bounds it; 32 floor.","action":"tighten in 4.0"},
+    {"file":"core/notification-config.json","pointer":"/properties/event_types","kind":"array","property":"event_types","side":"both","stability":"stable","in_last_stable":"yes","items":"string","proposed_limit":32,"tier":"array-enum","rationale":"Enum-valued items (25 values), so the enum bounds it; 32 floor.","action":"tighten in 4.0"},
     {"file":"core/notification-config.json","pointer":"/properties/authentication/properties/credentials","kind":"string","property":"credentials","side":"both","stability":"stable","in_last_stable":"yes","proposed_limit":4096,"tier":"string-token","rationale":"Opaque token; 4,096 matches cursor and token fields already bounded.","action":"tighten in 4.0"},
     {"file":"core/offering-asset-group.json","pointer":"/properties/asset_group_id","kind":"string","property":"asset_group_id","side":"other","stability":"stable","in_last_stable":"yes","proposed_limit":255,"tier":"string-id","rationale":"Identifier or name; 255 is the repository default (262 fields).","action":"tighten in 4.0"},
     {"file":"core/offering-asset-group.json","pointer":"/properties/items","kind":"array","property":"items","side":"other","stability":"stable","in_last_stable":"yes","items":"schema","proposed_limit":100,"tier":"array-typical","rationale":"Typical nested list; 100 until the owning group names a real ceiling.","action":"tighten in 4.0"},
@@ -2317,7 +2317,7 @@
     {"file":"core/rights-attestation-evaluation.json","pointer":"/properties/rights_id","kind":"string","property":"rights_id","side":"response","stability":"stable","in_last_stable":"yes","proposed_limit":255,"tier":"string-id","rationale":"Identifier or name; 255 is the repository default (262 fields).","action":"tighten in 4.0"},
     {"file":"core/rights-constraint.json","pointer":"/properties/rights_id","kind":"string","property":"rights_id","side":"both","stability":"stable","in_last_stable":"yes","proposed_limit":255,"tier":"string-id","rationale":"Identifier or name; 255 is the repository default (262 fields).","action":"tighten in 4.0"},
     {"file":"core/rights-constraint.json","pointer":"/properties/rights_agent/properties/id","kind":"string","property":"id","side":"both","stability":"stable","in_last_stable":"yes","proposed_limit":255,"tier":"string-id","rationale":"Identifier or name; 255 is the repository default (262 fields).","action":"tighten in 4.0"},
-    {"file":"core/rights-constraint.json","pointer":"/properties/uses","kind":"array","property":"uses","side":"both","stability":"stable","in_last_stable":"yes","items":"$ref /schemas/enums/right-use.json","proposed_limit":32,"tier":"array-enum","rationale":"Enum-valued items (12 values), so the enum bounds it; 32 floor.","action":"tighten in 4.0"},
+    {"file":"core/rights-constraint.json","pointer":"/properties/uses","kind":"array","property":"uses","side":"both","stability":"stable","in_last_stable":"yes","items":"$ref /schemas/enums/right-use.json","proposed_limit":32,"tier":"array-enum","rationale":"Enum-valued items (14 values), so the enum bounds it; 32 floor.","action":"tighten in 4.0"},
     {"file":"core/rights-constraint.json","pointer":"/properties/countries","kind":"array","property":"countries","side":"both","stability":"stable","in_last_stable":"yes","items":"string","proposed_limit":256,"tier":"array-enum","rationale":"ISO 3166-1 alpha-2 codes (249 assigned): the code set bounds the list, like an enum.","action":"tighten in 4.0"},
     {"file":"core/rights-constraint.json","pointer":"/properties/excluded_countries","kind":"array","property":"excluded_countries","side":"both","stability":"stable","in_last_stable":"yes","items":"string","proposed_limit":256,"tier":"array-enum","rationale":"ISO 3166-1 alpha-2 codes (249 assigned): the code set bounds the list, like an enum.","action":"tighten in 4.0"},
     {"file":"core/rights-constraint.json","pointer":"/properties/restrictions","kind":"array","property":"restrictions","side":"both","stability":"stable","in_last_stable":"yes","items":"string","proposed_limit":100,"tier":"array-typical","rationale":"Typical nested list; 100 until the owning group names a real ceiling.","action":"tighten in 4.0"},
@@ -2606,7 +2606,7 @@
     {"file":"core/webhook-activity-record.json","pointer":"/properties/idempotency_key","kind":"string","property":"idempotency_key","side":"both","stability":"stable","in_last_stable":"yes","proposed_limit":255,"tier":"string-id","rationale":"Identifier or name; 255 is the repository default (262 fields).","action":"tighten in 4.0"},
     {"file":"core/webhook-activity-record.json","pointer":"/properties/subscriber_id","kind":"string","property":"subscriber_id","side":"both","stability":"stable","in_last_stable":"yes","proposed_limit":255,"tier":"string-id","rationale":"Identifier or name; 255 is the repository default (262 fields).","action":"tighten in 4.0"},
     {"file":"core/webhook-challenge.json","pointer":"/properties/account_id","kind":"string","property":"account_id","side":"other","stability":"stable","in_last_stable":"yes","proposed_limit":255,"tier":"string-id","rationale":"Identifier or name; 255 is the repository default (262 fields).","action":"tighten in 4.0"},
-    {"file":"core/webhook-challenge.json","pointer":"/properties/event_types","kind":"array","property":"event_types","side":"other","stability":"stable","in_last_stable":"yes","items":"$ref /schemas/enums/notification-type.json","proposed_limit":33,"tier":"array-enum","rationale":"Enum-valued items (33 values), so the enum bounds it; 32 floor.","action":"tighten in 4.0"},
+    {"file":"core/webhook-challenge.json","pointer":"/properties/event_types","kind":"array","property":"event_types","side":"other","stability":"stable","in_last_stable":"yes","items":"$ref /schemas/enums/notification-type.json","proposed_limit":34,"tier":"array-enum","rationale":"Enum-valued items (34 values), so the enum bounds it; 32 floor.","action":"tighten in 4.0"},
     {"file":"core/wholesale-feed-event.json","pointer":"/oneOf/0/properties/payload/properties/product_id","kind":"string","property":"product_id","side":"response","stability":"stable","in_last_stable":"yes","proposed_limit":255,"tier":"string-id","rationale":"Identifier or name; 255 is the repository default (262 fields).","action":"tighten in 4.0"},
     {"file":"core/wholesale-feed-event.json","pointer":"/oneOf/1/properties/payload/properties/product_id","kind":"string","property":"product_id","side":"response","stability":"stable","in_last_stable":"yes","proposed_limit":255,"tier":"string-id","rationale":"Identifier or name; 255 is the repository default (262 fields).","action":"tighten in 4.0"},
     {"file":"core/wholesale-feed-event.json","pointer":"/oneOf/1/properties/payload/properties/changed_fields","kind":"array","property":"changed_fields","side":"response","stability":"stable","in_last_stable":"yes","items":"string","proposed_limit":100,"tier":"array-typical","rationale":"Typical nested list; 100 until the owning group names a real ceiling.","action":"tighten in 4.0"},
@@ -3196,6 +3196,7 @@
     {"file":"media-buy/commercial-terms.json","pointer":"/properties/reporting_commitments","kind":"array","property":"reporting_commitments","side":"both","stability":"stable","in_last_stable":"yes","items":"object","proposed_limit":100,"tier":"array-typical","rationale":"Typical nested list; 100 until the owning group names a real ceiling.","action":"tighten in 4.0"},
     {"file":"media-buy/commercial-terms.json","pointer":"/properties/reporting_commitments/items/properties/metrics","kind":"array","property":"metrics","side":"both","stability":"stable","in_last_stable":"yes","items":"$ref /schemas/core/canonical-reporting-commitment.json","proposed_limit":32,"tier":"array-small","rationale":"Closed or near-closed vocabulary; a payload naming more than 32 is a modelling error.","action":"tighten in 4.0"},
     {"file":"media-buy/commercial-terms.json","pointer":"/properties/change_terms","kind":"array","property":"change_terms","side":"both","stability":"stable","in_last_stable":"yes","items":"$ref /schemas/media-buy/change-term.json","proposed_limit":100,"tier":"array-typical","rationale":"Typical nested list; 100 until the owning group names a real ceiling.","action":"tighten in 4.0"},
+    {"file":"media-buy/commercial-terms.json","pointer":"/properties/definition_pins","kind":"array","property":"definition_pins","side":"both","stability":"stable","in_last_stable":"no","items":"$ref /schemas/core/definition-pin.json","proposed_limit":100,"tier":"array-typical","rationale":"Typical nested list; 100 until the owning group names a real ceiling.","action":"tighten in 4.0"},
     {"file":"media-buy/control-media-buy-request.json","pointer":"/properties/media_buy_id","kind":"string","property":"media_buy_id","side":"request","stability":"stable","in_last_stable":"yes","proposed_limit":255,"tier":"string-id","rationale":"Identifier or name; 255 is the repository default (262 fields).","action":"tighten in 4.0"},
     {"file":"media-buy/control-media-buy-request.json","pointer":"/properties/budget_cap_timezone","kind":"string","property":"budget_cap_timezone","side":"request","stability":"stable","in_last_stable":"yes","proposed_limit":64,"tier":"string-code","rationale":"Short code or version; 64 covers every registered value with room.","action":"tighten in 4.0"},
     {"file":"media-buy/control-media-buy-request.json","pointer":"/properties/packages","kind":"array","property":"packages","side":"request","stability":"stable","in_last_stable":"yes","items":"$ref /schemas/media-buy/package-control.json","proposed_limit":100,"tier":"array-batch","rationale":"Request batch or nested list; 100 matches creative_ids, accounts and changes.","action":"tighten in 4.0"},
@@ -3468,6 +3469,7 @@
     {"file":"media-buy/refine-proposals-response.json","pointer":"/properties/results/items/properties/reason","kind":"string","property":"reason","side":"response","stability":"stable","in_last_stable":"yes","proposed_limit":2000,"tier":"string-text","rationale":"Prose for a human or model; 2,000 is the repository default (41 fields).","action":"tighten in 4.0"},
     {"file":"media-buy/refine-proposals-response.json","pointer":"/properties/results/items/properties/unsatisfied_constraints","kind":"array","property":"unsatisfied_constraints","side":"response","stability":"stable","in_last_stable":"yes","items":"string","proposed_limit":100,"tier":"array-typical","rationale":"Typical nested list; 100 until the owning group names a real ceiling.","action":"tighten in 4.0"},
     {"file":"media-buy/refine-proposals-response.json","pointer":"/properties/results/items/properties/unsatisfied_constraints/items","kind":"string","property":"unsatisfied_constraints","side":"response","stability":"stable","in_last_stable":"yes","proposed_limit":500,"tier":"string-generic","rationale":"No name signal: 500, to be confirmed by the owning working group.","action":"tighten in 4.0"},
+    {"file":"media-buy/refine-proposals-response.json","pointer":"/properties/results/items/properties/drifted_pins","kind":"array","property":"drifted_pins","side":"response","stability":"stable","in_last_stable":"no","items":"object","proposed_limit":100,"tier":"array-typical","rationale":"Typical nested list; 100 until the owning group names a real ceiling.","action":"tighten in 4.0"},
     {"file":"media-buy/refine-proposals-response.json","pointer":"/properties/results/items/properties/suggestions","kind":"array","property":"suggestions","side":"response","stability":"stable","in_last_stable":"yes","items":"string","proposed_limit":100,"tier":"array-typical","rationale":"Typical nested list; 100 until the owning group names a real ceiling.","action":"tighten in 4.0"},
     {"file":"media-buy/refine-proposals-response.json","pointer":"/properties/results/items/properties/suggestions/items","kind":"string","property":"suggestions","side":"response","stability":"stable","in_last_stable":"yes","proposed_limit":2000,"tier":"string-text","rationale":"Prose for a human or model; 2,000 is the repository default (41 fields).","action":"tighten in 4.0"},
     {"file":"media-buy/refine-proposals-response.json","pointer":"/properties/products","kind":"array","property":"products","side":"response","stability":"stable","in_last_stable":"yes","items":"$ref /schemas/core/canonical-product.json","proposed_limit":100,"tier":"array-typical","rationale":"Typical nested list; 100 until the owning group names a real ceiling.","action":"tighten in 4.0"},
