@@ -170,9 +170,32 @@ function docsBlocks(file, text, out) {
   }
 }
 
-/** Adds the storyboard's bound samples to `out`; returns the JSON pointers of those samples. */
-function storyboardSamples(file, doc, out, notes) {
+/**
+ * A schema source for the storyboard lint that reads `tree` (the ref being
+ * checked), not the files of the checkout the tool runs from: a schema ref
+ * (`/schemas/x.json` or `x.json`) -> a private copy of the document, or null.
+ * A ref with a fragment gives null, as the lint's own file reader does.
+ */
+function treeSchemaSource(tree) {
+  const cache = new Map();
+  return (ref) => {
+    if (String(ref).includes('#')) return null;
+    const rel = String(ref).replace(/^\/schemas\//, '').replace(/^\/+/, '');
+    if (!cache.has(rel)) {
+      const doc = tree ? tree.files.get(rel) : undefined;
+      cache.set(rel, doc === undefined ? null : structuredClone(doc));
+    }
+    return cache.get(rel);
+  };
+}
+
+/**
+ * Adds the storyboard's bound samples to `out`; returns the JSON pointers of
+ * those samples. Substitutions are filled from the schemas of `tree`.
+ */
+function storyboardSamples(file, doc, out, notes, tree) {
   const lint = require('../../lint-storyboard-sample-request-schema.cjs');
+  const source = treeSchemaSource(tree);
   const phases = Array.isArray(doc && doc.phases) ? doc.phases : [];
   const boundPointers = [];
   phases.forEach((phase, pi) => {
@@ -184,8 +207,10 @@ function storyboardSamples(file, doc, out, notes) {
         const rel = schemaUriToRel(step.schema_ref.startsWith('/schemas/') ? step.schema_ref : `/schemas/${step.schema_ref}`);
         let payloads;
         try {
-          const schema = lint.loadSchema(step.schema_ref);
-          payloads = schema ? lint.normalizeStoryboardSampleRequests(doc, step, schema) : [step.sample_request];
+          payloads = lint.withSchemaSource(source, () => {
+            const schema = lint.loadSchema(step.schema_ref);
+            return schema ? lint.normalizeStoryboardSampleRequests(doc, step, schema) : [step.sample_request];
+          });
         } catch (err) {
           notes.push(`${where}: substitution normalization failed (${err.message}); validated the raw sample`);
           payloads = [step.sample_request];
@@ -254,7 +279,7 @@ function collectCorpus({ repo, commit, baseTree, headTree }) {
       continue;
     }
     let boundPointers = [];
-    if (/\.ya?ml$/.test(file) && file.startsWith('static/compliance/source/')) boundPointers = storyboardSamples(file, doc, bound, notes);
+    if (/\.ya?ml$/.test(file) && file.startsWith('static/compliance/source/')) boundPointers = storyboardSamples(file, doc, bound, notes, headTree);
     const binding = EXAMPLE_FILE_BINDINGS.find(([re]) => re.test(file));
     if (binding) {
       bound.push({ source: 'example-file', schema: `${binding[1]}#`, label: file, instance: doc });

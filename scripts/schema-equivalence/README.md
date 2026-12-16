@@ -444,7 +444,9 @@ The tool validates the following bound instances against the schema they name:
   does.
 - Storyboard `sample_request` values against `schema_ref`, with runner
   substitutions replaced as `scripts/lint-storyboard-sample-request-schema.cjs`
-  does, and `sample_response` values against `response_schema_ref`.
+  does, and `sample_response` values against `response_schema_ref`. The
+  placeholders come from the head ref's schemas, not from the checkout the
+  tool runs from, so `--repo` can point at another repository or worktree.
 - `static/examples/` fixtures with a known schema: `products/canonical`,
   `get_products_responses/canonical`, `adagents`, and `brand-json`.
 

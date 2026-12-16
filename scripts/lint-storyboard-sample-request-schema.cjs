@@ -41,6 +41,27 @@ const SUBSTITUTION_RE = /^(\$(context\.|generate:|test_kit\.|from_step:)|\{\{(ru
 
 const schemaCache = new Map();
 
+// Where loadSchema reads schemas from: this checkout's static/schemas/source,
+// unless a caller that checks another tree (the schema equivalence corpus,
+// at a git ref) supplies its own source with withSchemaSource.
+let schemaSource = null;
+
+/**
+ * Runs `fn` with every schema this module loads read through `load` (a
+ * schema ref -> document or null) instead of this checkout's files, so
+ * samples are normalized against the tree being checked. `fn` must be
+ * synchronous.
+ */
+function withSchemaSource(load, fn) {
+  const previous = schemaSource;
+  schemaSource = load;
+  try {
+    return fn();
+  } finally {
+    schemaSource = previous;
+  }
+}
+
 function schemaRefToPath(ref) {
   if (!ref) return null;
   const trimmed = ref.startsWith('/schemas/') ? ref.slice('/schemas/'.length) : ref;
@@ -48,6 +69,7 @@ function schemaRefToPath(ref) {
 }
 
 function loadSchema(ref) {
+  if (schemaSource) return ref ? schemaSource(ref) : null;
   const full = schemaRefToPath(ref);
   if (!full) return null;
   if (schemaCache.has(full)) return schemaCache.get(full);
@@ -736,6 +758,7 @@ module.exports = {
   SUBSTITUTION_RE,
   normalizeStoryboardSampleRequests,
   loadSchema,
+  withSchemaSource,
   formatViolation,
   fingerprintError,
   entryKey,

@@ -172,6 +172,46 @@ function scratchRepo() {
   return { repo, g, schema, manifest, commit, cleanup: () => fs.rmSync(repo, { recursive: true, force: true }) };
 }
 
+describe('schema-equivalence CLI corpus on another tree', () => {
+  it('fills storyboard substitutions from the checked tree, not from the checkout the tool runs from', async () => {
+    // The schema exists only in the scratch repository, so a placeholder can
+    // come only from the head ref's schemas. Its timestamp field gains
+    // format: date-time; the "$context.when" placeholder must be a valid
+    // timestamp, so the sample keeps its verdict.
+    const r = scratchRepo();
+    try {
+      const stamp = format => ({ type: 'object', required: ['at'], properties: { at: { type: 'string', ...(format ? { format } : {}) } } });
+      const storyboard = path.join(r.repo, 'static', 'compliance', 'source', 'protocols', 'stamps', 'index.yaml');
+      fs.mkdirSync(path.dirname(storyboard), { recursive: true });
+      fs.writeFileSync(storyboard, [
+        'id: stamps',
+        'phases:',
+        '  - id: record',
+        '    steps:',
+        '      - id: record_stamp',
+        '        task: record_stamp',
+        '        schema_ref: equivalence-target-only/stamp-request.json',
+        '        sample_request:',
+        '          at: $context.when',
+        '',
+      ].join('\n'));
+      r.schema('equivalence-target-only/stamp-request.json', stamp());
+      const base = r.commit('base');
+      r.schema('equivalence-target-only/stamp-request.json', stamp('date-time'));
+      r.manifest('stamp', [{ location: 'equivalence-target-only/stamp-request.json#/properties/at', keyword: 'format', new: 'date-time', direction: 'tighten', side: 'request' }]);
+      const head = r.commit('timestamps are date-time');
+      assert.ok(!fs.existsSync(path.join(__dirname, '..', 'static', 'schemas', 'source', 'equivalence-target-only')), 'the schema is not in the tool checkout');
+      const { code, report, stderr } = await run(['--repo', r.repo, '--base', base, '--head', head, '--manifest', 'auto', '--corpus'], r.repo);
+      assert.ok(report, stderr);
+      assert.equal(report.corpus.counts['storyboard-request'].checked, 1, JSON.stringify(report.corpus.counts));
+      assert.deepEqual(report.corpus.changes, [], 'the placeholder is a timestamp, valid at both refs');
+      assert.equal(code, 0, report.failures.join('; '));
+    } finally {
+      r.cleanup();
+    }
+  });
+});
+
 describe('schema-equivalence CLI on a range of commits', () => {
   const name = maxLength => ({ type: 'object', properties: { name: { type: 'string', ...(maxLength ? { maxLength } : {}) } } });
 
