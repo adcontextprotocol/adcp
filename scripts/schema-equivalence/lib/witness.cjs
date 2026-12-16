@@ -961,50 +961,57 @@ async function generateWitnesses({ baseTree, headTree, manifest, match, corpus, 
     // verifies: Ajv gives it the declared direction at base and head, and
     // with this line alone reverted it gets the base verdict again.
     const recordedReasons = [];
-    for (const w of change.witness === undefined ? [] : [].concat(change.witness)) {
-      const open = declared.filter(d => !found[d]);
-      if (!open.length) break;
-      const rel = normalizeRoot(w.root);
-      const entry = m.entries.find(e => e.root === rel);
-      if (!entry) {
-        recordedReasons.push(`the recorded witness's root ${rel} is not one of this line's roots`);
-        continue;
+    if (change.witness_problem) recordedReasons.push(change.witness_problem);
+    for (const w of change.witness === undefined || change.witness_problem ? [] : [].concat(change.witness)) {
+      // Checking a recorded witness never stops the run: whatever it
+      // throws is reported as the line's problem.
+      try {
+        const open = declared.filter(d => !found[d]);
+        if (!open.length) break;
+        const rel = normalizeRoot(w.root);
+        const entry = m.entries.find(e => e.root === rel);
+        if (!entry) {
+          recordedReasons.push(`the recorded witness's root ${rel} is not one of this line's roots`);
+          continue;
+        }
+        const vb = await validators.base.get(`${rel}#`);
+        const vh = await validators.head.get(`${rel}#`);
+        if (typeof vb !== 'function' || typeof vh !== 'function') {
+          recordedReasons.push(`the recorded witness's root ${rel} does not compile`);
+          continue;
+        }
+        const atBase = vb(w.instance);
+        const atHead = vh(w.instance);
+        const dir = atBase && !atHead ? 'tighten' : !atBase && atHead ? 'loosen' : null;
+        if (!dir || !open.includes(dir)) {
+          recordedReasons.push(`the recorded witness is ${atBase ? 'valid' : 'invalid'} at the base and ${atHead ? 'valid' : 'invalid'} at the head, not a ${open.join('/')}`);
+          continue;
+        }
+        // Attributed to the line: with its keyword alone reverted, the payload
+        // gets the base verdict again. Where that revert does not exist or does
+        // not restore it (another conjunct at the site states the same rule),
+        // attributed to the line's site: the head with the whole schema there
+        // reverted.
+        const restores = h => (typeof h === 'function' ? (dir === 'tighten' ? h(w.instance) : !h(w.instance)) : null);
+        const lineHybrid = hybridFor(entry);
+        const atLine = restores(lineHybrid.hv ? await lineHybrid.hv.get(`${rel}#`) : null);
+        let attribution = atLine ? 'line' : null;
+        let atSite = null;
+        if (!attribution) {
+          const siteHybrid = hybridFor({ ...entry, keyword: '(schema)' });
+          atSite = restores(siteHybrid.hv ? await siteHybrid.hv.get(`${rel}#`) : null);
+          if (atSite) attribution = 'site';
+        }
+        if (!attribution) {
+          recordedReasons.push(atLine === false || atSite === false
+            ? `the recorded witness changes verdict for another reason: with this line, or the whole schema at its site, reverted it is still ${dir === 'tighten' ? 'invalid' : 'valid'}`
+            : `cannot attribute the recorded witness: ${lineHybrid.reason || 'the head with this line reverted does not compile'}`);
+          continue;
+        }
+        found[dir] = { root: rel, payload: w.instance, at: [], recorded: true, attribution };
+      } catch (err) {
+        recordedReasons.push(`the recorded witness could not be checked: ${err && err.message ? err.message : err}`);
       }
-      const vb = await validators.base.get(`${rel}#`);
-      const vh = await validators.head.get(`${rel}#`);
-      if (typeof vb !== 'function' || typeof vh !== 'function') {
-        recordedReasons.push(`the recorded witness's root ${rel} does not compile`);
-        continue;
-      }
-      const atBase = vb(w.instance);
-      const atHead = vh(w.instance);
-      const dir = atBase && !atHead ? 'tighten' : !atBase && atHead ? 'loosen' : null;
-      if (!dir || !open.includes(dir)) {
-        recordedReasons.push(`the recorded witness is ${atBase ? 'valid' : 'invalid'} at the base and ${atHead ? 'valid' : 'invalid'} at the head, not a ${open.join('/')}`);
-        continue;
-      }
-      // Attributed to the line: with its keyword alone reverted, the payload
-      // gets the base verdict again. Where that revert does not exist or does
-      // not restore it (another conjunct at the site states the same rule),
-      // attributed to the line's site: the head with the whole schema there
-      // reverted.
-      const restores = h => (typeof h === 'function' ? (dir === 'tighten' ? h(w.instance) : !h(w.instance)) : null);
-      const lineHybrid = hybridFor(entry);
-      const atLine = restores(lineHybrid.hv ? await lineHybrid.hv.get(`${rel}#`) : null);
-      let attribution = atLine ? 'line' : null;
-      let atSite = null;
-      if (!attribution) {
-        const siteHybrid = hybridFor({ ...entry, keyword: '(schema)' });
-        atSite = restores(siteHybrid.hv ? await siteHybrid.hv.get(`${rel}#`) : null);
-        if (atSite) attribution = 'site';
-      }
-      if (!attribution) {
-        recordedReasons.push(atLine === false || atSite === false
-          ? `the recorded witness changes verdict for another reason: with this line, or the whole schema at its site, reverted it is still ${dir === 'tighten' ? 'invalid' : 'valid'}`
-          : `cannot attribute the recorded witness: ${lineHybrid.reason || 'the head with this line reverted does not compile'}`);
-        continue;
-      }
-      found[dir] = { root: rel, payload: w.instance, at: [], recorded: true, attribution };
     }
     const observed = ['tighten', 'loosen'].filter(d => found[d]);
     if (firstCompiled && compileError) reasons.push(`cannot attribute: the head with this line reverted does not compile (${compileError})`);

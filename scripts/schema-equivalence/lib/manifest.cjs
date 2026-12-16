@@ -40,15 +40,16 @@ function parseManifest(doc, label = 'manifest') {
     if (typeof c.keyword !== 'string') throw new Error(`${where}: "keyword" is required`);
     if (!DIRECTIONS.has(c.direction)) throw new Error(`${where}: "direction" must be one of ${[...DIRECTIONS].join(', ')}`);
     if (!SIDES.has(c.side)) throw new Error(`${where}: "side" must be one of ${[...SIDES].join(', ')}`);
+    // A malformed recorded witness is the line's problem, reported with it;
+    // it never stops the check.
+    let witnessProblem;
     if (c.witness !== undefined) {
-      for (const w of [].concat(c.witness)) {
-        if (!w || typeof w !== 'object' || typeof w.root !== 'string' || !Object.prototype.hasOwnProperty.call(w, 'instance') || Object.keys(w).some(k => k !== 'root' && k !== 'instance')) {
-          throw new Error(`${where}: "witness" must be { root, instance } (or a list of them)`);
-        }
-      }
-      if (c.direction === 'none') throw new Error(`${where}: a "none" line takes no witness`);
+      const ok = (w) => w && typeof w === 'object' && !Array.isArray(w) && typeof w.root === 'string'
+        && Object.prototype.hasOwnProperty.call(w, 'instance') && Object.keys(w).every(k => k === 'root' || k === 'instance');
+      if (![].concat(c.witness).every(ok)) witnessProblem = 'malformed witness: each recorded witness must be { root, instance }, with root a string';
+      else if (c.direction === 'none') witnessProblem = 'malformed witness: a "none" line takes no witness';
     }
-    return { ...c, index: i, root: c.root === undefined ? undefined : normalizeRoot(c.root) };
+    return { ...c, index: i, root: c.root === undefined ? undefined : normalizeRoot(c.root), ...(witnessProblem ? { witness_problem: witnessProblem } : {}) };
   });
   return { title: doc.title, changes, label };
 }
@@ -156,6 +157,7 @@ function matchManifest(entries, manifest) {
   const missing = [];
   const problems = [];
   for (const change of manifest.changes) {
+    if (change.witness_problem) problems.push({ change, problem: change.witness_problem });
     const hits = entries.filter(e => covers(change, e));
     if (hits.length === 0) {
       missing.push(change);

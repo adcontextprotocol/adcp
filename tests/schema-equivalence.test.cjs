@@ -53,6 +53,7 @@ describe('schema-equivalence CLI fixtures', { concurrency: 8 }, () => {
       if (expect.manifestOk !== undefined) assert.equal(report.manifest.ok, expect.manifestOk);
       if (expect.extra !== undefined) assert.equal(report.manifest.extra.length, expect.extra);
       if (expect.missing !== undefined) assert.equal(report.manifest.missing.length, expect.missing);
+      if (expect.problem) assert.ok(report.manifest.problems.some(p => p.problem.includes(expect.problem)), `a manifest problem with "${expect.problem}": ${JSON.stringify(report.manifest.problems.map(p => p.problem))}`);
       if (expect.corpusChanges !== undefined) assert.equal(report.corpus.changes.length, expect.corpusChanges);
       if (expect.corpusExplained !== undefined) assert.equal(report.corpus.changes.filter(ch => ch.explained_by).length, expect.corpusExplained, JSON.stringify(report.corpus.changes));
       if (expect.probeHits !== undefined) assert.equal(report.corpus.probe_hits.length, expect.probeHits, JSON.stringify(report.corpus.probe_hits));
