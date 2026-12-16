@@ -16,7 +16,7 @@
         "scheduled_at": {
           "type": "string",
           "format": "date-time",
-          "description": "Convenience echo of the installment's scheduled publication or air time. A postponed installment keeps its installment_ref and gets a new scheduled_at."
+          "description": "Convenience echo of the installment's scheduled publication or air time. A postponed installment keeps its installment_ref and gets a new scheduled_at. A postponed installment whose new date is not yet known omits scheduled_at."
         },
         "installment_status": {
           "$ref": "/schemas/enums/installment-status.json",
