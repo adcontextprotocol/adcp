@@ -9,7 +9,7 @@
     "idempotency_key": { "$ref": "/schemas/core/idempotency-key.json", "description": "Random per distinct fire and stable across transport retries, scoped to the authenticated sender." },
     "notification_id": { "$ref": "/schemas/core/notification-id.json", "description": "Stable per committed ledger record; re-emissions reuse it." },
     "notification_type": { "type": "string", "const": "reporting.ledger_changed" },
-    "fired_at": { "type": "string", "format": "date-time" },
+    "fired_at": { "$ref": "/schemas/core/timestamp.json" },
     "subscriber_id": { "$ref": "/schemas/core/subscriber-id.json" },
     "account_id": { "$ref": "/schemas/core/account-id.json" },
     "change_kind": { "type": "string", "enum": ["revision_published", "adjustment_published"] },

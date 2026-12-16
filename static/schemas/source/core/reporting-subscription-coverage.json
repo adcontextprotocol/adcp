@@ -24,7 +24,7 @@
       "enum": ["active", "excluded", "action_required", "inactive"],
       "description": "Current account-level state. active: no account-level exclusion is in effect; individual buys may still be excluded. excluded: an open account-level entry is in effect and none has reason action_required. action_required: an open account-level entry with reason action_required is in effect and pending_action says what must happen. inactive: the subscription is deactivated (active false or omitted); periods that started before deactivated_at stay owed, and no later periods are. Takes precedence over the other values. An inactive subscription appears only while it still has retained obligations for this account; after that its entry is omitted."
     },
-    "deactivated_at": { "type": "string", "format": "date-time", "description": "When the subscription was deactivated. Present when and only when status is inactive." },
+    "deactivated_at": { "$ref": "/schemas/core/timestamp.json", "description": "When the subscription was deactivated. Present when and only when status is inactive." },
     "pending_action": {
       "$ref": "/schemas/core/pending-action.json",
       "description": "What must happen before the seller serves this account. Present when and only when status is action_required."
@@ -39,8 +39,8 @@
           "offering_id": { "$ref": "/schemas/core/reporting-delivery-offering-id.json", "description": "The offering whose periods this exception removes, when the account's covered offerings have different period boundaries; from and until are then that offering's cutover instants. Absent: the exception applies to every offering on the account (or buy, with media_buy_id)." },
           "media_buy_id": { "$ref": "/schemas/core/reporting-coverage.json#/definitions/ReportingMediaBuyId" },
           "reason": { "$ref": "#/definitions/ReportingSubscriptionExclusionReason" },
-          "from": { "type": "string", "format": "date-time", "description": "Cutover instant: periods starting at or after it are removed." },
-          "until": { "type": "string", "format": "date-time", "description": "Cutover instant at which the exception ended; periods starting at or after it are owed again. Absent while still in effect." },
+          "from": { "$ref": "/schemas/core/timestamp.json", "description": "Cutover instant: periods starting at or after it are removed." },
+          "until": { "$ref": "/schemas/core/timestamp.json", "description": "Cutover instant at which the exception ended; periods starting at or after it are owed again. Absent while still in effect." },
           "package_ids": {
             "type": "array",
             "items": { "$ref": "/schemas/core/reporting-coverage.json#/definitions/ReportingPackageId" },
@@ -88,7 +88,7 @@
         "properties": {
           "offering_id": { "$ref": "/schemas/core/reporting-delivery-offering-id.json", "description": "The offering whose account_timezone periods this cutover applies to, when covered offerings have different boundaries. Absent: every account_timezone offering on the account." },
           "previous_timezone": { "$ref": "/schemas/core/iana-timezone.json", "description": "The IANA timezone in effect before the change. Sellers MUST include it: the account's current timezone already shows the new zone, so a buyer cannot otherwise recover the old schedule." },
-          "effective_at": { "type": "string", "format": "date-time", "description": "End of the last old-timezone period that started before the change." },
+          "effective_at": { "$ref": "/schemas/core/timestamp.json", "description": "End of the last old-timezone period that started before the change." },
           "timezone": { "$ref": "/schemas/core/iana-timezone.json", "description": "The account's new IANA timezone, as list_accounts shows it." }
         },
         "required": ["effective_at", "timezone"],
@@ -103,8 +103,8 @@
         "type": "object",
         "properties": {
           "offering_id": { "$ref": "/schemas/core/reporting-delivery-offering-id.json", "description": "The offering whose boundaries from and until use, when covered offerings have different boundaries. Absent: the gap applies to every offering on the account." },
-          "from": { "type": "string", "format": "date-time", "description": "Last period boundary at or before unauthorized_at." },
-          "until": { "type": "string", "format": "date-time", "description": "First period boundary at or after the re-grant, authorization.regranted_at." },
+          "from": { "$ref": "/schemas/core/timestamp.json", "description": "Last period boundary at or before unauthorized_at." },
+          "until": { "$ref": "/schemas/core/timestamp.json", "description": "First period boundary at or after the re-grant, authorization.regranted_at." },
           "reason": { "type": "string", "enum": ["unauthorized"] }
         },
         "required": ["from", "until", "reason"],

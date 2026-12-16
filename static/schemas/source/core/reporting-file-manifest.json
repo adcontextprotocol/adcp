@@ -14,8 +14,8 @@
     "period": {
       "type": "object",
       "properties": {
-        "start": { "type": "string", "format": "date-time" },
-        "end": { "type": "string", "format": "date-time" },
+        "start": { "$ref": "/schemas/core/timestamp.json" },
+        "end": { "$ref": "/schemas/core/timestamp.json" },
         "source_timezone": { "$ref": "/schemas/core/iana-timezone.json" }
       },
       "required": ["start", "end", "source_timezone"],
@@ -37,7 +37,7 @@
       "items": { "$ref": "/schemas/core/reporting-control-total.json" },
       "uniqueItems": true
     },
-    "created_at": { "type": "string", "format": "date-time" }
+    "created_at": { "$ref": "/schemas/core/timestamp.json" }
   },
   "required": ["manifest_version", "complete", "reporting_revision_id", "reporting_obligation_id", "reporting_materialization_id", "period", "format", "compression", "files", "total_size_bytes", "row_count", "control_totals", "created_at"],
   "x-adcp-validation": {

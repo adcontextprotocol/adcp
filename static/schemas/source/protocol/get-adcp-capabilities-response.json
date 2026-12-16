@@ -1191,8 +1191,7 @@
               "description": "Opaque revision token for the full capability document. Required when `notifications.supported: true` because `capabilities.changed` webhooks use this as the read-after-notify fence. Sellers SHOULD change this value whenever any material field in `get_adcp_capabilities` changes. Buyers MUST treat it as opaque and compare it only for equality."
             },
             "last_modified": {
-              "type": "string",
-              "format": "date-time",
+              "$ref": "/schemas/core/timestamp.json",
               "description": "ISO 8601 timestamp when the seller last changed the advertised capability document. This is the scoped replacement for legacy top-level `last_updated` when buyers need cache validation semantics."
             },
             "cache_ttl_seconds": {
@@ -3503,7 +3502,7 @@
               },
               "minItems": 1,
               "x-adcp-validation": {
-                "unique_item_properties": ["capability_id"]
+                "unique_items": [{ "key": ["capability_id"] }]
               },
               "x-max-items-4.0": 128
             }
@@ -4157,8 +4156,7 @@
                       "maxLength": 128
                     },
                     "valid_until": {
-                      "type": "string",
-                      "format": "date",
+                      "$ref": "/schemas/core/calendar-date.json",
                       "description": "Optional ISO 8601 date when the current accreditation expires. Buyers MAY treat post-expiry data as un-accredited. Absence means the vendor does not assert an expiry — buyers SHOULD verify currency at the accrediting body's directory."
                     },
                     "evidence_url": {
@@ -4283,8 +4281,7 @@
       "required": ["supported"]
     },
     "last_updated": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "ISO 8601 timestamp of when capabilities were last updated. Buyers can use this for cache invalidation."
     },
     "errors": {

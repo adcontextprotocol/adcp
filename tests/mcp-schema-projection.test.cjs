@@ -148,14 +148,18 @@ const ACTIVE_SURFACE_VERSION = semver.prerelease(PACKAGE_VERSION)
 // Named rejections (DR-0036) are validation, so the model-context view omits
 // them with the bounds; the budget is unchanged. Merged with the 4.0 line
 // (main's #8512 size caps), it measures 564,871 bytes / 551.63 KiB; bound it
-// at 552 KiB.
+// at 552 KiB. Merged with main after #9122 (core/timestamp.json and
+// core/calendar-date.json at every date-time and date), it measures 571,241
+// bytes / 557.85 KiB; bound it at 558 KiB.
 const MODEL_CONTEXT_BUDGET_KIB = {
-  'media-buy': 552,
+  'media-buy': 558,
   // The further repeated scalar concepts of #8525 bring it to 434,267 bytes /
   // 424.09 KiB, repeated enums to 436,047 bytes / 425.83 KiB, and every remaining
   // repeat to 446,778 bytes / 436.31 KiB, and pointing every site at one
-  // definition to 453,051 bytes / 442.43 KiB.
-  creative: 443,
+  // definition to 453,051 bytes / 442.43 KiB. Merged with main after #9122
+  // (core/timestamp.json and core/calendar-date.json), it measures 454,882
+  // bytes / 444.22 KiB; bound it at 445 KiB.
+  creative: 445,
 };
 // Keep parity compilation materially tighter than the 4 MiB protocol schema
 // bound while allowing example-bearing schemas to carry the complete Product
@@ -1346,6 +1350,9 @@ test('generated MCP projection covers every tool within AdCP safety bounds', () 
   // pointing every site at one definition to 25,961,497 bytes (24.76 MiB), so
   // the cap moves to 25 MiB. Merged with the 4.0 line (main's #8512 size
   // caps), it measures 26,261,083 bytes (25.04 MiB), so the cap moves to 26 MiB.
+  // Merged with main after #9122, which bundles core/timestamp.json and
+  // core/calendar-date.json into every tool and references them at every
+  // date-time and date, it measures 26,418,045 bytes (25.19 MiB), within 26 MiB.
   assert.ok(totalBytes < 26 * 1024 * 1024, `projection is unexpectedly large: ${totalBytes} bytes`);
 
   const draft07 = createValidator(AjvDraft07);

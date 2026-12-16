@@ -157,8 +157,8 @@
     {
       "properties": {
         "kind": { "type": "string", "const": "time_restriction" },
-        "starts_at": { "type": "string", "format": "date-time" },
-        "ends_at": { "type": "string", "format": "date-time" },
+        "starts_at": { "$ref": "/schemas/core/timestamp.json" },
+        "ends_at": { "$ref": "/schemas/core/timestamp.json" },
         "description": { "$ref": "#/definitions/requirement_description" }
       },
       "required": ["kind"],

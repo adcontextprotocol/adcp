@@ -63,8 +63,7 @@
       "description": "Sequential notification number (only present in webhook deliveries, starts at 1)"
     },
     "next_expected_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "ISO 8601 timestamp for next expected notification (only present in webhook deliveries when notification_type is not 'final')"
     },
     "reporting_period": {
@@ -72,14 +71,12 @@
       "description": "Half-open period for the report: start is inclusive and end is exclusive. Both are instants. For a date-bounded request they are the instants at which start_date and end_date begin in the reporting timezone (the in-scope products' reporting_capabilities.timezone, echoed in timezone). They fall on UTC midnight only when that timezone is UTC. An exact reporting_revision_id read returns the revision's period instead, whose source_timezone names its calendar.",
       "properties": {
         "start": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Inclusive RFC 3339 start instant. For a date-bounded request, the start of start_date in the reporting timezone, written with that zone's UTC offset or as the equivalent UTC instant (e.g., 2026-04-15T00:00:00-04:00 or 2026-04-15T04:00:00Z for America/New_York; 2026-04-15T00:00:00Z for UTC)."
+          "$ref": "/schemas/core/timestamp.json",
+          "description": "Inclusive RFC 3339 start instant. For a date-bounded request, the start of start_date in the reporting timezone, written as the equivalent UTC instant (e.g., 2026-04-15T04:00:00Z for America/New_York; 2026-04-15T00:00:00Z for UTC)."
         },
         "end": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Exclusive RFC 3339 end instant. For a date-bounded request, the start of end_date in the reporting timezone (e.g., 2026-04-16T00:00:00-04:00 for a report covering 2026-04-15 in America/New_York)."
+          "$ref": "/schemas/core/timestamp.json",
+          "description": "Exclusive RFC 3339 end instant. For a date-bounded request, the start of end_date in the reporting timezone (e.g., 2026-04-16T04:00:00Z for a report covering 2026-04-15 in America/New_York)."
         },
         "timezone": {
           "$ref": "/schemas/core/iana-timezone.json",
@@ -308,8 +305,7 @@
             "description": "Current media buy status. Lifecycle states use the same taxonomy as media-buy-status (`pending_creatives`, `pending_start`, `active`, `paused`, `completed`, `rejected`, `canceled`). In webhook context, reporting_delayed indicates data temporarily unavailable. `pending` is accepted as a legacy alias for pending_start."
           },
           "expected_availability": {
-            "type": "string",
-            "format": "date-time",
+            "$ref": "/schemas/core/timestamp.json",
             "description": "When delayed data is expected to be available (only present when status is reporting_delayed)"
           },
           "is_adjusted": {
@@ -321,8 +317,7 @@
             "description": "Whether this row's delivery data is final for the reporting period. The row does not carry its own `measurement_window` — that lives on each `by_package[*]` entry. Reconciliation joins on per-package `measurement_window`; this row-level flag is a convenience roll-up. Sellers MUST NOT emit `is_final: true` at the row level unless every entry in `by_package` has `is_final: true` for the same `measurement_window` as the buy's `measurement_terms.billing_measurement.measurement_window` (or for the row's natural window when no `billing_measurement.measurement_window` is set). On any disagreement between row-level and package-level finality, package-level is authoritative. When true, the seller considers these numbers closed and is willing to invoice on them subject to `measurement_terms.billing_measurement`. When false, numbers may still move as measurement matures (broadcast C3 → C7) or processing completes (IVT scrubbing, dedup). When absent, the seller does not distinguish provisional from final at the row level — consult per-package `is_final`."
           },
           "finalized_at": {
-            "type": "string",
-            "format": "date-time",
+            "$ref": "/schemas/core/timestamp.json",
             "description": "ISO 8601 timestamp at which this row became final. Present only when `is_final: true`. Anchors the buyer's reconciliation and (when later defined) dispute-window clocks against the buy's `measurement_terms.billing_measurement`. Computed as the latest `finalized_at` across the row's packages for the reconciliation window."
           },
           "pricing_model": {
@@ -406,8 +401,7 @@
                       "description": "Whether this delivery data is final for the reporting period. When false, the data may be updated as measurement matures (e.g., broadcast C7 window accumulating DVR playback) or as processing completes (e.g., IVT filtering, deduplication). When true, the seller considers this data closed — no further updates for this period — and is willing to invoice on it subject to the buy's `measurement_terms.billing_measurement`. Absent means the seller does not distinguish provisional from final data."
                     },
                     "finalized_at": {
-                      "type": "string",
-                      "format": "date-time",
+                      "$ref": "/schemas/core/timestamp.json",
                       "description": "ISO 8601 timestamp at which this package's data became final. Present only when `is_final: true`. Anchors reconciliation and (when later defined) dispute-window clocks against the buy's `measurement_terms.billing_measurement.measurement_window`."
                     },
                     "measurement_window": {
@@ -923,14 +917,12 @@
                                 "description": "Lifecycle status of this row. Absent means aired, which preserves AdCP 3.2 behavior. A scheduled row later becomes aired (same spot_id) or preempted. A makegood row is a separate airing, with its own spot_id, that carries replaces_spot_id; a planned replacement is a scheduled row that already carries it. Sellers declare the statuses they report in supports_spot_breakdown.available_statuses; a status not declared there is not reported, which is different from no spot having that status."
                               },
                               "aired_at": {
-                                "type": "string",
-                                "format": "date-time",
+                                "$ref": "/schemas/core/timestamp.json",
                                 "description": "RFC 3339 timestamp when the spot actually aired. Its presence proves an airing; it is not inferred from impressions. Required when spot_status is aired or makegood, or when spot_status is absent. MUST be absent when spot_status is scheduled or preempted."
                               },
                               "scheduled_at": {
                                 "x-added-in": "3.3.0",
-                                "type": "string",
-                                "format": "date-time",
+                                "$ref": "/schemas/core/timestamp.json",
                                 "x-status": "experimental",
                                 "description": "RFC 3339 timestamp of the planned airing slot. Required when spot_status is scheduled or preempted (for a preempted row, the last slot that was scheduled). The seller may move a scheduled spot until it airs, so the value can change between reports while spot_id does not; a buyer that needs the original slot compares reports. Optional on aired and makegood rows, where it records the last slot scheduled before airing."
                               },
@@ -1118,13 +1110,11 @@
               "type": "object",
               "properties": {
                 "window_start": {
-                  "type": "string",
-                  "format": "date-time",
+                  "$ref": "/schemas/core/timestamp.json",
                   "description": "ISO 8601 start of the window slice (inclusive). Daily, weekly, monthly, and quarterly slices start on reporting-timezone calendar boundaries (see reporting_period.timezone), which are UTC midnights only when that timezone is UTC. Weekly slices start Monday 00:00 in the reporting timezone (ISO 8601 weeks). Quarterly slices start on 1 January, 1 April, 1 July and 1 October."
                 },
                 "window_end": {
-                  "type": "string",
-                  "format": "date-time",
+                  "$ref": "/schemas/core/timestamp.json",
                   "description": "ISO 8601 end of the window slice (exclusive). The next row's window_start equals this value when slices are contiguous."
                 },
                 "totals": {

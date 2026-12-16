@@ -82,9 +82,14 @@ test("input-field weight report attributes the largest transitive schema graphs"
   // The get_adcp_capabilities protocols filter references
   // enums/supported-protocol.json (#9551 made it the same seven values as
   // supported_protocols): +1 instance, +1 unique: 1,210, 311 and 208.
-  assert.equal(report.definition_instances, 1210);
-  assert.equal(report.unique_definitions, 311);
-  assert.equal(report.repeated_definitions, 208);
+  // Merged with main after #9122: core/timestamp.json, the one UTC timestamp
+  // definition, replaces inline date-times and is reached by 17 inputs (+17
+  // instances, +1 unique, +1 repeated); core/calendar-date.json, which this
+  // branch already names, is reached by 6 more inputs and becomes repeated
+  // (+6 instances, +1 repeated): 1,233, 312 and 210.
+  assert.equal(report.definition_instances, 1233);
+  assert.equal(report.unique_definitions, 312);
+  assert.equal(report.repeated_definitions, 210);
   assert.ok(report.repeated_definition_bytes > 180_000);
 
   assert.deepEqual(
@@ -211,7 +216,7 @@ test("shared dictionary resolves every experimental tool schema when explicitly 
 
   assert.equal(view.dictionary.$id, DICTIONARY_ID);
   // Must match the intentionally pinned unique-definition inventory above.
-  assert.equal(Object.keys(view.dictionary.$defs).length, 311);
+  assert.equal(Object.keys(view.dictionary.$defs).length, 312);
   for (const tool of Object.values(view.tools)) {
     assert.equal(tool.inputSchema.$defs, undefined);
     assert.match(

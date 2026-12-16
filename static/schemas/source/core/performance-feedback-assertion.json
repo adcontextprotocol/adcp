@@ -109,8 +109,7 @@
       "description": "Provider-hosted evidence or result reference for parties authorized to inspect the full study."
     },
     "as_of": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "x-status": "experimental",
       "description": "When the producer computed this assertion."
     },

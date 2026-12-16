@@ -125,7 +125,7 @@ test('all supported slot names validate asset shapes, including arrays and nonca
       query_summary: { total_matching: 1, returned: 1 },
       pagination: { has_more: false },
       creatives: [{ creative_id: 'acme-banner', name: 'Acme', format_kind: 'html5', status: 'approved',
-        created_date: '2026-10-18T00:00:00Z', updated_date: '2026-10-18T00:00:00Z', assets }]
+        created_at: '2026-10-18T00:00:00Z', updated_at: '2026-10-18T00:00:00Z', assets }]
     })
   ];
   for (const name of ['html5_bundle', 'Hero-Asset', 'hero.asset', 'Hero Asset', '画像', '', '\n']) {

@@ -17,8 +17,7 @@
       "description": "SimulationSuccess.simulated for reporting_subscription_probe set_account_timezone (experimental, media_buy.reporting_subscriptions). Like the probe's other operations it carries simulated_now and account_id, and it names the instant the change applied the way revoke_grant names unauthorized_at and regrant names authorized_at. timezone_cutovers previews what get_reporting_status subscription_coverage records for the change, so a storyboard can compare the two.",
       "properties": {
         "simulated_now": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "The caller's sandbox clock after the call."
         },
         "account_id": {
@@ -34,8 +33,7 @@
           "description": "The account's IANA timezone after the call, as list_accounts shows it: params.timezone."
         },
         "changed_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "x-status": "experimental",
           "x-added-in": "3.3.0",
           "description": "The instant on the caller's sandbox clock at which the change applied: the simulated_now of the call that made it. Account-timezone periods cut over at the first old-timezone boundary at or after this instant. A repeat at the same simulated_now returns the same value. Absent when the call named the account's current timezone and changed nothing."
@@ -694,8 +692,7 @@
                 }
               },
               "timestamp": {
-                "type": "string",
-                "format": "date-time",
+                "$ref": "/schemas/core/timestamp.json",
                 "description": "ISO 8601 timestamp the adopter recorded the outbound call. MUST reflect the adopter's wall clock at the moment the outbound request was sent (not log-flush time), and MUST be monotonically non-decreasing across recorded_calls of a single response. Used by runners to scope assertions to a specific storyboard step's window — see runner-output-contract.yaml > validation_result for the timestamp boundary semantics."
               },
               "status_code": {
@@ -777,8 +774,7 @@
           "description": "True when `total_count > recorded_calls.length`. Runners MAY raise the `limit` and re-query, but storyboards SHOULD declare assertions that fit within the default 100-call window — a truncated response is a signal that the storyboard step is causing more upstream activity than expected."
         },
         "since_timestamp": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "Echo of the `since_timestamp` the runner requested (or the session-start timestamp the adopter substituted when the runner omitted it). Informational — the runner SHOULD use its own clock-bracket of when it issued the AdCP step request, not this echo, when attributing recorded_calls to a specific step. The controller is part of the adopter's claimed conformance; the echo is not adversarially trustworthy."
         },
         "context": {

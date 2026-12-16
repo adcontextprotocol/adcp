@@ -172,8 +172,7 @@
                       "description": "How it was resolved (e.g., 'approved_by_human', 'rejected_by_human')."
                     },
                     "resolved_at": {
-                      "type": "string",
-                      "format": "date-time",
+                      "$ref": "/schemas/core/timestamp.json",
                       "description": "ISO 8601 resolution timestamp."
                     }
                   },
@@ -264,8 +263,7 @@
                   "description": "Entry type."
                 },
                 "timestamp": {
-                  "type": "string",
-                  "format": "date-time",
+                  "$ref": "/schemas/core/timestamp.json",
                   "description": "ISO 8601 timestamp."
                 },
                 "plan_id": {
@@ -381,7 +379,7 @@
                     "statement_id": { "type": "string", "maxLength": 255, "x-entity": "governance_delivery_statement" },
                     "statement_digest": { "$ref": "/schemas/core/sha256-digest.json" },
                     "sequence": { "type": "integer", "minimum": 1 },
-                    "issued_at": { "type": "string", "format": "date-time" },
+                    "issued_at": { "$ref": "/schemas/core/timestamp.json" },
                     "seller_reference": { "type": "string", "maxLength": 255 },
                     "cumulative_spend": { "type": "number", "minimum": 0 },
                     "currency": { "$ref": "/schemas/core/currency-code.json" },
@@ -455,8 +453,7 @@
                   "description": "Seller-supplied adjustment reason."
                 },
                 "effective_at": {
-                  "type": "string",
-                  "format": "date-time",
+                  "$ref": "/schemas/core/timestamp.json",
                   "description": "When the seller's adjustment became effective."
                 },
                 "committed_budget": {
@@ -486,8 +483,7 @@
                       "description": "Whether the buyer is forwarding the seller statement it received or reporting an independently measured observation. A forwarded seller statement is not independent evidence."
                     },
                     "observed_at": {
-                      "type": "string",
-                      "format": "date-time"
+                      "$ref": "/schemas/core/timestamp.json"
                     },
                     "seller_statement_id": {
                       "type": "string",
@@ -579,13 +575,13 @@
                     "evidence_id": { "type": "string", "maxLength": 255, "x-entity": "governance_adjustment_evidence" },
                     "evidence_type": { "$ref": "/schemas/enums/plan-adjustment-evidence-type.json" },
                     "digest": { "$ref": "/schemas/core/sha256-digest.json" },
-                    "issued_at": { "type": "string", "format": "date-time" }
+                    "issued_at": { "$ref": "/schemas/core/timestamp.json" }
                   },
                   "required": ["evidence_id", "evidence_type", "digest", "issued_at"],
                   "additionalProperties": true
                 },
                 "reviewed_by": { "type": "string", "format": "uri" },
-                "reviewed_at": { "type": "string", "format": "date-time" },
+                "reviewed_at": { "$ref": "/schemas/core/timestamp.json" },
                 "review_reason": { "type": "string", "maxLength": 2000 }
               },
               "required": [

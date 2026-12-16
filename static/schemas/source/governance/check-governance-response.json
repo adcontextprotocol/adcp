@@ -233,13 +233,11 @@
       "description": "Opaque negotiation handle present only with modern conditions responses. It carries no authorization and MUST NOT be sent to a downstream service. The governance agent MUST bind it server-side to the authenticated principal, caller, plan, tool, purchase type, and target audience, and reject a re-check if any binding changes. The buyer returns it only on the adjusted intent re-check."
     },
     "expires_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "When this approval expires. In the cross-role shape, present only when verdict is 'approved'. Deprecated legacy conditions responses may also carry it for 3.x compatibility. The caller must act before this time or re-call check_governance. A lapsed approval is no approval."
     },
     "next_check": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "When the seller should next call check_governance with delivery metrics. Present when the governance agent expects ongoing delivery reporting."
     },
     "delivery_statement": {
@@ -249,7 +247,7 @@
         "statement_id": { "type": "string", "maxLength": 255, "x-entity": "governance_delivery_statement" },
         "statement_digest": { "$ref": "/schemas/core/sha256-digest.json" },
         "sequence": { "type": "integer", "minimum": 1 },
-        "issued_at": { "type": "string", "format": "date-time" },
+        "issued_at": { "$ref": "/schemas/core/timestamp.json" },
         "seller_reference": { "type": "string", "maxLength": 255 },
         "reporting_period": {
           "$ref": "/schemas/core/datetime-range.json"

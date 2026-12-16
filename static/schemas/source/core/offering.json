@@ -23,13 +23,11 @@
       "description": "Short promotional tagline for the offering"
     },
     "valid_from": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "When the offering becomes available. If not specified, offering is immediately available."
     },
     "valid_to": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "When the offering expires. If not specified, offering has no expiration."
     },
     "checkout_url": {

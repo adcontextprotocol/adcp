@@ -45,13 +45,11 @@
       "description": "True when more retained matching changes were available at generation time. False means caught up to seller ingestion, not necessarily to an unavailable or delayed connected source."
     },
     "available_since": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "Oldest time for which the seller currently retains change records for this account and caller. The capability guarantees at least 90 days after adoption; pre-adoption history is not fabricated."
     },
     "generated_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "Seller time when this page and its source-coverage watermarks were generated."
     },
     "source_coverage": {
@@ -76,18 +74,15 @@
             "description": "Connector freshness classification. For connected_platform, current means last_successful_sync_at is no older than stale_after_seconds at generated_at and the seller knows of no ingestion gap; delayed means that threshold is exceeded or a gap is known."
           },
           "coverage_start": {
-            "type": "string",
-            "format": "date-time",
+            "$ref": "/schemas/core/timestamp.json",
             "description": "Earliest upstream time covered by this source after connection or retention limits."
           },
           "observed_through": {
-            "type": "string",
-            "format": "date-time",
+            "$ref": "/schemas/core/timestamp.json",
             "description": "Latest upstream point the seller has successfully observed."
           },
           "last_successful_sync_at": {
-            "type": "string",
-            "format": "date-time"
+            "$ref": "/schemas/core/timestamp.json"
           },
           "stale_after_seconds": {
             "type": "integer",

@@ -50,8 +50,7 @@
       "description": "Human-readable explanation. Supplements reason_code with seller-specific detail."
     },
     "observed_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "ISO 8601 timestamp when the seller observed the resource transition to its offline state."
     },
     "remediation": {

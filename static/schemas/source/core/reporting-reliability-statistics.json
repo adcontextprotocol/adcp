@@ -54,7 +54,7 @@
       "type": "object",
       "properties": {
         "basis": { "type": "string", "enum": ["reporting_ledger", "third_party_attestation"] },
-        "generated_at": { "type": "string", "format": "date-time" },
+        "generated_at": { "$ref": "/schemas/core/timestamp.json" },
         "attestation_uri": { "$ref": "/schemas/core/https-url.json" },
         "attestation_sha256": { "$ref": "/schemas/core/sha256-hex-digest.json" }
       },

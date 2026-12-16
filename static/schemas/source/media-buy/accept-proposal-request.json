@@ -57,7 +57,7 @@
       "type": "object",
       "properties": {
         "io_id": { "type": "string", "minLength": 1 },
-        "accepted_at": { "type": "string", "format": "date-time" },
+        "accepted_at": { "$ref": "/schemas/core/timestamp.json" },
         "signatory": { "$ref": "/schemas/core/io-signatory.json" },
         "signature_id": { "type": "string", "minLength": 1 }
       },
