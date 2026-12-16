@@ -162,19 +162,16 @@
   "additionalProperties": true,
   "examples": [
     {
-      "description": "A budget release applied within a seller-held decrease_budget term with a 4,000 USD floor",
-      "data": {
-        "adjustment_id": "adj_mb_a_0003",
-        "term_id": "release_budget_1",
-        "revision": 6,
-        "accepted_proposal_id": "prop_accepted_mb_a_0006",
-        "applied_at": "2026-11-12T09:30:00Z",
-        "reason": "forecast_shortfall",
-        "purchase_index": 0,
-        "action": "decrease_budget",
-        "previous_value": 5000,
-        "value": 4600
-      }
+      "adjustment_id": "adj_mb_a_0003",
+      "term_id": "release_budget_1",
+      "revision": 6,
+      "accepted_proposal_id": "prop_accepted_mb_a_0006",
+      "applied_at": "2026-11-12T09:30:00Z",
+      "reason": "forecast_shortfall",
+      "purchase_index": 0,
+      "action": "decrease_budget",
+      "previous_value": 5000,
+      "value": 4600
     }
   ]
 }

@@ -89,21 +89,18 @@
   "additionalProperties": true,
   "examples": [
     {
-      "description": "The seller released budget it forecast it could not deliver",
-      "data": {
-        "idempotency_key": "whk_01K2ALLOWANCE4EXAMPLE8Q7",
-        "notification_id": "adj_mb_a_0003",
-        "notification_type": "media_buy.allowance_applied",
-        "fired_at": "2026-11-12T09:30:00Z",
-        "subscriber_id": "buyer-primary",
-        "account_id": "acc_example",
-        "media_buy_id": "mb_a",
-        "adjustment_id": "adj_mb_a_0003",
-        "term_id": "release_budget_1",
-        "revision": 6,
-        "reason": "forecast_shortfall",
-        "action": "decrease_budget"
-      }
+      "idempotency_key": "whk_01K2ALLOWANCE4EXAMPLE8Q7",
+      "notification_id": "adj_mb_a_0003",
+      "notification_type": "media_buy.allowance_applied",
+      "fired_at": "2026-11-12T09:30:00Z",
+      "subscriber_id": "buyer-primary",
+      "account_id": "acc_example",
+      "media_buy_id": "mb_a",
+      "adjustment_id": "adj_mb_a_0003",
+      "term_id": "release_budget_1",
+      "revision": 6,
+      "reason": "forecast_shortfall",
+      "action": "decrease_budget"
     }
   ]
 }
