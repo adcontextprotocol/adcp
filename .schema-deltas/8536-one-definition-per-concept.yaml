@@ -1,7 +1,8 @@
 # Delta manifest for #8536 (format: scripts/schema-equivalence/README.md, "Delta manifest").
 title: >-
   #8536 against its merge base with main: the drift corrections, the two drifted enums, the 63-character DNS label
-  limit, the SLA duration pattern, the HTTPS origin trailing slash, and the experimental money constraints
+  limit, the SLA duration pattern, the HTTPS origin trailing slash, the experimental money constraints, and real
+  calendar dates
 changes:
   - location: core/domain-name.json#
     keyword: maxLength
@@ -479,3 +480,12 @@ changes:
     side: both
     note: >-
       (c) Main's #8512 puts maxLength 64 on three currency sites; the named schema's pattern ^[A-Z]{3}$ already admits only three characters.
+  - location: core/calendar-date.json#
+    keyword: format
+    new: date
+    direction: tighten
+    side: both
+    note: >-
+      The shared calendar date states format: date beside its YYYY-MM-DD pattern, so the delivery request date range
+      and the daily breakdown rows reject impossible dates such as 2026-02-30. 4.0 is strict; the pattern stays for
+      validators that treat format as an annotation.
