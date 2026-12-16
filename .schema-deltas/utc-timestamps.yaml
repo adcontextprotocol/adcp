@@ -635,7 +635,7 @@ changes:
         pending_review: 0
         rejected: 0
         archived: 0
-- location: core/indicator-bearing.json#
+- location: creative/list-creatives-response.json#/properties/creatives/items/properties/assignments/properties/assigned_packages/items
   keyword: properties
   old:
     format: date-time
@@ -643,7 +643,7 @@ changes:
     - string
   direction: loosen
   side: response
-  note: 'Deliberate 4.0 rename (#9122): a suffix names its type, so created_date, updated_date and assigned_date, which hold timestamps, become created_at, updated_at and assigned_at; the old name is no longer declared. The report places the removed assigned_date declaration at the indicator-bearing allOf member, while the assigned_at requirement sits on the parent item.'
+  note: 'Deliberate 4.0 rename (#9122): a suffix names its type, so created_date, updated_date and assigned_date, which hold timestamps, become created_at, updated_at and assigned_at; the old name is no longer declared.'
 - location: creative/list-creatives-response.json#/properties/creatives/items
   keyword: properties
   new:
