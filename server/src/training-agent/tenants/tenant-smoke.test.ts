@@ -4509,7 +4509,7 @@ describe('tenant routing smoke', () => {
         brand,
         plan_id: planId,
         caller,
-        target_agent: `${getCanonicalBase()}/sales`,
+        ...(!version && { target_agent: `${getCanonicalBase()}/sales` }),
         tool: 'create_media_buy',
         payload: { total_budget: { amount: 1_000, currency: 'USD' } },
         proposed_commitment: { amount: 1_000, currency: 'USD' },
@@ -4535,6 +4535,8 @@ describe('tenant routing smoke', () => {
 
       const threeZero = await check(5, '3.0');
       expect(threeZero, JSON.stringify(threeZero)).toMatchObject({ status: 'approved' });
+      const threeOne = await check(10, '3.1');
+      expect(threeOne).toMatchObject({ verdict: 'approved', governance_context: expect.any(String) });
 
       // report_plan_outcome at a 3.0 pin carries the outcome state in status,
       // on the first call and on its idempotent replay.
