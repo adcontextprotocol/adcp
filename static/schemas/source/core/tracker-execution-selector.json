@@ -8,7 +8,7 @@
       "type": "object",
       "properties": {
         "selector_id": {
-          "$ref": "#/definitions/selector_id",
+          "$ref": "#/$defs/selector_id",
           "description": "Stable identifier unique within the materialized execution contract."
         },
         "asset_type": {
@@ -60,7 +60,7 @@
       "type": "object",
       "properties": {
         "selector_id": {
-          "$ref": "#/definitions/selector_id",
+          "$ref": "#/$defs/selector_id",
           "description": "Stable identifier unique within the materialized execution contract."
         },
         "asset_type": {
@@ -108,7 +108,7 @@
       "type": "object",
       "properties": {
         "selector_id": {
-          "$ref": "#/definitions/selector_id",
+          "$ref": "#/$defs/selector_id",
           "description": "Stable identifier unique within the materialized execution contract."
         },
         "asset_type": {
@@ -154,7 +154,7 @@
     }
   ],
   "discriminator": { "propertyName": "asset_type" },
-  "definitions": {
+  "$defs": {
     "selector_id": {
       "title": "Tracker Selector ID",
       "description": "Stable identifier of one tracker selector, unique within its execution contract.",

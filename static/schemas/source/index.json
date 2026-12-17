@@ -1924,10 +1924,6 @@
           "$ref": "/schemas/core/change-summary.json",
           "description": "Short, untrusted human-readable summary of one recorded change to a resource."
         },
-        "proposal-description": {
-          "$ref": "/schemas/core/proposal-description.json",
-          "description": "Explanation of a proposal's media-plan strategy and what it achieves."
-        },
         "sharing-principal-identity": {
           "$ref": "/schemas/core/sharing-principal-identity.json",
           "description": "Provider-interpreted identity of a principal in a data-sharing platform, such as a sharing identifier or an organization and account pair. It is an identifier, never a credential."
@@ -1947,10 +1943,6 @@
         "font-family-name": {
           "$ref": "/schemas/core/font-family-name.json",
           "description": "CSS font-family name, such as Noto Sans Arabic or sans-serif."
-        },
-        "brand-agent-query": {
-          "$ref": "/schemas/core/brand-agent-query.json",
-          "description": "Natural-language discovery query that a brand agent interprets against its roster."
         },
         "trademark-mark": {
           "$ref": "/schemas/core/trademark-mark.json",
@@ -1987,10 +1979,6 @@
         "commission-basis-description": {
           "$ref": "/schemas/core/commission-basis-description.json",
           "description": "Human-readable definition of the inclusions, exclusions, and return treatment used to calculate commissionable value."
-        },
-        "proposal-brief-alignment": {
-          "$ref": "/schemas/core/proposal-brief-alignment.json",
-          "description": "Explanation of how a proposal meets the campaign brief."
         },
         "geo-place-id": {
           "$ref": "/schemas/core/geo-place-id.json",

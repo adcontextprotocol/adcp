@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/core/external-issue-ref.json",
-  "title": "External Issue Reference",
+  "title": "External Issue Ref",
   "description": "Opaque reference to a third party's own tracker, such as a ticket key.",
   "type": "string",
   "minLength": 1,

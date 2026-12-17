@@ -451,14 +451,14 @@ changes:
     side: both
     note: >-
       (c) Merging main (4.0 line): main's #8512 bounds this concept at its new and experimental sites; the named schema states the bound once, for every site.
-  - location: core/demographic-targeting-resolution.json#/definitions/demographic_interval_id
+  - location: core/demographic-targeting-resolution.json#/$defs/demographic_interval_id
     keyword: maxLength
     new: 255
     direction: tighten
     side: both
     note: >-
       (c) Merging main (4.0 line): main's #8512 bounds this concept at its new and experimental sites; the named schema states the bound once, for every site.
-  - location: governance/check-governance-request.json#/definitions/audience_dimension_key
+  - location: governance/check-governance-request.json#/$defs/audience_dimension_key
     keyword: maxLength
     new: 255
     direction: tighten

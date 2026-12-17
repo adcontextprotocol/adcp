@@ -791,14 +791,14 @@
                   "properties": {
                     "indicator_types_evaluated": {
                       "items": {
-                        "$ref": "#/definitions/package_indicator_type"
+                        "$ref": "#/$defs/package_indicator_type"
                       }
                     },
                     "indicators": {
                       "items": {
                         "properties": {
                           "type": {
-                            "$ref": "#/definitions/package_indicator_type"
+                            "$ref": "#/$defs/package_indicator_type"
                           }
                         }
                       }
@@ -911,14 +911,14 @@
             "properties": {
               "indicator_types_evaluated": {
                 "items": {
-                  "$ref": "#/definitions/media_buy_indicator_type"
+                  "$ref": "#/$defs/media_buy_indicator_type"
                 }
               },
               "indicators": {
                 "items": {
                   "properties": {
                     "type": {
-                      "$ref": "#/definitions/media_buy_indicator_type"
+                      "$ref": "#/$defs/media_buy_indicator_type"
                     }
                   }
                 }
@@ -994,7 +994,7 @@
     "media_buys"
   ],
   "additionalProperties": true,
-  "definitions": {
+  "$defs": {
     "package_indicator_type": {
       "title": "Package Indicator Type",
       "description": "Indicator type that applies to a package.",

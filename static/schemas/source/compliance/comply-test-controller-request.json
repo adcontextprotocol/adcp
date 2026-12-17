@@ -977,7 +977,7 @@
                 "then": {
                   "required": ["received_reporting_revision_id"],
                   "properties": {
-                    "advance_to": { "$ref": "#/definitions/grace_boundary" }
+                    "advance_to": { "$ref": "#/$defs/grace_boundary" }
                   }
                 },
                 "else": {
@@ -1195,7 +1195,7 @@
           "description": "Revision the caller currently reports as received, required by reporting_core_lifecycle_probe restate_after_received. The seller MUST reject the operation unless this names the caller's current required revision for the fixture obligation, and a seller advertising consumer_status_task MUST additionally require a current received consumer status from this caller naming it. This binds the restatement to a real prior read instead of restating into a vacuum."
         },
         "advance_to": {
-          "$ref": "#/definitions/grace_boundary",
+          "$ref": "#/$defs/grace_boundary",
           "default": "within_grace",
           "description": "Where reporting_core_lifecycle_probe restate_after_received leaves the virtual clock relative to the returned stale_received_grace_deadline. within_grace grades the delayed projection; past_grace grades the escalation to action_required. Repeating the operation is convergent: it reuses the committed restatement and only moves the clock."
         },
@@ -1759,7 +1759,7 @@
       }
     }
   ],
-  "definitions": {
+  "$defs": {
     "grace_boundary": {
       "title": "Grace Boundary",
       "description": "Where a lifecycle probe leaves the virtual clock relative to a reporting grace period: within_grace or past_grace.",

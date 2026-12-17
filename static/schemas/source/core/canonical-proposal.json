@@ -83,8 +83,8 @@
       }
     },
     "name": { "type": "string", "minLength": 1, "maxLength": 500 },
-    "description": { "$ref": "/schemas/core/proposal-description.json" },
-    "brief_alignment": { "$ref": "/schemas/core/proposal-brief-alignment.json" },
+    "description": { "$ref": "/schemas/core/agent-text.json", "description": "Explanation of a proposal's media-plan strategy and what it achieves." },
+    "brief_alignment": { "$ref": "/schemas/core/agent-text.json", "description": "Explanation of how a proposal meets the campaign brief." },
     "commercial_terms": { "$ref": "/schemas/media-buy/commercial-terms.json" },
     "terms_digest": {
       "$ref": "/schemas/core/proposal-terms-digest.json",

@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/core/rights-response-sla-days.json",
-  "title": "Rights Response SLA",
+  "title": "Rights Response SLA Days",
   "description": "Maximum number of days a signal provider takes to answer a data-subject rights request.",
   "type": "integer",
   "minimum": 1,

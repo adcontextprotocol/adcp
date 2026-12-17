@@ -16,7 +16,7 @@
       "maxLength": 500
     },
     "description": {
-      "$ref": "/schemas/core/proposal-description.json",
+      "$ref": "/schemas/core/agent-text.json",
       "description": "Explanation of the proposal strategy and what it achieves"
     },
     "allocations": {
@@ -82,7 +82,7 @@
       "additionalProperties": true
     },
     "brief_alignment": {
-      "$ref": "/schemas/core/proposal-brief-alignment.json",
+      "$ref": "/schemas/core/agent-text.json",
       "description": "Explanation of how this proposal aligns with the campaign brief"
     },
     "forecast": {

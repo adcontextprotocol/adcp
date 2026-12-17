@@ -391,7 +391,7 @@
               "type": "object",
               "description": "Audience index values for the current reporting period. Keys are seller-defined dimension:value strings (e.g., 'age:25-34', 'gender:female', 'income:high'). The protocol does not mandate a taxonomy — dimensions and value labels vary by seller. Values are index relative to the declared baseline (1.0 = at parity, >1.0 = over-indexed, <1.0 = under-indexed).",
               "propertyNames": {
-                "$ref": "#/definitions/audience_dimension_key"
+                "$ref": "#/$defs/audience_dimension_key"
               },
               "additionalProperties": {
                 "type": "number",
@@ -402,7 +402,7 @@
               "type": "object",
               "description": "Cumulative audience index values since the governed action started. Same key format as indices (dimension:value). Use for detecting sustained bias drift that may not appear in a single reporting period.",
               "propertyNames": {
-                "$ref": "#/definitions/audience_dimension_key"
+                "$ref": "#/$defs/audience_dimension_key"
               },
               "additionalProperties": {
                 "type": "number",
@@ -474,7 +474,7 @@
     "caller"
   ],
   "additionalProperties": true,
-  "definitions": {
+  "$defs": {
     "audience_dimension_key": {
       "title": "Audience Dimension Key",
       "description": "Key of an audience distribution index, written as dimension:value.",

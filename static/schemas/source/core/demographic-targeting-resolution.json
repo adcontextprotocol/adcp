@@ -45,7 +45,7 @@
               "type": "array",
               "description": "Seller-scoped interval identifiers whose union produced applied.",
               "items": {
-                "$ref": "#/definitions/demographic_interval_id"
+                "$ref": "#/$defs/demographic_interval_id"
               },
               "minItems": 1,
               "uniqueItems": true
@@ -147,7 +147,7 @@
                       "maxItems": 1000,
                       "description": "Seller-scoped interval identifiers whose union produced applied.",
                       "items": {
-                        "$ref": "#/definitions/demographic_interval_id"
+                        "$ref": "#/$defs/demographic_interval_id"
                       },
                       "minItems": 1,
                       "uniqueItems": true,
@@ -526,7 +526,7 @@
     ]
   },
   "additionalProperties": true,
-  "definitions": {
+  "$defs": {
     "demographic_interval_id": {
       "title": "Demographic Interval ID",
       "description": "Seller-scoped identifier of one demographic interval used to execute an age or gender predicate.",
