@@ -8,7 +8,12 @@ import { safeFetch } from "./utils/url-security.js";
 import { logger } from "./logger.js";
 import { promises as dnsPromises } from "node:dns";
 import { agentConfigAuthFields, type SdkAuth } from "./services/sdk-auth-adapter.js";
-import { withSdkSafeTransport } from "./utils/sdk-safe-fetch.js";
+import {
+  AddieTransientTransportError,
+  readTransientTransportMetadata,
+  withSdkSafeTransport,
+  type TransientTransportMetadata,
+} from "./utils/sdk-safe-fetch.js";
 import { isComplianceRefreshAccessFailure } from "./services/compliance-refresh-authorization.js";
 import { A2A_AGENT_CARD_PATH } from "./lib/a2a-agent-card.js";
 
@@ -118,6 +123,111 @@ export function classifyMCPError(error: unknown): ClassifiedProbeError {
 }
 
 /**
+ * Delays before each MCP probe retry after a transient transport failure.
+ * Two retries keep a probe well inside the crawler's 10s health budget.
+ */
+const DEFAULT_TRANSIENT_RETRY_DELAYS_MS: readonly number[] = [500, 1500];
+/** Upper bound on an honored Retry-After, so one agent cannot stall a crawl batch. */
+const MAX_TRANSIENT_RETRY_DELAY_MS = 2000;
+
+/**
+ * The transient transport failure behind a probe error, if any: an
+ * AddieTransientTransportError raised by the SDK safe fetch, the SDK's own
+ * rate-limit error, or a retryable network code or status in the cause
+ * chain. Network policy refusals (SSRF blocks) are never transient.
+ */
+function transientTransportFailure(error: unknown): TransientTransportMetadata | null {
+  let current: unknown = error;
+  for (let depth = 0; depth < 8 && current && typeof current === 'object'; depth += 1) {
+    if (current instanceof AddieTransientTransportError) return current.metadata;
+    if ((current as { name?: unknown }).name === 'AgentRateLimitedError') {
+      const status = (current as { status?: unknown }).status;
+      return { status: typeof status === 'number' ? status : 429 };
+    }
+    current = (current as { cause?: unknown }).cause;
+  }
+  return readTransientTransportMetadata(error);
+}
+
+function describeTransientFailure(failure: TransientTransportMetadata): string {
+  if (failure.status === 429) return 'rate limited (HTTP 429)';
+  if (failure.status !== undefined) return `HTTP ${failure.status}`;
+  if (failure.code && /TIMEDOUT|TIMEOUT/.test(failure.code)) return `timed out (${failure.code})`;
+  if (failure.code) return `connection error (${failure.code})`;
+  return 'transport error';
+}
+
+/**
+ * Classify an MCP probe that failed transiently on every attempt. The SDK
+ * folds these failures into its generic "Failed to discover MCP endpoint",
+ * which would otherwise read as a wrong registration (adcp#9583).
+ */
+export function classifyTransientProbeFailure(
+  failure: TransientTransportMetadata,
+  attempts: number,
+  raw: string,
+): ClassifiedProbeError {
+  const detail = describeTransientFailure(failure);
+  return {
+    kind: 'transient',
+    message:
+      `Agent was temporarily unavailable during the health check: ${detail} on ` +
+      `${attempts} attempt${attempts === 1 ? '' : 's'}. This is usually temporary; the registry re-checks automatically.`,
+    raw: raw ? `${detail}; ${raw}` : detail,
+  };
+}
+
+function transientRetryDelayMs(baseMs: number, failure: TransientTransportMetadata): number {
+  const requested = failure.retryAfterMs ?? 0;
+  return Math.min(Math.max(baseMs, requested), MAX_TRANSIENT_RETRY_DELAY_MS);
+}
+
+/**
+ * How long a previously confirmed-online agent keeps its online status
+ * through transient probe failures. Measured from the last successful
+ * check, so an agent that stays unreachable goes offline after this window
+ * (about two crawls) instead of on the first blip.
+ */
+export const TRANSIENT_ONLINE_GRACE_MS = 12 * 60 * 60 * 1000;
+
+/** The persisted fields of the previous health snapshot that carry-over reads. */
+export interface PreviousHealthSnapshot {
+  online: boolean;
+  checked_at: Date | string;
+  response_time_ms: number | null;
+  tools_count: number | null;
+  resources_count: number | null;
+}
+
+/**
+ * Settle a transient probe failure against the agent's previous snapshot.
+ * A transient failure is not evidence that the agent is gone: an agent
+ * confirmed online within {@link TRANSIENT_ONLINE_GRACE_MS} stays online
+ * with its last confirmed check time and tool counts, and the transient
+ * failure is reported in `error`. Every other result passes through.
+ */
+export function settleTransientHealth(
+  health: AgentHealth,
+  previous: PreviousHealthSnapshot | undefined,
+  now: Date = new Date(),
+): AgentHealth {
+  if (health.online || health.error_kind !== 'transient' || !previous?.online) return health;
+  const lastConfirmed = new Date(previous.checked_at);
+  const age = now.getTime() - lastConfirmed.getTime();
+  if (!Number.isFinite(age) || age < 0 || age > TRANSIENT_ONLINE_GRACE_MS) return health;
+  return {
+    online: true,
+    checked_at: lastConfirmed.toISOString(),
+    ...(previous.response_time_ms !== null && { response_time_ms: previous.response_time_ms }),
+    ...(previous.tools_count !== null && { tools_count: previous.tools_count }),
+    ...(previous.resources_count !== null && { resources_count: previous.resources_count }),
+    error: `Last health check failed transiently; showing the last confirmed status. ${health.error ?? ''}`.trim(),
+    error_kind: 'transient',
+    ...(health.error_detail !== undefined && { error_detail: health.error_detail }),
+  };
+}
+
+/**
  * The SDK sometimes wraps DNS / connection failures into a generic outer
  * message ("Failed to discover MCP endpoint" listing the candidate paths
  * it tried) without exposing the underlying cause. The cause-chain walk in
@@ -177,11 +287,16 @@ export class HealthChecker {
   private healthCache: Cache<AgentHealth>;
   private statsCache: Cache<AgentStats>;
   private formatsService: FormatsService;
+  private transientRetryDelaysMs: readonly number[];
 
-  constructor(cacheTtlMinutes: number = 15) {
+  constructor(
+    cacheTtlMinutes: number = 15,
+    options: { transientRetryDelaysMs?: readonly number[] } = {},
+  ) {
     this.healthCache = new Cache<AgentHealth>(cacheTtlMinutes);
     this.statsCache = new Cache<AgentStats>(cacheTtlMinutes);
     this.formatsService = new FormatsService();
+    this.transientRetryDelaysMs = options.transientRetryDelaysMs ?? DEFAULT_TRANSIENT_RETRY_DELAYS_MS;
   }
 
   async checkHealth(agent: Agent, auth?: SdkAuth, forceRefresh = false, checkpoint?: () => Promise<void>): Promise<AgentHealth> {
@@ -200,7 +315,8 @@ export class HealthChecker {
     // Don't write authed probe results back to the shared cache —
     // tools_count discovered with credentials may differ from what
     // the agent exposes publicly, and the cache feeds unauthed reads.
-    if (!auth) this.healthCache.set(agent.url, health);
+    // A transient failure is not cached either, so the next read re-probes.
+    if (!auth && health.error_kind !== 'transient') this.healthCache.set(agent.url, health);
     return health;
   }
 
@@ -225,55 +341,103 @@ export class HealthChecker {
     return health;
   }
 
-  private async tryMCP(agent: Agent, startTime: number, auth?: SdkAuth, checkpoint?: () => Promise<void>): Promise<AgentHealth> {
-    try {
-      // Use AdCPClient to handle MCP protocol complexity (sessions, SSE, etc.)
-      const { AdCPClient } = await import("@adcp/sdk");
-      const multiClient = new AdCPClient([{
-        id: "health-check",
-        name: "Health Checker",
-        agent_uri: agent.url,
-        protocol: "mcp",
-        ...agentConfigAuthFields(auth),
-      }], withSdkSafeTransport({ userAgent: AAO_UA_HEALTH_CHECK }));
-      const client = multiClient.agent("health-check");
-
-      await checkpoint?.();
-      const agentInfo = await client.getAgentInfo();
-      const responseTime = Date.now() - startTime;
-
-      return {
-        online: true,
-        checked_at: new Date().toISOString(),
-        response_time_ms: responseTime,
-        tools_count: agentInfo.tools.length,
-        resources_count: (agentInfo as any).resources?.length || 0,
-      };
-    } catch (error: any) {
-      if (isComplianceRefreshAccessFailure(error)) throw error;
-      await checkpoint?.();
-      let classified = classifyMCPError(error);
-      // Disambiguate `wrong_path` vs unreachable: when the SDK swallows
-      // the DNS cause, a non-resolving host looks identical to a host
-      // that's up but missing the MCP endpoint. A targeted DNS probe is
-      // the only signal left.
-      if (classified.kind === 'wrong_path' && await isHostUnreachableDns(agent.url)) {
-        classified = {
-          kind: 'unreachable',
-          message: 'Agent host is unreachable. Check that the URL is correct and the host is running.',
-          raw: classified.raw,
-        };
+  /**
+   * One MCP probe through the SSRF-safe SDK transport. Every transient
+   * failure the transport raises is recorded in `observed`, because the
+   * SDK's endpoint discovery folds those errors into a generic
+   * "Failed to discover MCP endpoint" that no longer carries them.
+   */
+  private async getMCPAgentInfo(
+    agent: Agent,
+    auth: SdkAuth | undefined,
+    observed: TransientTransportMetadata[],
+    checkpoint?: () => Promise<void>,
+  ) {
+    // Use AdCPClient to handle MCP protocol complexity (sessions, SSE, etc.)
+    const { AdCPClient } = await import("@adcp/sdk");
+    const options = withSdkSafeTransport({ userAgent: AAO_UA_HEALTH_CHECK });
+    const safeFetchFn = options.transport.fetchFn;
+    // Observe only: the request still goes through the SDK safe fetch, so
+    // its private-address, redirect and size checks apply to every attempt.
+    options.transport.fetchFn = (async (input, init) => {
+      try {
+        return await safeFetchFn(input, init);
+      } catch (error) {
+        if (error instanceof AddieTransientTransportError) observed.push(error.metadata);
+        throw error;
       }
-      const fallback = await this.tryHealthCheckFallback(agent, startTime, classified, auth, checkpoint);
-      if (fallback) return fallback;
-      return {
-        online: false,
-        checked_at: new Date().toISOString(),
-        error: classified.message,
-        error_kind: classified.kind,
-        error_detail: classified.raw,
+    }) as typeof fetch;
+    const multiClient = new AdCPClient([{
+      id: "health-check",
+      name: "Health Checker",
+      agent_uri: agent.url,
+      protocol: "mcp",
+      ...agentConfigAuthFields(auth),
+    }], options);
+    const client = multiClient.agent("health-check");
+
+    await checkpoint?.();
+    return client.getAgentInfo();
+  }
+
+  private async tryMCP(agent: Agent, startTime: number, auth?: SdkAuth, checkpoint?: () => Promise<void>): Promise<AgentHealth> {
+    let lastError: unknown;
+    let transient: TransientTransportMetadata | null = null;
+    let attempts = 0;
+    for (;;) {
+      attempts += 1;
+      const observed: TransientTransportMetadata[] = [];
+      try {
+        const agentInfo = await this.getMCPAgentInfo(agent, auth, observed, checkpoint);
+        const responseTime = Date.now() - startTime;
+
+        return {
+          online: true,
+          checked_at: new Date().toISOString(),
+          response_time_ms: responseTime,
+          tools_count: agentInfo.tools.length,
+          resources_count: (agentInfo as any).resources?.length || 0,
+        };
+      } catch (error: unknown) {
+        if (isComplianceRefreshAccessFailure(error)) throw error;
+        lastError = error;
+        transient = transientTransportFailure(error) ?? observed.at(-1) ?? null;
+        // A missing or rejected credential is a definitive answer; only
+        // transport-level failures are worth another attempt.
+        const retryDelay = this.transientRetryDelaysMs[attempts - 1];
+        if (!transient || retryDelay === undefined || classifyMCPError(error).kind === 'auth_required') break;
+        const delayMs = transientRetryDelayMs(retryDelay, transient);
+        await new Promise(resolve => setTimeout(resolve, delayMs));
+      }
+    }
+
+    await checkpoint?.();
+    let classified = classifyMCPError(lastError);
+    // A transient transport failure says nothing about the registered
+    // path, so it must not surface as "No MCP endpoint at this URL".
+    if (transient && (classified.kind === 'wrong_path' || classified.kind === 'unknown')) {
+      classified = classifyTransientProbeFailure(transient, attempts, classified.raw);
+    }
+    // Disambiguate `wrong_path` vs unreachable: when the SDK swallows
+    // the DNS cause, a non-resolving host looks identical to a host
+    // that's up but missing the MCP endpoint. A targeted DNS probe is
+    // the only signal left.
+    if (classified.kind === 'wrong_path' && await isHostUnreachableDns(agent.url)) {
+      classified = {
+        kind: 'unreachable',
+        message: 'Agent host is unreachable. Check that the URL is correct and the host is running.',
+        raw: classified.raw,
       };
     }
+    const fallback = await this.tryHealthCheckFallback(agent, startTime, classified, auth, checkpoint);
+    if (fallback) return fallback;
+    return {
+      online: false,
+      checked_at: new Date().toISOString(),
+      error: classified.message,
+      error_kind: classified.kind,
+      error_detail: classified.raw,
+    };
   }
 
   /**

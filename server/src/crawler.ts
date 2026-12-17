@@ -21,7 +21,7 @@ import { SupplyPathAuthorityChangeUnconfirmedError } from './services/supply-pat
 import { canonicalizePublisherDomain } from "./services/publisher-domain.js";
 import { MemberDatabase } from "./db/member-db.js";
 import { CapabilityDiscovery } from "./capabilities.js";
-import { HealthChecker } from "./health.js";
+import { HealthChecker, settleTransientHealth } from "./health.js";
 import { AgentSnapshotDatabase, type AgentCapabilitiesSnapshotRow } from "./db/agent-snapshot-db.js";
 import { AgentContextDatabase } from "./db/agent-context-db.js";
 import { AAO_HOST } from "./config/aao.js";
@@ -1640,6 +1640,9 @@ export class CrawlerService {
               online: false,
               checked_at: new Date().toISOString(),
               error: err instanceof Error ? err.message : 'health check failed',
+              // Running out of the probe budget is a timeout, not evidence
+              // that the agent is gone.
+              ...(err instanceof Error && err.message === 'Health timeout' && { error_kind: 'transient' as const }),
             })),
             Promise.race([
               this.healthChecker.getStats(agentForHealth, auth),
@@ -1649,13 +1652,20 @@ export class CrawlerService {
             ]).catch((): import('./types.js').AgentStats => ({})),
           ]);
 
+          // A transient probe failure does not take a recently confirmed
+          // agent offline: it keeps its last confirmed status for a bounded
+          // grace window (adcp#9583). Manual refreshes report the live result.
+          const settledHealth = health.error_kind === 'transient'
+            ? settleTransientHealth(health, (await this.snapshotDb.bulkGetHealth([agent.url])).get(agent.url))
+            : health;
+
           await Promise.all([
             this.snapshotDb.upsertCapabilities(
               profile,
               inferredType === 'unknown' ? null : inferredType,
               { trackUnknownProbe },
             ),
-            this.snapshotDb.upsertHealth(agent.url, health, stats),
+            this.snapshotDb.upsertHealth(agent.url, settledHealth, stats),
           ]);
 
           // Type-update policy:
