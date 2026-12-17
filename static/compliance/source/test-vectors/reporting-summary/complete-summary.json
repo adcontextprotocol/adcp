@@ -44,7 +44,7 @@
   "cases": [
     { "name": "complete with a future expectation", "valid": true, "patch": [] },
     { "name": "complete without a future expectation", "valid": true, "patch": [{ "op": "remove", "path": "/next_expected_at" }] },
-    { "name": "future expectation with an explicit UTC offset", "valid": true, "patch": [{ "op": "replace", "path": "/next_expected_at", "value": "2026-08-01T01:00:00-04:00" }] },
+    { "name": "future expectation with a numeric offset", "valid": false, "patch": [{ "op": "replace", "path": "/next_expected_at", "value": "2026-08-01T01:00:00-04:00" }] },
     { "name": "missing scope_closed", "valid": false, "patch": [{ "op": "remove", "path": "/scope/scope_closed" }] },
     { "name": "false scope_closed", "valid": false, "patch": [{ "op": "replace", "path": "/scope/scope_closed", "value": false }] },
     { "name": "missing coverage_complete", "valid": false, "patch": [{ "op": "remove", "path": "/scope/coverage_complete" }] },

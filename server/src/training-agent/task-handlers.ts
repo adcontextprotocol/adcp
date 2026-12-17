@@ -133,6 +133,7 @@ import { getGovernanceSigningPublicJwk } from './governance-signing.js';
 import { getCanonicalBase, getTrainingGovernanceIssuer } from './canonical-base.js';
 import { validateProtocolSchema } from '../services/protocol-schema-validator.js';
 import { projectTaskOutcomeForRelease } from './served-outcome-status.js';
+import { ASSIGNMENT_FIELDS_RENAMED_IN_4_0, CREATIVE_FIELDS_RENAMED_IN_4_0, fieldNameIn4_0, renameKeys, servesNamesBefore4_0 } from './served-field-renames.js';
 import { getPromotedFormatShapes } from '../services/format-shape-promotion-registry.js';
 import { validateCtvSemantics } from './ctv-experience-matrix.js';
 import {
@@ -11452,7 +11453,7 @@ const TOOLS = [
           description: 'Optional sparse field selection. Response-required identity and lifecycle fields are always retained.',
           items: {
             type: 'string',
-            enum: ['creative_id', 'name', 'format_id', 'assets', 'status', 'created_date', 'updated_date', 'tags', 'assignments', 'snapshot', 'items', 'variables', 'concept', 'pricing_options'],
+            enum: ['creative_id', 'name', 'format_id', 'assets', 'status', 'created_at', 'updated_at', 'tags', 'assignments', 'snapshot', 'items', 'variables', 'concept', 'pricing_options'],
           },
           minItems: 1,
         },
@@ -19981,7 +19982,11 @@ export async function handleListCreatives(args: ToolArgs, ctx: TrainingContext) 
   // emission-on-omit behaviour here is deliberate per the has_creative_library
   // gate in #2847 and tracks the spec-side clarification referenced there.
   const emitPricing = creativeBillsThroughAdcp(ctx) && Boolean(req.account) && req.include_pricing !== false;
-  const selectedFields = req.fields?.length ? new Set(req.fields) : undefined;
+  const selectedFields = req.fields?.length
+    ? new Set(req.fields.map(field => fieldNameIn4_0(field, CREATIVE_FIELDS_RENAMED_IN_4_0)))
+    : undefined;
+  // 3.x names the creative timestamps created_date and updated_date (#9122).
+  const namesBefore4_0 = servesNamesBefore4_0(ctx.servedAdcpVersion);
   // 3.0 identifies every listed creative by `format_id` (required); the
   // canonical `format_kind` record arrives in 3.1. Project canonical
   // creatives to their legacy format for a 3.0 caller.
@@ -20019,8 +20024,8 @@ export async function handleListCreatives(args: ToolArgs, ctx: TrainingContext) 
         ...creativeFormatRecord(c),
         name: c.name ?? c.creativeId,
         status: c.status,
-        created_date: c.syncedAt,
-        updated_date: c.syncedAt,
+        created_at: c.syncedAt,
+        updated_at: c.syncedAt,
         ...(c.manifest?.assets
           && (!selectedFields || selectedFields.has('assets') || selectedFields.has('localization'))
           && { assets: c.manifest.assets }),
@@ -20052,7 +20057,7 @@ export async function handleListCreatives(args: ToolArgs, ctx: TrainingContext) 
             rows.push({
               package_id: pkg.packageId,
               media_buy_id: mb.mediaBuyId,
-              assigned_date: mb.createdAt,
+              assigned_at: mb.createdAt,
               ...assignmentReadbackFields(assignmentRow(pkg, c.creativeId), c, { supportsTrackers: true, supportsLandingPage: true }),
             });
           }
@@ -20062,7 +20067,9 @@ export async function handleListCreatives(args: ToolArgs, ctx: TrainingContext) 
           assignment_count: rows.length,
           returned_assignment_count: Math.min(rows.length, limit),
           assignments_truncated: rows.length > limit,
-          assigned_packages: rows.slice(0, limit),
+          assigned_packages: namesBefore4_0
+            ? rows.slice(0, limit).map(row => renameKeys(row, ASSIGNMENT_FIELDS_RENAMED_IN_4_0))
+            : rows.slice(0, limit),
         };
       }
       if (c.purge) {
@@ -20076,7 +20083,7 @@ export async function handleListCreatives(args: ToolArgs, ctx: TrainingContext) 
         const limit = Math.min(Math.max(req.webhook_activity_limit ?? 50, 1), 200);
         base.webhook_activity = (c.webhookActivity ?? []).slice(0, limit);
       }
-      return base;
+      return namesBefore4_0 ? renameKeys(base, CREATIVE_FIELDS_RENAMED_IN_4_0) : base;
     }),
   };
 }

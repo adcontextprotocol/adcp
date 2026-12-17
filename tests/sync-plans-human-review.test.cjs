@@ -126,7 +126,7 @@ test('human_override is declared on the plan item with reason and approver requi
   assert.equal(field.properties.reason.maxLength, 2000);
   assert.equal(field.properties.approver.maxLength, 500);
   assert.equal(field.properties.approver.type, 'string');
-  assert.equal(field.properties.approved_at.format, 'date-time');
+  assert.equal(field.properties.approved_at.$ref, '/schemas/core/timestamp.json');
   assert.equal(field.additionalProperties, true);
   assert.equal(field['x-added-in'], '4.0.0');
   assert.match(field.description, /VALIDATION_ERROR/);

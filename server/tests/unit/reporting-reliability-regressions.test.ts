@@ -95,9 +95,9 @@ describe('Reliable Reporting pipeline – PR #7228 regression suite', () => {
     };
     const cases: Array<{ name: string; request: Record<string, unknown>; valid: boolean }> = [
       { name: 'valid canonical receipt', request: { ...base, receipts: [validReceipt] }, valid: true },
-      { name: 'valid offset accepted receipt', request: { ...base, receipts: [{ ...validReceipt, observed_at: '2026-08-27T05:01:00+01:00' }] }, valid: true },
-      { name: 'valid offset accepted adjustment receipt', request: { ...base, adjustment_receipts: [{ reporting_receipt_id: 'adjustment-parity-valid-001', reporting_adjustment_id: 'adjustment-parity-001', adjusts_reporting_revision_id: 'revision-parity-001', status: 'accepted', observed_adjustment_sha256: 'c'.repeat(64), observed_at: '2026-08-27T05:01:00+01:00' }] }, valid: true },
-      { name: 'invalid observed_at is rejected', request: { ...base, receipts: [{ ...validReceipt, observed_at: '2026-08-27T25:01:00+01:00' }] }, valid: false },
+      { name: 'numeric-offset observed_at is rejected', request: { ...base, receipts: [{ ...validReceipt, observed_at: '2026-08-27T05:01:00+01:00' }] }, valid: false },
+      { name: 'valid accepted adjustment receipt', request: { ...base, adjustment_receipts: [{ reporting_receipt_id: 'adjustment-parity-valid-001', reporting_adjustment_id: 'adjustment-parity-001', adjusts_reporting_revision_id: 'revision-parity-001', status: 'accepted', observed_adjustment_sha256: 'c'.repeat(64), observed_at: '2026-08-27T04:01:00Z' }] }, valid: true },
+      { name: 'invalid observed_at is rejected', request: { ...base, receipts: [{ ...validReceipt, observed_at: '2026-08-27T25:01:00Z' }] }, valid: false },
       { name: 'accepted duplicate control totals', request: { ...base, receipts: [{ ...validReceipt, observed_control_totals: [validReceipt.observed_control_totals[0], validReceipt.observed_control_totals[0]] }] }, valid: false },
       { name: 'rejected duplicate control totals', request: { ...base, receipts: [{ ...validReceipt, status: 'rejected', rejection_codes: ['TOTAL_MISMATCH'], observed_control_totals: [validReceipt.observed_control_totals[0], validReceipt.observed_control_totals[0]] }] }, valid: false },
       { name: 'noncanonical integer', request: { ...base, receipts: [{ ...validReceipt, observed_control_totals: [{ name: 'impressions', value: '01', value_type: 'integer', unit: 'impressions' }] }] }, valid: false },

@@ -74,13 +74,11 @@
       "minimum": 1
     },
     "start_date": {
-      "type": "string",
-      "format": "date",
+      "$ref": "/schemas/core/calendar-date.json",
       "description": "Campaign start date (ISO 8601 date format: YYYY-MM-DD) for availability checks"
     },
     "end_date": {
-      "type": "string",
-      "format": "date",
+      "$ref": "/schemas/core/calendar-date.json",
       "description": "Campaign end date (ISO 8601 date format: YYYY-MM-DD) for availability checks"
     },
     "budget_range": {

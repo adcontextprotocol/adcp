@@ -27,8 +27,7 @@
       "description": "Fixed notification type discriminator. Matches the value registered on the subscriber's `event_types`."
     },
     "fired_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "ISO 8601 timestamp when the seller initiated this fire. Distinct from `observed_at`."
     },
     "subscriber_id": {
@@ -69,8 +68,7 @@
       "description": "The creative's status after this outcome: `approved` after a promotion or a rejection under `keeps_prior`, `rejected` after a rejection under `stops`."
     },
     "observed_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "ISO 8601 timestamp when the seller observed the review decision. Distinct from `fired_at`, which may lag it."
     },
     "initiator": {
