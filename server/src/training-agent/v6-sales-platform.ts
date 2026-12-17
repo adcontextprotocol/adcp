@@ -95,7 +95,7 @@ import {
   sessionKeyFromArgs,
 } from './state.js';
 import { supportsAccountSurfaces33, supportsReliableReporting, supportsReportingStatus, TRAINING_AGENT_STABLE_REGISTRY_VERSIONS, TRAINING_AGENT_SUPPORTED_RELEASE_VERSIONS, TRAINING_CONVERSION_TRACKING_SUPPORTED_TARGETS, type ToolArgs, type TrainingContext } from './types.js';
-import { canonicalizeAccountRef, syntheticAccountIdFromRef } from './account-scope.js';
+import { canonicalizeAccountRef, syntheticAccountIdFromRef, type CanonicalAccountRef } from './account-scope.js';
 import { emitDurableSellerManagedTaskWebhook, maybeEmitCompletionWebhook } from './webhooks.js';
 import { validateWebhookUrl } from './webhook-fetch.js';
 import {
@@ -112,6 +112,7 @@ import {
   withHoldsRefineProposals,
   withHoldsRequestProposals,
 } from './holds/service.js';
+import { withRequestAccountScope } from './proposal-account-scope.js';
 import {
   SellerManagedControlJobCoordinator,
   type SellerManagedControlJobContext,
@@ -991,6 +992,37 @@ function projectCreateMediaBuyCompatibilityWebhookResult(
   };
 }
 
+function accountRefForCanonical(canonical: CanonicalAccountRef): ToolArgs['account'] {
+  return canonical.kind === 'account_id'
+    ? { account_id: canonical.account_id }
+    : {
+        brand: canonical.brand,
+        operator: canonical.operator,
+        ...(canonical.operator_unit && { operator_unit: canonical.operator_unit }),
+        ...(canonical.currency && { currency: canonical.currency }),
+        ...(canonical.timezone && { timezone: canonical.timezone }),
+        ...(canonical.sandbox && { sandbox: true }),
+      };
+}
+
+/** The account id the resolver gives a reference: an account_id as sent, a
+ * natural key as its synthetic id. */
+function trainingAccountIdForCanonical(canonical: CanonicalAccountRef): string {
+  return canonical.kind === 'account_id'
+    ? canonical.account_id
+    : syntheticAccountIdFromRef(accountRefForCanonical(canonical));
+}
+
+/** The account a refine_proposals caller named (#9533), in the resolver's id
+ * form, or undefined when the request names none. */
+function requestedRefineAccountId(input: Record<string, unknown> | undefined): string | undefined {
+  const ref = input?.account;
+  if (ref === null || typeof ref !== 'object' || Array.isArray(ref)) return undefined;
+  return trainingAccountIdForCanonical(
+    canonicalizeAccountRef(accountRefForResolution(ref as never, 'refine_proposals')),
+  );
+}
+
 /**
  * Synthetic-account constructor — same posture as the signals tenant.
  * v6 mandates `accounts.resolve()` on every request; we synthesize an
@@ -1046,21 +1078,10 @@ async function resolveTrainingSalesAccount(
     await assertDiscoveryAccountProvisioned(canonical, toolName, principal);
     if (canonical.kind === 'account_id') await rehydrateAccountById(principal, canonical.account_id);
   }
-  const accountRef: ToolArgs['account'] = canonical.kind === 'account_id'
-    ? { account_id: canonical.account_id }
-    : {
-        brand: canonical.brand,
-        operator: canonical.operator,
-        ...(canonical.operator_unit && { operator_unit: canonical.operator_unit }),
-        ...(canonical.currency && { currency: canonical.currency }),
-        ...(canonical.timezone && { timezone: canonical.timezone }),
-        ...(canonical.sandbox && { sandbox: true }),
-      };
+  const accountRef = accountRefForCanonical(canonical);
   const brandDomain = canonical.kind === 'natural' ? canonical.brand.domain : undefined;
   const operator = canonical.kind === 'natural' ? canonical.operator : undefined;
-  const id = canonical.kind === 'account_id'
-    ? canonical.account_id
-    : syntheticAccountIdFromRef(accountRef);
+  const id = trainingAccountIdForCanonical(canonical);
   return {
     id,
     name: brandDomain ?? id,
@@ -1885,7 +1906,11 @@ export class TrainingSalesPlatform
           'refine_proposals',
           withCurrentAccountScope(req as unknown as Record<string, unknown>, ctx.account, ctx.input) as unknown as Record<string, unknown>,
           trainingCtx,
-          args => withHoldsRefineProposals(args, trainingCtx, () => executeProductDiscoveryPlatformTool('refine_proposals', args, trainingCtx)),
+          args => withRequestAccountScope(args, trainingCtx, requestedRefineAccountId(trainingCtx.requestInput), scoped => withHoldsRefineProposals(
+            scoped,
+            trainingCtx,
+            () => executeProductDiscoveryPlatformTool('refine_proposals', scoped, trainingCtx),
+          )),
         ),
         { allowAdvisories: true },
       );

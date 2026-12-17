@@ -65,7 +65,9 @@ test("input-field weight report attributes the largest transitive schema graphs"
   // date-times and is reached by 17 inputs (+17 instances, +1 unique,
   // +1 repeated); core/calendar-date.json, the one calendar date, is reached by 6
   // (+6 instances, +1 unique, +1 repeated).
-  assert.equal(report.definition_instances, 737);
+  // refine_proposals account (#9533) reaches the canonical account reference
+  // and the brand key it references from one more input (+2 instances).
+  assert.equal(report.definition_instances, 739);
   assert.equal(report.unique_definitions, 197);
   assert.equal(report.repeated_definitions, 138);
   assert.ok(report.repeated_definition_bytes > 180_000);
