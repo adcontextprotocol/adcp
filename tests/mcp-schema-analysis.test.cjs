@@ -65,9 +65,12 @@ test("input-field weight report attributes the largest transitive schema graphs"
   // date-times and is reached by 17 inputs (+17 instances, +1 unique,
   // +1 repeated); core/calendar-date.json, the one calendar date, is reached by 6
   // (+6 instances, +1 unique, +1 repeated).
-  assert.equal(report.definition_instances, 737);
-  assert.equal(report.unique_definitions, 197);
-  assert.equal(report.repeated_definitions, 138);
+  // core/time-of-day.json and core/time-of-day-end.json, the shared clock
+  // times of a daypart window, are each reached by 5 inputs (+10 instances,
+  // +2 unique, +2 repeated).
+  assert.equal(report.definition_instances, 747);
+  assert.equal(report.unique_definitions, 199);
+  assert.equal(report.repeated_definitions, 140);
   assert.ok(report.repeated_definition_bytes > 180_000);
 
   assert.deepEqual(
@@ -194,7 +197,7 @@ test("shared dictionary resolves every experimental tool schema when explicitly 
 
   assert.equal(view.dictionary.$id, DICTIONARY_ID);
   // Must match the intentionally pinned unique-definition inventory above.
-  assert.equal(Object.keys(view.dictionary.$defs).length, 197);
+  assert.equal(Object.keys(view.dictionary.$defs).length, 199);
   for (const tool of Object.values(view.tools)) {
     assert.equal(tool.inputSchema.$defs, undefined);
     assert.match(

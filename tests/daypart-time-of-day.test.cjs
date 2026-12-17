@@ -73,7 +73,7 @@ test("equal clock times are schema-valid but a spec-level INVALID_REQUEST", asyn
   assert.equal(validate({ days: WEEKDAYS, start_time: "06:00", end_time: "06:00" }), true);
 });
 
-test("start_time and end_time are strict HH:MM 24-hour strings", async () => {
+test("start_time and end_time are strict HH:MM 24-hour strings; end_time may be 24:00", async () => {
   const validate = await compile("/schemas/core/daypart-target.json");
   for (const value of ["00:00", "09:05", "19:30", "23:59"]) {
     assert.equal(
@@ -82,8 +82,12 @@ test("start_time and end_time are strict HH:MM 24-hour strings", async () => {
       value
     );
   }
+  // An exclusive end may be 24:00, the midnight closing the start day
+  // (core/time-of-day-end.json); a start may not.
+  assert.equal(validate({ days: WEEKDAYS, start_time: "22:00", end_time: "24:00" }), true);
+  assert.equal(validate({ days: WEEKDAYS, start_time: "24:00", end_time: "23:00" }), false);
   for (const value of [
-    "24:00",
+    "24:01",
     "7:30",
     "19:3",
     "19:60",
