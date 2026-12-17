@@ -1170,7 +1170,7 @@ At create or update, unsupported dimensions, countries, or values outside Produc
 ### geo_metros
 - **Description**: Restrict delivery to specific metro areas
 - **Format**: Array of objects, each with a `system` and `values`; optional `value_labels`
-- **Systems**: `nielsen_dma` (US), `uk_itl1` / `uk_itl2` (UK), `eurostat_nuts2` (EU), `custom`
+- **Systems**: `nielsen_dma` (US), `uk_itl1` / `uk_itl2` (UK), `eurostat_nuts2` (EU), `comscore_market` (US Comscore markets), `custom`
 - **Example**: `[{ "system": "nielsen_dma", "values": ["501", "803"], "value_labels": { "501": "New York", "803": "Los Angeles" } }]`
 - **Use cases**: Local campaigns, metro-level RCT testing
 - **Note**: Seller must declare supported systems in `get_adcp_capabilities`
