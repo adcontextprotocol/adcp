@@ -87,6 +87,15 @@ describe('reporting adjustment media-buy breakdown', async () => {
     }
   });
 
+  it('uses the coverage ID bounds and entity types', () => {
+    const ids = schema.properties.media_buy_deltas.items.properties;
+    for (const [field, name] of [['media_buy_id', 'ReportingMediaBuyId'], ['package_id', 'ReportingPackageId']]) {
+      for (const key of ['type', 'minLength', 'maxLength', 'x-entity']) {
+        assert.equal(ids[field][key], scope.definitions[name][key]);
+      }
+    }
+  });
+
   for (const vector of vectors) {
     it(vector.id, () => {
       const record = wireRecord(vector);
