@@ -2,4 +2,4 @@
 "adcontextprotocol": patch
 ---
 
-Allow experimental post-Official reporting adjustments to carry an optional, exact per-media-buy breakdown of their accounting control-total deltas. Package-dimension reports require every breakdown entry to name its package; buy-only reports forbid package IDs.
+Allow buyers to attribute post-Official corrections to covered buys and packages. The optional experimental breakdown reconciles additive totals exactly while rates and unique counts stay at the report level.

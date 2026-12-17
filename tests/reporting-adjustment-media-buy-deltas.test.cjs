@@ -1,5 +1,3 @@
-const fs = require('node:fs');
-const path = require('node:path');
 const crypto = require('node:crypto');
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
@@ -9,51 +7,8 @@ const { ensureBuiltSchemas, readBuiltSchema } = require('../scripts/built-schema
 
 ensureBuiltSchemas();
 
-const sourceSchema = JSON.parse(fs.readFileSync(
-  path.join(__dirname, '../static/schemas/source/core/reporting-adjustment.json'),
-  'utf8',
-));
-
-const adjustment = {
-  reporting_adjustment_id: 'radj_media_buy_001',
-  adjusts_reporting_revision_id: 'rrev_official_001',
-  reason_code: 'source_correction',
-  accounting_period: {
-    start: '2026-12-01T00:00:00Z',
-    end: '2027-01-01T00:00:00Z',
-  },
-  control_total_deltas: [
-    { name: 'impressions', value: '6', value_type: 'integer', unit: 'impressions' },
-    { name: 'spend', value: '3.00', value_type: 'decimal', unit: 'USD' },
-  ],
-  correction_observed_at: '2026-12-13T10:00:00Z',
-  created_at: '2026-12-13T10:00:01Z',
-};
-
-const revision = {
-  reporting_revision_id: 'rrev_official_001',
-  media_buy_ids: ['mb_a', 'mb_b'],
-  coverage: { package_ids: ['pkg_a', 'pkg_b'] },
-};
-
-const breakdown = [
-  {
-    media_buy_id: 'mb_a',
-    package_id: 'pkg_a',
-    control_total_deltas: [
-      { name: 'impressions', value: '10', value_type: 'integer', unit: 'impressions' },
-      { name: 'spend', value: '4.25', value_type: 'decimal', unit: 'USD' },
-    ],
-  },
-  {
-    media_buy_id: 'mb_b',
-    package_id: 'pkg_b',
-    control_total_deltas: [
-      { name: 'impressions', value: '-4', value_type: 'integer', unit: 'impressions' },
-      { name: 'spend', value: '-1.25', value_type: 'decimal', unit: 'USD' },
-    ],
-  },
-];
+const { adjustment, booking_pairs, coverage, metrics, vectors } =
+  require('../static/compliance/source/test-vectors/reporting-adjustment-media-buy-deltas/vectors.json');
 
 function exactValue(value, places) {
   const negative = value.startsWith('-');
@@ -63,23 +18,30 @@ function exactValue(value, places) {
   return negative ? -amount : amount;
 }
 
-function validatesBreakdown(record, target, dimensions) {
-  if (record.media_buy_deltas === undefined) return true;
+// Reference receiver with independent booking evidence. Only the producer
+// can establish completeness when omitted changes would cancel out.
+function validatesBreakdown(record, dimensions) {
+  if (!record.media_buy_deltas) return true;
   const top = new Map(record.control_total_deltas.map(total => [total.name, total]));
+  const packages = dimensions.includes('package_id');
   const seen = new Set();
   const values = new Map();
-  for (const buy of record.media_buy_deltas) {
-    if (!target.media_buy_ids.includes(buy.media_buy_id)) return false;
-    if (dimensions.includes('package_id') !== (buy.package_id !== undefined)) return false;
-    if (buy.package_id !== undefined && !target.coverage.package_ids.includes(buy.package_id)) return false;
-    const key = JSON.stringify([buy.media_buy_id, buy.package_id ?? null]);
+  for (const entry of record.media_buy_deltas) {
+    const { media_buy_id: buy, package_id: pkg } = entry;
+    if (!coverage.fully_covered_media_buy_ids.includes(buy) &&
+        !coverage.partially_covered_media_buy_ids.includes(buy)) return false;
+    if (packages !== (pkg !== undefined)) return false;
+    if (packages && (!coverage.covered_package_ids.includes(pkg) ||
+        !booking_pairs.some(pair => pair.media_buy_id === buy && pair.package_id === pkg))) return false;
+    const key = packages ? pkg : buy;
     if (seen.has(key)) return false;
     seen.add(key);
     const names = new Set();
-    for (const delta of buy.control_total_deltas) {
+    for (const delta of entry.control_total_deltas) {
       const aggregate = top.get(delta.name);
-      if (!aggregate || names.has(delta.name)) return false;
+      if (!aggregate || names.has(delta.name) || !isAdditive(delta.name)) return false;
       if (aggregate.unit !== delta.unit || aggregate.value_type !== delta.value_type) return false;
+      if (exactValue(delta.value, fractionLength(delta.value)) === 0n) return false;
       names.add(delta.name);
       const entries = values.get(delta.name) ?? [];
       entries.push(delta.value);
@@ -87,129 +49,63 @@ function validatesBreakdown(record, target, dimensions) {
     }
   }
   for (const [name, aggregate] of top) {
-    const entries = values.get(name);
-    if (!entries?.length) return false;
-    const places = Math.max(
-      aggregate.value.split('.')[1]?.length ?? 0,
-      ...entries.map(value => value.split('.')[1]?.length ?? 0),
-    );
-    if (entries.reduce((sum, value) => sum + exactValue(value, places), 0n) !== exactValue(aggregate.value, places)) return false;
+    if (!isAdditive(name)) continue;
+    const entries = values.get(name) ?? [];
+    const places = Math.max(fractionLength(aggregate.value), ...entries.map(fractionLength));
+    const sum = entries.reduce((total, value) => total + exactValue(value, places), 0n);
+    if (sum !== exactValue(aggregate.value, places)) return false;
   }
   return true;
 }
 
-describe('reporting adjustment media-buy breakdown', () => {
-  it('defines an optional, bounded per-buy delta with the same control-total shape', () => {
-    const property = sourceSchema.properties.media_buy_deltas;
-    assert.equal(property.type, 'array');
-    assert.equal(property.minItems, 1);
-    assert.equal(property.items.properties.media_buy_id.$ref, '/schemas/core/reporting-coverage.json#/definitions/ReportingMediaBuyId');
-    assert.equal(property.items.properties.package_id.$ref, '/schemas/core/reporting-coverage.json#/definitions/ReportingPackageId');
-    assert.deepEqual(property.items.properties.control_total_deltas.items, { $ref: '/schemas/core/reporting-control-total.json' });
-    assert.equal(sourceSchema.required.includes('media_buy_deltas'), false);
-    assert.match(sourceSchema['x-adcp-validation'].media_buy_breakdown, /MUST.*media_buy_ids/);
-    assert.match(sourceSchema['x-adcp-validation'].media_buy_breakdown, /sum exactly/);
+function fractionLength(value) {
+  return value.split('.')[1]?.length ?? 0;
+}
+
+function isAdditive(name) {
+  return metrics.some(metric => metric.name === name && ['sum', 'count'].includes(metric.aggregation));
+}
+
+function wireRecord({ control_total_deltas, media_buy_deltas }) {
+  const record = { ...adjustment, control_total_deltas };
+  if (media_buy_deltas) record.media_buy_deltas = media_buy_deltas;
+  return record;
+}
+
+describe('reporting adjustment media-buy breakdown', async () => {
+  const ajv = new Ajv({ allErrors: true, strict: false, loadSchema: async ref => readBuiltSchema(ref) });
+  addFormats(ajv);
+  const schema = readBuiltSchema('/schemas/core/reporting-adjustment.json');
+  const validate = await ajv.compileAsync(schema);
+  const scope = readBuiltSchema('/schemas/core/reporting-coverage.json');
+  const validateCoverage = ajv.getSchema(scope.$id) ?? await ajv.compileAsync(scope);
+
+  it('fits every covered package or buy within the breakdown limit', () => {
+    assert.equal(validateCoverage(coverage), true, JSON.stringify(validateCoverage.errors));
+    for (const field of ['covered_package_ids', 'media_buy_ids']) {
+      assert.equal(schema.properties.media_buy_deltas.maxItems, scope.properties[field].maxItems);
+    }
   });
 
-  it('accepts a valid exact sum and preserves an omitted breakdown', async () => {
-    const ajv = new Ajv({ allErrors: true, strict: false, loadSchema: async ref => readBuiltSchema(ref) });
-    addFormats(ajv);
-    const validate = await ajv.compileAsync(readBuiltSchema('/schemas/core/reporting-adjustment.json'));
-    const withBreakdown = { ...adjustment, media_buy_deltas: breakdown };
-    assert.equal(validate(withBreakdown), true, JSON.stringify(validate.errors));
-    assert.equal(validatesBreakdown(withBreakdown, revision, ['media_buy_id', 'package_id']), true);
-    assert.equal(validate(adjustment), true, JSON.stringify(validate.errors));
-    assert.equal(validatesBreakdown(adjustment, revision, ['media_buy_id', 'package_id']), true);
-  });
+  for (const vector of vectors) {
+    it(vector.id, () => {
+      const record = wireRecord(vector);
+      const valid = validate(record);
+      assert.equal(valid, vector.expected !== 'invalid_schema', JSON.stringify(validate.errors));
+      if (valid) assert.equal(validatesBreakdown(record, vector.dimensions), vector.expected === 'valid');
+    });
+  }
 
-  it('binds the optional breakdown into the canonical adjustment digest', async () => {
+  it('binds the breakdown into the canonical adjustment digest', async () => {
     const canonicalize = (await import('canonicalize')).default;
     const digest = record => crypto.createHash('sha256').update(canonicalize(record)).digest('hex');
-    const withBreakdown = { ...adjustment, media_buy_deltas: breakdown };
-    const withoutBreakdownDigest = digest(adjustment);
-    const withBreakdownDigest = digest(withBreakdown);
-    assert.notEqual(withBreakdownDigest, withoutBreakdownDigest);
-    assert.equal(sourceSchema.properties.canonical_adjustment_sha256.description.includes('including media_buy_deltas when present'), true);
-    const published = { ...withBreakdown, canonical_adjustment_sha256: withBreakdownDigest };
-    const evidence = structuredClone(published);
-    delete evidence.canonical_adjustment_sha256;
-    assert.equal(digest(evidence), published.canonical_adjustment_sha256);
-  });
-
-  it('rejects a mismatched sum and an unknown buy', () => {
-    const badSum = structuredClone({ ...adjustment, media_buy_deltas: breakdown });
-    badSum.media_buy_deltas[1].control_total_deltas[1].value = '-1.24';
-    assert.equal(validatesBreakdown(badSum, revision, ['media_buy_id', 'package_id']), false);
-
-    const unknownBuy = structuredClone({ ...adjustment, media_buy_deltas: breakdown });
-    unknownBuy.media_buy_deltas[1].media_buy_id = 'mb_unknown';
-    assert.equal(validatesBreakdown(unknownBuy, revision, ['media_buy_id', 'package_id']), false);
-  });
-
-  it('rejects a package dimension absent from the pinned definition', () => {
-    assert.equal(validatesBreakdown(
-      { ...adjustment, media_buy_deltas: breakdown },
-      revision,
-      ['media_buy_id'],
-    ), false);
-  });
-
-  it('rejects an unqualified buy delta when the pinned definition has a package dimension', () => {
-    const packageRevision = {
-      ...revision,
-      media_buy_ids: ['mb_a'],
-      coverage: { package_ids: ['pkg_a', 'pkg_b'] },
-    };
-    const unqualified = {
-      ...adjustment,
-      media_buy_deltas: [{ media_buy_id: 'mb_a', control_total_deltas: adjustment.control_total_deltas }],
-    };
-    assert.equal(validatesBreakdown(unqualified, packageRevision, ['media_buy_id', 'package_id']), false);
-    const mixed = {
-      ...adjustment,
-      media_buy_deltas: [
-        structuredClone(breakdown[0]),
-        { media_buy_id: 'mb_a', control_total_deltas: structuredClone(breakdown[1].control_total_deltas) },
-      ],
-    };
-    assert.equal(validatesBreakdown(mixed, packageRevision, ['media_buy_id', 'package_id']), false);
-    assert.match(sourceSchema['x-adcp-validation'].media_buy_breakdown, /MUST carry package_id/);
-  });
-
-  it('accepts an exact package breakdown with every changed package listed', async () => {
-    const packageRevision = {
-      ...revision,
-      media_buy_ids: ['mb_a'],
-      coverage: { package_ids: ['pkg_a', 'pkg_b'] },
-    };
-    const complete = {
-      ...adjustment,
-      media_buy_deltas: [
-        structuredClone(breakdown[0]),
-        { ...structuredClone(breakdown[1]), media_buy_id: 'mb_a' },
-      ],
-    };
-    const ajv = new Ajv({ allErrors: true, strict: false, loadSchema: async ref => readBuiltSchema(ref) });
-    addFormats(ajv);
-    const validate = await ajv.compileAsync(readBuiltSchema('/schemas/core/reporting-adjustment.json'));
-    assert.equal(validate(complete), true, JSON.stringify(validate.errors));
-    assert.equal(validatesBreakdown(complete, packageRevision, ['media_buy_id', 'package_id']), true);
-  });
-
-  it('accepts an unqualified buy delta when the pinned definition has no package dimension', () => {
-    const buyOnly = {
-      ...adjustment,
-      media_buy_deltas: [{ media_buy_id: 'mb_a', control_total_deltas: adjustment.control_total_deltas }],
-    };
-    assert.equal(validatesBreakdown(buyOnly, revision, ['media_buy_id']), true);
-  });
-
-  it('rejects duplicate entries and units that differ from the aggregate', () => {
-    const duplicate = { ...adjustment, media_buy_deltas: [...breakdown, structuredClone(breakdown[0])] };
-    assert.equal(validatesBreakdown(duplicate, revision, ['media_buy_id', 'package_id']), false);
-
-    const wrongUnit = structuredClone({ ...adjustment, media_buy_deltas: breakdown });
-    wrongUnit.media_buy_deltas[0].control_total_deltas[1].unit = 'EUR';
-    assert.equal(validatesBreakdown(wrongUnit, revision, ['media_buy_id', 'package_id']), false);
+    const vector = vectors.find(item => item.id === 'partial_mixed_metrics');
+    const published = { ...wireRecord(vector), canonical_adjustment_sha256: vector.expected_canonical_adjustment_sha256 };
+    assert.equal(validate(published), true);
+    const { canonical_adjustment_sha256, ...unsigned } = published;
+    assert.equal(digest(unsigned), canonical_adjustment_sha256);
+    delete unsigned.media_buy_deltas;
+    assert.equal(validate(unsigned), true);
+    assert.notEqual(digest(unsigned), canonical_adjustment_sha256);
   });
 });
