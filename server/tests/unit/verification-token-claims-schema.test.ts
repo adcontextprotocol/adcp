@@ -11,10 +11,6 @@ const schema = JSON.parse(readFileSync(
 ));
 const ajv = addNamedScalarSchemas(new Ajv({ strict: false, allErrors: true }));
 addFormats(ajv);
-ajv.addSchema(JSON.parse(readFileSync(
-  resolve(__dirname, '../../../static/schemas/source/core/timestamp.json'),
-  'utf8',
-)));
 const validate = ajv.compile(schema);
 
 function claims(overrides: Record<string, unknown> = {}) {
