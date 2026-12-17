@@ -1851,11 +1851,12 @@ export class CrawlerService {
     const effectiveType = knownType || inferredType;
     const agentForHealth: Agent = { ...agent, type: effectiveType as Agent['type'], protocol: profile.protocol };
 
+    const healthTimeout = new Error('Health timeout');
     const [health, stats] = await Promise.all([
       Promise.race([
         this.healthChecker.checkHealth(agentForHealth, auth, true, authorization?.checkpoint),
         new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error('Health timeout')), PROBE_TIMEOUT_MS)
+          setTimeout(() => reject(healthTimeout), PROBE_TIMEOUT_MS)
         ),
       ]).catch((err): import('./types.js').AgentHealth => {
         if (isComplianceRefreshAccessFailure(err)) throw err;
@@ -1863,6 +1864,7 @@ export class CrawlerService {
           online: false,
           checked_at: new Date().toISOString(),
           error: err instanceof Error ? err.message : 'health check failed',
+          ...(err === healthTimeout && { error_kind: 'transient' as const }),
         };
       }),
       Promise.race([
@@ -1877,6 +1879,13 @@ export class CrawlerService {
     ]);
     await authorization?.checkpoint();
 
+    // The caller sees the live result, but a transient failure is stored
+    // the same way the periodic crawl stores it, so a refresh during a blip
+    // cannot take a recently confirmed agent offline (adcp#9583).
+    const storedHealth = health.error_kind === 'transient'
+      ? settleTransientHealth(health, (await this.snapshotDb.bulkGetHealth([agentUrl])).get(agentUrl))
+      : health;
+
     // Same type-promotion policy as refreshAgentSnapshots: promote when
     // stored is unknown; log disagreement without auto-flipping (see #3538).
     const canPromote = inferredType !== 'unknown' && !knownType;
@@ -1890,7 +1899,7 @@ export class CrawlerService {
           inferredType === 'unknown' ? null : inferredType,
           { trackUnknownProbe: !knownType, ...(client ? { client } : {}) },
         ),
-        this.snapshotDb.upsertHealth(agentUrl, health, stats, client),
+        this.snapshotDb.upsertHealth(agentUrl, storedHealth, stats, client),
       ]);
       if (isDisagreement) {
         log.warn(
