@@ -1,90 +1,101 @@
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
+const { createHash } = require('node:crypto');
 const { test } = require('node:test');
 const Ajv = require('ajv');
 const addFormats = require('ajv-formats');
 const { ensureBuiltSchemas, readBuiltSchema } = require('../scripts/built-schemas.cjs');
+const fixture = require('../static/compliance/source/test-vectors/reporting-reconciliation/revision-coverage.json');
 
 ensureBuiltSchemas();
 
-const sourceRoot = path.join(__dirname, '..', 'static', 'schemas', 'source', 'core');
-const coverageSource = JSON.parse(fs.readFileSync(path.join(sourceRoot, 'reporting-coverage.json'), 'utf8'));
-const obligationSource = JSON.parse(fs.readFileSync(path.join(sourceRoot, 'reporting-obligation.json'), 'utf8'));
-const revisionSource = JSON.parse(fs.readFileSync(path.join(sourceRoot, 'reporting-revision.json'), 'utf8'));
-
-async function coverageValidator() {
+async function validator(name) {
   const ajv = new Ajv({ allErrors: true, strict: false, loadSchema: async ref => readBuiltSchema(ref) });
   addFormats(ajv);
-  return ajv.compileAsync(readBuiltSchema('/schemas/core/reporting-coverage.json'));
+  return ajv.compileAsync(readBuiltSchema(`/schemas/core/reporting-${name}.json`));
 }
 
-function coverage(overrides = {}) {
-  return {
-    status: 'full',
-    evaluated_at: '2026-12-14T00:00:00Z',
-    media_buy_ids: ['mb_ended', 'mb_live'],
-    fully_covered_media_buy_ids: ['mb_live'],
-    partially_covered_media_buy_ids: [],
-    unsupported_media_buy_ids: [],
-    unknown_media_buy_ids: [],
-    not_owed_media_buy_ids: ['mb_ended'],
-    package_ids: ['pkg_ended', 'pkg_live'],
-    covered_package_ids: ['pkg_live'],
-    unsupported_package_ids: [],
-    unknown_package_ids: [],
-    not_owed_package_ids: ['pkg_ended'],
-    limitations: [],
-    ...overrides,
-  };
-}
+const frozen = fixture.obligation_coverage;
+const vectors = new Map(fixture.status_vectors.map(vector => [vector.id, vector]));
 
-function hasExactPartition(value) {
-  const buys = [
-    value.fully_covered_media_buy_ids,
-    value.partially_covered_media_buy_ids,
-    value.unsupported_media_buy_ids,
-    value.unknown_media_buy_ids,
-    value.not_owed_media_buy_ids ?? [],
-  ].flat();
-  const packages = [
-    value.covered_package_ids,
-    value.unsupported_package_ids,
-    value.unknown_package_ids,
-    value.not_owed_package_ids ?? [],
-  ].flat();
-  return buys.length === value.media_buy_ids.length &&
-    new Set(buys).size === buys.length && buys.every(id => value.media_buy_ids.includes(id)) &&
-    packages.length === value.package_ids.length &&
-    new Set(packages).size === packages.length && packages.every(id => value.package_ids.includes(id));
-}
-
-test('classifies a frozen out-of-flight buy and package without calling them measured zero', async () => {
-  const validate = await coverageValidator();
-  assert.equal(validate(coverage()), true, JSON.stringify(validate.errors));
-  assert.ok(coverageSource.properties.not_owed_media_buy_ids);
-  assert.ok(coverageSource.properties.not_owed_package_ids);
-  assert.match(coverageSource['x-adcp-validation'].partition, /not_owed_media_buy_ids/);
-  assert.match(coverageSource['x-adcp-validation'].partition, /not_owed_package_ids/);
-  assert.match(coverageSource['x-adcp-validation'].status, /not owed/);
-  assert.match(coverageSource['x-adcp-validation'].status, /partial.*not owed item/);
-  assert.match(coverageSource['x-adcp-validation'].aggregation, /no row.*measured zero.*control total/i);
+test('portable revision partitions retain the frozen scope and classify only owed IDs for status', async () => {
+  const validate = await validator('coverage');
+  assert.ok(validate(frozen), JSON.stringify(validate.errors));
+  assert.equal(vectors.size, fixture.status_vectors.length);
+  assert.deepEqual(new Set(fixture.status_vectors.map(v => v.expected_status)), new Set(['full', 'partial', 'none', 'unknown']));
+  for (const { id, partition, expected_status } of vectors.values()) {
+    const coverage = { ...frozen, fully_covered_media_buy_ids: [], covered_package_ids: [], ...partition, status: expected_status };
+    assert.ok(validate(coverage), `${id}: ${JSON.stringify(validate.errors)}`);
+    const {
+      fully_covered_media_buy_ids: full, partially_covered_media_buy_ids: partial,
+      unsupported_media_buy_ids: unsupported, unknown_media_buy_ids: unknown,
+      not_owed_media_buy_ids: exemptBuys = [], not_owed_package_ids: exemptPackages = [],
+      covered_package_ids: covered, unsupported_package_ids: unsupportedPackages, unknown_package_ids: unknownPackages,
+    } = coverage;
+    assert.deepEqual([...full, ...partial, ...unsupported, ...unknown, ...exemptBuys].sort(), frozen.media_buy_ids, id);
+    assert.deepEqual([...covered, ...unsupportedPackages, ...unknownPackages, ...exemptPackages].sort(), frozen.package_ids, id);
+    for (const buy of exemptBuys) {
+      assert.ok(fixture.packages_by_buy[buy].every(pkg => exemptPackages.includes(pkg)), id);
+    }
+    for (const buy of full) {
+      assert.ok(fixture.packages_by_buy[buy].every(pkg => covered.includes(pkg) || exemptPackages.includes(pkg)), id);
+    }
+    const unknownCount = unknown.length + unknownPackages.length;
+    const gaps = partial.length + unsupported.length + unsupportedPackages.length + unknownCount;
+    const supported = full.length + partial.length + covered.length;
+    const status = gaps === 0 ? 'full' : supported > 0 ? 'partial' : unknownCount > 0 ? 'unknown' : 'none';
+    assert.equal(status, expected_status, id);
+  }
 });
 
-test('keeps not-owed classifications bounded and distinct from measured coverage', async () => {
-  const validate = await coverageValidator();
-  assert.equal(hasExactPartition(coverage()), true);
-  assert.equal(hasExactPartition(coverage({ not_owed_media_buy_ids: ['mb_elsewhere'] })), false);
-  assert.equal(hasExactPartition(coverage({ not_owed_package_ids: ['pkg_elsewhere'] })), false);
-  assert.equal(hasExactPartition(coverage({ not_owed_media_buy_ids: ['mb_live'] })), false);
-  assert.equal(validate(coverage({ not_owed_media_buy_ids: ['mb_ended', 'mb_ended'] })), false);
-  assert.match(coverageSource['x-adcp-validation'].partition, /pairwise disjoint/);
-  assert.match(coverageSource['x-adcp-validation'].partition, /union MUST equal/);
+test('consumer statements distinguish valid exemptions from an omitted buy or short package coverage', async () => {
+  const validate = await validator('consumer-status');
+  const canonicalize = (await import('canonicalize')).default;
+  const outcomes = new Set();
+  for (const { id, status_vector, reporting_rows, expected } of fixture.consumer_vectors) {
+    const { partition } = vectors.get(status_vector);
+    const represented = new Set(reporting_rows.map(row => row.media_buy_id));
+    const missingBuy = frozen.media_buy_ids.some(buy =>
+      !represented.has(buy) && !partition.not_owed_media_buy_ids?.includes(buy));
+    const short = frozen.covered_package_ids.some(pkg =>
+      !partition.covered_package_ids?.includes(pkg) && !partition.not_owed_package_ids?.includes(pkg));
+    assert.equal(missingBuy, expected.mismatch_code === 'scope_media_buy_missing', id);
+    assert.equal(short, expected.mismatch_code === 'coverage_short', id);
+    assert.equal(expected.consumer_status, missingBuy || short ? 'content_mismatch' : 'received', id);
+    outcomes.add(expected.mismatch_code ?? expected.consumer_status);
+
+    const binding = { reporting_revision_id: id, reporting_rows, row_count: reporting_rows.length, control_totals: [] };
+    const statement = {
+      reporting_status_id: `consumer-status-${id}`,
+      delivery_config_id: 'daily-package',
+      delivery_config_version: 1,
+      report_definition_id: 'daily-package-v1',
+      period: fixture.period,
+      reporting_obligation_id: 'daily-obligation',
+      reporting_revision_id: id,
+      observed_revision_content_sha256: createHash('sha256').update(canonicalize(binding)).digest('hex'),
+      status_as_of: '2026-08-27T04:01:00Z',
+      ...expected,
+    };
+    assert.ok(validate(statement), `${id}: ${JSON.stringify(validate.errors)}`);
+    assert.equal(validate({ ...statement, consumer_status: missingBuy || short ? 'received' : 'content_mismatch' }), false, id);
+  }
+  assert.deepEqual(outcomes, new Set(['received', 'scope_media_buy_missing', 'coverage_short']));
 });
 
-test('a later snapshot may measure not-owed scope but Official pins its classification', () => {
-  assert.match(obligationSource.properties.media_buy_ids.description, /outside.*flight/i);
-  assert.match(obligationSource.properties.media_buy_ids.description, /frozen/i);
-  assert.match(revisionSource['x-adcp-validation'].coverage, /snapshot.*measured/i);
-  assert.match(revisionSource['x-adcp-validation'].coverage, /official.*immutable/i);
+test('both exemption lists enforce unique, bounded IDs and may be omitted', async () => {
+  const validate = await validator('coverage');
+  assert.ok(validate(frozen));
+  for (const field of ['not_owed_media_buy_ids', 'not_owed_package_ids']) {
+    for (const invalid of [['repeat', 'repeat'], [''], ['a'.repeat(501)], Array.from({ length: 1001 }, (_, i) => String(i))]) {
+      assert.equal(validate({ ...frozen, [field]: invalid }), false, field);
+    }
+  }
+});
+
+test('snapshot restatement and the official classification policy remain explicit outside the content digest', () => {
+  const revision = require('../static/schemas/source/core/reporting-revision.json');
+  const { classification } = revision['x-adcp-validation'];
+  assert.match(classification, /snapshot.*measured/);
+  assert.match(classification, /official.*immutable/);
+  assert.match(classification, /Neither revision_content_sha256 nor canonical_content_digest binds coverage/);
 });
