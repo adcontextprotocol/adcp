@@ -66,6 +66,7 @@
     { "canonical": "source", "variants": ["src"], "concept": "origin of a value; `source` is used 97 times and `src` once" }
   ],
   "exemptions": [
+    { "rule": "casing", "match": "core/postal-area-support.json#/properties/NL", "rationale": "An ISO 3166-1 alpha-2 country key, like the US and GB keys beside it." },
     {
       "rule": "*",
       "match": "a2ui/",
