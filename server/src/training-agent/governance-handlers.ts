@@ -31,7 +31,7 @@ import {
 } from './state.js';
 import { signGovernanceContext, type GovernancePhase, type PolicyDecision } from './governance-context.js';
 import { getTrainingGovernanceIssuer } from './canonical-base.js';
-import { getAgentUrl } from './config.js';
+import { getAuthorizedSellerUrl } from './config.js';
 import { isGovernanceAgentCredentialPlanInScope } from './governance-agent-credentials.js';
 import {
   computeDeliveryStatementDigest,
@@ -1453,7 +1453,7 @@ function sandboxIntentAudience(req: CheckGovernanceInput, ctx: TrainingContext):
     ? 'sales'
     : req.tool === 'activate_signal' ? 'signals' : undefined;
   if (!tenant) return '';
-  const audience = `${getAgentUrl()}/${tenant}/mcp`;
+  const audience = getAuthorizedSellerUrl(tenant);
   return req.target_agent === undefined || req.target_agent === audience ? audience : '';
 }
 

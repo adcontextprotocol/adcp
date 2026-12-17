@@ -7,6 +7,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import express from 'express';
 import http from 'node:http';
 import { createHash } from 'node:crypto';
+import { decodeJwt } from 'jose';
 import { TRAINING_AGENT_CURRENT_ADCP_VERSION, TRAINING_AGENT_SUPPORTED_RELEASE_VERSIONS, type TrainingContext } from '../types.js';
 import { fieldsAddedAfterRelease } from '../served-release-fields.js';
 import { validateSourceSchema } from '../source-schema.js';
@@ -4477,6 +4478,14 @@ describe('tenant routing smoke', () => {
   it('carries task outcomes outside the envelope status from 3.1 and in it at 3.0', async () => {
     const { baseUrl, close } = await bootServer();
     try {
+      vi.stubEnv('BASE_URL', 'https://site.example');
+      vi.stubEnv('TRAINING_AGENT_URL', 'https://sandbox.example/agents/');
+      const discovery = await fetch(`${baseUrl}/.well-known/adagents.json`, {
+        headers: { 'x-forwarded-host': 'untrusted.example' },
+      });
+      const { authorized_agents } = await discovery.json() as { authorized_agents: Array<{ url: string }> };
+      const sellers = new Set(authorized_agents.map(agent => agent.url));
+      expect(sellers).toEqual(new Set(['https://sandbox.example/agents/sales/mcp', 'https://sandbox.example/agents/signals/mcp']));
       const governanceUrl = `${baseUrl}/governance/mcp`;
       const brandUrl = `${baseUrl}/brand/mcp`;
       await initializeTenant(governanceUrl);
@@ -4537,6 +4546,11 @@ describe('tenant routing smoke', () => {
       expect(threeZero, JSON.stringify(threeZero)).toMatchObject({ status: 'approved' });
       const threeOne = await check(10, '3.1');
       expect(threeOne).toMatchObject({ verdict: 'approved', governance_context: expect.any(String) });
+      for (const approval of [threeZero, threeOne]) {
+        const { aud } = decodeJwt(approval!.governance_context as string);
+        expect(aud).toBe('https://sandbox.example/agents/sales/mcp');
+        expect(sellers.has(aud as string)).toBe(true);
+      }
 
       // report_plan_outcome at a 3.0 pin carries the outcome state in status,
       // on the first call and on its idempotent replay.
@@ -4586,6 +4600,7 @@ describe('tenant routing smoke', () => {
       const acquiredThreeZero = await acquire(11, '3.0');
       expect(acquiredThreeZero, JSON.stringify(acquiredThreeZero)).toMatchObject({ status: 'acquired' });
     } finally {
+      vi.unstubAllEnvs();
       await close();
     }
   }, 30000);
