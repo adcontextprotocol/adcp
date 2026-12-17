@@ -94,7 +94,7 @@ test('both exemption lists enforce unique, bounded IDs and may be omitted', asyn
 
 test('snapshot restatement and the official classification policy remain explicit outside the content digest', () => {
   const revision = require('../static/schemas/source/core/reporting-revision.json');
-  const { classification } = revision['x-adcp-validation'];
+  const { classification } = revision['x-adcp-validation'].verifier_constraints;
   assert.match(classification, /snapshot.*measured/);
   assert.match(classification, /official.*immutable/);
   assert.match(classification, /Neither revision_content_sha256 nor canonical_content_digest binds coverage/);
