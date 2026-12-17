@@ -1493,6 +1493,8 @@ Invalid canonical format-option example:
 
 ### Flight date validation
 
+Package `start_time` and `end_time` are optional for sellers. A seller that declares [`media_buy.execution.package_flight_dates: false`](/docs/protocol/get_adcp_capabilities#package_flight_dates) refuses them with [`UNSUPPORTED_FEATURE`](/docs/building/verification/compliance-catalog#error-code-unsupported-feature) and a `field` such as `packages[0].end_time`; set the flight on the media buy and omit package dates.
+
 For new media buys, the top-level `start_time` MUST be either `"asap"` or a
 date-time that is not in the past. A past concrete `start_time` MUST return an
 [`INVALID_REQUEST`](/docs/building/verification/compliance-catalog#error-code-invalid-request) error.
