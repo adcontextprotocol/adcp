@@ -16,7 +16,9 @@ const { safeFetchCalls, transport, sdkClients } = vi.hoisted(() => ({
   // How safeFetch behaves while the probe is on attempt <= failingAttempts.
   transport: {
     failingAttempts: 0,
-    failure: 'reset' as 'reset' | 'timeout' | 'refused' | 'policy' | 503 | 429,
+    failure: 'reset' as 'reset' | 'timeout' | 'refused' | 'policy' | 503 | 429 | 'retry-after-short' | 'retry-after-long',
+    // Only requests whose URL matches fail; every request when unset.
+    failsUrl: undefined as ((url: string) => boolean) | undefined,
   },
   // One AdCPClient is built per probe attempt.
   sdkClients: { count: 0 },
@@ -41,7 +43,7 @@ vi.mock('../../src/utils/url-security.js', async importOriginal => {
     ...actual,
     safeFetch: vi.fn(async (url: string, init: RequestInit & Record<string, unknown>) => {
       safeFetchCalls.push(url);
-      if (sdkClients.count <= transport.failingAttempts) {
+      if (sdkClients.count <= transport.failingAttempts && (transport.failsUrl?.(url) ?? true)) {
         switch (transport.failure) {
           case 'reset':
             throw Object.assign(new TypeError('fetch failed'), {
@@ -61,6 +63,10 @@ vi.mock('../../src/utils/url-security.js', async importOriginal => {
             return new Response('slow down', { status: 429, headers: { 'retry-after': '0' } });
           case 503:
             return new Response('unavailable', { status: 503 });
+          case 'retry-after-short':
+            return new Response('unavailable', { status: 503, headers: { 'retry-after': '0.05' } });
+          case 'retry-after-long':
+            return new Response('unavailable', { status: 503, headers: { 'retry-after': '30' } });
         }
       }
       // Loopback is reachable only because this test replaces safeFetch.
@@ -79,8 +85,10 @@ import { HealthChecker, settleTransientHealth, TRANSIENT_ONLINE_GRACE_MS } from 
 
 let mcpServer: Server;
 let notMcpServer: Server;
+let authServer: Server;
 let mcpUrl: string;
 let notMcpUrl: string;
+let authUrl: string;
 const openConnections: McpServer[] = [];
 
 beforeAll(async () => {
@@ -98,16 +106,23 @@ beforeAll(async () => {
     res.writeHead(404, { 'content-type': 'text/plain' });
     res.end('not here');
   });
+  authServer = createServer((_req, res) => {
+    res.writeHead(401, { 'www-authenticate': 'Bearer realm="health-test"', 'content-type': 'text/plain' });
+    res.end('unauthorized');
+  });
   await new Promise<void>(resolve => mcpServer.listen(0, '127.0.0.1', resolve));
   await new Promise<void>(resolve => notMcpServer.listen(0, '127.0.0.1', resolve));
+  await new Promise<void>(resolve => authServer.listen(0, '127.0.0.1', resolve));
   mcpUrl = `http://127.0.0.1:${(mcpServer.address() as { port: number }).port}/mcp`;
   notMcpUrl = `http://127.0.0.1:${(notMcpServer.address() as { port: number }).port}/mcp`;
+  authUrl = `http://127.0.0.1:${(authServer.address() as { port: number }).port}/mcp`;
 });
 
 afterAll(async () => {
   await Promise.all(openConnections.map(connection => connection.close()));
   await new Promise<void>(resolve => mcpServer.close(() => resolve()));
   await new Promise<void>(resolve => notMcpServer.close(() => resolve()));
+  await new Promise<void>(resolve => authServer.close(() => resolve()));
 });
 
 beforeEach(() => {
@@ -115,6 +130,8 @@ beforeEach(() => {
   sdkClients.count = 0;
   transport.failingAttempts = 0;
   transport.failure = 'reset';
+  transport.failsUrl = undefined;
+  vi.restoreAllMocks();
 });
 
 const agentAt = (url: string): Agent => ({
@@ -138,7 +155,7 @@ describe('MCP health probe: transient transport failures (adcp#9583)', () => {
     expect(sdkClients.count).toBe(1);
   });
 
-  it.each(['reset', 'timeout', 'refused', 503, 429] as const)(
+  it.each(['reset', 'timeout', 'refused', 503, 'retry-after-short'] as const)(
     'retries after a %s on every candidate path and reports the agent online',
     async failure => {
       transport.failure = failure;
@@ -154,7 +171,6 @@ describe('MCP health probe: transient transport failures (adcp#9583)', () => {
     ['reset', /connection error \(ECONNRESET\)/],
     ['timeout', /timed out \(UND_ERR_CONNECT_TIMEOUT\)/],
     [503, /HTTP 503/],
-    [429, /rate limited \(HTTP 429\)/],
   ] as const)('reports a persistent %s as transient, not as a missing MCP endpoint', async (failure, detail) => {
     transport.failure = failure;
     transport.failingAttempts = Infinity;
@@ -199,12 +215,45 @@ describe('MCP health probe: transient transport failures (adcp#9583)', () => {
     expect(safeFetchCalls.every(url => url.startsWith(mcpUrl))).toBe(true);
   });
 
-  it('does not cache a transient failure, so the next read re-probes', async () => {
+  it.each([
+    [429, /rate limited \(HTTP 429\) on 1 attempt\./],
+    ['retry-after-long', /HTTP 503 on 1 attempt\./],
+  ] as const)('does not retry an agent that asks us to back off (%s)', async (failure, message) => {
+    transport.failure = failure;
+    transport.failingAttempts = Infinity;
+    const health = await checker().checkHealth(agentAt(mcpUrl));
+    expect(health).toMatchObject({ online: false, error_kind: 'transient' });
+    expect(health.error).toMatch(message);
+    expect(sdkClients.count).toBe(1);
+  });
+
+  it('starts no retry once the retry budget is spent', async () => {
+    transport.failingAttempts = Infinity;
+    const health = await new HealthChecker(0, { transientRetryDelaysMs: [0, 0], transientRetryBudgetMs: 0 })
+      .checkHealth(agentAt(mcpUrl));
+    expect(health.error_kind).toBe('transient');
+    expect(sdkClients.count).toBe(1);
+  });
+
+  it('does not retry a credential challenge seen alongside a transient failure', async () => {
+    transport.failingAttempts = Infinity;
+    transport.failure = 503;
+    transport.failsUrl = url => url.endsWith('/mcp/');
+    const health = await checker().checkHealth(agentAt(authUrl));
+    expect(health).toMatchObject({ online: false, error_kind: 'auth_required' });
+    expect(sdkClients.count).toBe(1);
+  });
+
+  it('caches a transient failure for a minute only', async () => {
     transport.failingAttempts = Infinity;
     const shared = new HealthChecker(15, { transientRetryDelaysMs: [] });
     expect((await shared.checkHealth(agentAt(mcpUrl))).error_kind).toBe('transient');
     transport.failingAttempts = 0;
     sdkClients.count = 0;
+    expect((await shared.checkHealth(agentAt(mcpUrl))).error_kind).toBe('transient');
+    expect(sdkClients.count).toBe(0);
+    const realNow = Date.now();
+    vi.spyOn(Date, 'now').mockReturnValue(realNow + 61_000);
     expect(await shared.checkHealth(agentAt(mcpUrl))).toMatchObject({ online: true, tools_count: 2 });
     expect(sdkClients.count).toBe(1);
   });

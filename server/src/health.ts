@@ -92,6 +92,7 @@ export function classifyMCPError(error: unknown): ClassifiedProbeError {
   // status codes incidentally.
   if (
     names.has('AuthenticationRequiredError') ||
+    names.has('AuthenticationCredentialsRejectedError') ||
     names.has('NeedsAuthorizationError') ||
     /\brequires?\b.*\b(auth|authoriz)/i.test(joined) ||
     /\bauthentication\s+required\b/i.test(joined) ||
@@ -122,13 +123,21 @@ export function classifyMCPError(error: unknown): ClassifiedProbeError {
   return { kind: 'unknown', message: `MCP connection failed: ${raw}`, raw };
 }
 
-/**
- * Delays before each MCP probe retry after a transient transport failure.
- * Two retries keep a probe well inside the crawler's 10s health budget.
- */
+/** Delays before each MCP probe retry after a transient transport failure. */
 const DEFAULT_TRANSIENT_RETRY_DELAYS_MS: readonly number[] = [500, 1500];
-/** Upper bound on an honored Retry-After, so one agent cannot stall a crawl batch. */
+/**
+ * No retry starts once the probe has run this long, so the retries stay
+ * inside the crawler's 10s health race and do not keep running after it.
+ */
+const DEFAULT_TRANSIENT_RETRY_BUDGET_MS = 6000;
+/**
+ * The longest Retry-After the probe waits out. A longer one, and any 429,
+ * ends the probe instead: retrying would only spend more of the request
+ * budget of an agent that is asking us to back off.
+ */
 const MAX_TRANSIENT_RETRY_DELAY_MS = 2000;
+/** How long a transient failure stays cached, so repeated reads cannot multiply probes. */
+const TRANSIENT_HEALTH_CACHE_TTL_MS = 60_000;
 
 /**
  * The transient transport failure behind a probe error, if any: an
@@ -141,8 +150,11 @@ function transientTransportFailure(error: unknown): TransientTransportMetadata |
   for (let depth = 0; depth < 8 && current && typeof current === 'object'; depth += 1) {
     if (current instanceof AddieTransientTransportError) return current.metadata;
     if ((current as { name?: unknown }).name === 'AgentRateLimitedError') {
-      const status = (current as { status?: unknown }).status;
-      return { status: typeof status === 'number' ? status : 429 };
+      const { status, retryAfterMs } = current as { status?: unknown; retryAfterMs?: unknown };
+      return {
+        status: typeof status === 'number' ? status : 429,
+        ...(typeof retryAfterMs === 'number' && { retryAfterMs }),
+      };
     }
     current = (current as { cause?: unknown }).cause;
   }
@@ -177,18 +189,25 @@ export function classifyTransientProbeFailure(
   };
 }
 
-function transientRetryDelayMs(baseMs: number, failure: TransientTransportMetadata): number {
+/**
+ * The delay before retrying after `failure`, or undefined when the agent
+ * asked us to back off (any 429, or a Retry-After beyond the cap).
+ */
+function transientRetryDelayMs(baseMs: number, failure: TransientTransportMetadata): number | undefined {
+  if (failure.status === 429) return undefined;
   const requested = failure.retryAfterMs ?? 0;
-  return Math.min(Math.max(baseMs, requested), MAX_TRANSIENT_RETRY_DELAY_MS);
+  if (requested > MAX_TRANSIENT_RETRY_DELAY_MS) return undefined;
+  return Math.max(baseMs, requested);
 }
 
 /**
  * How long a previously confirmed-online agent keeps its online status
  * through transient probe failures. Measured from the last successful
  * check, so an agent that stays unreachable goes offline after this window
- * (about two crawls) instead of on the first blip.
+ * instead of on the first blip. 13h carries an agent through two
+ * consecutive 6-hourly crawls, with room for crawl drift.
  */
-export const TRANSIENT_ONLINE_GRACE_MS = 12 * 60 * 60 * 1000;
+export const TRANSIENT_ONLINE_GRACE_MS = 13 * 60 * 60 * 1000;
 
 /** The persisted fields of the previous health snapshot that carry-over reads. */
 export interface PreviousHealthSnapshot {
@@ -288,15 +307,17 @@ export class HealthChecker {
   private statsCache: Cache<AgentStats>;
   private formatsService: FormatsService;
   private transientRetryDelaysMs: readonly number[];
+  private transientRetryBudgetMs: number;
 
   constructor(
     cacheTtlMinutes: number = 15,
-    options: { transientRetryDelaysMs?: readonly number[] } = {},
+    options: { transientRetryDelaysMs?: readonly number[]; transientRetryBudgetMs?: number } = {},
   ) {
     this.healthCache = new Cache<AgentHealth>(cacheTtlMinutes);
     this.statsCache = new Cache<AgentStats>(cacheTtlMinutes);
     this.formatsService = new FormatsService();
     this.transientRetryDelaysMs = options.transientRetryDelaysMs ?? DEFAULT_TRANSIENT_RETRY_DELAYS_MS;
+    this.transientRetryBudgetMs = options.transientRetryBudgetMs ?? DEFAULT_TRANSIENT_RETRY_BUDGET_MS;
   }
 
   async checkHealth(agent: Agent, auth?: SdkAuth, forceRefresh = false, checkpoint?: () => Promise<void>): Promise<AgentHealth> {
@@ -315,8 +336,13 @@ export class HealthChecker {
     // Don't write authed probe results back to the shared cache —
     // tools_count discovered with credentials may differ from what
     // the agent exposes publicly, and the cache feeds unauthed reads.
-    // A transient failure is not cached either, so the next read re-probes.
-    if (!auth && health.error_kind !== 'transient') this.healthCache.set(agent.url, health);
+    // A transient failure is cached only briefly, so the next crawl or
+    // owner refresh re-probes while repeated public reads cannot multiply
+    // probes against an agent that is already struggling.
+    if (!auth) {
+      if (health.error_kind === 'transient') this.healthCache.set(agent.url, health, TRANSIENT_HEALTH_CACHE_TTL_MS);
+      else this.healthCache.set(agent.url, health);
+    }
     return health;
   }
 
@@ -401,12 +427,19 @@ export class HealthChecker {
       } catch (error: unknown) {
         if (isComplianceRefreshAccessFailure(error)) throw error;
         lastError = error;
-        transient = transientTransportFailure(error) ?? observed.at(-1) ?? null;
-        // A missing or rejected credential is a definitive answer; only
-        // transport-level failures are worth another attempt.
-        const retryDelay = this.transientRetryDelaysMs[attempts - 1];
-        if (!transient || retryDelay === undefined || classifyMCPError(error).kind === 'auth_required') break;
-        const delayMs = transientRetryDelayMs(retryDelay, transient);
+        const kind = classifyMCPError(error).kind;
+        // The SDK's generic discovery failure carries no cause, so a
+        // transient failure seen on any candidate path makes "no MCP
+        // endpoint" unproven. Any other outcome is transient only when the
+        // final error itself is: a protocol error after a successful
+        // connection is not masked by a blip seen on the way.
+        transient = transientTransportFailure(error)
+          ?? (kind === 'wrong_path' ? observed.at(-1) ?? null : null);
+        // A missing or rejected credential is a definitive answer.
+        if (!transient || kind === 'auth_required') break;
+        const baseDelay = this.transientRetryDelaysMs[attempts - 1];
+        const delayMs = baseDelay === undefined ? undefined : transientRetryDelayMs(baseDelay, transient);
+        if (delayMs === undefined || Date.now() - startTime + delayMs > this.transientRetryBudgetMs) break;
         await new Promise(resolve => setTimeout(resolve, delayMs));
       }
     }
@@ -415,7 +448,7 @@ export class HealthChecker {
     let classified = classifyMCPError(lastError);
     // A transient transport failure says nothing about the registered
     // path, so it must not surface as "No MCP endpoint at this URL".
-    if (transient && (classified.kind === 'wrong_path' || classified.kind === 'unknown')) {
+    if (transient && classified.kind !== 'auth_required' && classified.kind !== 'unreachable') {
       classified = classifyTransientProbeFailure(transient, attempts, classified.raw);
     }
     // Disambiguate `wrong_path` vs unreachable: when the SDK swallows

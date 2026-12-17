@@ -1630,19 +1630,21 @@ export class CrawlerService {
           const knownType = knownTypes.get(agent.url);
           const trackUnknownProbe = !knownType || knownType === 'unknown';
 
+          const healthTimeout = new Error('Health timeout');
           const [health, stats] = await Promise.all([
             Promise.race([
               this.healthChecker.checkHealth(agentForHealth, auth),
               new Promise<never>((_, reject) =>
-                setTimeout(() => reject(new Error('Health timeout')), PROBE_TIMEOUT_MS)
+                setTimeout(() => reject(healthTimeout), PROBE_TIMEOUT_MS)
               ),
             ]).catch((err): import('./types.js').AgentHealth => ({
               online: false,
               checked_at: new Date().toISOString(),
               error: err instanceof Error ? err.message : 'health check failed',
               // Running out of the probe budget is a timeout, not evidence
-              // that the agent is gone.
-              ...(err instanceof Error && err.message === 'Health timeout' && { error_kind: 'transient' as const }),
+              // that the agent is gone. A probe that ends in a definitive
+              // failure after the budget is also reported this way.
+              ...(err === healthTimeout && { error_kind: 'transient' as const }),
             })),
             Promise.race([
               this.healthChecker.getStats(agentForHealth, auth),
