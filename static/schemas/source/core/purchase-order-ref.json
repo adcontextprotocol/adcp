@@ -4,6 +4,7 @@
   "title": "Purchase Order Ref",
   "description": "Buyer purchase order reference.",
   "type": "string",
+  "x-entity": "purchase_order",
   "minLength": 1,
   "maxLength": 255
 }

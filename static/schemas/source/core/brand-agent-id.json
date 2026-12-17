@@ -4,6 +4,7 @@
   "title": "Brand Agent ID",
   "description": "Identifier of an agent entry in a brand.json.",
   "type": "string",
+  "x-entity": "brand_agent",
   "x-max-length-4.0": 255,
   "pattern": "^[a-z0-9_]+$"
 }

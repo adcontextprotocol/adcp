@@ -4,6 +4,7 @@
   "title": "Finality Policy ID",
   "description": "Identifier of an immutable finality policy, bound by a report definition.",
   "type": "string",
+  "x-entity": "finality_policy",
   "minLength": 1,
   "maxLength": 255,
   "pattern": "^[A-Za-z0-9_.:-]{1,255}$"

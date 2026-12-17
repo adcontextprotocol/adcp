@@ -4,6 +4,7 @@
   "title": "Principal ID",
   "description": "Seller-issued opaque identifier of a principal record.",
   "type": "string",
+  "x-entity": "principal",
   "minLength": 1,
   "maxLength": 255
 }

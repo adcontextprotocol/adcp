@@ -4,6 +4,7 @@
   "title": "Account Change Resource ID",
   "description": "Identifier of the resource an account change affects, unique within its resource type.",
   "type": "string",
+  "x-entity": "account_change_resource",
   "minLength": 1,
   "maxLength": 255
 }
