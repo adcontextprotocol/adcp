@@ -3,7 +3,7 @@
   "$id": "/schemas/core/reporting-coverage.json",
   "title": "Reporting Coverage",
   "x-status": "experimental",
-  "description": "Exact reporting-support denominator for one offering at one evaluation boundary. Coverage is independent of freshness, finality, and delivery health. It prevents a covered subset from being represented as a complete media-buy or campaign total.",
+  "description": "Reporting support for one offering at one evaluation boundary, independent of freshness, finality and delivery health.",
   "type": "object",
   "definitions": {
     "ReportingMediaBuyId": {
@@ -55,8 +55,8 @@
   },
   "required": ["status", "evaluated_at", "media_buy_ids", "fully_covered_media_buy_ids", "partially_covered_media_buy_ids", "unsupported_media_buy_ids", "unknown_media_buy_ids", "package_ids", "covered_package_ids", "unsupported_package_ids", "unknown_package_ids", "limitations"],
   "x-adcp-validation": {
-    "partition": "Media-buy arrays (optional not_owed_media_buy_ids) MUST be pairwise disjoint; their union MUST equal media_buy_ids. Package arrays (optional not_owed_package_ids) MUST be pairwise disjoint; their union MUST equal package_ids. Omitted optional arrays are empty; not_owed_package_ids requires pinned package_id. Limitation IDs MUST be in the denominator.",
-    "status": "full: buys fully covered or not owed, packages covered or not owed; explicit empty denominator is full. partial: a covered, partially covered, or not owed item and a partial, unsupported, or unknown item. none: nonempty, no settled, some unsupported, no unknown. unknown: nonempty, no settled, some unknown. A fully covered or partially covered media buy counts as a covered item when excluding none and unknown. Not owed is settled, neither measured zero nor unsupported.",
+    "partition": "Buy and package classes MUST each partition their denominator (pairwise disjoint, exact union). Omitted not_owed_media_buy_ids and not_owed_package_ids are empty. Only revisions may use these exemptions (see reporting-revision.json, coverage). Limitations MUST name in-scope IDs.",
+    "status": "Ignore not-owed IDs for status only. The explicit empty denominator is full, including all not owed. Use full if every owed buy is fully covered and every owed package covered. Otherwise use partial for any covered package, fully covered media buy, or partially covered media buy. A partially covered media buy counts as a covered item when excluding none and unknown. With no coverage use unknown for any unknown item, else none (all unsupported).",
     "aggregation": "Not owed contributes no row, measured zero, or control total. Metrics over covered_package_ids are partial unless full; never label them complete buy/campaign totals. Do not weaken the selected definition."
   },
   "additionalProperties": true

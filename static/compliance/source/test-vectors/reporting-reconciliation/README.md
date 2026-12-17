@@ -29,6 +29,18 @@ index; this protocol copy is authoritative for subsequent changes.
    `expected_coverage` object. The mixed-support vector classifies its sole media
    buy as partially covered even though it has no package denominator; the
    explicit empty-denominator vector is full.
+10. In `revision-coverage.json`, use the frozen ID lists and evaluation time
+    from `obligation_coverage` for each independent case. For each
+    `status_vectors` entry, populate the classification arrays and limitations
+    from `partition` (missing lists are empty). Treat the indicated not-owed
+    IDs as proven outside the period. Derive the revision status and compare
+    it with `expected_status`. The obligation itself stays unchanged.
+11. For each `consumer_vectors` entry, use the revision coverage identified by
+    `status_vector`, the given rows and the frozen obligation. Assume the
+    binding and other checks pass. Compare the consumer decision and, on
+    mismatch, the exact code with `expected`. The empty report is a committed
+    revision. In `owed_buy_absent`, the revision still claims coverage of every
+    package but has no row for `buy-1`.
 
 `publish_order` is part of the fixture: data objects become visible before the
 manifest, and the manifest is the commit point. A missing object after a valid,

@@ -2,4 +2,4 @@
 "adcontextprotocol": patch
 ---
 
-Reliable Reporting (experimental): let revision coverage classify frozen media buys and packages as not owed when they are outside their effective flight. Not-owed constituents settle full coverage without inventing measured zero rows or control totals. A later snapshot may measure them after a flight extension; Official revisions remain immutable. This does not recover a day already Official before the extension.
+Experimental Reliable Reporting lets sellers classify frozen media buys and packages outside their effective flight as not owed. Buyers check coverage and missing IDs over owed constituents only. A period with nothing owed has full coverage without measured zero rows or control totals. A later snapshot may measure a constituent after a flight extension. Official revisions remain immutable.
