@@ -142,6 +142,9 @@ describe('check_governance request-shape binding', () => {
   it.each(['3.0', '3.1'])('evaluates %s spending limits and fails closed on ambiguous routing', async servedAdcpVersion => {
     await withPlan(async () => {
       const ctx = { ...CTX, servedAdcpVersion };
+      const inquiry = await handleCheckGovernance({ plan_id: PLAN.plan_id, caller: intent.caller }, ctx);
+      expect(inquiry).toMatchObject({ verdict: 'approved' });
+      expect(inquiry).not.toHaveProperty('governance_context');
       const denied = await handleCheckGovernance({
         ...intent, payload: { total_budget: { ...amount, amount: 150_000 } },
       }, ctx);

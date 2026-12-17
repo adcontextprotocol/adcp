@@ -2832,7 +2832,7 @@ export async function handleCheckGovernance(args: ToolArgs, ctx: TrainingContext
     });
   }
 
-  if (planSubject && status === 'approved' && !targetAudience) {
+  if (planSubject && hasIntentShape && status === 'approved' && !targetAudience) {
     status = 'denied';
     categoriesEvaluated.push('seller_compliance');
     findings.push({
@@ -2903,7 +2903,8 @@ export async function handleCheckGovernance(args: ToolArgs, ctx: TrainingContext
   // and bind the seller-assigned media_buy_id when supplied.
   let effectiveContext: string | undefined;
   const governanceBindingId = priorCheck?.governanceBindingId ?? `gb_${randomUUID()}`;
-  if (status === 'approved') {
+  // Budget inquiries on 3.0/3.1 have no governed action or seller to authorize.
+  if (status === 'approved' && (!planSubject || targetAudience)) {
     const requestMediaBuyId = binding === 'committed'
       ? plannedDelivery?.media_buy_id
       : undefined;
@@ -2931,7 +2932,7 @@ export async function handleCheckGovernance(args: ToolArgs, ctx: TrainingContext
     checkId,
     planId,
     planOwnerAgentUrl: plan.ownerAgentUrl,
-    ...(status === 'approved' ? { governanceBindingId } : {}),
+    ...(effectiveContext ? { governanceBindingId } : {}),
     ...(planSubject && { planSubject }),
     ...(status === 'conditions' ? {
       consultationContext: priorConsultationCheck?.consultationContext ?? `consult_${randomUUID()}`,
