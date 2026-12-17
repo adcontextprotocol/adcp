@@ -24,10 +24,10 @@
       "$ref": "/schemas/account/list-account-changes-completed.json#/properties/has_more"
     },
     "available_since": {
-      "$ref": "/schemas/account/list-account-changes-completed.json#/properties/available_since"
+      "$ref": "/schemas/core/timestamp.json"
     },
     "generated_at": {
-      "$ref": "/schemas/account/list-account-changes-completed.json#/properties/generated_at"
+      "$ref": "/schemas/core/timestamp.json"
     },
     "source_coverage": {
       "$ref": "/schemas/account/list-account-changes-completed.json#/properties/source_coverage"

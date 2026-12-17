@@ -104,7 +104,7 @@ const Ajv = require('ajv');
 const addFormats = require('ajv-formats');
 
 const { discoverTools } = require('../scripts/build-schemas.cjs');
-const { taskStatusSchemas, ruledBodies } = require('../scripts/task-responses.cjs');
+const { aliasTarget, taskStatusSchemas, ruledBodies } = require('../scripts/task-responses.cjs');
 const { deriveTaskResponseStatuses } = require('../scripts/derive-task-response-statuses.cjs');
 const { collectResponseInstances } = require('./helpers/response-instance-corpus.cjs');
 
@@ -961,7 +961,7 @@ test('every task response is a disjoint oneOf discriminated by status', () => {
       const status = branch.properties.status.const;
       const own = tool.status_schemas.find((entry) => entry.status === status);
       const declaredOnly = composesDeclaredContent(branch);
-      const ownRequired = own && !declaredOnly ? (readSource(own.schema).required || []).filter((name) => name !== 'status') : [];
+      const ownRequired = own && !declaredOnly ? (readSource(aliasTarget(SOURCE_DIR, own.schema)).required || []).filter((name) => name !== 'status') : [];
       assert.deepEqual(branch.required, ['status', ...ownRequired], `${tool.name} ${status}: a branch requires status and its own body's required names`);
       const members = branch.allOf || branch.anyOf;
       assert.ok(!(branch.allOf && branch.anyOf) && Array.isArray(members) && members.length > 0, `${tool.name}: a branch composes its bodies through allOf or anyOf`);

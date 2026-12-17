@@ -450,7 +450,7 @@ test("get_products no longer declares the readiness request flag or response map
     assert.equal(response.properties.execution_readiness, undefined, body);
   }
   assert.equal(
-    readJson("media-buy/get-products-shared-properties.json").definitions.execution_readiness,
+    readJson("media-buy/get-products-shared-properties.json").$defs.execution_readiness,
     undefined,
   );
 });

@@ -2,29 +2,10 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/media-buy/report-media-buy-issue-failed.json",
   "title": "Report Media Buy Issue - Failed",
-  "description": "Body of a failed report_media_buy_issue response: outcome failed and at least one error. The completed body also admits this body.",
-  "type": "object",
-  "properties": {
-    "outcome": {
-      "type": "string",
-      "const": "failed"
-    },
-    "errors": {
-      "type": "array",
-      "maxItems": 100,
-      "minItems": 1,
-      "items": {
-        "$ref": "/schemas/core/error.json"
-      }
-    },
-    "ext": {
-      "$ref": "/schemas/core/ext.json"
+  "description": "Body of a failed report_media_buy_issue response: outcome failed and at least one error. The completed body also admits this body. The body is the get_media_buy_issue failed body: both issue tasks fail the same way.",
+  "allOf": [
+    {
+      "$ref": "/schemas/media-buy/get-media-buy-issue-failed.json"
     }
-  },
-  "required": [
-    "outcome",
-    "errors"
-  ],
-  "additionalProperties": true,
-  "not": { "required": ["issue"] }
+  ]
 }

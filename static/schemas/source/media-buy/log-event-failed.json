@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/media-buy/log-event-failed.json",
-  "title": "LogEventError",
+  "title": "Log Event - Failed",
   "description": "Body of a failed log_event response: operation-level errors, and none of the success fields. The completed body also admits this body.",
   "type": "object",
   "properties": {

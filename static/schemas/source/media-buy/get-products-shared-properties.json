@@ -3,7 +3,7 @@
   "$id": "/schemas/media-buy/get-products-shared-properties.json",
   "title": "Get Products Shared Properties",
   "description": "Declarations of the get_products response fields that the completed and rejected bodies both carry. Each body declares these fields by reference to this document.",
-  "definitions": {
+  "$defs": {
     "targeting_resolution": {
       "$ref": "/schemas/media-buy/get-products-targeting-resolution.json",
       "description": "Request-level confirmation of structured hard targeting inferred from the brief. Sellers MUST include this when their structured interpretation of hard prose materially affects product eligibility, pricing, or forecasting; otherwise inclusion is a best practice. Omitted when no hard targeting was inferred from the brief."

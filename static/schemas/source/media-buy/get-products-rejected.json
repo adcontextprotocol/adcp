@@ -23,19 +23,19 @@
       }
     },
     "targeting_resolution": {
-      "$ref": "/schemas/media-buy/get-products-shared-properties.json#/definitions/targeting_resolution"
+      "$ref": "/schemas/media-buy/get-products-targeting-resolution.json"
     },
     "extensions": {
-      "$ref": "/schemas/media-buy/get-products-shared-properties.json#/definitions/extensions"
+      "$ref": "/schemas/media-buy/get-products-shared-properties.json#/$defs/extensions"
     },
     "property_list_applied": {
-      "$ref": "/schemas/media-buy/get-products-shared-properties.json#/definitions/property_list_applied"
+      "$ref": "/schemas/media-buy/get-products-shared-properties.json#/$defs/property_list_applied"
     },
     "catalog_applied": {
-      "$ref": "/schemas/media-buy/get-products-shared-properties.json#/definitions/catalog_applied"
+      "$ref": "/schemas/media-buy/get-products-shared-properties.json#/$defs/catalog_applied"
     },
     "sandbox": {
-      "$ref": "/schemas/media-buy/get-products-shared-properties.json#/definitions/sandbox"
+      "$ref": "/schemas/media-buy/get-products-shared-properties.json#/$defs/sandbox"
     },
     "ext": {
       "$ref": "/schemas/core/ext.json"

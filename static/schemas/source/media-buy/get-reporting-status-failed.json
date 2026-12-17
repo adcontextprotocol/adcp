@@ -13,16 +13,16 @@
       "$ref": "/schemas/media-buy/get-reporting-status-completed.json#/properties/scope"
     },
     "health": {
-      "$ref": "/schemas/media-buy/get-reporting-status-completed.json#/properties/health"
+      "$ref": "/schemas/enums/reporting-health.json"
     },
     "coverage": {
-      "$ref": "/schemas/media-buy/get-reporting-status-completed.json#/properties/coverage"
+      "$ref": "/schemas/core/reporting-coverage.json"
     },
     "data_through": {
       "$ref": "/schemas/media-buy/get-reporting-status-completed.json#/properties/data_through"
     },
     "next_expected_at": {
-      "$ref": "/schemas/media-buy/get-reporting-status-completed.json#/properties/next_expected_at"
+      "$ref": "/schemas/core/timestamp.json"
     },
     "obligation_counts": {
       "$ref": "/schemas/media-buy/get-reporting-status-completed.json#/properties/obligation_counts"
@@ -46,10 +46,10 @@
       "$ref": "/schemas/media-buy/get-reporting-status-completed.json#/properties/adjustment_receipts"
     },
     "pagination": {
-      "$ref": "/schemas/media-buy/get-reporting-status-completed.json#/properties/pagination"
+      "$ref": "/schemas/core/pagination-response.json"
     },
     "revision": {
-      "$ref": "/schemas/media-buy/get-reporting-status-completed.json#/properties/revision"
+      "$ref": "/schemas/core/reporting-revision.json"
     },
     "materializations": {
       "$ref": "/schemas/media-buy/get-reporting-status-completed.json#/properties/materializations"
@@ -61,7 +61,7 @@
       "$ref": "/schemas/media-buy/get-reporting-status-completed.json#/properties/subscription_coverage"
     },
     "ext": {
-      "$ref": "/schemas/media-buy/get-reporting-status-completed.json#/properties/ext"
+      "$ref": "/schemas/core/ext.json"
     }
   },
   "oneOf": [

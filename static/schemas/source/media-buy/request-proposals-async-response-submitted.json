@@ -32,10 +32,10 @@
       "$ref": "/schemas/media-buy/request-proposals-completed.json#/properties/purchase_continuation"
     },
     "targeting_resolution": {
-      "$ref": "/schemas/media-buy/request-proposals-completed.json#/properties/targeting_resolution"
+      "$ref": "/schemas/media-buy/get-products-targeting-resolution.json"
     },
     "later_proposals": {
-      "$ref": "/schemas/media-buy/request-proposals-completed.json#/properties/later_proposals"
+      "$ref": "/schemas/core/later-proposals-state.json"
     }
   },
   "dependencies": { "collections": ["products"] },

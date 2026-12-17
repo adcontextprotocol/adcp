@@ -3,10 +3,10 @@
     "schema_version": "4.0.0-beta.0",
     "last_stable_release": "3.2.12",
     "source_files": 1245,
-    "already_bounded_arrays": 477,
+    "already_bounded_arrays": 476,
     "skipped_strings": {
-      "const": 1276,
-      "enum": 986,
+      "const": 1275,
+      "enum": 985,
       "format:uri": 308,
       "bounded-pattern": 526,
       "bounded": 858,
@@ -47,18 +47,18 @@
   },
   "summary": {
     "array": {
-      "total": 1474,
-      "files": 413,
+      "total": 1472,
+      "files": 411,
       "by_stability": {
         "experimental": 30,
         "new-3.3": 9,
-        "stable": 1435
+        "stable": 1433
       },
       "by_side": {
         "both": 456,
         "other": 232,
         "request": 234,
-        "response": 552
+        "response": 550
       },
       "by_stability_and_side": {
         "experimental/both": 5,
@@ -69,7 +69,7 @@
         "stable/both": 447,
         "stable/other": 231,
         "stable/request": 234,
-        "stable/response": 523
+        "stable/response": 521
       },
       "by_tier": {
         "array-batch": 165,
@@ -77,29 +77,29 @@
         "array-enum": 409,
         "array-large": 61,
         "array-small": 131,
-        "array-typical": 650,
+        "array-typical": 648,
         "inline-property-list": 54
       },
       "by_action": {
         "deferred (#8198)": 27,
         "deferred (SDK generation)": 6,
         "move out of band (4.0)": 54,
-        "tighten in 4.0": 1387
+        "tighten in 4.0": 1385
       }
     },
     "string": {
-      "total": 1856,
-      "files": 470,
+      "total": 1852,
+      "files": 469,
       "by_stability": {
         "experimental": 1,
         "new-3.3": 1,
-        "stable": 1854
+        "stable": 1850
       },
       "by_side": {
         "both": 566,
         "other": 414,
         "request": 291,
-        "response": 585
+        "response": 581
       },
       "by_stability_and_side": {
         "experimental/response": 1,
@@ -107,21 +107,21 @@
         "stable/both": 566,
         "stable/other": 414,
         "stable/request": 291,
-        "stable/response": 583
+        "stable/response": 579
       },
       "by_tier": {
         "string-body": 15,
-        "string-code": 216,
+        "string-code": 215,
         "string-domain": 65,
-        "string-generic": 434,
+        "string-generic": 432,
         "string-id": 872,
-        "string-text": 200,
+        "string-text": 199,
         "string-token": 43,
         "string-url": 11
       },
       "by_action": {
         "deferred (SDK generation)": 1,
-        "tighten in 4.0": 1854,
+        "tighten in 4.0": 1850,
         "withdrawn (#8501)": 1
       }
     },
@@ -3198,7 +3198,6 @@
     {"file":"media-buy/control-media-buy-completed.json","pointer":"/properties/affected_package_ids/items","kind":"string","property":"affected_package_ids","side":"response","stability":"stable","in_last_stable":"no","proposed_limit":255,"tier":"string-id","rationale":"Identifier or name; 255 is the repository default (262 fields).","action":"tighten in 4.0"},
     {"file":"media-buy/control-media-buy-completed.json","pointer":"/properties/available_actions","kind":"array","property":"available_actions","side":"response","stability":"stable","in_last_stable":"no","items":"$ref /schemas/core/canonical-media-buy-action.json","proposed_limit":100,"tier":"array-typical","rationale":"Typical nested list; 100 until the owning group names a real ceiling.","action":"tighten in 4.0"},
     {"file":"media-buy/control-media-buy-completed.json","pointer":"/properties/warnings","kind":"array","property":"warnings","side":"response","stability":"stable","in_last_stable":"no","items":"schema","proposed_limit":100,"tier":"array-typical","rationale":"Diagnostics: more than 100 entries in one payload is a flood, not information.","action":"tighten in 4.0"},
-    {"file":"media-buy/control-media-buy-failed.json","pointer":"/properties/errors","kind":"array","property":"errors","side":"response","stability":"stable","in_last_stable":"no","items":"$ref /schemas/core/error.json","proposed_limit":100,"tier":"array-typical","rationale":"Diagnostics: more than 100 entries in one payload is a flood, not information.","action":"tighten in 4.0"},
     {"file":"media-buy/control-media-buy-request.json","pointer":"/properties/media_buy_id","kind":"string","property":"media_buy_id","side":"request","stability":"stable","in_last_stable":"yes","proposed_limit":255,"tier":"string-id","rationale":"Identifier or name; 255 is the repository default (262 fields).","action":"tighten in 4.0"},
     {"file":"media-buy/control-media-buy-request.json","pointer":"/properties/budget_cap_timezone","kind":"string","property":"budget_cap_timezone","side":"request","stability":"stable","in_last_stable":"yes","proposed_limit":64,"tier":"string-code","rationale":"Short code or version; 64 covers every registered value with room.","action":"tighten in 4.0"},
     {"file":"media-buy/control-media-buy-request.json","pointer":"/properties/packages","kind":"array","property":"packages","side":"request","stability":"stable","in_last_stable":"yes","items":"$ref /schemas/media-buy/package-control.json","proposed_limit":100,"tier":"array-batch","rationale":"Request batch or nested list; 100 matches creative_ids, accounts and changes.","action":"tighten in 4.0"},
@@ -3345,9 +3344,9 @@
     {"file":"media-buy/get-products-request.json","pointer":"/properties/if_pricing_version","kind":"string","property":"if_pricing_version","side":"request","stability":"stable","in_last_stable":"yes","proposed_limit":64,"tier":"string-code","rationale":"Short code or version; 64 covers every registered value with room.","action":"tighten in 4.0"},
     {"file":"media-buy/get-products-request.json","pointer":"/properties/required_policies","kind":"array","property":"required_policies","side":"request","stability":"stable","in_last_stable":"yes","items":"string","proposed_limit":100,"tier":"array-batch","rationale":"Request batch or nested list; 100 matches creative_ids, accounts and changes.","action":"tighten in 4.0"},
     {"file":"media-buy/get-products-request.json","pointer":"/properties/required_policies/items","kind":"string","property":"required_policies","side":"request","stability":"stable","in_last_stable":"yes","proposed_limit":2000,"tier":"string-text","rationale":"Prose for a human or model; 2,000 is the repository default (41 fields).","action":"tighten in 4.0"},
-    {"file":"media-buy/get-products-shared-properties.json","pointer":"/definitions/extensions/patternProperties/^https?:~1~1[^@]+@sha256:[a-f0-9]{64}$/properties/extends","kind":"string","property":"extends","side":"both","stability":"stable","in_last_stable":"no","proposed_limit":500,"tier":"string-generic","rationale":"No name signal: 500, to be confirmed by the owning working group.","action":"tighten in 4.0"},
-    {"file":"media-buy/get-products-shared-properties.json","pointer":"/definitions/extensions/patternProperties/^https?:~1~1[^@]+@sha256:[a-f0-9]{64}$/properties/version","kind":"string","property":"version","side":"both","stability":"stable","in_last_stable":"no","proposed_limit":64,"tier":"string-code","rationale":"Short code or version; 64 covers every registered value with room.","action":"tighten in 4.0"},
-    {"file":"media-buy/get-products-shared-properties.json","pointer":"/definitions/extensions/patternProperties/^https?:~1~1[^@]+@sha256:[a-f0-9]{64}$/properties/description","kind":"string","property":"description","side":"both","stability":"stable","in_last_stable":"no","proposed_limit":2000,"tier":"string-text","rationale":"Prose for a human or model; 2,000 is the repository default (41 fields).","action":"tighten in 4.0"},
+    {"file":"media-buy/get-products-shared-properties.json","pointer":"/$defs/extensions/patternProperties/^https?:~1~1[^@]+@sha256:[a-f0-9]{64}$/properties/extends","kind":"string","property":"extends","side":"both","stability":"stable","in_last_stable":"no","proposed_limit":500,"tier":"string-generic","rationale":"No name signal: 500, to be confirmed by the owning working group.","action":"tighten in 4.0"},
+    {"file":"media-buy/get-products-shared-properties.json","pointer":"/$defs/extensions/patternProperties/^https?:~1~1[^@]+@sha256:[a-f0-9]{64}$/properties/version","kind":"string","property":"version","side":"both","stability":"stable","in_last_stable":"no","proposed_limit":64,"tier":"string-code","rationale":"Short code or version; 64 covers every registered value with room.","action":"tighten in 4.0"},
+    {"file":"media-buy/get-products-shared-properties.json","pointer":"/$defs/extensions/patternProperties/^https?:~1~1[^@]+@sha256:[a-f0-9]{64}$/properties/description","kind":"string","property":"description","side":"both","stability":"stable","in_last_stable":"no","proposed_limit":2000,"tier":"string-text","rationale":"Prose for a human or model; 2,000 is the repository default (41 fields).","action":"tighten in 4.0"},
     {"file":"media-buy/legacy-purchase-continuation-input.json","pointer":"/properties/continuation_token","kind":"string","property":"continuation_token","side":"other","stability":"stable","in_last_stable":"yes","proposed_limit":4096,"tier":"string-token","rationale":"Opaque token; 4,096 matches cursor and token fields already bounded.","action":"tighten in 4.0"},
     {"file":"media-buy/legacy-purchase-continuation-input.json","pointer":"/properties/selected_product_ids","kind":"array","property":"selected_product_ids","side":"other","stability":"stable","in_last_stable":"yes","items":"string","proposed_limit":1000,"tier":"array-large","rationale":"Id-like list that scales with an account or portfolio; 1,000 keeps one payload well under the 4 MiB response default.","action":"tighten in 4.0"},
     {"file":"media-buy/legacy-purchase-continuation-input.json","pointer":"/properties/selected_product_ids/items","kind":"string","property":"selected_product_ids","side":"other","stability":"stable","in_last_stable":"yes","proposed_limit":255,"tier":"string-id","rationale":"Identifier or name; 255 is the repository default (262 fields).","action":"tighten in 4.0"},
@@ -3773,11 +3772,6 @@
     {"file":"protocol/get-adcp-capabilities-response.json","pointer":"/oneOf/7/anyOf/0/if/allOf/1/anyOf/1/properties/adcp/properties/supported_versions/contains","kind":"string","property":"supported_versions","side":"response","stability":"stable","in_last_stable":"unknown","pattern":"^(?:3\\.(?:[2-9]|[1-9][0-9]+)|(?:[4-9]|[1-9][0-9]+)\\.\\d+)(?:-[a-zA-Z0-9.-]+)?$","proposed_limit":255,"tier":"string-id","rationale":"Pattern-constrained but unbounded value; 255 is the repository default.","action":"tighten in 4.0"},
     {"file":"protocol/get-adcp-capabilities-response.json","pointer":"/oneOf/8/anyOf/0/if/allOf/1/anyOf/0/properties/adcp_version","kind":"string","property":"adcp_version","side":"response","stability":"stable","in_last_stable":"unknown","pattern":"^(?:3\\.(?:[2-9]|[1-9][0-9]+)|(?:[4-9]|[1-9][0-9]+)\\.\\d+)(?:-[a-zA-Z0-9.-]+)?$","proposed_limit":64,"tier":"string-code","rationale":"Short code or version; 64 covers every registered value with room.","action":"tighten in 4.0"},
     {"file":"protocol/get-adcp-capabilities-response.json","pointer":"/oneOf/8/anyOf/0/if/allOf/1/anyOf/1/properties/adcp/properties/supported_versions/contains","kind":"string","property":"supported_versions","side":"response","stability":"stable","in_last_stable":"unknown","pattern":"^(?:3\\.(?:[2-9]|[1-9][0-9]+)|(?:[4-9]|[1-9][0-9]+)\\.\\d+)(?:-[a-zA-Z0-9.-]+)?$","proposed_limit":255,"tier":"string-id","rationale":"Pattern-constrained but unbounded value; 255 is the repository default.","action":"tighten in 4.0"},
-    {"file":"protocol/get-task-status-completed.json","pointer":"/properties/progress/properties/current_step","kind":"string","property":"current_step","side":"response","stability":"stable","in_last_stable":"no","proposed_limit":500,"tier":"string-generic","rationale":"No name signal: 500, to be confirmed by the owning working group.","action":"tighten in 4.0"},
-    {"file":"protocol/get-task-status-completed.json","pointer":"/properties/error/properties/code","kind":"string","property":"code","side":"response","stability":"stable","in_last_stable":"no","proposed_limit":64,"tier":"string-code","rationale":"Short code or version; 64 covers every registered value with room.","action":"tighten in 4.0"},
-    {"file":"protocol/get-task-status-completed.json","pointer":"/properties/error/properties/message","kind":"string","property":"message","side":"response","stability":"stable","in_last_stable":"no","proposed_limit":2000,"tier":"string-text","rationale":"Prose for a human or model; 2,000 is the repository default (41 fields).","action":"tighten in 4.0"},
-    {"file":"protocol/get-task-status-completed.json","pointer":"/properties/error/properties/details/properties/operation","kind":"string","property":"operation","side":"response","stability":"stable","in_last_stable":"no","proposed_limit":500,"tier":"string-generic","rationale":"No name signal: 500, to be confirmed by the owning working group.","action":"tighten in 4.0"},
-    {"file":"protocol/get-task-status-completed.json","pointer":"/properties/history","kind":"array","property":"history","side":"response","stability":"stable","in_last_stable":"no","items":"object","proposed_limit":100,"tier":"array-typical","rationale":"Typical nested list; 100 until the owning group names a real ceiling.","action":"tighten in 4.0"},
     {"file":"protocol/list-tasks-completed.json","pointer":"/properties/query_summary/properties/filters_applied","kind":"array","property":"filters_applied","side":"response","stability":"stable","in_last_stable":"no","items":"string","proposed_limit":32,"tier":"array-small","rationale":"Attributes of one object (keys, identifiers, applied filters); more than 32 is a modelling error.","action":"tighten in 4.0"},
     {"file":"protocol/list-tasks-completed.json","pointer":"/properties/query_summary/properties/filters_applied/items","kind":"string","property":"filters_applied","side":"response","stability":"stable","in_last_stable":"no","proposed_limit":500,"tier":"string-generic","rationale":"No name signal: 500, to be confirmed by the owning working group.","action":"tighten in 4.0"},
     {"file":"protocol/list-tasks-completed.json","pointer":"/properties/query_summary/properties/sort_applied/properties/field","kind":"string","property":"field","side":"response","stability":"stable","in_last_stable":"no","proposed_limit":500,"tier":"string-generic","rationale":"No name signal: 500, to be confirmed by the owning working group.","action":"tighten in 4.0"},

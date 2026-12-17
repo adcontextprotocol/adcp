@@ -15,7 +15,7 @@
       "minItems": 1
     },
     "request": {
-      "$ref": "/schemas/account/request-account-completed.json#/properties/request"
+      "$ref": "/schemas/core/account-request-record.json"
     },
     "ext": {
       "$ref": "/schemas/core/ext.json"

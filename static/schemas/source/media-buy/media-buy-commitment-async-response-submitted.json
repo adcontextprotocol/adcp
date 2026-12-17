@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/media-buy/media-buy-commitment-async-response-submitted.json",
-  "title": "Media Buy Commitment - Submitted",
+  "title": "Media Buy Commitment Async Response Submitted",
   "description": "Shared body of a submitted buy_products or accept_proposal response: the bounded submitted task envelope, an optional confirmation estimate, and no media buy or warnings. Each tool's submitted body composes it.",
   "allOf": [
     { "$ref": "/schemas/core/compact-task-submitted.json" }

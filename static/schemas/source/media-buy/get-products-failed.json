@@ -9,7 +9,7 @@
       "$ref": "/schemas/media-buy/get-products-completed.json#/properties/products"
     },
     "targeting_resolution": {
-      "$ref": "/schemas/media-buy/get-products-completed.json#/properties/targeting_resolution"
+      "$ref": "/schemas/media-buy/get-products-targeting-resolution.json"
     },
     "extensions": {
       "$ref": "/schemas/media-buy/get-products-completed.json#/properties/extensions"
@@ -36,7 +36,7 @@
       "$ref": "/schemas/media-buy/get-products-completed.json#/properties/filter_diagnostics"
     },
     "pagination": {
-      "$ref": "/schemas/media-buy/get-products-completed.json#/properties/pagination"
+      "$ref": "/schemas/core/pagination-response.json"
     },
     "wholesale_feed_version": {
       "$ref": "/schemas/media-buy/get-products-completed.json#/properties/wholesale_feed_version"

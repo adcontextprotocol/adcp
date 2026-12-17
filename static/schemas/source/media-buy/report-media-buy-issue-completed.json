@@ -27,7 +27,7 @@
       "additionalProperties": true,
       "not": { "required": ["errors"] }
     },
-    { "$ref": "/schemas/media-buy/report-media-buy-issue-failed.json" }
+    { "$ref": "/schemas/media-buy/get-media-buy-issue-failed.json" }
   ],
   "discriminator": {
     "propertyName": "outcome"

@@ -85,7 +85,7 @@ test('get_products response and rejection no longer declare the withdrawn fields
     assert.equal(schema.dependencies?.collections, undefined, body);
     assert.equal(schema.dependencies?.execution_readiness, undefined, body);
   }
-  assert.equal(readSchema('media-buy/get-products-shared-properties.json').definitions.execution_readiness, undefined);
+  assert.equal(readSchema('media-buy/get-products-shared-properties.json').$defs.execution_readiness, undefined);
   const response = readSchema('media-buy/get-products-completed.json');
 
   for (const arm of response.properties.refinement_applied.items.oneOf) {

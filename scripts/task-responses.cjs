@@ -174,6 +174,21 @@ function envelopeFieldNames(sourceDir) {
   return names;
 }
 
+/**
+ * The body a status body stands for: itself, or, for a body that only
+ * composes another whole body (`allOf` of one `$ref`, as a task whose failed
+ * body is another task's), that body, followed to the end.
+ */
+function aliasTarget(sourceDir, rel, seen = new Set()) {
+  if (seen.has(rel)) return rel;
+  seen.add(rel);
+  const body = readJson(path.join(sourceDir, ...rel.split('/')));
+  const own = Object.keys(body).filter((key) => !['$schema', '$id', 'title', 'description', '$comment', 'examples', 'allOf'].includes(key) && !key.startsWith('x-'));
+  const members = Array.isArray(body.allOf) ? body.allOf : [];
+  if (own.length || members.length !== 1 || typeof members[0].$ref !== 'string' || members[0].$ref.includes('#')) return rel;
+  return aliasTarget(sourceDir, members[0].$ref.slice('/schemas/'.length), seen);
+}
+
 function titleCase(toolBase) {
   return toolBase.split('-').map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
 }
@@ -193,7 +208,7 @@ function buildTaskResponseSchema(sourceDir, protocol, toolBase) {
   // its success content is the completed body, an error branch's content the
   // failed body (or the completed body, for a task without one).
   const ownRequired = (rel) => {
-    const body = readJson(path.join(sourceDir, ...rel.split('/')));
+    const body = readJson(path.join(sourceDir, ...aliasTarget(sourceDir, rel).split('/')));
     return (Array.isArray(body.required) ? body.required : []).filter((name) => name !== 'status');
   };
   const bodyOf = (status) => statuses.find((entry) => entry.status === status)?.schema;
@@ -445,6 +460,7 @@ function sourceSchemaExists(filePath, sourceDir) {
 
 module.exports = {
   COMPLETED_BODY_SUFFIX,
+  aliasTarget,
   TASK_RESPONSE_SUFFIX,
   buildTaskResponseSchema,
   completedBodyRel,

@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/media-buy/update-media-buy-failed.json",
-  "title": "UpdateMediaBuyError",
+  "title": "Update Media Buy - Failed",
   "description": "Body of a failed update_media_buy response: operation-level errors, and none of the success fields. The completed body also admits this body.",
   "type": "object",
   "properties": {
