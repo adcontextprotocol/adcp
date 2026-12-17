@@ -179,33 +179,6 @@
       "kernel_type": "core/compact-task-submitted.json",
       "verdict": "replace",
       "reason": "A named copy of the compact submitted-task body. A later change makes it reference core/compact-task-submitted.json."
-    },
-    {
-      "check": "named-twin",
-      "types": [
-        "core/tasks-get-response.json",
-        "protocol/get-task-status-completed.json"
-      ],
-      "verdict": "alias",
-      "reason": "Two names for the get-task response, kept for callers of either name until the next major version: get_task_status's completed body is that response."
-    },
-    {
-      "check": "named-twin",
-      "types": [
-        "media-buy/control-media-buy-failed.json",
-        "media-buy/media-buy-commitment-failed.json"
-      ],
-      "verdict": "merge",
-      "reason": "Failed bodies of two tasks with the same errors-only structure. One error contract for every task replaces both (#9044 open question 2)."
-    },
-    {
-      "check": "named-twin",
-      "types": [
-        "media-buy/get-media-buy-issue-failed.json",
-        "media-buy/report-media-buy-issue-failed.json"
-      ],
-      "verdict": "merge",
-      "reason": "Failed bodies of two tasks with the same errors-only structure. One error contract for every task replaces both (#9044 open question 2)."
     }
   ]
 }

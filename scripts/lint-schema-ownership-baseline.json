@@ -195,11 +195,6 @@
       "from": "protocol/get-adcp-capabilities-completed.json",
       "to": "sponsored-intelligence/si-capabilities.json",
       "rule": "shared-to-domain"
-    },
-    {
-      "from": "protocol/get-task-status-completed.json",
-      "to": "media-buy/get-products-rejected.json",
-      "rule": "shared-to-domain"
     }
   ]
 }

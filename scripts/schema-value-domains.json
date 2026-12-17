@@ -197,7 +197,6 @@
         "media-buy/get-products-async-response-working.json#",
         "media-buy/sync-catalogs-async-response-working.json#",
         "media-buy/update-media-buy-async-response-working.json#",
-        "protocol/get-task-status-completed.json#/properties/progress",
         "signals/get-signals-async-response-working.json#"
       ]
     },
