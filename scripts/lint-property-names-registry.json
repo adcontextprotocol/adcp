@@ -1,5 +1,5 @@
 {
-  "$comment": "Reviewed registry for lint-property-names.cjs. Synonym groups say which spelling of a concept is canonical; suffixTypes say which schema a suffix fixes: `_at` and `_time` a timestamp, `_date` a calendar date; a name with no such suffix is free, because its $ref carries the type. Exemptions are permanent and carry a reason each. Word lists only tune the plural heuristics. Existing violations are not listed here: they live in lint-property-names-baseline.json, which is empty at 4.0.0.",
+  "$comment": "Reviewed registry for lint-property-names.cjs. Synonym groups say which spelling of a concept is canonical; suffixTypes say which schemas a suffix may hold: `_at` a timestamp, `_time` a timestamp or a time of day, `_date` a calendar date; a name with no such suffix is free, because its $ref carries the type. Exemptions are permanent and carry a reason each. Word lists only tune the plural heuristics. Existing violations are not listed here: they live in lint-property-names-baseline.json, which is empty at 4.0.0.",
   "synonyms": [
     {
       "canonical": "created_at",
@@ -55,6 +55,7 @@
   "suffixTypes": [
     { "suffix": "_at", "type": "string:date-time", "schema": "/schemas/core/timestamp.json", "concept": "an instant, as a UTC timestamp; 292 fields use it" },
     { "suffix": "_time", "type": "string:date-time", "schema": "/schemas/core/timestamp.json", "concept": "an instant, as a UTC timestamp, the AIP-142 spelling; 42 fields use it (start_time, end_time)" },
+    { "suffix": "_time", "type": "string:time", "schema": "/schemas/core/time-of-day.json", "concept": "a clock time of day in HH:MM form (core/time-of-day.json, or core/time-of-day-end.json for the exclusive end of a daily window), the AIP-142 spelling for civil times; 6 fields use it (daypart and business-calendar windows, hotel check-in and check-out)" },
     { "suffix": "_date", "type": "string:date", "schema": "/schemas/core/calendar-date.json", "concept": "a calendar date" }
   ],
   "tokenSynonyms": [

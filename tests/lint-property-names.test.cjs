@@ -45,8 +45,14 @@ test('an `_at` name holding a calendar date, and a `_date` name holding a timest
   assert.deepEqual(run({ posted_date: dateTime }), ['suffix-type core/thing.json#/properties/posted_date']);
 });
 
+// `_time` also names a time of day (core/time-of-day.json), as AIP-142 names
+// civil times, so an HH:MM clock time has no finding.
 test('a `_time` name holding a time of day', () => {
-  assert.deepEqual(run({ opens_time: { type: 'string', format: 'time' } }), ['suffix-type core/thing.json#/properties/opens_time']);
+  assert.deepEqual(run({ opens_time: { type: 'string', pattern: '^(?:[01][0-9]|2[0-3]):[0-5][0-9]$' } }), []);
+});
+
+test('a `_time` name holding a calendar date', () => {
+  assert.deepEqual(run({ opens_time: { type: 'string', format: 'date' } }), ['suffix-type core/thing.json#/properties/opens_time']);
 });
 
 test('a timestamp or date whose name has no suffix is free', () => {
