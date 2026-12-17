@@ -90,8 +90,10 @@ describe('reporting adjustment media-buy breakdown', async () => {
   it('uses the coverage ID bounds and entity types', () => {
     const ids = schema.properties.media_buy_deltas.items.properties;
     for (const [field, name] of [['media_buy_id', 'ReportingMediaBuyId'], ['package_id', 'ReportingPackageId']]) {
-      for (const key of ['type', 'minLength', 'maxLength', 'x-entity']) {
-        assert.equal(ids[field][key], scope.definitions[name][key]);
+      assert.equal(ids[field]['x-entity'], scope.definitions[name]['x-entity']);
+      const id = ajv.getSchema(schema.$id + ids[field].$ref).schema;
+      for (const key of ['type', 'minLength', 'maxLength']) {
+        assert.equal(id[key], scope.definitions[name][key]);
       }
     }
   });
