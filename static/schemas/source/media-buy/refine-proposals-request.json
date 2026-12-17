@@ -29,7 +29,7 @@
     },
     "account": {
       "allOf": [{ "$ref": "/schemas/core/canonical-account-ref.json" }],
-      "description": "Account the refinements act for, in the same form as on accept_proposal. Optional: without it, proposal identity plus the authenticated caller remain the lookup key. When present, a source proposal the seller issued for a different account is not visible to the request: its entry returns unable with reason_code source_unavailable, and otherwise-eligible entries of a finalize or extend_hold batch return batch_aborted. Whether or not the request names it, a finalize of a proposal issued for a sandbox account, or one whose account is a sandbox account, never reserves production inventory. Earlier schemas of this request reject unknown fields, so send it only to a seller that negotiates a release defining it.",
+      "description": "Account the refinements act for, in the same form as on accept_proposal. Optional: without it, proposal identity plus the authenticated caller remain the lookup key. When present, a source proposal the seller issued for a different account is not visible to the request: its entry returns unable with reason_code source_unavailable, and otherwise-eligible entries of a finalize or extend_hold batch return batch_aborted. Whether or not the request names it, a finalize of a proposal issued for a sandbox account, or one whose account is a sandbox account, never reserves production inventory. Depending on its release, an earlier seller either rejects this field or silently ignores it, so the account check applies only on a seller that negotiates a release that defines it.",
       "x-added-in": "4.0.0"
     },
     "idempotency_key": {
