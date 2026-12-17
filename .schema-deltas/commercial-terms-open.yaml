@@ -342,6 +342,61 @@ changes:
   old: false
   direction: loosen
   side: both
+- location: media-buy/change-term-constraints.json#/oneOf/1/anyOf/3
+  keyword: required
+  old:
+  - minimum_notice
+  new:
+  - min_notice
+  direction: both
+  side: both
+  note: minimum_notice is renamed min_notice in 4.0, the spelling the property-name registry gives a lower bound.
+- location: media-buy/change-term-constraints.json#/oneOf/1
+  keyword: properties
+  new:
+    required:
+    - interval
+    - unit
+    type:
+    - object
+    properties:
+      interval:
+        minimum: 1
+        type:
+        - integer
+      unit:
+        enum:
+        - campaign
+        - days
+        - hours
+        - minutes
+        - seconds
+  direction: none
+  side: both
+  note: minimum_notice is renamed min_notice in 4.0, the spelling the property-name registry gives a lower bound. The branch opens in the same change, so declaring min_notice changes no verdict on its own.
+- location: media-buy/change-term-constraints.json#/oneOf/1
+  keyword: properties
+  old:
+    required:
+    - interval
+    - unit
+    type:
+    - object
+    properties:
+      interval:
+        minimum: 1
+        type:
+        - integer
+      unit:
+        enum:
+        - campaign
+        - days
+        - hours
+        - minutes
+        - seconds
+  direction: loosen
+  side: both
+  note: minimum_notice is renamed min_notice in 4.0, the spelling the property-name registry gives a lower bound.
 - location: media-buy/change-term-constraints.json#/oneOf/2
   keyword: additionalProperties
   old: false
@@ -352,6 +407,61 @@ changes:
   old: false
   direction: loosen
   side: both
+- location: media-buy/change-term-constraints.json#/oneOf/3/anyOf/0
+  keyword: required
+  old:
+  - minimum_notice
+  new:
+  - min_notice
+  direction: both
+  side: both
+  note: minimum_notice is renamed min_notice in 4.0, the spelling the property-name registry gives a lower bound.
+- location: media-buy/change-term-constraints.json#/oneOf/3
+  keyword: properties
+  new:
+    required:
+    - interval
+    - unit
+    type:
+    - object
+    properties:
+      interval:
+        minimum: 1
+        type:
+        - integer
+      unit:
+        enum:
+        - campaign
+        - days
+        - hours
+        - minutes
+        - seconds
+  direction: none
+  side: both
+  note: minimum_notice is renamed min_notice in 4.0, the spelling the property-name registry gives a lower bound. The branch opens in the same change, so declaring min_notice changes no verdict on its own.
+- location: media-buy/change-term-constraints.json#/oneOf/3
+  keyword: properties
+  old:
+    required:
+    - interval
+    - unit
+    type:
+    - object
+    properties:
+      interval:
+        minimum: 1
+        type:
+        - integer
+      unit:
+        enum:
+        - campaign
+        - days
+        - hours
+        - minutes
+        - seconds
+  direction: loosen
+  side: both
+  note: minimum_notice is renamed min_notice in 4.0, the spelling the property-name registry gives a lower bound.
 - location: media-buy/change-term-constraints.json#/oneOf/0
   keyword: additionalProperties
   old: false
@@ -413,7 +523,7 @@ changes:
               $at: media-buy/change-term-constraints.json#/oneOf/5/properties/alternates/items/properties/targeting_overlay
       kind:
         const: alternates
-      minimum_notice:
+      min_notice:
         required:
         - interval
         - unit
