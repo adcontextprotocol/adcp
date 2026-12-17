@@ -56,7 +56,7 @@
           "$ref": "/schemas/core/timestamp.json",
           "description": "Latest resulting start or end timestamp accepted for this action."
         },
-        "minimum_notice": {
+        "min_notice": {
           "$ref": "/schemas/core/duration.json",
           "description": "Minimum elapsed notice before the requested flight change may take effect."
         }
@@ -66,7 +66,7 @@
         { "required": ["max_change"] },
         { "required": ["earliest_result"] },
         { "required": ["latest_result"] },
-        { "required": ["minimum_notice"] }
+        { "required": ["min_notice"] }
       ],
       "additionalProperties": true
     },
@@ -104,7 +104,7 @@
       "type": "object",
       "properties": {
         "kind": { "type": "string", "const": "effective_timing" },
-        "minimum_notice": {
+        "min_notice": {
           "$ref": "/schemas/core/duration.json",
           "description": "Minimum elapsed notice before pause, resume, cancellation, or another operational action may take effect."
         },
@@ -117,7 +117,7 @@
       },
       "required": ["kind"],
       "anyOf": [
-        { "required": ["minimum_notice"] },
+        { "required": ["min_notice"] },
         { "required": ["earliest_effective_at"] },
         { "required": ["latest_effective_at"] }
       ],
@@ -180,7 +180,7 @@
           },
           "description": "A forward-only chain after the value in force. The seller MUST use the first available entry after the one in effect and records each skipped entry."
         },
-        "minimum_notice": {
+        "min_notice": {
           "$ref": "/schemas/core/duration.json",
           "description": "Minimum elapsed notice before the start of the affected period."
         }

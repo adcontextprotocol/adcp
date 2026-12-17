@@ -27,7 +27,7 @@ const shift = () => ({
   holder: 'seller',
   purchase_index: 0,
   action: 'update_flight_dates',
-  constraints: { kind: 'flight', latest_result: '2026-12-03T00:00:00Z', minimum_notice: { interval: 24, unit: 'hours' } },
+  constraints: { kind: 'flight', latest_result: '2026-12-03T00:00:00Z', min_notice: { interval: 24, unit: 'hours' } },
 });
 const goal = () => ({
   term_id: 'goal_1',
@@ -75,7 +75,7 @@ describe('invalid terms', () => {
     'a seller-held term with processing_sla': () => ({ ...release(), processing_sla: { completion_max: 'P1D' } }),
     'a seller-held action outside the four': () => ({ ...release(), action: 'increase_budget' }),
     'a budget release with a relative bound': () => ({ ...release(), constraints: { ...release().constraints, max_delta_percent: 20 } }),
-    'a flight shift with no absolute bound': () => ({ ...shift(), constraints: { kind: 'flight', minimum_notice: { interval: 24, unit: 'hours' } } }),
+    'a flight shift with no absolute bound': () => ({ ...shift(), constraints: { kind: 'flight', min_notice: { interval: 24, unit: 'hours' } } }),
     'a flight shift bounded by max_change': () => ({ ...shift(), constraints: { ...shift().constraints, max_change: { interval: 2, unit: 'days' } } }),
     'an impression goal with a ceiling': () => ({ ...goal(), constraints: { ...goal().constraints, max_result_impressions: 1200000 } }),
     'a buyer-held term with alternates': () => ({ ...buyerTerm(), action: 'update_targeting', constraints: alternates().constraints }),

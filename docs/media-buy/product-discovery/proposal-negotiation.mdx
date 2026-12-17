@@ -562,8 +562,8 @@ A seller-held term takes `term_id`, `action`, `purchase_index` and `constraints`
 |---|---|---|---|
 | `decrease_budget` | `budget` | `min_result_amount`: the purchase budget MUST NOT fall below it | Nothing else. `max_delta_amount`, `max_delta_percent` and `max_result_amount` are rejected. |
 | `update_impression_goal` | `volume` | `min_result_impressions` | Nothing else. |
-| `update_flight_dates` | `flight` | `earliest_result` or `latest_result`: every resulting `start_time` and `end_time` MUST satisfy it | `minimum_notice`. `max_change` is rejected. |
-| `update_targeting` | `alternates` | `alternates[]`, an ordered chain of complete replacement `targeting_overlay` values | `minimum_notice` |
+| `update_flight_dates` | `flight` | `earliest_result` or `latest_result`: every resulting `start_time` and `end_time` MUST satisfy it | `min_notice`. `max_change` is rejected. |
+| `update_targeting` | `alternates` | `alternates[]`, an ordered chain of complete replacement `targeting_overlay` values | `min_notice` |
 
 Bounds are absolute results, never a change measured from a base, so a bound needs no history and successive applications or amendments can't compound. A seller-held term with no absolute bound doesn't validate, so no term lets the seller shorten a 36-day flight to one day at the same fee. An amendment preserves the position of every purchase a term references. Trigger conditions, such as a forecast threshold, are contractual and not encoded.
 
