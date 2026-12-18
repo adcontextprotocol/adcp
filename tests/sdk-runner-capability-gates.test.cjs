@@ -1922,3 +1922,349 @@ test('product signal targeting never sends an unresolved product_id to its rejec
   assert.equal(probe.skipped, true);
   assert.equal(probe.skip_reason, 'prerequisite_failed');
 });
+
+// adcp#9609: targeting_aware_discovery grades only the targeting a seller
+// declares (media_buy.execution.targeting) or exhibits (the core product's
+// overlay_support). This simulated seller honors exactly the dimensions it is
+// configured with and returns `products: []` for anything else, which is a
+// valid answer under the spec.
+const TARGETING_AWARE_FULL_SUPPORT = {
+  geo_countries: { max_values_per_package: 1 },
+  geo_countries_exclude: { max_values_per_package: 1 },
+  geo_proximity: { radius: true, max_values_per_package: 1 },
+  geo_metros: { systems: ['nielsen_dma'] },
+  placement_selection: { max_values_per_package: 2 },
+  property_list: true,
+  collection_list: true,
+  device_platform: true,
+  device_platform_exclude: true,
+  browser: { families: ['chrome', 'safari', 'firefox', 'unknown'] },
+  browser_exclude: { families: ['chrome', 'safari', 'firefox', 'unknown'] },
+  keyword_targets: true,
+  demographics: { age: true },
+};
+const TARGETING_AWARE_FULL_CAPABILITIES = {
+  geo_countries: true,
+  placement_selection: true,
+  property_list: true,
+  collection_list: true,
+  geo_metros: { nielsen_dma: true },
+  geo_proximity: { radius: true },
+  keyword_targets: { supported_match_types: ['exact'] },
+  demographics: { supported: true },
+};
+const FIXED_PLACEMENT_PRODUCT_ID = 'targeting_aware_fixed_placement';
+const FULL_PLACEMENT_SET = ['feed', 'short_video'];
+
+function createTargetingAwareSeller({ support, brokenDimension }) {
+  const requests = [];
+  const products = new Map();
+  const buys = new Map();
+  let sequence = 0;
+  const error = (code, field, context) => ({
+    success: false,
+    data: { errors: [{ code, message: code, ...(field && { field }) }], context },
+  });
+  const ok = (data, context) => ({ success: true, status: 'completed', data: { ...data, context } });
+  const placementIds = overlay =>
+    (overlay?.placement_selection?.placement_refs ?? []).map(ref => ref.placement_id);
+
+  // Returns an error tuple for an overlay the product cannot execute.
+  const rejectionFor = (overlay, product) => {
+    const field = key => `packages[0].targeting_overlay.${key}`;
+    const refs = overlay.placement_selection?.placement_refs ?? [];
+    const ids = refs.map(ref => `${ref.publisher_domain}/${ref.placement_id}`);
+    if (new Set(ids).size !== ids.length) return ['INVALID_REQUEST', field('placement_selection.placement_refs')];
+    const foreign = refs.findIndex(ref => ref.publisher_domain !== 'pinnacle-media.example');
+    if (foreign >= 0) return ['INVALID_REQUEST', field(`placement_selection.placement_refs[${foreign}]`)];
+    if (product.fixed) {
+      const selected = placementIds(overlay).sort().join(',');
+      return selected === FULL_PLACEMENT_SET.join(',') ? null : ['UNSUPPORTED_FEATURE', field('placement_selection')];
+    }
+    for (const key of Object.keys(overlay)) {
+      if (!(key in product.overlay_support)) return ['UNSUPPORTED_FEATURE', field(key)];
+    }
+    for (const key of ['geo_countries', 'geo_countries_exclude', 'geo_proximity']) {
+      const limit = product.overlay_support[key]?.max_values_per_package;
+      if (limit !== undefined && (overlay[key]?.length ?? 0) > limit) return ['UNSUPPORTED_FEATURE', field(key)];
+    }
+    if (overlay.browser?.includes('safari') && overlay.device_platform?.includes('android')) {
+      return ['UNSUPPORTED_FEATURE', field('browser')];
+    }
+    return null;
+  };
+
+  const getProducts = request => {
+    const overlay = { ...(request.targeting_overlay ?? {}) };
+    const required = request.required_overlay_support ?? {};
+    if (request.filters?.channels?.includes('ctv')) {
+      const matches = 'placement_selection' in support
+        && placementIds(overlay).sort().join(',') === FULL_PLACEMENT_SET.join(',');
+      return { products: matches ? [{ product_id: FIXED_PLACEMENT_PRODUCT_ID, pricing_options: [{ pricing_option_id: 'fixed_cpm', pricing_model: 'cpm', currency: 'USD' }] }] : [] };
+    }
+    const asked = [...Object.keys(overlay), ...Object.keys(required)];
+    if (asked.some(key => !(key in support)) || required.geo_proximity?.travel_time) return { products: [] };
+    if (brokenDimension && asked.includes(brokenDimension)) return { products: [] };
+
+    const modifications = [];
+    if (overlay.demographics?.age?.min === 21) {
+      const applied = { min: 25, max: 34, include_unknown: false };
+      modifications.push({ operation: 'replace', path: '/demographics/age', applied });
+      overlay.demographics = { age: applied };
+    }
+    if (overlay.browser?.includes('safari') && !overlay.browser_exclude) {
+      modifications.push({ operation: 'remove_values', path: '/browser', values: ['safari'] });
+      overlay.browser = overlay.browser.filter(family => family !== 'safari');
+    }
+    const response = {};
+    const hardCountry = /Hard requirements?: deliver only in the US/.test(request.brief ?? '');
+    if (hardCountry) {
+      response.targeting_resolution = { brief_targeting: { geo_countries: ['US'] } };
+      overlay.geo_countries = ['US'];
+      if (/ages 18 through 44/.test(request.brief)) {
+        if (!('demographics' in support)) return { products: [] };
+        response.targeting_resolution.brief_targeting.demographics = {
+          age: { min: 18, max: 44, include_unknown: false },
+        };
+      }
+    }
+    const productId = `configured_${++sequence}`;
+    const product = {
+      product_id: productId,
+      is_custom: true,
+      expires_at: '2099-01-01T00:00:00Z',
+      forecast: { points: [] },
+      pricing_options: [{ pricing_option_id: `${productId}_cpm`, pricing_model: 'cpm', currency: 'USD' }],
+      overlay_support: { ...support },
+      ...(modifications.length && { targeting_resolution: { modifications } }),
+    };
+    products.set(productId, { overlay, overlay_support: product.overlay_support });
+    return { ...response, products: [product] };
+  };
+
+  const createMediaBuy = request => {
+    const pkg = request.packages[0];
+    if (pkg.product_id === 'targeting_aware_expired_configured') return ['PRODUCT_EXPIRED'];
+    const product = pkg.product_id === FIXED_PLACEMENT_PRODUCT_ID
+      ? { fixed: true, overlay: {} }
+      : products.get(pkg.product_id);
+    if (!product) return ['PRODUCT_NOT_FOUND'];
+    const overlay = pkg.targeting_overlay ?? product.overlay;
+    const rejection = rejectionFor(overlay, product);
+    if (rejection) return rejection;
+    const mediaBuyId = `mb_${++sequence}`;
+    const packageId = `pkg_${sequence}`;
+    buys.set(mediaBuyId, { product, packageId, overlay });
+    return {
+      media_buy_id: mediaBuyId,
+      packages: [{
+        package_id: packageId,
+        product_id: pkg.product_id,
+        targeting_overlay: overlay,
+        ...(overlay.demographics && { targeting_resolution: { demographics: { equivalent: true } } }),
+      }],
+      available_actions: [{ action: 'update_targeting', mode: 'self_serve' }],
+    };
+  };
+
+  const updateMediaBuy = request => {
+    const buy = buys.get(request.media_buy_id);
+    if (!buy) return ['MEDIA_BUY_NOT_FOUND'];
+    const overlay = request.packages[0].targeting_overlay;
+    const rejection = rejectionFor(overlay, buy.product);
+    if (rejection) return rejection;
+    buy.overlay = overlay;
+    return {
+      media_buy_id: request.media_buy_id,
+      affected_packages: [{ package_id: buy.packageId, targeting_overlay: overlay }],
+    };
+  };
+
+  const client = {
+    resetContext() {},
+    async executeTask(task, request) {
+      requests.push({ task, request });
+      if (task === 'get_products') return ok(getProducts(request), request.context);
+      if (task === 'get_media_buys') {
+        return ok({
+          media_buys: request.media_buy_ids.filter(id => buys.has(id)).map(id => ({
+            media_buy_id: id,
+            packages: [{ package_id: buys.get(id).packageId, targeting_overlay: buys.get(id).overlay }],
+          })),
+        }, request.context);
+      }
+      const handler = { create_media_buy: createMediaBuy, update_media_buy: updateMediaBuy }[task];
+      assert.ok(handler, `unexpected task ${task}`);
+      const outcome = handler(request);
+      return Array.isArray(outcome) ? error(outcome[0], outcome[1], request.context) : ok(outcome, request.context);
+    },
+  };
+  return { client, requests };
+}
+
+async function runTargetingAwareDiscovery({ support, capabilities, brokenDimension }) {
+  const storyboard = loadMediaBuyStoryboard('targeting_aware_discovery');
+  const executable = {
+    ...storyboard,
+    prerequisites: undefined,
+    fixtures: undefined,
+    phases: storyboard.phases.map(phase => ({
+      ...phase,
+      steps: phase.steps.map(step => ({
+        ...step,
+        validations: step.validations.filter(validation => validation.check !== 'response_schema'),
+      })),
+    })),
+  };
+  const tools = ['get_adcp_capabilities', ...storyboard.required_tools];
+  const seller = createTargetingAwareSeller({ support, brokenDimension });
+  const result = await runStoryboard('https://agent.example/mcp', executable, {
+    _profile: { tools, raw_capabilities: { media_buy: { execution: { targeting: capabilities } } } },
+    _controllerCapabilities: { detected: true, scenarios: [] },
+    agentTools: tools,
+    skip_controller_seeding: true,
+    _client: seller.client,
+  });
+  const phases = Object.fromEntries(result.phases.map(phase => [phase.phase_id, phase]));
+  return { storyboard, result, phases, requests: seller.requests };
+}
+
+const TARGETING_AWARE_CORE_PHASES = [
+  'compatibility_window',
+  'brief_targeting_confirmation',
+  'exact_targeting_discovery',
+  'exact_targeting_lifecycle',
+  'expired_configured_product',
+];
+const TARGETING_AWARE_DECLARED_PHASES = {
+  brief_demographic_confirmation: 'demographics',
+  modified_targeting_discovery: 'demographics',
+  placement_targeting: 'placement_selection',
+  inherent_fixed_placement_lifecycle: 'placement_selection',
+  property_list_targeting: 'property_list',
+  collection_list_targeting: 'collection_list',
+  geo_metro_support: 'geo_metros',
+  geo_proximity_targeting: 'geo_proximity',
+  keyword_support: 'keyword_targets',
+};
+const TARGETING_AWARE_QUALIFIED_PHASES = {
+  country_cardinality: 'geo_countries',
+  country_exclusion_cardinality: 'geo_countries_exclude',
+  platform_exclusion_targeting: 'device_platform_exclude',
+  browser_targeting: 'browser',
+  modified_browser_discovery: 'browser',
+};
+
+function assertPhaseExecutedAndPassed(phase, id) {
+  assert.ok(phase, `${id} must be reported`);
+  assert.ok(phase.steps.length > 0, `${id} must execute`);
+  for (const step of phase.steps) {
+    assert.equal(step.skipped, undefined, `${id}/${step.step_id} must not skip: ${JSON.stringify(step.skip ?? step.error)}`);
+    assert.equal(step.passed, true, `${id}/${step.step_id}: ${JSON.stringify(step.validations.filter(v => !v.passed))}`);
+  }
+}
+
+function assertPhaseNotApplicable(phase, id) {
+  assert.ok(phase, `${id} must be reported`);
+  assert.equal(phase.passed, true, id);
+  for (const step of phase.steps) {
+    assert.equal(step.skipped, true, `${id}/${step.step_id} must not execute`);
+    assert.equal(step.skip_reason, 'not_applicable', `${id}/${step.step_id}`);
+  }
+}
+
+test('targeting-aware discovery grades a country-and-placement seller only on what it declares', async () => {
+  const support = {
+    geo_countries: TARGETING_AWARE_FULL_SUPPORT.geo_countries,
+    placement_selection: TARGETING_AWARE_FULL_SUPPORT.placement_selection,
+  };
+  const { result, phases, requests } = await runTargetingAwareDiscovery({
+    support,
+    capabilities: { geo_countries: true, placement_selection: true },
+  });
+
+  assert.equal(result.overall_passed, true, JSON.stringify(result.phases.filter(phase => !phase.passed)));
+  assert.equal(result.failed_count, 0);
+  for (const id of [...TARGETING_AWARE_CORE_PHASES, 'placement_targeting', 'inherent_fixed_placement_lifecycle', 'country_cardinality']) {
+    assertPhaseExecutedAndPassed(phases[id], id);
+  }
+  for (const [id, dimension] of Object.entries(TARGETING_AWARE_DECLARED_PHASES)) {
+    if (dimension === 'placement_selection') continue;
+    assertPhaseNotApplicable(phases[id], id);
+  }
+  for (const [id, dimension] of Object.entries(TARGETING_AWARE_QUALIFIED_PHASES)) {
+    if (dimension === 'geo_countries') continue;
+    assert.deepEqual(phases[id]?.steps, [], `${id} must not execute without catalog evidence`);
+  }
+  // No dispatched request asked the seller for a dimension it never offered,
+  // except the universal probe that every seller must answer with no products.
+  for (const { task, request } of requests) {
+    if (request.context?.correlation_id === 'targeting_aware_discovery--unsupported_support') continue;
+    const overlays = [
+      request.targeting_overlay,
+      request.required_overlay_support,
+      ...(request.packages ?? []).map(pkg => pkg.targeting_overlay),
+    ].filter(Boolean);
+    for (const overlay of overlays) {
+      for (const key of Object.keys(overlay)) {
+        assert.ok(key in support, `${task} must not ask for undeclared ${key}`);
+      }
+    }
+  }
+});
+
+test('targeting-aware discovery grades a country-only seller on the core and lifecycle', async () => {
+  const { result, phases } = await runTargetingAwareDiscovery({
+    support: { geo_countries: true },
+    capabilities: { geo_countries: true },
+  });
+
+  assert.equal(result.overall_passed, true, JSON.stringify(result.phases.filter(phase => !phase.passed)));
+  assert.equal(result.failed_count, 0);
+  for (const id of TARGETING_AWARE_CORE_PHASES) assertPhaseExecutedAndPassed(phases[id], id);
+  for (const id of Object.keys(TARGETING_AWARE_DECLARED_PHASES)) assertPhaseNotApplicable(phases[id], id);
+  // Legacy true country support discloses no limit, so the limit is not graded.
+  for (const id of Object.keys(TARGETING_AWARE_QUALIFIED_PHASES)) assert.deepEqual(phases[id]?.steps, [], id);
+});
+
+test('targeting-aware discovery still runs every probe for a seller that declares everything', async () => {
+  const { storyboard, result, phases } = await runTargetingAwareDiscovery({
+    support: TARGETING_AWARE_FULL_SUPPORT,
+    capabilities: TARGETING_AWARE_FULL_CAPABILITIES,
+  });
+
+  assert.equal(result.overall_passed, true, JSON.stringify(result.phases.filter(phase => !phase.passed)));
+  assert.equal(result.failed_count, 0);
+  for (const id of [
+    ...TARGETING_AWARE_CORE_PHASES,
+    ...Object.keys(TARGETING_AWARE_DECLARED_PHASES),
+    ...Object.keys(TARGETING_AWARE_QUALIFIED_PHASES),
+  ]) {
+    assertPhaseExecutedAndPassed(phases[id], id);
+  }
+  // Everything except the 3.1 downshift (not advertised here) executes.
+  const executable = storyboard.phases
+    .filter(phase => phase.id !== 'release_downshift')
+    .reduce((count, phase) => count + phase.steps.length, 0);
+  assert.equal(result.passed_count, executable);
+});
+
+test('a failing optional targeting probe does not cascade into the core lifecycle', async () => {
+  const { result, phases } = await runTargetingAwareDiscovery({
+    support: TARGETING_AWARE_FULL_SUPPORT,
+    capabilities: TARGETING_AWARE_FULL_CAPABILITIES,
+    brokenDimension: 'property_list',
+  });
+
+  assert.equal(result.overall_passed, false);
+  const [discovery, ...dependents] = phases.property_list_targeting.steps;
+  assert.equal(discovery.passed, false);
+  for (const step of dependents) assert.equal(step.skip_reason, 'prerequisite_failed', step.step_id);
+  for (const id of [
+    ...TARGETING_AWARE_CORE_PHASES,
+    ...Object.keys(TARGETING_AWARE_DECLARED_PHASES).filter(id => id !== 'property_list_targeting'),
+    ...Object.keys(TARGETING_AWARE_QUALIFIED_PHASES),
+  ]) {
+    assertPhaseExecutedAndPassed(phases[id], id);
+  }
+});

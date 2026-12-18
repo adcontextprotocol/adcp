@@ -1,0 +1,5 @@
+---
+"adcontextprotocol": patch
+---
+
+Compliance (refs #9609): the `media_buy_seller/targeting_aware_discovery` storyboard now grades a seller only on the targeting it declares or exhibits. Exact discovery and its create, update and readback lifecycle require country targeting only, so a seller that returns `products: []` for a dimension it does not support no longer cascade-skips the lifecycle. Placement selection, property and collection lists, Nielsen DMA, radius proximity, exact keywords and demographics each run in their own phase, gated on the matching `media_buy.execution.targeting` declaration. Country exclusion, platform exclusion, browser families and the seeded per-package country limits have no seller-wide declaration; their phases run only when the product returned by the core discovery step lists the dimension in `overlay_support`. A hard US-only brief is confirmed by every seller; the US-plus-age brief runs only for sellers that declare demographics. Storyboard version 1.1.1.
