@@ -49,6 +49,7 @@ import {
 } from '../../compliance/forward-introduced-specialisms.js';
 import {
   classifyComplianceStep,
+  isNonGatingOptionalPhaseFailure,
   isRunnerOwnedGap,
   NOT_APPLICABLE_WITHOUT_CONTRACT,
   runnerCapabilitiesFromProvenance,
@@ -1072,7 +1073,32 @@ function classifyRunStep(result: ComplianceResult, scenario: string, step: RunSt
   if (step.skipped && step.skip_reason === 'prerequisite_failed' && followsFixtureAbort(result, scenario, step)) {
     return 'setup_gap';
   }
-  return classifyComplianceStep(step, scenario);
+  const disposition = classifyComplianceStep(step, scenario);
+  return disposition === 'failed' && isNonGatingRunFailure(result, scenario, step) ? 'non_gating' : disposition;
+}
+
+/**
+ * A failed step the runner does not count, recovered from the pinned
+ * storyboard when the result lacks `counts_toward_failure` (the SDK's track
+ * projection drops it). Without the exact pinned phase it keeps counting.
+ */
+function isNonGatingRunFailure(result: ComplianceResult, scenario: string, step: RunStep): boolean {
+  if (step.skipped || step.passed || step.counts_toward_failure !== undefined) return false;
+  const storyboardId = scenarioStoryboardIdForFallback(scenario);
+  const phaseId = phaseIdFromScenario(scenario, storyboardId);
+  if (!storyboardId || !phaseId) return false;
+  let phaseOptional = false;
+  try {
+    phaseOptional = pinnedStoryboard(result, storyboardId)?.phases
+      .find(candidate => candidate.id === phaseId)?.optional === true;
+  } catch {
+    return false;
+  }
+  if (!phaseOptional) return false;
+  const phaseSteps = result.tracks.flatMap(track => track.scenarios)
+    .find(candidate => candidate.scenario === scenario &&
+      (candidate.steps as readonly unknown[] | undefined)?.includes(step))?.steps ?? [];
+  return isNonGatingOptionalPhaseFailure(step, { phaseOptional, phaseSteps });
 }
 
 /**
@@ -1322,8 +1348,12 @@ function normalizeGradedTracks(result: ComplianceResult): ComplianceResult {
       const dispositions = scenario.steps.map(step => classifyRunStep(result, String(scenario.scenario), step));
       const hasFailure = dispositions.some(d => d === 'failed' || d === 'dependency_failed');
       const fixtureAborted = scenario.steps.some(step => step.skipped && step.skip_reason === 'fixture_unavailable');
+      // A non_gating step is neither a pass nor a failure for the track status
+      // below, but its phase still did not pass: tracks_json passed_count keeps
+      // it visible.
+      const hasNonGatingFailure = dispositions.includes('non_gating');
       return {
-        scenario: { ...scenario, overall_passed: !hasFailure },
+        scenario: { ...scenario, overall_passed: !hasFailure && !hasNonGatingFailure },
         dispositions: fixtureAborted && !hasFailure ? [] : dispositions,
       };
     });
@@ -1531,7 +1561,9 @@ export function deriveStoryboardStatuses(
       agg.steps.push(...s.steps);
       for (const step of s.steps) {
         const disposition = classifyRunStep(result, String(s.scenario), step);
-        if (disposition === 'not_applicable') continue;
+        // A failure the runner does not count (optional phase) is neither
+        // passed nor in the total; step_diagnostics still store it.
+        if (disposition === 'not_applicable' || disposition === 'non_gating') continue;
         if (disposition === 'setup_gap') {
           agg.controllerSkipped++;
           if (step.skip_reason === 'fixture_unavailable') agg.fixtureUnavailable = true;
