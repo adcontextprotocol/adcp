@@ -39,7 +39,7 @@
                 "description": "Account that owns this creative"
               },
               "action": {
-                "$ref": "/schemas/enums/creative-action.json",
+                "$ref": "/schemas/enums/sync-item-action.json",
                 "description": "Action taken for this creative during this sync operation (lifecycle operation, not approval state)."
               },
               "status": {

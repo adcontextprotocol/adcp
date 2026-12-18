@@ -122,7 +122,10 @@
     "coordinated_component",
     "display_transition",
     "creative_capability",
-    "format_option"
+    "format_option",
+    "format_local_id",
+    "signal_local_id",
+    "attestation_action"
   ],
   "x-entity-definitions": {
     "advertiser_brand": "A brand in an advertiser's house portfolio. Identified by the advertiser — e.g., the `brand_id` on get_brand_identity, the `brand_id` inside core/brand-ref.json (buyer_brand, buyer), and core/account.json `brand`. If you `$ref` core/brand-id.json you are asserting advertiser scope; talent-roster ids must use a separate type even if the string shape is identical.",
@@ -238,6 +241,9 @@
     "coordinated_component": "A component within the components of one coordinated placement (core/coordinated-component-id.json).",
     "display_transition": "A state transition in a stateful display (core/display-transition-id.json).",
     "creative_capability": "A format capability within a creative agent, from get_adcp_capabilities creative.supported_formats[].capability_id (core/creative-capability-id.json).",
-    "format_option": "A format option within its publisher namespace (core/format-option-id.json)."
+    "format_option": "A format option within its publisher namespace (core/format-option-id.json).",
+    "format_local_id": "A format's id within its agent's namespace (core/format-local-id.json): the `id` half of a `creative_format` reference, which also needs the agent_url. Distinct from `creative_format`, which is the whole reference (core/format-id.json).",
+    "signal_local_id": "A signal's id within its publisher's signal set or a data provider's catalog (core/signal-local-id.json). Distinct from `signal`, which is the whole signal reference (core/signal-ref.json).",
+    "attestation_action": "The consuming action an attestation evaluation binds to, in the domain consumer's namespace (core/attestation-action-id.json)."
   }
 }

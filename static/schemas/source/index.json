@@ -2335,6 +2335,14 @@
         "tool-name": {
           "$ref": "/schemas/core/tool-name.json",
           "description": "Name of a tool in the protocol manifest, including tools that are not AdCP tasks."
+        },
+        "reporting-metric-unit": {
+          "$ref": "/schemas/core/reporting-metric-unit.json",
+          "description": "Unit of a report definition metric"
+        },
+        "reporting-schema-version": {
+          "$ref": "/schemas/core/reporting-schema-version.json",
+          "description": "Version of the schema a reporting revision was validated against"
         }
       },
       "requirements": {
@@ -3463,10 +3471,6 @@
           "$ref": "/schemas/enums/event-source-manager.json",
           "description": "Party that manages an event source."
         },
-        "audience-sync-action": {
-          "$ref": "/schemas/enums/audience-sync-action.json",
-          "description": "Outcome of an audience sync."
-        },
         "clickthrough-policy": {
           "$ref": "/schemas/enums/clickthrough-policy.json",
           "description": "Clickthrough destination policy of a stateful display."
@@ -3534,6 +3538,10 @@
         "product-incomplete-scope": {
           "$ref": "/schemas/enums/product-incomplete-scope.json",
           "description": "Part of a product discovery response that a seller could not complete. A product list never contains proposals."
+        },
+        "sync-item-action": {
+          "$ref": "/schemas/enums/sync-item-action.json",
+          "description": "What a sync did to one item"
         }
       }
     },

@@ -955,10 +955,13 @@ async function runTests() {
   await test('All vocabulary schemas have finite values or constrained parameterized names', () => {
     const enumSchemas = schemas.filter(([path]) => path.includes('/enums/'));
     // A branch that references another vocabulary is finite: this test checks
-    // that vocabulary as its own document.
+    // that vocabulary as its own document. An alias left at an old path
+    // (allOf of one $ref) references it the same way.
+    const refsVocabulary = node => typeof node.$ref === 'string' && node.$ref.startsWith('/schemas/enums/');
     const isFiniteEnum = branch => (Array.isArray(branch.enum) && branch.enum.length > 0) ||
       'const' in branch ||
-      (typeof branch.$ref === 'string' && branch.$ref.startsWith('/schemas/enums/'));
+      refsVocabulary(branch) ||
+      (Array.isArray(branch.allOf) && branch.allOf.length === 1 && refsVocabulary(branch.allOf[0]));
     const isParameterizedName = branch => typeof branch.pattern === 'string' &&
       branch.pattern.startsWith('^') && branch.pattern.endsWith('$');
 

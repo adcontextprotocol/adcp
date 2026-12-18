@@ -12,7 +12,7 @@
     "report_definition_uri": { "$ref": "/schemas/core/https-url.json" },
     "report_definition_sha256": { "$ref": "/schemas/core/sha256-hex-digest.json" },
     "reporting_profile": { "$ref": "/schemas/core/reporting-profile-id.json" },
-    "schema_version": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "schema_version": { "$ref": "/schemas/core/reporting-schema-version.json" },
     "schema_uri": { "$ref": "/schemas/core/https-url.json", "description": "Machine-readable schema on the authenticated seller/provider or AdCP-registry origin." },
     "schema_sha256": { "$ref": "/schemas/core/sha256-hex-digest.json", "description": "Digest of the exact schema bytes used to validate this immutable revision." },
     "schema_dialect": { "type": "string", "const": "https://json-schema.org/draft/2020-12/schema", "description": "Closed SDK-bundled dialect; the metaschema is never network-fetched." },

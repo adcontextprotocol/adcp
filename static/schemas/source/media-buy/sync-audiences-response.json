@@ -43,7 +43,7 @@
                 "deprecated": true
               },
               "action": {
-                "$ref": "/schemas/enums/audience-sync-action.json",
+                "$ref": "/schemas/enums/sync-item-action.json",
                 "description": "Action taken for this audience. 'status' is present when action is created, updated, or unchanged. 'status' is absent when action is deleted or failed."
               },
               "status": {

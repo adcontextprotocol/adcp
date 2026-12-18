@@ -40,7 +40,7 @@
                 "description": "Opaque token for this catalog incarnation. Sellers declaring catalog_item_availability_updates MUST return it for every accessible buyer-managed catalog result, including discovery. It remains stable across ordinary upserts and feed refreshes, changes after deletion and recreation, and is never reused for the same resolved account and catalog_id."
               },
               "action": {
-                "$ref": "/schemas/enums/catalog-action.json",
+                "$ref": "/schemas/enums/sync-item-action.json",
                 "description": "Action taken for this catalog"
               },
               "platform_id": {

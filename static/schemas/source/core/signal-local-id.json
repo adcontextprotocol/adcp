@@ -4,7 +4,7 @@
   "title": "Signal Local ID",
   "description": "Identifier of a signal within its publisher's signal set or a data provider's catalog. Pair it with the namespace that issued it.",
   "type": "string",
-  "x-entity": "signal",
+  "x-entity": "signal_local_id",
   "x-max-length-4.0": 255,
   "pattern": "^[a-zA-Z0-9_-]+$"
 }
