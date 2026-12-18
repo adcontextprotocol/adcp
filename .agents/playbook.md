@@ -126,7 +126,7 @@ All documentation and examples MUST match JSON schemas in `static/schemas/source
   right above the fence.
 - Before you declare a pattern, an enum, or bounds inline, look in `core/` and `enums/` and `$ref` the named schema, or put a constraint that repeats inside one document in its `$defs`. A value that means something else gets a named schema of its own. `npm run test:schema-named-constraints` fails on an inline copy or a repeat, and nothing opts a site out.
 - ID-bearing fields that can cross storyboard step boundaries must carry an `x-entity` annotation — see `docs/contributing/x-entity-annotation.md`. For bulk sweeps use `node scripts/add-x-entity-annotations.mjs` with `scripts/x-entity-field-map.json`.
-- A named value schema whose rule coincides with another's carries `x-concept`, its file name without `.json`: it names a distinct value concept, such as a currency code against an IATA airport code. See `docs/contributing/x-entity-annotation.md`.
+- A named schema whose structure coincides with another's but whose meaning differs carries `x-concept`, its file name without `.json`: it names a distinct concept, such as a currency code against an IATA airport code, or a half-open against an inclusive datetime range. Schemas that mean the same thing are one schema. See `docs/contributing/x-entity-annotation.md`.
 
 ### Expert Review Scenarios
 When running expert agents against documentation changes, test both:

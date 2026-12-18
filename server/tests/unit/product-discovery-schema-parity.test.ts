@@ -219,8 +219,9 @@ describe('product discovery MCP schema parity', () => {
     // 147,902 bytes / 144.44 KiB measured, bounded at 145 KiB. Merged with
     // main at 5f4f195655 (product_ids_exclude, #9593; the optional
     // refine_proposals account, #9589), 149,910 bytes / 146.40 KiB measured,
-    // bounded at 147 KiB.
-    expect(totalBytes).toBeLessThanOrEqual(147 * 1024);
+    // bounded at 147 KiB. With one definition per object, 145,578 bytes /
+    // 142.17 KiB measured, bounded at 143 KiB.
+    expect(totalBytes).toBeLessThanOrEqual(143 * 1024);
 
     const list = tools.find(tool => tool.name === 'list_products')!.inputSchema as JsonSchema;
     const criteria = resolveLocalRef(list, list.properties.criteria);

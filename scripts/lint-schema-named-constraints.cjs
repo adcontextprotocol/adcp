@@ -64,13 +64,13 @@
  * There are no exceptions. A site that means the same thing references the
  * named schema. A site that means something else gets a named schema of its own.
  *
- * x-concept. A named value schema whose rule coincides with another's, such as
- * a currency code and an IATA airport code, names its concept with
+ * x-concept. A named schema whose structure coincides with another's but whose
+ * meaning differs, such as a currency code and an IATA airport code, or a
+ * half-open and an inclusive datetime range, names its concept with
  * `"x-concept": "<file name without .json>"`, as an ID schema names its entity
  * with x-entity. The lint fails when x-concept sits anywhere but a document
- * root, on a schema that is not a value (an object, an array, or a document
- * that only references another), with a value other than the file name, or
- * with a value another document already uses.
+ * root, with a value other than the file name, or with a value another
+ * document already uses.
  */
 
 'use strict';
@@ -512,18 +512,7 @@ function checkTree(documents, { sizeCaps = new Set() } = {}) {
   return { errors, copies, groups };
 }
 
-const VALUE_TYPES = new Set(['string', 'number', 'integer', 'boolean', 'null']);
-
-/** True when `schema` is a value: a scalar type, an enum or a const, and not an object, an array or a reference to another schema. */
-function isValueSchema(schema) {
-  if (!schema || typeof schema !== 'object' || Array.isArray(schema)) return false;
-  if (['properties', 'patternProperties', 'additionalProperties', 'items', 'prefixItems'].some((k) => k in schema)) return false;
-  const types = [].concat(schema.type ?? []);
-  if (types.some((t) => !VALUE_TYPES.has(t))) return false;
-  return types.length > 0 || Array.isArray(schema.enum) || 'const' in schema;
-}
-
-/** x-concept problems: placement, kind, value, and uniqueness (see the header). */
+/** x-concept problems: placement, value, and uniqueness (see the header). */
 function findConceptProblems(documents) {
   const problems = [];
   const owners = new Map();
@@ -536,9 +525,7 @@ function findConceptProblems(documents) {
         const value = node['x-concept'];
         const key = `${file}#${pointer}`;
         if (pointer !== '') {
-          problems.push(`${key}: x-concept names a whole named value schema, so it belongs on a document root only.`);
-        } else if (!isValueSchema(node)) {
-          problems.push(`${key}: x-concept is allowed only on a value schema (a scalar type, an enum or a const), not on an object, an array or a document that only references another.`);
+          problems.push(`${key}: x-concept names a whole named schema, so it belongs on a document root only.`);
         } else if (value !== name) {
           problems.push(`${key}: x-concept ${JSON.stringify(value)} must equal the file name, "${name}".`);
         } else if (owners.has(value)) {
@@ -575,7 +562,6 @@ if (require.main === module) main();
 module.exports = {
   checkTree,
   findConceptProblems,
-  isValueSchema,
   loadSizeCaps,
   collectSites,
   constraintsOf,

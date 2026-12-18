@@ -156,16 +156,23 @@ const ACTIVE_SURFACE_VERSION = semver.prerelease(PACKAGE_VERSION)
 // size caps), it measures 574,310 bytes (560.85 KiB); bound it at 561 KiB.
 // Merged with main 38e4ef3ab3 (#9551's protocols filter, now
 // enums/supported-protocol.json), it measures 574,481 bytes (561.02 KiB);
-// bound it at 562 KiB.
+// bound it at 562 KiB. Merged with #8536 after main's 37ea17da72 (#9122's
+// core/timestamp.json and core/calendar-date.json) and 5f4f195655 (the booked
+// package delivery_type, the optional refine_proposals account,
+// product_ids_exclude, per-package flight dates), it measures 581,957 bytes
+// (568.32 KiB); bound it at 569 KiB.
 const MODEL_CONTEXT_BUDGET_KIB = {
-  'media-buy': 562,
+  'media-buy': 569,
   // The further repeated scalar concepts of #8525 bring it to 434,267 bytes /
   // 424.09 KiB, repeated enums to 436,047 bytes / 425.83 KiB, and every remaining
   // repeat to 446,778 bytes / 436.31 KiB, and pointing every site at one
   // definition to 453,051 bytes / 442.43 KiB. Merged with main 38e4ef3ab3
   // (#9551's protocols filter, now enums/supported-protocol.json), the
   // one-definition-per-object tree measures 453,701 bytes / 443.07 KiB.
-  creative: 444,
+  // Merged with #8536 after main's 37ea17da72 (#9122's core/timestamp.json
+  // and core/calendar-date.json) and 5f4f195655, it measures 458,692 bytes /
+  // 447.94 KiB; bound it at 448 KiB.
+  creative: 448,
 };
 // Keep parity compilation materially tighter than the 4 MiB protocol schema
 // bound while allowing example-bearing schemas to carry the complete Product
@@ -278,8 +285,10 @@ const MODEL_CONTEXT_BUDGET_KIB = {
 // measures 1_456_358 bytes; bound at 1_457_000. Merged with the 4.0 line
 // (main's #8512 size caps), it measures 1_460_564 bytes; bound at 1_461_000.
 // Main's empty-first-snapshot webhook rules bring it to 1_462_705 bytes;
-// bound at 1_463_000.
-const PARITY_COMPILE_LIMIT = 1_463_000;
+// bound at 1_463_000. Merged with #8536, whose projections no longer carry the
+// lint annotations x-entity and x-concept, after main's 5f4f195655, it
+// measures 1_460_608 bytes; bound at 1_461_000.
+const PARITY_COMPILE_LIMIT = 1_461_000;
 
 function readJson(filename) {
   return JSON.parse(fs.readFileSync(filename, 'utf8'));
@@ -2060,3 +2069,27 @@ test('generated role profiles are host-compatible discovery catalogs with bounde
   assert.ok(creativeTools.has('sync_creatives'));
   assert.ok(!creativeTools.has('list_products'));
 });
+
+test('no projection carries the annotations the schema lints read', () => {
+  const found = [];
+  (function visitDir(dir) {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) visitDir(full);
+      else if (entry.name.endsWith('.json')) {
+        (function visit(node, pointer) {
+          if (Array.isArray(node)) { node.forEach((child, i) => visit(child, `${pointer}/${i}`)); return; }
+          if (!node || typeof node !== 'object') return;
+          for (const key of ['x-concept', 'x-entity']) {
+            if (key in node) found.push(`${path.relative(PROJECTION_DIR, full)}#${pointer} ${key}`);
+          }
+          for (const [key, child] of Object.entries(node)) {
+            if (key !== 'const' && key !== 'default' && key !== 'enum' && key !== 'examples') visit(child, `${pointer}/${key}`);
+          }
+        })(readJson(full), '');
+      }
+    }
+  })(PROJECTION_DIR);
+  assert.deepEqual(found.slice(0, 5), [], `${found.length} projected nodes carry x-concept or x-entity`);
+});
+

@@ -4,5 +4,6 @@
   "title": "Task Response Body",
   "description": "A task-specific response body. Each task's response schema defines its fields.",
   "type": "object",
+  "x-concept": "task-response-body",
   "additionalProperties": true
 }

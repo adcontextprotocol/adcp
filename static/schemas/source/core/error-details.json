@@ -4,5 +4,6 @@
   "title": "Error Details",
   "description": "Additional error details as an open object. To report a value rejected against a closed set, use the `rejected_value` and `accepted_values` keys.",
   "type": "object",
+  "x-concept": "error-details",
   "additionalProperties": true
 }
