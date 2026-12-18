@@ -521,6 +521,8 @@ export const TRAINING_SALES_CAPABILITIES = {
     // handleGetAdcpCapabilities.
     property_list: true,
     property_list_exclude: true,
+    placement_selection: true,
+    geo_proximity: { radius: true },
   },
   audience_targeting: {
     supported_identifier_types: ['hashed_email' as const],
@@ -1657,8 +1659,15 @@ export class TrainingSalesPlatform
       const { experimental_features: _experimentalFeatures, ...overrides } = TRAINING_SALES_CAPABILITIES.overrides;
       // conversion_tracking.supported_targets is a 3.1+ field.
       const { supported_targets: _supportedTargets, ...conversionTracking } = TRAINING_SALES_CAPABILITIES.conversion_tracking;
+      // The released 3.0 surface is frozen: keep its original targeting block.
+      const {
+        placement_selection: _placementSelection,
+        geo_proximity: _geoProximity,
+        ...targeting
+      } = TRAINING_SALES_CAPABILITIES.targeting;
       return {
         ...TRAINING_SALES_CAPABILITIES,
+        targeting,
         conversion_tracking: conversionTracking,
         specialisms: ['sales-non-guaranteed', 'sales-guaranteed'] as const,
         overrides: { ...overrides, media_buy: mediaBuy },
