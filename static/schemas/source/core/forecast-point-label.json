@@ -4,5 +4,6 @@
   "title": "Forecast Point Label",
   "description": "Human-readable name of one forecast point, such as Primetime.",
   "type": "string",
+  "x-concept": "forecast-point-label",
   "maxLength": 128
 }

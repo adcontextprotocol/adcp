@@ -4,6 +4,7 @@
   "title": "Reporting Profile Version",
   "description": "Version of a reporting profile's semantic and validation contract, alongside its reporting profile ID.",
   "type": "string",
+  "x-concept": "reporting-profile-version",
   "minLength": 1,
   "maxLength": 64
 }

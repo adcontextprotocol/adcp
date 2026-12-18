@@ -30,8 +30,7 @@
       "description": "Installment number within the season (e.g., '3', '47')"
     },
     "scheduled_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "When the installment airs or publishes (ISO 8601)"
     },
     "status": {
@@ -48,8 +47,7 @@
       "description": "Whether the end time is approximate (live events, sports)"
     },
     "valid_until": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "When this installment data expires and should be re-queried. Buyers should re-query before committing budget to a product with tentative installments."
     },
     "content_rating": {

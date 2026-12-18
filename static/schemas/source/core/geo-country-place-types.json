@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/core/geo-country-place-types.json",
-  "title": "Geographic Country Place Types",
+  "title": "Geo Country Place Types",
   "description": "Supported place types keyed by ISO 3166-1 alpha-2 country code. Only the listed country and place type pairs are supported.",
   "type": "object",
   "propertyNames": {

@@ -21,8 +21,7 @@
       "description": "Fixed notification type discriminator. Matches the value registered on the subscriber's event_types."
     },
     "fired_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "When the seller initiated this fire. Distinct from changed_at."
     },
     "subscriber_id": {
@@ -47,8 +46,7 @@
       "description": "State after this transition. Advisory: receivers MUST re-read list_accounts (include_requests) for the authoritative request."
     },
     "changed_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "When the seller recorded the transition."
     },
     "ext": { "$ref": "/schemas/core/ext.json" }

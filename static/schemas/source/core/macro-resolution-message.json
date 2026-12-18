@@ -4,5 +4,6 @@
   "title": "Macro Resolution Message",
   "description": "Diagnostic text for one macro resolution preflight result.",
   "type": "string",
+  "x-concept": "macro-resolution-message",
   "minLength": 1
 }

@@ -4,5 +4,6 @@
   "title": "Registry Policy Version",
   "description": "Version of a governance registry policy.",
   "type": "string",
+  "x-concept": "registry-policy-version",
   "minLength": 1
 }

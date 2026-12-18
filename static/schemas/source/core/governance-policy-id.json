@@ -4,6 +4,7 @@
   "title": "Governance Policy ID",
   "description": "Identifier of a policy in the governance registry.",
   "type": "string",
+  "x-entity": "governance_registry_policy",
   "x-max-length-4.0": 255,
   "minLength": 1
 }

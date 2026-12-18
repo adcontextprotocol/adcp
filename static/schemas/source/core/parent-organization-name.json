@@ -5,5 +5,6 @@
   "description": "Primary display name of the parent organization that owns brands in brand.json.",
   "type": "string",
   "maxLength": 255,
-  "minLength": 1
+  "minLength": 1,
+  "x-concept": "parent-organization-name"
 }

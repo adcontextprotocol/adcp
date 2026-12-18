@@ -4,5 +4,6 @@
   "title": "Fixed Price",
   "description": "Fixed price of a pricing option, in the option's currency and for the unit its pricing model bills. A pricing option that carries it is fixed-price, not auction-based.",
   "type": "number",
+  "x-concept": "fixed-price",
   "minimum": 0
 }

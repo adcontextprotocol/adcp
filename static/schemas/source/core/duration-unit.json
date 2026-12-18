@@ -4,6 +4,7 @@
   "title": "Duration Unit",
   "description": "General duration unit, including campaign for the length of a campaign.",
   "type": "string",
+  "x-concept": "duration-unit",
   "enum": [
     "seconds",
     "minutes",

@@ -33,9 +33,8 @@
       "description": "Sequential notification number for this reporting webhook stream."
     },
     "next_expected_at": {
-      "type": "string",
-      "format": "date-time",
-      "description": "ISO 8601 timestamp for the next expected notification. Omitted on final notifications."
+      "description": "ISO 8601 timestamp for the next expected notification. Omitted on final notifications.",
+      "$ref": "/schemas/core/timestamp.json"
     },
     "reporting_period": {
       "$ref": "/schemas/core/delivery-reporting-period.json",

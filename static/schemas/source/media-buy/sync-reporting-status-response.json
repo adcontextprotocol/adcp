@@ -13,7 +13,7 @@
     "results": {
       "type": "array",
       "items": {
-        "$ref": "#/definitions/status_result"
+        "$ref": "#/$defs/status_result"
       },
       "minItems": 1,
       "maxItems": 100
@@ -26,7 +26,7 @@
     "result_mapping": "Return exactly one result per submitted statement in request order. An exact batch idempotency replay returns the original response; unchanged is used when the identical immutable reporting_status_id was already recorded through another batch. Reusing either identity with changed content is an idempotency conflict."
   },
   "additionalProperties": true,
-  "definitions": {
+  "$defs": {
     "recorded_consumer_status": {
       "description": "A reporting consumer status that states when the seller recorded it.",
       "allOf": [
@@ -52,7 +52,7 @@
               "default": "recorded"
             },
             "consumer_status": {
-              "$ref": "#/definitions/recorded_consumer_status"
+              "$ref": "#/$defs/recorded_consumer_status"
             }
           },
           "required": [
@@ -71,7 +71,7 @@
               "default": "unchanged"
             },
             "consumer_status": {
-              "$ref": "#/definitions/recorded_consumer_status"
+              "$ref": "#/$defs/recorded_consumer_status"
             }
           },
           "required": [

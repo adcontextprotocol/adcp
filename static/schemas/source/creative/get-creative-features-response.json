@@ -18,7 +18,7 @@
       "description": "Error response",
       "allOf": [
         {
-          "$ref": "/schemas/core/task-error-response.json"
+          "$ref": "/schemas/core/task-error.json"
         }
       ],
       "required": [
@@ -43,7 +43,7 @@
     {
       "allOf": [
         {
-          "$ref": "/schemas/core/task-submitted-response.json"
+          "$ref": "/schemas/core/task-submitted-body.json"
         }
       ],
       "title": "GetCreativeFeaturesSubmitted",

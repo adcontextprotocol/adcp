@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/core/reporting-existing-destination.json",
-  "title": "Existing binding",
+  "title": "Reporting Existing Destination",
   "description": "A reporting destination the seller already bound, named by its seller-issued reference.",
   "x-status": "experimental",
   "properties": {

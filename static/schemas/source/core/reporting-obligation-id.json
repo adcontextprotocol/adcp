@@ -4,6 +4,7 @@
   "title": "Reporting Obligation ID",
   "description": "Seller-issued identifier of one reporting obligation.",
   "type": "string",
+  "x-entity": "reporting_obligation",
   "minLength": 1,
   "maxLength": 255,
   "pattern": "^[A-Za-z0-9_.:-]{1,255}$"

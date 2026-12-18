@@ -105,13 +105,11 @@
                       "description": "Identifier for this period, unique within the plan and stable across syncs. Buyers MAY echo it as `budget_period_id` on `check_governance` to assert which period a buy belongs to."
                     },
                     "start": {
-                      "type": "string",
-                      "format": "date-time",
+                      "$ref": "/schemas/core/timestamp.json",
                       "description": "Period start (ISO 8601), inclusive."
                     },
                     "end": {
-                      "type": "string",
-                      "format": "date-time",
+                      "$ref": "/schemas/core/timestamp.json",
                       "description": "Period end (ISO 8601), exclusive. MUST be later than `start`."
                     },
                     "amount": {
@@ -312,8 +310,7 @@
                 "description": "Who approved lowering the flag. A governance agent MAY require an email address or bind this to an authenticated identity."
               },
               "approved_at": {
-                "type": "string",
-                "format": "date-time",
+                "$ref": "/schemas/core/timestamp.json",
                 "description": "When the approver approved lowering the flag."
               }
             },
@@ -382,8 +379,7 @@
                   "description": "ISO 3166-1/3166-2 codes this agent is authorized for. When omitted, the agent can operate in all plan markets."
                 },
                 "expires_at": {
-                  "type": "string",
-                  "format": "date-time",
+                  "$ref": "/schemas/core/timestamp.json",
                   "description": "When this delegation expires. After expiration this agent is no longer a current delegate. Its intent re-check that presents a `consultation_context` issued for the plan, and an execution check on an action it proposed, are `denied` with a `delegation_authority` finding. Any other check from this agent returns `PLAN_NOT_FOUND`, as for a plan that does not exist."
                 }
               },

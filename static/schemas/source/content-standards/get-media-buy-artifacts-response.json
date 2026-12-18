@@ -29,8 +29,7 @@
                 "description": "Unique identifier for this delivery record"
               },
               "timestamp": {
-                "type": "string",
-                "format": "date-time",
+                "$ref": "/schemas/core/timestamp.json",
                 "description": "When the delivery occurred"
               },
               "package_id": {
@@ -38,7 +37,7 @@
                 "description": "Which package this delivery belongs to"
               },
               "artifact": {
-                "$ref": "/schemas/content-standards/artifact.json",
+                "$ref": "/schemas/core/artifact.json",
                 "description": "Full artifact with content assets"
               },
               "country": {
@@ -120,7 +119,7 @@
     {
       "allOf": [
         {
-          "$ref": "/schemas/core/task-error-response.json"
+          "$ref": "/schemas/core/task-error.json"
         }
       ],
       "description": "Error response. A body that is also a valid success response is the success shape, even when it lists `errors`.",

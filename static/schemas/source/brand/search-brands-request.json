@@ -11,7 +11,7 @@
       "description": "The AdCP major version the buyer's payloads conform to. Sellers validate against their supported major_versions and return VERSION_UNSUPPORTED if unsupported. When omitted, the seller assumes its highest supported version."
     },
     "query": {
-      "$ref": "/schemas/core/brand-agent-query.json",
+      "$ref": "/schemas/core/agent-text.json",
       "description": "Natural language description of the brands to find. The agent interprets intent, category, and roster coverage from this text."
     },
     "industries": {

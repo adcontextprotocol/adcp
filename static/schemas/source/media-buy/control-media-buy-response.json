@@ -19,7 +19,7 @@
         "media_buy_id": { "$ref": "/schemas/core/media-buy-id.json" },
         "revision": { "type": "integer", "minimum": 1 },
         "media_buy_status": { "$ref": "/schemas/enums/media-buy-status.json" },
-        "implementation_date": { "type": ["string", "null"], "format": "date-time" },
+        "effective_at": { "anyOf": [{ "$ref": "/schemas/core/timestamp.json" }, { "type": "null" }] },
         "affected_package_ids": {
           "type": "array",
           "items": { "$ref": "/schemas/core/package-id.json" },
@@ -56,7 +56,7 @@
       "$ref": "/schemas/core/media-buy-failed-result.json"
     },
     {
-      "$ref": "/schemas/core/task-submitted-response.json",
+      "$ref": "/schemas/core/task-submitted-body.json",
       "title": "Control Submitted"
     }
   ]

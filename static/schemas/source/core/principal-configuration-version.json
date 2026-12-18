@@ -4,6 +4,7 @@
   "title": "Principal Configuration Version",
   "description": "Opaque version of a principal's persisted configuration. Compare it only for equality.",
   "type": "string",
+  "x-concept": "principal-configuration-version",
   "minLength": 1,
   "maxLength": 255
 }

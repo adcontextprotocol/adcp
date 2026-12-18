@@ -4,6 +4,7 @@
   "title": "Canvas State ID",
   "description": "Identifier of one state of a seller-rendered stateful display unit.",
   "type": "string",
+  "x-entity": "canvas_state",
   "x-max-length-4.0": 255,
   "pattern": "^[a-z][a-z0-9_]*$"
 }

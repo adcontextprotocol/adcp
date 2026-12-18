@@ -6,19 +6,16 @@
   "type": "object",
   "properties": {
     "recorded_at": {
-      "type": "string",
-      "format": "date-time",
-      "description": "When the seller recorded the edit, or ingested it when it was observed on a connected platform. Flight values change at this instant for every period resolved after it."
+      "description": "When the seller recorded the edit, or ingested it when it was observed on a connected platform. Flight values change at this instant for every period resolved after it.",
+      "$ref": "/schemas/core/timestamp.json"
     },
     "start_time": {
-      "type": "string",
-      "format": "date-time",
-      "description": "start_time in force before the edit."
+      "description": "start_time in force before the edit.",
+      "$ref": "/schemas/core/timestamp.json"
     },
     "stop_time": {
-      "type": "string",
-      "format": "date-time",
-      "description": "Stop time in force before the edit."
+      "description": "Stop time in force before the edit.",
+      "$ref": "/schemas/core/timestamp.json"
     }
   },
   "required": [

@@ -2,7 +2,7 @@
   "$comment": "Reviewed exceptions for scripts/lint-language-tag-refs.cjs. Legacy language boundaries are migration debt; name collisions are structural fields selected by the deliberately broad matcher.",
   "entries": [
     {
-      "path": "content-standards/artifact.json#/properties/assets/items/oneOf/0/properties/language",
+      "path": "core/artifact.json#/properties/assets/items/oneOf/0/properties/language",
       "disposition": "legacy-language-boundary",
       "rationale": "Existing content-standards artifact language values predate the canonical primitive."
     },

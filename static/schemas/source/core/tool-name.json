@@ -4,5 +4,6 @@
   "title": "Tool Name",
   "description": "Name of a tool in the protocol manifest, including tools that are not AdCP tasks.",
   "type": "string",
+  "x-concept": "tool-name",
   "pattern": "^[a-z][a-z0-9_]*$"
 }

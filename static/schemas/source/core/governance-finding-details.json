@@ -4,5 +4,6 @@
   "title": "Governance Finding Details",
   "description": "Additional details for a governance finding as an open object.",
   "type": "object",
+  "x-concept": "governance-finding-details",
   "additionalProperties": true
 }

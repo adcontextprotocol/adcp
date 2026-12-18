@@ -3,5 +3,6 @@
   "$id": "/schemas/core/golden-vector-input-row.json",
   "title": "Golden Vector Input Row",
   "description": "One input row in a reporting canonicalization golden vector.",
-  "type": "object"
+  "type": "object",
+  "x-concept": "golden-vector-input-row"
 }

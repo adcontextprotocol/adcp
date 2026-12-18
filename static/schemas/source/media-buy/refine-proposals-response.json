@@ -99,7 +99,7 @@
               "outcome": { "type": "string", "const": "revised", "default": "revised" },
               "proposals": {
                 "items": {
-                  "$ref": "#/definitions/draft_successor"
+                  "$ref": "#/$defs/draft_successor"
                 }
               }
             },
@@ -120,7 +120,7 @@
               "outcome": { "type": "string", "const": "partial", "default": "partial" },
               "proposals": {
                 "items": {
-                  "$ref": "#/definitions/draft_successor"
+                  "$ref": "#/$defs/draft_successor"
                 }
               }
             },
@@ -133,7 +133,7 @@
               "proposal": {
                 "properties": {
                   "proposal_status": { "type": "string", "const": "committed" },
-                  "expires_at": { "type": "string", "format": "date-time" }
+                  "expires_at": { "$ref": "/schemas/core/timestamp.json" }
                 },
                 "required": ["proposal_status", "expires_at", "parent_proposal_id"]
               }
@@ -209,8 +209,7 @@
       "x-added-in": "3.3.0"
     },
     "expected_confirmation_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "x-added-in": "3.3.0",
       "description": "Optional estimate, on a submitted response to a finalize-only or extend_hold-only request, of when the seller expects to resolve the finalize or extension, for example when a creator, host or talent must agree before the hold or its extension. Same semantics as on `create_media_buy`: an estimate, not a commitment or expiry; buyers SHOULD schedule a status check for it and MUST NOT treat a passed timestamp as failure. Sellers SHOULD NOT send it on revise requests."
     },
@@ -229,7 +228,7 @@
     ]
   },
   "additionalProperties": true,
-  "definitions": {
+  "$defs": {
     "draft_successor": {
       "description": "A proposal returned as a draft successor of the result's source proposal: it is a draft and names its parent proposal.",
       "properties": {

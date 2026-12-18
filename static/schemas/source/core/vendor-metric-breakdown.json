@@ -4,5 +4,6 @@
   "title": "Vendor Metric Breakdown",
   "description": "Structured payload for a vendor metric that does not fit a single scalar. The keys and value semantics are defined by the vendor.",
   "type": "object",
+  "x-concept": "vendor-metric-breakdown",
   "additionalProperties": true
 }

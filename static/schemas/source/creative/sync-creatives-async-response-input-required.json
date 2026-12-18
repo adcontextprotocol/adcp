@@ -11,10 +11,10 @@
   "properties": {
     "reason": {
       "description": "Reason code indicating why buyer input is needed",
-      "$ref": "#/definitions/reason"
+      "$ref": "#/$defs/reason"
     }
   },
-  "definitions": {
+  "$defs": {
     "reason": {
       "type": "string",
       "enum": [

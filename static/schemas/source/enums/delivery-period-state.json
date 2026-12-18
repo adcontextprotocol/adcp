@@ -4,6 +4,7 @@
   "title": "Delivery Period State",
   "description": "Whether a governance reporting period remains actionable.",
   "type": "string",
+  "x-concept": "delivery-period-state",
   "enum": [
     "open",
     "closed"

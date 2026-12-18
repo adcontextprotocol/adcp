@@ -4,6 +4,7 @@
   "title": "Cancellation Reason",
   "description": "Free-text reason recorded when a media buy or package is canceled. Sellers store it and return it on later reads.",
   "type": "string",
+  "x-concept": "cancellation-reason",
   "minLength": 1,
   "maxLength": 500
 }

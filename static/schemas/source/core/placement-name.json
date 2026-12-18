@@ -4,5 +4,6 @@
   "title": "Placement Name",
   "description": "Display name of a product placement.",
   "type": "string",
+  "x-concept": "placement-name",
   "minLength": 1
 }

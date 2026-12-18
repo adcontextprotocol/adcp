@@ -232,17 +232,12 @@
       "minItems": 1
     },
     "start_time": {
-      "type": "string",
-      "format": "date-time",
-      "not": {
-        "const": "asap"
-      },
-      "description": "Flight start date/time for this package in ISO 8601 format. When omitted, the package inherits the media buy's start_time. Sellers SHOULD always include the resolved value in responses, even when inherited."
+      "description": "Flight start date/time for this package in ISO 8601 format. When omitted, the package inherits the media buy's start_time. Sellers SHOULD always include the resolved value in responses, even when inherited.",
+      "$ref": "/schemas/core/timestamp.json"
     },
     "end_time": {
-      "type": "string",
-      "format": "date-time",
-      "description": "Flight end date/time for this package in ISO 8601 format. When omitted, the package inherits the media buy's end_time. Sellers SHOULD always include the resolved value in responses, even when inherited."
+      "description": "Flight end date/time for this package in ISO 8601 format. When omitted, the package inherits the media buy's end_time. Sellers SHOULD always include the resolved value in responses, even when inherited.",
+      "$ref": "/schemas/core/timestamp.json"
     },
     "paused": {
       "type": "boolean",
@@ -263,9 +258,8 @@
       "description": "Agency estimate or authorization number for this package. Echoed from the buyer's request. When present on the package, takes precedence over the media buy-level estimate number."
     },
     "creative_deadline": {
-      "type": "string",
-      "format": "date-time",
-      "description": "ISO 8601 timestamp for creative upload or change deadline for this package. After this deadline, creative changes are rejected. When absent, the media buy's creative_deadline applies."
+      "description": "ISO 8601 timestamp for creative upload or change deadline for this package. After this deadline, creative changes are rejected. When absent, the media buy's creative_deadline applies.",
+      "$ref": "/schemas/core/timestamp.json"
     },
     "context": {
       "$ref": "/schemas/core/context.json",
@@ -273,6 +267,11 @@
     },
     "ext": {
       "$ref": "/schemas/core/ext.json"
+    },
+    "delivery_type": {
+      "$ref": "/schemas/enums/delivery-type.json",
+      "description": "The delivery guarantee the seller booked for this package, which can differ from the delivery_type its product declares. A seller that books the product as declared reports the product's value. A seller that does not know what it booked omits the field rather than copying the product's declaration.",
+      "x-added-in": "4.0.0"
     }
   },
   "required": [

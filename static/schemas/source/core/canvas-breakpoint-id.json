@@ -4,6 +4,7 @@
   "title": "Canvas Breakpoint ID",
   "description": "Identifier of one breakpoint of a seller-rendered stateful display state.",
   "type": "string",
+  "x-entity": "canvas_breakpoint",
   "x-max-length-4.0": 255,
   "pattern": "^[a-z][a-z0-9_]*$"
 }

@@ -324,7 +324,7 @@ test('proposal change terms expose seller-managed elapsed-time commitments', asy
 
   const commercialTerms = readSchema('/schemas/media-buy/commercial-terms.json');
   assert.equal(commercialTerms.properties.change_terms.items.$ref, '/schemas/media-buy/change-term.json');
-  assert.equal(commercialTerms.properties.change_terms['x-adcp-validation'].unique_by, 'action');
+  assert.deepEqual(commercialTerms.properties.change_terms['x-adcp-validation'].unique_items, [{ key: ['action'] }]);
 });
 
 test('3.2 action projections use change_term_id while retaining the 3.1 terms_ref alias', async () => {
@@ -479,7 +479,9 @@ test('governance-agent acceptance is an any-of matcher with a typed rejection', 
   }), false, 'rejection details must never echo a raw credential-bearing candidate URL');
 
   const catalogSchema = readSchema('/schemas/media-buy/acceptance-policy-catalog.json');
-  assert.ok(catalogSchema['x-adcp-validation'].unique_across.some(rule => rule.field === 'profile_id'));
+  assert.ok(catalogSchema['x-adcp-validation'].unique_items.some(rule =>
+    rule.key.length === 1 && rule.key[0] === 'profile_id' &&
+    rule.arrays.includes('profiles') && rule.arrays.includes('registry_profiles')));
 
   const productFields = readSchema('/schemas/media-buy/product-fields.json');
   assert.ok(productFields.items.enum.includes('acceptance_policy_profile_ids'));

@@ -6,9 +6,8 @@
   "type": "object",
   "properties": {
     "timestamp": {
-      "type": "string",
-      "format": "date-time",
-      "description": "When this exchange occurred (ISO 8601)"
+      "description": "When this exchange occurred (ISO 8601)",
+      "$ref": "/schemas/core/timestamp.json"
     },
     "type": {
       "$ref": "/schemas/enums/history-entry-type.json",

@@ -4,5 +4,6 @@
   "title": "Portfolio Description",
   "description": "Markdown description of a seller's media inventory portfolio.",
   "type": "string",
+  "x-concept": "portfolio-description",
   "maxLength": 5000
 }

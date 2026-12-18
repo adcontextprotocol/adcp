@@ -11,8 +11,7 @@
       "description": "Whether user consented to share identity"
     },
     "consent_timestamp": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "When consent was granted (ISO 8601)"
     },
     "consent_scope": {

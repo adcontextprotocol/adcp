@@ -47,8 +47,8 @@
       "type": "object",
       "description": "Exact denominator evaluated for summary or periods health. complete is valid only when scope_closed is true.",
       "properties": {
-        "period_start": { "type": "string", "format": "date-time" },
-        "period_end": { "type": "string", "format": "date-time" },
+        "period_start": {"$ref": "/schemas/core/timestamp.json"},
+        "period_end": {"$ref": "/schemas/core/timestamp.json"},
         "scope_closed": { "type": "boolean", "description": "True only when no new obligation can enter this evaluated scope." },
         "media_buy_ids": { "type": "array", "maxItems": 1000, "items": { "$ref": "/schemas/core/reporting-coverage.json#/definitions/ReportingMediaBuyId" }, "uniqueItems": true },
         "all_accessible_media_buys": { "type": "boolean", "description": "True when media_buy_ids was omitted and the scope covers all caller-accessible account buys." },
@@ -72,7 +72,7 @@
         },
         "feed_purposes": { "type": "array", "maxItems": 32, "items": { "$ref": "/schemas/core/reporting-delivery-offering.json#/definitions/ReportingFeedPurpose" }, "uniqueItems": true },
         "finality": { "type": "array", "maxItems": 32, "items": { "$ref": "/schemas/enums/reporting-finality.json" }, "uniqueItems": true },
-        "ledger_retained_from": { "type": "string", "format": "date-time", "description": "Earliest period boundary for which anti-entropy metadata is retained for every selected configuration generation." },
+        "ledger_retained_from": { "description": "Earliest period boundary for which anti-entropy metadata is retained for every selected configuration generation.", "$ref": "/schemas/core/timestamp.json" },
         "coverage_complete": { "type": "boolean", "description": "Whether the requested horizon is fully inside retained ledger coverage. False means health cannot prove completeness for the whole requested horizon." }
       },
       "required": ["period_start", "period_end", "scope_closed", "all_accessible_media_buys", "delivery_config_generations", "feed_purposes", "finality", "ledger_retained_from", "coverage_complete"],
@@ -86,8 +86,8 @@
     },
     "health": { "$ref": "/schemas/enums/reporting-health.json" },
     "coverage": { "$ref": "/schemas/core/reporting-coverage.json", "description": "Aggregated effective coverage for the exact selected scope. This remains independent of reporting health and finality so a fresh covered subset cannot look like complete campaign reporting." },
-    "data_through": { "type": ["string", "null"], "format": "date-time", "description": "Conservative latest included event time across satisfied obligations in scope, or null when unavailable/unknown." },
-    "next_expected_at": { "type": "string", "format": "date-time", "description": "Next obligation due time for an open scope. In a complete summary (view: summary, health: complete), the nearest future period start, strictly after ledger_as_of, across all active committed configuration generations in scope.delivery_config_generations. Sellers MUST populate it when such a scheduled period exists outside the closed evaluated scope, and omit it when none exists. This complete-scope projection applies only to summary responses. It is derived from the configuration schedule and does not represent an open obligation in the evaluated scope; its presence does not indicate that the scope is still open. Projecting it MUST NOT create, expose, lease, count, or alter an obligation whose period has not closed, or change obligation_counts, scope, or coverage. Obligation expected_at remains period.end plus schedule.delivery_sla; get_media_buy_delivery.next_expected_at remains the next webhook notification time. For a generation derived from a reporting subscription, a scheduled period counts only when the subscription coverage rule, less open exceptions, owes it for at least one covered buy as flights currently stand; the value is a projection that a flight edit, a new buy, or an exception can move." },
+    "data_through": { "description": "Conservative latest included event time across satisfied obligations in scope, or null when unavailable/unknown.", "anyOf": [{"$ref": "/schemas/core/timestamp.json"}, {"type": "null"}] },
+    "next_expected_at": { "description": "Next obligation due time for an open scope. In a complete summary (view: summary, health: complete), the nearest future period start, strictly after ledger_as_of, across all active committed configuration generations in scope.delivery_config_generations. Sellers MUST populate it when such a scheduled period exists outside the closed evaluated scope, and omit it when none exists. This complete-scope projection applies only to summary responses. It is derived from the configuration schedule and does not represent an open obligation in the evaluated scope; its presence does not indicate that the scope is still open. Projecting it MUST NOT create, expose, lease, count, or alter an obligation whose period has not closed, or change obligation_counts, scope, or coverage. Obligation expected_at remains period.end plus schedule.delivery_sla; get_media_buy_delivery.next_expected_at remains the next webhook notification time. For a generation derived from a reporting subscription, a scheduled period counts only when the subscription coverage rule, less open exceptions, owes it for at least one covered buy as flights currently stand; the value is a projection that a flight edit, a new buy, or an exception can move.", "$ref": "/schemas/core/timestamp.json" },
     "obligation_counts": {
       "type": "object",
       "properties": {
@@ -121,86 +121,393 @@
     {
       "title": "Successful lookup",
       "properties": {
-        "status": { "type": "string", "const": "completed", "default": "completed" },
-        "ledger_snapshot_id": { "type": "string", "minLength": 1, "maxLength": 255, "description": "Opaque identity of the seller's consistent reporting-ledger snapshot. Every page reached from one periods cursor MUST return the same value." },
-        "ledger_as_of": { "type": "string", "format": "date-time", "description": "Exclusive observation boundary for ledger_snapshot_id. Revisions committed later appear only in a later reconciliation." },
-        "account_id": { "$ref": "/schemas/core/account-id.json", "description": "Resolved seller/storefront account identifier." }
+        "status": {
+          "type": "string",
+          "const": "completed",
+          "default": "completed"
+        },
+        "ledger_snapshot_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "description": "Opaque identity of the seller's consistent reporting-ledger snapshot. Every page reached from one periods cursor MUST return the same value."
+        },
+        "ledger_as_of": {
+          "$ref": "/schemas/core/timestamp.json",
+          "description": "Exclusive observation boundary for ledger_snapshot_id. Revisions committed later appear only in a later reconciliation."
+        },
+        "account_id": {
+          "$ref": "/schemas/core/account-id.json",
+          "description": "Resolved seller/storefront account identifier."
+        }
       },
-      "required": ["status"],
+      "required": [
+        "status"
+      ],
       "oneOf": [
         {
-      "title": "Summary view",
-      "properties": { "view": { "type": "string", "const": "summary", "default": "summary" } },
-      "required": ["view", "ledger_snapshot_id", "ledger_as_of", "account_id", "scope", "health", "coverage", "data_through", "obligation_counts", "issues"],
-      "not": { "anyOf": [{ "required": ["changes_checkpoint"], "properties": { "changes_checkpoint": {} } }, { "required": ["periods"], "properties": { "periods": {} } }, { "required": ["revisions"], "properties": { "revisions": {} } }, { "required": ["adjustments"], "properties": { "adjustments": {} } }, { "required": ["consumer_statuses"], "properties": { "consumer_statuses": {} } }, { "required": ["adjustment_receipts"], "properties": { "adjustment_receipts": {} } }, { "required": ["pagination"], "properties": { "pagination": {} } }, { "required": ["revision"], "properties": { "revision": {} } }, { "required": ["materializations"], "properties": { "materializations": {} } }, { "required": ["receipts"], "properties": { "receipts": {} } }] }
-    },
-    {
-      "title": "Periods view",
-      "properties": { "view": { "type": "string", "const": "periods", "default": "periods" }, "pagination": { "type": "object", "required": ["has_more", "total_count"] } },
-      "required": ["view", "ledger_snapshot_id", "ledger_as_of", "account_id", "scope", "periods", "revisions", "materializations", "receipts", "pagination"],
-      "if": { "properties": { "health": { "const": "complete" } }, "required": ["health"] },
-      "then": { "not": { "required": ["next_expected_at"], "properties": { "next_expected_at": {} } } },
-      "not": { "required": ["revision"], "properties": { "revision": {} } }
-    },
-    {
-      "title": "Revision view",
-      "properties": { "view": { "type": "string", "const": "revision", "default": "revision" }, "pagination": { "type": "object", "required": ["has_more", "total_count"] } },
-      "required": ["view", "ledger_snapshot_id", "ledger_as_of", "account_id", "revision", "materializations", "receipts", "pagination"],
-      "not": { "anyOf": [{ "required": ["changes_checkpoint"], "properties": { "changes_checkpoint": {} } }, { "required": ["scope"], "properties": { "scope": {} } }, { "required": ["health"], "properties": { "health": {} } }, { "required": ["periods"], "properties": { "periods": {} } }, { "required": ["revisions"], "properties": { "revisions": {} } }, { "required": ["subscription_coverage"], "properties": { "subscription_coverage": {} } }] }
+          "title": "Summary view",
+          "properties": {
+            "view": {
+              "type": "string",
+              "const": "summary",
+              "default": "summary"
+            }
+          },
+          "required": [
+            "view",
+            "ledger_snapshot_id",
+            "ledger_as_of",
+            "account_id",
+            "scope",
+            "health",
+            "coverage",
+            "data_through",
+            "obligation_counts",
+            "issues"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "changes_checkpoint"
+                ],
+                "properties": {
+                  "changes_checkpoint": {}
+                }
+              },
+              {
+                "required": [
+                  "periods"
+                ],
+                "properties": {
+                  "periods": {}
+                }
+              },
+              {
+                "required": [
+                  "revisions"
+                ],
+                "properties": {
+                  "revisions": {}
+                }
+              },
+              {
+                "required": [
+                  "adjustments"
+                ],
+                "properties": {
+                  "adjustments": {}
+                }
+              },
+              {
+                "required": [
+                  "consumer_statuses"
+                ],
+                "properties": {
+                  "consumer_statuses": {}
+                }
+              },
+              {
+                "required": [
+                  "adjustment_receipts"
+                ],
+                "properties": {
+                  "adjustment_receipts": {}
+                }
+              },
+              {
+                "required": [
+                  "pagination"
+                ],
+                "properties": {
+                  "pagination": {}
+                }
+              },
+              {
+                "required": [
+                  "revision"
+                ],
+                "properties": {
+                  "revision": {}
+                }
+              },
+              {
+                "required": [
+                  "materializations"
+                ],
+                "properties": {
+                  "materializations": {}
+                }
+              },
+              {
+                "required": [
+                  "receipts"
+                ],
+                "properties": {
+                  "receipts": {}
+                }
+              }
+            ]
+          }
+        },
+        {
+          "title": "Periods view",
+          "properties": {
+            "view": {
+              "type": "string",
+              "const": "periods",
+              "default": "periods"
+            },
+            "pagination": {
+              "type": "object",
+              "required": [
+                "has_more",
+                "total_count"
+              ]
+            }
+          },
+          "required": [
+            "view",
+            "ledger_snapshot_id",
+            "ledger_as_of",
+            "account_id",
+            "scope",
+            "periods",
+            "revisions",
+            "materializations",
+            "receipts",
+            "pagination"
+          ],
+          "if": {
+            "properties": {
+              "health": {
+                "const": "complete"
+              }
+            },
+            "required": [
+              "health"
+            ]
+          },
+          "then": {
+            "not": {
+              "required": [
+                "next_expected_at"
+              ],
+              "properties": {
+                "next_expected_at": {}
+              }
+            }
+          },
+          "not": {
+            "required": [
+              "revision"
+            ],
+            "properties": {
+              "revision": {}
+            }
+          }
+        },
+        {
+          "title": "Revision view",
+          "properties": {
+            "view": {
+              "type": "string",
+              "const": "revision",
+              "default": "revision"
+            },
+            "pagination": {
+              "type": "object",
+              "required": [
+                "has_more",
+                "total_count"
+              ]
+            }
+          },
+          "required": [
+            "view",
+            "ledger_snapshot_id",
+            "ledger_as_of",
+            "account_id",
+            "revision",
+            "materializations",
+            "receipts",
+            "pagination"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "changes_checkpoint"
+                ],
+                "properties": {
+                  "changes_checkpoint": {}
+                }
+              },
+              {
+                "required": [
+                  "scope"
+                ],
+                "properties": {
+                  "scope": {}
+                }
+              },
+              {
+                "required": [
+                  "health"
+                ],
+                "properties": {
+                  "health": {}
+                }
+              },
+              {
+                "required": [
+                  "periods"
+                ],
+                "properties": {
+                  "periods": {}
+                }
+              },
+              {
+                "required": [
+                  "revisions"
+                ],
+                "properties": {
+                  "revisions": {}
+                }
+              },
+              {
+                "required": [
+                  "subscription_coverage"
+                ],
+                "properties": {
+                  "subscription_coverage": {}
+                }
+              }
+            ]
+          }
         }
       ]
     },
     {
       "title": "Failed lookup",
-      "properties": { "status": { "type": "string", "const": "failed", "default": "failed" } },
-      "required": ["status"],
+      "properties": {
+        "status": {
+          "type": "string",
+          "const": "failed",
+          "default": "failed"
+        }
+      },
+      "required": [
+        "status"
+      ],
       "oneOf": [
         {
-      "description": "Every unknown or unauthorized identifier returns this one shape: its message and error are constants, its error objects are closed, and it names no ledger snapshot, ledger time or account.",
-      "allOf": [
-        {
-          "$ref": "/schemas/core/task-error-response.json"
-        }
-      ],
-      "title": "Unavailable lookup",
-      "properties": {
-        "status": { "type": "string", "const": "failed", "default": "failed" },
-        "view": { "$ref": "/schemas/enums/reporting-status-view.json" },
-        "failure_kind": { "type": "string", "const": "lookup_unavailable", "default": "lookup_unavailable" },
-        "message": { "const": "Reporting status resource is unavailable." },
-        "adcp_error": { "$ref": "#/definitions/ReportingStatusUnavailableError" },
-        "errors": {
-          "maxItems": 1,
-          "items": {
-            "$ref": "#/definitions/ReportingStatusUnavailableError"
+          "description": "Every unknown or unauthorized identifier returns this one shape: its message and error are constants, its error objects are closed, and it names no ledger snapshot, ledger time or account.",
+          "allOf": [
+            {
+              "$ref": "/schemas/core/task-error.json"
+            }
+          ],
+          "title": "Unavailable lookup",
+          "properties": {
+            "status": {
+              "type": "string",
+              "const": "failed",
+              "default": "failed"
+            },
+            "view": {
+              "$ref": "/schemas/enums/reporting-status-view.json"
+            },
+            "failure_kind": {
+              "type": "string",
+              "const": "lookup_unavailable",
+              "default": "lookup_unavailable"
+            },
+            "message": {
+              "const": "Reporting status resource is unavailable."
+            },
+            "adcp_error": {
+              "$ref": "#/$defs/ReportingStatusUnavailableError"
+            },
+            "errors": {
+              "maxItems": 1,
+              "items": {
+                "$ref": "#/$defs/ReportingStatusUnavailableError"
+              }
+            }
+          },
+          "required": [
+            "status",
+            "view",
+            "failure_kind"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "ledger_snapshot_id"
+                ]
+              },
+              {
+                "required": [
+                  "ledger_as_of"
+                ]
+              },
+              {
+                "required": [
+                  "account_id"
+                ]
+              }
+            ]
           }
-        }
-      },
-      "required": [
-        "status",
-        "view",
-        "failure_kind"
-      ],
-      "not": { "anyOf": [{ "required": ["ledger_snapshot_id"] }, { "required": ["ledger_as_of"] }, { "required": ["account_id"] }] }
-    },
-    {
-      "title": "Operational failure",
-      "allOf": [
+        },
         {
-          "$ref": "/schemas/core/task-error-response.json"
-        }
-      ],
-      "properties": {
-        "status": { "type": "string", "const": "failed", "default": "failed" },
-        "view": { "$ref": "/schemas/enums/reporting-status-view.json" },
-        "failure_kind": { "type": "string", "const": "operational", "default": "operational" }
-      },
-      "required": [
-        "status",
-        "view",
-        "failure_kind"
-      ],
-      "not": { "anyOf": [{ "required": ["ledger_snapshot_id"] }, { "required": ["ledger_as_of"] }, { "required": ["account_id"] }] }
+          "title": "Operational failure",
+          "allOf": [
+            {
+              "$ref": "/schemas/core/task-error.json"
+            }
+          ],
+          "properties": {
+            "status": {
+              "type": "string",
+              "const": "failed",
+              "default": "failed"
+            },
+            "view": {
+              "$ref": "/schemas/enums/reporting-status-view.json"
+            },
+            "failure_kind": {
+              "type": "string",
+              "const": "operational",
+              "default": "operational"
+            }
+          },
+          "required": [
+            "status",
+            "view",
+            "failure_kind"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "ledger_snapshot_id"
+                ]
+              },
+              {
+                "required": [
+                  "ledger_as_of"
+                ]
+              },
+              {
+                "required": [
+                  "account_id"
+                ]
+              }
+            ]
+          }
         }
       ]
     }
@@ -219,17 +526,28 @@
     "consumer_status_deadline": "A buyer owes a current consumer status for every elapsed expected period by expected_at plus automated_recovery_window_seconds, not merely before it closes the scope. Past that deadline with no current statement from the authenticated caller, the seller counts the obligation in obligation_counts.consumer_status_pending. Silence is a counted unknown only: it MUST NOT create an issue, change health, excuse a seller obligation, or appear in another caller's view."
   },
   "additionalProperties": true,
-  "definitions": {
+  "$defs": {
     "ReportingStatusUnavailableError": {
       "title": "Reporting Status Unavailable Error",
       "description": "The one error an unknown or unauthorized reporting status identifier returns: NOT_FOUND with a constant message and no other field, so the response does not reveal whether the resource exists.",
       "type": "object",
-      "allOf": [{ "$ref": "/schemas/core/error.json" }],
+      "allOf": [
+        {
+          "$ref": "/schemas/core/error.json"
+        }
+      ],
       "properties": {
-        "code": { "const": "NOT_FOUND" },
-        "message": { "const": "Reporting status resource is unavailable." }
+        "code": {
+          "const": "NOT_FOUND"
+        },
+        "message": {
+          "const": "Reporting status resource is unavailable."
+        }
       },
-      "required": ["code", "message"],
+      "required": [
+        "code",
+        "message"
+      ],
       "additionalProperties": false
     }
   }

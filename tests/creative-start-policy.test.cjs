@@ -39,10 +39,14 @@ for (const [name, select, legacy] of surfaces) {
       return readSchema(uri.slice('/schemas/'.length));
     } });
     addFormats(ajv);
-    // A selected subschema keeps its document's definitions for local references.
+    // A selected subschema keeps its document's definitions and $defs for local references.
     const document = readSchema(name);
     const selected = select(document);
-    const validate = await ajv.compileAsync(selected === document ? document : { ...selected, definitions: { ...(document.definitions || {}), ...(selected.definitions || {}) } });
+    const validate = await ajv.compileAsync(selected === document ? document : {
+      ...selected,
+      definitions: { ...(document.definitions || {}), ...(selected.definitions || {}) },
+      $defs: { ...(document.$defs || {}), ...(selected.$defs || {}) },
+    });
     for (const payload of [legacy, { ...legacy, [FIELD]: false }, { ...legacy, [FIELD]: true }]) {
       assert.equal(validate(payload), true, JSON.stringify(validate.errors));
     }

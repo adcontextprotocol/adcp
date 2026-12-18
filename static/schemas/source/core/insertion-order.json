@@ -29,13 +29,11 @@
           "description": "Total committed budget"
         },
         "flight_start": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "Campaign start date"
         },
         "flight_end": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "Campaign end date"
         },
         "payment_terms": {

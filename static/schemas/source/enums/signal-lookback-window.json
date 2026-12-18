@@ -4,6 +4,7 @@
   "title": "Signal Lookback Window",
   "description": "Time window in which a qualifying event can occur for inclusion in a signal.",
   "type": "string",
+  "x-concept": "signal-lookback-window",
   "enum": [
     "intra_day",
     "daily",

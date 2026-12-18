@@ -4,5 +4,6 @@
   "title": "Floor Price",
   "description": "Minimum acceptable bid for an auction-based pricing option, in the option's currency and for the unit its pricing model bills. Mutually exclusive with fixed_price.",
   "type": "number",
+  "x-concept": "floor-price",
   "minimum": 0
 }

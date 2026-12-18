@@ -128,8 +128,7 @@
       "additionalProperties": true
     },
     "declared_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "When this sponsored-context declaration was made."
     },
     "declared_by": {
@@ -143,7 +142,7 @@
         },
         "role": {
           "description": "Role of the declaring party.",
-          "$ref": "#/definitions/declarer_role"
+          "$ref": "#/$defs/declarer_role"
         }
       },
       "required": [
@@ -161,7 +160,7 @@
     "disclosure_obligation"
   ],
   "additionalProperties": true,
-  "definitions": {
+  "$defs": {
     "declarer_role": {
       "title": "SI Sponsored Context Declarer Role",
       "type": "string",

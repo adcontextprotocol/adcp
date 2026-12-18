@@ -63,6 +63,14 @@
  *
  * There are no exceptions. A site that means the same thing references the
  * named schema. A site that means something else gets a named schema of its own.
+ *
+ * x-concept. A named schema whose structure coincides with another's but whose
+ * meaning differs, such as a currency code and an IATA airport code, or a
+ * half-open and an inclusive datetime range, names its concept with
+ * `"x-concept": "<file name without .json>"`, as an ID schema names its entity
+ * with x-entity. The lint fails when x-concept sits anywhere but a document
+ * root, with a value other than the file name, or with a value another
+ * document already uses.
  */
 
 'use strict';
@@ -481,7 +489,7 @@ function checkTree(documents, { sizeCaps = new Set() } = {}) {
     if (group.sites.length < MIN_REPEAT_SITES) continue;
     const files = new Set(group.sites.map((site) => site.file));
     const where = files.size === 1
-      ? `a definitions entry in ${[...files][0]}`
+      ? `a $defs entry in ${[...files][0]}`
       : 'a titled document under core/ or enums/';
     errors.push([
       `Repeated unnamed constraint ${groupLabel(group)} at ${group.sites.length} sites:`,
@@ -499,7 +507,37 @@ function checkTree(documents, { sizeCaps = new Set() } = {}) {
     ].join('\n'));
   }
 
+  errors.push(...findConceptProblems(documents));
+
   return { errors, copies, groups };
+}
+
+/** x-concept problems: placement, value, and uniqueness (see the header). */
+function findConceptProblems(documents) {
+  const problems = [];
+  const owners = new Map();
+  for (const { file, schema } of documents) {
+    const name = path.posix.basename(file, '.json');
+    (function walk(node, pointer) {
+      if (Array.isArray(node)) { node.forEach((child, i) => walk(child, `${pointer}/${i}`)); return; }
+      if (!node || typeof node !== 'object') return;
+      if ('x-concept' in node) {
+        const value = node['x-concept'];
+        const key = `${file}#${pointer}`;
+        if (pointer !== '') {
+          problems.push(`${key}: x-concept names a whole named schema, so it belongs on a document root only.`);
+        } else if (value !== name) {
+          problems.push(`${key}: x-concept ${JSON.stringify(value)} must equal the file name, "${name}".`);
+        } else if (owners.has(value)) {
+          problems.push(`${key}: x-concept "${value}" is already used by ${owners.get(value)}; each concept has one schema.`);
+        } else {
+          owners.set(value, key);
+        }
+      }
+      for (const [k, child] of Object.entries(node)) walk(child, `${pointer}/${escapePointer(k)}`);
+    })(schema, '');
+  }
+  return problems;
 }
 
 function readArg(args, name, fallback) {
@@ -523,6 +561,7 @@ if (require.main === module) main();
 
 module.exports = {
   checkTree,
+  findConceptProblems,
   loadSizeCaps,
   collectSites,
   constraintsOf,

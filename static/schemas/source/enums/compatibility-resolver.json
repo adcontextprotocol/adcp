@@ -4,6 +4,7 @@
   "title": "Compatibility Resolver",
   "description": "Party that performed creative compatibility resolution.",
   "type": "string",
+  "x-concept": "compatibility-resolver",
   "enum": [
     "buyer",
     "seller"

@@ -65,7 +65,7 @@
           "type": "array",
           "description": "Principals the buyer grants access to in the vendor's system. identity is always required. cloud and region are optional, paired deployment metadata: omit both for global principals (for example, an IAM principal or federated identity). Their operational meaning is vendor-specific — they may constrain direct-share reachability or select a fulfillment route, or may be routing and cost hints only. They are not compliance boundaries; data-transfer assessments key on the recipient entity's jurisdiction, not the grantee account's region. Optional: sellers MAY instead communicate identities during account setup.",
           "items": {
-            "$ref": "#/definitions/dataset_query_consumer_identity"
+            "$ref": "#/$defs/dataset_query_consumer_identity"
           },
           "minItems": 1,
           "maxItems": 32
@@ -119,7 +119,7 @@
     { "pattern": "clean_room", "vendor": { "domain": "collaboration-room.example" } },
     { "pattern": "platform_distribution", "vendor": { "domain": "activation-hub.example" }, "destination_ref": "dest_12345", "bind_expiry_days": 14 }
   ],
-  "definitions": {
+  "$defs": {
     "dataset_query_consumer_identity": {
       "title": "Dataset Query Consumer Identity",
       "description": "A principal that a buyer grants access to a buyer-hosted dataset in the vendor's data-sharing system, so the seller can read it.",

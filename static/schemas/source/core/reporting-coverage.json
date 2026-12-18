@@ -19,7 +19,7 @@
   },
   "properties": {
     "status": { "type": "string", "enum": ["full", "partial", "none", "unknown"] },
-    "evaluated_at": { "type": "string", "format": "date-time" },
+    "evaluated_at": { "$ref": "/schemas/core/timestamp.json" },
     "media_buy_ids": { "type": "array", "maxItems": 1000, "items": { "$ref": "#/definitions/ReportingMediaBuyId" }, "uniqueItems": true, "description": "Exact media-buy denominator, including unsupported and unknown buys. An empty array is an explicitly evaluated zero-buy scope." },
     "fully_covered_media_buy_ids": { "type": "array", "maxItems": 1000, "items": { "$ref": "#/definitions/ReportingMediaBuyId" }, "uniqueItems": true },
     "partially_covered_media_buy_ids": { "type": "array", "maxItems": 1000, "items": { "$ref": "#/definitions/ReportingMediaBuyId" }, "uniqueItems": true },

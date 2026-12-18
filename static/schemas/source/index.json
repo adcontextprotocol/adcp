@@ -891,7 +891,7 @@
         },
         "start-timing": {
           "$ref": "/schemas/core/start-timing.json",
-          "description": "Campaign start timing: 'asap' or ISO 8601 date-time"
+          "description": "Campaign start timing: 'asap' or a UTC timestamp"
         },
         "pricing-option": {
           "$ref": "/schemas/core/pricing-option.json",
@@ -908,10 +908,6 @@
         "task-submitted": {
           "$ref": "/schemas/core/task-submitted.json",
           "description": "Submitted task acknowledgement: status submitted with a task_id. Every submitted response body and branch composes it"
-        },
-        "task-submitted-response": {
-          "$ref": "/schemas/core/task-submitted-response.json",
-          "description": "The submitted branch of a task response: the task acknowledgement, optional advisory errors, and the echoed context."
         },
         "task-id": {
           "$ref": "/schemas/core/task-id.json",
@@ -1471,10 +1467,6 @@
         "calendar-date": {
           "$ref": "/schemas/core/calendar-date.json",
           "description": "Calendar date in YYYY-MM-DD form, without a timezone."
-        },
-        "calibration-exemplar": {
-          "$ref": "/schemas/core/calibration-exemplar.json",
-          "description": "One calibration example: a URL reference to fetch and evaluate, or a full content artifact."
         },
         "hex-color": {
           "$ref": "/schemas/core/hex-color.json",
@@ -2128,10 +2120,6 @@
           "$ref": "/schemas/core/change-summary.json",
           "description": "Short, untrusted human-readable summary of one recorded change to a resource."
         },
-        "proposal-description": {
-          "$ref": "/schemas/core/proposal-description.json",
-          "description": "Explanation of a proposal's media-plan strategy and what it achieves."
-        },
         "sharing-principal-identity": {
           "$ref": "/schemas/core/sharing-principal-identity.json",
           "description": "Provider-interpreted identity of a principal in a data-sharing platform, such as a sharing identifier or an organization and account pair. It is an identifier, never a credential."
@@ -2151,10 +2139,6 @@
         "font-family-name": {
           "$ref": "/schemas/core/font-family-name.json",
           "description": "CSS font-family name, such as Noto Sans Arabic or sans-serif."
-        },
-        "brand-agent-query": {
-          "$ref": "/schemas/core/brand-agent-query.json",
-          "description": "Natural-language discovery query that a brand agent interprets against its roster."
         },
         "trademark-mark": {
           "$ref": "/schemas/core/trademark-mark.json",
@@ -2191,10 +2175,6 @@
         "commission-basis-description": {
           "$ref": "/schemas/core/commission-basis-description.json",
           "description": "Human-readable definition of the inclusions, exclusions, and return treatment used to calculate commissionable value."
-        },
-        "proposal-brief-alignment": {
-          "$ref": "/schemas/core/proposal-brief-alignment.json",
-          "description": "Explanation of how a proposal meets the campaign brief."
         },
         "geo-place-id": {
           "$ref": "/schemas/core/geo-place-id.json",
@@ -2788,10 +2768,6 @@
           "$ref": "/schemas/core/buyer-agent-ref.json",
           "description": "A reference to a buyer agent by its agent URL."
         },
-        "calibration-exemplars": {
-          "$ref": "/schemas/core/calibration-exemplars.json",
-          "description": "Example pass and fail cases that calibrate how a policy is interpreted. Each example is a URL reference or a full content artifact."
-        },
         "calibration-url-reference": {
           "$ref": "/schemas/core/calibration-url-reference.json",
           "description": "URL reference: a specific page to fetch and evaluate."
@@ -2811,10 +2787,6 @@
         "canonical-format-slot": {
           "$ref": "/schemas/core/canonical-format-slot.json",
           "description": "One asset slot in a canonical format: its asset group and asset type, whether it is required, item counts, and size, character, pixel-ratio, and logo constraints."
-        },
-        "capability-preview-variant": {
-          "$ref": "/schemas/core/capability-preview-variant.json",
-          "description": "One preview of a multi-capability build: its renders, the default input, and the creative capability it was generated for."
         },
         "catalog-match": {
           "$ref": "/schemas/core/catalog-match.json",
@@ -2859,10 +2831,6 @@
         "creative-multiplicity": {
           "$ref": "/schemas/core/creative-multiplicity.json",
           "description": "Creative fan-out limits: whether catalog fan-out, signal fan-out, and variants are supported, their ceilings, and the variant dimensions and selection strategies."
-        },
-        "creative-preview": {
-          "$ref": "/schemas/core/creative-preview.json",
-          "description": "Preview content for a creative: one or more previews, an optional interactive URL, and an expiry time."
         },
         "creative-sort": {
           "$ref": "/schemas/core/creative-sort.json",
@@ -3076,10 +3044,6 @@
           "$ref": "/schemas/core/keyword-match-types.json",
           "description": "Keyword match types, each listed once."
         },
-        "legacy-cost-per-target": {
-          "$ref": "/schemas/core/legacy-cost-per-target.json",
-          "description": "A deprecated optimization target that sets a cost per unit of the goal's metric. Normalize it to `bidding.cost_per` with strength `target`."
-        },
         "locale-fallback-rule": {
           "$ref": "/schemas/core/locale-fallback-rule.json",
           "description": "A locale fallback rule: requests matching a language range use the given locale variant."
@@ -3204,10 +3168,6 @@
           "$ref": "/schemas/core/preview-input.json",
           "description": "A named set of inputs for rendering a preview: macro values and an optional context description."
         },
-        "preview-variant": {
-          "$ref": "/schemas/core/preview-variant.json",
-          "description": "One preview of a creative: a preview ID, one or more renders, and the input that produced them."
-        },
         "principal-operation-failure": {
           "$ref": "/schemas/core/principal-operation-failure.json",
           "description": "A failed principal operation result: kind `failed` with one to 16 errors."
@@ -3263,10 +3223,6 @@
         "rights-grant-attestation-reference": {
           "$ref": "/schemas/core/rights-grant-attestation-reference.json",
           "description": "An attestation reference for a rights grant: a brand-issued claim whose subject is a rights-grant resource."
-        },
-        "si-brand-agent-response": {
-          "$ref": "/schemas/core/si-brand-agent-response.json",
-          "description": "A brand agent's response in a sponsored intelligence conversation: a message, an optional UI surface, and UI elements."
         },
         "si-transaction-product": {
           "$ref": "/schemas/core/si-transaction-product.json",
@@ -3343,10 +3299,6 @@
         "task-error-details": {
           "$ref": "/schemas/core/task-error-details.json",
           "description": "Additional details for a task error: the protocol, the operation, and protocol-specific context."
-        },
-        "task-error-response": {
-          "$ref": "/schemas/core/task-error-response.json",
-          "description": "A failed task response: at least one task-level error and the echoed context."
         },
         "task-error-summary": {
           "$ref": "/schemas/core/task-error-summary.json",
@@ -3491,6 +3443,34 @@
         "css-length": {
           "$ref": "/schemas/core/css-length.json",
           "description": "A length written as a number with a CSS unit, such as 48px, 12mm, or 1.5em."
+        },
+        "cost-per-target": {
+          "$ref": "/schemas/core/cost-per-target.json",
+          "description": "A deprecated optimization target that sets a cost per unit of the goal's metric. Normalize it to `bidding.cost_per` with strength `target`."
+        },
+        "timestamp": {
+          "$ref": "/schemas/core/timestamp.json",
+          "description": "An instant: an RFC 3339 date-time in UTC with a Z offset"
+        },
+        "reporting-metric-unit": {
+          "$ref": "/schemas/core/reporting-metric-unit.json",
+          "description": "Unit of a report definition metric"
+        },
+        "reporting-schema-version": {
+          "$ref": "/schemas/core/reporting-schema-version.json",
+          "description": "Version of the schema a reporting revision was validated against"
+        },
+        "task-error": {
+          "$ref": "/schemas/core/task-error.json",
+          "description": "A failed task response: at least one task-level error and the echoed context."
+        },
+        "task-submitted-body": {
+          "$ref": "/schemas/core/task-submitted-body.json",
+          "description": "The submitted branch of a task response: the task acknowledgement, optional advisory errors, and the echoed context."
+        },
+        "artifact": {
+          "$ref": "/schemas/core/artifact.json",
+          "description": "Content artifact for evaluation or calibration - represents content context where ad placements occur, identified by property_id + artifact_id"
         }
       },
       "requirements": {
@@ -4643,10 +4623,6 @@
           "$ref": "/schemas/enums/event-source-manager.json",
           "description": "Party that manages an event source."
         },
-        "audience-sync-action": {
-          "$ref": "/schemas/enums/audience-sync-action.json",
-          "description": "Outcome of an audience sync."
-        },
         "clickthrough-policy": {
           "$ref": "/schemas/enums/clickthrough-policy.json",
           "description": "Clickthrough destination policy of a stateful display."
@@ -4726,6 +4702,10 @@
         "canonical-slot-asset-type": {
           "$ref": "/schemas/enums/canonical-slot-asset-type.json",
           "description": "Asset type that a canonical format slot accepts."
+        },
+        "sync-item-action": {
+          "$ref": "/schemas/enums/sync-item-action.json",
+          "description": "What a sync did to one item"
         }
       }
     },
@@ -5726,6 +5706,10 @@
         "si-sponsored-context-receipt": {
           "$ref": "/schemas/sponsored-intelligence/si-sponsored-context-receipt.json",
           "description": "Host receipt recording accepted use mode and disclosure commitment for sponsored context"
+        },
+        "si-brand-agent-reply": {
+          "$ref": "/schemas/sponsored-intelligence/si-brand-agent-reply.json",
+          "description": "A brand agent's response in a sponsored intelligence conversation: a message, an optional UI surface, and UI elements."
         }
       },
       "tasks": {

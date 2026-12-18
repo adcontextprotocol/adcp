@@ -4,6 +4,7 @@
   "title": "Account Change ID",
   "description": "Stable seller-generated identifier of one logical account change.",
   "type": "string",
+  "x-entity": "account_change",
   "minLength": 1,
   "maxLength": 255,
   "pattern": "^[A-Za-z0-9_.:-]{1,255}$"

@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/core/creative-multiplicity.json",
-  "title": "Creative Multiplicity Capability",
+  "title": "Creative Multiplicity",
   "description": "Creative fan-out limits: whether catalog fan-out, signal fan-out, and variants are supported, their ceilings, and the variant dimensions and selection strategies.",
   "type": "object",
   "properties": {

@@ -4,5 +4,6 @@
   "title": "Proposal Terms Digest",
   "description": "Digest of a proposal's commercial_terms: the sha256: prefix followed by the unpadded base64url SHA-256 of their RFC 8785 JCS serialization.",
   "type": "string",
+  "x-concept": "proposal-terms-digest",
   "pattern": "^sha256:[A-Za-z0-9_-]{43}$"
 }

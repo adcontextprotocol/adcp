@@ -12,7 +12,7 @@
   "x-status": "experimental",
   "properties": {
     "query": {
-      "$ref": "/schemas/core/brand-agent-query.json",
+      "$ref": "/schemas/core/agent-text.json",
       "description": "Natural language description of desired rights. The agent interprets intent, budget signals, and compatibility from this text."
     },
     "uses": {

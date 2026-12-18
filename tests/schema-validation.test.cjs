@@ -955,10 +955,13 @@ async function runTests() {
   await test('All vocabulary schemas have finite values or constrained parameterized names', () => {
     const enumSchemas = schemas.filter(([path]) => path.includes('/enums/'));
     // A branch that references another vocabulary is finite: this test checks
-    // that vocabulary as its own document.
+    // that vocabulary as its own document. An alias left at an old path
+    // (allOf of one $ref) references it the same way.
+    const refsVocabulary = node => typeof node.$ref === 'string' && node.$ref.startsWith('/schemas/enums/');
     const isFiniteEnum = branch => (Array.isArray(branch.enum) && branch.enum.length > 0) ||
       'const' in branch ||
-      (typeof branch.$ref === 'string' && branch.$ref.startsWith('/schemas/enums/'));
+      refsVocabulary(branch) ||
+      (Array.isArray(branch.allOf) && branch.allOf.length === 1 && refsVocabulary(branch.allOf[0]));
     const isParameterizedName = branch => typeof branch.pattern === 'string' &&
       branch.pattern.startsWith('^') && branch.pattern.endsWith('$');
 
@@ -1057,8 +1060,8 @@ async function runTests() {
           creative_id: 'creative_1',
           name: 'Canonical image',
           status: 'approved',
-          created_date: '2026-07-27T00:00:00Z',
-          updated_date: '2026-07-27T00:00:00Z'
+          created_at: '2026-07-27T00:00:00Z',
+          updated_at: '2026-07-27T00:00:00Z'
         }
       ]
     };
@@ -2335,9 +2338,9 @@ async function runTests() {
   // Test 12: Validate ForecastPoint dimension and viewability compatibility gates
   await test('ForecastPoint dimension and viewability compatibility gates behave as intended', async () => {
     const dimensionsSchema = loadSchema(path.join(SCHEMA_BASE_DIR, 'core/forecast-point-dimensions.json'));
-    const uniqueProps = dimensionsSchema['x-adcp-validation']?.unique_item_properties || [];
-    if (!uniqueProps.includes('kind')) {
-      return 'forecast-point-dimensions.json must declare x-adcp-validation.unique_item_properties: ["kind"]';
+    const uniqueRules = dimensionsSchema['x-adcp-validation']?.unique_items || [];
+    if (!uniqueRules.some((rule) => !rule.arrays && rule.key.length === 1 && rule.key[0] === 'kind')) {
+      return 'forecast-point-dimensions.json must declare x-adcp-validation.unique_items: [{ "key": ["kind"] }]';
     }
 
     const testAjv = new Ajv({

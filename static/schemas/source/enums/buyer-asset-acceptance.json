@@ -4,6 +4,7 @@
   "title": "Buyer Asset Acceptance",
   "description": "Whether a product accepts buyer-uploaded assets.",
   "type": "string",
+  "x-concept": "buyer-asset-acceptance",
   "enum": [
     "accepted",
     "rejected"

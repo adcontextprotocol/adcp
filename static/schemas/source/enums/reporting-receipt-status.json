@@ -4,6 +4,7 @@
   "title": "Reporting Receipt Status",
   "description": "Whether a reporting consumer accepted or rejected a publication.",
   "type": "string",
+  "x-concept": "reporting-receipt-status",
   "enum": [
     "accepted",
     "rejected"

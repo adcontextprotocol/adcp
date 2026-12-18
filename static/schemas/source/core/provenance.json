@@ -64,19 +64,17 @@
         },
         "role": {
           "description": "Role of the declaring party in the supply chain",
-          "$ref": "#/definitions/declarant_role"
+          "$ref": "#/$defs/declarant_role"
         }
       },
       "required": ["role"]
     },
     "declared_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "When this provenance claim was made (ISO 8601). Distinct from created_time, which records when the content itself was produced. A provenance claim may be attached well after content creation, for example when retroactively declaring AI involvement for regulatory compliance."
     },
     "created_time": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "When this content was created or generated (ISO 8601)"
     },
     "c2pa": {
@@ -117,8 +115,7 @@
             "description": "Buyer's representation that this embedding can be verified by a governance agent on the seller's `creative_policy.accepted_verifiers` list. The `agent_url` MUST match (canonicalized) one of the seller's published `accepted_verifiers[].agent_url` entries; sellers reject `sync_creatives` submissions whose `verify_agent.agent_url` is off-list with `PROVENANCE_VERIFIER_NOT_ACCEPTED`. This is buyer-supplied evidence, not buyer-driven routing — the seller is the verifier-of-record and the seller controls which agent it actually calls (the seller MAY use a different on-list agent if it determines this is more appropriate; the seller does not call buyer-asserted endpoints outside its allowlist). MAY be omitted for self-verifiable embeddings (e.g., a C2PA text manifest with a public key the seller already trusts)."
           },
           "embedded_at": {
-            "type": "string",
-            "format": "date-time",
+            "$ref": "/schemas/core/timestamp.json",
             "description": "When the provenance data was embedded (ISO 8601)"
           }
         },
@@ -151,8 +148,7 @@
             "description": "C2PA action classification for this watermark"
           },
           "embedded_at": {
-            "type": "string",
-            "format": "date-time",
+            "$ref": "/schemas/core/timestamp.json",
             "description": "When the watermark was applied (ISO 8601)"
           }
         },
@@ -246,8 +242,7 @@
             "x-max-length-4.0": 128
           },
           "verified_time": {
-            "type": "string",
-            "format": "date-time",
+            "$ref": "/schemas/core/timestamp.json",
             "description": "When the verification was performed (ISO 8601)"
           },
           "result": {
@@ -273,7 +268,7 @@
       "$ref": "/schemas/core/ext.json"
     }
   },
-  "definitions": {
+  "$defs": {
     "declarant_role": {
       "title": "Provenance Declarant Role",
       "type": "string",

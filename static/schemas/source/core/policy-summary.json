@@ -4,5 +4,6 @@
   "title": "Policy Summary",
   "description": "Brief summary of what one governance policy covers.",
   "type": "string",
+  "x-concept": "policy-summary",
   "maxLength": 500
 }

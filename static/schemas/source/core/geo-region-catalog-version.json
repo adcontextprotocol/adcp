@@ -4,5 +4,6 @@
   "title": "Geo Region Catalog Version",
   "description": "Opaque version of the ISO subdivision catalog or seller mapping behind a region support snapshot.",
   "type": "string",
+  "x-concept": "geo-region-catalog-version",
   "minLength": 1
 }

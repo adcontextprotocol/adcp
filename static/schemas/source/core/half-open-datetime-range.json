@@ -4,15 +4,10 @@
   "title": "Half-Open Datetime Range",
   "description": "A half-open date-time range: `start` is inclusive and `end` is exclusive.",
   "type": "object",
+  "x-concept": "half-open-datetime-range",
   "properties": {
-    "start": {
-      "type": "string",
-      "format": "date-time"
-    },
-    "end": {
-      "type": "string",
-      "format": "date-time"
-    }
+    "start": {"$ref": "/schemas/core/timestamp.json"},
+    "end": {"$ref": "/schemas/core/timestamp.json"}
   },
   "required": [
     "start",

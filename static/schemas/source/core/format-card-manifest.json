@@ -4,5 +4,6 @@
   "title": "Format Card Manifest",
   "description": "The creative manifest that renders a format card.",
   "type": "object",
+  "x-concept": "format-card-manifest",
   "additionalProperties": true
 }

@@ -4,6 +4,7 @@
   "title": "Acceptance Policy Coverage",
   "description": "Whether an acceptance policy profile lists every rule.",
   "type": "string",
+  "x-concept": "acceptance-policy-coverage",
   "enum": [
     "partial",
     "complete"

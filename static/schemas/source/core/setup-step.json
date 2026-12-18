@@ -14,9 +14,8 @@
       "description": "Human-readable description of what's needed."
     },
     "expires_at": {
-      "type": "string",
-      "format": "date-time",
-      "description": "When this setup link expires."
+      "description": "When this setup link expires.",
+      "$ref": "/schemas/core/timestamp.json"
     },
     "waiting_on": {
       "$ref": "/schemas/enums/pending-action-party.json",

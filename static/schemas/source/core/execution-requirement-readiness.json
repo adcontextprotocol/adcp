@@ -268,7 +268,7 @@
   ],
   "x-status": "experimental",
   "x-added-in": "3.3.0",
-  "definitions": {
+  "$defs": {
     "readiness_resource_id": {
       "$ref": "/schemas/core/readiness-resource-id.json"
     }
