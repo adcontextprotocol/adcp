@@ -143,9 +143,9 @@ The cross-storyboard walk (`scripts/lint-storyboard-context-entity.cjs`) runs at
 
 The lint is **silent on missing annotations** — partial rollout is safe. Missing annotations are treated as "we don't know what entity this is," not as "these must match." This lets the annotation pass proceed domain by domain without generating false positives. To check which domains have been annotated, run `git grep -l x-entity static/schemas/source`.
 
-## x-concept: value schemas that share a rule
+## x-concept: named schemas that share a structure
 
-`x-concept` names a distinct value concept whose rule may coincide with another's, such as a currency code and an IATA airport code: a named value schema in `core/` or `enums/` (a scalar, an enum or a const) carries `"x-concept": "<its file name without .json>"` next to `type`, the way an ID schema carries `x-entity`. `npm run test:schema-named-constraints` fails when `x-concept` sits below a document root, on a schema that is not a value, with a value other than the file name, or with a value another schema already uses.
+`x-concept` names a distinct concept whose structure may coincide with another's, such as a currency code and an IATA airport code, or a half-open and an inclusive datetime range: a named schema in `core/` or `enums/` whose structure coincides with another's but whose meaning differs carries `"x-concept": "<its file name without .json>"` next to `type`, the way an ID schema carries `x-entity`. Schemas that mean the same thing are one schema instead. `npm run test:schema-named-constraints` fails when `x-concept` sits below a document root, with a value other than the file name, or with a value another schema already uses.
 
 ## Related
 

@@ -358,7 +358,7 @@ const airport = {
 };
 const currencyConcept = { ...named, schema: { ...named.schema, 'x-concept': 'currency-code' } };
 
-test('x-concept on value schemas that share a rule passes', () => {
+test('x-concept on named schemas that share a rule passes', () => {
   assert.deepEqual(errorsFor([currencyConcept, airport]), []);
 });
 
@@ -367,14 +367,9 @@ test('x-concept below a document root fails', () => {
   assertOneError(errorsFor([doc]), /core\/thing\.json#\/properties\/code: x-concept .* document root only/);
 });
 
-test('x-concept on an object schema fails', () => {
+test('x-concept on an object schema passes', () => {
   const doc = { file: 'core/thing.json', schema: { ...objectWith({ code: { type: 'string' } }), 'x-concept': 'thing' } };
-  assertOneError(errorsFor([doc]), /core\/thing\.json#: x-concept is allowed only on a value schema/);
-});
-
-test('x-concept on a document that only references another fails', () => {
-  const doc = { file: 'core/thing.json', schema: { allOf: [{ $ref: '/schemas/core/currency-code.json' }], 'x-concept': 'thing' } };
-  assertOneError(errorsFor([named, doc]), /core\/thing\.json#: x-concept is allowed only on a value schema/);
+  assert.deepEqual(errorsFor([doc]), []);
 });
 
 test('x-concept other than the file name fails', () => {
