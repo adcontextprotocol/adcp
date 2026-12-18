@@ -2,16 +2,16 @@ import { describe, it, expect } from 'vitest';
 import { ADCP_DOCS_ORIGIN, adcpDocsRedirectLocation } from '../../src/adcp-docs-redirect.js';
 
 describe('adcpDocsRedirectLocation', () => {
-  it('maps /docs and /docs/* onto the docs host, keeping path and query', () => {
-    expect(adcpDocsRedirectLocation('GET', '/docs')).toBe(`${ADCP_DOCS_ORIGIN}/docs`);
-    expect(adcpDocsRedirectLocation('GET', '/docs/')).toBe(`${ADCP_DOCS_ORIGIN}/docs/`);
+  it('maps /docs/* onto the docs host, keeping path and query, and bare /docs onto its home', () => {
+    expect(adcpDocsRedirectLocation('GET', '/docs')).toBe(`${ADCP_DOCS_ORIGIN}/`);
+    expect(adcpDocsRedirectLocation('GET', '/docs/')).toBe(`${ADCP_DOCS_ORIGIN}/`);
     expect(adcpDocsRedirectLocation('GET', '/docs/reference/versioning')).toBe(
       `${ADCP_DOCS_ORIGIN}/docs/reference/versioning`,
     );
     expect(adcpDocsRedirectLocation('GET', '/docs/media-buy/task-reference/get_products?x=1&y=two')).toBe(
       `${ADCP_DOCS_ORIGIN}/docs/media-buy/task-reference/get_products?x=1&y=two`,
     );
-    expect(adcpDocsRedirectLocation('GET', '/docs?q=1')).toBe(`${ADCP_DOCS_ORIGIN}/docs?q=1`);
+    expect(adcpDocsRedirectLocation('GET', '/docs?q=1')).toBe(`${ADCP_DOCS_ORIGIN}/?q=1`);
     expect(adcpDocsRedirectLocation('HEAD', '/docs/intro')).toBe(`${ADCP_DOCS_ORIGIN}/docs/intro`);
   });
 
