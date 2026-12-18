@@ -4,6 +4,7 @@
   "title": "Open Error Code",
   "description": "Error code from the standard codes in enums/error-code.json or a vendor extension. Receivers accept codes they do not recognize.",
   "type": "string",
+  "x-concept": "open-error-code",
   "minLength": 1,
   "maxLength": 64
 }

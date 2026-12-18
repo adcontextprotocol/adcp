@@ -4,6 +4,7 @@
   "title": "Inventory List Effect",
   "description": "Whether an inventory list is an allowlist or a blocklist.",
   "type": "string",
+  "x-concept": "inventory-list-effect",
   "enum": [
     "include",
     "exclude"

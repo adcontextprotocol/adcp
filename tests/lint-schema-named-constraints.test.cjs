@@ -127,7 +127,7 @@ test('a constraint repeated across two documents fails and lists its sites', () 
 test('a constraint repeated inside one document fails and asks for a definition', () => {
   const errors = errorsFor(pairInOneDocument());
   assertOneError(errors, /Repeated unnamed constraint/);
-  assert.match(errors[0], /a definitions entry in a\.json/);
+  assert.match(errors[0], /a \$defs entry in a\.json/);
 });
 
 test('a constraint at one site passes', () => {
@@ -350,4 +350,39 @@ test('the normalizer edits a site in place and keeps its formatting', () => {
     rewrite('{\n  "description": "Kept.",\n  "type": "string",\n  "pattern": "^x",\n  "x-a": 1\n}'),
     '{\n  "description": "Kept.",\n  "$ref": "/schemas/core/currency-code.json",\n  "x-a": 1\n}',
   );
+});
+
+const airport = {
+  file: 'core/airport-code.json',
+  schema: { $id: '/schemas/core/airport-code.json', title: 'Airport Code', type: 'string', 'x-concept': 'airport-code', pattern: PATTERN },
+};
+const currencyConcept = { ...named, schema: { ...named.schema, 'x-concept': 'currency-code' } };
+
+test('x-concept on value schemas that share a rule passes', () => {
+  assert.deepEqual(errorsFor([currencyConcept, airport]), []);
+});
+
+test('x-concept below a document root fails', () => {
+  const doc = { file: 'core/thing.json', schema: objectWith({ code: { type: 'string', 'x-concept': 'thing' } }) };
+  assertOneError(errorsFor([doc]), /core\/thing\.json#\/properties\/code: x-concept .* document root only/);
+});
+
+test('x-concept on an object schema fails', () => {
+  const doc = { file: 'core/thing.json', schema: { ...objectWith({ code: { type: 'string' } }), 'x-concept': 'thing' } };
+  assertOneError(errorsFor([doc]), /core\/thing\.json#: x-concept is allowed only on a value schema/);
+});
+
+test('x-concept on a document that only references another fails', () => {
+  const doc = { file: 'core/thing.json', schema: { allOf: [{ $ref: '/schemas/core/currency-code.json' }], 'x-concept': 'thing' } };
+  assertOneError(errorsFor([named, doc]), /core\/thing\.json#: x-concept is allowed only on a value schema/);
+});
+
+test('x-concept other than the file name fails', () => {
+  const doc = { ...airport, schema: { ...airport.schema, 'x-concept': 'iata-code' } };
+  assertOneError(errorsFor([doc]), /core\/airport-code\.json#: x-concept "iata-code" must equal the file name, "airport-code"/);
+});
+
+test('x-concept used by two documents fails', () => {
+  const twin = { file: 'enums/airport-code.json', schema: { ...airport.schema, $id: '/schemas/enums/airport-code.json', pattern: '^[A-Z]{3}$' } };
+  assertOneError(errorsFor([airport, twin]), /enums\/airport-code\.json#: x-concept "airport-code" is already used by core\/airport-code\.json#/);
 });

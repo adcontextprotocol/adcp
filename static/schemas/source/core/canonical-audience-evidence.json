@@ -24,7 +24,7 @@
     "measurement_window": { "$ref": "/schemas/core/date-range.json" },
     "sample_size": { "type": "integer", "minimum": 1 },
     "confidence": { "$ref": "/schemas/core/fraction.json" },
-    "last_updated": { "type": "string", "format": "date-time" },
+    "last_updated": { "$ref": "/schemas/core/timestamp.json" },
     "methodology_url": { "$ref": "/schemas/core/https-url.json" },
     "attestation_digests": {
       "type": "array",

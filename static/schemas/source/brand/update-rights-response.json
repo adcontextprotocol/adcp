@@ -42,12 +42,11 @@
           "type": "boolean",
           "description": "Whether the grant is currently paused. Included when the update changes pause state."
         },
-        "implementation_date": {
-          "type": [
-            "string",
-            "null"
+        "effective_at": {
+          "anyOf": [
+            { "$ref": "/schemas/core/timestamp.json" },
+            { "type": "null" }
           ],
-          "format": "date-time",
           "description": "When changes take effect (null if pending approval from rights holder)"
         },
         "context": {

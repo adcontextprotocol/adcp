@@ -3,7 +3,7 @@ title: >-
   One definition per object: sponsored intelligence. The corrections the review chose; every other change is a $ref to
   an identical definition.
 changes:
-  - location: core/si-brand-agent-response.json#
+  - location: sponsored-intelligence/si-brand-agent-reply.json#
     keyword: properties
     new:
       required:
@@ -44,5 +44,5 @@ changes:
     side: response
     note: >-
       sponsored-intelligence/si-initiate-session-response.json#/properties/response ->
-      new:core/si-brand-agent-response.json. Verdict delta: surface:property:tighten:correction. Witness:
+      new:sponsored-intelligence/si-brand-agent-reply.json. Verdict delta: surface:property:tighten:correction. Witness:
       sponsored-intelligence/si-initiate-session-response.json /response/surface = null (tighten).

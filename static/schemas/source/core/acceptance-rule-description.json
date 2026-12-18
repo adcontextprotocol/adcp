@@ -4,6 +4,7 @@
   "title": "Acceptance Rule Description",
   "description": "Display-only explanation of one seller acceptance-policy rule.",
   "type": "string",
+  "x-concept": "acceptance-rule-description",
   "minLength": 1,
   "maxLength": 1000
 }

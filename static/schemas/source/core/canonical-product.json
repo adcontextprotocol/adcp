@@ -53,7 +53,7 @@
       "minItems": 1,
       "maxItems": 500,
       "x-adcp-validation": {
-        "unique_by": ["collection_ref", "installment_id"],
+        "unique_items": [{ "key": ["collection_ref", "installment_id"] }],
         "verifier_constraints": {
           "installment_collection_scope": "every_top_level_installment_collection_ref_is_named_by_product_collections",
           "scope": "top_level_only"
@@ -129,8 +129,7 @@
       "description": "Discovery-time targeting resolution bound to this configured product. modifications sparsely disclose product-specific differences from criteria.targeting_overlay; absence means exact acceptance of the structured overlay. Request-level brief interpretation is returned once on the response-root targeting_resolution. Selecting product_id accepts the disclosed modifications; pricing and forecast MUST reflect them. Requires expires_at."
     },
     "expires_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "Expiration of a request-specific configured offer. Canonical products have no is_custom flag; expires_at is what marks an offer as request-specific. After it, the buyer rediscovers."
     },
     "allowed_actions": {

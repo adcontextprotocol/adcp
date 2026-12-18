@@ -4,6 +4,7 @@
   "title": "Subscriber ID",
   "description": "Identifier of a subscription endpoint within a caller's notification configurations. Webhook fires echo it verbatim.",
   "type": "string",
+  "x-entity": "subscriber",
   "minLength": 1,
   "maxLength": 64,
   "pattern": "^[A-Za-z0-9_.:-]{1,64}$"

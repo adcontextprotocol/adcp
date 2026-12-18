@@ -32,13 +32,11 @@
       "description": "Optional URL for this artifact (web page, podcast feed, video page). Not all artifacts have URLs (e.g., Instagram content, podcast segments, TV scenes)."
     },
     "published_time": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "When the artifact was published (ISO 8601 format)"
     },
     "last_update_time": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "When the artifact was last modified (ISO 8601 format)"
     },
     "assets": {

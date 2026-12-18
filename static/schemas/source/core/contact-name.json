@@ -4,6 +4,7 @@
   "title": "Contact Name",
   "description": "Name of the person or organization in a contact record.",
   "type": "string",
+  "x-concept": "contact-name",
   "minLength": 1,
   "maxLength": 255
 }

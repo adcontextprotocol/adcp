@@ -63,9 +63,8 @@
       "description": "Sequential notification number (only present in webhook deliveries, starts at 1)"
     },
     "next_expected_at": {
-      "type": "string",
-      "format": "date-time",
-      "description": "ISO 8601 timestamp for next expected notification (only present in webhook deliveries when notification_type is not 'final')"
+      "description": "ISO 8601 timestamp for next expected notification (only present in webhook deliveries when notification_type is not 'final')",
+      "$ref": "/schemas/core/timestamp.json"
     },
     "reporting_period": {
       "$ref": "/schemas/core/delivery-reporting-period.json",

@@ -4,5 +4,6 @@
   "title": "Context Summary",
   "description": "Publisher-written natural-language summary of page or app content for contextual relevance matching.",
   "type": "string",
+  "x-concept": "context-summary",
   "maxLength": 500
 }

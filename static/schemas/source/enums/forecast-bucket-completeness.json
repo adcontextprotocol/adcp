@@ -4,6 +4,7 @@
   "title": "Forecast Bucket Completeness",
   "description": "Whether forecast buckets cover the declared denominator.",
   "type": "string",
+  "x-concept": "forecast-bucket-completeness",
   "enum": [
     "complete",
     "partial"

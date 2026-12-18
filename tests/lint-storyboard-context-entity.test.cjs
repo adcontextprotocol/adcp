@@ -97,6 +97,56 @@ test('entity_mismatch: canonical brand_id conflation (#2627) is caught', () => {
   assert.equal(mismatch.consumePath, 'brand_id');
 });
 
+test('entity_mismatch: an expect_error step may consume the wrong entity on purpose', () => {
+  // A negative step sends the wrong value to prove the agent rejects it, as
+  // cross_path_targeting_provenance's reject_audience_as_signal does. The same
+  // brand_id conflation as above passes in an expect_error step and fails in a
+  // normal one.
+  const docWith = (consumer) => ({
+    phases: [
+      {
+        id: 'identity_discovery',
+        steps: [
+          {
+            id: 'get_brand_identity',
+            task: 'get_brand_identity',
+            schema_ref: 'brand/get-brand-identity-request.json',
+            response_schema_ref: 'brand/get-brand-identity-response.json',
+            sample_request: { brand_id: 'acme_outdoor' },
+            context_outputs: [{ path: 'brand_id', name: 'brand_id' }],
+          },
+        ],
+      },
+      {
+        id: 'rights_search',
+        steps: [
+          {
+            id: 'get_rights',
+            task: 'get_rights',
+            schema_ref: 'brand/get-rights-request.json',
+            response_schema_ref: 'brand/get-rights-response.json',
+            sample_request: {
+              query: 'image generation rights',
+              uses: ['ai_generated_image'],
+              brand_id: '$context.brand_id',
+            },
+            ...consumer,
+          },
+        ],
+      },
+    ],
+  });
+
+  const negative = lintDoc(docWith({ expect_error: true }));
+  assert.deepEqual(negative.filter((v) => v.rule === 'entity_mismatch'), []);
+
+  const normal = lintDoc(docWith({}));
+  const mismatch = normal.find((v) => v.rule === 'entity_mismatch');
+  assert.ok(mismatch, `expected entity_mismatch, got ${JSON.stringify(normal)}`);
+  assert.equal(mismatch.stepId, 'get_rights');
+  assert.equal(mismatch.consumeEntity, 'rights_holder_brand');
+});
+
 test('entity_mismatch: happy-path bracket-notation capture flows through $context', () => {
   // Canonical authoring form uses bracket notation: `rights[0].rights_id`.
   // rights_id captured from get_rights is `rights_grant`, and acquire_rights

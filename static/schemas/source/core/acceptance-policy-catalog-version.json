@@ -4,5 +4,6 @@
   "title": "Acceptance Policy Catalog Version",
   "description": "Version of a seller-hosted acceptance-policy catalog.",
   "type": "string",
+  "x-concept": "acceptance-policy-catalog-version",
   "minLength": 1
 }

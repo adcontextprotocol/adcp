@@ -4,5 +4,6 @@
   "title": "Agency Estimate Number",
   "description": "Agency estimate or authorization number.",
   "type": "string",
+  "x-concept": "agency-estimate-number",
   "maxLength": 100
 }

@@ -64,13 +64,11 @@
       "additionalProperties": true
     },
     "date_posted": {
-      "type": "string",
-      "format": "date",
+      "$ref": "/schemas/core/calendar-date.json",
       "description": "Date the job was posted (ISO 8601 date)."
     },
     "valid_through": {
-      "type": "string",
-      "format": "date",
+      "$ref": "/schemas/core/calendar-date.json",
       "description": "Application deadline (ISO 8601 date)."
     },
     "apply_url": {

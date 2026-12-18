@@ -4,6 +4,7 @@
   "title": "Clickthrough Policy",
   "description": "Clickthrough destination policy of a stateful display.",
   "type": "string",
+  "x-concept": "clickthrough-policy",
   "enum": [
     "required",
     "optional",

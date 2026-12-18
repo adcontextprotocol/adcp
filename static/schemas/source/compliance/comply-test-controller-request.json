@@ -732,8 +732,7 @@
             "type": "object",
             "properties": {
               "since_timestamp": {
-                "type": "string",
-                "format": "date-time",
+                "$ref": "/schemas/core/timestamp.json",
                 "description": "ISO 8601 timestamp; only return calls recorded at or after this time. Default: session start. Used by storyboard runners to scope upstream_traffic assertions to a specific step's window."
               },
               "endpoint_pattern": {
@@ -980,7 +979,7 @@
                 "then": {
                   "required": ["received_reporting_revision_id"],
                   "properties": {
-                    "advance_to": { "$ref": "#/definitions/grace_boundary" }
+                    "advance_to": { "$ref": "#/$defs/grace_boundary" }
                   }
                 },
                 "else": {
@@ -1200,7 +1199,7 @@
           "description": "Revision the caller currently reports as received, required by reporting_core_lifecycle_probe restate_after_received. The seller MUST reject the operation unless this names the caller's current required revision for the fixture obligation, and a seller advertising consumer_status_task MUST additionally require a current received consumer status from this caller naming it. This binds the restatement to a real prior read instead of restating into a vacuum."
         },
         "advance_to": {
-          "$ref": "#/definitions/grace_boundary",
+          "$ref": "#/$defs/grace_boundary",
           "default": "within_grace",
           "description": "Where reporting_core_lifecycle_probe restate_after_received leaves the virtual clock relative to the returned stale_received_grace_deadline. within_grace grades the delayed projection; past_grace grades the escalation to action_required. Repeating the operation is convergent: it reuses the committed restatement and only moves the clock."
         },
@@ -1233,8 +1232,7 @@
           "description": "reporting_subscription_probe set_account_timezone: the account's new IANA timezone."
         },
         "target_time": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "Deterministic sandbox clock target used by catalog_item_availability_probe advance_time and reporting_subscription_probe advance_time."
         },
         "status": {
@@ -1341,8 +1339,7 @@
           "description": "Conversions to simulate. Used by simulate_delivery."
         },
         "delivery_date": {
-          "type": "string",
-          "format": "date",
+          "$ref": "/schemas/core/calendar-date.json",
           "description": "Calendar date, in the product's reporting_capabilities.timezone, attributable to this simulated delivery batch. Used by simulate_delivery to seed deterministic date-range tests. When get_media_buy_delivery supplies start_date or end_date, dated batches are included when delivery_date is greater than or equal to start_date and strictly less than end_date. Omit to preserve cumulative, unfiltered simulation behavior."
         },
         "conversion_value": {
@@ -1690,7 +1687,7 @@
       }
     }
   ],
-  "definitions": {
+  "$defs": {
     "grace_boundary": {
       "title": "Grace Boundary",
       "description": "Where a lifecycle probe leaves the virtual clock relative to a reporting grace period: within_grace or past_grace.",

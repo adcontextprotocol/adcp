@@ -124,7 +124,7 @@ Seconds for most updates. Pricing changes may require rights holder approval and
       "locator": { "type": "issuer_credential_id", "credential_id": "cred_janssen_2026q3", "resolver_id": "primary" }
     }]
   },
-  "implementation_date": "2026-06-28T14:30:00Z"
+  "effective_at": "2026-06-28T14:30:00Z"
 }
 ```
 </CodeGroup>
@@ -152,7 +152,7 @@ Seconds for most updates. Pricing changes may require rights holder approval and
 | `generation_credentials` | array | Re-issued credentials with updated expiration and caps |
 | `rights_constraint` | object | Updated digest-pinned constraint and replacement attestation references for re-embedding in creatives |
 | `paused` | boolean | Whether the grant is currently paused (included when pause state changes) |
-| `implementation_date` | datetime\|null | When changes take effect (`null` if pending approval) |
+| `effective_at` | datetime\|null | When changes take effect (`null` if pending approval) |
 
 ## Re-issued credentials
 

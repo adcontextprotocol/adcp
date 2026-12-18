@@ -19,8 +19,7 @@
       "const": "reporting.status_changed"
     },
     "fired_at": {
-      "type": "string",
-      "format": "date-time"
+      "$ref": "/schemas/core/timestamp.json"
     },
     "subscriber_id": {
       "$ref": "/schemas/core/subscriber-id.json",

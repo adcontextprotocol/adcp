@@ -17,8 +17,7 @@
       "const": "creative.assignment_changed"
     },
     "fired_at": {
-      "type": "string",
-      "format": "date-time"
+      "$ref": "/schemas/core/timestamp.json"
     },
     "subscriber_id": {
       "$ref": "/schemas/core/subscriber-id.json"
@@ -48,8 +47,7 @@
       ]
     },
     "observed_at": {
-      "type": "string",
-      "format": "date-time"
+      "$ref": "/schemas/core/timestamp.json"
     },
     "ext": {
       "$ref": "/schemas/core/ext.json"

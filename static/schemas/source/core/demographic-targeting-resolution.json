@@ -47,7 +47,7 @@
               "type": "array",
               "description": "Seller-scoped interval identifiers whose union produced applied.",
               "items": {
-                "$ref": "#/definitions/demographic_interval_id"
+                "$ref": "#/$defs/demographic_interval_id"
               },
               "minItems": 1,
               "uniqueItems": true
@@ -63,7 +63,7 @@
           "$ref": "/schemas/core/demographic-signals-execution.json"
         },
         {
-          "$ref": "#/definitions/gender_values_execution",
+          "$ref": "#/$defs/gender_values_execution",
           "x-status": "experimental",
           "x-added-in": "3.3.0"
         },
@@ -115,7 +115,7 @@
                       "maxItems": 1000,
                       "description": "Seller-scoped interval identifiers whose union produced applied.",
                       "items": {
-                        "$ref": "#/definitions/demographic_interval_id"
+                        "$ref": "#/$defs/demographic_interval_id"
                       },
                       "minItems": 1,
                       "uniqueItems": true,
@@ -147,7 +147,7 @@
             "gender": {
               "oneOf": [
                 {
-                  "$ref": "#/definitions/gender_values_execution"
+                  "$ref": "#/$defs/gender_values_execution"
                 },
                 {
                   "$ref": "/schemas/core/demographic-signals-execution.json",
@@ -421,7 +421,7 @@
     ]
   },
   "additionalProperties": true,
-  "definitions": {
+  "$defs": {
     "demographic_interval_id": {
       "title": "Demographic Interval ID",
       "description": "Seller-scoped identifier of one demographic interval used to execute an age or gender predicate.",

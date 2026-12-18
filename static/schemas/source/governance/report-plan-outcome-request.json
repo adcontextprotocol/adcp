@@ -94,9 +94,8 @@
           "description": "What the seller said it will deliver. When seller-side governance is not configured, this is the governance agent's only view of the seller's delivery parameters."
         },
         "creative_deadline": {
-          "type": "string",
-          "format": "date-time",
-          "description": "ISO 8601 deadline for creative submission."
+          "description": "ISO 8601 deadline for creative submission.",
+          "$ref": "/schemas/core/timestamp.json"
         }
       },
       "additionalProperties": true

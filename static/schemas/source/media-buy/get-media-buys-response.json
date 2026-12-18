@@ -63,9 +63,15 @@
             "$ref": "/schemas/enums/media-buy-status.json"
           },
           "status_as_of": {
-            "type": ["string", "null"],
-            "format": "date-time",
-            "description": "ISO 8601 timestamp indicating when the seller last refreshed the returned media-buy-level `status` from its source of truth. Use this to interpret cached or rolled-up list statuses, especially for curator/storefront aggregators where one buyer-facing buy maps to multiple upstream legs. For rolled-up statuses, this timestamp MUST NOT be later than the oldest upstream status observation that could affect the returned roll-up, so it never overstates freshness. Omit or return null to make no freshness assertion; buyers MUST NOT infer that an omitted or null value means the status is live. This is distinct from `updated_at`, which records when the media buy was last modified."
+            "description": "ISO 8601 timestamp indicating when the seller last refreshed the returned media-buy-level `status` from its source of truth. Use this to interpret cached or rolled-up list statuses, especially for curator/storefront aggregators where one buyer-facing buy maps to multiple upstream legs. For rolled-up statuses, this timestamp MUST NOT be later than the oldest upstream status observation that could affect the returned roll-up, so it never overstates freshness. Omit or return null to make no freshness assertion; buyers MUST NOT infer that an omitted or null value means the status is live. This is distinct from `updated_at`, which records when the media buy was last modified.",
+            "anyOf": [
+              {
+                "$ref": "/schemas/core/timestamp.json"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "health": {
             "allOf": [
@@ -128,47 +134,47 @@
             "description": "Current media-buy-authored bidding policy with scope-specific goal binding and media-buy-currency denomination. Package entries omit bidding when they inherit this block; explicit package automatic overrides remain visible as `{automatic:true}`."
           },
           "start_time": {
-            "type": "string",
-            "format": "date-time",
-            "description": "ISO 8601 flight start time for this media buy (earliest package start_time). Avoids requiring buyers to compute min(packages[].start_time)."
+            "description": "ISO 8601 flight start time for this media buy (earliest package start_time). Avoids requiring buyers to compute min(packages[].start_time).",
+            "$ref": "/schemas/core/timestamp.json"
           },
           "end_time": {
-            "type": "string",
-            "format": "date-time",
-            "description": "ISO 8601 flight end time for this media buy (latest package end_time). Avoids requiring buyers to compute max(packages[].end_time)."
+            "description": "ISO 8601 flight end time for this media buy (latest package end_time). Avoids requiring buyers to compute max(packages[].end_time).",
+            "$ref": "/schemas/core/timestamp.json"
           },
           "creative_deadline": {
-            "type": "string",
-            "format": "date-time",
-            "description": "ISO 8601 timestamp for creative upload deadline"
+            "description": "ISO 8601 timestamp for creative upload deadline",
+            "$ref": "/schemas/core/timestamp.json"
           },
           "confirmed_at": {
-            "type": ["string", "null"],
-            "format": "date-time",
-            "description": "ISO 8601 timestamp when the seller committed to this media buy. May be null until seller commitment occurs in deferred/manual approval flows. Once populated, remains stable through later pause, resume, activation, completion, cancellation, and reporting transitions."
+            "description": "ISO 8601 timestamp when the seller committed to this media buy. May be null until seller commitment occurs in deferred/manual approval flows. Once populated, remains stable through later pause, resume, activation, completion, cancellation, and reporting transitions.",
+            "anyOf": [
+              {
+                "$ref": "/schemas/core/timestamp.json"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "expected_confirmation_at": {
-            "type": "string",
-            "format": "date-time",
             "x-added-in": "3.3.0",
-            "description": "Optional, informational estimate of when the seller expects to confirm this provisional buy (`confirmed_at: null`). A seller MAY set it when it knows a booking round, review window, or ad-server read-back that confirmation waits on. Absent once `confirmed_at` is set. It is not an SLA or an expiry, no behavior depends on it, and a passed timestamp is not a failure. Buyers MUST key commitment off `confirmed_at`, never off this field."
+            "description": "Optional, informational estimate of when the seller expects to confirm this provisional buy (`confirmed_at: null`). A seller MAY set it when it knows a booking round, review window, or ad-server read-back that confirmation waits on. Absent once `confirmed_at` is set. It is not an SLA or an expiry, no behavior depends on it, and a passed timestamp is not a failure. Buyers MUST key commitment off `confirmed_at`, never off this field.",
+            "$ref": "/schemas/core/timestamp.json"
           },
           "cancellation": {
             "$ref": "/schemas/core/cancellation.json",
             "description": "Cancellation metadata. Present only when status is 'canceled'."
           },
           "cancellation_effective_at": {
-            "type": "string",
-            "format": "date-time",
             "x-status": "experimental",
             "x-added-in": "3.3.0",
-            "description": "Present only when status is canceled: when delivery stops under the cancellation. It equals cancellation.canceled_at when delivery stops at once, and is later when the seller keeps delivering through a notice period (the product's cancellation_policy.notice_period) or to the end of a committed unit. Not later than end_time. Sellers advertising media_buy.reporting_subscriptions MUST populate it, because subscription reporting is owed through the period containing this instant, not the instant the cancellation was recorded. Buyers use cancellation.canceled_at when it is absent."
+            "description": "Present only when status is canceled: when delivery stops under the cancellation. It equals cancellation.canceled_at when delivery stops at once, and is later when the seller keeps delivering through a notice period (the product's cancellation_policy.notice_period) or to the end of a committed unit. Not later than end_time. Sellers advertising media_buy.reporting_subscriptions MUST populate it, because subscription reporting is owed through the period containing this instant, not the instant the cancellation was recorded. Buyers use cancellation.canceled_at when it is absent.",
+            "$ref": "/schemas/core/timestamp.json"
           },
           "completed_at": {
-            "type": "string",
-            "format": "date-time",
             "x-added-in": "3.3.0",
-            "description": "When the seller moved the buy to completed; present when status is completed. Sellers advertising media_buy.reporting_subscriptions MUST populate it for completed buys, because a buy that completes before end_time stops being owed reporting at this instant."
+            "description": "When the seller moved the buy to completed; present when status is completed. Sellers advertising media_buy.reporting_subscriptions MUST populate it for completed buys, because a buy that completes before end_time stops being owed reporting at this instant.",
+            "$ref": "/schemas/core/timestamp.json"
           },
           "flight_history": {
             "type": "array",
@@ -186,14 +192,12 @@
             "minimum": 1
           },
           "created_at": {
-            "type": "string",
-            "format": "date-time",
-            "description": "Creation timestamp"
+            "description": "Creation timestamp",
+            "$ref": "/schemas/core/timestamp.json"
           },
           "updated_at": {
-            "type": "string",
-            "format": "date-time",
-            "description": "Last update timestamp"
+            "description": "Last update timestamp",
+            "$ref": "/schemas/core/timestamp.json"
           },
           "context": {
             "$ref": "/schemas/core/context.json",
@@ -240,9 +244,8 @@
                   "minimum": 1
                 },
                 "timestamp": {
-                  "type": "string",
-                  "format": "date-time",
-                  "description": "When this change occurred."
+                  "description": "When this change occurred.",
+                  "$ref": "/schemas/core/timestamp.json"
                 },
                 "actor": {
                   "type": "string",
@@ -379,14 +382,12 @@
                   "description": "Execution details for accepted package targeting. Sellers MUST include targeting_resolution.demographics whenever demographic targeting was requested or applied; its applied predicate and execution fields report the effective booked state."
                 },
                 "start_time": {
-                  "type": "string",
-                  "format": "date-time",
-                  "description": "ISO 8601 flight start time for this package. Use to determine whether the package is within its scheduled flight before interpreting delivery status."
+                  "description": "ISO 8601 flight start time for this package. Use to determine whether the package is within its scheduled flight before interpreting delivery status.",
+                  "$ref": "/schemas/core/timestamp.json"
                 },
                 "end_time": {
-                  "type": "string",
-                  "format": "date-time",
-                  "description": "ISO 8601 flight end time for this package"
+                  "description": "ISO 8601 flight end time for this package",
+                  "$ref": "/schemas/core/timestamp.json"
                 },
                 "reporting_delivery_offering_ids": {
                   "type": "array",
@@ -398,11 +399,10 @@
                   "description": "The reporting delivery offerings this package can satisfy (media_buy.reporting_subscriptions): its product's reporting_capabilities.reporting_delivery_offering_ids after account-level narrowing, fixed when the package is confirmed (for a package added to a confirmed buy, at its added_at). A later product or catalog change does not alter it, so a buyer resolves a subscription selector per package from this list and each offering's available_from and withdrawn_at. An offering in it stops being a candidate at its withdrawn_at. Sellers advertising media_buy.reporting_subscriptions MUST include it on every package, [] when none applies."
                 },
                 "added_at": {
-                  "type": "string",
-                  "format": "date-time",
                   "x-status": "experimental",
                   "x-added-in": "3.3.0",
-                  "description": "When this package was added to the buy, for a package added after the buy's confirmed_at (media_buy.reporting_subscriptions). It is the package's own confirmed_at for reporting-subscription coverage: the package is owed the periods that end after the later of the buy's confirmed_at and added_at, so the period containing added_at is owed in full, and it resolves subscription selectors at the later of the subscription version's accepted_at and that instant. Absent means the package was part of the buy when it was confirmed. A value at or before confirmed_at, such as for a package added while the buy awaited confirmation, has the same effect as absence. Sellers advertising media_buy.reporting_subscriptions MUST include it on every package added after the buy's confirmed_at. Immutable once set, and retained with the package record."
+                  "description": "When this package was added to the buy, for a package added after the buy's confirmed_at (media_buy.reporting_subscriptions). It is the package's own confirmed_at for reporting-subscription coverage: the package is owed the periods that end after the later of the buy's confirmed_at and added_at, so the period containing added_at is owed in full, and it resolves subscription selectors at the later of the subscription version's accepted_at and that instant. Absent means the package was part of the buy when it was confirmed. A value at or before confirmed_at, such as for a package added while the buy awaited confirmation, has the same effect as absence. Sellers advertising media_buy.reporting_subscriptions MUST include it on every package added after the buy's confirmed_at. Immutable once set, and retained with the package record.",
+                  "$ref": "/schemas/core/timestamp.json"
                 },
                 "start_requires_all_creatives_approved": {
                   "type": "boolean",
@@ -437,19 +437,17 @@
                   "description": "Cancellation metadata. Present only when canceled is true."
                 },
                 "creative_deadline": {
-                  "type": "string",
-                  "format": "date-time",
-                  "description": "ISO 8601 timestamp for creative upload or change deadline for this package. After this deadline, creative changes are rejected. When absent, the media buy's creative_deadline applies."
+                  "description": "ISO 8601 timestamp for creative upload or change deadline for this package. After this deadline, creative changes are rejected. When absent, the media buy's creative_deadline applies.",
+                  "$ref": "/schemas/core/timestamp.json"
                 },
                 "context": {
                   "$ref": "/schemas/core/context.json",
                   "description": "Opaque package-level correlation data echoed unchanged from the create_media_buy package request. Sellers MUST include persisted package context on read surfaces when the package was created through AdCP with context, so buyers can reconcile seller-assigned package_id values with their own line items; this is the legacy-safe fallback when an older seller did not echo product_id on the create response. Sellers MAY omit context for packages created outside AdCP or created without context. Sellers MUST NOT parse this object for business logic."
                 },
                 "creative_assignments_as_of": {
-                  "type": "string",
-                  "format": "date-time",
                   "x-added-in": "3.3.0",
-                  "description": "When the seller last refreshed this package's creative assignment set (which creatives appear in creative_approvals) from its source of truth. Lets a buyer interpret a creative's absence: the set is asserted complete only as of this time. MUST NOT be later than the oldest upstream observation that could affect the set. Accepting an AdCP assignment write MUST NOT by itself advance this value; it advances only when the seller observes the resulting assignment in its source of truth (at commit time when the seller's AdCP store is that source). A value earlier than the buyer's last accepted assignment write for this package means the seller has not yet confirmed that write. Sellers SHOULD include it when assignments are served from a cache or from a source that confirms asynchronously. Omit to make no freshness assertion; buyers MUST NOT infer that the set is live. A change that only advances this value MUST NOT fire creative.assignment_changed and MUST NOT write an account change record."
+                  "description": "When the seller last refreshed this package's creative assignment set (which creatives appear in creative_approvals) from its source of truth. Lets a buyer interpret a creative's absence: the set is asserted complete only as of this time. MUST NOT be later than the oldest upstream observation that could affect the set. Accepting an AdCP assignment write MUST NOT by itself advance this value; it advances only when the seller observes the resulting assignment in its source of truth (at commit time when the seller's AdCP store is that source). A value earlier than the buyer's last accepted assignment write for this package means the seller has not yet confirmed that write. Sellers SHOULD include it when assignments are served from a cache or from a source that confirms asynchronously. Omit to make no freshness assertion; buyers MUST NOT infer that the set is live. A change that only advances this value MUST NOT fire creative.assignment_changed and MUST NOT write an account change record.",
+                  "$ref": "/schemas/core/timestamp.json"
                 },
                 "creative_approvals": {
                   "type": "array",
@@ -508,10 +506,9 @@
                         }
                       },
                       "approval_status_as_of": {
-                        "type": "string",
-                        "format": "date-time",
                         "x-added-in": "3.3.0",
-                        "description": "When the seller last refreshed approval_status, rejection_reason, and approval_scopes for this package–creative relationship from its source of truth. MUST NOT be later than the oldest upstream observation that could affect them. Accepting an AdCP write MUST NOT by itself advance this value; it advances only when the seller observes the resulting state in its source of truth (at commit time when the seller's AdCP store is that source). A value earlier than the buyer's last accepted write for this relationship means the seller has not yet confirmed that write. Sellers SHOULD include it when approval state is served from a cache or from a source that confirms asynchronously. When list_creatives also carries it for the same relationship, the values MUST agree, like the approval fields they describe. Omit to make no freshness assertion; buyers MUST NOT infer that the state is live. A change that only advances this value MUST NOT fire creative.assignment_changed and MUST NOT write an account change record."
+                        "description": "When the seller last refreshed approval_status, rejection_reason, and approval_scopes for this package–creative relationship from its source of truth. MUST NOT be later than the oldest upstream observation that could affect them. Accepting an AdCP write MUST NOT by itself advance this value; it advances only when the seller observes the resulting state in its source of truth (at commit time when the seller's AdCP store is that source). A value earlier than the buyer's last accepted write for this relationship means the seller has not yet confirmed that write. Sellers SHOULD include it when approval state is served from a cache or from a source that confirms asynchronously. When list_creatives also carries it for the same relationship, the values MUST agree, like the approval fields they describe. Omit to make no freshness assertion; buyers MUST NOT infer that the state is live. A change that only advances this value MUST NOT fire creative.assignment_changed and MUST NOT write an account change record.",
+                        "$ref": "/schemas/core/timestamp.json"
                       },
                       "indicators": {
                         "type": "array",
@@ -531,9 +528,8 @@
                         "uniqueItems": true
                       },
                       "indicators_as_of": {
-                        "type": "string",
-                        "format": "date-time",
-                        "description": "When the seller last completed the evaluation represented by indicators for this relationship. Required whenever indicators is present, including an empty array."
+                        "description": "When the seller last completed the evaluation represented by indicators for this relationship. Required whenever indicators is present, including an empty array.",
+                        "$ref": "/schemas/core/timestamp.json"
                       },
                       "indicators_evaluated_scope": {
                         "type": "array",
@@ -686,9 +682,8 @@
                   "description": "Near-real-time delivery snapshot for this package. Only present when include_snapshot was true in the request. Represents the latest available entity-level stats from the platform — not billing-grade data.",
                   "properties": {
                     "as_of": {
-                      "type": "string",
-                      "format": "date-time",
-                      "description": "ISO 8601 timestamp when this snapshot was captured by the platform"
+                      "description": "ISO 8601 timestamp when this snapshot was captured by the platform",
+                      "$ref": "/schemas/core/timestamp.json"
                     },
                     "staleness_seconds": {
                       "type": "integer",
@@ -738,6 +733,11 @@
                 },
                 "ext": {
                   "$ref": "/schemas/core/ext.json"
+                },
+                "delivery_type": {
+                  "$ref": "/schemas/enums/delivery-type.json",
+                  "description": "The delivery guarantee the seller booked for this package, which can differ from the delivery_type its product declares. A seller that books the product as declared reports the product's value. A seller that does not know what it booked omits the field rather than copying the product's declaration.",
+                  "x-added-in": "4.0.0"
                 }
               },
               "required": [
@@ -751,14 +751,14 @@
                   "properties": {
                     "indicator_types_evaluated": {
                       "items": {
-                        "$ref": "#/definitions/package_indicator_type"
+                        "$ref": "#/$defs/package_indicator_type"
                       }
                     },
                     "indicators": {
                       "items": {
                         "properties": {
                           "type": {
-                            "$ref": "#/definitions/package_indicator_type"
+                            "$ref": "#/$defs/package_indicator_type"
                           }
                         }
                       }
@@ -767,11 +767,18 @@
                 },
                 {
                   "not": {
-                    "required": ["bidding", "bid_price"]
+                    "required": [
+                      "bidding",
+                      "bid_price"
+                    ]
                   }
                 },
                 {
-                  "if": { "required": ["bidding"] },
+                  "if": {
+                    "required": [
+                      "bidding"
+                    ]
+                  },
                   "then": {
                     "properties": {
                       "optimization_goals": {
@@ -780,12 +787,21 @@
                             "properties": {
                               "target": {
                                 "properties": {
-                                  "kind": { "enum": ["cost_per", "per_ad_spend"] }
+                                  "kind": {
+                                    "enum": [
+                                      "cost_per",
+                                      "per_ad_spend"
+                                    ]
+                                  }
                                 },
-                                "required": ["kind"]
+                                "required": [
+                                  "kind"
+                                ]
                               }
                             },
-                            "required": ["target"]
+                            "required": [
+                              "target"
+                            ]
                           }
                         }
                       }
@@ -798,24 +814,42 @@
                       {
                         "properties": {
                           "formats_to_provide": {
-                            "contains": { "required": ["tracker_execution_contract"] }
+                            "contains": {
+                              "required": [
+                                "tracker_execution_contract"
+                              ]
+                            }
                           }
                         },
-                        "required": ["formats_to_provide"]
+                        "required": [
+                          "formats_to_provide"
+                        ]
                       },
                       {
                         "properties": {
                           "formats_pending": {
-                            "contains": { "required": ["tracker_execution_contract"] }
+                            "contains": {
+                              "required": [
+                                "tracker_execution_contract"
+                              ]
+                            }
                           }
                         },
-                        "required": ["formats_pending"]
+                        "required": [
+                          "formats_pending"
+                        ]
                       }
                     ]
                   },
                   "then": {
-                    "required": ["product_id"],
-                    "properties": { "product_id": { "minLength": 1 } }
+                    "required": [
+                      "product_id"
+                    ],
+                    "properties": {
+                      "product_id": {
+                        "minLength": 1
+                      }
+                    }
                   }
                 }
               ],
@@ -854,14 +888,22 @@
         },
         "allOf": [
           {
-            "if": { "required": ["accepted_proposal"] },
+            "if": {
+              "required": [
+                "accepted_proposal"
+              ]
+            },
             "then": {
               "properties": {
                 "available_actions": {
-                  "items": { "$ref": "/schemas/core/canonical-media-buy-action.json" }
+                  "items": {
+                    "$ref": "/schemas/core/canonical-media-buy-action.json"
+                  }
                 }
               },
-              "required": ["available_actions"]
+              "required": [
+                "available_actions"
+              ]
             }
           },
           {
@@ -871,14 +913,14 @@
             "properties": {
               "indicator_types_evaluated": {
                 "items": {
-                  "$ref": "#/definitions/media_buy_indicator_type"
+                  "$ref": "#/$defs/media_buy_indicator_type"
                 }
               },
               "indicators": {
                 "items": {
                   "properties": {
                     "type": {
-                      "$ref": "#/definitions/media_buy_indicator_type"
+                      "$ref": "#/$defs/media_buy_indicator_type"
                     }
                   }
                 }
@@ -893,7 +935,9 @@
                   "type": "null"
                 }
               },
-              "required": ["confirmed_at"]
+              "required": [
+                "confirmed_at"
+              ]
             },
             "then": {
               "not": {
@@ -902,13 +946,17 @@
                     "const": "active"
                   }
                 },
-                "required": ["status"]
+                "required": [
+                  "status"
+                ]
               },
               "properties": {
                 "packages": {
                   "items": {
                     "not": {
-                      "required": ["committed_metrics"]
+                      "required": [
+                        "committed_metrics"
+                      ]
                     }
                   }
                 }
@@ -954,7 +1002,7 @@
     "media_buys"
   ],
   "additionalProperties": true,
-  "definitions": {
+  "$defs": {
     "package_indicator_type": {
       "title": "Package Indicator Type",
       "description": "Indicator type that applies to a package.",

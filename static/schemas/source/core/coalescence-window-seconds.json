@@ -4,6 +4,7 @@
   "title": "Coalescence Window Seconds",
   "description": "Longest time in seconds a seller waits to coalesce related capability edits before it fires one capabilities.changed webhook.",
   "type": "integer",
+  "x-concept": "coalescence-window-seconds",
   "minimum": 0,
   "maximum": 86400
 }

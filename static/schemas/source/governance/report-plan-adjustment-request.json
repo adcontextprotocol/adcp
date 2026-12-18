@@ -99,9 +99,8 @@
       "description": "Human-readable reason retained in the audit trail."
     },
     "effective_at": {
-      "type": "string",
-      "format": "date-time",
-      "description": "When the seller's adjustment became effective."
+      "description": "When the seller's adjustment became effective.",
+      "$ref": "/schemas/core/timestamp.json"
     },
     "evidence": {
       "$ref": "/schemas/core/plan-adjustment-evidence.json",

@@ -4,5 +4,6 @@
   "title": "Audience Taxonomy Version",
   "description": "Version of the external taxonomy that defines an audience characteristic dimension or value.",
   "type": "string",
+  "x-concept": "audience-taxonomy-version",
   "minLength": 1
 }

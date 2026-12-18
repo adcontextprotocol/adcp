@@ -26,13 +26,11 @@
       "description": "Confidence score for this value (0-1)"
     },
     "measured_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "When this feature was evaluated"
     },
     "expires_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "When this evaluation expires and should be refreshed"
     },
     "methodology_version": {

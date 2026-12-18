@@ -4,5 +4,6 @@
   "title": "Macro Dialect Semantic",
   "description": "Exact semantic identifier of a macro in its dialect, such as CACHEBUSTING.",
   "type": "string",
+  "x-concept": "macro-dialect-semantic",
   "minLength": 1
 }

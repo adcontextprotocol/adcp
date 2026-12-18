@@ -4,5 +4,6 @@
   "title": "Hashed Email",
   "description": "Lowercase hexadecimal SHA-256 hash of a lowercase, trimmed email address. Pseudonymous personal data, not anonymous data.",
   "type": "string",
+  "x-concept": "hashed-email",
   "pattern": "^[a-f0-9]{64}$"
 }

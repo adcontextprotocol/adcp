@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/core/signal-onboarder.json",
-  "title": "Signal Onboarder Disclosure",
+  "title": "Signal Onboarder",
   "description": "A disclosure of how offline data is onboarded: match keys, and whether audience or device expansion was applied before onboarding and at what precision.",
   "type": "object",
   "properties": {

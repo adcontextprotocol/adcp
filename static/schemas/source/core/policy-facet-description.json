@@ -4,5 +4,6 @@
   "title": "Policy Facet Description",
   "description": "Human-readable description of one registry-defined facet within a policy category.",
   "type": "string",
+  "x-concept": "policy-facet-description",
   "minLength": 1
 }

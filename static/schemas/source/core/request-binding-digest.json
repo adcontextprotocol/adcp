@@ -4,5 +4,6 @@
   "title": "Request Binding Digest",
   "description": "Digest of a request-binding object.",
   "type": "string",
+  "x-concept": "request-binding-digest",
   "pattern": "^sha256:[A-Za-z0-9_-]{43}$"
 }

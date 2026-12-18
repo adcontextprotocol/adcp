@@ -4,5 +4,6 @@
   "title": "Measurement Window Description",
   "description": "Description of what one measurement maturation window counts.",
   "type": "string",
+  "x-concept": "measurement-window-description",
   "maxLength": 500
 }

@@ -150,6 +150,14 @@ export function validateEnvironment(): void {
   } else {
     console.log('✅ Environment variables validated successfully\n');
   }
+
+  // Trusted timestamps break C2PA signing (#9407); c2pa.ts ignores the URL.
+  if (process.env.C2PA_TSA_URL) {
+    console.error(
+      '\n❌ C2PA_TSA_URL is set but trusted timestamps are not supported yet (#9407).\n' +
+        '   Images are signed without a timestamp. Unset C2PA_TSA_URL.\n',
+    );
+  }
 }
 
 /**

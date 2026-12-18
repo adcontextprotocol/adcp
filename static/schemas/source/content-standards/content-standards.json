@@ -40,7 +40,7 @@
       "minItems": 1
     },
     "calibration_exemplars": {
-      "$ref": "/schemas/core/calibration-exemplars.json",
+      "$ref": "/schemas/content-standards/calibration-exemplars.json",
       "description": "Training/test set to calibrate policy interpretation. Provides concrete examples of pass/fail decisions."
     },
     "pricing_options": {

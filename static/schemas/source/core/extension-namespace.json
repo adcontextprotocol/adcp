@@ -4,5 +4,6 @@
   "title": "Extension Namespace",
   "description": "Namespace of a protocol extension, such as iab_tcf.",
   "type": "string",
+  "x-concept": "extension-namespace",
   "pattern": "^[a-z][a-z0-9_]*$"
 }

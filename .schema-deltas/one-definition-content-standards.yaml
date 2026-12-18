@@ -32,7 +32,7 @@ changes:
       content-standards/calibrate-content-response.json#/oneOf/0/properties/features/items ->
       new:core/feature-check-result.json. Verdict lists no delta for this keyword. Witness:
       content-standards/calibrate-content-response.json /features/0/requirement = null (tighten).
-  - location: core/calibration-exemplars.json#/properties/fail/items
+  - location: content-standards/calibration-exemplars.json#/properties/fail/items
     keyword: required
     old:
       - artifact_id
@@ -41,18 +41,18 @@ changes:
     direction: loosen
     side: response
     note: >-
-      new:core/calibration-exemplars.json. Witness: content-standards/content-standards.json
+      new:content-standards/calibration-exemplars.json. Witness: content-standards/content-standards.json
       /calibration_exemplars/fail/0 = {"type":"url","value":"https://example.com/x"} (loosen).
-  - location: core/calibration-exemplars.json#/properties/fail/items
+  - location: content-standards/calibration-exemplars.json#/properties/fail/items
     keyword: type
     old:
       - object
     direction: none
     side: response
     note: >-
-      new:core/calibration-exemplars.json. Masked by the oneOf: both branches state type object, so removing type
+      new:content-standards/calibration-exemplars.json. Masked by the oneOf: both branches state type object, so removing type
       object from the items changes no payload's verdict.
-  - location: core/calibration-exemplars.json#/properties/fail/items
+  - location: content-standards/calibration-exemplars.json#/properties/fail/items
     keyword: oneOf
     new:
       - required:
@@ -313,14 +313,14 @@ changes:
     direction: tighten
     side: response
     note: >-
-      new:core/calibration-exemplars.json. The URL reference is admitted by the required removal above (its witness);
+      new:content-standards/calibration-exemplars.json. The URL reference is admitted by the required removal above (its witness);
       this line only adds the union. Witness, checked by hand: content-standards/content-standards.json
       /calibration_exemplars/fail/0 =
       {"property_rid":"rid_1","artifact_id":"article_1","assets":[],"type":"url","value":"https://example.com/a"} is
       valid at the base (an artifact) and invalid at the head, where it matches both branches. The request copies'
       union already rejects it. #9170's guard on the URL branch, ported at the merge of #8536 fefaf661cb, accepts it
       again.
-  - location: core/calibration-exemplars.json#/properties/fail/items
+  - location: content-standards/calibration-exemplars.json#/properties/fail/items
     keyword: properties
     old:
       artifact_id:
@@ -702,9 +702,9 @@ changes:
     direction: loosen
     side: response
     note: >-
-      new:core/calibration-exemplars.json. The tool's witness search found none (cannot attribute: properties/items is
+      new:content-standards/calibration-exemplars.json. The tool's witness search found none (cannot attribute: properties/items is
       not written at content-standards/artifact.json#).
-  - location: core/calibration-exemplars.json#/properties/pass/items
+  - location: content-standards/calibration-exemplars.json#/properties/pass/items
     keyword: required
     old:
       - artifact_id
@@ -713,18 +713,18 @@ changes:
     direction: loosen
     side: response
     note: >-
-      new:core/calibration-exemplars.json. Witness: content-standards/content-standards.json
+      new:content-standards/calibration-exemplars.json. Witness: content-standards/content-standards.json
       /calibration_exemplars/pass/0 = {"type":"url","value":"https://example.com/x"} (loosen).
-  - location: core/calibration-exemplars.json#/properties/pass/items
+  - location: content-standards/calibration-exemplars.json#/properties/pass/items
     keyword: type
     old:
       - object
     direction: none
     side: response
     note: >-
-      new:core/calibration-exemplars.json. Masked by the oneOf: both branches state type object, so removing type
+      new:content-standards/calibration-exemplars.json. Masked by the oneOf: both branches state type object, so removing type
       object from the items changes no payload's verdict.
-  - location: core/calibration-exemplars.json#/properties/pass/items
+  - location: content-standards/calibration-exemplars.json#/properties/pass/items
     keyword: oneOf
     new:
       - required:
@@ -985,14 +985,14 @@ changes:
     direction: tighten
     side: response
     note: >-
-      new:core/calibration-exemplars.json. The URL reference is admitted by the required removal above (its witness);
+      new:content-standards/calibration-exemplars.json. The URL reference is admitted by the required removal above (its witness);
       this line only adds the union. Witness, checked by hand: content-standards/content-standards.json
       /calibration_exemplars/pass/0 =
       {"property_rid":"rid_1","artifact_id":"article_1","assets":[],"type":"url","value":"https://example.com/a"} is
       valid at the base (an artifact) and invalid at the head, where it matches both branches. The request copies'
       union already rejects it. #9170's guard on the URL branch, ported at the merge of #8536 fefaf661cb, accepts it
       again.
-  - location: core/calibration-exemplars.json#/properties/pass/items
+  - location: content-standards/calibration-exemplars.json#/properties/pass/items
     keyword: properties
     old:
       artifact_id:
@@ -1374,7 +1374,7 @@ changes:
     direction: loosen
     side: response
     note: >-
-      new:core/calibration-exemplars.json. The tool's witness search found none (cannot attribute: properties/items is
+      new:content-standards/calibration-exemplars.json. The tool's witness search found none (cannot attribute: properties/items is
       not written at content-standards/artifact.json#).
   - location: core/locale-tag.json#
     keyword: maxLength
@@ -1383,7 +1383,7 @@ changes:
     side: request
     note: >-
       content-standards/create-content-standards-request.json#/properties/calibration_exemplars ->
-      new:core/calibration-exemplars.json. Witness: content-standards/create-content-standards-request.json
+      new:content-standards/calibration-exemplars.json. Witness: content-standards/create-content-standards-request.json
       /calibration_exemplars/fail/0/language =
       "aa-Aaaa-AA-aaaaa-aaaaa-aaaaa-aaaaa-aaaaa-aaaaa-aaaaa-aaaaa-aaaaa-aaaaa-aaaaa... (tighten).
   - location: core/locale-tag.json#
@@ -1393,7 +1393,7 @@ changes:
     side: request
     note: >-
       content-standards/create-content-standards-request.json#/properties/calibration_exemplars ->
-      new:core/calibration-exemplars.json. Masked by the pattern: every string core/locale-tag.json's pattern accepts
+      new:content-standards/calibration-exemplars.json. Masked by the pattern: every string core/locale-tag.json's pattern accepts
       has at least 2 characters, so minLength 2 changes no payload's verdict.
   - location: core/locale-tag.json#
     keyword: pattern
@@ -1403,5 +1403,5 @@ changes:
     side: request
     note: >-
       content-standards/create-content-standards-request.json#/properties/calibration_exemplars ->
-      new:core/calibration-exemplars.json. Witness: content-standards/create-content-standards-request.json
+      new:content-standards/calibration-exemplars.json. Witness: content-standards/create-content-standards-request.json
       /calibration_exemplars/fail/0/language = "EN" (tighten).

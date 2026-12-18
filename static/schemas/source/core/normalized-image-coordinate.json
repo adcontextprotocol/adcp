@@ -4,6 +4,7 @@
   "title": "Normalized Image Coordinate",
   "description": "One axis of a normalized image coordinate, measured from the top-left corner.",
   "type": "number",
+  "x-concept": "normalized-image-coordinate",
   "minimum": 0,
   "maximum": 1
 }

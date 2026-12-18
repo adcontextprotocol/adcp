@@ -153,7 +153,7 @@
                 "description": "Echoes scope 'request' from the corresponding refine entry."
               },
               "status": {
-                "$ref": "#/definitions/refinement_status",
+                "$ref": "#/$defs/refinement_status",
                 "description": "'applied': the ask was fulfilled. 'partial': the ask was partially fulfilled — see notes for details. 'unable': the seller could not fulfill the ask — see notes for why."
               },
               "notes": {
@@ -180,7 +180,7 @@
                 "description": "Echoes product_id from the corresponding refine entry."
               },
               "status": {
-                "$ref": "#/definitions/refinement_status",
+                "$ref": "#/$defs/refinement_status",
                 "description": "'applied': the ask was fulfilled. 'partial': the ask was partially fulfilled — see notes for details. 'unable': the seller could not fulfill the ask — see notes for why."
               },
               "notes": {
@@ -208,7 +208,7 @@
                 "description": "Echoes proposal_id from the corresponding refine entry."
               },
               "status": {
-                "$ref": "#/definitions/refinement_status",
+                "$ref": "#/$defs/refinement_status",
                 "description": "'applied': the ask was fulfilled. 'partial': the ask was partially fulfilled — see notes for details. 'unable': the seller could not fulfill the ask — see notes for why."
               },
               "notes": {
@@ -459,7 +459,7 @@
     }
   },
   "additionalProperties": true,
-  "definitions": {
+  "$defs": {
     "refinement_status": {
       "title": "Refinement Status",
       "description": "Whether a refinement ask was applied, partially applied, or unable to be applied.",

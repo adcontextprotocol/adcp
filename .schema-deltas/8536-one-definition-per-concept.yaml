@@ -451,14 +451,14 @@ changes:
     side: both
     note: >-
       (c) Merging main (4.0 line): main's #8512 bounds this concept at its new and experimental sites; the named schema states the bound once, for every site.
-  - location: core/demographic-targeting-resolution.json#/definitions/demographic_interval_id
+  - location: core/demographic-targeting-resolution.json#/$defs/demographic_interval_id
     keyword: maxLength
     new: 255
     direction: tighten
     side: both
     note: >-
       (c) Merging main (4.0 line): main's #8512 bounds this concept at its new and experimental sites; the named schema states the bound once, for every site.
-  - location: governance/check-governance-request.json#/definitions/audience_dimension_key
+  - location: governance/check-governance-request.json#/$defs/audience_dimension_key
     keyword: maxLength
     new: 255
     direction: tighten
@@ -489,3 +489,212 @@ changes:
       The shared calendar date states format: date beside its YYYY-MM-DD pattern, so the delivery request date range
       and the daily breakdown rows reject impossible dates such as 2026-02-30. 4.0 is strict; the pattern stays for
       validators that treat format as an annotation.
+  - location: core/x-entity-types.json#
+    keyword: enum
+    old:
+      - acceptance_policy_profile
+      - acceptance_policy_rule
+      - account
+      - advertiser_brand
+      - attestation_credential
+      - audience
+      - audience_evidence
+      - audience_evidence_snapshot
+      - build_variant
+      - business_calendar
+      - catalog
+      - catalog_generation
+      - catalog_item
+      - collection
+      - collection_list
+      - content_standards
+      - creative
+      - creative_evaluation
+      - creative_format
+      - creative_locale_variant
+      - creative_representation
+      - creative_revision
+      - creative_seller_revision
+      - demographic_interval_id
+      - evaluator
+      - event_source
+      - governance_adjustment
+      - governance_adjustment_evidence
+      - governance_budget_period
+      - governance_check
+      - governance_delivery_observation
+      - governance_delivery_statement
+      - governance_inline_policy
+      - governance_outcome
+      - governance_plan
+      - governance_policy_category
+      - governance_policy_category_facet
+      - governance_registry_policy
+      - identity_relying_party
+      - impairment
+      - installment
+      - macro_declaration
+      - media_buy
+      - media_buy_change_term
+      - media_buy_issue
+      - media_plan
+      - offering
+      - operator
+      - operator_unit
+      - opportunity
+      - package
+      - placement
+      - product
+      - product_pricing_option
+      - property
+      - property_list
+      - proposal
+      - reporting_adjustment
+      - reporting_consumer_status
+      - reporting_definition
+      - reporting_delivery_config
+      - reporting_destination
+      - reporting_materialization
+      - reporting_obligation
+      - reporting_offering
+      - reporting_receipt
+      - reporting_resource
+      - reporting_revision
+      - reporting_subscription
+      - rights_grant
+      - rights_holder_brand
+      - seller_adjustment
+      - served_variant
+      - si_session
+      - signal
+      - signal_activation_id
+      - spot_airing
+      - task
+      - tracker_execution_selector
+      - transformer
+      - vendor_metric
+      - vendor_pricing_option
+    new:
+      - acceptance_criterion
+      - acceptance_policy_profile
+      - acceptance_policy_rule
+      - account
+      - account_change
+      - account_change_batch
+      - account_change_resource
+      - account_request
+      - advertiser_brand
+      - agent_operator
+      - apple_app
+      - asset_group
+      - attestation_action
+      - attestation_credential
+      - audience
+      - audience_evidence
+      - audience_evidence_snapshot
+      - brand_agent
+      - build_variant
+      - business_calendar
+      - canvas_breakpoint
+      - canvas_state
+      - catalog
+      - catalog_generation
+      - catalog_item
+      - collection
+      - collection_list
+      - content_standards
+      - conversation_context
+      - coordinated_component
+      - creative
+      - creative_capability
+      - creative_evaluation
+      - creative_format
+      - creative_locale_variant
+      - creative_representation
+      - creative_revision
+      - creative_seller_revision
+      - custom_acceptance_requirement
+      - demographic_interval_id
+      - display_transition
+      - evaluator
+      - event_source
+      - external_issue
+      - finality_policy
+      - format_local_id
+      - format_option
+      - geo_place
+      - governance_adjustment
+      - governance_adjustment_evidence
+      - governance_attribute
+      - governance_budget_period
+      - governance_check
+      - governance_delivery_observation
+      - governance_delivery_statement
+      - governance_inline_policy
+      - governance_outcome
+      - governance_plan
+      - governance_policy_category
+      - governance_policy_category_facet
+      - governance_registry_policy
+      - identity_relying_party
+      - impairment
+      - installment
+      - macro_declaration
+      - measurement_window
+      - media_buy
+      - media_buy_change_term
+      - media_buy_issue
+      - media_plan
+      - notification
+      - offering
+      - operator
+      - operator_unit
+      - opportunity
+      - package
+      - placement
+      - principal
+      - product
+      - product_pricing_option
+      - property
+      - property_list
+      - proposal
+      - purchase_order
+      - reference_population
+      - reporting_adjustment
+      - reporting_canonicalization
+      - reporting_consumer_status
+      - reporting_definition
+      - reporting_delivery_config
+      - reporting_destination
+      - reporting_issue
+      - reporting_materialization
+      - reporting_obligation
+      - reporting_offering
+      - reporting_profile
+      - reporting_receipt
+      - reporting_resource
+      - reporting_revision
+      - reporting_subscription
+      - rights_grant
+      - rights_holder_brand
+      - seller_adjustment
+      - served_variant
+      - si_session
+      - signal
+      - signal_activation_id
+      - signal_local_id
+      - signal_taxonomy_node
+      - spot_airing
+      - subscriber
+      - task
+      - tracker_execution_selector
+      - transformer
+      - vendor_metric
+      - vendor_pricing_option
+      - webhook_operation
+    direction: loosen
+    side: none
+    note: >-
+      The x-entity registry gains the 35 entities that the named ID schemas carry, so each ID concept is told apart,
+      including the local format and signal IDs (format_local_id, signal_local_id), which are not whole format or
+      signal references. The registry validates x-entity values; no task request or response changes verdict.

@@ -4,5 +4,6 @@
   "title": "Custom Pricing Description",
   "description": "Human-readable description of a custom vendor pricing model that the buyer shows an operator for approval.",
   "type": "string",
+  "x-concept": "custom-pricing-description",
   "minLength": 1
 }

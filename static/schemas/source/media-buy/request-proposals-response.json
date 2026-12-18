@@ -24,7 +24,7 @@
           {
             "properties": {
               "proposal_status": { "type": "string", "const": "draft" },
-              "expires_at": { "type": "string", "format": "date-time" }
+              "expires_at": { "$ref": "/schemas/core/timestamp.json" }
             },
             "required": ["proposal_status", "expires_at", "proposal_kind", "commercial_terms", "terms_digest"]
           }
@@ -97,8 +97,7 @@
               "description": "Opaque, short-lived coordinator token bound to the caller principal, account, and complete observed product/pricing payload. It is not a seller-issued feed fence."
             },
             "continuation_expires_at": {
-              "type": "string",
-              "format": "date-time",
+              "$ref": "/schemas/core/timestamp.json",
               "description": "Absolute expiry of the single-use compatibility continuation."
             },
             "source_adcp_version": {

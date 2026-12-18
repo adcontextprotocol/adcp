@@ -4,6 +4,7 @@
   "title": "Signal Name",
   "description": "Human-readable name of a signal.",
   "type": "string",
+  "x-concept": "signal-name",
   "minLength": 1,
   "maxLength": 255
 }

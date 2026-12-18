@@ -176,9 +176,8 @@
                       "description": "How it was resolved (e.g., 'approved_by_human', 'rejected_by_human')."
                     },
                     "resolved_at": {
-                      "type": "string",
-                      "format": "date-time",
-                      "description": "ISO 8601 resolution timestamp."
+                      "description": "ISO 8601 resolution timestamp.",
+                      "$ref": "/schemas/core/timestamp.json"
                     }
                   },
                   "required": [
@@ -268,9 +267,8 @@
                   "description": "Entry type."
                 },
                 "timestamp": {
-                  "type": "string",
-                  "format": "date-time",
-                  "description": "ISO 8601 timestamp."
+                  "description": "ISO 8601 timestamp.",
+                  "$ref": "/schemas/core/timestamp.json"
                 },
                 "plan_id": {
                   "type": "string",
@@ -374,9 +372,8 @@
                   "description": "Seller-supplied adjustment reason."
                 },
                 "effective_at": {
-                  "type": "string",
-                  "format": "date-time",
-                  "description": "When the seller's adjustment became effective."
+                  "description": "When the seller's adjustment became effective.",
+                  "$ref": "/schemas/core/timestamp.json"
                 },
                 "committed_budget": {
                   "type": "number",
@@ -443,7 +440,7 @@
                   "$ref": "/schemas/core/plan-adjustment-evidence.json"
                 },
                 "reviewed_by": { "type": "string", "format": "uri" },
-                "reviewed_at": { "type": "string", "format": "date-time" },
+                "reviewed_at": {"$ref": "/schemas/core/timestamp.json"},
                 "review_reason": { "type": "string", "maxLength": 2000 }
               },
               "required": [

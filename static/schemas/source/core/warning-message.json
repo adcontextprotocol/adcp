@@ -4,6 +4,7 @@
   "title": "Warning Message",
   "description": "Short human-readable explanation of a non-blocking warning on a successful operation.",
   "type": "string",
+  "x-concept": "warning-message",
   "minLength": 1,
   "maxLength": 2000
 }

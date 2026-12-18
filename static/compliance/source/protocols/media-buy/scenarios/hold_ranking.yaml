@@ -62,6 +62,18 @@ prerequisites:
   test_kit: "test-kits/acme-outdoor.yaml"
   controller_seeding: true
 
+# Bind pre-flight product and pricing-option seeds to the first buyer's
+# account. The two buyers are separate accounts, so the runner cannot infer
+# the owner from the steps.
+context:
+  account:
+    brand:
+      domain: "acmeoutdoor.example"
+    operator: "pinnacle-agency.example"
+    operator_unit:
+      id: "compliance-media_buy_seller_hold_ranking-8d1e2a6b"
+    sandbox: true
+
 fixtures:
   accounts:
     - account_id: "acct_acmeoutdoor_example_sandbox_c2b6a69bd4d6"

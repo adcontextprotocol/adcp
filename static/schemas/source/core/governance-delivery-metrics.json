@@ -22,9 +22,8 @@
       "description": "Monotonically increasing sequence for this governed action. A statement ID or sequence cannot be reused with different content."
     },
     "issued_at": {
-      "type": "string",
-      "format": "date-time",
-      "description": "When the seller issued the canonical statement."
+      "description": "When the seller issued the canonical statement.",
+      "$ref": "/schemas/core/timestamp.json"
     },
     "reporting_period": {
       "$ref": "/schemas/core/datetime-range.json",

@@ -4,6 +4,7 @@
   "title": "Later Proposal Limit",
   "description": "Maximum number of later proposals a seller may send for one opportunity under the buyer's consent.",
   "type": "integer",
+  "x-concept": "later-proposal-limit",
   "minimum": 1,
   "maximum": 50
 }

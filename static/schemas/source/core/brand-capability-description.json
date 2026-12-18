@@ -4,5 +4,6 @@
   "title": "Brand Capability Description",
   "description": "Description of a brand agent's brand protocol capabilities.",
   "type": "string",
+  "x-concept": "brand-capability-description",
   "maxLength": 5000
 }

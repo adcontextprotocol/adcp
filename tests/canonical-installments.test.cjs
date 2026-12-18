@@ -169,7 +169,7 @@ test('a canonical product carries installments and requires the collections that
   assert.equal(field.items.$ref, '/schemas/core/canonical-installment.json');
   assert.equal(field['x-added-in'], '3.3.0');
   assert.equal(field['x-status'], undefined, 'the representation is a stable 3.3 addition, not experimental');
-  assert.deepEqual(field['x-adcp-validation'].unique_by, ['collection_ref', 'installment_id']);
+  assert.deepEqual(field['x-adcp-validation'].unique_items, [{ key: ['collection_ref', 'installment_id'] }]);
   assert.deepEqual(readSchema('core/canonical-product.json').dependencies.installments, ['collections']);
 });
 

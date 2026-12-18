@@ -18,7 +18,7 @@
       "x-entity": "si_session"
     },
     "response": {
-      "$ref": "/schemas/core/si-brand-agent-response.json",
+      "$ref": "/schemas/sponsored-intelligence/si-brand-agent-reply.json",
       "description": "Brand agent's initial response"
     },
     "negotiated_capabilities": {

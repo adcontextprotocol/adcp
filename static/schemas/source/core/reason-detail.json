@@ -4,5 +4,6 @@
   "title": "Reason Detail",
   "description": "Untrusted seller free text that supplements a reason code with operational detail.",
   "type": "string",
+  "x-concept": "reason-detail",
   "maxLength": 500
 }

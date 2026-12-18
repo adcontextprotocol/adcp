@@ -368,16 +368,18 @@ AdCP operates across jurisdictions, ad servers, and daypart calendars. Implement
 
 ### Timestamp format
 
-All timestamp fields in AdCP requests, responses, and webhook payloads MUST be [ISO 8601](https://www.iso.org/iso-8601-date-and-time-format.html) with an explicit timezone offset.
+All timestamp fields in AdCP requests, responses, and webhook payloads MUST be [RFC 3339](https://www.rfc-editor.org/rfc/rfc3339#section-5.6) date-times in UTC, with an uppercase `T` and `Z` (`core/timestamp.json`). Fractional seconds are allowed; numeric offsets are not.
 
 ```
-✅ 2026-04-19T10:00:00Z            // UTC, recommended
-✅ 2026-04-19T10:00:00-04:00       // explicit offset
+✅ 2026-04-19T14:00:00Z            // UTC
+✅ 2026-04-19T14:00:00.250Z        // UTC with fractional seconds
+❌ 2026-04-19T10:00:00-04:00       // numeric offset: convert to UTC
+❌ 2026-04-19T14:00:00+00:00       // numeric offset, even for UTC
 ❌ 2026-04-19T10:00:00             // no offset — ambiguous
-❌ 2026-04-19 10:00:00             // not ISO 8601
+❌ 2026-04-19 10:00:00             // not RFC 3339
 ```
 
-Implementations MUST reject ambiguous ("naïve") timestamps with `INVALID_REQUEST`. Implementations SHOULD use UTC (`Z` suffix) on the wire and convert to local time at the presentation layer.
+Implementations MUST reject a timestamp that is not in this form with `INVALID_REQUEST`. Implementations MUST use UTC (`Z` suffix) on the wire and convert to local time at the presentation layer. Before 4.0 this was a SHOULD, and a numeric offset was valid.
 
 ### Intervals
 
@@ -2569,7 +2571,7 @@ published drops only in a major release: an IANA timezone identifier, which
 [4.0 compatibility checks](/docs/reference/migration/v4-compatibility#capabilities-stay-within-their-structural-bounds).
 
 **Worst case.** With the 4.0 bounds applied, the largest schema-valid
-capabilities document is 99,149,720 bytes (about 95 MiB), counting only the
+capabilities document is 99,149,749 bytes (about 95 MiB), counting only the
 members the schema declares. `scripts/capabilities-structural-bounds.cjs` computes it
 and `tests/capabilities-structural-bounds.test.cjs` pins it, so the figure moves
 only when a declared member or limit changes. The calculation assumes every declared member is

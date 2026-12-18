@@ -18,8 +18,7 @@
       "description": "Unique identifier for this batch of artifacts. Use for deduplication and acknowledgment."
     },
     "timestamp": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "When this batch was generated (ISO 8601)"
     },
     "artifacts": {
@@ -33,8 +32,7 @@
             "description": "The content artifact"
           },
           "delivered_at": {
-            "type": "string",
-            "format": "date-time",
+            "$ref": "/schemas/core/timestamp.json",
             "description": "When the impression was delivered (ISO 8601)"
           },
           "impression_id": {

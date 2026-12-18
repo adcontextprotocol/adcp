@@ -41,7 +41,7 @@
                 "description": "Opaque token for this catalog incarnation. Sellers declaring catalog_item_availability_updates MUST return it for every accessible buyer-managed catalog result, including discovery. It remains stable across ordinary upserts and feed refreshes, changes after deletion and recreation, and is never reused for the same resolved account and catalog_id."
               },
               "action": {
-                "$ref": "/schemas/enums/catalog-action.json",
+                "$ref": "/schemas/enums/sync-item-action.json",
                 "description": "Action taken for this catalog"
               },
               "platform_id": {
@@ -99,13 +99,11 @@
                 }
               },
               "last_synced_at": {
-                "type": "string",
-                "format": "date-time",
+                "$ref": "/schemas/core/timestamp.json",
                 "description": "ISO 8601 timestamp of when the most recent sync was accepted by the platform"
               },
               "next_fetch_at": {
-                "type": "string",
-                "format": "date-time",
+                "$ref": "/schemas/core/timestamp.json",
                 "description": "ISO 8601 timestamp of when the platform will next fetch the feed URL. Only present for URL-based catalogs with update_frequency."
               },
               "changes": {

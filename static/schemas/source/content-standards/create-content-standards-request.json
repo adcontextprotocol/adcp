@@ -65,7 +65,7 @@
       "minItems": 1
     },
     "calibration_exemplars": {
-      "$ref": "/schemas/core/calibration-exemplars.json",
+      "$ref": "/schemas/content-standards/calibration-exemplars.json",
       "description": "Training/test set to calibrate policy interpretation. Use URL references for pages to be fetched and analyzed, or full artifacts for pre-extracted content."
     },
     "idempotency_key": {

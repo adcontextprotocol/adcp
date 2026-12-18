@@ -4,5 +4,6 @@
   "title": "Renderer Export Name",
   "description": "Named package export or entry point that implements a renderer contract.",
   "type": "string",
+  "x-concept": "renderer-export-name",
   "minLength": 1
 }

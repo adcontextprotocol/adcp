@@ -3,7 +3,7 @@ title: >-
   One definition per object: creative. The corrections the review chose; every other change is a $ref to an identical
   definition.
 changes:
-  - location: core/creative-preview.json#
+  - location: creative/creative-preview.json#
     keyword: required
     old:
       - expires_at
@@ -13,7 +13,7 @@ changes:
     direction: loosen
     side: response
     note: >-
-      media-buy/build-creative-response.json#/oneOf/0/properties/preview -> new:core/creative-preview.json. Witness:
+      media-buy/build-creative-response.json#/oneOf/0/properties/preview -> new:creative/creative-preview.json. Witness:
       media-buy/build-creative-response.json /preview =
       {"previews":[{"preview_id":"a","renders":[{"render_id":"a","output_format":"u... (loosen).
   - location: core/creative-multiplicity.json#

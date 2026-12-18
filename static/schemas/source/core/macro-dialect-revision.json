@@ -4,5 +4,6 @@
   "title": "Macro Dialect Revision",
   "description": "Immutable registry or mapping revision, release, commit, or digest of a macro dialect.",
   "type": "string",
+  "x-concept": "macro-dialect-revision",
   "minLength": 1
 }

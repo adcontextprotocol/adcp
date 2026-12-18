@@ -219,6 +219,7 @@ been deleted. `ext.streamhaus.ad_set_id` here is a seller-defined extension:
 |-------|-------------|
 | `package_id` | Seller's package identifier |
 | `product_id` | Product identifier this package is purchased from. For packages created from an explicit `create_media_buy` package request, sellers MUST echo the request package's `product_id` on every response package object that represents that requested package. |
+| `delivery_type` | Added in 4.0. The guarantee the seller booked for the package (`guaranteed` or `non_guaranteed`), which can differ from the product's declared [`delivery_type`](/docs/media-buy/product-discovery/media-products). Sellers that book the product as declared report its value; a seller that does not know what it booked omits the field. |
 | `budget` | Hard lifetime package spend cap in `media_buy.currency`. In seller-optimized mode this is not a current allocation and may be absent. |
 | `daily_budget_cap` | Optional subordinate hard package ceiling per shared media-buy cap day. It is not a reserved allocation. |
 | `min_spend_target` | Soft lifetime package spend target in `media_buy.currency` accepted for seller-optimized allocation. |
