@@ -272,11 +272,10 @@ const MODEL_CONTEXT_BUDGET_KIB = {
 // 1_351_064 bytes and the merge to 1_430_199; bound at 1_431_000.
 // Merged with the 4.0 line (main's #8512 size caps), it measures 1_434_395
 // bytes; bound at 1_435_000. Main's empty-first-snapshot webhook rules bring
-// it to 1_436_536 bytes; bound at 1_437_000. x-concept on the named value
-// schemas (one short annotation per schema the controller reaches) brings it
-// to 1_438_825 bytes; merged with main at 5f4f195655, with the value-domain
-// lint fixes, 1_439_343 bytes; bound at 1_440_000.
-const PARITY_COMPILE_LIMIT = 1_440_000;
+// it to 1_436_536 bytes; bound at 1_437_000. No projection carries the lint
+// annotations x-entity and x-concept; merged with main at 5f4f195655, the
+// controller measures 1_434_403 bytes; bound at 1_435_000.
+const PARITY_COMPILE_LIMIT = 1_435_000;
 
 function readJson(filename) {
   return JSON.parse(fs.readFileSync(filename, 'utf8'));
@@ -2059,3 +2058,27 @@ test('generated role profiles are host-compatible discovery catalogs with bounde
   assert.ok(creativeTools.has('sync_creatives'));
   assert.ok(!creativeTools.has('list_products'));
 });
+
+test('no projection carries the annotations the schema lints read', () => {
+  const found = [];
+  (function visitDir(dir) {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) visitDir(full);
+      else if (entry.name.endsWith('.json')) {
+        (function visit(node, pointer) {
+          if (Array.isArray(node)) { node.forEach((child, i) => visit(child, `${pointer}/${i}`)); return; }
+          if (!node || typeof node !== 'object') return;
+          for (const key of ['x-concept', 'x-entity']) {
+            if (key in node) found.push(`${path.relative(PROJECTION_DIR, full)}#${pointer} ${key}`);
+          }
+          for (const [key, child] of Object.entries(node)) {
+            if (key !== 'const' && key !== 'default' && key !== 'enum' && key !== 'examples') visit(child, `${pointer}/${key}`);
+          }
+        })(readJson(full), '');
+      }
+    }
+  })(PROJECTION_DIR);
+  assert.deepEqual(found.slice(0, 5), [], `${found.length} projected nodes carry x-concept or x-entity`);
+});
+
