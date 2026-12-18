@@ -356,6 +356,8 @@ Configure automated delivery reporting for this media buy:
 | `creative_assignments` | CreativeAssignment[] | Replace assigned library creatives, including `pending_review` or `rejected` creatives, with optional weights and placement routing. When placement selection narrows in the same update, remove or reroute every reference that would be orphaned. A replacement row carries no assignment-scoped [`landing_page_url`](/docs/creative/task-reference/sync_creatives#assignment-landing-pages) or [`trackers`](/docs/creative/task-reference/sync_creatives#assignment-trackers), so replacing assignments here clears any set through `sync_creatives` `assign`; change assignments on such a package with `sync_creatives` `assignment_operations` instead. The package's [creative start policy](/docs/media-buy/specification#starting-with-assigned-creatives-under-review) is set through [`control_media_buy`](/docs/media-buy/task-reference/control_media_buy). |
 | `creatives` | CreativeAsset[] | Replace assigned inline creative bodies for this package. Requires `media_buy.features.inline_creative_management: true`; when the seller also advertises `creative.has_creative_library: true`, new `creative_id` values must not already exist in the library. |
 
+A seller that declares [`media_buy.execution.package_flight_dates: false`](/docs/protocol/get_adcp_capabilities#package_flight_dates) refuses package `start_time` and `end_time`, in `packages` and `new_packages`, with `UNSUPPORTED_FEATURE`.
+
 `package_id` is required to identify the package to update.
 
 Sellers validate targeting patches and creative-assignment replacements atomically.
