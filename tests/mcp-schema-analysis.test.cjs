@@ -67,12 +67,11 @@ test("input-field weight report attributes the largest transitive schema graphs"
   // (+6 instances, +1 unique, +1 repeated).
   // refine_proposals account (#9533) reaches the canonical account reference
   // and the brand key it references from one more input (+2 instances).
-  // core/time-of-day.json and core/time-of-day-end.json, the shared clock
-  // times of a daypart window, are each reached by 5 inputs (+10 instances,
-  // +2 unique, +2 repeated).
-  assert.equal(report.definition_instances, 749);
-  assert.equal(report.unique_definitions, 199);
-  assert.equal(report.repeated_definitions, 140);
+  // core/time-of-day.json, the shared clock time of a daypart window, is
+  // reached by 5 inputs (+5 instances, +1 unique, +1 repeated).
+  assert.equal(report.definition_instances, 744);
+  assert.equal(report.unique_definitions, 198);
+  assert.equal(report.repeated_definitions, 139);
   assert.ok(report.repeated_definition_bytes > 180_000);
 
   assert.deepEqual(
@@ -199,7 +198,7 @@ test("shared dictionary resolves every experimental tool schema when explicitly 
 
   assert.equal(view.dictionary.$id, DICTIONARY_ID);
   // Must match the intentionally pinned unique-definition inventory above.
-  assert.equal(Object.keys(view.dictionary.$defs).length, 199);
+  assert.equal(Object.keys(view.dictionary.$defs).length, 198);
   for (const tool of Object.values(view.tools)) {
     assert.equal(tool.inputSchema.$defs, undefined);
     assert.match(

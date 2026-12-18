@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/core/time-of-day.json",
   "title": "Time of Day",
-  "description": "A clock time of day in 24-hour HH:MM form, from 00:00 to 23:59, such as '09:30'. It has no date and no time zone; the field that uses it names the clock, usually through a sibling timezone.",
+  "description": "A clock time of day in 24-hour HH:MM form, from 00:00 to 23:59, such as '09:30'. It has no date and no time zone; the field that uses it names the clock, usually through a sibling timezone. A daypart end_time uses this type, so a daypart window that ends at midnight ends at '00:00', half-open and read as the next midnight; a business-calendar working period writes the same end as '24:00' (core/time-of-day-end.json).",
   "type": "string",
   "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
 }

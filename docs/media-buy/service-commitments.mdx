@@ -116,7 +116,8 @@ To calculate a business deadline:
    half-open `[start, end)` working periods. Advance receipt outside working
    time to the next period. Non-working dates override the weekly schedule.
    Split overnight shifts at midnight;
-   `24:00` is permitted only as an end time.
+   `24:00` is permitted only as an end time, and a period that ends at
+   midnight ends at `24:00`. A daypart window writes the same end as `00:00`.
 4. Map local boundaries through the calendar's IANA time zone. A nonexistent
    boundary advances to the first existing local instant. For an ambiguous
    boundary, use the earlier instant for a start and the later instant for

@@ -55,7 +55,7 @@
   "suffixTypes": [
     { "suffix": "_at", "type": "string:date-time", "schema": "/schemas/core/timestamp.json", "concept": "an instant, as a UTC timestamp; 292 fields use it" },
     { "suffix": "_time", "type": "string:date-time", "schema": "/schemas/core/timestamp.json", "concept": "an instant, as a UTC timestamp, the AIP-142 spelling; 42 fields use it (start_time, end_time)" },
-    { "suffix": "_time", "type": "string:time", "schema": "/schemas/core/time-of-day.json", "concept": "a clock time of day in HH:MM form (core/time-of-day.json, or core/time-of-day-end.json for the exclusive end of a daily window), the AIP-142 spelling for civil times; 6 fields use it (daypart and business-calendar windows, hotel check-in and check-out)" },
+    { "suffix": "_time", "type": "string:time", "schema": "/schemas/core/time-of-day.json", "concept": "a clock time of day in HH:MM form (core/time-of-day.json, or core/time-of-day-end.json for the end of a business-calendar working period), the AIP-142 spelling for civil times; 6 fields use it (daypart and business-calendar windows, hotel check-in and check-out)" },
     { "suffix": "_date", "type": "string:date", "schema": "/schemas/core/calendar-date.json", "concept": "a calendar date" }
   ],
   "tokenSynonyms": [

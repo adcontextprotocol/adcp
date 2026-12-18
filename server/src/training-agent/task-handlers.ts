@@ -2121,8 +2121,6 @@ function canonicalReportingTimezone(value: unknown): string | undefined {
 }
 
 const DAYPART_CLOCK_TIME = /^([01][0-9]|2[0-3]):([0-5][0-9])$/;
-/** core/time-of-day-end.json: an end may also be 24:00, the midnight closing the start day. */
-const DAYPART_END_CLOCK_TIME = /^(?:([01][0-9]|2[0-3]):([0-5][0-9])|24:00)$/;
 const DAYPART_GRANULARITY_RANK = { hour: 0, quarter_hour: 1, minute: 2 } as const;
 type DaypartTimeGranularity = keyof typeof DAYPART_GRANULARITY_RANK;
 
@@ -2139,16 +2137,12 @@ function daypartWindowErrors(entry: Record<string, unknown>): Array<{ field: str
     const errors: Array<{ field: string; message: string }> = [];
     for (const key of ['start_time', 'end_time'] as const) {
       const clock = entry[key];
-      const shape = key === 'end_time' ? DAYPART_END_CLOCK_TIME : DAYPART_CLOCK_TIME;
-      if (typeof clock !== 'string' || !shape.test(clock)) {
+      if (typeof clock !== 'string' || !DAYPART_CLOCK_TIME.test(clock)) {
         errors.push({ field: `.${key}`, message: `${key}: must be a 24-hour HH:MM clock time` });
       }
     }
     if (errors.length === 0 && entry.start_time === entry.end_time) {
       errors.push({ field: '.end_time', message: 'end_time: must differ from start_time' });
-    }
-    if (errors.length === 0 && entry.start_time === '00:00' && entry.end_time === '24:00') {
-      errors.push({ field: '.end_time', message: 'end_time: a full day uses start_hour 0 with end_hour 24' });
     }
     return errors;
   }

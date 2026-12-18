@@ -304,7 +304,7 @@
     {
       "id": "time-of-day-end",
       "value_domain": "time",
-      "meaning": "The exclusive end of a daily window: a time of day, or 24:00 for midnight at the end of the day.",
+      "meaning": "The exclusive end of a business-calendar working period: a time of day, or 24:00 for midnight at the end of the day.",
       "kernel_type": "/schemas/core/time-of-day-end.json"
     },
     {

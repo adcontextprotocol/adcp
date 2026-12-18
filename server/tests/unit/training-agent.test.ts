@@ -20647,10 +20647,6 @@ describe('proposal lifecycle', () => {
     expect(ids(await discover({ targeting_overlay: { daypart_targets: junction } }))).toHaveLength(1);
     expect(ids(await discover({ targeting_overlay: { daypart_targets: wholeHourClock } })))
       .toHaveLength(productIds.length);
-    // 24:00 ends a window at the midnight closing the start day (core/time-of-day-end.json).
-    const untilMidnight = [{ days: ['monday'], start_time: '22:00', end_time: '24:00' }];
-    expect(ids(await discover({ targeting_overlay: { daypart_targets: untilMidnight } })))
-      .toHaveLength(productIds.length);
 
     // Malformed windows are INVALID_REQUEST, not a capability mismatch.
     for (const [daypart, expectedField] of [
@@ -20661,8 +20657,6 @@ describe('proposal lifecycle', () => {
       [{ days: ['monday'], end_hour: 23 }, '.start_hour'],
       [{ days: ['monday'], start_time: '19:30', end_time: '19:30' }, '.end_time'],
       [{ days: ['monday'], start_time: '24:00', end_time: '23:00' }, '.start_time'],
-      [{ days: ['monday'], start_time: '00:00', end_time: '24:00' }, '.end_time'],
-      [{ days: ['monday'], start_time: '22:00', end_time: '24:30' }, '.end_time'],
       [{ days: ['monday'], start_time: '19:60', end_time: '23:00' }, '.start_time'],
     ] as const) {
       const rejected = await discover({ targeting_overlay: { daypart_targets: [daypart] } });

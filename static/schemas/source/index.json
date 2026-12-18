@@ -819,7 +819,7 @@
         },
         "time-of-day-end": {
           "$ref": "/schemas/core/time-of-day-end.json",
-          "description": "Exclusive end of a daily window: HH:MM from 00:00 to 23:59, or 24:00 for midnight at the end of the day."
+          "description": "Exclusive end of a business-calendar working period: HH:MM from 00:00 to 23:59, or 24:00 for midnight at the end of the day."
         },
         "pricing-option": {
           "$ref": "/schemas/core/pricing-option.json",
