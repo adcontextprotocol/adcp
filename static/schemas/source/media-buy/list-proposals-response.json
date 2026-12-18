@@ -131,6 +131,7 @@
               "not_pursued",
               "budget_changed",
               "timing_changed",
+              "response_deadline_passed",
               "other"
             ]
           },

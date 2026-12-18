@@ -65,10 +65,12 @@ test("input-field weight report attributes the largest transitive schema graphs"
   // date-times and is reached by 17 inputs (+17 instances, +1 unique,
   // +1 repeated); core/calendar-date.json, the one calendar date, is reached by 6
   // (+6 instances, +1 unique, +1 repeated).
+  // refine_proposals account (#9533) reaches the canonical account reference
+  // and the brand key it references from one more input (+2 instances).
   // 4.0 restores purchase rights (DR-0040): rights-scope and the right-use
   // enum reach buy_products through product-purchase-input.json's $refs into
   // the product-purchase document (+3 instances, +2 unique, +1 repeated).
-  assert.equal(report.definition_instances, 740);
+  assert.equal(report.definition_instances, 742);
   assert.equal(report.unique_definitions, 199);
   assert.equal(report.repeated_definitions, 139);
   assert.ok(report.repeated_definition_bytes > 180_000);
