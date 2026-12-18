@@ -580,6 +580,7 @@
         "core/planned-delivery.json#/properties/media_buy_id",
         "core/planned-delivery.json#/properties/proposal_id",
         "core/product-change-map.json#/propertyNames",
+        "core/product-offer-filters.json#/properties/product_ids_exclude/items",
         "core/product-signal-targeting-option.json#/properties/signal_agent_segment_id",
         "core/product.json#/properties/product_id",
         "core/property-list-ref.json#/properties/list_id",
