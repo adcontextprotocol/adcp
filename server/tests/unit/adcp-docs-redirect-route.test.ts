@@ -70,7 +70,7 @@ describe('adcontextprotocol.org /docs redirect (real server)', () => {
   it('redirects bare /docs, HEAD, and the www host too', async () => {
     const bare = await request(app()).get('/docs').set('Host', 'adcontextprotocol.org');
     expect(bare.status).toBe(301);
-    expect(bare.headers.location).toBe(`${DOCS_ORIGIN}/docs`);
+    expect(bare.headers.location).toBe(`${DOCS_ORIGIN}/`);
 
     const head = await request(app()).head('/docs/intro').set('Host', 'adcontextprotocol.org');
     expect(head.status).toBe(301);
