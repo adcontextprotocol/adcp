@@ -1,8 +1,8 @@
 id: media_buy_seller/targeting_aware_discovery
-version: "1.1.0"
+version: "1.1.1"
 title: "Seller resolves targeting during discovery and persists inventory selection"
 category: media_buy_seller
-summary: "Verifies targeting-scoped discovery forecasts, future overlay support, sparse configured-product modifications, opaque product acceptance, and inventory targeting across create/update/readback."
+summary: "Verifies targeting-scoped discovery forecasts, future overlay support, sparse configured-product modifications, opaque product acceptance, and inventory targeting across create/update/readback. Optional targeting dimensions are graded only when the seller declares or exhibits them."
 track: media_buy
 requires:
   - controller
@@ -36,6 +36,21 @@ narrative: |
   It filters to products that permit later package-level selection. Placement,
   property, and collection selection are inventory targeting. Creative
   placement_refs remain routing instructions within the purchased set.
+
+  Targeting dimensions are optional in 3.2. A seller declares the ones it
+  supports and MUST honor those, so this storyboard grades only what the
+  seller declares or exhibits. The required core is exact discovery with
+  country targeting and its create, update, and readback lifecycle. Every
+  other dimension is a separate phase that cannot cascade into the core:
+  - Dimensions with a seller-wide declaration under
+    media_buy.execution.targeting (placement selection, property and
+    collection lists, Nielsen DMA, radius proximity, exact keywords, and
+    demographics) run only when the seller declares them.
+  - Dimensions without one (country exclusion, platform exclusion, browser
+    families, and the seeded per-package country limits) run only when the
+    product returned by the core discovery step lists them in its
+    overlay_support. An unlisted dimension skips its phase; it is neither a
+    pass nor proof of nonsupport.
 
 agent:
   interaction_model: media_buy_seller
@@ -339,7 +354,63 @@ phases:
             description: "3.1 product omits sparse 3.2 targeting modifications"
 
   - id: brief_targeting_confirmation
-    title: "Confirm hard targeting inferred from a brief"
+    title: "Confirm a hard country requirement inferred from a brief"
+    steps:
+      - id: get_brief_country_product
+        title: "State a hard US requirement only in prose"
+        task: get_products
+        schema_ref: "media-buy/get-products-request.json"
+        response_schema_ref: "media-buy/get-products-response.json"
+        doc_ref: "/media-buy/task-reference/get_products"
+        stateful: false
+        sample_request:
+          buying_mode: "brief"
+          brief: "Premium outdoor video. Hard requirement: deliver only in the US."
+          account:
+            brand:
+              domain: "acmeoutdoor.example"
+            operator: "pinnacle-agency.example"
+            operator_unit:
+              id: "compliance-media_buy_seller_targeting_aware_dis-5e7f1651"
+            sandbox: true
+          filters:
+            channels: ["olv"]
+            pricing_currencies: ["USD"]
+          context:
+            correlation_id: "targeting_aware_discovery--brief_country_confirmation"
+        expected: |
+          Treat the explicit geography statement as a hard requirement, even
+          though the buyer should normally have sent it in targeting_overlay.
+          The seeded product has US and Canadian inventory, so restricting it
+          to the US materially affects eligibility, pricing, and forecasting.
+          Return a request-specific configured product scoped to the US and
+          confirm the interpretation in targeting_resolution.brief_targeting.
+        validations:
+          - check: response_schema
+            description: "Response matches get-products-response.json"
+          - check: field_present
+            path: "targeting_resolution.brief_targeting"
+            description: "Seller confirms the material hard country requirement inferred from prose"
+          - check: field_value
+            path: "products[0].is_custom"
+            value: true
+            description: "Hard brief targeting produces a request-specific configured product"
+          - check: field_present
+            path: "products[0].expires_at"
+            description: "Brief-targeted configured product is time-bound"
+          - check: field_value
+            path: "targeting_resolution.brief_targeting.geo_countries[0]"
+            value: "US"
+            description: "Brief confirmation preserves the hard US-only requirement"
+
+  - id: brief_demographic_confirmation
+    title: "Confirm hard country and age requirements inferred from a brief"
+    requires_capability:
+      path: media_buy.execution.targeting.demographics.supported
+      equals: true
+    narrative: |
+      Applies only when the seller declares demographic targeting. A seller
+      that cannot target age cannot confirm an age requirement.
     steps:
       - id: get_brief_targeted_product
         title: "State hard US and age requirements only in prose"
@@ -398,9 +469,17 @@ phases:
 
   - id: exact_targeting_discovery
     title: "Discover an exact configured product without targeting echo"
+    depends_on: []
+    narrative: |
+      The required core. Country targeting is the one dimension this
+      storyboard expects of every baseline seller, so exact discovery asks
+      for US delivery only. The product returned here is also the catalog
+      evidence for optional dimensions that have no seller-wide declaration:
+      its overlay_support is captured so later phases run only for the
+      dimensions the seller's own configured product lists.
     steps:
       - id: get_exact_targeted_product
-        title: "Provide real US and placement targeting plus future DMA support"
+        title: "Provide real US targeting and require later country control"
         task: get_products
         schema_ref: "media-buy/get-products-request.json"
         response_schema_ref: "media-buy/get-products-response.json"
@@ -421,54 +500,27 @@ phases:
             pricing_currencies: ["USD"]
           targeting_overlay:
             geo_countries: ["US"]
-            device_platform_exclude: ["fire_os"]
-            browser: ["chrome", "safari", "unknown"]
-            browser_exclude: ["safari"]
-            property_list:
-              agent_url: "https://governance.pinnacle-agency.example"
-              list_id: "acme_outdoor_allowlist_v1"
-            collection_list:
-              agent_url: "https://governance.pinnacle-agency.example"
-              list_id: "acme_outdoor_collections_v1"
-            placement_selection:
-              mode: "selected"
-              placement_refs:
-                - publisher_domain: "pinnacle-media.example"
-                  placement_id: "feed"
           required_overlay_support:
             geo_countries: true
-            geo_countries_exclude: true
-            geo_proximity:
-              radius: true
-            geo_metros:
-              systems: ["nielsen_dma"]
-            placement_selection: true
-            property_list: true
-            collection_list: true
-            device_platform_exclude: true
-            browser:
-              families: ["chrome", "firefox"]
-            browser_exclude:
-              families: ["unknown"]
-            keyword_targets:
-              supported_match_types: ["exact"]
           context:
             correlation_id: "targeting_aware_discovery--exact"
         expected: |
           Return one configured product whose price and availability forecast
-          are scoped to US feed inventory, the selected property and collection
-          lists, the Fire OS exclusion, and Chrome or unclassified browser
-          traffic with Safari excluded. Exact acceptance omits
-          targeting_resolution. overlay_support confirms later country,
-          radius-proximity, DMA, placement, property-list, collection-list,
-          platform, and independent browser inclusion/exclusion control without
-          returning one product per possible value. Country and proximity
-          cardinality limits are disclosed after capability matching.
+          are scoped to US inventory. Exact acceptance omits
+          targeting_resolution. overlay_support confirms later country
+          control and lists every other dimension the product can select
+          later; this storyboard uses that list to decide which optional
+          phases apply.
         context_outputs:
           - key: "exact_product_id"
             path: "products[0].product_id"
           - key: "exact_pricing_option_id"
             path: "products[0].pricing_options[0].pricing_option_id"
+          # A required_overlay_support request always receives overlay_support,
+          # and geo_countries is required, so this capture cannot fail on a
+          # matching product. Later phases read it to decide applicability.
+          - key: "exact_overlay_support"
+            path: "products[0].overlay_support"
         validations:
           - check: response_schema
             description: "Response matches get-products-response.json"
@@ -486,46 +538,8 @@ phases:
             path: "products[0].forecast"
             description: "Forecast is present for the effective targeting"
           - check: field_present
-            path: "products[0].overlay_support.geo_metros"
-            description: "Product supports later Nielsen DMA targeting as requested"
-          - check: field_value
-            path: "products[0].overlay_support.geo_countries.max_values_per_package"
-            value: 1
-            description: "Country inclusion support discloses its per-package cardinality limit"
-          - check: field_value
-            path: "products[0].overlay_support.geo_countries_exclude.max_values_per_package"
-            value: 1
-            description: "Country exclusion support independently discloses its per-package cardinality limit"
-          - check: field_value
-            path: "products[0].overlay_support.geo_proximity.max_values_per_package"
-            value: 1
-            description: "Radius proximity support discloses its per-package entry limit"
-          - check: field_value
-            path: "products[0].overlay_support.placement_selection.max_values_per_package"
-            value: 2
-            description: "A true requirement matches constrained object support; seller limits are disclosed after matching"
-          - check: field_value
-            path: "products[0].overlay_support.keyword_targets"
-            value: true
-            description: "Unrestricted true support satisfies an object requirement for exact keyword matching"
-          - check: field_value
-            path: "products[0].overlay_support.property_list"
-            value: true
-            description: "Product supports later property-list selection"
-          - check: field_value
-            path: "products[0].overlay_support.device_platform_exclude"
-            value: true
-            description: "Platform exclusion support is declared independently"
-          - check: field_value
-            path: "products[0].overlay_support.browser"
-            value:
-              families: ["chrome", "safari", "firefox", "unknown"]
-            description: "Required later browser inclusion support is declared by family"
-          - check: field_value
-            path: "products[0].overlay_support.browser_exclude"
-            value:
-              families: ["chrome", "safari", "firefox", "unknown"]
-            description: "Required later browser exclusion support is declared independently"
+            path: "products[0].overlay_support.geo_countries"
+            description: "Product supports later country targeting as required"
 
       - id: get_unsupported_future_targeting
         title: "Exclude products that lack a required future dimension"
@@ -533,7 +547,7 @@ phases:
         schema_ref: "media-buy/get-products-request.json"
         response_schema_ref: "media-buy/get-products-response.json"
         doc_ref: "/media-buy/task-reference/get_products"
-        stateful: true
+        stateful: false
         sample_request:
           buying_mode: "brief"
           brief: "Premium video for outdoor enthusiasts"
@@ -554,7 +568,8 @@ phases:
         expected: |
           Return no products because the seeded product does not declare
           selectable travel-time proximity targeting. Missing required support
-          is an exclusion, never a false-positive product match.
+          is an exclusion, never a false-positive product match. Every seller
+          can answer this, whatever it supports.
         validations:
           - check: response_schema
             description: "Response matches get-products-response.json"
@@ -563,8 +578,566 @@ phases:
             value: []
             description: "Unsupported future targeting excludes every product"
 
+  - id: exact_targeting_lifecycle
+    title: "Persist exact country targeting through create, update, and readback"
+    depends_on: [exact_targeting_discovery]
+    steps:
+      - id: create_exact_package
+        title: "Create from the exact discovery result"
+        task: create_media_buy
+        schema_ref: "media-buy/create-media-buy-request.json"
+        response_schema_ref: "media-buy/create-media-buy-response.json"
+        doc_ref: "/media-buy/task-reference/create_media_buy"
+        stateful: true
+        sample_request:
+          brand:
+            domain: "acmeoutdoor.example"
+          account:
+            brand:
+              domain: "acmeoutdoor.example"
+            operator: "pinnacle-agency.example"
+            operator_unit:
+              id: "compliance-media_buy_seller_targeting_aware_dis-5e7f1651"
+            sandbox: true
+          idempotency_key: "$generate:uuid_v4#targeting_aware_discovery_exact_create"
+          start_time: "asap"
+          end_time: "2099-09-30T23:59:59Z"
+          packages:
+            - product_id: "$context.exact_product_id"
+              pricing_option_id: "$context.exact_pricing_option_id"
+              bid_price: 14.0
+              budget: 5000
+        expected: |
+          The configured product retains the US targeting accepted at
+          discovery even though the buyer does not repeat it.
+        context_outputs:
+          - key: "exact_media_buy_id"
+            path: "media_buy_id"
+          - key: "exact_package_id"
+            path: "packages[0].package_id"
+        validations:
+          - check: response_schema
+            description: "Response matches create-media-buy-response.json"
+          - check: field_value
+            path: "packages[0].targeting_overlay.geo_countries[0]"
+            value: "US"
+            description: "Configured-product country targeting is booked without repetition"
+          - check: field_absent
+            path: "packages[0].targeting_overlay.geo_countries[1]"
+            description: "Booked country targeting is exactly the requested country"
+          - check: field_contains
+            path: "available_actions[*]"
+            value:
+              action: "update_targeting"
+              mode: "self_serve"
+            description: "Targeting changes use the existing update_targeting authorization"
+
+      - id: update_exact_package
+        title: "Replace package targeting with the complete country overlay"
+        task: update_media_buy
+        schema_ref: "media-buy/update-media-buy-request.json"
+        response_schema_ref: "media-buy/update-media-buy-response.json"
+        doc_ref: "/media-buy/task-reference/update_media_buy"
+        stateful: true
+        sample_request:
+          account:
+            brand:
+              domain: "acmeoutdoor.example"
+            operator: "pinnacle-agency.example"
+            operator_unit:
+              id: "compliance-media_buy_seller_targeting_aware_dis-5e7f1651"
+            sandbox: true
+          media_buy_id: "$context.exact_media_buy_id"
+          idempotency_key: "$generate:uuid_v4#targeting_aware_discovery_exact_update"
+          packages:
+            - package_id: "$context.exact_package_id"
+              targeting_overlay:
+                geo_countries: ["US"]
+        expected: |
+          Apply the full overlay replacement under update_targeting and echo
+          the complete post-update targeting state.
+        validations:
+          - check: response_schema
+            description: "Response matches update-media-buy-response.json"
+          - check: field_contains
+            path: "affected_packages[*]"
+            value:
+              package_id: "$context.exact_package_id"
+              targeting_overlay:
+                geo_countries: ["US"]
+            description: "Update response returns the complete post-update country targeting"
+
+      - id: read_exact_package
+        title: "Verify persisted country targeting"
+        task: get_media_buys
+        schema_ref: "media-buy/get-media-buys-request.json"
+        response_schema_ref: "media-buy/get-media-buys-response.json"
+        doc_ref: "/media-buy/task-reference/get_media_buys"
+        stateful: true
+        sample_request:
+          account:
+            brand:
+              domain: "acmeoutdoor.example"
+            operator: "pinnacle-agency.example"
+            operator_unit:
+              id: "compliance-media_buy_seller_targeting_aware_dis-5e7f1651"
+            sandbox: true
+          media_buy_ids: ["$context.exact_media_buy_id"]
+        expected: |
+          Return complete effective targeting with US delivery for the package
+          created from the configured product.
+        validations:
+          - check: response_schema
+            description: "Response matches get-media-buys-response.json"
+          - check: field_equals_context
+            path: "media_buys[0].media_buy_id"
+            context_key: "exact_media_buy_id"
+            description: "Readback returns the media buy created from the configured product"
+          - check: field_equals_context
+            path: "media_buys[0].packages[0].package_id"
+            context_key: "exact_package_id"
+            description: "Readback targeting belongs to the package created earlier"
+          - check: field_value
+            path: "media_buys[0].packages[0].targeting_overlay.geo_countries[0]"
+            value: "US"
+            description: "Readback preserves the committed country"
+          - check: field_absent
+            path: "media_buys[0].packages[0].targeting_overlay.geo_countries[1]"
+            description: "Readback country targeting has exactly one country"
+
+  - id: country_cardinality
+    title: "Enforce a disclosed per-package country limit"
+    depends_on: [exact_targeting_discovery, exact_targeting_lifecycle]
+    skip_if: "!context.exact_overlay_support.geo_countries.max_values_per_package"
+    narrative: |
+      Runs only when the core product discloses a per-package country limit.
+      The seeded product declares a one-country limit.
+    steps:
+      - id: reject_country_cardinality_overflow
+        title: "Reject more country values than the product supports"
+        task: update_media_buy
+        schema_ref: "media-buy/update-media-buy-request.json"
+        response_schema_ref: "media-buy/update-media-buy-response.json"
+        doc_ref: "/media-buy/task-reference/update_media_buy"
+        expect_error: true
+        negative_path: payload_well_formed
+        stateful: true
+        sample_request:
+          account:
+            brand:
+              domain: "acmeoutdoor.example"
+            operator: "pinnacle-agency.example"
+            operator_unit:
+              id: "compliance-media_buy_seller_targeting_aware_dis-5e7f1651"
+            sandbox: true
+          media_buy_id: "$context.exact_media_buy_id"
+          idempotency_key: "$generate:uuid_v4#targeting_aware_discovery_country_cardinality"
+          packages:
+            - package_id: "$context.exact_package_id"
+              targeting_overlay:
+                geo_countries: ["US", "CA"]
+        expected: |
+          Reject atomically with UNSUPPORTED_FEATURE because two country values
+          exceed the advertised one-value package limit. The prior US-only
+          package targeting remains committed.
+        validations:
+          - check: error_code
+            value: "UNSUPPORTED_FEATURE"
+            description: "A package cannot exceed the product's disclosed country limit"
+          - check: field_value
+            path: "errors[0].field"
+            value: "packages[0].targeting_overlay.geo_countries"
+            description: "Error.field identifies the targeting field that exceeded its limit"
+
+      - id: read_after_rejected_country_overflow
+        title: "Verify rejected country update was atomic"
+        task: get_media_buys
+        schema_ref: "media-buy/get-media-buys-request.json"
+        response_schema_ref: "media-buy/get-media-buys-response.json"
+        doc_ref: "/media-buy/task-reference/get_media_buys"
+        stateful: true
+        sample_request:
+          account:
+            brand:
+              domain: "acmeoutdoor.example"
+            operator: "pinnacle-agency.example"
+            operator_unit:
+              id: "compliance-media_buy_seller_targeting_aware_dis-5e7f1651"
+            sandbox: true
+          media_buy_ids: ["$context.exact_media_buy_id"]
+        expected: |
+          Return the prior US-only package state immediately after the rejected
+          update.
+        validations:
+          - check: response_schema
+            description: "Response matches get-media-buys-response.json"
+          - check: field_equals_context
+            path: "media_buys[0].packages[0].package_id"
+            context_key: "exact_package_id"
+            description: "Readback targets the package whose update was rejected"
+          - check: field_value
+            path: "media_buys[0].packages[0].targeting_overlay.geo_countries[0]"
+            value: "US"
+            description: "Rejected overflow left the committed country unchanged"
+          - check: field_absent
+            path: "media_buys[0].packages[0].targeting_overlay.geo_countries[1]"
+            description: "Rejected overflow did not append a second country"
+
+  - id: country_exclusion_cardinality
+    title: "Enforce a disclosed per-package country exclusion limit"
+    depends_on: [exact_targeting_discovery]
+    skip_if: "!context.exact_overlay_support.geo_countries_exclude.max_values_per_package"
+    narrative: |
+      Country exclusion has no seller-wide declaration. This phase runs only
+      when the core product lists country exclusion with a per-package limit.
+      The seeded product declares a one-country limit.
+    steps:
+      - id: reject_country_exclusion_cardinality_on_create
+        title: "Reject too many country exclusions on create"
+        task: create_media_buy
+        schema_ref: "media-buy/create-media-buy-request.json"
+        response_schema_ref: "media-buy/create-media-buy-response.json"
+        doc_ref: "/media-buy/task-reference/create_media_buy"
+        expect_error: true
+        negative_path: payload_well_formed
+        stateful: true
+        sample_request:
+          brand:
+            domain: "acmeoutdoor.example"
+          account:
+            brand:
+              domain: "acmeoutdoor.example"
+            operator: "pinnacle-agency.example"
+            operator_unit:
+              id: "compliance-media_buy_seller_targeting_aware_dis-5e7f1651"
+            sandbox: true
+          idempotency_key: "$generate:uuid_v4#targeting_aware_discovery_country_exclusion_create"
+          start_time: "asap"
+          end_time: "2099-09-30T23:59:59Z"
+          packages:
+            - product_id: "$context.exact_product_id"
+              pricing_option_id: "$context.exact_pricing_option_id"
+              bid_price: 14.0
+              budget: 5000
+              targeting_overlay:
+                geo_countries: ["US"]
+                geo_countries_exclude: ["CA", "MX"]
+        expected: |
+          Reject with UNSUPPORTED_FEATURE before creating a media buy because
+          two country exclusions exceed the advertised one-value package
+          limit.
+        validations:
+          - check: error_code
+            value: "UNSUPPORTED_FEATURE"
+            description: "Create enforces the product's country exclusion limit"
+          - check: field_value
+            path: "errors[0].field"
+            value: "packages[0].targeting_overlay.geo_countries_exclude"
+            description: "Error.field identifies the overflowing exclusion field"
+
+  - id: placement_targeting
+    title: "Persist selected placement targeting through create, update, and readback"
+    depends_on: []
+    requires_capability:
+      path: media_buy.execution.targeting.placement_selection
+      equals: true
+    narrative: |
+      Placement selection is optional in 3.2. This phase runs only when the
+      seller declares media_buy.execution.targeting.placement_selection.
+    steps:
+      - id: get_placement_targeted_product
+        title: "Provide real US and feed placement targeting"
+        task: get_products
+        schema_ref: "media-buy/get-products-request.json"
+        response_schema_ref: "media-buy/get-products-response.json"
+        doc_ref: "/media-buy/task-reference/get_products"
+        stateful: true
+        sample_request:
+          buying_mode: "brief"
+          brief: "Premium video for outdoor enthusiasts"
+          account:
+            brand:
+              domain: "acmeoutdoor.example"
+            operator: "pinnacle-agency.example"
+            operator_unit:
+              id: "compliance-media_buy_seller_targeting_aware_dis-5e7f1651"
+            sandbox: true
+          filters:
+            channels: ["olv"]
+            pricing_currencies: ["USD"]
+          targeting_overlay:
+            geo_countries: ["US"]
+            placement_selection:
+              mode: "selected"
+              placement_refs:
+                - publisher_domain: "pinnacle-media.example"
+                  placement_id: "feed"
+          required_overlay_support:
+            geo_countries: true
+            placement_selection: true
+          context:
+            correlation_id: "targeting_aware_discovery--placement"
+        expected: |
+          Return one configured product whose price and forecast are scoped to
+          US feed inventory. Exact acceptance omits targeting_resolution.
+          overlay_support confirms later placement control and discloses its
+          per-package limit after capability matching.
+        context_outputs:
+          - key: "placement_product_id"
+            path: "products[0].product_id"
+          - key: "placement_pricing_option_id"
+            path: "products[0].pricing_options[0].pricing_option_id"
+        validations:
+          - check: response_schema
+            description: "Response matches get-products-response.json"
+          - check: field_absent
+            path: "products[0].targeting_resolution"
+            description: "Exact placement acceptance has no echo"
+          - check: field_value
+            path: "products[0].is_custom"
+            value: true
+            description: "Exact request-bound placement targeting is a configured custom product"
+          - check: field_present
+            path: "products[0].expires_at"
+            description: "Placement-configured product is time-bound"
+          - check: field_value
+            path: "products[0].overlay_support.placement_selection.max_values_per_package"
+            value: 2
+            description: "A true requirement matches constrained object support; seller limits are disclosed after matching"
+
+      - id: create_feed_package
+        title: "Create from the placement discovery result"
+        task: create_media_buy
+        schema_ref: "media-buy/create-media-buy-request.json"
+        response_schema_ref: "media-buy/create-media-buy-response.json"
+        doc_ref: "/media-buy/task-reference/create_media_buy"
+        stateful: true
+        sample_request:
+          brand:
+            domain: "acmeoutdoor.example"
+          account:
+            brand:
+              domain: "acmeoutdoor.example"
+            operator: "pinnacle-agency.example"
+            operator_unit:
+              id: "compliance-media_buy_seller_targeting_aware_dis-5e7f1651"
+            sandbox: true
+          idempotency_key: "$generate:uuid_v4#targeting_aware_discovery_placement_create"
+          start_time: "asap"
+          end_time: "2099-09-30T23:59:59Z"
+          packages:
+            - product_id: "$context.placement_product_id"
+              pricing_option_id: "$context.placement_pricing_option_id"
+              bid_price: 14.0
+              budget: 5000
+        expected: |
+          The configured product retains the US and feed targeting accepted at
+          discovery even though the buyer does not repeat it.
+        context_outputs:
+          - key: "placement_media_buy_id"
+            path: "media_buy_id"
+          - key: "placement_package_id"
+            path: "packages[0].package_id"
+        validations:
+          - check: response_schema
+            description: "Response matches create-media-buy-response.json"
+          - check: field_value
+            path: "packages[0].targeting_overlay.placement_selection.mode"
+            value: "selected"
+            description: "Purchased placement selection is echoed"
+          - check: field_value
+            path: "packages[0].targeting_overlay.placement_selection.placement_refs[0].placement_id"
+            value: "feed"
+            description: "Feed is the purchased placement"
+          - check: field_contains
+            path: "available_actions[*]"
+            value:
+              action: "update_targeting"
+              mode: "self_serve"
+            description: "Placement changes use the existing update_targeting authorization"
+
+      - id: update_to_short_video
+        title: "Replace purchased placement targeting"
+        task: update_media_buy
+        schema_ref: "media-buy/update-media-buy-request.json"
+        response_schema_ref: "media-buy/update-media-buy-response.json"
+        doc_ref: "/media-buy/task-reference/update_media_buy"
+        stateful: true
+        sample_request:
+          account:
+            brand:
+              domain: "acmeoutdoor.example"
+            operator: "pinnacle-agency.example"
+            operator_unit:
+              id: "compliance-media_buy_seller_targeting_aware_dis-5e7f1651"
+            sandbox: true
+          media_buy_id: "$context.placement_media_buy_id"
+          idempotency_key: "$generate:uuid_v4#targeting_aware_discovery_placement_update"
+          packages:
+            - package_id: "$context.placement_package_id"
+              targeting_overlay:
+                geo_countries: ["US"]
+                placement_selection:
+                  mode: "selected"
+                  placement_refs:
+                    - publisher_domain: "pinnacle-media.example"
+                      placement_id: "short_video"
+        expected: |
+          Apply the full overlay replacement atomically under update_targeting.
+          The response echoes short_video. The seller rejects rather than
+          partially applying an invalid selection.
+        validations:
+          - check: response_schema
+            description: "Response matches update-media-buy-response.json"
+          - check: field_contains
+            path: "affected_packages[*]"
+            value:
+              package_id: "$context.placement_package_id"
+              targeting_overlay:
+                geo_countries: ["US"]
+                placement_selection:
+                  mode: "selected"
+                  placement_refs:
+                    - publisher_domain: "pinnacle-media.example"
+                      placement_id: "short_video"
+            description: "Update response returns complete post-update placement targeting state"
+
+      - id: reject_cross_publisher_placement
+        title: "Reject a placement outside the product publisher scope"
+        task: update_media_buy
+        schema_ref: "media-buy/update-media-buy-request.json"
+        response_schema_ref: "media-buy/update-media-buy-response.json"
+        doc_ref: "/media-buy/task-reference/update_media_buy"
+        expect_error: true
+        negative_path: payload_well_formed
+        stateful: true
+        sample_request:
+          account:
+            brand:
+              domain: "acmeoutdoor.example"
+            operator: "pinnacle-agency.example"
+            operator_unit:
+              id: "compliance-media_buy_seller_targeting_aware_dis-5e7f1651"
+            sandbox: true
+          media_buy_id: "$context.placement_media_buy_id"
+          idempotency_key: "$generate:uuid_v4#targeting_aware_discovery_cross_publisher_update"
+          packages:
+            - package_id: "$context.placement_package_id"
+              targeting_overlay:
+                geo_countries: ["US"]
+                placement_selection:
+                  mode: "selected"
+                  placement_refs:
+                    - publisher_domain: "unrelated-publisher.example"
+                      placement_id: "feed"
+        expected: |
+          Reject the schema-valid but cross-publisher placement reference with
+          INVALID_REQUEST. The prior short_video selection remains committed.
+        validations:
+          - check: error_code
+            allowed_values: ["INVALID_REQUEST"]
+            description: "Cross-publisher placement identity is rejected"
+          - check: field_value
+            path: "errors[0].field"
+            value: "packages[0].targeting_overlay.placement_selection.placement_refs[0]"
+            description: "Error.field identifies the invalid placement reference"
+
+      - id: reject_duplicate_placement
+        title: "Reject duplicate placement references"
+        task: update_media_buy
+        schema_ref: "media-buy/update-media-buy-request.json"
+        response_schema_ref: "media-buy/update-media-buy-response.json"
+        doc_ref: "/media-buy/task-reference/update_media_buy"
+        expect_error: true
+        negative_path: schema_invalid
+        stateful: true
+        sample_request:
+          account:
+            brand:
+              domain: "acmeoutdoor.example"
+            operator: "pinnacle-agency.example"
+            operator_unit:
+              id: "compliance-media_buy_seller_targeting_aware_dis-5e7f1651"
+            sandbox: true
+          media_buy_id: "$context.placement_media_buy_id"
+          idempotency_key: "$generate:uuid_v4#targeting_aware_discovery_duplicate_placement_update"
+          packages:
+            - package_id: "$context.placement_package_id"
+              targeting_overlay:
+                geo_countries: ["US"]
+                placement_selection:
+                  mode: "selected"
+                  placement_refs:
+                    - publisher_domain: "pinnacle-media.example"
+                      placement_id: "feed"
+                    - publisher_domain: "pinnacle-media.example"
+                      placement_id: "feed"
+        expected: |
+          Reject with INVALID_REQUEST because placement_selection is a set and
+          duplicate references violate its uniqueItems schema constraint. The
+          prior short_video selection remains committed.
+        validations:
+          - check: error_code
+            allowed_values: ["INVALID_REQUEST"]
+            description: "Duplicate placement references are rejected"
+
+      - id: read_updated_placement
+        title: "Verify purchased placement state"
+        task: get_media_buys
+        schema_ref: "media-buy/get-media-buys-request.json"
+        response_schema_ref: "media-buy/get-media-buys-response.json"
+        doc_ref: "/media-buy/task-reference/get_media_buys"
+        stateful: true
+        sample_request:
+          account:
+            brand:
+              domain: "acmeoutdoor.example"
+            operator: "pinnacle-agency.example"
+            operator_unit:
+              id: "compliance-media_buy_seller_targeting_aware_dis-5e7f1651"
+            sandbox: true
+          media_buy_ids: ["$context.placement_media_buy_id"]
+        expected: |
+          Return complete effective targeting with short_video selected. The
+          stored package does not expose a separate effective-placement source
+          of truth. Both rejected updates were atomic and left this state
+          unchanged.
+        validations:
+          - check: response_schema
+            description: "Response matches get-media-buys-response.json"
+          - check: field_equals_context
+            path: "media_buys[0].media_buy_id"
+            context_key: "placement_media_buy_id"
+            description: "Readback returns the media buy created from the configured product"
+          - check: field_equals_context
+            path: "media_buys[0].packages[0].package_id"
+            context_key: "placement_package_id"
+            description: "Readback targeting belongs to the package created earlier"
+          - check: field_value
+            path: "media_buys[0].packages[0].targeting_overlay.placement_selection.mode"
+            value: "selected"
+            description: "Readback uses committed selected mode"
+          - check: field_value
+            path: "media_buys[0].packages[0].targeting_overlay.placement_selection.placement_refs[0].placement_id"
+            value: "short_video"
+            description: "Readback preserves purchased placement identity"
+          - check: field_absent
+            path: "media_buys[0].packages[0].targeting_overlay.placement_selection.placement_refs[1]"
+            description: "Rejected updates did not append a placement"
+          - check: field_value
+            path: "media_buys[0].packages[0].targeting_overlay.geo_countries[0]"
+            value: "US"
+            description: "Readback preserves the committed country"
+
   - id: inherent_fixed_placement_lifecycle
     title: "Restate a fixed placement set exactly without selectable support"
+    depends_on: []
+    requires_capability:
+      path: media_buy.execution.targeting.placement_selection
+      equals: true
+    narrative: |
+      Applies only when the seller declares placement selection. A seller
+      without placement targeting cannot restate a placement set.
     steps:
       - id: exclude_partial_fixed_placement_set
         title: "Exclude a fixed product for a partial placement request"
@@ -897,6 +1470,7 @@ phases:
 
   - id: expired_configured_product
     title: "Reject a recognized expired configured product deterministically"
+    depends_on: []
     steps:
       - id: create_expired_configured_product
         title: "Attempt to buy an already-expired seeded configuration"
@@ -935,7 +1509,13 @@ phases:
             description: "A recognized expired configured product uses PRODUCT_EXPIRED"
 
   - id: modified_targeting_discovery
-    title: "Accept sparse demographic and browser alternatives through product selection"
+    title: "Accept a sparse demographic alternative through product selection"
+    depends_on: []
+    requires_capability:
+      path: media_buy.execution.targeting.demographics.supported
+      equals: true
+    narrative: |
+      Applies only when the seller declares demographic targeting.
     steps:
       - id: get_modified_age_product
         title: "Request an age range the product cannot execute exactly"
@@ -957,15 +1537,13 @@ phases:
           targeting_overlay:
             demographics:
               age: { min: 21, max: 35, include_unknown: false }
-            browser: ["chrome", "safari"]
           context:
             correlation_id: "targeting_aware_discovery--modified_age"
         expected: |
-          Return a distinct configured product proposing ages 25–34 and
-          removing Safari because only Chrome has forecastable inventory for
-          the requested discovery scope. The ordered sparse resolution changes only
-          /demographics/age and /browser, expires_at bounds the offer, and the
-          forecast reflects the resulting effective targeting.
+          Return a distinct configured product proposing ages 25–34. The
+          sparse resolution changes only /demographics/age, expires_at bounds
+          the offer, and the forecast reflects the resulting effective
+          targeting.
         context_outputs:
           - key: "modified_product_id"
             path: "products[0].product_id"
@@ -986,18 +1564,6 @@ phases:
             path: "products[0].targeting_resolution.modifications[0].applied"
             value: { min: 25, max: 34, include_unknown: false }
             description: "Configured age predicate is 25–34 with unknown ages excluded"
-          - check: field_value
-            path: "products[0].targeting_resolution.modifications[1].operation"
-            value: "remove_values"
-            description: "Browser set changes use the sparse set operation"
-          - check: field_value
-            path: "products[0].targeting_resolution.modifications[1].path"
-            value: "/browser"
-            description: "Browser modification targets the complete browser-family set"
-          - check: field_contains
-            path: "products[0].targeting_resolution.modifications[1].values[*]"
-            value: "safari"
-            description: "The configured offer visibly removes Safari"
           - check: field_present
             path: "products[0].expires_at"
             description: "Modified configured product is time-bound"
@@ -1027,9 +1593,9 @@ phases:
               bid_price: 14.0
               budget: 5000
         expected: |
-          Selecting the configured product accepts ages 25–34 and Chrome-only
-          browser targeting. The response package echoes complete effective
-          targeting and never stores equivalent false.
+          Selecting the configured product accepts ages 25–34. The response
+          package echoes complete effective targeting and never stores
+          equivalent false.
         context_outputs:
           - key: "modified_media_buy_id"
             path: "media_buy_id"
@@ -1045,32 +1611,29 @@ phases:
             value: 34
             description: "Accepted effective upper bound is echoed"
           - check: field_value
-            path: "packages[0].targeting_overlay.browser[0]"
-            value: "chrome"
-            description: "Accepted effective browser family is echoed"
-          - check: field_absent
-            path: "packages[0].targeting_overlay.browser[1]"
-            description: "Removed Safari is not booked"
-          - check: field_value
             path: "packages[0].targeting_resolution.demographics.equivalent"
             value: true
             description: "Booked predicate remains exact"
 
-  - id: inventory_targeting_lifecycle
-    title: "Persist purchased inventory and platform targeting through create and update"
+  - id: property_list_targeting
+    title: "Persist property-list targeting from discovery to readback"
+    depends_on: []
+    requires_capability:
+      path: media_buy.execution.targeting.property_list
+      equals: true
+    narrative: |
+      Applies only when the seller declares property-list targeting.
     steps:
-      - id: reject_country_exclusion_cardinality_on_create
-        title: "Reject too many country exclusions on create"
-        task: create_media_buy
-        schema_ref: "media-buy/create-media-buy-request.json"
-        response_schema_ref: "media-buy/create-media-buy-response.json"
-        doc_ref: "/media-buy/task-reference/create_media_buy"
-        expect_error: true
-        negative_path: payload_well_formed
+      - id: get_property_list_product
+        title: "Provide real US and property-list targeting"
+        task: get_products
+        schema_ref: "media-buy/get-products-request.json"
+        response_schema_ref: "media-buy/get-products-response.json"
+        doc_ref: "/media-buy/task-reference/get_products"
         stateful: true
         sample_request:
-          brand:
-            domain: "acmeoutdoor.example"
+          buying_mode: "brief"
+          brief: "Premium video for outdoor enthusiasts"
           account:
             brand:
               domain: "acmeoutdoor.example"
@@ -1078,93 +1641,488 @@ phases:
             operator_unit:
               id: "compliance-media_buy_seller_targeting_aware_dis-5e7f1651"
             sandbox: true
-          idempotency_key: "$generate:uuid_v4#targeting_aware_discovery_country_exclusion_create"
-          start_time: "asap"
-          end_time: "2099-09-30T23:59:59Z"
-          packages:
-            - product_id: "$context.exact_product_id"
-              pricing_option_id: "$context.exact_pricing_option_id"
-              bid_price: 14.0
-              budget: 5000
-              targeting_overlay:
-                geo_countries: ["US"]
-                geo_countries_exclude: ["CA", "MX"]
-                device_platform_exclude: ["fire_os"]
-                browser: ["chrome", "safari", "unknown"]
-                browser_exclude: ["safari"]
-                property_list:
-                  agent_url: "https://governance.pinnacle-agency.example"
-                  list_id: "acme_outdoor_allowlist_v1"
-                collection_list:
-                  agent_url: "https://governance.pinnacle-agency.example"
-                  list_id: "acme_outdoor_collections_v1"
-                placement_selection:
-                  mode: "selected"
-                  placement_refs:
-                    - publisher_domain: "pinnacle-media.example"
-                      placement_id: "feed"
+          filters:
+            channels: ["olv"]
+            pricing_currencies: ["USD"]
+          targeting_overlay:
+            geo_countries: ["US"]
+            property_list:
+              agent_url: "https://governance.pinnacle-agency.example"
+              list_id: "acme_outdoor_allowlist_v1"
+          required_overlay_support:
+            property_list: true
+          context:
+            correlation_id: "targeting_aware_discovery--property_list"
         expected: |
-          Reject with UNSUPPORTED_FEATURE before creating a media buy because
-          two country exclusions exceed the advertised one-value package
-          limit.
-        validations:
-          - check: error_code
-            value: "UNSUPPORTED_FEATURE"
-            description: "Create enforces the product's country exclusion limit"
-          - check: field_value
-            path: "errors[0].field"
-            value: "packages[0].targeting_overlay.geo_countries_exclude"
-            description: "Error.field identifies the overflowing exclusion field"
-
-      - id: create_feed_package
-        title: "Create from exact discovery result"
-        task: create_media_buy
-        schema_ref: "media-buy/create-media-buy-request.json"
-        response_schema_ref: "media-buy/create-media-buy-response.json"
-        doc_ref: "/media-buy/task-reference/create_media_buy"
-        stateful: true
-        sample_request:
-          brand:
-            domain: "acmeoutdoor.example"
-          account:
-            brand:
-              domain: "acmeoutdoor.example"
-            operator: "pinnacle-agency.example"
-            operator_unit:
-              id: "compliance-media_buy_seller_targeting_aware_dis-5e7f1651"
-            sandbox: true
-          idempotency_key: "$generate:uuid_v4#targeting_aware_discovery_placement_create"
-          start_time: "asap"
-          end_time: "2099-09-30T23:59:59Z"
-          packages:
-            - product_id: "$context.exact_product_id"
-              pricing_option_id: "$context.exact_pricing_option_id"
-              bid_price: 14.0
-              budget: 5000
-        expected: |
-          The configured product retains the US, Fire OS exclusion, browser
-          inclusion/exclusion, property, collection, and feed targeting
-          accepted at discovery even though the buyer does not repeat it.
+          Return one configured product whose price and forecast are scoped to
+          US inventory on the selected property list. Exact acceptance omits
+          targeting_resolution, and overlay_support confirms later
+          property-list selection.
         context_outputs:
-          - key: "placement_media_buy_id"
+          - key: "property_list_product_id"
+            path: "products[0].product_id"
+          - key: "property_list_pricing_option_id"
+            path: "products[0].pricing_options[0].pricing_option_id"
+        validations:
+          - check: response_schema
+            description: "Response matches get-products-response.json"
+          - check: field_absent
+            path: "products[0].targeting_resolution"
+            description: "Exact property-list acceptance has no echo"
+          - check: field_value
+            path: "products[0].is_custom"
+            value: true
+            description: "Exact request-bound targeting is a configured custom product"
+          - check: field_value
+            path: "products[0].overlay_support.property_list"
+            value: true
+            description: "Product supports later property-list selection"
+
+      - id: create_property_list_package
+        title: "Create from the property-list discovery result"
+        task: create_media_buy
+        schema_ref: "media-buy/create-media-buy-request.json"
+        response_schema_ref: "media-buy/create-media-buy-response.json"
+        doc_ref: "/media-buy/task-reference/create_media_buy"
+        stateful: true
+        sample_request:
+          brand:
+            domain: "acmeoutdoor.example"
+          account:
+            brand:
+              domain: "acmeoutdoor.example"
+            operator: "pinnacle-agency.example"
+            operator_unit:
+              id: "compliance-media_buy_seller_targeting_aware_dis-5e7f1651"
+            sandbox: true
+          idempotency_key: "$generate:uuid_v4#targeting_aware_discovery_property_list_create"
+          start_time: "asap"
+          end_time: "2099-09-30T23:59:59Z"
+          packages:
+            - product_id: "$context.property_list_product_id"
+              pricing_option_id: "$context.property_list_pricing_option_id"
+              bid_price: 14.0
+              budget: 5000
+        expected: |
+          The configured product retains the property-list selection accepted
+          at discovery even though the buyer does not repeat it.
+        context_outputs:
+          - key: "property_list_media_buy_id"
             path: "media_buy_id"
-          - key: "placement_package_id"
+          - key: "property_list_package_id"
             path: "packages[0].package_id"
         validations:
           - check: response_schema
             description: "Response matches create-media-buy-response.json"
           - check: field_value
-            path: "packages[0].targeting_overlay.placement_selection.mode"
-            value: "selected"
-            description: "Purchased placement selection is echoed"
+            path: "packages[0].targeting_overlay.property_list.list_id"
+            value: "acme_outdoor_allowlist_v1"
+            description: "Configured-product property selection is booked without repetition"
+
+      - id: read_property_list_package
+        title: "Verify persisted property-list targeting"
+        task: get_media_buys
+        schema_ref: "media-buy/get-media-buys-request.json"
+        response_schema_ref: "media-buy/get-media-buys-response.json"
+        doc_ref: "/media-buy/task-reference/get_media_buys"
+        stateful: true
+        sample_request:
+          account:
+            brand:
+              domain: "acmeoutdoor.example"
+            operator: "pinnacle-agency.example"
+            operator_unit:
+              id: "compliance-media_buy_seller_targeting_aware_dis-5e7f1651"
+            sandbox: true
+          media_buy_ids: ["$context.property_list_media_buy_id"]
+        expected: |
+          Return the committed property-list selection on package readback.
+        validations:
+          - check: response_schema
+            description: "Response matches get-media-buys-response.json"
+          - check: field_equals_context
+            path: "media_buys[0].packages[0].package_id"
+            context_key: "property_list_package_id"
+            description: "Readback targets the package created from the configured product"
           - check: field_value
-            path: "packages[0].targeting_overlay.placement_selection.placement_refs[0].placement_id"
-            value: "feed"
-            description: "Feed is the purchased placement"
+            path: "media_buys[0].packages[0].targeting_overlay.property_list.list_id"
+            value: "acme_outdoor_allowlist_v1"
+            description: "Readback preserves the purchased property selection"
+
+  - id: collection_list_targeting
+    title: "Persist collection-list targeting from discovery to readback"
+    depends_on: []
+    requires_capability:
+      path: media_buy.execution.targeting.collection_list
+      equals: true
+    narrative: |
+      Applies only when the seller declares collection-list targeting.
+    steps:
+      - id: get_collection_list_product
+        title: "Provide real US and collection-list targeting"
+        task: get_products
+        schema_ref: "media-buy/get-products-request.json"
+        response_schema_ref: "media-buy/get-products-response.json"
+        doc_ref: "/media-buy/task-reference/get_products"
+        stateful: true
+        sample_request:
+          buying_mode: "brief"
+          brief: "Premium video for outdoor enthusiasts"
+          account:
+            brand:
+              domain: "acmeoutdoor.example"
+            operator: "pinnacle-agency.example"
+            operator_unit:
+              id: "compliance-media_buy_seller_targeting_aware_dis-5e7f1651"
+            sandbox: true
+          filters:
+            channels: ["olv"]
+            pricing_currencies: ["USD"]
+          targeting_overlay:
+            geo_countries: ["US"]
+            collection_list:
+              agent_url: "https://governance.pinnacle-agency.example"
+              list_id: "acme_outdoor_collections_v1"
+          required_overlay_support:
+            collection_list: true
+          context:
+            correlation_id: "targeting_aware_discovery--collection_list"
+        expected: |
+          Return one configured product whose price and forecast are scoped to
+          US inventory on the selected collection list. Exact acceptance omits
+          targeting_resolution, and overlay_support confirms later
+          collection-list selection.
+        context_outputs:
+          - key: "collection_list_product_id"
+            path: "products[0].product_id"
+          - key: "collection_list_pricing_option_id"
+            path: "products[0].pricing_options[0].pricing_option_id"
+        validations:
+          - check: response_schema
+            description: "Response matches get-products-response.json"
+          - check: field_absent
+            path: "products[0].targeting_resolution"
+            description: "Exact collection-list acceptance has no echo"
+          - check: field_value
+            path: "products[0].is_custom"
+            value: true
+            description: "Exact request-bound targeting is a configured custom product"
+          - check: field_present
+            path: "products[0].overlay_support.collection_list"
+            description: "Product supports later collection-list selection"
+
+      - id: create_collection_list_package
+        title: "Create from the collection-list discovery result"
+        task: create_media_buy
+        schema_ref: "media-buy/create-media-buy-request.json"
+        response_schema_ref: "media-buy/create-media-buy-response.json"
+        doc_ref: "/media-buy/task-reference/create_media_buy"
+        stateful: true
+        sample_request:
+          brand:
+            domain: "acmeoutdoor.example"
+          account:
+            brand:
+              domain: "acmeoutdoor.example"
+            operator: "pinnacle-agency.example"
+            operator_unit:
+              id: "compliance-media_buy_seller_targeting_aware_dis-5e7f1651"
+            sandbox: true
+          idempotency_key: "$generate:uuid_v4#targeting_aware_discovery_collection_list_create"
+          start_time: "asap"
+          end_time: "2099-09-30T23:59:59Z"
+          packages:
+            - product_id: "$context.collection_list_product_id"
+              pricing_option_id: "$context.collection_list_pricing_option_id"
+              bid_price: 14.0
+              budget: 5000
+        expected: |
+          The configured product retains the collection-list selection
+          accepted at discovery even though the buyer does not repeat it.
+        context_outputs:
+          - key: "collection_list_media_buy_id"
+            path: "media_buy_id"
+          - key: "collection_list_package_id"
+            path: "packages[0].package_id"
+        validations:
+          - check: response_schema
+            description: "Response matches create-media-buy-response.json"
+          - check: field_value
+            path: "packages[0].targeting_overlay.collection_list.list_id"
+            value: "acme_outdoor_collections_v1"
+            description: "Configured-product collection selection is booked without repetition"
+
+      - id: read_collection_list_package
+        title: "Verify persisted collection-list targeting"
+        task: get_media_buys
+        schema_ref: "media-buy/get-media-buys-request.json"
+        response_schema_ref: "media-buy/get-media-buys-response.json"
+        doc_ref: "/media-buy/task-reference/get_media_buys"
+        stateful: true
+        sample_request:
+          account:
+            brand:
+              domain: "acmeoutdoor.example"
+            operator: "pinnacle-agency.example"
+            operator_unit:
+              id: "compliance-media_buy_seller_targeting_aware_dis-5e7f1651"
+            sandbox: true
+          media_buy_ids: ["$context.collection_list_media_buy_id"]
+        expected: |
+          Return the committed collection-list selection on package readback.
+        validations:
+          - check: response_schema
+            description: "Response matches get-media-buys-response.json"
+          - check: field_equals_context
+            path: "media_buys[0].packages[0].package_id"
+            context_key: "collection_list_package_id"
+            description: "Readback targets the package created from the configured product"
+          - check: field_value
+            path: "media_buys[0].packages[0].targeting_overlay.collection_list.list_id"
+            value: "acme_outdoor_collections_v1"
+            description: "Readback preserves the purchased collection selection"
+
+  - id: platform_exclusion_targeting
+    title: "Persist device-platform exclusion from discovery to readback"
+    depends_on: []
+    skip_if: "!context.exact_overlay_support.device_platform_exclude"
+    narrative: |
+      Platform exclusion has no seller-wide declaration. This phase runs only
+      when the core product lists device_platform_exclude in overlay_support.
+    steps:
+      - id: get_platform_excluded_product
+        title: "Provide real US targeting with a Fire OS exclusion"
+        task: get_products
+        schema_ref: "media-buy/get-products-request.json"
+        response_schema_ref: "media-buy/get-products-response.json"
+        doc_ref: "/media-buy/task-reference/get_products"
+        stateful: true
+        sample_request:
+          buying_mode: "brief"
+          brief: "Premium video for outdoor enthusiasts"
+          account:
+            brand:
+              domain: "acmeoutdoor.example"
+            operator: "pinnacle-agency.example"
+            operator_unit:
+              id: "compliance-media_buy_seller_targeting_aware_dis-5e7f1651"
+            sandbox: true
+          filters:
+            channels: ["olv"]
+            pricing_currencies: ["USD"]
+          targeting_overlay:
+            geo_countries: ["US"]
+            device_platform_exclude: ["fire_os"]
+          required_overlay_support:
+            device_platform_exclude: true
+          context:
+            correlation_id: "targeting_aware_discovery--platform_exclusion"
+        expected: |
+          Return one configured product whose price and forecast are scoped to
+          US inventory without Fire OS traffic. Exact acceptance omits
+          targeting_resolution, and overlay_support declares platform
+          exclusion independently.
+        context_outputs:
+          - key: "platform_product_id"
+            path: "products[0].product_id"
+          - key: "platform_pricing_option_id"
+            path: "products[0].pricing_options[0].pricing_option_id"
+        validations:
+          - check: response_schema
+            description: "Response matches get-products-response.json"
+          - check: field_absent
+            path: "products[0].targeting_resolution"
+            description: "Exact platform exclusion acceptance has no echo"
+          - check: field_value
+            path: "products[0].is_custom"
+            value: true
+            description: "Exact request-bound targeting is a configured custom product"
+          - check: field_value
+            path: "products[0].overlay_support.device_platform_exclude"
+            value: true
+            description: "Platform exclusion support is declared independently"
+
+      - id: create_platform_excluded_package
+        title: "Create from the platform-exclusion discovery result"
+        task: create_media_buy
+        schema_ref: "media-buy/create-media-buy-request.json"
+        response_schema_ref: "media-buy/create-media-buy-response.json"
+        doc_ref: "/media-buy/task-reference/create_media_buy"
+        stateful: true
+        sample_request:
+          brand:
+            domain: "acmeoutdoor.example"
+          account:
+            brand:
+              domain: "acmeoutdoor.example"
+            operator: "pinnacle-agency.example"
+            operator_unit:
+              id: "compliance-media_buy_seller_targeting_aware_dis-5e7f1651"
+            sandbox: true
+          idempotency_key: "$generate:uuid_v4#targeting_aware_discovery_platform_create"
+          start_time: "asap"
+          end_time: "2099-09-30T23:59:59Z"
+          packages:
+            - product_id: "$context.platform_product_id"
+              pricing_option_id: "$context.platform_pricing_option_id"
+              bid_price: 14.0
+              budget: 5000
+        expected: |
+          The configured product retains the Fire OS exclusion accepted at
+          discovery even though the buyer does not repeat it.
+        context_outputs:
+          - key: "platform_media_buy_id"
+            path: "media_buy_id"
+          - key: "platform_package_id"
+            path: "packages[0].package_id"
+        validations:
+          - check: response_schema
+            description: "Response matches create-media-buy-response.json"
           - check: field_value
             path: "packages[0].targeting_overlay.device_platform_exclude[0]"
             value: "fire_os"
             description: "Configured-product platform exclusion is booked without repetition"
+
+      - id: read_platform_excluded_package
+        title: "Verify persisted platform exclusion"
+        task: get_media_buys
+        schema_ref: "media-buy/get-media-buys-request.json"
+        response_schema_ref: "media-buy/get-media-buys-response.json"
+        doc_ref: "/media-buy/task-reference/get_media_buys"
+        stateful: true
+        sample_request:
+          account:
+            brand:
+              domain: "acmeoutdoor.example"
+            operator: "pinnacle-agency.example"
+            operator_unit:
+              id: "compliance-media_buy_seller_targeting_aware_dis-5e7f1651"
+            sandbox: true
+          media_buy_ids: ["$context.platform_media_buy_id"]
+        expected: |
+          Return the committed Fire OS exclusion on package readback.
+        validations:
+          - check: response_schema
+            description: "Response matches get-media-buys-response.json"
+          - check: field_equals_context
+            path: "media_buys[0].packages[0].package_id"
+            context_key: "platform_package_id"
+            description: "Readback targets the package created from the configured product"
+          - check: field_value
+            path: "media_buys[0].packages[0].targeting_overlay.device_platform_exclude[0]"
+            value: "fire_os"
+            description: "Readback preserves the purchased platform exclusion"
+
+  - id: browser_targeting
+    title: "Persist browser inclusion and exclusion through create, update, and readback"
+    depends_on: []
+    skip_if: "!context.exact_overlay_support.browser || !context.exact_overlay_support.browser_exclude"
+    narrative: |
+      Browser targeting has no seller-wide declaration. This phase runs only
+      when the core product lists both browser and browser_exclude in
+      overlay_support.
+    steps:
+      - id: get_browser_targeted_product
+        title: "Provide overlapping browser inclusion and exclusion"
+        task: get_products
+        schema_ref: "media-buy/get-products-request.json"
+        response_schema_ref: "media-buy/get-products-response.json"
+        doc_ref: "/media-buy/task-reference/get_products"
+        stateful: true
+        sample_request:
+          buying_mode: "brief"
+          brief: "Premium video for outdoor enthusiasts"
+          account:
+            brand:
+              domain: "acmeoutdoor.example"
+            operator: "pinnacle-agency.example"
+            operator_unit:
+              id: "compliance-media_buy_seller_targeting_aware_dis-5e7f1651"
+            sandbox: true
+          filters:
+            channels: ["olv"]
+            pricing_currencies: ["USD"]
+          targeting_overlay:
+            geo_countries: ["US"]
+            browser: ["chrome", "safari", "unknown"]
+            browser_exclude: ["safari"]
+          required_overlay_support:
+            browser:
+              families: ["chrome", "firefox"]
+            browser_exclude:
+              families: ["unknown"]
+          context:
+            correlation_id: "targeting_aware_discovery--browser"
+        expected: |
+          Return one configured product whose price and forecast are scoped to
+          US Chrome or unclassified browser traffic with Safari excluded.
+          Exact acceptance omits targeting_resolution. overlay_support confirms
+          independent browser inclusion and exclusion control by family.
+        context_outputs:
+          - key: "browser_product_id"
+            path: "products[0].product_id"
+          - key: "browser_pricing_option_id"
+            path: "products[0].pricing_options[0].pricing_option_id"
+        validations:
+          - check: response_schema
+            description: "Response matches get-products-response.json"
+          - check: field_absent
+            path: "products[0].targeting_resolution"
+            description: "Exact browser targeting acceptance has no echo"
+          - check: field_value
+            path: "products[0].is_custom"
+            value: true
+            description: "Exact request-bound targeting is a configured custom product"
+          - check: field_present
+            path: "products[0].forecast"
+            description: "Forecast is present for the effective browser targeting"
+          - check: field_value
+            path: "products[0].overlay_support.browser"
+            value:
+              families: ["chrome", "safari", "firefox", "unknown"]
+            description: "Required later browser inclusion support is declared by family"
+          - check: field_value
+            path: "products[0].overlay_support.browser_exclude"
+            value:
+              families: ["chrome", "safari", "firefox", "unknown"]
+            description: "Required later browser exclusion support is declared independently"
+
+      - id: create_browser_package
+        title: "Create from the browser discovery result"
+        task: create_media_buy
+        schema_ref: "media-buy/create-media-buy-request.json"
+        response_schema_ref: "media-buy/create-media-buy-response.json"
+        doc_ref: "/media-buy/task-reference/create_media_buy"
+        stateful: true
+        sample_request:
+          brand:
+            domain: "acmeoutdoor.example"
+          account:
+            brand:
+              domain: "acmeoutdoor.example"
+            operator: "pinnacle-agency.example"
+            operator_unit:
+              id: "compliance-media_buy_seller_targeting_aware_dis-5e7f1651"
+            sandbox: true
+          idempotency_key: "$generate:uuid_v4#targeting_aware_discovery_browser_create"
+          start_time: "asap"
+          end_time: "2099-09-30T23:59:59Z"
+          packages:
+            - product_id: "$context.browser_product_id"
+              pricing_option_id: "$context.browser_pricing_option_id"
+              bid_price: 14.0
+              budget: 5000
+        expected: |
+          The configured product retains the browser inclusion and exclusion
+          accepted at discovery even though the buyer does not repeat them.
+        context_outputs:
+          - key: "browser_media_buy_id"
+            path: "media_buy_id"
+          - key: "browser_package_id"
+            path: "packages[0].package_id"
+        validations:
+          - check: response_schema
+            description: "Response matches create-media-buy-response.json"
           - check: field_contains
             path: "packages[0].targeting_overlay.browser[*]"
             value: "chrome"
@@ -1187,23 +2145,9 @@ phases:
           - check: field_absent
             path: "packages[0].targeting_overlay.browser_exclude[1]"
             description: "Booked browser exclusion has exactly the one requested family"
-          - check: field_value
-            path: "packages[0].targeting_overlay.property_list.list_id"
-            value: "acme_outdoor_allowlist_v1"
-            description: "Configured-product property selection is booked without repetition"
-          - check: field_value
-            path: "packages[0].targeting_overlay.collection_list.list_id"
-            value: "acme_outdoor_collections_v1"
-            description: "Configured-product collection selection is booked without repetition"
-          - check: field_contains
-            path: "available_actions[*]"
-            value:
-              action: "update_targeting"
-              mode: "self_serve"
-            description: "Placement changes use the existing update_targeting authorization"
 
-      - id: update_to_short_video
-        title: "Replace purchased placement targeting"
+      - id: update_browser_selection
+        title: "Replace browser inclusion and exclusion"
         task: update_media_buy
         schema_ref: "media-buy/update-media-buy-request.json"
         response_schema_ref: "media-buy/update-media-buy-response.json"
@@ -1217,54 +2161,29 @@ phases:
             operator_unit:
               id: "compliance-media_buy_seller_targeting_aware_dis-5e7f1651"
             sandbox: true
-          media_buy_id: "$context.placement_media_buy_id"
-          idempotency_key: "$generate:uuid_v4#targeting_aware_discovery_placement_update"
+          media_buy_id: "$context.browser_media_buy_id"
+          idempotency_key: "$generate:uuid_v4#targeting_aware_discovery_browser_update"
           packages:
-            - package_id: "$context.placement_package_id"
+            - package_id: "$context.browser_package_id"
               targeting_overlay:
                 geo_countries: ["US"]
-                device_platform_exclude: ["fire_os"]
                 browser: ["chrome", "firefox"]
                 browser_exclude: ["unknown"]
-                property_list:
-                  agent_url: "https://governance.pinnacle-agency.example"
-                  list_id: "acme_outdoor_allowlist_v1"
-                collection_list:
-                  agent_url: "https://governance.pinnacle-agency.example"
-                  list_id: "acme_outdoor_collections_v1"
-                placement_selection:
-                  mode: "selected"
-                  placement_refs:
-                    - publisher_domain: "pinnacle-media.example"
-                      placement_id: "short_video"
         expected: |
           Apply the full overlay replacement atomically under update_targeting.
-          The response echoes short_video plus the later-selected Chrome or
-          Firefox inclusion and unknown-browser exclusion. This exercises the
-          independently advertised future browser capabilities. The seller
-          rejects rather than partially applying an invalid selection.
+          The response echoes the later-selected Chrome or Firefox inclusion and
+          unknown-browser exclusion, exercising the independently advertised
+          future browser capabilities.
         validations:
           - check: response_schema
             description: "Response matches update-media-buy-response.json"
           - check: field_contains
             path: "affected_packages[*]"
             value:
-              package_id: "$context.placement_package_id"
+              package_id: "$context.browser_package_id"
               targeting_overlay:
                 geo_countries: ["US"]
-                device_platform_exclude: ["fire_os"]
-                property_list:
-                  agent_url: "https://governance.pinnacle-agency.example"
-                  list_id: "acme_outdoor_allowlist_v1"
-                collection_list:
-                  agent_url: "https://governance.pinnacle-agency.example"
-                  list_id: "acme_outdoor_collections_v1"
-                placement_selection:
-                  mode: "selected"
-                  placement_refs:
-                    - publisher_domain: "pinnacle-media.example"
-                      placement_id: "short_video"
-            description: "Update response returns complete post-update placement targeting state"
+            description: "Update response returns complete post-update targeting state"
           - check: field_contains
             path: "affected_packages[*].targeting_overlay.browser[*]"
             value: "chrome"
@@ -1284,91 +2203,6 @@ phases:
             path: "affected_packages[0].targeting_overlay.browser_exclude[1]"
             description: "Update returns exactly one browser exclusion"
 
-      - id: reject_country_cardinality_overflow
-        title: "Reject more country values than the product supports"
-        task: update_media_buy
-        schema_ref: "media-buy/update-media-buy-request.json"
-        response_schema_ref: "media-buy/update-media-buy-response.json"
-        doc_ref: "/media-buy/task-reference/update_media_buy"
-        expect_error: true
-        negative_path: payload_well_formed
-        stateful: true
-        sample_request:
-          account:
-            brand:
-              domain: "acmeoutdoor.example"
-            operator: "pinnacle-agency.example"
-            operator_unit:
-              id: "compliance-media_buy_seller_targeting_aware_dis-5e7f1651"
-            sandbox: true
-          media_buy_id: "$context.placement_media_buy_id"
-          idempotency_key: "$generate:uuid_v4#targeting_aware_discovery_country_cardinality"
-          packages:
-            - package_id: "$context.placement_package_id"
-              targeting_overlay:
-                geo_countries: ["US", "CA"]
-                device_platform_exclude: ["fire_os"]
-                browser: ["chrome", "firefox"]
-                browser_exclude: ["unknown"]
-                property_list:
-                  agent_url: "https://governance.pinnacle-agency.example"
-                  list_id: "acme_outdoor_allowlist_v1"
-                collection_list:
-                  agent_url: "https://governance.pinnacle-agency.example"
-                  list_id: "acme_outdoor_collections_v1"
-                placement_selection:
-                  mode: "selected"
-                  placement_refs:
-                    - publisher_domain: "pinnacle-media.example"
-                      placement_id: "short_video"
-        expected: |
-          Reject atomically with UNSUPPORTED_FEATURE because two country values
-          exceed the advertised one-value package limit. The prior US-only
-          package targeting remains committed.
-        validations:
-          - check: error_code
-            value: "UNSUPPORTED_FEATURE"
-            description: "A package cannot exceed the product's disclosed country limit"
-          - check: field_value
-            path: "errors[0].field"
-            value: "packages[0].targeting_overlay.geo_countries"
-            description: "Error.field identifies the targeting field that exceeded its limit"
-
-      - id: read_after_rejected_country_overflow
-        title: "Verify rejected country update was atomic"
-        task: get_media_buys
-        schema_ref: "media-buy/get-media-buys-request.json"
-        response_schema_ref: "media-buy/get-media-buys-response.json"
-        doc_ref: "/media-buy/task-reference/get_media_buys"
-        stateful: true
-        sample_request:
-          account:
-            brand:
-              domain: "acmeoutdoor.example"
-            operator: "pinnacle-agency.example"
-            operator_unit:
-              id: "compliance-media_buy_seller_targeting_aware_dis-5e7f1651"
-            sandbox: true
-          media_buy_ids: ["$context.placement_media_buy_id"]
-        expected: |
-          Return the prior US-only package state immediately after the rejected
-          update, before any later successful targeting replacement can mask an
-          invalid partial mutation.
-        validations:
-          - check: response_schema
-            description: "Response matches get-media-buys-response.json"
-          - check: field_equals_context
-            path: "media_buys[0].packages[0].package_id"
-            context_key: "placement_package_id"
-            description: "Readback targets the package whose update was rejected"
-          - check: field_value
-            path: "media_buys[0].packages[0].targeting_overlay.geo_countries[0]"
-            value: "US"
-            description: "Rejected overflow left the committed country unchanged"
-          - check: field_absent
-            path: "media_buys[0].packages[0].targeting_overlay.geo_countries[1]"
-            description: "Rejected overflow did not append a second country"
-
       - id: reject_incompatible_browser_platform
         title: "Reject an incompatible browser and device combination"
         task: update_media_buy
@@ -1386,44 +2220,32 @@ phases:
             operator_unit:
               id: "compliance-media_buy_seller_targeting_aware_dis-5e7f1651"
             sandbox: true
-          media_buy_id: "$context.placement_media_buy_id"
+          media_buy_id: "$context.browser_media_buy_id"
           idempotency_key: "$generate:uuid_v4#targeting_aware_discovery_incompatible_browser_platform"
           packages:
-            - package_id: "$context.placement_package_id"
+            - package_id: "$context.browser_package_id"
               targeting_overlay:
                 geo_countries: ["US"]
                 device_platform: ["android"]
-                device_platform_exclude: ["fire_os"]
                 browser: ["safari"]
                 browser_exclude: ["unknown"]
-                property_list:
-                  agent_url: "https://governance.pinnacle-agency.example"
-                  list_id: "acme_outdoor_allowlist_v1"
-                collection_list:
-                  agent_url: "https://governance.pinnacle-agency.example"
-                  list_id: "acme_outdoor_collections_v1"
-                placement_selection:
-                  mode: "selected"
-                  placement_refs:
-                    - publisher_domain: "pinnacle-media.example"
-                      placement_id: "short_video"
         expected: |
           Reject atomically with UNSUPPORTED_FEATURE because the seeded product
           can classify both dimensions but cannot execute Safari on Android.
-          The prior Chrome-or-Firefox targeting remains committed.
+          A product without device-platform support rejects the same request
+          with UNSUPPORTED_FEATURE. The prior Chrome-or-Firefox targeting
+          remains committed.
         validations:
           - check: error_code
             value: "UNSUPPORTED_FEATURE"
             description: "An unenforceable browser and platform intersection is rejected"
 
-      - id: reject_cross_publisher_placement
-        title: "Reject a placement outside the product publisher scope"
-        task: update_media_buy
-        schema_ref: "media-buy/update-media-buy-request.json"
-        response_schema_ref: "media-buy/update-media-buy-response.json"
-        doc_ref: "/media-buy/task-reference/update_media_buy"
-        expect_error: true
-        negative_path: payload_well_formed
+      - id: read_browser_package
+        title: "Verify persisted browser targeting"
+        task: get_media_buys
+        schema_ref: "media-buy/get-media-buys-request.json"
+        response_schema_ref: "media-buy/get-media-buys-response.json"
+        doc_ref: "/media-buy/task-reference/get_media_buys"
         stateful: true
         sample_request:
           account:
@@ -1433,39 +2255,58 @@ phases:
             operator_unit:
               id: "compliance-media_buy_seller_targeting_aware_dis-5e7f1651"
             sandbox: true
-          media_buy_id: "$context.placement_media_buy_id"
-          idempotency_key: "$generate:uuid_v4#targeting_aware_discovery_cross_publisher_update"
-          packages:
-            - package_id: "$context.placement_package_id"
-              targeting_overlay:
-                geo_countries: ["US"]
-                placement_selection:
-                  mode: "selected"
-                  placement_refs:
-                    - publisher_domain: "unrelated-publisher.example"
-                      placement_id: "feed"
+          media_buy_ids: ["$context.browser_media_buy_id"]
         expected: |
-          Reject the schema-valid but cross-publisher placement reference with
-          INVALID_REQUEST. The prior short_video selection remains committed.
+          Return the later-selected browser inclusion and exclusion. The
+          rejected update was atomic and left this state unchanged.
         validations:
-          - check: error_code
-            allowed_values: ["INVALID_REQUEST"]
-            description: "Cross-publisher placement identity is rejected"
-          - check: field_value
-            path: "errors[0].field"
-            value: "packages[0].targeting_overlay.placement_selection.placement_refs[0]"
-            description: "Error.field identifies the invalid placement reference"
+          - check: response_schema
+            description: "Response matches get-media-buys-response.json"
+          - check: field_equals_context
+            path: "media_buys[0].media_buy_id"
+            context_key: "browser_media_buy_id"
+            description: "Readback returns the media buy created from the configured product"
+          - check: field_equals_context
+            path: "media_buys[0].packages[0].package_id"
+            context_key: "browser_package_id"
+            description: "Readback targeting belongs to the package created earlier"
+          - check: field_contains
+            path: "media_buys[0].packages[0].targeting_overlay.browser[*]"
+            value: "chrome"
+            description: "Readback preserves later-selected Chrome inclusion"
+          - check: field_contains
+            path: "media_buys[0].packages[0].targeting_overlay.browser[*]"
+            value: "firefox"
+            description: "Readback preserves later-selected browser inclusion"
+          - check: field_absent
+            path: "media_buys[0].packages[0].targeting_overlay.browser[2]"
+            description: "Readback browser inclusion has exactly two families"
+          - check: field_contains
+            path: "media_buys[0].packages[0].targeting_overlay.browser_exclude[*]"
+            value: "unknown"
+            description: "Readback preserves later-selected browser exclusion"
+          - check: field_absent
+            path: "media_buys[0].packages[0].targeting_overlay.browser_exclude[1]"
+            description: "Readback browser exclusion has exactly one family"
 
-      - id: reject_duplicate_placement
-        title: "Reject duplicate placement references"
-        task: update_media_buy
-        schema_ref: "media-buy/update-media-buy-request.json"
-        response_schema_ref: "media-buy/update-media-buy-response.json"
-        doc_ref: "/media-buy/task-reference/update_media_buy"
-        expect_error: true
-        negative_path: schema_invalid
+  - id: modified_browser_discovery
+    title: "Accept a sparse browser alternative through product selection"
+    depends_on: []
+    skip_if: "!context.exact_overlay_support.browser"
+    narrative: |
+      Browser targeting has no seller-wide declaration. This phase runs only
+      when the core product lists browser in overlay_support.
+    steps:
+      - id: get_modified_browser_product
+        title: "Request a browser set the product cannot forecast exactly"
+        task: get_products
+        schema_ref: "media-buy/get-products-request.json"
+        response_schema_ref: "media-buy/get-products-response.json"
+        doc_ref: "/media-buy/task-reference/get_products"
         stateful: true
         sample_request:
+          buying_mode: "brief"
+          brief: "Premium video for adults"
           account:
             brand:
               domain: "acmeoutdoor.example"
@@ -1473,27 +2314,218 @@ phases:
             operator_unit:
               id: "compliance-media_buy_seller_targeting_aware_dis-5e7f1651"
             sandbox: true
-          media_buy_id: "$context.placement_media_buy_id"
-          idempotency_key: "$generate:uuid_v4#targeting_aware_discovery_duplicate_placement_update"
-          packages:
-            - package_id: "$context.placement_package_id"
-              targeting_overlay:
-                geo_countries: ["US"]
-                placement_selection:
-                  mode: "selected"
-                  placement_refs:
-                    - publisher_domain: "pinnacle-media.example"
-                      placement_id: "feed"
-                    - publisher_domain: "pinnacle-media.example"
-                      placement_id: "feed"
+          targeting_overlay:
+            browser: ["chrome", "safari"]
+          context:
+            correlation_id: "targeting_aware_discovery--modified_browser"
         expected: |
-          Reject with INVALID_REQUEST because placement_selection is a set and
-          duplicate references violate its uniqueItems schema constraint. The
-          prior short_video selection remains committed.
+          Return a distinct configured product removing Safari because only
+          Chrome has forecastable inventory for the requested discovery scope.
+          The sparse resolution changes only /browser, expires_at bounds the
+          offer, and the forecast reflects the resulting effective targeting.
+        context_outputs:
+          - key: "modified_browser_product_id"
+            path: "products[0].product_id"
+          - key: "modified_browser_pricing_option_id"
+            path: "products[0].pricing_options[0].pricing_option_id"
         validations:
-          - check: error_code
-            allowed_values: ["INVALID_REQUEST"]
-            description: "Duplicate placement references are rejected"
+          - check: response_schema
+            description: "Response matches get-products-response.json"
+          - check: field_value
+            path: "products[0].targeting_resolution.modifications[0].operation"
+            value: "remove_values"
+            description: "Browser set changes use the sparse set operation"
+          - check: field_value
+            path: "products[0].targeting_resolution.modifications[0].path"
+            value: "/browser"
+            description: "Browser modification targets the complete browser-family set"
+          - check: field_contains
+            path: "products[0].targeting_resolution.modifications[0].values[*]"
+            value: "safari"
+            description: "The configured offer visibly removes Safari"
+          - check: field_present
+            path: "products[0].expires_at"
+            description: "Modified configured product is time-bound"
+
+      - id: create_from_modified_browser_product
+        title: "Purchase the browser-modified product without repeating discovery targeting"
+        task: create_media_buy
+        schema_ref: "media-buy/create-media-buy-request.json"
+        response_schema_ref: "media-buy/create-media-buy-response.json"
+        doc_ref: "/media-buy/task-reference/create_media_buy"
+        stateful: true
+        sample_request:
+          brand:
+            domain: "acmeoutdoor.example"
+          account:
+            brand:
+              domain: "acmeoutdoor.example"
+            operator: "pinnacle-agency.example"
+            operator_unit:
+              id: "compliance-media_buy_seller_targeting_aware_dis-5e7f1651"
+            sandbox: true
+          idempotency_key: "$generate:uuid_v4#targeting_aware_discovery_modified_browser_create"
+          start_time: "asap"
+          end_time: "2099-09-30T23:59:59Z"
+          packages:
+            - product_id: "$context.modified_browser_product_id"
+              pricing_option_id: "$context.modified_browser_pricing_option_id"
+              bid_price: 14.0
+              budget: 5000
+        expected: |
+          Selecting the configured product accepts Chrome-only browser
+          targeting. The response package echoes complete effective targeting.
+        validations:
+          - check: response_schema
+            description: "Response matches create-media-buy-response.json"
+          - check: field_value
+            path: "packages[0].targeting_overlay.browser[0]"
+            value: "chrome"
+            description: "Accepted effective browser family is echoed"
+          - check: field_absent
+            path: "packages[0].targeting_overlay.browser[1]"
+            description: "Removed Safari is not booked"
+
+  - id: geo_metro_support
+    title: "Declare later Nielsen DMA targeting"
+    depends_on: []
+    requires_capability:
+      path: media_buy.execution.targeting.geo_metros.nielsen_dma
+      equals: true
+    narrative: |
+      Applies only when the seller declares Nielsen DMA targeting.
+    steps:
+      - id: get_metro_supported_product
+        title: "Require later Nielsen DMA targeting"
+        task: get_products
+        schema_ref: "media-buy/get-products-request.json"
+        response_schema_ref: "media-buy/get-products-response.json"
+        doc_ref: "/media-buy/task-reference/get_products"
+        stateful: false
+        sample_request:
+          buying_mode: "brief"
+          brief: "Premium video for outdoor enthusiasts"
+          account:
+            brand:
+              domain: "acmeoutdoor.example"
+            operator: "pinnacle-agency.example"
+            operator_unit:
+              id: "compliance-media_buy_seller_targeting_aware_dis-5e7f1651"
+            sandbox: true
+          filters:
+            channels: ["olv"]
+            pricing_currencies: ["USD"]
+          targeting_overlay:
+            geo_countries: ["US"]
+          required_overlay_support:
+            geo_metros:
+              systems: ["nielsen_dma"]
+          context:
+            correlation_id: "targeting_aware_discovery--metro_support"
+        expected: |
+          Return a product whose overlay_support confirms later Nielsen DMA
+          targeting without returning one product per DMA.
+        validations:
+          - check: response_schema
+            description: "Response matches get-products-response.json"
+          - check: field_present
+            path: "products[0].overlay_support.geo_metros"
+            description: "Product supports later Nielsen DMA targeting as requested"
+
+  - id: geo_proximity_targeting
+    title: "Persist radius proximity targeting within its disclosed limit"
+    depends_on: []
+    requires_capability:
+      path: media_buy.execution.targeting.geo_proximity.radius
+      equals: true
+    narrative: |
+      Applies only when the seller declares radius proximity targeting. The
+      seeded product discloses a one-entry package limit.
+    steps:
+      - id: get_proximity_supported_product
+        title: "Require later radius proximity targeting"
+        task: get_products
+        schema_ref: "media-buy/get-products-request.json"
+        response_schema_ref: "media-buy/get-products-response.json"
+        doc_ref: "/media-buy/task-reference/get_products"
+        stateful: true
+        sample_request:
+          buying_mode: "brief"
+          brief: "Premium video for outdoor enthusiasts"
+          account:
+            brand:
+              domain: "acmeoutdoor.example"
+            operator: "pinnacle-agency.example"
+            operator_unit:
+              id: "compliance-media_buy_seller_targeting_aware_dis-5e7f1651"
+            sandbox: true
+          filters:
+            channels: ["olv"]
+            pricing_currencies: ["USD"]
+          targeting_overlay:
+            geo_countries: ["US"]
+          required_overlay_support:
+            geo_proximity:
+              radius: true
+          context:
+            correlation_id: "targeting_aware_discovery--proximity_support"
+        expected: |
+          Return a configured US product whose overlay_support confirms later
+          radius proximity targeting and discloses its per-package entry limit
+          after capability matching.
+        context_outputs:
+          - key: "proximity_product_id"
+            path: "products[0].product_id"
+          - key: "proximity_pricing_option_id"
+            path: "products[0].pricing_options[0].pricing_option_id"
+        validations:
+          - check: response_schema
+            description: "Response matches get-products-response.json"
+          - check: field_value
+            path: "products[0].overlay_support.geo_proximity.max_values_per_package"
+            value: 1
+            description: "Radius proximity support discloses its per-package entry limit"
+
+      - id: create_proximity_package
+        title: "Create from the proximity discovery result"
+        task: create_media_buy
+        schema_ref: "media-buy/create-media-buy-request.json"
+        response_schema_ref: "media-buy/create-media-buy-response.json"
+        doc_ref: "/media-buy/task-reference/create_media_buy"
+        stateful: true
+        sample_request:
+          brand:
+            domain: "acmeoutdoor.example"
+          account:
+            brand:
+              domain: "acmeoutdoor.example"
+            operator: "pinnacle-agency.example"
+            operator_unit:
+              id: "compliance-media_buy_seller_targeting_aware_dis-5e7f1651"
+            sandbox: true
+          idempotency_key: "$generate:uuid_v4#targeting_aware_discovery_proximity_create"
+          start_time: "asap"
+          end_time: "2099-09-30T23:59:59Z"
+          packages:
+            - product_id: "$context.proximity_product_id"
+              pricing_option_id: "$context.proximity_pricing_option_id"
+              bid_price: 14.0
+              budget: 5000
+        expected: |
+          Create a US package from the configured product. Proximity is added
+          later through update_targeting.
+        context_outputs:
+          - key: "proximity_media_buy_id"
+            path: "media_buy_id"
+          - key: "proximity_package_id"
+            path: "packages[0].package_id"
+        validations:
+          - check: response_schema
+            description: "Response matches create-media-buy-response.json"
+          - check: field_value
+            path: "packages[0].targeting_overlay.geo_countries[0]"
+            value: "US"
+            description: "Configured-product country targeting is booked without repetition"
 
       - id: update_to_single_proximity
         title: "Add one supported radius target"
@@ -1510,10 +2542,10 @@ phases:
             operator_unit:
               id: "compliance-media_buy_seller_targeting_aware_dis-5e7f1651"
             sandbox: true
-          media_buy_id: "$context.placement_media_buy_id"
+          media_buy_id: "$context.proximity_media_buy_id"
           idempotency_key: "$generate:uuid_v4#targeting_aware_discovery_single_proximity"
           packages:
-            - package_id: "$context.placement_package_id"
+            - package_id: "$context.proximity_package_id"
               targeting_overlay:
                 geo_countries: ["US"]
                 geo_proximity:
@@ -1521,20 +2553,6 @@ phases:
                     lng: -74.006
                     label: "North venue"
                     radius: { value: 5, unit: "km" }
-                device_platform_exclude: ["fire_os"]
-                browser: ["chrome", "firefox"]
-                browser_exclude: ["unknown"]
-                property_list:
-                  agent_url: "https://governance.pinnacle-agency.example"
-                  list_id: "acme_outdoor_allowlist_v1"
-                collection_list:
-                  agent_url: "https://governance.pinnacle-agency.example"
-                  list_id: "acme_outdoor_collections_v1"
-                placement_selection:
-                  mode: "selected"
-                  placement_refs:
-                    - publisher_domain: "pinnacle-media.example"
-                      placement_id: "short_video"
         expected: |
           Accept one radius entry because it is within the Product's
           advertised one-entry package limit.
@@ -1544,7 +2562,7 @@ phases:
           - check: field_contains
             path: "affected_packages[*]"
             value:
-              package_id: "$context.placement_package_id"
+              package_id: "$context.proximity_package_id"
               targeting_overlay:
                 geo_proximity:
                   - lat: 40.7128
@@ -1573,10 +2591,10 @@ phases:
             operator_unit:
               id: "compliance-media_buy_seller_targeting_aware_dis-5e7f1651"
             sandbox: true
-          media_buy_id: "$context.placement_media_buy_id"
+          media_buy_id: "$context.proximity_media_buy_id"
           idempotency_key: "$generate:uuid_v4#targeting_aware_discovery_proximity_cardinality"
           packages:
-            - package_id: "$context.placement_package_id"
+            - package_id: "$context.proximity_package_id"
               targeting_overlay:
                 geo_countries: ["US"]
                 geo_proximity:
@@ -1588,20 +2606,6 @@ phases:
                     lng: -118.2437
                     label: "South venue"
                     radius: { value: 5, unit: "km" }
-                device_platform_exclude: ["fire_os"]
-                browser: ["chrome", "firefox"]
-                browser_exclude: ["unknown"]
-                property_list:
-                  agent_url: "https://governance.pinnacle-agency.example"
-                  list_id: "acme_outdoor_allowlist_v1"
-                collection_list:
-                  agent_url: "https://governance.pinnacle-agency.example"
-                  list_id: "acme_outdoor_collections_v1"
-                placement_selection:
-                  mode: "selected"
-                  placement_refs:
-                    - publisher_domain: "pinnacle-media.example"
-                      placement_id: "short_video"
         expected: |
           Reject atomically with UNSUPPORTED_FEATURE because two proximity
           entries exceed the advertised one-entry package limit. The accepted
@@ -1615,8 +2619,8 @@ phases:
             value: "packages[0].targeting_overlay.geo_proximity"
             description: "Error.field identifies the overflowing proximity field"
 
-      - id: read_updated_placement
-        title: "Verify purchased placement state"
+      - id: read_proximity_package
+        title: "Verify persisted proximity targeting"
         task: get_media_buys
         schema_ref: "media-buy/get-media-buys-request.json"
         response_schema_ref: "media-buy/get-media-buys-response.json"
@@ -1630,42 +2634,17 @@ phases:
             operator_unit:
               id: "compliance-media_buy_seller_targeting_aware_dis-5e7f1651"
             sandbox: true
-          media_buy_ids: ["$context.placement_media_buy_id"]
+          media_buy_ids: ["$context.proximity_media_buy_id"]
         expected: |
-          Return complete effective targeting with short_video selected. The
-          stored package does not expose a separate effective-placement source
-          of truth. All five rejected updates were atomic and left this state
-          unchanged.
+          Return the accepted one-entry radius target. The rejected overflow
+          was atomic and did not append a second entry.
         validations:
           - check: response_schema
             description: "Response matches get-media-buys-response.json"
           - check: field_equals_context
-            path: "media_buys[0].media_buy_id"
-            context_key: "placement_media_buy_id"
-            description: "Readback returns the media buy created from the configured product"
-          - check: field_equals_context
             path: "media_buys[0].packages[0].package_id"
-            context_key: "placement_package_id"
-            description: "Readback targeting belongs to the package created earlier"
-          - check: field_value
-            path: "media_buys[0].packages[0].targeting_overlay.placement_selection.mode"
-            value: "selected"
-            description: "Readback uses committed selected mode"
-          - check: field_value
-            path: "media_buys[0].packages[0].targeting_overlay.placement_selection.placement_refs[0].placement_id"
-            value: "short_video"
-            description: "Readback preserves purchased placement identity"
-          - check: field_value
-            path: "media_buys[0].packages[0].targeting_overlay.device_platform_exclude[0]"
-            value: "fire_os"
-            description: "Readback preserves the purchased platform exclusion"
-          - check: field_value
-            path: "media_buys[0].packages[0].targeting_overlay.geo_countries[0]"
-            value: "US"
-            description: "Rejected country overflow left the committed country unchanged"
-          - check: field_absent
-            path: "media_buys[0].packages[0].targeting_overlay.geo_countries[1]"
-            description: "Rejected country overflow did not append a second country"
+            context_key: "proximity_package_id"
+            description: "Readback targets the package whose update was rejected"
           - check: field_value
             path: "media_buys[0].packages[0].targeting_overlay.geo_proximity[0].radius.value"
             value: 5
@@ -1673,29 +2652,50 @@ phases:
           - check: field_absent
             path: "media_buys[0].packages[0].targeting_overlay.geo_proximity[1]"
             description: "Rejected proximity overflow did not append a second entry"
-          - check: field_contains
-            path: "media_buys[0].packages[0].targeting_overlay.browser[*]"
-            value: "chrome"
-            description: "Readback preserves later-selected Chrome inclusion"
-          - check: field_contains
-            path: "media_buys[0].packages[0].targeting_overlay.browser[*]"
-            value: "firefox"
-            description: "Readback preserves later-selected browser inclusion"
-          - check: field_absent
-            path: "media_buys[0].packages[0].targeting_overlay.browser[2]"
-            description: "Readback browser inclusion has exactly two families"
-          - check: field_contains
-            path: "media_buys[0].packages[0].targeting_overlay.browser_exclude[*]"
-            value: "unknown"
-            description: "Readback preserves later-selected browser exclusion"
-          - check: field_absent
-            path: "media_buys[0].packages[0].targeting_overlay.browser_exclude[1]"
-            description: "Readback browser exclusion has exactly one family"
+
+  - id: keyword_support
+    title: "Declare later exact keyword targeting"
+    depends_on: []
+    requires_capability:
+      path: media_buy.execution.targeting.keyword_targets.supported_match_types
+      contains: "exact"
+    narrative: |
+      Applies only when the seller declares exact-match keyword targeting.
+    steps:
+      - id: get_keyword_supported_product
+        title: "Require later exact keyword targeting"
+        task: get_products
+        schema_ref: "media-buy/get-products-request.json"
+        response_schema_ref: "media-buy/get-products-response.json"
+        doc_ref: "/media-buy/task-reference/get_products"
+        stateful: false
+        sample_request:
+          buying_mode: "brief"
+          brief: "Premium video for outdoor enthusiasts"
+          account:
+            brand:
+              domain: "acmeoutdoor.example"
+            operator: "pinnacle-agency.example"
+            operator_unit:
+              id: "compliance-media_buy_seller_targeting_aware_dis-5e7f1651"
+            sandbox: true
+          filters:
+            channels: ["olv"]
+            pricing_currencies: ["USD"]
+          targeting_overlay:
+            geo_countries: ["US"]
+          required_overlay_support:
+            keyword_targets:
+              supported_match_types: ["exact"]
+          context:
+            correlation_id: "targeting_aware_discovery--keyword_support"
+        expected: |
+          Return a product whose unrestricted keyword support satisfies the
+          object requirement for exact keyword matching.
+        validations:
+          - check: response_schema
+            description: "Response matches get-products-response.json"
           - check: field_value
-            path: "media_buys[0].packages[0].targeting_overlay.property_list.list_id"
-            value: "acme_outdoor_allowlist_v1"
-            description: "Readback preserves the purchased property selection"
-          - check: field_value
-            path: "media_buys[0].packages[0].targeting_overlay.collection_list.list_id"
-            value: "acme_outdoor_collections_v1"
-            description: "Readback preserves the purchased collection selection"
+            path: "products[0].overlay_support.keyword_targets"
+            value: true
+            description: "Unrestricted true support satisfies an object requirement for exact keyword matching"
