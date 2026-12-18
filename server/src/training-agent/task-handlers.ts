@@ -21828,6 +21828,15 @@ export async function handleGetAdcpCapabilities(args: ToolArgs, ctx: TrainingCon
             property_list: true,
             property_list_exclude: true,
           }),
+          // Placement refs are checked against the product's own placements
+          // and per-package limit, and radius proximity is held to the
+          // product's entry limit; Product.overlay_support stays
+          // authoritative. Collection lists are not declared because this
+          // seller never fetches them.
+          ...(!isThreeZeroResponse && {
+            placement_selection: true,
+            geo_proximity: { radius: true },
+          }),
         },
         ...(includeThreeOneFields(ctx) && {
           creative_specs: {

@@ -58,6 +58,7 @@ import { getGitHubConnectedAccount, resolveGitHubConnectUrl, disconnectGitHub, b
 import { BrandDatabase, HostedBrandConflictError, canSurfaceBrandForMember, resolveBrandFromJson, sanitizeBrandSnapshot } from "./db/brand-db.js";
 import { isDomainControlVerified, publicBrandJsonManifest } from "./services/brand-trust-fields.js";
 import { getStandaloneSite, resolveStandaloneRequest, type StandaloneSite } from "./standalone-sites.js";
+import { adcpDocsRedirectLocation } from "./adcp-docs-redirect.js";
 import { createTrustLookupRouter } from './routes/trust-lookup.js';
 import { CatalogEventsDatabase } from "./db/catalog-events-db.js";
 import { AgentInventoryProfilesDatabase } from "./db/agent-inventory-profiles-db.js";
@@ -1339,6 +1340,17 @@ export class HTTPServer {
         case 'not_found':
           return res.status(404).type('text/plain').send('Not found');
       }
+    });
+
+    // Docs moved to Mintlify; keep https://adcontextprotocol.org/docs/... links
+    // working by sending them to the same path and query on the docs host.
+    // AdCP hosts only (agenticadvertising.org has no docs here). See
+    // adcp-docs-redirect.ts.
+    this.app.use((req, res, next) => {
+      if (!this.isAdcpDomain(req)) return next();
+      const location = adcpDocsRedirectLocation(req.method, req.originalUrl);
+      if (!location) return next();
+      return res.redirect(301, location); // lgtm[js/server-side-unvalidated-url-redirection]
     });
 
     // Run-scoped callback URLs carry a bearer token in the path. Handle them

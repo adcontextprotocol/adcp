@@ -2092,6 +2092,12 @@
           "type": "object",
           "description": "Technical execution capabilities for media buying",
           "properties": {
+            "package_flight_dates": {
+              "type": "boolean",
+              "default": true,
+              "description": "Whether this seller accepts start_time and end_time on individual packages of a create_media_buy or update_media_buy. When false, a request that sets them on a package is refused with UNSUPPORTED_FEATURE and the field naming the package date; the buyer sets the flight on the media buy and omits package dates.",
+              "x-added-in": "4.0.0"
+            },
             "trusted_match": {
               "type": "object",
               "description": "Trusted Match Protocol (TMP) support. Presence of this object indicates the seller has TMP infrastructure deployed. Check individual products via get_products for per-product TMP capabilities.",
