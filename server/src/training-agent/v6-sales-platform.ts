@@ -488,6 +488,11 @@ export const TRAINING_SALES_CAPABILITIES = {
     language: true,
     keyword_targets: { supported_match_types: ['broad', 'phrase', 'exact'] as const },
     negative_keywords: { supported_match_types: ['broad', 'phrase', 'exact'] as const },
+    // Seller-wide rollups; Product.overlay_support is authoritative. Mirrors
+    // handleGetAdcpCapabilities, which explains the dimensions left out.
+    // The frozen 3.0 projection in the capabilities getter omits them.
+    placement_selection: true,
+    geo_proximity: { radius: true },
   },
   audience_targeting: {
     supported_identifier_types: ['hashed_email' as const],
@@ -1527,8 +1532,14 @@ export class TrainingSalesPlatform
     if (this.storyboardCompat?.version === '3.0') {
       const { reporting_delivery: _reportingDelivery, ...mediaBuy } = TRAINING_SALES_CAPABILITIES.overrides.media_buy;
       const { experimental_features: _experimentalFeatures, ...overrides } = TRAINING_SALES_CAPABILITIES.overrides;
+      const {
+        placement_selection: _placementSelection,
+        geo_proximity: _geoProximity,
+        ...targeting
+      } = TRAINING_SALES_CAPABILITIES.targeting;
       return {
         ...TRAINING_SALES_CAPABILITIES,
+        targeting,
         specialisms: ['sales-non-guaranteed', 'sales-guaranteed'] as const,
         overrides: { ...overrides, media_buy: mediaBuy },
       };
