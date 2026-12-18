@@ -4,6 +4,7 @@
   "title": "Reporting Access Mode",
   "description": "Open name of a dataset-share access family, such as databricks_to_databricks or open_sharing.",
   "type": "string",
+  "x-concept": "reporting-access-mode",
   "minLength": 1,
   "maxLength": 64,
   "pattern": "^[a-z][a-z0-9_.-]*$"

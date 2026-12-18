@@ -4,6 +4,7 @@
   "title": "Reporting Transport",
   "description": "Open name of a reporting delivery transport, such as s3, bigquery, or delta_sharing.",
   "type": "string",
+  "x-concept": "reporting-transport",
   "minLength": 1,
   "maxLength": 64,
   "pattern": "^[a-z][a-z0-9_.-]*$"

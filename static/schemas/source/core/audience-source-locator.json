@@ -4,6 +4,7 @@
   "title": "Audience Source Locator",
   "description": "Vendor-native reference to the shared object a dataset audience source reads from, such as a share, database, or table path. Opaque to AdCP and never a credential.",
   "type": "string",
+  "x-concept": "audience-source-locator",
   "minLength": 1,
   "maxLength": 512
 }

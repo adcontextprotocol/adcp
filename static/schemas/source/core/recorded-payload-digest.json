@@ -4,5 +4,6 @@
   "title": "Recorded Payload Digest",
   "description": "SHA-256 digest of a recorded outbound request body, in lowercase hexadecimal.",
   "type": "string",
+  "x-concept": "recorded-payload-digest",
   "pattern": "^[a-f0-9]{64}$"
 }

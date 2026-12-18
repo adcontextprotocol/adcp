@@ -24,8 +24,7 @@
           },
           "disposition": { "$ref": "/schemas/enums/proposal-disposition.json" },
           "disposition_changed_at": {
-            "type": "string",
-            "format": "date-time",
+            "$ref": "/schemas/core/timestamp.json",
             "description": "When the seller recorded the current disposition. Equals the issue time for an available snapshot."
           },
           "origin": {

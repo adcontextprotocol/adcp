@@ -691,8 +691,8 @@ test('creative representation resolution vectors retain the complete revision an
   const uniqueVariantIds = source => new Set(source.representations.map(variant => variant.representation_id)).size ===
     source.representations.length;
   assert.deepEqual(
-    validateSource.schema.properties.representations['x-adcp-validation'].unique_item_properties,
-    ['representation_id'],
+    validateSource.schema.properties.representations['x-adcp-validation'].unique_items,
+    [{ key: ['representation_id'] }],
     'the published verifier contract declares variant identity uniqueness'
   );
   const duplicate = structuredClone(fixture.vectors[0].representation_set);

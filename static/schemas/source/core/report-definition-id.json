@@ -4,6 +4,7 @@
   "title": "Report Definition ID",
   "description": "Identifier of one immutable report definition: its metric, grain, attribution, timezone, and finality semantics.",
   "type": "string",
+  "x-entity": "reporting_definition",
   "minLength": 1,
   "maxLength": 255,
   "pattern": "^[A-Za-z0-9_.:-]{1,255}$"

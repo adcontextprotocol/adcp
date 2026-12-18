@@ -4,5 +4,6 @@
   "title": "Currency Code",
   "description": "ISO 4217 alphabetic currency code, such as USD or EUR.",
   "type": "string",
+  "x-concept": "currency-code",
   "pattern": "^[A-Z]{3}$"
 }

@@ -11,7 +11,7 @@
   "properties": {
     "reason": {
       "description": "Reason code indicating why input is needed",
-      "$ref": "#/definitions/reason"
+      "$ref": "#/$defs/reason"
     },
     "context": {
       "$ref": "/schemas/core/context.json"
@@ -21,7 +21,7 @@
     }
   },
   "additionalProperties": true,
-  "definitions": {
+  "$defs": {
     "reason": {
       "type": "string",
       "enum": [

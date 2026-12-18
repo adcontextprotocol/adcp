@@ -4,6 +4,7 @@
   "title": "Change Term Description",
   "description": "Display-only summary of a proposal-bound buyer change right.",
   "type": "string",
+  "x-concept": "change-term-description",
   "minLength": 1,
   "maxLength": 1000
 }

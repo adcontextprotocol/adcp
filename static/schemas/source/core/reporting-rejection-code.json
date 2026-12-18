@@ -4,6 +4,7 @@
   "title": "Reporting Rejection Code",
   "description": "Uppercase machine-readable code for why a reporting receipt or adjustment was rejected.",
   "type": "string",
+  "x-concept": "reporting-rejection-code",
   "minLength": 1,
   "maxLength": 128,
   "pattern": "^[A-Z][A-Z0-9_]*$"

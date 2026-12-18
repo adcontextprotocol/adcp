@@ -78,10 +78,10 @@ test('complete list/get responses validate effective assignment landing pages', 
         pagination: { has_more: false },
         creatives: [{
           creative_id: 'hero', name: 'Hero', format_kind: 'image', status: 'approved',
-          created_date: '2026-10-13T12:00:00Z', updated_date: '2026-10-13T12:00:00Z',
+          created_at: '2026-10-13T12:00:00Z', updated_at: '2026-10-13T12:00:00Z',
           assignments: {
             assignment_count: 1, returned_assignment_count: 1, assignments_truncated: false,
-            assigned_packages: [{ package_id: 'pkg_display', assigned_date: '2026-10-13T12:00:00Z' }]
+            assigned_packages: [{ package_id: 'pkg_display', assigned_at: '2026-10-13T12:00:00Z' }]
           }
         }]
       },
@@ -156,7 +156,7 @@ test('assign operations validate landing pages without creative upserts; depreca
 
 test('both assignment readback projections validate effective landing pages and allow no destination', async () => {
   for (const [schema, assignment] of [
-    [listAssignment, { package_id: 'pkg_display', assigned_date: '2026-10-13T12:00:00Z' }],
+    [listAssignment, { package_id: 'pkg_display', assigned_at: '2026-10-13T12:00:00Z' }],
     [buyAssignment, { creative_id: 'hero', approval_status: 'approved' }]
   ]) {
     const validate = await compile(schema);

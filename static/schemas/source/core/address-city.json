@@ -4,5 +4,6 @@
   "title": "Address City",
   "description": "The city of a postal address.",
   "type": "string",
+  "x-concept": "address-city",
   "maxLength": 100
 }

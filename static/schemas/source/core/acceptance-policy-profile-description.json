@@ -4,5 +4,6 @@
   "title": "Acceptance Policy Profile Description",
   "description": "Human-readable summary of a versioned acceptance-policy profile.",
   "type": "string",
+  "x-concept": "acceptance-policy-profile-description",
   "minLength": 1
 }

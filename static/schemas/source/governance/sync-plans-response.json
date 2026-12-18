@@ -16,7 +16,7 @@
       "maxItems": 100,
       "description": "Status for each synced plan.",
       "items": {
-        "$ref": "#/definitions/plan_sync_result"
+        "$ref": "#/$defs/plan_sync_result"
       }
     },
     "context": {
@@ -30,7 +30,7 @@
     "plans"
   ],
   "additionalProperties": true,
-  "definitions": {
+  "$defs": {
     "plan_sync_result": {
       "title": "Plan Sync Result",
       "type": "object",

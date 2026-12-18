@@ -4,6 +4,7 @@
   "title": "Account Change Action",
   "description": "A material change to an account resource, such as created or linked.",
   "type": "string",
+  "x-concept": "account-change-action",
   "minLength": 1,
   "maxLength": 100,
   "pattern": "^[a-z][a-z0-9_.-]{0,99}$"

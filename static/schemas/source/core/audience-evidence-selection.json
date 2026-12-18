@@ -29,7 +29,7 @@
         "properties": {
           "reference": { "$ref": "/schemas/core/attestation-reference.json" },
           "evaluation": {
-            "$ref": "#/definitions/audience_evidence_attestation_evaluation"
+            "$ref": "#/$defs/audience_evidence_attestation_evaluation"
           }
         },
         "required": ["reference", "evaluation"],
@@ -42,7 +42,7 @@
   },
   "required": ["evidence_id", "snapshot_id", "version", "content_digest", "decision_use"],
   "additionalProperties": true,
-  "definitions": {
+  "$defs": {
     "audience_evidence_attestation_evaluation": {
       "title": "Audience Evidence Attestation Evaluation",
       "description": "An attestation evaluation bound to an audience-evidence selection: its action_binding names the audience-evidence-evaluation action and carries both the action ID and the action digest.",

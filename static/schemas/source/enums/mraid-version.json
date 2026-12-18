@@ -4,6 +4,7 @@
   "title": "MRAID Version",
   "description": "IAB MRAID version that a rich media creative requires: 2.0 or 3.0.",
   "type": "string",
+  "x-concept": "mraid-version",
   "enum": [
     "2.0",
     "3.0"

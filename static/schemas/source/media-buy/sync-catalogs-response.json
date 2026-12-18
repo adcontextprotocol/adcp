@@ -41,7 +41,7 @@
                 "description": "Opaque token for this catalog incarnation. Sellers declaring catalog_item_availability_updates MUST return it for every accessible buyer-managed catalog result, including discovery. It remains stable across ordinary upserts and feed refreshes, changes after deletion and recreation, and is never reused for the same resolved account and catalog_id."
               },
               "action": {
-                "$ref": "/schemas/enums/catalog-action.json",
+                "$ref": "/schemas/enums/sync-item-action.json",
                 "description": "Action taken for this catalog"
               },
               "platform_id": {
@@ -99,13 +99,11 @@
                 }
               },
               "last_synced_at": {
-                "type": "string",
-                "format": "date-time",
+                "$ref": "/schemas/core/timestamp.json",
                 "description": "ISO 8601 timestamp of when the most recent sync was accepted by the platform"
               },
               "next_fetch_at": {
-                "type": "string",
-                "format": "date-time",
+                "$ref": "/schemas/core/timestamp.json",
                 "description": "ISO 8601 timestamp of when the platform will next fetch the feed URL. Only present for URL-based catalogs with update_frequency."
               },
               "changes": {
@@ -289,7 +287,7 @@
       }
     },
     {
-      "allOf": [{ "$ref": "/schemas/core/task-submitted-response.json" }],
+      "allOf": [{ "$ref": "/schemas/core/task-submitted-body.json" }],
       "title": "SyncCatalogsSubmitted",
       "description": "Async task envelope returned when a catalog-only sync cannot be confirmed before the response — for example, when catalog ingestion and deduplication are queued for batch processing. A request containing item_availability_updates or item_availability_queries MUST NOT return this branch because availability operations are synchronous; mixed requests whose catalog work cannot finish synchronously and atomically fail before mutation and are retried as separate calls. For catalog-only requests, the buyer invokes get_task_status with task_id or receives a webhook when the task completes; the per-catalog results land in the terminal result, not this envelope."
     }

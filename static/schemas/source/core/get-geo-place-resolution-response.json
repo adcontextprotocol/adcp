@@ -47,9 +47,9 @@
           "matches": {
             "items": {
               "properties": {
-                "value": { "$ref": "#/definitions/numeric_place_value" },
+                "value": { "$ref": "#/$defs/numeric_place_value" },
                 "replaced_by_values": {
-                  "items": { "$ref": "#/definitions/numeric_place_value" }
+                  "items": { "$ref": "#/$defs/numeric_place_value" }
                 }
               }
             }
@@ -59,7 +59,7 @@
     }
   ],
   "additionalProperties": true,
-  "definitions": {
+  "$defs": {
     "numeric_place_value": {
       "title": "Numeric Place Value",
       "description": "Numeric place identifier, required for the geonames, google_ads, and microsoft_ads systems.",

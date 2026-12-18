@@ -13,10 +13,7 @@
       "$ref": "/schemas/enums/governance-delivery-source.json",
       "description": "Whether the buyer is forwarding the seller statement it received or reporting an independently measured observation. A forwarded seller statement is not independent evidence."
     },
-    "observed_at": {
-      "type": "string",
-      "format": "date-time"
-    },
+    "observed_at": {"$ref": "/schemas/core/timestamp.json"},
     "seller_statement_id": {
       "type": "string",
       "maxLength": 255,

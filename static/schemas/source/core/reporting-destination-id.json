@@ -4,6 +4,7 @@
   "title": "Reporting Destination ID",
   "description": "Caller-selected logical key of a destination in a principal's reporting_destinations.",
   "type": "string",
+  "x-entity": "reporting_destination",
   "minLength": 1,
   "maxLength": 64,
   "pattern": "^[A-Za-z0-9_.:-]{1,64}$"

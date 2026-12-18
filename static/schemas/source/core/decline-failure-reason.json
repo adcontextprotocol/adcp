@@ -4,5 +4,6 @@
   "title": "Decline Failure Reason",
   "description": "Seller explanation of why it could not apply a requested proposal decline.",
   "type": "string",
+  "x-concept": "decline-failure-reason",
   "minLength": 1
 }

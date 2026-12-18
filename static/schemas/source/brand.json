@@ -79,8 +79,7 @@
           "description": "Optional domain of the entity that operationally manages this brand (e.g., an agency network within a holdco). House-declared. Consumers MUST NOT use it for trust or authorization decisions. Aggregation across houses ('show me everything BBH manages') is the intended use; trust is unaffected."
         },
         "effective_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "ISO 8601 timestamp when the house established this ownership claim. Consumers age mutual-assertion edges from this date for TTL purposes and MUST NOT extend relationship trust before a future effective_at is reached. Optional; absent means the consumer ages from its own durable first observation."
         }
       },
@@ -179,8 +178,7 @@
           "description": "Product categories available in the catalog"
         },
         "last_updated": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "When the product catalog was last updated"
         },
         "update_frequency": {
@@ -582,13 +580,11 @@
           "uniqueItems": true
         },
         "valid_from": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "ISO 8601 timestamp when this operator authorization starts. Omit when authorization is already active or the start date is not tracked."
         },
         "valid_until": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "ISO 8601 timestamp when this operator authorization expires. Consumers MUST treat entries at or after this timestamp as inactive for authorization decisions."
         }
       },
@@ -690,15 +686,14 @@
           "description": "Optional structured signal indicating why this redirect was put in place. Consumers SHOULD use this to inform cache TTL decisions: 'acquisition' / 'divestiture' / 'rebrand' / 'consolidation' suggest the resolved target is in transition and consumers SHOULD shorten cache TTL until stable. 'regional' / 'legacy' suggest a stable redirect with no special cache handling needed. Free-text rationale belongs in 'note'."
         },
         "redirect_effective_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "Optional timestamp when this redirect became effective. Caches MUST treat any entry cached before this timestamp as stale and re-fetch through the redirect."
         },
         "note": {
           "type": "string",
           "description": "Optional human-readable rationale for the redirect."
         },
-        "last_updated": { "type": "string", "format": "date-time" }
+        "last_updated": { "$ref": "/schemas/core/timestamp.json" }
       },
       "required": ["authoritative_location"],
       "additionalProperties": false
@@ -722,15 +717,14 @@
           "description": "Optional structured signal indicating why this redirect was put in place. Consumers SHOULD use this to inform cache TTL decisions: 'acquisition' / 'divestiture' / 'rebrand' / 'consolidation' suggest the resolved target is in transition and consumers SHOULD shorten cache TTL until stable. 'regional' / 'legacy' suggest a stable redirect with no special cache handling needed. Free-text rationale belongs in 'note'."
         },
         "redirect_effective_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "Optional timestamp when this redirect became effective. Caches MUST treat any entry cached before this timestamp as stale and re-fetch through the redirect."
         },
         "note": {
           "type": "string",
           "description": "Optional human-readable rationale for the redirect."
         },
-        "last_updated": { "type": "string", "format": "date-time" }
+        "last_updated": { "$ref": "/schemas/core/timestamp.json" }
       },
       "required": ["house"],
       "additionalProperties": false
@@ -751,7 +745,7 @@
         "data_subject_contestation": {
           "$ref": "#/definitions/data_subject_contestation"
         },
-        "last_updated": { "type": "string", "format": "date-time" }
+        "last_updated": { "$ref": "/schemas/core/timestamp.json" }
       },
       "anyOf": [
         { "required": ["agents"] },
@@ -791,7 +785,7 @@
           "items": { "$ref": "#/definitions/trademark" },
           "description": "House-level (corporate) registered trademarks. Brand-level marks live on individual brand entries; resolution is union."
         },
-        "last_updated": { "type": "string", "format": "date-time" }
+        "last_updated": { "$ref": "/schemas/core/timestamp.json" }
       },
       "required": ["house"],
       "anyOf": [
@@ -815,7 +809,7 @@
               "$ref": "#/definitions/domain",
               "description": "Optional pointer to the corporate house this brand belongs to. The named house's brand_refs[] MUST reciprocate for mutual-assertion trust. Single-hop only — a brand cannot itself declare brand_refs[]. Omit for standalone brands (no house)."
             },
-            "last_updated": { "type": "string", "format": "date-time" }
+            "last_updated": { "$ref": "/schemas/core/timestamp.json" }
           },
           "not": {
             "anyOf": [

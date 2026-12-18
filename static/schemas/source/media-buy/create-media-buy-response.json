@@ -41,13 +41,18 @@
           "description": "Initial media buy status. Either 'pending_creatives' (buyer must supply creative coverage or correct a blocking rejection), 'pending_start' (waiting for the flight date, seller creative review, or seller confirmation with confirmed_at null), 'active' (immediate activation), or 'paused' (created with delivery held after all activation prerequisites are satisfied). This field carries the media buy lifecycle state; top-level `status` is reserved for the protocol-envelope TaskStatus (`completed` on synchronous success)."
         },
         "confirmed_at": {
-          "type": ["string", "null"],
-          "format": "date-time",
+          "anyOf": [
+            {
+              "$ref": "/schemas/core/timestamp.json"
+            },
+            {
+              "type": "null"
+            }
+          ],
           "description": "ISO 8601 timestamp when this media buy was committed by the seller. Stable after it is set; do not update on later pause/resume/status/reporting transitions. May be null in deferred or manual-approval flows until seller commitment occurs."
         },
         "creative_deadline": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "ISO 8601 timestamp for creative upload deadline"
         },
         "revision": {
@@ -91,7 +96,9 @@
         },
         "bidding": {
           "allOf": [
-            { "$ref": "/schemas/core/bidding-policy.json" }
+            {
+              "$ref": "/schemas/core/bidding-policy.json"
+            }
           ],
           "description": "Accepted media-buy-authored bidding policy with goal binding and monetary denomination preserved. Packages that inherit it omit package.bidding; explicit package policies, including `{automatic:true}`, remain at package scope."
         },
@@ -151,7 +158,9 @@
                 "type": "null"
               }
             },
-            "required": ["confirmed_at"]
+            "required": [
+              "confirmed_at"
+            ]
           },
           "then": {
             "not": {
@@ -160,13 +169,17 @@
                   "const": "active"
                 }
               },
-              "required": ["media_buy_status"]
+              "required": [
+                "media_buy_status"
+              ]
             },
             "properties": {
               "packages": {
                 "items": {
                   "not": {
-                    "required": ["committed_metrics"]
+                    "required": [
+                      "committed_metrics"
+                    ]
                   }
                 }
               }

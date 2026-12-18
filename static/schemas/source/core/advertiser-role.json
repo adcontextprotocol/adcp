@@ -4,5 +4,6 @@
   "title": "Advertiser Role",
   "description": "Registry-extensible advertiser role, such as political_actor or commercial_advertiser.",
   "type": "string",
+  "x-concept": "advertiser-role",
   "pattern": "^[a-z][a-z0-9_]*$"
 }

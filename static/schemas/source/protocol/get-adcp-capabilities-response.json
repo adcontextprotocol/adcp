@@ -1226,9 +1226,8 @@
               "description": "Opaque revision token for the full capability document. Required when `notifications.supported: true` because `capabilities.changed` webhooks use this as the read-after-notify fence. Sellers SHOULD change this value whenever any material field in `get_adcp_capabilities` changes. Buyers MUST treat it as opaque and compare it only for equality."
             },
             "last_modified": {
-              "type": "string",
-              "format": "date-time",
-              "description": "ISO 8601 timestamp when the seller last changed the advertised capability document. This is the scoped replacement for legacy top-level `last_updated` when buyers need cache validation semantics."
+              "description": "ISO 8601 timestamp when the seller last changed the advertised capability document. This is the scoped replacement for legacy top-level `last_updated` when buyers need cache validation semantics.",
+              "$ref": "/schemas/core/timestamp.json"
             },
             "cache_ttl_seconds": {
               "type": "integer",
@@ -2443,6 +2442,12 @@
                   }
                 }
               }
+            },
+            "package_flight_dates": {
+              "type": "boolean",
+              "default": true,
+              "description": "Whether this seller accepts start_time and end_time on individual packages of a create_media_buy or update_media_buy. When false, a request that sets them on a package is refused with UNSUPPORTED_FEATURE and the field naming the package date; the buyer sets the flight on the media buy and omits package dates.",
+              "x-added-in": "4.0.0"
             }
           }
         },
@@ -3381,9 +3386,7 @@
                 "additionalProperties": true
               },
               "minItems": 1,
-              "x-adcp-validation": {
-                "unique_item_properties": ["capability_id"]
-              },
+              "x-adcp-validation": {"unique_items": [{"key": ["capability_id"]}]},
               "x-max-items-4.0": 128
             }
           },
@@ -4059,9 +4062,8 @@
       "required": ["supported"]
     },
     "last_updated": {
-      "type": "string",
-      "format": "date-time",
-      "description": "ISO 8601 timestamp of when capabilities were last updated. Buyers can use this for cache invalidation."
+      "description": "ISO 8601 timestamp of when capabilities were last updated. Buyers can use this for cache invalidation.",
+      "$ref": "/schemas/core/timestamp.json"
     },
     "errors": {
       "type": "array",

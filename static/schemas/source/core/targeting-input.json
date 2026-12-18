@@ -300,16 +300,19 @@
   ],
   "additionalProperties": true,
   "x-adcp-validation": {
-    "disjoint_place_fields": {
-      "include": "geo_places",
-      "exclude": "geo_places_exclude",
-      "identity": [
-        "country",
-        "system",
-        "place_type",
-        "value"
-      ]
+    "verifier_constraints": {
+      "disjoint_place_fields": {
+        "include": "geo_places",
+        "exclude": "geo_places_exclude",
+        "identity": [
+          "country",
+          "system",
+          "place_type",
+          "value"
+        ]
+      }
     },
-    "description": "JSON Schema draft-07 cannot compare values across sibling arrays. Conformance tooling MUST reject any place identity present in both geo_places and geo_places_exclude. Catalog version is deliberately not part of place identity: a stable ID cannot be both included and excluded by assigning different versions."
+    "description": "JSON Schema draft-07 cannot compare values across sibling arrays. Conformance tooling MUST reject any place identity present in both geo_places and geo_places_exclude. Catalog version is deliberately not part of place identity: a stable ID cannot be both included and excluded by assigning different versions.",
+    "spec": "docs/media-buy/advanced-topics/targeting.mdx#geo_places"
   }
 }

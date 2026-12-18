@@ -4,6 +4,7 @@
   "title": "Seller Suggestion",
   "description": "Actionable alternative a seller offers the buyer, such as a change to budget, dates, or channel.",
   "type": "string",
+  "x-concept": "seller-suggestion",
   "minLength": 1,
   "maxLength": 1000
 }

@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/core/clean-room-method.json",
-  "title": "Clean room",
+  "title": "Clean Room Method",
   "description": "Audience data meets in the named vendor's clean room; neither party sees the other's raw rows.",
   "type": "object",
   "properties": {

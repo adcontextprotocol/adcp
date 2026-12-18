@@ -4,5 +4,6 @@
   "title": "Format Params",
   "description": "Parameters for a canonical or custom format. They validate against the schema that the selected format defines.",
   "type": "object",
+  "x-concept": "format-params",
   "additionalProperties": true
 }

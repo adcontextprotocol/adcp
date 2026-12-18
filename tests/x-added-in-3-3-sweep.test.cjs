@@ -151,7 +151,7 @@ const PROPERTIES_3_3 = [
   ['core/media-buy.json', ['properties', 'cancellation_effective_at']],
   ['media-buy/get-media-buys-response.json', ['properties', 'media_buys', 'items', 'properties', 'cancellation_effective_at']],
   ['core/reporting-obligation.json', ['properties', 'stub']],
-  ['protocol/get-principal-response.json', ['definitions', 'principal_result', 'oneOf', 0, 'properties', 'reporting_subscription_page']],
+  ['protocol/get-principal-response.json', ['$defs', 'principal_result', 'oneOf', 0, 'properties', 'reporting_subscription_page']],
   ['core/account-authorization.json', ['properties', 'regranted_at']],
   ['core/media-buy.json', ['properties', 'flight_history']],
   ['media-buy/get-media-buys-response.json', ['properties', 'media_buys', 'items', 'properties', 'flight_history']],

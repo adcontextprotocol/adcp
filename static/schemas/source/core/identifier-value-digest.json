@@ -4,5 +4,6 @@
   "title": "Identifier Value Digest",
   "description": "Lowercase hexadecimal SHA-256 digest of an identifier value that a compliance runner asks a controller to verify.",
   "type": "string",
+  "x-concept": "identifier-value-digest",
   "pattern": "^[a-f0-9]{64}$"
 }

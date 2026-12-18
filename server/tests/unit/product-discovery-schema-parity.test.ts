@@ -214,8 +214,14 @@ describe('product discovery MCP schema parity', () => {
     // shared definitions stay in $defs, and the dereferenced schemas are
     // unchanged: 146,682 bytes / 143.24 KiB measured, bounded at 144 KiB.
     // Merged with the 4.0 line (main's #8512 size caps), 146,958 bytes /
-    // 143.51 KiB measured.
-    expect(totalBytes).toBeLessThanOrEqual(144 * 1024);
+    // 143.51 KiB measured. Merged with main after #9122, whose
+    // core/timestamp.json and core/calendar-date.json the four tools share,
+    // 147,902 bytes / 144.44 KiB measured, bounded at 145 KiB. Merged with
+    // main at 5f4f195655 (product_ids_exclude, #9593; the optional
+    // refine_proposals account, #9589), 149,910 bytes / 146.40 KiB measured,
+    // bounded at 147 KiB. With one definition per object, 145,578 bytes /
+    // 142.17 KiB measured, bounded at 143 KiB.
+    expect(totalBytes).toBeLessThanOrEqual(143 * 1024);
 
     const list = tools.find(tool => tool.name === 'list_products')!.inputSchema as JsonSchema;
     const criteria = resolveLocalRef(list, list.properties.criteria);

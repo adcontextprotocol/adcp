@@ -4,5 +4,6 @@
   "title": "Policy Issuer Name",
   "description": "Name of the regulator, standards body, or platform operator that issued a policy.",
   "type": "string",
+  "x-concept": "policy-issuer-name",
   "minLength": 1
 }

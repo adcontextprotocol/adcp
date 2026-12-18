@@ -42,13 +42,11 @@
           "description": "Identifier from the effective property-list targeting reference."
         },
         "resolved_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "Timestamp identifying the complete resolved-list snapshot the seller evaluated. If the list response supplied resolved_at, the seller MUST copy it; otherwise the seller records when it completed assembling the snapshot, including all fetched pages."
         },
         "evaluated_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "When the seller intersected that snapshot with this product's then-current inventory."
         },
         "summary": {
@@ -92,13 +90,11 @@
           "description": "Identifier from the effective collection-list targeting reference."
         },
         "resolved_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "Timestamp identifying the complete resolved-list snapshot the seller evaluated. If the list response supplied resolved_at, the seller MUST copy it; otherwise the seller records when it completed assembling the snapshot, including all fetched pages."
         },
         "evaluated_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "When the seller intersected that snapshot with this product's then-current inventory."
         },
         "summary": {

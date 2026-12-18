@@ -4,5 +4,6 @@
   "title": "Refinement Result Reason",
   "description": "Seller free text that accompanies the reason code of one proposal refinement result.",
   "type": "string",
+  "x-concept": "refinement-result-reason",
   "minLength": 1
 }

@@ -350,7 +350,7 @@
     "caller"
   ],
   "additionalProperties": true,
-  "definitions": {
+  "$defs": {
     "audience_dimension_key": {
       "$ref": "/schemas/core/audience-dimension-key.json",
       "description": "Key of an audience distribution index, written as dimension:value."

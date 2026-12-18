@@ -4,6 +4,7 @@
   "title": "Account Change Resource Type",
   "description": "Open name of a resource type in the account change feed, such as account, media_buy, or package.",
   "type": "string",
+  "x-concept": "account-change-resource-type",
   "minLength": 1,
   "maxLength": 100,
   "pattern": "^[a-z][a-z0-9_.-]{0,99}$"

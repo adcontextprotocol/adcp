@@ -4,6 +4,7 @@
   "title": "Plan Adjustment Reason",
   "description": "Seller reason for a reported governance plan adjustment, kept in the audit trail.",
   "type": "string",
+  "x-concept": "plan-adjustment-reason",
   "minLength": 1,
   "maxLength": 1000
 }

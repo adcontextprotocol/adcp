@@ -4,5 +4,6 @@
   "title": "Incomplete Scope Description",
   "description": "Human-readable explanation of what an incomplete response scope is missing and why.",
   "type": "string",
+  "x-concept": "incomplete-scope-description",
   "minLength": 1
 }

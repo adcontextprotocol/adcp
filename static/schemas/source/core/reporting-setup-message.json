@@ -4,6 +4,7 @@
   "title": "Reporting Setup Message",
   "description": "Untrusted display text describing the manual next step to finish reporting delivery setup.",
   "type": "string",
+  "x-concept": "reporting-setup-message",
   "minLength": 1,
   "maxLength": 2000
 }

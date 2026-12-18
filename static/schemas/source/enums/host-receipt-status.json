@@ -4,6 +4,7 @@
   "title": "Host Receipt Status",
   "description": "Whether a host accepted declared sponsored context.",
   "type": "string",
+  "x-concept": "host-receipt-status",
   "enum": [
     "accepted",
     "rejected"

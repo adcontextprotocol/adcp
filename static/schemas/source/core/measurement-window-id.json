@@ -5,5 +5,6 @@
   "description": "Identifier of a measurement window from a product's reporting capabilities, such as live, c3, or c7.",
   "type": "string",
   "maxLength": 50,
-  "minLength": 1
+  "minLength": 1,
+  "x-entity": "measurement_window"
 }

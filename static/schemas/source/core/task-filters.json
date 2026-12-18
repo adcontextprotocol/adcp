@@ -42,24 +42,20 @@
       "minItems": 1
     },
     "created_after": {
-      "type": "string",
-      "format": "date-time",
-      "description": "Filter tasks created after this date (ISO 8601)"
+      "description": "Filter tasks created after this date (ISO 8601)",
+      "$ref": "/schemas/core/timestamp.json"
     },
     "created_before": {
-      "type": "string",
-      "format": "date-time",
-      "description": "Filter tasks created before this date (ISO 8601)"
+      "description": "Filter tasks created before this date (ISO 8601)",
+      "$ref": "/schemas/core/timestamp.json"
     },
     "updated_after": {
-      "type": "string",
-      "format": "date-time",
-      "description": "Filter tasks last updated after this date (ISO 8601)"
+      "description": "Filter tasks last updated after this date (ISO 8601)",
+      "$ref": "/schemas/core/timestamp.json"
     },
     "updated_before": {
-      "type": "string",
-      "format": "date-time",
-      "description": "Filter tasks last updated before this date (ISO 8601)"
+      "description": "Filter tasks last updated before this date (ISO 8601)",
+      "$ref": "/schemas/core/timestamp.json"
     },
     "task_ids": {
       "type": "array",

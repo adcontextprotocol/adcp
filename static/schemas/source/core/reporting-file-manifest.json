@@ -30,7 +30,7 @@
       "items": { "$ref": "/schemas/core/reporting-control-total.json" },
       "uniqueItems": true
     },
-    "created_at": { "type": "string", "format": "date-time" }
+    "created_at": {"$ref": "/schemas/core/timestamp.json"}
   },
   "required": ["manifest_version", "complete", "reporting_revision_id", "reporting_obligation_id", "reporting_materialization_id", "period", "format", "compression", "files", "total_size_bytes", "row_count", "control_totals", "created_at"],
   "x-adcp-validation": {

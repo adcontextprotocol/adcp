@@ -4,6 +4,7 @@
   "title": "Reporting Canonicalization ID",
   "description": "Identifier of the rules for stable logical row ordering, value encoding, nulls, and schema used by a reporting content digest.",
   "type": "string",
+  "x-entity": "reporting_canonicalization",
   "minLength": 1,
   "maxLength": 128
 }

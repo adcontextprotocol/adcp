@@ -17,10 +17,7 @@
       "type": "integer",
       "minimum": 1
     },
-    "issued_at": {
-      "type": "string",
-      "format": "date-time"
-    },
+    "issued_at": {"$ref": "/schemas/core/timestamp.json"},
     "seller_reference": {
       "type": "string",
       "maxLength": 255

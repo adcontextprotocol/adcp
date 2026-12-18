@@ -4,5 +4,6 @@
   "title": "AdCP Task Name",
   "description": "Canonical snake_case AdCP task name, such as create_media_buy.",
   "type": "string",
+  "x-concept": "adcp-task-name",
   "pattern": "^[a-z][a-z0-9_]*$"
 }

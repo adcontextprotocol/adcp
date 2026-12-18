@@ -4,5 +4,6 @@
   "title": "Trademark Registration Number",
   "description": "Registration number the trademark registry issued.",
   "type": "string",
+  "x-concept": "trademark-registration-number",
   "maxLength": 100
 }

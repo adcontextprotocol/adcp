@@ -17,8 +17,8 @@
     "demographic": { "type": "string" },
     "measurement_source": { "$ref": "/schemas/core/measurement-source.json" },
     "reach_unit": { "$ref": "/schemas/enums/reach-unit.json" },
-    "generated_at": { "type": "string", "format": "date-time" },
-    "valid_until": { "type": "string", "format": "date-time" },
+    "generated_at": { "$ref": "/schemas/core/timestamp.json" },
+    "valid_until": { "$ref": "/schemas/core/timestamp.json" },
     "ext": { "$ref": "/schemas/core/ext.json" }
   },
   "required": ["points", "method", "currency"],

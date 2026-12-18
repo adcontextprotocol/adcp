@@ -27,7 +27,7 @@
           "type": "array",
           "description": "Array of preview variants. Each preview corresponds to an input set from the request. If no inputs were provided, returns a single default preview.",
           "items": {
-            "$ref": "/schemas/core/preview-variant.json"
+            "$ref": "/schemas/creative/preview-variant.json"
           },
           "minItems": 1
         },
@@ -41,8 +41,7 @@
           "description": "Optional URL to an interactive testing page that shows all preview variants with controls to switch between them, modify macro values, and test different scenarios."
         },
         "expires_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "ISO 8601 timestamp when preview links expire. **Optional.** Omit when preview URLs do not expire (some creative agents serve perpetually-valid preview URLs — e.g., signed asset URLs with no TTL, or session-scoped previews that the agent retires explicitly via revocation). When present, consumers MUST treat the URLs as invalid after this timestamp; when omitted, consumers MAY assume the preview URLs are valid until the creative agent revokes them out-of-band (no protocol-level revocation signal exists in 3.x — buyers requiring expiry guarantees SHOULD require sellers that publish `expires_at`)."
         },
         "context": {
@@ -100,7 +99,7 @@
                 "description": "Actual render quality applied to every preview in this successful batch result. This field MUST be present when the effective item request supplied `quality`, whether directly or through the batch-level default, and SHOULD be present otherwise. It may differ from the requested value when the agent cannot provide that tier."
               },
               "response": {
-                "$ref": "/schemas/core/creative-preview.json",
+                "$ref": "/schemas/creative/creative-preview.json",
                 "description": "Preview data for successful requests"
               },
               "errors": {
@@ -224,8 +223,7 @@
           "description": "The rendered creative manifest for this variant — the actual output that was served, not the input assets"
         },
         "expires_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "ISO 8601 timestamp when preview links expire. **Optional** — omit for non-expiring preview URLs. See the top-level `PreviewCreativeResponse` branch for the full convention."
         },
         "context": {
@@ -253,7 +251,11 @@
       }
     },
     {
-      "allOf": [{ "$ref": "/schemas/core/task-submitted.json" }],
+      "allOf": [
+        {
+          "$ref": "/schemas/core/task-submitted.json"
+        }
+      ],
       "title": "PreviewCreativeSubmitted",
       "type": "object",
       "description": "Async task envelope returned only when the preview_creative request set allow_async to true and rendering cannot complete inline. The buyer polls get_task_status with task_id; the completed preview response is the task result.",
@@ -271,7 +273,9 @@
           "$ref": "/schemas/core/ext.json"
         }
       },
-      "required": ["response_type"],
+      "required": [
+        "response_type"
+      ],
       "additionalProperties": true
     }
   ],

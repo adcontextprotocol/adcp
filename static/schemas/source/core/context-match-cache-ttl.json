@@ -4,6 +4,7 @@
   "title": "Context Match Cache TTL",
   "description": "Time in seconds a trusted-match router caches a context-match response. A value of 0 disables caching.",
   "type": "integer",
+  "x-concept": "context-match-cache-ttl",
   "minimum": 0,
   "maximum": 86400
 }

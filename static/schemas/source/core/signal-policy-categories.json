@@ -4,6 +4,7 @@
   "title": "Signal Policy Categories",
   "description": "Policy categories a signal is sensitive for, which governance agents match against policy rules.",
   "type": "array",
+  "x-concept": "signal-policy-categories",
   "items": {
     "type": "string"
   },

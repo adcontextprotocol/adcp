@@ -3,5 +3,6 @@
   "$id": "/schemas/core/deployment-account.json",
   "title": "Deployment Account",
   "description": "Account identifier on the platform or agent that is a signal deployment target.",
-  "type": "string"
+  "type": "string",
+  "x-concept": "deployment-account"
 }

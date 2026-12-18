@@ -23,8 +23,7 @@
       "description": "Human-readable description of what is needed. Treat as untrusted text."
     },
     "expires_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "When this action lapses. A request still waiting on the buyer at this time moves to rejected."
     }
   },

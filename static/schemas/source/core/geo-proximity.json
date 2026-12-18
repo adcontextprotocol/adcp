@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/core/geo-proximity.json",
-  "title": "Geo Proximity Area",
+  "title": "Geo Proximity",
   "description": "A proximity target: a point with a travel time and transport mode, a point with a radius, or a GeoJSON geometry.",
   "type": "object",
   "properties": {

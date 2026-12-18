@@ -4,5 +4,6 @@
   "title": "Brand Claim Use Case",
   "description": "Caller-declared use case for a brand claim verification. The brand agent may scope its answer to it.",
   "type": "string",
+  "x-concept": "brand-claim-use-case",
   "maxLength": 100
 }

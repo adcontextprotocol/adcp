@@ -4,6 +4,7 @@
   "title": "Governed Action Status",
   "description": "Lifecycle status of a governed action.",
   "type": "string",
+  "x-concept": "governed-action-status",
   "enum": [
     "active",
     "suspended",

@@ -71,6 +71,12 @@ export type ProbeErrorKind =
   | 'auth_required'
   | 'wrong_path'
   | 'unreachable'
+  /**
+   * The agent was reached but failed with a retryable transport error
+   * (connection reset or refused, timeout, HTTP 429/502/503/504) on every
+   * attempt. Says nothing about whether the registered URL is right.
+   */
+  | 'transient'
   | 'unknown';
 
 export interface AgentHealth {

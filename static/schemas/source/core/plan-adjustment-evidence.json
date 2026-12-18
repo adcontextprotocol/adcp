@@ -18,10 +18,7 @@
     "digest": {
       "$ref": "/schemas/core/sha256-digest.json"
     },
-    "issued_at": {
-      "type": "string",
-      "format": "date-time"
-    }
+    "issued_at": {"$ref": "/schemas/core/timestamp.json"}
   },
   "required": [
     "evidence_id",

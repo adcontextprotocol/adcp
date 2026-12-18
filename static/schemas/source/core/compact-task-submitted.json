@@ -9,7 +9,7 @@
       "$ref": "/schemas/core/protocol-envelope.json"
     },
     {
-      "$ref": "/schemas/core/task-submitted-response.json"
+      "$ref": "/schemas/core/task-submitted-body.json"
     }
   ],
   "additionalProperties": true

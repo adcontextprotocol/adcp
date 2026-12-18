@@ -4,5 +4,6 @@
   "title": "Buyer Reason Message",
   "description": "Buyer-safe explanation of an actionable failure in an error buyer_reason.",
   "type": "string",
+  "x-concept": "buyer-reason-message",
   "minLength": 1
 }

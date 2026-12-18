@@ -593,13 +593,13 @@ function composesTaskSubmitted(node) {
 
 /**
  * The body for one task status: a `*-async-response-<status>.json`
- * document, core/compact-task-<status>.json, or a branch titled for that
- * status (`...Submitted`).
+ * document, core/compact-task-<status>.json, core/task-<status>-body.json, or
+ * a branch titled for that status (`...Submitted`).
  */
 function statusOfBody({ rel, pointer, node }) {
   for (const status of STATUS_BODY_STATUSES) {
     if (pointer === '' && (rel.endsWith(`-async-response-${status}.json`) || rel === `core/compact-task-${status}.json`
-      || rel === `core/task-${status}-response.json`)) return status;
+      || rel === `core/task-${status}-body.json`)) return status;
     const word = status.replace(/-/g, '');
     if (typeof node.title === 'string' && node.title.replace(/[\s-]+/g, '').toLowerCase().endsWith(word)) return status;
   }
@@ -629,7 +629,7 @@ test('every status body composes its core/task-<status>.json', () => {
 });
 
 test('every submitted body and branch composes core/task-submitted.json', () => {
-  // Branches that only reference core/task-submitted-response.json are checked once, through that document.
+  // Branches that only reference core/task-submitted-body.json are checked once, through that document.
   assert.ok(SUBMITTED_NODES.length >= 12, `expected the submitted bodies and branches, found ${SUBMITTED_NODES.length}`);
   assert.deepEqual(SUBMITTED_NODES.filter((entry) => !composesTaskSubmitted(entry.node)).map(({ rel, pointer }) => `${rel}#${pointer}`), [],
     'a submitted body or branch must compose core/task-submitted.json');

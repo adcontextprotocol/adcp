@@ -47,9 +47,8 @@
             "maxLength": 128
           },
           "valid_until": {
-            "type": "string",
-            "format": "date",
-            "description": "Optional ISO 8601 date when the current accreditation expires. Buyers MAY treat post-expiry data as un-accredited. Absence means the vendor does not assert an expiry — buyers SHOULD verify currency at the accrediting body's directory."
+            "description": "Optional ISO 8601 date when the current accreditation expires. Buyers MAY treat post-expiry data as un-accredited. Absence means the vendor does not assert an expiry — buyers SHOULD verify currency at the accrediting body's directory.",
+            "$ref": "/schemas/core/calendar-date.json"
           },
           "evidence_url": {
             "type": "string",

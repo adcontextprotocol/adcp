@@ -4,5 +4,6 @@
   "title": "Geo Place System Version",
   "description": "Exact version of a geographic place catalog from the seller's supported versions.",
   "type": "string",
+  "x-concept": "geo-place-system-version",
   "minLength": 1
 }

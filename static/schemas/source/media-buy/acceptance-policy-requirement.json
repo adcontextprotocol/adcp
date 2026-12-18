@@ -8,140 +8,277 @@
   "oneOf": [
     {
       "properties": {
-        "kind": { "type": "string", "const": "category_declaration", "default": "category_declaration" },
-        "declaration": { "type": "string", "minLength": 1 },
-        "description": { "$ref": "#/definitions/requirement_description" }
+        "kind": {
+          "type": "string",
+          "const": "category_declaration",
+          "default": "category_declaration"
+        },
+        "declaration": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "$ref": "#/$defs/requirement_description"
+        }
       },
-      "required": ["kind"],
+      "required": [
+        "kind"
+      ],
       "additionalProperties": true
     },
     {
       "properties": {
-        "kind": { "type": "string", "const": "advertiser_verification", "default": "advertiser_verification" },
-        "verification_scheme": { "type": "string", "minLength": 1 },
-        "description": { "$ref": "#/definitions/requirement_description" }
+        "kind": {
+          "type": "string",
+          "const": "advertiser_verification",
+          "default": "advertiser_verification"
+        },
+        "verification_scheme": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "$ref": "#/$defs/requirement_description"
+        }
       },
-      "required": ["kind"],
+      "required": [
+        "kind"
+      ],
       "additionalProperties": true
     },
     {
       "properties": {
-        "kind": { "type": "string", "const": "advertiser_eligibility", "default": "advertiser_eligibility" },
+        "kind": {
+          "type": "string",
+          "const": "advertiser_eligibility",
+          "default": "advertiser_eligibility"
+        },
         "criteria": {
           "type": "array",
-          "items": { "$ref": "/schemas/core/acceptance-criterion-id.json" },
+          "items": {
+            "$ref": "/schemas/core/acceptance-criterion-id.json"
+          },
           "minItems": 1,
           "uniqueItems": true,
           "description": "Stable criteria such as domestic_entity, citizen_or_resident, official_election_authority, or eligible_agency."
         },
-        "description": { "$ref": "#/definitions/requirement_description" }
+        "description": {
+          "$ref": "#/$defs/requirement_description"
+        }
       },
-      "required": ["kind", "criteria"],
+      "required": [
+        "kind",
+        "criteria"
+      ],
       "additionalProperties": true
     },
     {
       "properties": {
-        "kind": { "type": "string", "const": "funding_restriction", "default": "funding_restriction" },
+        "kind": {
+          "type": "string",
+          "const": "funding_restriction",
+          "default": "funding_restriction"
+        },
         "criteria": {
           "type": "array",
-          "items": { "$ref": "/schemas/core/acceptance-criterion-id.json" },
+          "items": {
+            "$ref": "/schemas/core/acceptance-criterion-id.json"
+          },
           "minItems": 1,
           "uniqueItems": true,
           "description": "Stable restrictions such as no_foreign_funding or sponsor_identity_required."
         },
-        "description": { "$ref": "#/definitions/requirement_description" }
+        "description": {
+          "$ref": "#/$defs/requirement_description"
+        }
       },
-      "required": ["kind", "criteria"],
+      "required": [
+        "kind",
+        "criteria"
+      ],
       "additionalProperties": true
     },
     {
       "properties": {
-        "kind": { "type": "string", "const": "certification", "default": "certification" },
-        "credential": { "$ref": "#/definitions/required_credential" },
-        "description": { "$ref": "#/definitions/requirement_description" }
+        "kind": {
+          "type": "string",
+          "const": "certification",
+          "default": "certification"
+        },
+        "credential": {
+          "$ref": "#/$defs/required_credential"
+        },
+        "description": {
+          "$ref": "#/$defs/requirement_description"
+        }
       },
-      "required": ["kind"],
+      "required": [
+        "kind"
+      ],
       "additionalProperties": true
     },
     {
       "properties": {
-        "kind": { "type": "string", "const": "license", "default": "license" },
-        "credential": { "$ref": "#/definitions/required_credential" },
-        "description": { "$ref": "#/definitions/requirement_description" }
+        "kind": {
+          "type": "string",
+          "const": "license",
+          "default": "license"
+        },
+        "credential": {
+          "$ref": "#/$defs/required_credential"
+        },
+        "description": {
+          "$ref": "#/$defs/requirement_description"
+        }
       },
-      "required": ["kind"],
+      "required": [
+        "kind"
+      ],
       "additionalProperties": true
     },
     {
       "properties": {
-        "kind": { "type": "string", "const": "prior_authorization", "default": "prior_authorization" },
-        "description": { "$ref": "#/definitions/requirement_description" }
+        "kind": {
+          "type": "string",
+          "const": "prior_authorization",
+          "default": "prior_authorization"
+        },
+        "description": {
+          "$ref": "#/$defs/requirement_description"
+        }
       },
-      "required": ["kind"],
+      "required": [
+        "kind"
+      ],
       "additionalProperties": true
     },
     {
       "properties": {
-        "kind": { "type": "string", "const": "account_setup", "default": "account_setup" },
-        "description": { "$ref": "#/definitions/requirement_description" }
+        "kind": {
+          "type": "string",
+          "const": "account_setup",
+          "default": "account_setup"
+        },
+        "description": {
+          "$ref": "#/$defs/requirement_description"
+        }
       },
-      "required": ["kind"],
+      "required": [
+        "kind"
+      ],
       "additionalProperties": true
     },
     {
       "properties": {
-        "kind": { "type": "string", "const": "sales_assisted", "default": "sales_assisted" },
-        "description": { "$ref": "#/definitions/requirement_description" }
+        "kind": {
+          "type": "string",
+          "const": "sales_assisted",
+          "default": "sales_assisted"
+        },
+        "description": {
+          "$ref": "#/$defs/requirement_description"
+        }
       },
-      "required": ["kind"],
+      "required": [
+        "kind"
+      ],
       "additionalProperties": true
     },
     {
       "properties": {
-        "kind": { "type": "string", "const": "disclosure", "default": "disclosure" },
-        "format": { "type": "string", "minLength": 1 },
-        "placement": { "type": "string", "minLength": 1 },
-        "description": { "$ref": "#/definitions/requirement_description" }
+        "kind": {
+          "type": "string",
+          "const": "disclosure",
+          "default": "disclosure"
+        },
+        "format": {
+          "type": "string",
+          "minLength": 1
+        },
+        "placement": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "$ref": "#/$defs/requirement_description"
+        }
       },
-      "required": ["kind"],
+      "required": [
+        "kind"
+      ],
       "additionalProperties": true
     },
     {
       "properties": {
-        "kind": { "type": "string", "const": "targeting_restriction", "default": "targeting_restriction" },
+        "kind": {
+          "type": "string",
+          "const": "targeting_restriction",
+          "default": "targeting_restriction"
+        },
         "restricted_attributes": {
           "type": "array",
-          "items": { "$ref": "/schemas/enums/restricted-attribute.json" },
+          "items": {
+            "$ref": "/schemas/enums/restricted-attribute.json"
+          },
           "minItems": 1,
           "uniqueItems": true
         },
-        "description": { "$ref": "#/definitions/requirement_description" }
+        "description": {
+          "$ref": "#/$defs/requirement_description"
+        }
       },
-      "required": ["kind"],
+      "required": [
+        "kind"
+      ],
       "additionalProperties": true
     },
     {
       "properties": {
-        "kind": { "type": "string", "const": "creative_restriction", "default": "creative_restriction" },
-        "description": { "$ref": "#/definitions/requirement_description" }
+        "kind": {
+          "type": "string",
+          "const": "creative_restriction",
+          "default": "creative_restriction"
+        },
+        "description": {
+          "$ref": "#/$defs/requirement_description"
+        }
       },
-      "required": ["kind", "description"],
+      "required": [
+        "kind",
+        "description"
+      ],
       "additionalProperties": true
     },
     {
       "properties": {
-        "kind": { "type": "string", "const": "destination_restriction", "default": "destination_restriction" },
-        "description": { "$ref": "#/definitions/requirement_description" }
+        "kind": {
+          "type": "string",
+          "const": "destination_restriction",
+          "default": "destination_restriction"
+        },
+        "description": {
+          "$ref": "#/$defs/requirement_description"
+        }
       },
-      "required": ["kind", "description"],
+      "required": [
+        "kind",
+        "description"
+      ],
       "additionalProperties": true
     },
     {
       "properties": {
-        "kind": { "type": "string", "const": "format_restriction", "default": "format_restriction" },
+        "kind": {
+          "type": "string",
+          "const": "format_restriction",
+          "default": "format_restriction"
+        },
         "format_ids": {
           "type": "array",
-          "items": { "type": "string", "minLength": 1 },
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
           "minItems": 1,
           "uniqueItems": true,
           "deprecated": true,
@@ -149,41 +286,79 @@
           "x-removed-in": "4.0.0",
           "description": "Deprecated in AdCP 3.2 and removed in AdCP 4.0. This named-format restriction is retained for 3.x compatibility; new policies identify canonical format options in description or an extension until a registry-stable format-option identity is standardized."
         },
-        "description": { "$ref": "#/definitions/requirement_description" }
+        "description": {
+          "$ref": "#/$defs/requirement_description"
+        }
       },
-      "required": ["kind"],
+      "required": [
+        "kind"
+      ],
       "additionalProperties": true
     },
     {
       "properties": {
-        "kind": { "type": "string", "const": "time_restriction", "default": "time_restriction" },
-        "starts_at": { "type": "string", "format": "date-time" },
-        "ends_at": { "type": "string", "format": "date-time" },
-        "description": { "$ref": "#/definitions/requirement_description" }
+        "kind": {
+          "type": "string",
+          "const": "time_restriction",
+          "default": "time_restriction"
+        },
+        "starts_at": {
+          "$ref": "/schemas/core/timestamp.json"
+        },
+        "ends_at": {
+          "$ref": "/schemas/core/timestamp.json"
+        },
+        "description": {
+          "$ref": "#/$defs/requirement_description"
+        }
       },
-      "required": ["kind"],
+      "required": [
+        "kind"
+      ],
       "additionalProperties": true
     },
     {
       "properties": {
-        "kind": { "type": "string", "const": "transparency_reporting", "default": "transparency_reporting" },
-        "description": { "$ref": "#/definitions/requirement_description" }
+        "kind": {
+          "type": "string",
+          "const": "transparency_reporting",
+          "default": "transparency_reporting"
+        },
+        "description": {
+          "$ref": "#/$defs/requirement_description"
+        }
       },
-      "required": ["kind"],
+      "required": [
+        "kind"
+      ],
       "additionalProperties": true
     },
     {
       "properties": {
-        "kind": { "type": "string", "const": "custom", "default": "custom" },
-        "id": { "$ref": "/schemas/core/custom-acceptance-requirement-id.json" },
-        "description": { "$ref": "#/definitions/requirement_description" },
-        "ext": { "$ref": "/schemas/core/ext.json" }
+        "kind": {
+          "type": "string",
+          "const": "custom",
+          "default": "custom"
+        },
+        "id": {
+          "$ref": "/schemas/core/custom-acceptance-requirement-id.json"
+        },
+        "description": {
+          "$ref": "#/$defs/requirement_description"
+        },
+        "ext": {
+          "$ref": "/schemas/core/ext.json"
+        }
       },
-      "required": ["kind", "id", "description"],
+      "required": [
+        "kind",
+        "id",
+        "description"
+      ],
       "additionalProperties": true
     }
   ],
-  "definitions": {
+  "$defs": {
     "requirement_description": {
       "title": "Requirement Description",
       "description": "Human-readable description of one acceptance-policy requirement.",

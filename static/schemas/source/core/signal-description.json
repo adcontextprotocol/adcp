@@ -4,6 +4,7 @@
   "title": "Signal Description",
   "description": "What a signal represents and how it is derived.",
   "type": "string",
+  "x-concept": "signal-description",
   "minLength": 1,
   "maxLength": 2000
 }

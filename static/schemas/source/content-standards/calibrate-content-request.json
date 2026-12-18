@@ -16,7 +16,7 @@
       "description": "Standards configuration to calibrate against"
     },
     "artifact": {
-      "$ref": "/schemas/content-standards/artifact.json",
+      "$ref": "/schemas/core/artifact.json",
       "description": "Artifact to evaluate"
     },
     "idempotency_key": {

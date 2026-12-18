@@ -4,5 +4,6 @@
   "title": "Creative Delivery Page Limit",
   "description": "Maximum number of creatives requested for one page of get_creative_delivery offset pagination.",
   "type": "integer",
+  "x-concept": "creative-delivery-page-limit",
   "minimum": 1
 }
