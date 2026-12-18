@@ -585,7 +585,6 @@ changes:
       - account_request
       - advertiser_brand
       - agent_operator
-      - apple_app
       - asset_group
       - attestation_action
       - attestation_credential
@@ -695,6 +694,6 @@ changes:
     direction: loosen
     side: none
     note: >-
-      The x-entity registry gains the 35 entities that the named ID schemas carry, so each ID concept is told apart,
+      The x-entity registry gains the 34 entities that the named ID schemas carry, so each ID concept is told apart,
       including the local format and signal IDs (format_local_id, signal_local_id), which are not whole format or
       signal references. The registry validates x-entity values; no task request or response changes verdict.
