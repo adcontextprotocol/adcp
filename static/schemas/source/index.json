@@ -2760,8 +2760,8 @@
           "$ref": "/schemas/core/keyword-match-capabilities.json",
           "description": "Keyword match-type capabilities."
         },
-        "legacy-cost-per-target": {
-          "$ref": "/schemas/core/legacy-cost-per-target.json",
+        "cost-per-target": {
+          "$ref": "/schemas/core/cost-per-target.json",
           "description": "A deprecated optimization target that sets a cost per unit of the goal's metric. Normalize it to `bidding.cost_per` with strength `target`."
         },
         "locale-fallback-rule": {
