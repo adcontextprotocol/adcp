@@ -587,6 +587,7 @@ changes:
       - agent_operator
       - apple_app
       - asset_group
+      - attestation_action
       - attestation_credential
       - audience
       - audience_evidence
@@ -619,6 +620,7 @@ changes:
       - event_source
       - external_issue
       - finality_policy
+      - format_local_id
       - format_option
       - geo_place
       - governance_adjustment
@@ -680,6 +682,7 @@ changes:
       - si_session
       - signal
       - signal_activation_id
+      - signal_local_id
       - signal_taxonomy_node
       - spot_airing
       - subscriber
@@ -692,5 +695,6 @@ changes:
     direction: loosen
     side: none
     note: >-
-      The x-entity registry gains the 32 entities that the named ID schemas carry, so each ID concept is told apart.
-      The registry validates x-entity values; no task request or response changes verdict.
+      The x-entity registry gains the 35 entities that the named ID schemas carry, so each ID concept is told apart,
+      including the local format and signal IDs (format_local_id, signal_local_id), which are not whole format or
+      signal references. The registry validates x-entity values; no task request or response changes verdict.

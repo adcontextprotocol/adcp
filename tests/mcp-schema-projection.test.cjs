@@ -150,9 +150,12 @@ const ACTIVE_SURFACE_VERSION = semver.prerelease(PACKAGE_VERSION)
 // (main's #8512 size caps), it measures 564,871 bytes / 551.63 KiB; bound it
 // at 552 KiB. Merged with main after #9122 (core/timestamp.json and
 // core/calendar-date.json at every date-time and date), it measures 571,241
-// bytes / 557.85 KiB; bound it at 558 KiB.
+// bytes / 557.85 KiB; bound it at 558 KiB. Merged with main at 5f4f195655
+// (the booked package delivery_type, #9591; the optional refine_proposals
+// account, #9589; product_ids_exclude, #9593; per-package flight dates,
+// #9590), it measures 572,492 bytes / 559.07 KiB; bound it at 560 KiB.
 const MODEL_CONTEXT_BUDGET_KIB = {
-  'media-buy': 558,
+  'media-buy': 560,
   // The further repeated scalar concepts of #8525 bring it to 434,267 bytes /
   // 424.09 KiB, repeated enums to 436,047 bytes / 425.83 KiB, and every remaining
   // repeat to 446,778 bytes / 436.31 KiB, and pointing every site at one
@@ -269,8 +272,11 @@ const MODEL_CONTEXT_BUDGET_KIB = {
 // 1_351_064 bytes and the merge to 1_430_199; bound at 1_431_000.
 // Merged with the 4.0 line (main's #8512 size caps), it measures 1_434_395
 // bytes; bound at 1_435_000. Main's empty-first-snapshot webhook rules bring
-// it to 1_436_536 bytes; bound at 1_437_000.
-const PARITY_COMPILE_LIMIT = 1_437_000;
+// it to 1_436_536 bytes; bound at 1_437_000. x-concept on the named value
+// schemas (one short annotation per schema the controller reaches) brings it
+// to 1_438_825 bytes; merged with main at 5f4f195655, with the value-domain
+// lint fixes, 1_439_343 bytes; bound at 1_440_000.
+const PARITY_COMPILE_LIMIT = 1_440_000;
 
 function readJson(filename) {
   return JSON.parse(fs.readFileSync(filename, 'utf8'));

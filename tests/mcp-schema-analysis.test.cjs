@@ -88,8 +88,11 @@ test("input-field weight report attributes the largest transitive schema graphs"
   // branch already names, is reached by 6 more inputs and becomes repeated
   // (+6 instances, +1 repeated): 1,233, 312 and 210.
   // refine_proposals account (#9533) reaches the canonical account reference
-  // and the brand key it references from one more input (+2 instances).
-  assert.equal(report.definition_instances, 1233);
+  // and the brand key it references from one more input (+2 instances). On
+  // this branch the canonical account reference also reaches
+  // core/account-id.json, core/operator-unit.json and
+  // core/registrable-domain.json, so it adds 4 instances: 1,237, 312 and 210.
+  assert.equal(report.definition_instances, 1237);
   assert.equal(report.unique_definitions, 312);
   assert.equal(report.repeated_definitions, 210);
   assert.ok(report.repeated_definition_bytes > 180_000);
