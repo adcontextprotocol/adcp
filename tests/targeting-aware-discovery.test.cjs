@@ -1317,7 +1317,22 @@ test("targeting-aware storyboard grades filters and configured targeting end to 
     assert.equal(phaseOf(id).id, "exact_targeting_lifecycle", `${id} is core lifecycle`);
   }
 
-  // Dimensions with a seller-wide declaration run only when it is declared.
+  assert.deepEqual(
+    storyboard.requires_capability,
+    { path: "media_buy.execution.targeting.geo_countries", equals: true },
+    "the storyboard applies to sellers that declare country targeting"
+  );
+  assert.ok(
+    step("get_declared_targeting").context_outputs.some(
+      (output) =>
+        output.key === "declared_targeting" &&
+        output.path === "media_buy.execution.targeting"
+    ),
+    "declarations are captured so the combined phase can require all of them"
+  );
+
+  // Dimensions with a seller-wide declaration run only when it is declared
+  // and the core product lists the dimension.
   for (const [phaseId, gate] of [
     ["brief_demographic_confirmation", { path: "media_buy.execution.targeting.demographics.supported", equals: true }],
     ["modified_targeting_discovery", { path: "media_buy.execution.targeting.demographics.supported", equals: true }],
@@ -1328,18 +1343,50 @@ test("targeting-aware storyboard grades filters and configured targeting end to 
     ["geo_metro_support", { path: "media_buy.execution.targeting.geo_metros.nielsen_dma", equals: true }],
     ["geo_proximity_targeting", { path: "media_buy.execution.targeting.geo_proximity.radius", equals: true }],
     ["keyword_support", { path: "media_buy.execution.targeting.keyword_targets.supported_match_types", contains: "exact" }],
+    ["combined_targeting", { path: "media_buy.execution.targeting.demographics.supported", equals: true }],
   ]) {
     assert.deepEqual(phase(phaseId).requires_capability, gate, `${phaseId} gate`);
   }
-  // Dimensions without one run only when the core product lists them.
+  // Every optional phase also needs the core product to list its dimension.
   for (const [phaseId, skipIf] of [
     ["country_cardinality", "!context.exact_overlay_support.geo_countries.max_values_per_package"],
     ["country_exclusion_cardinality", "!context.exact_overlay_support.geo_countries_exclude.max_values_per_package"],
     ["platform_exclusion_targeting", "!context.exact_overlay_support.device_platform_exclude"],
-    ["browser_targeting", "!context.exact_overlay_support.browser || !context.exact_overlay_support.browser_exclude"],
-    ["modified_browser_discovery", "!context.exact_overlay_support.browser"],
+    ["browser_targeting", "!context.exact_overlay_support.browser || context.exact_overlay_support.browser.families.0 != 'chrome'"],
+    ["browser_exclusion_targeting", "!context.exact_overlay_support.browser_exclude || context.exact_overlay_support.browser_exclude.families.0 != 'chrome'"],
+    ["brief_demographic_confirmation", "!context.exact_overlay_support.demographics"],
+    ["modified_targeting_discovery", "!context.exact_overlay_support.demographics"],
+    ["placement_targeting", "!context.exact_overlay_support.placement_selection"],
+    ["inherent_fixed_placement_lifecycle", "!context.exact_overlay_support.placement_selection"],
+    ["property_list_targeting", "!context.exact_overlay_support.property_list"],
+    ["collection_list_targeting", "!context.exact_overlay_support.collection_list"],
+    ["geo_metro_support", "!context.exact_overlay_support.geo_metros || context.exact_overlay_support.geo_metros.systems.0 != 'nielsen_dma'"],
+    ["geo_proximity_targeting", "!context.exact_overlay_support.geo_proximity.radius"],
+    ["keyword_support", "context.exact_overlay_support.keyword_targets != true"],
   ]) {
     assert.equal(phase(phaseId).skip_if, skipIf, `${phaseId} catalog qualification`);
+  }
+  const combinedSkip = phase("combined_targeting").skip_if;
+  for (const required of [
+    "!context.declared_targeting.placement_selection",
+    "!context.declared_targeting.property_list",
+    "!context.declared_targeting.collection_list",
+    "!context.exact_overlay_support.demographics",
+    "!context.exact_overlay_support.device_platform",
+    "context.exact_overlay_support.browser.families.1 != 'safari'",
+    "context.exact_overlay_support.browser_exclude.families.3 != 'unknown'",
+  ]) {
+    assert.ok(combinedSkip.includes(required), `combined phase requires ${required}`);
+  }
+  // A disclosed limit is confirmed to be the seeded one before any overflow.
+  for (const [phaseId, checkStep, path] of [
+    ["country_cardinality", "get_country_limit", "products[0].overlay_support.geo_countries.max_values_per_package"],
+    ["country_exclusion_cardinality", "get_country_exclusion_limit", "products[0].overlay_support.geo_countries_exclude.max_values_per_package"],
+    ["geo_proximity_targeting", "get_proximity_supported_product", "products[0].overlay_support.geo_proximity.max_values_per_package"],
+  ]) {
+    assert.equal(phase(phaseId).steps[0].id, checkStep, `${phaseId} confirms its limit first`);
+    assert.equal(step(checkStep).stateful, true, `${checkStep} must stop the overflow when the limit differs`);
+    assert.equal(hasCheck(checkStep, "field_value", path, 1), true, `${checkStep} grades the seeded limit`);
   }
   // No optional phase can cascade into another or into the core.
   for (const later of storyboard.phases.slice(
@@ -1354,6 +1401,16 @@ test("targeting-aware storyboard grades filters and configured targeting end to 
     }
   }
   assert.equal(phase("brief_targeting_confirmation").requires_capability, undefined);
+  assert.equal(phaseOf("reject_incompatible_browser_platform").id, "combined_targeting");
+  assert.equal(phaseOf("update_combined_overlay").id, "combined_targeting");
+  for (const [id, path] of [
+    ["create_browser_package", "packages[0].targeting_overlay.browser[0]"],
+    ["read_browser_package", "media_buys[0].packages[0].targeting_overlay.browser[0]"],
+    ["create_browser_excluded_package", "packages[0].targeting_overlay.browser_exclude[0]"],
+    ["read_browser_excluded_package", "media_buys[0].packages[0].targeting_overlay.browser_exclude[0]"],
+  ]) {
+    assert.equal(hasCheck(id, "field_value", path, "chrome"), true, `${id} grades only the requested family`);
+  }
   assert.equal(
     hasCheck(
       "get_brief_country_product",
@@ -1370,28 +1427,41 @@ test("targeting-aware storyboard grades filters and configured targeting end to 
       .device_platform_exclude,
     ["fire_os"]
   );
+  // Browser phases ask only for the family the core product lists first.
+  for (const [id, field] of [
+    ["get_browser_targeted_product", "browser"],
+    ["get_browser_excluded_product", "browser_exclude"],
+  ]) {
+    assert.deepEqual(step(id).sample_request.targeting_overlay[field], ["chrome"], id);
+    assert.deepEqual(
+      step(id).sample_request.required_overlay_support,
+      { [field]: { families: ["chrome"] } },
+      `${id} must require only the requested family`
+    );
+    assert.ok(
+      !step(id).validations.some((validation) =>
+        validation.path?.startsWith(`products[0].overlay_support.${field}`) &&
+        validation.check === "field_value"
+      ),
+      `${id} must not grade the seeded family set`
+    );
+  }
   assert.deepEqual(
-    step("get_browser_targeted_product").sample_request.targeting_overlay.browser,
+    step("get_combined_targeted_product").sample_request.targeting_overlay.browser,
     ["chrome", "safari", "unknown"],
-    "browser discovery must exercise named, overlapping, and unclassifiable browser families"
+    "combined discovery must exercise named, overlapping, and unclassifiable browser families"
   );
   assert.deepEqual(
-    step("get_browser_targeted_product").sample_request.targeting_overlay
+    step("get_combined_targeted_product").sample_request.targeting_overlay
       .browser_exclude,
     ["safari"],
-    "browser discovery must exercise exclusion-wins semantics"
+    "combined discovery must exercise exclusion-wins semantics"
   );
   assert.deepEqual(
-    step("get_browser_targeted_product").sample_request.required_overlay_support
+    step("get_combined_targeted_product").sample_request.required_overlay_support
       .browser,
     { families: ["chrome", "firefox"] },
-    "discovery must require later browser inclusion for the selected families"
-  );
-  assert.deepEqual(
-    step("get_browser_targeted_product").sample_request.required_overlay_support
-      .browser_exclude,
-    { families: ["unknown"] },
-    "discovery must require later browser exclusion independently"
+    "combined discovery must require later browser inclusion for the selected families"
   );
   assert.deepEqual(
     step("get_keyword_supported_product").sample_request.required_overlay_support
@@ -1435,21 +1505,6 @@ test("targeting-aware storyboard grades filters and configured targeting end to 
     true,
     "support true must satisfy an object requirement"
   );
-  for (const field of [
-    "browser",
-    "browser_exclude",
-  ]) {
-    const validation = step("get_browser_targeted_product").validations.find(
-      (candidate) =>
-        candidate.check === "field_value" &&
-        candidate.path === `products[0].overlay_support.${field}`
-    );
-    assert.deepEqual(
-      validation?.value,
-      { families: ["chrome", "safari", "firefox", "unknown"] },
-      `${field} support must be graded independently by family`
-    );
-  }
   assert.deepEqual(
     storyboard.fixtures.products[0].browser_inventory,
     {
@@ -1461,14 +1516,14 @@ test("targeting-aware storyboard grades filters and configured targeting end to 
   );
 
   assert.deepEqual(
-    step("get_modified_browser_product").sample_request.targeting_overlay.browser,
+    step("get_combined_modified_product").sample_request.targeting_overlay.browser,
     ["chrome", "safari"]
   );
   assert.equal(
     hasCheck(
-      "get_modified_browser_product",
+      "get_combined_modified_product",
       "field_value",
-      "products[0].targeting_resolution.modifications[0].operation",
+      "products[0].targeting_resolution.modifications[1].operation",
       "remove_values"
     ),
     true,
@@ -1476,9 +1531,9 @@ test("targeting-aware storyboard grades filters and configured targeting end to 
   );
   assert.equal(
     hasCheck(
-      "get_modified_browser_product",
+      "get_combined_modified_product",
       "field_value",
-      "products[0].targeting_resolution.modifications[0].path",
+      "products[0].targeting_resolution.modifications[1].path",
       "/browser"
     ),
     true,
@@ -1486,7 +1541,7 @@ test("targeting-aware storyboard grades filters and configured targeting end to 
   );
   assert.equal(
     hasCheck(
-      "create_from_modified_browser_product",
+      "create_from_combined_modified_product",
       "field_absent",
       "packages[0].targeting_overlay.browser[1]"
     ),
@@ -1497,6 +1552,16 @@ test("targeting-aware storyboard grades filters and configured targeting end to 
     step("get_modified_age_product").sample_request.targeting_overlay.browser,
     undefined,
     "the demographic alternative must not depend on browser support"
+  );
+  assert.equal(
+    hasCheck(
+      "get_combined_modified_product",
+      "field_value",
+      "products[0].targeting_resolution.modifications[0].path",
+      "/demographics/age"
+    ),
+    true,
+    "the combined alternative must grade the modification order"
   );
 
   const briefConfirmation = step("get_brief_targeted_product").validations.find(
@@ -1627,13 +1692,13 @@ test("targeting-aware storyboard grades filters and configured targeting end to 
     "create-time cardinality errors must identify the overflowing exclusion field"
   );
   for (const [id, path, value] of [
-    ["create_browser_package", "packages[0].targeting_overlay.browser[*]", "chrome"],
-    ["create_browser_package", "packages[0].targeting_overlay.browser[*]", "safari"],
-    ["create_browser_package", "packages[0].targeting_overlay.browser[*]", "unknown"],
-    ["create_browser_package", "packages[0].targeting_overlay.browser_exclude[*]", "safari"],
-    ["read_browser_package", "media_buys[0].packages[0].targeting_overlay.browser[*]", "chrome"],
-    ["read_browser_package", "media_buys[0].packages[0].targeting_overlay.browser[*]", "firefox"],
-    ["read_browser_package", "media_buys[0].packages[0].targeting_overlay.browser_exclude[*]", "unknown"],
+    ["create_combined_package", "packages[0].targeting_overlay.browser[*]", "chrome"],
+    ["create_combined_package", "packages[0].targeting_overlay.browser[*]", "safari"],
+    ["create_combined_package", "packages[0].targeting_overlay.browser[*]", "unknown"],
+    ["create_combined_package", "packages[0].targeting_overlay.browser_exclude[*]", "safari"],
+    ["read_combined_package", "media_buys[0].packages[0].targeting_overlay.browser[*]", "chrome"],
+    ["read_combined_package", "media_buys[0].packages[0].targeting_overlay.browser[*]", "firefox"],
+    ["read_combined_package", "media_buys[0].packages[0].targeting_overlay.browser_exclude[*]", "unknown"],
   ]) {
     assert.equal(
       hasCheck(id, "field_contains", path, value),
@@ -1642,12 +1707,12 @@ test("targeting-aware storyboard grades filters and configured targeting end to 
     );
   }
   for (const [id, path] of [
-    ["create_browser_package", "packages[0].targeting_overlay.browser[3]"],
-    ["create_browser_package", "packages[0].targeting_overlay.browser_exclude[1]"],
-    ["update_browser_selection", "affected_packages[0].targeting_overlay.browser[2]"],
-    ["update_browser_selection", "affected_packages[0].targeting_overlay.browser_exclude[1]"],
-    ["read_browser_package", "media_buys[0].packages[0].targeting_overlay.browser[2]"],
-    ["read_browser_package", "media_buys[0].packages[0].targeting_overlay.browser_exclude[1]"],
+    ["create_combined_package", "packages[0].targeting_overlay.browser[3]"],
+    ["create_combined_package", "packages[0].targeting_overlay.browser_exclude[1]"],
+    ["update_combined_overlay", "affected_packages[0].targeting_overlay.browser[2]"],
+    ["update_combined_overlay", "affected_packages[0].targeting_overlay.browser_exclude[1]"],
+    ["read_combined_package", "media_buys[0].packages[0].targeting_overlay.browser[2]"],
+    ["read_combined_package", "media_buys[0].packages[0].targeting_overlay.browser_exclude[1]"],
   ]) {
     assert.equal(
       hasCheck(id, "field_absent", path),
@@ -1656,12 +1721,12 @@ test("targeting-aware storyboard grades filters and configured targeting end to 
     );
   }
   assert.deepEqual(
-    step("update_browser_selection").sample_request.packages[0].targeting_overlay.browser,
+    step("update_combined_overlay").sample_request.packages[0].targeting_overlay.browser,
     ["chrome", "firefox"],
     "update must exercise later package-level browser selection"
   );
   assert.deepEqual(
-    step("update_browser_selection").sample_request.packages[0].targeting_overlay
+    step("update_combined_overlay").sample_request.packages[0].targeting_overlay
       .browser_exclude,
     ["unknown"],
     "update must exercise later package-level browser exclusion"
@@ -1777,8 +1842,26 @@ test("targeting-aware storyboard grades filters and configured targeting end to 
     {
       geo_countries: ["US"],
       device_platform: ["android"],
+      device_platform_exclude: ["fire_os"],
       browser: ["safari"],
       browser_exclude: ["unknown"],
+      property_list: {
+        agent_url: "https://governance.pinnacle-agency.example",
+        list_id: "acme_outdoor_allowlist_v1",
+      },
+      collection_list: {
+        agent_url: "https://governance.pinnacle-agency.example",
+        list_id: "acme_outdoor_collections_v1",
+      },
+      placement_selection: {
+        mode: "selected",
+        placement_refs: [
+          {
+            publisher_domain: "pinnacle-media.example",
+            placement_id: "short_video",
+          },
+        ],
+      },
     },
     "the negative vector must be otherwise-complete replacement targeting"
   );
