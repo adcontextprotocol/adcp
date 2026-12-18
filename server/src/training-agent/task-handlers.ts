@@ -19245,6 +19245,19 @@ export async function handleGetAdcpCapabilities(args: ToolArgs, ctx: TrainingCon
           language: true,
           keyword_targets: { supported_match_types: ['broad', 'phrase', 'exact'] },
           negative_keywords: { supported_match_types: ['broad', 'phrase', 'exact'] },
+          // Seller-wide rollups for dimensions the training seller executes on
+          // any product that lists them; Product.overlay_support stays
+          // authoritative per product. Placement refs are checked against the
+          // product's own placements and per-package limit, and radius
+          // proximity is held to the product's entry limit. Not declared:
+          // property and collection lists, which this seller never fetches,
+          // and demographics, whose canonical contract (continuous bounds,
+          // rejecting inexact predicates) it does not implement. The released
+          // 3.0 surface is frozen.
+          ...(!isThreeZeroResponse && {
+            placement_selection: true,
+            geo_proximity: { radius: true },
+          }),
         },
         ...(includeThreeOneFields(ctx) && {
           creative_specs: {
