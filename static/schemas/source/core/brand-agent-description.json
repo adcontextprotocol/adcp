@@ -4,5 +4,6 @@
   "title": "Brand Agent Description",
   "description": "Description of the capabilities or scope of one agent a brand declares in brand.json.",
   "type": "string",
+  "x-concept": "brand-agent-description",
   "maxLength": 500
 }

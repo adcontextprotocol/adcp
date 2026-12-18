@@ -4,5 +4,6 @@
   "title": "Representation Rejection Message",
   "description": "Explanation of why one creative representation candidate is incompatible.",
   "type": "string",
+  "x-concept": "representation-rejection-message",
   "minLength": 1
 }

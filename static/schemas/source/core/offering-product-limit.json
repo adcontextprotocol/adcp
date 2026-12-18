@@ -4,6 +4,7 @@
   "title": "Offering Product Limit",
   "description": "Maximum number of matching products a sponsored-intelligence offering lookup returns.",
   "type": "integer",
+  "x-concept": "offering-product-limit",
   "minimum": 1,
   "maximum": 50
 }

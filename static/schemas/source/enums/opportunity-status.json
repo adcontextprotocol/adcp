@@ -4,6 +4,7 @@
   "title": "Opportunity Status",
   "description": "Whether a planning cycle remains open.",
   "type": "string",
+  "x-concept": "opportunity-status",
   "enum": [
     "open",
     "closed"

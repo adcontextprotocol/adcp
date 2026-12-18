@@ -4,5 +4,6 @@
   "title": "Keyword",
   "description": "Keyword text for targeting or exclusion.",
   "type": "string",
+  "x-concept": "keyword",
   "minLength": 1
 }

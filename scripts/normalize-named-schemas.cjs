@@ -6,13 +6,13 @@
  *   npm run schemas:normalize -- --write        edit the sites, then run the proof
  *   ... --doc core/x.json --property a,b        also match a new document's
  *                                               weak constraint on these names
- *   ... --doc "core/y.json#/definitions/z"      use a definition in core/y.json
+ *   ... --doc "core/y.json#/$defs/z"           use a definition in core/y.json
  *   ... --site "core/y.json#/properties/z"      only this site (repeatable)
  *   ... --adopt-annotations                     allow a target whose only
  *                                               difference is annotations
  *
  * To name a new concept, add its titled document under core/ or enums/ and
- * register it in index.json, or add a definitions entry when every site is in
+ * register it in index.json, or add a $defs entry when every site is in
  * one document, then run this with --doc. Sites come from the same rules as
  * scripts/lint-schema-named-constraints.cjs.
  *

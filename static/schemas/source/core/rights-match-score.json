@@ -4,6 +4,7 @@
   "title": "Rights Match Score",
   "description": "Relevance ranking score a brand agent assigns to one rights search result. It orders results and is not a proportion or a probability.",
   "type": "number",
+  "x-concept": "rights-match-score",
   "minimum": 0,
   "maximum": 1
 }

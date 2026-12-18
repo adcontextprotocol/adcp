@@ -4,6 +4,7 @@
   "title": "Identity Change Rejection Reason",
   "description": "Seller reason for rejecting a requested operator-identity change.",
   "type": "string",
+  "x-concept": "identity-change-rejection-reason",
   "minLength": 1,
   "maxLength": 1000
 }

@@ -4,6 +4,7 @@
   "title": "Reporting Grain",
   "description": "Stable description of what one logical report row represents.",
   "type": "string",
+  "x-concept": "reporting-grain",
   "minLength": 1,
   "maxLength": 128
 }

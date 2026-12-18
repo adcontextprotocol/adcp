@@ -4,6 +4,7 @@
   "title": "Commission Basis Description",
   "description": "Human-readable definition of the inclusions, exclusions, and return treatment used to calculate commissionable value.",
   "type": "string",
+  "x-concept": "commission-basis-description",
   "minLength": 1,
   "maxLength": 1000
 }

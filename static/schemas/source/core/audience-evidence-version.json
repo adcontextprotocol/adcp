@@ -4,5 +4,6 @@
   "title": "Audience Evidence Version",
   "description": "Provider version of one immutable audience-evidence snapshot. Pins and selection readbacks match it exactly.",
   "type": "string",
+  "x-concept": "audience-evidence-version",
   "minLength": 1
 }

@@ -4,6 +4,7 @@
   "title": "Event Source Manager",
   "description": "Party that manages an event source.",
   "type": "string",
+  "x-concept": "event-source-manager",
   "enum": [
     "buyer",
     "seller"

@@ -4,5 +4,6 @@
   "title": "Brand Claim Context Note",
   "description": "Public free text a brand chooses to show with a claim verification result, such as the rationale for a disputed status.",
   "type": "string",
+  "x-concept": "brand-claim-context-note",
   "maxLength": 500
 }

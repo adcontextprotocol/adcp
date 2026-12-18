@@ -4,5 +4,6 @@
   "title": "Airport Code",
   "description": "IATA three-letter airport code.",
   "type": "string",
+  "x-concept": "airport-code",
   "pattern": "^[A-Z]{3}$"
 }

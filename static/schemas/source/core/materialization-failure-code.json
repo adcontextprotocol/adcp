@@ -4,6 +4,7 @@
   "title": "Materialization Failure Code",
   "description": "Classification of a reporting materialization failure.",
   "type": "string",
+  "x-concept": "materialization-failure-code",
   "minLength": 1,
   "maxLength": 128,
   "pattern": "^[A-Z][A-Z0-9_]*$"

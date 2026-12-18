@@ -4,6 +4,7 @@
   "title": "Brief Rejection Reason",
   "description": "Buyer-facing plain-text explanation a seller gives when it declines a brief or refinement request. It does not name confidential rules or inventory.",
   "type": "string",
+  "x-concept": "brief-rejection-reason",
   "minLength": 1,
   "maxLength": 2000
 }

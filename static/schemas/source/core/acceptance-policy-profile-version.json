@@ -4,5 +4,6 @@
   "title": "Acceptance Policy Profile Version",
   "description": "Version of a published acceptance-policy profile.",
   "type": "string",
+  "x-concept": "acceptance-policy-profile-version",
   "minLength": 1
 }

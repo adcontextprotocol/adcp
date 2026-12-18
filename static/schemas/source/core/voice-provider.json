@@ -4,5 +4,6 @@
   "title": "Voice Provider",
   "description": "Text-to-speech vendor that renders a brand voice, such as elevenlabs.",
   "type": "string",
+  "x-concept": "voice-provider",
   "maxLength": 128
 }

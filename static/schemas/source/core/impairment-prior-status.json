@@ -4,5 +4,6 @@
   "title": "Impairment Prior Status",
   "description": "Status a resource held before an impairment, such as ready or approved.",
   "type": "string",
+  "x-concept": "impairment-prior-status",
   "pattern": "^[a-z][a-z0-9_]*$"
 }

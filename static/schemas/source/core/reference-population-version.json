@@ -4,5 +4,6 @@
   "title": "Reference Population Version",
   "description": "Version of the reference population against which an audience estimate is calculated.",
   "type": "string",
+  "x-concept": "reference-population-version",
   "minLength": 1
 }

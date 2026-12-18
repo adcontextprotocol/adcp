@@ -4,5 +4,6 @@
   "title": "Signal Segmentation Criteria",
   "description": "Rules that decide which identifiers a signal segment includes, as disclosed under the IAB Data Transparency Standard.",
   "type": "string",
+  "x-concept": "signal-segmentation-criteria",
   "maxLength": 500
 }

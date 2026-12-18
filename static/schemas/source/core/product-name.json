@@ -4,5 +4,6 @@
   "title": "Product Name",
   "description": "Display name of a product.",
   "type": "string",
+  "x-concept": "product-name",
   "minLength": 1
 }
