@@ -1,0 +1,13 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/applied-seller-adjustment-id.json",
+  "title": "Applied Seller Adjustment ID",
+  "x-status": "experimental",
+  "x-added-in": "4.0.0",
+  "description": "Seller-assigned identifier of an applied seller adjustment, unique within the seller's account namespace and stable across re-emissions.",
+  "type": "string",
+  "minLength": 1,
+  "maxLength": 255,
+  "pattern": "^[A-Za-z0-9_.:-]{1,255}$",
+  "x-entity": "applied_seller_adjustment"
+}

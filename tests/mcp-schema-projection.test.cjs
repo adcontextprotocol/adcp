@@ -1321,6 +1321,9 @@ test('generated MCP projection covers every tool within AdCP safety bounds', () 
   // absolute schema URLs inside nested definitions); the nullable rewrites,
   // dropped guards and renamed fields save 373. That is past 23 MiB, so the
   // cap moves to 24 MiB.
+  // 4.0 restores definition pins, purchase rights and purchase installments
+  // in every proposal-bearing tool (DR-0040), and adds seller-held change
+  // terms, which brings it to 24,477,688 bytes; the 24 MiB cap holds.
   assert.ok(totalBytes < 24 * 1024 * 1024, `projection is unexpectedly large: ${totalBytes} bytes`);
 
   const draft07 = createValidator(AjvDraft07);

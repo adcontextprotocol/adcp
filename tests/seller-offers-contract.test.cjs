@@ -185,7 +185,7 @@ describe("seller offers (media_buy.seller_offers)", () => {
       });
     });
 
-    it("closes offer_reason to the five declared values", () => {
+    it("closes offer_reason to the five offer values and term_applied", () => {
       const reasons = readSchema("/schemas/enums/offer-reason.json");
       assert.deepEqual(reasons.enum, [
         "installment_postponed",
@@ -193,6 +193,7 @@ describe("seller offers (media_buy.seller_offers)", () => {
         "preemption",
         "under_delivery",
         "seller_request",
+        "term_applied",
       ]);
       assert.deepEqual(Object.keys(reasons.enumDescriptions), reasons.enum);
     });
@@ -366,33 +367,27 @@ describe("seller offers (media_buy.seller_offers)", () => {
   });
 
 
-  describe("seller-held change terms are planned for 4.0, not 3.3", () => {
+  describe("seller-held change terms return in 4.0 (DR-0040)", () => {
     const docText = (...parts) =>
       fs.readFileSync(path.join(__dirname, "..", ...parts), "utf8");
 
-    it("adds nothing to commercial terms or change terms in 3.3", () => {
+    it("adds holder, purchase_index and two constraint kinds on the terms", () => {
       const changeTerm = readSchema("/schemas/media-buy/change-term.json");
       for (const field of ["holder", "purchase_index"]) {
-        assert.equal(changeTerm.properties[field], undefined, field);
+        assert.equal(changeTerm.properties[field]["x-status"], "experimental", field);
       }
       const terms = readSchema("/schemas/media-buy/commercial-terms.json");
       assert.equal(terms.properties.seller_adjustable_terms, undefined);
       const kinds = readSchema("/schemas/media-buy/change-term-constraints.json").oneOf.map(
         (branch) => branch.properties.kind.const
       );
-      assert.deepEqual(kinds, ["budget", "flight", "package_count", "effective_timing"]);
+      assert.deepEqual(kinds, ["budget", "flight", "package_count", "effective_timing", "volume", "alternates"]);
       for (const removed of [
         ["core", "seller-adjustable-term.json"],
-        ["core", "applied-seller-adjustment.json"],
-        ["core", "allowance-applied-webhook.json"],
         ["enums", "adjustment-direction.json"],
       ]) {
         assert.ok(!fs.existsSync(path.join(SCHEMA_ROOT, ...removed)), removed.join("/"));
       }
-      const notifications = readSchema("/schemas/enums/notification-type.json");
-      assert.ok(!notifications.enum.includes("media_buy.allowance_applied"));
-      const offerReasons = readSchema("/schemas/enums/offer-reason.json").enum;
-      assert.ok(!offerReasons.includes("term_applied"));
     });
 
     it("records the design in the 4.0 registry and the proposal-negotiation guide", () => {
@@ -402,11 +397,10 @@ describe("seller offers (media_buy.seller_offers)", () => {
       assert.match(guide, /<a id="seller_held_change_terms_required_in_4_0"><\/a>/);
       const negotiation = docText("docs", "media-buy", "product-discovery", "proposal-negotiation.mdx");
       const section = negotiation.slice(
-        negotiation.indexOf("## Planned for 4.0: seller-held change terms"),
+        negotiation.indexOf("## Seller-held change terms (experimental)"),
         negotiation.indexOf("## Seller implementation")
       );
       for (const marker of [
-        "Not in 3.3",
         "`holder`",
         "`purchase_index`",
         "A seller MUST NOT lengthen a purchase whose `pricing_model` is `time`, or shorten one whose `pricing_model` is `flat_rate`",
@@ -417,7 +411,7 @@ describe("seller offers (media_buy.seller_offers)", () => {
         assert.ok(section.includes(marker), marker);
       }
       assert.ok(!negotiation.includes("seller_adjustable_terms"));
-      assert.ok(!/media_buy\.seller_adjustment_allowances/.test(docText("docs", "reference", "experimental-status.mdx")));
+      assert.match(docText("docs", "reference", "experimental-status.mdx"), /^\| `media_buy\.seller_adjustment_allowances` \|/m);
     });
   });
 });

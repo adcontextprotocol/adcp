@@ -1,6 +1,7 @@
 /**
- * Fields AdCP 4.0 renames so that a suffix names its type (#9122): `_at`
- * a timestamp, `_date` a calendar date.
+ * Fields AdCP 4.0 renames: a suffix that names its type (#9122: `_at` a
+ * timestamp, `_date` a calendar date) and one spelling per concept (#9497:
+ * `min_notice`).
  *
  * Handlers read and emit the 4.0 names. A response served at a 3.x release
  * carries that release's names, and a 3.x request's names are read as the
@@ -23,6 +24,11 @@ export const ASSIGNMENT_FIELDS_RENAMED_IN_4_0: Readonly<Record<string, string>> 
 /** update_rights, update_media_buy and control_media_buy: 4.0 name → 3.x name. */
 export const UPDATE_FIELDS_RENAMED_IN_4_0: Readonly<Record<string, string>> = Object.freeze({
   effective_at: 'implementation_date',
+});
+
+/** Change term constraints: 4.0 name → 3.x name. */
+export const CHANGE_TERM_CONSTRAINT_FIELDS_RENAMED_IN_4_0: Readonly<Record<string, string>> = Object.freeze({
+  min_notice: 'minimum_notice',
 });
 
 export function servesNamesBefore4_0(servedVersion: string | undefined): boolean {

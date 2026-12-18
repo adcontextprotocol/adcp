@@ -67,9 +67,12 @@ test("input-field weight report attributes the largest transitive schema graphs"
   // (+6 instances, +1 unique, +1 repeated).
   // refine_proposals account (#9533) reaches the canonical account reference
   // and the brand key it references from one more input (+2 instances).
-  assert.equal(report.definition_instances, 739);
-  assert.equal(report.unique_definitions, 197);
-  assert.equal(report.repeated_definitions, 138);
+  // 4.0 restores purchase rights (DR-0040): rights-scope and the right-use
+  // enum reach buy_products through product-purchase-input.json's $refs into
+  // the product-purchase document (+3 instances, +2 unique, +1 repeated).
+  assert.equal(report.definition_instances, 742);
+  assert.equal(report.unique_definitions, 199);
+  assert.equal(report.repeated_definitions, 139);
   assert.ok(report.repeated_definition_bytes > 180_000);
 
   assert.deepEqual(
@@ -196,7 +199,7 @@ test("shared dictionary resolves every experimental tool schema when explicitly 
 
   assert.equal(view.dictionary.$id, DICTIONARY_ID);
   // Must match the intentionally pinned unique-definition inventory above.
-  assert.equal(Object.keys(view.dictionary.$defs).length, 197);
+  assert.equal(Object.keys(view.dictionary.$defs).length, 199);
   for (const tool of Object.values(view.tools)) {
     assert.equal(tool.inputSchema.$defs, undefined);
     assert.match(

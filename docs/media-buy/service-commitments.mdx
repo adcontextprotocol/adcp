@@ -73,9 +73,8 @@ Missing or unresolved calendars invalidate the commitment; never fall back to el
 
 Every other SLA is elapsed time, as in 3.2: an action's `sla`, a change term's
 `processing_sla`, and the escalation SLA. They use `core/sla-window.json`, which
-stays closed with the commercial terms until 4.0, so they reject `clock` and
-`business_calendar_id`, and sellers include weekends and non-working periods in
-the maximum.
+defines no `clock` or `business_calendar_id`, so sellers include weekends and
+non-working periods in the maximum.
 
 A calendar declares an IANA time zone, weekly working periods, complete
 non-working dates, a coverage interval, and working minutes per business day:

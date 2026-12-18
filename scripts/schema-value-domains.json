@@ -24,10 +24,11 @@
       },
       "sources": [
         "account/sync-accounts-response.json#/oneOf/0/properties/accounts/items/properties/credit_limit",
-        "brand/rights-terms.json#",
+        "brand/rights-terms.json#/allOf/1",
         "compliance/comply-test-controller-request.json#/properties/params/properties/reported_spend",
         "core/account.json#/properties/credit_limit",
         "core/insertion-order.json#/properties/terms/properties/total_budget",
+        "core/money.json#",
         "core/outcome-target-cost-per.json#",
         "core/price.json#",
         "core/signal-pricing.json#/oneOf/2",
@@ -41,9 +42,6 @@
         "media-buy/accept-proposal-request.json#/properties/total_budget",
         "media-buy/build-creative-request.json#/properties/max_spend",
         "media-buy/buy-products-request.json#/properties/total_budget",
-        "media-buy/change-term-constraints.json#/definitions/money",
-        "media-buy/commercial-terms.json#/properties/cancellation_terms/properties/fee",
-        "media-buy/commercial-terms.json#/properties/total_budget",
         "media-buy/control-media-buy-request.json#/properties/total_budget",
         "media-buy/create-media-buy-request.json#/properties/total_budget",
         "media-buy/update-media-buy-request.json#/properties/total_budget",
@@ -67,7 +65,7 @@
         "account/sync-accounts-response.json#/oneOf/0/properties/accounts/items/properties/credit_limit/properties/currency",
         "account/sync-accounts-response.json#/oneOf/0/properties/accounts/items/properties/currency",
         "brand/rights-pricing-option.json#/properties/currency",
-        "brand/rights-terms.json#/properties/currency",
+        "brand/rights-terms.json#/allOf/1/properties/currency",
         "compliance/comply-test-controller-request.json#/properties/params/properties/reported_spend/properties/currency",
         "compliance/get-creative-features-completion.json#/properties/currency",
         "core/account-candidate.json#/properties/currency",
@@ -85,6 +83,7 @@
         "core/insertion-order.json#/properties/terms/properties/total_budget/properties/currency",
         "core/job-item.json#/properties/salary/properties/currency",
         "core/media-buy.json#/properties/currency",
+        "core/money.json#/properties/currency",
         "core/outcome-target-cost-per.json#/properties/currency",
         "core/planned-delivery.json#/properties/currency",
         "core/price.json#/properties/currency",
@@ -119,9 +118,6 @@
         "media-buy/build-creative-response.json#/oneOf/2/properties/currency",
         "media-buy/build-creative-response.json#/oneOf/3/properties/estimate/properties/currency",
         "media-buy/buy-products-request.json#/properties/total_budget/properties/currency",
-        "media-buy/change-term-constraints.json#/definitions/money/properties/currency",
-        "media-buy/commercial-terms.json#/properties/cancellation_terms/properties/fee/properties/currency",
-        "media-buy/commercial-terms.json#/properties/total_budget/properties/currency",
         "media-buy/control-media-buy-request.json#/properties/total_budget/properties/currency",
         "media-buy/create-media-buy-request.json#/properties/total_budget/properties/currency",
         "media-buy/create-media-buy-response.json#/oneOf/0/properties/currency",
@@ -468,7 +464,9 @@
         "core/account-request-record.json#/properties/account_id",
         "core/account-status-changed-webhook.json#/properties/account_id",
         "core/account.json#/properties/account_id",
+        "core/allowance-applied-webhook.json#/properties/account_id",
         "core/applicable-package-id.json#",
+        "core/applied-seller-adjustment.json#/properties/accepted_proposal_id",
         "core/attestation-reference.json#/properties/locator/oneOf/1/properties/credential_id",
         "core/audience-evidence-pin.json#/properties/evidence_id",
         "core/audience-evidence-pin.json#/properties/snapshot_id",
@@ -554,6 +552,7 @@
         "core/invoice-line.json#/properties/package_id",
         "core/macro-declaration.json#/properties/declaration_id",
         "core/macro-resolution-result.json#/properties/declaration_id",
+        "core/media-buy-id.json#",
         "core/media-buy-issue.json#/properties/creative_id",
         "core/media-buy-issue.json#/properties/issue_id",
         "core/media-buy-issue.json#/properties/media_buy_id",
@@ -563,6 +562,7 @@
         "core/media-buy.json#/properties/predecessor_media_buy_id",
         "core/offering.json#/properties/offering_id",
         "core/package-format-snapshot.json#/properties/product_id",
+        "core/package-id.json#",
         "core/package-signal-targeting.json#/properties/pricing_option_id",
         "core/package-signal-targeting.json#/properties/signal_agent_segment_id",
         "core/package.json#/properties/package_id",
@@ -857,6 +857,7 @@
         "compliance/comply-test-controller-request.json#/properties/params/properties/opportunity_id",
         "compliance/comply-test-controller-request.json#/properties/params/properties/received_reporting_revision_id",
         "core/acceptance-policy-profile-ids.json#/items",
+        "core/applied-seller-adjustment-id.json#",
         "core/canonical-proposal.json#/properties/opportunity_id",
         "core/invoice-line.json#/properties/reporting_adjustment_ids/items",
         "core/invoice-line.json#/properties/reporting_revision_ids/items",
@@ -1102,6 +1103,14 @@
         "/schemas/core/task-id.json"
       ],
       "reason": "Each is a non-empty string, but names a different entity: applicable-package-id a package (x-entity package) that a package-scoped action applies to, task-id an asynchronous task (x-entity task). A receiver resolves each against its own store."
+    },
+    {
+      "types": [
+        "/schemas/core/creative-revision-id.json",
+        "/schemas/core/media-buy-id.json",
+        "/schemas/core/package-id.json"
+      ],
+      "reason": "Each is a non-empty string of at most 255 characters, but names a different entity: creative-revision-id one input state of a creative (x-entity creative_revision), media-buy-id a media buy (x-entity media_buy), package-id a package within a media buy (x-entity package). A receiver resolves each against its own store. The ID class work (#8899) gives them one opaque ID type that each references."
     }
   ]
 }
