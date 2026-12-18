@@ -181,6 +181,7 @@
     {"rule":"ref-into-other-file","site":"compliance/comply-test-controller-request.json#/properties/params/properties/viewability/allOf/0/$ref"},
     {"rule":"ref-into-other-file","site":"compliance/comply-test-controller-response.json#/definitions/SetAccountTimezoneResult/properties/timezone_cutovers/items/allOf/0/$ref"},
     {"rule":"ref-into-other-file","site":"compliance/task-completion-data.json#/anyOf/2/$ref"},
+    {"rule":"ref-into-other-file","site":"core/brand-ref.json#/$defs/brand_kit_font_role/oneOf/1/properties/files/items/$ref"},
     {"rule":"ref-into-other-file","site":"core/catalog-selection.json#/properties/category/$ref"},
     {"rule":"ref-into-other-file","site":"core/catalog-selection.json#/properties/gtins/allOf/0/$ref"},
     {"rule":"ref-into-other-file","site":"core/catalog-selection.json#/properties/ids/allOf/0/$ref"},

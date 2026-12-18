@@ -298,12 +298,12 @@
     "font_role": {
       "description": "A font role entry. Either a CSS font-family string (simple) or a structured object with family name and font files (rich).",
       "oneOf": [
-        { "type": "string", "description": "CSS font-family name (e.g., 'Montserrat', 'Arial, sans-serif')" },
+        { "type": "string", "x-max-length-4.0": 256, "description": "CSS font-family name (e.g., 'Montserrat', 'Arial, sans-serif')" },
         {
           "type": "object",
           "description": "Structured font with family name, downloadable font files, and typographic metadata",
           "properties": {
-            "family": { "type": "string", "description": "CSS font-family name (e.g., 'Brand Sans')" },
+            "family": { "type": "string", "x-max-length-4.0": 256, "description": "CSS font-family name (e.g., 'Brand Sans')" },
             "files": {
               "type": "array",
               "items": { "$ref": "#/definitions/font_file" },
