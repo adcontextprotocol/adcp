@@ -3,12 +3,12 @@
   "$id": "/schemas/enums/creative-action.json",
   "title": "Creative Action",
   "description": "Action taken on a creative during sync operation",
-  "type": "string",
-  "enum": [
-    "created",
-    "updated",
-    "unchanged",
-    "failed",
-    "deleted"
-  ]
+  "allOf": [
+    {
+      "$ref": "/schemas/enums/sync-item-action.json"
+    }
+  ],
+  "deprecated": true,
+  "x-deprecated-in": "4.0.0",
+  "x-removed-in": "5.0.0"
 }

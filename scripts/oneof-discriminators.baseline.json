@@ -221,6 +221,11 @@
       "variants": 2,
       "note": "0:[uniform] | 1:[top,right,bottom,left]"
     },
+    "core/start-timing.json##/oneOf": {
+      "kind": "dangerous",
+      "variants": 2,
+      "note": "shared-required=[∅]; 0:string | 1:string"
+    },
     "core/targeting.json##/properties/geo_proximity/items/oneOf": {
       "kind": "narrowable",
       "variants": 3,
@@ -325,6 +330,11 @@
       "kind": "narrowable",
       "variants": 2,
       "note": "0:[rate] | 1:[amount]"
+    },
+    "property/property-feature-result.json##/properties/property/oneOf": {
+      "kind": "dangerous",
+      "variants": 2,
+      "note": "shared-required=[∅]; 0:string | 1:string"
     },
     "protocol/get-adcp-capabilities-response.json##/properties/media_buy/properties/execution/properties/targeting/properties/language/oneOf": {
       "kind": "dangerous",

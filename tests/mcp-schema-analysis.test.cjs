@@ -61,15 +61,40 @@ test("input-field weight report attributes the largest transitive schema graphs"
   // Experimental installment refinement (#8967) adds installment-change-set,
   // installment-change and the closed canonical-installment-ref to the
   // refine_proposals input (+3 instances, +3 unique).
-  // core/timestamp.json, the one UTC timestamp definition, replaces inline
-  // date-times and is reached by 17 inputs (+17 instances, +1 unique,
-  // +1 repeated); core/calendar-date.json, the one calendar date, is reached by 6
-  // (+6 instances, +1 unique, +1 repeated).
+  // Naming the currency code, country code, idempotency key, domain name, and
+  // HTTPS URL (#8525) turns five inline subschemas into definitions (+78
+  // instances, +5 unique). Naming the further repeated scalar concepts adds 209
+  // instances and 61 unique definitions; naming repeated enums adds 27 and 8;
+  // naming every remaining repeat adds 95 and 27. Pointing every site at one
+  // definition adds 57 and 10. With installment refinement on top, whose
+  // product_id and action reference core/product-id.json and
+  // enums/membership-action.json, the report measures 1,182 instances and 306
+  // unique definitions. Naming the legacy webhook authentication object
+  // (#8907), reached from push_notification_config and reporting_webhook,
+  // adds 8 instances and 1 unique, repeated definition: 1,190, 307 and 206.
+  // Naming money (#8471), reached from the media-buy budgets and the
+  // governance commitments, adds 3 instances and 1 unique, repeated
+  // definition: 1,193, 308 and 207.
+  // The account operator's domain references core/registrable-domain.json
+  // (#8951), reached by 15 inputs (+15 instances, +1 unique, repeated), and
+  // installment_id references core/installment-id.json (+1 instance, +1
+  // unique): 1,209, 310 and 208.
+  // The get_adcp_capabilities protocols filter references
+  // enums/supported-protocol.json (#9551 made it the same seven values as
+  // supported_protocols): +1 instance, +1 unique: 1,210, 311 and 208.
+  // Merged with main after #9122: core/timestamp.json, the one UTC timestamp
+  // definition, replaces inline date-times and is reached by 17 inputs (+17
+  // instances, +1 unique, +1 repeated); core/calendar-date.json, which this
+  // branch already names, is reached by 6 more inputs and becomes repeated
+  // (+6 instances, +1 repeated): 1,233, 312 and 210.
   // refine_proposals account (#9533) reaches the canonical account reference
-  // and the brand key it references from one more input (+2 instances).
-  assert.equal(report.definition_instances, 739);
-  assert.equal(report.unique_definitions, 197);
-  assert.equal(report.repeated_definitions, 138);
+  // and the brand key it references from one more input (+2 instances). On
+  // this branch the canonical account reference also reaches
+  // core/account-id.json, core/operator-unit.json and
+  // core/registrable-domain.json, so it adds 4 instances: 1,237, 312 and 210.
+  assert.equal(report.definition_instances, 1237);
+  assert.equal(report.unique_definitions, 312);
+  assert.equal(report.repeated_definitions, 210);
   assert.ok(report.repeated_definition_bytes > 180_000);
 
   assert.deepEqual(
@@ -196,7 +221,7 @@ test("shared dictionary resolves every experimental tool schema when explicitly 
 
   assert.equal(view.dictionary.$id, DICTIONARY_ID);
   // Must match the intentionally pinned unique-definition inventory above.
-  assert.equal(Object.keys(view.dictionary.$defs).length, 197);
+  assert.equal(Object.keys(view.dictionary.$defs).length, 312);
   for (const tool of Object.values(view.tools)) {
     assert.equal(tool.inputSchema.$defs, undefined);
     assert.match(
