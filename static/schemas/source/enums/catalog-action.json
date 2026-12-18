@@ -3,12 +3,12 @@
   "$id": "/schemas/enums/catalog-action.json",
   "title": "Catalog Action",
   "description": "Action taken on a catalog during sync operation",
-  "type": "string",
-  "enum": [
-    "created",
-    "updated",
-    "unchanged",
-    "failed",
-    "deleted"
-  ]
+  "allOf": [
+    {
+      "$ref": "/schemas/enums/sync-item-action.json"
+    }
+  ],
+  "deprecated": true,
+  "x-deprecated-in": "4.0.0",
+  "x-removed-in": "5.0.0"
 }

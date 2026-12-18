@@ -1,0 +1,7 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/registrable-domain.json",
+  "title": "Registrable Domain",
+  "description": "Registrable domain (eTLD+1 under the Public Suffix List, ICANN and private sections) of an organization, such as 'pinnacle-media.com', not a subdomain of it such as 'team.pinnacle-media.com'. A name under the reserved .example TLD (RFC 2606) takes the list's default rule, so 'pinnacle-agency.example' is a registrable domain and 'team.pinnacle-agency.example' is not.",
+  "allOf": [{ "$ref": "/schemas/core/domain-name.json" }]
+}
