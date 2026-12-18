@@ -132,11 +132,11 @@
     },
     "start_time": {
       "$ref": "/schemas/core/timestamp.json",
-      "description": "Flight start date/time for this package in ISO 8601 format. When omitted, the package inherits the media buy's start_time. Must fall within the media buy's date range."
+      "description": "Flight start date/time for this package in ISO 8601 format. When omitted, the package inherits the media buy's start_time. Must fall within the media buy's date range. A seller that declares `media_buy.execution.package_flight_dates: false` does not accept this field."
     },
     "end_time": {
       "$ref": "/schemas/core/timestamp.json",
-      "description": "Flight end date/time for this package in ISO 8601 format. When omitted, the package inherits the media buy's end_time. Must fall within the media buy's date range."
+      "description": "Flight end date/time for this package in ISO 8601 format. When omitted, the package inherits the media buy's end_time. Must fall within the media buy's date range. A seller that declares `media_buy.execution.package_flight_dates: false` does not accept this field."
     },
     "paused": {
       "type": "boolean",

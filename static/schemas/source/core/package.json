@@ -15,6 +15,11 @@
       "description": "ID of the product this package is based on. For packages created from an explicit create_media_buy package request, sellers MUST echo the request package's product_id on every response package object that represents that requested package.",
       "x-entity": "product"
     },
+    "delivery_type": {
+      "$ref": "/schemas/enums/delivery-type.json",
+      "description": "The delivery guarantee the seller booked for this package, which can differ from the delivery_type its product declares. A seller that books the product as declared reports the product's value. A seller that does not know what it booked omits the field rather than copying the product's declaration.",
+      "x-added-in": "4.0.0"
+    },
     "audience_evidence_selections": {
       "type": "array",
       "description": "Exact immutable audience-evidence snapshots that affected recommendation, eligibility, or package construction. A confirmed package MUST include a package_construction selection matching every buyer audience_evidence_pin and every snapshot used to satisfy package audience_evidence_requirements; this readback remains mandatory on subsequent package read surfaces. This is decision provenance only; applied targeting remains exclusively in targeting_overlay and targeting_resolution.demographics.",

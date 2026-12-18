@@ -47,17 +47,17 @@
   },
   "summary": {
     "array": {
-      "total": 1481,
+      "total": 1482,
       "files": 396,
       "by_stability": {
         "experimental": 30,
         "new-3.3": 9,
-        "stable": 1442
+        "stable": 1443
       },
       "by_side": {
         "both": 456,
         "other": 232,
-        "request": 234,
+        "request": 235,
         "response": 559
       },
       "by_stability_and_side": {
@@ -68,11 +68,11 @@
         "new-3.3/response": 5,
         "stable/both": 447,
         "stable/other": 231,
-        "stable/request": 234,
+        "stable/request": 235,
         "stable/response": 530
       },
       "by_tier": {
-        "array-batch": 165,
+        "array-batch": 166,
         "array-catalog": 4,
         "array-enum": 409,
         "array-large": 61,
@@ -84,25 +84,25 @@
         "deferred (#8198)": 27,
         "deferred (SDK generation)": 6,
         "move out of band (4.0)": 54,
-        "tighten in 4.0": 1394
+        "tighten in 4.0": 1395
       }
     },
     "string": {
-      "total": 1534,
+      "total": 1535,
       "files": 470,
       "by_stability": {
-        "stable": 1534
+        "stable": 1535
       },
       "by_side": {
         "both": 448,
         "other": 375,
-        "request": 223,
+        "request": 224,
         "response": 488
       },
       "by_stability_and_side": {
         "stable/both": 448,
         "stable/other": 375,
-        "stable/request": 223,
+        "stable/request": 224,
         "stable/response": 488
       },
       "by_tier": {
@@ -110,13 +110,13 @@
         "string-code": 143,
         "string-domain": 22,
         "string-generic": 451,
-        "string-id": 701,
+        "string-id": 702,
         "string-text": 167,
         "string-token": 24,
         "string-url": 11
       },
       "by_action": {
-        "tighten in 4.0": 1534
+        "tighten in 4.0": 1535
       }
     },
     "inline_property_lists": {
@@ -1888,6 +1888,8 @@
     {"file":"core/product-format-declaration.json","pointer":"/properties/format_shape","kind":"string","property":"format_shape","side":"both","stability":"stable","in_last_stable":"yes","proposed_limit":500,"tier":"string-generic","rationale":"No name signal: 500, to be confirmed by the owning working group.","action":"tighten in 4.0"},
     {"file":"core/product-format-declaration.json","pointer":"/properties/v1_format_ref","kind":"array","property":"v1_format_ref","side":"both","stability":"stable","in_last_stable":"yes","items":"$ref /schemas/core/format-id.json","proposed_limit":100,"tier":"array-typical","rationale":"Typical nested list; 100 until the owning group names a real ceiling.","action":"tighten in 4.0"},
     {"file":"core/product-name.json","pointer":"","kind":"string","property":"","side":"response","stability":"stable","in_last_stable":"no","proposed_limit":500,"tier":"string-generic","rationale":"No name signal: 500, to be confirmed by the owning working group.","action":"tighten in 4.0"},
+    {"file":"core/product-offer-filters.json","pointer":"/properties/product_ids_exclude","kind":"array","property":"product_ids_exclude","side":"request","stability":"stable","in_last_stable":"no","items":"string","proposed_limit":100,"tier":"array-batch","rationale":"Request batch or nested list; 100 matches creative_ids, accounts and changes.","action":"tighten in 4.0"},
+    {"file":"core/product-offer-filters.json","pointer":"/properties/product_ids_exclude/items","kind":"string","property":"product_ids_exclude","side":"request","stability":"stable","in_last_stable":"no","proposed_limit":255,"tier":"string-id","rationale":"Identifier or name; 255 is the repository default (262 fields).","action":"tighten in 4.0"},
     {"file":"core/product-offer-filters.json","pointer":"/properties/pricing_structures","kind":"array","property":"pricing_structures","side":"request","stability":"stable","in_last_stable":"yes","items":"$ref /schemas/enums/pricing-structure.json","proposed_limit":32,"tier":"array-enum","rationale":"Enum-valued items (3 values), so the enum bounds it; 32 floor.","action":"tighten in 4.0"},
     {"file":"core/product-offer-filters.json","pointer":"/properties/pricing_currencies","kind":"array","property":"pricing_currencies","side":"request","stability":"stable","in_last_stable":"yes","items":"$ref /schemas/core/currency-code.json","proposed_limit":100,"tier":"array-batch","rationale":"Request batch or nested list; 100 matches creative_ids, accounts and changes.","action":"tighten in 4.0"},
     {"file":"core/product-offer-filters.json","pointer":"/properties/format_kinds","kind":"array","property":"format_kinds","side":"request","stability":"stable","in_last_stable":"yes","items":"$ref /schemas/core/canonical-format-kind.json","proposed_limit":32,"tier":"array-enum","rationale":"Enum-valued items (16 values), so the enum bounds it; 32 floor.","action":"tighten in 4.0"},
