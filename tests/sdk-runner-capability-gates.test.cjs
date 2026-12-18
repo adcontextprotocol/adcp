@@ -39,6 +39,23 @@ const creativeScenariosPath = path.join(
   'scenarios'
 );
 
+const PROVENANCE_AUDIT_SCENARIO = 'query_provenance_audit_observations';
+const PROVENANCE_CARVEOUT_CODE = 'OVERSIGHT_DISCLOSURE_CARVEOUT_CLAIMED';
+const PROVENANCE_DIRECTED_CREATIVE_ID = 'acme_provenance_audit_directed_001';
+const PROVENANCE_REJECTION_CODE = 'PROVENANCE_CLAIM_CONTRADICTED';
+const ASYNC_LIFECYCLE_TASK_ID = 'task_async_media_buy_lifecycle_q3';
+const FORCE_SUBMITTED_SCENARIO = 'force_create_media_buy_arm';
+const FORCE_COMPLETION_SCENARIO = 'force_task_completion';
+const GOVERNANCE_BINDING_CAPABILITIES = {
+  adcp: {
+    governance_enforcement: {
+      accepted_governance_agents: {
+        any_of: [{ kind: 'agent_url', agent_url: 'https://test-agent.adcontextprotocol.org/' }],
+      },
+    },
+  },
+};
+
 function loadMediaBuyStoryboard(name) {
   const candidates = [
     path.join(mediaBuyScenariosPath, `${name}.yaml`),
@@ -1921,6 +1938,151 @@ test('product signal targeting never sends an unresolved product_id to its rejec
     .steps.find(step => step.step_id === 'create_media_buy_with_unknown_signal');
   assert.equal(probe.skipped, true);
   assert.equal(probe.skip_reason, 'prerequisite_failed');
+});
+
+function loadParsedMediaBuyStoryboard(name) {
+  return parseStoryboard(fs.readFileSync(path.join(mediaBuyScenariosPath, `${name}.yaml`), 'utf8'));
+}
+
+// Response schemas are linted separately. These stubs return only the fields
+// the authored checks read, so each run isolates how a missing optional tool
+// is graded and what it blocks.
+async function runOptionalToolSeller(storyboard, tools, rawCapabilities, respond) {
+  const executable = {
+    ...storyboard,
+    prerequisites: undefined,
+    fixtures: undefined,
+    phases: storyboard.phases.map(phase => ({
+      ...phase,
+      steps: phase.steps.map(step => ({
+        ...step,
+        validations: (step.validations ?? []).filter(validation => validation.check !== 'response_schema'),
+      })),
+    })),
+  };
+  const agentTools = ['get_adcp_capabilities', ...tools];
+  const dispatched = [];
+  const result = await runStoryboard('https://agent.example/mcp', executable, {
+    _profile: { tools: agentTools, raw_capabilities: rawCapabilities },
+    agentTools,
+    _client: {
+      resetContext() {},
+      async executeTask(task, request) {
+        dispatched.push(request.scenario ? `${task}:${request.scenario}` : task);
+        const data = { ...respond(task, request), context: request.context };
+        return { success: true, status: data.status ?? 'completed', data };
+      },
+    },
+  });
+  return { result, dispatched };
+}
+
+function phaseSteps(result, phaseId) {
+  const phase = result.phases.find(candidate => candidate.phase_id === phaseId);
+  assert.ok(phase, `missing phase ${phaseId}`);
+  return phase.steps;
+}
+
+function assertNoCascadeFailures(result) {
+  const cascaded = result.phases.flatMap(phase => phase.steps).filter(step => step.skip_reason === 'prerequisite_failed');
+  assert.deepEqual(cascaded.map(step => step.step_id), []);
+  assert.equal(result.failed_count, 0, JSON.stringify(result.phases));
+  assert.equal(result.overall_passed, true);
+}
+
+test('optional task reconciliation reads never block each other or the controller completion', async () => {
+  const storyboard = loadParsedMediaBuyStoryboard('create_media_buy_async_lifecycle');
+  const respondWithLifecycle = () => {
+    let terminalResult;
+    return (task, request) => {
+      if (request.scenario === FORCE_SUBMITTED_SCENARIO) {
+        return { success: true, forced: { arm: 'submitted', task_id: ASYNC_LIFECYCLE_TASK_ID } };
+      }
+      if (request.scenario === FORCE_COMPLETION_SCENARIO) {
+        terminalResult = request.params.result;
+        return { success: true, current_state: 'completed' };
+      }
+      if (task === 'create_media_buy') return { status: 'submitted', task_id: ASYNC_LIFECYCLE_TASK_ID };
+      const status = terminalResult ? 'completed' : 'submitted';
+      const identity = { task_id: ASYNC_LIFECYCLE_TASK_ID, task_type: 'create_media_buy', status };
+      if (task === 'get_task_status') return { ...identity, protocol: 'media-buy', ...(terminalResult && { result: terminalResult }) };
+      return { query_summary: { total_matching: 1 }, tasks: [{ ...identity, domain: 'media-buy' }] };
+    };
+  };
+  const bothScenarios = { compliance_testing: { scenarios: [FORCE_SUBMITTED_SCENARIO, FORCE_COMPLETION_SCENARIO] } };
+  const forceSubmitted = `comply_test_controller:${FORCE_SUBMITTED_SCENARIO}`;
+  const forceCompletion = `comply_test_controller:${FORCE_COMPLETION_SCENARIO}`;
+  const runSeller = (tools, capabilities = bothScenarios) =>
+    runOptionalToolSeller(storyboard, ['create_media_buy', ...tools, 'comply_test_controller'], capabilities, respondWithLifecycle());
+
+  const baseline = await runSeller([]);
+  assert.deepEqual(baseline.dispatched, [forceSubmitted, 'create_media_buy', forceCompletion]);
+  assertNoCascadeFailures(baseline.result);
+
+  const listOnly = await runSeller(['list_tasks']);
+  assert.deepEqual(listOnly.dispatched, [forceSubmitted, 'create_media_buy', 'list_tasks', forceCompletion, 'list_tasks']);
+  assertNoCascadeFailures(listOnly.result);
+  assert.equal(phaseSteps(listOnly.result, 'poll_submitted_task')[0].skip_reason, 'missing_tool');
+
+  const bothReads = await runSeller(['get_task_status', 'list_tasks']);
+  assert.deepEqual(bothReads.dispatched, [
+    forceSubmitted, 'create_media_buy', 'get_task_status', 'list_tasks',
+    forceCompletion, 'get_task_status', 'list_tasks',
+  ]);
+  assertNoCascadeFailures(bothReads.result);
+  assert.equal(bothReads.result.skipped_count, 0);
+
+  // Without the completion hook, the completed-task reads have nothing to
+  // observe. They must carry the completion gate themselves rather than rely
+  // on a runner forwarding the skipped completion phase through depends_on.
+  const noCompletionHook = await runSeller(
+    ['get_task_status', 'list_tasks'],
+    { compliance_testing: { scenarios: [FORCE_SUBMITTED_SCENARIO] } }
+  );
+  assert.deepEqual(noCompletionHook.dispatched, [forceSubmitted, 'create_media_buy', 'get_task_status', 'list_tasks']);
+  assertNoCascadeFailures(noCompletionHook.result);
+  for (const phaseId of ['complete_task', 'poll_completed_task', 'list_completed_task']) {
+    for (const step of phaseSteps(noCompletionHook.result, phaseId)) {
+      assert.equal(step.skip_reason, 'not_applicable', step.step_id);
+      assert.match(step.skip.detail, /force_task_completion/, step.step_id);
+    }
+  }
+});
+
+test('governance binding recovery is graded without the optional controller read', async () => {
+  const storyboard = loadParsedMediaBuyStoryboard('governance_agent_binding_acceptance');
+  const acceptedUrl = storyboard.context.governance_agent_url;
+  const respond = (task, request) => {
+    if (task === 'sync_accounts') return { accounts: [{ account_id: 'acct_governance_binding' }] };
+    if (task === 'comply_test_controller') return { success: true, simulated: { governance_agents: [{ url: acceptedUrl }] } };
+    const url = request.accounts[0].governance_agents[0].url;
+    if (url !== acceptedUrl) return { accounts: [{ status: 'failed', errors: [{ code: 'GOVERNANCE_AGENT_NOT_ACCEPTED' }] }] };
+    return { accounts: [{ status: 'synced', governance_agents: [{ url }] }] };
+  };
+  const setup = ['sync_accounts', 'sync_governance', 'sync_governance'];
+
+  const withoutController = await runOptionalToolSeller(
+    storyboard,
+    ['sync_accounts', 'sync_governance'],
+    GOVERNANCE_BINDING_CAPABILITIES,
+    respond
+  );
+  assert.deepEqual(withoutController.dispatched, [...setup, 'sync_governance']);
+  assertNoCascadeFailures(withoutController.result);
+  assert.equal(phaseSteps(withoutController.result, 'verify_retained_binding')[0].skip_reason, 'missing_test_controller');
+
+  const withController = await runOptionalToolSeller(
+    storyboard,
+    ['sync_accounts', 'sync_governance', 'comply_test_controller'],
+    GOVERNANCE_BINDING_CAPABILITIES,
+    respond
+  );
+  assert.deepEqual(withController.dispatched, [
+    ...setup,
+    'comply_test_controller:query_account_governance_binding',
+    'sync_governance',
+  ]);
+  assertNoCascadeFailures(withController.result);
 });
 
 // adcp#9609: targeting_aware_discovery grades only the targeting a seller
