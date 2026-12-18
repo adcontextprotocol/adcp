@@ -21,6 +21,7 @@ type GradedStep = {
   counts_toward_failure?: boolean;
   validations?: ReadonlyArray<{ check?: unknown; passed?: unknown }>;
   observation_data?: unknown;
+  duration_ms?: unknown;
 };
 
 // @adcp/sdk 14.0.0-rc.33 projects detailed reasons but omits canonical skip.reason.
@@ -52,7 +53,7 @@ export function classifyComplianceStep(step: GradedStep, scenario = ''): StepDis
   if (!step.skipped) {
     if (step.passed) return 'passed';
     // The runner's own verdict that this failure does not count. Its track
-    // projection drops the marker today, so isNonGatingOptionalPhaseFailure is the
+    // projection drops the marker today, so isNonGatingOptionalPhaseStep is the
     // structural fallback for results that lack it.
     return step.counts_toward_failure === false ? 'non_gating' : 'failed';
   }
@@ -80,8 +81,41 @@ export function classifyComplianceStep(step: GradedStep, scenario = ''): StepDis
 /** The probe whose 2xx response makes later failures in its optional phase count. */
 const OAUTH_PRESENCE_PROBE_TASK = 'protected_resource_metadata';
 
-function hasFailedAssertion(step: GradedStep): boolean {
-  return (step.validations ?? []).some(validation => validation.check === 'assertion' && !validation.passed);
+/** The pinned storyboard phase fields that decide whether its failures gate. */
+export interface PinnedPhaseGating {
+  optional?: boolean;
+  requires_capability?: unknown;
+  skip_if?: unknown;
+}
+
+/**
+ * Deliberate deviation from the SDK runner, pending an audit of the
+ * storyboards: an optional phase that also declares `requires_capability` or
+ * `skip_if` often says MUST once it runs (billing_gate_dispatch's capability
+ * and per-agent gates, geo_place_targeting/reject_cross_version_place_overlap),
+ * and `optional: true` there only stops its failures counting. Hosted grading
+ * keeps counting them, even when the runner marked them non-gating.
+ */
+export function isCapabilityGatedPhase(phase: PinnedPhaseGating): boolean {
+  return (phase.requires_capability !== undefined && phase.requires_capability !== null) ||
+    (phase.skip_if !== undefined && phase.skip_if !== null);
+}
+
+function hasFailedCheck(step: GradedStep, check: string): boolean {
+  return (step.validations ?? []).some(validation => validation.check === check && !validation.passed);
+}
+
+/**
+ * Failures the runner counts even in an optional phase:
+ * - a prepared-fixture refusal, which carries a failed
+ *   `prepared_fixtures_authorization` check;
+ * - a routing failure, which the runner builds with no validations, no
+ *   response and zero duration. The projection keeps no other marker, so any
+ *   executed failure of that shape keeps counting.
+ */
+function isAlwaysCountedFailure(step: GradedStep): boolean {
+  if (hasFailedCheck(step, 'prepared_fixtures_authorization')) return true;
+  return (step.validations ?? []).length === 0 && step.observation_data === undefined && !step.duration_ms;
 }
 
 /** The runner's presence test for the OAuth metadata probe, over the projected response. */
@@ -93,31 +127,42 @@ function detectsOAuthPresence(step: GradedStep): boolean {
 }
 
 /**
- * Whether a failed step in an authored `optional: true` phase does not count
- * toward the storyboard verdict, for results that lack the runner's
- * `counts_toward_failure` marker (the SDK's track projection drops it).
+ * Whether a step in an optional phase does not count toward the storyboard
+ * verdict, for results that lack the runner's `counts_toward_failure` marker
+ * (the SDK's track projection drops it). Two kinds of step qualify:
  *
- * Mirrors @adcp/sdk's runner (18.0.0-beta.0): a failure in a required phase
- * always counts. In an optional phase it does not, unless a
- * `protected_resource_metadata` step earlier in the same phase (or the step
- * itself) returned 2xx. Once that probe proves the agent serves OAuth
- * metadata, the rest of the phase is mandatory (universal/security.yaml
- * `oauth_discovery`). The runner tracks
- * presence per agent instance; the projection drops the instance, so any
- * instance's presence makes the failure count here. A failed `assertion`
- * check never becomes non-gating.
+ * - an executed failure, which the runner leaves out of failed_count;
+ * - a `prerequisite_failed` cascade skip, which the runner counts as skipped,
+ *   never as failed.
+ *
+ * Mirrors @adcp/sdk's runner (18.0.0-beta.0), except where it is stricter:
+ * - A required phase always counts, and so does a capability-gated optional
+ *   phase (isCapabilityGatedPhase).
+ * - Once a `protected_resource_metadata` step earlier in the same phase (or
+ *   the step itself) returned 2xx, the rest of the phase counts
+ *   (universal/security.yaml `oauth_discovery`). The runner tracks presence
+ *   per agent instance; the projection drops the instance, so any instance's
+ *   presence counts here.
+ * - A failed `assertion` check, a prepared-fixture refusal and a routing
+ *   failure always count.
  *
  * `phaseSteps` is the projected phase in runner order and must contain
  * `step`; otherwise the step keeps counting.
  */
-export function isNonGatingOptionalPhaseFailure(
+export function isNonGatingOptionalPhaseStep(
   step: GradedStep,
-  context: { phaseOptional: boolean; phaseSteps: readonly GradedStep[] },
+  context: { phase: PinnedPhaseGating | undefined; phaseSteps: readonly GradedStep[] },
 ): boolean {
-  if (step.skipped || step.passed || !context.phaseOptional || hasFailedAssertion(step)) return false;
-  const index = context.phaseSteps.indexOf(step);
+  const { phase, phaseSteps } = context;
+  if (!phase?.optional || isCapabilityGatedPhase(phase) || step.passed) return false;
+  if (step.skipped) {
+    if ((step.skip?.reason ?? step.skip_reason) !== 'prerequisite_failed') return false;
+  } else if (hasFailedCheck(step, 'assertion') || isAlwaysCountedFailure(step)) {
+    return false;
+  }
+  const index = phaseSteps.indexOf(step);
   if (index < 0) return false;
-  return !context.phaseSteps.slice(0, index + 1).some(detectsOAuthPresence);
+  return !phaseSteps.slice(0, index + 1).some(detectsOAuthPresence);
 }
 
 /**

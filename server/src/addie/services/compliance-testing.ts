@@ -49,11 +49,13 @@ import {
 } from '../../compliance/forward-introduced-specialisms.js';
 import {
   classifyComplianceStep,
-  isNonGatingOptionalPhaseFailure,
+  isCapabilityGatedPhase,
+  isNonGatingOptionalPhaseStep,
   isRunnerOwnedGap,
   NOT_APPLICABLE_WITHOUT_CONTRACT,
   runnerCapabilitiesFromProvenance,
   type RunnerCapabilities,
+  type StepDisposition,
 } from '../../compliance/step-disposition.js';
 import {
   complianceDirWith3_0GovernanceScoping,
@@ -1073,32 +1075,47 @@ function classifyRunStep(result: ComplianceResult, scenario: string, step: RunSt
   if (step.skipped && step.skip_reason === 'prerequisite_failed' && followsFixtureAbort(result, scenario, step)) {
     return 'setup_gap';
   }
-  const disposition = classifyComplianceStep(step, scenario);
-  return disposition === 'failed' && isNonGatingRunFailure(result, scenario, step) ? 'non_gating' : disposition;
+  return gradeOptionalPhaseStep(result, scenario, step, classifyComplianceStep(step, scenario));
+}
+
+/** The exact pinned storyboard phase a runner phase came from, if loadable. */
+function pinnedRunPhase(result: ComplianceResult, scenario: string) {
+  const storyboardId = scenarioStoryboardIdForFallback(scenario);
+  const phaseId = phaseIdFromScenario(scenario, storyboardId);
+  if (!storyboardId || !phaseId) return undefined;
+  try {
+    return pinnedStoryboard(result, storyboardId)?.phases.find(candidate => candidate.id === phaseId);
+  } catch {
+    return undefined;
+  }
 }
 
 /**
- * A failed step the runner does not count, recovered from the pinned
- * storyboard when the result lacks `counts_toward_failure` (the SDK's track
- * projection drops it). Without the exact pinned phase it keeps counting.
+ * Apply optional-phase semantics to a step's disposition. The runner's
+ * `counts_toward_failure: false` marker is honoured unless the pinned phase is
+ * capability-gated. Without the marker (the SDK's track projection drops it),
+ * a failure or cascade skip is recovered as non_gating from the pinned
+ * storyboard (isNonGatingOptionalPhaseStep). Without the exact pinned phase it
+ * keeps counting.
  */
-function isNonGatingRunFailure(result: ComplianceResult, scenario: string, step: RunStep): boolean {
-  if (step.skipped || step.passed || step.counts_toward_failure !== undefined) return false;
-  const storyboardId = scenarioStoryboardIdForFallback(scenario);
-  const phaseId = phaseIdFromScenario(scenario, storyboardId);
-  if (!storyboardId || !phaseId) return false;
-  let phaseOptional = false;
-  try {
-    phaseOptional = pinnedStoryboard(result, storyboardId)?.phases
-      .find(candidate => candidate.id === phaseId)?.optional === true;
-  } catch {
-    return false;
+function gradeOptionalPhaseStep(
+  result: ComplianceResult,
+  scenario: string,
+  step: RunStep,
+  disposition: StepDisposition,
+): StepDisposition {
+  if (disposition === 'non_gating') {
+    const phase = pinnedRunPhase(result, scenario);
+    return phase && isCapabilityGatedPhase(phase) ? 'failed' : 'non_gating';
   }
-  if (!phaseOptional) return false;
+  if (disposition !== 'failed' && disposition !== 'dependency_failed') return disposition;
+  if (step.counts_toward_failure !== undefined) return disposition;
+  const phase = pinnedRunPhase(result, scenario);
+  if (!phase?.optional) return disposition;
   const phaseSteps = result.tracks.flatMap(track => track.scenarios)
     .find(candidate => candidate.scenario === scenario &&
       (candidate.steps as readonly unknown[] | undefined)?.includes(step))?.steps ?? [];
-  return isNonGatingOptionalPhaseFailure(step, { phaseOptional, phaseSteps });
+  return isNonGatingOptionalPhaseStep(step, { phase, phaseSteps }) ? 'non_gating' : disposition;
 }
 
 /**
@@ -1561,8 +1578,9 @@ export function deriveStoryboardStatuses(
       agg.steps.push(...s.steps);
       for (const step of s.steps) {
         const disposition = classifyRunStep(result, String(s.scenario), step);
-        // A failure the runner does not count (optional phase) is neither
-        // passed nor in the total; step_diagnostics still store it.
+        // A failure or cascade skip the runner does not count (optional
+        // phase) is neither passed nor in the total; step_diagnostics still
+        // store the failure.
         if (disposition === 'not_applicable' || disposition === 'non_gating') continue;
         if (disposition === 'setup_gap') {
           agg.controllerSkipped++;
