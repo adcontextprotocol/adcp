@@ -1684,6 +1684,24 @@ async function runTests() {
     );
     if (result !== true) return result;
 
+    for (const [system, value] of [['pc4', '1012'], ['full', '1012 AB'], ['postal_code', '1012 AB']]) {
+      result = assertValid(
+        validateTargeting,
+        { geo_postal_areas: [{ country: 'NL', system, values: [value] }] },
+        `targeting overlay with NL ${system}`
+      );
+      if (result !== true) return result;
+    }
+
+    for (const [country, system] of [['NL', 'zip'], ['BE', 'pc4']]) {
+      result = assertInvalid(
+        validateTargeting,
+        { geo_postal_areas: [{ country, system, values: ['1012'] }] },
+        `targeting overlay with ${country} ${system}`
+      );
+      if (result !== true) return result;
+    }
+
     result = assertInvalid(
       validateTargeting,
       {

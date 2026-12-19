@@ -1,7 +1,7 @@
 {
   "meta": {
     "schema_version": "4.0.0-beta.0",
-    "last_stable_release": "3.2.12",
+    "last_stable_release": "3.2.13",
     "source_files": 1294,
     "already_bounded_arrays": 476,
     "skipped_strings": {
@@ -47,15 +47,15 @@
   },
   "summary": {
     "array": {
-      "total": 1471,
+      "total": 1472,
       "files": 426,
       "by_stability": {
         "experimental": 29,
         "new-3.3": 9,
-        "stable": 1433
+        "stable": 1434
       },
       "by_side": {
-        "both": 455,
+        "both": 456,
         "other": 232,
         "request": 235,
         "response": 549
@@ -66,7 +66,7 @@
         "experimental/response": 23,
         "new-3.3/both": 4,
         "new-3.3/response": 5,
-        "stable/both": 446,
+        "stable/both": 447,
         "stable/other": 231,
         "stable/request": 235,
         "stable/response": 521
@@ -74,7 +74,7 @@
       "by_tier": {
         "array-batch": 161,
         "array-catalog": 4,
-        "array-enum": 409,
+        "array-enum": 410,
         "array-large": 61,
         "array-small": 130,
         "array-typical": 653,
@@ -84,7 +84,7 @@
         "deferred (#8198)": 27,
         "deferred (SDK generation)": 6,
         "move out of band (4.0)": 53,
-        "tighten in 4.0": 1385
+        "tighten in 4.0": 1386
       }
     },
     "string": {
@@ -1989,6 +1989,7 @@
     {"file":"core/postal-area-support.json","pointer":"/properties/BR","kind":"array","property":"BR","side":"both","stability":"stable","in_last_stable":"yes","items":"schema","proposed_limit":32,"tier":"array-enum","rationale":"Enum-valued items (1 values), so the enum bounds it; 32 floor.","action":"tighten in 4.0"},
     {"file":"core/postal-area-support.json","pointer":"/properties/IN","kind":"array","property":"IN","side":"both","stability":"stable","in_last_stable":"yes","items":"schema","proposed_limit":32,"tier":"array-enum","rationale":"Enum-valued items (1 values), so the enum bounds it; 32 floor.","action":"tighten in 4.0"},
     {"file":"core/postal-area-support.json","pointer":"/properties/ZA","kind":"array","property":"ZA","side":"both","stability":"stable","in_last_stable":"yes","items":"schema","proposed_limit":32,"tier":"array-enum","rationale":"Enum-valued items (1 values), so the enum bounds it; 32 floor.","action":"tighten in 4.0"},
+    {"file":"core/postal-area-support.json","pointer":"/properties/NL","kind":"array","property":"NL","side":"both","stability":"stable","in_last_stable":"no","items":"schema","proposed_limit":32,"tier":"array-enum","rationale":"Enum-valued items (4 values), so the enum bounds it; 32 floor.","action":"tighten in 4.0"},
     {"file":"core/postal-area.json","pointer":"/anyOf/0/properties/values","kind":"array","property":"values","side":"both","stability":"stable","in_last_stable":"yes","items":"string","proposed_limit":100,"tier":"array-typical","rationale":"Typical nested list; 100 until the owning group names a real ceiling.","action":"tighten in 4.0"},
     {"file":"core/postal-area.json","pointer":"/anyOf/0/properties/values/items","kind":"string","property":"values","side":"both","stability":"stable","in_last_stable":"yes","proposed_limit":500,"tier":"string-generic","rationale":"No name signal: 500, to be confirmed by the owning working group.","action":"tighten in 4.0"},
     {"file":"core/postal-area.json","pointer":"/anyOf/1/properties/values","kind":"array","property":"values","side":"both","stability":"stable","in_last_stable":"yes","items":"string","proposed_limit":100,"tier":"array-typical","rationale":"Typical nested list; 100 until the owning group names a real ceiling.","action":"tighten in 4.0"},
