@@ -1,0 +1,11 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/country-codes.json",
+  "title": "Country Codes",
+  "description": "Countries, as ISO 3166-1 alpha-2 codes (e.g., 'US', 'GB', 'DE'). The property that uses them states what the countries mean.",
+  "type": "array",
+  "items": {
+    "$ref": "/schemas/core/country-code.json"
+  },
+  "minItems": 1
+}

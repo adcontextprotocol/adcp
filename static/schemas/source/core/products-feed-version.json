@@ -1,0 +1,9 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/products-feed-version.json",
+  "title": "Products Feed Version",
+  "description": "Account-scoped feed fence issued by list_products.",
+  "type": "string",
+  "x-concept": "products-feed-version",
+  "minLength": 1
+}

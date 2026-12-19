@@ -13,6 +13,10 @@
  * concept inline instead of referencing its kernel type. Such a concept lists
  * its sources: every inline copy in the tree today. ID concepts share one rule,
  * any inline `x-entity` string, and each copy is listed under one of them.
+ * A named ID schema is the type: a document whose root carries `x-entity`
+ * declares that ID, and a field that `$ref`s it uses it. Only an inline site
+ * that carries the same `x-entity` and the same structure as a declared ID is
+ * an inline copy of it.
  *
  * The lint fails when:
  *   - the inventory is malformed: an unknown value domain, a concept with no
@@ -37,7 +41,10 @@
  * that only references another (`$ref`, or an `allOf` of one `$ref`) is an
  * alias, not a re-declaration, so it is no twin. A schema that constrains
  * nothing beyond its `type` (such as core/ext.json) has no structural twins:
- * every free-form object would match it.
+ * every free-form object would match it. Twin detection keeps `x-concept` and
+ * `x-entity`, as the schema-path lint keeps x- keywords: two schemas that name
+ * different concepts or entities are not twins, while the same value, or both
+ * absent, still is.
  *
  * `--update-sources` rewrites every concept's sources from its match rule.
  * Review the diff: a source should only disappear because its site now
@@ -146,11 +153,17 @@ function escapePointer(segment) {
  * sorted, and each `$ref` resolved to the file it names. Instance data
  * (`const`, `enum` items) is kept as it is.
  */
-function normalize(node, file, registry) {
-  if (Array.isArray(node)) return node.map((child) => normalize(child, file, registry));
+const IDENTITY_KEYS = new Set(['x-concept', 'x-entity']);
+
+function normalize(node, file, registry, keepIdentity = false) {
+  if (Array.isArray(node)) return node.map((child) => normalize(child, file, registry, keepIdentity));
   if (!isObject(node)) return node;
   const out = {};
   for (const [key, value] of Object.entries(node)) {
+    if (keepIdentity && IDENTITY_KEYS.has(key)) {
+      out[key] = value;
+      continue;
+    }
     if (ANNOTATION_KEYS.has(key) || key.startsWith('x-')) continue;
     if (key === 'additionalProperties' && value === true) continue;
     if (key === '$ref' && typeof value === 'string') {
@@ -164,10 +177,10 @@ function normalize(node, file, registry) {
     } else if ((NAME_MAP_KEYS.has(key) || key === 'dependencies') && isObject(value)) {
       out[key] = Object.fromEntries(Object.entries(value).map(([name, schema]) => [
         name,
-        Array.isArray(schema) ? [...schema].sort(byString) : normalize(schema, file, registry),
+        Array.isArray(schema) ? [...schema].sort(byString) : normalize(schema, file, registry, keepIdentity),
       ]));
     } else {
-      out[key] = normalize(value, file, registry);
+      out[key] = normalize(value, file, registry, keepIdentity);
     }
   }
   return out;
@@ -355,15 +368,34 @@ function groupByMatch(concepts) {
   return [...groups.values()];
 }
 
+/** The structures each entity's named ID schemas declare: entity -> fingerprints of the document roots that carry it. */
+function declaredIds(sites, registry) {
+  const declared = new Map();
+  for (const site of sites) {
+    const entity = site.node['x-entity'];
+    if (!site.root || typeof entity !== 'string') continue;
+    if (!declared.has(entity)) declared.set(entity, new Set());
+    declared.get(entity).add(fingerprint(site.node, site.file, registry));
+  }
+  return declared;
+}
+
 /** The inline copies a group's match rule finds, by site key. */
-function findCopies(group, sites, claimed) {
+function findCopies(group, sites, claimed, registry, declared = declaredIds(sites, registry)) {
   const kernelFiles = new Set(group.concepts.map((concept) => schemaPathOf(concept.kernel_type)));
+  const anyEntity = group.match['x-entity'] === ANY_ENTITY;
   const found = new Map();
   for (const site of sites) {
     if (site.root && kernelFiles.has(site.file)) continue;
     if (!matchesConcept(site, group.match)) continue;
-    // An entity that a reference concept names is that concept's, not an ID concept's.
-    if (group.match['x-entity'] === ANY_ENTITY && claimed.has(site.node['x-entity'])) continue;
+    if (anyEntity) {
+      // An entity that a reference concept names is that concept's, not an ID concept's.
+      if (claimed.has(site.node['x-entity'])) continue;
+      // A named ID schema declares its ID; only a site that copies a declared ID is an inline copy.
+      if (site.root) continue;
+      const prints = declared.get(site.node['x-entity']);
+      if (!prints || !prints.has(fingerprint(site.node, site.file, registry))) continue;
+    }
     found.set(siteKey(site), site);
   }
   return found;
@@ -379,12 +411,13 @@ function fixFor(group) {
 }
 
 /** Holds every concept's listed sources to the inline copies its match rule finds. */
-function checkSources(concepts, sites) {
+function checkSources(concepts, sites, registry) {
   const errors = [];
   const sourceOf = new Map();
   const claimed = claimedEntities(concepts);
+  const declared = declaredIds(sites, registry);
   for (const group of groupByMatch(concepts)) {
-    const found = findCopies(group, sites, claimed);
+    const found = findCopies(group, sites, claimed, registry, declared);
     const listedBy = new Map();
     for (const concept of group.concepts) {
       for (const source of Array.isArray(concept.sources) ? concept.sources : []) {
@@ -421,10 +454,11 @@ function detectSources(inventory, registry) {
   const concepts = (Array.isArray(inventory.concepts) ? inventory.concepts : []).filter(isObject);
   const sites = collectSites(registry);
   const claimed = claimedEntities(concepts);
+  const declared = declaredIds(sites, registry);
   const sources = new Map();
   const unplaced = [];
   for (const group of groupByMatch(concepts)) {
-    const found = findCopies(group, sites, claimed);
+    const found = findCopies(group, sites, claimed, registry, declared);
     const ownerOf = new Map();
     const entityOwner = new Map();
     for (const concept of group.concepts) {
@@ -500,7 +534,8 @@ function findTwins(sites, registry, kernelOwners, inventory, sourceOf) {
     const normalized = normalize(site.node, site.file, registry);
     // A schema that constrains nothing beyond its type has no twins: every free-form object would match it.
     if (isAlias(normalized) || isBare(normalized)) continue;
-    prints.set(site, canonicalJson(normalized));
+    // x-concept and x-entity name the concept, so schemas that differ in them are not twins.
+    prints.set(site, canonicalJson(normalize(site.node, site.file, registry, true)));
   }
   // Two kernel types may share a structure (declared distinct); a copy is reported against the first.
   const kernelPrints = new Map();
@@ -629,7 +664,7 @@ function lintSchemaValueDomains({
   if (ownership.errors.length === 0) {
     errors.push(...checkKernelClosure(kernelOwners, buildRefIndex(registry, sites), ownership));
   }
-  const sources = checkSources(concepts, sites);
+  const sources = checkSources(concepts, sites, registry);
   errors.push(...sources.errors);
 
   const { twins, namedGroups } = findTwins(sites, registry, kernelOwners, inventory, sources.sourceOf);
