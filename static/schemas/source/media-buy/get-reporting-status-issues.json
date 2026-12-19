@@ -1,0 +1,11 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/media-buy/get-reporting-status-issues.json",
+  "title": "Get Reporting Status Issues",
+  "description": "Reporting status issues the seller raises for the evaluated scope, each with its severity.",
+  "type": "array",
+  "maxItems": 100,
+  "items": {
+    "$ref": "/schemas/core/reporting-status-issue.json"
+  }
+}

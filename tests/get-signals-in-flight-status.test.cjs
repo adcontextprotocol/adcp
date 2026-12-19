@@ -92,5 +92,7 @@ test('the unchanged arm behaves as before', async () => {
   await assertAccepts(RESPONSE, unchanged, 'unchanged wholesale response');
   await assertRefuses(RESPONSE, { ...unchanged, signals: [] }, 'unchanged + signals');
   await assertRefuses(RESPONSE, { status: 'completed', unchanged: true, cache_scope: 'public' }, 'unchanged without feed version');
-  await assertRefuses(RESPONSE, { status: 'working', unchanged: true, cache_scope: 'public' }, 'in-flight status does not bypass the unchanged arm');
+  // An in-flight status is governed by its own status body, which the
+  // unchanged arm of the completed body doesn't reach.
+  await assertAccepts(RESPONSE, { status: 'working', unchanged: true, cache_scope: 'public' }, 'in-flight status follows its own body');
 });

@@ -1,0 +1,79 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/protocol/get-principal-completed.json",
+  "title": "Get Principal - Completed",
+  "x-status": "experimental",
+  "description": "Result of reading the authenticated principal's identity and standing configuration. Current responses return a durable principal record with complete credential-free configuration and its version. Recognized responses return an existing durable principal identity before standing configuration exists. Unconfigured responses indicate that the stable authenticated caller has no durable principal record. A failed result, which only the failed and rejected bodies carry, deliberately cannot carry principal identifiers, versions, or configuration state.",
+  "type": "object",
+  "properties": {
+    "result": {
+      "oneOf": [
+        {
+          "$ref": "/schemas/protocol/get-principal-result-current.json"
+        },
+        {
+          "$ref": "/schemas/protocol/get-principal-result-recognized.json"
+        },
+        {
+          "$ref": "/schemas/protocol/get-principal-result-unconfigured.json"
+        }
+      ]
+    },
+    "ext": {
+      "$ref": "/schemas/core/ext.json"
+    }
+  },
+  "required": ["result"],
+  "additionalProperties": true,
+  "x-adcp-validation": {
+    "recognized_identity": "Return recognized only when the authenticated caller maps to a durable principal record that existed before the read and has no standing configuration. It MUST include principal_id and principal_kind and MUST NOT include configuration_version or configuration. The read MUST NOT create a record or mint principal_id to produce this result.",
+    "identity_continuity": "When a renewed or rotated credential maps to an existing durable principal record, recognized MUST return that record's stable principal_id. Never derive principal_id from a raw credential, signing key identifier, key thumbprint, or transient session.",
+    "unconfigured_identity": "Return unconfigured when stable authentication succeeds but no durable principal record exists. It carries kind and, only when the seller has a relationship or an application in progress with this caller, relationship; nothing else. The read MUST NOT create a record, mint principal_id, issue configuration_version, or return configuration.",
+    "non_disclosure": "Return identity facts only for the authenticated caller. Failed and unconfigured results MUST NOT carry principal_kind, principal_id, configuration_version, or configuration, and no result arm may become an oracle for any other principal's existence or state."
+  },
+  "examples": [
+    {
+      "status": "completed",
+      "result": {
+        "kind": "current",
+        "principal_id": "prin_01K4C6RGT5Q18VCPGXE7DDWQ5F",
+        "principal_kind": "buyer_agent",
+        "configuration_version": "cfg_01K4C6V2N5PC1TQAH9WTT8D2HP",
+        "configuration": {
+          "notification_configs": [],
+          "reporting_destinations": [
+            {
+              "destination_id": "analytics-warehouse",
+              "destination_ref": "dest_01K4C6T6Q0A9E6Y3N1FQ1T8YKV",
+              "prior_destination_refs": ["dest_01K4C5A2M9XPZ0T4B7QCW3JHRD"],
+              "state": "ready",
+              "configuration": {
+                "pattern": "warehouse_materialization",
+                "destination_id": "analytics-warehouse",
+                "active": true,
+                "provider": { "domain": "data-warehouse.example" },
+                "transport": "bigquery",
+                "location": "pinnacle-analytics.adcp_reporting",
+                "accepted_verification_profiles": ["native_commit", "canonical_digest"]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "status": "completed",
+      "result": {
+        "kind": "recognized",
+        "principal_kind": "buyer_agent",
+        "principal_id": "prin_01K4C6RGT5Q18VCPGXE7DDWQ5F"
+      }
+    },
+    {
+      "status": "completed",
+      "result": {
+        "kind": "unconfigured"
+      }
+    }
+  ]
+}

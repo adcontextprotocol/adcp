@@ -1,0 +1,11 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/media-buy/get-reporting-status-consumer-statuses.json",
+  "title": "Get Reporting Status Consumer Statuses",
+  "description": "Authenticated caller's append-only reporting status history on this page. Current leaves are identified by obligation current_consumer_status_id or, for a missing seller obligation, by the supersession chain over configuration generation, report definition, offering when the generation is subscription-derived, and period. No other consumer's status is disclosed.",
+  "type": "array",
+  "maxItems": 1000,
+  "items": {
+    "$ref": "/schemas/core/reporting-consumer-status.json"
+  }
+}

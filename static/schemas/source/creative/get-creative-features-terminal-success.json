@@ -49,9 +49,6 @@
       "$ref": "/schemas/core/creative-consumption.json",
       "description": "Structured consumption details for this evaluation. Informational — lets the buyer verify that vendor_cost is consistent with the rate card. vendor_cost is the billing source of truth."
     },
-    "context": {
-      "$ref": "/schemas/core/context.json"
-    },
     "ext": {
       "$ref": "/schemas/core/ext.json"
     }
@@ -60,13 +57,5 @@
     "results"
   ],
   "additionalProperties": true,
-  "not": {
-    "anyOf": [
-      { "required": ["errors"] },
-      {
-        "properties": { "status": { "const": "submitted" } },
-        "required": ["status"]
-      }
-    ]
-  }
+  "not": { "required": ["errors"] }
 }

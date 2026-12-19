@@ -66,7 +66,7 @@
     { "canonical": "source", "variants": ["src"], "concept": "origin of a value; `source` is used 97 times and `src` once" }
   ],
   "exemptions": [
-    { "rule": "suffix-type", "match": "protocol/get-adcp-capabilities-response.json#/properties/media_buy/properties/execution/properties/package_flight_dates", "rationale": "A capability flag named for the package date fields it governs (#9540), not a list of dates." },
+    { "rule": "suffix-type", "match": "protocol/get-adcp-capabilities-completed.json#/properties/media_buy/properties/execution/properties/package_flight_dates", "rationale": "A capability flag named for the package date fields it governs (#9540), not a list of dates." },
     {
       "rule": "*",
       "match": "a2ui/",
