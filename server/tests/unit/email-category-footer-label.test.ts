@@ -28,7 +28,7 @@ describe('email footer category label', () => {
     vi.resetModules();
     mockSend.mockReset();
     mockSend.mockResolvedValue({ data: { id: 'id' }, error: null });
-    process.env.RESEND_API_KEY = 'test_key';
+    vi.stubEnv('RESEND_API_KEY', 'test_key');
   });
 
   it('maps known category ids to reader-facing names', async () => {

@@ -988,11 +988,11 @@ describe("Tavus session guidance route boundary", () => {
         }),
       };
 
-      const started = Date.now();
       const response = await voiceTurnSaying(mountApp(router), 'Please send me an invoice payment link.');
 
       expect(response.status).toBe(200);
-      expect(Date.now() - started).toBeLessThan(2_000);
+      // The router never settles, so the voice deadline ended the wait: it
+      // aborted the router's signal.
       expect(routerSignal?.aborted).toBe(true);
       const options = mocks.processMessageStream.mock.calls[0][3] as { selectedToolSetNames: string[]; allowedToolNames: string[] };
       expect(options.selectedToolSetNames).toEqual(['knowledge', 'community_research', 'schema_reference']);

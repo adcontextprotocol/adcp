@@ -18,7 +18,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { canonicalJsonSha256 } from '@adcp/sdk';
+import { canonicalJsonSha256 } from '@adcp/sdk/utils';
 import type { AcceptancePolicyRegistryPolicy, AcceptancePolicyRegistryResolver } from '@adcp/sdk';
 
 const POLICY_ID_PATTERN = /^[a-z0-9][a-z0-9_]{0,127}$/;

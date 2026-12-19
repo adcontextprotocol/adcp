@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { parse as parseYaml } from 'yaml';
 import {
   ADSERVER_SEASON,
@@ -722,9 +722,17 @@ describe('season bounds', () => {
   });
 
   it('refuses a huge collection count at once, naming the first installment past the end', () => {
-    const started = Date.now();
-    const message = invalidSeedMessage(() => parseSeasonSeed(withCollection({ count: 1e9 }), 'huge'));
-    expect(Date.now() - started).toBeLessThan(1000);
+    // At once: the check computes the first installment past the end instead
+    // of building the season's installments, each of which reads its date.
+    // So it reads only the two dates the message names, not one per installment.
+    const dateOf = vi.spyOn(SeasonCalendar.prototype, 'dateOf');
+    let message: string;
+    try {
+      message = invalidSeedMessage(() => parseSeasonSeed(withCollection({ count: 1e9 }), 'huge'));
+      expect(dateOf).toHaveBeenCalledTimes(2);
+    } finally {
+      dateOf.mockRestore();
+    }
     expect(message).toContain('collections[0]: installment 6 on 2027-02-06 falls after the season ends (2027-01-30)');
   });
 

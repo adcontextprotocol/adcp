@@ -1,5 +1,4 @@
-import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { describe, expect, it } from "vitest";
@@ -17,7 +16,10 @@ function assertRequiredRolloutTypecheckWiring(scripts: RootScripts): void {
     scripts.typecheck.indexOf("npm run typecheck:fixed-trace-rollout-tests"),
   );
   expect(scripts.test.split(/\s+&&\s+/)).toContain("npm run typecheck");
-  expect(scripts.precommit.split(/\s+&&\s+/)).toContain("npm run typecheck");
+  // The pre-commit hook is one vitest run over the precommit:* projects; its
+  // precommit:checks project expands and runs `npm run typecheck`.
+  expect(scripts.precommit.split(/\s+&&\s+/)).toContain("vitest run --project 'precommit:*'");
+  expect(readFileSync(resolve(root, "tests/hook-checks/typecheck.test.ts"), "utf8")).toContain("roots: [{ line: 'npm run typecheck' }]");
 }
 
 describe("fixed-trace rollout test-aware typecheck wiring", () => {
@@ -38,17 +40,12 @@ describe("fixed-trace rollout test-aware typecheck wiring", () => {
   });
 
   it("fails independently when an isolated script manifest drops the parent invocation", () => {
-    // This is deliberately the production compiler command, without the root
-    // script wrapper. It succeeds for the current source, which demonstrates
-    // why the independent root manifest assertion is necessary.
-    // Same launcher as the gate script: node + the tsc bin, no `.cmd` shim.
-    const compiler = spawnSync(
-      process.execPath,
-      [tscPath, "--project", "server/tsconfig.json", "--noEmit", "--pretty", "false"],
-      { cwd: root, encoding: "utf8" },
-    );
-    expect(compiler.error).toBeUndefined();
-    expect(compiler.status, `${compiler.stdout}${compiler.stderr}`).toBe(0);
+    // The production compiler command alone passes on the current source (the
+    // hook's own typecheck step runs it through `npm run typecheck`), so only
+    // this manifest assertion catches a typecheck script that drops the
+    // rollout-tests invocation. The gate launches tsc as node + this bin (no
+    // `.cmd` shim) and fails if the compiler never starts; the bin must exist.
+    expect(statSync(tscPath).isFile(), tscPath).toBe(true);
 
     const orphaned = {
       ...packageJson.scripts,
@@ -64,5 +61,5 @@ describe("fixed-trace rollout test-aware typecheck wiring", () => {
     } finally {
       rmSync(isolated, { recursive: true, force: true });
     }
-  }, 60_000);
+  });
 });

@@ -21,7 +21,7 @@ import type {
 } from './types.js';
 import { TRAINING_GEO_BREAKDOWN_SUPPORT } from './delivery-breakdowns.js';
 import { accountScopeFromRef, canonicalizeAccountRef } from './account-scope.js';
-import { cleanupExpiredTasks } from '@adcp/sdk';
+import { cleanupExpiredTasks } from '@adcp/sdk/server';
 import {
   InMemoryStateStore,
   PostgresStateStore,

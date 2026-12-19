@@ -26,6 +26,7 @@ vi.mock('../../src/logger.js', () => ({
 const { createTrainingAgentRouter } = await import('../../src/training-agent/index.js');
 const { stopSessionCleanup } = await import('../../src/training-agent/state.js');
 const { servedReleaseEnum } = await import('../../src/training-agent/served-release-fields.js');
+const { ensureTrainingAgentSchemaBundle } = await import('../../src/training-agent/schema-compat.js');
 
 const AUTH = 'Bearer lifecycle-tools-token';
 const HEADERS = {
@@ -109,6 +110,12 @@ describe('media_buy.lifecycle_tools matches the served tools (#8981)', () => {
   }
 
   beforeAll(async () => {
+    // Step (d) validates with this process's SDK, so it needs the retained
+    // prerelease bundles (3.2-rc.7) registered. In production the boot's
+    // tenant-registry prewarm registers them; these routers are built without
+    // the prewarm, and the legacy /mcp route never builds a registry, so
+    // register them as the boot would.
+    await ensureTrainingAgentSchemaBundle();
     ({ server, baseUrl } = await boot(createTrainingAgentRouter()));
     ({ server: compatServer, baseUrl: compatBaseUrl } = await boot(
       createTrainingAgentRouter({ storyboardCompat: { version: '3.0' } }),

@@ -31,7 +31,7 @@ const {
   lintAdditiveMinor,
   readBaselineAtRef,
 } = require('../scripts/lint-additive-minor.cjs');
-const { fixtureEnv, gitFixture } = require('./helpers/git-object-fixture.cjs');
+const { NO_CONFIG_FILE, fixtureEnv, gitFixture } = require('./helpers/git-object-fixture.cjs');
 
 /** A small, valid schema tree. Each test clones it and changes one thing. */
 function fixture() {
@@ -925,7 +925,7 @@ test('fixtureEnv drops every inherited GIT_* variable and ignores global and sys
       assert.equal(env[key], undefined, `${key} must not reach the fixture`);
     }
     assert.equal(env.GIT_CONFIG_NOSYSTEM, '1');
-    assert.equal(env.GIT_CONFIG_GLOBAL, os.devNull);
+    assert.equal(env.GIT_CONFIG_GLOBAL, NO_CONFIG_FILE);
     assert.equal(env.HOME, process.env.HOME, 'HOME is left alone');
   });
 });
