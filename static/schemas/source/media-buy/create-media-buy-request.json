@@ -143,9 +143,8 @@
       "$ref": "/schemas/core/start-timing.json"
     },
     "end_time": {
-      "type": "string",
-      "format": "date-time",
-      "description": "Campaign end date/time in ISO 8601 format"
+      "description": "Campaign end date/time in ISO 8601 format",
+      "$ref": "/schemas/core/timestamp.json"
     },
     "pacing": {
       "$ref": "/schemas/enums/pacing.json",

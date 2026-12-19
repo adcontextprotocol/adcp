@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/core/reporting-timezone-cutover.json",
-  "title": "Timezone Cutover",
+  "title": "Reporting Timezone Cutover",
   "description": "One account timezone change that affects account_timezone-aligned reporting periods.",
   "type": "object",
   "properties": {
@@ -14,9 +14,8 @@
       "description": "The IANA timezone in effect before the change. Sellers MUST include it: the account's current timezone already shows the new zone, so a buyer cannot otherwise recover the old schedule."
     },
     "effective_at": {
-      "type": "string",
-      "format": "date-time",
-      "description": "End of the last old-timezone period that started before the change."
+      "description": "End of the last old-timezone period that started before the change.",
+      "$ref": "/schemas/core/timestamp.json"
     },
     "timezone": {
       "$ref": "/schemas/core/iana-timezone.json",

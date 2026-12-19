@@ -17,9 +17,8 @@
       "description": "active: accepted and resolving per account. inactive: the caller set active false. action_required: the subscription cannot deliver anywhere until the caller acts, for example because its destination is suspended or not ready; issues names the cause. Moving to action_required fires principal.changed with reason reporting_subscription_changed."
     },
     "accepted_at": {
-      "type": "string",
-      "format": "date-time",
-      "description": "When the seller accepted the current subscription_version. Immutable for that version. Coverage starts at the first boundary at or after the later of this instant and the account's authorized_at; a buy is owed from the period in which it is confirmed."
+      "description": "When the seller accepted the current subscription_version. Immutable for that version. Coverage starts at the first boundary at or after the later of this instant and the account's authorized_at; a buy is owed from the period in which it is confirmed.",
+      "$ref": "/schemas/core/timestamp.json"
     },
     "prior_versions": {
       "type": "array",
@@ -29,9 +28,8 @@
     },
     "prior_versions_count": { "type": "integer", "minimum": 0, "x-status": "experimental", "description": "Total retained prior versions. Present whenever prior_versions is. When larger than the number listed inline, page the rest through get_principal reporting_subscription_page with list prior_versions." },
     "deactivated_at": {
-      "type": "string",
-      "format": "date-time",
-      "description": "When active false was applied. Present when and only when state is inactive."
+      "description": "When active false was applied. Present when and only when state is inactive.",
+      "$ref": "/schemas/core/timestamp.json"
     },
     "inactive_intervals": {
       "type": "array",
@@ -40,8 +38,8 @@
       "items": {
         "type": "object",
         "properties": {
-          "deactivated_at": { "type": "string", "format": "date-time", "description": "When active false was applied." },
-          "reactivated_at": { "type": "string", "format": "date-time", "description": "When active true was applied again. Absent for the current interval while the subscription is inactive." }
+          "deactivated_at": { "description": "When active false was applied.", "$ref": "/schemas/core/timestamp.json" },
+          "reactivated_at": { "description": "When active true was applied again. Absent for the current interval while the subscription is inactive.", "$ref": "/schemas/core/timestamp.json" }
         },
         "required": ["deactivated_at"],
         "additionalProperties": true

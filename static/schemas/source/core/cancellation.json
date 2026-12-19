@@ -10,9 +10,8 @@
   ],
   "properties": {
     "canceled_at": {
-      "type": "string",
-      "format": "date-time",
-      "description": "ISO 8601 timestamp when this package was canceled."
+      "description": "ISO 8601 timestamp when this package was canceled.",
+      "$ref": "/schemas/core/timestamp.json"
     },
     "canceled_by": {
       "$ref": "/schemas/enums/canceled-by.json",
@@ -23,9 +22,8 @@
       "description": "Reason the package was canceled."
     },
     "acknowledged_at": {
-      "type": "string",
-      "format": "date-time",
-      "description": "ISO 8601 timestamp when the seller acknowledged the cancellation. Confirms inventory has been released and billing stopped. Absent until the seller processes the cancellation."
+      "description": "ISO 8601 timestamp when the seller acknowledged the cancellation. Confirms inventory has been released and billing stopped. Absent until the seller processes the cancellation.",
+      "$ref": "/schemas/core/timestamp.json"
     }
   },
   "additionalProperties": true

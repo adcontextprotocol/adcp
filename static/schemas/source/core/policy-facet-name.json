@@ -4,5 +4,6 @@
   "title": "Policy Facet Name",
   "description": "Display name of one facet within a governance policy category.",
   "type": "string",
+  "x-concept": "policy-facet-name",
   "minLength": 1
 }

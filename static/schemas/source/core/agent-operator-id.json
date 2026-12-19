@@ -4,6 +4,7 @@
   "title": "Agent Operator ID",
   "description": "Agent-scoped operator label.",
   "type": "string",
+  "x-entity": "agent_operator",
   "minLength": 1,
   "maxLength": 64,
   "pattern": "^[A-Za-z0-9_.:-]{1,64}$"

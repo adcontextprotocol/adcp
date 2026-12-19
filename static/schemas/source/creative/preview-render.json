@@ -6,7 +6,7 @@
   "discriminator": {
     "propertyName": "output_format"
   },
-  "definitions": {
+  "$defs": {
     "dimensions": {
       "title": "Preview Render Dimensions",
       "type": "object",
@@ -50,7 +50,7 @@
           "description": "Semantic role of this rendered piece. Use 'primary' for main content, 'companion' for associated banners, descriptive strings for device variants or custom roles."
         },
         "dimensions": {
-          "$ref": "#/definitions/dimensions",
+          "$ref": "#/$defs/dimensions",
           "description": "Dimensions for this rendered piece"
         },
         "embedding": {
@@ -93,7 +93,7 @@
           "description": "Semantic role of this rendered piece. Use 'primary' for main content, 'companion' for associated banners, descriptive strings for device variants or custom roles."
         },
         "dimensions": {
-          "$ref": "#/definitions/dimensions",
+          "$ref": "#/$defs/dimensions",
           "description": "Dimensions for this rendered piece"
         },
         "embedding": {
@@ -141,7 +141,7 @@
           "description": "Semantic role of this rendered piece. Use 'primary' for main content, 'companion' for associated banners, descriptive strings for device variants or custom roles."
         },
         "dimensions": {
-          "$ref": "#/definitions/dimensions",
+          "$ref": "#/$defs/dimensions",
           "description": "Dimensions for this rendered piece"
         },
         "embedding": {

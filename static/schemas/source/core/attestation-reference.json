@@ -108,12 +108,10 @@
       "description": "Optional planning-time validity hint copied from issuer metadata. Evaluators MUST use the resolved or embedded credential's signed validity and revocation state as authoritative.",
       "properties": {
         "not_before": {
-          "type": "string",
-          "format": "date-time"
+          "$ref": "/schemas/core/timestamp.json"
         },
         "expires_at": {
-          "type": "string",
-          "format": "date-time"
+          "$ref": "/schemas/core/timestamp.json"
         }
       },
       "additionalProperties": true,

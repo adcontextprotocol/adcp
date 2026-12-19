@@ -16,7 +16,7 @@
         {
           "allOf": [
             {
-              "$ref": "/schemas/trust/v1/trust-namespaced-token.json"
+              "$ref": "/schemas/trust/trust-namespaced-token.json"
             },
             {
               "not": {
@@ -50,7 +50,7 @@
         {
           "allOf": [
             {
-              "$ref": "/schemas/trust/v1/trust-namespaced-token.json"
+              "$ref": "/schemas/trust/trust-namespaced-token.json"
             },
             {
               "not": {
@@ -121,7 +121,7 @@
         "profiles": {
           "allOf": [
             {
-              "$ref": "/schemas/trust/v1/trust-open-profiles.json"
+              "$ref": "/schemas/trust/trust-open-profiles.json"
             },
             {
               "properties": {
@@ -158,10 +158,7 @@
             }
           ]
         },
-        "last_updated": {
-          "type": "string",
-          "format": "date-time"
-        }
+        "last_updated": {"$ref": "/schemas/core/timestamp.json"}
       },
       "required": [
         "url",
@@ -187,7 +184,7 @@
       "description": "Authority this organization delegates: 'the grantee (optionally only these agents) may act for us, for these scopes, in these countries, during this window.' Non-transitive: a grantee never extends a grant it received. In the AdCP profile this is the demand-side grant (#6033, DR-0025), evaluated as L2 §Grants in trust records describes (docs/building/by-layer/L2/accounts-and-agents.mdx), at sync_accounts and on the freshness schedule.",
       "properties": {
         "grantee": {
-          "$ref": "/schemas/trust/v1/trust-domain.json",
+          "$ref": "/schemas/trust/trust-domain.json",
           "description": "Registrable domain (eTLD+1) of the organization receiving the grant, under the verifier's bundled Public Suffix List, ICANN and private sections (spec R3a step 1). Its agents resolve to this domain through its own trust.json. A host below a registrable domain (t1.vendor.example) is not one, and neither is a public suffix itself (github.io); alice.github.io is one, because github.io is in the private section. A grant whose grantee is not a registrable domain covers no claim, as L2 §Grants in trust records describes (docs/building/by-layer/L2/accounts-and-agents.mdx). A pattern can't evaluate the Public Suffix List, so verifiers apply the rule. To limit a grant to some of the grantee's agents, list them in agents[]."
         },
         "agents": {
@@ -217,19 +214,17 @@
           }
         },
         "valid_from": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Consumers MUST ignore the grant before this time."
+          "description": "Consumers MUST ignore the grant before this time.",
+          "$ref": "/schemas/core/timestamp.json"
         },
         "valid_until": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Consumers MUST treat the grant as inactive at or after this time, on every check."
+          "description": "Consumers MUST treat the grant as inactive at or after this time, on every check.",
+          "$ref": "/schemas/core/timestamp.json"
         },
         "profiles": {
           "allOf": [
             {
-              "$ref": "/schemas/trust/v1/trust-open-profiles.json"
+              "$ref": "/schemas/trust/trust-open-profiles.json"
             },
             {
               "properties": {
@@ -254,10 +249,7 @@
             }
           ]
         },
-        "last_updated": {
-          "type": "string",
-          "format": "date-time"
-        }
+        "last_updated": {"$ref": "/schemas/core/timestamp.json"}
       },
       "required": [
         "grantee",
@@ -268,7 +260,7 @@
     "record_profiles": {
       "allOf": [
         {
-          "$ref": "/schemas/trust/v1/trust-open-profiles.json"
+          "$ref": "/schemas/trust/trust-open-profiles.json"
         },
         {
           "properties": {
@@ -313,8 +305,7 @@
           "description": "HTTPS URL of the authoritative trust.json for this host."
         },
         "last_updated": {
-          "type": "string",
-          "format": "date-time"
+          "$ref": "/schemas/core/timestamp.json"
         }
       },
       "required": [
@@ -335,8 +326,7 @@
           "maxLength": 64
         },
         "last_updated": {
-          "type": "string",
-          "format": "date-time"
+          "$ref": "/schemas/core/timestamp.json"
         },
         "agents": {
           "type": "array",
@@ -364,7 +354,7 @@
           "maxItems": 500,
           "description": "Inline acknowledgements. Mutually exclusive with acknowledgements_url. Organizations acknowledging more than a few hundred grants SHOULD use acknowledgements_url so the key-resolution fetch stays small.",
           "items": {
-            "$ref": "/schemas/trust/v1/trust-acknowledgement.json"
+            "$ref": "/schemas/trust/trust-acknowledgement.json"
           }
         },
         "acknowledgements_url": {

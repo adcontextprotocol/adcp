@@ -3,5 +3,6 @@
   "$id": "/schemas/core/catalog-query.json",
   "title": "Catalog Query",
   "description": "A natural-language filter for catalog items.",
-  "type": "string"
+  "type": "string",
+  "x-concept": "catalog-query"
 }

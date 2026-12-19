@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/media-buy/product-purchase-performance-standards.json",
-  "title": "Performance Standards",
+  "title": "Product Purchase Performance Standards",
   "description": "Published or negotiated metric thresholds and measurement vendors. Direct buyers may omit this to inherit the product defaults; accepted proposal snapshots preserve every applicable standard.",
   "type": "array",
   "items": {

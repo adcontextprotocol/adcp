@@ -4,5 +4,6 @@
   "title": "Min Spend Target",
   "description": "A non-negative soft lifetime spend target.",
   "type": "number",
+  "x-concept": "min-spend-target",
   "minimum": 0
 }

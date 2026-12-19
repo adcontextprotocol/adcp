@@ -21,6 +21,12 @@ const PRESENTATION_ANNOTATIONS = new Set([
   'x-tool-summary',
 ]);
 
+// Annotations the schema lints read: x-entity (the storyboard context-entity
+// lint and the named-schema checks) and x-concept (the same-schema checks).
+// They tell neither a model nor a validator anything, so no projection
+// carries them.
+const LINT_ANNOTATIONS = new Set(['x-concept', 'x-entity']);
+
 // Model prompt views communicate request shape while the parent role profile
 // remains the validation authority. Omit low-signal primitive constraints and
 // implementation extensions, but preserve properties, required fields,
@@ -804,6 +810,14 @@ function measureSchema(schema) {
  * Walk only schema-bearing keywords so payloads in const/default/enum values
  * are never rewritten merely because they contain a key named "description".
  */
+function stripLintAnnotations(schema) {
+  walkSchema(schema, node => {
+    if (!node || typeof node !== 'object' || Array.isArray(node)) return;
+    for (const annotation of LINT_ANNOTATIONS) delete node[annotation];
+  });
+  return schema;
+}
+
 function stripPresentationAnnotations(schema) {
   const stripped = clone(schema);
   walkSchema(stripped, node => {
@@ -1186,6 +1200,7 @@ function projectSourceSchema(
     projected = pruneUnusedRootDefinitions(stripModelContextAnnotations(projected));
   }
   else if (annotationMode !== 'full') throw new Error(`Unknown annotation mode ${JSON.stringify(annotationMode)}`);
+  projected = stripLintAnnotations(projected);
   if (discoveryInput && annotationMode !== 'model-context') {
     restoreRootConstraintDescriptions(projected, discoveryDescriptions);
     if (typeof discoveryRootDescription === 'string') projected.description = discoveryRootDescription;

@@ -5,6 +5,7 @@
   "description": "One reader feature or format constraint required to consume a reporting resource.",
   "x-adcp-model-context-inline": true,
   "type": "string",
+  "x-concept": "reporting-reader-compatibility-item",
   "minLength": 1,
   "maxLength": 128
 }

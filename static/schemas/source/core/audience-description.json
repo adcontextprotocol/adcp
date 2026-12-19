@@ -4,6 +4,7 @@
   "title": "Audience Description",
   "description": "Natural language description of an audience.",
   "type": "string",
+  "x-concept": "audience-description",
   "minLength": 1,
   "maxLength": 2000
 }

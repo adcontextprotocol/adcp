@@ -65,8 +65,8 @@ describe('sync_principal contract', () => {
 
     // Each response's result is a local definition of its document.
     const result = (schema) => {
-      assert.equal(schema.properties.result.$ref, '#/definitions/principal_result');
-      return schema.definitions.principal_result;
+      assert.equal(schema.properties.result.$ref, '#/$defs/principal_result');
+      return schema.$defs.principal_result;
     };
 
     assert.equal(declarations.properties.experimental_features.items.$ref, '/schemas/core/experimental-feature-id.json');

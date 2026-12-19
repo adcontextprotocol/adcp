@@ -57,7 +57,8 @@ function resolveScalar(site, root) {
     target = namedScalarSchemas().find((schema) => schema.$id === site.$ref);
   }
   if (!target) return site;
-  const { $schema, $id, title, description, ...constraints } = target;
+  // x-concept names the named document, not the site, so it doesn't carry over.
+  const { $schema, $id, title, description, 'x-concept': concept, ...constraints } = target;
   const { $ref, ...siblings } = site;
   return { ...constraints, ...siblings };
 }

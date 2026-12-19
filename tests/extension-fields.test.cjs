@@ -443,7 +443,7 @@ async function runTests() {
     }
 
     // A variant declares ext itself or through a document it composes
-    // (the error variant composes core/task-error-response.json).
+    // (the error variant composes core/task-error.json).
     const extOf = (node) => {
       const variant = resolveSchema(node, schema);
       if (variant.properties && variant.properties.ext) return variant.properties.ext;

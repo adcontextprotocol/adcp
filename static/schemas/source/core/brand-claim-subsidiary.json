@@ -15,9 +15,8 @@
       "description": "Stable brand identifier the leaf uses for itself. Optional but recommended."
     },
     "observed_at": {
-      "type": "string",
-      "format": "date-time",
-      "description": "When the caller observed the leaf's claim."
+      "description": "When the caller observed the leaf's claim.",
+      "$ref": "/schemas/core/timestamp.json"
     }
   },
   "required": [

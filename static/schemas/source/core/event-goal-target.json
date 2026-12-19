@@ -8,7 +8,7 @@
   },
   "oneOf": [
     {
-      "$ref": "/schemas/core/legacy-cost-per-target.json",
+      "$ref": "/schemas/core/cost-per-target.json",
       "deprecated": true,
       "description": "DEPRECATED legacy target cost per conversion event. Normalize to package.bidding.cost_per with strength target while retaining this event goal as the objective."
     },

@@ -4,5 +4,6 @@
   "title": "Budget Amount",
   "description": "A non-negative budget amount.",
   "type": "number",
+  "x-concept": "budget-amount",
   "minimum": 0
 }

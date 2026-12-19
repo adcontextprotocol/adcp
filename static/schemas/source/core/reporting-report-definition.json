@@ -55,7 +55,7 @@
           "name": { "type": "string", "minLength": 1, "maxLength": 128 },
           "source_expression": { "type": "string", "minLength": 1, "maxLength": 2048 },
           "aggregation": { "type": "string", "enum": ["sum", "count", "min", "max", "average", "ratio", "last", "custom"] },
-          "unit": { "type": "string", "minLength": 1, "maxLength": 64 }
+          "unit": { "$ref": "/schemas/core/reporting-metric-unit.json" }
         },
         "required": ["name", "source_expression", "aggregation"],
         "additionalProperties": true

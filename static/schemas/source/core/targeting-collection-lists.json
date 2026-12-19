@@ -1,16 +1,20 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/core/targeting-collection-lists.json",
-  "title": "Collection Lists",
-  "description": "Experimental. Several collection_list refs: intersection. Not with collection_list. Over max_references is rejected, never truncated. On an undisclosed roster a seller MAY accept them.",
+  "title": "Targeting Collection Lists",
+  "description": "Experimental. Several collection list references; the property that uses them states how they combine.",
   "x-status": "experimental",
   "x-added-in": "3.3.0",
   "x-adcp-validation": {
-    "unique_by": [
-      "agent_url",
-      "list_id"
-    ],
-    "spec": "docs/governance/collection/index.mdx#combining-several-collection-lists-experimental"
+    "spec": "docs/governance/collection/index.mdx#combining-several-collection-lists-experimental",
+    "unique_items": [
+      {
+        "key": [
+          "agent_url",
+          "list_id"
+        ]
+      }
+    ]
   },
   "type": "array",
   "items": {

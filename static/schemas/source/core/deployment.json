@@ -38,8 +38,7 @@
           "minimum": 0
         },
         "deployed_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "Timestamp when activation completed (if is_live=true)"
         }
       },
@@ -82,8 +81,7 @@
           "minimum": 0
         },
         "deployed_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "Timestamp when activation completed (if is_live=true)"
         },
         "delivery_status": {

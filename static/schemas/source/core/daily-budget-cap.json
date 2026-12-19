@@ -4,5 +4,6 @@
   "title": "Daily Budget Cap",
   "description": "A non-negative hard daily spend ceiling.",
   "type": "number",
+  "x-concept": "daily-budget-cap",
   "minimum": 0
 }

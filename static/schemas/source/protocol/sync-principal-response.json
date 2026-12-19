@@ -12,7 +12,7 @@
   ],
   "properties": {
     "result": {
-      "$ref": "#/definitions/principal_result"
+      "$ref": "#/$defs/principal_result"
     },
     "context": {
       "$ref": "/schemas/core/context.json"
@@ -73,7 +73,7 @@
       }
     }
   ],
-  "definitions": {
+  "$defs": {
     "principal_result": {
       "oneOf": [
         {

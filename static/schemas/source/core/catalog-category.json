@@ -3,5 +3,6 @@
   "$id": "/schemas/core/catalog-category.json",
   "title": "Catalog Category",
   "description": "An item category that filters a catalog, such as beverages/soft-drinks.",
-  "type": "string"
+  "type": "string",
+  "x-concept": "catalog-category"
 }

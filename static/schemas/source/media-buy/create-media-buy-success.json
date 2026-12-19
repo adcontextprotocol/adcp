@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/media-buy/create-media-buy-success.json",
-  "title": "CreateMediaBuySuccess",
+  "title": "Create Media Buy Success",
   "description": "Success response - media buy created successfully",
   "type": "object",
   "properties": {
@@ -31,17 +31,19 @@
       "description": "Initial media buy status. Either 'pending_creatives' (buyer must supply creative coverage or correct a blocking rejection), 'pending_start' (waiting for the flight date, seller creative review, or seller confirmation with confirmed_at null), 'active' (immediate activation), or 'paused' (created with delivery held after all activation prerequisites are satisfied). This field carries the media buy lifecycle state; top-level `status` is reserved for the protocol-envelope TaskStatus (`completed` on synchronous success)."
     },
     "confirmed_at": {
-      "type": [
-        "string",
-        "null"
-      ],
-      "format": "date-time",
-      "description": "ISO 8601 timestamp when this media buy was committed by the seller. Stable after it is set; do not update on later pause/resume/status/reporting transitions. May be null in deferred or manual-approval flows until seller commitment occurs."
+      "description": "ISO 8601 timestamp when this media buy was committed by the seller. Stable after it is set; do not update on later pause/resume/status/reporting transitions. May be null in deferred or manual-approval flows until seller commitment occurs.",
+      "anyOf": [
+        {
+          "$ref": "/schemas/core/timestamp.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "creative_deadline": {
-      "type": "string",
-      "format": "date-time",
-      "description": "ISO 8601 timestamp for creative upload deadline"
+      "description": "ISO 8601 timestamp for creative upload deadline",
+      "$ref": "/schemas/core/timestamp.json"
     },
     "revision": {
       "type": "integer",

@@ -50,8 +50,8 @@
           "type": "object",
           "description": "Hard flight-window bounds checked against commercial_terms.start_time and end_time. start_no_later_than is satisfied only by a concrete start_time at or before the bound; an asap start is unverifiable and therefore unsatisfied. end_no_earlier_than is satisfied only by an end_time at or after the bound.",
           "properties": {
-            "start_no_later_than": { "type": "string", "format": "date-time" },
-            "end_no_earlier_than": { "type": "string", "format": "date-time" }
+            "start_no_later_than": { "$ref": "/schemas/core/timestamp.json" },
+            "end_no_earlier_than": { "$ref": "/schemas/core/timestamp.json" }
           },
           "anyOf": [
             { "required": ["start_no_later_than"] },

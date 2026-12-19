@@ -4,6 +4,7 @@
   "title": "Governance Plan Status",
   "description": "Lifecycle status of a governance plan.",
   "type": "string",
+  "x-concept": "governance-plan-status",
   "enum": [
     "active",
     "suspended",

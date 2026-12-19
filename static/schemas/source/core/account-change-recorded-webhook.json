@@ -19,8 +19,7 @@
       "const": "account.change_recorded"
     },
     "fired_at": {
-      "type": "string",
-      "format": "date-time"
+      "$ref": "/schemas/core/timestamp.json"
     },
     "subscriber_id": {
       "$ref": "/schemas/core/subscriber-id.json"
@@ -32,8 +31,7 @@
       "$ref": "/schemas/core/account-change-id.json"
     },
     "recorded_at": {
-      "type": "string",
-      "format": "date-time"
+      "$ref": "/schemas/core/timestamp.json"
     },
     "resource": {
       "type": "object",

@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/media-buy/product-field.json",
-  "title": "Product Response Field",
+  "title": "Product Field",
   "description": "One canonical product field that a buyer can request from list_products.",
   "type": "string",
   "enum": [

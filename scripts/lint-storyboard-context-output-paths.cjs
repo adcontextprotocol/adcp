@@ -264,7 +264,7 @@ function findArmByDiscriminator(node, expectedArm, seen = new Set()) {
 /**
  * Whether a branch requires a property name, itself or through what it
  * composes (`allOf` members and `$ref` targets): a failed branch requires
- * `errors` through core/task-error-response.json.
+ * `errors` through core/task-error.json.
  */
 function requiresName(node, name, seen = new Set()) {
   if (!node || typeof node !== 'object') return false;

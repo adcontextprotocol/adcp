@@ -19,8 +19,8 @@
 #     C2PA_CERT_PEM_B64="$(base64 < aao-c2pa.cert.pem)" \
 #     C2PA_PRIVATE_KEY_PEM_B64="$(base64 < aao-c2pa.key.pem)"
 #
-# Optionally also set C2PA_TSA_URL to a public timestamp authority (e.g.
-# https://timestamp.digicert.com) to attach a trusted timestamp to each signature.
+# Do not set C2PA_TSA_URL: trusted timestamps are not supported yet (#9407), and
+# the server ignores it.
 #
 # The private key never leaves the operator's machine except as a Fly secret;
 # do not commit the output files.

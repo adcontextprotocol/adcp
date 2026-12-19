@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/core/verifier-agent-ref.json",
-  "title": "Verifier Agent Reference",
+  "title": "Verifier Agent Ref",
   "description": "A buyer-supplied reference to a verifier agent, by agent URL and optional feature ID. The URL must match the seller's accepted verifiers, and the reference never carries credentials.",
   "type": "object",
   "properties": {

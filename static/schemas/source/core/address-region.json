@@ -4,5 +4,6 @@
   "title": "Address Region",
   "description": "The state, province, or region of a postal address.",
   "type": "string",
+  "x-concept": "address-region",
   "maxLength": 100
 }

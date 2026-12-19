@@ -4,6 +4,7 @@
   "title": "Page Size",
   "description": "Maximum number of items a list or search operation returns in one response.",
   "type": "integer",
+  "x-concept": "page-size",
   "minimum": 1,
   "maximum": 100
 }

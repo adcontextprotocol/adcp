@@ -88,7 +88,6 @@ const OWNED_ELSEWHERE = {
 const SDK_GENERATION_EXCLUSIONS = {
   // core/targeting.json references these documents (#9193).
   'core/targeting-collection-lists.json#': 'the TypeScript SDK hoists the bounded array into a type alias and cannot restore its maxItems',
-  'core/targeting-collection-lists-exclude.json#': 'the TypeScript SDK hoists the bounded array into a type alias and cannot restore its maxItems',
   'brand/update-rights-response.json#/oneOf/0/properties/generation_credentials': 'the Python SDK post-generation fix fix_update_rights_legacy_response_defaults matches the unbounded field text',
   'core/reporting-subscription-coverage.json#/properties/excluded/items/properties/package_ids': 'the TypeScript SDK reduces excluded[] items (an allOf of if/then rules) to z.object({}).passthrough(), so its maxItems post-process finds no ZodArray to bound',
   // Both trusted-match responses reference this one definition (#9202).

@@ -214,7 +214,7 @@
       "title": "GetRightsError",
       "allOf": [
         {
-          "$ref": "/schemas/core/task-error-response.json"
+          "$ref": "/schemas/core/task-error.json"
         }
       ],
       "required": [

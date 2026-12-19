@@ -5,6 +5,7 @@
   "description": "The name of one primary key column in canonical reporting rows.",
   "x-adcp-model-context-inline": true,
   "type": "string",
+  "x-concept": "reporting-primary-key",
   "minLength": 1,
   "maxLength": 128
 }

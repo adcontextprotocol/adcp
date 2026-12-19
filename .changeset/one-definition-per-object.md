@@ -18,7 +18,7 @@ Account and agent objects have one definition each under `core/`: `setup-step`, 
 
 Brand, rights, and data-subject objects have one definition each under `core/`, including `contact`, `voice-synthesis`, `house-summary`, `rights-disclosure`, `data-subject-contestation`, and the brand claim definitions. The `brand.json` asset, fonts, logo, localized name, visual guideline, property, and brand agent definitions, with the `brand.json` definitions they reach, move to their own `core/brand-*.json` documents, which `brand.json` and the former copies reference. Contacts take `core/email-address.json`, and `get_brand_identity` takes the brand asset, logo, name, and visual guideline contracts.
 
-Creative, preview, and format objects have one definition each, including `core/preview-input.json`, `core/creative-preview.json`, `core/format-params.json`, `core/component-assets.json`, and `a2ui/component-action.json`. The `build_creative` preview no longer requires `expires_at`, as `preview_creative` does not.
+Creative, preview, and format objects have one definition each, including `core/preview-input.json`, `creative/creative-preview.json`, `core/format-params.json`, `core/component-assets.json`, and `a2ui/component-action.json`. The `build_creative` preview no longer requires `expires_at`, as `preview_creative` does not.
 
 Signal and audience objects have one definition each under `core/`, including `signal-taxonomy`, `signal-modeling`, `signal-onboarder`, `reference-population`, `universal-id`, and `signal-catalog-entry`. A taxonomy value mapping's `taxonomy_value_id` is non-empty.
 
@@ -32,6 +32,6 @@ Governance and attestation objects have one definition each under `core/`, inclu
 
 Content standards objects have one definition each under `core/`: `calibration-exemplars`, `calibration-url-reference`, `feature-check-result`, and `bulk-pagination`. Calibration URL languages are BCP 47 tags (`core/locale-tag.json`), and bulk pagination cursors are non-empty.
 
-Sponsored intelligence objects have one definition each: `core/si-brand-agent-response.json` and `core/si-transaction-product.json`.
+Sponsored intelligence objects have one definition each: `sponsored-intelligence/si-brand-agent-reply.json` and `core/si-transaction-product.json`.
 
-Task and error objects have one definition each under `core/`, including `task-error-response`, `task-response-body`, `error-details`, and the task list parts. The async working and submitted responses compose `core/compact-task-working.json` and `core/compact-task-submitted.json`, and the task status error code is a bounded open error code.
+Task and error objects have one definition each under `core/`, including `task-error`, `task-response-body`, `error-details`, and the task list parts. The async working and submitted responses compose `core/compact-task-working.json` and `core/compact-task-submitted.json`, and the task status error code is a bounded open error code.

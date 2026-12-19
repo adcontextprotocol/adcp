@@ -3,5 +3,6 @@
   "$id": "/schemas/core/error-message.json",
   "title": "Error Message",
   "description": "Human-readable description of an error.",
-  "type": "string"
+  "type": "string",
+  "x-concept": "error-message"
 }

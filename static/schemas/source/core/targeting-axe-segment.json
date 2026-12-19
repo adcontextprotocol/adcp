@@ -3,5 +3,6 @@
   "$id": "/schemas/core/targeting-axe-segment.json",
   "title": "Targeting AXE Segment",
   "description": "An AXE segment ID, used only by the deprecated AXE targeting fields.",
-  "type": "string"
+  "type": "string",
+  "x-concept": "targeting-axe-segment"
 }

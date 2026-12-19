@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/core/brand-context.json",
-  "title": "Content Delivery Brand Context",
+  "title": "Brand Context",
   "description": "Brand information for policy evaluation. Schema TBD - placeholder for brand identifiers.",
   "type": "object",
   "properties": {

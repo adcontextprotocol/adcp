@@ -58,13 +58,11 @@
       ]
     },
     "submitted_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "ISO 8601 timestamp when feedback was submitted"
     },
     "applied_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "ISO 8601 timestamp when feedback was applied to optimization algorithms"
     }
   },

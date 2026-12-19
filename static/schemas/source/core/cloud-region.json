@@ -4,6 +4,7 @@
   "title": "Cloud Region",
   "description": "Cloud provider region of a data-sharing principal or destination, such as us-east-1.",
   "type": "string",
+  "x-concept": "cloud-region",
   "minLength": 1,
   "maxLength": 128
 }

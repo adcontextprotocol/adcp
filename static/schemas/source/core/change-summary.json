@@ -4,5 +4,6 @@
   "title": "Change Summary",
   "description": "Short, untrusted human-readable summary of one recorded change to a resource.",
   "type": "string",
+  "x-concept": "change-summary",
   "maxLength": 500
 }

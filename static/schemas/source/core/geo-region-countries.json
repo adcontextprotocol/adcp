@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/core/geo-region-countries.json",
-  "title": "Geographic Region Countries",
+  "title": "Geo Region Countries",
   "description": "ISO subdivision support keyed by ISO 3166-1 alpha-2 country code. Each country lists its subdivision values or selects all of them.",
   "type": "object",
   "propertyNames": {

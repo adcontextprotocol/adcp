@@ -9,14 +9,10 @@
       "type": "integer",
       "minimum": 1
     },
-    "accepted_at": {
-      "type": "string",
-      "format": "date-time"
-    },
+    "accepted_at": {"$ref": "/schemas/core/timestamp.json"},
     "superseded_at": {
-      "type": "string",
-      "format": "date-time",
-      "description": "The next version's accepted_at, the cutover instant: this version owes its periods that start before it, in full."
+      "description": "The next version's accepted_at, the cutover instant: this version owes its periods that start before it, in full.",
+      "$ref": "/schemas/core/timestamp.json"
     },
     "configuration": {
       "$ref": "/schemas/core/reporting-subscription.json",

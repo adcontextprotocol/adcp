@@ -4,5 +4,6 @@
   "title": "Products Pricing Version",
   "description": "Account-scoped pricing fence issued by list_products.",
   "type": "string",
+  "x-concept": "products-pricing-version",
   "minLength": 1
 }

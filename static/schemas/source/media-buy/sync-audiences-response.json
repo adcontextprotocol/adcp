@@ -43,7 +43,7 @@
                 "deprecated": true
               },
               "action": {
-                "$ref": "/schemas/enums/audience-sync-action.json",
+                "$ref": "/schemas/enums/sync-item-action.json",
                 "description": "Action taken for this audience. 'status' is present when action is created, updated, or unchanged. 'status' is absent when action is deleted or failed."
               },
               "status": {
@@ -120,8 +120,7 @@
                 "minItems": 1
               },
               "last_synced_at": {
-                "type": "string",
-                "format": "date-time",
+                "$ref": "/schemas/core/timestamp.json",
                 "description": "ISO 8601 timestamp of when the most recent sync operation was accepted by the platform. Useful for agents reasoning about audience freshness. Omitted if the seller does not track this. For externally sourced audiences, REQUIRED once counts populate (status ready or too_small): every count field is as-of this timestamp — it is the buyer's only anchor for what a count means, since two reads can differ because membership changed, match rate changed, or the seller re-read the source."
               },
               "source": {
@@ -236,7 +235,7 @@
       "description": "Error response - operation failed completely, no audiences were processed",
       "allOf": [
         {
-          "$ref": "/schemas/core/task-error-response.json"
+          "$ref": "/schemas/core/task-error.json"
         }
       ],
       "required": [
@@ -280,7 +279,7 @@
     {
       "allOf": [
         {
-          "$ref": "/schemas/core/task-submitted-response.json"
+          "$ref": "/schemas/core/task-submitted-body.json"
         }
       ],
       "title": "SyncAudiencesSubmitted",

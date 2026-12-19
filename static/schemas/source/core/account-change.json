@@ -10,13 +10,11 @@
       "description": "Stable seller-generated identifier for this logical change. Retries and notification re-emissions reuse this identifier."
     },
     "recorded_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "Time the seller committed or durably observed the change. Feed order is defined by the cursor, not by this timestamp."
     },
     "occurred_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "Upstream business time when the change occurred, only when the seller can establish it reliably."
     },
     "batch_id": {

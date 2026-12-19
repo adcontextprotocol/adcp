@@ -112,9 +112,16 @@ test("input-field weight report attributes the largest transitive schema graphs"
   // Merged with main 38e4ef3ab3 through #8536: the get_adcp_capabilities
   // protocols filter references enums/supported-protocol.json (+1 instance,
   // +1 unique): 1,593, 425 and 285.
-  assert.equal(report.definition_instances, 1593);
-  assert.equal(report.unique_definitions, 425);
-  assert.equal(report.repeated_definitions, 285);
+  // Merged with #9220 after main's #9122 and 5f4f195655: core/timestamp.json,
+  // core/calendar-date.json and the refine_proposals account add 27
+  // instances, 1 unique and 2 repeated definitions. Each targeting
+  // include/exclude pair shares one document (12 documents go and
+  // core/targeting-audiences.json comes: -55 instances, -11 unique, -11
+  // repeated), and the product purchase flight times reference
+  // core/timestamp.json (-2, -2): 1,563, 413 and 276.
+  assert.equal(report.definition_instances, 1563);
+  assert.equal(report.unique_definitions, 413);
+  assert.equal(report.repeated_definitions, 276);
   assert.ok(report.repeated_definition_bytes > 180_000);
 
   assert.deepEqual(
@@ -241,7 +248,7 @@ test("shared dictionary resolves every experimental tool schema when explicitly 
 
   assert.equal(view.dictionary.$id, DICTIONARY_ID);
   // Must match the intentionally pinned unique-definition inventory above.
-  assert.equal(Object.keys(view.dictionary.$defs).length, 425);
+  assert.equal(Object.keys(view.dictionary.$defs).length, 413);
   for (const tool of Object.values(view.tools)) {
     assert.equal(tool.inputSchema.$defs, undefined);
     assert.match(
@@ -310,11 +317,13 @@ test("experiment report keeps all alternatives smaller than standalone model con
   // actual signal.
   // The shared core definitions that replaced repeated inline objects carry
   // their own titles and descriptions, which moved the standalone context to
-  // 409,997 bytes (400.39 KiB); the upper end of the band is 420 KiB.
+  // 409,997 bytes (400.39 KiB); the upper end of the band is 420 KiB. Merged
+  // with #9180 after main's #9122 and 5f4f195655, one definition per field
+  // measures 434,738 bytes (424.55 KiB); the upper end is 425 KiB.
   assert.ok(
     variants.standalone.context_bytes > 200_000 &&
-      variants.standalone.context_bytes < 420 * 1024,
-    `standalone context outside [200 KiB, 420 KiB]: ${variants.standalone.context_bytes}`
+      variants.standalone.context_bytes < 425 * 1024,
+    `standalone context outside [200 KiB, 425 KiB]: ${variants.standalone.context_bytes}`
   );
   // Baseline projection improvements also shrink the denominator, so a fixed
   // additional percentage is not stable. Require a material absolute saving:

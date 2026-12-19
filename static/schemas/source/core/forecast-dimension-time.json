@@ -12,13 +12,11 @@
       "description": "Dimension family discriminator."
     },
     "start_time": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "Inclusive window start (RFC 3339 date-time with timezone offset)."
     },
     "end_time": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "Exclusive window end (RFC 3339 date-time with timezone offset). MUST be after start_time."
     }
   },

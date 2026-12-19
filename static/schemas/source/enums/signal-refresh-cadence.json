@@ -4,6 +4,7 @@
   "title": "Signal Refresh Cadence",
   "description": "Cadence at which a signal's underlying segment membership is refreshed.",
   "type": "string",
+  "x-concept": "signal-refresh-cadence",
   "enum": [
     "intra_day",
     "daily",

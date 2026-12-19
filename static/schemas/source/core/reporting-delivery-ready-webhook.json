@@ -19,8 +19,7 @@
       "const": "reporting.delivery_ready"
     },
     "fired_at": {
-      "type": "string",
-      "format": "date-time"
+      "$ref": "/schemas/core/timestamp.json"
     },
     "subscriber_id": {
       "$ref": "/schemas/core/subscriber-id.json"
@@ -52,14 +51,14 @@
       "$ref": "/schemas/enums/reporting-finality.json"
     },
     "data_through": {
-      "type": [
-        "string",
-        "null"
-      ],
-      "format": "date-time"
+      "anyOf": [
+        { "$ref": "/schemas/core/timestamp.json" },
+        { "type": "null" }
+      ]
     },
     "feed_purpose": {
-      "$ref": "/schemas/core/reporting-feed-purpose.json"
+      "$ref": "/schemas/enums/reporting-feed-purpose.json",
+      "description": "Operational use of an independently scheduled and reconciled feed. pacing is the fast snapshot path; billing requires official revisions and consumer reconciliation. Event-level exposure is intentionally deferred until a privacy and authorization contract exists."
     }
   },
   "required": [

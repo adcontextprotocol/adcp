@@ -28,7 +28,8 @@
       "description": "Offering this obligation was resolved to. Present on obligations derived from a reporting subscription (media_buy.reporting_subscriptions), where the seller resolves the selector per account and buy; a resolution change is a cutover, so no period is owed under two offerings. Authoritative for this obligation's timing: its schedule alignment, anchor, and delivery_sla, and so expected_at. Buyers compute which periods are owed themselves but read timing from here."
     },
     "feed_purpose": {
-      "$ref": "/schemas/core/reporting-feed-purpose.json"
+      "$ref": "/schemas/enums/reporting-feed-purpose.json",
+      "description": "Operational use of an independently scheduled and reconciled feed. pacing is the fast snapshot path; billing requires official revisions and consumer reconciliation. Event-level exposure is intentionally deferred until a privacy and authorization contract exists."
     },
     "stub": {
       "type": "boolean",
@@ -53,9 +54,8 @@
       "description": "Exact frozen media-buy denominator resolved for this period, including buys with zero rows. An empty array is the definitive zero-buy set; omission is never used to mean all, empty, or unknown."
     },
     "scope_resolved_at": {
-      "type": "string",
-      "format": "date-time",
-      "description": "Instant at which the configured scope was resolved and frozen for this obligation. For all_media_buys, include every caller-authorized account media buy whose effective flight overlaps the half-open period and was known by this cutoff. Later-created or backdated buys do not rewrite this obligation."
+      "description": "Instant at which the configured scope was resolved and frozen for this obligation. For all_media_buys, include every caller-authorized account media buy whose effective flight overlaps the half-open period and was known by this cutoff. Later-created or backdated buys do not rewrite this obligation.",
+      "$ref": "/schemas/core/timestamp.json"
     },
     "coverage": {
       "$ref": "/schemas/core/reporting-coverage.json",
@@ -64,10 +64,7 @@
     "period": {
       "$ref": "/schemas/core/reporting-period.json"
     },
-    "expected_at": {
-      "type": "string",
-      "format": "date-time"
-    },
+    "expected_at": {"$ref": "/schemas/core/timestamp.json"},
     "schedule": {
       "$ref": "/schemas/core/reporting-schedule.json",
       "description": "Resolved immutable schedule generation that created this obligation."
@@ -156,9 +153,8 @@
       }
     },
     "resource_retained_until": {
-      "type": "string",
-      "format": "date-time",
-      "description": "Minimum time through which at least one verified materialization for a completed obligation remains readable. Managed-delivery only; Core revisions are retained per status_retention_days and readable through the existing API transports."
+      "description": "Minimum time through which at least one verified materialization for a completed obligation remains readable. Managed-delivery only; Core revisions are retained per status_retention_days and readable through the existing API transports.",
+      "$ref": "/schemas/core/timestamp.json"
     }
   },
   "required": [

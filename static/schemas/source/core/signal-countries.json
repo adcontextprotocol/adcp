@@ -4,6 +4,7 @@
   "title": "Signal Countries",
   "description": "ISO 3166-1 alpha-2 country codes where a signal is applicable.",
   "type": "array",
+  "x-concept": "signal-countries",
   "minItems": 1,
   "items": {
     "$ref": "/schemas/core/country-code.json"

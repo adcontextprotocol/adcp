@@ -4,6 +4,7 @@
   "title": "Idempotency Requirement",
   "description": "Whether a tool accepts an idempotency key.",
   "type": "string",
+  "x-concept": "idempotency-requirement",
   "enum": [
     "required",
     "optional",

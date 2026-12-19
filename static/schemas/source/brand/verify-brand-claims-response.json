@@ -53,7 +53,7 @@
       "description": "Batch-level failure — the entire request was rejected. Use per-result `error` on the success arm for per-claim failures that should not fail the batch.",
       "allOf": [
         {
-          "$ref": "/schemas/core/task-error-response.json"
+          "$ref": "/schemas/core/task-error.json"
         }
       ],
       "required": [

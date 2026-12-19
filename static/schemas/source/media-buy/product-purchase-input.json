@@ -40,11 +40,11 @@
       "minimum": 0
     },
     "start_time": {
-      "$ref": "/schemas/media-buy/product-purchase-start-time.json",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "Resolved package flight start. On direct-purchase input, omission inherits the MediaBuy start; accepted proposal snapshots carry the resolved timestamp."
     },
     "end_time": {
-      "$ref": "/schemas/media-buy/product-purchase-end-time.json",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "Resolved package flight end. On direct-purchase input, omission inherits the MediaBuy end; accepted proposal snapshots carry the resolved timestamp."
     },
     "pacing": {

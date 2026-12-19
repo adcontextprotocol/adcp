@@ -14,7 +14,7 @@
       "type": "array",
       "items": {
         "description": "A result carries a receipt or an adjustment receipt, never both, and a failed result carries neither.",
-        "$ref": "#/definitions/receipt_result"
+        "$ref": "#/$defs/receipt_result"
       },
       "minItems": 1,
       "maxItems": 100
@@ -24,7 +24,7 @@
   },
   "required": ["status", "results"],
   "additionalProperties": true,
-  "definitions": {
+  "$defs": {
     "received_receipt": {
       "description": "A reporting receipt that states when the seller received it.",
       "allOf": [
@@ -63,7 +63,7 @@
               "default": "recorded"
             },
             "receipt": {
-              "$ref": "#/definitions/received_receipt"
+              "$ref": "#/$defs/received_receipt"
             }
           },
           "required": [
@@ -87,7 +87,7 @@
               "default": "unchanged"
             },
             "receipt": {
-              "$ref": "#/definitions/received_receipt"
+              "$ref": "#/$defs/received_receipt"
             }
           },
           "required": [
@@ -111,7 +111,7 @@
               "default": "recorded"
             },
             "adjustment_receipt": {
-              "$ref": "#/definitions/received_adjustment_receipt"
+              "$ref": "#/$defs/received_adjustment_receipt"
             }
           },
           "required": [
@@ -135,7 +135,7 @@
               "default": "unchanged"
             },
             "adjustment_receipt": {
-              "$ref": "#/definitions/received_adjustment_receipt"
+              "$ref": "#/$defs/received_adjustment_receipt"
             }
           },
           "required": [

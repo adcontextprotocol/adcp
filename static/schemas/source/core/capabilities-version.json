@@ -4,6 +4,7 @@
   "title": "Capabilities Version",
   "description": "Opaque revision token of a seller's full capability document.",
   "type": "string",
+  "x-concept": "capabilities-version",
   "minLength": 1,
   "maxLength": 255
 }

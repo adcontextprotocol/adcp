@@ -4,6 +4,7 @@
   "title": "Confidence Level",
   "description": "Confidence level of a confidence interval, such as 0.95, strictly between 0 and 1.",
   "type": "number",
+  "x-concept": "confidence-level",
   "exclusiveMinimum": 0,
   "exclusiveMaximum": 1
 }

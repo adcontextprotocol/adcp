@@ -4,6 +4,7 @@
   "title": "Product ID",
   "description": "Identifier of a product in a seller's catalog.",
   "type": "string",
+  "x-entity": "product",
   "maxLength": 255,
   "minLength": 1
 }

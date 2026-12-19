@@ -4,6 +4,7 @@
   "title": "Creative Rotation Weight",
   "description": "Relative delivery weight of one creative among the creatives assigned to a package. Delivery splits in proportion to the weights, and a weight of 0 pauses the creative.",
   "type": "number",
+  "x-concept": "creative-rotation-weight",
   "minimum": 0,
   "maximum": 100
 }

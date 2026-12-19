@@ -40,19 +40,16 @@
       "description": "AdCP protocol this task belongs to"
     },
     "created_at": {
-      "type": "string",
-      "format": "date-time",
-      "description": "When the task was initially created (ISO 8601)"
+      "description": "When the task was initially created (ISO 8601)",
+      "$ref": "/schemas/core/timestamp.json"
     },
     "updated_at": {
-      "type": "string",
-      "format": "date-time",
-      "description": "When the task was last updated (ISO 8601)"
+      "description": "When the task was last updated (ISO 8601)",
+      "$ref": "/schemas/core/timestamp.json"
     },
     "completed_at": {
-      "type": "string",
-      "format": "date-time",
-      "description": "When the task completed (ISO 8601, only for completed/failed/canceled tasks)"
+      "description": "When the task completed (ISO 8601, only for completed/failed/canceled tasks)",
+      "$ref": "/schemas/core/timestamp.json"
     },
     "has_webhook": {
       "type": "boolean",

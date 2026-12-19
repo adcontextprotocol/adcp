@@ -5,14 +5,8 @@
   "description": "A half-open reporting period with the time zone of its calendar boundaries.",
   "type": "object",
   "properties": {
-    "start": {
-      "type": "string",
-      "format": "date-time"
-    },
-    "end": {
-      "type": "string",
-      "format": "date-time"
-    },
+    "start": {"$ref": "/schemas/core/timestamp.json"},
+    "end": {"$ref": "/schemas/core/timestamp.json"},
     "source_timezone": {
       "$ref": "/schemas/core/iana-timezone.json"
     }

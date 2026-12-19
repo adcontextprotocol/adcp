@@ -48,12 +48,11 @@
           "description": "When true, this response contains simulated data from sandbox mode."
         },
         "expires_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "ISO 8601 timestamp when generated asset URLs in the manifest expire. Set to the earliest expiration across all generated assets. Re-build the creative after this time to get fresh URLs."
         },
         "preview": {
-          "$ref": "/schemas/core/creative-preview.json",
+          "$ref": "/schemas/creative/creative-preview.json",
           "description": "Preview renders included when the request set include_preview to true and the agent supports it. Contains the same content fields as a preview_creative single response (previews, interactive_url, expires_at) minus the response_type discriminator, so clients can reuse the same preview rendering logic."
         },
         "preview_error": {
@@ -82,7 +81,9 @@
           "type": "array",
           "x-added-in": "3.3.0",
           "description": "Advisory (non-terminal) entries on an otherwise-successful build — e.g. a `RIGHTS_CHANNEL_VIOLATION` notice when a requested output targets a channel outside a rights entry's `channels` / `excluded_channels` restriction. Terminal failures use the BuildCreativeError shape, not this field. Dispatch on manifest presence, not on `errors`: when `creative_manifest` or `creative_manifests` is present the build succeeded and `errors` is advisory only.",
-          "items": { "$ref": "/schemas/core/error.json" }
+          "items": {
+            "$ref": "/schemas/core/error.json"
+          }
         },
         "context": {
           "$ref": "/schemas/core/context.json"
@@ -117,8 +118,7 @@
           "description": "When true, this response contains simulated data from sandbox mode."
         },
         "expires_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "ISO 8601 timestamp when the earliest generated asset URL expires across all manifests. Re-build after this time to get fresh URLs."
         },
         "preview": {
@@ -129,7 +129,7 @@
               "type": "array",
               "description": "Array of preview entries, one per requested capability. Array order matches creative_manifests. Canonical responses use capability_id for explicit correlation.",
               "items": {
-                "$ref": "/schemas/core/capability-preview-variant.json"
+                "$ref": "/schemas/creative/capability-preview-variant.json"
               },
               "minItems": 1
             },
@@ -139,8 +139,7 @@
               "description": "Optional URL to an interactive testing page that shows all format previews with controls to switch between them."
             },
             "expires_at": {
-              "type": "string",
-              "format": "date-time",
+              "$ref": "/schemas/core/timestamp.json",
               "description": "ISO 8601 timestamp when preview URLs expire. May differ from the manifest's expires_at."
             }
           },
@@ -174,7 +173,9 @@
           "type": "array",
           "x-added-in": "3.3.0",
           "description": "Advisory (non-terminal) entries on an otherwise-successful build — e.g. a `RIGHTS_CHANNEL_VIOLATION` notice when a requested output targets a channel outside a rights entry's `channels` / `excluded_channels` restriction. Terminal failures use the BuildCreativeError shape, not this field. Dispatch on manifest presence, not on `errors`: when `creative_manifest` or `creative_manifests` is present the build succeeded and `errors` is advisory only.",
-          "items": { "$ref": "/schemas/core/error.json" }
+          "items": {
+            "$ref": "/schemas/core/error.json"
+          }
         },
         "context": {
           "$ref": "/schemas/core/context.json"
@@ -305,11 +306,21 @@
                       "description": "Structured consumption for this variant leaf. Informational; vendor_cost is the billing source of truth."
                     }
                   },
-                  "required": ["build_variant_id", "creative_manifest"],
+                  "required": [
+                    "build_variant_id",
+                    "creative_manifest"
+                  ],
                   "dependencies": {
-                    "vendor_cost": ["currency"],
-                    "currency": ["vendor_cost"],
-                    "pricing_option_id": ["vendor_cost", "currency"]
+                    "vendor_cost": [
+                      "currency"
+                    ],
+                    "currency": [
+                      "vendor_cost"
+                    ],
+                    "pricing_option_id": [
+                      "vendor_cost",
+                      "currency"
+                    ]
                   },
                   "additionalProperties": true
                 },
@@ -318,13 +329,23 @@
               "errors": {
                 "type": "array",
                 "description": "Per-creative errors when this catalog item failed to build. Present only on failed items; does not fail the batch (per-item non-atomic). A failed entry carries errors[] and no variants[]; a successful entry carries variants[] and SHOULD NOT carry errors.",
-                "items": { "$ref": "/schemas/core/error.json" },
+                "items": {
+                  "$ref": "/schemas/core/error.json"
+                },
                 "minItems": 1
               }
             },
             "anyOf": [
-              { "required": ["variants"] },
-              { "required": ["errors"] }
+              {
+                "required": [
+                  "variants"
+                ]
+              },
+              {
+                "required": [
+                  "errors"
+                ]
+              }
             ],
             "additionalProperties": true
           },
@@ -370,22 +391,26 @@
         },
         "budget_status": {
           "type": "string",
-          "enum": ["complete", "capped"],
+          "enum": [
+            "complete",
+            "capped"
+          ],
           "default": "complete",
           "description": "`complete` (default; absent == complete for back-compat) means the agent produced everything requested. `capped` means a `max_spend` ceiling stopped production early: every returned leaf is real/billed, and an advisory `BUDGET_CAP_REACHED` entry in `errors[]` is the authoritative cap signal. The leaf-granular shortfall is `leaves_returned` < `leaves_total` (do NOT rely on items_returned < items_total — that is also the normal max_creatives-sampling signal and does not capture a mid-item or variant-only cap). This is a successful partial build, not a failure."
         },
         "errors": {
           "type": "array",
           "description": "Advisory (non-terminal) entries on an otherwise-successful build — e.g. a `BUDGET_CAP_REACHED` notice when `budget_status` is `capped`. Terminal failures use the BuildCreativeError shape, not this field.",
-          "items": { "$ref": "/schemas/core/error.json" }
+          "items": {
+            "$ref": "/schemas/core/error.json"
+          }
         },
         "sandbox": {
           "type": "boolean",
           "description": "When true, this response contains simulated data from sandbox mode."
         },
         "expires_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "ISO 8601 timestamp when the earliest generated asset URL expires across all variants. Re-build after this time to get fresh URLs."
         },
         "context": {
@@ -398,16 +423,27 @@
       "required": [
         "creatives"
       ],
-      "if": { "required": ["vendor_cost"] },
+      "if": {
+        "required": [
+          "vendor_cost"
+        ]
+      },
       "then": {
-        "required": ["currency"],
+        "required": [
+          "currency"
+        ],
         "properties": {
           "creatives": {
             "items": {
               "properties": {
                 "variants": {
                   "items": {
-                    "required": ["build_variant_id", "creative_manifest", "vendor_cost", "currency"]
+                    "required": [
+                      "build_variant_id",
+                      "creative_manifest",
+                      "vendor_cost",
+                      "currency"
+                    ]
                   }
                 }
               }
@@ -434,18 +470,58 @@
           "type": "object",
           "description": "Projected cost for what mode:\"execute\" would have produced.",
           "properties": {
-            "items_total": { "type": "integer", "minimum": 0, "description": "Catalog items eligible (before max_creatives sampling)." },
-            "items_to_produce": { "type": "integer", "minimum": 0, "description": "Distinct creatives that would be produced (after max_creatives)." },
-            "conditions_total": { "type": "integer", "minimum": 1, "x-status": "experimental", "description": "Signal-fan-out conditions axis count (len(signal_conditions)). Present when signal_conditions was sent so leaves_total = items_to_produce × conditions_total × variants_per_item is legible before spend." },
-            "variants_per_item": { "type": "integer", "minimum": 1, "description": "Alternatives per creative (max_variants)." },
-            "leaves_total": { "type": "integer", "minimum": 0, "description": "Total billable leaves = items_to_produce × variants_per_item (× conditions_total when signal_conditions was sent — see conditions_total)." },
-            "currency": { "$ref": "/schemas/core/currency-code.json", "description": "ISO 4217 currency for the cost band." },
-            "cost_low": { "type": "number", "minimum": 0, "description": "Low end of the projected aggregate vendor_cost." },
-            "cost_high": { "type": "number", "minimum": 0, "description": "High end. For basis \"fixed\" this equals cost_low (exact)." },
-            "cost_expected": { "type": "number", "minimum": 0, "description": "Optional point estimate within the band." },
+            "items_total": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Catalog items eligible (before max_creatives sampling)."
+            },
+            "items_to_produce": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Distinct creatives that would be produced (after max_creatives)."
+            },
+            "conditions_total": {
+              "type": "integer",
+              "minimum": 1,
+              "x-status": "experimental",
+              "description": "Signal-fan-out conditions axis count (len(signal_conditions)). Present when signal_conditions was sent so leaves_total = items_to_produce × conditions_total × variants_per_item is legible before spend."
+            },
+            "variants_per_item": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Alternatives per creative (max_variants)."
+            },
+            "leaves_total": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Total billable leaves = items_to_produce × variants_per_item (× conditions_total when signal_conditions was sent — see conditions_total)."
+            },
+            "currency": {
+              "$ref": "/schemas/core/currency-code.json",
+              "description": "ISO 4217 currency for the cost band."
+            },
+            "cost_low": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Low end of the projected aggregate vendor_cost."
+            },
+            "cost_high": {
+              "type": "number",
+              "minimum": 0,
+              "description": "High end. For basis \"fixed\" this equals cost_low (exact)."
+            },
+            "cost_expected": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Optional point estimate within the band."
+            },
             "basis": {
               "type": "string",
-              "enum": ["fixed", "estimated_units", "cpm_deferred"],
+              "enum": [
+                "fixed",
+                "estimated_units",
+                "cpm_deferred"
+              ],
               "description": "`fixed` = per-format flat pricing (cost_low == cost_high, exact). `estimated_units` = generative per_unit where the seller projects a unit range (band reflects the uncertainty in seconds/images/tokens). `cpm_deferred` = CPM-priced; build-time cost is 0 and cost accrues at serve time (mirrors the vendor_cost:0 CPM convention)."
             },
             "per_leaf": {
@@ -454,23 +530,40 @@
               "items": {
                 "type": "object",
                 "properties": {
-                  "catalog_item_ref": { "$ref": "/schemas/core/build-catalog-item-ref.json" },
+                  "catalog_item_ref": {
+                    "$ref": "/schemas/core/build-catalog-item-ref.json"
+                  },
                   "variant_axis_value": {},
-                  "pricing_option_id": { "type": "string", "x-entity": "vendor_pricing_option" },
-                  "cost_low": { "type": "number", "minimum": 0 },
-                  "cost_high": { "type": "number", "minimum": 0 },
-                  "consumption_estimate": { "$ref": "/schemas/core/creative-consumption.json" }
+                  "pricing_option_id": {
+                    "type": "string",
+                    "x-entity": "vendor_pricing_option"
+                  },
+                  "cost_low": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "cost_high": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "consumption_estimate": {
+                    "$ref": "/schemas/core/creative-consumption.json"
+                  }
                 },
                 "additionalProperties": true
               }
             }
           },
-          "required": ["currency", "cost_low", "cost_high", "basis"],
+          "required": [
+            "currency",
+            "cost_low",
+            "cost_high",
+            "basis"
+          ],
           "additionalProperties": true
         },
         "expires_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "ISO 8601 timestamp after which this estimate's inputs/prices may no longer hold."
         },
         "context": {
@@ -494,7 +587,7 @@
       "description": "Error response — creative generation failed. Multi-capability requests (`target_capability_ids[]`) are atomic: a single output failing means the entire batch returns an error response. Deprecated target_format_ids requests retain equivalent compatibility behavior.",
       "allOf": [
         {
-          "$ref": "/schemas/core/task-error-response.json"
+          "$ref": "/schemas/core/task-error.json"
         }
       ],
       "required": [
@@ -541,7 +634,11 @@
       }
     },
     {
-      "allOf": [{ "$ref": "/schemas/core/task-submitted-response.json" }],
+      "allOf": [
+        {
+          "$ref": "/schemas/core/task-submitted-body.json"
+        }
+      ],
       "title": "BuildCreativeSubmitted",
       "description": "Async task envelope returned when build_creative cannot be confirmed before the response — for example, when a slow generative pipeline or multi-minute LLM workflow is queued. The buyer invokes get_task_status with task_id or receives a webhook when the task completes; the creative_manifest(s) land in the terminal result, not this envelope."
     }

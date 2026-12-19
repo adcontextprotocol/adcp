@@ -4,5 +4,6 @@
   "title": "Delivery Breakdown Limit",
   "description": "Maximum number of rows a delivery-reporting breakdown returns. Each breakdown states what an omitted limit means.",
   "type": "integer",
+  "x-concept": "delivery-breakdown-limit",
   "minimum": 1
 }

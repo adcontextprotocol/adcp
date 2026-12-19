@@ -224,29 +224,13 @@
           "$ref": "/schemas/core/age-restriction.json",
           "description": "Age restriction for compliance. Use for legal requirements (alcohol, gambling), not audience targeting."
         },
-        "targeting-audience-exclude": {
-          "$ref": "/schemas/core/targeting-audience-exclude.json",
-          "description": "Suppress delivery to members of these first-party CRM audiences. Matched users are excluded regardless of other targeting. References audience_id values from sync_audiences on the same seller account — audience IDs are not portable across sellers. Seller must declare support in get_adcp_capabilities."
-        },
-        "targeting-audience-include": {
-          "$ref": "/schemas/core/targeting-audience-include.json",
+        "targeting-audiences": {
+          "$ref": "/schemas/core/targeting-audiences.json",
           "description": "Restrict delivery to members of these first-party CRM audiences. Only users present in the uploaded lists are eligible. References audience_id values from sync_audiences on the same seller account — audience IDs are not portable across sellers. Not for lookalike expansion — express that intent in the campaign brief. Seller must declare support in get_adcp_capabilities."
         },
         "targeting-axe-segment": {
           "$ref": "/schemas/core/targeting-axe-segment.json",
           "description": "An AXE segment ID, used only by the deprecated AXE targeting fields."
-        },
-        "targeting-browser-exclude": {
-          "$ref": "/schemas/core/targeting-browser-exclude.json",
-          "description": "Exclude specific canonical browser families from delivery. other excludes seller-recognized families that are not explicitly enumerated; unknown excludes browsers the seller cannot classify into a recognized family. When the same family appears in browser and browser_exclude, exclusion wins. Sellers MUST reject a request they cannot enforce rather than silently dropping the exclusion."
-        },
-        "targeting-browser": {
-          "$ref": "/schemas/core/targeting-browser.json",
-          "description": "Restrict delivery to specific canonical browser families in the impression delivery and rendering environment, not the post-click landing-page browser. Values MUST NOT be inferred solely from operating system, device, web/mobile-web inventory, or placement. Values in this array use OR semantics. When browser is supplied, families not listed are ineligible: other includes a seller-recognized family that is not explicitly enumerated, while unknown includes a browser the seller cannot classify into a recognized family. When the same family appears in browser and browser_exclude, exclusion wins. Browser and device constraints intersect; a seller that cannot enforce the exact combination MUST exclude or explicitly reconfigure the product during discovery and MUST reject it at create or update rather than silently widening delivery. Browser versions and seller-native IDs are intentionally unsupported."
-        },
-        "targeting-collection-lists-exclude": {
-          "$ref": "/schemas/core/targeting-collection-lists-exclude.json",
-          "description": "Experimental. Several collection_list_exclude refs: union. Not with collection_list_exclude. Over max_references is rejected, never truncated. On an undisclosed roster the same rule as collection_list_exclude applies."
         },
         "targeting-collection-lists": {
           "$ref": "/schemas/core/targeting-collection-lists.json",
@@ -256,45 +240,21 @@
           "$ref": "/schemas/core/targeting-daypart-targets.json",
           "description": "Restrict delivery to specific time windows. Each entry specifies days of week, an hour range, and an optional timezone that defaults to inventory_local. A concrete IANA zone uses one shared civil-time clock, while inventory_local evaluates each inventory unit in its seller-assigned local timezone. Entries are independent and MAY use different clocks."
         },
-        "targeting-device-platform-exclude": {
-          "$ref": "/schemas/core/targeting-device-platform-exclude.json",
-          "description": "Exclude specific operating-system platforms from delivery. When a platform appears in both device_platform and device_platform_exclude, exclusion wins. Sellers MUST reject a request they cannot enforce rather than silently dropping the exclusion."
-        },
         "targeting-device-platform": {
           "$ref": "/schemas/core/targeting-device-platform.json",
           "description": "Restrict to specific platforms. Use for technical compatibility (app only works on iOS). Values from Sec-CH-UA-Platform standard, extended for CTV."
-        },
-        "targeting-device-type-exclude": {
-          "$ref": "/schemas/core/targeting-device-type-exclude.json",
-          "description": "Exclude specific device form factors from delivery (e.g., exclude CTV for app-install campaigns)."
         },
         "targeting-device-type": {
           "$ref": "/schemas/core/targeting-device-type.json",
           "description": "Restrict to specific device form factors. Use for campaigns targeting hardware categories rather than operating systems (e.g., mobile-only promotions, CTV campaigns)."
         },
-        "targeting-geo-countries-exclude": {
-          "$ref": "/schemas/core/targeting-geo-countries-exclude.json",
-          "description": "Exclude specific countries from delivery. ISO 3166-1 alpha-2 codes (e.g., 'US', 'GB', 'DE')."
-        },
         "targeting-geo-countries": {
           "$ref": "/schemas/core/targeting-geo-countries.json",
           "description": "Restrict delivery to specific countries. ISO 3166-1 alpha-2 codes (e.g., 'US', 'GB', 'DE')."
         },
-        "targeting-geo-metros-exclude": {
-          "$ref": "/schemas/core/targeting-geo-metros-exclude.json",
-          "description": "Exclude specific metro areas from delivery. Each entry specifies the classification system and excluded values. Seller must declare supported systems in get_adcp_capabilities."
-        },
-        "targeting-geo-places-exclude": {
-          "$ref": "/schemas/core/targeting-geo-places-exclude.json",
-          "description": "Exclude catalog-backed named places. Uses the same identifier-based shape as geo_places. Sellers MUST reject overlap with geo_places for the same country, system, place_type, and value."
-        },
         "targeting-geo-places": {
           "$ref": "/schemas/core/targeting-geo-places.json",
           "description": "Restrict delivery to catalog-backed named places. Values MUST be stable identifiers in the declared system, not display names. Sellers must declare supported systems, countries, and place types in get_adcp_capabilities and reject unsupported entries rather than silently dropping them."
-        },
-        "targeting-geo-postal-areas-exclude": {
-          "$ref": "/schemas/core/targeting-geo-postal-areas-exclude.json",
-          "description": "Exclude specific postal areas from delivery. Prefer the native country + postal system form. The deprecated legacy country-fused postal-system tokens remain accepted for compatibility. Seller must declare supported systems in get_adcp_capabilities."
         },
         "targeting-geo-postal-areas": {
           "$ref": "/schemas/core/targeting-geo-postal-areas.json",
@@ -303,10 +263,6 @@
         "targeting-geo-proximity": {
           "$ref": "/schemas/core/targeting-geo-proximity.json",
           "description": "Target users within travel time, distance, or a custom boundary around arbitrary geographic points. Multiple entries use OR semantics — a user within range of any listed point is eligible. For campaigns targeting 10+ locations, consider using store_catchments with a location catalog instead. Seller must declare support in get_adcp_capabilities."
-        },
-        "targeting-geo-regions-exclude": {
-          "$ref": "/schemas/core/targeting-geo-regions-exclude.json",
-          "description": "Exclude exact canonical ISO 3166-2 subdivisions. Support is independent from geo_regions inclusion support. Unknown identifiers and values also present in geo_regions are invalid. At create or update, sellers MUST reject unsupported identifiers and partial application; during get_products, a seller may instead return a sparse, buyer-reviewable targeting_resolution modification for a valid but unsupported requested outcome."
         },
         "targeting-geo-regions": {
           "$ref": "/schemas/core/targeting-geo-regions.json",
@@ -1031,7 +987,7 @@
         },
         "start-timing": {
           "$ref": "/schemas/core/start-timing.json",
-          "description": "Campaign start timing: 'asap' or ISO 8601 date-time"
+          "description": "Campaign start timing: 'asap' or a UTC timestamp"
         },
         "pricing-option": {
           "$ref": "/schemas/core/pricing-option.json",
@@ -1048,10 +1004,6 @@
         "task-submitted": {
           "$ref": "/schemas/core/task-submitted.json",
           "description": "Submitted task acknowledgement: status submitted with a task_id. Every submitted response body and branch composes it"
-        },
-        "task-submitted-response": {
-          "$ref": "/schemas/core/task-submitted-response.json",
-          "description": "The submitted branch of a task response: the task acknowledgement, optional advisory errors, and the echoed context."
         },
         "task-id": {
           "$ref": "/schemas/core/task-id.json",
@@ -1631,10 +1583,6 @@
         "calendar-date": {
           "$ref": "/schemas/core/calendar-date.json",
           "description": "Calendar date in YYYY-MM-DD form, without a timezone."
-        },
-        "calibration-exemplar": {
-          "$ref": "/schemas/core/calibration-exemplar.json",
-          "description": "One calibration example: a URL reference to fetch and evaluate, or a full content artifact."
         },
         "hex-color": {
           "$ref": "/schemas/core/hex-color.json",
@@ -2297,10 +2245,6 @@
           "$ref": "/schemas/core/change-summary.json",
           "description": "Short, untrusted human-readable summary of one recorded change to a resource."
         },
-        "proposal-description": {
-          "$ref": "/schemas/core/proposal-description.json",
-          "description": "Explanation of a proposal's media-plan strategy and what it achieves."
-        },
         "sharing-principal-identity": {
           "$ref": "/schemas/core/sharing-principal-identity.json",
           "description": "Provider-interpreted identity of a principal in a data-sharing platform, such as a sharing identifier or an organization and account pair. It is an identifier, never a credential."
@@ -2320,10 +2264,6 @@
         "font-family-name": {
           "$ref": "/schemas/core/font-family-name.json",
           "description": "CSS font-family name, such as Noto Sans Arabic or sans-serif."
-        },
-        "brand-agent-query": {
-          "$ref": "/schemas/core/brand-agent-query.json",
-          "description": "Natural-language discovery query that a brand agent interprets against its roster."
         },
         "trademark-mark": {
           "$ref": "/schemas/core/trademark-mark.json",
@@ -2360,10 +2300,6 @@
         "commission-basis-description": {
           "$ref": "/schemas/core/commission-basis-description.json",
           "description": "Human-readable definition of the inclusions, exclusions, and return treatment used to calculate commissionable value."
-        },
-        "proposal-brief-alignment": {
-          "$ref": "/schemas/core/proposal-brief-alignment.json",
-          "description": "Explanation of how a proposal meets the campaign brief."
         },
         "geo-place-id": {
           "$ref": "/schemas/core/geo-place-id.json",
@@ -2957,10 +2893,6 @@
           "$ref": "/schemas/core/buyer-agent-ref.json",
           "description": "A reference to a buyer agent by its agent URL."
         },
-        "calibration-exemplars": {
-          "$ref": "/schemas/core/calibration-exemplars.json",
-          "description": "Example pass and fail cases that calibrate how a policy is interpreted. Each example is a URL reference or a full content artifact."
-        },
         "calibration-url-reference": {
           "$ref": "/schemas/core/calibration-url-reference.json",
           "description": "URL reference: a specific page to fetch and evaluate."
@@ -2980,10 +2912,6 @@
         "canonical-format-slot": {
           "$ref": "/schemas/core/canonical-format-slot.json",
           "description": "One asset slot in a canonical format: its asset group and asset type, whether it is required, item counts, and size, character, pixel-ratio, and logo constraints."
-        },
-        "capability-preview-variant": {
-          "$ref": "/schemas/core/capability-preview-variant.json",
-          "description": "One preview of a multi-capability build: its renders, the default input, and the creative capability it was generated for."
         },
         "catalog-match": {
           "$ref": "/schemas/core/catalog-match.json",
@@ -3028,10 +2956,6 @@
         "creative-multiplicity": {
           "$ref": "/schemas/core/creative-multiplicity.json",
           "description": "Creative fan-out limits: whether catalog fan-out, signal fan-out, and variants are supported, their ceilings, and the variant dimensions and selection strategies."
-        },
-        "creative-preview": {
-          "$ref": "/schemas/core/creative-preview.json",
-          "description": "Preview content for a creative: one or more previews, an optional interactive URL, and an expiry time."
         },
         "creative-sort": {
           "$ref": "/schemas/core/creative-sort.json",
@@ -3245,10 +3169,6 @@
           "$ref": "/schemas/core/keyword-match-types.json",
           "description": "Keyword match types, each listed once."
         },
-        "legacy-cost-per-target": {
-          "$ref": "/schemas/core/legacy-cost-per-target.json",
-          "description": "A deprecated optimization target that sets a cost per unit of the goal's metric. Normalize it to `bidding.cost_per` with strength `target`."
-        },
         "locale-fallback-rule": {
           "$ref": "/schemas/core/locale-fallback-rule.json",
           "description": "A locale fallback rule: requests matching a language range use the given locale variant."
@@ -3373,10 +3293,6 @@
           "$ref": "/schemas/core/preview-input.json",
           "description": "A named set of inputs for rendering a preview: macro values and an optional context description."
         },
-        "preview-variant": {
-          "$ref": "/schemas/core/preview-variant.json",
-          "description": "One preview of a creative: a preview ID, one or more renders, and the input that produced them."
-        },
         "principal-operation-failure": {
           "$ref": "/schemas/core/principal-operation-failure.json",
           "description": "A failed principal operation result: kind `failed` with one to 16 errors."
@@ -3432,10 +3348,6 @@
         "rights-grant-attestation-reference": {
           "$ref": "/schemas/core/rights-grant-attestation-reference.json",
           "description": "An attestation reference for a rights grant: a brand-issued claim whose subject is a rights-grant resource."
-        },
-        "si-brand-agent-response": {
-          "$ref": "/schemas/core/si-brand-agent-response.json",
-          "description": "A brand agent's response in a sponsored intelligence conversation: a message, an optional UI surface, and UI elements."
         },
         "si-transaction-product": {
           "$ref": "/schemas/core/si-transaction-product.json",
@@ -3512,10 +3424,6 @@
         "task-error-details": {
           "$ref": "/schemas/core/task-error-details.json",
           "description": "Additional details for a task error: the protocol, the operation, and protocol-specific context."
-        },
-        "task-error-response": {
-          "$ref": "/schemas/core/task-error-response.json",
-          "description": "A failed task response: at least one task-level error and the echoed context."
         },
         "task-error-summary": {
           "$ref": "/schemas/core/task-error-summary.json",
@@ -3673,10 +3581,6 @@
           "$ref": "/schemas/core/reporting-cloud.json",
           "description": "Cloud family hosting a delivery recipient's account, used together with region to disambiguate provider-native recipient identities."
         },
-        "reporting-feed-purpose": {
-          "$ref": "/schemas/core/reporting-feed-purpose.json",
-          "description": "Operational use of an independently scheduled and reconciled feed. pacing is the fast snapshot path; billing requires official revisions and consumer reconciliation. Event-level exposure is intentionally deferred until a privacy and authorization contract exists."
-        },
         "reporting-media-buy-id": {
           "$ref": "/schemas/core/reporting-media-buy-id.json",
           "description": "Seller-issued identifier of a media buy."
@@ -3693,9 +3597,33 @@
           "$ref": "/schemas/core/reporting-reader-compatibility-item.json",
           "description": "One reader feature or format constraint required to consume a reporting resource."
         },
-        "reporting-schedule-alignment": {
-          "$ref": "/schemas/core/reporting-schedule-alignment.json",
-          "description": "Calendar used to establish exact period boundaries. source_timezone is an explicit upstream reporting clock, such as an ad server network timezone, that may differ from the AdCP account timezone. The obligation echoes resolved timestamps and source timezone."
+        "cost-per-target": {
+          "$ref": "/schemas/core/cost-per-target.json",
+          "description": "A deprecated optimization target that sets a cost per unit of the goal's metric. Normalize it to `bidding.cost_per` with strength `target`."
+        },
+        "timestamp": {
+          "$ref": "/schemas/core/timestamp.json",
+          "description": "An instant: an RFC 3339 date-time in UTC with a Z offset"
+        },
+        "reporting-metric-unit": {
+          "$ref": "/schemas/core/reporting-metric-unit.json",
+          "description": "Unit of a report definition metric"
+        },
+        "reporting-schema-version": {
+          "$ref": "/schemas/core/reporting-schema-version.json",
+          "description": "Version of the schema a reporting revision was validated against"
+        },
+        "task-error": {
+          "$ref": "/schemas/core/task-error.json",
+          "description": "A failed task response: at least one task-level error and the echoed context."
+        },
+        "task-submitted-body": {
+          "$ref": "/schemas/core/task-submitted-body.json",
+          "description": "The submitted branch of a task response: the task acknowledgement, optional advisory errors, and the echoed context."
+        },
+        "artifact": {
+          "$ref": "/schemas/core/artifact.json",
+          "description": "Content artifact for evaluation or calibration - represents content context where ad placements occur, identified by property_id + artifact_id"
         }
       },
       "requirements": {
@@ -4848,10 +4776,6 @@
           "$ref": "/schemas/enums/event-source-manager.json",
           "description": "Party that manages an event source."
         },
-        "audience-sync-action": {
-          "$ref": "/schemas/enums/audience-sync-action.json",
-          "description": "Outcome of an audience sync."
-        },
         "clickthrough-policy": {
           "$ref": "/schemas/enums/clickthrough-policy.json",
           "description": "Clickthrough destination policy of a stateful display."
@@ -4943,6 +4867,10 @@
         "vast-tracker-event": {
           "$ref": "/schemas/enums/vast-tracker-event.json",
           "description": "A VAST player event that a tracker fires on."
+        },
+        "sync-item-action": {
+          "$ref": "/schemas/enums/sync-item-action.json",
+          "description": "What a sync did to one item"
         }
       }
     },
@@ -5133,10 +5061,6 @@
           "$ref": "/schemas/media-buy/product-purchase-catalog-ids.json",
           "description": "Previously synchronized account catalog IDs promoted by this selection. Callers manage catalog bodies through sync_catalogs rather than inlining them here."
         },
-        "product-purchase-end-time": {
-          "$ref": "/schemas/media-buy/product-purchase-end-time.json",
-          "description": "A resolved flight end timestamp."
-        },
         "product-purchase-format-option-refs": {
           "$ref": "/schemas/media-buy/product-purchase-format-option-refs.json",
           "description": "Canonical format options selected from the published product offer. Legacy named-format identifiers are not accepted."
@@ -5148,10 +5072,6 @@
         "product-purchase-performance-standards": {
           "$ref": "/schemas/media-buy/product-purchase-performance-standards.json",
           "description": "Published or negotiated metric thresholds and measurement vendors. Direct buyers may omit this to inherit the product defaults; accepted proposal snapshots preserve every applicable standard."
-        },
-        "product-purchase-start-time": {
-          "$ref": "/schemas/media-buy/product-purchase-start-time.json",
-          "description": "A resolved flight start timestamp. The value asap is not accepted."
         },
         "product-purchase-input": {
           "$ref": "/schemas/media-buy/product-purchase-input.json",
@@ -5192,10 +5112,6 @@
         "product-field": {
           "$ref": "/schemas/media-buy/product-field.json",
           "description": "One canonical product field that a buyer can request from list_products."
-        },
-        "reporting-status-view": {
-          "$ref": "/schemas/media-buy/reporting-status-view.json",
-          "description": "Stable response-shape discriminator. SDK convenience methods may default this to summary, but the wire request is explicit."
         }
       },
       "tasks": {
@@ -5983,6 +5899,10 @@
         "si-sponsored-context-receipt": {
           "$ref": "/schemas/sponsored-intelligence/si-sponsored-context-receipt.json",
           "description": "Host receipt recording accepted use mode and disclosure commitment for sponsored context"
+        },
+        "si-brand-agent-reply": {
+          "$ref": "/schemas/sponsored-intelligence/si-brand-agent-reply.json",
+          "description": "A brand agent's response in a sponsored intelligence conversation: a message, an optional UI surface, and UI elements."
         }
       },
       "tasks": {
@@ -6051,23 +5971,23 @@
           "description": "Bulk acknowledgements sub-document referenced from trust.json acknowledgements_url (experimental)"
         },
         "trust-acknowledgement": {
-          "$ref": "/schemas/trust/v1/trust-acknowledgement.json",
+          "$ref": "/schemas/trust/trust-acknowledgement.json",
           "description": "This organization's acceptance of a grant another organization published: 'we accept the grant `grantor` gave to `agent_url`, as published via `via`.' Terms are read ONLY from the grantor's document and are never restated here. Not needed when the grantor has the same eTLD+1 as the host serving this document. In the AdCP profile with via 'adcp:adagents' this is intended to supersede brand.json properties[] entries whose relationship is direct, delegated, or ad_network in a future release; brand.json is unchanged in 3.3."
         },
         "trust-domain": {
-          "$ref": "/schemas/trust/v1/trust-domain.json",
+          "$ref": "/schemas/trust/trust-domain.json",
           "description": "A lowercase DNS host name (internationalized names in punycode)."
         },
         "trust-grant-source": {
-          "$ref": "/schemas/trust/v1/trust-grant-source.json",
+          "$ref": "/schemas/trust/trust-grant-source.json",
           "description": "Where the grantor publishes the grant being acknowledged. Tokens in the adcp namespace MUST be a grant source AdCP defines: 'adcp:adagents' (the grantor's /.well-known/adagents.json authorized_agents[]) or 'adcp:trust' (the grantor's /.well-known/trust.json grants[])."
         },
         "trust-namespaced-token": {
-          "$ref": "/schemas/trust/v1/trust-namespaced-token.json",
+          "$ref": "/schemas/trust/trust-namespaced-token.json",
           "description": "A '<namespace>:<name>' token. Each namespace is defined by the protocol that owns it (e.g. 'adcp:' by AdCP). Consumers MUST ignore tokens in namespaces they do not implement."
         },
         "trust-open-profiles": {
-          "$ref": "/schemas/trust/v1/trust-open-profiles.json",
+          "$ref": "/schemas/trust/trust-open-profiles.json",
           "description": "Per-protocol data keyed by namespace. Consumers MUST ignore namespaces they do not implement. Nothing in profiles is key material or authority for another namespace."
         }
       }

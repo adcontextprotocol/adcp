@@ -3,5 +3,6 @@
   "$id": "/schemas/core/css-length.json",
   "title": "CSS Length",
   "description": "A length written as a number with a CSS unit, such as 48px, 12mm, or 1.5em.",
-  "type": "string"
+  "type": "string",
+  "x-concept": "css-length"
 }

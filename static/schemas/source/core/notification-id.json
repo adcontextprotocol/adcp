@@ -4,6 +4,7 @@
   "title": "Notification ID",
   "description": "Identifier of one logical notification. Re-emissions of the same event reuse it, and it is distinct from the per-delivery idempotency key.",
   "type": "string",
+  "x-entity": "notification",
   "minLength": 1,
   "maxLength": 255,
   "pattern": "^[A-Za-z0-9_.:-]{1,255}$"

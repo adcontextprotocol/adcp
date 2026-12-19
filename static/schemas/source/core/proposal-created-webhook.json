@@ -22,8 +22,7 @@
       "const": "proposal.created"
     },
     "fired_at": {
-      "type": "string",
-      "format": "date-time"
+      "$ref": "/schemas/core/timestamp.json"
     },
     "subscriber_id": {
       "$ref": "/schemas/core/subscriber-id.json"
@@ -43,8 +42,7 @@
     },
     "later_reason": { "$ref": "/schemas/enums/later-proposal-reason.json" },
     "expires_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "Copied from the snapshot so the receiver can prioritize the read."
     },
     "ext": {

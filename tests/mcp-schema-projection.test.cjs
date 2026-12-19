@@ -182,9 +182,11 @@ const ACTIVE_SURFACE_VERSION = semver.prerelease(PACKAGE_VERSION)
 // buy_products reach the product purchase field documents without the rest of
 // media-buy/product-purchase.json: 597,524 → 596,494 bytes (582.51 KiB); the
 // bound stays. Merged with the 4.0 line (main's #8512 size caps): 599,368
-// bytes (585.32 KiB), within #9202's 587 KiB.
+// bytes (585.32 KiB), within #9202's 587 KiB. Merged with #9220 after main's
+// 5f4f195655, with each targeting include/exclude pair sharing one document:
+// 599,384 bytes (585.34 KiB); bound it at 586 KiB.
 const MODEL_CONTEXT_BUDGET_KIB = {
-  'media-buy': 587,
+  'media-buy': 586,
   // The further repeated scalar concepts of #8525 bring it to 434,267 bytes /
   // 424.09 KiB, repeated enums to 436,047 bytes / 425.83 KiB, and every remaining
   // repeat to 446,778 bytes / 436.31 KiB, and pointing every site at one
@@ -199,8 +201,11 @@ const MODEL_CONTEXT_BUDGET_KIB = {
   // factors those documents into $defs entries, with the same content once
   // refs are expanded: 469,944 → 472,637 bytes (458.93 → 461.56 KiB); bound
   // it at 462 KiB. Merged with the 4.0 line (main's #8512 size caps):
-  // 474,301 bytes (463.18 KiB); bound it at 464 KiB.
-  creative: 464,
+  // 474,301 bytes (463.18 KiB); bound it at 464 KiB. Merged with #9220 after
+  // main's 37ea17da72 (#9122) and 5f4f195655, with each targeting
+  // include/exclude pair sharing one document: 479,310 bytes (468.08 KiB);
+  // bound it at 469 KiB.
+  creative: 469,
 };
 // Keep parity compilation materially tighter than the 4 MiB protocol schema
 // bound while allowing example-bearing schemas to carry the complete Product
@@ -337,8 +342,12 @@ const MODEL_CONTEXT_BUDGET_KIB = {
 // Merged with the 4.0 line (main's #8512 size caps): 1_493_816 bytes; bound at
 // 1_494_000. With #8536's reporting profile version document: 1_494_199
 // bytes; bound at 1_495_000. Main's empty-first-snapshot webhook rules bring
-// it to 1_495_957 bytes; bound at 1_496_000.
-const PARITY_COMPILE_LIMIT = 1_496_000;
+// it to 1_495_957 bytes; bound at 1_496_000. Merged with #9202, whose
+// projections no longer carry the lint annotations x-entity and x-concept,
+// after main's 5f4f195655: 1_493_792 bytes; bound at 1_494_000. On #9193,
+// with each targeting include/exclude pair sharing one document: 1_422_145
+// bytes; bound at 1_423_000.
+const PARITY_COMPILE_LIMIT = 1_423_000;
 
 function readJson(filename) {
   return JSON.parse(fs.readFileSync(filename, 'utf8'));
@@ -2205,3 +2214,27 @@ test('generated role profiles are host-compatible discovery catalogs with bounde
   assert.ok(creativeTools.has('sync_creatives'));
   assert.ok(!creativeTools.has('list_products'));
 });
+
+test('no projection carries the annotations the schema lints read', () => {
+  const found = [];
+  (function visitDir(dir) {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) visitDir(full);
+      else if (entry.name.endsWith('.json')) {
+        (function visit(node, pointer) {
+          if (Array.isArray(node)) { node.forEach((child, i) => visit(child, `${pointer}/${i}`)); return; }
+          if (!node || typeof node !== 'object') return;
+          for (const key of ['x-concept', 'x-entity']) {
+            if (key in node) found.push(`${path.relative(PROJECTION_DIR, full)}#${pointer} ${key}`);
+          }
+          for (const [key, child] of Object.entries(node)) {
+            if (key !== 'const' && key !== 'default' && key !== 'enum' && key !== 'examples') visit(child, `${pointer}/${key}`);
+          }
+        })(readJson(full), '');
+      }
+    }
+  })(PROJECTION_DIR);
+  assert.deepEqual(found.slice(0, 5), [], `${found.length} projected nodes carry x-concept or x-entity`);
+});
+

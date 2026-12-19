@@ -4,5 +4,6 @@
   "title": "Representation Set Name",
   "description": "Buyer-authored name of a creative representation set revision.",
   "type": "string",
+  "x-concept": "representation-set-name",
   "minLength": 1
 }

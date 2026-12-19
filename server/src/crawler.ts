@@ -21,7 +21,7 @@ import { SupplyPathAuthorityChangeUnconfirmedError } from './services/supply-pat
 import { canonicalizePublisherDomain } from "./services/publisher-domain.js";
 import { MemberDatabase } from "./db/member-db.js";
 import { CapabilityDiscovery } from "./capabilities.js";
-import { HealthChecker } from "./health.js";
+import { HealthChecker, settleTransientHealth } from "./health.js";
 import { AgentSnapshotDatabase, type AgentCapabilitiesSnapshotRow } from "./db/agent-snapshot-db.js";
 import { AgentContextDatabase } from "./db/agent-context-db.js";
 import { AAO_HOST } from "./config/aao.js";
@@ -1630,16 +1630,21 @@ export class CrawlerService {
           const knownType = knownTypes.get(agent.url);
           const trackUnknownProbe = !knownType || knownType === 'unknown';
 
+          const healthTimeout = new Error('Health timeout');
           const [health, stats] = await Promise.all([
             Promise.race([
               this.healthChecker.checkHealth(agentForHealth, auth),
               new Promise<never>((_, reject) =>
-                setTimeout(() => reject(new Error('Health timeout')), PROBE_TIMEOUT_MS)
+                setTimeout(() => reject(healthTimeout), PROBE_TIMEOUT_MS)
               ),
             ]).catch((err): import('./types.js').AgentHealth => ({
               online: false,
               checked_at: new Date().toISOString(),
               error: err instanceof Error ? err.message : 'health check failed',
+              // Running out of the probe budget is a timeout, not evidence
+              // that the agent is gone. A probe that ends in a definitive
+              // failure after the budget is also reported this way.
+              ...(err === healthTimeout && { error_kind: 'transient' as const }),
             })),
             Promise.race([
               this.healthChecker.getStats(agentForHealth, auth),
@@ -1649,13 +1654,20 @@ export class CrawlerService {
             ]).catch((): import('./types.js').AgentStats => ({})),
           ]);
 
+          // A transient probe failure does not take a recently confirmed
+          // agent offline: it keeps its last confirmed status for a bounded
+          // grace window (adcp#9583). Manual refreshes report the live result.
+          const settledHealth = health.error_kind === 'transient'
+            ? settleTransientHealth(health, (await this.snapshotDb.bulkGetHealth([agent.url])).get(agent.url))
+            : health;
+
           await Promise.all([
             this.snapshotDb.upsertCapabilities(
               profile,
               inferredType === 'unknown' ? null : inferredType,
               { trackUnknownProbe },
             ),
-            this.snapshotDb.upsertHealth(agent.url, health, stats),
+            this.snapshotDb.upsertHealth(agent.url, settledHealth, stats),
           ]);
 
           // Type-update policy:
@@ -1839,11 +1851,12 @@ export class CrawlerService {
     const effectiveType = knownType || inferredType;
     const agentForHealth: Agent = { ...agent, type: effectiveType as Agent['type'], protocol: profile.protocol };
 
+    const healthTimeout = new Error('Health timeout');
     const [health, stats] = await Promise.all([
       Promise.race([
         this.healthChecker.checkHealth(agentForHealth, auth, true, authorization?.checkpoint),
         new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error('Health timeout')), PROBE_TIMEOUT_MS)
+          setTimeout(() => reject(healthTimeout), PROBE_TIMEOUT_MS)
         ),
       ]).catch((err): import('./types.js').AgentHealth => {
         if (isComplianceRefreshAccessFailure(err)) throw err;
@@ -1851,6 +1864,7 @@ export class CrawlerService {
           online: false,
           checked_at: new Date().toISOString(),
           error: err instanceof Error ? err.message : 'health check failed',
+          ...(err === healthTimeout && { error_kind: 'transient' as const }),
         };
       }),
       Promise.race([
@@ -1865,6 +1879,13 @@ export class CrawlerService {
     ]);
     await authorization?.checkpoint();
 
+    // The caller sees the live result, but a transient failure is stored
+    // the same way the periodic crawl stores it, so a refresh during a blip
+    // cannot take a recently confirmed agent offline (adcp#9583).
+    const storedHealth = health.error_kind === 'transient'
+      ? settleTransientHealth(health, (await this.snapshotDb.bulkGetHealth([agentUrl])).get(agentUrl))
+      : health;
+
     // Same type-promotion policy as refreshAgentSnapshots: promote when
     // stored is unknown; log disagreement without auto-flipping (see #3538).
     const canPromote = inferredType !== 'unknown' && !knownType;
@@ -1878,7 +1899,7 @@ export class CrawlerService {
           inferredType === 'unknown' ? null : inferredType,
           { trackUnknownProbe: !knownType, ...(client ? { client } : {}) },
         ),
-        this.snapshotDb.upsertHealth(agentUrl, health, stats, client),
+        this.snapshotDb.upsertHealth(agentUrl, storedHealth, stats, client),
       ]);
       if (isDisagreement) {
         log.warn(

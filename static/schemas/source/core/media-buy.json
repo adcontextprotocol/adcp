@@ -46,32 +46,35 @@
       "description": "Reason provided by the seller when status is 'rejected'. Present only when status is 'rejected'."
     },
     "confirmed_at": {
-      "type": ["string", "null"],
-      "format": "date-time",
-      "description": "ISO 8601 timestamp when the seller committed to this media buy. May be null until seller commitment occurs in deferred/manual approval flows. Once populated, remains stable through later pause, resume, activation, completion, cancellation, and reporting transitions."
+      "description": "ISO 8601 timestamp when the seller committed to this media buy. May be null until seller commitment occurs in deferred/manual approval flows. Once populated, remains stable through later pause, resume, activation, completion, cancellation, and reporting transitions.",
+      "anyOf": [
+        {
+          "$ref": "/schemas/core/timestamp.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "expected_confirmation_at": {
-      "type": "string",
-      "format": "date-time",
       "x-added-in": "3.3.0",
-      "description": "Optional, informational estimate of when the seller expects to confirm this provisional buy (`confirmed_at: null`). A seller MAY set it when it knows a booking round, review window, or ad-server read-back that confirmation waits on. Absent once `confirmed_at` is set. It is not an SLA or an expiry, no behavior depends on it, and a passed timestamp is not a failure. Buyers MUST key commitment off `confirmed_at`, never off this field."
+      "description": "Optional, informational estimate of when the seller expects to confirm this provisional buy (`confirmed_at: null`). A seller MAY set it when it knows a booking round, review window, or ad-server read-back that confirmation waits on. Absent once `confirmed_at` is set. It is not an SLA or an expiry, no behavior depends on it, and a passed timestamp is not a failure. Buyers MUST key commitment off `confirmed_at`, never off this field.",
+      "$ref": "/schemas/core/timestamp.json"
     },
     "cancellation": {
       "$ref": "/schemas/core/cancellation.json",
       "description": "Cancellation metadata. Present only when status is 'canceled'."
     },
     "cancellation_effective_at": {
-      "type": "string",
-      "format": "date-time",
       "x-status": "experimental",
       "x-added-in": "3.3.0",
-      "description": "Present only when status is canceled: when delivery stops under the cancellation. It equals cancellation.canceled_at when delivery stops at once, and is later when the seller keeps delivering through a notice period (the product's cancellation_policy.notice_period) or to the end of a committed unit. Not later than end_time. Sellers advertising media_buy.reporting_subscriptions MUST populate it, because subscription reporting is owed through the period containing this instant, not the instant the cancellation was recorded. Buyers use cancellation.canceled_at when it is absent."
+      "description": "Present only when status is canceled: when delivery stops under the cancellation. It equals cancellation.canceled_at when delivery stops at once, and is later when the seller keeps delivering through a notice period (the product's cancellation_policy.notice_period) or to the end of a committed unit. Not later than end_time. Sellers advertising media_buy.reporting_subscriptions MUST populate it, because subscription reporting is owed through the period containing this instant, not the instant the cancellation was recorded. Buyers use cancellation.canceled_at when it is absent.",
+      "$ref": "/schemas/core/timestamp.json"
     },
     "completed_at": {
-      "type": "string",
-      "format": "date-time",
       "x-added-in": "3.3.0",
-      "description": "When the seller moved the buy to completed; present when status is completed. Sellers advertising media_buy.reporting_subscriptions MUST populate it for completed buys, because a buy that completes before end_time stops being owed reporting at this instant."
+      "description": "When the seller moved the buy to completed; present when status is completed. Sellers advertising media_buy.reporting_subscriptions MUST populate it for completed buys, because a buy that completes before end_time stops being owed reporting at this instant.",
+      "$ref": "/schemas/core/timestamp.json"
     },
     "flight_history": {
       "type": "array",
@@ -152,9 +155,8 @@
       "description": "Per-buy override for who receives the invoice. When provided, the seller invoices this entity instead of the account's default billing_entity. The seller MUST validate the invoice recipient is authorized for this account. When governance_agents are configured, the seller MUST include invoice_recipient in the check_governance request."
     },
     "creative_deadline": {
-      "type": "string",
-      "format": "date-time",
-      "description": "ISO 8601 timestamp for creative upload deadline"
+      "description": "ISO 8601 timestamp for creative upload deadline",
+      "$ref": "/schemas/core/timestamp.json"
     },
     "revision": {
       "type": "integer",
@@ -162,14 +164,12 @@
       "minimum": 1
     },
     "created_at": {
-      "type": "string",
-      "format": "date-time",
-      "description": "Creation timestamp"
+      "description": "Creation timestamp",
+      "$ref": "/schemas/core/timestamp.json"
     },
     "updated_at": {
-      "type": "string",
-      "format": "date-time",
-      "description": "Last update timestamp"
+      "description": "Last update timestamp",
+      "$ref": "/schemas/core/timestamp.json"
     },
     "ext": {
       "$ref": "/schemas/core/ext.json"

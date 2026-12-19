@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/core/trusted-match-filter.json",
-  "title": "Trusted Match Product Filter",
+  "title": "Trusted Match Filter",
   "description": "A filter on Trusted Match Protocol (TMP) support, by provider and response type.",
   "type": "object",
   "properties": {

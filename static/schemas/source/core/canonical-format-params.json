@@ -4,5 +4,6 @@
   "title": "Canonical Format Params",
   "description": "Parameters for a canonical format selector. They validate against the schema that `format_kind` selects.",
   "type": "object",
+  "x-concept": "canonical-format-params",
   "additionalProperties": true
 }

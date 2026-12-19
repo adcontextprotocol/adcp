@@ -2101,7 +2101,7 @@
       }
       if (passing !== null && total !== null) {
         lines.push(`${passing} of ${total} applicable storyboards passing.`);
-        lines.push('A storyboard fails if any scenario within it fails.');
+        lines.push('A storyboard fails if a required scenario within it fails. Failures in optional phases are shown but do not fail the storyboard.');
       }
       if (notPassing.length > 0) {
         lines.push(`${notPassing.length} need attention:`);

@@ -4,6 +4,7 @@
   "title": "Price Adjustment Rate",
   "description": "Proportion of the running price that one fee, discount, or commission adjustment applies.",
   "type": "number",
+  "x-concept": "price-adjustment-rate",
   "exclusiveMinimum": 0,
   "exclusiveMaximum": 1
 }
