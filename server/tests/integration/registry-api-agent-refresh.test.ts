@@ -62,6 +62,7 @@ const ALL_OWNED_URLS = [
   ownedAgentUrl('admin'),
   ownedAgentUrl('linked-owner'),
   ownedAgentUrl('owner-admin-outage'),
+  ownedAgentUrl('admission-fault'),
   ownedAgentUrl('probe-fail'),
   ownedAgentUrl('paused'),
   ownedAgentUrl('rate-limit'),
@@ -988,6 +989,29 @@ describe('POST /api/registry/agents/:encodedUrl/refresh (integration)', () => {
       expect(queued.rows).toEqual([]);
     } finally {
       vi.unstubAllEnvs();
+    }
+  });
+
+  it('returns a log reference when admission fails for an unexpected reason', async () => {
+    const agentUrl = ownedAgentUrl('admission-fault');
+    const createOrGetActive = vi.spyOn(ComplianceRefreshRequestsDatabase.prototype, 'createOrGetActive')
+      .mockRejectedValueOnce(Object.assign(new Error('canceling statement due to lock timeout'), {
+        code: '55P03',
+        routine: 'ProcessInterrupts',
+      }));
+    try {
+      const res = await request(app).post(url(agentUrl)).set('Prefer', 'respond-async').send();
+
+      expect(res.status).toBe(503);
+      expect(res.headers['retry-after']).toBe('5');
+      expect(res.body).toMatchObject({ code: 'refresh_queue_unavailable', retry_after: 5 });
+      expect(res.body.diagnostic_id).toMatch(/^[0-9a-f-]{36}$/);
+      // The database detail stays in the server log, not the response.
+      expect(JSON.stringify(res.body)).not.toContain('lock timeout');
+      expect(createOrGetActive).toHaveBeenCalledOnce();
+      expect(refreshSingleAgentMock).not.toHaveBeenCalled();
+    } finally {
+      createOrGetActive.mockRestore();
     }
   });
 
