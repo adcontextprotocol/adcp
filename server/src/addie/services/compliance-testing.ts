@@ -1022,7 +1022,11 @@ function pinnedStoryboard(result: ComplianceResult, storyboardId: string) {
   return context.get(key);
 }
 
-type RunStep = Parameters<typeof classifyComplianceStep>[0] & { step?: string };
+type RunStep = Parameters<typeof classifyComplianceStep>[0] & {
+  step?: string;
+  // Older SDKs omit the scenario that blocked the batch.
+  unsupported_seed_scenario?: string;
+};
 
 /**
  * The pinned storyboard step a runner step came from, in the exact
@@ -1049,6 +1053,20 @@ function runCapabilities(result: ComplianceResult): RunnerCapabilities | undefin
 }
 
 function classifyRunStep(result: ComplianceResult, scenario: string, step: RunStep) {
+  // A failed preflight skips every fixture, including unrelated account seeds.
+  // Only the blocking scenario tells us whether this agent could support it.
+  if (step.skipped && step.passed && step.skip_reason === 'fixture_seed_unsupported' &&
+    step.task === 'comply_test_controller' && scenario.endsWith('/__controller_seeding__') &&
+    (step.unsupported_seed_scenario === 'seed_product' || step.unsupported_seed_scenario === 'seed_pricing_option')) {
+    const protocols = result.agent_profile?.supported_protocols;
+    const id = scenarioStoryboardIdForFallback(scenario);
+    const storyboard = id && pinnedStoryboard(result, id);
+    if (Array.isArray(protocols) && protocols.length > 0 &&
+      protocols.every(protocol => typeof protocol === 'string' && protocol.trim() && protocol !== 'media_buy') &&
+      storyboard && storyboard.prerequisites?.controller_seeding === true && !storyboard.requires?.includes('multi_agent')) {
+      return 'not_applicable';
+    }
+  }
   let optionalToolUnavailable = false;
   if (step.skipped && ['missing_tool', 'prerequisite_failed', 'missing_test_kit_contract'].includes(step.skip_reason ?? '') && result.adcp_version) {
     try {
