@@ -351,7 +351,11 @@ test('response collection fields are experimental and added in 3.3.0', () => {
   }
   for (const file of ['list-products', 'request-proposals', 'refine-proposals']) {
     const schema = read(`media-buy/${file}-completed.json`);
-    assert.equal(schema.properties.collections.items.$ref, '/schemas/core/response-collection.json');
+    // request_proposals and refine_proposals share one named collections schema.
+    const collections = schema.properties.collections.$ref
+      ? read(schema.properties.collections.$ref.replace('/schemas/', ''))
+      : schema.properties.collections;
+    assert.equal(collections.items.$ref, '/schemas/core/response-collection.json');
     assert.deepEqual(schema.dependencies.collections, ['products']);
   }
 });

@@ -592,18 +592,14 @@ test("split proposal responses expose brief targeting resolution", async () => {
       "utf8"
     )
   );
-  const refineSchema = JSON.parse(
-    fs.readFileSync(
-      path.join(SCHEMA_ROOT, "media-buy", "refine-proposals-completed.json"),
-      "utf8"
-    )
-  );
   assert.equal(
     requestSchema.properties.targeting_resolution.$ref,
     "/schemas/media-buy/get-products-targeting-resolution.json"
   );
   assert.equal(
-    refineSchema.properties.results.items.properties.targeting_resolution.$ref,
+    // results is a named schema the completed and submitted bodies share.
+    JSON.parse(fs.readFileSync(path.join(SCHEMA_ROOT, "media-buy", "refine-proposals-results.json"), "utf8"))
+      .items.properties.targeting_resolution.$ref,
     "/schemas/media-buy/get-products-targeting-resolution.json"
   );
   assert.equal(typeof validateRequestResponse, "function");

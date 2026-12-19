@@ -281,7 +281,7 @@
       "variants": 3,
       "note": "0:[media_buy_id,confirmed_at,revision,packages] | 1:[errors] | 2:[status,task_id]"
     },
-    "media-buy/get-products-completed.json##/properties/filter_diagnostics/properties/excluded_by/additionalProperties/properties/values/items/oneOf": {
+    "media-buy/get-products-filter-diagnostics.json##/properties/excluded_by/additionalProperties/properties/values/items/oneOf": {
       "kind": "dangerous",
       "variants": 2,
       "note": "shared-required=[∅]; 0:string | 1:req=[∅]"

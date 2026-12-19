@@ -533,6 +533,7 @@ schema_removals_not_checked:
       must not emit purchase_continuation). Not graded.
     sites:
       - "core/media-buy-legacy-terms-ref.json#"
+      - "media-buy/request-proposals-completed.json#/properties/purchase_continuation"
       - "media-buy/request-proposals-purchase-continuation.json#"
 
   - change: "Boolean demographics, the 3.2 shorthand for { age: true }"
