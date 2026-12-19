@@ -71,7 +71,7 @@
         "compliance/comply-test-controller-request.json#/properties/params/properties/reported_spend/properties/currency",
         "compliance/get-creative-features-completion.json#/properties/currency",
         "core/account-candidate.json#/properties/currency",
-        "core/account-ref.json#/oneOf/1/properties/currency",
+        "core/account-ref.json#/anyOf/1/properties/currency",
         "core/account-request-record.json#/properties/requested/properties/currency",
         "core/account.json#/properties/credit_limit/properties/currency",
         "core/account.json#/properties/currency",
@@ -464,7 +464,7 @@
         "core/account-candidate.json#/properties/account_id",
         "core/account-change-recorded-webhook.json#/properties/account_id",
         "core/account-change.json#/properties/resource/properties/account_id",
-        "core/account-ref.json#/oneOf/0/properties/account_id",
+        "core/account-ref.json#/anyOf/0/properties/account_id",
         "core/account-request-record.json#/properties/account_id",
         "core/account-status-changed-webhook.json#/properties/account_id",
         "core/account.json#/properties/account_id",
@@ -977,7 +977,7 @@
         "x-entity": "*"
       },
       "sources": [
-        "core/account-ref.json#/oneOf/1/properties/operator",
+        "core/account-ref.json#/anyOf/1/properties/operator",
         "core/account.json#/properties/operator",
         "core/canonical-account-ref.json#/anyOf/1/properties/operator",
         "core/operator-identity.json#/properties/operator",
