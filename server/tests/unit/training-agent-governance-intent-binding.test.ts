@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { decodeJwt } from 'jose';
+import { decodeJwt, importJWK, jwtVerify } from 'jose';
 // Initialize the aggregate tool catalog before importing a leaf handler. The
 // training-agent modules intentionally have a catalog/tenant dependency cycle;
 // production enters through task-handlers in the same order.
@@ -15,7 +15,11 @@ import {
   getSession,
   runWithSessionContext,
 } from '../../src/training-agent/state.js';
-import { resetGovernanceSigning } from '../../src/training-agent/governance-signing.js';
+import { getGovernanceSigningPublicJwk, resetGovernanceSigning } from '../../src/training-agent/governance-signing.js';
+import { verifyGovernedServiceAuthorization } from '../../src/training-agent/governance-verify.js';
+import { computePlanHash } from '../../src/training-agent/plan-hash.js';
+import { getTrainingGovernanceIssuer } from '../../src/training-agent/canonical-base.js';
+import { getAgentUrl } from '../../src/training-agent/config.js';
 import { computeDeliveryStatementDigest } from '../../src/training-agent/governance-payload-hash.js';
 import { getCanonicalBase } from '../../src/training-agent/tenants/registry.js';
 import type { TrainingContext } from '../../src/training-agent/types.js';
@@ -75,6 +79,134 @@ describe('check_governance request-shape binding', () => {
   afterEach(() => {
     vi.useRealTimers();
     clearSessions();
+  });
+
+  const amount = { amount: 1_000, currency: 'USD' };
+  const intent = {
+    plan_id: PLAN.plan_id,
+    caller: 'https://buyer.example',
+    tool: 'create_media_buy',
+    payload: { total_budget: amount },
+  };
+
+  it.each(['3.0', '3.1', '3.1-rc.15'])('binds %s approval to the plan and advertised seller without target_agent', async servedAdcpVersion => {
+    await withPlan(async () => {
+      const ctx = { ...CTX, servedAdcpVersion };
+      const seller = `${getAgentUrl()}/sales/mcp`;
+      const result = await handleCheckGovernance(intent, ctx) as Record<string, any>;
+      const token = result.governance_context;
+      expect(result.verdict).toBe('approved');
+      const key = await importJWK(getGovernanceSigningPublicJwk(), 'EdDSA');
+      const { payload, protectedHeader } = await jwtVerify(token, key, {
+        issuer: getTrainingGovernanceIssuer(), audience: seller, subject: PLAN.plan_id,
+      });
+      expect(protectedHeader.crit).toBeUndefined();
+      expect(payload).toMatchObject({
+        aud: seller, caller: intent.caller, phase: 'intent', check_id: result.check_id,
+        plan_hash: computePlanHash(PLAN), jti: expect.any(String),
+      });
+      expect(payload.exp! - payload.iat!).toBe(900);
+      for (const name of ['media_buy_id', 'authorized_task', 'authorized_payload_hash', 'authorized_commitment']) {
+        expect(payload).not.toHaveProperty(name);
+      }
+      const second = await handleCheckGovernance({
+        ...intent, payload: { ...intent.payload, target_seller: 'https://other.example' },
+      }, ctx) as Record<string, any>;
+      expect(claims(second).aud).toBe(seller);
+      expect(claims(second).jti).not.toBe(payload.jti);
+      const session = await getSession('open:intent-binding.example');
+      const firstCheck = session.governanceChecks.get(result.check_id);
+      expect(firstCheck?.governanceBindingId).toEqual(expect.any(String));
+      const secondCheck = session.governanceChecks.get(second.check_id);
+      expect(secondCheck?.governanceBindingId).toEqual(expect.any(String));
+      expect(firstCheck?.governanceBindingId).not.toBe(secondCheck?.governanceBindingId);
+      expect(firstCheck?.authorizedPayloadHash).toEqual(expect.any(String));
+
+      const verification = await verifyGovernedServiceAuthorization({
+        token, expectedIssuer: getTrainingGovernanceIssuer(), expectedAudience: seller,
+        expectedTask: intent.tool, payload: intent.payload, actualCommitment: amount, authenticatedCaller: intent.caller,
+      });
+      expect(verification).toMatchObject({ ok: false, message: expect.stringContaining('does not authorize create_media_buy') });
+      const execute = (version: string, caller = seller) => handleCheckGovernance({
+        governance_context: token, caller,
+        planned_delivery: { media_buy_id: 'mb_plan', total_budget: 1_000, currency: 'USD' },
+      }, { ...ctx, servedAdcpVersion: version, authenticatedAgentUrl: caller });
+      expect(await execute('3.2')).toMatchObject({ errors: [{ code: 'PERMISSION_DENIED' }] });
+      expect(await execute(servedAdcpVersion, seller + '/')).toMatchObject({ verdict: 'denied' });
+      expect(claims(await execute(servedAdcpVersion))).toMatchObject({
+        phase: 'purchase', aud: seller, sub: PLAN.plan_id, media_buy_id: 'mb_plan',
+      });
+    });
+  });
+
+  it.each(['3.0', '3.1'])('evaluates %s spending limits and fails closed on ambiguous routing', async servedAdcpVersion => {
+    await withPlan(async () => {
+      const ctx = { ...CTX, servedAdcpVersion };
+      const inquiry = await handleCheckGovernance({ plan_id: PLAN.plan_id, caller: intent.caller }, ctx);
+      expect(inquiry).toMatchObject({ verdict: 'approved' });
+      expect(inquiry).not.toHaveProperty('governance_context');
+      const denied = await handleCheckGovernance({
+        ...intent, payload: { total_budget: { ...amount, amount: 150_000 } },
+      }, ctx);
+      expect(denied).toMatchObject({ verdict: 'denied', findings: expect.any(Array) });
+      expect(denied).not.toHaveProperty('governance_context');
+      const signal = await handleCheckGovernance({ ...intent, tool: 'activate_signal', proposed_commitment: amount }, ctx);
+      expect(claims(signal).aud).toBe(`${getAgentUrl()}/signals/mcp`);
+      const hosted = await handleCheckGovernance(intent, {
+        ...ctx, hostedGraderCredential: { agentUrl: intent.caller, nonce: 'binding' },
+      });
+      expect(hosted).toMatchObject({ verdict: 'denied' });
+      expect(hosted).not.toHaveProperty('governance_context');
+      await handleSyncPlans({ plans: [{ ...PLAN, mode: 'advisory' }] }, ctx);
+      for (const request of [
+        { ...intent, tool: 'build_creative', proposed_commitment: amount },
+        { ...intent, target_agent: 'https://other.example' },
+      ]) {
+        const result = await handleCheckGovernance(request, ctx);
+        expect(result).toMatchObject({ verdict: 'denied', mode: 'advisory' });
+        expect(result).not.toHaveProperty('governance_context');
+      }
+      await handleSyncPlans({ plans: [{ ...PLAN, approved_sellers: ['https://other.example'] }] }, ctx);
+      expect(await handleCheckGovernance(intent, ctx)).toMatchObject({
+        verdict: 'denied', findings: [expect.objectContaining({ category_id: 'seller_compliance' })],
+      });
+    });
+  });
+
+  it.each(['3.2', '3.3', '4.0-beta.1', '3.1bogus', undefined])('requires explicit routing at %s despite a spoofed request version', async servedAdcpVersion => {
+    await withPlan(async () => {
+      const result = await handleCheckGovernance({
+        ...intent, adcp_version: '3.0', payload: { ...intent.payload, target_seller: 'https://other.example' },
+      }, { ...CTX, servedAdcpVersion });
+      expect(result).toMatchObject({ errors: [{ code: 'VALIDATION_ERROR', message: expect.stringContaining('target_agent') }] });
+    });
+  });
+
+  it('keeps exact 3.2 audience, payload and replay checks and blocks a switch to plan subjects', async () => {
+    await withPlan(async () => {
+      const seller = `${getAgentUrl()}/sales/mcp`;
+      const result = await handleCheckGovernance({ ...intent, target_agent: seller }, {
+        ...CTX, servedAdcpVersion: '3.2', storyboardCompat: { version: '3.0' },
+      }) as Record<string, any>;
+      expect(claims(result).sub).not.toBe(PLAN.plan_id);
+      const input = {
+        token: result.governance_context, expectedIssuer: getTrainingGovernanceIssuer(), expectedAudience: seller,
+        expectedTask: intent.tool, payload: intent.payload, actualCommitment: amount, authenticatedCaller: intent.caller,
+      };
+      for (const expectedAudience of [seller + '/', `${getAgentUrl()}/signals/mcp`]) {
+        expect(await verifyGovernedServiceAuthorization({ ...input, expectedAudience })).toMatchObject({ ok: false });
+      }
+      expect(await verifyGovernedServiceAuthorization({ ...input, payload: {} })).toMatchObject({ ok: false });
+      expect(await verifyGovernedServiceAuthorization({ ...input, actualCommitment: { ...amount, amount: 1_001 } })).toMatchObject({ ok: false });
+      expect(await verifyGovernedServiceAuthorization(input)).toMatchObject({ ok: true, replay: false });
+      expect(await verifyGovernedServiceAuthorization(input)).toMatchObject({ ok: true, replay: true });
+      expect(await handleCheckGovernance({
+        caller: seller, governance_context: input.token,
+        planned_delivery: { media_buy_id: 'mb_plan', total_budget: 1_000, currency: 'USD' },
+      }, { ...CTX, authenticatedAgentUrl: seller, servedAdcpVersion: '3.1' })).toMatchObject({
+        errors: [{ code: 'PERMISSION_DENIED' }],
+      });
+    });
   });
 
   it('emits an intent token for create_media_buy proposals', async () => {
@@ -535,8 +667,15 @@ describe('check_governance request-shape binding', () => {
           brand: PLAN.brand,
           caller: 'https://buyer.example',
           tool: 'create_media_buy',
-          target_agent: 'https://seller.example', payload: { total_budget: { amount: 1_000, currency: 'USD' } },
+          ...(servedAdcpVersion === '3.2' && { target_agent: `${getAgentUrl()}/sales/mcp` }),
+          payload: intent.payload,
         }, { ...CTX, servedAdcpVersion }) as Record<string, any>;
+        const switched = await handleCheckGovernance({
+          ...intent, plan_id: 'plan-with-legacy-condition',
+          target_agent: `${getAgentUrl()}/sales/mcp`,
+          consultation_context: out[servedAdcpVersion].consultation_context,
+        }, { ...CTX, servedAdcpVersion: servedAdcpVersion === '3.2' ? '3.1' : '3.2' });
+        expect(switched).toMatchObject({ errors: [{ code: 'VALIDATION_ERROR' }] });
       }
       return out;
     });
