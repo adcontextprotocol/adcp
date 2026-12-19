@@ -2067,6 +2067,34 @@ test('product_coverage_filters skips its wholesale get_products phase for brief-
   assert.notEqual(compactResult.steps[0].skip_reason, 'prerequisite_failed');
 });
 
+test('metric_container_subsumption is not applicable to brief-only sellers', async () => {
+  const storyboard = loadMediaBuyStoryboard('metric_container_subsumption');
+  assert.deepEqual(storyboard.requires_capability, { path: 'media_buy.buying_modes', contains: 'wholesale' });
+  // Every product read is a wholesale enumeration, and the buy is made from
+  // the product it returns, so no phase can run without wholesale.
+  const productReads = storyboard.phases.flatMap(phase => phase.steps).filter(step => step.task === 'get_products');
+  assert.equal(productReads.length, 2);
+  for (const step of productReads) assert.equal(step.sample_request.buying_mode, 'wholesale', step.id);
+
+  const fail = () => ({ success: false, status: 'failed', error: 'stub' });
+  // buying_modes defaults to ["brief"] when undeclared.
+  for (const capabilities of [{ media_buy: { buying_modes: ['brief', 'refine'] } }, { media_buy: {} }]) {
+    const { result, dispatched } = await runWithStubbedSeller(storyboard, capabilities, fail);
+    assert.deepEqual(dispatched, []);
+    assert.equal(result.overall_passed, true);
+    assert.equal(result.failed_count, 0);
+    assert.equal(result.phases[0].steps[0].skip_reason, 'capability_unsupported');
+  }
+
+  const wholesale = await runWithStubbedSeller(storyboard, { media_buy: { buying_modes: ['brief', 'wholesale'] } }, fail);
+  assert.ok(wholesale.dispatched.some(call => call.task === 'get_products' && call.request.buying_mode === 'wholesale'));
+  // The gate admits the whole storyboard: nothing is skipped as not applicable.
+  const gated = wholesale.result.phases
+    .flatMap(phase => phase.steps)
+    .filter(step => ['capability_unsupported', 'not_applicable'].includes(step.skip_reason));
+  assert.deepEqual(gated.map(step => step.step_id), []);
+});
+
 function portfolioCapabilities(buyingModes) {
   return {
     adcp: { major_versions: [3], idempotency: { supported: false } },
