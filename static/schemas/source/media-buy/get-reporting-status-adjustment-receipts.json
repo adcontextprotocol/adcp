@@ -1,0 +1,11 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/media-buy/get-reporting-status-adjustment-receipts.json",
+  "title": "Get Reporting Status Adjustment Receipts",
+  "description": "Authenticated Reconciled Billing outcomes for adjustments on this page.",
+  "type": "array",
+  "maxItems": 1000,
+  "items": {
+    "$ref": "/schemas/core/reporting-adjustment-receipt.json"
+  }
+}

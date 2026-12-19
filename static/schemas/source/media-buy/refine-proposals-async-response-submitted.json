@@ -8,13 +8,13 @@
   ],
   "properties": {
     "results": {
-      "$ref": "/schemas/media-buy/refine-proposals-completed.json#/properties/results"
+      "$ref": "/schemas/media-buy/refine-proposals-results.json"
     },
     "products": {
-      "$ref": "/schemas/media-buy/refine-proposals-completed.json#/properties/products"
+      "$ref": "/schemas/media-buy/refine-proposals-products.json"
     },
     "collections": {
-      "$ref": "/schemas/media-buy/refine-proposals-completed.json#/properties/collections"
+      "$ref": "/schemas/media-buy/proposal-collections.json"
     },
     "expected_confirmation_at": {
       "$ref": "/schemas/core/timestamp.json",

@@ -8,28 +8,28 @@
   ],
   "properties": {
     "outcome": {
-      "$ref": "/schemas/media-buy/request-proposals-completed.json#/properties/outcome"
+      "$ref": "/schemas/media-buy/request-proposals-outcome.json"
     },
     "reason": {
       "$ref": "/schemas/media-buy/request-proposals-completed.json#/properties/reason"
     },
     "suggestions": {
-      "$ref": "/schemas/media-buy/request-proposals-completed.json#/properties/suggestions"
+      "$ref": "/schemas/media-buy/request-proposals-suggestions.json"
     },
     "proposals": {
-      "$ref": "/schemas/media-buy/request-proposals-completed.json#/properties/proposals"
+      "$ref": "/schemas/media-buy/request-proposals-proposals.json"
     },
     "products": {
-      "$ref": "/schemas/media-buy/request-proposals-completed.json#/properties/products"
+      "$ref": "/schemas/media-buy/request-proposals-products.json"
     },
     "collections": {
-      "$ref": "/schemas/media-buy/request-proposals-completed.json#/properties/collections"
+      "$ref": "/schemas/media-buy/proposal-collections.json"
     },
     "incomplete": {
-      "$ref": "/schemas/media-buy/request-proposals-completed.json#/properties/incomplete"
+      "$ref": "/schemas/media-buy/request-proposals-incomplete.json"
     },
     "purchase_continuation": {
-      "$ref": "/schemas/media-buy/request-proposals-completed.json#/properties/purchase_continuation"
+      "$ref": "/schemas/media-buy/request-proposals-purchase-continuation.json"
     },
     "targeting_resolution": {
       "$ref": "/schemas/media-buy/get-products-targeting-resolution.json"

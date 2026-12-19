@@ -9,10 +9,10 @@
     "result": {
       "oneOf": [
         {
-          "$ref": "/schemas/protocol/sync-principal-completed.json#/properties/result/oneOf/0"
+          "$ref": "/schemas/protocol/sync-principal-result-applied.json"
         },
         {
-          "$ref": "/schemas/protocol/sync-principal-completed.json#/properties/result/oneOf/1"
+          "$ref": "/schemas/protocol/sync-principal-result-validated.json"
         },
         {
           "title": "Failed principal sync",

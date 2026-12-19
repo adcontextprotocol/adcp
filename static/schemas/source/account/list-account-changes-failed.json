@@ -15,13 +15,13 @@
       "minItems": 1
     },
     "changes": {
-      "$ref": "/schemas/account/list-account-changes-completed.json#/properties/changes"
+      "$ref": "/schemas/account/list-account-changes-changes.json"
     },
     "cursor": {
-      "$ref": "/schemas/account/list-account-changes-completed.json#/properties/cursor"
+      "$ref": "/schemas/core/account-change-cursor.json"
     },
     "has_more": {
-      "$ref": "/schemas/account/list-account-changes-completed.json#/properties/has_more"
+      "$ref": "/schemas/account/list-account-changes-has-more.json"
     },
     "available_since": {
       "$ref": "/schemas/core/timestamp.json"
@@ -30,7 +30,7 @@
       "$ref": "/schemas/core/timestamp.json"
     },
     "source_coverage": {
-      "$ref": "/schemas/account/list-account-changes-completed.json#/properties/source_coverage"
+      "$ref": "/schemas/account/list-account-changes-source-coverage.json"
     },
     "ext": {
       "$ref": "/schemas/core/ext.json"

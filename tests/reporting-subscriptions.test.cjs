@@ -982,7 +982,7 @@ test('regranted_at, per-package offering snapshots, and offering availability ar
 });
 
 test('several offerings per version: generations and consumer-status chains carry offering_id', () => {
-  const gen = read('media-buy/get-reporting-status-completed.json').properties.scope.properties.delivery_config_generations;
+  const gen = read('media-buy/get-reporting-status-scope.json').properties.delivery_config_generations;
   assert.ok(gen.items.properties.offering_id, 'delivery_config_generations[].offering_id');
   assert.deepEqual(gen.items.required, ['delivery_config_id', 'delivery_config_version', 'feed_purpose'], 'offering_id stays optional');
   assert.match(gen.description, /listed once per resolved offering/);

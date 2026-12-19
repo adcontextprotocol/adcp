@@ -7,10 +7,10 @@
   "type": "object",
   "properties": {
     "changes_checkpoint": {
-      "$ref": "/schemas/media-buy/get-reporting-status-completed.json#/properties/changes_checkpoint"
+      "$ref": "/schemas/media-buy/get-reporting-status-changes-checkpoint.json"
     },
     "scope": {
-      "$ref": "/schemas/media-buy/get-reporting-status-completed.json#/properties/scope"
+      "$ref": "/schemas/media-buy/get-reporting-status-scope.json"
     },
     "health": {
       "$ref": "/schemas/enums/reporting-health.json"
@@ -19,31 +19,31 @@
       "$ref": "/schemas/core/reporting-coverage.json"
     },
     "data_through": {
-      "$ref": "/schemas/media-buy/get-reporting-status-completed.json#/properties/data_through"
+      "$ref": "/schemas/media-buy/get-reporting-status-data-through.json"
     },
     "next_expected_at": {
       "$ref": "/schemas/core/timestamp.json"
     },
     "obligation_counts": {
-      "$ref": "/schemas/media-buy/get-reporting-status-completed.json#/properties/obligation_counts"
+      "$ref": "/schemas/media-buy/get-reporting-status-obligation-counts.json"
     },
     "issues": {
-      "$ref": "/schemas/media-buy/get-reporting-status-completed.json#/properties/issues"
+      "$ref": "/schemas/media-buy/get-reporting-status-issues.json"
     },
     "periods": {
-      "$ref": "/schemas/media-buy/get-reporting-status-completed.json#/properties/periods"
+      "$ref": "/schemas/media-buy/get-reporting-status-periods.json"
     },
     "revisions": {
-      "$ref": "/schemas/media-buy/get-reporting-status-completed.json#/properties/revisions"
+      "$ref": "/schemas/media-buy/get-reporting-status-revisions.json"
     },
     "adjustments": {
-      "$ref": "/schemas/media-buy/get-reporting-status-completed.json#/properties/adjustments"
+      "$ref": "/schemas/media-buy/get-reporting-status-adjustments.json"
     },
     "consumer_statuses": {
-      "$ref": "/schemas/media-buy/get-reporting-status-completed.json#/properties/consumer_statuses"
+      "$ref": "/schemas/media-buy/get-reporting-status-consumer-statuses.json"
     },
     "adjustment_receipts": {
-      "$ref": "/schemas/media-buy/get-reporting-status-completed.json#/properties/adjustment_receipts"
+      "$ref": "/schemas/media-buy/get-reporting-status-adjustment-receipts.json"
     },
     "pagination": {
       "$ref": "/schemas/core/pagination-response.json"
@@ -52,13 +52,13 @@
       "$ref": "/schemas/core/reporting-revision.json"
     },
     "materializations": {
-      "$ref": "/schemas/media-buy/get-reporting-status-completed.json#/properties/materializations"
+      "$ref": "/schemas/media-buy/get-reporting-status-materializations.json"
     },
     "receipts": {
-      "$ref": "/schemas/media-buy/get-reporting-status-completed.json#/properties/receipts"
+      "$ref": "/schemas/media-buy/get-reporting-status-receipts.json"
     },
     "subscription_coverage": {
-      "$ref": "/schemas/media-buy/get-reporting-status-completed.json#/properties/subscription_coverage"
+      "$ref": "/schemas/media-buy/get-reporting-status-subscription-coverage.json"
     },
     "ext": {
       "$ref": "/schemas/core/ext.json"

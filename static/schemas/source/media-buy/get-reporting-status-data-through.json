@@ -1,0 +1,14 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/media-buy/get-reporting-status-data-through.json",
+  "title": "Get Reporting Status Data Through",
+  "description": "Conservative latest included event time across satisfied obligations in scope, or null when unavailable/unknown.",
+  "anyOf": [
+    {
+      "$ref": "/schemas/core/timestamp.json"
+    },
+    {
+      "type": "null"
+    }
+  ]
+}

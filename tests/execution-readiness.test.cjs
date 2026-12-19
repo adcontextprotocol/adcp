@@ -444,15 +444,11 @@ test("the readiness map rides on a public-scope list_products response", async (
 test("get_products no longer declares the readiness request flag or response map", () => {
   const request = readJson("media-buy/get-products-request.json");
   assert.equal(request.properties.include_execution_readiness, undefined);
-  // No get_products status body declares the map, nor the shared declarations they refer to.
+  // No get_products status body declares the map.
   for (const body of ["completed", "rejected", "failed"]) {
     const response = readJson(`media-buy/get-products-${body}.json`);
     assert.equal(response.properties.execution_readiness, undefined, body);
   }
-  assert.equal(
-    readJson("media-buy/get-products-shared-properties.json").$defs.execution_readiness,
-    undefined,
-  );
 });
 
 test("the list_products request flag is optional, boolean, and experimental", async () => {

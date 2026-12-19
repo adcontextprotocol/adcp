@@ -6,52 +6,52 @@
   "type": "object",
   "properties": {
     "products": {
-      "$ref": "/schemas/media-buy/get-products-completed.json#/properties/products"
+      "$ref": "/schemas/media-buy/get-products-products.json"
     },
     "targeting_resolution": {
       "$ref": "/schemas/media-buy/get-products-targeting-resolution.json"
     },
     "extensions": {
-      "$ref": "/schemas/media-buy/get-products-completed.json#/properties/extensions"
+      "$ref": "/schemas/media-buy/get-products-extensions.json"
     },
     "proposals": {
-      "$ref": "/schemas/media-buy/get-products-completed.json#/properties/proposals"
+      "$ref": "/schemas/media-buy/get-products-proposals.json"
     },
     "errors": {
-      "$ref": "/schemas/media-buy/get-products-completed.json#/properties/errors"
+      "$ref": "/schemas/core/task-errors.json"
     },
     "property_list_applied": {
-      "$ref": "/schemas/media-buy/get-products-completed.json#/properties/property_list_applied"
+      "$ref": "/schemas/media-buy/get-products-property-list-applied.json"
     },
     "catalog_applied": {
-      "$ref": "/schemas/media-buy/get-products-completed.json#/properties/catalog_applied"
+      "$ref": "/schemas/media-buy/get-products-catalog-applied.json"
     },
     "refinement_applied": {
-      "$ref": "/schemas/media-buy/get-products-completed.json#/properties/refinement_applied"
+      "$ref": "/schemas/media-buy/get-products-refinement-applied.json"
     },
     "incomplete": {
-      "$ref": "/schemas/media-buy/get-products-completed.json#/properties/incomplete"
+      "$ref": "/schemas/media-buy/get-products-incomplete.json"
     },
     "filter_diagnostics": {
-      "$ref": "/schemas/media-buy/get-products-completed.json#/properties/filter_diagnostics"
+      "$ref": "/schemas/media-buy/get-products-filter-diagnostics.json"
     },
     "pagination": {
       "$ref": "/schemas/core/pagination-response.json"
     },
     "wholesale_feed_version": {
-      "$ref": "/schemas/media-buy/get-products-completed.json#/properties/wholesale_feed_version"
+      "$ref": "/schemas/media-buy/get-products-wholesale-feed-version.json"
     },
     "pricing_version": {
-      "$ref": "/schemas/media-buy/get-products-completed.json#/properties/pricing_version"
+      "$ref": "/schemas/core/wholesale-pricing-version.json"
     },
     "cache_scope": {
-      "$ref": "/schemas/media-buy/get-products-completed.json#/properties/cache_scope"
+      "$ref": "/schemas/enums/cache-scope.json"
     },
     "unchanged": {
-      "$ref": "/schemas/media-buy/get-products-completed.json#/properties/unchanged"
+      "$ref": "/schemas/core/wholesale-feed-unchanged.json"
     },
     "sandbox": {
-      "$ref": "/schemas/media-buy/get-products-completed.json#/properties/sandbox"
+      "$ref": "/schemas/core/sandbox-flag.json"
     },
     "ext": {
       "$ref": "/schemas/core/ext.json"

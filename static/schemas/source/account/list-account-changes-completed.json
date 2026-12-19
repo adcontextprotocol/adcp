@@ -8,19 +8,15 @@
   "required": ["changes", "cursor", "has_more", "available_since", "generated_at"],
   "properties": {
     "changes": {
-      "type": "array",
-      "description": "Matching changes in oldest-first total account order. Timestamps are descriptive and do not define this order.",
-      "items": {"$ref": "/schemas/core/account-change.json"},
-      "maxItems": 100
+      "$ref": "/schemas/account/list-account-changes-changes.json",
+      "description": "Matching changes in oldest-first total account order. Timestamps are descriptive and do not define this order."
     },
     "cursor": {
-      "type": "string",
-      "description": "Opaque checkpoint strictly after the high-water scanned by this page. Always persist this value, including when changes is empty or has_more is false. A filtered empty page still advances past scanned nonmatching records.",
-      "minLength": 1,
-      "maxLength": 4096
+      "$ref": "/schemas/core/account-change-cursor.json",
+      "description": "Opaque checkpoint strictly after the high-water scanned by this page. Always persist this value, including when changes is empty or has_more is false. A filtered empty page still advances past scanned nonmatching records."
     },
     "has_more": {
-      "type": "boolean",
+      "$ref": "/schemas/account/list-account-changes-has-more.json",
       "description": "True when more retained matching changes were available at generation time. False means caught up to seller ingestion, not necessarily to an unavailable or delayed connected source."
     },
     "available_since": {
@@ -32,67 +28,8 @@
       "description": "Seller time when this page and its source-coverage watermarks were generated."
     },
     "source_coverage": {
-      "type": "array",
-      "description": "Account-specific feed and connector coverage. Buyers use this to distinguish feed catch-up from upstream freshness. Omission means no additional connected-source coverage is declared.",
-      "maxItems": 50,
-      "items": {
-        "type": "object",
-        "properties": {
-          "source_id": {
-            "type": "string",
-            "description": "Opaque seller or connection reference.",
-            "maxLength": 255
-          },
-          "kind": {
-            "type": "string",
-            "enum": ["seller", "connected_platform"]
-          },
-          "status": {
-            "type": "string",
-            "enum": ["current", "delayed", "unavailable", "not_configured"],
-            "description": "Connector freshness classification. For connected_platform, current means last_successful_sync_at is no older than stale_after_seconds at generated_at and the seller knows of no ingestion gap; delayed means that threshold is exceeded or a gap is known."
-          },
-          "coverage_start": {
-            "$ref": "/schemas/core/timestamp.json",
-            "description": "Earliest upstream time covered by this source after connection or retention limits."
-          },
-          "observed_through": {
-            "$ref": "/schemas/core/timestamp.json",
-            "description": "Latest upstream point the seller has successfully observed."
-          },
-          "last_successful_sync_at": {
-            "$ref": "/schemas/core/timestamp.json"
-          },
-          "stale_after_seconds": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 2592000,
-            "description": "Maximum age of last_successful_sync_at at generated_at for this connected source to self-classify as current. Required by the protocol contract whenever a connected source reports current."
-          },
-          "resource_types": {
-            "type": "array",
-            "items": {"type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[a-z][a-z0-9_.-]{0,99}$"},
-            "maxItems": 50,
-            "uniqueItems": true
-          }
-        },
-        "required": ["source_id", "kind", "status", "resource_types"],
-        "allOf": [
-          {
-            "if": {
-              "properties": {
-                "kind": {"type": "string", "const": "connected_platform"},
-                "status": {"type": "string", "const": "current"}
-              },
-              "required": ["kind", "status"]
-            },
-            "then": {
-              "required": ["last_successful_sync_at", "stale_after_seconds"]
-            }
-          }
-        ],
-        "additionalProperties": true
-      }
+      "$ref": "/schemas/account/list-account-changes-source-coverage.json",
+      "description": "Account-specific feed and connector coverage. Buyers use this to distinguish feed catch-up from upstream freshness. Omission means no additional connected-source coverage is declared."
     },
     "errors": {
       "type": "array",

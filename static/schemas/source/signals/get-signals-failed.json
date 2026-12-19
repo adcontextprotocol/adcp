@@ -6,34 +6,34 @@
   "type": "object",
   "properties": {
     "signals": {
-      "$ref": "/schemas/signals/get-signals-completed.json#/properties/signals"
+      "$ref": "/schemas/signals/get-signals-signals.json"
     },
     "signal_pricing_group_rules": {
-      "$ref": "/schemas/signals/get-signals-completed.json#/properties/signal_pricing_group_rules"
+      "$ref": "/schemas/signals/get-signals-signal-pricing-group-rules.json"
     },
     "errors": {
-      "$ref": "/schemas/signals/get-signals-completed.json#/properties/errors"
+      "$ref": "/schemas/core/task-errors.json"
     },
     "incomplete": {
-      "$ref": "/schemas/signals/get-signals-completed.json#/properties/incomplete"
+      "$ref": "/schemas/signals/get-signals-incomplete.json"
     },
     "wholesale_feed_version": {
-      "$ref": "/schemas/signals/get-signals-completed.json#/properties/wholesale_feed_version"
+      "$ref": "/schemas/signals/get-signals-wholesale-feed-version.json"
     },
     "pricing_version": {
-      "$ref": "/schemas/signals/get-signals-completed.json#/properties/pricing_version"
+      "$ref": "/schemas/core/wholesale-pricing-version.json"
     },
     "cache_scope": {
-      "$ref": "/schemas/signals/get-signals-completed.json#/properties/cache_scope"
+      "$ref": "/schemas/enums/cache-scope.json"
     },
     "unchanged": {
-      "$ref": "/schemas/signals/get-signals-completed.json#/properties/unchanged"
+      "$ref": "/schemas/core/wholesale-feed-unchanged.json"
     },
     "pagination": {
       "$ref": "/schemas/core/pagination-response.json"
     },
     "sandbox": {
-      "$ref": "/schemas/signals/get-signals-completed.json#/properties/sandbox"
+      "$ref": "/schemas/core/sandbox-flag.json"
     },
     "ext": {
       "$ref": "/schemas/core/ext.json"

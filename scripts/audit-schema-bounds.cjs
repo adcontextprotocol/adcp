@@ -712,9 +712,27 @@ const INLINE_LIST_FILE_FIELDS = {
 // The resolved page of a list read by reference is the by-reference data plane, not an inline list.
 const INLINE_LIST_EXEMPT = new Set(['collection/get-collection-list-completed.json#collections']);
 
+// A document whose root is a list a property names (core/... or a status
+// body's shared member) takes that property's name, when every reference to
+// it uses the same one: naming a property's schema does not change its kind.
+const ROOT_NAMES = new Map();
+function setRootNames(inbound) {
+  ROOT_NAMES.clear();
+  const names = new Map();
+  for (const [key, refs] of inbound) {
+    if (!key.endsWith('#')) continue;
+    const file = key.slice(0, -1);
+    for (const { from } of refs) {
+      if (!names.has(file)) names.set(file, new Set());
+      names.get(file).add(nameOf(from.pointer));
+    }
+  }
+  for (const [file, set] of names) if (set.size === 1 && [...set][0]) ROOT_NAMES.set(file, [...set][0]);
+}
+
 function inlineListKind(node, file, pointer) {
   if (!typeIncludes(node, 'array')) return null;
-  const name = nameOf(pointer);
+  const name = nameOf(pointer) || (pointer === '' ? ROOT_NAMES.get(file) || '' : '');
   if (INLINE_LIST_EXEMPT.has(`${file}#${name}`)) return null;
   if (INLINE_LIST_FILE_FIELDS[`${file}#${name}`]) return INLINE_LIST_FILE_FIELDS[`${file}#${name}`];
   for (const [kind, re] of Object.entries(INLINE_LIST_NAMES)) if (re.test(name)) return kind;
@@ -758,6 +776,7 @@ function build({ sourceDir = SOURCE_DIR, distDir = DIST_DIR } = {}) {
   const lastStableDocs = lastStable ? loadDocs(path.join(distDir, lastStable)) : new Map();
   const { reached, unresolved } = traceSides(docs);
   const inbound = buildInboundIndex(docs);
+  setRootNames(inbound);
   const wireMemo = new Map();
   // A node reachable from a file another workstream owns shares that file's size budget,
   // so a bound on it changes the owner's documented figures.

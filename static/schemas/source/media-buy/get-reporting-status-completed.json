@@ -42,77 +42,62 @@
     "view": { "$ref": "/schemas/media-buy/get-reporting-status-request.json#/definitions/ReportingStatusView" },
     "ledger_snapshot_id": { "type": "string", "minLength": 1, "maxLength": 255, "description": "Opaque identity of the seller's consistent reporting-ledger snapshot. Every page reached from one periods cursor MUST return the same value." },
     "ledger_as_of": { "$ref": "/schemas/core/timestamp.json", "description": "Exclusive observation boundary for ledger_snapshot_id. Revisions committed later appear only in a later reconciliation." },
-    "changes_checkpoint": { "type": "string", "minLength": 1, "maxLength": 2048, "description": "Opaque durable incremental-repair checkpoint for this periods snapshot. Consumers persist it only after consuming every page, then send it as changes_after. It is bound to authenticated caller, account, and filters and MUST order every committed obligation, revision, adjustment, materialization, consumer status statement, revision receipt, and adjustment receipt without gaps." },
+    "changes_checkpoint": {
+      "$ref": "/schemas/media-buy/get-reporting-status-changes-checkpoint.json",
+      "description": "Opaque durable incremental-repair checkpoint for this periods snapshot. Consumers persist it only after consuming every page, then send it as changes_after. It is bound to authenticated caller, account, and filters and MUST order every committed obligation, revision, adjustment, materialization, consumer status statement, revision receipt, and adjustment receipt without gaps."
+    },
     "account_id": { "type": "string", "maxLength": 255, "minLength": 1, "x-entity": "account", "description": "Resolved seller/storefront account identifier." },
     "scope": {
-      "type": "object",
-      "description": "Exact denominator evaluated for summary or periods health. complete is valid only when scope_closed is true.",
-      "properties": {
-        "period_start": { "$ref": "/schemas/core/timestamp.json" },
-        "period_end": { "$ref": "/schemas/core/timestamp.json" },
-        "scope_closed": { "type": "boolean", "description": "True only when no new obligation can enter this evaluated scope." },
-        "media_buy_ids": { "type": "array", "maxItems": 1000, "items": { "$ref": "/schemas/core/reporting-coverage.json#/definitions/ReportingMediaBuyId" }, "uniqueItems": true },
-        "all_accessible_media_buys": { "type": "boolean", "description": "True when media_buy_ids was omitted and the scope covers all caller-accessible account buys." },
-        "delivery_config_generations": {
-          "type": "array",
-          "maxItems": 1000,
-          "description": "Exact independently reconciled configuration generations in the denominator. A generation derived from a reporting subscription is listed once per resolved offering, with offering_id, because one subscription version can resolve several offerings (match all, different products, or a resolution change).",
-          "items": {
-            "type": "object",
-            "properties": {
-              "delivery_config_id": { "type": "string", "minLength": 1, "maxLength": 64, "x-entity": "reporting_delivery_config" },
-              "delivery_config_version": { "type": "integer", "minimum": 1 },
-              "feed_purpose": { "$ref": "/schemas/core/reporting-delivery-offering.json#/definitions/ReportingFeedPurpose" },
-              "offering_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[A-Za-z0-9_.:-]{1,128}$", "x-entity": "reporting_offering", "x-status": "experimental", "x-added-in": "3.3.0", "description": "Present when and only when the generation is derived from a reporting subscription (media_buy.reporting_subscriptions): the offering its obligations in this entry resolved." }
-            },
-            "required": ["delivery_config_id", "delivery_config_version", "feed_purpose"],
-            "additionalProperties": true
-          },
-          "uniqueItems": true
-        },
-        "feed_purposes": { "type": "array", "maxItems": 32, "items": { "$ref": "/schemas/core/reporting-delivery-offering.json#/definitions/ReportingFeedPurpose" }, "uniqueItems": true },
-        "finality": { "type": "array", "maxItems": 32, "items": { "$ref": "/schemas/enums/reporting-finality.json" }, "uniqueItems": true },
-        "ledger_retained_from": { "$ref": "/schemas/core/timestamp.json", "description": "Earliest period boundary for which anti-entropy metadata is retained for every selected configuration generation." },
-        "coverage_complete": { "type": "boolean", "description": "Whether the requested horizon is fully inside retained ledger coverage. False means health cannot prove completeness for the whole requested horizon." }
-      },
-      "required": ["period_start", "period_end", "scope_closed", "all_accessible_media_buys", "delivery_config_generations", "feed_purposes", "finality", "ledger_retained_from", "coverage_complete"],
-      "allOf": [
-        {
-          "if": { "properties": { "all_accessible_media_buys": { "const": false } }, "required": ["all_accessible_media_buys"] },
-          "then": { "required": ["media_buy_ids"], "properties": { "media_buy_ids": {} } }
-        }
-      ],
-      "additionalProperties": true
+      "$ref": "/schemas/media-buy/get-reporting-status-scope.json",
+      "description": "Exact denominator evaluated for summary or periods health. complete is valid only when scope_closed is true."
     },
     "health": { "$ref": "/schemas/enums/reporting-health.json" },
     "coverage": { "$ref": "/schemas/core/reporting-coverage.json", "description": "Aggregated effective coverage for the exact selected scope. This remains independent of reporting health and finality so a fresh covered subset cannot look like complete campaign reporting." },
-    "data_through": { "anyOf": [{ "$ref": "/schemas/core/timestamp.json" }, { "type": "null" }], "description": "Conservative latest included event time across satisfied obligations in scope, or null when unavailable/unknown." },
+    "data_through": {
+      "$ref": "/schemas/media-buy/get-reporting-status-data-through.json",
+      "description": "Conservative latest included event time across satisfied obligations in scope, or null when unavailable/unknown."
+    },
     "next_expected_at": { "$ref": "/schemas/core/timestamp.json", "description": "Next obligation due time for an open scope. In a complete summary (view: summary, health: complete), the nearest future period start, strictly after ledger_as_of, across all active committed configuration generations in scope.delivery_config_generations. Sellers MUST populate it when such a scheduled period exists outside the closed evaluated scope, and omit it when none exists. This complete-scope projection applies only to summary responses. It is derived from the configuration schedule and does not represent an open obligation in the evaluated scope; its presence does not indicate that the scope is still open. Projecting it MUST NOT create, expose, lease, count, or alter an obligation whose period has not closed, or change obligation_counts, scope, or coverage. Obligation expected_at remains period.end plus schedule.delivery_sla; get_media_buy_delivery.next_expected_at remains the next webhook notification time. For a generation derived from a reporting subscription, a scheduled period counts only when the subscription coverage rule, less open exceptions, owes it for at least one covered buy as flights currently stand; the value is a projection that a flight edit, a new buy, or an exception can move." },
     "obligation_counts": {
-      "type": "object",
-      "properties": {
-        "total": { "type": "integer", "minimum": 0 },
-        "waiting": { "type": "integer", "minimum": 0 },
-        "healthy": { "type": "integer", "minimum": 0 },
-        "delayed": { "type": "integer", "minimum": 0 },
-        "action_required": { "type": "integer", "minimum": 0 },
-        "complete": { "type": "integer", "minimum": 0 },
-        "consumer_status_pending": { "type": "integer", "minimum": 0, "description": "Obligations in this scope whose elapsed expected period has passed its consumer-status deadline — expected_at plus automated_recovery_window_seconds — without a current consumer status from the authenticated caller. A chain with any unsuperseded leaf counts as current whatever that leaf says; only an empty chain is pending. Because it counts obligations, a period the seller omitted entirely has no obligation and is not counted here — the buyer's independently derived denominator, not this field, remains the authority on omitted periods. It is a visibility count over the caller's own silence, never a health input: it MUST NOT change health, any other count, or seller-advertised reliability_statistics, and it overlaps the health counts rather than partitioning them. Required when the seller advertises consumer_status_task." }
-      },
-      "required": ["total", "waiting", "healthy", "delayed", "action_required", "complete"],
-      "additionalProperties": true
+      "$ref": "/schemas/media-buy/get-reporting-status-obligation-counts.json"
     },
-    "issues": { "type": "array", "maxItems": 100, "items": { "$ref": "/schemas/core/reporting-status-issue.json" } },
-    "periods": { "type": "array", "maxItems": 1000, "items": { "$ref": "/schemas/core/reporting-obligation.json" } },
-    "revisions": { "type": "array", "maxItems": 1000, "items": { "$ref": "/schemas/core/reporting-revision.json" }, "description": "Revision ledger records on this page. Pagination is over the flat union of obligations, revisions, adjustments, materializations, consumer status statements, revision receipts, and adjustment receipts, avoiding unbounded nested history." },
-    "adjustments": { "type": "array", "maxItems": 1000, "items": { "$ref": "/schemas/core/reporting-adjustment.json" }, "description": "Immutable post-official accounting corrections on this page. They preserve the original invoice-to-revision binding and are included in flat ledger pagination." },
-    "consumer_statuses": { "type": "array", "maxItems": 1000, "items": { "$ref": "/schemas/core/reporting-consumer-status.json" }, "description": "Authenticated caller's append-only reporting status history on this page. Current leaves are identified by obligation current_consumer_status_id or, for a missing seller obligation, by the supersession chain over configuration generation, report definition, offering when the generation is subscription-derived, and period. No other consumer's status is disclosed." },
-    "adjustment_receipts": { "type": "array", "maxItems": 1000, "items": { "$ref": "/schemas/core/reporting-adjustment-receipt.json" }, "description": "Authenticated Reconciled Billing outcomes for adjustments on this page." },
+    "issues": {
+      "$ref": "/schemas/media-buy/get-reporting-status-issues.json"
+    },
+    "periods": {
+      "$ref": "/schemas/media-buy/get-reporting-status-periods.json"
+    },
+    "revisions": {
+      "$ref": "/schemas/media-buy/get-reporting-status-revisions.json",
+      "description": "Revision ledger records on this page. Pagination is over the flat union of obligations, revisions, adjustments, materializations, consumer status statements, revision receipts, and adjustment receipts, avoiding unbounded nested history."
+    },
+    "adjustments": {
+      "$ref": "/schemas/media-buy/get-reporting-status-adjustments.json",
+      "description": "Immutable post-official accounting corrections on this page. They preserve the original invoice-to-revision binding and are included in flat ledger pagination."
+    },
+    "consumer_statuses": {
+      "$ref": "/schemas/media-buy/get-reporting-status-consumer-statuses.json",
+      "description": "Authenticated caller's append-only reporting status history on this page. Current leaves are identified by obligation current_consumer_status_id or, for a missing seller obligation, by the supersession chain over configuration generation, report definition, offering when the generation is subscription-derived, and period. No other consumer's status is disclosed."
+    },
+    "adjustment_receipts": {
+      "$ref": "/schemas/media-buy/get-reporting-status-adjustment-receipts.json",
+      "description": "Authenticated Reconciled Billing outcomes for adjustments on this page."
+    },
     "pagination": { "$ref": "/schemas/core/pagination-response.json" },
     "revision": { "$ref": "/schemas/core/reporting-revision.json" },
-    "materializations": { "type": "array", "maxItems": 1000, "items": { "$ref": "/schemas/core/reporting-materialization.json" } },
-    "receipts": { "type": "array", "maxItems": 1000, "items": { "$ref": "/schemas/core/reporting-receipt.json" }, "description": "Authenticated caller's durable reconciliation receipts. Receipts from another consumer principal are never disclosed." },
-    "subscription_coverage": { "type": "array", "maxItems": 1000, "x-status": "experimental", "x-added-in": "3.3.0", "items": { "$ref": "/schemas/core/reporting-subscription-coverage.json" }, "description": "Summary and periods views (experimental, media_buy.reporting_subscriptions): coverage exceptions, one entry per caller reporting subscription whose scope includes this account, including inactive subscriptions with retained obligations, which carry status inactive, and subscriptions the account was removed from in place while its excluded_by_buyer entry is retained. Omitted when the seller does not advertise subscriptions." },
+    "materializations": {
+      "$ref": "/schemas/media-buy/get-reporting-status-materializations.json"
+    },
+    "receipts": {
+      "$ref": "/schemas/media-buy/get-reporting-status-receipts.json",
+      "description": "Authenticated caller's durable reconciliation receipts. Receipts from another consumer principal are never disclosed."
+    },
+    "subscription_coverage": {
+      "$ref": "/schemas/media-buy/get-reporting-status-subscription-coverage.json",
+      "x-status": "experimental",
+      "x-added-in": "3.3.0",
+      "description": "Summary and periods views (experimental, media_buy.reporting_subscriptions): coverage exceptions, one entry per caller reporting subscription whose scope includes this account, including inactive subscriptions with retained obligations, which carry status inactive, and subscriptions the account was removed from in place while its excluded_by_buyer entry is retained. Omitted when the seller does not advertise subscriptions."
+    },
     "errors": { "type": "array", "maxItems": 100, "items": { "$ref": "/schemas/core/error.json" } },
     "ext": { "$ref": "/schemas/core/ext.json" }
   },

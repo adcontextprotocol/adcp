@@ -85,10 +85,8 @@ test('get_products response and rejection no longer declare the withdrawn fields
     assert.equal(schema.dependencies?.collections, undefined, body);
     assert.equal(schema.dependencies?.execution_readiness, undefined, body);
   }
-  assert.equal(readSchema('media-buy/get-products-shared-properties.json').$defs.execution_readiness, undefined);
-  const response = readSchema('media-buy/get-products-completed.json');
-
-  for (const arm of response.properties.refinement_applied.items.oneOf) {
+  // refinement_applied is a named schema the completed and failed bodies share.
+  for (const arm of readSchema('media-buy/get-products-refinement-applied.json').items.oneOf) {
     for (const field of ['result_product_id', 'resolved_start_time', 'resolved_end_time']) {
       assert.equal(arm.properties[field], undefined, `refinement_applied ${field}`);
     }
