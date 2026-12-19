@@ -4,7 +4,7 @@
     "identity": "What names a record, compared by exact equality and never parsed or shown as prose.",
     "reference": "An object that points at a record another party holds, such as an account, a brand, a format, or a list.",
     "money": "An amount of money and the currency it is counted in.",
-    "time": "A point in time, a calendar date, a span between two of them, a duration, or a time zone.",
+    "time": "A point in time, a calendar date, a time of day, a span between two of them, a duration, or a time zone.",
     "code": "A value from a list that a standard or this protocol fixes, such as a currency code, a language tag, or a task status.",
     "envelope": "A structure the protocol wraps around every task request and response, such as the task envelope, context, extensions, and errors."
   },
@@ -294,6 +294,18 @@
         "format": "date"
       },
       "sources": []
+    },
+    {
+      "id": "time-of-day",
+      "value_domain": "time",
+      "meaning": "A clock time of day in 24-hour HH:MM form, from 00:00 to 23:59, with no date or time zone; the field that uses it names the clock.",
+      "kernel_type": "/schemas/core/time-of-day.json"
+    },
+    {
+      "id": "time-of-day-end",
+      "value_domain": "time",
+      "meaning": "The exclusive end of a business-calendar working period: a time of day, or 24:00 for midnight at the end of the day.",
+      "kernel_type": "/schemas/core/time-of-day-end.json"
     },
     {
       "id": "datetime-range",

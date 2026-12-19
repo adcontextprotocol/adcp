@@ -1,0 +1,8 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/time-of-day-end.json",
+  "title": "Time of Day End",
+  "description": "The exclusive end of a business-calendar working period: a clock time of day in 24-hour HH:MM form, from 00:00 to 23:59, or '24:00'. A working period never crosses midnight, so one that ends at midnight ends at '24:00' (ISO 8601 end of day), the business calendar's existing spelling. A daypart end_time is core/time-of-day.json instead: a daypart window that ends at midnight ends at '00:00'. It has no date and no time zone; the field that uses it names the clock.",
+  "type": "string",
+  "pattern": "^(?:(?:[01][0-9]|2[0-3]):[0-5][0-9]|24:00)$"
+}

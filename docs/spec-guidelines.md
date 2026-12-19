@@ -79,17 +79,18 @@ A rate is read off the world: it is an observed outcome over an observed populat
 
 ### Time and Date Field Names: `_at`, `_time`, `_date`
 
-**RULE**: A suffix, when present, fixes the type. `_at` and `_time` name a timestamp (`core/timestamp.json`, a UTC date-time with `Z`). `_date` names a calendar date. A name with none of these suffixes is free: its `$ref` carries the type, so `valid_from`, `valid_until`, `as_of` and `posting_period_start` keep their names.
+**RULE**: A suffix, when present, fixes the type. `_at` names a timestamp (`core/timestamp.json`, a UTC date-time with `Z`). `_time` names a timestamp, a start timing (`core/start-timing.json`, `"asap"` or a timestamp), or a time of day (`core/time-of-day.json`, `HH:MM` from `00:00` to `23:59`; `core/time-of-day-end.json` for the end of a business-calendar working period, which also accepts `24:00`). `_date` names a calendar date. A name with none of these suffixes is free: its `$ref` carries the type, so `valid_from`, `valid_until`, `as_of` and `posting_period_start` keep their names.
 
 **Examples**:
 
 - ✅ `created_at`, `effective_at`, `start_time`, `end_time` — timestamps
+- ✅ `check_in_time`, `check_out_time`, a daypart's `start_time` and `end_time` — times of day
 - ✅ `start_date`, `due_date`, `occurred_date` — calendar dates
 - ✅ `valid_from`, `as_of` — any type the `$ref` names
 - ❌ `occurred_at` for a calendar date — `_at` claims a timestamp, so the name is `occurred_date`
 - ❌ `created_date` for a timestamp — `_date` claims a calendar date, so the name is `created_at`
 
-**Why**: usage already follows it. `_at` names 292 timestamp fields and `_time` 42, and `_date` names calendar dates. [AIP-142](https://google.aip.dev/142) uses the same split: timestamp names end in `_time`, "such as `create_time`", and "Fields representing civil dates **should** have names ending in `_date`".
+**Why**: usage already follows it. `_at` names 292 timestamp fields, `_time` 42 timestamps and 6 times of day, and `_date` names calendar dates. [AIP-142](https://google.aip.dev/142) uses the same split: timestamp names end in `_time`, "such as `create_time`", and "Fields representing civil dates **should** have names ending in `_date`, while fields representing civil times or datetimes **should** have names ending in `_time`".
 
 `scripts/lint-property-names.cjs` checks it with the `suffixTypes` in `scripts/lint-property-names-registry.json`, and flags only a suffix that claims the wrong type.
 

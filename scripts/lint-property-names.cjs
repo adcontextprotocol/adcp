@@ -7,11 +7,13 @@
  * applies seven rules:
  *
  *   casing          names are lower_snake_case
- *   suffix-type     a suffix, when present, fixes the type: _at and _time
- *                   a timestamp (core/timestamp.json) and _date a calendar
- *                   date, as the registry's suffixTypes say; _duration an
- *                   ISO 8601 duration, and a unit suffix (_ms, _seconds, ...
- *                   _days) a number. A name with none of these suffixes is
+ *   suffix-type     a suffix, when present, fixes the type: _at a
+ *                   timestamp (core/timestamp.json), _time a timestamp or a
+ *                   time of day (core/time-of-day.json and
+ *                   core/time-of-day-end.json), and _date a calendar date,
+ *                   as the registry's suffixTypes say; _duration an ISO 8601
+ *                   duration, and a unit suffix (_ms, _seconds, ... _days) a
+ *                   number. A name with none of these suffixes is
  *                   free: its $ref carries the type (valid_from, as_of).
  *   type-suffix     an ISO 8601 duration value carries _duration
  *   synonym         one spelling per concept: names and words listed as
@@ -339,10 +341,14 @@ function makeNameTools(config) {
 function expectedFromSuffix(name, nameTools) {
   const parts = tokens(name);
   const last = parts[parts.length - 1];
-  // The registry names the schema `_at` and `_time` (a timestamp) and `_date`
-  // (a calendar date) hold.
-  for (const entry of nameTools.suffixTypes) {
-    if (name.endsWith(entry.suffix)) return { suffix: entry.suffix, expect: [entry.type], schema: entry.schema };
+  // The registry names the schemas a suffix may hold: `_at` a timestamp,
+  // `_time` a timestamp or a time of day, `_date` a calendar date. A suffix
+  // with several entries accepts any of their types.
+  const matching = nameTools.suffixTypes.filter((entry) => name.endsWith(entry.suffix));
+  if (matching.length > 0) {
+    const suffix = matching[0].suffix;
+    const entries = matching.filter((entry) => entry.suffix === suffix);
+    return { suffix, expect: entries.map((entry) => entry.type), holds: entries.map((entry) => `${entry.schema} (${entry.type})`) };
   }
   if (name === 'timestamp' || name.endsWith('_timestamp')) return { suffix: 'timestamp', expect: ['string:date-time'] };
   if (name.endsWith('_dates')) return { suffix: '_dates', expect: ['array<string:date>'] };
@@ -411,7 +417,7 @@ function analyze(registry, config) {
     const fromSuffix = expectedFromSuffix(name, nameTools);
     if (fromSuffix) {
       if (!fromSuffix.expect.includes(site.sig)) {
-        const holds = fromSuffix.schema ? `${fromSuffix.schema} (${fromSuffix.expect[0]})` : fromSuffix.expect.join(' or ');
+        const holds = (fromSuffix.holds || fromSuffix.expect).join(' or ');
         add('suffix-type', site, `\`${name}\` ends in \`${fromSuffix.suffix}\`, which means ${holds}, but the schema is ${site.sig}`);
       }
     }
