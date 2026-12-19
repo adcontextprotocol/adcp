@@ -4,6 +4,7 @@
   "title": "Co-Branding Requirement",
   "description": "Co-branding policy for creatives (retailer/publisher brand inclusion)",
   "type": "string",
+  "x-concept": "co-branding-requirement",
   "enum": [
     "required",
     "optional",

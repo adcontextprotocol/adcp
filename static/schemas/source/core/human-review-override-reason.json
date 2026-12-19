@@ -1,0 +1,10 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/human-review-override-reason.json",
+  "title": "Human Review Override Reason",
+  "description": "Why a governance plan no longer needs human review, recorded with the human decision that lowers human_review_required.",
+  "type": "string",
+  "x-concept": "human-review-override-reason",
+  "minLength": 1,
+  "maxLength": 2000
+}
