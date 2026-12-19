@@ -70,10 +70,16 @@ export function hasDurableHandlerOutcome(toolName: string): boolean {
  * takes the handler's own already-recorded path:
  * - complete_certification_module returns "already recorded as complete"
  *   without writing or awarding again.
+ * - complete_certification_exam writes the attempt only after every gate
+ *   passes, and only while it is still in_progress. A repeat after completion
+ *   takes the already-completed path: a failed attempt writes nothing, and a
+ *   passed one only re-checks module completion and credential issuance,
+ *   which keep existing values and skip credentials already held.
  * - start_certification_module resumes the in-progress row, keeping its status
  *   and started_at; like every resume, it advances the attempts counter.
  */
 export const SAME_TURN_RETRYABLE_TOOLS = [
+  'complete_certification_exam',
   'complete_certification_module',
   'start_certification_module',
 ] as const satisfies readonly (typeof DURABLE_HANDLER_OUTCOME_TOOLS)[number][];
