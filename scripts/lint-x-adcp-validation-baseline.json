@@ -103,7 +103,7 @@
     {"rule":"missing-spec","site":"media-buy/package-control.json#/x-adcp-validation"},
     {"rule":"missing-spec","site":"media-buy/product-purchase-input.json#/x-adcp-validation"},
     {"rule":"missing-spec","site":"media-buy/product-purchase.json#/x-adcp-validation"},
-    {"rule":"missing-spec","site":"media-buy/request-proposals-completed.json#/properties/purchase_continuation/x-adcp-validation"},
+    {"rule":"missing-spec","site":"media-buy/request-proposals-purchase-continuation.json#/x-adcp-validation"},
     {"rule":"missing-spec","site":"media-buy/sync-reporting-receipts-request.json#/x-adcp-validation"},
     {"rule":"missing-spec","site":"media-buy/sync-reporting-status-completed.json#/x-adcp-validation"},
     {"rule":"missing-spec","site":"media-buy/sync-reporting-status-request.json#/x-adcp-validation"},

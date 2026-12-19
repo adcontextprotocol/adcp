@@ -38,6 +38,7 @@
     {"rule":"reserved-word","site":"core/wholesale-feed-webhook.json#/allOf/13/then/properties/event/properties/payload/properties/applies_to/properties/scope/const (public)"},
     {"rule":"reserved-word","site":"core/wholesale-feed-webhook.json#/properties/cache_scope/enum (public)"},
     {"rule":"reserved-word","site":"core/x-entity-types.json#/enum (package)"},
+    {"rule":"reserved-word","site":"enums/cache-scope.json#/enum (public)"},
     {"rule":"reserved-word","site":"enums/dooh-motion-type.json#/enum (static)"},
     {"rule":"reserved-word","site":"enums/forecast-range-unit.json#/enum (package)"},
     {"rule":"reserved-word","site":"enums/frequency-cap-scope.json#/enum (package)"},
@@ -51,13 +52,11 @@
     {"rule":"reserved-word","site":"manifest.schema.json#/properties/error_code_policy/properties/default_unknown_recovery/enum (transient)"},
     {"rule":"reserved-word","site":"manifest.schema.json#/properties/error_codes/additionalProperties/properties/recovery/enum (transient)"},
     {"rule":"reserved-word","site":"media-buy/get-media-buy-delivery-completed.json#/properties/notification_type/enum (final)"},
-    {"rule":"reserved-word","site":"media-buy/get-products-completed.json#/properties/cache_scope/enum (public)"},
     {"rule":"reserved-word","site":"media-buy/list-collections-completed.json#/properties/cache_scope/enum (public)"},
     {"rule":"reserved-word","site":"media-buy/list-products-completed.json#/properties/cache_scope/enum (public)"},
     {"rule":"reserved-word","site":"media-buy/media-buy-delivery-webhook-result.json#/properties/notification_type/enum (final)"},
     {"rule":"reserved-word","site":"protocol/get-adcp-capabilities-completed.json#/properties/adcp/properties/principal/properties/caller_event_types/items/allOf/1/not/enum (final)"},
     {"rule":"reserved-word","site":"protocol/get-adcp-capabilities-completed.json#/properties/media_buy/properties/budget_capping/properties/supported_scopes/items/enum (package)"},
-    {"rule":"reserved-word","site":"signals/get-signals-completed.json#/properties/cache_scope/enum (public)"},
     {"rule":"reserved-word","site":"signals/get-signals-request.json#/properties/fields/items/enum (range)"}
   ]
 }
