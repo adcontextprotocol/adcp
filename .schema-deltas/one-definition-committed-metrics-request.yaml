@@ -1,0 +1,35 @@
+title: package committed_metrics entries compose core/metric-identity.json
+changes:
+  - location: core/metric-identity.json#/oneOf/1
+    keyword: properties
+    old:
+      type:
+        - string
+    direction: none
+    side: request
+    note: >-
+      Masked, so no payload changes verdict because of this line: the vendor branch's methodology_version
+      (type string) that the package request stated inline. The entry now composes core/metric-identity.json,
+      whose vendor branch has no methodology_version, and the next line states the same constraint for a
+      vendor-scope entry through if/then.
+  - location: media-buy/package-request.json#/properties/committed_metrics/items
+    keyword: allOf
+    new:
+      if:
+        required:
+          - scope
+        properties:
+          scope:
+            const: vendor
+      then:
+        properties:
+          methodology_version:
+            type:
+              - string
+    direction: none
+    side: request
+    note: >-
+      Masked, so no payload changes verdict because of this line: a vendor-scope entry (scope "vendor", which the
+      vendor branch requires) takes methodology_version as a string, as the inline vendor branch did. A
+      standard-scope entry was open and stays open, and an entry with no scope matched neither branch before or
+      after.

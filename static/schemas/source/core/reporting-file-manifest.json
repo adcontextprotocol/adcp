@@ -8,20 +8,13 @@
   "properties": {
     "manifest_version": { "type": "string", "const": "1.0" },
     "complete": { "type": "boolean", "const": true },
-    "reporting_revision_id": { "type": "string", "minLength": 1, "maxLength": 255, "pattern": "^[A-Za-z0-9_.:-]{1,255}$", "x-entity": "reporting_revision" },
-    "reporting_obligation_id": { "type": "string", "minLength": 1, "maxLength": 255, "pattern": "^[A-Za-z0-9_.:-]{1,255}$", "x-entity": "reporting_obligation" },
-    "reporting_materialization_id": { "type": "string", "minLength": 1, "maxLength": 255, "pattern": "^[A-Za-z0-9_.:-]{1,255}$", "x-entity": "reporting_materialization" },
+    "reporting_revision_id": { "$ref": "/schemas/core/reporting-revision-id.json" },
+    "reporting_obligation_id": { "$ref": "/schemas/core/reporting-obligation-id.json", "x-entity": "reporting_obligation" },
+    "reporting_materialization_id": { "$ref": "/schemas/core/reporting-materialization-id.json" },
     "period": {
-      "type": "object",
-      "properties": {
-        "start": { "$ref": "/schemas/core/timestamp.json" },
-        "end": { "$ref": "/schemas/core/timestamp.json" },
-        "source_timezone": { "type": "string", "maxLength": 64, "minLength": 1 }
-      },
-      "required": ["start", "end", "source_timezone"],
-      "additionalProperties": true
+      "$ref": "/schemas/core/reporting-period.json"
     },
-    "format": { "type": "string", "enum": ["jsonl", "csv", "parquet", "avro", "orc"] },
+    "format": { "$ref": "/schemas/enums/reporting-file-format.json" },
     "compression": { "$ref": "/schemas/core/reporting-file-compression.json" },
     "files": {
       "type": "array",
@@ -37,7 +30,7 @@
       "items": { "$ref": "/schemas/core/reporting-control-total.json" },
       "uniqueItems": true
     },
-    "created_at": { "$ref": "/schemas/core/timestamp.json" }
+    "created_at": {"$ref": "/schemas/core/timestamp.json"}
   },
   "required": ["manifest_version", "complete", "reporting_revision_id", "reporting_obligation_id", "reporting_materialization_id", "period", "format", "compression", "files", "total_size_bytes", "row_count", "control_totals", "created_at"],
   "x-adcp-validation": {

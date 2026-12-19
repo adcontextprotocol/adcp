@@ -61,15 +61,63 @@ test("input-field weight report attributes the largest transitive schema graphs"
   // Experimental installment refinement (#8967) adds installment-change-set,
   // installment-change and the closed canonical-installment-ref to the
   // refine_proposals input (+3 instances, +3 unique).
-  // core/timestamp.json, the one UTC timestamp definition, replaces inline
-  // date-times and is reached by 17 inputs (+17 instances, +1 unique,
-  // +1 repeated); core/calendar-date.json, the one calendar date, is reached by 6
-  // (+6 instances, +1 unique, +1 repeated).
-  // refine_proposals account (#9533) reaches the canonical account reference
-  // and the brand key it references from one more input (+2 instances).
-  assert.equal(report.definition_instances, 739);
-  assert.equal(report.unique_definitions, 197);
-  assert.equal(report.repeated_definitions, 138);
+  // Naming the currency code, country code, idempotency key, domain name, and
+  // HTTPS URL (#8525) turns five inline subschemas into definitions (+78
+  // instances, +5 unique). Naming the further repeated scalar concepts adds 209
+  // instances and 61 unique definitions; naming repeated enums adds 27 and 8;
+  // naming every remaining repeat adds 95 and 27. Pointing every site at one
+  // definition adds 57 and 10. With installment refinement on top, whose
+  // product_id and action reference core/product-id.json and
+  // enums/membership-action.json, the report measures 1,182 instances and 306
+  // unique definitions. Naming the legacy webhook authentication object
+  // (#8907), reached from push_notification_config and reporting_webhook,
+  // adds 8 instances and 1 unique, repeated definition: 1,190, 307 and 206.
+  // Naming money (#8471), reached from the media-buy budgets and the
+  // governance commitments, adds 3 instances and 1 unique, repeated
+  // definition: 1,193, 308 and 207.
+  // The account operator's domain references core/registrable-domain.json
+  // (#8951), reached by 15 inputs (+15 instances, +1 unique, repeated), and
+  // installment_id references core/installment-id.json (+1 instance, +1
+  // unique): 1,209, 310 and 208.
+  // Replacing repeated inline object copies with shared core definitions adds
+  // 31 definitions the media-buy inputs reach, 27 of them repeated, and 103
+  // instances: 1,312, 341 and 235. Giving the money, range, distance, and
+  // postal address fields one definition each adds 9 instances and 5 unique
+  // definitions, 1 of them repeated: 1,321, 346 and 236.
+  // Giving collection and list IDs one definition each adds 7 instances and 3
+  // unique definitions, 1 of them repeated (installment IDs already reference
+  // core/installment-id.json): 1,328, 349 and 237.
+  // Giving account and agent fields one definition each adds 8 instances and 1
+  // unique, repeated definition: 1,336, 350 and 238.
+  // Giving brand fields one definition each adds 24 instances and 2 unique,
+  // repeated definitions: 1,360, 352 and 240.
+  // Giving creative fields one definition each adds 4 instances and 1 unique,
+  // repeated definition: 1,364, 353 and 241.
+  // Giving DOOH, placement, and pixel length fields one definition each adds 7
+  // instances and 1 unique, repeated definition: 1,371, 354 and 242.
+  // Giving signal and audience fields one definition each adds 14 instances and
+  // 3 unique, repeated definitions: 1,385, 357 and 245.
+  // Giving each targeting and optimization field one definition adds 56
+  // instances and 14 unique, repeated definitions: 1,441, 371 and 259.
+  // Giving each delivery and reporting field one definition adds 6 instances
+  // and 6 unique definitions, none of them repeated: 1,447, 377 and 259.
+  // Giving each media buy field one definition adds 7 instances and 3 unique
+  // definitions, none of them repeated: 1,454, 380 and 259.
+  // Giving each pricing option field one definition adds 4 instances and 4
+  // unique definitions, none of them repeated: 1,458, 384 and 259. Giving the
+  // age intent, event goal target, and publisher domains their own documents
+  // adds 5 instances and 1 unique, repeated definition: 1,463, 385 and 260.
+  // Merged with main 38e4ef3ab3 through #8536: the get_adcp_capabilities
+  // protocols filter references enums/supported-protocol.json (+1 instance,
+  // +1 unique): 1,464, 386 and 260.
+  // Merged with #9180 after main's #9122 and 5f4f195655: core/timestamp.json is
+  // reached by 17 inputs (+17 instances, +1 unique, +1 repeated),
+  // core/calendar-date.json by 6 more and becomes repeated (+6, +1 repeated),
+  // and the refine_proposals account (#9533) reaches the canonical account
+  // reference and the three schemas it references (+4): 1,491, 387 and 262.
+  assert.equal(report.definition_instances, 1491);
+  assert.equal(report.unique_definitions, 387);
+  assert.equal(report.repeated_definitions, 262);
   assert.ok(report.repeated_definition_bytes > 180_000);
 
   assert.deepEqual(
@@ -84,7 +132,10 @@ test("input-field weight report attributes the largest transitive schema graphs"
   );
   assert.ok(report.fields[0].transitive_definition_count >= 70);
   assert.ok(report.fields[0].transitive_definition_bytes > 40_000);
-  assert.equal(report.definitions[0].name, "external:core/targeting.json");
+  // #9122 points provenance's five date-times at core/timestamp.json, and each
+  // bundled ref is longer than the inline type it replaced, so provenance (7
+  // instances, 16,242 repeated bytes) now edges out targeting (16,052).
+  assert.equal(report.definitions[0].name, "external:core/provenance.json");
 });
 
 test("prompt cleanup experiment is pure and leaves canonical schemas unchanged", () => {
@@ -196,7 +247,7 @@ test("shared dictionary resolves every experimental tool schema when explicitly 
 
   assert.equal(view.dictionary.$id, DICTIONARY_ID);
   // Must match the intentionally pinned unique-definition inventory above.
-  assert.equal(Object.keys(view.dictionary.$defs).length, 197);
+  assert.equal(Object.keys(view.dictionary.$defs).length, 387);
   for (const tool of Object.values(view.tools)) {
     assert.equal(tool.inputSchema.$defs, undefined);
     assert.match(
@@ -263,10 +314,15 @@ test("experiment report keeps all alternatives smaller than standalone model con
   // enough for the experiment comparisons to matter and below the projection
   // budget; the ratio and payload-consistency assertions below carry the
   // actual signal.
+  // The shared core definitions that replaced repeated inline objects carry
+  // their own titles and descriptions, which moved the standalone context to
+  // 409,997 bytes (400.39 KiB); the upper end of the band is 420 KiB. Merged
+  // with #9180 after main's #9122 and 5f4f195655, one definition per field
+  // measures 434,738 bytes (424.55 KiB); the upper end is 425 KiB.
   assert.ok(
     variants.standalone.context_bytes > 200_000 &&
-      variants.standalone.context_bytes < 400 * 1024,
-    `standalone context outside [200 KiB, 400 KiB]: ${variants.standalone.context_bytes}`
+      variants.standalone.context_bytes < 425 * 1024,
+    `standalone context outside [200 KiB, 425 KiB]: ${variants.standalone.context_bytes}`
   );
   // Baseline projection improvements also shrink the denominator, so a fixed
   // additional percentage is not stable. Require a material absolute saving:
