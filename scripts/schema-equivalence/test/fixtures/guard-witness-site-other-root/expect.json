@@ -1,0 +1,12 @@
+{
+  "why": "A pattern change declared as a tightening also loosens, but only in a root that does not add its own letters-only pattern. The line's own search stops at the first root, where the loosening is masked; the site's search over its roots finds it there, attributed to the site's line, and fails the line.",
+  "exit": 1,
+  "class": 3,
+  "args": [
+    "--manifest",
+    "manifest.yaml",
+    "--witness"
+  ],
+  "witnesses": 0,
+  "siteUndeclared": 1
+}

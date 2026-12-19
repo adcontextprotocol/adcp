@@ -1,0 +1,79 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/result.json",
+  "type": "object",
+  "required": [
+    "kind"
+  ],
+  "properties": {
+    "kind": {
+      "type": "string",
+      "enum": [
+        "a",
+        "c"
+      ]
+    },
+    "note": {
+      "type": "string"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "const": "c"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "kind": {
+            "minLength": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "note"
+        ]
+      },
+      "then": {
+        "properties": {
+          "note": {
+            "minLength": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "const": "x"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "note"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "note"
+          ]
+        }
+      }
+    }
+  ]
+}

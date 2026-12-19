@@ -1,0 +1,15 @@
+{
+  "why": "A corpus instance that passes at the base and fails at the head is not explained by a line that declares a loosening (the pattern change also tightens), so the check fails.",
+  "exit": 1,
+  "class": 3,
+  "args": [
+    "--manifest",
+    "manifest.yaml",
+    "--corpus",
+    "--corpus-dir",
+    "corpus"
+  ],
+  "manifestOk": true,
+  "corpusChanges": 1,
+  "corpusExplained": 0
+}

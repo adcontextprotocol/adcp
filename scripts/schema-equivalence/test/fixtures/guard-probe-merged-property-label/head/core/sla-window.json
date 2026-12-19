@@ -1,0 +1,30 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/sla-window.json",
+  "type": "object",
+  "properties": {
+    "response_max": {
+      "type": "string",
+      "pattern": "^P(?!$)(\\d+Y)?(\\d+M)?(\\d+D)?(T(\\d+H)?(\\d+M)?(\\d+S)?)?$"
+    },
+    "completion_max": {
+      "type": "string",
+      "pattern": "^P(?!$)(\\d+Y)?(\\d+M)?(\\d+D)?(T(\\d+H)?(\\d+M)?(\\d+S)?)?$"
+    }
+  },
+  "not": {
+    "anyOf": [
+      {
+        "required": [
+          "clock"
+        ]
+      },
+      {
+        "required": [
+          "business_calendar_id"
+        ]
+      }
+    ]
+  },
+  "additionalProperties": true
+}
