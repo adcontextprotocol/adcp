@@ -2017,6 +2017,78 @@ test('metric_container_subsumption is not applicable to brief-only sellers', asy
   assert.deepEqual(gated.map(step => step.step_id), []);
 });
 
+// pricing_currency_filter's only product read is a wholesale enumeration.
+// Wholesale is opt-in (buying_modes defaults to ["brief"]), and a brief-only
+// seller may validly reject it with INVALID_REQUEST, so it must be graded not
+// applicable rather than failing a read the spec does not require of it.
+function pricingCurrencySeller(buyingModes) {
+  return (task, request) => {
+    if (task !== 'get_products') throw new Error(`unexpected task ${task}`);
+    if (request.buying_mode === 'wholesale' && !buyingModes.includes('wholesale')) {
+      return { success: false, status: 'failed', data: {
+        errors: [{ code: 'INVALID_REQUEST', message: 'wholesale buying_mode is not supported', field: 'buying_mode' }],
+        context: request.context,
+      } };
+    }
+    return { success: true, status: 'completed', data: {
+      products: [{
+        product_id: 'mixed_currency_display',
+        name: 'Mixed currency display',
+        description: 'Display inventory priced in USD and EUR',
+        publisher_properties: [{ publisher_domain: 'acmeoutdoor.example', selection_type: 'all' }],
+        format_options: [{ format_option_id: 'display_300x250', format_kind: 'image', params: { width: 300, height: 250 } }],
+        delivery_type: 'non_guaranteed',
+        pricing_options: [{
+          pricing_option_id: 'mixed_display_usd_cpm', pricing_model: 'cpm', currency: 'USD', fixed_price: 12,
+        }],
+        reporting_capabilities: {
+          available_reporting_frequencies: ['daily'],
+          expected_delay_minutes: 0,
+          timezone: 'UTC',
+          supports_webhooks: false,
+          available_metrics: ['impressions', 'spend'],
+          date_range_support: 'date_range',
+        },
+      }],
+      cache_scope: 'account',
+      wholesale_feed_version: 'pricing-currency-gate-test',
+      context: request.context,
+    } };
+  };
+}
+
+test('pricing_currency_filter is not applicable to brief-only sellers and runs fully for wholesale sellers', async () => {
+  const storyboard = loadMediaBuyStoryboard('pricing_currency_filter');
+  assert.deepEqual(storyboard.requires_capability, { path: 'media_buy.buying_modes', contains: 'wholesale' });
+  const productReads = storyboard.phases.flatMap(phase => phase.steps).filter(step => step.task === 'get_products');
+  assert.equal(productReads.length, 1);
+  assert.equal(productReads[0].sample_request.buying_mode, 'wholesale');
+
+  // buying_modes defaults to ["brief"] when undeclared.
+  for (const capabilities of [{ media_buy: { buying_modes: ['brief', 'refine'] } }, { media_buy: {} }]) {
+    const buyingModes = capabilities.media_buy.buying_modes ?? ['brief'];
+    const { result, dispatched } = await runWithStubbedSeller(storyboard, capabilities, pricingCurrencySeller(buyingModes));
+    assert.deepEqual(dispatched, [], 'a brief-only seller must never be sent the wholesale read');
+    assert.equal(result.overall_passed, true);
+    assert.equal(result.failed_count, 0);
+    assert.equal(result.skipped_count, 1);
+    const [skip] = result.phases.flatMap(phase => phase.steps);
+    assert.equal(skip.skip_reason, 'capability_unsupported');
+    assert.equal(skip.skip.reason, 'not_applicable');
+    assert.match(skip.skip.detail, /media_buy\.buying_modes.*wholesale/);
+  }
+
+  const buyingModes = ['brief', 'wholesale'];
+  const wholesale = await runWithStubbedSeller(
+    storyboard, { media_buy: { buying_modes: buyingModes } }, pricingCurrencySeller(buyingModes));
+  assert.deepEqual(wholesale.dispatched.map(call => [call.task, call.request.buying_mode]), [['get_products', 'wholesale']]);
+  assert.equal(wholesale.result.overall_passed, true);
+  assert.equal(wholesale.result.skipped_count, 0);
+  const steps = wholesale.result.phases.flatMap(phase => phase.steps);
+  assert.ok(steps.length > 0);
+  assert.ok(steps.every(step => step.passed && !step.skipped), JSON.stringify(steps));
+});
+
 function loadParsedMediaBuyStoryboard(name) {
   return parseStoryboard(fs.readFileSync(path.join(mediaBuyScenariosPath, `${name}.yaml`), 'utf8'));
 }

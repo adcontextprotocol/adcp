@@ -1,11 +1,18 @@
 id: media_buy_seller/pricing_currency_filter
-version: "1.0.0"
+version: "1.0.1"
 title: "Seller filters products by accepted pricing currencies"
 category: media_buy_seller
 summary: "Verifies that get_products filters.pricing_currencies returns only products buyable in the requested media pricing currency and prunes returned product pricing_options."
 track: media_buy
 requires:
   - controller
+
+# The only product read is a wholesale enumeration. Wholesale is opt-in
+# (buying_modes defaults to ["brief"]), so brief-only sellers, which may reject
+# it with INVALID_REQUEST, are not applicable.
+requires_capability:
+  path: media_buy.buying_modes
+  contains: wholesale
 
 required_tools:
   - get_products
