@@ -352,7 +352,7 @@ describe('wrapper contract', () => {
       { alias: '3.0', channel: /^3\.0\.\d+$/, floor: '3.0.28' },
       { alias: '3.1', channel: /^3\.1\.\d+$/, floor: '3.1.34' },
       { alias: '3.2', channel: /^3\.2\.\d+$/, floor: '3.2.12' },
-      { alias: '3.3', channel: /^3\.3\.\d+$/, floor: '3.3.1' },
+      { alias: '3.3', channel: /^3\.3\.\d+$/, floor: '3.3.6' },
       { alias: '3.1-beta', channel: /^3\.1\.0-beta\.\d+$/, floor: '3.1.0-beta.7' },
       { alias: '3.1-rc', channel: /^3\.1\.0-rc\.\d+$/, floor: '3.1.0-rc.14' },
       { alias: '3.3-beta', channel: /^3\.3\.0-beta\.\d+$/, floor: '3.3.0-beta.6' },
