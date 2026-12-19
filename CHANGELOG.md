@@ -75,6 +75,12 @@
 - 78e099a: Brand schema (#8735): `brand.json#/definitions/data_subject_contestation` now carries `title: "Data Subject Contestation"`, so code generators have a stable name for this structure. Annotation only: no validation keyword changes, and no instance changes validity.
 - 5b750a9: Stop tracking the compiled `storyboard-runner-options` module at the top level of `dist/compliance/`. It is a build output of `server/src/compliance/`, stale since adcp#8272, and nothing imports the committed copy. The released `dist/compliance/<version>/` bundles are unchanged.
 
+## 3.3.6
+
+### Patch Changes
+
+- 1c35763: Compliance storyboards: `creative_generative/seller`, `media_buy_seller/hold_ranking` and `media_buy_seller/execution_readiness` now name the owner of their seeded products and pricing options in a top-level `context.account` (#9582). Each storyboard addresses more than one account: `creative_generative/seller` sends `sync_creatives_invalid_brand` under a deliberately unknown brand, `hold_ranking` has two buyers, and `execution_readiness` provisions four accounts. Without a run-scoped brand the runner could not infer a single fixture owner, so it refused to seed and skipped every phase with `controller_seeding_failed`. The training-agent run supplies the test-kit brand, which hid the gap. The owners are the accounts the runner already resolved with that brand, so branded runs are unchanged. No step, validation, fixture or schema changes.
+
 ## 3.3.5
 
 ### Patch Changes
@@ -2570,6 +2576,17 @@
 - b3461a2: The `wba-profile` conformance vectors README says how the vectors are graded: by the judge in `tests/wba-interop/`, which is Cloudflare's `web-bot-auth` 0.2.0 and `http-message-sig` 0.3.0, run bare and with the profile's rules. It also points to `tests/wba-interop/run.mjs`, which grades a Web Bot Auth implementation through an adapter against the same judge, and to `tests/wba-interop/PROTOCOL.md`, which defines the adapter protocol.
   
   Directory scenarios in `scenarios.json` can carry `requests`, which a harness signs with a named key and verifies against that directory. D03 and D11 use them: a request signed with a key that has no valid directory signature gets `403`. D15 adds malformed extra Ed25519 keys, one with no `x` and one with a 31-byte `x`, which a verifier ignores.
+
+## 3.2.13
+
+### Patch Changes
+
+- e9bb90f: Compliance (3.2.x backport of #8730, fixes #9211): the `deterministic_testing` storyboard now declares the Acme Outdoor / Pinnacle sandbox account as the owner of its product and pricing-option fixtures, and explicitly scopes media-buy, creative, delivery and budget controller calls to that same consuming account. Its separate `test.example` account-provisioning and account-state checks keep their own identity, with account listing filtered to the effective run account so unrelated visible accounts cannot supply the state-transition account ID. Without this, current runners refuse to seed the storyboard's fixtures on the 3.2 line ("Automatic fixture seeding needs an explicit context.account when a storyboard uses multiple accounts") and the universal storyboard fails before any request is sent.
+- e7b2bcf: In two storyboards, a skipped optional tool no longer causes the stateful steps after it to fail.
+  
+  - `create_media_buy_async_lifecycle` (1.1.0): each optional `get_task_status` and `list_tasks` read runs in its own phase, after the submit or completion phase it depends on. The completed-task reads keep the `force_task_completion` gate. A missing read no longer blocks the other read or the controller completion.
+  - `governance_agent_binding_acceptance` (1.1.0): the optional `comply_test_controller` read and the recovery `sync_governance` each run in their own phase after account setup. Sellers without the controller still have their recovery graded.
+- 4f56ede: Compliance (refs #9609): the `media_buy_seller/targeting_aware_discovery` storyboard now grades a seller only on the targeting it declares and exhibits. It applies to sellers that declare `media_buy.execution.targeting.geo_countries`. Exact discovery and its create, update and readback lifecycle require country targeting only, so a seller that returns `products: []` for a dimension it does not support no longer cascade-skips the lifecycle. Every other dimension runs in its own phase only when the product returned by the core discovery step lists it in `overlay_support`. Placement selection, property and collection lists, Nielsen DMA, radius proximity, exact keywords and demographics also need their `media_buy.execution.targeting` declaration. Browser phases ask only for the family the product lists. Per-package country and proximity limits are confirmed to be the seeded limit of one before the overflow is sent. One combined phase keeps the cross-dimension checks for sellers that declare and list everything the seed offers. A hard US-only brief is confirmed by every in-scope seller; the US-plus-age brief needs demographics. Storyboard version 1.1.1.
 
 ## 3.2.12
 
