@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const YAML = require('yaml');
 
-const { runStoryboard } = require('@adcp/sdk/testing');
+const { parseStoryboard, runStoryboard } = require('@adcp/sdk/testing');
 
 const mediaBuyScenarioRoot = path.join(
   __dirname,
@@ -644,4 +644,114 @@ test('product signal targeting never sends an unresolved product_id to its rejec
     .steps.find(step => step.step_id === 'create_media_buy_with_unknown_signal');
   assert.equal(probe.skipped, true);
   assert.equal(probe.skip_reason, 'prerequisite_failed');
+});
+
+function loadParsedMediaBuyStoryboard(name) {
+  return parseStoryboard(fs.readFileSync(path.join(mediaBuyScenarioRoot, `${name}.yaml`), 'utf8'));
+}
+
+// Response schemas are linted separately. These stubs return only the fields
+// the authored checks read, so each run isolates how a missing optional tool
+// is graded and what it blocks.
+async function runOptionalToolSeller(storyboard, tools, rawCapabilities, respond) {
+  const executable = {
+    ...storyboard,
+    prerequisites: undefined,
+    fixtures: undefined,
+    phases: storyboard.phases.map(phase => ({
+      ...phase,
+      steps: phase.steps.map(step => ({
+        ...step,
+        validations: (step.validations ?? []).filter(validation => validation.check !== 'response_schema'),
+      })),
+    })),
+  };
+  const agentTools = ['get_adcp_capabilities', ...tools];
+  const dispatched = [];
+  const result = await runStoryboard('https://agent.example/mcp', executable, {
+    _profile: { tools: agentTools, raw_capabilities: rawCapabilities },
+    agentTools,
+    _client: {
+      resetContext() {},
+      async executeTask(task, request) {
+        dispatched.push(request.scenario ? `${task}:${request.scenario}` : task);
+        const data = { ...respond(task, request), context: request.context };
+        return { success: true, status: data.status ?? 'completed', data };
+      },
+    },
+  });
+  return { result, dispatched };
+}
+
+function phaseSteps(result, phaseId) {
+  const phase = result.phases.find(candidate => candidate.phase_id === phaseId);
+  assert.ok(phase, `missing phase ${phaseId}`);
+  return phase.steps;
+}
+
+function assertNoCascadeFailures(result) {
+  const cascaded = result.phases.flatMap(phase => phase.steps).filter(step => step.skip_reason === 'prerequisite_failed');
+  assert.deepEqual(cascaded.map(step => step.step_id), []);
+  assert.equal(result.failed_count, 0, JSON.stringify(result.phases));
+  assert.equal(result.overall_passed, true);
+}
+
+// report_usage is optional. A missing_tool skip is graded not applicable only
+// when the step itself names the tool in requires_tool; the hosted grader reads
+// that from the pinned storyboard. Without it the same skip counted as a
+// failure and graded the storyboard partial.
+function billingFinalitySeller() {
+  let simulated;
+  return (task, request) => {
+    if (task === 'sync_accounts') return { accounts: [{ account_id: 'acct_billing_finality', status: 'active' }] };
+    if (task === 'create_media_buy') return { media_buy_id: 'mb_billing_finality', status: 'active' };
+    if (task === 'comply_test_controller') {
+      simulated = request.params;
+      return { success: true };
+    }
+    if (task === 'get_media_buy_delivery') {
+      const row = {
+        is_final: simulated.is_final,
+        measurement_window: simulated.measurement_window,
+        ...(simulated.finalized_at && { finalized_at: simulated.finalized_at }),
+      };
+      return {
+        media_buy_deliveries: [{ media_buy_id: 'mb_billing_finality', ...row, by_package: [{ package_id: 'pkg_billing_finality', ...row }] }],
+      };
+    }
+    if (task === 'report_usage') return { accepted: request.usage.length };
+    throw new Error(`unexpected task ${task}`);
+  };
+}
+
+test('billing finality skips final usage reporting, not fails it, for sellers without report_usage', async () => {
+  const storyboard = loadParsedMediaBuyStoryboard('billing_finality_delivery');
+  const usageSteps = storyboard.phases.flatMap(phase => phase.steps.filter(step => step.task === 'report_usage'));
+  assert.deepEqual(usageSteps.map(step => step.requires_tool), ['report_usage']);
+  // Nothing reads state from the usage report, so its skip cannot cascade.
+  assert.equal(storyboard.phases.at(-1).id, 'final_usage_reporting');
+  assert.deepEqual(storyboard.phases.at(-1).steps.map(step => step.task), ['report_usage']);
+
+  const simulate = 'comply_test_controller:simulate_delivery';
+  const delivery = ['sync_accounts', 'create_media_buy', simulate, 'get_media_buy_delivery', simulate, 'get_media_buy_delivery'];
+  const sellerTools = ['sync_accounts', 'create_media_buy', 'get_media_buy_delivery', 'comply_test_controller'];
+
+  const withoutUsage = await runOptionalToolSeller(storyboard, sellerTools, {}, billingFinalitySeller());
+  assert.deepEqual(withoutUsage.dispatched, delivery);
+  assertNoCascadeFailures(withoutUsage.result);
+  const [usage] = phaseSteps(withoutUsage.result, 'final_usage_reporting');
+  assert.equal(usage.skipped, true);
+  assert.equal(usage.skip_reason, 'missing_tool');
+  // The declared-gate skip, not the undeclared-task fallback ("Agent did not advertise tool").
+  assert.match(usage.skip.detail, /Required tool "report_usage" not advertised/);
+  const graded = withoutUsage.result.phases
+    .filter(phase => phase.phase_id !== 'final_usage_reporting')
+    .flatMap(phase => phase.steps);
+  assert.equal(graded.length, 6);
+  assert.ok(graded.every(step => step.passed && !step.skipped), JSON.stringify(graded));
+
+  const withUsage = await runOptionalToolSeller(storyboard, [...sellerTools, 'report_usage'], {}, billingFinalitySeller());
+  assert.deepEqual(withUsage.dispatched, [...delivery, 'report_usage']);
+  assertNoCascadeFailures(withUsage.result);
+  assert.equal(withUsage.result.skipped_count, 0);
 });

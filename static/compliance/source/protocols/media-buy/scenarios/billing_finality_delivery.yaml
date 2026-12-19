@@ -1,5 +1,5 @@
 id: media_buy_seller/billing_finality_delivery
-version: "1.0.1"
+version: "1.0.2"
 title: "Billing finality delivery and usage reporting"
 category: media_buy_seller
 summary: "Verifies that 3.1 billing-grade delivery rows distinguish provisional from final numbers and that report_usage accepts final usage records with finality metadata."
@@ -24,6 +24,9 @@ narrative: |
   rows do not carry finalization timestamps while final rows carry `is_final:
   true` and `finalized_at`. The buyer then submits a final `report_usage`
   record with `final`, `finalized_at`, and `measurement_window` populated.
+
+  `report_usage` is optional. A seller that does not advertise it skips the
+  final usage step as not applicable; its delivery finality is still graded.
 
 agent:
   interaction_model: media_buy_seller
@@ -313,6 +316,7 @@ phases:
       - id: report_final_usage
         title: "Submit final usage record"
         task: report_usage
+        requires_tool: report_usage
         schema_ref: "account/report-usage-request.json"
         response_schema_ref: "account/report-usage-response.json"
         doc_ref: "/accounts/tasks/report_usage"
