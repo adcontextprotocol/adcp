@@ -56,7 +56,7 @@ const surfaces = [
     label: "create success",
     field: successProperties(
       "media-buy/create-media-buy-response.json",
-      "CreateMediaBuySuccess"
+      "Create Media Buy Success"
     ).name,
     obligation: /MUST echo it unchanged/,
   },

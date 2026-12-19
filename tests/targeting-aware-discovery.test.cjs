@@ -998,10 +998,8 @@ test("browser-family inclusion and exclusion are typed and independently discove
   const targeting = JSON.parse(
     fs.readFileSync(path.join(SCHEMA_ROOT, "core", "targeting.json"), "utf8")
   );
-  // browser and browser_exclude are documents of their own that carry the fields' descriptions.
-  const fieldSchema = (name) => JSON.parse(
-    fs.readFileSync(path.join(SCHEMA_ROOT, targeting.properties[name].$ref.replace(/^\/schemas\//, "")), "utf8")
-  );
+  // browser and browser_exclude reference core/browser-families.json; each property states its role.
+  const fieldSchema = (name) => targeting.properties[name];
   const browser = fieldSchema("browser");
   assert.match(browser.description, /families not listed are ineligible/i);
   assert.match(browser.description, /exclusion wins/i);
