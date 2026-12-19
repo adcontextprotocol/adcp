@@ -32,6 +32,7 @@ import {
   hostedComplianceOptions,
   hostedComplianceOptionsForRecordedVersion,
   hostedAuthProbeTaskForProfile,
+  hostedCapabilityRecoveryTargets,
   hostedStaticApiKeyForProfile,
   agentAdvertisesHostedComplianceTarget,
   agentAdvertisesBadgeEligibleHostedComplianceTarget,
@@ -570,6 +571,53 @@ export function defaultComplianceTarget(): HostedComplianceTarget {
   return hostedComplianceTarget();
 }
 
+type CapabilityDiscoveryResult = Awaited<ReturnType<typeof testCapabilityDiscovery>>;
+
+/**
+ * The agent answered `get_adcp_capabilities` as an AdCP 3 agent but did not
+ * list `adcp.supported_versions`. That is the 3.0 response shape, which a
+ * dual 3.0/3.1+ agent legitimately returns for a major-only request.
+ */
+function answeredWithoutSupportedVersions(profile: CapabilityDiscoveryResult['profile'] | undefined): boolean {
+  if (!profile || profile.capabilities_probe_error) return false;
+  if (profile.adcp_supported_versions?.length) return false;
+  return Boolean(profile.adcp_major_versions?.length || profile.adcp_version);
+}
+
+/**
+ * Re-probe pinned to each hosted line, newest first, and return the first
+ * discovery that reports supported versions. A failed or still version-less
+ * probe moves on to the next line; caller cancellation is rethrown.
+ */
+async function rediscoverWithPinnedTargets(
+  agentUrl: string,
+  options: ComplyOptions,
+): Promise<CapabilityDiscoveryResult | undefined> {
+  for (const target of hostedCapabilityRecoveryTargets()) {
+    try {
+      const discovery = await discoverCapabilitiesWithDeadline(
+        agentUrl,
+        hostedCapabilityDiscoveryOptions(options, target),
+      );
+      if (discovery.profile?.adcp_supported_versions?.length) {
+        logger.info(
+          {
+            agentUrl,
+            pinnedTarget: target.requested,
+            supportedVersions: discovery.profile.adcp_supported_versions,
+          },
+          'Recovered supported versions with a pinned capability probe',
+        );
+        return discovery;
+      }
+    } catch (err) {
+      if (options.signal?.aborted) throw err;
+      logger.warn({ err, agentUrl, pinnedTarget: target.requested }, 'Pinned capability re-probe failed');
+    }
+  }
+  return undefined;
+}
+
 export async function selectComplianceTargetForAgentSelection(
   agentUrl: string,
   options: ComplyOptions,
@@ -596,10 +644,16 @@ export async function selectComplianceTargetForAgentSelection(
     // declared range. Pin a last-known compatible target when available so
     // the probe can recover the current profile instead of failing before it
     // gets a chance to report supported_versions.
-    const discovery = await discoverCapabilitiesWithDeadline(
+    let discovery = await discoverCapabilitiesWithDeadline(
       agentUrl,
       hostedCapabilityDiscoveryOptions(options, compatibleSeededTarget),
     );
+    if (!compatibleSeededTarget && answeredWithoutSupportedVersions(discovery.profile)) {
+      // No history to pin to, and the major-only bootstrap got a 3.0-shaped
+      // answer. Ask again at release precision so an agent that also serves
+      // 3.1+ reports its range instead of being skipped indefinitely.
+      discovery = await rediscoverWithPinnedTargets(agentUrl, options) ?? discovery;
+    }
     const target = mode === 'canonical'
       ? selectCanonicalHostedComplianceTargetForProfile(discovery.profile, fallback)
       : selectHostedComplianceTargetForProfile(discovery.profile, fallback);
