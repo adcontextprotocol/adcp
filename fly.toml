@@ -31,6 +31,12 @@ primary_region = 'iad'
   BASE_URL = "https://agenticadvertising.org"
   # Disabled - migrations now run via release_command
   RUN_MIGRATIONS = "false"
+  # sharp (logo renditions) shares the libuv pool with fs, dns.lookup and
+  # crypto. The default is 4 threads; two long renders would halve it for
+  # everything else. The render limit (LOGO_RENDER_CONCURRENCY) is sized
+  # against this value, and server/tests/unit/fly-threadpool-config.test.ts
+  # keeps the two in step.
+  UV_THREADPOOL_SIZE = "8"
   # Let the first connection finish after cold documentation indexing.
   # The startup probe adds five seconds of query headroom to this timeout.
   DATABASE_CONNECTION_TIMEOUT_MS = "10000"
