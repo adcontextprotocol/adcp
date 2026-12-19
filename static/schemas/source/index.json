@@ -248,10 +248,6 @@
           "$ref": "/schemas/core/targeting-device-type.json",
           "description": "Restrict to specific device form factors. Use for campaigns targeting hardware categories rather than operating systems (e.g., mobile-only promotions, CTV campaigns)."
         },
-        "targeting-geo-countries": {
-          "$ref": "/schemas/core/targeting-geo-countries.json",
-          "description": "Restrict delivery to specific countries. ISO 3166-1 alpha-2 codes (e.g., 'US', 'GB', 'DE')."
-        },
         "targeting-geo-places": {
           "$ref": "/schemas/core/targeting-geo-places.json",
           "description": "Restrict delivery to catalog-backed named places. Values MUST be stable identifiers in the declared system, not display names. Sellers must declare supported systems, countries, and place types in get_adcp_capabilities and reject unsupported entries rather than silently dropping them."
@@ -3369,10 +3365,6 @@
           "$ref": "/schemas/core/signal-consent-basis.json",
           "description": "Lawful bases or consent bases under which a signal's data is processed."
         },
-        "signal-countries": {
-          "$ref": "/schemas/core/signal-countries.json",
-          "description": "ISO 3166-1 alpha-2 country codes where a signal is applicable."
-        },
         "signal-modeling": {
           "$ref": "/schemas/core/signal-modeling.json",
           "description": "A disclosure of how a modeled signal is built: modeling method, seed source, training data jurisdictions, and EU AI Act risk class."
@@ -3624,6 +3616,10 @@
         "artifact": {
           "$ref": "/schemas/core/artifact.json",
           "description": "Content artifact for evaluation or calibration - represents content context where ad placements occur, identified by property_id + artifact_id"
+        },
+        "country-codes": {
+          "$ref": "/schemas/core/country-codes.json",
+          "description": "Restrict delivery to specific countries. ISO 3166-1 alpha-2 codes (e.g., 'US', 'GB', 'DE')."
         }
       },
       "requirements": {

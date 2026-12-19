@@ -126,7 +126,7 @@
       "description": "Domain of the digital property where the audience originates. Required when audience_scope is 'single_domain'."
     },
     "countries": {
-      "$ref": "/schemas/core/signal-countries.json",
+      "$ref": "/schemas/core/country-codes.json",
       "description": "ISO 3166-1 alpha-2 country codes where the signal is applicable. Sellers must not expose a signal for media buys in countries outside this list. Federating agents that surface a peer's signal MUST treat the peer-published list as an upper bound, re-check it against the buyer's intended deployment countries, and may apply only narrower local policy."
     },
     "consent_basis": {

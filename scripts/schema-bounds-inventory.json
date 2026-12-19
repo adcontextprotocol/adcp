@@ -2,7 +2,7 @@
   "meta": {
     "schema_version": "4.0.0-beta.0",
     "last_stable_release": "3.2.12",
-    "source_files": 1876,
+    "source_files": 1875,
     "already_bounded_arrays": 458,
     "skipped_strings": {
       "const": 562,
@@ -47,15 +47,15 @@
   },
   "summary": {
     "array": {
-      "total": 1320,
-      "files": 434,
+      "total": 1319,
+      "files": 433,
       "by_stability": {
         "experimental": 27,
         "new-3.3": 9,
-        "stable": 1284
+        "stable": 1283
       },
       "by_side": {
-        "both": 426,
+        "both": 425,
         "other": 174,
         "request": 210,
         "response": 510
@@ -66,7 +66,7 @@
         "experimental/response": 23,
         "new-3.3/both": 4,
         "new-3.3/response": 5,
-        "stable/both": 419,
+        "stable/both": 418,
         "stable/other": 173,
         "stable/request": 210,
         "stable/response": 482
@@ -77,14 +77,14 @@
         "array-enum": 357,
         "array-large": 53,
         "array-small": 117,
-        "array-typical": 585,
+        "array-typical": 584,
         "inline-property-list": 52
       },
       "by_action": {
         "deferred (#8198)": 26,
         "deferred (SDK generation)": 4,
         "move out of band (4.0)": 52,
-        "tighten in 4.0": 1238
+        "tighten in 4.0": 1237
       }
     },
     "string": {
@@ -1157,6 +1157,7 @@
     {"file":"core/content-standards-scope.json","pointer":"/properties/languages_any","kind":"array","property":"languages_any","side":"request","stability":"stable","in_last_stable":"no","items":"$ref /schemas/core/locale-tag.json","proposed_limit":100,"tier":"array-batch","rationale":"Request batch or nested list; 100 matches creative_ids, accounts and changes.","action":"tighten in 4.0"},
     {"file":"core/content-standards-scope.json","pointer":"/properties/description","kind":"string","property":"description","side":"request","stability":"stable","in_last_stable":"no","proposed_limit":2000,"tier":"string-text","rationale":"Prose for a human or model; 2,000 is the repository default (41 fields).","action":"tighten in 4.0"},
     {"file":"core/coordinated-component-id.json","pointer":"","kind":"string","property":"","side":"both","stability":"stable","in_last_stable":"no","pattern":"^[a-z][a-z0-9_]*$","proposed_limit":255,"tier":"string-id","rationale":"Pattern-constrained but unbounded value; 255 is the repository default.","action":"tighten in 4.0"},
+    {"file":"core/country-codes.json","pointer":"","kind":"array","property":"","side":"both","stability":"stable","in_last_stable":"no","items":"$ref /schemas/core/country-code.json","proposed_limit":100,"tier":"array-typical","rationale":"Typical nested list; 100 until the owning group names a real ceiling.","action":"tighten in 4.0"},
     {"file":"core/country-subdivision-value-set.json","pointer":"/properties/values","kind":"array","property":"values","side":"both","stability":"stable","in_last_stable":"no","items":"$ref /schemas/core/country-subdivision-code.json","proposed_limit":100,"tier":"array-typical","rationale":"Typical nested list; 100 until the owning group names a real ceiling.","action":"tighten in 4.0"},
     {"file":"core/creative-agent-entry.json","pointer":"/properties/agent_name","kind":"string","property":"agent_name","side":"response","stability":"stable","in_last_stable":"no","proposed_limit":255,"tier":"string-id","rationale":"Identifier or name; 255 is the repository default (262 fields).","action":"tighten in 4.0"},
     {"file":"core/creative-agent-entry.json","pointer":"/properties/capabilities","kind":"array","property":"capabilities","side":"response","stability":"stable","in_last_stable":"no","items":"$ref /schemas/enums/creative-agent-capability.json","proposed_limit":32,"tier":"array-enum","rationale":"Enum-valued items (5 values), so the enum bounds it; 32 floor.","action":"tighten in 4.0"},
@@ -1991,7 +1992,6 @@
     {"file":"core/signal-catalog-entry.json","pointer":"/properties/deployments","kind":"array","property":"deployments","side":"both","stability":"stable","in_last_stable":"no","items":"$ref /schemas/core/deployment.json","proposed_limit":100,"tier":"array-typical","rationale":"Typical nested list; 100 until the owning group names a real ceiling.","action":"tighten in 4.0"},
     {"file":"core/signal-catalog-entry.json","pointer":"/properties/pricing_options","kind":"array","property":"pricing_options","side":"both","stability":"stable","in_last_stable":"no","items":"$ref /schemas/core/vendor-pricing-option.json","proposed_limit":100,"tier":"array-typical","rationale":"Typical nested list; 100 until the owning group names a real ceiling.","action":"tighten in 4.0"},
     {"file":"core/signal-consent-basis.json","pointer":"","kind":"array","property":"","side":"both","stability":"stable","in_last_stable":"no","items":"$ref /schemas/enums/consent-basis.json","proposed_limit":32,"tier":"array-enum","rationale":"Enum-valued items (4 values), so the enum bounds it; 32 floor.","action":"tighten in 4.0"},
-    {"file":"core/signal-countries.json","pointer":"","kind":"array","property":"","side":"both","stability":"stable","in_last_stable":"no","items":"$ref /schemas/core/country-code.json","proposed_limit":100,"tier":"array-typical","rationale":"Typical nested list; 100 until the owning group names a real ceiling.","action":"tighten in 4.0"},
     {"file":"core/signal-coverage-forecast.json","pointer":"/properties/points","kind":"array","property":"points","side":"both","stability":"stable","in_last_stable":"yes","items":"schema","proposed_limit":100,"tier":"array-typical","rationale":"Typical nested list; 100 until the owning group names a real ceiling.","action":"tighten in 4.0"},
     {"file":"core/signal-coverage-forecast.json","pointer":"/properties/scope/properties/label","kind":"string","property":"label","side":"both","stability":"stable","in_last_stable":"yes","proposed_limit":255,"tier":"string-id","rationale":"Identifier or name; 255 is the repository default (262 fields).","action":"tighten in 4.0"},
     {"file":"core/signal-coverage-forecast.json","pointer":"/properties/scope/properties/product_id","kind":"string","property":"product_id","side":"both","stability":"stable","in_last_stable":"yes","proposed_limit":255,"tier":"string-id","rationale":"Identifier or name; 255 is the repository default (262 fields).","action":"tighten in 4.0"},
@@ -2067,7 +2067,6 @@
     {"file":"core/targeting-daypart-targets.json","pointer":"","kind":"array","property":"","side":"both","stability":"stable","in_last_stable":"no","items":"$ref /schemas/core/daypart-target.json","proposed_limit":100,"tier":"array-typical","rationale":"Typical nested list; 100 until the owning group names a real ceiling.","action":"tighten in 4.0"},
     {"file":"core/targeting-device-platform.json","pointer":"","kind":"array","property":"","side":"both","stability":"stable","in_last_stable":"no","items":"$ref /schemas/enums/device-platform.json","proposed_limit":32,"tier":"array-enum","rationale":"Enum-valued items (12 values), so the enum bounds it; 32 floor.","action":"tighten in 4.0"},
     {"file":"core/targeting-device-type.json","pointer":"","kind":"array","property":"","side":"both","stability":"stable","in_last_stable":"no","items":"$ref /schemas/enums/device-type.json","proposed_limit":32,"tier":"array-enum","rationale":"Enum-valued items (6 values), so the enum bounds it; 32 floor.","action":"tighten in 4.0"},
-    {"file":"core/targeting-geo-countries.json","pointer":"","kind":"array","property":"","side":"both","stability":"stable","in_last_stable":"no","items":"$ref /schemas/core/country-code.json","proposed_limit":100,"tier":"array-typical","rationale":"Typical nested list; 100 until the owning group names a real ceiling.","action":"tighten in 4.0"},
     {"file":"core/targeting-geo-metros.json","pointer":"","kind":"array","property":"","side":"both","stability":"stable","in_last_stable":"no","items":"$ref /schemas/core/geo-metro.json","proposed_limit":100,"tier":"array-typical","rationale":"Typical nested list; 100 until the owning group names a real ceiling.","action":"tighten in 4.0"},
     {"file":"core/targeting-geo-places.json","pointer":"","kind":"array","property":"","side":"both","stability":"stable","in_last_stable":"no","items":"$ref /schemas/core/geo-place-area.json","proposed_limit":100,"tier":"array-typical","rationale":"Typical nested list; 100 until the owning group names a real ceiling.","action":"tighten in 4.0"},
     {"file":"core/targeting-geo-postal-areas.json","pointer":"","kind":"array","property":"","side":"both","stability":"stable","in_last_stable":"no","items":"$ref /schemas/core/postal-area.json","proposed_limit":100,"tier":"array-typical","rationale":"Typical nested list; 100 until the owning group names a real ceiling.","action":"tighten in 4.0"},

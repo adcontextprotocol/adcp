@@ -7,14 +7,14 @@
   "properties": {
     "geo_countries": {
       "anyOf": [
-        { "$ref": "/schemas/core/targeting-geo-countries.json" },
+        { "$ref": "/schemas/core/country-codes.json" },
         { "type": "null" }
       ],
       "description": "Restrict delivery to specific countries. ISO 3166-1 alpha-2 codes (e.g., 'US', 'GB', 'DE')."
     },
     "geo_countries_exclude": {
       "anyOf": [
-        { "$ref": "/schemas/core/targeting-geo-countries.json" },
+        { "$ref": "/schemas/core/country-codes.json" },
         { "type": "null" }
       ],
       "description": "Exclude specific countries from delivery. ISO 3166-1 alpha-2 codes (e.g., 'US', 'GB', 'DE')."

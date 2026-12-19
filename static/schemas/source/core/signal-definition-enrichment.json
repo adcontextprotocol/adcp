@@ -55,7 +55,8 @@
       "$ref": "/schemas/core/signal-onboarder.json"
     },
     "countries": {
-      "$ref": "/schemas/core/signal-countries.json"
+      "$ref": "/schemas/core/country-codes.json",
+      "description": "ISO 3166-1 alpha-2 country codes where a signal is applicable."
     },
     "consent_basis": {
       "$ref": "/schemas/core/signal-consent-basis.json",

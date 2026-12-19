@@ -14,11 +14,11 @@
   "type": "object",
   "properties": {
     "geo_countries": {
-      "$ref": "/schemas/core/targeting-geo-countries.json",
+      "$ref": "/schemas/core/country-codes.json",
       "description": "Restrict delivery to specific countries. ISO 3166-1 alpha-2 codes (e.g., 'US', 'GB', 'DE')."
     },
     "geo_countries_exclude": {
-      "$ref": "/schemas/core/targeting-geo-countries.json",
+      "$ref": "/schemas/core/country-codes.json",
       "description": "Exclude specific countries from delivery. ISO 3166-1 alpha-2 codes (e.g., 'US', 'GB', 'DE')."
     },
     "geo_regions": {
