@@ -1940,6 +1940,83 @@ test('product signal targeting never sends an unresolved product_id to its rejec
   assert.equal(probe.skip_reason, 'prerequisite_failed');
 });
 
+async function runWithStubbedSeller(storyboard, rawCapabilities, respond) {
+  const executable = { ...storyboard, requires: undefined, prerequisites: undefined, fixtures: undefined };
+  const tools = ['get_adcp_capabilities', ...(storyboard.required_tools ?? [])];
+  const dispatched = [];
+  const result = await runStoryboard('https://agent.example/mcp', executable, {
+    _profile: { tools, raw_capabilities: rawCapabilities },
+    agentTools: tools,
+    _client: {
+      resetContext() {},
+      async executeTask(task, request) {
+        dispatched.push({ task, request });
+        return respond(task, request);
+      },
+    },
+  });
+  return { result, dispatched };
+}
+
+test('product_coverage_filters skips its wholesale get_products phase for brief-only sellers', async () => {
+  const storyboard = loadMediaBuyStoryboard('product_coverage_filters');
+  const legacy = storyboard.phases.find(phase => phase.id === 'legacy_coverage');
+  const compact = storyboard.phases.find(phase => phase.id === 'compact_coverage');
+  assert.deepEqual(legacy.requires_capability, { path: 'media_buy.buying_modes', contains: 'wholesale' });
+  assert.equal(legacy.steps[0].sample_request.buying_mode, 'wholesale');
+  assert.deepEqual(compact.depends_on, []);
+
+  const fail = () => ({ success: false, status: 'failed', error: 'stub' });
+  // buying_modes defaults to ["brief"] when undeclared.
+  for (const capabilities of [{ media_buy: { buying_modes: ['brief', 'refine'] } }, { media_buy: {} }]) {
+    const { result, dispatched } = await runWithStubbedSeller(storyboard, capabilities, fail);
+    assert.equal(dispatched.some(call => call.task === 'get_products'), false);
+    const legacyResult = result.phases.find(phase => phase.phase_id === 'legacy_coverage');
+    assert.equal(legacyResult.steps[0].skipped, true);
+    assert.equal(legacyResult.steps[0].skip_reason, 'not_applicable');
+    // The list_products phase still runs and is graded on its own.
+    assert.ok(dispatched.some(call => call.task === 'list_products'));
+    const compactResult = result.phases.find(phase => phase.phase_id === 'compact_coverage');
+    assert.notEqual(compactResult.steps[0].skip_reason, 'prerequisite_failed');
+  }
+
+  const wholesale = await runWithStubbedSeller(storyboard, { media_buy: { buying_modes: ['brief', 'wholesale'] } }, fail);
+  assert.ok(wholesale.dispatched.some(call => call.task === 'get_products' && call.request.buying_mode === 'wholesale'));
+  assert.ok(wholesale.dispatched.some(call => call.task === 'list_products'));
+  const gated = wholesale.result.phases
+    .flatMap(phase => phase.steps)
+    .filter(step => ['capability_unsupported', 'not_applicable'].includes(step.skip_reason));
+  assert.deepEqual(gated.map(step => step.step_id), []);
+});
+
+test('metric_container_subsumption is not applicable to brief-only sellers', async () => {
+  const storyboard = loadMediaBuyStoryboard('metric_container_subsumption');
+  assert.deepEqual(storyboard.requires_capability, { path: 'media_buy.buying_modes', contains: 'wholesale' });
+  // Every product read is a wholesale enumeration, and the buy is made from
+  // the product it returns, so no phase can run without wholesale.
+  const productReads = storyboard.phases.flatMap(phase => phase.steps).filter(step => step.task === 'get_products');
+  assert.equal(productReads.length, 2);
+  for (const step of productReads) assert.equal(step.sample_request.buying_mode, 'wholesale', step.id);
+
+  const fail = () => ({ success: false, status: 'failed', error: 'stub' });
+  // buying_modes defaults to ["brief"] when undeclared.
+  for (const capabilities of [{ media_buy: { buying_modes: ['brief', 'refine'] } }, { media_buy: {} }]) {
+    const { result, dispatched } = await runWithStubbedSeller(storyboard, capabilities, fail);
+    assert.deepEqual(dispatched, []);
+    assert.equal(result.overall_passed, true);
+    assert.equal(result.failed_count, 0);
+    assert.equal(result.phases[0].steps[0].skip_reason, 'capability_unsupported');
+  }
+
+  const wholesale = await runWithStubbedSeller(storyboard, { media_buy: { buying_modes: ['brief', 'wholesale'] } }, fail);
+  assert.ok(wholesale.dispatched.some(call => call.task === 'get_products' && call.request.buying_mode === 'wholesale'));
+  // The gate admits the whole storyboard: nothing is skipped as not applicable.
+  const gated = wholesale.result.phases
+    .flatMap(phase => phase.steps)
+    .filter(step => ['capability_unsupported', 'not_applicable'].includes(step.skip_reason));
+  assert.deepEqual(gated.map(step => step.step_id), []);
+});
+
 function loadParsedMediaBuyStoryboard(name) {
   return parseStoryboard(fs.readFileSync(path.join(mediaBuyScenariosPath, `${name}.yaml`), 'utf8'));
 }
