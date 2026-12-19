@@ -709,20 +709,30 @@ test('default snapshot pages retain clean-route aliases', () => {
     docsConfig.redirects.map(redirect => [redirect.source, redirect])
   );
   // The default snapshot can carry early drafts of a newer line's release story
-  // (whats-new-in-X-Y, X-Y-beta, migration/X-(Y-1)-to-X-Y). Once that line has a
-  // preview in the picker, update-release-docs-nav.mjs points those clean routes
-  // at the preview's copy, which is the current story.
+  // (whats-new-in-X-Y, X-Y-beta, migration/<previous>-to-X-Y). Once that line has
+  // a preview in the picker, update-release-docs-nav.mjs points those clean
+  // routes at the preview's copy, which is the current story. The previous line
+  // of X.0 is the newest stable (X-1).N line in the picker, as in that script.
   const [defaultMajor, defaultMinor] = defaultEntry.version.split('.').map(Number);
+  const previousLineSlug = (major, minor) => {
+    if (minor > 0) return `${major}-${minor - 1}`;
+    const minors = navigation.versions
+      .map(entry => /^(\d+)\.(\d+)$/.exec(String(entry.version).replace(/\s*\(archived\)\s*$/i, '')))
+      .filter(match => match && Number(match[1]) === major - 1)
+      .map(match => Number(match[2]));
+    return minors.length > 0 ? `${major - 1}-${Math.max(...minors)}` : undefined;
+  };
   const previewStoryPages = new Set();
   for (const entry of navigation.versions) {
     const match = /^(\d+)\.(\d+)-(?:rc|beta)$/.exec(entry.version);
     if (!match) continue;
     const [major, minor] = [Number(match[1]), Number(match[2])];
     if (major < defaultMajor || (major === defaultMajor && minor <= defaultMinor)) continue;
+    const previous = previousLineSlug(major, minor);
     const storyPages = new Set([
       `reference/whats-new-in-${major}-${minor}`,
       `reference/${major}-${minor}-beta`,
-      ...(minor > 0 ? [`reference/migration/${major}-${minor - 1}-to-${major}-${minor}`] : []),
+      ...(previous ? [`reference/migration/${previous}-to-${major}-${minor}`] : []),
     ]);
     for (const page of collectPages(entry.groups)) {
       if (storyPages.has(page.split('/').slice(3).join('/'))) previewStoryPages.add(`/${page}`);
