@@ -364,6 +364,11 @@
     },
     "@contentauth/c2pa-node": {
       "unzipper": "^0.12.5"
+    },
+    "isomorphic-dompurify": {
+      "jsdom": {
+        "@napi-rs/canvas": "^0.1.80"
+      }
     }
   }
 }
