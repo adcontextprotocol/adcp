@@ -66,8 +66,7 @@ import {
   withHostedStoryboardRunOptions,
   withHostedTestOptions,
   selectCanonicalHostedComplianceTargetForProfile,
-  agentAdvertisesBadgeEligibleHostedComplianceTarget,
-  badgeEligibleVersionsForHostedComplianceTarget,
+  badgeEligibleVersionsForGradedTarget,
 } from "../services/hosted-compliance-version.js";
 import {
   comply,
@@ -82,6 +81,7 @@ import {
   ELIGIBILITY_CRITERIA_VERSION,
   badgeEligibleVersionsForTargetSelection,
   hasTrustworthyComplianceTarget,
+  recordAdcp3_0OnlyGradeProvenance,
   selectComplianceTargetForAgent,
   selectComplianceTargetForAgentSelection,
   hostedCapabilityDiscoveryOptions,
@@ -9335,10 +9335,13 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
       let badgeVersions: readonly string[] = [];
       if (run.requested_compliance_target) {
         try {
-          const persistedTarget = hostedComplianceTarget(run.requested_compliance_target);
-          if (agentAdvertisesBadgeEligibleHostedComplianceTarget(supportedVersions, persistedTarget)) {
-            badgeVersions = badgeEligibleVersionsForHostedComplianceTarget(persistedTarget);
-          }
+          // The saved run is the only evidence here, so a 3.0-only grade is
+          // recognised from the provenance the live path recorded with it.
+          badgeVersions = badgeEligibleVersionsForGradedTarget(
+            hostedComplianceTarget(run.requested_compliance_target),
+            supportedVersions,
+            { adcp3_0Only: run.provenance_json?.adcp3_0_only === true },
+          );
         } catch {
           badgeVersions = [];
         }
@@ -9446,12 +9449,18 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
           dbInput.triggered_org_id = request.owner_org_id;
           dbInput.refresh_operation_id = request.id;
           dbInput.refresh_operation_lease_token = request.lease_token;
+          const adcp3_0OnlyGrade = recordAdcp3_0OnlyGradeProvenance(
+            dbInput,
+            runTargetSelection,
+            complyResult.agent_profile,
+          );
           if (isAuthoritativeComplianceRun(dbInput)) {
             dbInput.grading_profile_assessments = deriveVerificationProfileRoleAssessments({
               result: complyResult,
               lifecycleStage: metadata?.lifecycle_stage || 'production',
               requestedComplianceTarget: dbInput.requested_compliance_target,
               storyboardStatuses: dbInput.storyboard_statuses ?? [],
+              adcp3_0OnlyGrade,
             });
           }
           lease.assertValid();

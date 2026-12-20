@@ -21,6 +21,7 @@ import {
   presentCapabilityResolutionError,
   badgeEligibleVersionsForTargetSelection,
   hasTrustworthyComplianceTarget,
+  recordAdcp3_0OnlyGradeProvenance,
   HOSTED_TARGET_DISCOVERY_TIMEOUT_MS,
   selectComplianceTargetForAgentSelection,
   selectedComplianceTargetMatchesObservedProfile,
@@ -437,12 +438,18 @@ export async function runComplianceHeartbeatJob(
       ), complianceResult);
       dbInput.dry_run = false;
       dbInput.triggered_org_id = credentialOrgId;
+      const adcp3_0OnlyGrade = recordAdcp3_0OnlyGradeProvenance(
+        dbInput,
+        runTargetSelection,
+        complianceResult.agent_profile,
+      );
       if (isAuthoritativeComplianceRun(dbInput)) {
         dbInput.grading_profile_assessments = deriveVerificationProfileRoleAssessments({
           result: complianceResult,
           lifecycleStage: agent.lifecycle_stage as LifecycleStage,
           requestedComplianceTarget: dbInput.requested_compliance_target,
           storyboardStatuses: dbInput.storyboard_statuses ?? [],
+          adcp3_0OnlyGrade,
         });
       }
       assertExecutionFence();

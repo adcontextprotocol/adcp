@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   classifyCapabilityResolutionError: vi.fn(),
   presentCapabilityResolutionError: vi.fn(),
   badgeEligibleVersionsForTargetSelection: vi.fn(),
+  recordAdcp3_0OnlyGradeProvenance: vi.fn(),
   selectComplianceTargetForAgentSelection: vi.fn(),
   hostedComplianceTarget: vi.fn(),
   badgeEligibleVersionsForHostedComplianceTarget: vi.fn(),
@@ -89,10 +90,14 @@ vi.mock('../../src/addie/services/compliance-testing.js', () => ({
   badgeEligibleVersionsForTargetSelection: mocks.badgeEligibleVersionsForTargetSelection,
   deriveVerificationStatus: mocks.deriveVerificationStatus,
   hasTrustworthyComplianceTarget: (selection: { source?: string }) => selection.source !== 'default',
+  recordAdcp3_0OnlyGradeProvenance: mocks.recordAdcp3_0OnlyGradeProvenance,
   selectedComplianceTargetMatchesObservedProfile: (
-    selection: { source?: string; target?: { requested?: string } },
-    profile?: { adcp_supported_versions?: string[] },
+    selection: { source?: string; target?: { requested?: string }; adcp3_0Only?: true },
+    profile?: { adcp_supported_versions?: string[]; adcp_major_versions?: number[] },
   ) => !['stored', 'live'].includes(selection.source ?? '')
+    || (Boolean(selection.adcp3_0Only)
+      && !profile?.adcp_supported_versions?.length
+      && Boolean(profile?.adcp_major_versions?.includes(3)))
     || Boolean(profile?.adcp_supported_versions?.includes(selection.target?.requested ?? '')),
   selectComplianceTargetForAgentSelection: mocks.selectComplianceTargetForAgentSelection,
 }));
@@ -101,6 +106,13 @@ vi.mock('../../src/services/hosted-compliance-version.js', () => ({
   hostedComplianceTarget: mocks.hostedComplianceTarget,
   badgeEligibleVersionsForHostedComplianceTarget: mocks.badgeEligibleVersionsForHostedComplianceTarget,
   agentAdvertisesBadgeEligibleHostedComplianceTarget: mocks.agentAdvertisesBadgeEligibleHostedComplianceTarget,
+  // Profile assessment runs for real here; keep its eligibility on the two mocks above.
+  badgeEligibleVersionsForGradedTarget: (target: unknown, supportedVersions?: readonly string[]) => {
+    const versions = mocks.badgeEligibleVersionsForHostedComplianceTarget(target) as string[];
+    return versions.length && mocks.agentAdvertisesBadgeEligibleHostedComplianceTarget(supportedVersions, target)
+      ? versions
+      : [];
+  },
   HOSTED_FULL_COMPLIANCE_TIMEOUT_MS: 600_000,
   HOSTED_EXTENDED_COMPLIANCE_TIMEOUT_MS: 1_800_000,
   HOSTED_COMPLIANCE_OVERRUN_MS: 300_000,
@@ -179,6 +191,7 @@ describe('runComplianceHeartbeatJob', () => {
     mocks.selectComplianceTargetForAgentSelection.mockResolvedValue({ target, confirmed: false, source: 'stored' });
     mocks.classifyCapabilityResolutionError.mockReturnValue(null);
     mocks.badgeEligibleVersionsForTargetSelection.mockReturnValue([]);
+    mocks.recordAdcp3_0OnlyGradeProvenance.mockReturnValue(false);
     mocks.complianceResultToDbInput.mockReturnValue({
       agent_url: 'https://agent.example.com/mcp',
       lifecycle_stage: 'testing',
@@ -689,6 +702,62 @@ describe('runComplianceHeartbeatJob', () => {
       supportedVersions: ['3.0', '3.1'],
     }));
     expect(mocks.releaseExecutionFence).toHaveBeenCalledOnce();
+  });
+
+  it('records a trusted 3.0-only grade and fans badges out on the 3.0 line alone', async () => {
+    const adcp30Target = { requested: '3.0', version: '3.0.28' };
+    const selection = { target: adcp30Target, confirmed: true, source: 'live', adcp3_0Only: true };
+    const profile = { specialisms: ['sales-broadcast-tv'], adcp_major_versions: [3], adcp_version: 'v3' };
+    mocks.getLastKnownSupportedVersions.mockResolvedValueOnce([]);
+    mocks.selectComplianceTargetForAgentSelection.mockResolvedValueOnce(selection);
+    mocks.comply.mockResolvedValueOnce({
+      overall_status: 'passing',
+      summary: { headline: 'All good' },
+      agent_profile: profile,
+    });
+    mocks.complianceResultToDbInput.mockReturnValueOnce({
+      agent_url: 'https://agent.example.com/mcp',
+      lifecycle_stage: 'testing',
+      overall_status: 'passing',
+      headline: 'All good',
+      tracks_json: [],
+      storyboard_statuses: [],
+      dry_run: true,
+      provenance_json: { grading_policy_version: 'hosted-compliance-v1' },
+    });
+    mocks.recordAdcp3_0OnlyGradeProvenance.mockImplementationOnce(
+      (dbInput: { provenance_json?: Record<string, unknown> }) => {
+        dbInput.provenance_json = { ...dbInput.provenance_json, adcp3_0_only: true };
+        return true;
+      },
+    );
+    mocks.badgeEligibleVersionsForTargetSelection.mockReturnValue(['3.0']);
+    mocks.recordComplianceRun.mockResolvedValueOnce({
+      run: { id: 'run-30-only' },
+      statusTransition: null,
+      storyboardStatuses: [],
+    });
+    mocks.runBadgeFanOut.mockResolvedValueOnce({ issued: [], revoked: [], degraded: [], unchanged: [] });
+
+    const { runComplianceHeartbeatJob } = await import('../../src/addie/jobs/compliance-heartbeat.js');
+    const result = await runComplianceHeartbeatJob({ limit: 1 });
+
+    expect(result).toEqual({ checked: 1, passed: 1, failed: 0, skipped: 0 });
+    expect(mocks.comply).toHaveBeenCalledWith('https://agent.example.com/mcp', expect.any(Object), adcp30Target);
+    // The grade is stamped on the run before it is recorded, so later
+    // decisions from the stored run agree with this one.
+    expect(mocks.recordAdcp3_0OnlyGradeProvenance).toHaveBeenCalledWith(expect.any(Object), selection, profile);
+    expect(mocks.recordComplianceRun).toHaveBeenCalledWith(expect.objectContaining({
+      provenance_json: { grading_policy_version: 'hosted-compliance-v1', adcp3_0_only: true },
+    }));
+    expect(mocks.badgeEligibleVersionsForTargetSelection).toHaveBeenCalledWith(selection, profile);
+    expect(mocks.runBadgeFanOut).toHaveBeenCalledWith(expect.objectContaining({
+      runId: 'run-30-only',
+      declaredSpecialisms: ['sales-broadcast-tv'],
+      adcpVersions: ['3.0'],
+      supportedVersions: undefined,
+    }));
+    expect(mocks.revokeUnsupportedPublicBadges).not.toHaveBeenCalled();
   });
 
   it('uses the extended budget after a timed-out attempt and retains it for slow complete suites', async () => {
