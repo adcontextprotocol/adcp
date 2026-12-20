@@ -274,6 +274,7 @@ describe('publisher re-validation sweep', () => {
 
   it('backs off publishers that are active, recently requested, or recently failing', async () => {
     const recentFailure = domain('failed-2-days-ago');
+    const recentMissing = domain('missing-2-days-ago');
     const oldFailure = domain('failed-10-days-ago');
     const oneInvalid = domain('one-invalid-8-days-ago');
     const oneCompleted = domain('one-completed-8-days-ago');
@@ -282,9 +283,11 @@ describe('publisher re-validation sweep', () => {
     for (const name of [oneInvalid, oneCompleted, twoInvalid, active]) {
       await seedPublisher(name, { lastValidatedDaysAgo: null });
     }
-    // last fetch failed (404) and publishers.updated_at says when
-    await seedPublisher(recentFailure, { lastValidatedDaysAgo: null, httpStatus: 404, updatedDaysAgo: 2 });
-    await seedPublisher(oldFailure, { lastValidatedDaysAgo: null, httpStatus: 404, updatedDaysAgo: 10 });
+    // last fetch failed (503) and publishers.updated_at says when
+    await seedPublisher(recentFailure, { lastValidatedDaysAgo: null, httpStatus: 503, updatedDaysAgo: 2 });
+    await seedPublisher(oldFailure, { lastValidatedDaysAgo: null, httpStatus: 503, updatedDaysAgo: 10 });
+    // a recent 404 does not hold it back: the sweep is what counts a missing file
+    await seedPublisher(recentMissing, { lastValidatedDaysAgo: null, httpStatus: 404, updatedDaysAgo: 2 });
     // queue history of any source: threshold doubles per recent failure, up to 4x
     await seedHistory(oneInvalid, 'invalid', 8); // waits 14 days
     await seedHistory(oneCompleted, 'completed', 8); // waits 7 days
@@ -294,7 +297,7 @@ describe('publisher re-validation sweep', () => {
 
     await db.enqueueRevalidationSweep(options());
 
-    expect((await sweptFixtureDomains()).sort()).toEqual([oldFailure, oneCompleted].sort());
+    expect((await sweptFixtureDomains()).sort()).toEqual([oldFailure, oneCompleted, recentMissing].sort());
   });
 
   it('does not make a person wait on the domain window behind a sweep row', async () => {

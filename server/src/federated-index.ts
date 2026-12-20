@@ -383,6 +383,26 @@ export class FederatedIndexService {
   }
 
   /**
+   * Prune agents a caller de-authorized outside a reconcile (the cache clear
+   * after consecutive missing re-validation checks) once no publisher
+   * authorizes them any more: the same rule the reconcile applies. Returns
+   * the URLs pruned.
+   */
+  async pruneAgentsAfterAuthorizationRemoval(
+    publisherDomain: string,
+    removedAgentUrls: string[],
+  ): Promise<string[]> {
+    const agentsPruned = await this.db.pruneAgentsAfterAuthorizationRemoval(removedAgentUrls);
+    if (agentsPruned.length > 0) {
+      log.info(
+        { publisherDomain, agentsPruned },
+        'Pruned discovered agents no publisher authorizes any more',
+      );
+    }
+    return agentsPruned;
+  }
+
+  /**
    * Sweep `adagents_json` agents that no publisher authorizes any more and
    * that no reconcile will revisit (for example, ones de-authorized before
    * the reconcile prune existed). Bounded per run and gated by a grace
