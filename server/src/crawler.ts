@@ -16,7 +16,9 @@ import {
   canonicalizeAgentUrl,
   type AdagentsManifest,
   type AdagentsAuthorizedAgent,
+  type UpsertAdagentsCacheResult,
 } from "./db/publisher-db.js";
+import { registryAgentUrlLookupKey } from "./db/registry-agent-url-key.js";
 import { SupplyPathAuthorityChangeUnconfirmedError } from './services/supply-path-authority-state.js';
 import { canonicalizePublisherDomain } from "./services/publisher-domain.js";
 import { MemberDatabase } from "./db/member-db.js";
@@ -43,9 +45,12 @@ import { adaptAuthForSdk, type SdkAuth } from "./services/sdk-auth-adapter.js";
 import { isComplianceRefreshAccessFailure, type ComplianceRefreshAuthorizationGuard } from "./services/compliance-refresh-authorization.js";
 import {
   PublisherCrawlRequestsDatabase,
+  REVALIDATION_SWEEP_SOURCE,
   type CreatePublisherCrawlRequestInput,
   type PublisherCrawlRequest,
   type ClaimedPublisherCrawlRequest,
+  type PublisherCrawlReconcileCounts,
+  type RevalidationSweepEnqueueResult,
 } from "./db/publisher-crawl-requests-db.js";
 
 const log = createLogger('crawler');
@@ -72,6 +77,81 @@ export type SingleDomainCrawlOutcome = 'completed' | 'invalid';
 
 export function isPublisherCrawlQueueEnabled(): boolean {
   return process.env.PUBLISHER_CRAWL_QUEUE_ENABLED === 'true';
+}
+
+// ── Publisher re-validation sweep configuration ──────────────────────
+//
+// The hourly crawl only re-checks publishers that a crawled agent or a
+// member profile still claims. The sweep re-validates every other publisher
+// on a schedule by enqueueing the stalest ones into publisher_crawl_requests.
+// Each knob is an env var so it can change without a code change:
+//
+//   PUBLISHER_REVALIDATION_SWEEP_ENABLED           'false' turns the sweep off (default on)
+//   PUBLISHER_REVALIDATION_SWEEP_STALE_DAYS        re-check once last_validated is older (default 7)
+//   PUBLISHER_REVALIDATION_SWEEP_HOURLY_LIMIT      domains enqueued per rolling hour, all instances (default 300)
+//   PUBLISHER_REVALIDATION_SWEEP_INTERVAL_MINUTES  minutes between runs, 1-60 (default 15)
+//
+// Each run enqueues at most HOURLY_LIMIT * INTERVAL / 60 domains (75 by
+// default) and spreads them over the interval, so the queue worker's bounded
+// concurrency (PUBLISHER_CRAWL_QUEUE_CONCURRENCY) drains them about one at a
+// time instead of in a burst.
+const PUBLISHER_REVALIDATION_SWEEP_DEFAULT_STALE_DAYS = 7;
+const PUBLISHER_REVALIDATION_SWEEP_DEFAULT_HOURLY_LIMIT = 300;
+const PUBLISHER_REVALIDATION_SWEEP_DEFAULT_INTERVAL_MINUTES = 15;
+// One retry a minute later for a transient origin failure; after that the
+// domain waits for the sweep's own backoff instead of the queue's 2-hour tail.
+const PUBLISHER_REVALIDATION_SWEEP_MAX_ATTEMPTS = 2;
+const PUBLISHER_REVALIDATION_SWEEP_INITIAL_DELAY_MS = 60_000;
+
+export interface PublisherRevalidationSweepConfig {
+  enabled: boolean;
+  staleAfterDays: number;
+  hourlyLimit: number;
+  intervalMinutes: number;
+  perRunLimit: number;
+}
+
+function sweepIntegerSetting(
+  env: NodeJS.ProcessEnv,
+  name: string,
+  fallback: number,
+  maximum: number,
+): number {
+  const raw = env[name];
+  if (raw === undefined || raw.trim() === '') return fallback;
+  const parsed = Number(raw);
+  if (!Number.isInteger(parsed) || parsed < 1 || parsed > maximum) {
+    log.warn({ setting: name, value: raw, fallback, maximum }, 'Ignoring invalid publisher re-validation sweep setting');
+    return fallback;
+  }
+  return parsed;
+}
+
+export function publisherRevalidationSweepConfig(
+  env: NodeJS.ProcessEnv = process.env,
+): PublisherRevalidationSweepConfig {
+  const staleAfterDays = sweepIntegerSetting(
+    env, 'PUBLISHER_REVALIDATION_SWEEP_STALE_DAYS', PUBLISHER_REVALIDATION_SWEEP_DEFAULT_STALE_DAYS, 365,
+  );
+  const hourlyLimit = sweepIntegerSetting(
+    env, 'PUBLISHER_REVALIDATION_SWEEP_HOURLY_LIMIT', PUBLISHER_REVALIDATION_SWEEP_DEFAULT_HOURLY_LIMIT, 10_000,
+  );
+  const intervalMinutes = sweepIntegerSetting(
+    env, 'PUBLISHER_REVALIDATION_SWEEP_INTERVAL_MINUTES', PUBLISHER_REVALIDATION_SWEEP_DEFAULT_INTERVAL_MINUTES, 60,
+  );
+  return {
+    enabled: env.PUBLISHER_REVALIDATION_SWEEP_ENABLED !== 'false',
+    staleAfterDays,
+    hourlyLimit,
+    intervalMinutes,
+    perRunLimit: Math.max(1, Math.ceil((hourlyLimit * intervalMinutes) / 60)),
+  };
+}
+
+function crawlRequestEventAttribution(source: string | undefined): { actor: string; source: string } {
+  return source === REVALIDATION_SWEEP_SOURCE
+    ? { actor: 'pipeline:revalidation_sweep', source: REVALIDATION_SWEEP_SOURCE }
+    : { actor: 'api:crawl-request', source: 'crawl_request' };
 }
 
 function unknownClassificationProbeDue(
@@ -144,6 +224,12 @@ export interface SingleDomainCrawlContext {
   source?: string;
   leaseToken?: string;
   isLeaseValid?: () => boolean;
+  /**
+   * Filled in when the crawl completes with a cached manifest: the
+   * authorizations its reconcile removed. The queue worker records these on
+   * the request so they can be attributed to its source.
+   */
+  reconcileCounts?: PublisherCrawlReconcileCounts;
 }
 
 interface CrawlExecutionLock {
@@ -1988,7 +2074,7 @@ export class CrawlerService {
       crawlRequestId?: string;
       crawlRequestLeaseToken?: string;
     },
-  ): Promise<boolean> {
+  ): Promise<UpsertAdagentsCacheResult | null> {
     try {
       // The database writer locks this publisher and atomically compares,
       // caches, and emits the revision event. The returned fields gate the
@@ -2019,7 +2105,7 @@ export class CrawlerService {
           'Manager adagents.json changed; enqueued delegating publishers for re-validation',
         );
       }
-      return true;
+      return result;
     } catch (err) {
       if (err instanceof CrawlExecutionLockLostError) throw err;
       if (err instanceof PublisherCrawlLeaseLostError) throw err;
@@ -2029,7 +2115,7 @@ export class CrawlerService {
       if (err instanceof AdagentsManifestProvenanceError) throw err;
       if (err instanceof AdagentsManifestRollbackError) throw err;
       log.warn({ domain, err: err instanceof Error ? err.message : err }, 'Publisher cache write failed');
-      return false;
+      return null;
     }
   }
 
@@ -2057,8 +2143,11 @@ export class CrawlerService {
    * legacy table. The catalog-side reconcile happens inside
    * upsertAdagentsCache. agent_claim rows are untouched. Best-effort —
    * a reconcile failure must not abort the rest of the crawl.
+   *
+   * Returns how many legacy rows the reconcile removed, or null when that
+   * is unknown (the reconcile or the count failed).
    */
-  private async reconcileLegacyAdagentsAgents(domain: string, manifest: AdagentsManifest): Promise<void> {
+  private async reconcileLegacyAdagentsAgents(domain: string, manifest: AdagentsManifest): Promise<number | null> {
     const entries = Array.isArray(manifest.authorized_agents) ? manifest.authorized_agents : [];
     // An entry that cannot be keyed drops out of the keep-set, so the
     // reconcile deletes whatever it used to authorize. Say so — the registry
@@ -2077,10 +2166,41 @@ export class CrawlerService {
       }
       canonical.push(key);
     }
+    const removable = await this.countLegacyAuthorizationsToReconcile(domain, canonical);
     try {
       await this.federatedIndex.reconcileAdagentsAuthorizations(domain, canonical);
     } catch (err) {
       log.warn({ domain, err: err instanceof Error ? err.message : err }, 'Adagents legacy reconcile failed');
+      return null;
+    }
+    return removable;
+  }
+
+  /**
+   * Count the legacy adagents_json rows the reconcile is about to delete,
+   * with the same registry-key comparison it uses. Callers hold the
+   * publisher's crawl execution lock, so no other crawl of this publisher
+   * writes between the count and the delete.
+   */
+  private async countLegacyAuthorizationsToReconcile(
+    domain: string,
+    currentAgentUrls: string[],
+  ): Promise<number | null> {
+    try {
+      const keep = new Set(currentAgentUrls.map((url) => registryAgentUrlLookupKey(url)));
+      const stored = await query<{ agent_url: string }>(
+        `SELECT agent_url
+           FROM agent_publisher_authorizations
+          WHERE publisher_domain = $1
+            AND source = 'adagents_json'`,
+        [domain],
+      );
+      return new Set(stored.rows
+        .map((row) => row.agent_url)
+        .filter((agentUrl) => !keep.has(registryAgentUrlLookupKey(agentUrl)))).size;
+    } catch (err) {
+      log.debug({ domain, err: err instanceof Error ? err.message : err }, 'Legacy reconcile count unavailable');
+      return null;
     }
   }
 
@@ -2904,6 +3024,7 @@ export class CrawlerService {
       }
 
       stage = 'publisher_cache_write';
+      const eventAttribution = crawlRequestEventAttribution(context.source);
       const cachePersisted = await this.cacheAdagentsManifest(
         domain,
         validation.raw_data as AdagentsManifest,
@@ -2913,8 +3034,8 @@ export class CrawlerService {
           resolvedUrl: validation.resolved_url,
           discoveryMethod: validation.discovery_method,
           managerDomain: validation.manager_domain,
-          eventActor: 'api:crawl-request',
-          eventSource: 'crawl_request',
+          eventActor: eventAttribution.actor,
+          eventSource: eventAttribution.source,
           crawlRequestId: context.requestId,
           crawlRequestLeaseToken: context.leaseToken,
         },
@@ -2922,6 +3043,7 @@ export class CrawlerService {
       if (!cachePersisted) {
         throw new Error(`Publisher cache write failed for ${domain}`);
       }
+      const catalogAuthorizationsRetired = cachePersisted.catalogAuthorizationsRetired ?? 0;
 
       stage = 'authorization_projection';
       assertLease();
@@ -2958,7 +3080,25 @@ export class CrawlerService {
           await this.fanOutPublisherPropertiesAuthorizations(authorizedAgent, domain);
         }
       }
-      await this.reconcileLegacyAdagentsAgents(domain, validation.raw_data as AdagentsManifest);
+      const legacyAuthorizationsRemoved = await this.reconcileLegacyAdagentsAgents(
+        domain,
+        validation.raw_data as AdagentsManifest,
+      );
+      const reconcileCounts: PublisherCrawlReconcileCounts = {
+        catalogAuthorizationsRetired,
+        legacyAuthorizationsRemoved,
+      };
+      if (context.reconcileCounts) Object.assign(context.reconcileCounts, reconcileCounts);
+      if (catalogAuthorizationsRetired > 0 || (legacyAuthorizationsRemoved ?? 0) > 0) {
+        log.info(
+          {
+            ...lifecycleContext,
+            catalog_authorizations_retired: catalogAuthorizationsRetired,
+            legacy_authorizations_removed: legacyAuthorizationsRemoved,
+          },
+          'Publisher reconcile removed authorizations its manifest no longer lists',
+        );
+      }
       assertLease();
 
       // Scan brand.json for this domain
@@ -2983,6 +3123,8 @@ export class CrawlerService {
           ...lifecycleContext,
           crawl_status: 'completed',
           crawl_stage: 'complete',
+          catalog_authorizations_retired: reconcileCounts.catalogAuthorizationsRetired,
+          legacy_authorizations_removed: reconcileCounts.legacyAuthorizationsRemoved,
           duration_ms: Date.now() - startedAt,
         },
         'Single domain crawl complete',
@@ -3170,16 +3312,22 @@ export class CrawlerService {
     heartbeat.unref();
 
     try {
+      const reconcileCounts: PublisherCrawlReconcileCounts = {
+        catalogAuthorizationsRetired: 0,
+        legacyAuthorizationsRemoved: 0,
+      };
       const outcome = await this.crawlSingleDomain(request.publisher_domain, {
         requestId: request.id,
         source: request.source,
         leaseToken: request.lease_token,
         isLeaseValid: () => leaseValid && Date.now() < leaseExpiresAtMs,
+        reconcileCounts,
       });
       const recorded = await this.crawlRequestsDb.markCompleted(
         request.id,
         request.lease_token,
         outcome,
+        outcome === 'completed' ? reconcileCounts : undefined,
       );
       if (!recorded) {
         log.warn(
@@ -3191,9 +3339,16 @@ export class CrawlerService {
         log.info(
           {
             crawl_request_id: request.id,
+            crawl_source: request.source,
             domain: request.publisher_domain,
             crawl_status: outcome,
             crawl_attempts: request.attempts,
+            ...(outcome === 'completed'
+              ? {
+                catalog_authorizations_retired: reconcileCounts.catalogAuthorizationsRetired,
+                legacy_authorizations_removed: reconcileCounts.legacyAuthorizationsRemoved,
+              }
+              : {}),
             accepted_to_terminal_ms: Date.now() - request.created_at.getTime(),
           },
           'Durable publisher crawl request reached terminal state',
@@ -3305,6 +3460,131 @@ export class CrawlerService {
       log.warn(context, 'Publisher crawl request queue requires attention');
     } else {
       log.info(context, 'Publisher crawl request queue healthy');
+    }
+  }
+
+  // ── Publisher Re-validation Sweep ─────────────────────────────
+  //
+  // Re-validates publishers nothing else re-checks: each run enqueues the
+  // publishers whose last_validated is oldest (never-validated first) into
+  // publisher_crawl_requests with source 'revalidation_sweep'. The existing
+  // queue worker then crawls them through crawlSingleDomain, with its leases,
+  // retries, per-publisher execution locks and bounded concurrency, and
+  // records on each request how many authorizations the reconcile removed.
+  // Selection, the hourly budget and the backoff live in
+  // PublisherCrawlRequestsDatabase.enqueueRevalidationSweep.
+
+  private publisherRevalidationSweepIntervalId: NodeJS.Timeout | null = null;
+  private publisherRevalidationSweepInitialTimeoutId: NodeJS.Timeout | null = null;
+  private publisherRevalidationSweepRunning = false;
+
+  startPeriodicPublisherRevalidationSweep(
+    config: PublisherRevalidationSweepConfig = publisherRevalidationSweepConfig(),
+  ): boolean {
+    if (!config.enabled) {
+      log.info('Publisher re-validation sweep disabled by PUBLISHER_REVALIDATION_SWEEP_ENABLED');
+      return false;
+    }
+    if (!isPublisherCrawlQueueEnabled()) {
+      log.info('Publisher re-validation sweep needs the durable publisher crawl queue; not started');
+      return false;
+    }
+    const run = () => {
+      this.runPublisherRevalidationSweep(config).catch((err) => {
+        log.error({ err }, 'Publisher re-validation sweep run failed');
+      });
+    };
+    // Every machine restarts on deploy. The budget is counted in the
+    // database, so the first run is safe to take at once; the short delay
+    // only keeps it out of the startup path.
+    this.publisherRevalidationSweepInitialTimeoutId = setTimeout(() => {
+      this.publisherRevalidationSweepInitialTimeoutId = null;
+      run();
+    }, PUBLISHER_REVALIDATION_SWEEP_INITIAL_DELAY_MS);
+    this.publisherRevalidationSweepInitialTimeoutId.unref();
+    this.publisherRevalidationSweepIntervalId = setInterval(run, config.intervalMinutes * 60_000);
+    this.publisherRevalidationSweepIntervalId.unref();
+    log.info(
+      {
+        stale_after_days: config.staleAfterDays,
+        hourly_limit: config.hourlyLimit,
+        interval_minutes: config.intervalMinutes,
+        per_run_limit: config.perRunLimit,
+      },
+      'Publisher re-validation sweep started',
+    );
+    return true;
+  }
+
+  stopPeriodicPublisherRevalidationSweep(): void {
+    if (this.publisherRevalidationSweepInitialTimeoutId) {
+      clearTimeout(this.publisherRevalidationSweepInitialTimeoutId);
+      this.publisherRevalidationSweepInitialTimeoutId = null;
+    }
+    if (this.publisherRevalidationSweepIntervalId) {
+      clearInterval(this.publisherRevalidationSweepIntervalId);
+      this.publisherRevalidationSweepIntervalId = null;
+    }
+  }
+
+  /**
+   * One sweep run: enqueue the next batch and log it, with how the previous
+   * batch fared. Returns null when a run is already in progress here.
+   */
+  async runPublisherRevalidationSweep(
+    config: PublisherRevalidationSweepConfig = publisherRevalidationSweepConfig(),
+  ): Promise<RevalidationSweepEnqueueResult | null> {
+    if (this.publisherRevalidationSweepRunning) return null;
+    this.publisherRevalidationSweepRunning = true;
+    try {
+      const intervalMs = config.intervalMinutes * 60_000;
+      const result = await this.crawlRequestsDb.enqueueRevalidationSweep({
+        staleAfterMs: config.staleAfterDays * 24 * 60 * 60_000,
+        hourlyLimit: config.hourlyLimit,
+        perRunLimit: config.perRunLimit,
+        spreadMs: intervalMs,
+        historyWindowMs: PUBLISHER_CRAWL_RETENTION_MS,
+        maxAttempts: PUBLISHER_REVALIDATION_SWEEP_MAX_ATTEMPTS,
+      });
+      if (!result.lockAcquired) {
+        log.info(
+          { crawl_worker_id: this.publisherCrawlWorkerId },
+          'Publisher re-validation sweep skipped: another instance is running it',
+        );
+        return result;
+      }
+      const previous = result.previousBatch;
+      log.info(
+        {
+          crawl_worker_id: this.publisherCrawlWorkerId,
+          crawl_source: REVALIDATION_SWEEP_SOURCE,
+          selected: result.selected,
+          never_validated: result.neverValidated,
+          oldest_last_validated: result.oldestLastValidated?.toISOString() ?? null,
+          budget: result.budget,
+          enqueued_last_hour: result.enqueuedLastHour,
+          outstanding_before_run: result.outstanding,
+          stale_after_days: config.staleAfterDays,
+          hourly_limit: config.hourlyLimit,
+          per_run_limit: config.perRunLimit,
+          ...(previous
+            ? {
+              previous_batch_enqueued_at: previous.enqueuedAt.toISOString(),
+              previous_batch_selected: previous.selected,
+              previous_batch_validated: previous.completed,
+              previous_batch_invalid: previous.invalid,
+              previous_batch_failed: previous.failed,
+              previous_batch_outstanding: previous.outstanding,
+              previous_batch_catalog_authorizations_retired: previous.catalogAuthorizationsRetired,
+              previous_batch_legacy_authorizations_removed: previous.legacyAuthorizationsRemoved,
+            }
+            : {}),
+        },
+        'Publisher re-validation sweep run',
+      );
+      return result;
+    } finally {
+      this.publisherRevalidationSweepRunning = false;
     }
   }
 
@@ -3564,6 +3844,7 @@ export class CrawlerService {
   }
 
   async stopPeriodicCrawlers(): Promise<void> {
+    this.stopPeriodicPublisherRevalidationSweep();
     this.stopPeriodicPublisherCrawlRequests();
     this.stopPeriodicCrawl();
     this.stopPeriodicCatalogCrawl();
