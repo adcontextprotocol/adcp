@@ -45,3 +45,9 @@ instead of treating a partial feed as a complete result.
   this runner; unrelated cohorts and frozen 3.0 compatibility keep SDK 9.6.2.
   Do not add forwarders speculatively.
 - Bumping the pin here has no effect on the server or on any published artifact.
+- `testing.cjs` pins runs to this release's `dist/schemas/<version>` by
+  registering that root once per process. Do not pass `schemaRoot` on every
+  run: the SDK then re-walks and re-parses the whole root each time (~0.5s of
+  CPU per run), which pushed `auction-only-seller-compliance` past its 30s file
+  timeout on loaded CI runners. `tests/sdk-runner-schema-root.test.cjs` guards
+  the pin.
