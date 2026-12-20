@@ -75,6 +75,14 @@
 - 78e099a: Brand schema (#8735): `brand.json#/definitions/data_subject_contestation` now carries `title: "Data Subject Contestation"`, so code generators have a stable name for this structure. Annotation only: no validation keyword changes, and no instance changes validity.
 - 5b750a9: Stop tracking the compiled `storyboard-runner-options` module at the top level of `dist/compliance/`. It is a build output of `server/src/compliance/`, stale since adcp#8272, and nothing imports the committed copy. The released `dist/compliance/<version>/` bundles are unchanged.
 
+## 3.3.7
+
+### Patch Changes
+
+- 4165ad7: `billing_finality_delivery` (1.0.2): the final usage step declares `requires_tool: report_usage`. `report_usage` is optional, so a seller that does not advertise it now has that step graded not applicable instead of failed, and the storyboard is no longer graded partial. Its provisional and final delivery checks are still graded. No later step reads state from the usage report, so the skip cannot cascade.
+- b447205: `metric_container_subsumption` (1.0.2): the storyboard requires `media_buy.buying_modes` to contain `wholesale`. Every product read is a wholesale enumeration and the media buy is created from the product it returns, so brief-only sellers, which may reject wholesale calls with `INVALID_REQUEST`, are now not applicable instead of failing discovery and every step after it.
+- 950ae7c: Experimental Reliable Reporting lets sellers classify frozen media buys and packages outside their effective flight as not owed. Buyers check coverage and missing IDs over owed constituents only. A period with nothing owed has full coverage without measured zero rows or control totals. A later snapshot may measure a constituent after a flight extension. Official revisions remain immutable.
+
 ## 3.3.6
 
 ### Patch Changes
