@@ -1492,6 +1492,17 @@ export class CrawlerService {
       log.warn({ err }, 'Failed to process DB-discovered sales agents; skipping step 2b');
     }
 
+    // 2c. Sweep discovered agents no publisher authorizes any more. Step 1's
+    //     reconcile prunes the agents a crawl de-authorizes; this catches the
+    //     ones no reconcile will revisit, so they stop being probed in step 3.
+    try {
+      assertExecutionLock();
+      await this.federatedIndex.sweepOrphanedAdagentsAgents();
+    } catch (err) {
+      if (err instanceof CrawlExecutionLockLostError) throw err;
+      log.warn({ err: err instanceof Error ? err.message : err }, 'Orphaned discovered-agent sweep failed; skipping step 2c');
+    }
+
     // Log stats
     try {
       assertExecutionLock();

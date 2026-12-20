@@ -4,9 +4,19 @@ import { canonicalizePublisherDomain } from '../services/publisher-domain.js';
 import {
   agentUrlAuthorizedBy,
   authorizationLookupKeys,
+  registryAgentUrlKeySpellings,
   registryAgentUrlLookupKey,
   REGISTRY_AGENT_URL_WILDCARD,
 } from './registry-agent-url-key.js';
+
+/** Every stored spelling of each URL's registry key, deduplicated. */
+function agentUrlKeySpellings(urls: Iterable<string>): string[] {
+  const out = new Set<string>();
+  for (const url of urls) {
+    for (const spelling of registryAgentUrlKeySpellings(url)) out.add(spelling);
+  }
+  return [...out];
+}
 
 /**
  * Discovered agent from adagents.json or list_authorized_properties
@@ -853,11 +863,21 @@ export class FederatedIndexDatabase {
    * `currentAgentUrls` is the manifest's agent URL list in any form; both
    * sides are reduced to the registry key here before comparison, so a
    * historical non-canonical row still matches.
+   *
+   * In the same transaction, an agent whose authorization was just removed
+   * is also pruned from `discovered_agents` once no publisher authorizes it
+   * any more (see `pruneOrphanedAdagentsAgents`). Without that, an agent
+   * dropped from every manifest stays in `listAllProbeableAgents` and is
+   * probed hourly forever: its `discovered_agents` row has no `expires_at`,
+   * so `deleteExpired` never removes it.
+   *
+   * Returns the number of authorization rows removed and the
+   * `discovered_agents` URLs pruned.
    */
   async reconcileAdagentsAuthorizations(
     publisherDomain: string,
     currentAgentUrls: string[],
-  ): Promise<void> {
+  ): Promise<{ authorizationsRemoved: number; agentsPruned: string[] }> {
     // Both sides are keyed in the app: SQL cannot reproduce the spec
     // canonicalization (#7830), and keying only one side would silently
     // delete every adagents_json row for the publisher.
@@ -894,22 +914,205 @@ export class FederatedIndexDatabase {
       const stale = [...new Set(stored.rows
         .map(row => row.agent_url)
         .filter(agentUrl => !keep.has(registryAgentUrlLookupKey(agentUrl))))];
+      let authorizationsRemoved = 0;
+      let agentsPruned: string[] = [];
       if (stale.length > 0) {
-        await client.query(
+        const removed = await client.query(
           `DELETE FROM agent_publisher_authorizations
             WHERE publisher_domain = $1
               AND source = 'adagents_json'
               AND agent_url = ANY($2::text[])`,
           [publisherDomain, stale],
         );
+        authorizationsRemoved = removed.rowCount ?? 0;
+        agentsPruned = await this.pruneOrphanedAdagentsAgents(client, stale);
       }
       await client.query('COMMIT');
+      return { authorizationsRemoved, agentsPruned };
     } catch (error) {
       await client.query('ROLLBACK');
       throw error;
     } finally {
       client.release();
     }
+  }
+
+  /**
+   * Delete the `discovered_agents` rows for agents whose `adagents_json`
+   * authorization was just removed, when nothing else keeps them.
+   * Runs inside `reconcileAdagentsAuthorizations`' transaction.
+   *
+   * The candidates are the `adagents_json` rows whose registry key is the
+   * key of one of `removedAgentUrls`, so only agents this reconcile just
+   * de-authorized are considered. They are locked first: a concurrent crawl
+   * that re-adds the agent through `upsertAgent` then waits for this
+   * transaction and re-inserts the row afterwards, instead of being deleted
+   * out from under. `pruneUnauthorizedDiscoveredAgents` decides which of
+   * them go.
+   */
+  private async pruneOrphanedAdagentsAgents(
+    client: PoolClient,
+    removedAgentUrls: string[],
+  ): Promise<string[]> {
+    const removedKeys = new Set(removedAgentUrls.map(url => registryAgentUrlLookupKey(url)));
+    const discovered = await client.query<{ agent_url: string }>(
+      `SELECT agent_url
+         FROM discovered_agents
+        WHERE source_type = 'adagents_json'
+          AND agent_url = ANY($1::text[])
+        FOR UPDATE`,
+      [agentUrlKeySpellings([...removedAgentUrls, ...removedKeys])],
+    );
+    const candidates = discovered.rows
+      .map(row => row.agent_url)
+      .filter(agentUrl => removedKeys.has(registryAgentUrlLookupKey(agentUrl)));
+    return this.pruneUnauthorizedDiscoveredAgents(client, candidates);
+  }
+
+  /**
+   * Periodic sweep for `adagents_json` agents no publisher authorizes any
+   * more, independent of any one reconcile.
+   *
+   * The reconcile prune only sees agents a crawl de-authorizes. An agent
+   * whose authorization went before that prune existed, or whose dropping
+   * publisher is never crawled again, keeps a `discovered_agents` row that
+   * no reconcile will revisit, and the crawler keeps probing it hourly. This
+   * sweep applies the same rule (`pruneUnauthorizedDiscoveredAgents`) to
+   * every such row.
+   *
+   * Grace period: a row is only a candidate when both `discovered_at` and
+   * `last_validated` are older than `gracePeriodHours`. A crawl records an
+   * agent with `upsertAgent` (insert sets `discovered_at`, update sets
+   * `last_validated`) before it writes the authorization, so a crawl that
+   * is midway through re-adding the agent always falls inside the window.
+   * Candidate rows are taken `FOR UPDATE SKIP LOCKED`, so the sweep never
+   * waits on, or deletes from under, a crawl holding the row.
+   *
+   * At most `limit` rows are examined per run, oldest first. SQL excludes
+   * rows that are authorized or registered under exactly their own
+   * spelling, so the batch is made of real candidates; a row kept only
+   * because another spelling of its key is authorized or registered is
+   * re-examined on each run.
+   */
+  async sweepOrphanedAdagentsAgents(
+    options: { gracePeriodHours?: number; limit?: number } = {},
+  ): Promise<{ examined: number; agentsPruned: string[] }> {
+    const gracePeriodHours = options.gracePeriodHours ?? 24;
+    const limit = options.limit ?? 200;
+    const client = await getClient();
+    try {
+      await client.query('BEGIN');
+      const candidates = await client.query<{ agent_url: string }>(
+        `SELECT d.agent_url
+           FROM discovered_agents d
+          WHERE d.source_type = 'adagents_json'
+            AND d.discovered_at < NOW() - make_interval(hours => $1)
+            AND (d.last_validated IS NULL OR d.last_validated < NOW() - make_interval(hours => $1))
+            AND NOT EXISTS (
+              SELECT 1 FROM agent_publisher_authorizations a
+               WHERE a.agent_url = d.agent_url
+                 AND a.source IN ('adagents_json', 'aao_hosted')
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM member_profiles mp
+               WHERE mp.agents @> jsonb_build_array(jsonb_build_object('url', d.agent_url))
+            )
+          ORDER BY d.discovered_at, d.agent_url
+          LIMIT $2
+          FOR UPDATE OF d SKIP LOCKED`,
+        [gracePeriodHours, limit],
+      );
+      const examined = candidates.rows.map(row => row.agent_url);
+      const agentsPruned = await this.pruneUnauthorizedDiscoveredAgents(client, examined);
+      await client.query('COMMIT');
+      return { examined: examined.length, agentsPruned };
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  /**
+   * Of `candidates` (raw `discovered_agents.agent_url` values with
+   * `source_type = 'adagents_json'`, already locked by the caller), delete
+   * the ones nothing keeps, and return them. A candidate is kept when:
+   *   - some publisher still has an `adagents_json` or `aao_hosted`
+   *     authorization for its registry key. `agent_claim` rows do not
+   *     count: they are unverified, and an agent known only from them is
+   *     not probed; or
+   *   - it is registered on any member profile, whatever its visibility.
+   *     A registered agent is enrolled independently of any manifest.
+   * Rows of any other `source_type` are never deleted.
+   *
+   * URLs are matched by registry key in the app. SQL only narrows by the
+   * key's stored spellings (`registryAgentUrlKeySpellings`), so a row held
+   * under a spelling outside that set is missed. For the still-authorized
+   * and registered checks that would mean a wrong prune, but the next crawl
+   * of the publisher that still lists the agent re-creates the row.
+   *
+   * Also removes the agent's `agent_health_snapshot` and
+   * `agent_capabilities_snapshot` rows. Those are caches the probe of this
+   * agent wrote; nothing references them by foreign key, and every reader
+   * looks them up by a listed agent's URL, so once the agent stops being
+   * probed they are dead weight. `agent_registry_metadata` is deliberately
+   * left alone: it holds operator settings (monitoring pause, compliance
+   * opt-out, lifecycle stage) that must survive the agent dropping out of
+   * the index and coming back.
+   */
+  private async pruneUnauthorizedDiscoveredAgents(
+    client: PoolClient,
+    candidates: string[],
+  ): Promise<string[]> {
+    if (candidates.length === 0) return [];
+
+    const candidateSpellings = agentUrlKeySpellings(candidates);
+    const keep = new Set<string>();
+    const stillAuthorized = await client.query<{ agent_url: string }>(
+      `SELECT DISTINCT agent_url
+         FROM agent_publisher_authorizations
+        WHERE source IN ('adagents_json', 'aao_hosted')
+          AND agent_url = ANY($1::text[])`,
+      [candidateSpellings],
+    );
+    for (const row of stillAuthorized.rows) keep.add(registryAgentUrlLookupKey(row.agent_url));
+    const registered = await client.query<{ url: string }>(
+      `SELECT DISTINCT agent->>'url' AS url
+         FROM member_profiles mp
+         CROSS JOIN LATERAL jsonb_array_elements(
+           CASE WHEN jsonb_typeof(mp.agents) = 'array' THEN mp.agents ELSE '[]'::jsonb END
+         ) agent
+        WHERE agent->>'url' = ANY($1::text[])`,
+      [candidateSpellings],
+    );
+    for (const row of registered.rows) keep.add(registryAgentUrlLookupKey(row.url));
+
+    const orphaned = candidates.filter(agentUrl => !keep.has(registryAgentUrlLookupKey(agentUrl)));
+    if (orphaned.length === 0) return [];
+
+    await client.query(
+      `DELETE FROM discovered_agents
+        WHERE source_type = 'adagents_json'
+          AND agent_url = ANY($1::text[])`,
+      [orphaned],
+    );
+    // The probe writes snapshots under the registry key
+    // (`listAllProbeableAgents`); include the raw spelling for rows written
+    // before the key existed.
+    const snapshotUrls = [...new Set([
+      ...orphaned,
+      ...orphaned.map(agentUrl => registryAgentUrlLookupKey(agentUrl)),
+    ])];
+    await client.query(
+      `DELETE FROM agent_health_snapshot WHERE agent_url = ANY($1::text[])`,
+      [snapshotUrls],
+    );
+    await client.query(
+      `DELETE FROM agent_capabilities_snapshot WHERE agent_url = ANY($1::text[])`,
+      [snapshotUrls],
+    );
+    return orphaned;
   }
 
   /**
