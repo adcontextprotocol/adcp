@@ -198,6 +198,12 @@ export interface UpsertAdagentsCacheResult {
   collectionEvents: CollectionProjectionEvent[];
   changedFields: string[];
   managerRevalidationsEnqueued: number;
+  /**
+   * Writer-owned catalog_agent_authorizations rows this write soft-deleted:
+   * agents the manifest no longer lists, or every row when the manifest
+   * revokes its own publisher domain.
+   */
+  catalogAuthorizationsRetired: number;
 }
 
 export interface UpsertCommunityAdagentsCatalogInput {
@@ -1334,7 +1340,7 @@ export class PublisherDatabase {
         // currentCanonical is empty: no authorized_agents[] entries
         // survive revocation. The OR-chain matches all three writer
         // shapes (publisher-wide, property_rid-keyed, slug-keyed).
-        await client.query(
+        const revokedAuthorizations = await client.query(
           `UPDATE catalog_agent_authorizations caa
               SET deleted_at = NOW()
             WHERE caa.evidence = 'adagents_json'
@@ -1375,7 +1381,12 @@ export class PublisherDatabase {
         await writePublisherRevisionEvent();
         const managerRevalidationsEnqueued = await enqueueDelegatingPublishers();
         await client.query('COMMIT');
-        return { collectionEvents, changedFields, managerRevalidationsEnqueued };
+        return {
+          collectionEvents,
+          changedFields,
+          managerRevalidationsEnqueued,
+          catalogAuthorizationsRetired: revokedAuthorizations.rowCount ?? 0,
+        };
       }
 
       const properties = Array.isArray(safeManifest.properties) ? safeManifest.properties : [];
@@ -1505,7 +1516,7 @@ export class PublisherDatabase {
       //   property_rid IN (catalog_properties.created_by='adagents_json:$1')
       //   property_id_slug IS NOT NULL with created_by='adagents_json:$1' (slug-keyed)
       // The OR-chain covers all three writer shapes.
-      await client.query(
+      const retiredAuthorizations = await client.query(
         `UPDATE catalog_agent_authorizations caa
             SET deleted_at = NOW()
           WHERE caa.evidence = 'adagents_json'
@@ -1542,7 +1553,12 @@ export class PublisherDatabase {
       const managerRevalidationsEnqueued = await enqueueDelegatingPublishers();
 
       await client.query('COMMIT');
-      return { collectionEvents, changedFields, managerRevalidationsEnqueued };
+      return {
+        collectionEvents,
+        changedFields,
+        managerRevalidationsEnqueued,
+        catalogAuthorizationsRetired: retiredAuthorizations.rowCount ?? 0,
+      };
     } catch (err) {
       await client.query('ROLLBACK');
       throw err;

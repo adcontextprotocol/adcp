@@ -468,6 +468,21 @@ export function hostedCapabilityRecoveryTargets(): HostedComplianceTarget[] {
   });
 }
 
+/**
+ * The line an agent serves when it answers `get_adcp_capabilities` as an AdCP
+ * 3 agent but lists no `adcp.supported_versions`, even when asked at release
+ * precision for every newer hosted line. Only the 3.0 response shape omits
+ * `supported_versions`, so 3.0 is the line that agent serves. Named apart from
+ * DEFAULT_HOSTED_COMPLIANCE_LINE: if the unpinned default ever moves, a
+ * 3.0-only agent must still be graded on 3.0.
+ */
+export const ADCP_3_0_ONLY_COMPLIANCE_LINE = '3.0';
+
+/** Hosted target for an agent that serves only AdCP 3.0 (the latest 3.0.x bundle). */
+export function hostedComplianceTargetForAdcp3_0OnlyAgent(): HostedComplianceTarget {
+  return hostedComplianceTarget(ADCP_3_0_ONLY_COMPLIANCE_LINE);
+}
+
 function hostedComplianceTargetForBundledVersion(version: string): HostedComplianceTarget {
   const stableLine = complianceReleaseLine(version);
   if (stableLine === DEFAULT_HOSTED_COMPLIANCE_LINE && !version.includes('-')) {
