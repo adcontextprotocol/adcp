@@ -1,5 +1,5 @@
 id: media_buy_seller/invalid_transitions
-version: "1.0.0"
+version: "1.0.1"
 title: "Seller rejects illegal state transitions and unknown references"
 category: media_buy_seller
 summary: "Validates that the seller returns structured AdCP errors (MEDIA_BUY_NOT_FOUND, PACKAGE_NOT_FOUND, NOT_CANCELLABLE) rather than 500s or undefined behavior when the buyer references missing entities or attempts forbidden state transitions."
@@ -41,6 +41,21 @@ prerequisites:
     the canceled field.
   test_kit: "test-kits/acme-outdoor.yaml"
 
+# The steps address a sandbox account. This line does not seed fixtures (no
+# prerequisites.controller_seeding), so this entry only declares that account:
+# a runner grades the storyboard not applicable for an agent that declares
+# account.sandbox: false instead of failing its correct refusals.
+fixtures:
+  accounts:
+    - account_id: "acct_acmeoutdoor_example_sandbox_7b26fe503ce1"
+      fixture:
+        brand:
+          domain: "acmeoutdoor.example"
+        operator: "pinnacle-agency.example"
+        billing: "operator"
+        status: "active"
+        sandbox: true
+
 phases:
   - id: unknown_media_buy
     title: "Reference an unknown media_buy_id"
@@ -71,6 +86,7 @@ phases:
             brand:
               domain: "acmeoutdoor.example"
             operator: "pinnacle-agency.example"
+            sandbox: true
           media_buy_id: "does-not-exist-invalid-transitions-v1"
           paused: true
           idempotency_key: "$generate:uuid_v4#update_unknown_media_buy"
@@ -113,6 +129,7 @@ phases:
             brand:
               domain: "acmeoutdoor.example"
             operator: "pinnacle-agency.example"
+            sandbox: true
         context_outputs:
           - path: "products[0].product_id"
             key: "product_id"
@@ -143,6 +160,7 @@ phases:
             brand:
               domain: "acmeoutdoor.example"
             operator: "pinnacle-agency.example"
+            sandbox: true
           idempotency_key: "$generate:uuid_v4#invalid_transitions_create_buy"
           start_time: "asap"
           end_time: "2099-08-31T23:59:59Z"
@@ -193,6 +211,7 @@ phases:
             brand:
               domain: "acmeoutdoor.example"
             operator: "pinnacle-agency.example"
+            sandbox: true
           media_buy_id: "$context.media_buy_id"
           idempotency_key: "$generate:uuid_v4#update_unknown_package"
           packages:
@@ -237,6 +256,7 @@ phases:
             brand:
               domain: "acmeoutdoor.example"
             operator: "pinnacle-agency.example"
+            sandbox: true
           media_buy_id: "$context.media_buy_id"
           canceled: true
           cancellation_reason: "Testing NOT_CANCELLABLE on re-cancel"
@@ -268,6 +288,7 @@ phases:
             brand:
               domain: "acmeoutdoor.example"
             operator: "pinnacle-agency.example"
+            sandbox: true
           media_buy_id: "$context.media_buy_id"
           canceled: true
           cancellation_reason: "Deliberate re-cancel to force NOT_CANCELLABLE"

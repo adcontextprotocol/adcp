@@ -1,10 +1,13 @@
 id: creative/creative_lifecycle_webhooks
-version: "1.0.0"
+version: "1.0.1"
 introduced_in: "3.1"
 title: "Creative lifecycle webhooks"
 category: creative
 summary: "Registers account-level creative lifecycle notifications, forces a seller-side status transition, observes creative.status_changed, and verifies list_creatives snapshot repair plus optional creative.purged coverage."
 track: creative
+requires:
+  - controller
+
 required_tools:
   - sync_accounts
   - sync_creatives

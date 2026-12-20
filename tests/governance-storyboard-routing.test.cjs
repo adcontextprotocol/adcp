@@ -23,7 +23,9 @@ for (const scenarioName of SCENARIOS) {
       path: 'media_buy.governance_aware',
       equals: true,
     });
-    assert.deepEqual(scenario.requires, ['multi_agent']);
+    // Controller-seeded scenarios also gate on the test controller.
+    const expectedRequires = scenario.prerequisites?.controller_seeding === true ? ['multi_agent', 'controller'] : ['multi_agent'];
+    assert.deepEqual(scenario.requires, expectedRequires);
     assert.equal(scenario.default_agent, 'sales');
     assert.equal(syncPlans.agent, 'governance');
     assert.ok(

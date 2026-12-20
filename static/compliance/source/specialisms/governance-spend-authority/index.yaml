@@ -1,10 +1,13 @@
 id: governance_spend_authority
-version: "1.0.0"
+version: "1.0.1"
 title: "Campaign governance — conditional approval"
 protocol: governance
 category: governance_spend_authority
 summary: "Governance agent approves a media buy with conditions. Buyer re-checks after meeting the conditions."
 track: campaign_governance
+requires:
+  - controller
+
 required_tools:
   - sync_plans
   - check_governance

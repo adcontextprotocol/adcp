@@ -1,10 +1,13 @@
 id: media_buy_seller/billing_finality_delivery
-version: "1.0.2"
+version: "1.0.3"
 title: "Billing finality delivery and usage reporting"
 category: media_buy_seller
 summary: "Verifies that 3.1 billing-grade delivery rows distinguish provisional from final numbers and that report_usage accepts final usage records with finality metadata."
 track: reporting
 introduced_in: "3.1"
+requires:
+  - controller
+
 required_tools:
   - sync_accounts
   - create_media_buy

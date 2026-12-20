@@ -1,5 +1,5 @@
 id: media_buy_seller/measurement_terms_rejected
-version: "1.0.1"
+version: "1.0.2"
 title: "Seller rejects unworkable measurement_terms"
 category: media_buy_seller
 summary: "Buyer proposes unworkable measurement_terms and the seller returns TERMS_REJECTED."
@@ -36,6 +36,21 @@ prerequisites:
     seller's declared measurement capabilities from get_adcp_capabilities.
   test_kit: "test-kits/acme-outdoor.yaml"
 
+# The steps address a sandbox account. This line does not seed fixtures (no
+# prerequisites.controller_seeding), so this entry only declares that account:
+# a runner grades the storyboard not applicable for an agent that declares
+# account.sandbox: false instead of failing its correct refusals.
+fixtures:
+  accounts:
+    - account_id: "acct_acmeoutdoor_example_sandbox_6eea56012b72"
+      fixture:
+        brand:
+          domain: "acmeoutdoor.example"
+        operator: "pinnacle-agency.example"
+        billing: "operator"
+        status: "active"
+        sandbox: true
+
 phases:
   - id: discover_products
     title: "Discover products"
@@ -58,6 +73,7 @@ phases:
             brand:
               domain: "acmeoutdoor.example"
             operator: "pinnacle-agency.example"
+            sandbox: true
         context_outputs:
           - path: "products[0].product_id"
             key: "product_id"
@@ -105,6 +121,7 @@ phases:
             brand:
               domain: "acmeoutdoor.example"
             operator: "pinnacle-agency.example"
+            sandbox: true
           idempotency_key: "$generate:uuid_v4#media_buy_seller_measurement_terms_rejected_reject_terms_create_media_buy_aggressive_terms"
           start_time: "asap"
           end_time: "2099-09-30T23:59:59Z"

@@ -1,11 +1,12 @@
 id: media_buy_seller/governance_approved
-version: "1.0.0"
+version: "1.0.1"
 title: "Seller creates buy when governance approves"
 category: media_buy_seller
 summary: "Verifies that the seller creates a media buy when governance approves the transaction."
 track: media_buy
 requires:
   - multi_agent
+  - controller
 default_agent: sales
 required_tools:
   - sync_governance

@@ -755,3 +755,278 @@ test('billing finality skips final usage reporting, not fails it, for sellers wi
   assertNoCascadeFailures(withUsage.result);
   assert.equal(withUsage.result.skipped_count, 0);
 });
+
+// required_tools is the lenient any-of (storyboard-schema.yaml), so listing
+// comply_test_controller there never gated these storyboards: a seller with
+// get_products ran them, every controller-dependent step was skipped as
+// missing_test_controller, and the storyboard failed. The storyboard-level
+// requires: [controller] gate makes the whole storyboard not applicable before
+// anything is sent. Backport of #7986 to this line.
+const controllerGatedStoryboards = [
+  // [scenario, tools a controller-less seller advertises, raw capabilities]
+  [
+    'delivery_reporting',
+    ['sync_accounts', 'get_products', 'create_media_buy', 'get_media_buy_delivery'],
+    {},
+  ],
+  [
+    'dependency_impairment',
+    ['get_products', 'list_creative_formats', 'create_media_buy', 'get_media_buys', 'sync_creatives', 'list_creatives', 'update_media_buy'],
+    { creative: { has_creative_library: true }, media_buy: { propagation_surfaces: ['snapshot'] } },
+  ],
+  [
+    'dependency_impairment_cardinality',
+    ['get_products', 'list_creative_formats', 'create_media_buy', 'get_media_buys', 'sync_creatives', 'list_creatives', 'update_media_buy'],
+    { creative: { has_creative_library: true }, media_buy: { propagation_surfaces: ['snapshot'] } },
+  ],
+];
+
+for (const [name, sellerTools, rawCapabilities] of controllerGatedStoryboards) {
+  test(`${name} is not applicable to sellers without comply_test_controller`, async () => {
+    const storyboard = loadParsedMediaBuyStoryboard(name);
+    assert.ok(storyboard.requires.includes('controller'), `${name} must declare requires: [controller]`);
+    assert.ok(storyboard.required_tools.includes('comply_test_controller'));
+
+    const agentTools = ['get_adcp_capabilities', ...sellerTools];
+    const run = async candidate => {
+      const dispatched = [];
+      const result = await runStoryboard('https://agent.example/mcp', candidate, {
+        _profile: { tools: agentTools, raw_capabilities: rawCapabilities },
+        agentTools,
+        _client: {
+          resetContext() {},
+          async executeTask(task, request) {
+            dispatched.push(task);
+            return { success: true, status: 'completed', data: { context: request.context } };
+          },
+        },
+      });
+      return { result, dispatched };
+    };
+
+    const gated = await run(storyboard);
+    assert.deepEqual(gated.dispatched, [], 'a controller-less seller is sent nothing');
+    assert.equal(gated.result.overall_passed, true);
+    assert.equal(gated.result.failed_count, 0);
+    assert.equal(gated.result.skipped_count, 1);
+    const [phase] = gated.result.phases;
+    assert.equal(phase.phase_id, 'requirement_unmet');
+    assert.equal(phase.steps[0].skip.requirement, 'controller');
+    assert.match(phase.steps[0].skip.detail, /comply_test_controller/);
+
+    // Without the gate the same seller runs the storyboard, because the any-of
+    // required_tools list does not stop it, and the storyboard fails: the
+    // controller-dependent steps are skipped and nothing passes.
+    const otherRequires = storyboard.requires.filter(r => r !== 'controller');
+    const ungated = await run({ ...storyboard, requires: otherRequires.length ? otherRequires : undefined });
+    assert.equal(ungated.result.overall_passed, false, `${name} fails without the gate`);
+    assert.notEqual(ungated.result.phases[0].phase_id, 'requirement_unmet');
+  });
+
+  test(`${name} still runs for sellers that advertise comply_test_controller`, async () => {
+    const storyboard = loadParsedMediaBuyStoryboard(name);
+    const agentTools = ['get_adcp_capabilities', ...sellerTools, 'comply_test_controller'];
+    // Strip executable work to isolate the gate without dispatching anything.
+    const result = await runStoryboard(
+      'https://agent.example/mcp',
+      { ...storyboard, prerequisites: undefined, fixtures: undefined, phases: [] },
+      { _profile: { tools: agentTools, raw_capabilities: rawCapabilities }, agentTools }
+    );
+    assert.equal(result.overall_passed, true);
+    assert.equal(result.phases[0].phase_id, 'no_phases');
+  });
+}
+
+// These storyboards address a sandbox account, but on this line their requests
+// got sandbox: true only from the runner's account routing. A runner that
+// grades sandbox-dependent storyboards not applicable for an agent declaring
+// account.sandbox: false reads the declaration from the storyboard itself
+// (sandbox fixture accounts, sandbox: true in a step request), so it could not
+// see them. They now declare the account as 3.2.x does: a fixtures.accounts[]
+// entry with sandbox: true, and sandbox: true on every step account. This line
+// does not seed fixtures for them (no controller_seeding), so on the pinned SDK
+// a sandbox-capable seller runs them as before: same calls, same verdicts, no
+// controller traffic, and only the explicit account.sandbox differs on the wire.
+const sandboxDeclaringStoryboards = [
+  'invalid_transitions',
+  'creative_fate_after_cancellation',
+  'measurement_terms_rejected',
+];
+
+function stepAccounts(storyboard) {
+  return storyboard.phases.flatMap(phase =>
+    phase.steps.filter(step => step.sample_request?.account).map(step => step.sample_request.account)
+  );
+}
+
+// The storyboard as this line shipped it before the declaration.
+function withoutSandboxDeclaration(storyboard) {
+  const copy = structuredClone(storyboard);
+  delete copy.fixtures;
+  for (const account of stepAccounts(copy)) delete account.sandbox;
+  return copy;
+}
+
+function sandboxCapableSeller() {
+  const buys = new Map();
+  const creatives = new Map();
+  let sequence = 0;
+  const reject = code => ({ error: { errors: [{ code, message: code, recovery: 'correctable' }] } });
+  return (task, request) => {
+    switch (task) {
+      case 'get_products':
+        return {
+          products: [{
+            product_id: 'prod_sandbox',
+            format_ids: [{ agent_url: 'https://agent.example/', id: 'display_300x250' }],
+            pricing_options: [{ pricing_option_id: 'po_sandbox', pricing_model: 'cpm', fixed_price: 10, currency: 'USD' }],
+          }],
+        };
+      case 'list_creative_formats':
+        return {
+          formats: (request.format_ids ?? []).map(format_id => ({
+            format_id,
+            name: 'Display 300x250',
+            type: 'display',
+            assets: [{ item_type: 'individual', asset_id: 'image', asset_type: 'image', required: true }],
+          })),
+        };
+      case 'create_media_buy': {
+        if ((request.packages ?? []).some(pkg => pkg.measurement_terms)) return reject('TERMS_REJECTED');
+        const mediaBuyId = `mb_sandbox_${++sequence}`;
+        const packages = (request.packages ?? []).map((_, i) => ({ package_id: `${mediaBuyId}_pkg_${i}` }));
+        buys.set(mediaBuyId, { status: 'active', packages: new Set(packages.map(pkg => pkg.package_id)) });
+        return { media_buy_id: mediaBuyId, status: 'active', packages };
+      }
+      case 'update_media_buy': {
+        const buy = buys.get(request.media_buy_id);
+        if (!buy) return reject('MEDIA_BUY_NOT_FOUND');
+        if ((request.packages ?? []).some(pkg => !buy.packages.has(pkg.package_id))) return reject('PACKAGE_NOT_FOUND');
+        if (request.canceled === true) {
+          if (buy.status === 'canceled') return reject('NOT_CANCELLABLE');
+          buy.status = 'canceled';
+        }
+        return { media_buy_id: request.media_buy_id, status: buy.status, affected_packages: [] };
+      }
+      case 'sync_creatives':
+        for (const creative of request.creatives ?? []) creatives.set(creative.creative_id, 'pending_review');
+        return {
+          creatives: (request.creatives ?? []).map(creative => ({
+            creative_id: creative.creative_id,
+            action: 'created',
+            status: 'pending_review',
+          })),
+        };
+      case 'list_creatives':
+        return { creatives: [...creatives].map(([creative_id, status]) => ({ creative_id, status })) };
+      default:
+        throw new Error(`unexpected task ${task}`);
+    }
+  };
+}
+
+async function runSandboxCapableSeller(storyboard) {
+  const executable = {
+    ...storyboard,
+    phases: storyboard.phases.map(phase => ({
+      ...phase,
+      steps: phase.steps.map(step => ({
+        ...step,
+        validations: (step.validations ?? []).filter(validation => validation.check !== 'response_schema'),
+      })),
+    })),
+  };
+  const agentTools = ['get_adcp_capabilities', ...storyboard.required_tools];
+  const respond = sandboxCapableSeller();
+  const calls = [];
+  const result = await runStoryboard('https://agent.example/mcp', executable, {
+    _profile: {
+      tools: agentTools,
+      raw_capabilities: { account: { sandbox: true }, creative: { has_creative_library: true } },
+    },
+    agentTools,
+    _client: {
+      resetContext() {},
+      async executeTask(task, request) {
+        calls.push({ task, request: structuredClone(request) });
+        const response = respond(task, request);
+        if (response.error) {
+          const data = { ...response.error, context: request.context };
+          return { success: false, status: 'failed', error: data.errors[0].message, data };
+        }
+        return { success: true, status: 'completed', data: { ...response, context: request.context } };
+      },
+    },
+  });
+  return { result, calls };
+}
+
+function stepVerdicts(result) {
+  return result.phases.flatMap(phase =>
+    phase.steps.map(step => `${phase.phase_id}/${step.step_id}:${step.skipped ? `skipped(${step.skip_reason})` : step.passed}`)
+  );
+}
+
+for (const name of sandboxDeclaringStoryboards) {
+  test(`${name} declares the sandbox account its steps address`, () => {
+    const storyboard = loadMediaBuyScenario(name);
+    assert.equal(storyboard.fixtures.accounts.length, 1);
+    const [{ account_id, fixture }] = storyboard.fixtures.accounts;
+    assert.match(account_id, /^acct_acmeoutdoor_example_sandbox_/);
+    assert.equal(fixture.sandbox, true);
+
+    // A declaration, not seeded state: nothing here reaches the controller,
+    // and the storyboard stays open to sellers without one.
+    assert.notEqual(storyboard.prerequisites.controller_seeding, true);
+    assert.equal(storyboard.requires, undefined);
+    assert.ok(!storyboard.required_tools.includes('comply_test_controller'));
+    assert.ok(storyboard.phases.every(phase => phase.steps.every(step => step.task !== 'comply_test_controller')));
+
+    const accounts = stepAccounts(storyboard);
+    assert.ok(accounts.length > 0);
+    for (const account of accounts) {
+      assert.deepEqual(account, { brand: fixture.brand, operator: fixture.operator, sandbox: true });
+    }
+    // The first phase addresses the account, so a per-step sandbox gate also
+    // takes the whole storyboard out of scope rather than only a tail of it.
+    assert.ok(storyboard.phases[0].steps.some(step => step.sample_request?.account?.sandbox === true));
+  });
+
+  test(`${name} runs as before for a sandbox-capable seller on the pinned SDK`, async () => {
+    const declared = loadParsedMediaBuyStoryboard(name);
+    const before = await runSandboxCapableSeller(withoutSandboxDeclaration(declared));
+    const after = await runSandboxCapableSeller(declared);
+
+    for (const { result } of [before, after]) {
+      assert.equal(result.overall_passed, true, JSON.stringify(result.phases));
+      assert.equal(result.failed_count, 0);
+      assert.equal(result.skipped_count, 0);
+    }
+    assert.deepEqual(stepVerdicts(after.result), stepVerdicts(before.result));
+
+    // The fixture is not seeded: the same tasks run in the same order and
+    // nothing is sent to comply_test_controller.
+    assert.deepEqual(after.calls.map(call => call.task), before.calls.map(call => call.task));
+    assert.ok(after.calls.every(call => call.task !== 'comply_test_controller'));
+
+    // The only wire difference is account.sandbox on the authored account.
+    // Accounts the runner routes itself (resolveAccount) are unchanged.
+    const authored = stepAccounts(declared)[0];
+    const normalize = request => {
+      const copy = structuredClone(request);
+      delete copy.idempotency_key;
+      return copy;
+    };
+    let authoredCalls = 0;
+    after.calls.forEach((call, i) => {
+      const expected = normalize(before.calls[i].request);
+      if (expected.account?.brand?.domain === authored.brand.domain && expected.account.operator === authored.operator) {
+        assert.equal(expected.account.sandbox, undefined);
+        expected.account = { ...expected.account, sandbox: true };
+        authoredCalls++;
+      }
+      assert.deepEqual(normalize(call.request), expected, `${call.task} request #${i}`);
+    });
+    assert.ok(authoredCalls > 0);
+  });
+}

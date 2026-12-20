@@ -1,5 +1,5 @@
 id: media_buy_seller/creative_fate_after_cancellation
-version: "1.0.1"
+version: "1.0.2"
 title: "Creative lifecycle is decoupled from media buy lifecycle"
 category: media_buy_seller
 summary: "Validates that canceling a media buy releases package-creative assignments but leaves the underlying creatives in the library with their review state intact, and that buyers can reuse released creatives on a new buy."
@@ -57,6 +57,21 @@ prerequisites:
     grade this scenario not_applicable (creative lifecycle assumes a library surface).
   test_kit: "test-kits/acme-outdoor.yaml"
 
+# The steps address a sandbox account. This line does not seed fixtures (no
+# prerequisites.controller_seeding), so this entry only declares that account:
+# a runner grades the storyboard not applicable for an agent that declares
+# account.sandbox: false instead of failing its correct refusals.
+fixtures:
+  accounts:
+    - account_id: "acct_acmeoutdoor_example_sandbox_af0bd791c648"
+      fixture:
+        brand:
+          domain: "acmeoutdoor.example"
+        operator: "pinnacle-agency.example"
+        billing: "operator"
+        status: "active"
+        sandbox: true
+
 phases:
   - id: setup
     title: "Create a buy and assign a creative"
@@ -83,6 +98,7 @@ phases:
             brand:
               domain: "acmeoutdoor.example"
             operator: "pinnacle-agency.example"
+            sandbox: true
           context:
             correlation_id: "creative_fate--get_products"
         context_outputs:
@@ -155,6 +171,7 @@ phases:
             brand:
               domain: "acmeoutdoor.example"
             operator: "pinnacle-agency.example"
+            sandbox: true
           idempotency_key: "$generate:uuid_v4#creative_fate_after_cancellation_create_buy"
           start_time: "asap"
           end_time: "2099-09-30T23:59:59Z"
@@ -200,6 +217,7 @@ phases:
             brand:
               domain: "acmeoutdoor.example"
             operator: "pinnacle-agency.example"
+            sandbox: true
           creatives:
             - creative_id: "acme_reuse_banner_001"
               name: "Acme Outdoor reuse banner"
@@ -248,6 +266,7 @@ phases:
             brand:
               domain: "acmeoutdoor.example"
             operator: "pinnacle-agency.example"
+            sandbox: true
           filters:
             creative_ids:
               - "$context.creative_id"
@@ -288,6 +307,7 @@ phases:
             brand:
               domain: "acmeoutdoor.example"
             operator: "pinnacle-agency.example"
+            sandbox: true
           media_buy_id: "$context.media_buy_id"
           canceled: true
           cancellation_reason: "Creative-fate scenario: releasing assignment to verify library persistence."
@@ -327,6 +347,7 @@ phases:
             brand:
               domain: "acmeoutdoor.example"
             operator: "pinnacle-agency.example"
+            sandbox: true
           filters:
             creative_ids:
               - "$context.creative_id"
@@ -374,6 +395,7 @@ phases:
             brand:
               domain: "acmeoutdoor.example"
             operator: "pinnacle-agency.example"
+            sandbox: true
           idempotency_key: "$generate:uuid_v4#creative_fate_after_cancellation_create_second_buy"
           start_time: "asap"
           end_time: "2099-10-31T23:59:59Z"
@@ -419,6 +441,7 @@ phases:
             brand:
               domain: "acmeoutdoor.example"
             operator: "pinnacle-agency.example"
+            sandbox: true
           creatives:
             # Buyer-authoritative id set in sync_creative_with_assignment —
             # use it literally instead of round-tripping through

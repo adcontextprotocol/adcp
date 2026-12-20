@@ -1,5 +1,5 @@
 id: idempotency
-version: "1.0.0"
+version: "1.0.1"
 title: "Idempotency enforcement"
 category: core
 summary: "Validates that mutating requests enforce idempotency_key — replays return cached responses, key reuse with a different payload returns IDEMPOTENCY_CONFLICT, fresh keys create new resources, and concurrent retries with the same key produce exactly one resource (first-insert-wins under rule 9)."
@@ -30,6 +30,9 @@ invariants:
 #
 # The compliance principal SHOULD be a sandbox account whose idempotency
 # cache is isolated per test run (prefix-scoped, or purged on start).
+
+requires:
+  - controller
 
 narrative: |
   Every mutating request in AdCP carries an idempotency_key so buyers can safely retry

@@ -182,11 +182,15 @@
 #                    ("skip the whole storyboard if the capability is absent").
 #                    Storyboards may declare both: the gate fires first, and
 #                    controller_seeding takes effect only if the gate passes.
-#                    Declaring controller_seeding: true without requires:
-#                    [controller] is also valid — mid-run, individual steps
-#                    grade missing_test_controller if the agent lacks the
-#                    tool; requires: [controller] coalesces that into a single
-#                    whole-storyboard skip at load time instead.
+#                    A storyboard that declares prerequisites.controller_seeding:
+#                    true, or lists comply_test_controller in required_tools,
+#                    MUST also declare requires: [controller] (enforced by
+#                    tests/lint-storyboard-controller-requires.test.cjs).
+#                    required_tools is the lenient any-of, so it does not gate
+#                    on the controller by itself. The gate coalesces what would
+#                    otherwise be a missing_test_controller grade on every
+#                    controller-dependent step into a single whole-storyboard
+#                    requirement_unmet skip at load time.
 #                    Mid-run transient loss: if the load-phase gate passes
 #                    (the agent advertised comply_test_controller at load
 #                    time) but the tool becomes unavailable mid-run, the

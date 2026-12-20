@@ -1,10 +1,13 @@
 id: sales_guaranteed
-version: "1.0.1"
+version: "1.0.2"
 title: "Guaranteed media buy with human IO approval"
 protocol: media-buy
 category: sales_guaranteed
 summary: "Seller agent that requires human-in-the-loop IO signing before guaranteed media buys go live."
 track: media_buy
+requires:
+  - controller
+
 required_tools:
   - get_products
   - create_media_buy

@@ -1,5 +1,5 @@
 id: media_buy_seller/performance_buy_flow
-version: "1.0.0"
+version: "1.0.1"
 title: "Seller fulfills a performance (event-kind goal) media buy with a CPA target"
 category: media_buy_seller
 summary: "Verifies that a seller advertising conversion_tracking can bind an event source, accept a media buy with an event-kind optimization_goal targeting CPA, reject malformed performance briefs, ingest conversion events, and report conversion-attributed delivery including per-creative breakdown. ROAS / maximize_value goals are out of scope — see media_buy_seller/performance_buy_flow_roas (separate scenario, gated on the supported_target_kinds capability bit from #4639)."
@@ -12,6 +12,9 @@ track: media_buy
 requires_capability:
   path: media_buy.conversion_tracking
   present: true
+
+requires:
+  - controller
 
 required_tools:
   - get_products
