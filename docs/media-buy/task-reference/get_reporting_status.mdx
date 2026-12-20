@@ -129,6 +129,38 @@ explicit so adding a filter never silently changes the response type.
 }
 ```
 
+## Revision coverage
+
+The obligation freezes the IDs in scope. A revision classifies those same
+IDs for its period. A constituent is one frozen media buy or package.
+The seller may list it as **not owed** only when its effective flight has no
+overlap with the reporting period. A flight ending at the period start or
+starting at the period end qualifies. Missing data alone never qualifies.
+The ID stays in the denominator and contributes no row, measured zero or
+control total. Omitted not-owed arrays count as empty.
+
+- List such buys in `coverage.not_owed_media_buy_ids`.
+- Use `coverage.not_owed_package_ids` only when the report definition pinned
+  by the revision lists `package_id` in `dimensions`. At this grain, also list
+  every frozen package of a buy that is not owed. A fully covered buy can
+  include a package outside its flight if every owed package is covered.
+
+Compute `coverage.status` over the remaining (owed) buys and packages only.
+A covered item is a fully or partially covered buy or a covered package.
+
+| Status | Condition |
+| --- | --- |
+| `full` | Every owed buy is fully covered and every owed package is covered. This includes empty scopes and periods with nothing owed. |
+| `partial` | Some coverage exists but the full condition fails. A single partially covered buy suffices. |
+| `unknown` | Nothing is covered and at least one owed item has unknown support. |
+| `none` | At least one item is owed and every owed item is unsupported. |
+
+For example, if one buy ended yesterday and the other is unsupported,
+the status is `none`. If the second buy’s support is unknown, it is `unknown`.
+Neither case is partial. A later snapshot can report measured rows after a
+flight extension. An official revision’s classification is immutable by
+seller policy. The content digests do not cover that classification.
+
 ## Health semantics
 
 | Health | Meaning |
