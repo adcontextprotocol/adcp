@@ -9,6 +9,15 @@ import {
   REGISTRY_AGENT_URL_WILDCARD,
 } from './registry-agent-url-key.js';
 
+/** Every stored spelling of each URL's registry key, deduplicated. */
+function agentUrlKeySpellings(urls: Iterable<string>): string[] {
+  const out = new Set<string>();
+  for (const url of urls) {
+    for (const spelling of registryAgentUrlKeySpellings(url)) out.add(spelling);
+  }
+  return [...out];
+}
+
 /**
  * Discovered agent from adagents.json or list_authorized_properties
  */
@@ -933,30 +942,115 @@ export class FederatedIndexDatabase {
    * authorization was just removed, when nothing else keeps them.
    * Runs inside `reconcileAdagentsAuthorizations`' transaction.
    *
-   * A row is pruned only when all of these hold:
-   *   - `source_type = 'adagents_json'`. Rows learned from a sales agent's
-   *     `list_authorized_properties` are a different flow and are never
-   *     touched.
-   *   - Its registry key is the key of one of `removedAgentUrls`, so only
-   *     agents this reconcile just de-authorized are considered.
-   *   - No publisher still has an `adagents_json` or `aao_hosted`
-   *     authorization for that key. `agent_claim` rows do not count: they
-   *     are unverified, and an agent known only from them is not probed.
-   *   - It is not registered on any member profile, whatever its
-   *     visibility. A registered agent is enrolled independently of any
-   *     publisher's manifest.
+   * The candidates are the `adagents_json` rows whose registry key is the
+   * key of one of `removedAgentUrls`, so only agents this reconcile just
+   * de-authorized are considered. They are locked first: a concurrent crawl
+   * that re-adds the agent through `upsertAgent` then waits for this
+   * transaction and re-inserts the row afterwards, instead of being deleted
+   * out from under. `pruneUnauthorizedDiscoveredAgents` decides which of
+   * them go.
+   */
+  private async pruneOrphanedAdagentsAgents(
+    client: PoolClient,
+    removedAgentUrls: string[],
+  ): Promise<string[]> {
+    const removedKeys = new Set(removedAgentUrls.map(url => registryAgentUrlLookupKey(url)));
+    const discovered = await client.query<{ agent_url: string }>(
+      `SELECT agent_url
+         FROM discovered_agents
+        WHERE source_type = 'adagents_json'
+          AND agent_url = ANY($1::text[])
+        FOR UPDATE`,
+      [agentUrlKeySpellings([...removedAgentUrls, ...removedKeys])],
+    );
+    const candidates = discovered.rows
+      .map(row => row.agent_url)
+      .filter(agentUrl => removedKeys.has(registryAgentUrlLookupKey(agentUrl)));
+    return this.pruneUnauthorizedDiscoveredAgents(client, candidates);
+  }
+
+  /**
+   * Periodic sweep for `adagents_json` agents no publisher authorizes any
+   * more, independent of any one reconcile.
    *
-   * The candidate rows are locked first. A concurrent crawl that re-adds
-   * the agent through `upsertAgent` then waits for this transaction and
-   * re-inserts the row afterwards, instead of being deleted out from under.
+   * The reconcile prune only sees agents a crawl de-authorizes. An agent
+   * whose authorization went before that prune existed, or whose dropping
+   * publisher is never crawled again, keeps a `discovered_agents` row that
+   * no reconcile will revisit, and the crawler keeps probing it hourly. This
+   * sweep applies the same rule (`pruneUnauthorizedDiscoveredAgents`) to
+   * every such row.
+   *
+   * Grace period: a row is only a candidate when both `discovered_at` and
+   * `last_validated` are older than `gracePeriodHours`. A crawl records an
+   * agent with `upsertAgent` (insert sets `discovered_at`, update sets
+   * `last_validated`) before it writes the authorization, so a crawl that
+   * is midway through re-adding the agent always falls inside the window.
+   * Candidate rows are taken `FOR UPDATE SKIP LOCKED`, so the sweep never
+   * waits on, or deletes from under, a crawl holding the row.
+   *
+   * At most `limit` rows are examined per run, oldest first. SQL excludes
+   * rows that are authorized or registered under exactly their own
+   * spelling, so the batch is made of real candidates; a row kept only
+   * because another spelling of its key is authorized or registered is
+   * re-examined on each run.
+   */
+  async sweepOrphanedAdagentsAgents(
+    options: { gracePeriodHours?: number; limit?: number } = {},
+  ): Promise<{ examined: number; agentsPruned: string[] }> {
+    const gracePeriodHours = options.gracePeriodHours ?? 24;
+    const limit = options.limit ?? 200;
+    const client = await getClient();
+    try {
+      await client.query('BEGIN');
+      const candidates = await client.query<{ agent_url: string }>(
+        `SELECT d.agent_url
+           FROM discovered_agents d
+          WHERE d.source_type = 'adagents_json'
+            AND d.discovered_at < NOW() - make_interval(hours => $1)
+            AND (d.last_validated IS NULL OR d.last_validated < NOW() - make_interval(hours => $1))
+            AND NOT EXISTS (
+              SELECT 1 FROM agent_publisher_authorizations a
+               WHERE a.agent_url = d.agent_url
+                 AND a.source IN ('adagents_json', 'aao_hosted')
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM member_profiles mp
+               WHERE mp.agents @> jsonb_build_array(jsonb_build_object('url', d.agent_url))
+            )
+          ORDER BY d.discovered_at, d.agent_url
+          LIMIT $2
+          FOR UPDATE OF d SKIP LOCKED`,
+        [gracePeriodHours, limit],
+      );
+      const examined = candidates.rows.map(row => row.agent_url);
+      const agentsPruned = await this.pruneUnauthorizedDiscoveredAgents(client, examined);
+      await client.query('COMMIT');
+      return { examined: examined.length, agentsPruned };
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  /**
+   * Of `candidates` (raw `discovered_agents.agent_url` values with
+   * `source_type = 'adagents_json'`, already locked by the caller), delete
+   * the ones nothing keeps, and return them. A candidate is kept when:
+   *   - some publisher still has an `adagents_json` or `aao_hosted`
+   *     authorization for its registry key. `agent_claim` rows do not
+   *     count: they are unverified, and an agent known only from them is
+   *     not probed; or
+   *   - it is registered on any member profile, whatever its visibility.
+   *     A registered agent is enrolled independently of any manifest.
+   * Rows of any other `source_type` are never deleted.
    *
    * URLs are matched by registry key in the app. SQL only narrows by the
    * key's stored spellings (`registryAgentUrlKeySpellings`), so a row held
-   * under a spelling outside that set is missed by the lookup. For the
-   * candidate rows that means an agent survives, which is the safe
-   * direction. For the still-authorized and registered checks it would
-   * mean a wrong prune, but the next crawl of the publisher that still
-   * lists the agent re-creates the row.
+   * under a spelling outside that set is missed. For the still-authorized
+   * and registered checks that would mean a wrong prune, but the next crawl
+   * of the publisher that still lists the agent re-creates the row.
    *
    * Also removes the agent's `agent_health_snapshot` and
    * `agent_capabilities_snapshot` rows. Those are caches the probe of this
@@ -967,33 +1061,13 @@ export class FederatedIndexDatabase {
    * opt-out, lifecycle stage) that must survive the agent dropping out of
    * the index and coming back.
    */
-  private async pruneOrphanedAdagentsAgents(
+  private async pruneUnauthorizedDiscoveredAgents(
     client: PoolClient,
-    removedAgentUrls: string[],
+    candidates: string[],
   ): Promise<string[]> {
-    const removedKeys = new Set(removedAgentUrls.map(url => registryAgentUrlLookupKey(url)));
-    const spellingsOf = (urls: Iterable<string>): string[] => {
-      const out = new Set<string>();
-      for (const url of urls) {
-        for (const spelling of registryAgentUrlKeySpellings(url)) out.add(spelling);
-      }
-      return [...out];
-    };
-
-    const discovered = await client.query<{ agent_url: string }>(
-      `SELECT agent_url
-         FROM discovered_agents
-        WHERE source_type = 'adagents_json'
-          AND agent_url = ANY($1::text[])
-        FOR UPDATE`,
-      [spellingsOf([...removedAgentUrls, ...removedKeys])],
-    );
-    const candidates = discovered.rows
-      .map(row => row.agent_url)
-      .filter(agentUrl => removedKeys.has(registryAgentUrlLookupKey(agentUrl)));
     if (candidates.length === 0) return [];
 
-    const candidateSpellings = spellingsOf(candidates);
+    const candidateSpellings = agentUrlKeySpellings(candidates);
     const keep = new Set<string>();
     const stillAuthorized = await client.query<{ agent_url: string }>(
       `SELECT DISTINCT agent_url

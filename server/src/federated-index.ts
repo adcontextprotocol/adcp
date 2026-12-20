@@ -383,6 +383,28 @@ export class FederatedIndexService {
   }
 
   /**
+   * Sweep `adagents_json` agents that no publisher authorizes any more and
+   * that no reconcile will revisit (for example, ones de-authorized before
+   * the reconcile prune existed). Bounded per run and gated by a grace
+   * period; see `FederatedIndexDatabase.sweepOrphanedAdagentsAgents`.
+   * A no-op when there is nothing to prune.
+   */
+  async sweepOrphanedAdagentsAgents(
+    options: { gracePeriodHours?: number; limit?: number } = {},
+  ): Promise<{ examined: number; pruned: number }> {
+    const { examined, agentsPruned } = await this.db.sweepOrphanedAdagentsAgents(options);
+    if (agentsPruned.length > 0) {
+      log.info(
+        { examined, pruned: agentsPruned.length, agentsPruned },
+        'Orphan sweep pruned discovered agents no publisher authorizes any more',
+      );
+    } else if (examined > 0) {
+      log.debug({ examined }, 'Orphan sweep found nothing to prune');
+    }
+    return { examined, pruned: agentsPruned.length };
+  }
+
+  /**
    * Record a publisher discovered from a sales agent's list_authorized_properties.
    */
   async recordPublisherFromAgent(

@@ -30,8 +30,13 @@ const CLAIMED = 'https://claimed.prune-discovered.example/mcp';
 const SLASHED = 'https://slashed.prune-discovered.example/mcp';
 const UNRELATED = 'https://unrelated.prune-discovered.example/mcp';
 const KEPT = 'https://kept.prune-discovered.example/mcp';
+const STALE = 'https://stale.prune-discovered.example/mcp';
+const FRESH = 'https://fresh.prune-discovered.example/mcp';
 
-const ALL_AGENTS = [DROPPED, SHARED, HOSTED, REGISTERED, CLAIMED, SLASHED, `${SLASHED}/`, UNRELATED, KEPT];
+const ALL_AGENTS = [
+  DROPPED, SHARED, HOSTED, REGISTERED, `${REGISTERED}/`, CLAIMED, SLASHED, `${SLASHED}/`,
+  UNRELATED, KEPT, STALE, FRESH,
+];
 
 describe('reconcileAdagentsAuthorizations prunes orphaned discovered agents', () => {
   let pool: Pool;
@@ -64,6 +69,31 @@ describe('reconcileAdagentsAuthorizations prunes orphaned discovered agents', ()
       `INSERT INTO agent_publisher_authorizations (agent_url, publisher_domain, source)
        VALUES ($1, $2, $3)`,
       [agentUrl, publisherDomain, source],
+    );
+  }
+
+  /** Back-date a row past the sweep's grace period. */
+  async function age(agentUrl: string, hours = 48): Promise<void> {
+    await pool.query(
+      `UPDATE discovered_agents
+          SET discovered_at = NOW() - make_interval(hours => $2),
+              last_validated = NOW() - make_interval(hours => $2)
+        WHERE agent_url = $1`,
+      [agentUrl, hours],
+    );
+  }
+
+  async function registerAgent(agentUrl: string): Promise<void> {
+    await pool.query(
+      `INSERT INTO organizations (workos_organization_id, name, is_personal, created_at, updated_at)
+       VALUES ($1, 'Prune Discovered Test Org', true, NOW(), NOW())
+       ON CONFLICT (workos_organization_id) DO NOTHING`,
+      [ORG_ID],
+    );
+    await pool.query(
+      `INSERT INTO member_profiles (workos_organization_id, display_name, slug, is_public, agents)
+       VALUES ($1, 'Prune Discovered Test', 'prune-discovered-test', false, $2::jsonb)`,
+      [ORG_ID, JSON.stringify([{ url: agentUrl, visibility: 'private', type: 'sales' }])],
     );
   }
 
@@ -186,16 +216,7 @@ describe('reconcileAdagentsAuthorizations prunes orphaned discovered agents', ()
   });
 
   it('keeps a registered agent, whatever its visibility', async () => {
-    await pool.query(
-      `INSERT INTO organizations (workos_organization_id, name, is_personal, created_at, updated_at)
-       VALUES ($1, 'Prune Discovered Test Org', true, NOW(), NOW())`,
-      [ORG_ID],
-    );
-    await pool.query(
-      `INSERT INTO member_profiles (workos_organization_id, display_name, slug, is_public, agents)
-       VALUES ($1, 'Prune Discovered Test', 'prune-discovered-test', false, $2::jsonb)`,
-      [ORG_ID, JSON.stringify([{ url: REGISTERED, visibility: 'private', type: 'sales' }])],
-    );
+    await registerAgent(REGISTERED);
     await discover(REGISTERED);
     await authorize(REGISTERED, PUBLISHER);
 
@@ -273,5 +294,125 @@ describe('reconcileAdagentsAuthorizations prunes orphaned discovered agents', ()
     await federatedIndex.reconcileAdagentsAuthorizations(PUBLISHER, [KEPT]);
 
     expect(await discoveredUrls()).toEqual([KEPT]);
+  });
+
+  describe('periodic sweep', () => {
+    async function sweptOurs(options?: { gracePeriodHours?: number; limit?: number }): Promise<string[]> {
+      const result = await db.sweepOrphanedAdagentsAgents(options);
+      return result.agentsPruned.filter(url => ALL_AGENTS.includes(url)).sort();
+    }
+
+    it('prunes a pre-existing orphan no reconcile ever touches', async () => {
+      // De-authorized long ago: no authorization row left anywhere, so no
+      // reconcile will see it as stale again.
+      await discover(STALE);
+      await age(STALE);
+      await pool.query(
+        `INSERT INTO agent_health_snapshot (agent_url, online, checked_at) VALUES ($1, false, NOW())`,
+        [STALE],
+      );
+      await pool.query(
+        `INSERT INTO agent_capabilities_snapshot (agent_url, protocol, last_discovered) VALUES ($1, 'mcp', NOW())`,
+        [STALE],
+      );
+      await pool.query(`INSERT INTO agent_registry_metadata (agent_url) VALUES ($1)`, [STALE]);
+      expect((await probeableUrls()).has(STALE)).toBe(true);
+
+      expect(await sweptOurs()).toEqual([STALE]);
+
+      expect(await discoveredUrls()).toEqual([KEPT]);
+      expect((await probeableUrls()).has(STALE)).toBe(false);
+      const health = await pool.query(`SELECT 1 FROM agent_health_snapshot WHERE agent_url = $1`, [STALE]);
+      const capabilities = await pool.query(
+        `SELECT 1 FROM agent_capabilities_snapshot WHERE agent_url = $1`,
+        [STALE],
+      );
+      const metadata = await pool.query(`SELECT 1 FROM agent_registry_metadata WHERE agent_url = $1`, [STALE]);
+      expect(health.rowCount).toBe(0);
+      expect(capabilities.rowCount).toBe(0);
+      expect(metadata.rowCount).toBe(1);
+    });
+
+    it('keeps an orphan inside the grace period', async () => {
+      // Just inserted: a crawl may be about to write its authorization.
+      await discover(FRESH);
+      // Discovered long ago but re-recorded by a crawl an hour ago.
+      await discover(STALE);
+      await age(STALE);
+      await pool.query(
+        `UPDATE discovered_agents SET last_validated = NOW() - INTERVAL '1 hour' WHERE agent_url = $1`,
+        [STALE],
+      );
+
+      expect(await sweptOurs()).toEqual([]);
+      expect(await discoveredUrls()).toEqual([FRESH, KEPT, STALE].sort());
+    });
+
+    it('keeps still-authorized agents, under any source that counts and any spelling of the key', async () => {
+      await discover(SHARED);
+      await authorize(SHARED, OTHER_PUBLISHER);
+      await discover(HOSTED);
+      await authorize(HOSTED, OTHER_PUBLISHER, 'aao_hosted');
+      await discover(SLASHED);
+      await authorize(`${SLASHED}/`, OTHER_PUBLISHER);
+      for (const url of [KEPT, SHARED, HOSTED, SLASHED]) await age(url);
+
+      expect(await sweptOurs()).toEqual([]);
+      expect(await discoveredUrls()).toEqual([HOSTED, KEPT, SHARED, SLASHED].sort());
+    });
+
+    it('does not count an agent_claim as an authorization', async () => {
+      await discover(CLAIMED);
+      await authorize(CLAIMED, OTHER_PUBLISHER, 'agent_claim');
+      await age(CLAIMED);
+
+      expect(await sweptOurs()).toEqual([CLAIMED]);
+    });
+
+    it('keeps registered agents, including under another spelling of the key', async () => {
+      await registerAgent(`${REGISTERED}/`);
+      await discover(REGISTERED);
+      await age(REGISTERED);
+
+      expect(await sweptOurs()).toEqual([]);
+      expect(await discoveredUrls()).toContain(REGISTERED);
+    });
+
+    it('never deletes a row from another source type', async () => {
+      await discover(UNRELATED, 'list_authorized_properties');
+      await age(UNRELATED);
+
+      expect(await sweptOurs()).toEqual([]);
+      expect(await discoveredUrls()).toContain(UNRELATED);
+    });
+
+    it('examines at most `limit` rows per run', async () => {
+      await discover(STALE);
+      await discover(DROPPED);
+      await age(STALE, 72);
+      await age(DROPPED, 48);
+
+      const first = await db.sweepOrphanedAdagentsAgents({ limit: 1 });
+      // Other suites' rows can share this database, so only the bound is
+      // asserted, not which row it was.
+      expect(first.examined).toBe(1);
+      expect(first.agentsPruned.length).toBeLessThanOrEqual(1);
+    });
+
+    it('is a no-op when there is nothing to prune', async () => {
+      await age(KEPT);
+      expect(await sweptOurs()).toEqual([]);
+      expect(await discoveredUrls()).toEqual([KEPT]);
+    });
+
+    it('runs through the service the crawler calls', async () => {
+      await discover(STALE);
+      await age(STALE);
+
+      const result = await federatedIndex.sweepOrphanedAdagentsAgents();
+
+      expect(result.pruned).toBeGreaterThanOrEqual(1);
+      expect(await discoveredUrls()).toEqual([KEPT]);
+    });
   });
 });
