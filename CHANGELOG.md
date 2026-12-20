@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.1.35
+
+### Patch Changes
+
+- 646e9af: `billing_finality_delivery` (1.0.2): the final usage step declares `requires_tool: report_usage`. `report_usage` is optional, so a seller that does not advertise it now has that step graded not applicable instead of failed, and the storyboard is no longer graded partial. Its provisional and final delivery checks are still graded. No later step reads state from the usage report, so the skip cannot cascade.
+- 2ea277a: Compliance storyboards that need `comply_test_controller` now declare `requires: [controller]`. That covers storyboards that seed fixtures through the controller (`prerequisites.controller_seeding: true`) and storyboards that list it in `required_tools`. `required_tools` is an any-of list, so naming the controller there never gated a storyboard: a seller without a controller ran it, had every controller-dependent step skipped, and failed it. Such a seller now gets one storyboard-level `requirement_unmet` skip naming `controller`, and the storyboard is not applicable. A controller lost mid-run still grades per step. This backports #7986 to 3.1: 38 storyboards gain the gate and a patch version bump, including `delivery_reporting`, `dependency_impairment` and `dependency_impairment_cardinality`. A new lint (`lint-storyboard-controller-requires`, wired into the compliance build) fails if a storyboard needs the controller without the gate.
+
+  `invalid_transitions`, `creative_fate_after_cancellation` and `measurement_terms_rejected` now declare the sandbox account their steps address, as on 3.2.x: a `fixtures.accounts[]` entry with `sandbox: true`, and `sandbox: true` on every step's account. Their requests previously got `sandbox: true` only from the runner's account routing, so a runner could not tell from the storyboard that they need a sandbox account, and a seller that declares `account.sandbox: false` ran them and failed its correct refusals. A runner can now grade them not applicable for that seller. This line does not seed the fixture (the storyboards have no `controller_seeding`), so they still run without a test controller, and a sandbox-capable seller sees the same calls, with `account.sandbox: true` on the accounts the storyboards author. Each gets a patch version bump.
+
 ## 3.1.34
 
 ### Patch Changes
