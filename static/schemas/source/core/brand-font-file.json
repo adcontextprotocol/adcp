@@ -1,0 +1,45 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/brand-font-file.json",
+  "title": "Brand Font File",
+  "type": "object",
+  "description": "A font file with weight, style, and variable font metadata",
+  "properties": {
+    "url": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https://",
+      "description": "HTTPS URL to the font file (WOFF2, TTF, or OTF)"
+    },
+    "weight": {
+      "type": "integer",
+      "minimum": 100,
+      "maximum": 900,
+      "description": "CSS numeric font-weight for static fonts (100-900)"
+    },
+    "weight_range": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 100,
+        "maximum": 900
+      },
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "Variable font weight axis range as [min, max] (e.g., [100, 900]). Use instead of weight for variable fonts."
+    },
+    "style": {
+      "type": "string",
+      "enum": [
+        "normal",
+        "italic",
+        "oblique"
+      ],
+      "description": "CSS font-style"
+    }
+  },
+  "required": [
+    "url"
+  ],
+  "additionalProperties": true
+}
