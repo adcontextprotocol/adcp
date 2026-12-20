@@ -509,6 +509,35 @@ describe('wrapper contract', () => {
       liveSelection,
       { adcp_supported_versions: ['3.1'] },
     )).toBe(false);
+    // A range-confirmed selection still needs the run to list that range.
+    expect(selectedComplianceTargetMatchesObservedProfile(
+      liveSelection,
+      { adcp_major_versions: [3] },
+    )).toBe(false);
+  });
+
+  it('keeps a 3.0-only selection while the run still answers as AdCP 3 without versions', () => {
+    const stable = hostedComplianceTarget('3.0');
+    const selection = { target: stable, confirmed: true, source: 'live' as const, adcp3_0Only: true as const };
+
+    expect(selectedComplianceTargetMatchesObservedProfile(
+      selection,
+      { adcp_major_versions: [3], adcp_version: 'v3' },
+    )).toBe(true);
+    expect(selectedComplianceTargetMatchesObservedProfile(
+      selection,
+      { adcp_supported_versions: ['3.0'] },
+    )).toBe(true);
+    // Newer evidence that contradicts the 3.0-only answer supersedes it.
+    expect(selectedComplianceTargetMatchesObservedProfile(
+      selection,
+      { adcp_supported_versions: ['3.1'] },
+    )).toBe(false);
+    expect(selectedComplianceTargetMatchesObservedProfile(
+      selection,
+      { capabilities_probe_error: 'connect ECONNREFUSED' },
+    )).toBe(false);
+    expect(selectedComplianceTargetMatchesObservedProfile(selection, undefined)).toBe(false);
   });
 
   it('rejects unsupported compliance targets before path resolution', () => {
