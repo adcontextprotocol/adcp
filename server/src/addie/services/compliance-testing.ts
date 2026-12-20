@@ -32,6 +32,7 @@ import {
   hostedComplianceOptions,
   hostedComplianceOptionsForRecordedVersion,
   hostedAuthProbeTaskForProfile,
+  hostedCapabilityRecoveryTargets,
   hostedStaticApiKeyForProfile,
   agentAdvertisesHostedComplianceTarget,
   agentAdvertisesBadgeEligibleHostedComplianceTarget,
@@ -49,10 +50,13 @@ import {
 } from '../../compliance/forward-introduced-specialisms.js';
 import {
   classifyComplianceStep,
+  isCapabilityGatedPhase,
+  isNonGatingOptionalPhaseStep,
   isRunnerOwnedGap,
   NOT_APPLICABLE_WITHOUT_CONTRACT,
   runnerCapabilitiesFromProvenance,
   type RunnerCapabilities,
+  type StepDisposition,
 } from '../../compliance/step-disposition.js';
 import {
   complianceDirWith3_0GovernanceScoping,
@@ -567,6 +571,53 @@ export function defaultComplianceTarget(): HostedComplianceTarget {
   return hostedComplianceTarget();
 }
 
+type CapabilityDiscoveryResult = Awaited<ReturnType<typeof testCapabilityDiscovery>>;
+
+/**
+ * The agent answered `get_adcp_capabilities` as an AdCP 3 agent but did not
+ * list `adcp.supported_versions`. That is the 3.0 response shape, which a
+ * dual 3.0/3.1+ agent legitimately returns for a major-only request.
+ */
+function answeredWithoutSupportedVersions(profile: CapabilityDiscoveryResult['profile'] | undefined): boolean {
+  if (!profile || profile.capabilities_probe_error) return false;
+  if (profile.adcp_supported_versions?.length) return false;
+  return Boolean(profile.adcp_major_versions?.length || profile.adcp_version);
+}
+
+/**
+ * Re-probe pinned to each hosted line, newest first, and return the first
+ * discovery that reports supported versions. A failed or still version-less
+ * probe moves on to the next line; caller cancellation is rethrown.
+ */
+async function rediscoverWithPinnedTargets(
+  agentUrl: string,
+  options: ComplyOptions,
+): Promise<CapabilityDiscoveryResult | undefined> {
+  for (const target of hostedCapabilityRecoveryTargets()) {
+    try {
+      const discovery = await discoverCapabilitiesWithDeadline(
+        agentUrl,
+        hostedCapabilityDiscoveryOptions(options, target),
+      );
+      if (discovery.profile?.adcp_supported_versions?.length) {
+        logger.info(
+          {
+            agentUrl,
+            pinnedTarget: target.requested,
+            supportedVersions: discovery.profile.adcp_supported_versions,
+          },
+          'Recovered supported versions with a pinned capability probe',
+        );
+        return discovery;
+      }
+    } catch (err) {
+      if (options.signal?.aborted) throw err;
+      logger.warn({ err, agentUrl, pinnedTarget: target.requested }, 'Pinned capability re-probe failed');
+    }
+  }
+  return undefined;
+}
+
 export async function selectComplianceTargetForAgentSelection(
   agentUrl: string,
   options: ComplyOptions,
@@ -593,10 +644,16 @@ export async function selectComplianceTargetForAgentSelection(
     // declared range. Pin a last-known compatible target when available so
     // the probe can recover the current profile instead of failing before it
     // gets a chance to report supported_versions.
-    const discovery = await discoverCapabilitiesWithDeadline(
+    let discovery = await discoverCapabilitiesWithDeadline(
       agentUrl,
       hostedCapabilityDiscoveryOptions(options, compatibleSeededTarget),
     );
+    if (!compatibleSeededTarget && answeredWithoutSupportedVersions(discovery.profile)) {
+      // No history to pin to, and the major-only bootstrap got a 3.0-shaped
+      // answer. Ask again at release precision so an agent that also serves
+      // 3.1+ reports its range instead of being skipped indefinitely.
+      discovery = await rediscoverWithPinnedTargets(agentUrl, options) ?? discovery;
+    }
     const target = mode === 'canonical'
       ? selectCanonicalHostedComplianceTargetForProfile(discovery.profile, fallback)
       : selectHostedComplianceTargetForProfile(discovery.profile, fallback);
@@ -1072,7 +1129,47 @@ function classifyRunStep(result: ComplianceResult, scenario: string, step: RunSt
   if (step.skipped && step.skip_reason === 'prerequisite_failed' && followsFixtureAbort(result, scenario, step)) {
     return 'setup_gap';
   }
-  return classifyComplianceStep(step, scenario);
+  return gradeOptionalPhaseStep(result, scenario, step, classifyComplianceStep(step, scenario));
+}
+
+/** The exact pinned storyboard phase a runner phase came from, if loadable. */
+function pinnedRunPhase(result: ComplianceResult, scenario: string) {
+  const storyboardId = scenarioStoryboardIdForFallback(scenario);
+  const phaseId = phaseIdFromScenario(scenario, storyboardId);
+  if (!storyboardId || !phaseId) return undefined;
+  try {
+    return pinnedStoryboard(result, storyboardId)?.phases.find(candidate => candidate.id === phaseId);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Apply optional-phase semantics to a step's disposition. The runner's
+ * `counts_toward_failure: false` marker is honoured unless the pinned phase is
+ * capability-gated. Without the marker (the SDK's track projection drops it),
+ * a failure or cascade skip is recovered as non_gating from the pinned
+ * storyboard (isNonGatingOptionalPhaseStep). Without the exact pinned phase it
+ * keeps counting.
+ */
+function gradeOptionalPhaseStep(
+  result: ComplianceResult,
+  scenario: string,
+  step: RunStep,
+  disposition: StepDisposition,
+): StepDisposition {
+  if (disposition === 'non_gating') {
+    const phase = pinnedRunPhase(result, scenario);
+    return phase && isCapabilityGatedPhase(phase) ? 'failed' : 'non_gating';
+  }
+  if (disposition !== 'failed' && disposition !== 'dependency_failed') return disposition;
+  if (step.counts_toward_failure !== undefined) return disposition;
+  const phase = pinnedRunPhase(result, scenario);
+  if (!phase?.optional) return disposition;
+  const phaseSteps = result.tracks.flatMap(track => track.scenarios)
+    .find(candidate => candidate.scenario === scenario &&
+      (candidate.steps as readonly unknown[] | undefined)?.includes(step))?.steps ?? [];
+  return isNonGatingOptionalPhaseStep(step, { phase, phaseSteps }) ? 'non_gating' : disposition;
 }
 
 /**
@@ -1322,8 +1419,12 @@ function normalizeGradedTracks(result: ComplianceResult): ComplianceResult {
       const dispositions = scenario.steps.map(step => classifyRunStep(result, String(scenario.scenario), step));
       const hasFailure = dispositions.some(d => d === 'failed' || d === 'dependency_failed');
       const fixtureAborted = scenario.steps.some(step => step.skipped && step.skip_reason === 'fixture_unavailable');
+      // A non_gating step is neither a pass nor a failure for the track status
+      // below, but its phase still did not pass: tracks_json passed_count keeps
+      // it visible.
+      const hasNonGatingFailure = dispositions.includes('non_gating');
       return {
-        scenario: { ...scenario, overall_passed: !hasFailure },
+        scenario: { ...scenario, overall_passed: !hasFailure && !hasNonGatingFailure },
         dispositions: fixtureAborted && !hasFailure ? [] : dispositions,
       };
     });
@@ -1531,7 +1632,10 @@ export function deriveStoryboardStatuses(
       agg.steps.push(...s.steps);
       for (const step of s.steps) {
         const disposition = classifyRunStep(result, String(s.scenario), step);
-        if (disposition === 'not_applicable') continue;
+        // A failure or cascade skip the runner does not count (optional
+        // phase) is neither passed nor in the total; step_diagnostics still
+        // store the failure.
+        if (disposition === 'not_applicable' || disposition === 'non_gating') continue;
         if (disposition === 'setup_gap') {
           agg.controllerSkipped++;
           if (step.skip_reason === 'fixture_unavailable') agg.fixtureUnavailable = true;

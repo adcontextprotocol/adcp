@@ -448,6 +448,26 @@ export function hostedComplianceTargetPreference(): HostedComplianceTarget[] {
   });
 }
 
+/**
+ * Stable hosted targets to pin a capability re-probe to, newest first.
+ *
+ * A major-only `get_adcp_capabilities` request is a 3.0-style request, and the
+ * 3.0 response schema has no `adcp.supported_versions`. An agent that serves
+ * both 3.0 and 3.1+ may therefore answer it without advertising its release
+ * range. Pinning the request to a release-precision version makes it answer
+ * with the 3.1+ shape, which does carry `supported_versions`. Lines whose
+ * published artifacts are absent on this branch are skipped.
+ */
+export function hostedCapabilityRecoveryTargets(): HostedComplianceTarget[] {
+  return HOSTED_COMPLIANCE_PREFERRED_LINES.flatMap(line => {
+    try {
+      return [hostedComplianceTarget(line)];
+    } catch {
+      return [];
+    }
+  });
+}
+
 function hostedComplianceTargetForBundledVersion(version: string): HostedComplianceTarget {
   const stableLine = complianceReleaseLine(version);
   if (stableLine === DEFAULT_HOSTED_COMPLIANCE_LINE && !version.includes('-')) {

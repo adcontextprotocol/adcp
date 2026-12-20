@@ -73,9 +73,15 @@
     },
     {
       "properties": {
+        "country": { "const": "NL" },
+        "system": { "enum": ["pc4", "full", "postal_code", "custom"] }
+      }
+    },
+    {
+      "properties": {
         "country": {
           "not": {
-            "enum": ["US", "GB", "CA", "DE", "CH", "AT", "FR", "AU", "BR", "IN", "ZA"]
+            "enum": ["US", "GB", "CA", "DE", "CH", "AT", "FR", "AU", "BR", "IN", "ZA", "NL"]
           }
         },
         "system": { "enum": ["postal_code", "custom"] }

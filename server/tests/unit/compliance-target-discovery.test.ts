@@ -16,6 +16,13 @@ const mocks = vi.hoisted(() => ({
     complianceDir: '/compliance/3.1.13',
     schemaRoot: '/schemas/3.1.13',
   },
+  newerTarget: {
+    requested: '3.3',
+    version: '3.3.5',
+    complianceDir: '/compliance/3.3.5',
+    schemaRoot: '/schemas/3.3.5',
+  },
+  recoveryTargets: vi.fn((): unknown[] => []),
 }));
 
 vi.mock('@adcp/sdk/testing', () => ({
@@ -40,6 +47,7 @@ vi.mock('../../src/services/hosted-compliance-version.js', () => ({
   bundledComplianceVersions: () => [],
   compareComplianceVersions: () => 0,
   hostedAuthProbeTaskForProfile: vi.fn(),
+  hostedCapabilityRecoveryTargets: mocks.recoveryTargets,
   hostedStaticApiKeyForProfile: vi.fn(),
   agentAdvertisesBadgeEligibleHostedComplianceTarget: vi.fn().mockReturnValue(false),
   badgeEligibleVersionsForHostedComplianceTarget: vi.fn().mockReturnValue([]),
@@ -218,6 +226,102 @@ describe('hosted compliance target discovery deadline', () => {
     const options = mocks.discovery.mock.calls[0][1];
     expect(options.adcpVersion).toBe(mocks.selectedTarget.version);
     expect(options.versionEnvelope).toBe('auto');
+  });
+
+  it('re-probes at release precision when a major-only answer omits supported versions', async () => {
+    // A dual 3.0/3.1 agent answers a major-only request with the 3.0 shape,
+    // which has no adcp.supported_versions. With no run history to pin to,
+    // the pinned re-probe is the only way to learn its range.
+    mocks.recoveryTargets.mockReturnValue([mocks.newerTarget, mocks.selectedTarget]);
+    mocks.discovery
+      .mockResolvedValueOnce({ profile: { adcp_major_versions: [3], adcp_version: 'v3' }, steps: [] })
+      .mockResolvedValueOnce({
+        profile: { adcp_major_versions: [3], adcp_supported_versions: ['3.0', '3.1'] },
+        steps: [],
+      });
+
+    await expect(selectComplianceTargetForAgentSelection(
+      'https://agent.example/mcp',
+      {},
+      mocks.fallbackTarget,
+      'canonical',
+      [],
+    )).resolves.toEqual({
+      target: mocks.selectedTarget,
+      confirmed: true,
+      source: 'live',
+      supportedVersions: ['3.0', '3.1'],
+    });
+    expect(mocks.discovery).toHaveBeenCalledTimes(2);
+    expect(mocks.discovery.mock.calls[0][1]).toMatchObject({ versionEnvelope: 'major-only' });
+    expect(mocks.discovery.mock.calls[1][1]).toMatchObject({
+      adcpVersion: mocks.newerTarget.version,
+      versionEnvelope: 'auto',
+    });
+  });
+
+  it('moves to the next hosted line when a pinned re-probe fails or stays version-less', async () => {
+    mocks.recoveryTargets.mockReturnValue([mocks.newerTarget, mocks.fallbackTarget, mocks.selectedTarget]);
+    mocks.discovery
+      .mockResolvedValueOnce({ profile: { adcp_major_versions: [3] }, steps: [] })
+      .mockRejectedValueOnce(new Error('VERSION_UNSUPPORTED'))
+      .mockResolvedValueOnce({ profile: { adcp_major_versions: [3] }, steps: [] })
+      .mockResolvedValueOnce({ profile: { adcp_supported_versions: ['3.1'] }, steps: [] });
+
+    const selection = await selectComplianceTargetForAgentSelection(
+      'https://agent.example/mcp',
+      {},
+      mocks.fallbackTarget,
+      'canonical',
+    );
+
+    expect(selection).toMatchObject({ target: mocks.selectedTarget, confirmed: true, source: 'live' });
+    expect(mocks.discovery).toHaveBeenCalledTimes(4);
+    expect(mocks.discovery.mock.calls[3][1]).toMatchObject({ adcpVersion: mocks.selectedTarget.version });
+  });
+
+  it('keeps the untrusted default when no pinned re-probe reports supported versions', async () => {
+    // A 3.0-only agent never lists supported versions, at any precision.
+    mocks.recoveryTargets.mockReturnValue([mocks.newerTarget, mocks.selectedTarget]);
+    mocks.discovery.mockResolvedValue({ profile: { adcp_major_versions: [3] }, steps: [] });
+
+    await expect(selectComplianceTargetForAgentSelection(
+      'https://agent.example/mcp',
+      {},
+      mocks.fallbackTarget,
+      'canonical',
+    )).resolves.toMatchObject({ target: mocks.fallbackTarget, confirmed: false, source: 'default' });
+    expect(mocks.discovery).toHaveBeenCalledTimes(3);
+  });
+
+  it('does not re-probe an agent whose capability probe failed', async () => {
+    mocks.recoveryTargets.mockReturnValue([mocks.newerTarget, mocks.selectedTarget]);
+    mocks.discovery.mockResolvedValue({
+      profile: { capabilities_probe_error: 'HTTP 404' },
+      steps: [],
+    });
+
+    await expect(selectComplianceTargetForAgentSelection(
+      'https://agent.example/mcp',
+      {},
+      mocks.fallbackTarget,
+      'canonical',
+    )).resolves.toMatchObject({ source: 'default' });
+    expect(mocks.discovery).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not re-probe when stored versions already pinned the probe', async () => {
+    mocks.recoveryTargets.mockReturnValue([mocks.newerTarget, mocks.selectedTarget]);
+    mocks.discovery.mockResolvedValue({ profile: { adcp_major_versions: [3] }, steps: [] });
+
+    await expect(selectComplianceTargetForAgentSelection(
+      'https://agent.example/mcp',
+      {},
+      mocks.fallbackTarget,
+      'canonical',
+      ['3.1'],
+    )).resolves.toMatchObject({ target: mocks.selectedTarget, source: 'stored' });
+    expect(mocks.discovery).toHaveBeenCalledTimes(1);
   });
 
   it('hard-stops even when discovery ignores its signal and never settles', async () => {

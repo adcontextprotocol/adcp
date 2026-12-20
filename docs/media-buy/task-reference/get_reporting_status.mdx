@@ -238,7 +238,36 @@ The periods view keeps six facts distinct:
   lineage. An official revision is immutable billing-purpose reporting evidence.
 - An **adjustment** is one immutable accounting-only post-official correction.
   It carries signed control-total deltas in a period derived from a pinned billing
-  calendar/correction policy; it cannot reopen books or alter invoices.
+  calendar and correction policy. It cannot reopen books or alter invoices.
+  The optional `media_buy_deltas` allocates additive corrections without
+  changing official rows or totals.
+
+  - Use only `coverage.covered_package_ids` of the adjusted revision. Each
+    `media_buy_id` must be in `fully_covered_media_buy_ids` or
+    `partially_covered_media_buy_ids`. Exclude unsupported and unknown
+    buys and packages. Preserve the partial label for incomplete coverage.
+  - If the pinned dimensions include `package_id`, every entry must pair a
+    covered package with its buy. Verify that pair against the booking
+    effective for the revision or an official row containing both IDs.
+    Flat coverage lists establish eligibility only. Reject conflicting
+    pairs and leave ownership unverified when independent evidence is missing.
+    Without this dimension, omit `package_id` everywhere and aggregate only
+    the covered packages of each buy.
+  - Include each changed package or, at buy grain, each changed buy exactly
+    once. Changed means at least one nonzero additive delta at that grain.
+    Each entry lists only its nonzero changes, once per name, matching the
+    top-level name, value type and unit. If no entries remain, omit the field.
+  - Sum each additive `sum` or `count` metric exactly in decimal arithmetic.
+    For example, +4.25 USD and −1.25 USD reconcile to +3.00 USD. A missing
+    contribution counts as zero. A zero top-level delta may have no entries
+    for that name, but offsetting changes such as +5 and −5 across packages
+    must both appear at package grain. Only the seller can check completeness
+    against the underlying corrections. Rates, ratios, distinct counts and
+    other non-additive measures stay at the top level only.
+
+  Include the entire received breakdown when verifying
+  `canonical_adjustment_sha256`, even if you use only the aggregate.
+
 - A **materialization** is one attempt to expose that revision through a durable file
   transfer, dataset share, or warehouse for one obligation and destination. A retry
   gets a new materialization ID but keeps the same revision ID.
