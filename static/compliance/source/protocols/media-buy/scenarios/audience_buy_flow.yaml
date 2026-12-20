@@ -1,5 +1,5 @@
 id: media_buy_seller/audience_buy_flow
-version: "1.0.0"
+version: "1.0.1"
 title: "Seller fulfills a media buy with audience targeting from a synced CRM audience"
 category: media_buy_seller
 summary: "Verifies that a seller advertising audience_targeting can ingest a CRM audience via sync_audiences, accept a media buy whose targeting_overlay references the bound audience_id, reject malformed audience references, and report delivery for the audience-targeted buy. Sibling to media_buy_seller/performance_buy_flow on the audience side: the unbound-id rejection is the discriminating assertion."
@@ -16,6 +16,9 @@ track: media_buy
 requires_capability:
   path: media_buy.audience_targeting
   present: true
+
+requires:
+  - controller
 
 required_tools:
   - get_products

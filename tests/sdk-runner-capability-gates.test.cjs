@@ -755,3 +755,84 @@ test('billing finality skips final usage reporting, not fails it, for sellers wi
   assertNoCascadeFailures(withUsage.result);
   assert.equal(withUsage.result.skipped_count, 0);
 });
+
+// required_tools is the lenient any-of (storyboard-schema.yaml), so listing
+// comply_test_controller there never gated these storyboards: a seller with
+// get_products ran them, every controller-dependent step was skipped as
+// missing_test_controller, and the storyboard failed. The storyboard-level
+// requires: [controller] gate makes the whole storyboard not applicable before
+// anything is sent. Backport of #7986 to this line.
+const controllerGatedStoryboards = [
+  // [scenario, tools a controller-less seller advertises, raw capabilities]
+  [
+    'delivery_reporting',
+    ['sync_accounts', 'get_products', 'create_media_buy', 'get_media_buy_delivery'],
+    {},
+  ],
+  [
+    'dependency_impairment',
+    ['get_products', 'list_creative_formats', 'create_media_buy', 'get_media_buys', 'sync_creatives', 'list_creatives', 'update_media_buy'],
+    { creative: { has_creative_library: true }, media_buy: { propagation_surfaces: ['snapshot'] } },
+  ],
+  [
+    'dependency_impairment_cardinality',
+    ['get_products', 'list_creative_formats', 'create_media_buy', 'get_media_buys', 'sync_creatives', 'list_creatives', 'update_media_buy'],
+    { creative: { has_creative_library: true }, media_buy: { propagation_surfaces: ['snapshot'] } },
+  ],
+];
+
+for (const [name, sellerTools, rawCapabilities] of controllerGatedStoryboards) {
+  test(`${name} is not applicable to sellers without comply_test_controller`, async () => {
+    const storyboard = loadParsedMediaBuyStoryboard(name);
+    assert.ok(storyboard.requires.includes('controller'), `${name} must declare requires: [controller]`);
+    assert.ok(storyboard.required_tools.includes('comply_test_controller'));
+
+    const agentTools = ['get_adcp_capabilities', ...sellerTools];
+    const run = async candidate => {
+      const dispatched = [];
+      const result = await runStoryboard('https://agent.example/mcp', candidate, {
+        _profile: { tools: agentTools, raw_capabilities: rawCapabilities },
+        agentTools,
+        _client: {
+          resetContext() {},
+          async executeTask(task, request) {
+            dispatched.push(task);
+            return { success: true, status: 'completed', data: { context: request.context } };
+          },
+        },
+      });
+      return { result, dispatched };
+    };
+
+    const gated = await run(storyboard);
+    assert.deepEqual(gated.dispatched, [], 'a controller-less seller is sent nothing');
+    assert.equal(gated.result.overall_passed, true);
+    assert.equal(gated.result.failed_count, 0);
+    assert.equal(gated.result.skipped_count, 1);
+    const [phase] = gated.result.phases;
+    assert.equal(phase.phase_id, 'requirement_unmet');
+    assert.equal(phase.steps[0].skip.requirement, 'controller');
+    assert.match(phase.steps[0].skip.detail, /comply_test_controller/);
+
+    // Without the gate the same seller runs the storyboard, because the any-of
+    // required_tools list does not stop it, and the storyboard fails: the
+    // controller-dependent steps are skipped and nothing passes.
+    const otherRequires = storyboard.requires.filter(r => r !== 'controller');
+    const ungated = await run({ ...storyboard, requires: otherRequires.length ? otherRequires : undefined });
+    assert.equal(ungated.result.overall_passed, false, `${name} fails without the gate`);
+    assert.notEqual(ungated.result.phases[0].phase_id, 'requirement_unmet');
+  });
+
+  test(`${name} still runs for sellers that advertise comply_test_controller`, async () => {
+    const storyboard = loadParsedMediaBuyStoryboard(name);
+    const agentTools = ['get_adcp_capabilities', ...sellerTools, 'comply_test_controller'];
+    // Strip executable work to isolate the gate without dispatching anything.
+    const result = await runStoryboard(
+      'https://agent.example/mcp',
+      { ...storyboard, prerequisites: undefined, fixtures: undefined, phases: [] },
+      { _profile: { tools: agentTools, raw_capabilities: rawCapabilities }, agentTools }
+    );
+    assert.equal(result.overall_passed, true);
+    assert.equal(result.phases[0].phase_id, 'no_phases');
+  });
+}

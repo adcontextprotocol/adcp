@@ -1,5 +1,5 @@
 id: media_buy_seller/frequency_cap_enforcement
-version: "1.0.0"
+version: "1.0.1"
 title: "Seller honors a package-level frequency cap and reports observed frequency at-or-below the cap"
 category: media_buy_seller
 summary: "Verifies that a seller advertising frequency_capping accepts a package-level frequency_cap (max_impressions + per + window form) on create_media_buy and, after simulated delivery, reports observed reach and frequency on get_media_buy_delivery with the observed frequency at-or-below the requested cap. Runtime-enforcement scenario — no rejection arm. Sellers without frequency_capping grade not_applicable."
@@ -15,6 +15,9 @@ track: media_buy
 requires_capability:
   path: media_buy.frequency_capping
   present: true
+
+requires:
+  - controller
 
 required_tools:
   - get_products

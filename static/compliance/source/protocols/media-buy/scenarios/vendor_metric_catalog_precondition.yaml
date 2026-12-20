@@ -1,5 +1,5 @@
 id: media_buy_seller/vendor_metric_catalog_precondition
-version: "1.0.0"
+version: "1.0.1"
 title: "Vendor-metric external catalog precondition"
 category: media_buy_seller
 summary: "Exercises the 3.1 SHOULD-window behavior for vendor_metric goals whose metric_id is absent from a seeded measurement.metrics[] catalog."
@@ -12,6 +12,9 @@ introduced_in: "3.1"
 requires_capability:
   path: media_buy.vendor_metric_optimization
   present: true
+
+requires:
+  - controller
 
 required_tools:
   - create_media_buy

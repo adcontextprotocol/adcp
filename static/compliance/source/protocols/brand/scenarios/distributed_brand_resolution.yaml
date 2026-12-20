@@ -1,9 +1,12 @@
 id: brand/distributed_brand_resolution
-version: "1.0.0"
+version: "1.0.1"
 title: "Distributed brand.json mutual assertion resolves identity and relationship trust"
 category: brand_baseline
 summary: "Consumer-under-test storyboard for AdCP 3.1 distributed brand.json: a house portfolio points at a child Brand Canonical Document, the child points back with house_domain, mutual assertion unlocks relationship trust, one-sided claims do not, identity stays brand-authored, compliance merges strictest-of, managed_by is directory metadata, and typed trademarks validate at the static-file layer."
 track: brand
+requires:
+  - controller
+
 required_tools:
   - comply_test_controller
 

@@ -1,5 +1,5 @@
 id: media_buy_seller/vendor_metric_optimization_flow
-version: "1.0.0"
+version: "1.0.1"
 title: "Vendor-metric optimization-goal: acceptance and rejection"
 category: media_buy_seller
 summary: "Verifies that a seller supporting vendor_metric_optimization accepts a media buy whose optimization_goal has kind 'vendor_metric' when all preconditions are met, and rejects goals that fail either the capability check or the reporting-coherence check."
@@ -13,6 +13,9 @@ introduced_in: "3.1"
 requires_capability:
   path: media_buy.vendor_metric_optimization
   present: true
+
+requires:
+  - controller
 
 required_tools:
   - get_products
