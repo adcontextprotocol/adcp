@@ -520,7 +520,6 @@ export class PublisherCrawlRequestsDatabase {
       );
       if (!lock.rows[0]?.acquired) {
         await client.query('ROLLBACK');
-        transactionStarted = false;
         return {
           lockAcquired: false,
           enqueuedLastHour: 0,
@@ -603,7 +602,6 @@ export class PublisherCrawlRequestsDatabase {
       ));
       if (budget === 0) {
         await client.query('COMMIT');
-        transactionStarted = false;
         return {
           lockAcquired: true,
           enqueuedLastHour,
