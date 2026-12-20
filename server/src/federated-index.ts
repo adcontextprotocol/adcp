@@ -4,6 +4,9 @@ import { canonicalizeAgentUrl } from './db/publisher-db.js';
 import { declaredAgentUrl } from './db/registry-agent-url-key.js';
 import type { FederatedAgent, FederatedPublisher, DomainLookupResult, AgentType } from './types.js';
 import type { PoolClient } from 'pg';
+import { createLogger } from './logger.js';
+
+const log = createLogger('federated-index');
 
 /**
  * Service layer for the federated agent/publisher registry.
@@ -358,12 +361,25 @@ export class FederatedIndexService {
    * freshly-crawled manifest, in any form — both sides are reduced to the
    * registry key before comparison. An empty list is valid and will delete
    * every prior adagents_json row for the publisher.
+   *
+   * An agent this de-authorizes that no publisher authorizes any more is
+   * also pruned from `discovered_agents`, so the crawler stops probing it.
+   * Registered agents and `list_authorized_properties` rows are kept.
    */
   async reconcileAdagentsAuthorizations(
     publisherDomain: string,
     currentAgentUrls: string[],
   ): Promise<void> {
-    await this.db.reconcileAdagentsAuthorizations(publisherDomain, currentAgentUrls);
+    const { agentsPruned } = await this.db.reconcileAdagentsAuthorizations(
+      publisherDomain,
+      currentAgentUrls,
+    );
+    if (agentsPruned.length > 0) {
+      log.info(
+        { publisherDomain, agentsPruned },
+        'Pruned discovered agents no publisher authorizes any more',
+      );
+    }
   }
 
   /**
