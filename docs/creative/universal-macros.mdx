@@ -167,6 +167,8 @@ Every `declaration_id` is unique within its asset. Each declared token must exis
 
 Sellers publish a seller-wide ceiling in `execution.creative_specs.macro_resolution_capabilities`. The selected product format option publishes the binding set in its top-level `macro_resolution_capabilities` field, alongside `format_kind` and `params`. Each entry is one exact semantic/operation/actor contract; it does not create a cross-product from a semantic list and maximum depth. Capability metadata is deliberately outside canonical `params`: it describes who can process a selected format option, not the creative shape itself.
 
+`macro_resolution_capabilities` is seller-derived and read-only (`readOnly: true` in the schema). The seller's platform computes it when the product is published; a client never authors it. A write that carries the field must send the value the read returned for that `format_option_id`, or omit it. A different value is rejected with `INVALID_REQUEST`, and `error.field` names `macro_resolution_capabilities`. The field is absent on a new declaration.
+
 Standalone creative agents use a separate route rule: the selected `creative.supported_formats[]` entry's `format.macro_resolution_capabilities` is authoritative for build, preview, and validation, and its build-time entries name `performed_by: creative_agent`. The sales seller∩product intersection is evaluated later if the resulting manifest enters a seller execution path.
 
 ```json
