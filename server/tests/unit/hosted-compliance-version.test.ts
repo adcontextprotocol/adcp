@@ -8,9 +8,12 @@ import {
   HOSTED_COMPLIANCE_PREFERRED_LINES,
   hostedCapabilityRecoveryTargets,
   hostedComplianceTarget,
+  hostedComplianceTargetForAdcp3_0OnlyAgent,
   hostedSchemaRoot,
   hostedServedReleaseSchemaRoots,
   resolveHostedComplianceVersion,
+  selectCanonicalHostedComplianceTargetForSupportedVersions,
+  selectHostedComplianceTargetForSupportedVersions,
   withHostedComplianceRunOptions,
   withHostedStoryboardRunOptions,
   withHostedTestOptions,
@@ -25,6 +28,23 @@ describe('hostedCapabilityRecoveryTargets', () => {
     expect(targets.map(target => target.requested)).toEqual([...HOSTED_COMPLIANCE_PREFERRED_LINES]);
     for (const target of targets) {
       expect(target.version).toMatch(/^\d+\.\d+\.\d+$/);
+    }
+  });
+});
+
+describe('3.0-only agents', () => {
+  it('resolve to the stable 3.0 line through the 3.0 alias', () => {
+    const target = hostedComplianceTargetForAdcp3_0OnlyAgent();
+    expect(target).toEqual(hostedComplianceTarget('3.0'));
+    expect(target.requested).toBe('3.0');
+    expect(target.version).toMatch(/^3\.0\.\d+$/);
+  });
+
+  it('are never graded on a newer line, even when the fallback is newer', () => {
+    const newest = hostedCapabilityRecoveryTargets()[0];
+    for (const versions of [['3.0'], ['3.0.28']]) {
+      expect(selectCanonicalHostedComplianceTargetForSupportedVersions(versions, newest).requested).toBe('3.0');
+      expect(selectHostedComplianceTargetForSupportedVersions(versions, newest).requested).toBe('3.0');
     }
   });
 });

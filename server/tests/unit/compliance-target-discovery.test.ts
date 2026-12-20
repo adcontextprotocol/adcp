@@ -22,6 +22,12 @@ const mocks = vi.hoisted(() => ({
     complianceDir: '/compliance/3.3.5',
     schemaRoot: '/schemas/3.3.5',
   },
+  adcp30OnlyTarget: {
+    requested: '3.0',
+    version: '3.0.28',
+    complianceDir: '/compliance/3.0.28',
+    schemaRoot: '/schemas/3.0.28',
+  },
   recoveryTargets: vi.fn((): unknown[] => []),
 }));
 
@@ -48,6 +54,7 @@ vi.mock('../../src/services/hosted-compliance-version.js', () => ({
   compareComplianceVersions: () => 0,
   hostedAuthProbeTaskForProfile: vi.fn(),
   hostedCapabilityRecoveryTargets: mocks.recoveryTargets,
+  hostedComplianceTargetForAdcp3_0OnlyAgent: () => mocks.adcp30OnlyTarget,
   hostedStaticApiKeyForProfile: vi.fn(),
   agentAdvertisesBadgeEligibleHostedComplianceTarget: vi.fn().mockReturnValue(false),
   badgeEligibleVersionsForHostedComplianceTarget: vi.fn().mockReturnValue([]),
@@ -280,8 +287,112 @@ describe('hosted compliance target discovery deadline', () => {
     expect(mocks.discovery.mock.calls[3][1]).toMatchObject({ adcpVersion: mocks.selectedTarget.version });
   });
 
-  it('keeps the untrusted default when no pinned re-probe reports supported versions', async () => {
-    // A 3.0-only agent never lists supported versions, at any precision.
+  it('grades a 3.0-only responder on the 3.0 line as trusted live evidence', async () => {
+    // A 3.0-only agent never lists supported versions, at any precision. Its
+    // AdCP 3 answer plus the unconfirmed newer lines is the evidence.
+    mocks.recoveryTargets.mockReturnValue([mocks.newerTarget, mocks.selectedTarget]);
+    mocks.discovery.mockResolvedValue({ profile: { adcp_major_versions: [3], adcp_version: 'v3' }, steps: [] });
+
+    await expect(selectComplianceTargetForAgentSelection(
+      'https://agent.example/mcp',
+      {},
+      mocks.fallbackTarget,
+      'canonical',
+    )).resolves.toEqual({
+      target: mocks.adcp30OnlyTarget,
+      confirmed: true,
+      source: 'live',
+      adcp3_0Only: true,
+    });
+    expect(mocks.discovery).toHaveBeenCalledTimes(3);
+    expect(mocks.discovery.mock.calls[1][1]).toMatchObject({ adcpVersion: mocks.newerTarget.version });
+    expect(mocks.discovery.mock.calls[2][1]).toMatchObject({ adcpVersion: mocks.selectedTarget.version });
+  });
+
+  it('treats a pinned probe the agent rejects as not confirming that line', async () => {
+    mocks.recoveryTargets.mockReturnValue([mocks.newerTarget, mocks.selectedTarget]);
+    mocks.discovery
+      .mockResolvedValueOnce({ profile: { adcp_major_versions: [3] }, steps: [] })
+      .mockResolvedValueOnce({ profile: { capabilities_probe_error: 'VERSION_UNSUPPORTED' }, steps: [] })
+      .mockResolvedValueOnce({ profile: { adcp_major_versions: [3] }, steps: [] });
+
+    await expect(selectComplianceTargetForAgentSelection(
+      'https://agent.example/mcp',
+      {},
+      mocks.fallbackTarget,
+      'preferred',
+    )).resolves.toMatchObject({ target: mocks.adcp30OnlyTarget, source: 'live', adcp3_0Only: true });
+  });
+
+  it('grades on 3.1 when the 3.1 re-probe confirms a range after 3.3 does not', async () => {
+    mocks.recoveryTargets.mockReturnValue([mocks.newerTarget, mocks.selectedTarget]);
+    mocks.discovery
+      .mockResolvedValueOnce({ profile: { adcp_major_versions: [3] }, steps: [] })
+      .mockResolvedValueOnce({ profile: { capabilities_probe_error: 'VERSION_UNSUPPORTED' }, steps: [] })
+      .mockResolvedValueOnce({ profile: { adcp_major_versions: [3], adcp_supported_versions: ['3.0', '3.1'] }, steps: [] });
+
+    const selection = await selectComplianceTargetForAgentSelection(
+      'https://agent.example/mcp',
+      {},
+      mocks.fallbackTarget,
+      'canonical',
+    );
+
+    expect(selection).toEqual({
+      target: mocks.selectedTarget,
+      confirmed: true,
+      source: 'live',
+      supportedVersions: ['3.0', '3.1'],
+    });
+  });
+
+  it('stays unconfirmed when a pinned re-probe could not complete', async () => {
+    // A timed-out probe says nothing about whether the agent serves that line.
+    mocks.recoveryTargets.mockReturnValue([mocks.newerTarget, mocks.selectedTarget]);
+    mocks.discovery
+      .mockResolvedValueOnce({ profile: { adcp_major_versions: [3] }, steps: [] })
+      .mockRejectedValueOnce(new Error('Hosted compliance target pre-discovery timed out after 30000ms'))
+      .mockResolvedValueOnce({ profile: { adcp_major_versions: [3] }, steps: [] });
+
+    await expect(selectComplianceTargetForAgentSelection(
+      'https://agent.example/mcp',
+      {},
+      mocks.fallbackTarget,
+      'canonical',
+    )).resolves.toEqual({ target: mocks.fallbackTarget, confirmed: false, source: 'default' });
+  });
+
+  it('keeps a dead URL unconfirmed and never grades it on 3.0', async () => {
+    mocks.recoveryTargets.mockReturnValue([mocks.newerTarget, mocks.selectedTarget]);
+    mocks.discovery.mockRejectedValue(new Error('connect ECONNREFUSED'));
+
+    await expect(selectComplianceTargetForAgentSelection(
+      'https://agent.example/mcp',
+      {},
+      mocks.fallbackTarget,
+      'canonical',
+    )).resolves.toEqual({ target: mocks.fallbackTarget, confirmed: false, source: 'default' });
+    expect(mocks.discovery).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['a non-AdCP answer', {}],
+    ['an AdCP major other than 3', { adcp_major_versions: [4] }],
+  ])('keeps %s unconfirmed', async (_label, profile) => {
+    mocks.recoveryTargets.mockReturnValue([mocks.newerTarget, mocks.selectedTarget]);
+    mocks.discovery.mockResolvedValue({ profile, steps: [] });
+
+    await expect(selectComplianceTargetForAgentSelection(
+      'https://agent.example/mcp',
+      {},
+      mocks.fallbackTarget,
+      'canonical',
+    )).resolves.toEqual({ target: mocks.fallbackTarget, confirmed: false, source: 'default' });
+  });
+
+  it('leaves agents with stored versions the probe could not use on the default path', async () => {
+    // Stored versions that match no hosted target are history, not a 3.0-only
+    // answer, so they keep their existing (unconfirmed) handling.
     mocks.recoveryTargets.mockReturnValue([mocks.newerTarget, mocks.selectedTarget]);
     mocks.discovery.mockResolvedValue({ profile: { adcp_major_versions: [3] }, steps: [] });
 
@@ -290,8 +401,8 @@ describe('hosted compliance target discovery deadline', () => {
       {},
       mocks.fallbackTarget,
       'canonical',
-    )).resolves.toMatchObject({ target: mocks.fallbackTarget, confirmed: false, source: 'default' });
-    expect(mocks.discovery).toHaveBeenCalledTimes(3);
+      ['2.5'],
+    )).resolves.toEqual({ target: mocks.fallbackTarget, confirmed: false, source: 'default' });
   });
 
   it('does not re-probe an agent whose capability probe failed', async () => {
@@ -320,7 +431,7 @@ describe('hosted compliance target discovery deadline', () => {
       mocks.fallbackTarget,
       'canonical',
       ['3.1'],
-    )).resolves.toMatchObject({ target: mocks.selectedTarget, source: 'stored' });
+    )).resolves.toEqual({ target: mocks.selectedTarget, confirmed: false, source: 'stored' });
     expect(mocks.discovery).toHaveBeenCalledTimes(1);
   });
 

@@ -33,6 +33,7 @@ import {
   hostedComplianceOptionsForRecordedVersion,
   hostedAuthProbeTaskForProfile,
   hostedCapabilityRecoveryTargets,
+  hostedComplianceTargetForAdcp3_0OnlyAgent,
   hostedStaticApiKeyForProfile,
   agentAdvertisesHostedComplianceTarget,
   agentAdvertisesBadgeEligibleHostedComplianceTarget,
@@ -121,7 +122,23 @@ export interface ComplianceTargetSelection {
   confirmed: boolean;
   source: 'live' | 'stored' | 'explicit' | 'default';
   supportedVersions?: readonly string[];
+  /**
+   * Live evidence that the agent serves only AdCP 3.0: it answered capability
+   * discovery as an AdCP 3 agent without `adcp.supported_versions`, and the
+   * release-precision re-probes for every newer hosted line did not confirm
+   * one. The target is the 3.0 line and `supportedVersions` stays unset,
+   * because the agent never listed any.
+   */
+  adcp3_0Only?: true;
 }
+
+/** The capability fields target selection reads from a discovery or run profile. */
+type ObservedCapabilityProfile = {
+  adcp_supported_versions?: readonly string[];
+  adcp_major_versions?: readonly number[];
+  adcp_version?: string;
+  capabilities_probe_error?: string;
+};
 
 export const UNRESOLVED_COMPLIANCE_TARGET_MESSAGE =
   'Could not determine a compatible compliance target from live capabilities or compliance history.';
@@ -137,12 +154,16 @@ export function hasTrustworthyComplianceTarget(selection: ComplianceTargetSelect
  */
 export function selectedComplianceTargetMatchesObservedProfile(
   selection: ComplianceTargetSelection,
-  profile?: { adcp_supported_versions?: readonly string[] },
+  profile?: ObservedCapabilityProfile,
 ): boolean {
   // Explicit diagnostics keep their caller-selected target semantics. For
   // automatically selected targets, the completed run is newer evidence than
   // either pre-discovery or history and must still advertise that target.
   if (selection.source !== 'stored' && selection.source !== 'live') return true;
+  // A 3.0-only agent never lists supported versions. The run still matches
+  // when the agent again answered as AdCP 3 without them; if it now lists a
+  // range, that range must include the 3.0 target like any other selection.
+  if (selection.adcp3_0Only && answeredAsAdcp3WithoutSupportedVersions(profile)) return true;
   return agentAdvertisesHostedComplianceTarget(
     profile?.adcp_supported_versions,
     selection.target,
@@ -578,11 +599,29 @@ type CapabilityDiscoveryResult = Awaited<ReturnType<typeof testCapabilityDiscove
  * list `adcp.supported_versions`. That is the 3.0 response shape, which a
  * dual 3.0/3.1+ agent legitimately returns for a major-only request.
  */
-function answeredWithoutSupportedVersions(profile: CapabilityDiscoveryResult['profile'] | undefined): boolean {
+function answeredWithoutSupportedVersions(profile: ObservedCapabilityProfile | undefined): boolean {
   if (!profile || profile.capabilities_probe_error) return false;
   if (profile.adcp_supported_versions?.length) return false;
   return Boolean(profile.adcp_major_versions?.length || profile.adcp_version);
 }
+
+/**
+ * As above, and the answer declared AdCP major version 3. The SDK sets
+ * `adcp_major_versions` only from a response it recognised as an AdCP 3
+ * `get_adcp_capabilities` result, so a dead, erroring or non-AdCP URL never
+ * qualifies.
+ */
+function answeredAsAdcp3WithoutSupportedVersions(profile: ObservedCapabilityProfile | undefined): boolean {
+  return answeredWithoutSupportedVersions(profile) && Boolean(profile?.adcp_major_versions?.includes(3));
+}
+
+type PinnedRediscovery =
+  /** A pinned probe reported supported versions. */
+  | { outcome: 'recovered'; discovery: CapabilityDiscoveryResult }
+  /** Every pinned probe completed (answered or was rejected), and none reported supported versions. */
+  | { outcome: 'not_confirmed' }
+  /** A pinned probe threw (deadline or transport fault), so its line is unknown. */
+  | { outcome: 'inconclusive' };
 
 /**
  * Re-probe pinned to each hosted line, newest first, and return the first
@@ -592,7 +631,8 @@ function answeredWithoutSupportedVersions(profile: CapabilityDiscoveryResult['pr
 async function rediscoverWithPinnedTargets(
   agentUrl: string,
   options: ComplyOptions,
-): Promise<CapabilityDiscoveryResult | undefined> {
+): Promise<PinnedRediscovery> {
+  let inconclusive = false;
   for (const target of hostedCapabilityRecoveryTargets()) {
     try {
       const discovery = await discoverCapabilitiesWithDeadline(
@@ -608,14 +648,15 @@ async function rediscoverWithPinnedTargets(
           },
           'Recovered supported versions with a pinned capability probe',
         );
-        return discovery;
+        return { outcome: 'recovered', discovery };
       }
     } catch (err) {
       if (options.signal?.aborted) throw err;
+      inconclusive = true;
       logger.warn({ err, agentUrl, pinnedTarget: target.requested }, 'Pinned capability re-probe failed');
     }
   }
-  return undefined;
+  return { outcome: inconclusive ? 'inconclusive' : 'not_confirmed' };
 }
 
 export async function selectComplianceTargetForAgentSelection(
@@ -652,7 +693,25 @@ export async function selectComplianceTargetForAgentSelection(
       // No history to pin to, and the major-only bootstrap got a 3.0-shaped
       // answer. Ask again at release precision so an agent that also serves
       // 3.1+ reports its range instead of being skipped indefinitely.
-      discovery = await rediscoverWithPinnedTargets(agentUrl, options) ?? discovery;
+      const rediscovery = await rediscoverWithPinnedTargets(agentUrl, options);
+      if (rediscovery.outcome === 'recovered') {
+        discovery = rediscovery.discovery;
+      } else if (
+        rediscovery.outcome === 'not_confirmed'
+        && seededVersions.length === 0
+        && answeredAsAdcp3WithoutSupportedVersions(discovery.profile)
+      ) {
+        // The agent answered as AdCP 3, and no newer hosted line confirmed a
+        // range at release precision: it serves only 3.0. Grade it on 3.0,
+        // never on a newer line its answer did not claim. Stored versions
+        // the probe could not use are left to the default path below.
+        const target = hostedComplianceTargetForAdcp3_0OnlyAgent();
+        logger.info(
+          { agentUrl, selectedTarget: target.requested, selectedVersion: target.version },
+          'Agent answered as AdCP 3 without supported versions at every hosted line; grading on 3.0',
+        );
+        return { target, confirmed: true, source: 'live', adcp3_0Only: true };
+      }
     }
     const target = mode === 'canonical'
       ? selectCanonicalHostedComplianceTargetForProfile(discovery.profile, fallback)
