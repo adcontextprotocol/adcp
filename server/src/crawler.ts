@@ -14,8 +14,10 @@ import {
   PublisherDatabase,
   adagentsChangedFields,
   canonicalizeAgentUrl,
+  publisherPropertiesFanoutChildDomains,
   type AdagentsManifest,
   type AdagentsAuthorizedAgent,
+  type AdagentsMissingCheckResult,
   type UpsertAdagentsCacheResult,
 } from "./db/publisher-db.js";
 import { registryAgentUrlLookupKey } from "./db/registry-agent-url-key.js";
@@ -65,6 +67,9 @@ const PUBLISHER_CRAWL_LEASE_MS = 2 * 60_000;
 const PUBLISHER_CRAWL_HEARTBEAT_MS = 30_000;
 const PUBLISHER_CRAWL_DEFER_MS = 30_000;
 const PUBLISHER_CRAWL_RETENTION_MS = 30 * 24 * 60 * 60_000;
+// Consecutive re-validation sweep checks that must find a publisher's
+// adagents.json missing (404/410) before its cached manifest is cleared.
+const PUBLISHER_ADAGENTS_MISSING_CLEAR_THRESHOLD = 2;
 const CRAWL_EXECUTION_LOCK_OPERATION_TIMEOUT_MS = 10_000;
 const FULL_CRAWL_INTENT_LOCK_WAIT_MS = 10_000;
 // A single house manifest must not monopolize a crawl request. Pointer fetches
@@ -230,6 +235,12 @@ export interface SingleDomainCrawlContext {
    * the request so they can be attributed to its source.
    */
   reconcileCounts?: PublisherCrawlReconcileCounts;
+  /**
+   * Filled in when a re-validation sweep check found the publisher's
+   * adagents.json missing: whether it counted, and whether it cleared the
+   * cache. The database write already recorded it on the request.
+   */
+  missingManifestCheck?: AdagentsMissingCheckResult;
 }
 
 interface CrawlExecutionLock {
@@ -2241,6 +2252,104 @@ export class CrawlerService {
     return false;
   }
 
+  /**
+   * Whether a failed validation says the publisher's own
+   * /.well-known/adagents.json is gone: that fetch completed with HTTP 404
+   * or 410.
+   *
+   * `status_code` is the publisher's own response whenever
+   * `discovery_method` is still `direct` on a failed result: a MANAGERDOMAIN
+   * fallback that validated reports `ads_txt_managerdomain` (and the
+   * manager's status), one that failed returns the publisher's own response,
+   * and a broken `authoritative_location` keeps the stub's 200. So a 404 on
+   * a manager's or an authoritative file never reaches this as a 404.
+   */
+  private isPublisherAdagentsMissing(validation: AdAgentsValidationResult): boolean {
+    if (validation.valid) return false;
+    if (validation.discovery_method !== 'direct') return false;
+    if (validation.status_code !== 404 && validation.status_code !== 410) return false;
+    return !this.isTransientPublisherAdagentsFailure(validation);
+  }
+
+  /**
+   * Count a re-validation sweep check that found the publisher's
+   * adagents.json missing, and at the threshold clear the cached manifest
+   * and its authorizations (the admin revalidate path's clear), then prune
+   * the agents no publisher authorizes any more and refresh their inventory
+   * profiles. The count, the clear and its attribution on the request commit
+   * together; the prune and the profile refresh after it are best-effort
+   * (the hourly orphan sweep catches a missed prune).
+   *
+   * A manifest cached through ads.txt MANAGERDOMAIN counts only when the
+   * publisher's own file answered 410, or its ads.txt was read and names no
+   * manager any more (`managerdomain_lookup: 'none'`). A delegating
+   * publisher's own origin answers 404 by design, and when ads.txt still
+   * names a manager whose file is missing, that is the manager's file
+   * missing, not the publisher's.
+   */
+  private async recordMissingPublisherAdagents(
+    domain: string,
+    validation: AdAgentsValidationResult,
+    context: SingleDomainCrawlContext,
+    request: { id: string; leaseToken: string },
+    assertLease: () => void,
+    lifecycleContext: Record<string, unknown>,
+  ): Promise<void> {
+    const result = await this.publisherDb.recordAdagentsMissingCheck({
+      domain,
+      statusCode: validation.status_code,
+      responseBytes: validation.response_bytes,
+      resolvedUrl: validation.resolved_url,
+      error: validation.errors[0]?.message,
+      issues: this.validationIssues(validation),
+      crawlRequestId: request.id,
+      crawlRequestLeaseToken: request.leaseToken,
+      clearThreshold: PUBLISHER_ADAGENTS_MISSING_CLEAR_THRESHOLD,
+      delegationWithdrawn: validation.status_code === 410 || validation.managerdomain_lookup === 'none',
+    });
+    context.missingManifestCheck = result;
+    const missingContext = {
+      ...lifecycleContext,
+      http_status: validation.status_code,
+      missing_check_outcome: result.outcome,
+      consecutive_missing_checks: result.strike ?? result.consecutiveMissing,
+    };
+    if (result.outcome !== 'cleared') {
+      log.info(missingContext, 'Re-validation sweep found adagents.json missing');
+      return;
+    }
+    log.warn(
+      {
+        ...missingContext,
+        cleared_catalog_authorizations_retired: result.catalogAuthorizationsRetired,
+        cleared_legacy_authorizations_removed: result.legacyAuthorizationsRemoved,
+      },
+      'Cleared cached adagents.json after consecutive missing re-validation checks',
+    );
+    if (result.legacyAgentUrlsRemoved.length === 0) return;
+    try {
+      await this.federatedIndex.pruneAgentsAfterAuthorizationRemoval(domain, result.legacyAgentUrlsRemoved);
+    } catch (err) {
+      log.warn(
+        { ...lifecycleContext, err: err instanceof Error ? err.message : err },
+        'Orphaned agent prune after the missing-manifest clear failed; the hourly orphan sweep retries it',
+      );
+    }
+    try {
+      assertLease();
+      await this.buildInventoryProfiles({
+        agentUrls: [...new Set(result.legacyAgentUrlsRemoved.map((url) => canonicalizeAgentUrl(url) ?? url))],
+        deleteStale: false,
+      });
+    } catch (err) {
+      if (isCrawlOwnershipLoss(err)) throw err;
+      log.warn(
+        { ...lifecycleContext, err: err instanceof Error ? err.message : err },
+        'Inventory profile refresh after the missing-manifest clear failed',
+      );
+    }
+  }
+
   private summarizePublisherAdagentsRevalidation(
     domain: string,
     validation: AdAgentsValidationResult,
@@ -2551,50 +2660,13 @@ export class CrawlerService {
     const agentUrl = authorizedAgent.url;
     if (!agentUrl) return;
 
-    const childDomains = new Set<string>();
-    for (const selector of authorizedAgent.publisher_properties) {
-      if (!selector || typeof selector !== 'object') continue;
-
-      const hasSingular = typeof selector.publisher_domain === 'string';
-      const hasPlural = Array.isArray(selector.publisher_domains)
-        && selector.publisher_domains.length > 0;
-
-      // XOR enforcement: schema requires exactly one of publisher_domain /
-      // publisher_domains[]. Both-present is malformed; mirrors the catalog
-      // projection's refuse-both invariant. Skip the whole selector entry
-      // rather than synthesize a hybrid fan-out from an ambiguous shape.
-      if (hasSingular && hasPlural) continue;
-      if (!hasSingular && !hasPlural) continue;
-
-      if (hasSingular) {
-        childDomains.add(selector.publisher_domain as string);
-      }
-
-      // Defense-in-depth against a malformed manager file: the schema
-      // rejects `by_id` with the compact `publisher_domains[]` form
-      // (property IDs are publisher-scoped, so fanning a fixed ID set
-      // across N publishers silently cross-authorizes whichever inventory
-      // shares an ID — the cross-publisher ID-collision attack). The
-      // hand-rolled validator in adagents-manager.ts does not yet enforce
-      // this; refuse to fan out `by_id` + `publisher_domains[]` here so a
-      // malformed file slipping past upstream validation can't synthesize
-      // wrong authz rows. The singular `publisher_domain` form on `by_id`
-      // stays honored above — that's the schema-conformant shape.
-      if (selector.selection_type === 'by_id') continue;
-      if (hasPlural) {
-        for (const d of selector.publisher_domains as string[]) {
-          if (typeof d === 'string') childDomains.add(d);
-        }
-      }
-    }
-
-    // Drop the manager domain from the child set — a manager that lists
-    // itself in publisher_domains[] is just declaring its own inventory
-    // (covered by the host-level authz row already written above).
+    // The selector rule (singular/plural XOR, no by_id with the compact form,
+    // the manager itself excluded) lives in publisherPropertiesFanoutChildDomains,
+    // shared with the missing-file cache clear so both agree on what this
+    // fan-out authorizes.
     const managerCanonical = canonicalizePublisherDomain(managerDomain);
-    for (const child of childDomains) {
-      const childCanonical = canonicalizePublisherDomain(child);
-      if (childCanonical === managerCanonical) continue;
+    const childDomains = publisherPropertiesFanoutChildDomains(authorizedAgent, managerDomain);
+    for (const childCanonical of childDomains) {
       try {
         await this.publisherDb.recordChildPublisherFromManager({
           childDomain: childCanonical,
@@ -3011,6 +3083,30 @@ export class CrawlerService {
             code: 'crawl_origin_temporarily_unavailable',
           });
         }
+        // Only the scheduled sweep counts a missing file toward clearing the
+        // cache, so the count has one meaning and its checks are days apart;
+        // a user's crawl request or the hourly crawl never counts (two hourly
+        // 404s an hour apart must not wipe a member's authorizations during a
+        // bad deploy). The sweep re-checks member-registered publishers too:
+        // its selection does not back off a 404/410. Any path's valid fetch
+        // resets the count (upsertAdagentsCache).
+        if (
+          context.source === REVALIDATION_SWEEP_SOURCE
+          && context.requestId
+          && context.leaseToken
+          && this.isPublisherAdagentsMissing(validation)
+        ) {
+          stage = 'missing_manifest_check';
+          assertLease();
+          await this.recordMissingPublisherAdagents(
+            domain,
+            validation,
+            context,
+            { id: context.requestId, leaseToken: context.leaseToken },
+            assertLease,
+            lifecycleContext,
+          );
+        }
         log.warn(
           {
             ...lifecycleContext,
@@ -3316,13 +3412,15 @@ export class CrawlerService {
         catalogAuthorizationsRetired: 0,
         legacyAuthorizationsRemoved: 0,
       };
-      const outcome = await this.crawlSingleDomain(request.publisher_domain, {
+      const crawlContext: SingleDomainCrawlContext = {
         requestId: request.id,
         source: request.source,
         leaseToken: request.lease_token,
         isLeaseValid: () => leaseValid && Date.now() < leaseExpiresAtMs,
         reconcileCounts,
-      });
+      };
+      const outcome = await this.crawlSingleDomain(request.publisher_domain, crawlContext);
+      const missingCheck = crawlContext.missingManifestCheck;
       const recorded = await this.crawlRequestsDb.markCompleted(
         request.id,
         request.lease_token,
@@ -3347,6 +3445,23 @@ export class CrawlerService {
               ? {
                 catalog_authorizations_retired: reconcileCounts.catalogAuthorizationsRetired,
                 legacy_authorizations_removed: reconcileCounts.legacyAuthorizationsRemoved,
+              }
+              : {}),
+            // An already_counted retry did not write the request's missing-check
+            // columns this attempt, so it reports only its outcome: the stored
+            // row, not this log line, says whether the earlier attempt cleared.
+            ...(missingCheck
+              ? {
+                missing_check_outcome: missingCheck.outcome,
+                ...(missingCheck.outcome === 'counted' || missingCheck.outcome === 'cleared'
+                  ? { cache_cleared_missing: missingCheck.outcome === 'cleared' }
+                  : {}),
+                ...(missingCheck.outcome === 'cleared'
+                  ? {
+                    cleared_catalog_authorizations_retired: missingCheck.catalogAuthorizationsRetired,
+                    cleared_legacy_authorizations_removed: missingCheck.legacyAuthorizationsRemoved,
+                  }
+                  : {}),
               }
               : {}),
             accepted_to_terminal_ms: Date.now() - request.created_at.getTime(),
@@ -3577,6 +3692,10 @@ export class CrawlerService {
               previous_batch_outstanding: previous.outstanding,
               previous_batch_catalog_authorizations_retired: previous.catalogAuthorizationsRetired,
               previous_batch_legacy_authorizations_removed: previous.legacyAuthorizationsRemoved,
+              previous_batch_missing_counted: previous.missingCounted,
+              previous_batch_caches_cleared_missing: previous.cachesClearedMissing,
+              previous_batch_cleared_catalog_authorizations_retired: previous.clearedCatalogAuthorizationsRetired,
+              previous_batch_cleared_legacy_authorizations_removed: previous.clearedLegacyAuthorizationsRemoved,
             }
             : {}),
         },
