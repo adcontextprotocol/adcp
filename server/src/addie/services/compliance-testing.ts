@@ -67,11 +67,7 @@ import { v4ReadinessReportForComplianceResult } from '../../compliance/v4-readin
 import { createLogger } from '../../logger.js';
 import { withSdkSafeTransport, type SdkTransportOptions } from '../../utils/sdk-safe-fetch.js';
 import { createHostedRouteStoryboard } from '../../compliance/hosted-route-storyboard.js';
-import {
-  HOSTED_RUN_FIXTURE_TEST_KIT_ID,
-  withHostedRunFixtureTestKit,
-} from '../../compliance/hosted-run-test-kit.js';
-import { getTestKit, getTestKitForStoryboard } from '../../services/storyboards.js';
+import { withHostedTestKitAuth } from '../../compliance/hosted-run-test-kit.js';
 import { redactHostedGovernanceSecrets } from '../../compliance/hosted-multi-agent-routing.js';
 
 import type {
@@ -335,16 +331,15 @@ export async function comply(
 ): Promise<ComplianceResult> {
   const safeOptions = withHostedComplianceTransport(options);
   const authDefaults = await hostedAuthDefaultsForRun(agentUrl, safeOptions, target);
-  // Per-storyboard routing (@adcp/sdk ComplyOptions.routeStoryboard): the
-  // multi-agent governance storyboards (#7758) and live-mode test-kit
-  // storyboards (#7772). A caller-supplied hook wins so tests can inject one.
+  // Per-storyboard routing (@adcp/sdk ComplyOptions.routeStoryboard) for the
+  // multi-agent governance storyboards (#7758). A caller-supplied hook wins so
+  // tests can inject one.
   // Credentials minted for routed runs are collected and scrubbed from the
   // result before anyone stores, renders, or logs it.
   const mintedSecrets = new Set<string>();
   const routeStoryboard = options.routeStoryboard ?? createHostedRouteStoryboard({
     ...(options.auth && { auth: options.auth }),
     ...(options.protocol && { protocol: options.protocol }),
-    resolveTestKit: storyboardId => getTestKitForStoryboard(storyboardId, hostedComplianceOptions(target)),
     secrets: mintedSecrets,
   });
   // Current 3.1 grading treats outbound webhook coverage as conditional. The
@@ -370,10 +365,10 @@ export async function comply(
     return sdkComply(
       agentUrl,
       withHostedComplianceTransport(
-        // The hosted credential in the run-level kit stops the SDK loading
-        // each storyboard's declared kit, so carry the bundle kit's fixtures
-        // in it (#8882). A caller-supplied kit stays authoritative.
-        withHostedRunFixtureTestKit(
+        // Send the hosted credential as test_kit_auth so the SDK still loads
+        // each storyboard's declared kit (#8929). A caller-supplied kit stays
+        // authoritative.
+        withHostedTestKitAuth(
           withHostedComplianceRunOptions({
             ...safeOptions,
             routeStoryboard,
@@ -381,9 +376,7 @@ export async function comply(
             ...(effectiveComplianceDir ? { complianceDir: effectiveComplianceDir } : {}),
             ...(timeoutMs !== undefined ? { timeout_ms: timeoutMs } : {}),
           }, target, authDefaults.probeTask, authDefaults.apiKey),
-          () => (options.test_kit === undefined
-            ? getTestKit(HOSTED_RUN_FIXTURE_TEST_KIT_ID, hostedComplianceOptions(target))
-            : undefined),
+          options.test_kit,
         ),
       ),
     );

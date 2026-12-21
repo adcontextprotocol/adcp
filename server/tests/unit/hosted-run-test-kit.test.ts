@@ -1,15 +1,11 @@
 /**
- * #8882 — hosted heartbeats graded the `$build_assets_from_format`
- * storyboards `untested` on 3.1.33 while the same seller passed them locally
- * with the bundle's test kit.
- *
- * Hosted `comply()` copies the owner's grading credential into a run-level
- * `test_kit`, and the SDK only loads a storyboard's declared kit
- * (`prerequisites.test_kit`) when the run has none. The run kit carried no
- * `assets`, so the directive could not fill a required image slot and the
- * step skipped as `fixture_unavailable`. These tests prove the hosted run now
- * hands the SDK the bundle kit's fixtures alongside the hosted credential,
- * and that the SDK's own directive expansion builds the creative from it.
+ * #8929 (after #8882): hosted `comply()` sends the owner's grading credential
+ * as `test_kit_auth`, so the SDK still loads each storyboard's declared kit and
+ * replaces only its `auth`. Before, the credential went into a run-level
+ * `test_kit`, the SDK never loaded the declared kit, and storyboards lost its
+ * asset fixtures (#8882), brand and account fields and live-mode principal
+ * (#7772). The live-mode case runs through the real SDK in
+ * hosted-route-storyboard.test.ts.
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
@@ -28,121 +24,46 @@ vi.mock('@adcp/sdk/testing', async importOriginal => ({
   testCapabilityDiscovery: mocks.discovery,
 }));
 
-import {
-  expandCreativeAssetDirectives,
-  findUnresolvedCreativeAssetDirectives,
-  injectContext,
-  loadStoryboardFile,
-  type StoryboardContext,
-} from '@adcp/sdk/testing';
-import {
-  HOSTED_RUN_FIXTURE_TEST_KIT_PATH,
-  withHostedRunFixtureTestKit,
-} from '../../src/compliance/hosted-run-test-kit.js';
+import { withHostedTestKitAuth } from '../../src/compliance/hosted-run-test-kit.js';
 import { comply } from '../../src/addie/services/compliance-testing.js';
 import { hostedComplianceTarget } from '../../src/services/hosted-compliance-version.js';
-import type { TestKit } from '../../src/services/storyboards.js';
 
 const REPO = resolve(__dirname, '../../..');
-// The bundle the issue's heartbeat graded against.
 const VERSION = '3.1.33';
-const BUNDLE = resolve(REPO, 'dist/compliance', VERSION);
-const SELLER_URL = 'https://seller.fixture-kit-8882.example/mcp';
-const OWNER_TOKEN = 'owner-grading-credential-8882-0123456789';
+const SELLER_URL = 'https://seller.test-kit-auth-8929.example/mcp';
+const OWNER_TOKEN = 'owner-grading-credential-8929-0123456789';
+const OWNER_AUTH = { api_key: OWNER_TOKEN, probe_task: 'list_creatives' };
 
-const BUNDLE_KIT = YAML.parse(readFileSync(join(BUNDLE, HOSTED_RUN_FIXTURE_TEST_KIT_PATH), 'utf8')) as TestKit;
-
-// The issue's seller: a 300x250 display format with a required image and a
-// required click URL, matching `hero-300x250.jpg` in the kit.
-const FORMAT_ID = { agent_url: 'https://seller.fixture-kit-8882.example/creative', id: 'display_300x250' };
-const CONTEXT: StoryboardContext = {
-  product_format_id: FORMAT_ID,
-  formats: [{
-    format_id: FORMAT_ID,
-    name: 'Medium rectangle',
-    assets: [
-      {
-        item_type: 'individual',
-        asset_id: 'image',
-        asset_type: 'image',
-        required: true,
-        requirements: { width: 300, height: 250 },
-      },
-      {
-        item_type: 'individual',
-        asset_id: 'click_url',
-        asset_type: 'url',
-        required: true,
-        requirements: { role: 'clickthrough' },
-      },
-    ],
-  }],
-};
-
-/** The media_buy_seller `sync_creatives` request, as the 3.1.33 bundle authors it. */
-function syncCreativesRequest(): Record<string, unknown> {
-  const storyboard = loadStoryboardFile(join(BUNDLE, 'protocols/media-buy/index.yaml'));
-  const step = storyboard.phases.flatMap(phase => phase.steps).find(s => s.id === 'sync_creatives');
-  if (!step?.sample_request) throw new Error('media_buy_seller has no sync_creatives sample_request');
-  const creatives = (step.sample_request as { creatives: unknown[] }).creatives;
-  expect(JSON.stringify(creatives)).toContain('$build_assets_from_format');
-  return injectContext({ creatives }, CONTEXT);
-}
-
-function buildCreatives(testKit: unknown) {
-  const expanded = expandCreativeAssetDirectives(syncCreativesRequest(), CONTEXT, testKit) as {
-    creatives: Array<{ assets: Record<string, Record<string, unknown>> }>;
-  };
-  return { expanded, unresolved: findUnresolvedCreativeAssetDirectives(expanded) };
-}
-
-describe('withHostedRunFixtureTestKit', () => {
-  it('adds only the kit assets to the run kit, keeping the hosted credential', () => {
-    const options = withHostedRunFixtureTestKit(
-      { test_kit: { auth: { api_key: OWNER_TOKEN, probe_task: 'list_creatives' } } },
-      () => BUNDLE_KIT,
-    );
-    expect(options.test_kit).toEqual({
-      auth: { api_key: OWNER_TOKEN, probe_task: 'list_creatives' },
-      assets: BUNDLE_KIT.assets,
-    });
-    expect(JSON.stringify(options)).not.toContain('demo-acme-outdoor-v1');
+describe('withHostedTestKitAuth', () => {
+  it('moves the run-level credential to test_kit_auth and drops the run kit', () => {
+    const options = withHostedTestKitAuth({ test_kit: { auth: OWNER_AUTH }, timeout_ms: 1 }, undefined);
+    expect(options).toEqual({ test_kit_auth: OWNER_AUTH, timeout_ms: 1 });
   });
 
-  it('never copies other kit fields a storyboard declaring another kit could read', () => {
-    const kit = {
-      ...BUNDLE_KIT,
-      account: { unsupported_billing_probe: 'x' },
-      commercial_relationship: 'passthrough_only',
-      creative_build_probes: [],
-      creative_formats: [],
-    } as TestKit;
-    const options = withHostedRunFixtureTestKit({ test_kit: {} as never }, () => kit);
-    expect(options.test_kit).toEqual({ assets: BUNDLE_KIT.assets });
+  it('keeps a caller-supplied kit authoritative', () => {
+    const options = { test_kit: { auth: OWNER_AUTH } };
+    expect(withHostedTestKitAuth(options, options.test_kit)).toBe(options);
   });
 
-  it('keeps assets the run kit already sets', () => {
-    const options = withHostedRunFixtureTestKit(
-      { test_kit: { auth: { probe_task: 'get_signals' }, assets: { images: [] } } },
-      () => BUNDLE_KIT,
-    );
-    expect(options.test_kit?.assets).toEqual({ images: [] });
-  });
-
-  it('leaves a run without a test kit alone, so the SDK loads declared kits itself', () => {
-    const resolveFixtureKit = vi.fn(() => BUNDLE_KIT);
+  it('leaves a run without a credential alone, so the SDK loads declared kits as they are', () => {
     const options = { timeout_ms: 1 };
-    expect(withHostedRunFixtureTestKit(options, resolveFixtureKit)).toBe(options);
-    expect(resolveFixtureKit).not.toHaveBeenCalled();
+    expect(withHostedTestKitAuth(options, undefined)).toBe(options);
+    const noAuth = { test_kit: {} as never };
+    expect(withHostedTestKitAuth(noAuth, undefined)).toBe(noAuth);
+  });
+
+  it('keeps a test_kit_auth the caller already set', () => {
+    const options = { test_kit: { auth: OWNER_AUTH }, test_kit_auth: { api_key: 'caller-overlay', probe_task: 'list_creatives' } };
+    expect(withHostedTestKitAuth(options, undefined)).toBe(options);
   });
 });
 
-describe(`hosted comply() on ${VERSION} (#8882)`, () => {
+describe(`hosted comply() on ${VERSION} (#8929)`, () => {
   afterEach(() => {
     vi.clearAllMocks();
   });
 
-  async function hostedRunTestKit(options: Record<string, unknown>) {
+  async function sdkKitOptions(options: Record<string, unknown>) {
     mocks.discovery.mockResolvedValue({
       profile: { tools: ['list_creatives', 'sync_creatives'], supported_protocols: ['media_buy'] },
       steps: [],
@@ -153,52 +74,31 @@ describe(`hosted comply() on ${VERSION} (#8882)`, () => {
       ...options,
     } as never, hostedComplianceTarget(VERSION));
     expect(mocks.sdkComply).toHaveBeenCalledTimes(1);
-    return mocks.sdkComply.mock.calls[0][1].test_kit as Record<string, unknown> & {
-      auth?: Record<string, unknown>;
-    };
+    const sdkOptions = mocks.sdkComply.mock.calls[0][1] as Record<string, unknown>;
+    return { test_kit: sdkOptions.test_kit, test_kit_auth: sdkOptions.test_kit_auth, complianceDir: sdkOptions.complianceDir };
   }
 
-  it('hands the SDK the bundle kit fixtures with the owner credential', async () => {
-    const testKit = await hostedRunTestKit({});
-    expect(Object.keys(testKit).sort()).toEqual(['assets', 'auth']);
-    expect(testKit.assets).toEqual(BUNDLE_KIT.assets);
-    expect(testKit.auth?.api_key).toBe(OWNER_TOKEN);
-    expect(typeof testKit.auth?.probe_task).toBe('string');
-  });
-
-  it('builds the media_buy_seller creative from that kit, which the credential-only kit could not', async () => {
-    const testKit = await hostedRunTestKit({});
-
-    const hosted = buildCreatives(testKit);
-    expect(hosted.unresolved).toEqual([]);
-    expect(hosted.expanded.creatives[0].assets).toEqual({
-      image: expect.objectContaining({
-        asset_type: 'image',
-        url: 'https://test-assets.adcontextprotocol.org/acme-outdoor/hero-300x250.jpg',
-        width: 300,
-        height: 250,
-      }),
-      click_url: { asset_type: 'url', url: 'https://acmeoutdoor.example/summer-sale' },
-    });
-
-    // The run-level kit hosted grading used before the fix.
-    const before = buildCreatives({ auth: testKit.auth });
-    expect(before.unresolved).toEqual(['$.creatives[0].assets.$build_assets_from_format']);
+  it('hands the SDK the owner credential as test_kit_auth, with no run-level kit', async () => {
+    const { test_kit, test_kit_auth, complianceDir } = await sdkKitOptions({});
+    expect(test_kit).toBeUndefined();
+    expect(test_kit_auth).toEqual({ api_key: OWNER_TOKEN, probe_task: expect.any(String) });
+    // The SDK loads declared kits from the compliance root; without one it
+    // would send no credential to a storyboard that declares a kit.
+    expect(typeof complianceDir).toBe('string');
   });
 
   it('keeps a caller-supplied test kit authoritative', async () => {
-    const testKit = await hostedRunTestKit({
-      test_kit: { auth: { api_key: 'caller-key-0123456789', probe_task: 'list_creatives' } },
-    });
-    expect(testKit).toEqual({ auth: { api_key: 'caller-key-0123456789', probe_task: 'list_creatives' } });
+    const callerKit = { auth: { api_key: 'caller-key-0123456789', probe_task: 'list_creatives' } };
+    const { test_kit, test_kit_auth } = await sdkKitOptions({ test_kit: callerKit });
+    expect(test_kit).toEqual(callerKit);
+    expect(test_kit_auth).toBeUndefined();
   });
 });
 
-// The run-level kit is one kit for the whole run, and only its `assets` cross
-// over. The SDK reads `test_kit.assets` only to expand this directive, so the
-// copy is right while every storyboard that uses the directive declares the
-// kit the assets come from. Other kit fields (creative_build_probes,
-// creative_formats for `catalog: test_kit`, skip_if paths) are never copied.
+// The SDK reads `test_kit.assets` only to expand this directive, and hosted
+// runs now take it from each storyboard's declared kit. A storyboard that used
+// the directive without declaring a kit with assets would skip the step as
+// `fixture_unavailable` on hosted and local runs alike (#8882).
 describe('storyboards that use $build_assets_from_format', () => {
   const DIRECTIVE = '$build_assets_from_format';
 
@@ -220,7 +120,7 @@ describe('storyboards that use $build_assets_from_format', () => {
     ].filter(dir => existsSync(dir));
   }
 
-  it(`declare ${HOSTED_RUN_FIXTURE_TEST_KIT_PATH}`, () => {
+  it('declare a test kit that carries asset fixtures', () => {
     const offenders: string[] = [];
     let users = 0;
     for (const root of bundleRoots()) {
@@ -232,8 +132,12 @@ describe('storyboards that use $build_assets_from_format', () => {
         if (!doc || !Array.isArray(doc.phases)) continue;
         users += 1;
         const declared = doc.prerequisites?.test_kit?.trim();
-        if (declared !== HOSTED_RUN_FIXTURE_TEST_KIT_PATH) {
-          offenders.push(`${relative(REPO, file)} declares ${declared ?? 'no test kit'}`);
+        const kitPath = declared && join(root, declared);
+        const kit = kitPath && existsSync(kitPath)
+          ? YAML.parse(readFileSync(kitPath, 'utf8')) as { assets?: unknown }
+          : undefined;
+        if (!kit?.assets) {
+          offenders.push(`${relative(REPO, file)} declares ${declared ?? 'no test kit'}, which carries no assets`);
         }
       }
     }
