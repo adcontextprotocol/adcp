@@ -105,6 +105,8 @@ const PUBLISHER_REVALIDATION_SWEEP_DEFAULT_HOURLY_LIMIT = 300;
 const PUBLISHER_REVALIDATION_SWEEP_DEFAULT_INTERVAL_MINUTES = 15;
 // One retry a minute later for a transient origin failure; after that the
 // domain waits for the sweep's own backoff instead of the queue's 2-hour tail.
+// A completed but unusable origin answer (crawl_origin_unusable) is not
+// retried at all.
 const PUBLISHER_REVALIDATION_SWEEP_MAX_ATTEMPTS = 2;
 const PUBLISHER_REVALIDATION_SWEEP_INITIAL_DELAY_MS = 60_000;
 
@@ -2253,6 +2255,38 @@ export class CrawlerService {
   }
 
   /**
+   * Whether a transient (non-destructive) publisher-origin failure could
+   * clear on a retry minutes later: no completed response (timeout, DNS,
+   * connect, TLS or other transport failure), HTTP 408, 425, 429 or 5xx, an
+   * ads.txt MANAGERDOMAIN lookup that could not finish or whose manager did
+   * not validate, or a failure behind an authoritative_location pointer.
+   *
+   * A completed origin answer that is simply unusable is not retryable: a 200
+   * whose body is not JSON (a soft-404 page, or a redirect to the home page),
+   * a redirect the fetcher will not follow, or 401, 403, 451 or another 4xx.
+   * Fetching it again a minute later gets the same answer. It stays
+   * non-destructive all the same: callers use this only to decide whether to
+   * retry, never to count a missing file or clear a cache.
+   */
+  private isRetryablePublisherOriginFailure(validation: AdAgentsValidationResult): boolean {
+    const status = validation.status_code;
+    if (status === undefined) return true;
+    if (status === 408 || status === 425 || status === 429 || status >= 500) return true;
+    if (validation.managerdomain_lookup === 'unavailable' || validation.managerdomain_lookup === 'declared') {
+      return true;
+    }
+    return validation.errors.some((error) =>
+      error.field === 'timeout'
+      || error.field === 'connection'
+      || error.field === 'network'
+      || error.field === 'unknown'
+      || error.field === 'authoritative_location'
+      || /HTTP (408|425|429|5\d\d)\b/i.test(error.message)
+      || /timed out|timeout|Cannot connect|ECONN|ENOTFOUND|EAI_/i.test(error.message)
+    );
+  }
+
+  /**
    * Whether a failed validation says the publisher's own
    * /.well-known/adagents.json is gone: that fetch completed with HTTP 404
    * or 410.
@@ -3079,8 +3113,28 @@ export class CrawlerService {
           resolvedUrl: validation.resolved_url,
         });
         if (this.isTransientPublisherAdagentsFailure(validation)) {
+          const originDetail = {
+            originHttpStatus: validation.status_code ?? null,
+            originErrorField: validation.errors[0]?.field ?? null,
+          };
+          // The sweep re-checks every publisher days later whatever this
+          // request ends as, so a completed origin answer that a retry would
+          // only repeat (a soft-404 page, a WAF 403) ends the request now
+          // under its own code instead of being fetched again and reported
+          // as an outage. Neither code counts a missing file or clears
+          // anything.
+          if (
+            context.source === REVALIDATION_SWEEP_SOURCE
+            && !this.isRetryablePublisherOriginFailure(validation)
+          ) {
+            throw Object.assign(new Error('Publisher origin returned no usable adagents.json'), {
+              code: 'crawl_origin_unusable',
+              ...originDetail,
+            });
+          }
           throw Object.assign(new Error('Publisher origin was temporarily unavailable'), {
             code: 'crawl_origin_temporarily_unavailable',
+            ...originDetail,
           });
         }
         // Only the scheduled sweep counts a missing file toward clearing the
@@ -3238,11 +3292,21 @@ export class CrawlerService {
         duration_ms: Date.now() - startedAt,
         err,
       };
-      if (errorCode === 'crawl_origin_temporarily_unavailable') {
+      if (errorCode === 'crawl_origin_temporarily_unavailable' || errorCode === 'crawl_origin_unusable') {
         // Publisher outages are expected external failures and do not require
         // operator action per attempt. Durable requests escalate only after
         // exhausting retries; best-effort callers retain the warning here.
-        log.warn(logContext, 'Single domain crawl hit a retryable publisher-origin failure');
+        const origin = err as { originHttpStatus?: number | null; originErrorField?: string | null };
+        log.warn(
+          {
+            ...logContext,
+            origin_http_status: origin.originHttpStatus ?? null,
+            origin_error_field: origin.originErrorField ?? null,
+          },
+          errorCode === 'crawl_origin_unusable'
+            ? 'Single domain crawl got an unusable publisher-origin response'
+            : 'Single domain crawl hit a retryable publisher-origin failure',
+        );
       } else {
         log.error(logContext, 'Single domain crawl failed');
       }
@@ -3483,11 +3547,14 @@ export class CrawlerService {
         && typeof error.code === 'string' && /^[a-zA-Z0-9_.:-]{1,100}$/.test(error.code)
         ? error.code
         : 'crawl_failed';
+      const originUnusable = errorCode === 'crawl_origin_unusable';
       const errorMessage = errorCode === 'crawl_origin_temporarily_unavailable'
         ? 'Publisher origin was temporarily unavailable'
-        : errorCode === 'crawl_deferred'
-          ? 'Full crawl in progress; publisher crawl deferred'
-          : 'Publisher crawl execution failed';
+        : originUnusable
+          ? 'Publisher origin returned no usable adagents.json'
+          : errorCode === 'crawl_deferred'
+            ? 'Full crawl in progress; publisher crawl deferred'
+            : 'Publisher crawl execution failed';
       if (errorCode === 'crawl_deferred') {
         const deferred = await this.crawlRequestsDb.markDeferred(
           request.id,
@@ -3499,18 +3566,44 @@ export class CrawlerService {
         return 'deferred';
       }
 
-      const updated = await this.crawlRequestsDb.markFailedAttempt(
-        request.id,
-        request.lease_token,
-        errorCode,
-        errorMessage,
-      );
+      // An unusable origin answer would only repeat on a retry: end the
+      // request on this attempt, as an expected outcome rather than an error.
+      const updated = originUnusable
+        ? await this.crawlRequestsDb.markFailedAttempt(
+          request.id,
+          request.lease_token,
+          errorCode,
+          errorMessage,
+          { terminal: true },
+        )
+        : await this.crawlRequestsDb.markFailedAttempt(
+          request.id,
+          request.lease_token,
+          errorCode,
+          errorMessage,
+        );
       if (!updated) {
         log.warn(
           { crawl_request_id: request.id, domain: request.publisher_domain },
           'Publisher crawl request failure lost its lease',
         );
         return 'lostLease';
+      }
+      if (originUnusable) {
+        log.warn(
+          {
+            crawl_request_id: request.id,
+            crawl_source: request.source,
+            domain: request.publisher_domain,
+            crawl_status: updated.status,
+            crawl_attempts: updated.attempts,
+            max_attempts: updated.max_attempts,
+            error_code: updated.last_error_code,
+            accepted_to_outcome_ms: Date.now() - request.created_at.getTime(),
+          },
+          'Durable publisher crawl request ended on an unusable publisher-origin response',
+        );
+        return updated.status === 'failed' ? 'failed' : 'retried';
       }
       log[updated.status === 'failed' ? 'error' : 'warn'](
         {
