@@ -23,7 +23,16 @@ export {
   type FractionalGoalRequest,
   type GoalRequest,
 } from './allocation.js';
-export { bidLandscapeProblems, seasonHasBidLandscape } from './bid-landscape.js';
+export {
+  GUIDANCE_Z,
+  bidLandscapeProblems,
+  dailyMedian,
+  normalCdf,
+  priceGuidance,
+  seasonHasBidLandscape,
+  winRate,
+  type PriceGuidance,
+} from './bid-landscape.js';
 export {
   SeasonTraffic,
   trafficFor,
