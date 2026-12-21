@@ -360,6 +360,50 @@ export interface WinShareCut {
 export type WinShareCutInput = Omit<WinShareCut, 'withheld_impressions'>;
 
 /**
+ * A sandbox fault on the clearing prices of competing demand: on the cells in
+ * scope, for the dates `start_date` to `end_date` inclusive, the median
+ * clearing CPM of every placement with a bid landscape is multiplied by
+ * `1 + shift`. Omitted scope lists mean every placement, property or region.
+ */
+export interface ClearingPriceShift {
+  shift_id: string;
+  /** The fractional rise of the median clearing price: `0 < shift <= 1`. */
+  shift: number;
+  start_date: string;
+  end_date: string;
+  placement_ids?: string[];
+  property_ids?: string[];
+  region_ids?: string[];
+  /** Impressions the auction lines lost to this shift on the days that ran. */
+  lost_impressions: number;
+}
+
+/**
+ * One auction line's day against the bid landscape. The scalars summarise
+ * the line's landscape cells: `median_cpm_realised` and `win_rate` are exact
+ * for a line whose landscape cells share one realised median and sigma, and
+ * for a line that mixes them are summaries weighted by the supply each cell
+ * had left (`median_cpm_realised` the weighted geometric mean of the cells'
+ * medians, `win_rate` the share of `remaining` the cells could win, a cell
+ * without a landscape counting as won in full and a cell below the line's
+ * floor as lost in full).
+ */
+export interface AuctionDay {
+  bid_cpm: number;
+  /** The median competing clearing CPM the line faced: the placement's
+   * median that day, wobble and shifts applied. */
+  median_cpm_realised: number;
+  /** The share of `remaining` the bid could win before the budget bound, 0 to 1. */
+  win_rate: number;
+  /** Impressions still unsold on the line's cells when its turn came. */
+  remaining: number;
+  /** Impressions the line won at auction, before any `win_share_cut`. */
+  won: number;
+  /** What stopped the line winning more: its daily budget, or the win rate. */
+  limited_by: 'win_rate' | 'budget';
+}
+
+/**
  * A sandbox fault on the conversions of the caller's lines whose product has a
  * delivery type in `delivery_types`: for the dates `start_date` to `end_date`
  * inclusive, each such line's conversions on a day are scaled by

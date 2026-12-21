@@ -12,13 +12,23 @@ import {
   EngineError,
   GUIDANCE_Z,
   SeasonTraffic,
+  allocateAuction,
+  allocateLandscapeAuction,
   bidLandscapeProblems,
   dailyMedian,
   normalCdf,
   priceGuidance,
   seasonHasBidLandscape,
+  supplyOf,
+  takeEqualShare,
   trafficFor,
+  uniform,
+  weightedShare,
   winRate,
+  type AuctionDayMarket,
+  type BidRequest,
+  type CellCounts,
+  type ClearingPriceShift,
   type SeasonSeed,
   type SeedBidLandscape,
 } from '../../src/training-agent/inventory-sim/engine/index.js';
@@ -338,6 +348,383 @@ describe('bid landscape: math', () => {
 
     it.each(SHIPPED)('is omitted for every product of %s', (_name, seed) => {
       for (const product of seed.products) expect(priceGuidance(seed, product)).toBeUndefined();
+    });
+  });
+});
+
+describe('bid landscape: allocation', () => {
+  const SIGMA = 0.35;
+  const HUGE_BUDGET = 1_000_000_000;
+
+  const counts = (entries: Array<[number, number]>): CellCounts => new Map(entries);
+  const total = (map: CellCounts) => [...map.values()].reduce((sum, n) => sum + n, 0);
+
+  function shift(shiftId: string, value: number): ClearingPriceShift {
+    return { shift_id: shiftId, shift: value, start_date: '2026-01-01', end_date: '2026-12-31', lost_impressions: 0 };
+  }
+
+  interface FakeMarket {
+    /** Placement of each cell. */
+    placements: Record<number, string>;
+    /** Landscape of each placement; a placement not listed has none. */
+    landscapes: Record<string, SeedBidLandscape>;
+    /** Floors by placement. */
+    floors?: Record<string, number>;
+    /** Shifts covering each cell, in shift_id order. */
+    shifts?: Record<number, ClearingPriceShift[]>;
+  }
+
+  function marketOf(fake: FakeMarket): { market: AuctionDayMarket; floorOf: (cell: number) => number } {
+    return {
+      market: {
+        placementOf: cell => fake.placements[cell],
+        landscapeOf: placementId => fake.landscapes[placementId],
+        baseMedianOf: placementId => fake.landscapes[placementId].median_cpm,
+        shiftsCovering: cell => fake.shifts?.[cell] ?? [],
+      },
+      floorOf: cell => fake.floors?.[fake.placements[cell]] ?? 0,
+    };
+  }
+
+  /** One placement `p` over cells 0 to 3, median 4. */
+  const ONE_PLACEMENT: FakeMarket = {
+    placements: { 0: 'p', 1: 'p', 2: 'p', 3: 'p' },
+    landscapes: { p: { median_cpm: 4, sigma: SIGMA, daily_sigma: 0 } },
+  };
+
+  const line = (id: string, cells: number[], bid: number, budget = HUGE_BUDGET): BidRequest => ({
+    id,
+    cells,
+    bid_cpm: bid,
+    daily_budget: budget,
+  });
+
+  describe('weightedShare', () => {
+    function randomMap(i: number): CellCounts {
+      const size = 2 + Math.floor(uniform(`weighted-share|${i}|size`) * 8);
+      const map: CellCounts = new Map();
+      for (let c = 0; c < size; c++) map.set(c * 2 + 1, Math.floor(uniform(`weighted-share|${i}|rem|${c}`) * 60));
+      return map;
+    }
+
+    it('equals takeEqualShare for equal weights on 200 seeded maps and targets', () => {
+      for (let i = 0; i < 200; i++) {
+        const map = randomMap(i);
+        const cells = [...map.keys()].reverse();
+        const supply = supplyOf(map, cells);
+        const target = Math.floor(uniform(`weighted-share|${i}|target`) * (supply + 6));
+        for (const weight of [1, 0.5]) {
+          const scaledTarget = Math.min(Math.floor(target * weight), Math.floor(supply * weight));
+          const viaEqual = takeEqualShare(new Map(map), cells, scaledTarget);
+          const viaWeighted = weightedShare(map, cells, () => weight, scaledTarget);
+          expect(viaWeighted, `map ${i}, weight ${weight}`).toEqual(viaEqual);
+        }
+      }
+    });
+
+    it('never exceeds a cell, totals exactly the target and gives zero-weight cells nothing', () => {
+      for (let i = 0; i < 200; i++) {
+        const map = randomMap(i);
+        const cells = [...map.keys()];
+        const weightOf = (cell: number) => (cell % 3 === 0 ? 0 : uniform(`weighted-share|${i}|w|${cell}`));
+        const mass = cells.reduce((sum, cell) => sum + weightOf(cell) * (map.get(cell) ?? 0), 0);
+        const target = Math.floor(uniform(`weighted-share|${i}|wtarget`) * (Math.floor(mass) + 1));
+        const taken = weightedShare(map, cells, weightOf, target);
+        expect(total(taken), `map ${i}`).toBe(target);
+        for (const [cell, count] of taken) {
+          expect(count).toBeGreaterThan(0);
+          expect(count).toBeLessThanOrEqual(map.get(cell) ?? 0);
+          expect(weightOf(cell)).toBeGreaterThan(0);
+        }
+      }
+    });
+
+    it('does not mutate its input', () => {
+      const map = counts([[0, 10], [1, 20], [2, 5]]);
+      const before = new Map(map);
+      weightedShare(map, [0, 1, 2], () => 0.5, 7);
+      expect(map).toEqual(before);
+    });
+
+    it('spreads in proportion to weight times remaining, leftovers to the largest remainder then the lower cell', () => {
+      expect(weightedShare(counts([[0, 100], [1, 100]]), [0, 1], cell => (cell === 0 ? 1 : 0.5), 30)).toEqual(counts([[0, 20], [1, 10]]));
+      expect(weightedShare(counts([[0, 3], [1, 3], [2, 3]]), [2, 1, 0], () => 0.5, 4)).toEqual(counts([[0, 2], [1, 1], [2, 1]]));
+    });
+
+    it('takes nothing for a zero target, no weight or no supply', () => {
+      expect(weightedShare(counts([[0, 10]]), [0], () => 1, 0)).toEqual(new Map());
+      expect(weightedShare(counts([[0, 10]]), [0], () => 0, 5)).toEqual(new Map());
+      expect(weightedShare(counts([[0, 0]]), [0], () => 1, 5)).toEqual(new Map());
+    });
+  });
+
+  describe('one line', () => {
+    const REM = (): CellCounts => counts([[0, 120], [1, 80], [2, 200], [3, 50]]);
+    const LANDSCAPE = { median_cpm: 2.62, sigma: SIGMA, daily_sigma: 0 };
+    const market = () => marketOf({ placements: { 0: 'p', 1: 'p', 2: 'p', 3: 'p' }, landscapes: { p: LANDSCAPE } });
+
+    it('wins floor(w x supply) spread equally when the budget is unbounded', () => {
+      const remaining = REM();
+      const w = winRate(3.2, 2.62, SIGMA);
+      const { market: m, floorOf } = market();
+      const result = allocateLandscapeAuction(remaining, [line('a', [0, 1, 2, 3], 3.2)], floorOf, m).get('a')!;
+      expect(total(result.taken)).toBe(Math.floor(w * 450 + 1e-9));
+      for (const [cell, rem] of REM()) expect(Math.abs((result.taken.get(cell) ?? 0) - w * rem)).toBeLessThan(1);
+      expect(result.record).toEqual({
+        bid_cpm: 3.2,
+        median_cpm_realised: 2.62,
+        win_rate: expect.closeTo(w, 12),
+        remaining: 450,
+        won: total(result.taken),
+        limited_by: 'win_rate',
+      });
+      expect(result.lost).toBeUndefined();
+      for (const [cell, rem] of REM()) expect(remaining.get(cell)).toBe(rem - (result.taken.get(cell) ?? 0));
+    });
+
+    it('wins what the budget affords when that is less, limited by budget', () => {
+      const { market: m, floorOf } = market();
+      const result = allocateLandscapeAuction(REM(), [line('a', [0, 1, 2, 3], 3.2, 0.1)], floorOf, m).get('a')!;
+      expect(total(result.taken)).toBe(31);
+      expect(result.record).toMatchObject({ won: 31, limited_by: 'budget', remaining: 450 });
+    });
+
+    it('does not report budget when the budget exactly covers the win', () => {
+      const { market: m, floorOf } = market();
+      const unbounded = total(allocateLandscapeAuction(REM(), [line('a', [0, 1, 2, 3], 3.2)], floorOf, m).get('a')!.taken);
+      const budget = (unbounded * 3.2) / 1000;
+      const result = allocateLandscapeAuction(REM(), [line('a', [0, 1, 2, 3], 3.2, budget)], floorOf, m).get('a')!;
+      expect(result.record).toMatchObject({ won: unbounded, limited_by: 'win_rate' });
+    });
+
+    it('gives a record of zero for a line with no supply', () => {
+      const { market: m, floorOf } = market();
+      const result = allocateLandscapeAuction(counts([[0, 0], [1, 0]]), [line('a', [0, 1], 3.2)], floorOf, m).get('a')!;
+      expect(result.taken).toEqual(new Map());
+      expect(result.record).toMatchObject({ remaining: 0, win_rate: 0, won: 0, limited_by: 'win_rate' });
+    });
+  });
+
+  describe('exact cell maps', () => {
+    const REM = (): CellCounts => counts([[0, 100], [1, 200], [2, 50], [3, 150]]);
+
+    it('two bids on the same cells: the higher bid first, the lower on what it left', () => {
+      const { market, floorOf } = marketOf(ONE_PLACEMENT);
+      const remaining = REM();
+      const result = allocateLandscapeAuction(remaining, [line('b3', [0, 1, 2, 3], 3), line('b4', [0, 1, 2, 3], 4)], floorOf, market);
+      // bid 4 sits on the median: w = 0.5, so half of every cell
+      expect(result.get('b4')!.taken).toEqual(counts([[0, 50], [1, 100], [2, 25], [3, 75]]));
+      // bid 3 wins w = 0.2056 of the 250 left, floor 51, proportional to what is left
+      expect(result.get('b3')!.taken).toEqual(counts([[0, 10], [1, 21], [2, 5], [3, 15]]));
+      expect(remaining).toEqual(counts([[0, 40], [1, 79], [2, 20], [3, 60]]));
+      expect(result.get('b4')!.record).toMatchObject({ remaining: 500, won: 250, win_rate: 0.5 });
+      expect(result.get('b3')!.record).toMatchObject({ remaining: 250, won: 51, limited_by: 'win_rate' });
+    });
+
+    it('several placements: the floor applies to each placement\'s weighted total', () => {
+      const { market, floorOf } = marketOf({
+        placements: { 0: 'p1', 1: 'p1', 2: 'p2', 3: 'p2' },
+        landscapes: {
+          p1: { median_cpm: 4, sigma: SIGMA, daily_sigma: 0 },
+          p2: { median_cpm: 2, sigma: SIGMA, daily_sigma: 0 },
+        },
+      });
+      const remaining = counts([[0, 10], [1, 21], [2, 30], [3, 41]]);
+      const result = allocateLandscapeAuction(remaining, [line('a', [0, 1, 2, 3], 4)], floorOf, market).get('a')!;
+      // p1: w 0.5 x 31 = 15.5, floor 15 -> [5, 10]; p2: w 0.9762 x 71 = 69.3, floor 69 -> [29, 40]
+      expect(result.taken).toEqual(counts([[0, 5], [1, 10], [2, 29], [3, 40]]));
+      expect(result.record!.remaining).toBe(102);
+      expect(result.record!.won).toBe(84);
+      expect(result.record!.win_rate).toBeCloseTo((0.5 * 31 + winRate(4, 2, SIGMA) * 71) / 102, 12);
+      const expectedMedian = Math.exp((31 * Math.log(4) + 71 * Math.log(2)) / 102);
+      expect(result.record!.median_cpm_realised).toBeCloseTo(expectedMedian, 12);
+    });
+
+    it('partial scope: lines on overlapping cells, equal bids ordered by id', () => {
+      const { market, floorOf } = marketOf(ONE_PLACEMENT);
+      const remaining = counts([[0, 100], [1, 100], [2, 100], [3, 100]]);
+      const result = allocateLandscapeAuction(remaining, [line('c', [1, 2, 3], 4), line('a', [0, 1], 4)], floorOf, market);
+      expect(result.get('a')!.taken).toEqual(counts([[0, 50], [1, 50]]));
+      expect(result.get('c')!.taken).toEqual(counts([[1, 25], [2, 50], [3, 50]]));
+      expect(remaining).toEqual(counts([[0, 50], [1, 25], [2, 50], [3, 50]]));
+    });
+
+    it('budget cap: the affordable count is taken as an equal share of the winnable cells', () => {
+      const { market, floorOf } = marketOf(ONE_PLACEMENT);
+      const capped = allocateLandscapeAuction(REM(), [line('a', [0, 1, 2, 3], 4, 0.4)], floorOf, market).get('a')!;
+      expect(capped.taken).toEqual(counts([[0, 20], [1, 40], [2, 10], [3, 30]]));
+      expect(capped.record).toMatchObject({ won: 100, limited_by: 'budget' });
+      const withLeftover = allocateLandscapeAuction(REM(), [line('a', [0, 1, 2, 3], 4, 0.404)], floorOf, market).get('a')!;
+      expect(withLeftover.taken).toEqual(counts([[0, 20], [1, 41], [2, 10], [3, 30]]));
+    });
+
+    it('equal remainders: the extra impression goes to the lowest cell, whatever the order of the cells', () => {
+      const { market, floorOf } = marketOf({ placements: { 0: 'p', 1: 'p', 2: 'p' }, landscapes: ONE_PLACEMENT.landscapes });
+      for (const cells of [[0, 1, 2], [2, 1, 0]]) {
+        const result = allocateLandscapeAuction(counts([[0, 3], [1, 3], [2, 3]]), [line('a', cells, 4)], floorOf, market).get('a')!;
+        // w 0.5 x 9 = 4.5, floor 4: one each plus the extra to cell 0
+        expect(result.taken).toEqual(counts([[0, 2], [1, 1], [2, 1]]));
+      }
+    });
+
+    it('floor: a bid below a placement\'s floor wins nothing there while its other cells still win', () => {
+      const { market, floorOf } = marketOf({
+        placements: { 0: 'p1', 1: 'p1', 2: 'p2', 3: 'p2' },
+        landscapes: {
+          p1: { median_cpm: 4, sigma: SIGMA, daily_sigma: 0 },
+          p2: { median_cpm: 4, sigma: SIGMA, daily_sigma: 0 },
+        },
+        floors: { p1: 3.5, p2: 2 },
+      });
+      const remaining = counts([[0, 100], [1, 100], [2, 100], [3, 100]]);
+      const result = allocateLandscapeAuction(remaining, [line('a', [0, 1, 2, 3], 3)], floorOf, market).get('a')!;
+      expect(result.taken).toEqual(counts([[2, 21], [3, 20]]));
+      expect(remaining.get(0)).toBe(100);
+      expect(result.record!.remaining).toBe(400);
+      expect(result.record!.won).toBe(41);
+      expect(result.record!.win_rate).toBeCloseTo((winRate(3, 4, SIGMA) * 200) / 400, 12);
+    });
+
+    it('a bid equal to the floor is eligible', () => {
+      const { market, floorOf } = marketOf({ ...ONE_PLACEMENT, floors: { p: 4 } });
+      const result = allocateLandscapeAuction(counts([[0, 100], [1, 100]]), [line('a', [0, 1], 4)], floorOf, market).get('a')!;
+      expect(result.taken).toEqual(counts([[0, 50], [1, 50]]));
+    });
+  });
+
+  describe('lines without a landscape and degenerate lines', () => {
+    const NO_LANDSCAPE: FakeMarket = { placements: { 0: 'p', 1: 'p', 2: 'q', 3: 'q' }, landscapes: {}, floors: { q: 3 } };
+
+    it('a line whose cells have no landscape gets exactly allocateAuction\'s result and no record', () => {
+      const requests = [line('a', [0, 1, 2, 3], 3.5, 0.2), line('b', [0, 2], 3.5), line('c', [1, 3], 2)];
+      const base = (): CellCounts => counts([[0, 90], [1, 41], [2, 77], [3, 13]]);
+      const viaPlain = allocateAuction(base(), requests, cell => NO_LANDSCAPE.floors?.[NO_LANDSCAPE.placements[cell]] ?? 0);
+      const remaining = base();
+      const { market, floorOf } = marketOf(NO_LANDSCAPE);
+      const result = allocateLandscapeAuction(remaining, requests, floorOf, market);
+      for (const request of requests) {
+        expect(result.get(request.id)!.taken).toEqual(viaPlain.get(request.id));
+        expect(result.get(request.id)!.record).toBeUndefined();
+        expect(result.get(request.id)!.lost).toBeUndefined();
+      }
+      const afterPlain = base();
+      allocateAuction(afterPlain, requests, floorOf);
+      expect(remaining).toEqual(afterPlain);
+    });
+
+    it('a line with a landscape and a line without share the same supply in bid order', () => {
+      const { market, floorOf } = marketOf({ placements: { 0: 'p', 1: 'p', 2: 'q', 3: 'q' }, landscapes: { p: ONE_PLACEMENT.landscapes.p } });
+      const remaining = counts([[0, 100], [1, 100], [2, 100], [3, 100]]);
+      const result = allocateLandscapeAuction(remaining, [line('plain', [2, 3], 5), line('auction', [0, 1, 2, 3], 4)], floorOf, market);
+      expect(result.get('plain')!.taken).toEqual(counts([[2, 100], [3, 100]]));
+      expect(result.get('plain')!.record).toBeUndefined();
+      expect(result.get('auction')!.taken).toEqual(counts([[0, 50], [1, 50]]));
+      expect(result.get('auction')!.record).toMatchObject({ remaining: 200, won: 100, win_rate: 0.5 });
+    });
+
+    it('a line that spans a landscape and a plain placement wins all of the plain supply it can afford', () => {
+      const { market, floorOf } = marketOf({ placements: { 0: 'p', 1: 'q' }, landscapes: { p: ONE_PLACEMENT.landscapes.p } });
+      const remaining = counts([[0, 100], [1, 60]]);
+      const result = allocateLandscapeAuction(remaining, [line('a', [0, 1], 4, 0.1)], floorOf, market).get('a')!;
+      // pool {0: 50, 1: 60}; affordable 25 -> equal share of 110
+      expect(total(result.taken)).toBe(25);
+      expect(result.record).toMatchObject({ won: 25, limited_by: 'budget' });
+    });
+
+    it.each([
+      ['a bid of 0', 0, 5],
+      ['a negative bid', -1, 5],
+      ['a budget of 0', 4, 0],
+      ['a negative budget', 4, -3],
+    ])('takes nothing for %s and records a limit by budget', (_label, bid, budget) => {
+      const { market, floorOf } = marketOf(ONE_PLACEMENT);
+      const remaining = counts([[0, 100], [1, 50]]);
+      const result = allocateLandscapeAuction(remaining, [line('a', [0, 1], bid, budget)], floorOf, market).get('a')!;
+      expect(result.taken).toEqual(new Map());
+      expect(result.record).toEqual({ bid_cpm: bid, median_cpm_realised: 4, win_rate: 0, remaining: 150, won: 0, limited_by: 'budget' });
+      expect(remaining).toEqual(counts([[0, 100], [1, 50]]));
+    });
+
+    it('records a degenerate line without a landscape cell as no record', () => {
+      const { market, floorOf } = marketOf(NO_LANDSCAPE);
+      const result = allocateLandscapeAuction(counts([[0, 10]]), [line('a', [0], 0)], floorOf, market).get('a')!;
+      expect(result).toEqual({ taken: new Map() });
+    });
+  });
+
+  describe('shift counterfactual', () => {
+    const s1 = shift('a-first', 0.25);
+    const s2 = shift('b-second', 0.2);
+    const run = (shifts: FakeMarket['shifts'], requests: BidRequest[] = [line('a', [0, 1, 2, 3], 4)], extra: Partial<FakeMarket> = {}) => {
+      const { market, floorOf } = marketOf({ ...ONE_PLACEMENT, ...extra, shifts });
+      const remaining = counts([[0, 100], [1, 200], [2, 50], [3, 150]]);
+      return allocateLandscapeAuction(remaining, requests, floorOf, market);
+    };
+    const everywhere = (...list: ClearingPriceShift[]) => ({ 0: list, 1: list, 2: list, 3: list });
+
+    it('one shift: lost is what the line wins without it minus what it won', () => {
+      const without = run({}).get('a')!;
+      const withShift = run(everywhere(s1)).get('a')!;
+      expect(withShift.lost).toEqual(new Map([['a-first', total(without.taken) - total(withShift.taken)]]));
+      expect(withShift.lost!.get('a-first')).toBeGreaterThan(0);
+      expect(withShift.record!.median_cpm_realised).toBe(4 * 1.25);
+      expect(withShift.record!.won).toBe(total(withShift.taken));
+      expect(without.lost).toBeUndefined();
+    });
+
+    it('what the line wins equals a market whose median already includes the shift', () => {
+      const viaShift = run(everywhere(s1)).get('a')!;
+      const { market, floorOf } = marketOf({ ...ONE_PLACEMENT, landscapes: { p: { median_cpm: 4 * 1.25, sigma: SIGMA, daily_sigma: 0 } } });
+      const viaMedian = allocateLandscapeAuction(counts([[0, 100], [1, 200], [2, 50], [3, 150]]), [line('a', [0, 1, 2, 3], 4)], floorOf, market).get('a')!;
+      expect(viaShift.taken).toEqual(viaMedian.taken);
+    });
+
+    it('overlapping shifts multiply in shift_id order; each counter removes only its own shift', () => {
+      const both = run({ 0: [s1, s2], 1: [s1, s2], 2: [s1], 3: [s1] }).get('a')!;
+      const onlyS1 = run({ 0: [s1], 1: [s1], 2: [s1], 3: [s1] }).get('a')!;
+      const onlyS2 = run({ 0: [s2], 1: [s2] }).get('a')!;
+      expect(both.lost!.get('a-first')).toBe(total(onlyS2.taken) - total(both.taken));
+      expect(both.lost!.get('b-second')).toBe(total(onlyS1.taken) - total(both.taken));
+      expect(both.lost!.get('a-first')!).toBeGreaterThanOrEqual(0);
+      expect(both.lost!.get('b-second')!).toBeGreaterThanOrEqual(0);
+      expect([...both.lost!.keys()]).toEqual(['a-first', 'b-second']);
+      expect(both.record!.median_cpm_realised).toBeCloseTo(Math.exp((300 * Math.log(4 * 1.25 * 1.2) + 200 * Math.log(4 * 1.25)) / 500), 12);
+    });
+
+    it('a shift that covers none of the line\'s eligible landscape cells gets no entry', () => {
+      const result = run(everywhere(s1), [line('a', [0, 1], 4)]).get('a')!;
+      expect([...result.lost!.keys()]).toEqual(['a-first']);
+      const elsewhere = run({ 2: [s1], 3: [s1] }, [line('a', [0, 1], 4)]).get('a')!;
+      expect(elsewhere.lost).toBeUndefined();
+      const belowFloor = run(everywhere(s1), [line('a', [0, 1, 2, 3], 3)], { floors: { p: 3.5 } }).get('a')!;
+      expect(belowFloor.lost).toBeUndefined();
+    });
+
+    it('a shift on a placement without a landscape affects nothing', () => {
+      const { market, floorOf } = marketOf({ placements: { 0: 'p', 1: 'q' }, landscapes: { p: ONE_PLACEMENT.landscapes.p }, shifts: { 1: [s1] } });
+      const result = allocateLandscapeAuction(counts([[0, 100], [1, 100]]), [line('a', [0, 1], 4)], floorOf, market).get('a')!;
+      expect(result.lost).toBeUndefined();
+      expect(result.taken).toEqual(counts([[0, 50], [1, 100]]));
+    });
+
+    it('a budget-bound line loses nothing when it still fills its budget', () => {
+      const result = run(everywhere(s1), [line('a', [0, 1, 2, 3], 4, 0.1)]).get('a')!;
+      expect(total(result.taken)).toBe(25);
+      expect(result.lost).toEqual(new Map([['a-first', 0]]));
+      expect(result.record!.limited_by).toBe('budget');
+    });
+
+    it('measures each line on the supply earlier lines left', () => {
+      const result = run(everywhere(s1), [line('hi', [0, 1, 2, 3], 5), line('lo', [0, 1, 2, 3], 4)]);
+      const twin = run({}, [line('hi', [0, 1, 2, 3], 5), line('lo', [0, 1, 2, 3], 4)]);
+      // the lower line starts from what the shifted higher line left, so its own loss compares like with like
+      const lo = result.get('lo')!;
+      const remainingAfterHi = counts([[0, 100], [1, 200], [2, 50], [3, 150]]);
+      for (const [cell, count] of result.get('hi')!.taken) remainingAfterHi.set(cell, remainingAfterHi.get(cell)! - count);
+      const { market, floorOf } = marketOf(ONE_PLACEMENT);
+      const lostWithoutShift = total(allocateLandscapeAuction(remainingAfterHi, [line('lo', [0, 1, 2, 3], 4)], floorOf, market).get('lo')!.taken);
+      expect(lo.lost!.get('a-first')).toBe(lostWithoutShift - total(lo.taken));
+      expect(result.get('hi')!.lost!.get('a-first')).toBe(total(twin.get('hi')!.taken) - total(result.get('hi')!.taken));
     });
   });
 });

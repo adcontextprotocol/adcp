@@ -66,6 +66,51 @@ export function takeEqualShare(remaining: CellCounts, cells: readonly number[], 
 }
 
 /**
+ * Whole impressions spread in proportion to weight times remaining supply,
+ * without touching `remaining`: exactly `target` in total unless the weighted
+ * supply cannot cover it, none above a cell's supply, none on a cell without
+ * weight. With equal weights of 1 it hands out what `takeEqualShare` takes:
+ * rounded down, the rest to the largest remainders, ties to the lower slot.
+ */
+export function weightedShare(
+  remaining: CellCounts,
+  cells: readonly number[],
+  weightOf: (cell: number) => number,
+  target: number,
+): CellCounts {
+  const taken: CellCounts = new Map();
+  const wanted = Math.max(0, Math.floor(target));
+  const weighted: Array<{ cell: number; available: number; mass: number }> = [];
+  let total = 0;
+  for (const cell of [...new Set(cells)].sort((a, b) => a - b)) {
+    const available = remaining.get(cell) ?? 0;
+    const weight = weightOf(cell);
+    if (!(available > 0) || !(weight > 0)) continue;
+    const mass = weight * available;
+    weighted.push({ cell, available, mass });
+    total += mass;
+  }
+  if (wanted === 0 || weighted.length === 0) return taken;
+  const share = Math.min(1, wanted / total);
+  let assigned = 0;
+  const fractions: Array<{ cell: number; fraction: number }> = [];
+  for (const { cell, available, mass } of weighted) {
+    const raw = share * mass;
+    const whole = Math.min(available, Math.floor(raw + EPSILON));
+    if (whole > 0) taken.set(cell, whole);
+    assigned += whole;
+    if (whole < available) fractions.push({ cell, fraction: raw - whole });
+  }
+  fractions.sort((a, b) => b.fraction - a.fraction || a.cell - b.cell);
+  for (let i = 0; assigned < wanted && i < fractions.length; i++) {
+    const { cell } = fractions[i];
+    taken.set(cell, (taken.get(cell) ?? 0) + 1);
+    assigned += 1;
+  }
+  return taken;
+}
+
+/**
  * Share-of-voice: take `share` of each cell's actual impressions, or what is
  * left of it if an earlier share-of-voice booking took part.
  */

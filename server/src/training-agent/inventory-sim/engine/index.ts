@@ -18,6 +18,7 @@ export {
   takeFractionalShare,
   takeFractionalShareOfVoice,
   takeShareOfVoice,
+  weightedShare,
   type BidRequest,
   type CellCounts,
   type FractionalGoalRequest,
@@ -25,12 +26,15 @@ export {
 } from './allocation.js';
 export {
   GUIDANCE_Z,
+  allocateLandscapeAuction,
   bidLandscapeProblems,
   dailyMedian,
   normalCdf,
   priceGuidance,
   seasonHasBidLandscape,
   winRate,
+  type AuctionDayMarket,
+  type LandscapeAuctionResult,
   type PriceGuidance,
 } from './bid-landscape.js';
 export {
