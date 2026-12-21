@@ -211,3 +211,53 @@ describe('hosted coverage with runner-owned gaps (adcp#9357)', () => {
     expect(complianceResultToDbInput(withReceiver, AGENT_URL, 'production').overall_status).not.toBe('passing');
   });
 });
+
+describe('unsupported controller seeds (adcp#9431)', () => {
+  function grade(protocols: string[] | undefined, scenario?: string, reason = 'fixture_seed_unsupported', id = 'idempotency') {
+    const run = passingRun([{
+      scenario: `${id}/__controller_seeding__`,
+      overall_passed: true,
+      steps: ['seed_account.a', 'seed_product.p'].map(step_id => ({
+        step_id, task: 'comply_test_controller', passed: true, skipped: true,
+        skip_reason: reason, unsupported_seed_scenario: scenario,
+      })),
+    }]);
+    run.adcp_version = '3.3.4';
+    run.agent_profile = {
+      ...run.agent_profile,
+      tools: ['get_signals', 'comply_test_controller'],
+      supported_protocols: protocols,
+    } as ComplianceResult['agent_profile'];
+    return complianceResultToDbInput(run, AGENT_URL, 'production');
+  }
+
+  it.each(['seed_product', 'seed_pricing_option'])('ignores %s outside media buying without crediting a pass', scenario => {
+    const input = grade(['signals', 'compliance_testing'], scenario);
+    expect(input.overall_status).toBe('passing');
+    expect(isCoverageIncomplete(input.tracks_json)).toBe(false);
+    expect(input.tracks_json[0]).toMatchObject({
+      has_coverage_gap_skip: false,
+      skipped_by_reason: { fixture_seed_unsupported: 2 },
+    });
+    expect(input.storyboard_statuses).toEqual([
+      expect.objectContaining({ storyboard_id: 'idempotency', steps_passed: 1, steps_total: 1 }),
+    ]);
+  });
+
+  it('keeps applicable, unknown and failed setup gaps', () => {
+    for (const input of [
+      grade(['signals', 'media_buy'], 'seed_product'),
+      grade(undefined, 'seed_product'),
+      grade([], 'seed_product'),
+      grade([''], 'seed_product'),
+      grade(['signals'], 'seed_product', 'fixture_seed_unsupported', 'media_buy_seller/governance_approved'),
+      grade(['signals']),
+      grade(['signals'], 'seed_account'),
+      grade(['signals'], 'seed_product', 'fixture_seed_unsupported', 'unknown-storyboard'),
+      grade(['signals'], 'seed_product', 'missing_test_controller'),
+      grade(['signals'], 'seed_product', 'controller_seeding_failed'),
+    ]) {
+      expect(input.tracks_json[0].has_coverage_gap_skip).toBe(true);
+    }
+  });
+});
