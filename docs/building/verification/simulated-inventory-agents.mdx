@@ -168,7 +168,7 @@ Every time-dependent behaviour of these tenants reads your *sandbox clock*. Unti
 - `start` pins the clock at `to`, an RFC 3339 instant in the past or the future, within ten years of the wall clock. It returns `simulated_now`, `previous_simulated_now`, `pinned: true`, `seed_id`, `season_fingerprint` and `engine_version`, as `get` and `advance_time` do (see [Versions and the market reset](#versions-and-the-market-reset)). It takes `to` only: `by` is refused with `INVALID_PARAMS`, as is a missing, malformed or out-of-range `to`. A start in the future also runs the account-request work that falls due by that instant, as `advance_time` does. It runs no market days, because a start leaves no market to run.
 - `advance_time` takes either `to` (an RFC 3339 instant) or `by` (an ISO 8601 duration in weeks, days, hours, minutes or seconds). It returns the new `simulated_now` and `days_crossed`, the number of UTC days the clock moved across. The tenant you call runs those days at once; the other runs them on your next call to it, with the same results.
 - `advance_time` only moves the clock forward: an earlier instant is refused with `INVALID_TRANSITION`. Once the clock is pinned, `start` is refused too. To start again, reset the sandbox first with `reset_state`.
-- `reset_state` on either inventory tenant unpins the clock and discards your buys, win share cuts, conversion cuts, reporting gaps and any [world](#run-on-your-own-world) on both. A `reset_state` elsewhere that unpins the clock, such as `/sales/mcp`'s, also leaves your inventory buys and faults behind: a market that has run days the clock has not reached starts fresh.
+- `reset_state` on either inventory tenant unpins the clock and discards your buys, win share cuts, conversion cuts, reporting gaps and any [world](#run-on-your-own-world) on every inventory tenant. A `reset_state` elsewhere that unpins the clock, such as `/sales/mcp`'s, also leaves your inventory buys and faults behind: a market that has run days the clock has not reached starts fresh.
 - You have one clock per credential. It is the same clock that `reporting_subscription_probe` `advance_time` moves on `/sales/mcp`, so moving it on either tenant moves it for both.
 
 ### Start on an unused sandbox
@@ -695,7 +695,7 @@ The engine behind these tenants lives in `server/src/training-agent/inventory-si
 
 ## Run on your own world
 
-The hosted tenants can run your market on a season you supply, in place of their own. A season you put this way is a *world*. Use one to test against your own sites, products and scripted events without running the training agent yourself. The `sandbox_world` scenario of [`comply_test_controller`](/docs/building/by-layer/L3/comply-test-controller) stores it. The tenant then runs every call you make on it until you call `reset_state`.
+The hosted inventory tenants can run your market on a season you supply, in place of their own. Three serve `sandbox_world`: `inventory-adserver`, `inventory-content` and `adserver-us`, each at `https://test-agent.adcontextprotocol.org/<tenant>/mcp`. A season you put this way is a *world*. Use one to test against your own sites, products and scripted events without running the training agent yourself. The `sandbox_world` scenario of [`comply_test_controller`](/docs/building/by-layer/L3/comply-test-controller) stores it. The tenant then runs every call you make on it until you call `reset_state`.
 
 ```json
 {
@@ -745,7 +745,7 @@ A typical run:
 
 ### When a put is accepted
 
-- **A credential of your own.** A `put` is accepted only on a credential that one caller holds: a WorkOS credential, or a bearer token of the form `demo-<words>-<8 or more hex digits>-v<n>` that you mint for yourself, such as `demo-myrun-3f9a1c2b-v1`. It is refused on every credential that more than one caller can hold: the public sandbox credential, the published test-kit tokens (`demo-acme-outdoor-v1` and the like, which every runner of a kit shares), any other fixed key, and a call with no credential. Their market is everyone's, so one caller's world would be every holder's. Two per-run tokens each keep their own world. `get` is open to every credential.
+- **A credential of your own.** A `put` is accepted only on a credential that one caller holds: a WorkOS credential, or a bearer token of the form `demo-<words>-<8 or more hex digits>-v<n>` that you mint for yourself, such as `demo-myrun-3f9a1c2b-v1`. It is refused on every other credential, because more than one caller can hold it: the public sandbox credential, the published test-kit tokens (`demo-acme-outdoor-v1` and the like, which have no hex segment and which every runner of a kit shares), and any other fixed key. Their market is everyone's, so one caller's world would be every holder's. Two per-run tokens each keep their own world. `get` is open to every credential.
 - **An unused sandbox.** A `put` is accepted on the same unused sandbox as a clock [`start`](#start-on-an-unused-sandbox). A world applies from the first day of your market, so it cannot replace the season under buys already made. Reset first with `reset_state`.
 - **Replacing a world.** On a sandbox that is still unused, a second `put` with a different season replaces the first.
 - **Retrying a put.** A `put` of the season already in force is answered as success without change, whatever the order of its keys: `World harbor-daily-2027 is already in force on inventory-adserver`. This holds after `start` too, so a client can retry safely. It is the one case where `put` succeeds on a used sandbox.
@@ -756,7 +756,7 @@ A `put` checks these in order and reports the first that fails:
 |-------|-------|----------------|
 | `params.operation` is `put` or `get` | `INVALID_PARAMS` | `sandbox_world requires params.operation: put or get` |
 | No param besides those the operation takes | `INVALID_PARAMS` | `params.flavour is not a param of the put operation; it takes operation, season` (a `get` takes `operation` only) |
-| The credential is your own | `INVALID_PARAMS` | `sandbox_world put needs a credential of your own; this credential is shared` |
+| The credential is a WorkOS credential or a per-run token | `INVALID_PARAMS` | `sandbox_world put needs a credential of your own; this credential is shared` |
 | `params.season` is a JSON object | `INVALID_PARAMS` | `put requires params.season, a season (SeasonSeed) as a JSON object` |
 | The season fits the size cap | `INVALID_PARAMS` | `params.season is 262145 bytes; a world is limited to 262144 bytes` |
 | The sandbox is unused (unless the season is the one in force) | `INVALID_TRANSITION` | `put sets the world of an unused sandbox only: the clock is already pinned at 2026-11-20T00:00:00.000Z. Call reset_state on an inventory tenant, then put.` |
@@ -778,8 +778,8 @@ A refusal lists up to 50 problems, then `...and N more`.
 
 Two cases reply as an AdCP error instead, with `adcp_error.code` and a `recovery`:
 
-- `CONFLICT`, `This sandbox market is busy. Retry shortly.`, with `recovery` `transient`. The host builds one world at a time and limits how often it builds: a burst of 3 builds, then 1 a second. A `put` that arrives while another is building, or after the burst, is refused rather than queued. Retry it. Reading a world that is already loaded never counts against the limit.
-- `INVALID_STATE`, `This sandbox market cannot be loaded. Start again from a new sandbox.`, with `recovery` `correctable`. It answers any call that reads a stored world that no longer loads, for example after the host tightens its checks. `reset_state` removes the world and its market.
+- `CONFLICT`, `This sandbox market is busy. Retry shortly.`, with `recovery` `transient`. The host builds worlds one at a time, and no more often than a burst of 3, then 1 a second, across all callers. A `put` that arrives while another world is building, or after the burst, is refused rather than queued. So is a read that has to rebuild a stored world the host does not hold in memory, such as `get`, `sandbox_clock` or `get_products`. A read of a world the host still holds never counts against the limit. Retry the call.
+- `INVALID_STATE`, `This sandbox market cannot be loaded. Start again from a new sandbox.`, with `recovery` `correctable`. It answers any call that reads a stored world that no longer loads, for example after the host tightens its checks. Call `reset_state`, which removes the world and its market, then `put` again.
 
 ### Size and build limits
 
@@ -801,18 +801,19 @@ A world over a limit is refused with a line such as `the world builds 1056000 ce
 
 ### Fit the tenant
 
-Each tenant builds its format declarations, channels and delivery types once, so a world may use only what the tenant's own season uses:
+Each tenant builds its format declarations, channels and delivery types once, from its own season, so a world may use only what that season uses:
 
 | Tenant | Channels | Delivery types | Formats |
 |--------|----------|----------------|---------|
-| Ad server | `display`, `olv` | `guaranteed`, `non_guaranteed` | `display_image`, `display_728x90`, `display_300x250`, `video_preroll`, `video_30s` |
-| Content platform | `podcast`, `newsletter`, `creator_video` | `guaranteed` | `audio_spot`, `email_sponsored`, `creator_brief` |
+| `inventory-adserver` | `display`, `olv` | `guaranteed`, `non_guaranteed` | `display_image`, `display_728x90`, `display_300x250`, `video_preroll`, `video_30s` |
+| `inventory-content` | `podcast`, `newsletter`, `creator_video` | `guaranteed` | `audio_spot`, `email_sponsored`, `creator_brief` |
+| `adserver-us` | `display` | `guaranteed`, `non_guaranteed` | `display_300x250` |
 
 Anything else is refused with a problem line, for example:
 
 - `placements[0].channel: podcast is not a channel this tenant serves; it serves display, olv`
 - `products[1].delivery_type: non_guaranteed is not a delivery type this tenant sells; it sells guaranteed`
-- `placements[0].formats[0]: unsupported format audio_spot`, followed by `supported formats: display_300x250, display_728x90, display_image, video_30s, video_preroll`
+- `placements[0].formats[0]: unsupported format audio_spot`, followed by `supported formats: display_300x250, display_728x90, display_image, video_30s, video_preroll` on `inventory-adserver`
 
 The names after `it serves` and `it sells` are the tenant's own, sorted. Everything else is yours: the currency, the regions and countries, the sites, products, prices, traffic and scripted events. A world's regions are its own, so country and place targeting follow them. The tenant's regions do not carry over.
 
@@ -824,7 +825,7 @@ Your calls on that tenant read the world, and no one else's calls do:
 - [`create_media_buy`](/docs/media-buy/task-reference/create_media_buy), [`get_media_buy_delivery`](/docs/media-buy/task-reference/get_media_buy_delivery) and `simulation_truth` book, deliver and report on the world.
 - [`list_creative_formats`](/docs/creative/task-reference/list_creative_formats) lists the formats the world's placements use.
 - `sandbox_clock` `get`, `start` and `advance_time` and `simulation_truth` report the world's `seed_id`, `season_fingerprint` and `engine_version`. A world survives `start`, so the provenance stays the same from `put` to `reset_state`. Record it with every result, as in [Versions and the market reset](#versions-and-the-market-reset).
-- A world is kept for your credential and the tenant you put it on. A world on the ad server is not on the content platform, another credential keeps the tenant's own season, and `reset_state` on either tenant removes your worlds on both along with your markets.
+- A world is kept for your credential and the tenant you put it on. A world on `inventory-adserver` is not on `inventory-content` or `adserver-us`, another credential keeps the tenant's own season, and `reset_state` on any inventory tenant removes your worlds on all of them along with your markets.
 - Place discovery serves the tenant's own catalogue whoever calls. The place resolver and the places [`get_adcp_capabilities`](/docs/protocol/get_adcp_capabilities) advertises are the tenant's. A booking's countries and places are checked against your world's regions, so a region the resolver does not list still books.
 - Only the controller replies above carry `sandbox_world`, `uploaded` and the world's provenance. No AdCP read, error included, names the world. The names, descriptions and ids in your season are served exactly as you wrote them, and the host never rewrites them, so write them as a real seller's catalogue would read.
 
