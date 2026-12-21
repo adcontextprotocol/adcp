@@ -22,24 +22,10 @@ async function compile(relativePath) {
   return ajv.compileAsync(schema(relativePath));
 }
 
-const platform = { domain: 'delivery.example' };
-const product = {
-  product_id: 'linear_30',
-  name: 'Linear TV 30s',
-  accepted_delivery_platforms: [platform],
-  delivery_platform_required: true
-};
-const spot = {
-  creative_id: 'summer',
-  revision_id: 'r1',
-  name: 'Summer 30s',
-  format_kind: 'video_hosted',
-  industry_identifiers: [
-    { type: 'ad_id', value: 'NOVA1234001H' },
-    { type: 'delivery_platform', platform_brand: platform, value: 'spot-001' }
-  ],
-  assets: {}
-};
+const example = require('../examples/broadcast-delivery.json');
+const [product] = example.list_products_response.products;
+const [platform] = product.accepted_delivery_platforms;
+const [spot] = example.sync_creatives_request.creatives;
 const direct = {
   creative_id: 'summer',
   name: 'Summer 30s',
@@ -50,26 +36,18 @@ const direct = {
 };
 
 function sync(creative) {
-  return {
-    idempotency_key: '550e8400-e29b-41d4-a716-446655440000',
-    account: { account_id: 'acct_tv' },
-    creatives: [creative]
-  };
+  return { ...example.sync_creatives_request, creatives: [creative] };
 }
 
 function readback(qc, creative = spot, account_id = 'acct_tv') {
-  return {
-    status: 'completed',
-    query_summary: { total_matching: 1, returned: 1 },
-    pagination: { has_more: false },
-    creatives: [{
-      account: { account_id, name: 'TV buyer', status: 'active' },
-      creative_id: creative.creative_id, name: creative.name, format_kind: creative.format_kind,
-      created_at: '2026-12-01T10:00:00Z', updated_at: '2026-12-01T10:01:00Z',
-      status: 'pending_review', revision_id: creative.revision_id,
-      ...(qc && { delivery_platform_qc: qc })
-    }]
-  };
+  const response = structuredClone(example.list_creatives_response);
+  const [row] = response.creatives;
+  row.account.account_id = account_id;
+  row.creative_id = creative.creative_id;
+  row.revision_id = creative.revision_id;
+  if (qc) row.delivery_platform_qc = qc;
+  else delete row.delivery_platform_qc;
+  return response;
 }
 
 test('a mandatory platform needs a nonempty list and both fields are selectable', async () => {
@@ -81,11 +59,8 @@ test('a mandatory platform needs a nonempty list and both fields are selectable'
   assert.ok(validate({ product_id: 'base', name: 'Base' }));
   const request = await compile('media-buy/list-products-request.json');
   const response = await compile('media-buy/list-products-response.json');
-  const fields = ['accepted_delivery_platforms', 'delivery_platform_required'];
-  assert.ok(request({ fields }), JSON.stringify(request.errors));
-  assert.ok(response({
-    status: 'completed', outcome: 'listed', products: [product], feed_version: 'v1', cache_scope: 'public'
-  }), JSON.stringify(response.errors));
+  assert.ok(request(example.list_products_request), JSON.stringify(request.errors));
+  assert.ok(response(example.list_products_response), JSON.stringify(response.errors));
 });
 
 for (const [task, required] of [
@@ -117,16 +92,14 @@ test('sync accepts an identified, revisioned spot without a URL and keeps file d
   }
 });
 
-const failed = { status: 'qc_failed', rejection_reason: 'audio', message: 'Loudness above target' };
+const failed = example.list_creatives_response.creatives[0].delivery_platform_qc;
 
 test('readback requires a revision and reserves failure details for failed QC', async () => {
   const request = await compile('creative/list-creatives-request.json');
-  assert.ok(request({
-    filters: { accounts: [{ account_id: 'acct_tv' }], creative_ids: ['summer'] },
-    fields: ['delivery_platform_qc']
-  }), JSON.stringify(request.errors));
+  assert.ok(request(example.list_creatives_request), JSON.stringify(request.errors));
   const validate = await compile('creative/list-creatives-response.json');
-  for (const qc of [{ status: 'pending' }, { status: 'qc_passed' }, failed]) {
+  assert.ok(validate(example.list_creatives_response), JSON.stringify(validate.errors));
+  for (const qc of [{ status: 'pending' }, { status: 'qc_passed' }, { status: 'qc_failed', rejection_reason: 'file' }]) {
     assert.ok(validate(readback(qc)), JSON.stringify(validate.errors));
   }
   for (const qc of [
@@ -170,7 +143,11 @@ test('a retry preserves failure and a late pass cannot clear a replacement or an
     assert.ok(validateSync(request), JSON.stringify(validateSync.errors));
     const [creative] = request.creatives;
     const { creative_id, revision_id } = creative;
-    const result = { status: 'completed', creatives: [{ creative_id, revision_id, action }] };
+    const result = {
+      adcp_version: request.adcp_version, status: 'completed',
+      creatives: [{ creative_id, revision_id, action }]
+    };
+    if (request === example.sync_creatives_request) assert.deepEqual(result, example.sync_creatives_response);
     assert.ok(validateResult(result), JSON.stringify(validateResult.errors));
     seller.activate(request.account.account_id, creative);
   }
@@ -182,13 +159,13 @@ test('a retry preserves failure and a late pass cannot clear a replacement or an
     return response.creatives[0];
   }
 
-  const first = sync(spot);
+  const first = example.sync_creatives_request;
   submit(first, 'created');
   assert.equal(calls[0].ref.value, 'spot-001');
   calls[0].reply(failed);
   submit(first, 'created');
   assert.equal(calls.length, 1);
-  assert.deepEqual(list(first).delivery_platform_qc, failed);
+  assert.deepEqual(list(first), example.list_creatives_response.creatives[0]);
 
   const replacement = structuredClone(first);
   replacement.idempotency_key = '550e8400-e29b-41d4-a716-446655440001';

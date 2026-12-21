@@ -21,16 +21,12 @@
     }
   },
   "required": ["type", "value"],
-  "allOf": [
-    {
-      "if": { "properties": { "type": { "const": "delivery_platform" } }, "required": ["type"] },
-      "then": {
-        "required": ["platform_brand"],
-        "properties": {
-          "value": { "pattern": "\\S" }
-        }
-      }
+  "if": { "properties": { "type": { "const": "delivery_platform" } } },
+  "then": {
+    "required": ["platform_brand"],
+    "properties": {
+      "value": { "pattern": "\\S" }
     }
-  ],
+  },
   "additionalProperties": true
 }

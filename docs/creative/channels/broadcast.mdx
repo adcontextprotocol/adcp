@@ -150,18 +150,9 @@ Request `accepted_delivery_platforms` and `delivery_platform_required` in
 `list_products`. Selecting either returns both when present. A seller MUST
 return a true requirement and its nonempty list even under a narrower projection.
 An omitted requirement defaults to false. An absent list on a complete product
-offers no delivery by reference. For example, the following projected product
-requires delivery through a specific platform.
-
-```json
-{
-  "$schema": "https://adcontextprotocol.org/schemas/latest/core/canonical-product.json",
-  "product_id": "linear_30",
-  "name": "Linear TV 30s",
-  "accepted_delivery_platforms": [{ "domain": "delivery.example" }],
-  "delivery_platform_required": true
-}
-```
+offers no delivery by reference. For example, a seller that accepts only the
+platform at `delivery.example` lists that BrandRef and sets
+`delivery_platform_required` to `true`.
 
 At assignment the seller MUST check each target product. Reject a missing
 reference on a mandatory product and a reference outside the accepted list
@@ -185,26 +176,15 @@ reference before checking the slot against the product's file requirements.
 This exception applies only to `sync_creatives`. Ordinary file submissions
 continue to carry the video asset.
 
-```json
-{
-  "$schema": "https://adcontextprotocol.org/schemas/latest/creative/sync-creatives-request.json",
-  "idempotency_key": "550e8400-e29b-41d4-a716-446655440000",
-  "account": { "account_id": "acct_tv" },
-  "creatives": [
-    {
-      "creative_id": "summer",
-      "revision_id": "r1",
-      "name": "Summer 30s",
-      "format_kind": "video_hosted",
-      "industry_identifiers": [
-        { "type": "ad_id", "value": "NOVA1234001H" },
-        { "type": "delivery_platform", "platform_brand": { "domain": "delivery.example" }, "value": "spot-001" }
-      ],
-      "assets": {}
-    }
-  ]
-}
-```
+For example, a buyer submitting a 30-second spot to `acct_tv` sends
+these fields on the `sync_creatives` item.
+
+| Field | Example |
+| --- | --- |
+| `creative_id` and `revision_id` | `summer` and `r1` |
+| `name` and `format_kind` | `Summer 30s` and `video_hosted` |
+| `industry_identifiers` | `[{"type":"delivery_platform","platform_brand":{"domain":"delivery.example"},"value":"spot-001"}]` |
+| `assets` | `{}` |
 
 ### Check the result before the deadline
 
@@ -221,41 +201,17 @@ has passed QC and all other serving requirements are met.
 | `qc_failed` | Inspect `rejection_reason` and any `message`, then submit corrected material. |
 | `qc_passed` | Check creative approval separately. The spot may still be `pending_review`. |
 
-For example, query the owning account before the material deadline.
+To check this example, filter by account `acct_tv` and creative `summer`.
+A completed query can return the following `delivery_platform_qc` on
+revision `r1` while creative approval is still `pending_review`.
 
+{/* This QC schema is new in the proposed 4.0 workflow. */}
 ```json
 {
-  "$schema": "https://adcontextprotocol.org/schemas/latest/creative/list-creatives-request.json",
-  "filters": { "accounts": [{ "account_id": "acct_tv" }], "creative_ids": ["summer"] },
-  "fields": ["delivery_platform_qc"]
-}
-```
-
-The query completed, but the file failed its audio check.
-
-```json
-{
-  "$schema": "https://adcontextprotocol.org/schemas/latest/creative/list-creatives-response.json",
-  "status": "completed",
-  "query_summary": { "total_matching": 1, "returned": 1 },
-  "pagination": { "has_more": false },
-  "creatives": [
-    {
-      "account": { "account_id": "acct_tv", "name": "TV buyer", "status": "active" },
-      "creative_id": "summer",
-      "revision_id": "r1",
-      "name": "Summer 30s",
-      "format_kind": "video_hosted",
-      "created_at": "2026-12-01T10:00:00Z",
-      "updated_at": "2026-12-01T10:01:00Z",
-      "status": "pending_review",
-      "delivery_platform_qc": {
-        "status": "qc_failed",
-        "rejection_reason": "audio",
-        "message": "Loudness above target"
-      }
-    }
-  ]
+  "$schema": "https://adcontextprotocol.org/schemas/latest/core/delivery-platform-qc.json",
+  "status": "qc_failed",
+  "rejection_reason": "audio",
+  "message": "Loudness above target"
 }
 ```
 
@@ -268,6 +224,10 @@ apply a result based on that ID alone. A late pass for `r1` cannot clear `r2`.
 A staged replacement only becomes the current row on promotion. Seller QC never changes the buyer revision
 or grants creative approval. The seller's method of obtaining the result
 from the platform is outside this contract.
+
+The complete 4.0 requests and responses are in `examples/broadcast-delivery.json`
+in the protocol repository. Run `node --test tests/broadcast-delivery.test.cjs`
+to exercise them against the source schemas and offline seller example.
 
 ## Creative identifiers
 

@@ -51,29 +51,25 @@
           {
             "type": "object",
             "not": { "required": ["delivery_platform_qc"] },
-            "allOf": [
-              {
-                "description": "Under creative.broadcast_delivery, exactly one delivery_platform identifier supplies video_main by reference. Resolve it before format validation. QC is seller-owned and read via list_creatives.",
-                "if": {
-                  "required": ["industry_identifiers"],
-                  "properties": {
-                    "industry_identifiers": {
-                      "contains": {
-                        "required": ["type"],
-                        "properties": { "type": { "const": "delivery_platform" } }
-                      }
-                    }
-                  }
-                },
-                "then": {
-                  "required": ["revision_id", "format_kind", "assets"],
-                  "properties": {
-                    "format_kind": { "const": "video_hosted" },
-                    "assets": { "maxProperties": 0 }
+            "description": "Under creative.broadcast_delivery, exactly one delivery_platform identifier supplies video_main by reference. Resolve it before format validation. QC is seller-owned and read via list_creatives.",
+            "if": {
+              "required": ["industry_identifiers"],
+              "properties": {
+                "industry_identifiers": {
+                  "contains": {
+                    "required": ["type"],
+                    "properties": { "type": { "const": "delivery_platform" } }
                   }
                 }
               }
-            ],
+            },
+            "then": {
+              "required": ["revision_id", "format_kind"],
+              "properties": {
+                "format_kind": { "const": "video_hosted" },
+                "assets": { "maxProperties": 0 }
+              }
+            },
             "properties": {
               "revision_id": {
                 "$ref": "/schemas/core/creative-revision-id.json",
