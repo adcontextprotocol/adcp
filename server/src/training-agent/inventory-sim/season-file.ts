@@ -5,13 +5,14 @@
  * Loading makes four passes, each reporting every problem it finds:
  * 1. A zod pass checks the shape, dates, number ranges and the values tenants put on the wire
  *    (currency code, domains, formats present, floors), with the path of each problem.
- *    For `forecast_error`, `traffic.month_shape` and `traffic.truth_daily_sigma` it checks
- *    the shape only; their ranges come from the engine's `forecastErrorProblems`.
+ *    For `forecast_error`, `traffic.month_shape`, `traffic.truth_daily_sigma` and a placement's
+ *    `bid_landscape` it checks the shape only; their ranges come from the engine's
+ *    `forecastErrorProblems` and `bidLandscapeProblems`.
  * 2. A reference pass checks what the engine leaves unchecked: product
  *    properties, product collections, the ids traffic events target, that
  *    every collection's installments and postponements fall inside the season
  *    and, when the host lists the formats it supports, placement formats. It
- *    also reports every `forecastErrorProblems` problem, with its path and,
+ *    also reports every `forecastErrorProblems` and `bidLandscapeProblems` problem, with its path and,
  *    for each build budget the host sets, the work the world would need
  *    (`seasonWork`), worked out from the validated data before any traffic is built.
  * 3. The engine's own checks run through `trafficFor` (region shares are positive,
@@ -28,6 +29,7 @@ import {
   DAY_MS,
   EngineError,
   SeasonCalendar,
+  bidLandscapeProblems,
   forecastErrorProblems,
   audienceCurve,
   isInstallmentChannel,
@@ -118,6 +120,13 @@ const property = z.strictObject({
   publisher_id: z.string().optional(),
 });
 
+/** The shape of a placement's bid landscape. Its ranges are checked by `bidLandscapeProblems`, which the engine shares. */
+const bidLandscape = z.strictObject({
+  median_cpm: z.number(),
+  sigma: z.number(),
+  daily_sigma: z.number(),
+});
+
 const placement = z.strictObject({
   placement_id: z.string(),
   name: z.string(),
@@ -128,6 +137,7 @@ const placement = z.strictObject({
   floor_cpm: atLeastZero,
   rates: cellRates,
   reporting_lag_days: wholeDays(0),
+  bid_landscape: bidLandscape.optional(),
 });
 
 const product = z.strictObject({
@@ -552,7 +562,7 @@ function sizeProblems(seed: SeasonSeed, options: SeasonFileOptions): string[] {
  * `collection_ids`, the ids a traffic event targets and the installments and
  * postponements that fall outside the season; each would load and then match
  * nothing. Then every forecast error and traffic shape problem, from the engine's
- * own `forecastErrorProblems`. With `formats`, also placement formats the host
+ * own `forecastErrorProblems`, and every `bidLandscapeProblems` problem. With `formats`, also placement formats the host
  * does not know, followed by the supported-formats line. Budget lines come before that last line. */
 function referenceProblems(seed: SeasonSeed, options: SeasonFileOptions): string[] {
   const { formats } = options;
@@ -651,6 +661,7 @@ function referenceProblems(seed: SeasonSeed, options: SeasonFileOptions): string
     check(`events[${i}].region_ids`, event.region_ids, regionIds, 'region');
   });
   problems.push(...forecastErrorProblems(seed).map(p => `${p.path}: ${p.message}`));
+  problems.push(...bidLandscapeProblems(seed).map(p => `${p.path}: ${p.message}`));
   if (daysUsable) problems.push(...budgetProblems(seed, options));
   if (unsupported && formats) problems.push(`supported formats: ${[...formats].sort().join(', ')}`);
   return problems;

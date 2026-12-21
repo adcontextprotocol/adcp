@@ -12,6 +12,7 @@
  * per cell are drawn on demand from the same keys.
  */
 import type { CellCounts } from './allocation.js';
+import { bidLandscapeProblems } from './bid-landscape.js';
 import { SeasonCalendar } from './calendar.js';
 import { audienceCurve } from './curves.js';
 import { EngineError } from './errors.js';
@@ -318,6 +319,8 @@ export class SeasonTraffic {
     if (seed.traffic.weekday_shape.length !== 7) invalid('traffic.weekday_shape needs seven values, Sunday first');
     const [forecastProblem] = forecastErrorProblems(seed);
     if (forecastProblem) invalid(`${forecastProblem.path}: ${forecastProblem.message}`);
+    const [landscapeProblem] = bidLandscapeProblems(seed);
+    if (landscapeProblem) invalid(`${landscapeProblem.path}: ${landscapeProblem.message}`);
     this.regions = indexBy(seed.regions, 'region_id', 'region');
     this.profiles = indexBy(seed.audience_profiles, 'profile_id', 'audience profile');
     const properties = indexBy(seed.properties, 'property_id', 'property');

@@ -89,7 +89,7 @@ import { grantFor, grantPermits, loadSandbox } from '../account-sandbox.js';
 import { projectCollectionCapabilities } from '../collections/capabilities.js';
 import { supportsCollections33 } from '../collections/card-catalog.js';
 import { SEED_COLLECTION_SCENARIO } from '../collections/seed-collection.js';
-import { INVENTORY_COMPLY_SCENARIOS, INVENTORY_TENANT_IDS, INVENTORY_TENANT_PROFILES, handleInventorySandboxClock, handleInventorySandboxWorld, handleInventorySimulationTruth, handleInventoryWinShareCut, handleInventoryConversionCut, handleInventoryReportingGap, isAdserverKindTenant, isInventoryTenant } from './inventory.js';
+import { INVENTORY_COMPLY_SCENARIOS, INVENTORY_TENANT_IDS, INVENTORY_TENANT_PROFILES, handleInventorySandboxClock, handleInventorySandboxWorld, handleInventorySimulationTruth, handleInventoryWinShareCut, handleInventoryConversionCut, handleInventoryReportingGap, handleInventoryClearingPriceShift, isAdserverKindTenant, isInventoryTenant } from './inventory.js';
 import { SIMULATION_TRUTH_SCENARIO } from '../inventory-sim/truth-scenario.js';
 import { SANDBOX_WORLD_SCENARIO } from '../inventory-sim/sandbox-world.js';
 import { PLACE_CATALOG_VERSION, placeSystem, placeType, resolveGeoPlaces } from '../inventory-sim/geo-places.js';
@@ -97,6 +97,7 @@ import { SANDBOX_CLOCK_SCENARIO } from '../inventory-sim/sandbox-clock.js';
 import { WIN_SHARE_CUT_SCENARIO } from '../inventory-sim/win-share-cut-scenario.js';
 import { CONVERSION_CUT_SCENARIO } from '../inventory-sim/conversion-cut-scenario.js';
 import { REPORTING_GAP_SCENARIO } from '../inventory-sim/reporting-gap-scenario.js';
+import { CLEARING_PRICE_SHIFT_SCENARIO } from '../inventory-sim/clearing-price-shift-scenario.js';
 
 const logger = createLogger('training-agent-tenant-router');
 const PRODUCT_WHOLESALE_EVENTS = ['product.created', 'product.updated', 'product.priced', 'product.removed'] as const;
@@ -840,6 +841,7 @@ const INVENTORY_SCENARIO_HANDLERS: ReadonlyMap<string, InventoryScenarioHandler>
   [WIN_SHARE_CUT_SCENARIO, handleInventoryWinShareCut],
   [CONVERSION_CUT_SCENARIO, handleInventoryConversionCut],
   [REPORTING_GAP_SCENARIO, handleInventoryReportingGap],
+  [CLEARING_PRICE_SHIFT_SCENARIO, handleInventoryClearingPriceShift],
   [SANDBOX_CLOCK_SCENARIO, handleInventorySandboxClock],
   [SANDBOX_WORLD_SCENARIO, handleInventorySandboxWorld],
 ]);
