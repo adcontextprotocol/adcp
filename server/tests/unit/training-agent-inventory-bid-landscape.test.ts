@@ -11,6 +11,8 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import express from 'express';
 import http from 'node:http';
+import fs from 'node:fs';
+import { parse as parseYaml } from 'yaml';
 import { getCanonicalToolValidator } from '@adcp/sdk/schemas';
 
 const FIXTURE = path.resolve(
@@ -24,7 +26,8 @@ process.env.PUBLIC_TEST_AGENT_TOKEN = 'inventory-bid-landscape-test-public-token
 
 import { stopSessionCleanup } from '../../src/training-agent/state.js';
 import { setSandboxWallClockForTesting } from '../../src/training-agent/account-sandbox.js';
-import { readSeasonFile, seasonFingerprint } from '../../src/training-agent/inventory-sim/season-file.js';
+import { parseSeasonSeed, readSeasonFile, seasonFingerprint } from '../../src/training-agent/inventory-sim/season-file.js';
+import { TRAINING_FORMAT_LABELS } from '../../src/training-agent/product-factory.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WALL_CLOCK = '2026-11-20T09:00:00Z';
@@ -281,6 +284,79 @@ describe('clearing_price_shift and the bid landscape on the inventory tenants', 
       expect(refused.error_detail).toBe(
         'start sets the clock of an unused sandbox only: inventory-adserver holds your media buys, creatives or seeded products, or a win share cut, a conversion cut or a reporting gap. Call reset_state on an inventory tenant, then start.',
       );
+    });
+  });
+
+  describe('an uploaded world with a bid landscape', () => {
+    const UPLOAD_TENANT = 'adserver-us';
+    const landscapeWorld = (): Record<string, any> => ({
+      ...(parseYaml(fs.readFileSync(FIXTURE, 'utf8'), { schema: 'core' }) as Record<string, any>),
+      seed_id: 'landscape-upload-2027',
+    });
+    const withoutLandscape = (): Record<string, any> => {
+      const world = landscapeWorld();
+      for (const placement of world.placements) delete placement.bid_landscape;
+      return world;
+    };
+    const fingerprintOf = (world: Record<string, any>) =>
+      seasonFingerprint(parseSeasonSeed(world, 'world', { formats: TRAINING_FORMAT_LABELS }));
+    const put = (token: string, season: unknown) => control(token, 'sandbox_world', { operation: 'put', season }, UPLOAD_TENANT);
+
+    it('accepts a placement bid_landscape through put, and its fingerprint differs from the same world without one', async () => {
+      const withLandscape = landscapeWorld();
+      const without = withoutLandscape();
+      expect(fingerprintOf(withLandscape)).not.toBe(fingerprintOf(without));
+
+      const first = freshToken();
+      const putWith = await put(first, withLandscape);
+      expect(putWith.success, JSON.stringify(putWith).slice(0, 600)).toBe(true);
+      expect(putWith.sandbox_world.season_fingerprint).toBe(fingerprintOf(withLandscape));
+
+      const second = freshToken();
+      const putWithout = await put(second, without);
+      expect(putWithout.success, JSON.stringify(putWithout).slice(0, 600)).toBe(true);
+      expect(putWithout.sandbox_world.season_fingerprint).toBe(fingerprintOf(without));
+      expect(putWithout.sandbox_world.season_fingerprint).not.toBe(putWith.sandbox_world.season_fingerprint);
+
+      const got = await control(first, 'sandbox_world', { operation: 'get' }, UPLOAD_TENANT);
+      expect(got.sandbox_world.season_fingerprint).toBe(fingerprintOf(withLandscape));
+    });
+
+    it('refuses an uploaded landscape whose ranges are invalid', async () => {
+      const world = landscapeWorld();
+      world.placements[0].bid_landscape = { median_cpm: 2.62, sigma: -1 };
+      const refused = await put(freshToken(), world);
+      expect(refused.success).not.toBe(true);
+      expect(JSON.stringify(refused)).toContain('bid_landscape');
+    });
+
+    it('sets a clearing_price_shift on a market running the uploaded world, and simulation_truth reports its landscape', async () => {
+      const token = freshToken();
+      await provision(token, UPLOAD_TENANT);
+      const world = landscapeWorld();
+      expect((await put(token, world)).success).toBe(true);
+
+      const set = await shift(token, {}, UPLOAD_TENANT);
+      expect(set.success, JSON.stringify(set).slice(0, 600)).toBe(true);
+
+      const truth = await truthOf(token, {}, UPLOAD_TENANT);
+      expect(truth.success, JSON.stringify(truth).slice(0, 600)).toBe(true);
+      expect(truth.seed_id).toBe('landscape-upload-2027');
+      expect(truth.season_fingerprint).toBe(fingerprintOf(world));
+      expect(truth.bid_landscape).toEqual([{
+        placement_id: 'banner', distribution: 'lognormal', median_cpm: 2.62, sigma: 0.35, daily_sigma: 0.05, floor_cpm: 2,
+      }]);
+      expect(truth.clearing_price_shifts).toHaveLength(1);
+    });
+
+    it('refuses a shift on a market running the uploaded world without a landscape', async () => {
+      const token = freshToken();
+      await provision(token, UPLOAD_TENANT);
+      expect((await put(token, withoutLandscape())).success).toBe(true);
+      const refused = await shift(token, {}, UPLOAD_TENANT);
+      expect(refused.success).not.toBe(true);
+      const truth = await truthOf(token, {}, UPLOAD_TENANT);
+      expect(truth.bid_landscape).toBeUndefined();
     });
   });
 
