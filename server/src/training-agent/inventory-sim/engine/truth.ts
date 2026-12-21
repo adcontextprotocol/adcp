@@ -5,15 +5,33 @@
  * and never forecasts, so it reveals nothing about days still to come.
  */
 import type { InventorySimulation } from './simulation.js';
+import { seasonHasBidLandscape } from './bid-landscape.js';
 import { conversionFactorOn } from './conversion-cut.js';
 import { bookingDeliveryType } from './faults.js';
-import type { BookingKind, BookingStatus, BookingTargeting, CellRates, ConversionCut, DeliveryMetrics, ReportingGap, WinShareCut } from './types.js';
+import type { AuctionDay, BookingKind, BookingStatus, BookingTargeting, CellRates, ClearingPriceShift, ConversionCut, DeliveryMetrics, ReportingGap, WinShareCut } from './types.js';
 
 export interface SimulationTruthOptions {
   /** Only these bookings. Default: all of them. */
   bookingIds?: string[];
   /** Season day window `[startDay, endDay)` of actual impressions per cell. */
   dailyActuals?: { startDay: number; endDay: number };
+  /** Season day window `[startDay, endDay)` of each auction booking's daily auction record. */
+  auctionDays?: { startDay: number; endDay: number };
+}
+
+/** One auction booking's day against the bid landscape. `won` is the auction win before any win share cut. */
+export interface TruthAuctionDay extends AuctionDay {
+  date: string;
+}
+
+/** A placement's competing clearing prices as the simulation draws them. */
+export interface TruthBidLandscape {
+  placement_id: string;
+  distribution: 'lognormal';
+  median_cpm: number;
+  sigma: number;
+  daily_sigma: number;
+  floor_cpm: number;
 }
 
 export interface TruthCell {
@@ -50,6 +68,8 @@ export interface TruthBooking {
   simulated?: DeliveryMetrics;
   /** Served days only. */
   cells: TruthCell[];
+  /** Per served day inside the requested window, oldest first. Only on an auction booking of a market with a bid landscape, and only when the window is asked for. */
+  auction_days?: TruthAuctionDay[];
 }
 
 export interface SimulationTruth {
@@ -67,6 +87,10 @@ export interface SimulationTruth {
   conversion_cuts?: ConversionCut[];
   /** The market's reporting gaps. Absent when there are none. */
   reporting_gaps?: ReportingGap[];
+  /** The competing clearing prices of each placement that has a bid landscape, in season order. Absent when no placement has one. */
+  bid_landscape?: TruthBidLandscape[];
+  /** The market's clearing price shifts with what each has cost the auction lines. Absent when there are none. */
+  clearing_price_shifts?: ClearingPriceShift[];
   dailyActuals?: {
     cell_index: Array<{
       cell_id: number;
@@ -99,6 +123,12 @@ export function simulationTruth(sim: InventorySimulation, options: SimulationTru
   // sandbox day is refused) nor removed (a started cut is locked), so the cuts held now are
   // the cuts that shaped every day already run.
   const conversionCuts = state.conversion_cuts ?? [];
+  const auctionWindow = options.auctionDays && seasonHasBidLandscape(sim.seed)
+    ? {
+        first: Math.max(0, options.auctionDays.startDay),
+        last: Math.min(options.auctionDays.endDay, state.processed_through_day, traffic.calendar.days),
+      }
+    : undefined;
   const wanted = options.bookingIds ? new Set(options.bookingIds) : undefined;
   const bookings: TruthBooking[] = state.bookings
     .filter(booking => !wanted || wanted.has(booking.booking_id))
@@ -160,6 +190,14 @@ export function simulationTruth(sim: InventorySimulation, options: SimulationTru
         delivered: { ...booking.delivered },
         ...(simulated && { simulated }),
         cells,
+        ...(auctionWindow && booking.kind === 'auction' && {
+          auction_days: booking.days
+            .filter(day => day.auction !== undefined && day.day >= auctionWindow.first && day.day < auctionWindow.last)
+            .map(({ date, auction }) => {
+              const { bid_cpm, median_cpm_realised, win_rate, remaining, won, limited_by } = auction!;
+              return { date, bid_cpm, median_cpm_realised, win_rate, remaining, won, limited_by };
+            }),
+        }),
       };
     });
 
@@ -181,6 +219,19 @@ export function simulationTruth(sim: InventorySimulation, options: SimulationTru
   if (state.win_share_cuts?.length) truth.win_share_cuts = structuredClone(state.win_share_cuts);
   if (conversionCuts.length > 0) truth.conversion_cuts = structuredClone(conversionCuts);
   if (state.reporting_gaps?.length) truth.reporting_gaps = structuredClone(state.reporting_gaps);
+  if (seasonHasBidLandscape(sim.seed)) {
+    truth.bid_landscape = sim.seed.placements
+      .filter(placement => placement.bid_landscape !== undefined)
+      .map(({ placement_id, bid_landscape, floor_cpm }) => ({
+        placement_id,
+        distribution: 'lognormal',
+        median_cpm: bid_landscape!.median_cpm,
+        sigma: bid_landscape!.sigma,
+        daily_sigma: bid_landscape!.daily_sigma,
+        floor_cpm,
+      }));
+  }
+  if (state.clearing_price_shifts?.length) truth.clearing_price_shifts = structuredClone(state.clearing_price_shifts);
 
   if (options.dailyActuals) {
     const first = Math.max(0, options.dailyActuals.startDay);

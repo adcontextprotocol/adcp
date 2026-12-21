@@ -20,6 +20,7 @@ import {
   normalCdf,
   priceGuidance,
   seasonHasBidLandscape,
+  simulationTruth,
   supplyOf,
   takeEqualShare,
   trafficFor,
@@ -1064,6 +1065,178 @@ describe('bid landscape: forecasts', () => {
 
     it('reads the plain forecast when no bid is given', () => {
       expect(forecastOn(seed, 'site_auction')).toEqual(forecastOn(plain, 'site_auction'));
+    });
+  });
+});
+
+describe('bid landscape: simulation truth', () => {
+  const at = (iso: string) => Date.parse(`${iso}T00:00:00Z`);
+  const NOW = Date.parse('2026-11-30T12:00:00Z');
+  const FLIGHT = { flight_start_ms: at('2026-12-01'), flight_end_ms: at('2026-12-30') };
+  const after = (date: string) => at(date) + 24 * 3_600_000;
+  const dayOf = (seed: SeasonSeed, date: string) => trafficFor(seed).calendar.dayOfDate(date);
+  const window = (seed: SeasonSeed, from: string, to: string) => ({ startDay: dayOf(seed, from), endDay: dayOf(seed, to) });
+  const seed = withLandscape(ADSERVER_US_SEASON, LANDSCAPE, 'northstar');
+
+  function run(through: string, shifts: Array<{ shift_id: string; shift: number }> = []): InventorySimulation {
+    const sim = InventorySimulation.create(seed, NOW);
+    sim.book({ booking_id: 'n', product_id: 'northstar_auction', ...FLIGHT, budget: 1_000_000_000, bid_cpm: 3 }, NOW);
+    sim.book({ booking_id: 'g', product_id: 'harbor_guaranteed', ...FLIGHT, budget: 100_000, impression_goal: 5_000_000 }, NOW);
+    for (const shift of shifts) sim.setClearingPriceShift({ ...shift, start_date: '2026-12-01', end_date: '2026-12-30' }, NOW);
+    sim.advanceTo(after(through));
+    return sim;
+  }
+
+  describe('bid_landscape', () => {
+    it('lists each landscape placement in seed order with its floor and lognormal distribution', () => {
+      const clone = withLandscape(withLandscape(ADSERVER_US_SEASON, LANDSCAPE, 'harbor'), { median_cpm: 4, sigma: 0.2, daily_sigma: 0 }, 'northstar');
+      const truth = simulationTruth(InventorySimulation.create(clone, NOW));
+      const expected = clone.placements
+        .filter(placement => placement.bid_landscape !== undefined)
+        .map(placement => ({
+          placement_id: placement.placement_id,
+          distribution: 'lognormal',
+          median_cpm: placement.bid_landscape!.median_cpm,
+          sigma: placement.bid_landscape!.sigma,
+          daily_sigma: placement.bid_landscape!.daily_sigma,
+          floor_cpm: placement.floor_cpm,
+        }));
+      expect(expected.map(entry => entry.placement_id)).toEqual(['northstar', 'harbor']);
+      expect(truth.bid_landscape).toEqual(expected);
+    });
+
+    it('reads the landscape off the simulation\'s own seed, not the shipped one', () => {
+      const truth = simulationTruth(InventorySimulation.create(seed, NOW));
+      expect(truth.bid_landscape).toEqual([
+        { placement_id: 'northstar', distribution: 'lognormal', ...LANDSCAPE, floor_cpm: 2 },
+      ]);
+    });
+
+    it.each(SHIPPED)('is absent on %s, with no key at all', (_name, shipped) => {
+      const truth = simulationTruth(InventorySimulation.create(shipped, NOW));
+      expect(Object.keys(truth)).not.toContain('bid_landscape');
+      expect(Object.keys(truth)).not.toContain('clearing_price_shifts');
+    });
+
+    it('does not change when the market runs', () => {
+      const before = simulationTruth(InventorySimulation.create(seed, NOW)).bid_landscape;
+      expect(simulationTruth(run('2026-12-05')).bid_landscape).toEqual(before);
+    });
+  });
+
+  describe('clearing_price_shifts', () => {
+    it('is absent while the market holds none', () => {
+      expect(Object.keys(simulationTruth(run('2026-12-05')))).not.toContain('clearing_price_shifts');
+    });
+
+    it('copies each shift with what it has lost, which is more than 0 after a faulted day', () => {
+      const sim = run('2026-12-05', [{ shift_id: 'squeeze', shift: 0.4 }]);
+      const truth = simulationTruth(sim);
+      expect(truth.clearing_price_shifts).toEqual(sim.clearingPriceShifts());
+      expect(truth.clearing_price_shifts![0].lost_impressions).toBeGreaterThan(0);
+      truth.clearing_price_shifts![0].lost_impressions = -1;
+      expect(sim.clearingPriceShifts()[0].lost_impressions).toBeGreaterThan(0);
+    });
+
+    it('reports 0 lost before any faulted day has run', () => {
+      const sim = InventorySimulation.create(seed, NOW);
+      sim.setClearingPriceShift({ shift_id: 'squeeze', shift: 0.4, start_date: '2026-12-01', end_date: '2026-12-30' }, NOW);
+      expect(simulationTruth(sim).clearing_price_shifts).toEqual([
+        expect.objectContaining({ shift_id: 'squeeze', lost_impressions: 0 }),
+      ]);
+    });
+  });
+
+  describe('auction_days', () => {
+    const sim = run('2026-12-05');
+    const days = (options = window(seed, '2026-12-01', '2026-12-31')) =>
+      Object.fromEntries(simulationTruth(sim, { auctionDays: options }).bookings.map(booking => [booking.booking_id, booking]));
+
+    it('gives an auction booking one entry per served day in the window, copied from the stored records', () => {
+      const entries = days().n.auction_days!;
+      const stored = sim.booking('n').days;
+      expect(entries.map(entry => entry.date)).toEqual(['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05']);
+      expect(entries).toEqual(
+        stored.map(record => {
+          const { bid_cpm, median_cpm_realised, win_rate, remaining, won, limited_by } = record.auction!;
+          return { date: record.date, bid_cpm, median_cpm_realised, win_rate, remaining, won, limited_by };
+        }),
+      );
+      expect(entries.every(entry => entry.limited_by === 'win_rate' && entry.won > 0)).toBe(true);
+    });
+
+    it('gives goal and share-of-voice bookings none, as no key', () => {
+      const truth = days();
+      expect(Object.keys(truth.g)).not.toContain('auction_days');
+    });
+
+    it('adds no key without the option, and leaves the rest of the truth as it was', () => {
+      const plain = simulationTruth(sim);
+      expect(plain.bookings.every(booking => !('auction_days' in booking))).toBe(true);
+      const withDays = simulationTruth(sim, { auctionDays: window(seed, '2026-12-01', '2026-12-31') });
+      expect({ ...withDays, bookings: withDays.bookings.map(({ auction_days: _days, ...rest }) => rest) }).toEqual(plain);
+    });
+
+    it('clips the window to the processed days and to its own bounds', () => {
+      expect(days(window(seed, '2026-12-03', '2026-12-31')).n.auction_days!.map(entry => entry.date)).toEqual(['2026-12-03', '2026-12-04', '2026-12-05']);
+      expect(days(window(seed, '2026-12-02', '2026-12-04')).n.auction_days!.map(entry => entry.date)).toEqual(['2026-12-02', '2026-12-03']);
+      expect(days({ startDay: -5, endDay: dayOf(seed, '2026-12-02') }).n.auction_days!.map(entry => entry.date)).toEqual(['2026-12-01']);
+      expect(days(window(seed, '2026-12-08', '2026-12-20')).n.auction_days).toEqual([]);
+    });
+
+    it('shows the new bid from the day it changed', () => {
+      const changed = run('2026-12-03');
+      changed.update('n', { bid_cpm: 4 }, after('2026-12-03'));
+      changed.advanceTo(after('2026-12-05'));
+      const entries = simulationTruth(changed, { auctionDays: window(seed, '2026-12-01', '2026-12-31') }).bookings.find(b => b.booking_id === 'n')!.auction_days!;
+      expect(entries.map(entry => [entry.date, entry.bid_cpm])).toEqual([
+        ['2026-12-01', 3],
+        ['2026-12-02', 3],
+        ['2026-12-03', 3],
+        ['2026-12-04', 4],
+        ['2026-12-05', 4],
+      ]);
+    });
+
+    it('marks a line held by its daily budget', () => {
+      const budgeted = InventorySimulation.create(seed, NOW);
+      budgeted.book({ booking_id: 'n', product_id: 'northstar_auction', ...FLIGHT, budget: 600 * 29, bid_cpm: 3 }, NOW);
+      budgeted.advanceTo(after('2026-12-03'));
+      const entries = simulationTruth(budgeted, { auctionDays: window(seed, '2026-12-01', '2026-12-31') }).bookings[0].auction_days!;
+      expect(entries).toHaveLength(3);
+      expect(entries.every(entry => entry.limited_by === 'budget')).toBe(true);
+    });
+
+    it('reports the shifted median on the days a shift covers', () => {
+      const shifted = run('2026-12-03', [{ shift_id: 'squeeze', shift: 0.5 }]);
+      const control = run('2026-12-03');
+      const window3 = window(seed, '2026-12-01', '2026-12-31');
+      const a = simulationTruth(shifted, { auctionDays: window3 }).bookings.find(b => b.booking_id === 'n')!.auction_days!;
+      const b = simulationTruth(control, { auctionDays: window3 }).bookings.find(b => b.booking_id === 'n')!.auction_days!;
+      a.forEach((entry, i) => {
+        expect(entry.median_cpm_realised).toBeCloseTo(b[i].median_cpm_realised * 1.5, 12);
+        expect(entry.win_rate).toBeLessThan(b[i].win_rate);
+      });
+    });
+
+    it('is absent on every booking of a shipped season, even when asked for', () => {
+      const shipped = InventorySimulation.create(ADSERVER_US_SEASON, NOW);
+      shipped.book({ booking_id: 'n', product_id: 'northstar_auction', ...FLIGHT, budget: 1_000_000, bid_cpm: 3 }, NOW);
+      shipped.advanceTo(after('2026-12-05'));
+      const truth = simulationTruth(shipped, { auctionDays: window(ADSERVER_US_SEASON, '2026-12-01', '2026-12-31') });
+      expect(truth.bookings.every(booking => !('auction_days' in booking))).toBe(true);
+      expect(truth).toEqual(simulationTruth(shipped));
+    });
+
+    it('respects the bookingIds filter and combines with dailyActuals', () => {
+      const truth = simulationTruth(sim, {
+        bookingIds: ['n'],
+        auctionDays: window(seed, '2026-12-01', '2026-12-31'),
+        dailyActuals: window(seed, '2026-12-01', '2026-12-03'),
+      });
+      expect(truth.bookings.map(booking => booking.booking_id)).toEqual(['n']);
+      expect(truth.bookings[0].auction_days).toHaveLength(5);
+      expect(truth.dailyActuals!.cell_daily_actuals).toHaveLength(2);
     });
   });
 });
