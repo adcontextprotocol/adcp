@@ -908,6 +908,7 @@ async function tryHandleInventoryComplyScenario(
     // answers as the AdCP error the caller can act on, as any other task of the
     // tenant does, rather than as an internal error.
     if (!(error instanceof AdcpError)) throw error;
+    logger.warn({ code: error.code, tenantId, scenario: String(scenarioName) }, 'inventory controller scenario refused with an AdCP error');
     res.json({
       jsonrpc: '2.0',
       id: req.body.id ?? null,

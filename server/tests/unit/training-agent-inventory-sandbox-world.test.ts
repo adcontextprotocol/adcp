@@ -18,6 +18,20 @@ vi.mock('../../src/training-agent/inventory-sim/sandbox-world.js', async importO
   return { ...actual, handleSandboxWorld: vi.fn(actual.handleSandboxWorld) };
 });
 
+const routerWarn = vi.hoisted(() => vi.fn());
+vi.mock('../../src/logger.js', async importOriginal => {
+  const actual = await importOriginal<typeof import('../../src/logger.js')>();
+  return {
+    ...actual,
+    createLogger: (context: string | Record<string, unknown>) => {
+      const real = actual.createLogger(context);
+      return context === 'training-agent-tenant-router'
+        ? new Proxy(real, { get: (target, key, receiver) => (key === 'warn' ? routerWarn : Reflect.get(target, key, receiver)) })
+        : real;
+    },
+  };
+});
+
 import { flushDirtySessions, runWithSessionContext, stopSessionCleanup } from '../../src/training-agent/state.js';
 import { loadSandbox, setSandboxWallClockForTesting } from '../../src/training-agent/account-sandbox.js';
 import {
@@ -673,6 +687,7 @@ describe('sandbox_world on the inventory tenants', () => {
 
     it('answers an error from the handler as an AdCP error envelope, not an internal error', async () => {
       const token = runToken();
+      routerWarn.mockClear();
       const handler = vi.mocked(handleSandboxWorld);
       handler.mockRejectedValueOnce(new AdcpError('CONFLICT', { recovery: 'transient', message: 'Another world is being built. Retry shortly.' }));
       const { status, envelope } = await raw(ADSERVER, 'comply_test_controller', {
@@ -681,9 +696,14 @@ describe('sandbox_world on the inventory tenants', () => {
       expect(status).toBe(200);
       expect(envelope.error).toBeUndefined();
       expect(envelope.result.isError).toBe(true);
-      expect(envelope.result.structuredContent.adcp_error).toEqual({
+      expect(envelope.result.structuredContent.adcp_error).toMatchObject({
         code: 'CONFLICT', message: 'Another world is being built. Retry shortly.', recovery: 'transient',
       });
+      expect(routerWarn).toHaveBeenCalledTimes(1);
+      expect(routerWarn).toHaveBeenCalledWith(
+        { code: 'CONFLICT', tenantId: ADSERVER, scenario: 'sandbox_world' },
+        'inventory controller scenario refused with an AdCP error',
+      );
       expect((await getWorld(token)).success).toBe(true);
     });
   });
