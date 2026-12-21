@@ -71,6 +71,12 @@
             "$comment": "x-entity deliberately omitted: seller-opaque identifier in the seller's own namespace; buyers echo creative_id, never platform_id, on AdCP requests.",
             "x-added-in": "3.3.0"
           },
+          "delivery_platform_qc": {
+            "$ref": "/schemas/core/delivery-platform-qc.json",
+            "x-status": "experimental",
+            "x-added-in": "4.0.0",
+            "description": "Seller-reported technical check for this row's current revision under creative.broadcast_delivery. Independent of creative approval. Omission conveys no pass."
+          },
           "revision_id": {
             "$ref": "/schemas/core/creative-revision-id.json",
             "description": "Current buyer-authored input revision for this creative. Present when the current effective content has revision identity and the seller advertises creative.supports_revisions; omitted after an accepted content-bearing legacy update without revision_id. Sellers MUST NOT mint one for a creative that entered the library outside sync_creatives; it appears only after a buyer supplies one through sync_creatives.",
@@ -619,6 +625,13 @@
         ],
         "additionalProperties": true,
         "allOf": [
+          {
+            "if": { "required": ["delivery_platform_qc"] },
+            "then": {
+              "required": ["account", "revision_id", "format_kind"],
+              "properties": { "format_kind": { "const": "video_hosted" } }
+            }
+          },
           {
             "if": {
               "required": ["localization"]

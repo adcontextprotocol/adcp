@@ -8,6 +8,12 @@
     "type": {
       "$ref": "/schemas/enums/creative-identifier-type.json"
     },
+    "platform_brand": {
+      "$ref": "/schemas/core/brand-ref.json",
+      "x-status": "experimental",
+      "x-added-in": "4.0.0",
+      "description": "Platform that issued the opaque, case-sensitive spot identifier in value."
+    },
     "value": {
       "type": "string",
       "maxLength": 64,
@@ -15,5 +21,16 @@
     }
   },
   "required": ["type", "value"],
+  "allOf": [
+    {
+      "if": { "properties": { "type": { "const": "delivery_platform" } }, "required": ["type"] },
+      "then": {
+        "required": ["platform_brand"],
+        "properties": {
+          "value": { "pattern": "\\S" }
+        }
+      }
+    }
+  ],
   "additionalProperties": true
 }

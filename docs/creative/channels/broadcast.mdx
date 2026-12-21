@@ -137,6 +137,138 @@ The codec slugs name codec families, not recording formats or profiles. `avc_int
 
 The three numeric fields carry the same semantics as `loudness_lufs`, `loudness_tolerance_db`, and `true_peak_dbfs` on [`audio_hosted`](/docs/creative/channels/audio). `standard` labels the requirement; the numeric fields are what the receiver checks, and `standard` alone does not imply numeric values. Declare all three numeric fields when the requirement is to be checked.
 
+## Delivery by reference (experimental)
+
+A buyer who has already uploaded a spot to a delivery platform can give the
+seller the material ID. Use this 4.0 workflow only when the seller lists
+`creative.broadcast_delivery` in `experimental_features` and advertises
+`creative.supports_revisions: true`.
+
+### Check the product
+
+Request `accepted_delivery_platforms` and `delivery_platform_required` in
+`list_products`. Selecting either returns both when present. A seller MUST
+return a true requirement and its nonempty list even under a narrower projection.
+An omitted requirement defaults to false. An absent list on a complete product
+offers no delivery by reference. For example, the following projected product
+requires delivery through a specific platform.
+
+```json
+{
+  "$schema": "https://adcontextprotocol.org/schemas/latest/core/canonical-product.json",
+  "product_id": "linear_30",
+  "name": "Linear TV 30s",
+  "accepted_delivery_platforms": [{ "domain": "delivery.example" }],
+  "delivery_platform_required": true
+}
+```
+
+At assignment the seller MUST check each target product. Reject a missing
+reference on a mandatory product and a reference outside the accepted list
+even when direct upload is allowed. Match the BrandRef `domain` and optional
+`brand_id` exactly. An absent brand ID matches only another absent ID.
+Other BrandRef attributes do not distinguish platforms. A seller MUST NOT
+offer mandatory delivery to an incompatible peer or silently fall back to a URL.
+
+### Submit the spot
+
+Use exactly one `delivery_platform` identifier for a referenced spot. Keep the
+platform's opaque `value` intact. An Ad-ID or other traffic identifier can
+travel alongside it. The seller MUST reject multiple platform references.
+Sync to the library before assignment. Inline package creatives cannot
+carry this reference. For a missing, ambiguous or unsupported reference,
+report the failure on `industry_identifiers` using
+`CREATIVE_VALIDATION_FAILED_GENERIC` unless a more specific code applies.
+
+Send an empty `assets` object. The seller resolves `video_main` from the
+reference before checking the slot against the product's file requirements.
+This exception applies only to `sync_creatives`. Ordinary file submissions
+continue to carry the video asset.
+
+```json
+{
+  "$schema": "https://adcontextprotocol.org/schemas/latest/creative/sync-creatives-request.json",
+  "idempotency_key": "550e8400-e29b-41d4-a716-446655440000",
+  "account": { "account_id": "acct_tv" },
+  "creatives": [
+    {
+      "creative_id": "summer",
+      "revision_id": "r1",
+      "name": "Summer 30s",
+      "format_kind": "video_hosted",
+      "industry_identifiers": [
+        { "type": "ad_id", "value": "NOVA1234001H" },
+        { "type": "delivery_platform", "platform_brand": { "domain": "delivery.example" }, "value": "spot-001" }
+      ],
+      "assets": {}
+    }
+  ]
+}
+```
+
+### Check the result before the deadline
+
+Request `delivery_platform_qc` in `list_creatives`. For a platform
+submission the seller MUST return it with the owning `account`, `creative_id`,
+`revision_id`, `format_kind` and approval `status` when requested or when
+all fields are returned. Match the account, creative and revision before
+acting on a result. The seller MUST NOT serve platform material until it
+has passed QC and all other serving requirements are met.
+
+| Technical status | Buyer action |
+| --- | --- |
+| `pending` | Check again before the material deadline. |
+| `qc_failed` | Inspect `rejection_reason` and any `message`, then submit corrected material. |
+| `qc_passed` | Check creative approval separately. The spot may still be `pending_review`. |
+
+For example, query the owning account before the material deadline.
+
+```json
+{
+  "$schema": "https://adcontextprotocol.org/schemas/latest/creative/list-creatives-request.json",
+  "filters": { "accounts": [{ "account_id": "acct_tv" }], "creative_ids": ["summer"] },
+  "fields": ["delivery_platform_qc"]
+}
+```
+
+The query completed, but the file failed its audio check.
+
+```json
+{
+  "$schema": "https://adcontextprotocol.org/schemas/latest/creative/list-creatives-response.json",
+  "status": "completed",
+  "query_summary": { "total_matching": 1, "returned": 1 },
+  "pagination": { "has_more": false },
+  "creatives": [
+    {
+      "account": { "account_id": "acct_tv", "name": "TV buyer", "status": "active" },
+      "creative_id": "summer",
+      "revision_id": "r1",
+      "name": "Summer 30s",
+      "format_kind": "video_hosted",
+      "created_at": "2026-12-01T10:00:00Z",
+      "updated_at": "2026-12-01T10:01:00Z",
+      "status": "pending_review",
+      "delivery_platform_qc": {
+        "status": "qc_failed",
+        "rejection_reason": "audio",
+        "message": "Loudness above target"
+      }
+    }
+  ]
+}
+```
+
+Submit the corrected spot as `spot-002` with a new `revision_id` (`r2`)
+and a fresh idempotency key. A replacement MUST start pending even if the
+platform reuses its material ID. An idempotent replay keeps its existing
+result. The seller MUST bind each check to the submission that started it.
+If the seller cannot distinguish uploads under a reused ID, it MUST NOT
+apply a result based on that ID alone. A late pass for `r1` cannot clear `r2`.
+A staged replacement only becomes the current row on promotion. Seller QC never changes the buyer revision
+or grants creative approval. The seller's method of obtaining the result
+from the platform is outside this contract.
+
 ## Creative identifiers
 
 Use the manifest's `industry_identifiers` list for the traffic or clearance identifier the broadcaster expects. AdCP supports `ad_id`, `isci`, `clearcast_clock`, and `idcrea`. Ad-ID is the common US television identifier; ISCI persists in some station traffic systems; Clearcast and IDcrea serve the UK and France. Choose the identifier your station's traffic system keys on. A manifest may carry more than one identifier (for example both `ad_id` and `isci` when a traffic system still keys on ISCI). Each duration cut carries its own identifiers: the :15 and :30 versions of one spot are two creatives.

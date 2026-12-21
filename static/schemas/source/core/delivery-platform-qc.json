@@ -1,0 +1,35 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/delivery-platform-qc.json",
+  "title": "Delivery Platform QC",
+  "description": "Seller observation for the enclosing account, creative_id and revision_id. A replacement starts pending. A late result for another submission MUST NOT change the current revision.",
+  "type": "object",
+  "x-status": "experimental",
+  "x-added-in": "4.0.0",
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": ["pending", "qc_passed", "qc_failed"],
+      "description": "Awaiting a result, technically accepted, or technically rejected. Only qc_passed satisfies the technical check."
+    },
+    "rejection_reason": {
+      "type": "string",
+      "enum": ["audio", "video", "duration", "file", "other"],
+      "description": "Primary failure category. Use file for an unreadable file or unsupported container."
+    },
+    "message": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024,
+      "pattern": "\\S",
+      "description": "Optional buyer-facing detail explaining how to correct the failure."
+    }
+  },
+  "required": ["status"],
+  "if": { "properties": { "status": { "const": "qc_failed" } } },
+  "then": { "required": ["rejection_reason"] },
+  "else": {
+    "not": { "anyOf": [{ "required": ["rejection_reason"] }, { "required": ["message"] }] }
+  },
+  "additionalProperties": true
+}

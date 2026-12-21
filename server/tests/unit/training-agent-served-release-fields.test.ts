@@ -16,7 +16,7 @@ const CAPABILITIES = 'protocol/get-adcp-capabilities-response.json';
 describe('served-release field gate (#8487)', () => {
   beforeAll(() => ensureCreative33SchemaBundle());
 
-  it('withholds the 3.3 canonical-product fields from 3.2, and only fields 3.2 lacks', () => {
+  it('withholds only canonical product fields added after the served release', () => {
     const withheld = propertiesAddedAfterRelease('core/canonical-product.json', '3.2');
     expect(withheld).toContain('installments');
     const bundled = getSchemaDocumentByRef('core/canonical-product.json', '3.2');
@@ -25,7 +25,28 @@ describe('served-release field gate (#8487)', () => {
       { properties?: Record<string, unknown>; additionalProperties?: unknown } | undefined;
     expect(threeTwo?.additionalProperties).toBe(true);
     for (const field of withheld) expect(threeTwo?.properties, field).not.toHaveProperty(field);
-    expect(propertiesAddedAfterRelease('core/canonical-product.json', '3.3-beta.1')).toEqual(new Set());
+    expect(propertiesAddedAfterRelease('core/canonical-product.json', '3.3-beta.1')).toEqual(
+      new Set(['accepted_delivery_platforms', 'delivery_platform_required']),
+    );
+    expect(propertiesAddedAfterRelease('core/canonical-product.json', '4.0')).toEqual(new Set());
+  });
+
+  it('keeps broadcast delivery and revision QC off 3.x responses', () => {
+    const product = {
+      product_id: 'linear_30',
+      accepted_delivery_platforms: [{ domain: 'delivery.example' }],
+      delivery_platform_required: false,
+    };
+    const row = { creative_id: 'summer', revision_id: 'r2', status: 'pending_review' };
+    const response = { creatives: [{ ...row, delivery_platform_qc: { status: 'qc_passed' } }] };
+    const products = 'core/canonical-product.json';
+    const creatives = 'creative/list-creatives-response.json';
+    for (const release of ['3.2', '3.3']) {
+      expect(omitFieldsAddedAfterRelease(product, products, release)).toEqual({ product_id: 'linear_30' });
+      expect(omitFieldsAddedAfterRelease(response, creatives, release)).toEqual({ creatives: [row] });
+    }
+    expect(omitFieldsAddedAfterRelease(product, products, '4.0')).toBe(product);
+    expect(omitFieldsAddedAfterRelease(response, creatives, '4.0')).toBe(response);
   });
 
   it('finds 3.3 fields under objects 3.2 leaves open, and leaves undeclared keys alone', () => {

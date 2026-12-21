@@ -94,6 +94,23 @@
       "x-added-in": "3.2.0",
       "description": "Experimental product-scoped identity and reach-measurement facts. See Product.identity for the cross-object delivery and frequency-cap rules."
     },
+    "accepted_delivery_platforms": {
+      "type": "array",
+      "items": { "$ref": "/schemas/core/brand-ref.json" },
+      "minItems": 1,
+      "maxItems": 32,
+      "uniqueItems": true,
+      "x-status": "experimental",
+      "x-added-in": "4.0.0",
+      "description": "Broadcast platforms accepted for video_hosted delivery by reference under creative.broadcast_delivery. Match domain and optional brand_id exactly. Omission on a complete product offers no platform delivery."
+    },
+    "delivery_platform_required": {
+      "type": "boolean",
+      "default": false,
+      "x-status": "experimental",
+      "x-added-in": "4.0.0",
+      "description": "When true, direct delivery cannot satisfy this product. A delivery_platform identifier on an accepted platform is mandatory. Always return the requirement and list together when true, even under projection."
+    },
     "execution_requirements": {
       "type": "array",
       "items": { "$ref": "/schemas/core/product-execution-requirement.json" },
@@ -162,6 +179,13 @@
     "installments": ["collections"]
   },
   "allOf": [
+    {
+      "if": {
+        "required": ["delivery_platform_required"],
+        "properties": { "delivery_platform_required": { "const": true } }
+      },
+      "then": { "required": ["accepted_delivery_platforms"] }
+    },
     {
       "description": "Collection inclusion support requires selectable product collections.",
       "if": {

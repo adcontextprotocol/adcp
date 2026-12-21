@@ -64,6 +64,10 @@
       "items": {
         "$ref": "/schemas/core/industry-identifier.json"
       },
+      "not": {
+        "description": "Delivery platform references belong on revisioned sync_creatives items only.",
+        "contains": { "required": ["type"], "properties": { "type": { "const": "delivery_platform" } } }
+      },
       "uniqueItems": true
     },
     "provenance": {
