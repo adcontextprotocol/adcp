@@ -13,16 +13,19 @@ import { ADSERVER_SEASON, ADSERVER_US_SEASON, CONTENT_SEASON, ENGINE_VERSION, ty
 import { advanceMarket, openMarket, withCallerMarkets } from '../../src/training-agent/inventory-sim/market-store.js';
 import { handleSandboxClock } from '../../src/training-agent/inventory-sim/sandbox-clock.js';
 import { handleSimulationTruth } from '../../src/training-agent/inventory-sim/truth-scenario.js';
-import { parseSeasonSeed, seasonFingerprint } from '../../src/training-agent/inventory-sim/season-file.js';
+import { MAX_WORLD_CELL_DAYS, parseSeasonSeed, seasonFingerprint, seasonWork } from '../../src/training-agent/inventory-sim/season-file.js';
 import {
   MAX_SANDBOX_WORLD_BYTES,
   SANDBOX_WORLD_SCENARIO,
+  WORLD_BUILD_BURST,
+  WORLD_BUILD_REFILL_PER_SECOND,
   clearWorldCacheForTesting,
   effectiveSeed,
   effectiveSeedIn,
   handleSandboxWorld,
   readWorld,
   resetWorld,
+  setWorldBuildClockForTesting,
   type WorldDocument,
 } from '../../src/training-agent/inventory-sim/sandbox-world.js';
 
@@ -36,7 +39,8 @@ type Json = Record<string, unknown>;
 const ADSERVER = 'inventory-adserver';
 const CONTENT = 'inventory-content';
 const ADSERVER_US = 'adserver-us';
-const NEUTRAL_CORRUPT = 'This sandbox market cannot be loaded. Call reset_state.';
+const NEUTRAL_CORRUPT = 'This sandbox market cannot be loaded. Start again from a new sandbox.';
+const BUSY = 'This sandbox market is busy. Retry shortly.';
 
 const small = (): Json => parseYaml(fs.readFileSync(new URL('../fixtures/inventory-sim/small-season.yaml', import.meta.url), 'utf8'), { schema: 'core' }) as Json;
 const plain = (seed: SeasonSeed): Json => JSON.parse(JSON.stringify(seed)) as Json;
@@ -45,7 +49,7 @@ const worldOf = (value: unknown): Json => reply(reply(value).sandbox_world);
 
 let counter = 0;
 /** A per-run demo credential: its principal is its own. */
-const demoPrincipal = (): string => `static:demo:demo-apostra-sim-run${++counter}-${(counter * 7919).toString(16).padStart(6, '0')}-v1`;
+const demoPrincipal = (): string => `static:demo:demo-apostra-sim-run${++counter}-${(counter * 7919 + 0x1000_0000).toString(16).padStart(8, '0')}-v1`;
 
 const unused = async (): Promise<string | undefined> => undefined;
 const used = (reason: string) => async (): Promise<string | undefined> => reason;
@@ -85,11 +89,21 @@ async function tamper(principal: string, tenantId: string, edit: (doc: WorldDocu
   });
 }
 
+/** A clock that moves a second on every reading, so the build limiter never runs dry unless a test pins it. */
+function tickingClock(): () => number {
+  let now = Date.UTC(2027, 0, 1);
+  return () => (now += 1000);
+}
+
 beforeEach(() => {
+  setWorldBuildClockForTesting(tickingClock());
   clearWorldCacheForTesting();
   vi.mocked(parseSeasonSeed).mockClear();
 });
-afterAll(() => stopSessionCleanup());
+afterAll(() => {
+  setWorldBuildClockForTesting();
+  stopSessionCleanup();
+});
 
 describe('the effective season', () => {
   it('is the tenant seed object itself when the caller has no world', async () => {
@@ -624,23 +638,56 @@ describe('put: store, no-op retry and the unused-sandbox rule', () => {
   });
 });
 
-describe('shared credentials', () => {
+describe('credentials that put accepts', () => {
   const refusal = {
     success: false,
     error: 'INVALID_PARAMS',
-    error_detail: 'sandbox_world put needs a credential of your own; the shared credential is not accepted',
+    error_detail: 'sandbox_world put needs a credential of your own; this credential is shared',
   };
+  const kitTokens = [
+    'demo-acme-outdoor-v1',
+    'demo-acme-outdoor-live-v1',
+    'demo-billing-passthrough-v1',
+    'demo-bistro-oranje-v1',
+    'demo-hosted-grader-v1',
+    'demo-nova-motors-v1',
+    'demo-osei-natural-v1',
+    'demo-summit-foods-v1',
+  ];
+  const sharedPrincipals = [
+    'static:public',
+    'static:public:shared',
+    'static:primary',
+    'static:other-key',
+    'anonymous',
+    undefined,
+    '',
+    ...kitTokens.map(token => `static:demo:${token}`),
+    'static:demo:demo-apostra-sim-short-abc123-v1',
+    'static:demo:demo-apostra-sim-run-0123456789abcdez-v1',
+    'static:demo:demo-apostra-sim-run-0123456789abcdef',
+    'static:demo:apostra-sim-run-0123456789abcdef-v1',
+    'workos',
+  ];
 
-  it('refuses put on the public token, the operator token, the shared public sandbox and on no credential, and stores nothing', async () => {
-    for (const principal of ['static:public', 'static:primary', 'static:public:shared', 'anonymous', undefined, '']) {
-      expect(await put(principal, small())).toEqual(refusal);
+  it('refuses put on every credential that more than one caller holds, and stores nothing', async () => {
+    for (const principal of sharedPrincipals) {
+      expect(await put(principal, small()), String(principal)).toEqual(refusal);
     }
     await runWithSessionContext(async () => {
-      for (const principal of ['static:public', 'static:primary', 'static:public:shared', 'anonymous']) {
+      for (const principal of sharedPrincipals) {
         const { session } = await loadSandbox(principal);
         expect([...session.principalConfigurations.keys()].some(key => key.startsWith('inventory_world'))).toBe(false);
       }
     });
+  });
+
+  it('serves get on every credential', async () => {
+    for (const principal of sharedPrincipals) {
+      const result = await get(principal);
+      expect(result.success, String(principal)).toBe(true);
+      expect(worldOf(result).uploaded).toBe(false);
+    }
   });
 
   it('refuses a shared credential before it looks at the season', async () => {
@@ -652,14 +699,25 @@ describe('shared credentials', () => {
   });
 
   it('accepts a per-run demo token', async () => {
-    const principal = 'static:demo:demo-apostra-sim-20261201-a1b2c3-v1';
+    for (const principal of [
+      'static:demo:demo-apostra-sim-20261201-a1b2c3d4-v1',
+      'static:demo:demo-apostra-sim-20261120t162449z-sincere-s1-aa3cbc-1a2b3c4d-v1',
+      'static:demo:demo-run-0123456789abcdef0123-v12',
+    ]) {
+      expect(await put(principal, small()), principal).toMatchObject({ success: true, sandbox_world: { uploaded: true } });
+      expect(worldOf(await get(principal)).uploaded).toBe(true);
+    }
+  });
+
+  it('accepts a WorkOS credential', async () => {
+    const principal = 'workos:org_01HXYZ';
     expect(await put(principal, small())).toMatchObject({ success: true, sandbox_world: { uploaded: true } });
     expect(worldOf(await get(principal)).uploaded).toBe(true);
   });
 
   it('keeps two per-run demo tokens apart', async () => {
-    const a = 'static:demo:demo-apostra-sim-runa-aaaaaa-v1';
-    const b = 'static:demo:demo-apostra-sim-runb-bbbbbb-v1';
+    const a = 'static:demo:demo-apostra-sim-runa-aaaaaaaa-v1';
+    const b = 'static:demo:demo-apostra-sim-runb-bbbbbbbb-v1';
     await put(a, small());
     expect(worldOf(await get(a)).uploaded).toBe(true);
     expect(worldOf(await get(b))).toMatchObject({ uploaded: false, seed_id: ADSERVER_SEASON.seed_id });
@@ -692,6 +750,210 @@ describe('world builds', () => {
     season.currency = 'usd';
     expect((await put(demoPrincipal(), season)).success).toBe(false);
     expect(await put(demoPrincipal(), small())).toMatchObject({ success: true });
+  });
+});
+
+describe('the world build limiter', () => {
+  let now = 0;
+  const pin = () => {
+    now = Date.UTC(2027, 0, 1);
+    setWorldBuildClockForTesting(() => now);
+  };
+
+  async function expectBusy(run: () => Promise<unknown> | unknown): Promise<void> {
+    let thrown: unknown;
+    try {
+      await run();
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown).toBeInstanceOf(AdcpError);
+    expect((thrown as AdcpError).code).toBe('CONFLICT');
+    expect((thrown as AdcpError).recovery).toBe('transient');
+    expect((thrown as AdcpError).message).toContain(BUSY);
+  }
+
+  /** `count` distinct valid worlds, one per caller. */
+  const worlds = (count: number) => Array.from({ length: count }, (_, i) => {
+    const season = small();
+    season.seed_id = `limited-${i}`;
+    return { principal: demoPrincipal(), season };
+  });
+
+  it('allows a burst of 3 builds, then a build a second', () => {
+    expect(WORLD_BUILD_BURST).toBe(3);
+    expect(WORLD_BUILD_REFILL_PER_SECOND).toBe(1);
+  });
+
+  it('refuses the build after the burst, and builds again as the bucket refills', async () => {
+    pin();
+    const [a, b, c, d, e] = worlds(5);
+    for (const { principal, season } of [a, b, c]) expect(await put(principal, season)).toMatchObject({ success: true });
+    await expectBusy(() => put(d.principal, d.season));
+    now += 500;
+    await expectBusy(() => put(d.principal, d.season));
+    now += 500;
+    expect(await put(d.principal, d.season)).toMatchObject({ success: true });
+    await expectBusy(() => put(e.principal, e.season));
+  });
+
+  it('never holds more than the burst, however long it idles', async () => {
+    pin();
+    const [a, b, c, d] = worlds(4);
+    now += 3_600_000;
+    for (const { principal, season } of [a, b, c]) expect(await put(principal, season)).toMatchObject({ success: true });
+    await expectBusy(() => put(d.principal, d.season));
+  });
+
+  it('refuses a put without storing anything, and the same put goes through later', async () => {
+    pin();
+    const [a, b, c, d] = worlds(4);
+    for (const { principal, season } of [a, b, c]) await put(principal, season);
+    await expectBusy(() => put(d.principal, d.season));
+    await runWithSessionContext(async () => {
+      const { session } = await loadSandbox(d.principal);
+      expect(readWorld(session, ADSERVER, d.principal)).toBeUndefined();
+    });
+    now += 1000;
+    expect(await put(d.principal, d.season)).toMatchObject({ success: true });
+  });
+
+  it('does not charge a refused world that builds nothing, nor a no-op retry', async () => {
+    pin();
+    const [a, b, c] = worlds(3);
+    const foreign = small();
+    (foreign.placements as Json[])[0].channel = 'podcast';
+    for (let i = 0; i < 5; i += 1) expect((await put(demoPrincipal(), foreign)).success).toBe(false);
+    await put(a.principal, a.season);
+    for (let i = 0; i < 5; i += 1) expect(await put(a.principal, a.season)).toMatchObject({ success: true });
+    for (const { principal, season } of [b, c]) expect(await put(principal, season)).toMatchObject({ success: true });
+  });
+
+  it('never limits a cache hit', async () => {
+    pin();
+    const [a, b, c, d] = worlds(4);
+    for (const { principal, season } of [a, b, c]) await put(principal, season);
+    await expectBusy(() => put(d.principal, d.season));
+    const before = parseCalls();
+    await runWithSessionContext(async () => {
+      for (let i = 0; i < 20; i += 1) {
+        for (const { principal } of [a, b, c]) expect((await effectiveSeed(ADSERVER, principal, ADSERVER_SEASON)).seed_id).toMatch(/^limited-/);
+      }
+    });
+    expect(parseCalls()).toBe(before);
+  });
+
+  it('limits a rebuild on a cache miss, and leaves the stored world as it was', async () => {
+    pin();
+    const [a, b, c] = worlds(3);
+    const stored: string[] = [];
+    for (const { principal, season } of [a, b, c]) stored.push(worldOf(await put(principal, season)).season_fingerprint as string);
+    now += 3000;
+    clearWorldCacheForTesting();
+    const before = parseCalls();
+    await runWithSessionContext(async () => {
+      for (const [i, { principal }] of [a, b, c].entries()) {
+        expect(seasonFingerprint(await effectiveSeed(ADSERVER, principal, ADSERVER_SEASON))).toBe(stored[i]);
+      }
+    });
+    expect(parseCalls()).toBe(before + 3);
+    clearWorldCacheForTesting();
+    await runWithSessionContext(async () => {
+      await expectBusy(() => effectiveSeed(ADSERVER, a.principal, ADSERVER_SEASON));
+    });
+    expect(parseCalls()).toBe(before + 3);
+    await runWithSessionContext(async () => {
+      const { session } = await loadSandbox(a.principal);
+      expect(readWorld(session, ADSERVER, a.principal)).toMatchObject({ seed_id: 'limited-0', season_fingerprint: stored[0] });
+    });
+    now += 1000;
+    await runWithSessionContext(async () => {
+      expect(seasonFingerprint(await effectiveSeed(ADSERVER, a.principal, ADSERVER_SEASON))).toBe(stored[0]);
+    });
+  });
+
+  it('throttles callers whose worlds do not all fit the cache', async () => {
+    pin();
+    const callers = worlds(6);
+    const prepared = callers.map(({ principal, season }) => ({ principal, season, seed: parseSeasonSeed(season, 'prepared') }));
+    await runWithSessionContext(async () => {
+      for (const { principal, season, seed } of prepared) {
+        const { session } = await loadSandbox(principal);
+        session.principalConfigurations.set(`inventory_world\u001f${ADSERVER}\u001f${principal}`, {
+          seed_id: seed.seed_id,
+          season_fingerprint: seasonFingerprint(seed),
+          season,
+        });
+      }
+      await flushDirtySessions();
+    });
+    clearWorldCacheForTesting();
+    const before = parseCalls();
+    let built = 0;
+    let refused = 0;
+    await runWithSessionContext(async () => {
+      for (let round = 0; round < 3; round += 1) {
+        for (const { principal } of prepared) {
+          now += 250;
+          try {
+            await effectiveSeed(ADSERVER, principal, ADSERVER_SEASON);
+            built += 1;
+          } catch (error) {
+            expect((error as AdcpError).code).toBe('CONFLICT');
+            refused += 1;
+          }
+        }
+      }
+    });
+    // 18 reads over 4.5 seconds: the burst, and a build a second after it.
+    expect(parseCalls() - before).toBeLessThanOrEqual(WORLD_BUILD_BURST + 5);
+    expect(refused).toBeGreaterThanOrEqual(3);
+    expect(built + refused).toBe(18);
+  });
+});
+
+describe('a world at the build cap', () => {
+  /** About 90% of the cell-day cap: 9 properties x 9 regions x 2 profiles x 1100 days. */
+  function nearCap(): Json {
+    const season = small();
+    season.days = 1100;
+    season.regions = Array.from({ length: 9 }, (_, i) => ({ region_id: `r${i}`, country: 'US', name: `Region ${i}`, share: 1 }));
+    season.properties = Array.from({ length: 9 }, (_, i) => ({ property_id: `site_${i}`, name: `Site ${i}`, domain: `site-${i}.example` }));
+    (season.placements as Json[])[0].property_ids = (season.properties as Json[]).map(property => property.property_id);
+    return season;
+  }
+
+  it('is within 90% of the cap, builds well under a second, and then costs nothing to read', async () => {
+    const season = nearCap();
+    const work = seasonWork(season as unknown as SeasonSeed);
+    expect(work.cellDays).toBeGreaterThan(MAX_WORLD_CELL_DAYS * 0.85);
+    expect(work.cellDays).toBeLessThanOrEqual(MAX_WORLD_CELL_DAYS * 0.9);
+    const principal = demoPrincipal();
+    const started = performance.now();
+    const result = await put(principal, season);
+    const elapsed = performance.now() - started;
+    expect(result.success, JSON.stringify(result)).toBe(true);
+    expect(elapsed).toBeLessThan(1000);
+    const before = parseCalls();
+    await runWithSessionContext(async () => {
+      const readStarted = performance.now();
+      await effectiveSeed(ADSERVER, principal, ADSERVER_SEASON);
+      expect(performance.now() - readStarted).toBeLessThan(50);
+    });
+    expect(parseCalls()).toBe(before);
+  });
+});
+
+describe('the problem list of a large refusal', () => {
+  it('keeps 50 lines and counts every problem past them, though the loader reports fewer', async () => {
+    const season = small();
+    for (let i = 0; i < 20_000; i += 1) season[`x${i}`] = 1;
+    expect(Buffer.byteLength(JSON.stringify(season))).toBeLessThanOrEqual(MAX_SANDBOX_WORLD_BYTES);
+    const result = await put(demoPrincipal(), season);
+    const lines = String(result.error_detail).split('\n');
+    expect(lines).toHaveLength(1 + 50 + 1);
+    expect(lines[1]).toBe('  x0: unrecognized key');
+    expect(lines[51]).toBe('  ...and 19950 more');
   });
 });
 

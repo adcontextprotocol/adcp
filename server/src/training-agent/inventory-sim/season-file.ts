@@ -248,9 +248,14 @@ type Equals<A, B> = (<X>() => X extends A ? 1 : 2) extends (<X>() => X extends B
 const schemaMatchesType: Equals<z.infer<typeof seasonSeedSchema>, SeasonSeed> = true;
 void schemaMatchesType;
 
-function invalid(source: string, lines: string[]): never {
-  throw new EngineError('INVALID_SEED', `Season ${source} is invalid:\n${lines.map(line => `  ${line}`).join('\n')}`);
+/** Refuse a season. `omitted` counts problems found but left out of `lines`; they are reported as a last line. */
+function invalid(source: string, lines: string[], omitted = 0): never {
+  const shown = omitted > 0 ? [...lines, `...and ${omitted} more`] : lines;
+  throw new EngineError('INVALID_SEED', `Season ${source} is invalid:\n${shown.map(line => `  ${line}`).join('\n')}`);
 }
+
+/** The most shape problems a refusal names; the rest are counted. */
+const MAX_REPORTED_SHAPE_PROBLEMS = 100;
 
 function dottedPath(path: ReadonlyArray<PropertyKey>): string {
   let out = '';
@@ -309,8 +314,8 @@ export interface SeasonWork {
   installmentPlacementScans: number;
 }
 
-/** The most cell-days a hosted world may build; the largest shipped season uses under a quarter of it. */
-export const MAX_WORLD_CELL_DAYS = 500_000;
+/** The most cell-days a hosted world may build; the largest shipped season uses under two thirds of it. */
+export const MAX_WORLD_CELL_DAYS = 200_000;
 /** The most revision draws a hosted world may build. */
 export const MAX_WORLD_REVISION_DRAWS = 2_000_000;
 /** The most product-cell checks a hosted world may make. */
@@ -655,14 +660,18 @@ function referenceProblems(seed: SeasonSeed, options: SeasonFileOptions): string
 export function parseSeasonSeed(input: unknown, source: string, options: SeasonFileOptions = {}): SeasonSeed {
   const parsed = seasonSeedSchema.safeParse(input);
   if (!parsed.success) {
-    invalid(
-      source,
-      parsed.error.issues.flatMap(issue =>
-        issue.code === 'unrecognized_keys'
-          ? issue.keys.map(key => `${dottedPath([...issue.path, key])}: unrecognized key`)
-          : [`${dottedPath(issue.path)}: ${issue.message}`],
-      ),
-    );
+    // A season can carry tens of thousands of bad entries: format the first ones only and count the rest.
+    const lines: string[] = [];
+    let total = 0;
+    for (const issue of parsed.error.issues) {
+      const keys = issue.code === 'unrecognized_keys' ? issue.keys : [undefined];
+      for (const key of keys) {
+        total += 1;
+        if (lines.length >= MAX_REPORTED_SHAPE_PROBLEMS) continue;
+        lines.push(key === undefined ? `${dottedPath(issue.path)}: ${issue.message}` : `${dottedPath([...issue.path, key])}: unrecognized key`);
+      }
+    }
+    invalid(source, lines, total - lines.length);
   }
   const seed: SeasonSeed = parsed.data;
   const problems = referenceProblems(seed, options);

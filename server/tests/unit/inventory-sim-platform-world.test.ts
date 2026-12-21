@@ -9,7 +9,7 @@ import { runWithSessionContext, stopSessionCleanup } from '../../src/training-ag
 import { ADSERVER_SEASON } from '../../src/training-agent/inventory-sim/engine/index.js';
 import { withCallerMarkets } from '../../src/training-agent/inventory-sim/market-store.js';
 import { InventoryPlatform } from '../../src/training-agent/inventory-sim/platform.js';
-import { clearWorldCacheForTesting, handleSandboxWorld } from '../../src/training-agent/inventory-sim/sandbox-world.js';
+import { clearWorldCacheForTesting, handleSandboxWorld, setWorldBuildClockForTesting } from '../../src/training-agent/inventory-sim/sandbox-world.js';
 
 type Json = Record<string, any>;
 
@@ -23,7 +23,7 @@ const world = (): Json => {
 };
 
 let counter = 0;
-const principalOf = (): string => `static:demo:demo-apostra-sim-plat${++counter}-${(counter * 7919).toString(16).padStart(6, '0')}-v1`;
+const principalOf = (): string => `static:demo:demo-apostra-sim-plat${++counter}-${(counter * 7919).toString(16).padStart(8, '0')}-v1`;
 
 const platform = new InventoryPlatform({ tenantId: TENANT, seed: ADSERVER_SEASON });
 const ctxOf = (principal: string) => ({ authInfo: { clientId: principal }, account: { id: ACCOUNT.account_id } });
@@ -46,10 +46,14 @@ const formatsOf = async (principal: string): Promise<Json[]> => {
 };
 
 beforeEach(() => {
+  // A clock that moves a second a reading keeps the world build limiter from throttling the many builds a test makes.
+  let now = Date.UTC(2027, 0, 1);
+  setWorldBuildClockForTesting(() => (now += 1000));
   clearWorldCacheForTesting();
 });
 
 afterAll(() => {
+  setWorldBuildClockForTesting();
   stopSessionCleanup();
 });
 

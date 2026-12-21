@@ -35,10 +35,21 @@ const MAX_DETAIL_LINES = 50;
 const WORLD_CACHE_LIMIT = 4;
 
 const WORLD_DOC_PREFIX = 'inventory_world\u001f';
-const NEUTRAL_CORRUPT_MESSAGE = 'This sandbox market cannot be loaded. Call reset_state.';
+const NEUTRAL_CORRUPT_MESSAGE = 'This sandbox market cannot be loaded. Start again from a new sandbox.';
+const BUSY_MESSAGE = 'This sandbox market is busy. Retry shortly.';
 
-/** Credentials every holder shares: one caller's world would be every holder's. */
-const SHARED_PRINCIPALS: ReadonlySet<string> = new Set(['static:public', 'static:public:shared', 'static:primary', 'anonymous']);
+/**
+ * The principals that hold a credential of their own, the only ones whose put is accepted: a WorkOS organisation,
+ * and a per-run demo token, `demo-<words>-<8 or more hex digits>-v<n>`, which each run mints for itself
+ * (`demo-apostra-sim-<run id>-<hex>-v1`). The published test-kit tokens (`demo-acme-outdoor-v1`, ...) have no hex
+ * segment: every runner of a kit holds the same one, so a world put under it would be every runner's. Any other
+ * static key, the public token and a caller with no credential are shared too.
+ */
+const PER_RUN_DEMO_PRINCIPAL = /^static:demo:demo-[a-z0-9]+(?:-[a-z0-9]+)*-[0-9a-f]{8,}-v\d+$/;
+
+function holdsOwnCredential(principal: string | undefined): boolean {
+  return principal !== undefined && (principal.startsWith('workos:') || PER_RUN_DEMO_PRINCIPAL.test(principal));
+}
 
 type Json = Record<string, unknown>;
 
@@ -123,31 +134,38 @@ function fitProblems(season: unknown, rules: TenantWorldRules): string[] {
   return problems;
 }
 
-/** The problem lines of a loader refusal, without the `Season ... is invalid:` header or the indent. */
-function problemLines(error: EngineError): string[] {
+const OMITTED_LINE = /^\.\.\.and (\d+) more$/;
+
+/** The problem lines of a loader refusal, without the `Season ... is invalid:` header or the indent, and how many
+ * more problems the loader found but did not list. */
+function problemLines(error: EngineError): { problems: string[]; omitted: number } {
   const [, ...lines] = error.message.split('\n');
-  return lines.length > 0 ? lines.map(line => line.replace(/^ {2}/, '')) : [error.message];
+  const problems = lines.length > 0 ? lines.map(line => line.replace(/^ {2}/, '')) : [error.message];
+  const last = OMITTED_LINE.exec(problems.at(-1) ?? '');
+  if (!last) return { problems, omitted: 0 };
+  return { problems: problems.slice(0, -1), omitted: Number(last[1]) };
 }
 
-type Built = { seed: SeasonSeed } | { problems: string[] };
+type Built = { seed: SeasonSeed } | { problems: string[]; omitted: number };
 
 /** Parse a season for a tenant: the tenant's channels and delivery types, which refuse a world before any traffic is
  * built, then the loader with the tenant's formats and the build budget. */
 function buildWorld(season: unknown, tenantSeed: SeasonSeed, source: string): Built {
   const rules = tenantWorldRules(tenantSeed);
   const fit = fitProblems(season, rules);
-  if (fit.length > 0) return { problems: fit };
+  if (fit.length > 0) return { problems: fit, omitted: 0 };
+  takeBuildToken();
   try {
     return { seed: parseSeasonSeed(season, source, { ...WORLD_BUILD_BUDGET, formats: rules.formats }) };
   } catch (error) {
     if (!(error instanceof EngineError)) throw error;
-    return { problems: problemLines(error) };
+    return problemLines(error);
   }
 }
 
-function refusalDetail(source: string, problems: string[]): string {
+function refusalDetail(source: string, problems: string[], omitted: number): string {
   const shown = problems.slice(0, MAX_DETAIL_LINES);
-  const more = problems.length - shown.length;
+  const more = problems.length - shown.length + omitted;
   const lines = more > 0 ? [...shown, `...and ${more} more`] : shown;
   return `Season ${source} is invalid:\n${lines.map(line => `  ${line}`).join('\n')}`;
 }
@@ -184,6 +202,10 @@ export function clearWorldCacheForTesting(): void {
   worldCache.clear();
 }
 
+function busy(): AdcpError {
+  return new AdcpError('CONFLICT', { recovery: 'transient', message: BUSY_MESSAGE });
+}
+
 function corruptWorld(): AdcpError {
   return new AdcpError('INVALID_STATE', { recovery: 'correctable', message: NEUTRAL_CORRUPT_MESSAGE });
 }
@@ -217,15 +239,43 @@ export async function effectiveSeed(tenantId: string, principal: string | undefi
   return effectiveSeedIn(sandbox.session, tenantId, principal, tenantSeed);
 }
 
+/** The builds the process allows in a burst, and the builds a second it allows after that. */
+export const WORLD_BUILD_BURST = 3;
+export const WORLD_BUILD_REFILL_PER_SECOND = 1;
+
+let limiterClock: () => number = () => Date.now();
+let buildTokens = WORLD_BUILD_BURST;
+let buildTokensAt = limiterClock();
+
+/** Tests only: the clock the build limiter reads, and a full bucket. Omit the clock to restore `Date.now`. */
+export function setWorldBuildClockForTesting(clock?: () => number): void {
+  limiterClock = clock ?? (() => Date.now());
+  buildTokens = WORLD_BUILD_BURST;
+  buildTokensAt = limiterClock();
+}
+
+/**
+ * Spend one of the process's world builds, or refuse with a transient CONFLICT. Every build of a stored or uploaded
+ * world takes one, however it is reached: a build is CPU and memory the whole process pays for, and a caller can make
+ * the cache miss by cycling through worlds. Serving a cached world costs nothing and never comes here.
+ */
+function takeBuildToken(): void {
+  const now = limiterClock();
+  buildTokens = Math.min(WORLD_BUILD_BURST, buildTokens + Math.max(0, now - buildTokensAt) / 1000 * WORLD_BUILD_REFILL_PER_SECOND);
+  buildTokensAt = now;
+  if (buildTokens < 1) throw busy();
+  buildTokens -= 1;
+}
+
 let building = false;
 
 /**
- * Run a world build as the process's only one. A build is CPU the whole process waits behind, so a request that
- * finds one in progress is refused to retry rather than queued. The build starts on a later turn of the event
- * loop, so a request that arrives while one is waiting to run is refused too.
+ * Run a world build as the process's only one. A request that finds one in progress is refused to retry rather
+ * than queued. The build starts on a later turn of the event loop, so a request that arrives while one is waiting
+ * to run is refused too.
  */
 async function singleFlightBuild<T>(build: () => T): Promise<T> {
-  if (building) throw new AdcpError('CONFLICT', { recovery: 'transient', message: 'Another world is being built. Retry shortly.' });
+  if (building) throw busy();
   building = true;
   try {
     await new Promise<void>(resolve => setImmediate(resolve));
@@ -273,8 +323,8 @@ export async function handleSandboxWorld(
     };
   }
 
-  if (SHARED_PRINCIPALS.has(callerKey(principal))) {
-    return failure('INVALID_PARAMS', 'sandbox_world put needs a credential of your own; the shared credential is not accepted');
+  if (!holdsOwnCredential(principal)) {
+    return failure('INVALID_PARAMS', 'sandbox_world put needs a credential of your own; this credential is shared');
   }
   const season = params.season;
   if (!isPlainObject(season)) return failure('INVALID_PARAMS', 'put requires params.season, a season (SeasonSeed) as a JSON object');
@@ -298,7 +348,7 @@ export async function handleSandboxWorld(
   }
 
   const built = await singleFlightBuild(() => buildWorld(season, market.seed, 'params.season'));
-  if ('problems' in built) return failure('INVALID_PARAMS', refusalDetail('params.season', built.problems));
+  if ('problems' in built) return failure('INVALID_PARAMS', refusalDetail('params.season', built.problems, built.omitted));
 
   const { seed } = built;
   const fingerprint = seasonFingerprint(seed);

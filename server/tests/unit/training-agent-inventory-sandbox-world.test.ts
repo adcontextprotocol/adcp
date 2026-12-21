@@ -49,6 +49,7 @@ import {
   MAX_SANDBOX_WORLD_BYTES,
   clearWorldCacheForTesting,
   handleSandboxWorld,
+  setWorldBuildClockForTesting,
   readWorld,
   type WorldDocument,
 } from '../../src/training-agent/inventory-sim/sandbox-world.js';
@@ -66,7 +67,7 @@ const WALL_CLOCK = '2026-11-20T09:00:00Z';
 const START = '2026-11-20T00:00:00Z';
 const ACCOUNT = { brand: { domain: 'inventory-buyer.example' }, operator: 'inventory-buyer.example', sandbox: true };
 const BRAND = { domain: 'inventory-buyer.example' };
-const NEUTRAL_CORRUPT = 'This sandbox market cannot be loaded. Call reset_state.';
+const NEUTRAL_CORRUPT = 'This sandbox market cannot be loaded. Start again from a new sandbox.';
 
 const small = (): Json => parseYaml(fs.readFileSync(new URL('../fixtures/inventory-sim/small-season.yaml', import.meta.url), 'utf8'), { schema: 'core' }) as Json;
 /** The small ad server season in a currency the tenants' own seasons do not use, named so a read that leaks it is found. */
@@ -154,10 +155,14 @@ describe('sandbox_world on the inventory tenants', () => {
     baseUrl = `http://127.0.0.1:${address.port}/api/training-agent`;
     const offset = Date.parse(WALL_CLOCK) - Date.now();
     setSandboxWallClockForTesting(() => Date.now() + offset);
+    // A clock that moves a second a reading keeps the world build limiter from throttling the many builds the tests make.
+    let limiterNow = Date.UTC(2027, 0, 1);
+    setWorldBuildClockForTesting(() => (limiterNow += 1000));
   }, 90_000);
 
   afterAll(async () => {
     setSandboxWallClockForTesting();
+    setWorldBuildClockForTesting();
     stopSessionCleanup();
     if (!server) return;
     server.closeAllConnections();
@@ -313,7 +318,7 @@ describe('sandbox_world on the inventory tenants', () => {
       expect(refused).toMatchObject({
         success: false,
         error: 'INVALID_PARAMS',
-        error_detail: 'sandbox_world put needs a credential of your own; the shared credential is not accepted',
+        error_detail: 'sandbox_world put needs a credential of your own; this credential is shared',
       });
       const read = await getWorld(PUBLIC_TOKEN);
       expect(read.success).toBe(true);
@@ -326,7 +331,7 @@ describe('sandbox_world on the inventory tenants', () => {
       expect(refused).toMatchObject({
         success: false,
         error: 'INVALID_PARAMS',
-        error_detail: 'sandbox_world put needs a credential of your own; the shared credential is not accepted',
+        error_detail: 'sandbox_world put needs a credential of your own; this credential is shared',
       });
       const read = await handleInventorySandboxWorld(ADSERVER, { operation: 'get' }, undefined);
       expect(read).toMatchObject({ success: true, sandbox_world: { uploaded: false } });
@@ -766,7 +771,7 @@ describe('sandbox_world on the inventory tenants', () => {
         expect(text, label).toContain('INVALID_STATE');
         expect(text, label).toContain(NEUTRAL_CORRUPT);
         clean(label, read, fingerprint);
-        expect(text, label).not.toMatch(/\b(sim\w*|test\w*|game\w*|scenario\w*|fault\w*|m2|draft\w*|demo\w*|stand-in|milestone\w*)\b/i);
+        expect(text, label).not.toMatch(/\b(sim\w*|test\w*|game\w*|scenario\w*|fault\w*|m2|draft\w*|demo\w*|stand-in|milestone\w*|reset_state|sandbox_(?:world|clock)\w*)\b/i);
       }
     });
   });

@@ -745,7 +745,7 @@ A typical run:
 
 ### When a put is accepted
 
-- **A credential of your own.** A `put` is refused on a credential every holder shares: the public sandbox credential, and a call with no credential. Their market is everyone's, so one caller's world would be every holder's. Use a bearer token that only you hold. Two such tokens each keep their own world. `get` is open to every credential.
+- **A credential of your own.** A `put` is accepted only on a credential that one caller holds: a WorkOS credential, or a bearer token of the form `demo-<words>-<8 or more hex digits>-v<n>` that you mint for yourself, such as `demo-myrun-3f9a1c2b-v1`. It is refused on every credential that more than one caller can hold: the public sandbox credential, the published test-kit tokens (`demo-acme-outdoor-v1` and the like, which every runner of a kit shares), any other fixed key, and a call with no credential. Their market is everyone's, so one caller's world would be every holder's. Two per-run tokens each keep their own world. `get` is open to every credential.
 - **An unused sandbox.** A `put` is accepted on the same unused sandbox as a clock [`start`](#start-on-an-unused-sandbox). A world applies from the first day of your market, so it cannot replace the season under buys already made. Reset first with `reset_state`.
 - **Replacing a world.** On a sandbox that is still unused, a second `put` with a different season replaces the first.
 - **Retrying a put.** A `put` of the season already in force is answered as success without change, whatever the order of its keys: `World harbor-daily-2027 is already in force on inventory-adserver`. This holds after `start` too, so a client can retry safely. It is the one case where `put` succeeds on a used sandbox.
@@ -756,7 +756,7 @@ A `put` checks these in order and reports the first that fails:
 |-------|-------|----------------|
 | `params.operation` is `put` or `get` | `INVALID_PARAMS` | `sandbox_world requires params.operation: put or get` |
 | No param besides those the operation takes | `INVALID_PARAMS` | `params.flavour is not a param of the put operation; it takes operation, season` (a `get` takes `operation` only) |
-| The credential is your own | `INVALID_PARAMS` | `sandbox_world put needs a credential of your own; the shared credential is not accepted` |
+| The credential is your own | `INVALID_PARAMS` | `sandbox_world put needs a credential of your own; this credential is shared` |
 | `params.season` is a JSON object | `INVALID_PARAMS` | `put requires params.season, a season (SeasonSeed) as a JSON object` |
 | The season fits the size cap | `INVALID_PARAMS` | `params.season is 262145 bytes; a world is limited to 262144 bytes` |
 | The sandbox is unused (unless the season is the one in force) | `INVALID_TRANSITION` | `put sets the world of an unused sandbox only: the clock is already pinned at 2026-11-20T00:00:00.000Z. Call reset_state on an inventory tenant, then put.` |
@@ -778,12 +778,12 @@ A refusal lists up to 50 problems, then `...and N more`.
 
 Two cases reply as an AdCP error instead, with `adcp_error.code` and a `recovery`:
 
-- `CONFLICT`, `Another world is being built. Retry shortly.`, with `recovery` `transient`. The host builds one world at a time, so a `put` that arrives while another is building is refused rather than queued. Retry it.
-- `INVALID_STATE`, `This sandbox market cannot be loaded. Call reset_state.`, with `recovery` `correctable`. It answers any call that reads a stored world that no longer loads, for example after the host tightens its checks. `reset_state` removes the world and its market.
+- `CONFLICT`, `This sandbox market is busy. Retry shortly.`, with `recovery` `transient`. The host builds one world at a time and limits how often it builds: a burst of 3 builds, then 1 a second. A `put` that arrives while another is building, or after the burst, is refused rather than queued. Retry it. Reading a world that is already loaded never counts against the limit.
+- `INVALID_STATE`, `This sandbox market cannot be loaded. Start again from a new sandbox.`, with `recovery` `correctable`. It answers any call that reads a stored world that no longer loads, for example after the host tightens its checks. `reset_state` removes the world and its market.
 
 ### Size and build limits
 
-A world is limited to 262144 bytes of JSON, counted as UTF-8 bytes of the season as serialised. It must also stay within the build limits below, which the loader checks before it builds any traffic. The shipped seasons are well inside every limit. The largest uses under a quarter of the cell-day limit.
+A world is limited to 262144 bytes of JSON, counted as UTF-8 bytes of the season as serialised. It must also stay within the build limits below, which the loader checks before it builds any traffic. The shipped seasons are well inside every limit. The largest uses under two thirds of the cell-day limit.
 
 | What | Limit |
 |------|-------|
@@ -791,13 +791,13 @@ A world is limited to 262144 bytes of JSON, counted as UTF-8 bytes of the season
 | `products`, `events` | 100 each |
 | Installments (the sum of `collections[].count`) | 5,000 |
 | Ids in one id list, such as a product's `placement_ids` | 100, with no duplicates |
-| Cell-days: slot-days × regions × audience profiles | 500,000 |
+| Cell-days: slot-days × regions × audience profiles | 200,000 |
 | Revision draws: publishers × (`days` + horizon) × (horizon + 1) | 2,000,000 |
 | Product-cell checks: products × cells | 2,000,000 |
 | Event-cell scans: traffic events × cell-days | 5,000,000 |
 | Installment-placement scans: installments × installment placements | 100,000 |
 
-A world over a limit is refused with a line such as `the world builds 1056000 cell-days (1100 days × 12 placement slots × 40 regions × 2 profiles); a world is limited to 500000`. Shorten `days`, or reduce regions, audience profiles or sites, to bring a world under its limit.
+A world over a limit is refused with a line such as `the world builds 1056000 cell-days (1100 days × 12 placement slots × 40 regions × 2 profiles); a world is limited to 200000`. Shorten `days`, or reduce regions, audience profiles or sites, to bring a world under its limit.
 
 ### Fit the tenant
 
