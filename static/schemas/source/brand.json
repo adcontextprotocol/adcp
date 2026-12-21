@@ -83,8 +83,7 @@
           "description": "Optional domain of the entity that operationally manages this brand (e.g., an agency network within a holdco). House-declared. Consumers MUST NOT use it for trust or authorization decisions. Aggregation across houses ('show me everything BBH manages') is the intended use; trust is unaffected."
         },
         "effective_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "ISO 8601 timestamp when the house established this ownership claim. Consumers age mutual-assertion edges from this date for TTL purposes and MUST NOT extend relationship trust before a future effective_at is reached. Optional; absent means the consumer ages from its own durable first observation."
         }
       },
@@ -207,7 +206,7 @@
     },
     "color_value": {
       "oneOf": [
-        { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$", "deprecated": true, "x-deprecated-in": "3.3.0", "x-removed-in": "5.0.0", "description": "Deprecated in 3.3. The single-value form: send a one-item array instead. brand.json is read without version negotiation, so readers accept this form until 5.0." },
         { "type": "array", "items": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" }, "minItems": 1 }
       ]
     },
@@ -274,37 +273,16 @@
       },
       "additionalProperties": { "$ref": "#/definitions/color_value" }
     },
-    "font_file": {
-      "type": "object",
-      "description": "A font file with weight, style, and variable font metadata",
-      "properties": {
-        "url": { "type": "string", "format": "uri", "pattern": "^https://", "description": "HTTPS URL to the font file (WOFF2, TTF, or OTF)" },
-        "weight": { "type": "integer", "minimum": 100, "maximum": 900, "description": "CSS numeric font-weight for static fonts (100-900)" },
-        "weight_range": {
-          "type": "array",
-          "items": { "type": "integer", "minimum": 100, "maximum": 900 },
-          "minItems": 2,
-          "maxItems": 2,
-          "description": "Variable font weight axis range as [min, max] (e.g., [100, 900]). Use instead of weight for variable fonts."
-        },
-        "style": {
-          "type": "string",
-          "enum": ["normal", "italic", "oblique"],
-          "description": "CSS font-style"
-        }
-      },
-      "required": ["url"],
-      "additionalProperties": true
-    },
+    "font_file": { "$ref": "/schemas/core/brand-font-file.json" },
     "font_role": {
       "description": "A font role entry. Either a CSS font-family string (simple) or a structured object with family name and font files (rich).",
       "oneOf": [
-        { "type": "string", "description": "CSS font-family name (e.g., 'Montserrat', 'Arial, sans-serif')" },
+        { "type": "string", "x-max-length-4.0": 256, "description": "CSS font-family name (e.g., 'Montserrat', 'Arial, sans-serif')" },
         {
           "type": "object",
           "description": "Structured font with family name, downloadable font files, and typographic metadata",
           "properties": {
-            "family": { "type": "string", "description": "CSS font-family name (e.g., 'Brand Sans')" },
+            "family": { "type": "string", "x-max-length-4.0": 256, "description": "CSS font-family name (e.g., 'Brand Sans')" },
             "files": {
               "type": "array",
               "items": { "$ref": "#/definitions/font_file" },
@@ -429,8 +407,7 @@
           "description": "Product categories available in the catalog"
         },
         "last_updated": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "When the product catalog was last updated"
         },
         "update_frequency": {
@@ -457,6 +434,7 @@
       "additionalProperties": true
     },
     "data_subject_contestation": {
+      "title": "Data Subject Contestation",
       "type": "object",
       "description": "Contact point where a data subject can request human intervention, express their view, or contest an automated decision — satisfying GDPR Article 22(3) and EU AI Act Article 26(11) transparency obligations. This is a contact reference (URL, email, or both), not a machine-callable API. AdCP surfaces the pointer; the deployer runs the contestation workflow.",
       "properties": {
@@ -568,7 +546,8 @@
         },
         "prohibited_terms": {
           "type": "array",
-          "items": { "type": "string", "minLength": 1 },
+          "maxItems": 100,
+          "items": { "type": "string", "maxLength": 2000, "minLength": 1 },
           "description": "Words or phrases the brand never uses in copy, across all formats and sellers (e.g., 'binge', a competitor's name). Plain strings that apply regardless of copy language; case-insensitive whole-term matching is the receiver's choice, and enforcement is advisory. For a text slot the effective list is the union of this list and the slot's `text-asset-requirements.prohibited_terms`; neither weakens the other. Distinct from a creative brief's `compliance.prohibited_claims`, which restricts statements judged by meaning. Not overridable per call through `brand_kit_override`.",
           "x-added-in": "3.3.0"
         },
@@ -678,6 +657,7 @@
             "properties": {
               "publisher_domain": {
                 "type": "string",
+                "maxLength": 253,
                 "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$",
                 "description": "Experimental (brand.collection_links). Publisher namespace that declares the collection in its adagents.json. collection_id is unique only within this namespace, so together they form the {publisher_domain, collection_ids} selector that products use.",
                 "x-status": "experimental",
@@ -877,7 +857,7 @@
       "properties": {
         "domain": {
           "$ref": "#/definitions/domain",
-          "description": "Domain of the authorized operator (e.g., 'groupm.com')"
+          "description": "Registrable domain (eTLD+1 under the Public Suffix List, ICANN and private sections) of the authorized operator, such as 'pinnacle-media.com', not a subdomain of it. It names the same organization as an account's operator."
         },
         "brands": {
           "type": "array",
@@ -907,13 +887,11 @@
           "uniqueItems": true
         },
         "valid_from": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "ISO 8601 timestamp when this operator authorization starts. Omit when authorization is already active or the start date is not tracked."
         },
         "valid_until": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "ISO 8601 timestamp when this operator authorization expires. Consumers MUST treat entries at or after this timestamp as inactive for authorization decisions."
         }
       },
@@ -1740,15 +1718,14 @@
           "description": "Optional structured signal indicating why this redirect was put in place. Consumers SHOULD use this to inform cache TTL decisions: 'acquisition' / 'divestiture' / 'rebrand' / 'consolidation' suggest the resolved target is in transition and consumers SHOULD shorten cache TTL until stable. 'regional' / 'legacy' suggest a stable redirect with no special cache handling needed. Free-text rationale belongs in 'note'."
         },
         "redirect_effective_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "Optional timestamp when this redirect became effective. Caches MUST treat any entry cached before this timestamp as stale and re-fetch through the redirect."
         },
         "note": {
           "type": "string",
           "description": "Optional human-readable rationale for the redirect."
         },
-        "last_updated": { "type": "string", "format": "date-time" }
+        "last_updated": { "$ref": "/schemas/core/timestamp.json" }
       },
       "required": ["authoritative_location"],
       "additionalProperties": false
@@ -1774,15 +1751,14 @@
           "description": "Optional structured signal indicating why this redirect was put in place. Consumers SHOULD use this to inform cache TTL decisions: 'acquisition' / 'divestiture' / 'rebrand' / 'consolidation' suggest the resolved target is in transition and consumers SHOULD shorten cache TTL until stable. 'regional' / 'legacy' suggest a stable redirect with no special cache handling needed. Free-text rationale belongs in 'note'."
         },
         "redirect_effective_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "Optional timestamp when this redirect became effective. Caches MUST treat any entry cached before this timestamp as stale and re-fetch through the redirect."
         },
         "note": {
           "type": "string",
           "description": "Optional human-readable rationale for the redirect."
         },
-        "last_updated": { "type": "string", "format": "date-time" }
+        "last_updated": { "$ref": "/schemas/core/timestamp.json" }
       },
       "required": ["house"],
       "additionalProperties": false
@@ -1803,7 +1779,7 @@
         "data_subject_contestation": {
           "$ref": "#/definitions/data_subject_contestation"
         },
-        "last_updated": { "type": "string", "format": "date-time" }
+        "last_updated": { "$ref": "/schemas/core/timestamp.json" }
       },
       "anyOf": [
         { "required": ["agents"] },
@@ -1835,7 +1811,7 @@
         "contact": { "$ref": "#/definitions/contact" },
         "authorized_operators": {
           "type": "array",
-          "description": "Entities authorized to represent brands from this house. Third parties (sellers, platforms) can verify an operator's authorization by checking this list. Operators are identified by domain.",
+          "description": "Entities authorized to represent brands from this house. Third parties (sellers, platforms) can verify an operator's authorization by checking this list. Operators are identified by registrable domain.",
           "items": { "$ref": "#/definitions/authorized_operator" }
         },
         "trademarks": {
@@ -1843,7 +1819,7 @@
           "items": { "$ref": "#/definitions/trademark" },
           "description": "House-level (corporate) registered trademarks. Brand-level marks live on individual brand entries; resolution is union."
         },
-        "last_updated": { "type": "string", "format": "date-time" }
+        "last_updated": { "$ref": "/schemas/core/timestamp.json" }
       },
       "required": ["house"],
       "anyOf": [
@@ -1867,7 +1843,7 @@
               "$ref": "#/definitions/domain",
               "description": "Optional pointer to the corporate house this brand belongs to. The named house's brand_refs[] MUST reciprocate for mutual-assertion trust. Single-hop only — a brand cannot itself declare brand_refs[]. Omit for standalone brands (no house)."
             },
-            "last_updated": { "type": "string", "format": "date-time" }
+            "last_updated": { "$ref": "/schemas/core/timestamp.json" }
           },
           "not": {
             "anyOf": [

@@ -48,8 +48,7 @@
       "$ref": "#/definitions/ReportingStatusSeverity"
     },
     "opened_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "When the seller first observed this logical condition, carried unchanged across every re-emission until the issue is retired. It anchors the escalation clock advertised as consumer_mismatch_escalation_seconds and lets a consumer age an issue without keeping its own first-seen table. Required when code is CONSUMER_STATUS_MISMATCH."
     },
     "issue_state": {
@@ -130,6 +129,7 @@
     },
     "media_buy_ids": {
       "type": "array",
+      "maxItems": 1000,
       "items": {
         "$ref": "/schemas/core/reporting-coverage.json#/definitions/ReportingMediaBuyId"
       },
@@ -138,6 +138,7 @@
     },
     "package_ids": {
       "type": "array",
+      "maxItems": 1000,
       "items": {
         "$ref": "/schemas/core/reporting-coverage.json#/definitions/ReportingPackageId"
       },
@@ -145,16 +146,13 @@
       "uniqueItems": true
     },
     "period_start": {
-      "type": "string",
-      "format": "date-time"
+      "$ref": "/schemas/core/timestamp.json"
     },
     "period_end": {
-      "type": "string",
-      "format": "date-time"
+      "$ref": "/schemas/core/timestamp.json"
     },
     "expected_at": {
-      "type": "string",
-      "format": "date-time"
+      "$ref": "/schemas/core/timestamp.json"
     }
   },
   "required": [

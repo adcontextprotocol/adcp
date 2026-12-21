@@ -204,7 +204,7 @@ npx @adcp/sdk@latest \
 | `invoice_recipient` | [BusinessEntity](/docs/building/by-layer/L2/accounts-and-agents#billing-entity-and-invoice-recipient) | No | Override the account's default billing entity for this buy. The seller MUST validate the recipient is authorized and include it in [`check_governance`](/docs/governance/campaign/tasks/check_governance) when governance agents are configured. |
 | `po_number` | string | No | Purchase order number |
 | `name` | string | No | Human-readable shared label for trafficking UI display and buyer-seller communication (maximum 255 characters). Sellers persist and echo it unchanged; it is not a purchase-order, reconciliation, or identity key. |
-| `idempotency_key` | string | No | Unique key for safe retries. If a request with the same key and account has already been processed, the seller returns the existing media buy. MUST be unique per (seller, request) pair. Min 16 chars. |
+| `idempotency_key` | string | Yes | Unique key for safe retries. If a request with the same key and account has already been processed, the seller returns the existing media buy. MUST be unique per (seller, request) pair. Min 16 chars. |
 | `context` | object | No | Opaque correlation data echoed unchanged in the response. Use for internal tracking, trace IDs, or other caller-specific identifiers. |
 | `reporting_webhook` | ReportingWebhook | No | Automated reporting delivery configuration. Include a buyer-supplied `operation_id` ([Reporting webhooks](/docs/building/by-layer/L3/webhooks#reporting-webhooks)); sellers MUST NOT send reports to a registration that omits it. |
 | `artifact_webhook` | object | No | Content-artifact delivery configuration established with the buy. This compatibility field has no compact purchase or later control equivalent; adapters MUST NOT silently discard it. |
@@ -280,7 +280,7 @@ capability and explicit `status: "open"`.
 | `catalogs` | Catalog[] | No | Catalog bodies, references, or filtered selections promoted by this package. Compact purchase accepts previously synchronized catalog IDs only, so translating an inline body requires a separate, non-atomic [`sync_catalogs`](/docs/media-buy/task-reference/sync_catalogs) mutation. |
 | `context` | object | No | Opaque correlation data echoed unchanged in the package response, webhooks, and read surfaces. Use to map seller-assigned `package_id` back to your internal line items, campaign structure, or tracking state. Buyers targeting mixed seller populations SHOULD include a per-package correlation value here, commonly `context.buyer_ref`, for legacy sellers that do not echo `product_id`. |
 | `measurement_terms` | [MeasurementTerms](/docs/media-buy/advanced-topics/pricing-models#measurement-terms-and-performance-standards) | No | Buyer's proposed billing measurement and makegood terms. Overrides product defaults. Seller accepts (echoed on confirmed package), rejects with [`TERMS_REJECTED`](/docs/building/verification/compliance-catalog#error-code-terms-rejected), or adjusts. When omitted, product's `measurement_terms` apply. |
-| `performance_standards` | [PerformanceStandard[]](/docs/media-buy/advanced-topics/pricing-models#measurement-terms-and-performance-standards) | No | Buyer's proposed performance standards (viewability, IVT, completion rate, brand safety, attention score). Overrides product defaults. Seller accepts, rejects with `TERMS_REJECTED`, or adjusts. When omitted, product's `performance_standards` apply. For `ivt`, `brand_safety`, and `attention_score`, an entry's optional `metric_id` names which of the vendor's metrics is judged against the threshold. |
+| `performance_standards` | [PerformanceStandard[]](/docs/media-buy/advanced-topics/pricing-models#measurement-terms-and-performance-standards) | No | Buyer's proposed performance standards (viewability, IVT, completion rate, brand safety, attention score). Overrides product defaults. Seller accepts, rejects with `TERMS_REJECTED`, or adjusts. When omitted, product's `performance_standards` apply. |
 | `committed_metrics` | object[] | No | Buyer's proposed reporting contract — metrics the buyer wants the seller to commit to populating in delivery reports. Same negotiation pattern as `measurement_terms`/`performance_standards`: each entry tags `scope: "standard"` (with `metric_id` from the closed enum) or `scope: "vendor"` (with `vendor` BrandRef + vendor's `metric_id`, and optionally `methodology_version` to pin the vendor catalog's methodology version). Request-side entries do NOT carry `committed_at` — that timestamp is stamped by the seller on accept. Seller accepts (echoes on response with `committed_at`), rejects with `TERMS_REJECTED`, or normalizes (echoes a different but compatible list). When omitted, the seller decides what to commit based on the product's `available_metrics` plus any `required_metrics` filter the buyer passed at discovery. |
 
 **Replaying advertised measurement terms.** A seller MUST NOT advertise, in a product's `measurement_terms`, a `measurement_window` (or other term value) that it would reject with [`TERMS_REJECTED`](/docs/building/verification/compliance-catalog#error-code-terms-rejected) when a buyer replays those terms unchanged here. The window MUST reference a `window_id` declared in the product's `reporting_capabilities.measurement_windows`. Rejecting buyer-modified terms remains allowed. See [`get_products`](/docs/media-buy/task-reference/get_products#advertise-only-what-you-accept).
@@ -367,7 +367,7 @@ A provider portfolio bidding strategy illustrates the current abstraction bounda
 | `confirmed_at` | ISO 8601 timestamp when the seller committed to the media buy. Stable after it is set. May be `null` in deferred/manual approval flows until seller commitment occurs. Commitment is keyed off this field, never off `media_buy_status`. |
 | `creative_deadline` | ISO 8601 timestamp for creative upload deadline |
 | `revision` | Initial media-buy revision. Use this value as the `revision` token on the next [`update_media_buy`](/docs/media-buy/task-reference/update_media_buy) call intended to change state. |
-| `packages` | Array of created packages with complete state. Packages MAY include a per-package `creative_deadline` and SHOULD echo canonical selectors supplied on create so read surfaces are lossless. When additional creative coverage is required, each package carries `formats_to_provide[]`. A package whose selected option has `tracker_execution_contract` MUST carry it even when coverage is already complete. Entries are immutable `PackageFormatSnapshot` values that bind the effective Product declaration, `product_id`, stable option identity, applicable placements, exact VAST/DAAST execution version, and RFC 8785 digests. When the request included audience-evidence pins or requirements, each package MUST return matching `audience_evidence_selections` with `decision_use: "package_construction"`. |
+| `packages` | Array of created packages with complete state. Packages MAY include a per-package `creative_deadline` and SHOULD echo canonical selectors supplied on create so read surfaces are lossless. When additional creative coverage is required, each package carries `formats_to_provide[]`. A package whose selected option has `tracker_execution_contract` MUST carry it even when coverage is already complete. Entries are immutable `PackageFormatSnapshot` values that bind the effective Product declaration, `product_id`, stable option identity, applicable placements, exact VAST/DAAST execution version, and RFC 8785 digests. When the request included audience-evidence pins or requirements, each package MUST return matching `audience_evidence_selections` with `decision_use: "package_construction"`. Each package MAY report `delivery_type` (added in 4.0), the guarantee the seller booked, which can differ from the product's declaration; see [`get_media_buys`](/docs/media-buy/task-reference/get_media_buys#package-object). |
 | `warnings` | Structured non-blocking observations. The buy was still created. A continuing condition also appears on [`get_media_buys`](/docs/media-buy/task-reference/get_media_buys); see [Indicators and Warnings](/docs/media-buy/media-buys/indicators). |
 
 Treat `packages[].formats_to_provide[]` as the immutable checklist and production-contract snapshot established at booking time. An ordinary checklist entry can be ID-less, but a contract-bearing snapshot always has `format_option_id`, `product_id`, `tracker_execution_contract_digest`, and `product_snapshot_digest`. It remains present after upload or assignment because validation and serving use the package-time contract, never mutable Product discovery. After uploads or assignments, call [`get_media_buys`](/docs/media-buy/task-reference/get_media_buys): `packages[].formats_pending[]` is the canonically equal subset that still lacks creative coverage and may be empty. The deprecated `format_ids_to_provide` / `format_ids_pending` projections exist only for older 3.x peers.
@@ -1195,6 +1195,7 @@ Example error response:
 
 ```json
 {
+  "status": "failed",
   "errors": [{
     "code": "UNSUPPORTED_FEATURE",
     "message": "Product 'prod_d979b543' does not accept image creatives at 728×90",
@@ -1475,19 +1476,24 @@ Invalid canonical format-option example:
 
 ```json
 {
+  "status": "failed",
   "errors": [{
     "code": "UNSUPPORTED_FEATURE",
     "message": "Product 'ctv_sports_premium' has no format_options[] entry for format option 'audio_standard'",
     "field": "packages[0].format_option_refs[0]",
-    "supported_format_option_refs": [
-      { "scope": "publisher", "publisher_domain": "streamhaus.example", "format_option_id": "ctv_video_30s_premium" },
-      { "scope": "publisher", "publisher_domain": "streamhaus.example", "format_option_id": "ctv_video_15s_premium" }
-    ]
+    "details": {
+      "accepted_values": [
+        { "scope": "publisher", "publisher_domain": "streamhaus.example", "format_option_id": "ctv_video_30s_premium" },
+        { "scope": "publisher", "publisher_domain": "streamhaus.example", "format_option_id": "ctv_video_15s_premium" }
+      ]
+    }
   }]
 }
 ```
 
 ### Flight date validation
+
+Package `start_time` and `end_time` are optional for sellers. A seller that declares [`media_buy.execution.package_flight_dates: false`](/docs/protocol/get_adcp_capabilities#package_flight_dates) refuses them with [`UNSUPPORTED_FEATURE`](/docs/building/verification/compliance-catalog#error-code-unsupported-feature) and a `field` such as `packages[0].end_time`; set the flight on the media buy and omit package dates.
 
 For new media buys, the top-level `start_time` MUST be either `"asap"` or a
 date-time that is not in the past. A past concrete `start_time` MUST return an
@@ -1631,7 +1637,7 @@ const response = await session.call('create_media_buy',
     "revision": 1,
     "packages": [
       {
-        "package_id": "pkg_002",
+        "package_id": "pkg_002"
       }
     ]
   }

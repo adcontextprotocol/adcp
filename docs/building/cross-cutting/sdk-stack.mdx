@@ -196,21 +196,11 @@ Within a given language, the full-stack SDK is the default starting point. The l
 
 ### Current SDK coverage
 
-**Python and TypeScript are the first-class languages.** Both are committed to full L0–L4 coverage — TypeScript is GA across L0–L3 today; Python is finishing its 4.x cycle to the same bar. **Go** is moving in the same direction, with L0 and partial L1 in active development. **Other languages** are not on the official roadmap today, but we're open to community-maintained ports — if you want to help, see the [Builders Working Group](/docs/community/working-group) and the [Slack community](/docs/community/joining-slack).
+**Python and TypeScript are the first-class languages.** Both are committed to full L0–L4 coverage — TypeScript ships L0–L3 today; Python has full L0 with role-dependent L1–L3. **Go** is moving in the same direction, with L0 and partial L1 in active development. **Other languages** are not on the official roadmap today, but we're open to community-maintained ports — if you want to help, see the [Builders Working Group](/docs/community/working-group) and the [Slack community](/docs/community/joining-slack).
 
-Snapshot of what each official SDK ships today. Refresh this table on SDK majors and on AdCP spec revs.
+The current release of each official SDK, the AdCP version it supports, and its L0–L3 coverage are in the [Choose your SDK coverage matrix](/docs/building/by-layer/L4/choose-your-sdk#coverage-matrix). That page is the single source for SDK pins, install commands, package exports, and per-language gap detail.
 
-*Last updated: 2026-05-03.*
-
-| SDK | Production GA | Beta / dev | L0 | L1 | L2 | L3 |
-|---|---|---|:-:|:-:|:-:|:-:|
-| **`@adcp/sdk`** (TS) | `6.9.0` | — | ✅ | ✅ | ✅ | ✅ |
-| **`adcp`** (Python) | `3.x` | `4.x` | ✅ | ⚠️ | ⚠️ | ⚠️ |
-| **`adcp-go`** | — | `v1.x` | ⚠️ | ❌ | ❌ | ❌ |
-
-Legend: ✅ shipped · ⚠️ partial / in flight · ❌ not yet covered. **Production GA** is the line you should pin to today. **Beta / dev** is what's in flight on the next major. `@adcp/sdk` 6.x carries full L0–L3 — adopters write L4 only. Python 3.x is the production line with full L0; the 4.x rewrite (in beta) closes L1–L3. Go ships types + transport in dev; L1–L3 in scope. See [Choose your SDK](/docs/building/by-layer/L4/choose-your-sdk) for install commands, package exports, and per-language gap detail.
-
-What "shipped" means at each layer is the L0–L3 checklist above — these rows should not claim ✅ until every checklist item is satisfied in the published SDK build. For coverage detail beyond this snapshot, see each SDK's repo.
+What "shipped" means at each layer is the L0–L3 checklist above — the coverage matrix should not claim ✅ until every checklist item is satisfied in the published SDK build. For coverage detail beyond the matrix, see each SDK's repo.
 
 For shape comparison purposes, here are the three coverage archetypes an SDK can land in regardless of language:
 

@@ -168,7 +168,7 @@ test('a canonical product carries installments and requires the collections that
   assert.equal(field.items.$ref, '/schemas/core/canonical-installment.json');
   assert.equal(field['x-added-in'], '3.3.0');
   assert.equal(field['x-status'], undefined, 'the representation is a stable 3.3 addition, not experimental');
-  assert.deepEqual(field['x-adcp-validation'].unique_by, ['collection_ref', 'installment_id']);
+  assert.deepEqual(field['x-adcp-validation'].unique_items, [{ key: ['collection_ref', 'installment_id'] }]);
   assert.deepEqual(readSchema('core/canonical-product.json').dependencies.installments, ['collections']);
 });
 
@@ -225,7 +225,8 @@ test('the documentation records the closed gap, the live boundaries, and the wit
   assert.match(limitations, /canonical and legacy installment shapes will stay forked/);
 
   const experimental = readDoc('reference/experimental-status.mdx');
-  assert.doesNotMatch(experimental, /media_buy\.installment_selection/, 'the withdrawn feature id has no registry row');
+  // The refinement row's prose may name the withdrawn id (adcp#8967); it must not be a row of its own.
+  assert.doesNotMatch(experimental, /^\| `media_buy\.installment_selection` \|/m, 'the withdrawn feature id has no registry row');
 
   const guide = readDoc('media-buy/product-discovery/collections-and-installments.mdx');
   assert.match(guide, /## Installments in the compact lifecycle/);
@@ -233,7 +234,10 @@ test('the documentation records the closed gap, the live boundaries, and the wit
   assert.match(guide, /buyers MUST reject a product whose installment names a collection its own selectors do not/);
   assert.match(guide, /### Buying a product that names installments/);
 
-  assert.match(readDoc('reference/whats-new-in-3-3.mdx'), /#{2,3} Installments on the compact product lifecycle/);
+  // The GA overview names the feature in its headline list and links the guide section.
+  const whatsNew = readDoc('reference/whats-new-in-3-3.mdx');
+  assert.match(whatsNew, /\*\*Installments on the compact lifecycle\.\*\*/);
+  assert.match(whatsNew, /\/docs\/media-buy\/product-discovery\/collections-and-installments#installments-in-the-compact-lifecycle/);
   assert.match(readDoc('media-buy/task-reference/list_products.mdx'), /only meaningful inside a projection that asked for the field/);
 
   const migration = readDoc('reference/migration/3-2-to-3-3.mdx');

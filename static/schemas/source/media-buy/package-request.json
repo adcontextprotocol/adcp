@@ -131,17 +131,12 @@
       "description": "Optional hard package daily spend ceiling in the media-buy currency. It is subordinate, not a reserved allocation; package caps need not sum to the aggregate cap. Uses the media buy's cap timezone. Requires advertised package budget-capping scope; otherwise rejected with UNSUPPORTED_FEATURE."
     },
     "start_time": {
-      "type": "string",
-      "format": "date-time",
-      "not": {
-        "const": "asap"
-      },
-      "description": "Flight start date/time for this package in ISO 8601 format. When omitted, the package inherits the media buy's start_time. Must fall within the media buy's date range."
+      "$ref": "/schemas/core/timestamp.json",
+      "description": "Flight start date/time for this package in ISO 8601 format. When omitted, the package inherits the media buy's start_time. Must fall within the media buy's date range. A seller that declares `media_buy.execution.package_flight_dates: false` does not accept this field."
     },
     "end_time": {
-      "type": "string",
-      "format": "date-time",
-      "description": "Flight end date/time for this package in ISO 8601 format. When omitted, the package inherits the media buy's end_time. Must fall within the media buy's date range."
+      "$ref": "/schemas/core/timestamp.json",
+      "description": "Flight end date/time for this package in ISO 8601 format. When omitted, the package inherits the media buy's end_time. Must fall within the media buy's date range. A seller that declares `media_buy.execution.package_flight_dates: false` does not accept this field."
     },
     "paused": {
       "type": "boolean",

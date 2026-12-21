@@ -175,8 +175,11 @@ describe('compliance result adapter', () => {
     const dbInput = complianceResultToDbInput(result, 'https://agent.example/mcp', 'production');
     expect(dbInput.tracks_json[0]).toMatchObject({
       track: 'core',
-      // webhook_receiver and the pinned idempotency requires_contract are
-      // unavailable runner setup. They are neutral but leave coverage gaps.
+      // Both are neutral. The pinned rate-limit phase grades not_applicable,
+      // as its storyboard says for a runner without rate_limit_trip_runner.
+      // This result records no runner capabilities, so the webhook_receiver
+      // gap cannot be attributed to the runner and stays a coverage gap
+      // (runner-owned attribution: server/tests/unit/compliance-runner-owned-gaps).
       status: 'skip',
       has_coverage_gap_skip: true,
     });

@@ -8,7 +8,11 @@ import { createLogger } from '../logger.js';
 import type { PoolClient } from 'pg';
 import { PostgresStateStore } from '@adcp/sdk/server';
 import { supplyPathSnapshotEvidence } from '../services/supply-path-snapshot.js';
-import { registryAgentUrlKey } from './registry-agent-url-key.js';
+import {
+  registryAgentUrlKey,
+  registryAgentUrlKeySpellings,
+  registryAgentUrlLookupKey,
+} from './registry-agent-url-key.js';
 
 const log = createLogger('publisher-db');
 const ADAGENTS_CACHE_LOCK_TIMEOUT_MS = 5_000;
@@ -72,6 +76,55 @@ export interface AdagentsAuthorizedAgent {
   signing_keys?: Array<Record<string, unknown>>;
   /** Collection constraints; a selector without collection_ids is a bulk grant. */
   collections?: Array<{ publisher_domain?: unknown; collection_ids?: unknown }>;
+}
+
+/**
+ * The child publisher domains (canonical) that a manager's
+ * `publisher_properties` authorization fans out to: the crawler writes a
+ * per-child authorization for each so the directory's inverse lookup
+ * (adcp#4823) returns one row per represented publisher (adcp#4825). Empty
+ * unless the agent's authorization_type is `publisher_properties`.
+ *
+ * - A selector must carry exactly one of `publisher_domain` /
+ *   `publisher_domains[]`; both or neither is malformed and skipped, as the
+ *   catalog projection refuses both.
+ * - `by_id` with the compact `publisher_domains[]` form is refused: property
+ *   IDs are publisher-scoped, so fanning a fixed ID set across N publishers
+ *   silently cross-authorizes whichever inventory shares an ID (the schema
+ *   rejects the shape; the hand-rolled validator does not yet). The singular
+ *   `publisher_domain` form on `by_id` is honored.
+ * - The manager's own domain is dropped: listing itself is just declaring
+ *   its own inventory, covered by its host-level authorization.
+ */
+export function publisherPropertiesFanoutChildDomains(
+  authorizedAgent: AdagentsAuthorizedAgent,
+  managerDomain: string,
+): Set<string> {
+  const children = new Set<string>();
+  if (authorizedAgent.authorization_type !== 'publisher_properties') return children;
+  if (!Array.isArray(authorizedAgent.publisher_properties)) return children;
+  const raw: string[] = [];
+  for (const selector of authorizedAgent.publisher_properties) {
+    if (!selector || typeof selector !== 'object') continue;
+    const hasSingular = typeof selector.publisher_domain === 'string';
+    const hasPlural = Array.isArray(selector.publisher_domains)
+      && selector.publisher_domains.length > 0;
+    if (hasSingular && hasPlural) continue;
+    if (!hasSingular && !hasPlural) continue;
+    if (hasSingular) raw.push(selector.publisher_domain as string);
+    if (selector.selection_type === 'by_id') continue;
+    if (hasPlural) {
+      for (const d of selector.publisher_domains as string[]) {
+        if (typeof d === 'string') raw.push(d);
+      }
+    }
+  }
+  const manager = canonicalizePublisherDomain(managerDomain);
+  for (const child of raw) {
+    const canonical = canonicalizePublisherDomain(child);
+    if (canonical !== manager) children.add(canonical);
+  }
+  return children;
 }
 
 export interface AdagentsManifest {
@@ -194,10 +247,111 @@ export interface RecordAdagentsValidationFailureInput {
   issues?: unknown;
 }
 
+/** What the publisher-origin clear removed: the admin revalidate path's clear, shared. */
+interface AdagentsCacheClearRemovals {
+  catalogAuthorizationsRetired: number;
+  /** Distinct agent URLs whose agent_publisher_authorizations adagents_json row was deleted. */
+  legacyAgentUrlsRemoved: string[];
+}
+
+export interface RecordAdagentsMissingCheckInput extends RecordAdagentsValidationFailureInput {
+  /** The revalidation_sweep request whose check found the file missing. */
+  crawlRequestId: string;
+  crawlRequestLeaseToken: string;
+  /**
+   * Consecutive missing checks that clear the cache. The check that reaches
+   * it clears; earlier ones only count.
+   */
+  clearThreshold: number;
+  /**
+   * The check is evidence against a manifest cached through ads.txt
+   * MANAGERDOMAIN as well: the publisher's own file answered 410, or its
+   * ads.txt was read and no longer names a manager. Without it a delegated
+   * cache does not count, because the 404 a delegating publisher's own
+   * origin answers is its normal state, and a missing manager file is the
+   * manager's, not the publisher's.
+   */
+  delegationWithdrawn: boolean;
+}
+
+export type AdagentsMissingCheckOutcome =
+  /** Counted; below the threshold, so the cache stays. */
+  | 'counted'
+  /** Counted, reached the threshold, and cleared the cache. */
+  | 'cleared'
+  /** No manifest from the publisher's origin is cached, so there is nothing to count against. */
+  | 'no_publisher_origin_cache'
+  /** The cache came through ads.txt MANAGERDOMAIN and the check is not evidence against it. */
+  | 'delegated'
+  /** This request already counted (a retried or reclaimed request); not counted twice. */
+  | 'already_counted';
+
+export interface AdagentsMissingCheckResult {
+  outcome: AdagentsMissingCheckOutcome;
+  /** The publisher's consecutive-missing count after this check (0 once cleared). */
+  consecutiveMissing: number;
+  /** The count this check reached when it counted, else null. */
+  strike: number | null;
+  catalogAuthorizationsRetired: number;
+  legacyAuthorizationsRemoved: number;
+  /** Agent URLs whose legacy authorization the clear deleted, for the orphan prune. */
+  legacyAgentUrlsRemoved: string[];
+}
+
+/**
+ * HTTP statuses from the publisher's own adagents.json fetch that reset the
+ * consecutive-missing count on a failed fetch: a definite answer that is not
+ * "missing". 200 (an invalid or unparseable file), 404/410 (missing) and
+ * 5xx (origin trouble) leave the count alone; so does no status at all
+ * (timeout, DNS, connection, TLS).
+ */
+function failedFetchResetsMissingCount(statusCode: number | null): boolean {
+  return statusCode !== null
+    && statusCode < 500
+    && statusCode !== 200
+    && statusCode !== 404
+    && statusCode !== 410;
+}
+
+/**
+ * Fence a write on a durable crawl request's lease. Serializes the token
+ * check with claim/reclaim without row-locking the request, so heartbeats
+ * can still extend the lease while the caller's transaction commits.
+ */
+async function assertCrawlRequestLeaseHeld(
+  client: PoolClient,
+  crawlRequestId: string | undefined,
+  crawlRequestLeaseToken: string | undefined,
+): Promise<void> {
+  if (!crawlRequestId || !crawlRequestLeaseToken) {
+    throw new PublisherCrawlLeaseLostError();
+  }
+  await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [
+    `publisher-crawl-fence:${crawlRequestId}`,
+  ]);
+  const lease = await client.query(
+    `SELECT 1
+       FROM publisher_crawl_requests
+      WHERE id = $1
+        AND status = 'running'
+        AND lease_token = $2
+        AND lease_expires_at > NOW()
+      `,
+    [crawlRequestId, crawlRequestLeaseToken],
+  );
+  if (lease.rowCount !== 1) throw new PublisherCrawlLeaseLostError();
+}
+
 export interface UpsertAdagentsCacheResult {
   collectionEvents: CollectionProjectionEvent[];
   changedFields: string[];
   managerRevalidationsEnqueued: number;
+  /**
+   * Writer-owned catalog_agent_authorizations rows this write soft-deleted:
+   * agents the manifest no longer lists, or every row when the manifest
+   * revokes its own publisher domain.
+   */
+  catalogAuthorizationsRetired: number;
 }
 
 export interface UpsertCommunityAdagentsCatalogInput {
@@ -987,6 +1141,7 @@ export class PublisherDatabase {
     resolvedUrl?: string;
   }): Promise<void> {
     const domain = canonicalizePublisherDomain(input.domain);
+    const statusCode = clampHttpStatus(input.statusCode);
     await query(
       `INSERT INTO publishers
            (domain, source_type, last_http_status, last_response_bytes, resolved_url)
@@ -995,12 +1150,17 @@ export class PublisherDatabase {
            last_http_status = EXCLUDED.last_http_status,
            last_response_bytes = EXCLUDED.last_response_bytes,
            resolved_url = EXCLUDED.resolved_url,
+           adagents_missing_checks = CASE
+             WHEN $5 THEN 0
+             ELSE publishers.adagents_missing_checks
+           END,
            updated_at = NOW()`,
         [
           domain,
-          clampHttpStatus(input.statusCode),
+          statusCode,
           input.responseBytes ?? null,
           truncateResolvedUrl(input.resolvedUrl),
+          failedFetchResetsMissingCount(statusCode),
       ],
     );
   }
@@ -1016,121 +1176,7 @@ export class PublisherDatabase {
     const client = await getClient();
     try {
       await client.query('BEGIN');
-      await client.query(
-        `INSERT INTO publishers
-           (domain, source_type, adagents_json, last_http_status, last_response_bytes,
-            resolved_url, discovery_method, manager_domain, last_validation_error,
-            last_validation_issues)
-         VALUES ($1, 'community', NULL, $2, $3, $4, NULL, NULL, $5, $6::jsonb)
-         ON CONFLICT (domain) DO UPDATE SET
-           adagents_json = CASE
-             WHEN publishers.source_type = 'adagents_json' THEN NULL
-             ELSE publishers.adagents_json
-           END,
-           source_type = CASE
-             WHEN publishers.source_type = 'adagents_json' THEN 'community'
-             ELSE publishers.source_type
-           END,
-           last_http_status = EXCLUDED.last_http_status,
-           last_response_bytes = EXCLUDED.last_response_bytes,
-           resolved_url = EXCLUDED.resolved_url,
-           discovery_method = CASE
-             WHEN publishers.source_type = 'adagents_json' THEN NULL
-             ELSE publishers.discovery_method
-           END,
-           manager_domain = CASE
-             WHEN publishers.source_type = 'adagents_json' THEN NULL
-             ELSE publishers.manager_domain
-           END,
-           last_validation_error = EXCLUDED.last_validation_error,
-           last_validation_issues = EXCLUDED.last_validation_issues,
-           updated_at = NOW()`,
-        [
-          domain,
-          clampHttpStatus(input.statusCode),
-          input.responseBytes ?? null,
-          truncateResolvedUrl(input.resolvedUrl),
-          input.error ?? null,
-          input.issues === undefined ? null : JSON.stringify(input.issues),
-        ],
-      );
-
-      await client.query(
-        `UPDATE catalog_agent_authorizations caa
-            SET deleted_at = NOW()
-          WHERE caa.evidence = 'adagents_json'
-            AND caa.created_by = 'system'
-            AND caa.deleted_at IS NULL
-            AND (
-              caa.publisher_domain = $1
-              OR caa.property_rid IN (
-                SELECT property_rid FROM catalog_properties
-                 WHERE created_by = $2
-                   AND created_by LIKE 'adagents_json:%'
-              )
-              OR (caa.property_id_slug IS NOT NULL AND caa.property_rid IN (
-                SELECT property_rid FROM catalog_properties
-                 WHERE created_by = $2
-                   AND created_by LIKE 'adagents_json:%'
-              ))
-            )`,
-        [domain, adagentsCreatedBy(domain)],
-      );
-
-      await client.query(
-        `UPDATE discovered_publishers
-            SET has_valid_adagents = FALSE,
-                last_validated = NOW()
-          WHERE domain = $1`,
-        [domain],
-      );
-
-      await client.query(
-        `DELETE FROM agent_publisher_authorizations
-          WHERE publisher_domain = $1
-            AND source = 'adagents_json'`,
-        [domain],
-      );
-
-      await client.query(
-        `DELETE FROM agent_property_authorizations apa
-          USING discovered_properties dp
-         WHERE apa.property_id = dp.id
-           AND dp.publisher_domain = $1
-           AND dp.source_type = 'adagents_json'`,
-        [domain],
-      );
-
-      await client.query(
-        `DELETE FROM discovered_properties
-          WHERE publisher_domain = $1
-            AND source_type = 'adagents_json'`,
-        [domain],
-      );
-
-      await client.query(
-        `DELETE FROM catalog_identifiers ci
-          USING catalog_properties cp
-         WHERE ci.property_rid = cp.property_rid
-           AND cp.created_by = $1
-           AND cp.created_by LIKE 'adagents_json:%'`,
-        [adagentsCreatedBy(domain)],
-      );
-
-      await client.query(
-        `DELETE FROM catalog_properties
-          WHERE created_by = $1
-            AND created_by LIKE 'adagents_json:%'`,
-        [adagentsCreatedBy(domain)],
-      );
-
-      await this.collectionCatalog.retireMissingAdagentsCollections(
-        client,
-        domain,
-        [],
-        adagentsCreatedBy(domain),
-      );
-
+      await this.clearPublisherOriginAdagents(client, domain, input);
       await client.query('COMMIT');
     } catch (err) {
       await client.query('ROLLBACK');
@@ -1138,6 +1184,324 @@ export class PublisherDatabase {
     } finally {
       client.release();
     }
+  }
+
+  /**
+   * Count a revalidation_sweep check that found the publisher's own
+   * adagents.json missing (HTTP 404 or 410), and once `clearThreshold`
+   * consecutive checks have, clear the cached manifest and the
+   * authorizations derived from it exactly as the admin revalidate path
+   * does (`recordAdagentsValidationFailure`).
+   *
+   * Only a manifest cached from the publisher's own origin is counted
+   * against (`source_type = 'adagents_json'`); a manifest cached through
+   * ads.txt MANAGERDOMAIN only when `delegationWithdrawn`. A community
+   * catalog row, or a publisher with nothing cached, is left alone.
+   *
+   * One transaction, serialized with the cache writer by the same
+   * per-publisher advisory lock and fenced on the request's lease. The
+   * request row records the count it reached, and for a clear the removals,
+   * so a retried or reclaimed request never counts twice and the sweep
+   * report can attribute these removals apart from ordinary reconcile
+   * pruning. The request row is written last, so its row lock is held only
+   * for the commit.
+   */
+  async recordAdagentsMissingCheck(input: RecordAdagentsMissingCheckInput): Promise<AdagentsMissingCheckResult> {
+    const domain = canonicalizePublisherDomain(input.domain);
+    const client = await getClient();
+    const unchanged = (
+      outcome: AdagentsMissingCheckOutcome,
+      consecutiveMissing: number,
+    ): AdagentsMissingCheckResult => ({
+      outcome,
+      consecutiveMissing,
+      strike: null,
+      catalogAuthorizationsRetired: 0,
+      legacyAuthorizationsRemoved: 0,
+      legacyAgentUrlsRemoved: [],
+    });
+    try {
+      await client.query('BEGIN');
+      await client.query("SELECT set_config('lock_timeout', $1, true)", [
+        `${ADAGENTS_CACHE_LOCK_TIMEOUT_MS}ms`,
+      ]);
+      await client.query("SELECT set_config('statement_timeout', $1, true)", [
+        `${ADAGENTS_CACHE_STATEMENT_TIMEOUT_MS}ms`,
+      ]);
+      await client.query(`SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, [domain]);
+      await assertCrawlRequestLeaseHeld(client, input.crawlRequestId, input.crawlRequestLeaseToken);
+
+      const publisher = await client.query<{
+        source_type: string;
+        has_manifest: boolean;
+        discovery_method: string | null;
+        adagents_missing_checks: number;
+      }>(
+        `SELECT source_type, adagents_json IS NOT NULL AS has_manifest, discovery_method,
+                adagents_missing_checks
+           FROM publishers
+          WHERE domain = $1
+          FOR UPDATE`,
+        [domain],
+      );
+      const row = publisher.rows[0];
+      const current = row?.adagents_missing_checks ?? 0;
+      const request = await client.query<{ adagents_missing_strike: number | null }>(
+        'SELECT adagents_missing_strike FROM publisher_crawl_requests WHERE id = $1',
+        [input.crawlRequestId],
+      );
+      if (request.rows[0]?.adagents_missing_strike != null) {
+        await client.query('COMMIT');
+        return unchanged('already_counted', current);
+      }
+      if (!row || row.source_type !== 'adagents_json' || !row.has_manifest) {
+        await client.query('COMMIT');
+        return unchanged('no_publisher_origin_cache', current);
+      }
+      if (row.discovery_method === 'ads_txt_managerdomain' && !input.delegationWithdrawn) {
+        await client.query('COMMIT');
+        return unchanged('delegated', current);
+      }
+
+      const strike = current + 1;
+      let removals: AdagentsCacheClearRemovals = { catalogAuthorizationsRetired: 0, legacyAgentUrlsRemoved: [] };
+      const clears = strike >= input.clearThreshold;
+      if (clears) {
+        removals = await this.clearPublisherOriginAdagents(client, domain, input);
+      }
+      await client.query(
+        'UPDATE publishers SET adagents_missing_checks = $2 WHERE domain = $1',
+        [domain, clears ? 0 : strike],
+      );
+      await client.query(
+        `UPDATE publisher_crawl_requests
+            SET adagents_missing_strike = $2,
+                cache_cleared_missing = $3,
+                cleared_catalog_authorizations_retired = $4,
+                cleared_legacy_authorizations_removed = $5
+          WHERE id = $1`,
+        [
+          input.crawlRequestId,
+          Math.min(strike, 32_767),
+          clears,
+          clears ? removals.catalogAuthorizationsRetired : null,
+          clears ? removals.legacyAgentUrlsRemoved.length : null,
+        ],
+      );
+      await client.query('COMMIT');
+      return {
+        outcome: clears ? 'cleared' : 'counted',
+        consecutiveMissing: clears ? 0 : strike,
+        strike,
+        catalogAuthorizationsRetired: removals.catalogAuthorizationsRetired,
+        legacyAuthorizationsRemoved: removals.legacyAgentUrlsRemoved.length,
+        legacyAgentUrlsRemoved: removals.legacyAgentUrlsRemoved,
+      };
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  /**
+   * The destructive half of a failed validation verdict, inside the caller's
+   * transaction: record the verdict, drop a manifest cached from the
+   * publisher's origin (`source_type = 'adagents_json'`; other source types
+   * keep theirs), and remove everything projected from it — writer-owned
+   * catalog authorizations, legacy adagents_json authorizations, discovered
+   * and catalog properties, and the publisher's adagents collections.
+   * Returns what it removed.
+   */
+  private async clearPublisherOriginAdagents(
+    client: PoolClient,
+    domain: string,
+    input: RecordAdagentsValidationFailureInput,
+  ): Promise<AdagentsCacheClearRemovals> {
+    await client.query(
+      `INSERT INTO publishers
+         (domain, source_type, adagents_json, last_http_status, last_response_bytes,
+          resolved_url, discovery_method, manager_domain, last_validation_error,
+          last_validation_issues)
+       VALUES ($1, 'community', NULL, $2, $3, $4, NULL, NULL, $5, $6::jsonb)
+       ON CONFLICT (domain) DO UPDATE SET
+         adagents_json = CASE
+           WHEN publishers.source_type = 'adagents_json' THEN NULL
+           ELSE publishers.adagents_json
+         END,
+         source_type = CASE
+           WHEN publishers.source_type = 'adagents_json' THEN 'community'
+           ELSE publishers.source_type
+         END,
+         last_http_status = EXCLUDED.last_http_status,
+         last_response_bytes = EXCLUDED.last_response_bytes,
+         resolved_url = EXCLUDED.resolved_url,
+         discovery_method = CASE
+           WHEN publishers.source_type = 'adagents_json' THEN NULL
+           ELSE publishers.discovery_method
+         END,
+         manager_domain = CASE
+           WHEN publishers.source_type = 'adagents_json' THEN NULL
+           ELSE publishers.manager_domain
+         END,
+         last_validation_error = EXCLUDED.last_validation_error,
+         last_validation_issues = EXCLUDED.last_validation_issues,
+         adagents_missing_checks = 0,
+         updated_at = NOW()`,
+      [
+        domain,
+        clampHttpStatus(input.statusCode),
+        input.responseBytes ?? null,
+        truncateResolvedUrl(input.resolvedUrl),
+        input.error ?? null,
+        input.issues === undefined ? null : JSON.stringify(input.issues),
+      ],
+    );
+
+    const retired = await client.query(
+      `UPDATE catalog_agent_authorizations caa
+          SET deleted_at = NOW()
+        WHERE caa.evidence = 'adagents_json'
+          AND caa.created_by = 'system'
+          AND caa.deleted_at IS NULL
+          AND (
+            caa.publisher_domain = $1
+            OR caa.property_rid IN (
+              SELECT property_rid FROM catalog_properties
+               WHERE created_by = $2
+                 AND created_by LIKE 'adagents_json:%'
+            )
+            OR (caa.property_id_slug IS NOT NULL AND caa.property_rid IN (
+              SELECT property_rid FROM catalog_properties
+               WHERE created_by = $2
+                 AND created_by LIKE 'adagents_json:%'
+            ))
+          )`,
+      [domain, adagentsCreatedBy(domain)],
+    );
+
+    await client.query(
+      `UPDATE discovered_publishers
+          SET has_valid_adagents = FALSE,
+              last_validated = NOW()
+        WHERE domain = $1`,
+      [domain],
+    );
+
+    // A manager's fan-out writes this publisher's legacy rows under the same
+    // source, so keep the ones a manager's cached manifest still fans out
+    // here: only what this publisher's own cache derived goes.
+    const fannedOut = await this.agentsStillFannedOutTo(client, domain);
+    const legacy = await client.query<{ agent_url: string }>(
+      `DELETE FROM agent_publisher_authorizations
+        WHERE publisher_domain = $1
+          AND source = 'adagents_json'
+          AND NOT (agent_url = ANY($2::text[]))
+       RETURNING agent_url`,
+      [domain, fannedOut],
+    );
+
+    await client.query(
+      `DELETE FROM agent_property_authorizations apa
+        USING discovered_properties dp
+       WHERE apa.property_id = dp.id
+         AND dp.publisher_domain = $1
+         AND dp.source_type = 'adagents_json'`,
+      [domain],
+    );
+
+    await client.query(
+      `DELETE FROM discovered_properties
+        WHERE publisher_domain = $1
+          AND source_type = 'adagents_json'`,
+      [domain],
+    );
+
+    await client.query(
+      `DELETE FROM catalog_identifiers ci
+        USING catalog_properties cp
+       WHERE ci.property_rid = cp.property_rid
+         AND cp.created_by = $1
+         AND cp.created_by LIKE 'adagents_json:%'`,
+      [adagentsCreatedBy(domain)],
+    );
+
+    await client.query(
+      `DELETE FROM catalog_properties
+        WHERE created_by = $1
+          AND created_by LIKE 'adagents_json:%'`,
+      [adagentsCreatedBy(domain)],
+    );
+
+    await this.collectionCatalog.retireMissingAdagentsCollections(
+      client,
+      domain,
+      [],
+      adagentsCreatedBy(domain),
+    );
+
+    return {
+      catalogAuthorizationsRetired: retired.rowCount ?? 0,
+      legacyAgentUrlsRemoved: [...new Set(legacy.rows.map((row) => row.agent_url))],
+    };
+  }
+
+  /**
+   * The publisher's legacy `adagents_json` agent URLs (as stored) that a
+   * manager's fan-out still authorizes for it: some other publisher whose
+   * manifest is cached from its own origin (not itself delegated, since a
+   * delegating crawl never fans out) lists the agent with a
+   * `publisher_properties` selector naming this domain, by the same rule the
+   * crawler's fan-out applies (`publisherPropertiesFanoutChildDomains`).
+   * Candidate managers are found through the manager's own host-level row
+   * for the agent, which its crawl writes alongside the fan-out.
+   */
+  private async agentsStillFannedOutTo(client: PoolClient, domain: string): Promise<string[]> {
+    const own = await client.query<{ agent_url: string }>(
+      `SELECT agent_url FROM agent_publisher_authorizations
+        WHERE publisher_domain = $1 AND source = 'adagents_json'`,
+      [domain],
+    );
+    if (own.rows.length === 0) return [];
+    const storedByKey = new Map<string, string[]>();
+    for (const { agent_url: url } of own.rows) {
+      const key = registryAgentUrlLookupKey(url);
+      storedByKey.set(key, [...(storedByKey.get(key) ?? []), url]);
+    }
+    const spellings = [...new Set(own.rows.flatMap(({ agent_url: url }) => [
+      url,
+      ...registryAgentUrlKeySpellings(url),
+    ]))];
+    const managers = await client.query<{ domain: string }>(
+      `SELECT DISTINCT m.domain
+         FROM agent_publisher_authorizations a
+         JOIN publishers m ON m.domain = a.publisher_domain
+        WHERE a.source = 'adagents_json'
+          AND a.publisher_domain <> $1
+          AND a.agent_url = ANY($2::text[])
+          AND m.source_type = 'adagents_json'
+          AND m.adagents_json IS NOT NULL
+          AND m.discovery_method IS DISTINCT FROM 'ads_txt_managerdomain'`,
+      [domain, spellings],
+    );
+    const keep = new Set<string>();
+    for (const { domain: manager } of managers.rows) {
+      const manifest = await client.query<{ adagents_json: AdagentsManifest | null }>(
+        'SELECT adagents_json FROM publishers WHERE domain = $1',
+        [manager],
+      );
+      const agents = manifest.rows[0]?.adagents_json?.authorized_agents;
+      if (!Array.isArray(agents)) continue;
+      for (const agent of agents) {
+        if (typeof agent?.url !== 'string') continue;
+        const stored = storedByKey.get(registryAgentUrlLookupKey(agent.url));
+        if (!stored) continue;
+        if (!publisherPropertiesFanoutChildDomains(agent, manager).has(domain)) continue;
+        for (const url of stored) keep.add(url);
+      }
+    }
+    return [...keep];
   }
 
   async upsertAdagentsCache(input: UpsertAdagentsCacheInput): Promise<UpsertAdagentsCacheResult> {
@@ -1158,26 +1522,9 @@ export class PublisherDatabase {
       // crawls from both observing "missing" and emitting duplicate events.
       await client.query(`SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, [domain]);
       if (input.crawlRequestId || input.crawlRequestLeaseToken) {
-        if (!input.crawlRequestId || !input.crawlRequestLeaseToken) {
-          throw new PublisherCrawlLeaseLostError();
-        }
-        // Serialize the token check with claim/reclaim without row-locking
-        // the request. Heartbeats must remain able to extend the lease while
-        // a larger mirror transaction is committing.
-        await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [
-          `publisher-crawl-fence:${input.crawlRequestId}`,
-        ]);
-        const lease = await client.query(
-          `SELECT 1
-             FROM publisher_crawl_requests
-            WHERE id = $1
-              AND status = 'running'
-              AND lease_token = $2
-              AND lease_expires_at > NOW()
-            `,
-          [input.crawlRequestId, input.crawlRequestLeaseToken],
-        );
-        if (lease.rowCount !== 1) throw new PublisherCrawlLeaseLostError();
+        // Heartbeats must remain able to extend the lease while a larger
+        // mirror transaction is committing, so the fence takes no row lock.
+        await assertCrawlRequestLeaseHeld(client, input.crawlRequestId, input.crawlRequestLeaseToken);
       }
       const previousResult = await client.query<{
         adagents_json: AdagentsManifest | null;
@@ -1298,6 +1645,7 @@ export class PublisherDatabase {
            manager_domain = EXCLUDED.manager_domain,
            last_validation_error = NULL,
            last_validation_issues = NULL,
+           adagents_missing_checks = 0,
            updated_at = NOW()`,
         [
           domain,
@@ -1334,7 +1682,7 @@ export class PublisherDatabase {
         // currentCanonical is empty: no authorized_agents[] entries
         // survive revocation. The OR-chain matches all three writer
         // shapes (publisher-wide, property_rid-keyed, slug-keyed).
-        await client.query(
+        const revokedAuthorizations = await client.query(
           `UPDATE catalog_agent_authorizations caa
               SET deleted_at = NOW()
             WHERE caa.evidence = 'adagents_json'
@@ -1375,7 +1723,12 @@ export class PublisherDatabase {
         await writePublisherRevisionEvent();
         const managerRevalidationsEnqueued = await enqueueDelegatingPublishers();
         await client.query('COMMIT');
-        return { collectionEvents, changedFields, managerRevalidationsEnqueued };
+        return {
+          collectionEvents,
+          changedFields,
+          managerRevalidationsEnqueued,
+          catalogAuthorizationsRetired: revokedAuthorizations.rowCount ?? 0,
+        };
       }
 
       const properties = Array.isArray(safeManifest.properties) ? safeManifest.properties : [];
@@ -1505,7 +1858,7 @@ export class PublisherDatabase {
       //   property_rid IN (catalog_properties.created_by='adagents_json:$1')
       //   property_id_slug IS NOT NULL with created_by='adagents_json:$1' (slug-keyed)
       // The OR-chain covers all three writer shapes.
-      await client.query(
+      const retiredAuthorizations = await client.query(
         `UPDATE catalog_agent_authorizations caa
             SET deleted_at = NOW()
           WHERE caa.evidence = 'adagents_json'
@@ -1542,7 +1895,12 @@ export class PublisherDatabase {
       const managerRevalidationsEnqueued = await enqueueDelegatingPublishers();
 
       await client.query('COMMIT');
-      return { collectionEvents, changedFields, managerRevalidationsEnqueued };
+      return {
+        collectionEvents,
+        changedFields,
+        managerRevalidationsEnqueued,
+        catalogAuthorizationsRetired: retiredAuthorizations.rowCount ?? 0,
+      };
     } catch (err) {
       await client.query('ROLLBACK');
       throw err;

@@ -45,9 +45,41 @@ describe('buildConversationInsights', () => {
           unrecovered_interruption_thread_ids: [],
         }] };
       }
+      if (sql.includes('WITH write_calls')) {
+        return { rows: [{
+          name: 'checkpoint_teaching_progress',
+          calls: '10',
+          saved: '8',
+          gate_rejections: '1',
+          unsaved_writes: '1',
+          unknown_outcomes: '0',
+          thread_ids: ['thread-c'],
+        }] };
+      }
       if (sql.includes('WITH thread_samples')) return { rows: [] };
       if (sql.includes('SELECT thread_id, category')) return { rows: [] };
       throw new Error(`Unhandled query in test: ${sql}`);
+    });
+  });
+
+  it('never counts a mutation reservation as a failed tool execution', async () => {
+    const result = await buildConversationInsights(
+      new Date('2026-08-31T04:00:00Z'),
+      new Date('2026-09-07T04:00:00Z'),
+    );
+
+    const failureCall = mocks.query.mock.calls.find(([sql]) => String(sql).includes('WITH failed_calls'));
+    expect(failureCall?.[0]).toContain("tool->>'result' IS DISTINCT FROM $3");
+    expect(failureCall?.[1]?.[2]).toBe('External action dispatch reserved; outcome unknown.');
+    expect(result.stats.certification_writes).toEqual({
+      checkpoint_teaching_progress: {
+        calls: 10,
+        saved: 8,
+        gate_rejections: 1,
+        unsaved_writes: 1,
+        unknown_outcomes: 0,
+        thread_ids: ['thread-c'],
+      },
     });
   });
 

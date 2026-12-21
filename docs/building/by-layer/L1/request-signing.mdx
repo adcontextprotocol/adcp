@@ -224,7 +224,7 @@ Your agent's `get_adcp_capabilities` response carries `identity.brand_json_url`,
 <Note>
 **Buyers that only call sellers still answer `get_adcp_capabilities`.** A verifier starts from your agent URL, so a buyer that signs requests must answer `get_adcp_capabilities` there, over MCP or A2A, even if it hosts no other tools. A seller's onboarding record doesn't remove this. The record must be re-confirmed against your `identity.brand_json_url` within the brand.json cache lifetime (see [Agent resolution](/docs/building/by-layer/L1/security#agent-resolution)). A buyer that serves nothing at its agent URL fails verification with `request_signature_capabilities_unreachable`.
 
-Verifiers read only `identity` from this response. The response schema still requires `adcp` and a non-empty `supported_protocols`, whose values commit the agent to the matching seller-side storyboards, and there is no buyer-only value yet. A path for signers with no capabilities endpoint, and a response shape for buyers that serve nothing else, are under discussion in [#6105](https://github.com/adcontextprotocol/adcp/issues/6105).
+Verifiers read only `identity` from this response. The response schema still requires `adcp` and a non-empty `supported_protocols`, whose values commit the agent to the matching seller-side storyboards, and there is no buyer-only value yet. Signers with no capabilities endpoint have a path in 3.3: under the experimental [Web Bot Auth profile](#web-bot-auth-profile-33-experimental), a verifier finds keys through the signer's key directory and never fetches `get_adcp_capabilities` ([#6105](https://github.com/adcontextprotocol/adcp/issues/6105) closed with that answer). A response shape for buyers that serve nothing else is proposed in [#9286](https://github.com/adcontextprotocol/adcp/issues/9286).
 </Note>
 
 ## Step 3: Sign outbound requests (buyer / orchestrator)
@@ -348,6 +348,8 @@ const signingFetch = buildAgentSigningFetch({
 ```
 
 This avoids sending signatures to agents that don't expect them and caches capability lookups.
+
+Sign only for a seller whose `get_adcp_capabilities` advertises `request_signing.supported: true`. A seller without it ignores the signature, and some sellers advertising AdCP 3.0–3.2 answer a signed request with `request_signature_required` anyway, which looks like a missing signature. That answer is non-conformant; see [Signed requests to a seller that doesn't verify signatures](/docs/building/by-layer/L1/security#signed-requests-to-a-seller-that-doesnt-verify-signatures).
 
 ## Step 4: Verify inbound signatures (seller)
 

@@ -9,7 +9,6 @@ const { ensureBuiltSchemas, readBuiltSchema } = require('../scripts/built-schema
 ensureBuiltSchemas();
 
 const ROOT = path.join(__dirname, '..');
-const SCHEMA_BASE_DIR = path.join(ROOT, 'static/schemas/source');
 
 function readSchema(relativePath) {
   return readBuiltSchema(`/schemas/${relativePath}`);
@@ -221,7 +220,7 @@ test('hold_policy surfaces are experimental 3.3 additions', () => {
   }
 
   const placedAt = readSchema('core/canonical-proposal.json').properties.hold_placed_at;
-  assert.equal(placedAt.format, 'date-time');
+  assert.equal(placedAt.$ref, '/schemas/core/timestamp.json');
   assert.equal(placedAt['x-status'], 'experimental');
   assert.equal(placedAt['x-added-in'], '3.3.0');
   assert.match(placedAt.description, /media_buy\.hold_policy/);

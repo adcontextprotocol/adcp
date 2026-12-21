@@ -40,6 +40,18 @@ describe('costUsdMicros', () => {
     })).toBe(12_100);
   });
 
+  it('prices Sonnet 5.5 cache reads at $0.10/M, half of Sonnet 5', () => {
+    // 1000 input@2, 500 output@10, 2000 creation@2.5, 500 read@0.1
+    // = 2000 + 5000 + 5000 + 50 = 12_050 micros
+    expect(costUsdMicros('claude-sonnet-5-5', {
+      input_tokens: 1000,
+      output_tokens: 500,
+      cache_creation_input_tokens: 2000,
+      cache_read_input_tokens: 500,
+    })).toBe(12_050);
+    expect(costUsdMicros('claude-sonnet-5-5', { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 1_000_000 })).toBe(100_000);
+  });
+
   it('treats missing cache fields as zero', () => {
     expect(costUsdMicros('claude-haiku-4-5', { input_tokens: 100, output_tokens: 50 })).toBe(
       100 * 1 + 50 * 5,

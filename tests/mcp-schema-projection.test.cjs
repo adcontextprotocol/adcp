@@ -140,8 +140,11 @@ const ACTIVE_SURFACE_VERSION = semver.prerelease(PACKAGE_VERSION)
 // after the beta.1 cut.
 // Named rejections (DR-0036) are validation, so the model-context view omits
 // them with the bounds; the budget is unchanged.
+// brand_kit_override.fonts (#9604) reaches 15 media-buy inputs through the brand
+// reference; the context measures 499,254 bytes / 487.55 KiB (487,104 without
+// fonts), so bound it at 488 KiB.
 const MODEL_CONTEXT_BUDGET_KIB = {
-  'media-buy': 476,
+  'media-buy': 488,
   creative: 410,
 };
 // Keep parity compilation materially tighter than the 4 MiB protocol schema
@@ -226,10 +229,16 @@ const MODEL_CONTEXT_BUDGET_KIB = {
 // #8501 entries 11-12 restore sla-window to its 3.2.8 text and give the
 // creative review SLA its own clock, durations and calendar constraints in
 // place of a $ref; the controller measures 1_387_457 bytes, bound at 1_388_000.
-// #8758 and #8767 withdraw 3.3 additions from the seeded Product, so main
-// measures 1_329_553 bytes. The creative wording errata (#8628-#8631:
-// image_carousel default, slot narrowing, Product.format_options rule) add
-// 890 bytes, to 1_330_443. The bound stays at 1_388_000.
+// The no-buyer-secrets rule and the https_put transport text (#8149) reach the
+// controller through reporting-write-destination.json and
+// reporting-delivery-method.json; after the #8501 withdrawals the controller
+// measures 1_330_813 bytes, within the bound.
+// Reserved-word enum replacements (#8791) add a replacement value and its
+// deprecation metadata to enums in the controller closure; merged with the
+// above they stay within 1_388_000.
+// The 3.3 bounds slice (#8512) adds maxItems/maxLength to the new and
+// experimental fields in the controller closure; rebased on the above, the
+// controller measures 1_352_802 bytes, within the bound.
 const PARITY_COMPILE_LIMIT = 1_388_000;
 
 function readJson(filename) {
@@ -1039,7 +1048,9 @@ test('generated MCP projection covers every tool within AdCP safety bounds', () 
   const canonicalManifest = readJson(path.join(LATEST_DIR, 'manifest.json'));
   const projectionManifest = readJson(path.join(PROJECTION_DIR, 'manifest.json'));
   const storyboardFixtures = collectStoryboardRequestFixtures();
-  const validateCanonicalManifest = createValidator(AjvDraft07).compile(
+  const manifestValidator = createValidator(AjvDraft07);
+  manifestValidator.addSchema(readJson(path.join(SOURCE_DIR, 'core', 'timestamp.json')));
+  const validateCanonicalManifest = manifestValidator.compile(
     readJson(path.join(SOURCE_DIR, 'manifest.schema.json'))
   );
   assert.equal(
@@ -1304,8 +1315,16 @@ test('generated MCP projection covers every tool within AdCP safety bounds', () 
   // requests, reached from request_account and list_accounts (23,090,968 bytes
   // measured), so the cap moves to 23 MiB. Composing the protocol envelope
   // into every task response (every response bundles the envelope) also
-  // grows it; the 23 MiB cap holds both.
-  assert.ok(totalBytes < 23 * 1024 * 1024, `projection is unexpectedly large: ${totalBytes} bytes`);
+  // grows it; the 23 MiB cap holds both. Requiring every timestamp in UTC
+  // through core/timestamp.json, and calendar dates through
+  // core/calendar-date.json (#9122), takes main's 24,020,832 bytes to
+  // 24,202,695 (+181,863): each tool bundles its own copy of the two
+  // definitions (180 copies, 64,800 bytes), and each of the 1,715 references
+  // is longer than the inline format it replaces (117,436 bytes; most are
+  // absolute schema URLs inside nested definitions); the nullable rewrites,
+  // dropped guards and renamed fields save 373. That is past 23 MiB, so the
+  // cap moves to 24 MiB.
+  assert.ok(totalBytes < 24 * 1024 * 1024, `projection is unexpectedly large: ${totalBytes} bytes`);
 
   const draft07 = createValidator(AjvDraft07);
   const draft2020 = createValidator(Ajv2020);

@@ -95,7 +95,7 @@ import {
   sessionKeyFromArgs,
 } from './state.js';
 import { supportsAccountSurfaces33, supportsReliableReporting, supportsReportingStatus, TRAINING_AGENT_STABLE_REGISTRY_VERSIONS, TRAINING_AGENT_SUPPORTED_RELEASE_VERSIONS, TRAINING_CONVERSION_TRACKING_SUPPORTED_TARGETS, type ToolArgs, type TrainingContext } from './types.js';
-import { canonicalizeAccountRef, syntheticAccountIdFromRef } from './account-scope.js';
+import { canonicalizeAccountRef, syntheticAccountIdFromRef, type CanonicalAccountRef } from './account-scope.js';
 import { emitDurableSellerManagedTaskWebhook, maybeEmitCompletionWebhook } from './webhooks.js';
 import { validateWebhookUrl } from './webhook-fetch.js';
 import {
@@ -112,6 +112,7 @@ import {
   withHoldsRefineProposals,
   withHoldsRequestProposals,
 } from './holds/service.js';
+import { withRequestAccountScope } from './proposal-account-scope.js';
 import {
   SellerManagedControlJobCoordinator,
   type SellerManagedControlJobContext,
@@ -520,6 +521,8 @@ export const TRAINING_SALES_CAPABILITIES = {
     // handleGetAdcpCapabilities.
     property_list: true,
     property_list_exclude: true,
+    placement_selection: true,
+    geo_proximity: { radius: true },
   },
   audience_targeting: {
     supported_identifier_types: ['hashed_email' as const],
@@ -552,6 +555,7 @@ export const TRAINING_SALES_CAPABILITIES = {
   },
   requireOperatorAuth: false,
   supportedBillings: ['agent', 'operator'] as const,
+  account: { sandbox: true },
   // Auto-derives `compliance_testing.scenarios[]` from the adapters wired in
   // `serverOptions.complyTest`. Empty block opts in; the capability/adapter
   // consistency check at construction throws if adapters aren't supplied.
@@ -990,6 +994,37 @@ function projectCreateMediaBuyCompatibilityWebhookResult(
   };
 }
 
+function accountRefForCanonical(canonical: CanonicalAccountRef): ToolArgs['account'] {
+  return canonical.kind === 'account_id'
+    ? { account_id: canonical.account_id }
+    : {
+        brand: canonical.brand,
+        operator: canonical.operator,
+        ...(canonical.operator_unit && { operator_unit: canonical.operator_unit }),
+        ...(canonical.currency && { currency: canonical.currency }),
+        ...(canonical.timezone && { timezone: canonical.timezone }),
+        ...(canonical.sandbox && { sandbox: true }),
+      };
+}
+
+/** The account id the resolver gives a reference: an account_id as sent, a
+ * natural key as its synthetic id. */
+function trainingAccountIdForCanonical(canonical: CanonicalAccountRef): string {
+  return canonical.kind === 'account_id'
+    ? canonical.account_id
+    : syntheticAccountIdFromRef(accountRefForCanonical(canonical));
+}
+
+/** The account a refine_proposals caller named (#9533), in the resolver's id
+ * form, or undefined when the request names none. */
+function requestedRefineAccountId(input: Record<string, unknown> | undefined): string | undefined {
+  const ref = input?.account;
+  if (ref === null || typeof ref !== 'object' || Array.isArray(ref)) return undefined;
+  return trainingAccountIdForCanonical(
+    canonicalizeAccountRef(accountRefForResolution(ref as never, 'refine_proposals')),
+  );
+}
+
 /**
  * Synthetic-account constructor — same posture as the signals tenant.
  * v6 mandates `accounts.resolve()` on every request; we synthesize an
@@ -1045,21 +1080,10 @@ async function resolveTrainingSalesAccount(
     await assertDiscoveryAccountProvisioned(canonical, toolName, principal);
     if (canonical.kind === 'account_id') await rehydrateAccountById(principal, canonical.account_id);
   }
-  const accountRef: ToolArgs['account'] = canonical.kind === 'account_id'
-    ? { account_id: canonical.account_id }
-    : {
-        brand: canonical.brand,
-        operator: canonical.operator,
-        ...(canonical.operator_unit && { operator_unit: canonical.operator_unit }),
-        ...(canonical.currency && { currency: canonical.currency }),
-        ...(canonical.timezone && { timezone: canonical.timezone }),
-        ...(canonical.sandbox && { sandbox: true }),
-      };
+  const accountRef = accountRefForCanonical(canonical);
   const brandDomain = canonical.kind === 'natural' ? canonical.brand.domain : undefined;
   const operator = canonical.kind === 'natural' ? canonical.operator : undefined;
-  const id = canonical.kind === 'account_id'
-    ? canonical.account_id
-    : syntheticAccountIdFromRef(accountRef);
+  const id = trainingAccountIdForCanonical(canonical);
   return {
     id,
     name: brandDomain ?? id,
@@ -1635,17 +1659,24 @@ export class TrainingSalesPlatform
       const { experimental_features: _experimentalFeatures, ...overrides } = TRAINING_SALES_CAPABILITIES.overrides;
       // conversion_tracking.supported_targets is a 3.1+ field.
       const { supported_targets: _supportedTargets, ...conversionTracking } = TRAINING_SALES_CAPABILITIES.conversion_tracking;
+      // The released 3.0 surface is frozen: keep its original targeting block.
+      const {
+        placement_selection: _placementSelection,
+        geo_proximity: _geoProximity,
+        ...targeting
+      } = TRAINING_SALES_CAPABILITIES.targeting;
       return {
         ...TRAINING_SALES_CAPABILITIES,
+        targeting,
         conversion_tracking: conversionTracking,
         specialisms: ['sales-non-guaranteed', 'sales-guaranteed'] as const,
         overrides: { ...overrides, media_buy: mediaBuy },
       };
     }
-    // @adcp/sdk 14.0.0 bundles only the 3.0, 3.1 and 3.2 GA releases, so it
-    // no longer derives the retained 3.2-rc.7 checkpoint on its own. Declare
-    // the served releases explicitly so exact prerelease pins negotiate to
-    // the checkpoint the agent advertises instead of downshifting to 3.1.
+    // A GA @adcp/sdk bundles only GA releases, so it does not derive the
+    // retained 3.2-rc.7 and 3.3-rc.3 checkpoints on its own. Declare the
+    // served releases explicitly so exact prerelease pins negotiate to the
+    // checkpoint the agent advertises instead of downshifting.
     // Only the preview's own registry negotiates the hosted preview.
     return {
       ...TRAINING_SALES_CAPABILITIES,
@@ -1884,7 +1915,11 @@ export class TrainingSalesPlatform
           'refine_proposals',
           withCurrentAccountScope(req as unknown as Record<string, unknown>, ctx.account, ctx.input) as unknown as Record<string, unknown>,
           trainingCtx,
-          args => withHoldsRefineProposals(args, trainingCtx, () => executeProductDiscoveryPlatformTool('refine_proposals', args, trainingCtx)),
+          args => withRequestAccountScope(args, trainingCtx, requestedRefineAccountId(trainingCtx.requestInput), scoped => withHoldsRefineProposals(
+            scoped,
+            trainingCtx,
+            () => executeProductDiscoveryPlatformTool('refine_proposals', scoped, trainingCtx),
+          )),
         ),
         { allowAdvisories: true },
       );

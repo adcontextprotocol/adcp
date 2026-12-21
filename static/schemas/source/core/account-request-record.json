@@ -22,13 +22,13 @@
       "type": "object",
       "description": "Echo of what was requested: for an open, the brand, operator, and attributes; for a change, the account_id and the requested changes. When a repeat request replaced an open request's terms or changes, this shows the replacement. Never echoes billing_entity bank details or other write-only fields.",
       "properties": {
-        "account_id": { "type": "string", "description": "Present when the request named an existing account." },
+        "account_id": { "type": "string", "maxLength": 255, "description": "Present when the request named an existing account." },
         "revision": { "type": "integer", "minimum": 1, "description": "The revision a change request was based on, when sent." },
         "brand": { "$ref": "/schemas/core/brand-key.json" },
-        "operator": { "type": "string" },
+        "operator": { "type": "string", "maxLength": 255 },
         "operator_unit": { "$ref": "/schemas/core/operator-unit.json" },
         "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
-        "timezone": { "type": "string", "minLength": 1 },
+        "timezone": { "type": "string", "maxLength": 64, "minLength": 1 },
         "sandbox": { "type": "boolean" },
         "billing": { "$ref": "/schemas/enums/billing-party.json" },
         "payment_terms": { "$ref": "/schemas/enums/payment-terms.json" }
@@ -41,6 +41,7 @@
     },
     "account_id": {
       "type": "string",
+      "maxLength": 255,
       "description": "Present when state is resolved: the account this request resolved to. Never changes for the life of the account. For an open request, it is the account to reference from now on. On a change request that resolves as updated, it equals requested.account_id. On a change request that resolves as created or matched, it is a different account from requested.account_id; the named account is unchanged and stays usable, and whether to use the resolved account for new buys is the buyer's choice. Existing account-scoped calls are not redirected to it.",
       "x-entity": "account"
     },
@@ -53,8 +54,7 @@
       "description": "Present when state is resolved: whether the seller matched an existing account, created one, or updated the named account. A change request can resolve as any of the three."
     },
     "effective_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "x-status": "experimental",
       "x-added-in": "3.3.0",
       "description": "Present when and only when the request resolved as updated and changed billing, billing_entity, or payment_terms: when the new money terms take effect. Delivery before it is invoiced under the previous terms, and delivery from it under the new ones. At or after the instant the request resolved; a seller MAY choose a later instant, such as its next invoice-period boundary. Changes to other attributes take effect when the request resolves."
@@ -80,18 +80,17 @@
     },
     "errors": {
       "type": "array",
+      "maxItems": 100,
       "description": "Present when state is rejected. Why the seller declined, or that a buyer action expired.",
       "items": { "$ref": "/schemas/core/error.json" },
       "minItems": 1
     },
     "created_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "When the seller recorded the request."
     },
     "updated_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "When the request last changed state, pending action, or requested terms."
     },
     "ext": { "$ref": "/schemas/core/ext.json" }
@@ -139,48 +138,42 @@
   "additionalProperties": true,
   "examples": [
     {
-      "description": "Waiting on seller sales ops",
-      "data": {
-        "request_id": "areq_01K4F8M2Q7",
-        "state": "in_review",
-        "requested": {
-          "brand": { "domain": "renault.fr", "countries": ["FR"] },
-          "operator": "wppmedia.fr",
-          "currency": "EUR",
-          "billing": "operator"
-        },
-        "pending_action": {
-          "waiting_on": "seller",
-          "kind": "review",
-          "message": "Checking for an existing Renault France relationship."
-        },
-        "created_at": "2026-10-18T09:00:00Z",
-        "updated_at": "2026-10-18T09:00:00Z"
-      }
+      "request_id": "areq_01K4F8M2Q7",
+      "state": "in_review",
+      "requested": {
+        "brand": { "domain": "renault.fr", "countries": ["FR"] },
+        "operator": "wppmedia.fr",
+        "currency": "EUR",
+        "billing": "operator"
+      },
+      "pending_action": {
+        "waiting_on": "seller",
+        "kind": "review",
+        "message": "Checking for an existing Renault France relationship."
+      },
+      "created_at": "2026-10-18T09:00:00Z",
+      "updated_at": "2026-10-18T09:00:00Z"
     },
     {
-      "description": "Matched to an existing account, with that account's money terms",
-      "data": {
-        "request_id": "areq_01K4F8M2Q7",
-        "state": "resolved",
-        "requested": {
-          "brand": { "domain": "nova-athletics.example" },
-          "operator": "pinnacle-media.example",
-          "currency": "EUR",
-          "billing": "operator"
-        },
+      "request_id": "areq_01K4F8M2Q7",
+      "state": "resolved",
+      "requested": {
+        "brand": { "domain": "nova-athletics.example" },
+        "operator": "pinnacle-media.example",
+        "currency": "EUR",
+        "billing": "operator"
+      },
+      "account_id": "acc_nova_pinnacle",
+      "resolution": "matched",
+      "account": {
         "account_id": "acc_nova_pinnacle",
-        "resolution": "matched",
-        "account": {
-          "account_id": "acc_nova_pinnacle",
-          "name": "Nova Athletics via Pinnacle Media",
-          "status": "active",
-          "billing": "operator",
-          "payment_terms": "net_45"
-        },
-        "created_at": "2026-10-18T09:00:00Z",
-        "updated_at": "2026-10-19T14:30:00Z"
-      }
+        "name": "Nova Athletics via Pinnacle Media",
+        "status": "active",
+        "billing": "operator",
+        "payment_terms": "net_45"
+      },
+      "created_at": "2026-10-18T09:00:00Z",
+      "updated_at": "2026-10-19T14:30:00Z"
     }
   ]
 }

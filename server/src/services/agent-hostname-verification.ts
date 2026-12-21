@@ -36,9 +36,28 @@
  */
 
 import { getPool } from '../db/client.js';
+import { AAO_HOST } from '../config/aao.js';
 import { createLogger } from '../logger.js';
 
 const logger = createLogger('agent-hostname-verification');
+
+/**
+ * Where an org owner or admin self-verifies a domain: the Linked Domains
+ * section of the member profile issues a WorkOS DNS TXT challenge and flips
+ * `organization_domains.verified` once the record resolves.
+ */
+export const LINKED_DOMAINS_URL = `https://${AAO_HOST}/member-profile#linked-domains-section`;
+
+/**
+ * Shared recovery copy for agent URLs carrying a query string or fragment.
+ * The REST route and Addie's `save_agent` both reject them; keeping one
+ * string stops the two surfaces from drifting into an unexplained refusal.
+ */
+export const AGENT_URL_QUERY_OR_FRAGMENT_MESSAGE =
+  'Agent URL must not contain a query string (?...) or fragment (#...). ' +
+  'The registry identifies an agent by its endpoint URL, so register the clean ' +
+  'endpoint, for example https://agent.example.com/mcp. Send credentials through ' +
+  "the agent's auth settings, not URL parameters.";
 
 export type AgentHostnameVerification =
   | { ok: true; verified_domain: string; agent_hostname: string }
@@ -189,15 +208,19 @@ export function buildUnverifiedHostnameMessage(
   if (verification.reason === 'no_verified_domains') {
     return (
       'Your organization has no verified domains, so we cannot confirm ' +
-      'you own the agent URL. Verify a domain via the Linked Domains UI ' +
-      '(Settings → Organization → Domains) first, then retry.'
+      `you own the agent hostname "${verification.agent_hostname}". ` +
+      'An organization owner or admin can verify a domain with a DNS TXT record ' +
+      `under Linked Domains on your member profile (${LINKED_DOMAINS_URL}). ` +
+      'Then register an agent URL on that domain or one of its subdomains.'
     );
   }
   const domainList = verification.verified_domains.join(', ');
   return (
     `Agent hostname "${verification.agent_hostname}" is not on a verified domain ` +
     `for your organization. Your verified domains: ${domainList}. ` +
-    `Add "${verification.agent_hostname}" (or its parent domain) to your linked ` +
-    `domains, or have an AAO admin register the agent for you.`
+    'Use an agent URL on one of those domains or a subdomain, or have an organization ' +
+    `owner or admin verify "${verification.agent_hostname}" (or its parent domain) with ` +
+    `a DNS TXT record under Linked Domains on your member profile (${LINKED_DOMAINS_URL}). ` +
+    'If the agent runs on a domain your organization cannot verify, an AAO admin can register it for you.'
   );
 }

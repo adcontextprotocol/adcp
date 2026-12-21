@@ -36,12 +36,12 @@
       "properties": {
         "version": {
           "type": "string",
+          "maxLength": 64,
           "minLength": 1,
           "description": "Opaque token for the account's readiness state, independent of `feed_version` and `pricing_version`. Compare for equality only. Equal versions MUST imply identical entries for any product present in both responses."
         },
         "evaluated_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "When the seller read the account's resources. Readiness may be stale by then; the purchase task is authoritative."
         },
         "products": {

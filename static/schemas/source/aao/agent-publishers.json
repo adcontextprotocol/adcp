@@ -13,11 +13,13 @@
     "agent_url": {
       "type": "string",
       "format": "uri",
-      "description": "Canonicalized echo of the agent_url that was looked up. Lowercase host, default port stripped, trailing slash on path component normalized — matches the canonicalization the SDK applies in `verify_agent_authorization`."
+      "description": "Canonicalized echo of the agent_url that was looked up, per AdCP URL canonicalization: scheme and host lowercased, a trailing root-label dot and a default port dropped, dot segments resolved, percent-encoded unreserved characters decoded, and an empty path written as `/`. Path case and a non-root trailing slash are preserved, because they are significant: `https://a.example/mcp` and `https://a.example/mcp/` are different agents and can return different publisher sets. Matches the agent URL rule the SDK applies in `verify_agent_authorization`. See docs/reference/url-canonicalization and docs/aao/directory-api."
     },
     "directory_indexed_at": {
-      "type": ["string", "null"],
-      "format": "date-time",
+      "anyOf": [
+        { "$ref": "/schemas/core/timestamp.json" },
+        { "type": "null" }
+      ],
       "description": "When the directory last completed a refresh of any publisher in this result. Provenance anchor for the consumer's own cache. NULL on empty pages — there's no per-publisher anchor to report; consumers SHOULD treat a null value as 'no freshness assertion for this response' and not advance their own cache freshness."
     },
     "publishers": {
@@ -82,7 +84,7 @@
         },
         "signing_keys_pinned": {
           "type": "boolean",
-          "description": "Whether the publisher's adagents.json entry for this agent pins `signing_keys[]`. When true, the agent's sell-side signatures about this publisher's inventory (such as webhooks) are accepted only with a key that is in both the pin and the agent's own JWKS. Operators should treat true as a signal that their published JWKS and the publisher's pin must stay in step."
+          "description": "Whether the publisher's adagents.json pins `signing_keys[]` for this agent: true only when every in-window `authorized_agents[]` entry that matches the agent carries `signing_keys`. One matching entry without them leaves the agent unpinned. This is a scope-agnostic summary: verifiers compute the pin per message from the entries that match the agent and authorize the message's scope, so a pin can apply where this reads false (docs/governance/property/adagents.mdx#agent-url-matching). When true, the agent's sell-side signatures about this publisher's inventory (such as webhooks) are accepted only with a key that is in both the pin and the agent's own JWKS. Operators should treat true as a signal that their published JWKS and the publisher's pin must stay in step."
         },
         "status": {
           "type": "string",
@@ -90,8 +92,7 @@
           "enum": ["authorized", "revoked"]
         },
         "last_verified_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "When the directory last fetched and validated this publisher's adagents.json. Distinct from the envelope's `directory_indexed_at` — `last_verified_at` is per-publisher freshness, the envelope value is the most recent refresh in the result set."
         }
       },

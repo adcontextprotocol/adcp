@@ -145,6 +145,7 @@ This example shows the buyer-declared account path. It assumes the sandbox accou
 ```json
 // create_media_buy
 {
+  "idempotency_key": "5b1f0c2e-8d4a-4c3e-9f7a-2e6d1b0a9c84",
   "account": {
     "brand": { "domain": "acme-corp.com" },
     "operator": "acme-corp.com",
@@ -153,7 +154,7 @@ This example shows the buyer-declared account path. It assumes the sandbox accou
   "proposal_id": "prop_abc",
   "total_budget": { "amount": 50000, "currency": "USD" },
   "brand": { "domain": "acme-corp.com" },
-  "start_time": { "start_type": "asap" },
+  "start_time": "asap",
   "end_time": "2026-04-01T00:00:00Z"
 }
 ```

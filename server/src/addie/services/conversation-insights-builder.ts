@@ -2,7 +2,12 @@ import { createLogger } from '../../logger.js';
 import { complete, isLLMConfigured } from '../../utils/llm.js';
 import { query } from '../../db/client.js';
 import { sanitizeInput } from '../../addie/security.js';
-import type { ConversationStats, ConversationAnalysis } from '../../db/conversation-insights-db.js';
+import {
+  gatherCertificationWriteStats,
+  type ConversationStats,
+  type ConversationAnalysis,
+} from '../../db/conversation-insights-db.js';
+import { DURABLE_RESERVATION_RESULT } from '../../certification/durable-outcome-reconciliation.js';
 
 const logger = createLogger('conversation-insights-builder');
 
@@ -222,12 +227,17 @@ async function gatherOperationalStats(
   | 'tool_failure_count'
   | 'tool_failures_by_name'
   | 'tool_failure_thread_ids'
+  | 'certification_writes'
   | 'empty_response_fallback_count'
   | 'empty_response_fallback_thread_ids'
   | 'unrecovered_interruption_count'
   | 'unrecovered_interruption_thread_ids'>> {
-  const [toolFailures, responseFailures] = await Promise.all([
+  const [toolFailures, responseFailures, certificationWrites] = await Promise.all([
     query<{ name: string; failure_count: string; thread_ids: string[] }>(
+      // A mutation reservation is a pre-dispatch placeholder persisted with
+      // is_error=true so an interrupted turn cannot replay the action. It is
+      // written before every mutation, successful or not, so it is never a
+      // failed execution. Only executor receipts count here.
       `WITH failed_calls AS (
          SELECT DISTINCT
            m.thread_id,
@@ -241,6 +251,7 @@ async function gatherOperationalStats(
            AND t.is_rehearsal IS NOT TRUE
            AND m.created_at >= $1 AND m.created_at < $2
            AND tool->>'is_error' = 'true'
+           AND tool->>'result' IS DISTINCT FROM $3
        )
        SELECT
          name,
@@ -255,7 +266,7 @@ async function gatherOperationalStats(
        WHERE name IS NOT NULL
        GROUP BY name
        ORDER BY COUNT(*) DESC, name`,
-      [weekStart, weekEnd],
+      [weekStart, weekEnd, DURABLE_RESERVATION_RESULT],
     ),
     query<{
       empty_response_fallback_count: string;
@@ -300,6 +311,7 @@ async function gatherOperationalStats(
          ) AS unrecovered_interruption_thread_ids`,
       [weekStart, weekEnd],
     ),
+    gatherCertificationWriteStats(weekStart, weekEnd),
   ]);
 
   const toolFailuresByName: Record<string, number> = {};
@@ -317,6 +329,7 @@ async function gatherOperationalStats(
     tool_failure_count: toolFailureCount,
     tool_failures_by_name: toolFailuresByName,
     tool_failure_thread_ids: toolFailureThreadIds,
+    certification_writes: certificationWrites,
     empty_response_fallback_count: parseInt(responseRow?.empty_response_fallback_count || '0', 10),
     empty_response_fallback_thread_ids: responseRow?.empty_response_fallback_thread_ids || [],
     unrecovered_interruption_count: parseInt(responseRow?.unrecovered_interruption_count || '0', 10),

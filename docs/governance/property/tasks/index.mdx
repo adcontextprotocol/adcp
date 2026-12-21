@@ -56,8 +56,8 @@ Use [`create_property_list`](/docs/governance/property/tasks/property_lists#crea
       }
     ],
     "filters": {
-      "countries_all": ["UK"],
-      "channels_any": ["display", "video"],
+      "countries_all": ["GB"],
+      "channels_any": ["display", "olv"],
       "feature_requirements": [
         {
           "feature_id": "mfa_score",
@@ -110,7 +110,10 @@ Response includes resolved identifiers. Note that **raw scores are not returned*
 
 ```json
 {
-  "list_id": "pl_abc123",
+  "list": {
+    "list_id": "pl_abc123",
+    "name": "Q1 Campaign - UK Premium"
+  },
   "identifiers": [
     { "type": "domain", "value": "bbc.co.uk" },
     { "type": "domain", "value": "news.sky.com" }

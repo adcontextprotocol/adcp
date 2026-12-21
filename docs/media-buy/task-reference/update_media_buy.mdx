@@ -240,7 +240,7 @@ asyncio.run(create_and_pause_campaign())
 | `cancellation_reason` | string | No | Reason for cancellation |
 | `packages` | PackageUpdate[] | No | Package-level updates (see below) |
 | `reporting_webhook` | object | No | Update reporting webhook configuration (see below) |
-| `idempotency_key` | string | No | Unique key for safe retries. If an update with the same key has already been processed, the seller returns the original response. MUST be unique per (seller, request) pair. Min 16 chars. |
+| `idempotency_key` | string | Yes | Unique key for safe retries. If an update with the same key has already been processed, the seller returns the original response. MUST be unique per (seller, request) pair. Min 16 chars. |
 | `invoice_recipient` | [BusinessEntity](/docs/building/by-layer/L2/accounts-and-agents#billing-entity-and-invoice-recipient) | No | Override who receives the invoice for this buy. The seller MUST validate authorization and include in [`check_governance`](/docs/governance/campaign/tasks/check_governance) when governance agents are configured. |
 | `new_packages` | PackageRequest[] | No | New packages to add to this media buy. Same shape as [`create_media_buy`](/docs/media-buy/task-reference/create_media_buy) packages. When `budget_allocation` is omitted or fixed, each new package requires `budget` and cannot use `min_spend_target`. To add an uncapped package to an existing seller-optimized buy, include the resulting seller-optimized `budget_allocation` block so the allocation context is explicit. Only supported by sellers that advertise `add_packages` in `valid_actions`. If the buy has a root `frequency_cap`, every added product must support that exact aggregate cap or the whole update is rejected with [`UNSUPPORTED_FEATURE`](/docs/building/verification/compliance-catalog#error-code-unsupported-feature), preserving counter history. |
 | `total_budget` | TotalBudget | No | Updated hard aggregate lifetime budget. When supplied alone, in fixed mode the seller atomically scales active package budgets proportionally; when supplied with `packages` or `new_packages`, `total_budget.amount` must equal the resulting package sum (assertion path). In seller-optimized mode, updates the shared pool without treating package caps as allocations. Already-spent amounts continue to count against the new total. `currency` must equal the existing media-buy currency. |
@@ -356,6 +356,8 @@ Configure automated delivery reporting for this media buy:
 | `creative_assignments` | CreativeAssignment[] | Replace assigned library creatives, including `pending_review` or `rejected` creatives, with optional weights and placement routing. When placement selection narrows in the same update, remove or reroute every reference that would be orphaned. A replacement row carries no assignment-scoped [`landing_page_url`](/docs/creative/task-reference/sync_creatives#assignment-landing-pages) or [`trackers`](/docs/creative/task-reference/sync_creatives#assignment-trackers), so replacing assignments here clears any set through `sync_creatives` `assign`; change assignments on such a package with `sync_creatives` `assignment_operations` instead. The package's [creative start policy](/docs/media-buy/specification#starting-with-assigned-creatives-under-review) is set through [`control_media_buy`](/docs/media-buy/task-reference/control_media_buy). |
 | `creatives` | CreativeAsset[] | Replace assigned inline creative bodies for this package. Requires `media_buy.features.inline_creative_management: true`; when the seller also advertises `creative.has_creative_library: true`, new `creative_id` values must not already exist in the library. |
 
+A seller that declares [`media_buy.execution.package_flight_dates: false`](/docs/protocol/get_adcp_capabilities#package_flight_dates) refuses package `start_time` and `end_time`, in `packages` and `new_packages`, with `UNSUPPORTED_FEATURE`.
+
 `package_id` is required to identify the package to update.
 
 Sellers validate targeting patches and creative-assignment replacements atomically.
@@ -374,7 +376,7 @@ For budget/pacing interaction and bidding inheritance, see [Budget & Pacing Cont
 | `name` | Persisted human-readable label after the update. When the request supplied `name`, the seller MUST return the stored value (updated or prior unchanged value). |
 | `media_buy_status` | Media buy lifecycle status after the update (present when status changes, e.g., cancellation). See [Migration › `media_buy_status`](/docs/reference/migration/media-buy-status). |
 | `revision` | Revision number after this update. Use in subsequent requests intended to change state for optimistic concurrency. Exact idempotency replays return the prior revision. |
-| `implementation_date` | ISO 8601 timestamp when changes take effect (null if pending approval) |
+| `effective_at` | ISO 8601 timestamp when changes take effect (null if pending approval) |
 | `invoice_recipient` | Updated invoice recipient, echoed from request when provided. Confirms the seller accepted the billing override. Bank details are omitted (write-only). |
 | `valid_actions` | Flat-vocabulary actions the buyer can perform after this update. Saves a round-trip to [`get_media_buys`](/docs/media-buy/task-reference/get_media_buys). Deprecated in favor of `available_actions[]` and removed in 4.0. |
 | `available_actions` | Structured per-buy resolution of actions available after this update, each entry with action, resolved `mode`, optional `sla`, and 3.2 `change_term_id`. Authoritative — buyer SDKs SHOULD prefer this over `valid_actions` when both are present. Deprecated `terms_ref` is retained as an opaque 3.1 compatibility field through 3.x. |
@@ -481,7 +483,7 @@ if ('errors' in validated && validated.errors) {
 }
 
 console.log('Campaign end date extended');
-console.log(`Effective: ${validated.implementation_date}`);
+console.log(`Effective: ${validated.effective_at}`);
 ```
 
 ```python test=false Python
@@ -502,7 +504,7 @@ async def extend_campaign():
         raise Exception(f"Update failed: {result.errors}")
 
     print('Campaign end date extended')
-    print(f"Effective: {result.implementation_date}")
+    print(f"Effective: {result.effective_at}")
 
 asyncio.run(extend_campaign())
 ```
@@ -738,10 +740,11 @@ Cancel an entire media buy:
 **Success response:**
 ```json
 {
+  "status": "completed",
   "media_buy_id": "mb_12345",
   "media_buy_status": "canceled",
   "revision": 4,
-  "implementation_date": "2025-06-15T10:00:00Z",
+  "effective_at": "2025-06-15T10:00:00Z",
   "affected_packages": []
 }
 ```
@@ -751,6 +754,7 @@ The body-level `media_buy_status` is the canonical field for the buy's lifecycle
 **[`NOT_CANCELLABLE`](/docs/building/verification/compliance-catalog#error-code-not-cancellable) error response:**
 ```json
 {
+  "status": "failed",
   "errors": [{
     "code": "NOT_CANCELLABLE",
     "message": "Media buy mb_12345 has contractual obligations preventing cancellation",
@@ -762,6 +766,7 @@ The body-level `media_buy_status` is the canonical field for the buy's lifecycle
 **[`INVALID_STATE`](/docs/building/verification/compliance-catalog#error-code-invalid-state) error response** (e.g., trying to update a completed media buy):
 ```json
 {
+  "status": "failed",
   "errors": [{
     "code": "INVALID_STATE",
     "message": "Media buy mb_12345 is in terminal state 'completed' and cannot be modified",
@@ -773,6 +778,7 @@ The body-level `media_buy_status` is the canonical field for the buy's lifecycle
 **[`REQUOTE_REQUIRED`](/docs/building/verification/compliance-catalog#error-code-requote-required) error response** (update changes the parameter envelope the quote was priced against):
 ```json
 {
+  "status": "failed",
   "errors": [{
     "code": "REQUOTE_REQUIRED",
     "message": "The requested package budget exceeds the seller's share-of-voice policy for the current flight",
@@ -867,6 +873,7 @@ Example error response:
 
 ```json
 {
+  "status": "failed",
   "errors": [{
     "code": "UNSUPPORTED_FEATURE",
     "message": "Cannot change product_id for existing package",
@@ -885,12 +892,12 @@ Some updates require seller approval and return pending status:
 - **Targeting changes** that alter campaign scope
 - **Creative changes** requiring policy review
 
-When approval is needed, `implementation_date` will be `null` and `affected_packages` contains the proposed full post-update state of each package that would be modified:
+When approval is needed, `effective_at` will be `null` and `affected_packages` contains the proposed full post-update state of each package that would be modified:
 
 ```json
 {
   "media_buy_id": "mb_12345",
-  "implementation_date": null,
+  "effective_at": null,
   "affected_packages": [
     {
       "package_id": "pkg_abc123",
@@ -948,7 +955,7 @@ Updates may be asynchronous, especially with seller approval.
 ```json
 {
   "media_buy_id": "mb_12345",
-  "implementation_date": "2025-06-15T10:00:00Z",
+  "effective_at": "2025-06-15T10:00:00Z",
   "affected_packages": []
 }
 ```
@@ -957,7 +964,7 @@ Updates may be asynchronous, especially with seller approval.
 ```json
 {
   "media_buy_id": "mb_12345",
-  "implementation_date": "2025-06-15T10:00:00Z",
+  "effective_at": "2025-06-15T10:00:00Z",
   "affected_packages": [
     {
       "package_id": "pkg_abc123",
@@ -974,10 +981,11 @@ Updates may be asynchronous, especially with seller approval.
 }
 ```
 
-**Asynchronous (processing)**:
+**Asynchronous (processing)**, an interim progress payload ([`update-media-buy-async-response-working.json`](https://adcontextprotocol.org/schemas/v3/media-buy/update-media-buy-async-response-working.json)) rather than an arm of the final response:
 ```json
 {
   "status": "working",
+  "task_id": "task_upd_789",
   "message": "Processing update..."
 }
 ```
@@ -987,6 +995,7 @@ Poll for completion or use webhooks/streaming.
 ```json
 {
   "status": "submitted",
+  "task_id": "task_upd_789",
   "message": "Update requires seller approval (2-4 hours)"
 }
 ```
@@ -1017,7 +1026,7 @@ Pause campaigns before making significant targeting or creative changes to avoid
 Test update workflows with minor changes before critical campaign modifications.
 
 **5. Monitor Status**
-Always check response status and `implementation_date` for approval requirements.
+Always check response status and `effective_at` for approval requirements.
 
 **6. Validate Package State**
 Check `affected_packages` in response to confirm changes were applied correctly.
@@ -1028,7 +1037,7 @@ Check `affected_packages` in response to confirm changes were applied correctly.
 - Both media buys and packages can be referenced by publisher IDs
 - Pending states (`working`, `submitted`) are normal, not errors
 - Orchestrators MUST handle pending states as part of normal workflow
-- `implementation_date` indicates when changes take effect (null if pending approval)
+- `effective_at` indicates when changes take effect (null if pending approval)
 - **Inline creatives**: The `creatives` array replaces the package's inline creative bodies. If the seller advertises `creative.has_creative_library: true`, use [`sync_creatives`](/docs/creative/task-reference/sync_creatives) to update existing library creatives and `creative_assignments` to assign existing library creatives. If the seller advertises `inline_creative_management: true` without a creative library, use `packages[].creatives` here for inline creative add, replace, and removal workflows. Invalid request-time bodies fail the whole update; later review rejection does not roll back a successful update.
 
 <Note>

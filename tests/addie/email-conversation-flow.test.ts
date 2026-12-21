@@ -49,8 +49,8 @@ const mockClaudeClient = vi.hoisted(() => ({
     config_version_id: 1,
     timing: { system_prompt_ms: 10, total_llm_ms: 500, total_tool_execution_ms: 100, iterations: 1 },
     usage: { input_tokens: 100, output_tokens: 50 },
-    model_execution: { source: 'provider', requested_provider: 'google', requested_model: 'gemini-3.7-flash',
-      provider: 'google', model: 'gemini-3.7-flash', model_resolution: 'exact', fallback_reason: null },
+    model_execution: { source: 'provider', requested_provider: 'google', requested_model: 'gemini-3.8-flash',
+      provider: 'google', model: 'gemini-3.8-flash', model_resolution: 'exact', fallback_reason: null },
   }),
 }));
 
@@ -285,7 +285,7 @@ describe('email conversation flow', () => {
       expect(assistantMsg).toBeDefined();
       expect(assistantMsg!.email_message_id).toMatch(/^resend_/);
       expect(assistantMsg!.tools_used).toEqual(['search_docs']);
-      expect(assistantMsg!.model).toBe('gemini-3.7-flash');
+      expect(assistantMsg!.model).toBe('gemini-3.8-flash');
     });
 
     test('strips quoted content from user message', async () => {
@@ -553,7 +553,7 @@ On Mon, Apr 1, 2026 at 3:00 PM Addie wrote:
       expect(result.responded).toBe(true);
       expect(state.sentEmails).toHaveLength(1);
       // Always anonymous-tier (email is unverified)
-      expect(state.addedMessages.find(m => m.role === 'assistant')?.model).toBe('gemini-3.7-flash');
+      expect(state.addedMessages.find(m => m.role === 'assistant')?.model).toBe('gemini-3.8-flash');
     });
 
     test('newsletter reply: someone replies to a newsletter email', async () => {

@@ -7,8 +7,7 @@ import { respondToAdminAuthorizationError } from '../auth/admin-authorization-re
  */
 
 import { Router, Request, Response } from "express";
-import { WorkOS } from "@workos-inc/node";
-import { getPool, query } from "../db/client.js";
+import { getPool } from "../db/client.js";
 import { createLogger } from "../logger.js";
 import { isUuid } from "../utils/uuid.js";
 import {
@@ -25,7 +24,6 @@ import { invalidateWebAdminStatusCache } from "../addie/admin-status-cache.js";
 import { isAuthenticatedUserAAOAdmin } from "../addie/admin-status-lookup.js";
 import { syncWorkingGroupMembersFromSlack, syncAllWorkingGroupMembersFromSlack } from "../slack/sync.js";
 import { notifyPublishedPost } from "../notifications/slack.js";
-import { notifyUser } from "../notifications/notification-service.js";
 import { decodeHtmlEntities } from "../utils/html-entities.js";
 import { validateFetchUrl, validateRedirectTarget, sanitizeUrl } from "../utils/url-security.js";
 import { normalizePerspectiveExternalUrl } from "../utils/perspective-url.js";
@@ -33,9 +31,7 @@ import { reindexDocument } from "../addie/jobs/committee-document-indexer.js";
 import { refreshWorkingGroupDocs } from "../addie/mcp/docs-indexer.js";
 import { createChannel, setChannelPurpose, sendChannelMessage, inviteToChannel, isSlackConfigured } from "../slack/client.js";
 import { SlackDatabase } from "../db/slack-db.js";
-import { CommunityDatabase } from "../db/community-db.js";
 import multer from 'multer';
-import { sendWgWelcomeMessage } from "../addie/services/wg-welcome.js";
 import {
   joinWorkingGroup as joinWorkingGroupService,
   expressCommitteeInterest as expressCommitteeInterestService,
@@ -102,6 +98,13 @@ function checkReindexRateLimit(userId: string): boolean {
 // Valid committee types
 const VALID_COMMITTEE_TYPES = ['working_group', 'council', 'chapter', 'governance', 'industry_gathering'] as const;
 
+/** Thrown by WorkingGroupDatabase.setLeaders when a newly added leader cannot receive authority. */
+const INACTIVE_LEADER_CREDENTIAL_ERROR = 'Cannot assign leadership to an inactive credential';
+const INACTIVE_LEADER_RESPONSE = {
+  error: 'Inactive leader',
+  message: 'A newly added leader no longer has an active account. Remove them from the leaders list and save again.',
+};
+
 /**
  * Validate slug format based on committee type.
  * Industry gatherings use hierarchical slugs: industry-gatherings/YYYY/name
@@ -123,20 +126,6 @@ function isValidCommitteeSlug(slug: string, committeeType?: string): boolean {
   return /^[a-z0-9-]+$/.test(slug) && !slug.includes('--');
 }
 type CommitteeType = typeof VALID_COMMITTEE_TYPES[number];
-
-// Initialize WorkOS client only if authentication is enabled
-const AUTH_ENABLED = !!(
-  process.env.WORKOS_API_KEY &&
-  process.env.WORKOS_CLIENT_ID &&
-  process.env.WORKOS_COOKIE_PASSWORD &&
-  process.env.WORKOS_COOKIE_PASSWORD.length >= 32
-);
-
-const workos = AUTH_ENABLED
-  ? new WorkOS(process.env.WORKOS_API_KEY!, {
-      clientId: process.env.WORKOS_CLIENT_ID!,
-    })
-  : null;
 
 /**
  * Fetch and extract metadata from a URL (for link posts)
@@ -606,9 +595,13 @@ export function createCommitteeRouters(): {
       ) {
         return res.status(400).json({ error: 'Invalid hierarchy', message });
       }
+      if (message === INACTIVE_LEADER_CREDENTIAL_ERROR) {
+        return res.status(409).json(INACTIVE_LEADER_RESPONSE);
+      }
       logger.error({ err: error }, 'Update working group error:');
       res.status(500).json({
         error: 'Failed to update working group',
+        message: 'An internal error occurred while saving the working group.',
       });
     }
   });

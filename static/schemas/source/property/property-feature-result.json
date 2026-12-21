@@ -9,7 +9,10 @@
       "oneOf": [
         {
           "type": "string",
-          "description": "Domain string (e.g., 'example.com')"
+          "description": "Domain string (e.g., 'example.com'). A value that is also a valid property ID is the property ID.",
+          "not": {
+            "$ref": "/schemas/core/property-id.json"
+          }
         },
         {
           "$ref": "/schemas/core/property-id.json"
@@ -30,8 +33,7 @@
       "description": "Whether this property is covered by this governance agent: covered (has data), not_covered (not measured), pending (measurement in progress)"
     },
     "last_evaluated": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "When features were last evaluated for this property"
     },
     "ext": {

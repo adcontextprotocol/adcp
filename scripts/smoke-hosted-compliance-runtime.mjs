@@ -27,12 +27,36 @@ process.chdir(appRoot);
 const {
   hostedComplianceOptions,
   hostedComplianceTarget,
+  isRetiredSupersededPrerelease,
   resolveHostedComplianceVersion,
+  SupersededComplianceTargetError,
 } = await import(servicePath);
 
 const { loadComplianceIndex, listAllComplianceStoryboards } = await import('@adcp/sdk/testing');
 
+// scripts/prune-runtime-artifacts.cjs leaves superseded prereleases out of the
+// image. Each must be refused by name, pointing at its GA line and the CDN.
+const retired = [];
 for (const version of manifest.published_versions) {
+  if (isRetiredSupersededPrerelease(version)) {
+    const ga = version.replace(/-(?:beta|rc)\.\d+$/, '');
+    assert.ok(manifest.published_versions.includes(ga), `${version} left the image before its GA ${ga} was published`);
+    assert.throws(() => hostedComplianceTarget(version), (error) => {
+      assert.ok(error instanceof SupersededComplianceTargetError, `${version} must be refused as superseded`);
+      for (const text of [
+        version,
+        'superseded prerelease',
+        `"${ga.split('.').slice(0, 2).join('.')}"`,
+        `https://adcontextprotocol.org/schemas/${version}/`,
+        `https://adcontextprotocol.org/compliance/${version}/`,
+      ]) {
+        assert.ok(error.message.includes(text), `${version} refusal must mention ${text}: ${error.message}`);
+      }
+      return true;
+    });
+    retired.push(version);
+    continue;
+  }
   assert.equal(resolveHostedComplianceVersion(version), version);
   const target = hostedComplianceTarget(version);
   assert.equal(target.version, version);
@@ -51,5 +75,6 @@ for (const version of manifest.published_versions) {
 }
 
 console.log(
-  `Hosted compliance runtime smoke passed for ${manifest.published_versions.length} published versions.`,
+  `Hosted compliance runtime smoke passed: ${manifest.published_versions.length - retired.length} published versions graded; `
+    + `${retired.length} superseded prereleases refused (${retired.join(', ') || 'none'}).`,
 );

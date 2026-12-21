@@ -19,7 +19,7 @@ AdCP ships official SDKs for TypeScript, Python, and Go. Each SDK absorbs the pr
     `pip install adcp`
   </Card>
   <Card title="Go" icon="golang" href="https://github.com/adcontextprotocol/adcp-go">
-    `go get github.com/adcontextprotocol/adcp-go`
+    `go get github.com/adcontextprotocol/adcp-go/adcp/v3@v3.2.1`
   </Card>
 </CardGroup>
 
@@ -29,15 +29,16 @@ For the layered model behind the SDKs — what L0 through L4 each contain and wh
 
 ## Schema URLs
 
-AdCP schemas are published at `https://adcontextprotocol.org/schemas/` under the current major-version alias:
+AdCP schemas are published at `https://adcontextprotocol.org/schemas/` under a major-version alias and under each exact release:
 
 | Pattern | Example | Use |
 |---|---|---|
-| **Current major** | `https://adcontextprotocol.org/schemas/v3/media-buy/create-media-buy-request.json` | Pin validators to the AdCP 3.x schema family |
+| **Current major** | `https://adcontextprotocol.org/schemas/v3/media-buy/create-media-buy-request.json` | Track the AdCP 3.x schema family in development and docs |
+| **Exact release** | `https://adcontextprotocol.org/schemas/3.3.4/media-buy/create-media-buy-request.json` | Pin validators in production and SDK generation |
 
-Schemas cover every task's request and response, shared enums, governance objects, creative formats, and signal definitions. Use the current major-version URL in production and CI so links stay stable across major releases.
+Schemas cover every task's request and response, shared enums, governance objects, creative formats, and signal definitions. Use the current major-version URL for development and documentation links. In production and SDK generation, pin an exact release (for example `/schemas/3.3.4/`), as described in [Schema versioning](/docs/building/by-layer/L0/schemas#schema-versioning).
 
-For how wire-level `adcp_protocol_version` relates to schema bundle versions, and why those are different things, see [Versioning & governance](/docs/reference/versioning).
+For how wire-level `adcp_version` relates to schema bundle versions, and why those are different things, see [Versioning & governance](/docs/reference/versioning).
 
 ## Authorization in adagents.json
 

@@ -13,6 +13,7 @@
     "outcome": { "type": "string", "const": "listed" },
     "proposals": {
       "type": "array",
+      "maxItems": 100,
       "items": {
         "type": "object",
         "properties": {
@@ -22,8 +23,7 @@
           },
           "disposition": { "$ref": "/schemas/enums/proposal-disposition.json" },
           "disposition_changed_at": {
-            "type": "string",
-            "format": "date-time",
+            "$ref": "/schemas/core/timestamp.json",
             "description": "When the seller recorded the current disposition. Equals the issue time for an available snapshot."
           },
           "origin": {
@@ -91,6 +91,7 @@
     },
     "opportunities": {
       "type": "array",
+      "maxItems": 100,
       "description": "Current state of each opportunity referenced by a returned proposal or named in opportunity_ids. One entry per opportunity_id; unknown or inaccessible opportunity IDs are omitted, not errors.",
       "items": {
         "type": "object",
@@ -112,6 +113,7 @@
               "not_pursued",
               "budget_changed",
               "timing_changed",
+              "response_deadline_passed",
               "other"
             ]
           },
@@ -127,7 +129,7 @@
         "additionalProperties": true
       }
     },
-    "next_cursor": { "type": "string", "minLength": 1 },
+    "next_cursor": { "type": "string", "maxLength": 4096, "minLength": 1 },
     "context": { "$ref": "/schemas/core/context.json" },
     "ext": { "$ref": "/schemas/core/ext.json" }
   },
