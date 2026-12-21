@@ -94,13 +94,12 @@ export function winRate(bid: number, median: number, sigma: number): number {
 /**
  * The share of a cell's impressions a bid wins on the baseline landscape, the one a forecast
  * reads: the placement's own `median_cpm` with no daily wobble and no shift. 0 when the bid is
- * below the cell's floor; 1 for a cell whose placement has no landscape.
+ * below the cell's floor, as in the auction; 1 for a cell whose placement has no landscape.
  */
 export function baselineWinRateOf(traffic: SeasonTraffic, cell: number, bid: number): number {
-  const landscape = traffic.placements.get(traffic.placementOf(cell))?.bid_landscape;
-  if (landscape === undefined) return 1;
   if (bid + EPSILON < traffic.floorOf(cell)) return 0;
-  return winRate(bid, landscape.median_cpm, landscape.sigma);
+  const landscape = traffic.placements.get(traffic.placementOf(cell))?.bid_landscape;
+  return landscape === undefined ? 1 : winRate(bid, landscape.median_cpm, landscape.sigma);
 }
 
 /**

@@ -1011,13 +1011,15 @@ describe('bid landscape: forecasts', () => {
       expect(open.high).toBeGreaterThanOrEqual(open.impressions);
     });
 
-    it('wins nothing on the placement with a landscape below its floor and all of the one without', () => {
+    it('wins nothing below the floor on any placement, and all of a placement without a landscape from its floor up', () => {
       const rawSidebar = forecastOn(plain, 'sidebar_auction');
       const rawBanner = forecastOn(plain, 'banner_auction');
-      expect(forecastOn(seed, 'banner_auction', { bid_cpm: 1.5 }).available).toBe(0);
-      const site = forecastOn(seed, 'site_auction', { bid_cpm: 1.5 });
-      expect(Math.abs(site.available - rawSidebar.available)).toBeLessThanOrEqual(1);
-      expect(site.available).toBeLessThan(rawSidebar.available + rawBanner.available);
+      for (const product_id of ['banner_auction', 'sidebar_auction', 'site_auction']) {
+        expect(forecastOn(seed, product_id, { bid_cpm: 1.5 })).toMatchObject({ available: 0, impressions: 0, low: 0, high: 0 });
+      }
+      const atFloor = forecastOn(seed, 'site_auction', { bid_cpm: 2 });
+      expect(Math.abs(atFloor.available - Math.round(W_AT_FLOOR * rawBanner.available + rawSidebar.available))).toBeLessThanOrEqual(1);
+      expect(forecastOn(seed, 'sidebar_auction', { bid_cpm: 2 }).available).toBe(rawSidebar.available);
     });
 
     it('leaves goal and share-of-voice forecasts as on the season without a landscape', () => {
