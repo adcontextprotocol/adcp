@@ -14,7 +14,7 @@ import { createHash } from 'node:crypto';
 import { Router, type Request, type Response, type RequestHandler } from 'express';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import type { AuthInfo } from '@modelcontextprotocol/sdk/server/auth/types.js';
-import type { AdcpCredential } from '@adcp/sdk/server';
+import { AdcpError, type AdcpCredential } from '@adcp/sdk/server';
 import { createLogger } from '../../logger.js';
 import { runWithAccountIdAliasScope, runWithSessionContext, flushDirtySessions } from '../state.js';
 import { createRegistryHolder, pickStateStore, resolveTenantHost, type RegistryHolder } from './registry.js';
@@ -89,8 +89,9 @@ import { grantFor, grantPermits, loadSandbox } from '../account-sandbox.js';
 import { projectCollectionCapabilities } from '../collections/capabilities.js';
 import { supportsCollections33 } from '../collections/card-catalog.js';
 import { SEED_COLLECTION_SCENARIO } from '../collections/seed-collection.js';
-import { INVENTORY_COMPLY_SCENARIOS, INVENTORY_TENANT_IDS, INVENTORY_TENANT_PROFILES, handleInventorySandboxClock, handleInventorySimulationTruth, handleInventoryWinShareCut, handleInventoryConversionCut, handleInventoryReportingGap, isAdserverKindTenant, isInventoryTenant } from './inventory.js';
+import { INVENTORY_COMPLY_SCENARIOS, INVENTORY_TENANT_IDS, INVENTORY_TENANT_PROFILES, handleInventorySandboxClock, handleInventorySandboxWorld, handleInventorySimulationTruth, handleInventoryWinShareCut, handleInventoryConversionCut, handleInventoryReportingGap, isAdserverKindTenant, isInventoryTenant } from './inventory.js';
 import { SIMULATION_TRUTH_SCENARIO } from '../inventory-sim/truth-scenario.js';
+import { SANDBOX_WORLD_SCENARIO } from '../inventory-sim/sandbox-world.js';
 import { PLACE_CATALOG_VERSION, placeSystem, placeType, resolveGeoPlaces } from '../inventory-sim/geo-places.js';
 import { SANDBOX_CLOCK_SCENARIO } from '../inventory-sim/sandbox-clock.js';
 import { WIN_SHARE_CUT_SCENARIO } from '../inventory-sim/win-share-cut-scenario.js';
@@ -840,6 +841,7 @@ const INVENTORY_SCENARIO_HANDLERS: ReadonlyMap<string, InventoryScenarioHandler>
   [CONVERSION_CUT_SCENARIO, handleInventoryConversionCut],
   [REPORTING_GAP_SCENARIO, handleInventoryReportingGap],
   [SANDBOX_CLOCK_SCENARIO, handleInventorySandboxClock],
+  [SANDBOX_WORLD_SCENARIO, handleInventorySandboxWorld],
 ]);
 
 /** The handler for a scenario name the table holds, found by comparing the name against the table's own keys so no request-supplied string indexes the table. */
@@ -886,18 +888,38 @@ async function tryHandleInventoryComplyScenario(
     return true;
   }
   const account = rawArgs.account as { sandbox?: unknown } | undefined;
-  const result = !scenarioHandler
-    ? { success: true, scenarios: [...INVENTORY_COMPLY_SCENARIOS] }
-    : account && typeof account === 'object' && account.sandbox === false
-      ? { success: false, error: 'FORBIDDEN', error_detail: `${String(scenarioName)} is sandbox only` }
-      : await runWithSessionContext(async () => {
-        const params = rawArgs.params && typeof rawArgs.params === 'object' && !Array.isArray(rawArgs.params)
-          ? rawArgs.params as Record<string, unknown>
-          : {};
-        const body = await scenarioHandler(tenantId, params, principal);
-        await flushDirtySessions();
-        return body;
-      });
+  let result: Record<string, unknown>;
+  try {
+    result = !scenarioHandler
+      ? { success: true, scenarios: [...INVENTORY_COMPLY_SCENARIOS] }
+      : account && typeof account === 'object' && account.sandbox === false
+        ? { success: false, error: 'FORBIDDEN', error_detail: `${String(scenarioName)} is sandbox only` }
+        : await runWithSessionContext(async () => {
+          const params = rawArgs.params && typeof rawArgs.params === 'object' && !Array.isArray(rawArgs.params)
+            ? rawArgs.params as Record<string, unknown>
+            : {};
+          const body = await scenarioHandler(tenantId, params, principal);
+          await flushDirtySessions();
+          return body;
+        });
+  } catch (error) {
+    // A handler throws AdcpError for what a controller reply has no shape for: a
+    // stored world that no longer loads, or a market another request holds. It
+    // answers as the AdCP error the caller can act on, as any other task of the
+    // tenant does, rather than as an internal error.
+    if (!(error instanceof AdcpError)) throw error;
+    res.json({
+      jsonrpc: '2.0',
+      id: req.body.id ?? null,
+      result: adcpError(error.code, {
+        message: error.message,
+        recovery: error.recovery,
+        ...(error.field !== undefined && { field: error.field }),
+        ...(error.retry_after !== undefined && { retry_after: error.retry_after }),
+      }, context, versionResolution.servedVersion),
+    });
+    return true;
+  }
   res.json({
     jsonrpc: '2.0',
     id: req.body.id ?? null,
