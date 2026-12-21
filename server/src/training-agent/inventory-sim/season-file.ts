@@ -11,7 +11,9 @@
  *    properties, product collections, the ids traffic events target, that
  *    every collection's installments and postponements fall inside the season
  *    and, when the host lists the formats it supports, placement formats. It
- *    also reports every `forecastErrorProblems` problem, with its path.
+ *    also reports every `forecastErrorProblems` problem, with its path and,
+ *    for each build budget the host sets, the work the world would need
+ *    (`seasonWork`), worked out from the validated data before any traffic is built.
  * 3. The engine's own checks run through `trafficFor` (region shares are positive,
  *    profile shares sum to 1, ids resolve), which also primes the traffic cache
  *    for the returned seed.
@@ -22,7 +24,18 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { parseAllDocuments, stringify } from 'yaml';
 import { z } from 'zod';
-import { DAY_MS, EngineError, SeasonCalendar, forecastErrorProblems, parseDate, trafficFor, type SeasonSeed } from './engine/index.js';
+import {
+  DAY_MS,
+  EngineError,
+  SeasonCalendar,
+  forecastErrorProblems,
+  audienceCurve,
+  isInstallmentChannel,
+  parseDate,
+  revisionDraws,
+  trafficFor,
+  type SeasonSeed,
+} from './engine/index.js';
 
 const DATE_SHAPE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -250,6 +263,166 @@ export interface SeasonFileOptions {
   /** The format labels the host maps onto its format catalogue. When given,
    * a placement format outside it is refused. */
   formats?: ReadonlySet<string>;
+  /** The most cell-days (days × cells) the world may build. */
+  maxCellDays?: number;
+  /** The most forecast-error revision draws the world may build. */
+  maxRevisionDraws?: number;
+  /** The most product-cell checks (products × cells) coverage may make. */
+  maxProductCellChecks?: number;
+  /** The most event-cell scans (traffic events × cell-days) the world may make. */
+  maxEventCellScans?: number;
+  /** The most installment-placement scans (installments × installment placements) the world may make. */
+  maxInstallmentPlacementScans?: number;
+}
+
+/** What a world costs to build, each measure worked out from the season's reference data alone. */
+export interface SeasonWork {
+  /** The cell-days the traffic tables hold. */
+  cellDays: number;
+  /** Forecast-error revision draws. */
+  revisionDraws: number;
+  /** Products × cells: the cells coverage and eligibility scan. */
+  productCellChecks: number;
+  /** Traffic events × cell-days: the events each cell-day is tested against. */
+  eventCellScans: number;
+  /** Installments × installment placements: the scans that lay installments onto placements. */
+  installmentPlacementScans: number;
+}
+
+/** The most cell-days a hosted world may build; the shipped seasons use under an eighth of it. */
+export const MAX_WORLD_CELL_DAYS = 1_000_000;
+/** The most revision draws a hosted world may build. */
+export const MAX_WORLD_REVISION_DRAWS = 2_000_000;
+/** The most product-cell checks a hosted world may make. */
+export const MAX_WORLD_PRODUCT_CELL_CHECKS = 2_000_000;
+/** The most event-cell scans a hosted world may make. */
+export const MAX_WORLD_EVENT_CELL_SCANS = 5_000_000;
+/** The most installment-placement scans a hosted world may make. */
+export const MAX_WORLD_INSTALLMENT_PLACEMENT_SCANS = 100_000;
+
+/** The build budgets a host passes for a season it receives from a caller. */
+export const WORLD_BUILD_BUDGET = {
+  maxCellDays: MAX_WORLD_CELL_DAYS,
+  maxRevisionDraws: MAX_WORLD_REVISION_DRAWS,
+  maxProductCellChecks: MAX_WORLD_PRODUCT_CELL_CHECKS,
+  maxEventCellScans: MAX_WORLD_EVENT_CELL_SCANS,
+  maxInstallmentPlacementScans: MAX_WORLD_INSTALLMENT_PLACEMENT_SCANS,
+} as const satisfies SeasonFileOptions;
+
+/** The terms every estimate is built from. A placement on a property is one slot with traffic every day;
+ * an installment placement has a slot per installment, with traffic over the audience curve of its channel. */
+function workTerms(seed: SeasonSeed) {
+  const collections = seed.collections ?? [];
+  const installmentsByPlacement = new Map<string, number>();
+  let installments = 0;
+  for (const collection of collections) {
+    installments += collection.count;
+    installmentsByPlacement.set(collection.placement_id, (installmentsByPlacement.get(collection.placement_id) ?? 0) + collection.count);
+  }
+  const installmentPlacementIds = new Set(seed.placements.filter(p => isInstallmentChannel(p.channel)).map(p => p.placement_id));
+  let propertySlots = 0;
+  let installmentSlots = 0;
+  for (const placement of seed.placements) {
+    if (isInstallmentChannel(placement.channel)) installmentSlots += installmentsByPlacement.get(placement.placement_id) ?? 0;
+    else propertySlots += placement.property_ids.length;
+  }
+  let installmentSlotDays = 0;
+  for (const collection of collections) {
+    if (!installmentPlacementIds.has(collection.placement_id)) continue;
+    installmentSlotDays += collection.count * Math.min(seed.days, audienceCurve(collection.channel).length);
+  }
+  const regions = seed.regions.length;
+  const profiles = seed.audience_profiles.length;
+  const slotDays = seed.days * propertySlots + installmentSlotDays;
+  const cells = (propertySlots + installmentSlots) * regions * profiles;
+  return {
+    days: seed.days,
+    propertySlots,
+    installmentSlotDays,
+    regions,
+    profiles,
+    cells,
+    cellDays: slotDays * regions * profiles,
+    products: seed.products.length,
+    trafficEvents: (seed.events ?? []).filter(event => event.type === 'traffic_multiplier').length,
+    installments,
+    installmentPlacements: Math.max(1, installmentPlacementIds.size),
+  };
+}
+
+/** Cell-days: each slot repeats for every region and audience profile; a property slot has a cell-day per season day,
+ * an installment slot one per day of its channel's audience curve. */
+export function seasonCellDays(seed: SeasonSeed): number {
+  return workTerms(seed).cellDays;
+}
+
+/** Products × cells: coverage and eligibility test every cell against each product. */
+export function seasonProductCellChecks(seed: SeasonSeed): number {
+  const terms = workTerms(seed);
+  return terms.products * terms.cells;
+}
+
+/** Traffic events × cell-days: each cell-day is tested against every traffic event. */
+export function seasonEventCellScans(seed: SeasonSeed): number {
+  const terms = workTerms(seed);
+  return terms.trafficEvents * terms.cellDays;
+}
+
+/** Installments × installment placements: each installment placement walks every installment. */
+export function seasonInstallmentPlacementScans(seed: SeasonSeed): number {
+  const terms = workTerms(seed);
+  return terms.installments === 0 ? 0 : terms.installments * terms.installmentPlacements;
+}
+
+/** Every build measure of a season. Meaningful once `days` and the forecast-error horizon are whole numbers. */
+export function seasonWork(seed: SeasonSeed): SeasonWork {
+  return {
+    cellDays: seasonCellDays(seed),
+    revisionDraws: revisionDraws(seed),
+    productCellChecks: seasonProductCellChecks(seed),
+    eventCellScans: seasonEventCellScans(seed),
+    installmentPlacementScans: seasonInstallmentPlacementScans(seed),
+  };
+}
+
+/** One refusal line per budget the world exceeds. */
+function budgetProblems(seed: SeasonSeed, options: SeasonFileOptions): string[] {
+  const terms = workTerms(seed);
+  const horizon = seed.forecast_error.lead_time_horizon_days;
+  const horizonUsable = Number.isInteger(horizon) && horizon >= 0 && horizon <= 366;
+  const problems: string[] = [];
+  const check = (limit: number | undefined, used: number, what: string, formula: string) => {
+    if (limit !== undefined && used > limit) {
+      problems.push(`the world builds ${used} ${what} (${formula}); a world is limited to ${limit}`);
+    }
+  };
+  const slotDays = terms.installmentSlotDays === 0
+    ? `${terms.days} days × ${terms.propertySlots} placement slots`
+    : `(${terms.days} days × ${terms.propertySlots} placement slots + ${terms.installmentSlotDays} installment-days)`;
+  check(options.maxCellDays, terms.cellDays, 'cell-days', `${slotDays} × ${terms.regions} regions × ${terms.profiles} profiles`);
+  if (horizonUsable) {
+    const publishers = new Set(seed.properties.map(p => p.publisher_id ?? p.property_id)).size;
+    check(
+      options.maxRevisionDraws,
+      revisionDraws(seed),
+      'revision draws',
+      `${publishers} publishers × (${seed.days} days + ${horizon}) × ${horizon + 1}`,
+    );
+  }
+  check(options.maxProductCellChecks, terms.products * terms.cells, 'product-cell checks', `${terms.products} products × ${terms.cells} cells`);
+  check(
+    options.maxEventCellScans,
+    terms.trafficEvents * terms.cellDays,
+    'event-cell scans',
+    `${terms.trafficEvents} traffic events × ${terms.cellDays} cell-days`,
+  );
+  check(
+    options.maxInstallmentPlacementScans,
+    seasonInstallmentPlacementScans(seed),
+    'installment-placement scans',
+    `${terms.installments} installments × ${terms.installmentPlacements} installment placements`,
+  );
+  return problems;
 }
 
 const MAX_DATE_MS = 8.64e15;
@@ -264,8 +437,9 @@ function dateIfRepresentable(calendar: SeasonCalendar, day: number): string | un
  * postponements that fall outside the season; each would load and then match
  * nothing. Then every forecast error and traffic shape problem, from the engine's
  * own `forecastErrorProblems`. With `formats`, also placement formats the host
- * does not know, followed by the supported-formats line. */
-function referenceProblems(seed: SeasonSeed, formats?: ReadonlySet<string>): string[] {
+ * does not know, followed by the supported-formats line. Budget lines come before that last line. */
+function referenceProblems(seed: SeasonSeed, options: SeasonFileOptions): string[] {
+  const { formats } = options;
   const problems: string[] = [];
   let unsupported = false;
   if (formats) {
@@ -335,6 +509,7 @@ function referenceProblems(seed: SeasonSeed, formats?: ReadonlySet<string>): str
     check(`events[${i}].region_ids`, event.region_ids, regionIds, 'region');
   });
   problems.push(...forecastErrorProblems(seed).map(p => `${p.path}: ${p.message}`));
+  if (daysUsable) problems.push(...budgetProblems(seed, options));
   if (unsupported && formats) problems.push(`supported formats: ${[...formats].sort().join(', ')}`);
   return problems;
 }
@@ -353,7 +528,7 @@ export function parseSeasonSeed(input: unknown, source: string, options: SeasonF
     );
   }
   const seed: SeasonSeed = parsed.data;
-  const problems = referenceProblems(seed, options.formats);
+  const problems = referenceProblems(seed, options);
   if (problems.length > 0) invalid(source, problems);
   let traffic;
   try {

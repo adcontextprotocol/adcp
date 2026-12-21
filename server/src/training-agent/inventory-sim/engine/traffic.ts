@@ -100,6 +100,15 @@ function checkSharesSumToOne(items: ReadonlyArray<{ share: number }>, label: str
  * draw per target day and horizon step, `(days + H) × (H + 1)` with `H` the lead-time horizon. */
 export const MAX_REVISION_DRAWS = 20_000_000;
 
+/** The revision draws a season's forecast error needs at build: for each publisher (a property's
+ * `publisher_id`, else the property itself), `(days + H) × (H + 1)` with `H` the lead-time horizon.
+ * Meaningful once `days` and `H` are whole numbers. */
+export function revisionDraws(seed: SeasonSeed): number {
+  const publishers = new Set(seed.properties.map(p => p.publisher_id ?? p.property_id)).size;
+  const horizon = seed.forecast_error.lead_time_horizon_days;
+  return publishers * (seed.days + horizon) * (horizon + 1);
+}
+
 /** The largest lead-time horizon, in days. */
 const MAX_LEAD_TIME_HORIZON_DAYS = 366;
 
@@ -229,7 +238,7 @@ export function forecastErrorProblems(seed: SeasonSeed): SeedProblem[] {
   }
   if (horizonUsable && whole(seed.days) && seed.days >= 1 && seed.days <= 1100) {
     const h = horizon as number;
-    const draws = publisherIds.size * (seed.days + h) * (h + 1);
+    const draws = revisionDraws(seed);
     if (draws > MAX_REVISION_DRAWS) {
       add(
         'forecast_error.lead_time_horizon_days',
