@@ -64,6 +64,16 @@ export interface SeedProperty {
   publisher_id?: string;
 }
 
+/** What competes with an auction line on a placement: the clearing CPM of competing demand, lognormal around a median. */
+export interface SeedBidLandscape {
+  /** Median competing clearing CPM. Above 0. */
+  median_cpm: number;
+  /** Spread of ln(clearing price) across impressions. Above 0. */
+  sigma: number;
+  /** Spread of ln(median) day to day, seeded. 0 or more. */
+  daily_sigma: number;
+}
+
 export interface SeedPlacement {
   placement_id: string;
   name: string;
@@ -83,6 +93,8 @@ export interface SeedPlacement {
   /** Days after a day closes before its delivery is reported. 0 means the
    * next day. */
   reporting_lag_days: number;
+  /** Competing demand on this placement's auction. Absent: the placement has no price model. */
+  bid_landscape?: SeedBidLandscape;
 }
 
 export type SeedDeliveryType = 'guaranteed' | 'non_guaranteed';
