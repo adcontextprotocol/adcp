@@ -32,6 +32,7 @@ import {
   audienceCurve,
   isInstallmentChannel,
   parseDate,
+  publisherCount,
   revisionDraws,
   trafficFor,
   type SeasonSeed,
@@ -273,6 +274,20 @@ export interface SeasonFileOptions {
   maxEventCellScans?: number;
   /** The most installment-placement scans (installments × installment placements) the world may make. */
   maxInstallmentPlacementScans?: number;
+  /** The most placements, properties, products, regions, audience profiles, segments, events, collections
+   * and installments (the sum of the collections' counts) the world may name. Checked before any other
+   * reference check, so a list too long to walk is refused first. */
+  maxPlacements?: number;
+  maxProperties?: number;
+  maxProducts?: number;
+  maxRegions?: number;
+  maxAudienceProfiles?: number;
+  maxSegments?: number;
+  maxEvents?: number;
+  maxCollections?: number;
+  maxInstallments?: number;
+  /** The most ids any one id list (a product's placements, a placement's properties, an event's scope ...) may hold. */
+  maxIdListLength?: number;
 }
 
 /** What a world costs to build, each measure worked out from the season's reference data alone. */
@@ -300,6 +315,27 @@ export const MAX_WORLD_EVENT_CELL_SCANS = 5_000_000;
 /** The most installment-placement scans a hosted world may make. */
 export const MAX_WORLD_INSTALLMENT_PLACEMENT_SCANS = 100_000;
 
+/** The most placements a hosted world may name; the largest shipped season has 5. */
+export const MAX_WORLD_PLACEMENTS = 50;
+/** The most properties a hosted world may name; the largest shipped season has 3. */
+export const MAX_WORLD_PROPERTIES = 50;
+/** The most products a hosted world may name; the largest shipped season has 7. */
+export const MAX_WORLD_PRODUCTS = 100;
+/** The most regions a hosted world may name; the largest shipped season has 5. */
+export const MAX_WORLD_REGIONS = 50;
+/** The most audience profiles a hosted world may name; the largest shipped season has 4. */
+export const MAX_WORLD_AUDIENCE_PROFILES = 50;
+/** The most segments a hosted world may name; the largest shipped season has 3. */
+export const MAX_WORLD_SEGMENTS = 50;
+/** The most events a hosted world may name; the largest shipped season has 2. */
+export const MAX_WORLD_EVENTS = 100;
+/** The most collections a hosted world may name; the largest shipped season has 3. */
+export const MAX_WORLD_COLLECTIONS = 50;
+/** The most installments a hosted world may schedule; the largest shipped season has 250. */
+export const MAX_WORLD_INSTALLMENTS = 5_000;
+/** The most ids one id list of a hosted world may hold; the longest in a shipped season has 2. */
+export const MAX_WORLD_ID_LIST_LENGTH = 100;
+
 /** The build budgets a host passes for a season it receives from a caller. */
 export const WORLD_BUILD_BUDGET = {
   maxCellDays: MAX_WORLD_CELL_DAYS,
@@ -307,6 +343,16 @@ export const WORLD_BUILD_BUDGET = {
   maxProductCellChecks: MAX_WORLD_PRODUCT_CELL_CHECKS,
   maxEventCellScans: MAX_WORLD_EVENT_CELL_SCANS,
   maxInstallmentPlacementScans: MAX_WORLD_INSTALLMENT_PLACEMENT_SCANS,
+  maxPlacements: MAX_WORLD_PLACEMENTS,
+  maxProperties: MAX_WORLD_PROPERTIES,
+  maxProducts: MAX_WORLD_PRODUCTS,
+  maxRegions: MAX_WORLD_REGIONS,
+  maxAudienceProfiles: MAX_WORLD_AUDIENCE_PROFILES,
+  maxSegments: MAX_WORLD_SEGMENTS,
+  maxEvents: MAX_WORLD_EVENTS,
+  maxCollections: MAX_WORLD_COLLECTIONS,
+  maxInstallments: MAX_WORLD_INSTALLMENTS,
+  maxIdListLength: MAX_WORLD_ID_LIST_LENGTH,
 } as const satisfies SeasonFileOptions;
 
 /** The terms every estimate is built from. A placement on a property is one slot with traffic every day;
@@ -401,12 +447,11 @@ function budgetProblems(seed: SeasonSeed, options: SeasonFileOptions): string[] 
     : `(${terms.days} days × ${terms.propertySlots} placement slots + ${terms.installmentSlotDays} installment-days)`;
   check(options.maxCellDays, terms.cellDays, 'cell-days', `${slotDays} × ${terms.regions} regions × ${terms.profiles} profiles`);
   if (horizonUsable) {
-    const publishers = new Set(seed.properties.map(p => p.publisher_id ?? p.property_id)).size;
     check(
       options.maxRevisionDraws,
       revisionDraws(seed),
       'revision draws',
-      `${publishers} publishers × (${seed.days} days + ${horizon}) × ${horizon + 1}`,
+      `${publisherCount(seed)} publishers × (${seed.days} days + ${horizon}) × ${horizon + 1}`,
     );
   }
   check(options.maxProductCellChecks, terms.products * terms.cells, 'product-cell checks', `${terms.products} products × ${terms.cells} cells`);
@@ -432,6 +477,67 @@ function dateIfRepresentable(calendar: SeasonCalendar, day: number): string | un
   return Math.abs(calendar.startMs + day * DAY_MS) <= MAX_DATE_MS ? calendar.dateOf(day) : undefined;
 }
 
+/** Whether the host set any limit: a season supplied by a caller is then also refused duplicate ids in its lists. */
+function inBudgetMode(options: SeasonFileOptions): boolean {
+  return Object.entries(options).some(([key, value]) => key.startsWith('max') && value !== undefined);
+}
+
+/** The most size problems reported: each is found in constant time per list, so the scan stops here. */
+const MAX_SIZE_PROBLEMS = 50;
+
+/**
+ * The size of every list in a season against the host's count and list-length limits, and, in budget
+ * mode, duplicate ids in the lists. Runs before any check that walks the lists, so the walks only ever
+ * see lists within the limits. Each check costs one pass over a list.
+ */
+function sizeProblems(seed: SeasonSeed, options: SeasonFileOptions): string[] {
+  const problems: string[] = [];
+  const full = () => problems.length >= MAX_SIZE_PROBLEMS;
+  const count = (limit: number | undefined, used: number, what: string, where: string) => {
+    if (limit !== undefined && used > limit) problems.push(`the world builds ${used} ${what} (${where}); a world is limited to ${limit}`);
+  };
+  count(options.maxPlacements, seed.placements.length, 'placements', 'placements');
+  count(options.maxProperties, seed.properties.length, 'properties', 'properties');
+  count(options.maxProducts, seed.products.length, 'products', 'products');
+  count(options.maxRegions, seed.regions.length, 'regions', 'regions');
+  count(options.maxAudienceProfiles, seed.audience_profiles.length, 'audience profiles', 'audience_profiles');
+  count(options.maxSegments, seed.segments.length, 'segments', 'segments');
+  count(options.maxEvents, (seed.events ?? []).length, 'events', 'events');
+  const collections = seed.collections ?? [];
+  count(options.maxCollections, collections.length, 'collections', 'collections');
+  count(
+    options.maxInstallments,
+    collections.reduce((sum, collection) => sum + collection.count, 0),
+    'installments',
+    'sum of collections[].count',
+  );
+  const duplicates = inBudgetMode(options);
+  const list = (ids: readonly string[] | undefined, path: string, noun: string, kind: string) => {
+    if (!ids || full()) return;
+    count(options.maxIdListLength, ids.length, `${noun} ids`, path);
+    if (!duplicates || (options.maxIdListLength !== undefined && ids.length > options.maxIdListLength)) return;
+    const seen = new Set<string>();
+    ids.forEach((id, j) => {
+      if (seen.has(id)) problems.push(`${path}[${j}]: duplicate ${kind} ${id}`);
+      seen.add(id);
+    });
+  };
+  seed.placements.forEach((placement, i) => list(placement.property_ids, `placements[${i}].property_ids`, 'property', 'property'));
+  seed.products.forEach((product, i) => {
+    list(product.placement_ids, `products[${i}].placement_ids`, 'placement', 'placement');
+    list(product.property_ids, `products[${i}].property_ids`, 'property', 'property');
+    list(product.collection_ids, `products[${i}].collection_ids`, 'collection', 'collection');
+  });
+  seed.segments.forEach((segment, i) => list(segment.profile_ids, `segments[${i}].profile_ids`, 'profile', 'profile'));
+  (seed.events ?? []).forEach((event, i) => {
+    if (event.type !== 'traffic_multiplier') return;
+    list(event.placement_ids, `events[${i}].placement_ids`, 'placement', 'placement');
+    list(event.property_ids, `events[${i}].property_ids`, 'property', 'property');
+    list(event.region_ids, `events[${i}].region_ids`, 'region', 'region');
+  });
+  return problems.slice(0, MAX_SIZE_PROBLEMS);
+}
+
 /** References the engine does not resolve: a product's `property_ids` and
  * `collection_ids`, the ids a traffic event targets and the installments and
  * postponements that fall outside the season; each would load and then match
@@ -440,6 +546,8 @@ function dateIfRepresentable(calendar: SeasonCalendar, day: number): string | un
  * does not know, followed by the supported-formats line. Budget lines come before that last line. */
 function referenceProblems(seed: SeasonSeed, options: SeasonFileOptions): string[] {
   const { formats } = options;
+  const sizes = sizeProblems(seed, options);
+  if (sizes.length > 0) return sizes;
   const problems: string[] = [];
   let unsupported = false;
   if (formats) {
@@ -460,21 +568,45 @@ function referenceProblems(seed: SeasonSeed, options: SeasonFileOptions): string
       if (!known.has(id)) problems.push(`${path}[${j}]: unknown ${kind} ${id}`);
     });
   };
+  // Each placement's properties as a set, and each distinct set of placements' properties, are built once,
+  // so a list that repeats an id costs what its distinct entries cost.
+  const placementProperties = new Map<string, Set<string>>();
+  const propertiesOfPlacement = (id: string): Set<string> => {
+    let properties = placementProperties.get(id);
+    if (!properties) {
+      properties = new Set(placements.get(id)!.property_ids);
+      placementProperties.set(id, properties);
+    }
+    return properties;
+  };
+  const servedBy = new Map<string, Set<string>>();
+  const propertiesServed = (distinct: ReadonlySet<string>): Set<string> => {
+    const key = [...distinct].sort().join('\0');
+    let served = servedBy.get(key);
+    if (!served) {
+      served = new Set();
+      for (const id of distinct) for (const property of propertiesOfPlacement(id)) served.add(property);
+      servedBy.set(key, served);
+    }
+    return served;
+  };
+  const productPlacements = seed.products.map(product => new Set(product.placement_ids));
   seed.products.forEach((product, i) => {
-    const placementsKnown = product.placement_ids.every(id => placements.has(id));
-    const served = new Set(product.placement_ids.flatMap(id => placements.get(id)?.property_ids ?? []));
-    product.property_ids?.forEach((id, j) => {
+    if (!product.property_ids) return;
+    const distinct = productPlacements[i];
+    const placementsKnown = [...distinct].every(id => placements.has(id));
+    product.property_ids.forEach((id, j) => {
       const path = `products[${i}].property_ids[${j}]`;
       if (!propertyIds.has(id)) problems.push(`${path}: unknown property ${id}`);
-      else if (placementsKnown && !served.has(id)) problems.push(`${path}: property ${id} is not on any of the product's placements`);
+      else if (placementsKnown && !propertiesServed(distinct).has(id)) problems.push(`${path}: property ${id} is not on any of the product's placements`);
     });
   });
   const collections = new Map((seed.collections ?? []).map(c => [c.collection_id, c]));
   seed.products.forEach((product, i) => {
-    if (!product.placement_ids.every(id => placements.has(id))) return;
+    if (![...productPlacements[i]].every(id => placements.has(id))) return;
     product.collection_ids?.forEach((id, j) => {
       const collection = collections.get(id);
-      if (collection && !product.placement_ids.includes(collection.placement_id)) {
+      if (collection && !productPlacements[i].has(collection.placement_id)) {
         problems.push(`products[${i}].collection_ids[${j}]: collection ${id} is not on any of the product's placements`);
       }
     });

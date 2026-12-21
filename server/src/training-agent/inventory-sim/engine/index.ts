@@ -31,6 +31,7 @@ export {
   forecastErrorProblems,
   MAX_REVISION_DRAWS,
   revisionDraws,
+  publisherCount,
   MAX_SPIKES_PER_PUBLISHER,
   type CellScope,
   type DayTables,

@@ -15,11 +15,21 @@ import {
   type SeasonSeed,
 } from '../../src/training-agent/inventory-sim/engine/index.js';
 import {
+  MAX_WORLD_AUDIENCE_PROFILES,
   MAX_WORLD_CELL_DAYS,
+  MAX_WORLD_COLLECTIONS,
   MAX_WORLD_EVENT_CELL_SCANS,
+  MAX_WORLD_EVENTS,
+  MAX_WORLD_ID_LIST_LENGTH,
   MAX_WORLD_INSTALLMENT_PLACEMENT_SCANS,
+  MAX_WORLD_INSTALLMENTS,
+  MAX_WORLD_PLACEMENTS,
   MAX_WORLD_PRODUCT_CELL_CHECKS,
+  MAX_WORLD_PRODUCTS,
+  MAX_WORLD_PROPERTIES,
+  MAX_WORLD_REGIONS,
   MAX_WORLD_REVISION_DRAWS,
+  MAX_WORLD_SEGMENTS,
   WORLD_BUILD_BUDGET,
   parseSeasonSeed,
   seasonCellDays,
@@ -334,8 +344,157 @@ describe('shipped seasons against the world caps', () => {
       maxProductCellChecks: MAX_WORLD_PRODUCT_CELL_CHECKS,
       maxEventCellScans: MAX_WORLD_EVENT_CELL_SCANS,
       maxInstallmentPlacementScans: MAX_WORLD_INSTALLMENT_PLACEMENT_SCANS,
+      maxPlacements: MAX_WORLD_PLACEMENTS,
+      maxProperties: MAX_WORLD_PROPERTIES,
+      maxProducts: MAX_WORLD_PRODUCTS,
+      maxRegions: MAX_WORLD_REGIONS,
+      maxAudienceProfiles: MAX_WORLD_AUDIENCE_PROFILES,
+      maxSegments: MAX_WORLD_SEGMENTS,
+      maxEvents: MAX_WORLD_EVENTS,
+      maxCollections: MAX_WORLD_COLLECTIONS,
+      maxInstallments: MAX_WORLD_INSTALLMENTS,
+      maxIdListLength: MAX_WORLD_ID_LIST_LENGTH,
     });
     expect(MAX_WORLD_CELL_DAYS).toBe(500_000);
     expect(MAX_WORLD_REVISION_DRAWS).toBe(2_000_000);
+  });
+});
+
+describe('season size caps', () => {
+  const countCases: Array<[string, (seed: any) => void, Record<string, number>, string]> = [
+    ['placements', () => {}, { maxPlacements: 0 }, 'the world builds 1 placements (placements); a world is limited to 0'],
+    ['properties', () => {}, { maxProperties: 0 }, 'the world builds 1 properties (properties); a world is limited to 0'],
+    ['products', () => {}, { maxProducts: 0 }, 'the world builds 1 products (products); a world is limited to 0'],
+    ['regions', () => {}, { maxRegions: 0 }, 'the world builds 1 regions (regions); a world is limited to 0'],
+    ['audience profiles', () => {}, { maxAudienceProfiles: 0 }, 'the world builds 1 audience profiles (audience_profiles); a world is limited to 0'],
+    ['segments', s => { s.segments = [{ segment_id: 'g', name: 'G', profile_ids: ['p1'] }]; }, { maxSegments: 0 }, 'the world builds 1 segments (segments); a world is limited to 0'],
+    ['events', s => {
+      s.events = [{ type: 'traffic_multiplier', event_id: 'a', description: 'a', start_date: '2027-01-05', end_date: '2027-01-06', multiplier: 2 }];
+    }, { maxEvents: 0 }, 'the world builds 1 events (events); a world is limited to 0'],
+    ['collections', withPodcast, { maxCollections: 0 }, 'the world builds 1 collections (collections); a world is limited to 0'],
+    ['installments', withPodcast, { maxInstallments: 2 }, 'the world builds 3 installments (sum of collections[].count); a world is limited to 2'],
+  ];
+
+  it.each(countCases)('refuses too many %s with the exact line, and accepts the limit itself', (_what, tweak, limit, line) => {
+    const seed = minimal();
+    tweak(seed);
+    expect(refusal(() => parseSeasonSeed(seed, 'counts', limit))).toBe(`Season counts is invalid:\n  ${line}`);
+    const atLimit = Object.fromEntries(Object.entries(limit).map(([k]) => [k, Number(line.match(/builds (\d+) /)![1])]));
+    expect(() => parseSeasonSeed(seed, 'counts', atLimit)).not.toThrow();
+  });
+
+  it('refuses an id list over maxIdListLength with its path, for every list a season has', () => {
+    const seed = minimal();
+    withPodcast(seed);
+    seed.segments = [{ segment_id: 'g', name: 'G', profile_ids: ['p1', 'p1x'] }];
+    seed.products[0].placement_ids = ['banner', 'pod'];
+    seed.products[0].property_ids = ['site'];
+    seed.products[1].collection_ids = ['show'];
+    seed.events = [
+      { type: 'traffic_multiplier', event_id: 'a', description: 'a', start_date: '2027-01-05', end_date: '2027-01-06', multiplier: 2, placement_ids: ['banner', 'pod'], property_ids: ['site'], region_ids: ['r1'] },
+    ];
+    const message = refusal(() => parseSeasonSeed(seed, 'lists', { maxIdListLength: 1 }));
+    expect(message).toBe(
+      [
+        'Season lists is invalid:',
+        '  the world builds 2 placement ids (products[0].placement_ids); a world is limited to 1',
+        '  the world builds 2 profile ids (segments[0].profile_ids); a world is limited to 1',
+        '  the world builds 2 placement ids (events[0].placement_ids); a world is limited to 1',
+      ].join('\n'),
+    );
+  });
+
+  it('refuses a duplicate id in a list in budget mode only', () => {
+    const seed = minimal();
+    seed.placements[0].property_ids = ['site', 'site'];
+    seed.products[0].placement_ids = ['banner', 'banner'];
+    expect(refusal(() => parseSeasonSeed(seed, 'dups', { maxCellDays: 1_000_000 }))).toBe(
+      [
+        'Season dups is invalid:',
+        '  placements[0].property_ids[1]: duplicate property site',
+        '  products[0].placement_ids[1]: duplicate placement banner',
+      ].join('\n'),
+    );
+    expect(() => parseSeasonSeed(seed, 'dups')).not.toThrow();
+  });
+
+  it('reports size problems alone, before the nested reference checks run', () => {
+    const seed = minimal();
+    seed.products[0].property_ids = ['nowhere'];
+    expect(refusal(() => parseSeasonSeed(seed, 'first', { maxProducts: 0 }))).toBe(
+      'Season first is invalid:\n  the world builds 1 products (products); a world is limited to 0',
+    );
+  });
+
+  it('refuses long id lists in well under 100 ms without building anything', () => {
+    const seed = minimal();
+    seed.properties.push({ property_id: 'other', name: 'Other', domain: 'other.example' });
+    seed.events = [
+      { type: 'traffic_multiplier', event_id: 'e', description: 'e', start_date: '2027-01-01', end_date: '2027-01-30', multiplier: 1.1, property_ids: Array(20000).fill('other') },
+    ];
+    seed.placements[0].property_ids = Array(5000).fill('site');
+    seed.products[0].placement_ids = Array(5000).fill('banner');
+    const started = performance.now();
+    const message = refusal(() => parseSeasonSeed(seed, 'long', WORLD_BUILD_BUDGET));
+    expect(performance.now() - started).toBeLessThan(100);
+    expect(message).toContain('the world builds 20000 property ids (events[0].property_ids); a world is limited to 100');
+    expect(message).toContain('the world builds 5000 placement ids (products[0].placement_ids); a world is limited to 100');
+    expect(message).toContain('the world builds 5000 property ids (placements[0].property_ids); a world is limited to 100');
+    expect(trafficFor).not.toHaveBeenCalled();
+  });
+
+  it('keeps the shipped seasons under every size cap with at least 4x to spare', () => {
+    for (const season of [ADSERVER_SEASON, CONTENT_SEASON, ADSERVER_US_SEASON]) {
+      expect(() => parseSeasonSeed(JSON.parse(JSON.stringify(season)), 'shipped', WORLD_BUILD_BUDGET)).not.toThrow();
+    }
+    expect(MAX_WORLD_PLACEMENTS).toBeGreaterThanOrEqual(4 * 5);
+    expect(MAX_WORLD_PROPERTIES).toBeGreaterThanOrEqual(4 * 3);
+    expect(MAX_WORLD_PRODUCTS).toBeGreaterThanOrEqual(4 * 7);
+    expect(MAX_WORLD_REGIONS).toBeGreaterThanOrEqual(4 * 5);
+    expect(MAX_WORLD_AUDIENCE_PROFILES).toBeGreaterThanOrEqual(4 * 4);
+    expect(MAX_WORLD_SEGMENTS).toBeGreaterThanOrEqual(4 * 3);
+    expect(MAX_WORLD_EVENTS).toBeGreaterThanOrEqual(4 * 2);
+    expect(MAX_WORLD_COLLECTIONS).toBeGreaterThanOrEqual(4 * 3);
+    expect(MAX_WORLD_INSTALLMENTS).toBeGreaterThanOrEqual(4 * 250);
+    expect(MAX_WORLD_ID_LIST_LENGTH).toBeGreaterThanOrEqual(4 * 2);
+  });
+});
+
+describe('season loading without budgets', () => {
+  it('loads a product naming a placement thousands of times without a memory blow-up', () => {
+    const seed = minimal();
+    seed.placements[0].property_ids = Array(10000).fill('site');
+    seed.products[0].placement_ids = Array(10000).fill('banner');
+    seed.products[0].property_ids = ['site'];
+    const started = performance.now();
+    expect(() => parseSeasonSeed(seed, 'dupes')).not.toThrow();
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+
+  it('builds a world whose event names tens of thousands of ids quickly', () => {
+    const seed = minimal();
+    seed.days = 500;
+    seed.properties.push({ property_id: 'other', name: 'Other', domain: 'other.example' });
+    seed.regions = Array.from({ length: 30 }, (_, i) => ({ region_id: `r${i}`, country: 'US', name: `R${i}`, share: 1 / 30 }));
+    seed.audience_profiles = Array.from({ length: 15 }, (_, i) => ({ profile_id: `p${i}`, name: `P${i}`, share: 1 / 15 }));
+    seed.events = [
+      { type: 'traffic_multiplier', event_id: 'e', description: 'e', start_date: '2027-01-01', end_date: '2028-05-15', multiplier: 1.1, property_ids: Array(60000).fill('other') },
+    ];
+    const started = performance.now();
+    parseSeasonSeed(seed, 'longlist');
+    expect(performance.now() - started).toBeLessThan(3000);
+  }, 30_000);
+
+  it('applies an event multiplier to the cells its id lists name', () => {
+    const seed = minimal();
+    seed.events = [
+      { type: 'traffic_multiplier', event_id: 'e', description: 'e', start_date: '2027-01-05', end_date: '2027-01-06', multiplier: 0, placement_ids: ['banner', 'banner'], property_ids: ['site'], region_ids: ['r1'] },
+    ];
+    const parsed = parseSeasonSeed(seed, 'multiplier');
+    const traffic = trafficFor(parsed);
+    expect(traffic.day(4).actual.size).toBe(0);
+    expect(traffic.day(5).actual.size).toBe(0);
+    expect(traffic.day(3).actual.size).toBeGreaterThan(0);
+    expect(traffic.day(6).actual.size).toBeGreaterThan(0);
   });
 });
