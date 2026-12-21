@@ -695,7 +695,7 @@ The engine behind these tenants lives in `server/src/training-agent/inventory-si
 
 ## Run on your own world
 
-The hosted inventory tenants can run your market on a season you supply, in place of their own. Three serve `sandbox_world`: `inventory-adserver`, `inventory-content` and `adserver-us`, each under `/<tenant>/mcp` on the training agent host. A season you put this way is a *world*. Use one to test against your own sites, products and scripted events without running the training agent yourself. The `sandbox_world` scenario of [`comply_test_controller`](/docs/building/by-layer/L3/comply-test-controller) stores it. The tenant then runs every call you make on it until you call `reset_state`.
+The hosted inventory tenants can run your market on a season you supply, in place of their own. Three serve `sandbox_world`: `inventory-adserver`, `inventory-content` and `adserver-us`, each under `/<tenant>/mcp` on the training agent host. A season you put this way is a *world*. Use one to test against your own sites, products and scripted events without running the training agent yourself. The `sandbox_world` scenario of [`comply_test_controller`](/docs/building/by-layer/L3/comply-test-controller) stores it. The tenant then runs every call you make on it until `reset_state` clears it.
 
 ```json
 {
@@ -778,8 +778,8 @@ A refusal lists up to 50 problems, then `...and N more`.
 
 Two cases reply as an AdCP error instead, with `adcp_error.code` and a `recovery`:
 
-- `CONFLICT`, `This sandbox market is busy. Retry shortly.`, with `recovery` `transient`. The host builds worlds one at a time, and no more often than a burst of 3, then 1 a second, across all callers. A `put` that arrives while another world is building, or after the burst, is refused rather than queued. So is a read that has to rebuild a stored world the host does not hold in memory, such as `get`, `sandbox_clock` or `get_products`. A read of a world the host still holds never counts against the limit. Retry the call.
-- `INVALID_STATE`, `This sandbox market cannot be loaded. Start again from a new sandbox.`, with `recovery` `correctable`. It answers any call that reads a stored world that no longer loads, for example after the host tightens its checks. Call `reset_state`, which removes the world and its market, then `put` again.
+- [`CONFLICT`](/docs/building/verification/compliance-catalog#error-code-conflict), `This sandbox market is busy. Retry shortly.`, with `recovery` `transient`. The host builds worlds one at a time, and no more often than a burst of 3, then 1 a second, across all callers. A `put` that arrives while another world is building, or after the burst, is refused rather than queued. So is a read that has to rebuild a stored world the host does not hold in memory, such as `get`, `sandbox_clock` or [`get_products`](/docs/media-buy/task-reference/get_products). A read of a world the host still holds never counts against the limit. Retry the call.
+- [`INVALID_STATE`](/docs/building/verification/compliance-catalog#error-code-invalid-state), `This sandbox market cannot be loaded. Start again from a new sandbox.`, with `recovery` `correctable`. It answers any call that reads a stored world that no longer loads, for example after the host tightens its checks. Send `reset_state`, which removes the world and its market, then `put` again.
 
 ### Size and build limits
 
@@ -821,7 +821,7 @@ The names after `it serves` and `it sells` are the tenant's own, sorted. Everyth
 
 Your calls on that tenant read the world, and no one else's calls do:
 
-- [`get_products`](/docs/media-buy/task-reference/get_products) sells the world's products at its prices and currency, with forecasts built from the world. A product only the tenant's own season sells fails with `PRODUCT_NOT_FOUND`.
+- [`get_products`](/docs/media-buy/task-reference/get_products) sells the world's products at its prices and currency, with forecasts built from the world. A product only the tenant's own season sells fails with [`PRODUCT_NOT_FOUND`](/docs/building/verification/compliance-catalog#error-code-product-not-found).
 - [`create_media_buy`](/docs/media-buy/task-reference/create_media_buy), [`get_media_buy_delivery`](/docs/media-buy/task-reference/get_media_buy_delivery) and `simulation_truth` book, deliver and report on the world.
 - [`list_creative_formats`](/docs/creative/task-reference/list_creative_formats) lists the formats the world's placements use.
 - `sandbox_clock` `get`, `start` and `advance_time` and `simulation_truth` report the world's `seed_id`, `season_fingerprint` and `engine_version`. A world survives `start`, so the provenance stays the same from `put` to `reset_state`. Record it with every result, as in [Versions and the market reset](#versions-and-the-market-reset).
