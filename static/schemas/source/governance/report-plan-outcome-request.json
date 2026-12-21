@@ -37,11 +37,13 @@
   "properties": {
     "plan_id": {
       "type": "string",
+      "maxLength": 255,
       "description": "The plan this outcome is for. The plan is owned by the authenticated buyer that synchronized it; plan_id is an identifier, not an account credential. Completed and failed settlements inherit their commercial binding from the exact approved check tuple.",
       "x-entity": "governance_plan"
     },
     "check_id": {
       "type": "string",
+      "maxLength": 255,
       "description": "The check_id from check_governance. Required for completed and failed outcomes and for buyer delivery observations. A delivery observation names the exact seller delivery check whose canonical statement is being compared.",
       "x-entity": "governance_check"
     },
@@ -77,6 +79,7 @@
         },
         "packages": {
           "type": "array",
+          "maxItems": 100,
           "description": "Confirmed packages with actual budget and targeting.",
           "items": {
             "type": "object",
@@ -94,8 +97,7 @@
           "description": "What the seller said it will deliver. When seller-side governance is not configured, this is the governance agent's only view of the seller's delivery parameters."
         },
         "creative_deadline": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "ISO 8601 deadline for creative submission."
         }
       },
@@ -121,11 +123,11 @@
           "description": "Whether the buyer is forwarding the seller statement it received or reporting an independently measured observation. A forwarded seller statement is not independent evidence."
         },
         "observed_at": {
-          "type": "string",
-          "format": "date-time"
+          "$ref": "/schemas/core/timestamp.json"
         },
         "seller_statement_id": {
           "type": "string",
+          "maxLength": 255,
           "description": "Seller statement identifier as received by the buyer. Required for seller_statement_copy.",
           "x-entity": "governance_delivery_statement"
         },
@@ -139,19 +141,17 @@
           "description": "Start and end timestamps for the reporting window.",
           "properties": {
             "start": {
-              "type": "string",
-              "format": "date-time"
+              "$ref": "/schemas/core/timestamp.json"
             },
             "end": {
-              "type": "string",
-              "format": "date-time"
+              "$ref": "/schemas/core/timestamp.json"
             }
           },
           "required": [
             "start",
             "end"
           ],
-          "additionalProperties": false
+          "additionalProperties": true
         },
         "cumulative_spend": {
           "type": "number",
@@ -186,7 +186,7 @@
           "then": { "required": ["seller_statement_id", "seller_statement_digest"] }
         }
       ],
-      "additionalProperties": false
+      "additionalProperties": true
     },
     "error": {
       "$ref": "/schemas/governance/reported-outcome-error.json",

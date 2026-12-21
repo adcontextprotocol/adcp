@@ -1017,14 +1017,16 @@ export function registerAllJobs(): void {
   });
 
   // Escalation SLA enforcement - re-surfaces overdue active support requests
-  // to admins and writes requester-visible "still open" updates after 24h.
+  // to staff (on first SLA breach, then weekly; daily for unacknowledged
+  // urgent/high) and posts at most four paced "still open" notes to the
+  // requester. The hourly tick only checks; the cadence lives in the job.
   jobScheduler.register({
     name: 'escalation-sla',
     description: 'Escalation SLA enforcement',
     interval: { value: 60, unit: 'minutes' },
     initialDelay: { value: 20, unit: 'minutes' },
     runner: runEscalationSlaJob,
-    options: { limit: 50 },
+    options: { limit: 500 },
     shouldLogResult: (r) =>
       r.admin_alerted > 0 ||
       r.requester_updated > 0 ||

@@ -8,7 +8,7 @@ import type {
   PreparedModelInvocation,
 } from '../../../src/addie/model-providers/model-provider.js';
 import { createModelProviderAdapterError } from '../../../src/addie/model-providers/model-provider.js';
-import { GOOGLE_ROUTER_MODEL } from '../../../src/addie/model-providers/google-generate-content-provider.js';
+import { GOOGLE_RESPONSE_MODEL } from '../../../src/addie/model-providers/google-generate-content-provider.js';
 
 const anthropicCall = vi.fn(() => {
   throw new Error('Anthropic SDK must not be reached while the shared circuit is open');
@@ -93,7 +93,7 @@ describe('shared Addie provider circuit', () => {
     const response = await client.processMessage('hello', undefined, undefined, undefined, options);
     expect(response).toMatchObject({
       flag_reason: 'provider_unavailable:billing_exhausted',
-      model_execution: { source: 'local', requested_provider: 'google', requested_model: GOOGLE_ROUTER_MODEL, reason: 'provider_error' },
+      model_execution: { source: 'local', requested_provider: 'google', requested_model: GOOGLE_RESPONSE_MODEL, reason: 'provider_error' },
     });
     const events: StreamEvent[] = [];
     for await (const event of client.processMessageStream('hello again', undefined, undefined, options)) {

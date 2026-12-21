@@ -50,8 +50,7 @@
       "description": "Replacement identifiers in the same system and response system_version."
     },
     "valid_until": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "Known time after which the identifier must no longer be accepted for new targeting."
     },
     "ext": {
@@ -59,5 +58,5 @@
     }
   },
   "required": ["value", "country", "place_type", "label", "canonical_name", "parent_labels", "status"],
-  "additionalProperties": false
+  "additionalProperties": true
 }

@@ -14,6 +14,7 @@ import {
   complianceResultToDbInput,
   deriveStoryboardStatuses,
 } from '../../server/src/addie/services/compliance-testing.js';
+import { resolveHostedComplianceVersion } from '../../server/src/services/hosted-compliance-version.js';
 
 // Hosted classification must use the exact edited metadata, rather than the
 // immutable released cache whose defect this patch fixes. Only that cache
@@ -30,6 +31,11 @@ const { buildTo } = require('../../scripts/build-compliance.cjs');
 const { canonicalizePublishedSchemaUris } = require('../../scripts/build-schemas.cjs');
 const { BUILT_DIR, builtSchemaFiles, ensureBuiltSchemas, readBuiltSchema } = require('../../scripts/built-schemas.cjs');
 const { version } = require('../../package.json');
+// Hosted grading resolves pinned metadata only for published versions, and
+// package.json can name a candidate superseded without publication (3.3.0-rc.1)
+// until the next Version Packages cut. Grade as the channel's newest published
+// version instead.
+const hostedVersion = resolveHostedComplianceVersion(version.replace(/^(\d+\.\d+)\.0-(beta|rc)\.\d+$/, '$1-$2'));
 const sourceDir = path.resolve('static/compliance/source');
 const url = 'https://agent.example/mcp';
 let bundleDir: string;
@@ -109,7 +115,10 @@ function rejectingClient(calls: Call[], respond?: Respond) {
   });
 }
 
-async function execute(storyboard: Storyboard, tools = allTools, raw = capabilities(), context = {}, respond?: Respond) {
+async function execute(
+  storyboard: Storyboard, tools = allTools, raw = capabilities(), context = {}, respond?: Respond,
+  overrides: Record<string, unknown> = {},
+) {
   const calls: Call[] = [];
   const result = await runStoryboard(url, storyboard, {
     agentTools: tools,
@@ -118,6 +127,7 @@ async function execute(storyboard: Storyboard, tools = allTools, raw = capabilit
     _serverAdcpVersion: version, schemaRoot: schemaDir,
     skip_controller_seeding: true,
     context,
+    ...overrides,
   });
   for (const call of calls) expect(JSON.stringify(call.request)).not.toContain('$context.');
   return { result, calls };
@@ -125,7 +135,7 @@ async function execute(storyboard: Storyboard, tools = allTools, raw = capabilit
 
 function hosted(storyboard: Storyboard, result: StoryboardResult, tools: string[]) {
   const run = {
-    agent_url: url, adcp_version: version, agent_profile: { tools },
+    agent_url: url, adcp_version: hostedVersion, agent_profile: { tools },
     overall_status: 'failing',
     tracks: [{ track: 'media_buy', status: 'fail', duration_ms: 0, skipped_scenarios: [], observations: [],
       scenarios: result.phases.map(phase => ({
@@ -152,6 +162,19 @@ function slice(storyboard: Storyboard, stepIds: string[]): Storyboard {
     steps: phase.steps.filter(step => selected.has(step.id)),
   })) };
 }
+
+// sales-dooh resolves its product and pricing handles through
+// fixture_resolution (seed first). Its flat-rate and validate_input steps read
+// the bound fixture captures, which only fixture preparation produces, so the
+// full DOOH runs seed through the mock controller instead of skipping seeding.
+const doohSeeding = {
+  skip_controller_seeding: false,
+  _controllerCapabilities: {
+    detected: true,
+    scenarios: ['seed_account', 'seed_product', 'seed_pricing_option', 'simulate_delivery'],
+  },
+};
+const sellerCalls = (calls: Call[]) => calls.filter(call => call.task !== 'comply_test_controller');
 
 function doohResponder(storyboard: Storyboard, broken?: string): Respond {
   // Reuse the authored seller fixture so the success control validates the
@@ -398,7 +421,7 @@ describe.each(['source', 'published bundle'])('authored optional-tool applicabil
     const storyboard = load('sales_dooh', surface);
     const tools = allTools.filter(tool => tool !== 'validate_input' &&
       !(['list_products', 'get_products'].includes(tool) && tool !== discoveryTool));
-    const { result, calls } = await execute(storyboard, tools, capabilities(), {}, doohResponder(storyboard));
+    const { result, calls } = await execute(storyboard, tools, capabilities(), {}, doohResponder(storyboard), doohSeeding);
     expect(result.overall_passed, JSON.stringify(result.phases.flatMap(phase => phase.steps).filter(step => !step.passed))).toBe(true);
     expect(result.failed_count).toBe(0);
     expect(calls.map(call => call.task)).toContain(discoveryTool);
@@ -441,10 +464,11 @@ describe.each(['source', 'published bundle'])('authored optional-tool applicabil
   it.each(['list_products', 'get_products'])('DOOH preserves a broken advertised %s failure when its peer passes', async broken => {
     const storyboard = load('sales_dooh', surface);
     const focused = { ...storyboard, phases: storyboard.phases.filter(phase => phase.id === 'product_discovery') };
-    const { result, calls } = await execute(focused, allTools, capabilities(), {}, doohResponder(storyboard, broken));
-    expect(calls.map(call => call.task)).toEqual(['list_products', 'get_products']);
+    const { result, calls } = await execute(focused, allTools, capabilities(), {}, doohResponder(storyboard, broken), doohSeeding);
+    expect(sellerCalls(calls).map(call => call.task)).toEqual(['list_products', 'get_products']);
     expect(result.failed_count).toBe(1);
-    expect(result.phases[0].steps.find(step => step.task === 'assert_contribution')?.passed).toBe(true);
+    const discovery = result.phases.find(phase => phase.phase_id === 'product_discovery');
+    expect(discovery?.steps.find(step => step.task === 'assert_contribution')?.passed).toBe(true);
     expect(hosted(storyboard, result, allTools).statuses[0]).toMatchObject({ status: 'partial', failure_count: 1 });
   });
 

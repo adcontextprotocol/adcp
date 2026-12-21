@@ -1,5 +1,5 @@
 id: error_compliance_signals
-version: "1.0.2"
+version: "1.0.3"
 title: "Error handling — signals protocol"
 category: error_compliance
 summary: "Checks discovery error codes, context echo, and protocol versions for owned and marketplace signals agents."
@@ -174,19 +174,29 @@ phases:
   - id: version_negotiation
     title: "Protocol version validation"
     narrative: |
-      Every AdCP request may carry adcp_major_version. Agents validate against their
-      declared supported_major_versions (from get_adcp_capabilities) and return
-      VERSION_UNSUPPORTED when the buyer asks for a version the agent does not speak.
-      When omitted, the agent assumes its highest supported version — so version
-      validation only fires when the buyer explicitly declares an unsupported number.
+      Every AdCP request carries a release-precision `adcp_version` (for example
+      "4.0"). Agents validate it against the releases they advertise in
+      `adcp.supported_versions` (from get_adcp_capabilities) and return
+      VERSION_UNSUPPORTED, with `error.data.supported_versions[]`, when the buyer
+      pins a release the agent does not speak. AdCP 4.0 removes the
+      major-precision `adcp_major_version` field, so this bundle negotiates through
+      `adcp_version` only. Acceptance of a supported release is exercised by every
+      other step, which the runner sends with the negotiated `adcp_version`.
 
     steps:
-      - id: unsupported_major_version
-        title: "Reject unsupported adcp_major_version"
+      - id: unsupported_release_version
+        title: "Reject unsupported adcp_version (release-precision)"
         narrative: |
-          Send a get_signals request asserting a future major version the agent
-          cannot support. The agent must reject with VERSION_UNSUPPORTED and
-          indicate which versions are supported so the buyer can retry.
+          Send a get_signals request pinned to a release-precision version the
+          agent cannot support. The agent must reject with VERSION_UNSUPPORTED
+          and surface `error.data.supported_versions[]` so the buyer can retry
+          against a known release.
+
+          `adcp_version` is the only version declaration in AdCP 4.0, so this
+          step is the bundle's version-rejection probe. The 4.x bundle no longer
+          sends `adcp_major_version`, which 4.0 removes: a 4.x agent correctly
+          rejects a major-precision field next to its release pin. Released 3.x
+          compliance bundles keep their `adcp_major_version` probes.
         task: get_signals
         schema_ref: "signals/get-signals-request.json"
         response_schema_ref: "signals/get-signals-response.json"
@@ -198,12 +208,12 @@ phases:
         expected: |
           Reject with:
           - code: VERSION_UNSUPPORTED
-          - recovery: correctable
-          - message referencing the buyer's requested version and the agent's supported set
+          - error.data.supported_versions[] present and non-empty (release-precision strings)
+          - message referencing the buyer's requested release and the agent's supported set
 
         sample_request:
-          adcp_major_version: 99
-          signal_spec: "Version negotiation probe"
+          adcp_version: "99.0"
+          signal_spec: "Release-precision version negotiation probe"
           account:
             brand:
               domain: "novamotors.example"
@@ -213,56 +223,17 @@ phases:
             sandbox: true
 
           context:
-            correlation_id: "error_compliance_signals--unsupported_major_version"
+            correlation_id: "error_compliance_signals--unsupported_release_version"
         validations:
           - check: error_code
             allowed_values: ["VERSION_UNSUPPORTED"]
-            description: "Error code is VERSION_UNSUPPORTED"
+            description: "Error code is VERSION_UNSUPPORTED on release-precision unsupported pin"
           - check: field_present
             path: "context"
             description: "Response echoes back the context object even on errors"
           - check: field_value
             path: "context.correlation_id"
-            value: "error_compliance_signals--unsupported_major_version"
-            description: "Context correlation_id returned unchanged"
-
-      - id: supported_major_version
-        title: "Accept supported adcp_major_version"
-        narrative: |
-          Send a get_signals request with the current major version (3). The agent
-          must accept the request normally — version negotiation only rejects
-          mismatched versions, not explicit declarations of a supported one.
-        task: get_signals
-        schema_ref: "signals/get-signals-request.json"
-        response_schema_ref: "signals/get-signals-response.json"
-        doc_ref: "/signals/tasks/get_signals"
-        comply_scenario: signals_flow
-        stateful: false
-        expected: |
-          Return signals normally — adcp_major_version: 3 is a supported version.
-
-        sample_request:
-          adcp_major_version: 3
-          signal_spec: "Adults interested in electric vehicles"
-          account:
-            brand:
-              domain: "novamotors.example"
-            operator: "pinnacle-agency.example"
-            operator_unit:
-              id: "compliance-error_compliance_signals-2d7e8fc7"
-            sandbox: true
-
-          context:
-            correlation_id: "error_compliance_signals--supported_major_version"
-        validations:
-          - check: response_schema
-            description: "Response matches get-signals-response.json schema"
-          - check: field_present
-            path: "context"
-            description: "Response echoes back the context object"
-          - check: field_value
-            path: "context.correlation_id"
-            value: "error_compliance_signals--supported_major_version"
+            value: "error_compliance_signals--unsupported_release_version"
             description: "Context correlation_id returned unchanged"
 
   - id: error_transport

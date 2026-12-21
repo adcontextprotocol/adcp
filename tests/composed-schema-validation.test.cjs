@@ -2722,8 +2722,8 @@ async function runTests() {
       fs.readFileSync(path.join(SCHEMA_BASE_DIR, 'creative/list-creatives-response.json'), 'utf8')
     );
     const listExample = listSchema.examples.find((example) =>
-      example.description.includes('webhook_activity')
-    ).data;
+      (example.creatives || []).some((creative) => creative.webhook_activity)
+    );
     const activitiesByType = new Map(
       listExample.creatives.flatMap((creative) => creative.webhook_activity || [])
         .map((activity) => [activity.notification_type, activity])
@@ -2736,7 +2736,7 @@ async function runTests() {
       const webhookSchema = JSON.parse(
         fs.readFileSync(path.join(SCHEMA_BASE_DIR, relativePath), 'utf8')
       );
-      const payload = webhookSchema.examples[0].data;
+      const payload = webhookSchema.examples[0];
       const activity = activitiesByType.get(payload.notification_type);
       return activity &&
         activity.idempotency_key === payload.idempotency_key &&
@@ -3583,13 +3583,14 @@ async function runTests() {
     },
     'SignalCoverageForecast scope accepts seller-specific extra qualifier (inventory_class)'
   );
-  await testSchemaRejection(
+  // Open by default (DR-0036): the typo is an unknown key and is ignored.
+  await testSchemaValidation(
     '/schemas/core/signal-coverage-forecast.json',
     {
       ...signalCoverageForecast,
       bucket_completness: 'partial'
     },
-    'SignalCoverageForecast rejects unknown top-level field (bucket_completness typo)'
+    'SignalCoverageForecast ignores unknown top-level field (bucket_completness typo)'
   );
   log('');
 
@@ -6235,6 +6236,75 @@ async function runTests() {
     },
     'Registry publisher change event accepts formats-only section observability'
   );
+  // Base-row authorization events are built by caa_event_payload with
+  // jsonb_build_object, so an entry that declares no collections and no keys
+  // carries "collections": null and "signing_keys": null.
+  const baseRowAuthorizationEvent = (payloadOverrides) => ({
+    event_id: '019539a0-1234-7000-8000-000000000018',
+    event_type: 'authorization.granted',
+    entity_type: 'authorization',
+    entity_id: '019539a0-c1d2-7000-8000-000000000018',
+    payload: {
+      id: '019539a0-c1d2-7000-8000-000000000018',
+      agent_url: 'https://ads.agency.example.com/mcp',
+      agent_url_canonical: 'https://ads.agency.example.com/mcp',
+      property_rid: null,
+      property_id_slug: null,
+      publisher_domain: 'streamer.example.com',
+      evidence: 'adagents_json',
+      disputed: false,
+      created_by: 'system',
+      expires_at: null,
+      created_at: '2026-03-31T10:06:00.000Z',
+      updated_at: '2026-03-31T10:06:00.000Z',
+      signing_keys: null,
+      collections: null,
+      override_applied: false,
+      override_reason: null,
+      ...payloadOverrides
+    },
+    actor: 'trigger:caa_emit_event',
+    created_at: '2026-03-31T10:06:00.000Z'
+  });
+  await testSchemaValidation(
+    '/schemas/core/registry-event.json',
+    baseRowAuthorizationEvent({}),
+    'Registry authorization event accepts null collections and signing_keys on an unconstrained base row'
+  );
+  // Manager fan-out rows (migration 488) carry evidence "adagents_authoritative".
+  await testSchemaValidation(
+    '/schemas/core/registry-event.json',
+    baseRowAuthorizationEvent({ evidence: 'adagents_authoritative' }),
+    'Registry authorization event accepts manager-asserted adagents_authoritative evidence'
+  );
+  await testSchemaValidation(
+    '/schemas/core/registry-event.json',
+    baseRowAuthorizationEvent({
+      collections: [{ publisher_domain: 'owner.example.com', collection_ids: ['evening_news'] }]
+    }),
+    'Registry authorization event accepts a collection-constrained base row'
+  );
+  await testSchemaValidation(
+    '/schemas/core/registry-event.json',
+    {
+      event_id: '019539a0-1234-7000-8000-000000000019',
+      event_type: 'authorization.revoked',
+      entity_type: 'authorization',
+      entity_id: 'https://ads.agency.example.com/mcp:streamer.example.com',
+      payload: {
+        agent_url: 'https://ads.agency.example.com/mcp',
+        publisher_domain: 'streamer.example.com'
+      },
+      actor: 'pipeline:crawler',
+      created_at: '2026-03-31T10:07:00.000Z'
+    },
+    'Registry crawler authorization event without collections or signing_keys still validates'
+  );
+  await testSchemaRejection(
+    '/schemas/core/registry-event.json',
+    baseRowAuthorizationEvent({ collections: [] }),
+    'Registry authorization event still rejects an empty collections array'
+  );
   await testSchemaRejection(
     '/schemas/core/registry-event.json',
     {
@@ -6768,7 +6838,8 @@ async function runTests() {
     },
     'Rejects DSR routing that declares no access, erasure, or objection channel'
   );
-  await testSchemaRejection(
+  // Open by default (DR-0036): signal-level gpc_honored is an unknown key and validates (ignored).
+  await testSchemaValidation(
     '/schemas/core/signal-definition.json',
     {
       id: 'dsr_gpc_not_signal_level',
@@ -6784,7 +6855,7 @@ async function runTests() {
         gpc_honored: true
       }
     },
-    'Rejects signal-level gpc_honored in DSR routing'
+    'Ignores signal-level gpc_honored in DSR routing (unknown key)'
   );
   log('');
 
@@ -7861,8 +7932,8 @@ async function runTests() {
       id: 'localized_image'
     },
     status: 'pending_review',
-    created_date: '2026-07-19T10:00:00Z',
-    updated_date: '2026-07-19T10:00:00Z',
+    created_at: '2026-07-19T10:00:00Z',
+    updated_at: '2026-07-19T10:00:00Z',
     assets: localizedCreative.assets,
     localization: localizationReadback
   };

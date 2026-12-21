@@ -12,8 +12,7 @@
       "description": "Whether the seller will create later proposals for this opportunity. False when the buyer withheld or withdrew consent, and also when the seller could not record it, for example because the request resolved no account."
     },
     "window_ends_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "Computed end of the later-proposal window: the earliest of later_proposals.until, the end of planning_horizon.end in UTC, and the seller's max_open_duration measured from the call that last set accepted true. Required when accepted is true. Closing the opportunity ends the window earlier."
     },
     "max_count": {
@@ -32,8 +31,7 @@
       "description": "Later proposals the seller has created under the current consent."
     },
     "updated_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "When the consent was last set or changed. A change the buyer does not recognize indicates another principal on the account updated the opportunity."
     }
   },
@@ -43,5 +41,5 @@
     "required": ["accepted"]
   },
   "then": { "required": ["window_ends_at", "max_count", "min_interval"] },
-  "additionalProperties": false
+  "additionalProperties": true
 }

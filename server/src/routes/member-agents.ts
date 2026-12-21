@@ -47,6 +47,7 @@ import {
   verifyAgentHostname,
   buildUnverifiedHostnameMessage,
   isHostnameOwnershipRejection,
+  AGENT_URL_QUERY_OR_FRAGMENT_MESSAGE,
 } from '../services/agent-hostname-verification.js';
 // Side-effect import: registers OpenAPI paths + component schemas for these
 // routes. Lives in schemas/ to keep the spec generator's import graph free of
@@ -188,7 +189,10 @@ export function createMemberAgentsRouter(config: MemberAgentsRouterConfig): Rout
     if (candidate.url.includes('?') || candidate.url.includes('#')) {
       return {
         ok: false,
-        error: { error: 'url must not contain query strings or fragments' },
+        error: {
+          error: 'url must not contain query strings or fragments',
+          message: AGENT_URL_QUERY_OR_FRAGMENT_MESSAGE,
+        },
       };
     }
 

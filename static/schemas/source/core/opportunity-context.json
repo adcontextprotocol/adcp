@@ -28,8 +28,7 @@
       "description": "Inclusive calendar range in which the buyer expects the campaign to run."
     },
     "response_deadline": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "Deadline by which the buyer needs a seller response."
     },
     "status": {
@@ -46,9 +45,10 @@
         "not_pursued",
         "budget_changed",
         "timing_changed",
+        "response_deadline_passed",
         "other"
       ],
-      "description": "Why the opportunity closed. Required when status is closed."
+      "description": "Why the opportunity closed. Required when status is closed. response_deadline_passed (added in 4.0) means the buyer closed the opportunity for this seller because no answer arrived by response_deadline. Earlier releases reject this value, so send it only to a seller that negotiates a release defining it."
     },
     "close_detail": {
       "type": "string",
@@ -67,8 +67,7 @@
           "description": "Whether the seller may create later proposals."
         },
         "until": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "Later-proposal window end."
         },
         "max_count": {
@@ -84,7 +83,7 @@
         }
       },
       "required": ["accepted"],
-      "additionalProperties": false
+      "additionalProperties": true
     }
   },
   "required": ["opportunity_id"],

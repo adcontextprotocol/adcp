@@ -58,9 +58,9 @@ import { packageReportingOfferingIds } from './package-reporting-offerings.js';
 import { installmentFlightEnd, plannedHoldExpiry } from './holds/context.js';
 import { loadHoldDocument, saveHoldDocument } from './holds/store.js';
 import { TRAINING_AGENT_PREVIEW_ADCP_VERSION } from './candidate-version.js';
-import { parseAdcpReleaseVersion, type ParsedAdcpReleaseVersion, servesReleaseBefore, supportsAccountSurfaces33, supportsBiddingPolicyCapability, TRAINING_BIDDING_POLICY_CAPABILITY, TRAINING_CONVERSION_TRACKING_SUPPORTED_TARGETS, supportsGetProductsRejected, supportsReliableReporting, supportsSalesFixedRate, supportsSellerGovernanceDiscovery, TRAINING_AGENT_CURRENT_ADCP_VERSION, TRAINING_AGENT_DEFAULT_ADCP_VERSION, TRAINING_AGENT_SUPPORTED_RELEASE_VERSIONS, type TrainingContext, type CatalogProduct, type MediaBuyState, type MediaBuyAvailableActionState, type MediaBuyProductAllowedActionState, type PackageState, type SignalActivationState, type CreativeState, type CreativeManifest, type ToolArgs, type ListReference, type PackageTargeting, type AccountRef, type BrandRef, type SessionState, type SeededProductAvailability, type PackageFrequencyCapEligibility, supportsAccountChangeFeed, atLeastAdcpVersion } from './types.js';
-import { planAssignmentOperations, commitAssignmentPlan, assignmentReadbackFields, assignmentRow, isTrackerSlot, trackerAllocationProblem } from './assignment-operations.js';
-import { isOpenMediaBuy, classifyCreativeChange, decideLiveUpdate, livePackageIds, servingContent, stagedUpdateWire, liveUpdatesCapability, type CreativeChangeKind, type LiveUpdateServingMode, type StagedCreativeContent, type StagedCreativeUpdate } from './live-creative-updates.js';
+import { parseAdcpReleaseVersion, type ParsedAdcpReleaseVersion, servesReleaseBefore, supportsAccountSurfaces33, supportsBiddingPolicyCapability, TRAINING_BIDDING_POLICY_CAPABILITY, TRAINING_CONVERSION_TRACKING_SUPPORTED_TARGETS, supportsGetProductsRejected, supportsReliableReporting, supportsSalesFixedRate, supportsSellerGovernanceDiscovery, TRAINING_AGENT_CURRENT_ADCP_VERSION, TRAINING_AGENT_DEFAULT_ADCP_VERSION, TRAINING_AGENT_SUPPORTED_RELEASE_VERSIONS, type TrainingContext, type CatalogProduct, type MediaBuyState, type MediaBuyAvailableActionState, type MediaBuyProductAllowedActionState, type PackageState, type SignalActivationState, type CreativeState, type CreativeManifest, type ToolArgs, type ListReference, type PackageTargeting, type AccountRef, type SessionState, type SeededProductAvailability, TERMINAL_MEDIA_BUY_STATUSES, type PackageFrequencyCapEligibility, supportsAccountChangeFeed, atLeastAdcpVersion } from './types.js';
+import { planAssignmentOperations, commitAssignmentPlan, assignmentReadbackFields, assignmentRow, isTrackerSlot, trackerAllocationProblem, TRAINING_ASSIGNMENT_OPERATIONS } from './assignment-operations.js';
+import { isOpenMediaBuy, classifyCreativeChange, decideLiveUpdate, livePackageIds, servingContent, stagedUpdateWire, liveUpdatesCapability, servedChangeKind, type CreativeChangeKind, type LiveUpdateServingMode, type StagedCreativeContent, type StagedCreativeUpdate } from './live-creative-updates.js';
 import {
   AccountRefValidationError,
   accountScopeFromRef,
@@ -81,7 +81,7 @@ import {
   resolveReportingAccountDurably,
 } from './reporting-reliability.js';
 import { loadSourceSchema, validateSourceSchema } from './source-schema.js';
-import { omitFieldsAddedAfterRelease, propertiesAddedAfterRelease, servedReleaseEnum, toolAddedAfterRelease } from './served-release-fields.js';
+import { omitFieldsAddedAfterRelease, propertiesAddedAfterRelease, servedLifecycleTools, servedReleaseEnum, toolAddedAfterRelease, undeclaredMembers } from './served-release-fields.js';
 import {
   TRAINING_AGGREGATE_FREQUENCY_CAPPING,
   TRAINING_PACKAGE_FREQUENCY_CAPPING,
@@ -119,9 +119,6 @@ import type {
   GetSignalsRequest,
   ActivateSignalRequest,
   GetCreativeDeliveryRequest,
-  GetAdCPCapabilitiesRequest,
-  LegacyListCreativesResponse as ListCreativesResponse,
-  LegacyPreviewCreativeResponse as PreviewCreativeResponse,
   LegacyBuildCreativeResponse as BuildCreativeResponse,
   LegacyCreativeManifest as AdcpCreativeManifest,
   CanonicalProposal,
@@ -136,6 +133,7 @@ import { getGovernanceSigningPublicJwk } from './governance-signing.js';
 import { getCanonicalBase, getTrainingGovernanceIssuer } from './canonical-base.js';
 import { validateProtocolSchema } from '../services/protocol-schema-validator.js';
 import { projectTaskOutcomeForRelease } from './served-outcome-status.js';
+import { ASSIGNMENT_FIELDS_RENAMED_IN_4_0, CREATIVE_FIELDS_RENAMED_IN_4_0, fieldNameIn4_0, renameKeys, servesNamesBefore4_0 } from './served-field-renames.js';
 import { getPromotedFormatShapes } from '../services/format-shape-promotion-registry.js';
 import { validateCtvSemantics } from './ctv-experience-matrix.js';
 import {
@@ -783,6 +781,19 @@ type LegacyCreativeAssignmentRow = {
   placement_ids?: string[];
   [key: string]: unknown;
 };
+
+/** A create_media_buy or update_media_buy assignment row, as stored from a
+ * request and as returned in their responses. `trackers` and `landing_page_url`
+ * are not fields of that row in 3.3 (adcp#8501): they are set through
+ * sync_creatives `assign` and read back on get_media_buys and list_creatives, so
+ * a request value is ignored rather than stored, and an assign-set value is not
+ * echoed here. */
+function requestAssignmentRow<T extends Record<string, unknown>>(row: T): T {
+  const stored: Record<string, unknown> = structuredClone(row);
+  delete stored.trackers;
+  delete stored.landing_page_url;
+  return stored as T;
+}
 
 function inlineCreativeAssignmentRows(creatives: InlineCreativeInput[] | undefined): LegacyCreativeAssignmentRow[] {
   if (!Array.isArray(creatives)) return [];
@@ -1884,7 +1895,7 @@ function validateCreateAssignmentSemantics(
   session: SessionState,
   fieldPrefix: string,
   packageRequirements: CanonicalPackageFormat[] = [],
-  options: { declaresAssignmentSettings?: boolean } = {},
+  options: { storedAssignmentSettings?: boolean } = {},
 ): TaskError[] {
   const errors: TaskError[] = [];
   const effectiveModes = new Set(assignments.map(assignment => assignment.rotation_mode ?? 'weighted'));
@@ -1938,18 +1949,11 @@ function validateCreateAssignmentSemantics(
     const creative = typeof assignment.creative_id === 'string'
       ? session.creatives.get(assignment.creative_id)
       : undefined;
-    const settings = assignment as unknown as { trackers?: unknown; landing_page_url?: unknown };
-    if (options.declaresAssignmentSettings === false) {
-      for (const field of ['trackers', 'landing_page_url'] as const) {
-        if (settings[field] !== undefined) {
-          errors.push({
-            code: 'UNSUPPORTED_FEATURE',
-            message: `${fieldPrefix}[${index}].${field} requires creative.supports_assignment_${field === 'trackers' ? 'trackers' : 'landing_page'}`,
-            field: `${fieldPrefix}[${index}].${field}`,
-          });
-        }
-      }
-    } else if (Array.isArray(settings.trackers) && settings.trackers.length > 0) {
+    // Assignment trackers and landing pages are set only through sync_creatives
+    // assignment_operations (adcp#8501). Request rows never carry them (see
+    // requestAssignmentRow); rows stored through assign keep their tracker-slot check.
+    const settings = assignment as unknown as { trackers?: unknown };
+    if (options.storedAssignmentSettings && Array.isArray(settings.trackers) && settings.trackers.length > 0) {
       const slotProblem = assignmentTrackerSlotProblem(
         { formatsToProvide: packageRequirements },
         creative?.manifest,
@@ -2063,22 +2067,19 @@ function packageReadinessFields(pkg: PackageState, session: SessionState, ctx: T
 
 /** The reference seller serves approved assignments independently and does not
  * implement an initial all-creatives gate. Never acknowledge a requested hold
- * that delivery simulation would ignore. */
+ * that delivery simulation would ignore. The gate is set only through
+ * control_media_buy; create_media_buy and update_media_buy do not define it in
+ * 3.3 (adcp#8501), so they ignore it like any unknown field. */
 function unsupportedCreativeStartPolicyError(request: unknown): TaskError | undefined {
-  if (!isRecord(request)) return undefined;
-  for (const field of ['packages', 'new_packages'] as const) {
-    const packages = request[field];
-    if (!Array.isArray(packages)) continue;
-    const index = packages.findIndex(pkg => isRecord(pkg) && pkg.start_requires_all_creatives_approved === true);
-    if (index < 0) continue;
-    return {
-      code: 'UNSUPPORTED_FEATURE',
-      message: 'This seller does not support holding package startup until every assigned creative is approved.',
-      field: `${field}[${index}].start_requires_all_creatives_approved`,
-      recovery: 'correctable',
-    };
-  }
-  return undefined;
+  if (!isRecord(request) || !Array.isArray(request.packages)) return undefined;
+  const index = request.packages.findIndex(pkg => isRecord(pkg) && pkg.start_requires_all_creatives_approved === true);
+  if (index < 0) return undefined;
+  return {
+    code: 'UNSUPPORTED_FEATURE',
+    message: 'This seller does not support holding package startup until every assigned creative is approved.',
+    field: `packages[${index}].start_requires_all_creatives_approved`,
+    recovery: 'correctable',
+  };
 }
 
 function creativeStartPolicyForWire(ctx: TrainingContext): Record<string, boolean> {
@@ -2602,7 +2603,9 @@ const QUARTILE_LEAF_FIELDS = {
   quartile_100: 'q4_views',
 } as const;
 
-function reportingMetricIsAvailable(metricId: string, available: ReadonlySet<string>): boolean {
+/** Whether a declared metric set satisfies `metricId` under the container
+ * rule: `viewability` covers its numeric leaves, `quartile_data` its quartiles. */
+export function reportingMetricIsAvailable(metricId: string, available: ReadonlySet<string>): boolean {
   if (available.has(metricId)) return true;
   if (VIEWABILITY_NUMERIC_FIELDS.includes(metricId as typeof VIEWABILITY_NUMERIC_FIELDS[number])) {
     return available.has('viewability');
@@ -2839,12 +2842,36 @@ function applyPricingCurrenciesFilterToProducts(products: Product[], currencies:
     .filter((product): product is Product => product !== null);
 }
 
+const FORMAT_ID_PARAMETERS = ['width', 'height', 'duration_ms', 'pixel_ratio'] as const;
+
+// A parameterized format ID names one variant of a template. A declaration
+// that carries a different value for a requested parameter is a different
+// variant; a declaration without that parameter is the template, which
+// accepts it (specs/legacy-compact-lifecycle-compatibility.md, `filters.format_ids`).
+// `pixel_ratio` is the exception: a sized format ID that omits it is the 1x
+// variant, not a template (`core/format-id.json`).
+function formatIdParameter(formatId: FormatID, parameter: typeof FORMAT_ID_PARAMETERS[number]): unknown {
+  const value = (formatId as unknown as Record<string, unknown>)[parameter];
+  if (parameter === 'pixel_ratio' && value === undefined
+      && formatId.width !== undefined && formatId.height !== undefined) return 1;
+  return value;
+}
+
+function formatIdParametersMatch(actual: FormatID, wanted: FormatID): boolean {
+  return FORMAT_ID_PARAMETERS.every(parameter => {
+    const requested = formatIdParameter(wanted, parameter);
+    const declared = formatIdParameter(actual, parameter);
+    return requested === undefined || declared === undefined || declared === requested;
+  });
+}
+
 function productMatchesAnyFormatId(product: Product, requestedFormatIds: FormatID[]): boolean {
   if (!Array.isArray(product.format_ids) || product.format_ids.length === 0) return false;
   return product.format_ids.some(actual => {
     if (!actual?.id) return false;
     return requestedFormatIds.some(wanted => {
       if (!wanted?.id || actual.id !== wanted.id) return false;
+      if (!formatIdParametersMatch(actual, wanted)) return false;
       if (!wanted.agent_url || !actual.agent_url) return true;
       return canonicalizeAgentUrl(actual.agent_url) === canonicalizeAgentUrl(wanted.agent_url);
     });
@@ -3248,15 +3275,17 @@ import {
   TRAINING_AUDIENCE_ACTIVATION_METHODS,
 } from './product-factory.js';
 import { buildFormats, FORMAT_CHANNEL_MAP } from './formats.js';
-import { getAllSignals, SIGNAL_PROVIDERS } from './signal-providers.js';
+import { getAllSignals } from './signal-providers.js';
 import {
   controllerFixturePrincipal, getSession, getProductsSessionKeyFromArgs, sessionKeyFromArgs,
   findSessionMatching,
   runWithSessionContext, flushDirtySessions, evictSessionFromRequestCache,
   getComplianceCreatives, getComplianceCreative,
   getComplianceMediaBuys, getComplianceMediaBuy,
-  MAX_MEDIA_BUYS_PER_SESSION, MAX_CREATIVES_PER_SESSION, MAX_USAGE_RECORDS_PER_SESSION,
+  getComplianceDeliverySimulation, getComplianceFixtureProductReporting,
+  MAX_MEDIA_BUYS_PER_SESSION, MAX_CREATIVES_PER_SESSION, MAX_USAGE_RECORDS_PER_SESSION, SESSION_RETENTION_MS,
 } from './state.js';
+import { dimensionalDeliveryBreakdowns } from './delivery-breakdowns.js';
 import { getAgentUrl, getIdentityBaseUrl } from './config.js';
 import {
   GOVERNANCE_TOOLS,
@@ -3411,8 +3440,11 @@ export function acceptancePolicyDiscoveryCapability(
     default_profile_ids: [TRAINING_ACCEPTANCE_POLICY_DEFAULT_PROFILE],
   };
 }
-const MAX_PACKAGES_PER_BUY = 50;
+export const MAX_PACKAGES_PER_BUY = 50;
 const MAX_CONFIGURED_PRODUCTS_PER_SESSION = 128;
+const MS_PER_HOUR = 60 * 60 * 1000;
+/** Offers in a request_proposals plan built from criteria rather than the registry. */
+const MAX_CRITERIA_PLAN_PRODUCTS = 3;
 
 interface VersionUnsupportedDetails {
   adcp_version?: string;
@@ -4227,32 +4259,6 @@ export function clearTaskStore(): void {
   inMemoryTaskIdsByNaturalKey.clear();
 }
 
-/** Translate the agent's internal governance check shape into the wire-format
- * details block carried on a GOVERNANCE_DENIED error. Storyboards assert
- * `findings[]` and (when status is `conditions`) `conditions[]` on the error,
- * so surfacing them here is load-bearing. */
-function governanceErrorDetails(check: import('./types.js').GovernanceCheckState): Record<string, unknown> {
-  const details: Record<string, unknown> = {
-    findings: check.findings.map(f => ({
-      category_id: f.categoryId,
-      severity: f.severity,
-      explanation: f.explanation,
-      ...(f.policyId && { policy_id: f.policyId }),
-      ...(f.confidence !== undefined && { confidence: f.confidence }),
-    })),
-    plan_id: check.planId,
-    check_id: check.checkId,
-  };
-  if (check.conditions?.length) {
-    details.conditions = check.conditions.map(c => ({
-      field: c.field,
-      ...(c.requiredValue !== undefined && { required_value: c.requiredValue }),
-      reason: c.reason,
-    }));
-  }
-  return details;
-}
-
 interface GovernanceAuthorityTestOverride {
   jwk: AdcpJsonWebKey;
   fetch: typeof fetch;
@@ -4745,20 +4751,6 @@ interface SignalPricingOption {
   max_cpm?: number;
   amount?: number;
   period?: string;
-}
-
-/** Package delivery metrics in get_media_buy_delivery response. */
-interface PackageDeliveryMetrics {
-  package_id: string;
-  spend: number;
-  impressions: number;
-  clicks: number;
-  pricing_model: string;
-  model: string;
-  rate: number;
-  currency: string;
-  paused: boolean;
-  delivery_status: 'delivering' | 'completed';
 }
 
 /** Creative variant in get_creative_delivery response. */
@@ -6125,8 +6117,9 @@ function requestedCreativeWireMode(
   return 'unknown';
 }
 
-function formatProjectionCatalogs(): ProjectionCatalogSnapshot[] {
+function formatProjectionCatalogs(extraDeclarations: readonly Record<string, unknown>[] = []): ProjectionCatalogSnapshot[] {
   const declarations = new Map<string, Record<string, unknown>>();
+  for (const declaration of extraDeclarations) declarations.set(JSON.stringify(declaration), declaration);
   for (const catalogProduct of getCatalog()) {
     for (const rawDeclaration of catalogProduct.product.format_options ?? []) {
       if (!isRecord(rawDeclaration)) continue;
@@ -6380,8 +6373,10 @@ type CreativeProjectionAdapters = {
   canonicalFormatLegacyResolver: ReturnType<typeof canonicalFormatLegacyResolverFromCatalogSnapshots>;
 };
 
-export function creativeProjectionAdapters(): CreativeProjectionAdapters {
-  const catalogs = formatProjectionCatalogs();
+/** `extraDeclarations` adds a tenant's own product format declarations (the
+ * inventory tenants') to the sales catalogue's. */
+export function creativeProjectionAdapters(extraDeclarations: readonly Record<string, unknown>[] = []): CreativeProjectionAdapters {
+  const catalogs = formatProjectionCatalogs(extraDeclarations);
   return {
     legacyFormatConverter: legacyFormatConverterFromCatalogSnapshots(catalogs),
     canonicalFormatLegacyResolver: canonicalFormatLegacyResolverFromCatalogSnapshots(
@@ -7025,14 +7020,25 @@ function applyAvailabilityHorizonForecasts(
     return products;
   }
   const { seededProductAvailability } = session.complyExtensions;
-  if (seededProductAvailability.size === 0) return products;
+  // A controller-seeded session describes the calendar under test. An
+  // ordinary session sells the demonstration catalog, which has no booked
+  // windows (create_media_buy never refuses a catalog flight), so the
+  // advertised capability answers with an open calendar instead of a
+  // forecast that says nothing about the horizon.
+  // No minimum duration either: create_media_buy books any future catalog
+  // flight, including one shorter than a day.
+  const openCatalogCalendar: SeededProductAvailability | undefined = seededProductAvailability.size === 0
+    && seededProductIds(session).size === 0
+    ? { min_bookable_days: 0, booked_windows: [] }
+    : undefined;
+  if (seededProductAvailability.size === 0 && !openCatalogCalendar) return products;
   const horizonRange = { start_time: horizon.start_time, end_time: horizon.end_time };
   const now = Date.now();
   const generatedAt = toUtcSecondsIso(now);
   const validUntil = toUtcSecondsIso(now + 5 * 60 * 1000);
   return products.map(product => {
     if (immutableConfiguredProductIds?.has(product.product_id)) return product;
-    const availability = seededProductAvailability.get(
+    const availability = openCatalogCalendar ?? seededProductAvailability.get(
       sourceProductIds?.get(product.product_id) ?? product.product_id,
     );
     if (!availability) return product;
@@ -7286,22 +7292,69 @@ function cacheScopeForWholesaleRequest(req: WholesaleFeedRequest): 'public' | 'a
     : 'public';
 }
 
-function stableMapDigest(map: Map<string, Record<string, unknown>>): string {
-  if (map.size === 0) return 'base';
-  const entries = [...map.entries()].sort(([a], [b]) => a.localeCompare(b));
-  return createHash('sha256').update(JSON.stringify(entries)).digest('hex').slice(0, 16);
+function revisionDigest(value: unknown): string {
+  return createHash('sha256').update(canonicalJson(value)).digest('hex').slice(0, 16);
 }
 
-function productWholesaleFeedMeta(req: WholesaleFeedRequest, session: SessionState): WholesaleFeedMeta {
-  const seededProductsRevision = stableMapDigest(session.complyExtensions.seededProducts);
-  const seededPricingRevision = stableMapDigest(session.complyExtensions.seededPricingOptions);
+/**
+ * Digests of the whole served product feed: every built-in product as this
+ * context serves it, with the session's controller-seeded products and prices
+ * overlaid, before any filter, targeting configuration or pagination. Those
+ * per-request inputs are already part of the version's scope tuple, so one
+ * whole-feed digest is a valid version for every selection, and a change to
+ * any product moves it for all of them. Prices (product and nested signal
+ * targeting `pricing_options`) are digested separately, so a price-only
+ * change moves pricing_version alone (get-products-response.json#pricing_version).
+ * Forecasts are in neither: the version covers the durable offer definition,
+ * not forecast data (list_products.mdx, "Availability forecasts are a per-read
+ * overlay").
+ */
+function servedProductFeedRevisions(session: SessionState, ctx: TrainingContext): { feed: string; pricing: string } {
+  const productMap = new Map(getCatalog(ctx).map(entry => [entry.product.product_id, { ...entry.product }]));
+  overlaySeededProducts(session, productMap);
+  const structure: Array<[string, unknown]> = [];
+  const pricing: Array<[string, unknown]> = [];
+  for (const [productId, product] of [...productMap].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+    const {
+      pricing_options: pricingOptions,
+      signal_targeting_options: signalOptions,
+      forecast: _forecast,
+      ...rest
+    } = product as unknown as Record<string, unknown>;
+    const signals = Array.isArray(signalOptions) ? signalOptions : undefined;
+    structure.push([productId, {
+      ...rest,
+      ...(signals && {
+        signal_targeting_options: signals.map(option => {
+          if (!isRecord(option)) return option;
+          const { pricing_options: _pricing, ...optionRest } = option;
+          return optionRest;
+        }),
+      }),
+    }]);
+    pricing.push([productId, {
+      pricing_options: pricingOptions ?? null,
+      ...(signals && {
+        signal_targeting_options: signals.map(option => (isRecord(option) ? option.pricing_options ?? null : null)),
+      }),
+    }]);
+  }
+  return { feed: revisionDigest(structure), pricing: revisionDigest(pricing) };
+}
+
+function productWholesaleFeedMeta(
+  req: WholesaleFeedRequest,
+  session: SessionState,
+  ctx: TrainingContext,
+): WholesaleFeedMeta {
+  const revisions = servedProductFeedRevisions(session, ctx);
   const cacheScope = cacheScopeForWholesaleRequest(req);
   // Tokens are scope-keyed: the same feed state yields a distinct token per
   // cache_scope so a token minted under one scope never short-circuits a probe
   // the seller resolves to another. See media-buy/get-products-response.json#unchanged.
   return {
-    wholesale_feed_version: `${PRODUCT_WHOLESALE_FEED_VERSION}.${cacheScope}.${seededProductsRevision}`,
-    pricing_version: `${PRODUCT_WHOLESALE_PRICING_VERSION}.${cacheScope}.${seededPricingRevision}`,
+    wholesale_feed_version: `${PRODUCT_WHOLESALE_FEED_VERSION}.${cacheScope}.${revisions.feed}`,
+    pricing_version: `${PRODUCT_WHOLESALE_PRICING_VERSION}.${cacheScope}.${revisions.pricing}`,
     cache_scope: cacheScope,
   };
 }
@@ -7393,17 +7446,17 @@ function supportedCanonicalBuildCapability(formatId: string): {
   return slots ? { formatKind, slots, params: CANONICAL_CAPABILITY_PARAMS[capability.capabilityId] ?? {} } : undefined;
 }
 
-/** A native_in_feed declaration a creative is held to: a product format option
+/** A format declaration a creative is held to: a product format option
  * (resolved from format_option_ref or an assigned package) or this agent's own
  * creative.supported_formats capability. */
-interface NativeInFeedDeclaration {
+interface FormatOptionDeclaration {
   params: Record<string, unknown>;
   formatOptionId?: string;
 }
 
-/** One declared native_in_feed constraint a creative breaks. `field` is the
- * path within the creative (`assets.title.content`). */
-interface NativeInFeedViolation {
+/** One declared constraint a creative breaks. `field` is the path within the
+ * creative (`assets.title.content`, `assets.cards[2].cta`). */
+export interface FormatOptionViolation {
   code: 'VALIDATION_ERROR' | 'CREATIVE_VALUE_NOT_ALLOWED';
   constraint: string;
   field: string;
@@ -7448,7 +7501,7 @@ function imageSizeViolation(
   params: Record<string, unknown>,
   slotId: 'main_image' | 'icon',
   constraint: 'main_image_sizes' | 'icon_size',
-): NativeInFeedViolation | null {
+): FormatOptionViolation | null {
   const sizes = declaredSizes(params[constraint]);
   // An absent narrowing parameter leaves the slot unconstrained.
   if (sizes.length === 0) return null;
@@ -7482,19 +7535,22 @@ function imageSizeViolation(
  * `*_max_chars`, no `icon_size`) does not narrow its slot, and optional slots
  * (`icon`, `cta`, `body_text`) may be absent. Returns the first violation.
  */
-function nativeInFeedParamViolation(
+export function nativeInFeedParamViolation(
   assets: Record<string, unknown>,
   params: Record<string, unknown>,
-): NativeInFeedViolation | null {
+): FormatOptionViolation | null {
+  // A slot holds one text asset or an array of them; check each.
+  const textSlotPath = (slotId: string, index: number) => `assets.${slotId}${Array.isArray(assets[slotId]) ? `[${index}]` : ''}.content`;
   for (const [slotId, constraint] of NATIVE_IN_FEED_TEXT_LIMITS) {
     const limit = params[constraint];
     if (typeof limit !== 'number') continue;
-    const content = textAssetContent(assets[slotId]);
-    if (content !== undefined && content.length > limit) {
+    for (const [index, asset] of slotValues(assets, slotId).entries()) {
+      const content = textAssetContent(asset);
+      if (content === undefined || content.length <= limit) continue;
       return {
         code: 'VALIDATION_ERROR',
         constraint,
-        field: `assets.${slotId}.content`,
+        field: textSlotPath(slotId, index),
         message: `native_in_feed ${slotId} is ${content.length} characters; the format option declares ${constraint} ${limit}.`,
         expected: limit,
         predicted: content.length,
@@ -7508,12 +7564,13 @@ function nativeInFeedParamViolation(
 
   if (Array.isArray(params.cta_values) && params.cta_values.length > 0) {
     const allowed = params.cta_values.filter((value): value is string => typeof value === 'string');
-    const cta = textAssetContent(assets.cta);
-    if (cta !== undefined && !allowed.includes(cta)) {
+    for (const [index, asset] of slotValues(assets, 'cta').entries()) {
+      const cta = textAssetContent(asset);
+      if (cta === undefined || allowed.includes(cta)) continue;
       return {
         code: 'CREATIVE_VALUE_NOT_ALLOWED',
         constraint: 'cta_values',
-        field: 'assets.cta.content',
+        field: textSlotPath('cta', index),
         message: `native_in_feed cta value "${cta}" is not in the format option's declared cta_values.`,
         expected: allowed,
         predicted: cta,
@@ -7543,57 +7600,61 @@ function nativeInFeedTrackerError(assets: Record<string, unknown>, fieldPrefix: 
   return null;
 }
 
-/** A native_in_feed declaration that takes a buyer-supplied asset bundle.
- * Options with buyer_asset_acceptance: rejected (creator briefs) are produced
- * by the seller, so they are never an alternative a synced bundle satisfies. */
-function isNativeInFeedDeclaration(value: unknown): value is Record<string, unknown> {
+/** A format declaration that takes a buyer-supplied asset bundle. Options
+ * with buyer_asset_acceptance: rejected (creator briefs) are produced by the
+ * seller, so they are never an alternative a synced bundle satisfies. */
+function isBuyerAssetDeclaration(value: unknown, formatKind: string): value is Record<string, unknown> {
   return isRecord(value)
-    && value.format_kind === 'native_in_feed'
+    && value.format_kind === formatKind
     && !(isRecord(value.params) && value.params.buyer_asset_acceptance === 'rejected');
 }
 
-function toNativeInFeedDeclaration(declaration: Record<string, unknown>): NativeInFeedDeclaration {
+function toFormatOptionDeclaration(declaration: Record<string, unknown>): FormatOptionDeclaration {
   return {
     params: isRecord(declaration.params) ? declaration.params : {},
     ...(typeof declaration.format_option_id === 'string' && { formatOptionId: declaration.format_option_id }),
   };
 }
 
-function productNativeInFeedDeclarations(product: Product | undefined): Record<string, unknown>[] {
+function productDeclarationsOfKind(product: Product | undefined, formatKind: string): Record<string, unknown>[] {
   const options = (product as unknown as { format_options?: unknown[] } | undefined)?.format_options;
-  return Array.isArray(options) ? options.filter(isNativeInFeedDeclaration) : [];
+  return Array.isArray(options) ? options.filter(option => isBuyerAssetDeclaration(option, formatKind)) : [];
 }
 
 /**
- * The native_in_feed declarations a synced creative is held to, as groups of
+ * The `formatKind` declarations a synced creative is held to, as groups of
  * alternatives: the creative must satisfy at least one declaration in every
  * group. Resolution order:
  *  1. the option named by the creative's `format_option_ref`;
- *  2. otherwise the native options of each package the creative is, or is
- *     being, assigned to (one group per package);
- *  3. otherwise this agent's own native_in_feed creative capability, which
- *     get_adcp_capabilities publishes in creative.supported_formats.
+ *  2. otherwise the options of that kind on each package the creative is, or
+ *     is being, assigned to (one group per package);
+ *  3. otherwise this agent's own creative capability for that kind, which
+ *     get_adcp_capabilities publishes in creative.supported_formats (no
+ *     constraints when the agent declares none).
  */
-function nativeInFeedDeclarationGroups(
+function formatOptionDeclarationGroups(
+  formatKind: string,
   creative: { format_option_ref?: unknown; manifest?: { format_option_ref?: unknown } },
   creativeId: string,
   products: Map<string, Product>,
   session: SessionState,
   assignments: readonly CreativeAssignmentInput[],
-): NativeInFeedDeclaration[][] {
+): FormatOptionDeclaration[][] {
   const manifestRef = creative.manifest?.format_option_ref;
   const ref = isRecord(creative.format_option_ref)
     ? creative.format_option_ref
     : (isRecord(manifestRef) ? manifestRef : undefined);
   if (ref && typeof ref.format_option_id === 'string') {
-    const matches = [...products.values()].flatMap(productNativeInFeedDeclarations).filter(declaration => {
-      if (declaration.format_option_id !== ref.format_option_id) return false;
-      const declarationDomain = typeof declaration.publisher_domain === 'string' ? declaration.publisher_domain : undefined;
-      if (ref.scope === 'publisher') return declarationDomain !== undefined && declarationDomain === ref.publisher_domain;
-      if (ref.scope === 'product') return declarationDomain === undefined;
-      return declarationDomain === ref.publisher_domain;
-    });
-    if (matches.length > 0) return [matches.map(toNativeInFeedDeclaration)];
+    const matches = [...products.values()]
+      .flatMap(product => productDeclarationsOfKind(product, formatKind))
+      .filter(declaration => {
+        if (declaration.format_option_id !== ref.format_option_id) return false;
+        const declarationDomain = typeof declaration.publisher_domain === 'string' ? declaration.publisher_domain : undefined;
+        if (ref.scope === 'publisher') return declarationDomain !== undefined && declarationDomain === ref.publisher_domain;
+        if (ref.scope === 'product') return declarationDomain === undefined;
+        return declarationDomain === ref.publisher_domain;
+      });
+    if (matches.length > 0) return [matches.map(toFormatOptionDeclaration)];
   }
 
   const assignedPackages = new Map<string, PackageState>();
@@ -7608,12 +7669,12 @@ function nativeInFeedDeclarationGroups(
       if (pkg.creativeAssignments.includes(creativeId)) assignedPackages.set(`${mediaBuyId}:${pkg.packageId}`, pkg);
     }
   }
-  const packageGroups: NativeInFeedDeclaration[][] = [];
+  const packageGroups: FormatOptionDeclaration[][] = [];
   for (const pkg of assignedPackages.values()) {
     // Prefer the package-time snapshot of the product's declarations.
     let declarations = Array.isArray(pkg.formatsToProvide) && pkg.formatsToProvide.length > 0
-      ? pkg.formatsToProvide.filter(isNativeInFeedDeclaration)
-      : productNativeInFeedDeclarations(products.get(pkg.productId));
+      ? pkg.formatsToProvide.filter(declaration => isBuyerAssetDeclaration(declaration, formatKind))
+      : productDeclarationsOfKind(products.get(pkg.productId), formatKind);
     const selectedOptionIds = new Set((pkg.formatOptionRefs ?? []).flatMap(selected => (
       isRecord(selected) && typeof selected.format_option_id === 'string' ? [selected.format_option_id] : []
     )));
@@ -7623,16 +7684,56 @@ function nativeInFeedDeclarationGroups(
       ));
       if (selected.length > 0) declarations = selected;
     }
-    if (declarations.length > 0) packageGroups.push(declarations.map(toNativeInFeedDeclaration));
+    if (declarations.length > 0) packageGroups.push(declarations.map(toFormatOptionDeclaration));
   }
   if (packageGroups.length > 0) return packageGroups;
 
-  return [[{ params: CANONICAL_CAPABILITY_PARAMS.native_in_feed ?? {} }]];
+  return [[{ params: CANONICAL_CAPABILITY_PARAMS[formatKind] ?? {} }]];
+}
+
+/**
+ * The first group whose every declaration the assets break, as a
+ * correctable TaskError naming the constraint. A creative passes a group by
+ * satisfying any one declaration in it.
+ */
+function declaredFormatOptionError(
+  groups: FormatOptionDeclaration[][],
+  assets: Record<string, unknown>,
+  check: (assets: Record<string, unknown>, params: Record<string, unknown>) => FormatOptionViolation | null,
+  fieldPrefix: string,
+): TaskError | null {
+  for (const group of groups) {
+    let failure: { declaration: FormatOptionDeclaration; violation: FormatOptionViolation } | undefined;
+    for (const declaration of group) {
+      const violation = check(assets, declaration.params);
+      if (!violation) {
+        failure = undefined;
+        break;
+      }
+      failure ??= { declaration, violation };
+    }
+    if (!failure) continue;
+    const { declaration, violation } = failure;
+    return {
+      code: violation.code,
+      message: violation.message,
+      field: `${fieldPrefix}.${violation.field}`,
+      recovery: 'correctable',
+      details: {
+        constraint: violation.constraint,
+        declared: violation.expected,
+        ...(violation.code === 'CREATIVE_VALUE_NOT_ALLOWED' && { allowed_values: violation.expected }),
+        ...(violation.constraint === 'main_image_sizes' && { allowed_sizes: violation.expected }),
+        ...(declaration.formatOptionId && { format_option_id: declaration.formatOptionId }),
+      },
+    };
+  }
+  return null;
 }
 
 /**
  * Refuse a native_in_feed creative only for breaking a constraint its
- * governing declaration states (see nativeInFeedDeclarationGroups). Accepted
+ * governing declaration states (see formatOptionDeclarationGroups). Accepted
  * values come from the declaration, never from a fixed profile, so a creative
  * built to a declared option is accepted.
  */
@@ -7657,33 +7758,68 @@ function nativeInFeedValidationError(
   const trackerError = nativeInFeedTrackerError(assets, fieldPrefix);
   if (trackerError) return trackerError;
 
-  for (const group of nativeInFeedDeclarationGroups(creative, creativeId, products, session, assignments)) {
-    let failure: { declaration: NativeInFeedDeclaration; violation: NativeInFeedViolation } | undefined;
-    for (const declaration of group) {
-      const violation = nativeInFeedParamViolation(assets, declaration.params);
-      if (!violation) {
-        failure = undefined;
-        break;
-      }
-      failure ??= { declaration, violation };
-    }
-    if (!failure) continue;
-    const { declaration, violation } = failure;
+  return declaredFormatOptionError(
+    formatOptionDeclarationGroups('native_in_feed', creative, creativeId, products, session, assignments),
+    assets,
+    nativeInFeedParamViolation,
+    fieldPrefix,
+  );
+}
+
+/**
+ * Check image_carousel cards against the parameters a declaration states.
+ * `cta_values` (3.3) closes each card's `cta` to the listed values; a card
+ * without a `cta` is not refused, and a declaration without `cta_values`
+ * leaves `cta` free text. Returns the first offending card.
+ */
+export function imageCarouselParamViolation(
+  assets: Record<string, unknown>,
+  params: Record<string, unknown>,
+): FormatOptionViolation | null {
+  if (!Array.isArray(params.cta_values) || params.cta_values.length === 0) return null;
+  const allowed = params.cta_values.filter((value): value is string => typeof value === 'string');
+  const cards = Array.isArray(assets.cards) ? assets.cards : [];
+  for (const [index, card] of cards.entries()) {
+    if (!isRecord(card) || typeof card.cta !== 'string' || allowed.includes(card.cta)) continue;
     return {
-      code: violation.code,
-      message: violation.message,
-      field: `${fieldPrefix}.${violation.field}`,
-      recovery: 'correctable',
-      details: {
-        constraint: violation.constraint,
-        declared: violation.expected,
-        ...(violation.code === 'CREATIVE_VALUE_NOT_ALLOWED' && { allowed_values: violation.expected }),
-        ...(violation.constraint === 'main_image_sizes' && { allowed_sizes: violation.expected }),
-        ...(declaration.formatOptionId && { format_option_id: declaration.formatOptionId }),
-      },
+      code: 'CREATIVE_VALUE_NOT_ALLOWED',
+      constraint: 'cta_values',
+      field: `assets.cards[${index}].cta`,
+      message: `image_carousel cards[${index}].cta value "${card.cta}" is not in the format option's declared cta_values.`,
+      expected: allowed,
+      predicted: card.cta,
     };
   }
   return null;
+}
+
+/**
+ * Refuse an image_carousel creative only for breaking a constraint its
+ * governing declaration states (see formatOptionDeclarationGroups).
+ */
+function imageCarouselValidationError(
+  creative: {
+    format_id?: FormatID;
+    format_kind?: string;
+    format_option_ref?: unknown;
+    assets?: Record<string, unknown>;
+    manifest?: { format_option_ref?: unknown; assets?: Record<string, unknown> };
+  },
+  creativeId: string,
+  fieldPrefix: string,
+  products: Map<string, Product>,
+  session: SessionState,
+  assignments: readonly CreativeAssignmentInput[],
+): TaskError | null {
+  if (creative.format_kind !== 'image_carousel' && creative.format_id?.id !== 'image_carousel') return null;
+  const assets = isRecord(creative.assets) ? creative.assets : creative.manifest?.assets;
+  if (!isRecord(assets)) return null;
+  return declaredFormatOptionError(
+    formatOptionDeclarationGroups('image_carousel', creative, creativeId, products, session, assignments),
+    assets,
+    imageCarouselParamViolation,
+    fieldPrefix,
+  );
 }
 
 function signalMatchesRef(
@@ -7818,6 +7954,8 @@ export function normalizeProductDiscoveryArgs(
         : {}),
       ...(ifFeedVersion !== undefined && { if_wholesale_feed_version: ifFeedVersion }),
       buying_mode: 'wholesale',
+      // Errors on expanded criteria report the compact path they arrived on.
+      __adcp_operation: toolName,
     };
   }
   if (toolName === 'request_proposals') {
@@ -7828,6 +7966,7 @@ export function normalizeProductDiscoveryArgs(
       buying_mode: 'brief',
       __compact_proposal_lifecycle: true,
       __require_proposals: true,
+      __adcp_operation: toolName,
     };
   }
   if (toolName === 'refine_proposals') {
@@ -8788,9 +8927,12 @@ function canonicalStringSet(value: unknown): string[] | undefined {
   return [...new Set(value)].sort();
 }
 
-/** Controller fixtures expose discrete inventory coverage separately from
- * overlay_support. The training seller can evaluate country and metro facts;
- * it refuses geography it cannot evaluate instead of ignoring a predicate. */
+/** Built-in products and controller fixtures expose discrete inventory
+ * coverage as `ext.training.coverage`, separately from overlay_support. The
+ * training seller can evaluate country and metro facts; it refuses geography
+ * it cannot evaluate instead of ignoring a predicate. A coverage filter
+ * returns products whose inventory covers a requested area, so a product
+ * that declares no facts for a requested field is left out. */
 function filterProductsByCoverage(
   products: Product[],
   filters: Record<string, unknown>,
@@ -8800,23 +8942,15 @@ function filterProductsByCoverage(
   if (requested.length === 0) return { products };
   const unsupported = requested.find(field => field !== 'countries' && field !== 'metros');
   if (unsupported) return { products: [], unsupported };
-  const coverageByProduct = new Map<Product, Record<string, unknown>>();
-  for (const product of products) {
-    const ext = (product as unknown as Record<string, unknown>).ext;
-    const training = isRecord(ext) && isRecord(ext.training) ? ext.training : undefined;
-    const coverage = training && isRecord(training.coverage) ? training.coverage : undefined;
-    for (const field of requested) {
-      if (!coverage || !Array.isArray(coverage[field])) return { products: [], unsupported: field };
-    }
-    coverageByProduct.set(product, coverage!);
-  }
   return {
     products: products.filter(product => {
-      const coverage = coverageByProduct.get(product)!;
+      const ext = (product as unknown as Record<string, unknown>).ext;
+      const training = isRecord(ext) && isRecord(ext.training) ? ext.training : undefined;
+      const coverage = training && isRecord(training.coverage) ? training.coverage : undefined;
       return requested.every(field => {
         const values = filters[field];
-        if (!Array.isArray(values)) return false;
-        const inventory = coverage[field] as unknown[];
+        const inventory = coverage?.[field];
+        if (!Array.isArray(values) || !Array.isArray(inventory)) return false;
         return values.some(value => inventory.some(area => field === 'countries'
           ? area === value
           : isRecord(area) && isRecord(value)
@@ -9602,6 +9736,37 @@ function applyDiscoveryTargeting(
   return { products: [...inherentlyMatched, ...configuredProducts], capacityDrops };
 }
 
+/** Name the discovery-targeting criterion that left no product: the first
+ * required_overlay_support or targeting_overlay field that none of the
+ * remaining offers supports, or the whole block when every field is supported
+ * somewhere but no single offer supports them all. Criteria-relative path. */
+function discoveryTargetingNarrowing(products: Product[], req: GetProductsRequest): string {
+  const request = req as unknown as Record<string, unknown>;
+  const supportOf = (product: Product): Record<string, unknown> => {
+    const support = (product as unknown as Record<string, unknown>).overlay_support;
+    return isRecord(support) ? support : {};
+  };
+  if (isRecord(request.required_overlay_support)) {
+    for (const [field, value] of Object.entries(request.required_overlay_support)) {
+      if (!products.some(product => overlaySupportContains(supportOf(product), { [field]: value }))) {
+        return `required_overlay_support.${field}`;
+      }
+    }
+  }
+  if (isRecord(request.targeting_overlay)) {
+    for (const [field, value] of Object.entries(request.targeting_overlay)) {
+      if (!products.some(product => concreteTargetingSupportedForProduct(supportOf(product), field, value))) {
+        return `targeting_overlay.${field}`;
+      }
+    }
+  }
+  if (isRecord(request.required_media_buy_support)) return 'required_media_buy_support';
+  if (isRecord(request.media_buy_frequency_cap)) return 'media_buy_frequency_cap';
+  return isRecord(request.required_overlay_support) && !isRecord(request.targeting_overlay)
+    ? 'required_overlay_support'
+    : 'targeting_overlay';
+}
+
 function bindConfiguredTargetingToProposal(proposal: Proposal, session: SessionState): Proposal {
   const internal = proposal as unknown as Record<string, unknown>;
   if (!isRecord(internal.__canonical_commercial_terms)) return proposal;
@@ -10097,15 +10262,35 @@ export function computeOutcomeTargetCostPlan(
   const planningCost = costPer.strength === 'cap' ? plannableCost : answeredAmount;
   const rangeFloor = budgetRange?.min ?? 0;
   const rangeCeiling = budgetRange?.max ?? Number.POSITIVE_INFINITY;
-  const budget = roundMoney(volume !== undefined
+  // Every purchase must clear its option's minimum spend, so the plan total
+  // is at least the largest minimum divided by that purchase's share,
+  // rounded up to a cent. Purchase budgets are unrounded, so the check uses
+  // buildCanonicalCommercialTerms' exact expression and steps up a cent
+  // while floating point leaves one a hair short.
+  const percentages = allocations.map(allocation => allocation.allocation_percentage ?? 0);
+  const minimumSpends = pricings.map(pricing => pricing!.min_spend_per_package ?? 0);
+  const clearsMinimums = (total: number) => percentages.every((percentage, index) => (
+    total * percentage / 100 >= minimumSpends[index]!
+  ));
+  let minimumSpendTotal = ceilToCents(Math.max(0, ...percentages.map((percentage, index) => (
+    percentage > 0 ? minimumSpends[index]! * 100 / percentage : 0
+  ))));
+  for (let step = 0; step < 100 && !clearsMinimums(minimumSpendTotal); step += 1) {
+    minimumSpendTotal = roundMoney(minimumSpendTotal + 0.01);
+  }
+  const targetBudget = volume !== undefined
     ? Math.min(Math.max(volume * planningCost, rangeFloor), rangeCeiling)
     : budgetRange
       ? budgetRange.max ?? budgetRange.min!
-      : OUTCOME_TARGET_DELIVERABLE_IMPRESSIONS * responseRate * planningCost);
+      : OUTCOME_TARGET_DELIVERABLE_IMPRESSIONS * responseRate * planningCost;
+  // A minimum spend above the buyer's ceiling leaves no executable plan; the
+  // caller drops a plan that buys less than one result.
+  const minimumSpendExceedsCeiling = minimumSpendTotal > rangeCeiling;
+  const budget = roundMoney(minimumSpendExceedsCeiling ? targetBudget : Math.max(targetBudget, minimumSpendTotal));
   const now = Date.now();
   return {
     totalBudgetGuidance: {
-      min: roundMoney(Math.min(budget, Math.max(rangeFloor, 0.8 * budget))),
+      min: roundMoney(Math.min(budget, Math.max(rangeFloor, 0.8 * budget, minimumSpendTotal))),
       recommended: budget,
       max: roundMoney(Math.max(budget, budgetRange?.max ?? 1.25 * budget)),
       currency: costPer.currency,
@@ -10135,7 +10320,7 @@ export function computeOutcomeTargetCostPlan(
     optimizationGoal: structuredClone(optimizationGoal),
     allocations,
     plannableCost,
-    plannedVolume: Math.floor(budget / planningCost),
+    plannedVolume: minimumSpendExceedsCeiling ? 0 : Math.floor(budget / planningCost),
   };
 }
 
@@ -10718,6 +10903,16 @@ function idempotencyPayloadForServedVersion(
   return toolName === 'get_products' ? args : { ...args, __adcp_operation: toolName };
 }
 
+/**
+ * The reasons a proposal decline may carry: the closed enum in
+ * enums/proposal-decline-reason.json, read from the source schema so both
+ * decline checks below accept exactly what the schema does.
+ */
+export const PROPOSAL_DECLINE_REASONS: ReadonlySet<string> = new Set(
+  (loadSourceSchema('enums/proposal-decline-reason.json').enum as unknown[])
+    .filter((reason): reason is string => typeof reason === 'string'),
+);
+
 export function validateProductDiscoveryAliasInput(
   toolName: string,
   args: Record<string, unknown>,
@@ -10889,10 +11084,6 @@ export function validateProductDiscoveryAliasInput(
       return { message: 'declines exceeds the maximum batch size (25)', field: 'declines' };
     }
     const proposalIds = new Set<string>();
-    const reasons = new Set([
-      'price', 'inventory_fit', 'audience_fit', 'creative_unsupported', 'measurement_unsupported',
-      'policy', 'timing', 'budget_changed', 'selected_alternative', 'other',
-    ]);
     for (let index = 0; index < args.declines.length; index += 1) {
       const entry = args.declines[index];
       if (!isRecord(entry)) {
@@ -10905,7 +11096,7 @@ export function validateProductDiscoveryAliasInput(
         return { message: 'proposal_id values in declines must be unique', field: `declines[${index}].proposal_id` };
       }
       proposalIds.add(entry.proposal_id);
-      if (typeof entry.reason !== 'string' || !reasons.has(entry.reason)) {
+      if (typeof entry.reason !== 'string' || !PROPOSAL_DECLINE_REASONS.has(entry.reason)) {
         return { message: 'a supported reason is required for every decline', field: `declines[${index}].reason` };
       }
       if (entry.reason === 'other' && !(typeof entry.detail === 'string' && entry.detail.length > 0)) {
@@ -11230,7 +11421,7 @@ const TOOLS = [
           description: 'Optional sparse field selection. Response-required identity and lifecycle fields are always retained.',
           items: {
             type: 'string',
-            enum: ['creative_id', 'name', 'format_id', 'assets', 'status', 'created_date', 'updated_date', 'tags', 'assignments', 'snapshot', 'items', 'variables', 'concept', 'pricing_options'],
+            enum: ['creative_id', 'name', 'format_id', 'assets', 'status', 'created_at', 'updated_at', 'tags', 'assignments', 'snapshot', 'items', 'variables', 'concept', 'pricing_options'],
           },
           minItems: 1,
         },
@@ -11805,7 +11996,7 @@ async function handleGetProductsUnlocked(
       .map(proposal => [proposal.proposal_id, proposal]),
   );
   const wholesaleMeta = buyingMode === 'wholesale'
-    ? productWholesaleFeedMeta(req as WholesaleFeedRequest, session)
+    ? productWholesaleFeedMeta(req as WholesaleFeedRequest, session, ctx)
     : undefined;
   const contextEcho = req.context ? { context: req.context } : {};
 
@@ -11883,8 +12074,15 @@ async function handleGetProductsUnlocked(
     ? new Set(((req as unknown as Record<string, unknown>).product_ids as unknown[])
         .filter((id): id is string => typeof id === 'string'))
     : undefined;
+  // The first criterion that leaves no product, so a request_proposals
+  // rejection can name the constraint to broaden (criteria-relative path).
+  let emptiedByCriterion: string | undefined;
+  const noteNarrowing = (criterion: string) => {
+    if (emptiedByCriterion === undefined && products.length === 0) emptiedByCriterion = criterion;
+  };
   if (requestedProductIds) {
     products = products.filter(product => requestedProductIds.has(product.product_id));
+    noteNarrowing('product_ids');
   }
 
   // Apply filters
@@ -11896,9 +12094,12 @@ async function handleGetProductsUnlocked(
         products = products.filter(p => seededIds.has(p.product_id));
       }
       products = applyPricingCurrenciesFilterToProducts(products, pricingCurrencies);
+      noteNarrowing('offer_filters.pricing_currencies');
     }
     const coverageFilters = req.filters as Record<string, unknown>;
-    if (['countries', 'regions', 'metros', 'postal_areas', 'geo_proximity'].some(field => coverageFilters[field] !== undefined)) {
+    const coverageFields = ['countries', 'regions', 'metros', 'postal_areas', 'geo_proximity']
+      .filter(field => coverageFilters[field] !== undefined);
+    if (coverageFields.length > 0) {
       const seededIds = seededProductIds(session);
       if (seededIds.size > 0) products = products.filter(product => seededIds.has(product.product_id));
     }
@@ -11915,9 +12116,11 @@ async function handleGetProductsUnlocked(
       }] as TaskError[] };
     }
     products = coverage.products;
+    if (coverageFields.length > 0) noteNarrowing(coverageFields.map(field => `offer_filters.${field}`).join(' + '));
     const formatIdsFilter = req.filters.format_ids;
     if (formatIdsFilter?.length) {
       products = applyFormatIdsFilterToProducts(products, formatIdsFilter);
+      noteNarrowing('offer_filters.format_ids');
     }
     const canonicalFormatFilters = req.filters as unknown as {
       format_kinds?: string[];
@@ -11929,24 +12132,29 @@ async function handleGetProductsUnlocked(
         canonicalFormatFilters.format_kinds ?? [],
         canonicalFormatFilters.format_option_refs ?? [],
       );
+      noteNarrowing(canonicalFormatFilters.format_kinds?.length ? 'offer_filters.format_kinds' : 'offer_filters.format_option_refs');
     }
     const channelFilter = req.filters.channels;
     if (channelFilter?.length) {
       products = products.filter(p =>
         p.channels?.some(c => (channelFilter as string[]).includes(c)),
       );
+      noteNarrowing('offer_filters.channels');
     }
     const deliveryTypeFilter = req.filters.delivery_type;
     if (deliveryTypeFilter) {
       products = products.filter(p => p.delivery_type === deliveryTypeFilter);
+      noteNarrowing('offer_filters.delivery_type');
     }
     const fixedPriceFilter = req.filters.is_fixed_price;
     if (typeof fixedPriceFilter === 'boolean') {
       products = applyFixedPriceFilterToProducts(products, fixedPriceFilter);
+      noteNarrowing('offer_filters.is_fixed_price');
     }
     const pricingStructures = (req.filters as { pricing_structures?: PricingStructure[] }).pricing_structures;
     if (pricingStructures?.length) {
       products = applyPricingStructuresFilterToProducts(products, pricingStructures);
+      noteNarrowing('offer_filters.pricing_structures');
     }
     // Filter-not-fail per product-filters.json required_metrics: superset
     // evaluation under the container-subsumption rule (a product declaring
@@ -11959,6 +12167,7 @@ async function handleGetProductsUnlocked(
         );
         return requiredMetrics.every(metricId => reportingMetricIsAvailable(metricId, declared));
       });
+      noteNarrowing('offer_filters.required_metrics');
     }
     const requiredVendorMetrics = (req.filters as { required_vendor_metrics?: Array<{ vendor?: { domain?: string }; metric_id?: string }> }).required_vendor_metrics;
     if (requiredVendorMetrics?.length) {
@@ -11972,6 +12181,7 @@ async function handleGetProductsUnlocked(
           ),
         );
       });
+      noteNarrowing('offer_filters.required_vendor_metrics');
     }
     const audienceActivationMethods = (req.filters as { audience_activation_methods?: unknown[] }).audience_activation_methods;
     const implementsAudienceActivation = (ctx.tenantId === 'sales' || ctx.tenantId == null)
@@ -11980,8 +12190,10 @@ async function handleGetProductsUnlocked(
       products = products.filter(product => (
         productMatchesAudienceActivation(product, audienceActivationMethods)
       ));
+      noteNarrowing('offer_filters.audience_activation_methods');
     }
   }
+  const productsBeforeTargeting = products;
   const discoverySourceProductIds = new Map<string, string>();
   const reusedConfiguredProductIds = new Set<string>();
   const explicitTargeting = isRecord((req as unknown as Record<string, unknown>).targeting_overlay)
@@ -12003,8 +12215,8 @@ async function handleGetProductsUnlocked(
   if (discoveryTargeting.capacityDrops > 0) {
     return {
       errors: [{
-        code: 'LIMIT_EXCEEDED',
-        message: `Configured-product session limit reached (max ${MAX_CONFIGURED_PRODUCTS_PER_SESSION}); ${discoveryTargeting.capacityDrops} matching product(s) could not be configured. Start a new session or retry after prior offers expire.`,
+        code: 'INVALID_STATE',
+        message: `Configured-product limit reached (max ${MAX_CONFIGURED_PRODUCTS_PER_SESSION} per account); ${discoveryTargeting.capacityDrops} matching product(s) could not be configured. Request fewer products, or retry once earlier configured offers pass their expires_at and no stored media buy (canceled ones included) or open proposal uses them.`,
         field: 'targeting_overlay',
         recovery: 'correctable',
         details: {
@@ -12015,6 +12227,9 @@ async function handleGetProductsUnlocked(
     };
   }
   products = discoveryTargeting.products;
+  if (emptiedByCriterion === undefined && products.length === 0 && productsBeforeTargeting.length > 0) {
+    emptiedByCriterion = discoveryTargetingNarrowing(productsBeforeTargeting, req);
+  }
   registryProducts = [...new Map(
     [...registryProducts, ...products].map(product => [product.product_id, product]),
   ).values()];
@@ -12089,7 +12304,7 @@ async function handleGetProductsUnlocked(
   // is intentionally not part of the deprecated get_products wire schema.
   type RefineEntry =
     | { scope: 'request'; ask?: string }
-    | { scope: 'product'; product_id: string; action?: 'include' | 'omit' | 'more_like_this'; ask?: string; package?: Record<string, unknown> }
+    | { scope: 'product'; product_id: string; action?: 'include' | 'omit' | 'more_like_this'; ask?: string }
     | {
         scope: 'proposal';
         proposal_id: string;
@@ -12121,7 +12336,6 @@ async function handleGetProductsUnlocked(
       : [],
   );
   const refinementApplied: RefinementAppliedEntry[] = [];
-  const unsupportedPackageForecastIds = new Set<string>();
   const proposalOmitIds = new Set<string>();
   const refinedProposalOverrides = new Map<string, Proposal>();
   const explicitlySelectedProposals = new Map<string, Proposal>();
@@ -12308,16 +12522,6 @@ async function handleGetProductsUnlocked(
           refinementApplied.push({ scope: 'product', product_id: op.product_id, status: 'applied' });
         } else if (action === 'include') {
           includeIds.add(op.product_id);
-          if (op.package !== undefined) {
-            unsupportedPackageForecastIds.add(op.product_id);
-            refinementApplied.push({
-              scope: 'product',
-              product_id: op.product_id,
-              status: 'unable',
-              notes: 'The training agent cannot compute an availability forecast for an exact proposed package.',
-            });
-            continue;
-          }
           if (!passesFilters) {
             refinementApplied.push({
               scope: 'product',
@@ -12711,18 +12915,21 @@ async function handleGetProductsUnlocked(
   const requestedMediaBuyFrequencyCap = isRecord(request.media_buy_frequency_cap)
     ? request.media_buy_frequency_cap
     : undefined;
-  if (requestedMediaBuyFrequencyCap) {
-    proposals = proposals.map(proposal => (
-      proposalLifecycle(proposal).proposal_status === 'committed'
-        || compactFinalizeSourceIds.has(proposal.proposal_id)
-        ? proposal
-        : {
-            ...proposal,
-            frequency_cap: structuredClone(requestedMediaBuyFrequencyCap),
-            __media_buy_frequency_cap: structuredClone(requestedMediaBuyFrequencyCap),
-          } as unknown as Proposal
-    ));
-  }
+  const bindRequestedMediaBuyFrequencyCap = (candidates: Proposal[]): Proposal[] => (
+    requestedMediaBuyFrequencyCap
+      ? candidates.map(proposal => (
+          proposalLifecycle(proposal).proposal_status === 'committed'
+            || compactFinalizeSourceIds.has(proposal.proposal_id)
+            ? proposal
+            : {
+                ...proposal,
+                frequency_cap: structuredClone(requestedMediaBuyFrequencyCap),
+                __media_buy_frequency_cap: structuredClone(requestedMediaBuyFrequencyCap),
+              } as unknown as Proposal
+        ))
+      : candidates
+  );
+  proposals = bindRequestedMediaBuyFrequencyCap(proposals);
   const requireProposals = buyingMode === 'brief'
     && (req as unknown as Record<string, unknown>).__require_proposals === true;
   // criteria.outcome_target expands to a top-level field by
@@ -12881,6 +13088,82 @@ async function handleGetProductsUnlocked(
           })) as Proposal['allocations'],
         } as Proposal];
       }
+    } else if (
+      proposals.length === 0
+      && !exactProductIds?.size
+      && seededProductIds(session).size === 0
+      && products.length > 0
+    ) {
+      // Ordinary sessions draw proposals from the pre-authored registry, whose
+      // plans name catalog product IDs. Criteria that narrow the catalog
+      // (offer_filters such as channels or delivery_type) or reconfigure it
+      // (a concrete targeting_overlay turns each offer into a configured
+      // product) leave no registry plan fully covered. Plan the best-matching
+      // offers instead of rejecting a satisfiable request (adcp#9087).
+      // The plan must be executable as returned: an equal split of the total
+      // clears every selected option's min_spend_per_package, inside the
+      // buyer's offer_filters.budget_range when one is given in this currency.
+      // A cost target is answered in its own currency (the seller does not
+      // convert), so only offers priced in it are planned, on that option.
+      const planOption = (product: Product): PricingOptionView | undefined => (
+        outcomeTargetCostPer
+          ? pricingOptionInCurrency(product, outcomeTargetCostPer.currency)
+          : product.pricing_options[0] as PricingOptionView | undefined
+      );
+      const planCurrency = outcomeTargetCostPer?.currency
+        ?? products[0]!.pricing_options[0]?.currency
+        ?? 'USD';
+      const minSpendOf = (product: Product) => planOption(product)?.min_spend_per_package ?? 0;
+      const filtersRecord = isRecord(req.filters) ? req.filters as Record<string, unknown> : undefined;
+      const budgetRangeCurrency = isRecord(filtersRecord?.budget_range) ? filtersRecord.budget_range.currency : undefined;
+      const budgetCeiling = budgetRangeCurrency === undefined || budgetRangeCurrency === planCurrency
+        ? outcomeTargetBudgetRange(filtersRecord)?.max
+        : undefined;
+      const planMinimum = (planned: Product[]) => Math.max(
+        Math.min(1_000, budgetCeiling ?? 1_000),
+        Math.max(0, ...planned.map(minSpendOf)) * planned.length,
+      );
+      const pricedProducts = products.filter(product => {
+        const option = planOption(product);
+        return option !== undefined && (option.currency ?? 'USD') === planCurrency;
+      });
+      const plannedProducts = pricedProducts
+        .filter(product => budgetCeiling === undefined || minSpendOf(product) <= budgetCeiling)
+        .slice(0, MAX_CRITERIA_PLAN_PRODUCTS);
+      while (budgetCeiling !== undefined && plannedProducts.length > 1 && planMinimum(plannedProducts) > budgetCeiling) {
+        plannedProducts.pop();
+      }
+      if (plannedProducts.length === 0) {
+        emptiedByCriterion ??= pricedProducts.length === 0
+          ? 'outcome_target.cost_per.currency'
+          : 'offer_filters.budget_range';
+      } else {
+        const minimum = planMinimum(plannedProducts);
+        const recommended = Math.max(minimum, Math.min(10_000, budgetCeiling ?? Infinity));
+        const allocationPercentage = 100 / plannedProducts.length;
+        const sortedProductIds = plannedProducts.map(product => product.product_id).sort();
+        proposals = [{
+          proposal_id: `criteria_match_${createHash('sha256').update(sortedProductIds.join('\0')).digest('hex').slice(0, 16)}`,
+          name: plannedProducts.length === 1
+            ? `Proposal for ${plannedProducts[0]!.name}`
+            : 'Proposal for products matching the requested criteria',
+          description: 'Indicative plan across the offers that satisfy the requested product and campaign criteria.',
+          brief_alignment: typeof brief === 'string'
+            ? brief
+            : 'Matches the offers satisfying the requested campaign criteria.',
+          total_budget_guidance: {
+            min: minimum,
+            recommended,
+            currency: planCurrency,
+          },
+          allocations: plannedProducts.map(product => ({
+            product_id: product.product_id,
+            allocation_percentage: allocationPercentage,
+            rationale: 'Offer satisfying the requested campaign criteria.',
+            pricing_option_id: planOption(product)!.pricing_option_id,
+          })) as Proposal['allocations'],
+        } as Proposal];
+      }
     }
     if (exactProductIds) {
       proposals = proposals.filter(proposal => proposal.allocations.every(allocation => (
@@ -12927,6 +13210,9 @@ async function handleGetProductsUnlocked(
         }
       }
     }
+    // Plans synthesized above did not exist when the requested aggregate cap
+    // was bound, and the canonical commercial terms read it from there.
+    proposals = bindRequestedMediaBuyFrequencyCap(proposals);
     const key = typeof (req as unknown as Record<string, unknown>).idempotency_key === 'string'
       ? (req as unknown as Record<string, unknown>).idempotency_key as string
       : 'unkeyed';
@@ -13063,10 +13349,24 @@ async function handleGetProductsUnlocked(
       );
     }
     if (proposals.length === 0) {
+      // Name the constraint the buyer has to change; a bare rejection leaves
+      // a learner guessing which of several criteria the seller could not meet.
+      const unplannableOutcome = outcomeTargetCostPer !== undefined && proposalsBeforeCostPlan > 0;
       return {
         status: 'rejected',
-        reason: 'The seller could not construct a proposal satisfying the supplied product and campaign criteria.',
-        suggestions: ['Broaden the product selection or campaign constraints and retry with a new idempotency key.'],
+        reason: emptiedByCriterion
+          ? `The seller could not construct a proposal: no offer satisfies criteria.${emptiedByCriterion} together with the other supplied criteria.`
+          : unplannableOutcome
+            ? 'The seller could not construct a proposal: within the supplied budget, criteria.outcome_target.cost_per plans less than one result, or cannot meet each offer\'s minimum spend, on every matching offer.'
+            : 'The seller could not construct a proposal satisfying the supplied product and campaign criteria.',
+        suggestions: emptiedByCriterion
+          ? [
+              `Remove or broaden criteria.${emptiedByCriterion} and retry with a new idempotency key.`,
+              `Call list_products without criteria.${emptiedByCriterion} to see what each offer declares.`,
+            ]
+          : unplannableOutcome
+            ? ['Raise the budget or the cost_per target in criteria.outcome_target and retry with a new idempotency key.']
+            : ['Broaden the product selection or campaign constraints and retry with a new idempotency key.'],
       } as GetProductsRejectedResponse;
     }
   }
@@ -13185,20 +13485,10 @@ async function handleGetProductsUnlocked(
   }
 
   // Store context for refine
-  const responseProducts = products.map(product => {
-    const servedProduct = productForServedAdcpVersion(
-      isThreeZeroStoryboardCompat(ctx) ? productForThreeZeroStoryboardCompat(product) : product,
-      ctx.servedAdcpVersion,
-    );
-    // Suppress ordinary/horizon forecasts after every generic forecast path;
-    // none is evidence that the unsupported exact package was evaluated.
-    const sourceProductId = discoverySourceProductIds.get(product.product_id) ?? product.product_id;
-    if (!unsupportedPackageForecastIds.has(sourceProductId)
-      && !unsupportedPackageForecastIds.has(product.product_id)) return servedProduct;
-    const withoutForecast = { ...servedProduct };
-    delete withoutForecast.forecast;
-    return withoutForecast;
-  });
+  const responseProducts = products.map(product => productForServedAdcpVersion(
+    isThreeZeroStoryboardCompat(ctx) ? productForThreeZeroStoryboardCompat(product) : product,
+    ctx.servedAdcpVersion,
+  ));
   const retainedCommittedProposals = new Map(
     (session.lastGetProductsContext?.proposals ?? [])
       .filter(proposal => proposalLifecycle(proposal).proposal_status === 'committed')
@@ -15399,6 +15689,35 @@ async function validateCreativeForProduct(
   return result.result_kind === 'validated_fail' ? (result.violations ?? []) : [];
 }
 
+// A manifest without format_option_ref routes by format_kind alone only when
+// the target product declares one option of that kind. With two or more, the
+// seller must not pick one from the assets (canonical-formats.mdx, routing
+// rule). Counts the product's format_options, not the package's selection.
+// Legacy format_id manifests route through v1_format_ref.
+function missingFormatOptionRefViolation(
+  product: Product,
+  manifest: CreativeManifest,
+): ValidateInputViolation[] {
+  if (manifest.format_option_ref !== undefined || manifest.format_id !== undefined) return [];
+  if (typeof manifest.format_kind !== 'string') return [];
+  const sameKind = productCanonicalFormatOptions(product).filter(format => format.format_kind === manifest.format_kind);
+  if (sameKind.length < 2) return [];
+  return [{
+    rule: 'format_option_ref_required',
+    field: 'format_option_ref',
+    expected: sameKind.flatMap(format => typeof format.format_option_id === 'string' ? [format.format_option_id] : []),
+  }];
+}
+
+async function validateAssignedCreative(
+  product: Product,
+  manifest: CreativeManifest,
+): Promise<ValidateInputViolation[]> {
+  const routing = missingFormatOptionRefViolation(product, manifest);
+  if (routing.length > 0) return routing;
+  return validateCreativeForProduct(product, manifest);
+}
+
 function creativeValidationErrors(
   violations: ValidateInputViolation[],
   fieldPrefix: string,
@@ -15759,6 +16078,48 @@ function viewableRateGoalError(
   return undefined;
 }
 
+type MediaBuySlot = { ok: true; evictions: string[] } | { ok: false; liveCount: number };
+
+/** A buy holds a slot exactly when get_media_buys reports it in a live status. */
+function isTerminalMediaBuy(mb: MediaBuyState, session: SessionState, servedAdcpVersion?: string): boolean {
+  return TERMINAL_MEDIA_BUY_STATUSES.has(deriveStatus(mb, session, servedAdcpVersion));
+}
+
+/**
+ * Find room for one more buy. Only live buys count toward
+ * MAX_MEDIA_BUYS_PER_SESSION; terminal buys are dropped least recently
+ * updated first, so a buyer recovers by canceling buys while the stored total
+ * (and the persisted session size) stays bounded.
+ */
+function reserveMediaBuySlot(session: SessionState, servedAdcpVersion?: string): MediaBuySlot {
+  const overflow = session.mediaBuys.size - MAX_MEDIA_BUYS_PER_SESSION + 1;
+  if (overflow <= 0) return { ok: true, evictions: [] };
+  const lastUpdatedMs = (mb: MediaBuyState) => Date.parse(mb.updatedAt) || 0;
+  const terminal = [...session.mediaBuys.values()]
+    .filter(mb => isTerminalMediaBuy(mb, session, servedAdcpVersion))
+    .sort((a, b) => lastUpdatedMs(a) - lastUpdatedMs(b));
+  if (terminal.length < overflow) {
+    return { ok: false, liveCount: session.mediaBuys.size - terminal.length };
+  }
+  return { ok: true, evictions: terminal.slice(0, overflow).map(mb => mb.mediaBuyId) };
+}
+
+function mediaBuyLimitError(liveCount: number): TaskError {
+  return {
+    code: 'INVALID_STATE',
+    message: `Media buy limit reached: ${liveCount} media buys on this account are not canceled, completed or rejected (max ${MAX_MEDIA_BUYS_PER_SESSION}). Cancel buys you no longer need (canceled: true on update_media_buy or control_media_buy), then retry. Canceled, completed and rejected buys do not count toward the limit.`,
+    recovery: 'correctable',
+    details: { limit: MAX_MEDIA_BUYS_PER_SESSION, current: liveCount },
+  };
+}
+
+/** Drop a terminal buy together with the controller simulations keyed by its id. */
+function evictMediaBuy(session: SessionState, mediaBuyId: string): void {
+  session.mediaBuys.delete(mediaBuyId);
+  session.complyExtensions.deliverySimulations.delete(mediaBuyId);
+  session.complyExtensions.budgetSimulations.delete(mediaBuyId);
+}
+
 export async function handleCreateMediaBuy(
   args: ToolArgs,
   ctx: TrainingContext,
@@ -15766,8 +16127,6 @@ export async function handleCreateMediaBuy(
 ) {
   const invalidCollectionSelector = invalidSelectedCollectionSelector(args, ['packages']);
   if (invalidCollectionSelector) return { errors: invalidCollectionSelector };
-  const creativeStartPolicyError = unsupportedCreativeStartPolicyError(args);
-  if (creativeStartPolicyError) return { errors: [creativeStartPolicyError] };
 
   const proposalId = (args as unknown as Record<string, unknown>).proposal_id;
   if (typeof proposalId !== 'string') return handleCreateMediaBuyUnlocked(args, ctx, options);
@@ -16429,20 +16788,12 @@ async function handleCreateMediaBuyUnlocked(
       || typeof internalProposal.__brand_id === 'string'
       || Array.isArray(internalProposal.__brand_countries)
       || typeof internalProposal.__account_id === 'string';
+    // The proposal-state codes below take precedence over
+    // PROPOSAL_TERMS_CHANGED, which is checked after expiry. A proposal
+    // already executed under a different digest falls through to it.
     const suppliedTermsDigest = (req as unknown as { proposal_terms_digest?: unknown }).proposal_terms_digest;
-    if (typeof suppliedTermsDigest === 'string') {
-      const expectedTermsDigest = outwardProposal(internalProposal, productMap).terms_digest;
-      if (suppliedTermsDigest !== expectedTermsDigest) {
-        return {
-          errors: [{
-            code: 'INVALID_REQUEST',
-            message: 'proposal_terms_digest does not match the committed proposal snapshot.',
-            field: 'proposal_terms_digest',
-            recovery: 'correctable',
-          }] as TaskError[],
-        };
-      }
-    }
+    const termsDigestMismatch = typeof suppliedTermsDigest === 'string'
+      && suppliedTermsDigest !== outwardProposal(internalProposal, productMap).terms_digest;
     if (internalProposal.__declined === true) {
       return {
         errors: [{
@@ -16453,7 +16804,7 @@ async function handleCreateMediaBuyUnlocked(
         }] as TaskError[],
       };
     }
-    if (compactProposal && internalProposal.__executed === true) {
+    if (compactProposal && internalProposal.__executed === true && !termsDigestMismatch) {
       return {
         errors: [{
           code: 'INVALID_STATE',
@@ -16493,6 +16844,17 @@ async function handleCreateMediaBuyUnlocked(
     if (proposal.expires_at && new Date(proposal.expires_at) < new Date()) {
       return {
         errors: [{ code: 'PROPOSAL_EXPIRED', message: `Proposal "${req.proposal_id}" expired at ${proposal.expires_at}. Request and finalize a fresh proposal before retrying.` }] as TaskError[],
+      };
+    }
+
+    if (termsDigestMismatch) {
+      return {
+        errors: [{
+          code: 'PROPOSAL_TERMS_CHANGED',
+          message: "proposal_terms_digest does not match the committed proposal's current terms_digest; nothing was accepted. Re-read the proposal and accept its current terms with the current terms_digest.",
+          field: 'proposal_terms_digest',
+          recovery: 'correctable',
+        }] as TaskError[],
       };
     }
 
@@ -16644,14 +17006,19 @@ async function handleCreateMediaBuyUnlocked(
 
   if (req.packages.length > MAX_PACKAGES_PER_BUY) {
     return {
-      errors: [{ code: 'LIMIT_EXCEEDED', message: `Too many packages: ${req.packages.length} (max ${MAX_PACKAGES_PER_BUY}).` }] as TaskError[],
+      errors: [{
+        code: 'VALIDATION_ERROR',
+        message: `Too many packages: ${req.packages.length} (max ${MAX_PACKAGES_PER_BUY} per media buy). Split the packages across several media buys.`,
+        field: 'packages',
+        recovery: 'correctable',
+        details: { limit: MAX_PACKAGES_PER_BUY },
+      }] as TaskError[],
     };
   }
 
-  if (session.mediaBuys.size >= MAX_MEDIA_BUYS_PER_SESSION) {
-    return {
-      errors: [{ code: 'LIMIT_EXCEEDED', message: `Session limit reached (max ${MAX_MEDIA_BUYS_PER_SESSION} media buys). Start a new session.` }] as TaskError[],
-    };
+  const mediaBuySlot = reserveMediaBuySlot(session, lifecycleSplitVersionForContext(ctx));
+  if (!mediaBuySlot.ok) {
+    return { errors: [mediaBuyLimitError(mediaBuySlot.liveCount)] };
   }
 
   // Validate dates
@@ -17033,7 +17400,6 @@ async function handleCreateMediaBuyUnlocked(
         creativeValidationSession,
         `packages[${i}].creative_assignments`,
         formatSnapshot.formats ?? [],
-        { declaresAssignmentSettings: declaresAssignmentSettings(ctx) },
       ));
     }
 
@@ -17073,7 +17439,7 @@ async function handleCreateMediaBuyUnlocked(
       }
       const assignedManifest = session.creatives.get(creativeId)?.manifest;
       if (assignedManifest) {
-        const violations = await validateCreativeForProduct(product, assignedManifest);
+        const violations = await validateAssignedCreative(product, assignedManifest);
         errors.push(...creativeValidationErrors(violations, `packages[${i}].creative_assignments[${j}]`));
       }
       creativeAssignments.push(creativeId);
@@ -17088,7 +17454,7 @@ async function handleCreateMediaBuyUnlocked(
           : undefined;
         const manifest = normalizedCreativeManifest(creative, existingCreative, identity.identity);
         if (!manifest) continue;
-        const violations = await validateCreativeForProduct(product, manifest);
+        const violations = await validateAssignedCreative(product, manifest);
         errors.push(...creativeValidationErrors(violations, `packages[${i}].creatives[${creativeIndex}]`));
       }
     }
@@ -17123,7 +17489,7 @@ async function handleCreateMediaBuyUnlocked(
         formatsToProvide: formatSnapshot.formats,
       }),
       creativeAssignments,
-      creativeAssignmentDetails: requestedAssignmentRows.map(assignment => structuredClone(assignment)),
+      creativeAssignmentDetails: requestedAssignmentRows.map(assignment => requestAssignmentRow(assignment)),
       targeting: targetingResult.targeting,
       ...(targetingResolution && { targetingResolution }),
       ...(propertyListApplication && { propertyListApplication }),
@@ -17362,6 +17728,11 @@ async function handleCreateMediaBuyUnlocked(
     }
   }
   if (holdSession) holdSession.complyExtensions.forcedMediaBuyHold = undefined;
+  // Evict only once the buy is certain to persist, and after its packages were
+  // numbered, so a refused request changes nothing and package ids never repeat.
+  if (!session.mediaBuys.has(mediaBuyId)) {
+    for (const evictedId of mediaBuySlot.evictions) evictMediaBuy(session, evictedId);
+  }
   session.mediaBuys.set(mediaBuyId, mediaBuy);
   await captureMediaBuyReportingState(
     ctx,
@@ -17417,7 +17788,6 @@ async function handleCreateMediaBuyUnlocked(
       end_time: pkg.endTime,
       ...packageFormatSelectorForWire(pkg, ctx),
       ...packageReadinessFields(pkg, session, ctx),
-      ...creativeStartPolicyForWire(ctx),
       ...(pkg.targeting && { targeting_overlay: targetingForWire(pkg.targeting) }),
       ...(pkg.targetingResolution && { targeting_resolution: pkg.targetingResolution }),
       ...(pkg.context && { context: pkg.context }),
@@ -17425,7 +17795,7 @@ async function handleCreateMediaBuyUnlocked(
         ext: packageExtWithPropertyApplication(pkg.ext, pkg.propertyListApplication),
       }),
       ...(pkg.committedMetrics && mediaBuy.confirmedAt !== null && { committed_metrics: pkg.committedMetrics }),
-      creative_assignments: pkg.creativeAssignmentDetails
+      creative_assignments: pkg.creativeAssignmentDetails?.map(row => requestAssignmentRow(row))
         ?? pkg.creativeAssignments.map(creativeId => ({ creative_id: creativeId })),
     })),
     ...(isRecord(req.context) && { context: req.context }),
@@ -17892,10 +18262,18 @@ export async function handleGetMediaBuyDelivery(args: ToolArgs, ctx: TrainingCon
     : 0;
 
   // Read simulated delivery upfront so vendor_metric_values can be spread into
-  // per-package entries inside the map below.
-  const simDeliveryEarly = req.start_date || req.end_date
+  // per-package entries inside the map below. A read-through compliance
+  // fixture may carry its own default delivery state (for example a broadcast
+  // buy whose audience is still maturing). Session buys never read it.
+  const complianceFixtureDelivery = session.mediaBuys.has(mb.mediaBuyId)
+    ? undefined
+    : getComplianceDeliverySimulation(
+      mb.mediaBuyId,
+      req.start_date || req.end_date ? { start: reportingStart, end: reportingEnd } : undefined,
+    );
+  const simDeliveryEarly = (req.start_date || req.end_date
     ? getDeliverySimulationForPeriod(session, mb.mediaBuyId, reportingStart, reportingEnd, reportingTimezone)
-    : getDeliverySimulation(session, mb.mediaBuyId);
+    : getDeliverySimulation(session, mb.mediaBuyId)) ?? complianceFixtureDelivery;
 
   // Build per-package metrics
   let totalImpressions = 0;
@@ -18263,10 +18641,25 @@ export async function handleGetMediaBuyDelivery(args: ToolArgs, ctx: TrainingCon
         ? injectedRowsBreakdown('by_installment_property', injectedRows?.installmentPropertyDelivery, installmentPropertyDimension)
         : {}),
     };
+    // Compliance fixture packages carry internal product labels that do not
+    // resolve against the catalog; their reporting facts live with the fixture.
+    const fixtureProductReporting = product ? undefined : getComplianceFixtureProductReporting(pkg.productId);
+    const productCoverage = isRecord((product as unknown as Record<string, unknown> | undefined)?.ext)
+      ? ((product as unknown as { ext: { training?: { coverage?: { countries?: string[] } } } }).ext.training?.coverage?.countries)
+      : undefined;
+    const geoDeviceKeywordBreakdown = dimensionalDeliveryBreakdowns({
+      reporting: (reporting as unknown as Record<string, unknown> | undefined) ?? fixtureProductReporting?.reportingCapabilities,
+      channels: channels ?? fixtureProductReporting?.channels,
+      coverageCountries: productCoverage ?? fixtureProductReporting?.coverageCountries,
+      targeting: pkg.targeting as unknown as Record<string, unknown> | undefined,
+      totals: { impressions, spend, clicks },
+      dimensions: req.reporting_dimensions,
+    });
     const packageMetricsWithBreakdown = {
       ...packageDeliveryMetrics,
       ...formatBreakdown,
       ...injectedPropertyBreakdown,
+      ...geoDeviceKeywordBreakdown,
     };
     return {
       package_id: pkg.packageId,
@@ -18565,6 +18958,24 @@ export async function handleSyncCreatives(args: ToolArgs, ctx: TrainingContext) 
       errors: [{ code: 'INVALID_REQUEST', message: 'At least one of creatives, assignments, or assignment_operations is required' }] as TaskError[],
     };
   }
+  // trackers and landing_page_url were withdrawn from the deprecated
+  // assignments[] row in 3.3 (adcp#8501); assignment_operations assign carries
+  // them. The row rejects them by name, and so does the agent, rather than
+  // silently dropping them.
+  const legacyAssignments = (req.assignments ?? []) as unknown as Array<Record<string, unknown>>;
+  for (let index = 0; index < legacyAssignments.length; index++) {
+    for (const field of ['trackers', 'landing_page_url'] as const) {
+      if (isRecord(legacyAssignments[index]) && legacyAssignments[index]![field] !== undefined) {
+        return {
+          errors: [{
+            code: 'INVALID_REQUEST',
+            message: `assignments[${index}].${field} is not defined on the deprecated assignments row; send it on an assignment_operations assign operation.`,
+            field: `assignments[${index}].${field}`,
+          }] as TaskError[],
+        };
+      }
+    }
+  }
   if (assignmentOperations?.length && (req as unknown as { validation_mode?: string }).validation_mode === 'lenient') {
     return {
       errors: [{ code: 'INVALID_REQUEST', message: 'assignment_operations are atomic and require validation_mode strict.', field: 'validation_mode' }] as TaskError[],
@@ -18602,9 +19013,21 @@ export async function handleSyncCreatives(args: ToolArgs, ctx: TrainingContext) 
     }
   }
 
-  if (!isDryRun && session.creatives.size + (req.creatives?.length ?? 0) > MAX_CREATIVES_PER_SESSION) {
+  // Re-syncing a stored creative_id updates it in place, so only new ids
+  // take a slot.
+  const newCreativeIds = new Set((req.creatives ?? [])
+    .map(creative => creative.creative_id)
+    .filter(creativeId => typeof creativeId === 'string' && !session.creatives.has(creativeId)));
+  // Inline creatives and controller seeding can leave more than the limit
+  // stored; a request that adds nothing is still accepted.
+  if (!isDryRun && newCreativeIds.size > 0 && session.creatives.size + newCreativeIds.size > MAX_CREATIVES_PER_SESSION) {
     return {
-      errors: [{ code: 'LIMIT_EXCEEDED', message: `Session limit reached (max ${MAX_CREATIVES_PER_SESSION} creatives). Start a new session.` }] as TaskError[],
+      errors: [{
+        code: 'INVALID_STATE',
+        message: `Creative limit reached: this account holds ${session.creatives.size} creatives and the request adds ${newCreativeIds.size} new creative_id(s) (max ${MAX_CREATIVES_PER_SESSION}). Re-sync an existing creative_id to update it; updates do not count toward the limit.`,
+        recovery: 'correctable',
+        details: { limit: MAX_CREATIVES_PER_SESSION, current: session.creatives.size },
+      }] as TaskError[],
     };
   }
 
@@ -18703,6 +19126,16 @@ export async function handleSyncCreatives(args: ToolArgs, ctx: TrainingContext) 
       (req.assignments ?? []) as unknown as CreativeAssignmentInput[],
     );
     if (nativeError) return { errors: [nativeError] as TaskError[] };
+    // image_carousel per-card constraints (3.3 cta_values) resolve the same way.
+    const carouselError = imageCarouselValidationError(
+      creativeShape,
+      creativeId,
+      `creatives[${creativeIndex}]`,
+      productValidationMap,
+      session,
+      (req.assignments ?? []) as unknown as CreativeAssignmentInput[],
+    );
+    if (carouselError) return { errors: [carouselError] as TaskError[] };
 
     const existingCreative = session.creatives.get(creativeId)
       ?? getSharedAccountCreative(accountId, creativeId);
@@ -18847,15 +19280,18 @@ export async function handleSyncCreatives(args: ToolArgs, ctx: TrainingContext) 
         liveChangeKinds = classifyCreativeChange(servingContent(existingCreative), nextContent, formatChanged);
         const decision = decideLiveUpdate(liveChangeKinds);
         if (decision.outcome === 'refuse') {
+          const refusedChanges = decision.refusedChanges.map(kind => servedChangeKind(kind, ctx.servedAdcpVersion));
           results.push({
             creative_id: creativeId,
             action: 'failed',
             errors: [{
               code: 'CREATIVE_LIVE_UPDATE_UNSUPPORTED',
-              message: `Creative ${creativeId} is live and this seller does not apply ${decision.refusedChanges.join(', ')} changes in place. Sync the change as a new creative_id and replace it on the live packages.`,
+              // Naming replace is safe: a seller declaring live_updates lists it
+              // in creative.assignment_operations, as this one does.
+              message: `Creative ${creativeId} is live and this seller does not apply ${refusedChanges.join(', ')} changes in place. Sync the change as a new creative_id and replace it on the live packages.`,
               field: `creatives[${creativeId}]`,
               recovery: 'correctable',
-              details: { refused_changes: decision.refusedChanges, live_package_ids: livePackages },
+              details: { refused_changes: refusedChanges, live_package_ids: livePackages },
             }] as TaskError[],
           });
           stagedCreativeManifests.delete(creativeId);
@@ -18884,7 +19320,7 @@ export async function handleSyncCreatives(args: ToolArgs, ctx: TrainingContext) 
           if (!pkg.creativeAssignments.includes(creativeId)) continue;
           const product = productValidationMap.get(pkg.productId);
           if (!product) continue;
-          assignedViolations.push(...await validateCreativeForProduct(product, candidateManifest));
+          assignedViolations.push(...await validateAssignedCreative(product, candidateManifest));
         }
       }
       if (assignedViolations.length > 0) {
@@ -19011,7 +19447,7 @@ export async function handleSyncCreatives(args: ToolArgs, ctx: TrainingContext) 
       action: existing ? 'updated' : 'created',
       status: servedStatus,
       ...(localization && { localization }),
-      ...(stagedUpdate && { staged_update: stagedUpdateWire(stagedUpdate) }),
+      ...(stagedUpdate && { staged_update: stagedUpdateWire(stagedUpdate, ctx.servedAdcpVersion) }),
     });
   }
 
@@ -19047,7 +19483,7 @@ export async function handleSyncCreatives(args: ToolArgs, ctx: TrainingContext) 
       const candidateManifest = stagedCreativeManifests.get(creativeId)
         ?? session.creatives.get(creativeId)?.manifest;
       if (product && candidateManifest) {
-        const violations = await validateCreativeForProduct(product, candidateManifest);
+        const violations = await validateAssignedCreative(product, candidateManifest);
         if (violations.length > 0) {
           assignmentResults.push({
             creative_id: creativeId,
@@ -19072,6 +19508,7 @@ export async function handleSyncCreatives(args: ToolArgs, ctx: TrainingContext) 
     const statusById = new Map(results.filter(result => result.status).map(result => [result.creative_id, result.status as string]));
     const settings = declaresAssignmentSettings(ctx);
     const plan = await planAssignmentOperations(session, assignmentOperations, {
+      acceptedOperations: acceptedAssignmentOperations(ctx),
       supportsTrackers: settings,
       supportsLandingPage: settings,
       requestCreativeIds: accepted,
@@ -19082,7 +19519,7 @@ export async function handleSyncCreatives(args: ToolArgs, ctx: TrainingContext) 
         const manifest = stagedCreativeManifests.get(creativeId)
           ?? (session.creatives.get(creativeId) ?? getSharedAccountCreative(accountId, creativeId))?.manifest;
         if (!product || !manifest) return undefined;
-        const violations = await validateCreativeForProduct(product, manifest);
+        const violations = await validateAssignedCreative(product, manifest);
         return violations.length > 0
           ? `Creative ${creativeId} does not satisfy product ${product.product_id}: ${violations.map(v => v.rule).join(', ')}`
           : undefined;
@@ -19190,9 +19627,10 @@ function nextPackageIndex(session: Pick<SessionState, 'mediaBuys'>): number {
 const EMPTY_FORMAT_IDENTITY = { formatId: undefined, formatKind: undefined, formatOptionRef: undefined } as const;
 
 /** Live creative updates ship with the creative library surfaces (3.2+ wire,
- * outside the frozen 3.0 facade). /sales declares has_creative_library only
- * where the account change feed is advertised (tenants/router.ts), and
- * live_updates requires the library, so the two share one gate. */
+ * outside the frozen 3.0 facade). /sales declares has_creative_library on
+ * every served release whose schema carries the field (tenants/router.ts);
+ * live_updates is the narrower surface, so it keeps the account change feed
+ * gate it shipped behind rather than following the library declaration. */
 function liveCreativeUpdatesEnabled(ctx: TrainingContext): boolean {
   const served = ctx.servedAdcpVersion ?? TRAINING_AGENT_CURRENT_ADCP_VERSION;
   // The capability is a 3.3 field, withheld below 3.3, so the behavior it
@@ -19239,6 +19677,16 @@ function assignmentTrackerSlotProblem(
     if (problem) return `${problem} (format option ${label})`;
   }
   return undefined;
+}
+
+/** The sync_creatives assignment_operations this tenant accepts. The
+ * monolith (no tenant) lists them in creative.assignment_operations here;
+ * /sales lists the same set in tenants/router.ts. The served-release
+ * projection withholds the list below 3.3, but enforcement applies at every
+ * served version: the creative routes, which have no packages to assign to,
+ * accept none and refuse every operation, including at 3.2. */
+function acceptedAssignmentOperations(ctx: TrainingContext): ReadonlyArray<string> {
+  return ctx.tenantId == null || ctx.tenantId === 'sales' ? TRAINING_ASSIGNMENT_OPERATIONS : [];
 }
 
 /** Assignment trackers and landing-page overrides (3.3) ride the same gate:
@@ -19491,7 +19939,11 @@ export async function handleListCreatives(args: ToolArgs, ctx: TrainingContext) 
   // emission-on-omit behaviour here is deliberate per the has_creative_library
   // gate in #2847 and tracks the spec-side clarification referenced there.
   const emitPricing = creativeBillsThroughAdcp(ctx) && Boolean(req.account) && req.include_pricing !== false;
-  const selectedFields = req.fields?.length ? new Set(req.fields) : undefined;
+  const selectedFields = req.fields?.length
+    ? new Set(req.fields.map(field => fieldNameIn4_0(field, CREATIVE_FIELDS_RENAMED_IN_4_0)))
+    : undefined;
+  // 3.x names the creative timestamps created_date and updated_date (#9122).
+  const namesBefore4_0 = servesNamesBefore4_0(ctx.servedAdcpVersion);
   // 3.0 identifies every listed creative by `format_id` (required); the
   // canonical `format_kind` record arrives in 3.1. Project canonical
   // creatives to their legacy format for a 3.0 caller.
@@ -19529,8 +19981,8 @@ export async function handleListCreatives(args: ToolArgs, ctx: TrainingContext) 
         ...creativeFormatRecord(c),
         name: c.name ?? c.creativeId,
         status: c.status,
-        created_date: c.syncedAt,
-        updated_date: c.syncedAt,
+        created_at: c.syncedAt,
+        updated_at: c.syncedAt,
         ...(c.manifest?.assets
           && (!selectedFields || selectedFields.has('assets') || selectedFields.has('localization'))
           && { assets: c.manifest.assets }),
@@ -19549,7 +20001,7 @@ export async function handleListCreatives(args: ToolArgs, ctx: TrainingContext) 
       }
       if (declaresLiveCreativeUpdates(ctx)) {
         if (c.stagedUpdate && (!selectedFields || selectedFields.has('staged_update'))) {
-          base.staged_update = stagedUpdateWire(c.stagedUpdate);
+          base.staged_update = stagedUpdateWire(c.stagedUpdate, ctx.servedAdcpVersion);
         }
       }
       if (declaresAssignmentSettings(ctx) && req.include_assignments !== false
@@ -19562,7 +20014,7 @@ export async function handleListCreatives(args: ToolArgs, ctx: TrainingContext) 
             rows.push({
               package_id: pkg.packageId,
               media_buy_id: mb.mediaBuyId,
-              assigned_date: mb.createdAt,
+              assigned_at: mb.createdAt,
               ...assignmentReadbackFields(assignmentRow(pkg, c.creativeId), c, { supportsTrackers: true, supportsLandingPage: true }),
             });
           }
@@ -19572,7 +20024,9 @@ export async function handleListCreatives(args: ToolArgs, ctx: TrainingContext) 
           assignment_count: rows.length,
           returned_assignment_count: Math.min(rows.length, limit),
           assignments_truncated: rows.length > limit,
-          assigned_packages: rows.slice(0, limit),
+          assigned_packages: namesBefore4_0
+            ? rows.slice(0, limit).map(row => renameKeys(row, ASSIGNMENT_FIELDS_RENAMED_IN_4_0))
+            : rows.slice(0, limit),
         };
       }
       if (c.purge) {
@@ -19586,7 +20040,7 @@ export async function handleListCreatives(args: ToolArgs, ctx: TrainingContext) 
         const limit = Math.min(Math.max(req.webhook_activity_limit ?? 50, 1), 200);
         base.webhook_activity = (c.webhookActivity ?? []).slice(0, limit);
       }
-      return base;
+      return namesBefore4_0 ? renameKeys(base, CREATIVE_FIELDS_RENAMED_IN_4_0) : base;
     }),
   };
 }
@@ -19934,9 +20388,6 @@ async function handleUpdateMediaBuyUnlocked(
     };
   }
 
-  const creativeStartPolicyError = unsupportedCreativeStartPolicyError(req);
-  if (creativeStartPolicyError) return { errors: [creativeStartPolicyError] };
-
   if (
     !options.acceptedProposalExecution
     && Object.hasOwn(req as unknown as Record<string, unknown>, 'invoice_recipient')
@@ -20242,7 +20693,7 @@ async function handleUpdateMediaBuyUnlocked(
             : undefined;
           const manifest = normalizedCreativeManifest(inlineCreative, existingCreative, identity.identity);
           if (!manifest) continue;
-          const violations = await validateCreativeForProduct(product, manifest);
+          const violations = await validateAssignedCreative(product, manifest);
           if (violations.length > 0) {
             return { errors: creativeValidationErrors(violations, `packages[${pkgId}].creatives[${creativeIndex}]`) };
           }
@@ -20256,12 +20707,17 @@ async function handleUpdateMediaBuyUnlocked(
           };
         }
       }
+      const storedRows = update.creatives === undefined && assignments === undefined;
       const candidateRows = update.creatives !== undefined
         ? inlineCreativeAssignmentRows(update.creatives)
         : assignments !== undefined
           ? assignments.map(assignment => structuredClone(assignment))
           : (pkg.creativeAssignmentDetails
             ?? pkg.creativeAssignments.map(creativeId => ({ creative_id: creativeId })));
+      // Rows this update supplies route a manifest onto the package, so they
+      // need format_option_ref where the product declares the kind twice.
+      // Stored rows on a targeting-only update keep the product check alone.
+      const validateRow = storedRows ? validateCreativeForProduct : validateAssignedCreative;
       for (const assignment of candidateRows) {
         const cid = assignment.creative_id;
         if (typeof cid !== 'string' || cid.length === 0) {
@@ -20270,9 +20726,11 @@ async function handleUpdateMediaBuyUnlocked(
         if (!creativeValidationSession.creatives.has(cid)) {
           return { errors: [{ code: 'CREATIVE_NOT_FOUND', message: `Creative not found: ${cid}. Sync the creative via sync_creatives before assigning.`, field: `packages[${pkgId}].creative_assignments` }] };
         }
-        const manifest = session.creatives.get(cid)?.manifest;
+        // The post-update library, so an inline re-send that adds the ref is
+        // checked as sent.
+        const manifest = creativeValidationSession.creatives.get(cid)?.manifest;
         if (product && manifest) {
-          const violations = await validateCreativeForProduct(product, manifest);
+          const violations = await validateRow(product, manifest);
           if (violations.length > 0) {
             return { errors: creativeValidationErrors(violations, `packages[${pkgId}].creative_assignments`) };
           }
@@ -20292,7 +20750,7 @@ async function handleUpdateMediaBuyUnlocked(
           creativeValidationSession,
           `packages[${pkgId}].creative_assignments`,
           (pkg.formatsToProvide ?? []) as CanonicalPackageFormat[],
-          { declaresAssignmentSettings: declaresAssignmentSettings(ctx) },
+          { storedAssignmentSettings: storedRows },
         );
         if (assignmentErrors.length) return { errors: assignmentErrors };
       }
@@ -20551,7 +21009,7 @@ async function handleUpdateMediaBuyUnlocked(
       if (creativeAssignments !== undefined) {
         const creativeIds = creativeAssignments.map(a => a.creative_id);
         pkg.creativeAssignments = creativeIds;
-        pkg.creativeAssignmentDetails = structuredClone(creativeAssignments);
+        pkg.creativeAssignmentDetails = creativeAssignments.map(assignment => requestAssignmentRow(assignment));
         affectedPackageIds.add(pkgId);
         mb.history.push({ revision: mb.revision, timestamp: now, actor: 'buyer', action: 'creative_assignments_updated', summary: `Package ${pkgId} creative assignments replaced (${creativeIds.length} creatives)`, packageId: pkgId });
       }
@@ -20596,7 +21054,13 @@ async function handleUpdateMediaBuyUnlocked(
     const enforceLifecycleSplit = supportsLifecycleSplitCompatibility(lifecycleSplitVersionForContext(ctx));
     if (mb.packages.length + newPackages.length > MAX_PACKAGES_PER_BUY) {
       return {
-        errors: [{ code: 'LIMIT_EXCEEDED', message: `Adding ${newPackages.length} packages would exceed the per-buy limit of ${MAX_PACKAGES_PER_BUY}.` }] as TaskError[],
+        errors: [{
+          code: 'VALIDATION_ERROR',
+          message: `Adding ${newPackages.length} packages would exceed the per-buy limit of ${MAX_PACKAGES_PER_BUY}; this media buy already has ${mb.packages.length}, canceled packages included. Add the packages to another media buy instead.`,
+          field: 'new_packages',
+          recovery: 'correctable',
+          details: { limit: MAX_PACKAGES_PER_BUY, current: mb.packages.length },
+        }] as TaskError[],
       };
     }
     // Number new packages after every pkg-N in the account, including this
@@ -20684,15 +21148,13 @@ async function handleUpdateMediaBuyUnlocked(
         undefined,
         now,
       );
-      const assignmentRows = [
-        ...(Array.isArray(npkg.creative_assignments)
-          ? npkg.creative_assignments.map(assignment =>
-            structuredClone(assignment) as unknown as LegacyCreativeAssignmentRow
-          )
-          : []),
-        ...inlineCreativeAssignmentRows(npkg.creatives),
-      ];
-      for (const assignment of assignmentRows) {
+      const libraryRows = Array.isArray(npkg.creative_assignments)
+        ? npkg.creative_assignments.map(assignment =>
+          structuredClone(assignment) as unknown as LegacyCreativeAssignmentRow
+        )
+        : [];
+      const assignmentRows = [...libraryRows, ...inlineCreativeAssignmentRows(npkg.creatives)];
+      for (const [j, assignment] of assignmentRows.entries()) {
         if (enforceLifecycleSplit && (typeof assignment.creative_id !== 'string' || !creativeValidationSession.creatives.has(assignment.creative_id))) {
           return {
             errors: [{
@@ -20701,6 +21163,16 @@ async function handleUpdateMediaBuyUnlocked(
               field: `new_packages[${i}].creative_assignments`,
             }] as TaskError[],
           };
+        }
+        const manifest = enforceLifecycleSplit && typeof assignment.creative_id === 'string'
+          ? creativeValidationSession.creatives.get(assignment.creative_id)?.manifest
+          : undefined;
+        const routing = manifest ? missingFormatOptionRefViolation(product, manifest) : [];
+        if (routing.length > 0) {
+          const fieldPrefix = j < libraryRows.length
+            ? `new_packages[${i}].creative_assignments[${j}]`
+            : `new_packages[${i}].creatives[${j - libraryRows.length}]`;
+          return { errors: creativeValidationErrors(routing, fieldPrefix) };
         }
       }
       if (enforceLifecycleSplit) {
@@ -20711,7 +21183,6 @@ async function handleUpdateMediaBuyUnlocked(
           creativeValidationSession,
           `new_packages[${i}].creative_assignments`,
           formatSnapshot.formats ?? [],
-          { declaresAssignmentSettings: declaresAssignmentSettings(ctx) },
         );
         if (assignmentErrors.length) return { errors: assignmentErrors };
       }
@@ -20748,7 +21219,7 @@ async function handleUpdateMediaBuyUnlocked(
           formatsToProvide: formatSnapshot.formats,
         }),
         creativeAssignments: assignmentRows.flatMap(row => typeof row.creative_id === 'string' ? [row.creative_id] : []),
-        creativeAssignmentDetails: assignmentRows.map(row => structuredClone(row)),
+        creativeAssignmentDetails: assignmentRows.map(row => requestAssignmentRow(row)),
         targeting: targetingResult.targeting,
         targetingResolution: packageTargetingResolution(product, targetingResult.targeting),
         ...(newPackageListOutcome.application && { propertyListApplication: newPackageListOutcome.application }),
@@ -20908,7 +21379,7 @@ async function handleUpdateMediaBuyUnlocked(
         creativeValidationSession,
         `packages[${pkg.packageId}].creative_assignments`,
         (pkg.formatsToProvide ?? []) as CanonicalPackageFormat[],
-        { declaresAssignmentSettings: declaresAssignmentSettings(ctx) },
+        { storedAssignmentSettings: true },
       );
       if (assignmentErrors.length) return { errors: assignmentErrors };
     }
@@ -20987,7 +21458,6 @@ async function handleUpdateMediaBuyUnlocked(
     end_time: pkg.endTime,
     ...packageFormatSelectorForWire(pkg, ctx),
     ...packageReadinessFields(pkg, session, ctx),
-    ...creativeStartPolicyForWire(ctx),
     ...(pkg.targeting && { targeting_overlay: targetingForWire(pkg.targeting) }),
     ...(pkg.targetingResolution && { targeting_resolution: pkg.targetingResolution }),
     ...(pkg.context && { context: pkg.context }),
@@ -20995,7 +21465,7 @@ async function handleUpdateMediaBuyUnlocked(
       ext: packageExtWithPropertyApplication(pkg.ext, pkg.propertyListApplication),
     }),
     ...(pkg.committedMetrics && { committed_metrics: pkg.committedMetrics }),
-    creative_assignments: pkg.creativeAssignmentDetails
+    creative_assignments: pkg.creativeAssignmentDetails?.map(row => requestAssignmentRow(row))
       ?? pkg.creativeAssignments.map(creativeId => ({ creative_id: creativeId })),
     ...(pkg.canceledAt && {
       cancellation: { canceled_at: pkg.canceledAt, canceled_by: pkg.canceledBy, reason: pkg.cancellationReason },
@@ -21083,6 +21553,9 @@ export async function handleGetAdcpCapabilities(args: ToolArgs, ctx: TrainingCon
     .filter(tool => toolAvailableForServedAdcpVersion(tool.name, servedAdcpVersion))
     .map(t => t.name)
     .filter(name => name !== 'get_adcp_capabilities');
+  // Declared from the tools served at this release, so it cannot drift from
+  // tools/list (adcp#8981).
+  const lifecycleTools = servedLifecycleTools(tasks, servedAdcpVersion);
   const channels = [...new Set(PUBLISHERS.flatMap(p => p.channels))].sort();
   const publisherDomains = PUBLISHERS.map(p => p.domain);
   const signingCap = selectSigningCapability(ctx);
@@ -21242,9 +21715,12 @@ export async function handleGetAdcpCapabilities(args: ToolArgs, ctx: TrainingCon
       ...(acceptancePolicyDiscoveryCapability(servedAdcpVersion, ctx.tenantId) && {
         acceptance_policy_discovery: acceptancePolicyDiscoveryCapability(servedAdcpVersion, ctx.tenantId),
       }),
-      ...(supportsGetProductsRejected(servedAdcpVersion) && {
-        lifecycle_tools: [...PRODUCT_DISCOVERY_LIFECYCLE_TOOLS],
-        proposal_refinement: proposalCapabilitiesForProfile(ctx.proposalNegotiationProfile),
+      ...(supportsGetProductsRejected(servedAdcpVersion) && lifecycleTools.length > 0 && {
+        lifecycle_tools: lifecycleTools,
+        // Describes refine_proposals, so the schema requires that tool declared.
+        ...(lifecycleTools.includes('refine_proposals') && {
+          proposal_refinement: proposalCapabilitiesForProfile(ctx.proposalNegotiationProfile),
+        }),
       }),
       supports_proposals: true,
       // Flexible-window availability discovery: parses
@@ -21352,6 +21828,15 @@ export async function handleGetAdcpCapabilities(args: ToolArgs, ctx: TrainingCon
             property_list: true,
             property_list_exclude: true,
           }),
+          // Placement refs are checked against the product's own placements
+          // and per-package limit, and radius proximity is held to the
+          // product's entry limit; Product.overlay_support stays
+          // authoritative. Collection lists are not declared because this
+          // seller never fetches them.
+          ...(!isThreeZeroResponse && {
+            placement_selection: true,
+            geo_proximity: { radius: true },
+          }),
         },
         ...(includeThreeOneFields(ctx) && {
           creative_specs: {
@@ -21370,7 +21855,10 @@ export async function handleGetAdcpCapabilities(args: ToolArgs, ctx: TrainingCon
         supports_provenance: true,
         supports_registry_policy_enforcement: true,
       }),
-      ...(declaresLiveCreativeUpdates(ctx) && { live_updates: liveUpdatesCapability() }),
+      ...(declaresLiveCreativeUpdates(ctx) && { live_updates: liveUpdatesCapability(ctx.servedAdcpVersion) }),
+      ...(!isThreeZeroStoryboardCompat(ctx) && acceptedAssignmentOperations(ctx).length > 0 && {
+        assignment_operations: [...acceptedAssignmentOperations(ctx)],
+      }),
       ...(declaresAssignmentSettings(ctx) && {
         supports_assignment_trackers: true,
         supports_assignment_landing_page: true,
@@ -21934,7 +22422,6 @@ export async function handleActivateSignal(args: ToolArgs, ctx: TrainingContext)
 export async function handleGetCreativeDelivery(args: ToolArgs, ctx: TrainingContext) {
   const req = args as unknown as GetCreativeDeliveryRequest & ToolArgs;
   const session = await getSession(creativeSessionKey(req, ctx));
-  const agentUrl = getAgentUrl();
 
   // Resolve media buy IDs from multiple input formats
   const mediaBuyIds = req.media_buy_ids;
@@ -23234,6 +23721,49 @@ function pickBuyerNominatedVerifierUrl(provenance: Record<string, unknown> | und
   return null;
 }
 
+/** Usage-record room for one account touched by a report_usage batch. */
+interface UsageAccountRoom {
+  account: ReportUsageArgs['usage'][number]['account'];
+  current: number;
+  remaining: number;
+  requested: number;
+}
+
+function usageLimitMessage(overLimit: UsageAccountRoom[], everyAccountFull: boolean): string {
+  const expiry = `${SESSION_RETENTION_MS / MS_PER_HOUR} hours without any change`;
+  const [only] = overLimit;
+  if (everyAccountFull && overLimit.length === 1) {
+    return `Usage record limit reached: an account in this report already stores ${only.current} usage records (max ${MAX_USAGE_RECORDS_PER_SESSION}). The sandbox keeps every accepted record, so it cannot store more for that account until its sandbox session expires after ${expiry}.`;
+  }
+  if (everyAccountFull) {
+    return `Usage record limit reached: every account in this report is full (max ${MAX_USAGE_RECORDS_PER_SESSION} usage records each). The sandbox keeps every accepted record, so it cannot store more for these accounts until their sandbox sessions expire after ${expiry}.`;
+  }
+  if (overLimit.length === 1) {
+    const fix = only.remaining === 0 ? 'Leave that account out of the report' : 'Send at most that many records for it';
+    return `Usage record limit: an account in this report already stores ${only.current} usage records (max ${MAX_USAGE_RECORDS_PER_SESSION}) and can accept ${only.remaining} more. ${fix}; accepted records are never removed.`;
+  }
+  return `Usage record limit: ${overLimit.length} accounts in this report would exceed ${MAX_USAGE_RECORDS_PER_SESSION} stored usage records. details.accounts gives each one's remaining room; send at most that many records per account (leave out accounts with 0) and resend. Accepted records are never removed.`;
+}
+
+/**
+ * Accepted usage records are never removed (the cumulative vendor_cost check
+ * reads them). The refusal is terminal only when every account in the batch is
+ * full, since then no change to the request can store anything until the
+ * sessions expire; otherwise dropping or trimming records makes it fit.
+ */
+function usageRecordLimitError(overLimit: UsageAccountRoom[], everyAccountFull: boolean): TaskError {
+  return {
+    code: 'INVALID_STATE',
+    message: usageLimitMessage(overLimit, everyAccountFull),
+    recovery: everyAccountFull ? 'terminal' : 'correctable',
+    details: {
+      limit: MAX_USAGE_RECORDS_PER_SESSION,
+      ...(overLimit.length === 1 && { current: overLimit[0].current }),
+      accounts: overLimit,
+    },
+  };
+}
+
 export async function handleReportUsage(args: ToolArgs, ctx: TrainingContext) {
   const req = args as unknown as ReportUsageArgs;
 
@@ -23263,14 +23793,22 @@ export async function handleReportUsage(args: ToolArgs, ctx: TrainingContext) {
     }
     return sessionPromise;
   }));
-  const incomingBySession = new Map<import('./types.js').SessionState, number>();
-  for (const session of usageSessions) {
-    incomingBySession.set(session, (incomingBySession.get(session) ?? 0) + 1);
-  }
-  if ([...incomingBySession].some(([session, incoming]) => (
-    session.usageRecords.length + incoming > MAX_USAGE_RECORDS_PER_SESSION
-  ))) {
-    return { errors: [{ code: 'LIMIT_EXCEEDED', message: `Usage record limit (${MAX_USAGE_RECORDS_PER_SESSION}) would be exceeded for at least one account.` }] };
+  const roomBySession = new Map<import('./types.js').SessionState, UsageAccountRoom>();
+  req.usage.forEach((record, index) => {
+    const session = usageSessions[index];
+    const room = roomBySession.get(session) ?? {
+      account: record.account,
+      current: session.usageRecords.length,
+      remaining: Math.max(0, MAX_USAGE_RECORDS_PER_SESSION - session.usageRecords.length),
+      requested: 0,
+    };
+    room.requested += 1;
+    roomBySession.set(session, room);
+  });
+  const rooms = [...roomBySession.values()];
+  const overLimit = rooms.filter(room => room.requested > room.remaining);
+  if (overLimit.length > 0) {
+    return { errors: [usageRecordLimitError(overLimit, rooms.every(room => room.remaining === 0))] };
   }
 
   let accepted = 0;
@@ -24092,7 +24630,7 @@ export async function handleBuyProducts(
     sessionKeyFromArgs(args, ctx.mode, ctx.userId, ctx.moduleId),
     controllerFixtureSessionKey(args, ctx),
   );
-  const feed = productWholesaleFeedMeta(args, session);
+  const feed = productWholesaleFeedMeta(args, session, ctx);
   if (args.feed_version !== feed.wholesale_feed_version) {
     return { errors: [{
       code: 'INVALID_REQUEST',
@@ -24120,6 +24658,20 @@ export async function handleBuyProducts(
   const targetedPackageCounts = new Map<string, number>();
   for (let index = 0; index < args.purchases.length; index++) {
     const purchase = args.purchases[index]!;
+    // Each purchase becomes accepted commercial_terms the seller is bound by,
+    // member for member (media-buy/commercial-terms.json). A member the agent
+    // cannot interpret is rejected, never dropped or carried uninterpreted.
+    const [unrecognized] = undeclaredMembers(purchase, 'media-buy/product-purchase-input.json');
+    if (unrecognized) {
+      return {
+        errors: [{
+          code: 'UNRECOGNIZED_TERMS',
+          message: 'The purchase carries a member this seller cannot interpret, so it cannot accept the terms.',
+          field: `purchases[${index}]${unrecognized.map(segment => (/^\d+$/.test(segment) ? `[${segment}]` : `.${segment}`)).join('')}`,
+          recovery: 'correctable',
+        }],
+      };
+    }
     const product = catalog.get(purchase.product_id);
     const pricing = product?.pricing_options.find(
       option => option.pricing_option_id === purchase.pricing_option_id,
@@ -24396,17 +24948,31 @@ function proposalAcceptanceSnapshot(
     return { response: { errors: [{ code: 'INVALID_STATE', message: `Proposal ${args.proposal_id} was declined and cannot be accepted.`, field: 'proposal_id' }] } };
   }
   const proposal = canonicalProposalFromRecord(record);
-  if (record.accepted) {
+  const digestMatches = proposal.terms_digest === args.proposal_terms_digest;
+  if (record.accepted && digestMatches) {
     return { response: { errors: [{ code: 'INVALID_STATE', message: `Proposal ${args.proposal_id} was already accepted.`, field: 'proposal_id' }] } };
   }
-  if (proposal.proposal_status !== 'committed') {
+  // The proposal-state codes take precedence over PROPOSAL_TERMS_CHANGED. A
+  // proposal already accepted under a different digest falls through to it.
+  if (!record.accepted && proposal.proposal_status !== 'committed') {
     return { response: { errors: [{ code: 'PROPOSAL_NOT_COMMITTED', message: `Proposal ${args.proposal_id} is not committed.`, field: 'proposal_id' }] } };
   }
   if (proposal.expires_at && Date.parse(proposal.expires_at) <= Date.now()) {
     return { response: { errors: [{ code: 'PROPOSAL_EXPIRED', message: `Proposal ${args.proposal_id} expired at ${proposal.expires_at}.`, field: 'proposal_id' }] } };
   }
-  if (proposal.terms_digest !== args.proposal_terms_digest) {
-    return { response: { errors: [{ code: 'INVALID_REQUEST', message: 'proposal_terms_digest does not match the committed proposal snapshot.', field: 'proposal_terms_digest' }] } };
+  if (!digestMatches) {
+    return {
+      response: {
+        errors: [{
+          code: 'PROPOSAL_TERMS_CHANGED',
+          message: record.accepted
+            ? "Proposal was already accepted under a different terms_digest; nothing changed. Find the existing MediaBuy through get_media_buys."
+            : "proposal_terms_digest does not match the committed proposal's current terms_digest; nothing was accepted. Re-read the proposal and accept its current terms with the current terms_digest.",
+          field: 'proposal_terms_digest',
+          recovery: 'correctable',
+        }],
+      },
+    };
   }
   return { proposal };
 }
@@ -25232,8 +25798,10 @@ function validateIdempotencyProtectedInput(
     return { message: 'brief must be a string when provided', field: 'brief' };
   }
   if (Array.isArray(args.refine) && args.refine.some(entry => isRecord(entry) && 'package' in entry)) {
-    // The pinned SDK preserves unknown entry fields. Validate structured
-    // packages against source before replay claims or downstream state changes.
+    // refine[].package was withdrawn from 3.3 (adcp#8501). The pinned SDK
+    // preserves unknown entry fields, so validate against source, whose
+    // entries reject it by name, before replay claims or state changes.
+    // A facade rejects a field it cannot honor rather than dropping it.
     const sourceError = validateProductDiscoverySourceInput('get-products-request', args);
     if (sourceError) return sourceError;
   }
@@ -25248,10 +25816,6 @@ function validateIdempotencyProtectedInput(
         field: 'refine',
       };
     }
-    const reasons = new Set([
-      'price', 'inventory_fit', 'audience_fit', 'creative_unsupported', 'measurement_unsupported',
-      'policy', 'timing', 'budget_changed', 'selected_alternative', 'other',
-    ]);
     const invalidIndex = (args.refine as unknown[]).findIndex(entry => (
       isRecord(entry)
       && entry.scope === 'proposal'
@@ -25259,7 +25823,7 @@ function validateIdempotencyProtectedInput(
       && (
         typeof entry.proposal_id !== 'string'
         || typeof entry.reason !== 'string'
-        || !reasons.has(entry.reason)
+        || !PROPOSAL_DECLINE_REASONS.has(entry.reason)
         || (entry.reason === 'other' && !(typeof entry.detail === 'string' && entry.detail.length > 0))
       )
     ));

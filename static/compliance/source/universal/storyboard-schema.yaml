@@ -617,6 +617,16 @@
 #       `get_products` wholesale request, scoped to the run's resolved sandbox
 #       account when one exists. The request omits `brief`, filters, and `fields`
 #       so matching operates on the complete returned product objects.
+#       A run at AdCP 3.2 or later MAY instead sweep with `list_products`, but
+#       ONLY when the agent does not advertise `get_products`. That request
+#       omits `criteria` and `fields`, sets `max_results: 100`, is scoped to the
+#       same resolved sandbox account, and follows `next_cursor` (sent back as
+#       `cursor`) until a page carries none. The `list_products` sweep uses the
+#       same response validation, deterministic selection, and
+#       unavailable/failed rules as the `get_products` sweep. An agent that
+#       advertises `get_products` is swept with `get_products`; an agent that
+#       advertises neither tool has no qualifying discovery surface, so its
+#       discover strategy is unavailable.
 #     - construct: execute the entity-type-specific buyer lifecycle declared by
 #       the runner contract, then apply required force_* transitions. A runner
 #       MUST NOT invent a generic construct path for an entity type whose setup
@@ -1646,7 +1656,13 @@
 #       runner-output-contract.yaml > skip_result.reasons.peer_branch_taken).
 #       They MUST NOT surface as `failed` in the storyboard summary, and
 #       MUST NOT be conflated with `not_applicable` (reserved for coverage
-#       gaps — agent didn't declare the protocol).
+#       gaps — agent didn't declare the protocol). This includes steps of
+#       the non-contributing branch that skipped `prerequisite_failed`
+#       because an earlier stateful step in the same phase failed: they
+#       are part of the moot branch, so they also grade
+#       `peer_branch_taken` and are not coverage gaps. A
+#       `prerequisite_failed` cascade that reached the branch from another
+#       phase keeps its grade.
 #     - If no branch contributed, the final `assert_contribution` step
 #       fails the storyboard. Individual branch step failures still grade
 #       `failed` so the implementor sees what each branch observed.

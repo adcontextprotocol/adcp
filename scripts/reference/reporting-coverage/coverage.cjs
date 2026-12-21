@@ -129,12 +129,19 @@ function scheduleFor(offering, version, input, used) {
       const timeline = override !== undefined
         ? [{ from: -Infinity, zone: checkZone(override, 'selector.period_timezone', used) }]
         : accountZoneTimeline(input, offering.offering_id, used);
+      // An account timezone change is a cutover (get_reporting_status "Account timezone change": "the old
+      // timezone's schedule is outgoing. The E instant is listed as effective_at"), so on a billing offering
+      // it owes the billing stub like any other cutover: "On a billing offering the stretch from effective_at
+      // to the first new-timezone boundary is a stub" (reporting-subscription-coverage.json timezone_cutovers,
+      // reporting-delivery-config.json billing_continuity). Each piece after the first begins at one.
+      const billing = offering.feed_purpose === 'billing';
       const pieces = timeline.map((entry, index) => ({
         from: entry.from,
         until: index + 1 < timeline.length ? timeline[index + 1].from : Infinity,
         calendar: localCalendar(duration, entry.zone),
+        stubAtStart: billing && index > 0,
       }));
-      return { key: JSON.stringify(pieces.map(piece => [piece.from, piece.calendar.key])), pieces };
+      return { key: JSON.stringify(pieces.map(piece => [piece.from, piece.calendar.key, piece.stubAtStart])), pieces };
     }
     case 'source_timezone': {
       let zone = schedule.period_timezone;
@@ -157,13 +164,34 @@ function scheduleFor(offering, version, input, used) {
   }
 }
 
-/** Every period of a schedule overlapping [lo, hi], tagged with the piece that owns it. */
+/**
+ * The billing stub a piece begins with (see scheduleFor), or null: [effective_at, first new-timezone boundary
+ * after it), empty exactly when effective_at is itself a new-timezone boundary. A further change before that
+ * boundary ends it, so no instant is owed twice.
+ */
+function timezoneStub(piece) {
+  if (!piece.stubAtStart) return null;
+  const around = piece.calendar.periods(piece.from, piece.from);
+  if (around.some(period => period.start === piece.from || period.end === piece.from)) return null;
+  const containing = around.find(period => period.start < piece.from && period.end > piece.from);
+  if (containing === undefined) throw new Error('no new-timezone period contains a timezone cutover');
+  const end = Math.min(containing.end, piece.until);
+  return end > piece.from ? { start: piece.from, end, stub: true } : null;
+}
+
+/**
+ * Every period of a schedule overlapping [lo, hi], tagged with the piece that owns it, including a timezone
+ * cutover's billing stub: it is one of the schedule's periods, so a later cutover's E counts it ("The outgoing
+ * schedule owes its periods that start before T, in full. Let E be the end of the last of them").
+ */
 function schedulePeriods(schedule, lo, hi) {
   const out = [];
   for (const piece of schedule.pieces) {
     for (const period of piece.calendar.periods(lo, hi)) {
       if (period.start >= piece.from && period.start < piece.until) out.push(period);
     }
+    const stub = timezoneStub(piece);
+    if (stub !== null && stub.start <= hi && stub.end >= lo) out.push(stub);
   }
   return out.sort((a, b) => a.start - b.start || a.end - b.end);
 }
@@ -215,6 +243,7 @@ function resolvePackage(pkg, version, offeringsById, at) {
       continue;
     }
     if (!canProduceTimezone(schedule, selector.period_timezone)) continue;
+    if (!systemsMatch(selector.dimension_systems, offering.dimension_systems)) continue;
     if (!Array.isArray(offering.standard_dimensions)) {
       // sync_principal: "Sellers advertising subscriptions MUST publish standard_dimensions on every offering."
       throw new CoverageInputError('missing_standard_dimensions', `${id} does not publish standard_dimensions`);
@@ -239,6 +268,24 @@ function resolvePackage(pkg, version, offeringsById, at) {
   if (match === 'all') return including.map(offering => offering.offering_id);
   const most = Math.max(-1, ...including.map(offering => mapped(offering).size));
   return including.filter(offering => mapped(offering).size === most).slice(0, 1).map(offering => offering.offering_id);
+}
+
+/**
+ * Whether an offering reports in the systems the selector names
+ * (reporting-subscription.json selector dimension_systems): "an offering
+ * matches only when its dimension_systems.metro equals this metro, and its
+ * dimension_systems.postal_area includes every entry here". A key the
+ * selector omits accepts any system.
+ */
+function systemsMatch(wanted, offered) {
+  if (wanted === undefined) return true;
+  if (wanted.metro !== undefined && offered?.metro !== wanted.metro) return false;
+  if (wanted.postal_area !== undefined) {
+    const has = offered?.postal_area ?? [];
+    const ok = wanted.postal_area.every(entry => has.some(o => o.country === entry.country && o.system === entry.system));
+    if (!ok) return false;
+  }
+  return true;
 }
 
 /**

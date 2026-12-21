@@ -15,9 +15,9 @@ For an end-to-end buyer and seller implementation workflow, see [Proposal negoti
 
 Revision may target a draft, committed, or accepted proposal; finalization must target a draft. A request contains at most 25 refinements. Proposal IDs must be unique within the request, and results preserve request order. Every successful operation returns a new `proposal_id`; that ID is the complete version identity for the immutable commercial snapshot, and the source remains unchanged.
 
-{/* Using latest because this schema is not yet released in any version.
-    Update to the correct version alias after the next release. */}
-**Request schema:** [`/schemas/3.2.1/media-buy/refine-proposals-request.json`](https://adcontextprotocol.org/schemas/3.2.1/media-buy/refine-proposals-request.json)
+**Account (added in 4.0).** A request MAY carry `account`, the account the refinements act for, in the same form as on [`accept_proposal`](/docs/media-buy/task-reference/accept_proposal). Without it, proposal identity plus the authenticated caller remain the lookup key. With it, a source proposal the seller issued for a different account is not visible to the request: its entry returns `unable` with `reason_code: "source_unavailable"`, and otherwise-eligible entries of a `finalize` or `extend_hold` batch return `batch_aborted`. Depending on its release, an earlier seller either rejects this field or silently ignores it, so the account check applies only on a seller that negotiates a release that defines it.
+
+**Request schema:** [`/schemas/v3/media-buy/refine-proposals-request.json`](https://adcontextprotocol.org/schemas/v3/media-buy/refine-proposals-request.json)
 
 ```json
 {
@@ -60,6 +60,7 @@ Typed fields are deliberately small and mechanically verifiable:
 | `constraints.impressions` | Hard volume floor. Satisfied only when every purchase carries `impressions` and their sum is at least `min`. |
 | `constraints.flight` | Flight-window bounds. `start_no_later_than` requires a concrete `commercial_terms.start_time` at or before the bound (`asap` is unverifiable and unsatisfied); `end_no_earlier_than` requires `end_time` at or after it. |
 | `product_changes` | Map keyed by product ID. `include` requires a product in `commercial_terms.purchases`; `omit` requires it to be absent. Keying makes contradictory actions unrepresentable. |
+| `installment_changes` | Experimental (`media_buy.installment_refinement`). A list of `{ product_id, installment_ref, action }` entries, unique by `(product_id, installment_ref)`, asking for specific installments of a product. See [Choose installments](#choose-installments-experimental). |
 | `alternatives.count` | Number of drafts with distinct commercial terms requested, from 2 through the protocol maximum of 10 and no higher than a seller's advertised `max_alternatives`. Returned alternatives have distinct `commercial_terms` and therefore unique `terms_digest` values; diversity strategy remains free text. |
 | `criteria` | Structured discovery criteria to replace on the source proposal. Omitted criteria fields remain inherited; concrete targeting and offer filters belong here. |
 | `remove_media_buy_frequency_cap` | Set to `true` to produce a revised draft without the inherited root frequency cap. Mutually exclusive with `criteria.media_buy_frequency_cap`. |
@@ -69,7 +70,7 @@ Typed fields are deliberately small and mechanically verifiable:
 
 Each present `criteria` field replaces that field from the source proposal; omitted fields remain bound to the revision. This makes a targeting change deterministic and ensures the revised proposal's price and forecast use the new effective overlay. When hard targeting appears only in `ask`, the seller confirms any structured interpretation that materially affects the revision in that result's `targeting_resolution.brief_targeting`. Exact structured targeting is not repeated; product-specific alternatives remain sparse modifications on the returned configured products.
 
-**Response schema:** [`/schemas/3.2.1/media-buy/refine-proposals-response.json`](https://adcontextprotocol.org/schemas/3.2.1/media-buy/refine-proposals-response.json)
+**Response schema:** [`/schemas/v3/media-buy/refine-proposals-response.json`](https://adcontextprotocol.org/schemas/v3/media-buy/refine-proposals-response.json)
 
 For `revise`, the seller reevaluates returned products against the revision's effective criteria. When those criteria contain property or collection lists, each affected canonical product carries fresh `list_applications` receipts with new evaluation timestamps and counts. `finalize` changes no commercial terms and does not trigger product reevaluation; a finalize-only response MAY repeat the receipts already bound to the source proposal.
 
@@ -89,7 +90,7 @@ The response contains one ordered `results[]` entry per requested source proposa
 | Code | Meaning |
 |---|---|
 | `commercially_declined` | The seller understood terms requested through the free-text `ask` but declined to offer them. |
-| `constraint_unsatisfiable` | A typed constraint or product change was not satisfied — whether the seller cannot or will not meet it. |
+| `constraint_unsatisfiable` | A typed constraint, product change, or installment change was not satisfied — whether the seller cannot or will not meet it. |
 | `unsupported_dimension` | The seller cannot parse or validate a requested typed dimension. |
 | `uninterpreted` | Some or all of the free-text `ask` could not be interpreted. |
 | `alternatives_unavailable` | Fewer distinct drafts were produced than requested. |
@@ -101,13 +102,13 @@ Typed failures always use `constraint_unsatisfiable`, regardless of whether the 
 
 A draft that violates a hard constraint MUST NOT be returned as `revised`. For `constraints.total_budget`, satisfaction requires a present `commercial_terms.total_budget`, the requested currency, and an amount inside every supplied bound. An absent total, currency mismatch, or out-of-range amount is unsatisfied: the seller returns `partial`, or `unable` when it cannot produce an honest draft, with `reason_code: "constraint_unsatisfiable"` and `unsatisfied_constraints: ["total_budget"]`. The other `constraints` keys behave identically under their satisfaction rules in the request schema.
 
-Every draft on a `partial` result MUST satisfy every typed constraint whose key is absent from `unsatisfied_constraints`, and every product action absent from `unsatisfied_product_changes`, whatever the `reason_code`. This is the invariant that lets a buyer trust typed compliance without parsing prose. Constraint failures are identified through `unsatisfied_constraints` (echoing request `constraints` keys), `unsatisfied_product_changes` (a subset of the requested product-action map), or any combination of them.
+Every draft on a `partial` result MUST satisfy every typed constraint whose key is absent from `unsatisfied_constraints`, every product action absent from `unsatisfied_product_changes`, and every installment entry absent from `unsatisfied_installment_changes`, whatever the `reason_code`. This is the invariant that lets a buyer trust typed compliance without parsing prose. Constraint failures are identified through `unsatisfied_constraints` (echoing request `constraints` keys), `unsatisfied_product_changes` (a subset of the requested product-action map), or any combination of them.
 
 A `partial` response to the request above looks like:
 
 ```json
 {
-  "adcp_version": "3.2.0",
+  "adcp_version": "3.2",
   "status": "completed",
   "results": [
     {
@@ -158,6 +159,79 @@ Initial proposal discovery is different: `request_proposals.criteria.offer_filte
 
 The surfaces otherwise share `ask` and product `include`/`omit` verbs, but not response envelopes. Adapters must not invent support for per-proposal constraints or alternatives that the legacy envelope cannot represent faithfully. The legacy `more_like_this` verb has no typed compact equivalent and maps only lossily into `ask`.
 
+## Choose installments (experimental)
+
+Experimental (`media_buy.installment_refinement`, [#8967](https://github.com/adcontextprotocol/adcp/issues/8967)). A buyer can ask for specific installments of a product that declares them: these two creator posts, not that one. Send `installment_changes` only to a seller that lists `media_buy.installment_refinement` in `experimental_features` and `installment_changes` in `media_buy.proposal_refinement.supported_dimensions`. A seller that doesn't support the dimension rejects it at task level with [`UNSUPPORTED_FEATURE`](/docs/building/verification/compliance-catalog#error-code-unsupported-feature), like any omitted dimension.
+
+Nothing new goes into `commercial_terms`. The seller answers with a draft that buys a product whose `installments[]` is exactly the chosen set, often one it derives for the selection. Buying that product buys its complete installment set, so `terms_digest` binds the choice through the `product_id`.
+
+```json
+{
+  "idempotency_key": "550e8400-e29b-41d4-a716-446655441007",
+  "refinements": [
+    {
+      "proposal_id": "proposal_creators_q4",
+      "action": "revise",
+      "installment_changes": [
+        {
+          "product_id": "creator_juniper_vale",
+          "installment_ref": {
+            "collection_ref": { "publisher_domain": "availnet.example", "collection_id": "juniper_vale" },
+            "installment_id": "2026-12-10"
+          },
+          "action": "omit"
+        }
+      ]
+    }
+  ]
+}
+```
+
+If `creator_juniper_vale` declared the December 3 and December 10 posts, the selected set is the December 3 post alone. The returned draft buys a product that declares only that post, for example `creator_juniper_vale__2026-12-03`, and the response's `products` carries it.
+
+- **Selected set.** For each product named, the selected set is that product's `installments[]` with every `omit` removed and every `include` added. An `omit` names an installment the product declares. An `include` names an installment of a collection the product's `collections` name.
+- **Satisfying draft.** Every returned draft buys exactly one product whose `installments[]` equals the selected set, in place of the named product unless they are the same. A `product_changes` `include` of a named product is satisfied by that purchase. An entry that names a product `product_changes` omits is contradictory.
+- **Fixed sets.** A seller MUST NOT change the installments of a product it has offered. A different set is a different `product_id`.
+- **Buyer check.** Before finalizing, the buyer compares each selected set with the returned product's `installments[]` and rejects a mismatch.
+- **Shortfalls.** An entry the seller can't satisfy in every draft comes back in `unsatisfied_installment_changes`, repeating the request entry and adding a `reason`. The result is `partial` or `unable` with `reason_code: "constraint_unsatisfiable"`. Every draft on a `partial` result satisfies every entry the list leaves out.
+
+```json
+{
+  "source_proposal_id": "proposal_creators_q4",
+  "outcome": "partial",
+  "reason_code": "constraint_unsatisfiable",
+  "reason": "The December 17 post is already sold.",
+  "unsatisfied_installment_changes": [
+    {
+      "product_id": "creator_juniper_vale",
+      "installment_ref": {
+        "collection_ref": { "publisher_domain": "availnet.example", "collection_id": "juniper_vale" },
+        "installment_id": "2026-12-17"
+      },
+      "action": "include",
+      "reason": "Sold to another buyer."
+    }
+  ],
+  "proposals": [
+    { "proposal_id": "proposal_creators_q4_r2", "parent_proposal_id": "proposal_creators_q4", "proposal_status": "draft", "...": "..." }
+  ]
+}
+```
+
+Checks run in this order, so an unauthorized caller never causes reference resolution:
+
+| # | Condition | Result |
+|---|---|---|
+| 1 | The seller declares `supported_dimensions` without `installment_changes` | Task-level [`UNSUPPORTED_FEATURE`](/docs/building/verification/compliance-catalog#error-code-unsupported-feature) before mutation |
+| 2 | Two entries repeat the same `(product_id, installment_ref)`, whether or not their actions agree | Task-level [`INVALID_REQUEST`](/docs/building/verification/compliance-catalog#error-code-invalid-request); the seller never picks a winner by position |
+| 3 | `product_id` is neither bought by the source proposal nor included by `product_changes` in the same request, or `product_changes` omits it | Task-level `INVALID_REQUEST`; no draft is created |
+| 4 | `installment_ref` doesn't resolve for the named product | Task-level [`REFERENCE_NOT_FOUND`](/docs/building/verification/compliance-catalog#error-code-reference-not-found); no draft is created |
+| 5 | The change resolves, but the seller will not or cannot make it | `partial` or `unable` with `reason_code: "constraint_unsatisfiable"` and the entry in `unsatisfied_installment_changes` with its `reason` |
+
+A swap is not atomic. The seller may satisfy the `omit`, fail the `include`, and return `partial` with a plan worse than the source, so say so in `ask` when you need all or nothing. Adding a creator and choosing its slots is one round trip, because an entry may name a product that `product_changes` includes in the same request.
+
+See [Choosing installments](/docs/media-buy/product-discovery/collections-and-installments#choosing-installments-experimental) for how a selection relates to collections and to [installment holds](#installment-holds-experimental).
+
 ## Finalize and hold inventory
 
 Finalization is seller commitment, not buyer acceptance. It locks the already-negotiated terms and reserves inventory until the returned `expires_at`:
@@ -195,6 +269,8 @@ the reservation has succeeded.
 A request containing `finalize` must contain only finalize entries. Sellers validate the complete batch before creating any holds; multi-proposal finalization is atomic. When any hold cannot be created, no result is `finalized`: the failing entry returns `unable` with `reason_code: "hold_unavailable"`, and otherwise-eligible siblings return `unable` with `reason_code: "batch_aborted"`. Exact retries use the same idempotency key.
 
 Not every proposal-capable seller holds inventory. A seller declaring `hold_semantics: "terms_only"` under `media_buy.proposal_refinement` in [`get_adcp_capabilities`](/docs/protocol/get_adcp_capabilities) commits **commercial terms only** at finalize: the committed proposal is returned with the same atomic all-or-none batch semantics, but no inventory hold is placed. Reservation is owned by the requesting side — the shape used in delegated composition, where the requester owns the sellable catalog and performs its own availability control at acceptance. Absent the declaration, `inventory_hold` semantics (everything above) apply. `hold_semantics` is the default for products and drafts that do not declare a [hold policy](#hold-policy-experimental); a draft whose `hold_policy` says otherwise follows its policy. The rules in the rest of this paragraph therefore apply per entry, to an entry whose effective policy is terms-only. For such an entry the seller MUST NOT return `hold_unavailable`. It returns `batch_aborted` when a sibling entry failed for a non-hold reason or, in a batch that also contains holdable entries, when a holdable sibling returned `hold_unavailable`. Because `committed` meant "inventory reserved" before this field existed, the seller MUST NOT return a `committed` proposal whose effective policy is terms-only to a caller whose `adcp_version` is below 3.3; it fails the request at task level with [`UNSUPPORTED_FEATURE`](/docs/building/verification/compliance-catalog#error-code-unsupported-feature). Under `inventory_hold`, a new key does not extend or recreate an existing hold: while a committed successor's hold is unexpired, finalizing the same draft again MUST fail at task level with [`INVALID_STATE`](/docs/building/verification/compliance-catalog#error-code-invalid-state) rather than minting a second hold; after expiry a new finalize MAY create a new one. To lengthen an unexpired hold, use [`extend_hold`](#extend-a-hold-experimental). For a terms-only entry, the same rule applies to an unexpired committed successor and its acceptance window.
+
+**Sandbox accounts.** A finalize never reserves production inventory for a proposal the seller issued for a sandbox account, or for a request whose `account` is a sandbox account. The seller either commits the terms without a production hold, which it MAY simulate inside the sandbox, or refuses the entry with `hold_unavailable`. The rule applies whether or not the request carries `account`: the seller knows which account it issued each proposal for. See [sandbox mode](/docs/media-buy/advanced-topics/sandbox) for what else a sandbox account guarantees.
 
 **Holds that wait on a person (added in 3.3).** A seller whose hold depends on someone's agreement, such as a creator, host, or talent, MAY return `submitted` for a finalize-only request, or for an [`extend_hold`](#extend-a-hold-experimental)-only request when the extension depends on that agreement, and SHOULD set `expected_confirmation_at` on that response. It estimates when the seller expects to resolve the finalize or extension. Buyers schedule a status check for that time instead of polling tightly. It carries the [same semantics](/docs/media-buy/task-reference/create_media_buy#expected-confirmation-time) as on [`create_media_buy`](/docs/media-buy/task-reference/create_media_buy): an estimate, not a commitment, and not the hold's `expires_at`, which exists only on the committed proposal once the hold is placed, or on the committed successor once it is extended. Sellers SHOULD NOT send it on a revise request; the response cannot see the request, so that is a seller obligation rather than a schema rule. A `completed` response MUST NOT carry it.
 

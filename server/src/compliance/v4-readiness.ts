@@ -24,7 +24,7 @@ import { resolve } from 'node:path';
 import YAML from 'yaml';
 import { type ComplianceResult } from '@adcp/sdk/testing';
 import { getCachedComplianceStoryboardById } from './storyboard-cache.js';
-import { hostedComplianceOptions, hostedComplianceTarget } from '../services/hosted-compliance-version.js';
+import { hostedComplianceOptionsForRecordedVersion } from '../services/hosted-compliance-version.js';
 import { createLogger } from '../logger.js';
 
 const logger = createLogger('v4-readiness');
@@ -278,7 +278,7 @@ export const pinnedStepId: V4StepIdResolver = (result, storyboardId, phaseId, st
     if (!byId.has(storyboardId)) {
       byId.set(storyboardId, getCachedComplianceStoryboardById(
         storyboardId,
-        hostedComplianceOptions(hostedComplianceTarget(result.adcp_version)),
+        hostedComplianceOptionsForRecordedVersion(result.adcp_version),
       ));
     }
     const storyboard = byId.get(storyboardId);

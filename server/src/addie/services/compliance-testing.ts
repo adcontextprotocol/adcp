@@ -25,15 +25,19 @@ import {
   type TestOptions,
   type AgentCapabilities,
 } from '@adcp/sdk/testing';
+import { REQUEST_SIGNING_PROBE_TASK } from '@adcp/sdk/testing/storyboard/request-signing';
 import { getCachedComplianceStoryboardById } from '../../compliance/storyboard-cache.js';
 import {
   hostedComplianceTarget,
   hostedComplianceOptions,
+  hostedComplianceOptionsForRecordedVersion,
   hostedAuthProbeTaskForProfile,
+  hostedCapabilityRecoveryTargets,
+  hostedComplianceTargetForAdcp3_0OnlyAgent,
   hostedStaticApiKeyForProfile,
   agentAdvertisesHostedComplianceTarget,
-  agentAdvertisesBadgeEligibleHostedComplianceTarget,
-  badgeEligibleVersionsForHostedComplianceTarget,
+  badgeEligibleVersionsForGradedTarget,
+  ADCP_3_0_ONLY_COMPLIANCE_LINE,
   selectCanonicalHostedComplianceTargetForProfile,
   selectHostedComplianceTargetForProfile,
   withHostedComplianceRunOptions,
@@ -45,7 +49,16 @@ import {
   declaredSpecialismsNotApplicableForTarget,
   isForwardIntroducedSpecialism,
 } from '../../compliance/forward-introduced-specialisms.js';
-import { classifyComplianceStep } from '../../compliance/step-disposition.js';
+import {
+  classifyComplianceStep,
+  isCapabilityGatedPhase,
+  isNonGatingOptionalPhaseStep,
+  isRunnerOwnedGap,
+  NOT_APPLICABLE_WITHOUT_CONTRACT,
+  runnerCapabilitiesFromProvenance,
+  type RunnerCapabilities,
+  type StepDisposition,
+} from '../../compliance/step-disposition.js';
 import {
   complianceDirWith3_0GovernanceScoping,
   HOSTED_3_0_GOVERNANCE_POLICY,
@@ -66,6 +79,8 @@ import type {
   OverallRunStatus,
   RecordComplianceRunInput,
   StoryboardStatusEntry,
+  StoryboardVerdictContributor,
+  StoryboardVerdictExplanation,
   StepDiagnosticEntry,
   LifecycleStage,
   TriggeredBy,
@@ -107,7 +122,23 @@ export interface ComplianceTargetSelection {
   confirmed: boolean;
   source: 'live' | 'stored' | 'explicit' | 'default';
   supportedVersions?: readonly string[];
+  /**
+   * Live evidence that the agent serves only AdCP 3.0: it answered capability
+   * discovery as an AdCP 3 agent without `adcp.supported_versions`, and the
+   * release-precision re-probes for every newer hosted line did not confirm
+   * one. The target is the 3.0 line and `supportedVersions` stays unset,
+   * because the agent never listed any.
+   */
+  adcp3_0Only?: true;
 }
+
+/** The capability fields target selection reads from a discovery or run profile. */
+type ObservedCapabilityProfile = {
+  adcp_supported_versions?: readonly string[];
+  adcp_major_versions?: readonly number[];
+  adcp_version?: string;
+  capabilities_probe_error?: string;
+};
 
 export const UNRESOLVED_COMPLIANCE_TARGET_MESSAGE =
   'Could not determine a compatible compliance target from live capabilities or compliance history.';
@@ -123,12 +154,16 @@ export function hasTrustworthyComplianceTarget(selection: ComplianceTargetSelect
  */
 export function selectedComplianceTargetMatchesObservedProfile(
   selection: ComplianceTargetSelection,
-  profile?: { adcp_supported_versions?: readonly string[] },
+  profile?: ObservedCapabilityProfile,
 ): boolean {
   // Explicit diagnostics keep their caller-selected target semantics. For
   // automatically selected targets, the completed run is newer evidence than
   // either pre-discovery or history and must still advertise that target.
   if (selection.source !== 'stored' && selection.source !== 'live') return true;
+  // A 3.0-only agent never lists supported versions. The run still matches
+  // when the agent again answered as AdCP 3 without them; if it now lists a
+  // range, that range must include the 3.0 target like any other selection.
+  if (selection.adcp3_0Only && answeredAsAdcp3WithoutSupportedVersions(profile)) return true;
   return agentAdvertisesHostedComplianceTarget(
     profile?.adcp_supported_versions,
     selection.target,
@@ -399,6 +434,12 @@ export async function comply(
   }
   const provenance = complianceRunProvenance(result, options, overlayComplianceDir ? notApplicableSpecialisms : undefined);
   if (governanceOverlayComplianceDir) provenance.grading_policy_version = HOSTED_3_0_GOVERNANCE_POLICY;
+  // Recorded so grading can tell a gap the runner caused from one the seller
+  // can close (adcp#9357).
+  provenance.runner_capabilities = {
+    webhook_receiver: receiverLease !== undefined || safeOptions.webhook_receiver !== undefined,
+    contracts: [...(safeOptions.contracts ?? [])],
+  };
   (result as ComplianceResult & { hosted_provenance: ComplianceRunProvenance }).hosted_provenance =
     provenance;
   (result as ComplianceResult & { requested_compliance_target?: string }).requested_compliance_target = target.requested;
@@ -551,6 +592,73 @@ export function defaultComplianceTarget(): HostedComplianceTarget {
   return hostedComplianceTarget();
 }
 
+type CapabilityDiscoveryResult = Awaited<ReturnType<typeof testCapabilityDiscovery>>;
+
+/**
+ * The agent answered `get_adcp_capabilities` as an AdCP 3 agent but did not
+ * list `adcp.supported_versions`. That is the 3.0 response shape, which a
+ * dual 3.0/3.1+ agent legitimately returns for a major-only request.
+ */
+function answeredWithoutSupportedVersions(profile: ObservedCapabilityProfile | undefined): boolean {
+  if (!profile || profile.capabilities_probe_error) return false;
+  if (profile.adcp_supported_versions?.length) return false;
+  return Boolean(profile.adcp_major_versions?.length || profile.adcp_version);
+}
+
+/**
+ * As above, and the answer declared AdCP major version 3. The SDK sets
+ * `adcp_major_versions` only from a response it recognised as an AdCP 3
+ * `get_adcp_capabilities` result, so a dead, erroring or non-AdCP URL never
+ * qualifies.
+ */
+function answeredAsAdcp3WithoutSupportedVersions(profile: ObservedCapabilityProfile | undefined): boolean {
+  return answeredWithoutSupportedVersions(profile) && Boolean(profile?.adcp_major_versions?.includes(3));
+}
+
+type PinnedRediscovery =
+  /** A pinned probe reported supported versions. */
+  | { outcome: 'recovered'; discovery: CapabilityDiscoveryResult }
+  /** Every pinned probe completed (answered or was rejected), and none reported supported versions. */
+  | { outcome: 'not_confirmed' }
+  /** A pinned probe threw (deadline or transport fault), so its line is unknown. */
+  | { outcome: 'inconclusive' };
+
+/**
+ * Re-probe pinned to each hosted line, newest first, and return the first
+ * discovery that reports supported versions. A failed or still version-less
+ * probe moves on to the next line; caller cancellation is rethrown.
+ */
+async function rediscoverWithPinnedTargets(
+  agentUrl: string,
+  options: ComplyOptions,
+): Promise<PinnedRediscovery> {
+  let inconclusive = false;
+  for (const target of hostedCapabilityRecoveryTargets()) {
+    try {
+      const discovery = await discoverCapabilitiesWithDeadline(
+        agentUrl,
+        hostedCapabilityDiscoveryOptions(options, target),
+      );
+      if (discovery.profile?.adcp_supported_versions?.length) {
+        logger.info(
+          {
+            agentUrl,
+            pinnedTarget: target.requested,
+            supportedVersions: discovery.profile.adcp_supported_versions,
+          },
+          'Recovered supported versions with a pinned capability probe',
+        );
+        return { outcome: 'recovered', discovery };
+      }
+    } catch (err) {
+      if (options.signal?.aborted) throw err;
+      inconclusive = true;
+      logger.warn({ err, agentUrl, pinnedTarget: target.requested }, 'Pinned capability re-probe failed');
+    }
+  }
+  return { outcome: inconclusive ? 'inconclusive' : 'not_confirmed' };
+}
+
 export async function selectComplianceTargetForAgentSelection(
   agentUrl: string,
   options: ComplyOptions,
@@ -577,10 +685,34 @@ export async function selectComplianceTargetForAgentSelection(
     // declared range. Pin a last-known compatible target when available so
     // the probe can recover the current profile instead of failing before it
     // gets a chance to report supported_versions.
-    const discovery = await discoverCapabilitiesWithDeadline(
+    let discovery = await discoverCapabilitiesWithDeadline(
       agentUrl,
       hostedCapabilityDiscoveryOptions(options, compatibleSeededTarget),
     );
+    if (!compatibleSeededTarget && answeredWithoutSupportedVersions(discovery.profile)) {
+      // No history to pin to, and the major-only bootstrap got a 3.0-shaped
+      // answer. Ask again at release precision so an agent that also serves
+      // 3.1+ reports its range instead of being skipped indefinitely.
+      const rediscovery = await rediscoverWithPinnedTargets(agentUrl, options);
+      if (rediscovery.outcome === 'recovered') {
+        discovery = rediscovery.discovery;
+      } else if (
+        rediscovery.outcome === 'not_confirmed'
+        && seededVersions.length === 0
+        && answeredAsAdcp3WithoutSupportedVersions(discovery.profile)
+      ) {
+        // The agent answered as AdCP 3, and no newer hosted line confirmed a
+        // range at release precision: it serves only 3.0. Grade it on 3.0,
+        // never on a newer line its answer did not claim. Stored versions
+        // the probe could not use are left to the default path below.
+        const target = hostedComplianceTargetForAdcp3_0OnlyAgent();
+        logger.info(
+          { agentUrl, selectedTarget: target.requested, selectedVersion: target.version },
+          'Agent answered as AdCP 3 without supported versions at every hosted line; grading on 3.0',
+        );
+        return { target, confirmed: true, source: 'live', adcp3_0Only: true };
+      }
+    }
     const target = mode === 'canonical'
       ? selectCanonicalHostedComplianceTargetForProfile(discovery.profile, fallback)
       : selectHostedComplianceTargetForProfile(discovery.profile, fallback);
@@ -645,19 +777,52 @@ export async function selectComplianceTargetForAgent(
   return selection.target;
 }
 
+/**
+ * Whether a completed run is a trusted 3.0-only grade: target selection chose
+ * the 3.0 line on live evidence that the agent serves only AdCP 3.0, and the
+ * run itself again answered as AdCP 3 without supported versions. A run that
+ * now lists versions is not one; its listed range decides instead. Neither a
+ * default, stored nor explicit selection ever qualifies.
+ */
+export function isTrustedAdcp3_0OnlyGrade(
+  selection: ComplianceTargetSelection,
+  profile: ObservedCapabilityProfile | undefined,
+): boolean {
+  return selection.adcp3_0Only === true
+    && selection.source === 'live'
+    && selection.confirmed
+    && selection.target.requested === ADCP_3_0_ONLY_COMPLIANCE_LINE
+    && answeredAsAdcp3WithoutSupportedVersions(profile);
+}
+
+/**
+ * Mark a trusted 3.0-only grade on the run's provenance before it is
+ * recorded, so badge decisions made later from the stored run (a refresh that
+ * resumes from its saved run) match the decision made from the live
+ * selection. Returns whether the run is one.
+ */
+export function recordAdcp3_0OnlyGradeProvenance(
+  dbInput: { provenance_json?: ComplianceRunProvenance | null },
+  selection: ComplianceTargetSelection,
+  profile: ObservedCapabilityProfile | undefined,
+): boolean {
+  if (!isTrustedAdcp3_0OnlyGrade(selection, profile)) return false;
+  if (dbInput.provenance_json) {
+    dbInput.provenance_json = { ...dbInput.provenance_json, adcp3_0_only: true };
+  }
+  return true;
+}
+
 export function badgeEligibleVersionsForTargetSelection(
   selection: ComplianceTargetSelection,
-  profile?: { adcp_supported_versions?: readonly string[] },
+  profile?: ObservedCapabilityProfile,
 ): readonly string[] {
   if (!hasTrustworthyComplianceTarget(selection)) return [];
-  const versions = badgeEligibleVersionsForHostedComplianceTarget(selection.target);
-  if (versions.length === 0) return [];
-  return agentAdvertisesBadgeEligibleHostedComplianceTarget(
-    profile?.adcp_supported_versions ?? selection.supportedVersions,
+  return badgeEligibleVersionsForGradedTarget(
     selection.target,
-  )
-    ? versions
-    : [];
+    profile?.adcp_supported_versions ?? selection.supportedVersions,
+    { adcp3_0Only: isTrustedAdcp3_0OnlyGrade(selection, profile) },
+  );
 }
 
 // ── Capability-resolution error classification ───────────────────
@@ -995,7 +1160,7 @@ function pinnedStoryboard(result: ComplianceResult, storyboardId: string) {
   if (!context.has(key)) {
     try {
       context.set(key, getCachedComplianceStoryboardById(storyboardId,
-        hostedComplianceOptions(hostedComplianceTarget(result.adcp_version))));
+        hostedComplianceOptionsForRecordedVersion(result.adcp_version)));
     } catch {
       context.set(key, undefined);
     }
@@ -1003,24 +1168,49 @@ function pinnedStoryboard(result: ComplianceResult, storyboardId: string) {
   return context.get(key);
 }
 
-function classifyRunStep(result: ComplianceResult, scenario: string, step: Parameters<typeof classifyComplianceStep>[0] & { step?: string }) {
+type RunStep = Parameters<typeof classifyComplianceStep>[0] & { step?: string };
+
+/**
+ * The pinned storyboard step a runner step came from, in the exact
+ * version/phase. rc.33 drops step IDs, so permit only an unambiguous
+ * title+task match. Never infer metadata from warning strings.
+ */
+function pinnedRunStep(result: ComplianceResult, scenario: string, step: RunStep) {
+  if (!result.adcp_version) return undefined;
+  const storyboardId = scenarioStoryboardIdForFallback(scenario);
+  if (!storyboardId) return undefined;
+  const phaseId = phaseIdFromScenario(scenario, storyboardId);
+  const phase = pinnedStoryboard(result, storyboardId)?.phases.find(candidate => candidate.id === phaseId);
+  const matches = phase?.steps.filter(candidate => step.step_id
+    ? candidate.id === step.step_id
+    : candidate.title === step.step && candidate.task === step.task) ?? [];
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
+/** The runner capabilities the hosted run recorded; undefined for results that predate them. */
+function runCapabilities(result: ComplianceResult): RunnerCapabilities | undefined {
+  return runnerCapabilitiesFromProvenance(
+    (result as ComplianceResult & { hosted_provenance?: ComplianceRunProvenance }).hosted_provenance,
+  );
+}
+
+function classifyRunStep(result: ComplianceResult, scenario: string, step: RunStep) {
   let optionalToolUnavailable = false;
   if (step.skipped && ['missing_tool', 'prerequisite_failed', 'missing_test_kit_contract'].includes(step.skip_reason ?? '') && result.adcp_version) {
     try {
-      const storyboardId = scenarioStoryboardIdForFallback(scenario);
-      if (!storyboardId) return classifyComplianceStep(step, scenario);
-      const phaseId = phaseIdFromScenario(scenario, storyboardId);
-      const storyboard = pinnedStoryboard(result, storyboardId);
-      const phase = storyboard?.phases.find(candidate => candidate.id === phaseId);
-      // rc.33 drops step IDs, so permit only an unambiguous title+task match in
-      // the exact version/phase. Never infer optionality from warning strings.
-      const matches = phase?.steps.filter(candidate => step.step_id
-        ? candidate.id === step.step_id
-        : candidate.title === step.step && candidate.task === step.task) ?? [];
-      if (step.skip_reason === 'missing_test_kit_contract' && matches.length === 1 && matches[0].requires_contract) {
+      if (!scenarioStoryboardIdForFallback(scenario)) return classifyComplianceStep(step, scenario);
+      const pinned = pinnedRunStep(result, scenario, step);
+      if (step.skip_reason === 'missing_test_kit_contract' && pinned?.requires_contract) {
+        // The storyboard's own disposition for a runner without the contract
+        // (adcp#9357). A run that recorded the contract as configured is not
+        // explained by its absence, so it stays a setup gap.
+        if (NOT_APPLICABLE_WITHOUT_CONTRACT.has(pinned.requires_contract) &&
+          !runCapabilities(result)?.contracts.includes(pinned.requires_contract)) {
+          return 'not_applicable';
+        }
         return 'setup_gap';
       }
-      const requiredTool = matches.length === 1 ? matches[0].requires_tool : undefined;
+      const requiredTool = pinned?.requires_tool;
       optionalToolUnavailable = typeof requiredTool === 'string' && Array.isArray(result.agent_profile?.tools) &&
         !result.agent_profile.tools.includes(requiredTool);
     } catch {
@@ -1031,7 +1221,47 @@ function classifyRunStep(result: ComplianceResult, scenario: string, step: Param
   if (step.skipped && step.skip_reason === 'prerequisite_failed' && followsFixtureAbort(result, scenario, step)) {
     return 'setup_gap';
   }
-  return classifyComplianceStep(step, scenario);
+  return gradeOptionalPhaseStep(result, scenario, step, classifyComplianceStep(step, scenario, result));
+}
+
+/** The exact pinned storyboard phase a runner phase came from, if loadable. */
+function pinnedRunPhase(result: ComplianceResult, scenario: string) {
+  const storyboardId = scenarioStoryboardIdForFallback(scenario);
+  const phaseId = phaseIdFromScenario(scenario, storyboardId);
+  if (!storyboardId || !phaseId) return undefined;
+  try {
+    return pinnedStoryboard(result, storyboardId)?.phases.find(candidate => candidate.id === phaseId);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Apply optional-phase semantics to a step's disposition. The runner's
+ * `counts_toward_failure: false` marker is honoured unless the pinned phase is
+ * capability-gated. Without the marker (the SDK's track projection drops it),
+ * a failure or cascade skip is recovered as non_gating from the pinned
+ * storyboard (isNonGatingOptionalPhaseStep). Without the exact pinned phase it
+ * keeps counting.
+ */
+function gradeOptionalPhaseStep(
+  result: ComplianceResult,
+  scenario: string,
+  step: RunStep,
+  disposition: StepDisposition,
+): StepDisposition {
+  if (disposition === 'non_gating') {
+    const phase = pinnedRunPhase(result, scenario);
+    return phase && isCapabilityGatedPhase(phase) ? 'failed' : 'non_gating';
+  }
+  if (disposition !== 'failed' && disposition !== 'dependency_failed') return disposition;
+  if (step.counts_toward_failure !== undefined) return disposition;
+  const phase = pinnedRunPhase(result, scenario);
+  if (!phase?.optional) return disposition;
+  const phaseSteps = result.tracks.flatMap(track => track.scenarios)
+    .find(candidate => candidate.scenario === scenario &&
+      (candidate.steps as readonly unknown[] | undefined)?.includes(step))?.steps ?? [];
+  return isNonGatingOptionalPhaseStep(step, { phase, phaseSteps }) ? 'non_gating' : disposition;
 }
 
 /**
@@ -1066,6 +1296,29 @@ function isRunnerFixtureGap(result: ComplianceResult, scenario: string, step: Tr
   return step.skip_reason === 'prerequisite_failed' && followsFixtureAbort(result, scenario, step);
 }
 
+/**
+ * A skip the hosted runner caused by not offering something on this run (see
+ * isRunnerOwnedGap): no webhook receiver, or an unconfigured test-kit
+ * contract. As a setup gap it never marks the seller's coverage incomplete and
+ * never blocks promotion. A phase whose storyboard grades it not_applicable
+ * without the contract (rate_limit_trip_runner) is still the runner's skip.
+ * tracks_json reports either as has_runner_gap_skip (adcp#9357).
+ */
+function isRunnerOwnedRunGap(result: ComplianceResult, scenario: string, step: TrackStep): boolean {
+  if (!step.skipped) return false;
+  const disposition = classifyRunStep(result, scenario, step);
+  if (disposition !== 'setup_gap' && disposition !== 'not_applicable') return false;
+  let requiredContract: string | undefined;
+  if (step.skip_reason === 'missing_test_kit_contract') {
+    try {
+      requiredContract = pinnedRunStep(result, scenario, step)?.requires_contract;
+    } catch {
+      // Without pinned metadata the contract is unknown, so the gap stays the seller's.
+    }
+  }
+  return isRunnerOwnedGap(step, { runner: runCapabilities(result), requiredContract });
+}
+
 export function isNonExecutableCoverageGapScenario(scenario: {
   scenario?: unknown;
   steps?: Array<Parameters<typeof classifyComplianceStep>[0]>;
@@ -1082,16 +1335,59 @@ export function isNonExecutableCoverageGapScenario(scenario: {
 
 type TrackStep = NonNullable<TrackResult['scenarios'][number]['steps']>[number];
 
+/**
+ * Setup gaps that mark the seller's coverage incomplete. A runner-owned gap
+ * (no receiver, unconfigured contract) is excluded: the seller cannot close it.
+ */
 function trackHasCoverageGapSkip(result: ComplianceResult, track: TrackResult): boolean {
   return track.scenarios.some(scenario => scenario.steps?.some(step =>
-    classifyRunStep(result, String(scenario.scenario), step) === 'setup_gap'));
+    classifyRunStep(result, String(scenario.scenario), step) === 'setup_gap' &&
+    !isRunnerOwnedRunGap(result, String(scenario.scenario), step)));
+}
+
+/** Skips the hosted runner caused, reported to the owner as runner-side. */
+function trackHasRunnerGapSkip(result: ComplianceResult, track: TrackResult): boolean {
+  return track.scenarios.some(scenario => scenario.steps?.some(step =>
+    isRunnerOwnedRunGap(result, String(scenario.scenario), step)));
 }
 
 /** Coverage gaps the runner did not cause, e.g. a missing comply_test_controller. */
-function trackHasNonFixtureCoverageGapSkip(result: ComplianceResult, track: TrackResult): boolean {
+function trackHasSellerCoverageGapSkip(result: ComplianceResult, track: TrackResult): boolean {
   return track.scenarios.some(scenario => scenario.steps?.some(step =>
     classifyRunStep(result, String(scenario.scenario), step) === 'setup_gap' &&
-    !isRunnerFixtureGap(result, String(scenario.scenario), step)));
+    !isRunnerFixtureGap(result, String(scenario.scenario), step) &&
+    !isRunnerOwnedRunGap(result, String(scenario.scenario), step)));
+}
+
+/**
+ * Mirrors the SDK's signingCoverage "graded" test over the projected probe
+ * response (observation_data). An in-library self-check passes with status 0,
+ * so a non-skipped probe alone is no proof the agent's verifier was reached.
+ */
+function probeReachedVerifier(step: TrackStep): boolean {
+  const response = step.observation_data;
+  return step.skipped !== true && typeof response?.status === 'number' && response.status > 0 &&
+    response.probe_error !== true;
+}
+
+/**
+ * The SDK's signingCoverageUnverified, narrowed to the transport gap: probes ran,
+ * none reached the agent's verifier, and the run's transport could not carry
+ * them. Nothing was graded, so the storyboard neither passes nor fails.
+ */
+function signingCoverageUnverified(steps: readonly TrackStep[]): boolean {
+  const probes = steps.filter(step => step.task === REQUEST_SIGNING_PROBE_TASK);
+  return probes.some(step => step.skipped && step.skip_reason === 'signing_transport_unavailable') &&
+    !probes.some(probeReachedVerifier);
+}
+
+function trackHasUnverifiedSigningCoverage(track: TrackResult): boolean {
+  const stepsByStoryboard = new Map<string, TrackStep[]>();
+  for (const scenario of track.scenarios) {
+    const id = scenarioStoryboardIdForFallback(scenario.scenario) ?? String(scenario.scenario);
+    stepsByStoryboard.set(id, [...(stepsByStoryboard.get(id) ?? []), ...(scenario.steps ?? [])]);
+  }
+  return [...stepsByStoryboard.values()].some(signingCoverageUnverified);
 }
 
 function trackHasFixtureUnavailableSkip(track: TrackResult): boolean {
@@ -1163,8 +1459,16 @@ function normalizeControllerPreflightGapVerdicts(result: ComplianceResult): Comp
       (!('storyboard_id' in observation.source) || !observation.source.storyboard_id ||
         observation.source.storyboard_id === id))) continue;
     const detail = 'Not tested: comply_test_controller is unavailable; required fixture state was not established.';
+    // The replacement is a pass, so the runner's failing-verdict explanation
+    // no longer describes it.
+    const {
+      verdict_reason: _verdictReason,
+      verdict_detail: _verdictDetail,
+      verdict_contributing: _verdictContributing,
+      ...verdictRest
+    } = verdict as Scenario & Record<'verdict_reason' | 'verdict_detail' | 'verdict_contributing', unknown>;
     replacements.set(verdict, {
-      ...verdict,
+      ...verdictRest,
       overall_passed: true,
       summary: detail,
       steps: [{
@@ -1207,8 +1511,12 @@ function normalizeGradedTracks(result: ComplianceResult): ComplianceResult {
       const dispositions = scenario.steps.map(step => classifyRunStep(result, String(scenario.scenario), step));
       const hasFailure = dispositions.some(d => d === 'failed' || d === 'dependency_failed');
       const fixtureAborted = scenario.steps.some(step => step.skipped && step.skip_reason === 'fixture_unavailable');
+      // A non_gating step is neither a pass nor a failure for the track status
+      // below, but its phase still did not pass: tracks_json passed_count keeps
+      // it visible.
+      const hasNonGatingFailure = dispositions.includes('non_gating');
       return {
-        scenario: { ...scenario, overall_passed: !hasFailure },
+        scenario: { ...scenario, overall_passed: !hasFailure && !hasNonGatingFailure },
         dispositions: fixtureAborted && !hasFailure ? [] : dispositions,
       };
     });
@@ -1218,7 +1526,10 @@ function normalizeGradedTracks(result: ComplianceResult): ComplianceResult {
     const hasFailed = gradedSteps.some(d => d === 'failed' || d === 'dependency_failed') ||
       [...(track.observations ?? []), ...(result.observations ?? []).filter(observation => observation.track === track.track)]
         .some(observation => observation.source?.code === 'storyboard-assertion-failed');
+    // Unverified signing ranks below failures and above everything else, as in
+    // the SDK's computeTrackStatus: it is neither a pass nor a skip.
     const status: TrackResult['status'] = hasFailed ? hasPassed ? 'partial' : 'fail'
+      : trackHasUnverifiedSigningCoverage(track) ? 'partial'
       : !hasPassed ? 'skip' : track.status === 'silent' ? 'silent' : 'pass';
     if (status === track.status && scenarios.every((scenario, index) =>
       scenario.overall_passed === track.scenarios[index].overall_passed)) return track;
@@ -1266,11 +1577,13 @@ function effectiveRunStatus(result: ComplianceResult): {
   // A runner fixture gap (fixture_unavailable and its cascade) never blocks
   // promotion: it is the test kit's missing coverage, not the agent's
   // (adcp-client#3596). tracks_json keeps it visible through
-  // has_coverage_gap_skip and skipped_by_reason.
+  // has_coverage_gap_skip and skipped_by_reason. Neither does a runner-owned
+  // gap such as a missing webhook receiver (adcp#9357), which tracks_json
+  // reports as has_runner_gap_skip.
   const hasFixtureUnavailable = result.tracks.some(trackHasFixtureUnavailableSkip);
   const hasCoverageGapSkip = result.tracks
     .filter((track: TrackResult) => track.status === 'skip')
-    .some(track => trackHasNonFixtureCoverageGapSkip(result, track));
+    .some(track => trackHasSellerCoverageGapSkip(result, track));
   const hasGenuineFailure = activeTracks.some((track: TrackResult) => track.status === 'fail') ||
     result.overall_status === 'failing' ||
     result.overall_status === 'auth_required' ||
@@ -1357,9 +1670,11 @@ export function deriveStoryboardStatuses(
     stepLessPhasesTotal: number;
     controllerSkipped: number;
     fixtureUnavailable: boolean;
+    steps: TrackStep[];
     failureCount: number;
     skippedCount: number;
     firstFailure: FirstFailure | null;
+    verdictExplanation: StoryboardVerdictExplanation | null;
   }
   const perStoryboard = new Map<string, Aggregate>();
   // Storyboard IDs can contain slashes (e.g. media_buy_seller/available_actions).
@@ -1380,9 +1695,11 @@ export function deriveStoryboardStatuses(
           stepLessPhasesTotal: 0,
           controllerSkipped: 0,
           fixtureUnavailable: false,
+          steps: [],
           failureCount: 0,
           skippedCount: 0,
           firstFailure: null,
+          verdictExplanation: null,
         };
         perStoryboard.set(sbId, agg);
       }
@@ -1398,12 +1715,19 @@ export function deriveStoryboardStatuses(
         } else {
           agg.failureCount++;
           if (!agg.firstFailure) agg.firstFailure = summarizeStoryboardPhaseFailure(s, sbId);
+          // The synthetic `<id>/storyboard` scenario carries the runner's
+          // reason for a storyboard-level verdict (adcp#8576).
+          agg.verdictExplanation ??= extractStoryboardVerdictExplanation(s);
         }
         continue;
       }
+      agg.steps.push(...s.steps);
       for (const step of s.steps) {
         const disposition = classifyRunStep(result, String(s.scenario), step);
-        if (disposition === 'not_applicable') continue;
+        // A failure or cascade skip the runner does not count (optional
+        // phase) is neither passed nor in the total; step_diagnostics still
+        // store the failure.
+        if (disposition === 'not_applicable' || disposition === 'non_gating') continue;
         if (disposition === 'setup_gap') {
           agg.controllerSkipped++;
           if (step.skip_reason === 'fixture_unavailable') agg.fixtureUnavailable = true;
@@ -1451,7 +1775,10 @@ export function deriveStoryboardStatuses(
     // Fixture availability is a whole-storyboard preflight disposition. The
     // producer step that captured the format may already have passed, but that
     // partial execution is not evidence that the seller behavior was tested.
-    if (agg.fixtureUnavailable && agg.failureCount === 0 && agg.skippedCount === 0) {
+    // Likewise a passed capability probe in front of request-signing vectors
+    // that never reached the agent's verifier.
+    const untestedSubject = agg.fixtureUnavailable || signingCoverageUnverified(agg.steps);
+    if (untestedSubject && agg.failureCount === 0 && agg.skippedCount === 0) {
       entries.push({
         storyboard_id: sbId,
         status: 'untested',
@@ -1497,6 +1824,7 @@ export function deriveStoryboardStatuses(
       entry.first_failed_step_task = agg.firstFailure.task;
       entry.first_failure_message = agg.firstFailure.message;
     }
+    if (agg.verdictExplanation) entry.verdict_explanation = agg.verdictExplanation;
     entries.push(entry);
   }
 
@@ -1526,6 +1854,55 @@ function summarizeStoryboardStepFailure(step: {
   const rawMessage = firstString(step.error, step.details, warnings, step.skip_reason);
   const message = redactDiagnosticText(rawMessage) ?? null;
   return { stepId, title, task, message };
+}
+
+const VERDICT_CONTRIBUTOR_LIMIT = 10;
+const VERDICT_TEXT_LIMIT = 600;
+
+function verdictText(value: unknown, limit: number): string | null {
+  const redacted = redactDiagnosticText(value);
+  if (redacted === undefined) return null;
+  const trimmed = redacted.trim();
+  if (trimmed.length === 0) return null;
+  return trimmed.length > limit ? `${trimmed.slice(0, limit)}...` : trimmed;
+}
+
+function verdictCode(value: unknown): string | null {
+  return typeof value === 'string' && /^[a-z][a-z0-9_:.-]{0,79}$/i.test(value) ? value : null;
+}
+
+/**
+ * Read the runner's storyboard-level verdict explanation from a synthetic
+ * `<storyboard_id>/storyboard` scenario (`@adcp/sdk` `verdict_reason`,
+ * `verdict_detail`, `verdict_contributing`; adcp#8576). Older runners emit
+ * none, so every field is read defensively. Free text is redacted and capped;
+ * identifiers and codes keep a strict shape.
+ */
+export function extractStoryboardVerdictExplanation(scenario: unknown): StoryboardVerdictExplanation | null {
+  if (!scenario || typeof scenario !== 'object') return null;
+  const record = scenario as Record<string, unknown>;
+  const reason = verdictCode(record.verdict_reason);
+  if (!reason) return null;
+  const rows = Array.isArray(record.verdict_contributing) ? record.verdict_contributing : [];
+  const contributing: StoryboardVerdictContributor[] = rows
+    .filter((row): row is Record<string, unknown> => !!row && typeof row === 'object' && !Array.isArray(row))
+    .slice(0, VERDICT_CONTRIBUTOR_LIMIT)
+    .map(row => ({
+      kind: verdictCode(row.kind),
+      id: verdictText(row.id, 200),
+      reason: verdictCode(row.reason),
+      status: verdictCode(row.status),
+      phase_id: verdictText(row.phase_id, 200),
+      pass_index: typeof row.pass_index === 'number' && Number.isInteger(row.pass_index) ? row.pass_index : null,
+      skip_reason: verdictCode(row.skip_reason),
+      requirement: verdictCode(row.requirement),
+      message: verdictText(row.message, VERDICT_TEXT_LIMIT),
+    }));
+  return {
+    reason,
+    detail: verdictText(record.verdict_detail, VERDICT_TEXT_LIMIT),
+    contributing,
+  };
 }
 
 function summarizeStoryboardPhaseFailure(
@@ -1896,6 +2273,7 @@ export function complianceResultToDbInput(
       passed_count: t.scenarios.filter((s: { overall_passed: boolean }) => s.overall_passed).length,
       duration_ms: t.duration_ms,
       has_coverage_gap_skip: trackHasCoverageGapSkip(gradedResult, t),
+      ...(trackHasRunnerGapSkip(gradedResult, t) && { has_runner_gap_skip: true }),
       ...(skippedByReason && { skipped_by_reason: skippedByReason }),
     };
   });

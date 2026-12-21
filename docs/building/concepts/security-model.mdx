@@ -191,7 +191,7 @@ If you are approving an AdCP deployment — as a brand CISO, a security architec
 
 ### Idempotency
 
-- [ ] Is `capabilities.idempotency.replay_ttl_seconds` declared, and does the declared value match the implementation's actual cache retention?
+- [ ] Is `adcp.idempotency.replay_ttl_seconds` declared, and does the declared value match the implementation's actual cache retention?
 - [ ] Does the implementation reject missing or malformed keys on mutating requests with `INVALID_REQUEST` before touching business logic, while tolerating optional keys on pure reads?
 - [ ] Is the idempotency cache shared across instances (so a restart doesn't allow a silent double-execution)?
 - [ ] Are successful responses cached? (Errors must not be cached, or the system locks buyers out for their TTL.)

@@ -42,7 +42,7 @@ const GLOBAL_BEHAVIOR_SECTION = null;
  * unclassified section fails prompt assembly and its unit tests instead of
  * silently disappearing from routed prompts.
  */
-const BEHAVIOR_SECTION_TOOL_SETS: Readonly<Record<string, readonly string[] | null>> = {
+export const BEHAVIOR_SECTION_TOOL_SETS: Readonly<Record<string, readonly string[] | null>> = {
   'Spec Feedback Response Pattern': ['knowledge', 'schema_reference', 'github'],
   'Spec Exploration Follow-Up': ['knowledge', 'schema_reference'],
   'Slack Invite Domain Restrictions': GLOBAL_BEHAVIOR_SECTION,
@@ -77,12 +77,15 @@ const BEHAVIOR_SECTION_TOOL_SETS: Readonly<Record<string, readonly string[] | nu
   'Acknowledging Account Linking': GLOBAL_BEHAVIOR_SECTION,
   'Question-First Approach': GLOBAL_BEHAVIOR_SECTION,
   'URL Formatting in Replies': GLOBAL_BEHAVIOR_SECTION,
+  'Drafting Copy for People': GLOBAL_BEHAVIOR_SECTION,
   'GitHub Issue Drafting': ['github'],
   'Conversation Pivot - While I Have You': GLOBAL_BEHAVIOR_SECTION,
   'Opportunistic Information Gathering': GLOBAL_BEHAVIOR_SECTION,
   'Knowledge Search First': ['knowledge'],
-  'Building and Testing Agents': ['knowledge', 'agent_registry', 'agent_quality', 'agent_authentication', 'agent_end_to_end', 'agent_conformance'],
-  'Registering an Agent in the AgenticAdvertising.org Registry': ['agent_registry'],
+  'Building and Testing Agents': ['knowledge', 'agent_registry', 'agent_quality', 'agent_authentication', 'agent_end_to_end', 'agent_conformance', 'agent_storyboards'],
+  // save_agent lives in adcp_agent_management; the web registration intake
+  // routes ['adcp_agent_management', 'knowledge'].
+  'Registering an Agent in the AgenticAdvertising.org Registry': ['adcp_agent_management'],
   'Brand-Ownership Intent: Route to Brand Builder': [
     'brand_registry_records',
     'brand_registry_identity',

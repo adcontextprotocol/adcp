@@ -43,6 +43,23 @@ const creativeScenariosPath = path.join(
   'scenarios'
 );
 
+const PROVENANCE_AUDIT_SCENARIO = 'query_provenance_audit_observations';
+const PROVENANCE_CARVEOUT_CODE = 'OVERSIGHT_DISCLOSURE_CARVEOUT_CLAIMED';
+const PROVENANCE_DIRECTED_CREATIVE_ID = 'acme_provenance_audit_directed_001';
+const PROVENANCE_REJECTION_CODE = 'PROVENANCE_CLAIM_CONTRADICTED';
+const ASYNC_LIFECYCLE_TASK_ID = 'task_async_media_buy_lifecycle_q3';
+const FORCE_SUBMITTED_SCENARIO = 'force_create_media_buy_arm';
+const FORCE_COMPLETION_SCENARIO = 'force_task_completion';
+const GOVERNANCE_BINDING_CAPABILITIES = {
+  adcp: {
+    governance_enforcement: {
+      accepted_governance_agents: {
+        any_of: [{ kind: 'agent_url', agent_url: 'https://test-agent.adcontextprotocol.org/' }],
+      },
+    },
+  },
+};
+
 function loadMediaBuyStoryboard(name) {
   const candidates = [
     path.join(mediaBuyScenariosPath, `${name}.yaml`),
@@ -432,6 +449,77 @@ test('runStoryboard skips a not_contains-gated phase when the array contains the
   assert.equal(result.skipped_count, 1);
   assert.equal(result.phases[0].steps[0].skip_reason, 'not_applicable');
   assert.match(result.phases[0].steps[0].error, /must not contain "operator"/);
+});
+
+test('audience_buy_flow runs the member push only for sellers that accept inline pushes', async () => {
+  // adcp#8998: from 3.3 a seller can declare audience_targeting without
+  // inline member push (adcp#8996). Its push, positive buy and delivery
+  // phases grade not_applicable; setup and the unbound-audience rejection
+  // still run. Needs any_of and object-subset contains (adcp-client#3711).
+  const source = loadMediaBuyStoryboard('audience_buy_flow');
+  const storyboard = {
+    ...source,
+    prerequisites: undefined,
+    fixtures: undefined,
+    phases: source.phases.map(phase => ({
+      ...phase,
+      steps: phase.steps.map(step => ({ ...step, validations: [] })),
+    })),
+  };
+  const tools = ['get_adcp_capabilities', 'sync_accounts', ...storyboard.required_tools];
+  const gated = ['audience_binding', 'create_buy_with_audience', 'delivery_check'];
+  const run = async methods => {
+    const calls = [];
+    const result = await runStoryboard('https://seller.example/mcp', storyboard, {
+      protocol: 'mcp',
+      _profile: {
+        name: 'Audience seller',
+        tools,
+        raw_capabilities: {
+          media_buy: {
+            audience_targeting: {
+              supported_identifier_types: ['hashed_email'],
+              ...(methods === undefined ? {} : { supported_activation_methods: methods }),
+            },
+          },
+        },
+      },
+      agentTools: tools,
+      _client: {
+        async executeTask(name) {
+          calls.push(name);
+          return {
+            success: true,
+            data: {
+              accounts: [{ account_id: 'acct-1', status: 'active' }],
+              products: [],
+              audiences: [{ audience_id: 'acmeoutdoor-loyal-customers', action: 'created' }],
+              media_buy_id: 'mb-1',
+              success: true,
+            },
+          };
+        },
+      },
+    });
+    const skippedPhases = result.phases
+      .filter(phase => phase.steps.every(step => step.skipped && step.skip?.reason === 'not_applicable'))
+      .map(phase => phase.phase_id);
+    return { calls, skippedPhases };
+  };
+
+  const noPush = await run([
+    { pattern: 'tmp_identity_match', buyer_agent: { agent_url: 'https://buyer.example/a2a' } },
+    { pattern: 'dataset_query', vendor: { domain: 'data-cloud.example' } },
+  ]);
+  assert.deepEqual(noPush.skippedPhases, gated);
+  assert.ok(!noPush.calls.includes('sync_audiences'), 'no member push is sent to a no-push seller');
+  assert.ok(noPush.calls.includes('create_media_buy'), 'the unbound-audience rejection still runs');
+
+  for (const methods of [undefined, [{ pattern: 'sync_audiences' }, { pattern: 'dataset_query', vendor: { domain: 'd.example' } }]]) {
+    const push = await run(methods);
+    assert.deepEqual(push.skippedPhases, [], JSON.stringify(methods));
+    assert.ok(push.calls.includes('sync_audiences'));
+  }
 });
 
 test('runStoryboard structurally matches object-valued governance task gates', async () => {
@@ -1393,8 +1481,8 @@ test('measurement acceptance is split from the universal rejection scenario', as
 });
 
 test('storyboard capability gates use the schema shape the runner evaluates', () => {
-  // requires_capability is a single predicate; compound AND gates belong in
-  // requires_all_capabilities. A malformed gate (e.g. `requires_capability:
+  // requires_capability is a single predicate or an any_of group; compound
+  // AND gates belong in requires_all_capabilities. A malformed gate (e.g. `requires_capability:
   // { all: [...] }`) crashes the runner before any step executes.
   const sourceRoot = path.join(__dirname, '..', 'static', 'compliance', 'source');
   const matchers = ['equals', 'contains', 'not_contains', 'present'];
@@ -1402,6 +1490,18 @@ test('storyboard capability gates use the schema shape the runner evaluates', ()
   const checkPredicate = (predicate, where) => {
     if (!predicate || typeof predicate !== 'object' || Array.isArray(predicate)) {
       problems.push(`${where}: predicate must be an object`);
+      return;
+    }
+    // OR-composition (adcp-client#3711): an any_of group of two or more
+    // predicates, with no sibling keys.
+    if ('any_of' in predicate) {
+      const siblings = Object.keys(predicate).filter(key => key !== 'any_of');
+      if (siblings.length > 0) problems.push(`${where}: any_of cannot be combined with ${siblings.join(', ')}`);
+      if (!Array.isArray(predicate.any_of) || predicate.any_of.length < 2) {
+        problems.push(`${where}: any_of must list at least two predicates`);
+        return;
+      }
+      predicate.any_of.forEach((entry, index) => checkPredicate(entry, `${where}.any_of[${index}]`));
       return;
     }
     if (typeof predicate.path !== 'string' || predicate.path.length === 0) {
@@ -1623,7 +1723,7 @@ async function runSignalErrorEvidence(storyboard, {
       },
       async getSignals(request, _context, options) {
         calls.push({ task: 'get_signals', request, options });
-        if (request.adcp_major_version === 99) return rejection(request, 'VERSION_UNSUPPORTED');
+        if (request.adcp_version === '99.0') return rejection(request, 'VERSION_UNSUPPORTED');
         if (typeof request.signal_spec !== 'string') {
           if (fault === 'accept-invalid-discovery') return success(request);
           return rejection(request, fault === 'wrong-code' ? 'ACCOUNT_SETUP_REQUIRED' : 'INVALID_REQUEST');
@@ -1663,7 +1763,7 @@ test('signals discovery error bundle passes for both models without requiring ac
     const storyboard = bundle.storyboards[0];
     const { result, calls } = await runSignalErrorEvidence(storyboard, { marketplace, activation });
     assert.equal(result.overall_passed, true, JSON.stringify(result));
-    assert.equal(result.passed_count, 5);
+    assert.equal(result.passed_count, 4);
     assert.equal(result.skipped_count, 0);
     assert.equal(buildComplianceBundleResults([bundle], [result])[0].status, 'passing');
     assert.ok(!calls.some(call => call.task === 'activate_signal'));
@@ -1967,6 +2067,29 @@ test('product_coverage_filters skips its wholesale get_products phase for brief-
   assert.notEqual(compactResult.steps[0].skip_reason, 'prerequisite_failed');
 });
 
+test('metric_container_subsumption is not applicable to brief-only sellers', async () => {
+  const storyboard = loadMediaBuyStoryboard('metric_container_subsumption');
+  assert.deepEqual(storyboard.requires_capability, { path: 'media_buy.buying_modes', contains: 'wholesale' });
+  // Every product read is a wholesale enumeration, and the buy is made from
+  // the product it returns, so no phase can run without wholesale.
+  const productReads = storyboard.phases.flatMap(phase => phase.steps).filter(step => step.task === 'get_products');
+  assert.equal(productReads.length, 2);
+  for (const step of productReads) assert.equal(step.sample_request.buying_mode, 'wholesale', step.id);
+
+  const fail = () => ({ success: false, status: 'failed', error: 'stub' });
+  // buying_modes defaults to ["brief"] when undeclared.
+  for (const capabilities of [{ media_buy: { buying_modes: ['brief', 'refine'] } }, { media_buy: {} }]) {
+    const { result, dispatched } = await runWithStubbedSeller(storyboard, capabilities, fail);
+    assert.deepEqual(dispatched, []);
+    assert.equal(result.overall_passed, true);
+    assert.equal(result.failed_count, 0);
+    assert.equal(result.phases[0].steps[0].skip_reason, 'capability_unsupported');
+  }
+
+  const wholesale = await runWithStubbedSeller(storyboard, { media_buy: { buying_modes: ['brief', 'wholesale'] } }, fail);
+  assert.ok(wholesale.dispatched.some(call => call.task === 'get_products' && call.request.buying_mode === 'wholesale'));
+});
+
 function portfolioCapabilities(buyingModes) {
   return {
     adcp: { major_versions: [3], idempotency: { supported: false } },
@@ -2009,4 +2132,733 @@ test('portfolio_routing_scope skips the product read for brief-only sellers', as
   const { dispatched, result } = await runPortfolioRoutingScope(portfolioCapabilities(['brief', 'refine']));
   assert.deepEqual(dispatched.filter(call => call.task === 'get_products'), []);
   assert.equal(result.failed_count, 0);
+});
+
+function loadParsedMediaBuyStoryboard(name) {
+  return parseStoryboard(fs.readFileSync(path.join(mediaBuyScenariosPath, `${name}.yaml`), 'utf8'));
+}
+
+// Response schemas are linted separately. These stubs return only the fields
+// the authored checks read, so each run isolates how a missing optional tool
+// is graded and what it blocks.
+async function runOptionalToolSeller(storyboard, tools, rawCapabilities, respond) {
+  const executable = {
+    ...storyboard,
+    prerequisites: undefined,
+    fixtures: undefined,
+    phases: storyboard.phases.map(phase => ({
+      ...phase,
+      steps: phase.steps.map(step => ({
+        ...step,
+        validations: (step.validations ?? []).filter(validation => validation.check !== 'response_schema'),
+      })),
+    })),
+  };
+  const agentTools = ['get_adcp_capabilities', ...tools];
+  const dispatched = [];
+  const result = await runStoryboard('https://agent.example/mcp', executable, {
+    _profile: { tools: agentTools, raw_capabilities: rawCapabilities },
+    agentTools,
+    _client: {
+      resetContext() {},
+      async executeTask(task, request) {
+        dispatched.push(request.scenario ? `${task}:${request.scenario}` : task);
+        const data = { ...respond(task, request), context: request.context };
+        return { success: true, status: data.status ?? 'completed', data };
+      },
+    },
+  });
+  return { result, dispatched };
+}
+
+function phaseSteps(result, phaseId) {
+  const phase = result.phases.find(candidate => candidate.phase_id === phaseId);
+  assert.ok(phase, `missing phase ${phaseId}`);
+  return phase.steps;
+}
+
+function assertNoCascadeFailures(result) {
+  const cascaded = result.phases.flatMap(phase => phase.steps).filter(step => step.skip_reason === 'prerequisite_failed');
+  assert.deepEqual(cascaded.map(step => step.step_id), []);
+  assert.equal(result.failed_count, 0, JSON.stringify(result.phases));
+  assert.equal(result.overall_passed, true);
+}
+
+test('provenance audit reads skip with a missing sync_creatives instead of failing', async () => {
+  const storyboard = loadParsedMediaBuyStoryboard('provenance_audit_observation');
+  const [product] = storyboard.fixtures.products;
+  const respond = (task, request) => {
+    if (task === 'get_products') return { products: [product] };
+    if (task === 'sync_creatives') {
+      return { creatives: request.creatives.map(creative => ({ creative_id: creative.creative_id, action: 'created' })) };
+    }
+    const humanOversight = request.params.creative_id === PROVENANCE_DIRECTED_CREATIVE_ID ? 'directed' : 'edited';
+    return {
+      success: true,
+      audit_observations: [{
+        code: PROVENANCE_CARVEOUT_CODE,
+        details: { claimed_value: { human_oversight: humanOversight, disclosure_required: false } },
+      }],
+    };
+  };
+  const optedIn = { creative: { supports_provenance: true }, compliance_testing: { scenarios: [PROVENANCE_AUDIT_SCENARIO] } };
+
+  const withoutSync = await runOptionalToolSeller(storyboard, ['get_products', 'comply_test_controller'], optedIn, respond);
+  assert.deepEqual(withoutSync.dispatched, ['get_products']);
+  assertNoCascadeFailures(withoutSync.result);
+  const skipped = ['accept_carveout_claim', 'observe_directed_audit', 'observe_edited_audit']
+    .flatMap(phaseId => phaseSteps(withoutSync.result, phaseId));
+  assert.equal(skipped.length, 3);
+  for (const step of skipped) {
+    assert.equal(step.skip_reason, 'missing_tool', step.step_id);
+    assert.match(step.skip.detail, /sync_creatives/, step.step_id);
+  }
+
+  // Coverage follows the advertised tool, not a creative-library declaration.
+  const withSync = await runOptionalToolSeller(
+    storyboard,
+    ['get_products', 'sync_creatives', 'comply_test_controller'],
+    optedIn,
+    respond
+  );
+  const auditQuery = `comply_test_controller:${PROVENANCE_AUDIT_SCENARIO}`;
+  assert.deepEqual(withSync.dispatched, ['get_products', 'sync_creatives', auditQuery, auditQuery]);
+  assertNoCascadeFailures(withSync.result);
+
+  // The reads still depend on the sync: a rejected sync must block both.
+  const rejectSync = (task, request) => (task === 'sync_creatives'
+    ? { creatives: request.creatives.map(creative => ({
+      creative_id: creative.creative_id,
+      action: 'failed',
+      errors: [{ code: PROVENANCE_REJECTION_CODE }],
+    })) }
+    : respond(task, request));
+  const rejected = await runOptionalToolSeller(
+    storyboard,
+    ['get_products', 'sync_creatives', 'comply_test_controller'],
+    optedIn,
+    rejectSync
+  );
+  assert.deepEqual(rejected.dispatched, ['get_products', 'sync_creatives']);
+  assert.equal(rejected.result.overall_passed, false);
+  for (const phaseId of ['observe_directed_audit', 'observe_edited_audit']) {
+    const [read] = phaseSteps(rejected.result, phaseId);
+    assert.equal(read.skip_reason, 'prerequisite_failed', read.step_id);
+    assert.equal(read.passed, false, read.step_id);
+  }
+});
+
+test('optional task reconciliation reads never block each other or the controller completion', async () => {
+  const storyboard = loadParsedMediaBuyStoryboard('create_media_buy_async_lifecycle');
+  const respondWithLifecycle = () => {
+    let terminalResult;
+    return (task, request) => {
+      if (request.scenario === FORCE_SUBMITTED_SCENARIO) {
+        return { success: true, forced: { arm: 'submitted', task_id: ASYNC_LIFECYCLE_TASK_ID } };
+      }
+      if (request.scenario === FORCE_COMPLETION_SCENARIO) {
+        terminalResult = request.params.result;
+        return { success: true, current_state: 'completed' };
+      }
+      if (task === 'create_media_buy') return { status: 'submitted', task_id: ASYNC_LIFECYCLE_TASK_ID };
+      const status = terminalResult ? 'completed' : 'submitted';
+      const identity = { task_id: ASYNC_LIFECYCLE_TASK_ID, task_type: 'create_media_buy', status };
+      if (task === 'get_task_status') return { ...identity, protocol: 'media-buy', ...(terminalResult && { result: terminalResult }) };
+      return { query_summary: { total_matching: 1 }, tasks: [{ ...identity, domain: 'media-buy' }] };
+    };
+  };
+  const bothScenarios = { compliance_testing: { scenarios: [FORCE_SUBMITTED_SCENARIO, FORCE_COMPLETION_SCENARIO] } };
+  const forceSubmitted = `comply_test_controller:${FORCE_SUBMITTED_SCENARIO}`;
+  const forceCompletion = `comply_test_controller:${FORCE_COMPLETION_SCENARIO}`;
+  const runSeller = (tools, capabilities = bothScenarios) =>
+    runOptionalToolSeller(storyboard, ['create_media_buy', ...tools, 'comply_test_controller'], capabilities, respondWithLifecycle());
+
+  const baseline = await runSeller([]);
+  assert.deepEqual(baseline.dispatched, [forceSubmitted, 'create_media_buy', forceCompletion]);
+  assertNoCascadeFailures(baseline.result);
+
+  const listOnly = await runSeller(['list_tasks']);
+  assert.deepEqual(listOnly.dispatched, [forceSubmitted, 'create_media_buy', 'list_tasks', forceCompletion, 'list_tasks']);
+  assertNoCascadeFailures(listOnly.result);
+  assert.equal(phaseSteps(listOnly.result, 'poll_submitted_task')[0].skip_reason, 'missing_tool');
+
+  const bothReads = await runSeller(['get_task_status', 'list_tasks']);
+  assert.deepEqual(bothReads.dispatched, [
+    forceSubmitted, 'create_media_buy', 'get_task_status', 'list_tasks',
+    forceCompletion, 'get_task_status', 'list_tasks',
+  ]);
+  assertNoCascadeFailures(bothReads.result);
+  assert.equal(bothReads.result.skipped_count, 0);
+
+  // Without the completion hook, the completed-task reads have nothing to
+  // observe. They must carry the completion gate themselves rather than rely
+  // on a runner forwarding the skipped completion phase through depends_on.
+  const noCompletionHook = await runSeller(
+    ['get_task_status', 'list_tasks'],
+    { compliance_testing: { scenarios: [FORCE_SUBMITTED_SCENARIO] } }
+  );
+  assert.deepEqual(noCompletionHook.dispatched, [forceSubmitted, 'create_media_buy', 'get_task_status', 'list_tasks']);
+  assertNoCascadeFailures(noCompletionHook.result);
+  for (const phaseId of ['complete_task', 'poll_completed_task', 'list_completed_task']) {
+    for (const step of phaseSteps(noCompletionHook.result, phaseId)) {
+      assert.equal(step.skip_reason, 'not_applicable', step.step_id);
+      assert.match(step.skip.detail, /force_task_completion/, step.step_id);
+    }
+  }
+});
+
+test('governance binding recovery is graded without the optional controller read', async () => {
+  const storyboard = loadParsedMediaBuyStoryboard('governance_agent_binding_acceptance');
+  const acceptedUrl = storyboard.context.governance_agent_url;
+  const respond = (task, request) => {
+    if (task === 'sync_accounts') return { accounts: [{ account_id: 'acct_governance_binding' }] };
+    if (task === 'comply_test_controller') return { success: true, simulated: { governance_agents: [{ url: acceptedUrl }] } };
+    const url = request.accounts[0].governance_agents[0].url;
+    if (url !== acceptedUrl) return { accounts: [{ status: 'failed', errors: [{ code: 'GOVERNANCE_AGENT_NOT_ACCEPTED' }] }] };
+    return { accounts: [{ status: 'synced', governance_agents: [{ url }] }] };
+  };
+  const setup = ['sync_accounts', 'sync_governance', 'sync_governance'];
+
+  const withoutController = await runOptionalToolSeller(
+    storyboard,
+    ['sync_accounts', 'sync_governance'],
+    GOVERNANCE_BINDING_CAPABILITIES,
+    respond
+  );
+  assert.deepEqual(withoutController.dispatched, [...setup, 'sync_governance']);
+  assertNoCascadeFailures(withoutController.result);
+  assert.equal(phaseSteps(withoutController.result, 'verify_retained_binding')[0].skip_reason, 'missing_test_controller');
+
+  const withController = await runOptionalToolSeller(
+    storyboard,
+    ['sync_accounts', 'sync_governance', 'comply_test_controller'],
+    GOVERNANCE_BINDING_CAPABILITIES,
+    respond
+  );
+  assert.deepEqual(withController.dispatched, [
+    ...setup,
+    'comply_test_controller:query_account_governance_binding',
+    'sync_governance',
+  ]);
+  assertNoCascadeFailures(withController.result);
+});
+
+// report_usage is optional. A missing_tool skip is graded not applicable only
+// when the step itself names the tool in requires_tool; the hosted grader reads
+// that from the pinned storyboard. Without it the same skip counted as a
+// failure and graded the storyboard partial.
+function billingFinalitySeller() {
+  let simulated;
+  return (task, request) => {
+    if (task === 'sync_accounts') return { accounts: [{ account_id: 'acct_billing_finality', status: 'active' }] };
+    if (task === 'create_media_buy') return { media_buy_id: 'mb_billing_finality', status: 'active' };
+    if (task === 'comply_test_controller') {
+      simulated = request.params;
+      return { success: true };
+    }
+    if (task === 'get_media_buy_delivery') {
+      const row = {
+        is_final: simulated.is_final,
+        measurement_window: simulated.measurement_window,
+        ...(simulated.finalized_at && { finalized_at: simulated.finalized_at }),
+      };
+      return {
+        media_buy_deliveries: [{ media_buy_id: 'mb_billing_finality', ...row, by_package: [{ package_id: 'pkg_billing_finality', ...row }] }],
+      };
+    }
+    if (task === 'report_usage') return { accepted: request.usage.length };
+    throw new Error(`unexpected task ${task}`);
+  };
+}
+
+test('billing finality skips final usage reporting, not fails it, for sellers without report_usage', async () => {
+  const storyboard = loadParsedMediaBuyStoryboard('billing_finality_delivery');
+  const usageSteps = storyboard.phases.flatMap(phase => phase.steps.filter(step => step.task === 'report_usage'));
+  assert.deepEqual(usageSteps.map(step => step.requires_tool), ['report_usage']);
+  // Nothing reads state from the usage report, so its skip cannot cascade.
+  assert.equal(storyboard.phases.at(-1).id, 'final_usage_reporting');
+  assert.deepEqual(storyboard.phases.at(-1).steps.map(step => step.task), ['report_usage']);
+
+  const simulate = 'comply_test_controller:simulate_delivery';
+  const delivery = ['sync_accounts', 'create_media_buy', simulate, 'get_media_buy_delivery', simulate, 'get_media_buy_delivery'];
+  const sellerTools = ['sync_accounts', 'create_media_buy', 'get_media_buy_delivery', 'comply_test_controller'];
+
+  const withoutUsage = await runOptionalToolSeller(storyboard, sellerTools, {}, billingFinalitySeller());
+  assert.deepEqual(withoutUsage.dispatched, delivery);
+  assertNoCascadeFailures(withoutUsage.result);
+  const [usage] = phaseSteps(withoutUsage.result, 'final_usage_reporting');
+  assert.equal(usage.skipped, true);
+  assert.equal(usage.skip_reason, 'missing_tool');
+  // The declared-gate skip, not the undeclared-task fallback ("Agent did not advertise tool").
+  assert.match(usage.skip.detail, /Required tool "report_usage" not advertised/);
+  const graded = withoutUsage.result.phases
+    .filter(phase => phase.phase_id !== 'final_usage_reporting')
+    .flatMap(phase => phase.steps);
+  assert.equal(graded.length, 6);
+  assert.ok(graded.every(step => step.passed && !step.skipped), JSON.stringify(graded));
+
+  const withUsage = await runOptionalToolSeller(storyboard, [...sellerTools, 'report_usage'], {}, billingFinalitySeller());
+  assert.deepEqual(withUsage.dispatched, [...delivery, 'report_usage']);
+  assertNoCascadeFailures(withUsage.result);
+  assert.equal(withUsage.result.skipped_count, 0);
+});
+
+// adcp#9609: targeting_aware_discovery grades only the targeting a seller
+// declares (media_buy.execution.targeting) and exhibits (the core product's
+// overlay_support). This simulated seller honors exactly the dimensions,
+// families, and systems it is configured with and returns `products: []` for
+// anything else, which is a valid answer under the spec.
+const TARGETING_AWARE_FULL_SUPPORT = {
+  geo_countries: { max_values_per_package: 1 },
+  geo_countries_exclude: { max_values_per_package: 1 },
+  geo_proximity: { radius: true, max_values_per_package: 1 },
+  geo_metros: { systems: ['nielsen_dma'] },
+  placement_selection: { max_values_per_package: 2 },
+  property_list: true,
+  collection_list: true,
+  device_platform: true,
+  device_platform_exclude: true,
+  browser: { families: ['chrome', 'safari', 'firefox', 'unknown'] },
+  browser_exclude: { families: ['chrome', 'safari', 'firefox', 'unknown'] },
+  keyword_targets: true,
+  demographics: { age: true },
+};
+const TARGETING_AWARE_FULL_CAPABILITIES = {
+  geo_countries: true,
+  placement_selection: true,
+  property_list: true,
+  collection_list: true,
+  geo_metros: { nielsen_dma: true },
+  geo_proximity: { radius: true },
+  keyword_targets: { supported_match_types: ['exact'] },
+  demographics: { supported: true },
+};
+const FIXED_PLACEMENT_PRODUCT_ID = 'targeting_aware_fixed_placement';
+const FULL_PLACEMENT_SET = ['feed', 'short_video'];
+const UNIVERSAL_PROBE = 'targeting_aware_discovery--unsupported_support';
+
+// The values a support declaration admits, or undefined when unrestricted.
+function admittedValues(support, key) {
+  const declared = support[key];
+  if (declared === undefined || declared === true) return undefined;
+  if (key === 'browser' || key === 'browser_exclude') return declared.families;
+  if (key === 'geo_metros') return declared.systems;
+  if (key === 'keyword_targets') return declared.supported_match_types;
+  return undefined;
+}
+
+// Dimensions and values a request asks a seller to execute.
+function askedTargeting(request) {
+  const asked = [];
+  const add = (overlay, isRequirement) => {
+    for (const [key, value] of Object.entries(overlay ?? {})) {
+      let values;
+      if (isRequirement) {
+        values = value?.families ?? value?.systems ?? value?.supported_match_types;
+      } else if ((key === 'browser' || key === 'browser_exclude') && Array.isArray(value)) {
+        values = value;
+      }
+      asked.push({ key, values });
+    }
+  };
+  add(request.targeting_overlay, false);
+  add(request.required_overlay_support, true);
+  for (const pkg of request.packages ?? []) add(pkg.targeting_overlay, false);
+  return asked;
+}
+
+function supportsAsk(support, { key, values }) {
+  if (!(key in support)) return false;
+  const admitted = admittedValues(support, key);
+  return !values || !admitted || values.every(value => admitted.includes(value));
+}
+
+function createTargetingAwareSeller({ support, capabilities, brokenDimension }) {
+  const requests = [];
+  const products = new Map();
+  const buys = new Map();
+  let sequence = 0;
+  const error = (code, field, context) => ({
+    success: false,
+    data: { errors: [{ code, message: code, ...(field && { field }) }], context },
+  });
+  const ok = (data, context) => ({ success: true, status: 'completed', data: { ...data, context } });
+  const placementIds = overlay =>
+    (overlay?.placement_selection?.placement_refs ?? []).map(ref => ref.placement_id);
+
+  // Returns an error tuple for an overlay the product cannot execute.
+  const rejectionFor = (overlay, product) => {
+    const field = key => `packages[0].targeting_overlay.${key}`;
+    const refs = overlay.placement_selection?.placement_refs ?? [];
+    const ids = refs.map(ref => `${ref.publisher_domain}/${ref.placement_id}`);
+    if (new Set(ids).size !== ids.length) return ['INVALID_REQUEST', field('placement_selection.placement_refs')];
+    const foreign = refs.findIndex(ref => ref.publisher_domain !== 'pinnacle-media.example');
+    if (foreign >= 0) return ['INVALID_REQUEST', field(`placement_selection.placement_refs[${foreign}]`)];
+    if (product.fixed) {
+      const selected = placementIds(overlay).sort().join(',');
+      return selected === FULL_PLACEMENT_SET.join(',') ? null : ['UNSUPPORTED_FEATURE', field('placement_selection')];
+    }
+    for (const ask of askedTargeting({ targeting_overlay: overlay })) {
+      if (!supportsAsk(product.overlay_support, ask)) return ['UNSUPPORTED_FEATURE', field(ask.key)];
+    }
+    for (const key of ['geo_countries', 'geo_countries_exclude', 'geo_proximity']) {
+      const limit = product.overlay_support[key]?.max_values_per_package;
+      if (limit !== undefined && (overlay[key]?.length ?? 0) > limit) return ['UNSUPPORTED_FEATURE', field(key)];
+    }
+    if (overlay.browser?.includes('safari') && overlay.device_platform?.includes('android')) {
+      return ['UNSUPPORTED_FEATURE', field('browser')];
+    }
+    return null;
+  };
+
+  const getProducts = request => {
+    const overlay = { ...(request.targeting_overlay ?? {}) };
+    const required = request.required_overlay_support ?? {};
+    if (request.filters?.channels?.includes('ctv')) {
+      const matches = 'placement_selection' in support
+        && placementIds(overlay).sort().join(',') === FULL_PLACEMENT_SET.join(',');
+      return { products: matches ? [{
+        product_id: FIXED_PLACEMENT_PRODUCT_ID,
+        pricing_options: [{ pricing_option_id: 'fixed_cpm', pricing_model: 'cpm', currency: 'USD' }],
+      }] : [] };
+    }
+    const asked = askedTargeting(request);
+    if (asked.some(ask => !supportsAsk(support, ask)) || required.geo_proximity?.travel_time) return { products: [] };
+    if (brokenDimension && asked.some(ask => ask.key === brokenDimension)) return { products: [] };
+
+    const modifications = [];
+    if (overlay.demographics?.age?.min === 21) {
+      const applied = { min: 25, max: 34, include_unknown: false };
+      modifications.push({ operation: 'replace', path: '/demographics/age', applied });
+      overlay.demographics = { age: applied };
+    }
+    if (overlay.browser?.includes('safari') && !overlay.browser_exclude) {
+      modifications.push({ operation: 'remove_values', path: '/browser', values: ['safari'] });
+      overlay.browser = overlay.browser.filter(family => family !== 'safari');
+    }
+    const response = {};
+    if (/Hard requirements?: deliver only in the US/.test(request.brief ?? '')) {
+      response.targeting_resolution = { brief_targeting: { geo_countries: ['US'] } };
+      overlay.geo_countries = ['US'];
+      if (/ages 18 through 44/.test(request.brief)) {
+        if (!('demographics' in support)) return { products: [] };
+        response.targeting_resolution.brief_targeting.demographics = {
+          age: { min: 18, max: 44, include_unknown: false },
+        };
+      }
+    }
+    const productId = `configured_${++sequence}`;
+    const product = {
+      product_id: productId,
+      is_custom: true,
+      expires_at: '2099-01-01T00:00:00Z',
+      forecast: { points: [] },
+      pricing_options: [{ pricing_option_id: `${productId}_cpm`, pricing_model: 'cpm', currency: 'USD' }],
+      overlay_support: structuredClone(support),
+      ...(modifications.length && { targeting_resolution: { modifications } }),
+    };
+    products.set(productId, { overlay, overlay_support: product.overlay_support });
+    return { ...response, products: [product] };
+  };
+
+  const createMediaBuy = request => {
+    const pkg = request.packages[0];
+    if (pkg.product_id === 'targeting_aware_expired_configured') return ['PRODUCT_EXPIRED'];
+    const product = pkg.product_id === FIXED_PLACEMENT_PRODUCT_ID
+      ? { fixed: true, overlay: {} }
+      : products.get(pkg.product_id);
+    if (!product) return ['PRODUCT_NOT_FOUND'];
+    const overlay = pkg.targeting_overlay ?? product.overlay;
+    const rejection = rejectionFor(overlay, product);
+    if (rejection) return rejection;
+    const mediaBuyId = `mb_${++sequence}`;
+    const packageId = `pkg_${sequence}`;
+    buys.set(mediaBuyId, { product, packageId, overlay });
+    return {
+      media_buy_id: mediaBuyId,
+      packages: [{
+        package_id: packageId,
+        product_id: pkg.product_id,
+        targeting_overlay: overlay,
+        ...(overlay.demographics && { targeting_resolution: { demographics: { equivalent: true } } }),
+      }],
+      available_actions: [{ action: 'update_targeting', mode: 'self_serve' }],
+    };
+  };
+
+  const updateMediaBuy = request => {
+    const buy = buys.get(request.media_buy_id);
+    if (!buy) return ['MEDIA_BUY_NOT_FOUND'];
+    const overlay = request.packages[0].targeting_overlay;
+    const rejection = rejectionFor(overlay, buy.product);
+    if (rejection) return rejection;
+    buy.overlay = overlay;
+    return {
+      media_buy_id: request.media_buy_id,
+      affected_packages: [{ package_id: buy.packageId, targeting_overlay: overlay }],
+    };
+  };
+
+  const client = {
+    resetContext() {},
+    async executeTask(task, request) {
+      requests.push({ task, request });
+      if (task === 'get_adcp_capabilities') {
+        return ok({ media_buy: { execution: { targeting: capabilities } } }, request.context);
+      }
+      if (task === 'get_products') return ok(getProducts(request), request.context);
+      if (task === 'get_media_buys') {
+        return ok({
+          media_buys: request.media_buy_ids.filter(id => buys.has(id)).map(id => ({
+            media_buy_id: id,
+            packages: [{ package_id: buys.get(id).packageId, targeting_overlay: buys.get(id).overlay }],
+          })),
+        }, request.context);
+      }
+      const handler = { create_media_buy: createMediaBuy, update_media_buy: updateMediaBuy }[task];
+      assert.ok(handler, `unexpected task ${task}`);
+      const outcome = handler(request);
+      return Array.isArray(outcome) ? error(outcome[0], outcome[1], request.context) : ok(outcome, request.context);
+    },
+  };
+  return { client, requests };
+}
+
+async function runTargetingAwareDiscovery({ support, capabilities, brokenDimension }) {
+  const storyboard = loadMediaBuyStoryboard('targeting_aware_discovery');
+  const executable = {
+    ...storyboard,
+    prerequisites: undefined,
+    fixtures: undefined,
+    phases: storyboard.phases.map(phase => ({
+      ...phase,
+      steps: phase.steps.map(step => ({
+        ...step,
+        validations: step.validations.filter(validation => validation.check !== 'response_schema'),
+      })),
+    })),
+  };
+  const tools = ['get_adcp_capabilities', ...storyboard.required_tools];
+  const seller = createTargetingAwareSeller({ support, capabilities, brokenDimension });
+  const result = await runStoryboard('https://agent.example/mcp', executable, {
+    _profile: { tools, raw_capabilities: { media_buy: { execution: { targeting: capabilities } } } },
+    _controllerCapabilities: { detected: true, scenarios: [] },
+    agentTools: tools,
+    skip_controller_seeding: true,
+    _client: seller.client,
+  });
+  const phases = Object.fromEntries(result.phases.map(phase => [phase.phase_id, phase]));
+  return { storyboard, result, phases, requests: seller.requests };
+}
+
+const TARGETING_AWARE_CORE_PHASES = [
+  'compatibility_window',
+  'brief_targeting_confirmation',
+  'declared_targeting',
+  'exact_targeting_discovery',
+  'exact_targeting_lifecycle',
+  'expired_configured_product',
+];
+const TARGETING_AWARE_DECLARED_PHASES = {
+  brief_demographic_confirmation: 'demographics',
+  modified_targeting_discovery: 'demographics',
+  placement_targeting: 'placement_selection',
+  inherent_fixed_placement_lifecycle: 'placement_selection',
+  property_list_targeting: 'property_list',
+  collection_list_targeting: 'collection_list',
+  geo_metro_support: 'geo_metros',
+  geo_proximity_targeting: 'geo_proximity',
+  keyword_support: 'keyword_targets',
+  combined_targeting: 'demographics',
+};
+const TARGETING_AWARE_QUALIFIED_PHASES = {
+  country_cardinality: 'geo_countries',
+  country_exclusion_cardinality: 'geo_countries_exclude',
+  platform_exclusion_targeting: 'device_platform_exclude',
+  browser_targeting: 'browser',
+  browser_exclusion_targeting: 'browser_exclude',
+};
+const TARGETING_AWARE_ALL_OPTIONAL_PHASES = [
+  ...Object.keys(TARGETING_AWARE_DECLARED_PHASES),
+  ...Object.keys(TARGETING_AWARE_QUALIFIED_PHASES),
+];
+
+function assertPhaseExecutedAndPassed(phase, id) {
+  assert.ok(phase, `${id} must be reported`);
+  assert.ok(phase.steps.length > 0, `${id} must execute`);
+  for (const step of phase.steps) {
+    assert.equal(step.skipped, undefined, `${id}/${step.step_id} must not skip: ${JSON.stringify(step.skip ?? step.error)}`);
+    assert.equal(step.passed, true, `${id}/${step.step_id}: ${JSON.stringify(step.validations.filter(v => !v.passed))}`);
+  }
+}
+
+function assertPhaseNotApplicable(phase, id) {
+  assert.ok(phase, `${id} must be reported`);
+  assert.equal(phase.passed, true, id);
+  for (const step of phase.steps) {
+    assert.equal(step.skipped, true, `${id}/${step.step_id} must not execute`);
+    assert.equal(step.skip_reason, 'not_applicable', `${id}/${step.step_id}`);
+  }
+}
+
+function assertPhaseNotExercised(phase, id) {
+  assert.ok(phase, `${id} must be reported`);
+  assert.equal(phase.passed, true, id);
+  assert.ok(phase.steps.every(step => step.skipped), `${id} must not execute`);
+}
+
+// No dispatched request asked the seller for a dimension, browser family, or
+// metro system its product does not list, except the universal probe every
+// seller must answer with no products.
+function assertAskedOnlyForSupportedTargeting(requests, support) {
+  for (const { task, request } of requests) {
+    if (request.context?.correlation_id === UNIVERSAL_PROBE) continue;
+    for (const ask of askedTargeting(request)) {
+      assert.ok(supportsAsk(support, ask), `${task} must not ask for ${ask.key} ${JSON.stringify(ask.values ?? '')}`);
+    }
+  }
+}
+
+test('targeting-aware discovery grades a country-and-placement seller only on what it declares', async () => {
+  const support = {
+    geo_countries: TARGETING_AWARE_FULL_SUPPORT.geo_countries,
+    placement_selection: TARGETING_AWARE_FULL_SUPPORT.placement_selection,
+  };
+  const { result, phases, requests } = await runTargetingAwareDiscovery({
+    support,
+    capabilities: { geo_countries: true, placement_selection: true },
+  });
+
+  assert.equal(result.overall_passed, true, JSON.stringify(result.phases.filter(phase => !phase.passed)));
+  assert.equal(result.failed_count, 0);
+  for (const id of [...TARGETING_AWARE_CORE_PHASES, 'placement_targeting', 'inherent_fixed_placement_lifecycle', 'country_cardinality']) {
+    assertPhaseExecutedAndPassed(phases[id], id);
+  }
+  for (const [id, dimension] of Object.entries(TARGETING_AWARE_DECLARED_PHASES)) {
+    if (dimension !== 'placement_selection') assertPhaseNotApplicable(phases[id], id);
+  }
+  for (const id of Object.keys(TARGETING_AWARE_QUALIFIED_PHASES)) {
+    if (id !== 'country_cardinality') assertPhaseNotExercised(phases[id], id);
+  }
+  assertAskedOnlyForSupportedTargeting(requests, support);
+});
+
+test('targeting-aware discovery grades a country-only seller on the core and lifecycle', async () => {
+  const support = { geo_countries: true };
+  const { result, phases, requests } = await runTargetingAwareDiscovery({
+    support,
+    capabilities: { geo_countries: true },
+  });
+
+  assert.equal(result.overall_passed, true, JSON.stringify(result.phases.filter(phase => !phase.passed)));
+  assert.equal(result.failed_count, 0);
+  for (const id of TARGETING_AWARE_CORE_PHASES) assertPhaseExecutedAndPassed(phases[id], id);
+  for (const id of Object.keys(TARGETING_AWARE_DECLARED_PHASES)) assertPhaseNotApplicable(phases[id], id);
+  // Legacy true country support discloses no limit, so no limit is graded.
+  for (const id of Object.keys(TARGETING_AWARE_QUALIFIED_PHASES)) assertPhaseNotExercised(phases[id], id);
+  assertAskedOnlyForSupportedTargeting(requests, support);
+});
+
+test('targeting-aware discovery does not apply to a seller without country targeting', async () => {
+  const { result, requests } = await runTargetingAwareDiscovery({
+    support: {},
+    capabilities: {},
+  });
+
+  assert.equal(result.overall_passed, true);
+  assert.equal(result.phases[0].phase_id, 'capability_unsupported');
+  assert.deepEqual(requests, []);
+});
+
+test('targeting-aware discovery still runs every probe for a seller that declares everything', async () => {
+  const { storyboard, result, phases, requests } = await runTargetingAwareDiscovery({
+    support: TARGETING_AWARE_FULL_SUPPORT,
+    capabilities: TARGETING_AWARE_FULL_CAPABILITIES,
+  });
+
+  assert.equal(result.overall_passed, true, JSON.stringify(result.phases.filter(phase => !phase.passed)));
+  assert.equal(result.failed_count, 0);
+  for (const id of [...TARGETING_AWARE_CORE_PHASES, ...TARGETING_AWARE_ALL_OPTIONAL_PHASES]) {
+    assertPhaseExecutedAndPassed(phases[id], id);
+  }
+  // Everything except the 3.1 downshift (not advertised here) executes.
+  const executable = storyboard.phases
+    .filter(phase => phase.id !== 'release_downshift')
+    .reduce((count, phase) => count + phase.steps.length, 0);
+  assert.equal(result.passed_count, executable);
+  assertAskedOnlyForSupportedTargeting(requests, TARGETING_AWARE_FULL_SUPPORT);
+});
+
+test('browser phases ask only for families the core product lists', async () => {
+  const support = {
+    ...TARGETING_AWARE_FULL_SUPPORT,
+    browser: { families: ['chrome', 'firefox'] },
+    browser_exclude: { families: ['chrome', 'firefox'] },
+  };
+  const { result, phases, requests } = await runTargetingAwareDiscovery({
+    support,
+    capabilities: TARGETING_AWARE_FULL_CAPABILITIES,
+  });
+
+  assert.equal(result.overall_passed, true, JSON.stringify(result.phases.filter(phase => !phase.passed)));
+  assert.equal(result.failed_count, 0);
+  for (const id of ['browser_targeting', 'browser_exclusion_targeting']) assertPhaseExecutedAndPassed(phases[id], id);
+  // The seeded Safari and unknown-browser behavior needs the seeded families.
+  assertPhaseNotExercised(phases.combined_targeting, 'combined_targeting');
+  assertAskedOnlyForSupportedTargeting(requests, support);
+});
+
+test('a declared dimension the core product does not list is not graded', async () => {
+  const { placement_selection: _unlisted, ...support } = TARGETING_AWARE_FULL_SUPPORT;
+  const { result, phases, requests } = await runTargetingAwareDiscovery({
+    support,
+    capabilities: TARGETING_AWARE_FULL_CAPABILITIES,
+  });
+
+  assert.equal(result.overall_passed, true, JSON.stringify(result.phases.filter(phase => !phase.passed)));
+  assert.equal(result.failed_count, 0);
+  for (const id of ['placement_targeting', 'inherent_fixed_placement_lifecycle', 'combined_targeting']) {
+    assertPhaseNotExercised(phases[id], id);
+  }
+  for (const id of ['property_list_targeting', 'browser_targeting', 'geo_proximity_targeting']) {
+    assertPhaseExecutedAndPassed(phases[id], id);
+  }
+  assertAskedOnlyForSupportedTargeting(requests, support);
+});
+
+test('a country limit other than the seeded one stops before the overflow probe', async () => {
+  const support = { geo_countries: { max_values_per_package: 2 } };
+  const { result, phases, requests } = await runTargetingAwareDiscovery({
+    support,
+    capabilities: { geo_countries: true },
+  });
+
+  const [limit, overflow, readback] = phases.country_cardinality.steps;
+  assert.equal(limit.step_id, 'get_country_limit');
+  assert.equal(limit.passed, false);
+  assert.equal(overflow.skip_reason, 'prerequisite_failed');
+  assert.equal(readback.skip_reason, 'prerequisite_failed');
+  assert.ok(!requests.some(({ request }) => request.packages?.[0]?.targeting_overlay?.geo_countries?.length > 1),
+    'the two-country overflow must not be sent');
+  assertPhaseExecutedAndPassed(phases.exact_targeting_lifecycle, 'exact_targeting_lifecycle');
+  assert.equal(result.failed_count, 1);
+});
+
+test('a failing optional targeting probe does not cascade into the core lifecycle', async () => {
+  const { result, phases } = await runTargetingAwareDiscovery({
+    support: TARGETING_AWARE_FULL_SUPPORT,
+    capabilities: TARGETING_AWARE_FULL_CAPABILITIES,
+    brokenDimension: 'property_list',
+  });
+
+  assert.equal(result.overall_passed, false);
+  const [discovery, ...dependents] = phases.property_list_targeting.steps;
+  assert.equal(discovery.passed, false);
+  for (const step of dependents) assert.equal(step.skip_reason, 'prerequisite_failed', step.step_id);
+  for (const id of [
+    ...TARGETING_AWARE_CORE_PHASES,
+    ...TARGETING_AWARE_ALL_OPTIONAL_PHASES.filter(id => !['property_list_targeting', 'combined_targeting'].includes(id)),
+  ]) {
+    assertPhaseExecutedAndPassed(phases[id], id);
+  }
 });

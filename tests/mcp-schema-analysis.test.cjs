@@ -58,9 +58,20 @@ test("input-field weight report attributes the largest transitive schema graphs"
   // Core gender adds one shared predicate reached by five inputs.
   // core/task-id.json, the one task_id definition, is reached by one input
   // (+1 instance, +1 unique).
-  assert.equal(report.definition_instances, 711);
-  assert.equal(report.unique_definitions, 192);
-  assert.equal(report.repeated_definitions, 136);
+  // Experimental installment refinement (#8967) adds installment-change-set,
+  // installment-change and the closed canonical-installment-ref to the
+  // refine_proposals input (+3 instances, +3 unique).
+  // core/timestamp.json, the one UTC timestamp definition, replaces inline
+  // date-times and is reached by 17 inputs (+17 instances, +1 unique,
+  // +1 repeated); core/calendar-date.json, the one calendar date, is reached by 6
+  // (+6 instances, +1 unique, +1 repeated).
+  // refine_proposals account (#9533) reaches the canonical account reference
+  // and the brand key it references from one more input (+2 instances).
+  // brand_kit_override.fonts (#9604) reaches core/brand-font-file.json from
+  // every input that carries a brand reference (+7 instances, +1 unique, +1 repeated).
+  assert.equal(report.definition_instances, 746);
+  assert.equal(report.unique_definitions, 198);
+  assert.equal(report.repeated_definitions, 139);
   assert.ok(report.repeated_definition_bytes > 180_000);
 
   assert.deepEqual(
@@ -170,7 +181,10 @@ test("prompt argument adapter expands compact targeting requirements before vali
     strict: false,
     validateFormats: false,
   }).compile(canonicalSchema);
-  assert.equal(validator(compactArguments), false);
+  // The requirements container is open (a correction under DR-0036), so the
+  // compact form also validates, but only as unknown requirements, which
+  // match no product. The adapter turns it into the canonical dimensions.
+  assert.equal(validator(compactArguments), true, JSON.stringify(validator.errors));
   assert.equal(validator(adapted), true, JSON.stringify(validator.errors));
 });
 
@@ -184,7 +198,7 @@ test("shared dictionary resolves every experimental tool schema when explicitly 
 
   assert.equal(view.dictionary.$id, DICTIONARY_ID);
   // Must match the intentionally pinned unique-definition inventory above.
-  assert.equal(Object.keys(view.dictionary.$defs).length, 192);
+  assert.equal(Object.keys(view.dictionary.$defs).length, 198);
   for (const tool of Object.values(view.tools)) {
     assert.equal(tool.inputSchema.$defs, undefined);
     assert.match(

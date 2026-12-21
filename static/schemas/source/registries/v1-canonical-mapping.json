@@ -13,8 +13,7 @@
       "description": "Semver of this registry. Bumped on every published change."
     },
     "last_updated": {
-      "type": "string",
-      "format": "date",
+      "$ref": "/schemas/core/calendar-date.json",
       "description": "ISO date of the last published change."
     },
     "mappings": {
@@ -30,6 +29,7 @@
             "oneOf": [
               {
                 "required": ["format_id_glob"],
+                "not": { "required": ["structural"] },
                 "properties": {
                   "format_id_glob": {
                     "type": "string",
@@ -39,6 +39,7 @@
               },
               {
                 "required": ["structural"],
+                "not": { "required": ["format_id_glob"] },
                 "properties": {
                   "structural": {
                     "type": "object",
@@ -110,7 +111,7 @@
                       "description": "Value transform applied during forwarding. identity copies the value; singleton_array wraps it in a one-element array."
                     }
                   },
-                  "additionalProperties": false
+                  "additionalProperties": true
                 }
               }
             }

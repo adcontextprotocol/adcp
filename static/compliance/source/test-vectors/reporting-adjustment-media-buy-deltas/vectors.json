@@ -1,0 +1,371 @@
+{
+  "instructions": "For each independent case, copy adjustment and add control_total_deltas and, if supplied, media_buy_deltas. Validate the wire schema first. Then use coverage, booking_pairs and the pinned metrics and dimensions for semantic checks. Dimensions, booking_pairs and metrics are validation context outside the adjustment.",
+  "adjustment": {
+    "reporting_adjustment_id": "adjustment-example",
+    "adjusts_reporting_revision_id": "revision-example",
+    "reason_code": "source_correction",
+    "accounting_period": {"start": "2026-09-01T00:00:00Z", "end": "2026-10-01T00:00:00Z"},
+    "correction_observed_at": "2026-08-29T10:00:00Z",
+    "created_at": "2026-08-29T10:00:01Z"
+  },
+  "coverage": {
+    "status": "partial",
+    "evaluated_at": "2026-08-29T00:00:00Z",
+    "media_buy_ids": ["a", "b", "c", "d"],
+    "fully_covered_media_buy_ids": ["a"],
+    "partially_covered_media_buy_ids": ["b"],
+    "unsupported_media_buy_ids": ["c"],
+    "unknown_media_buy_ids": ["d"],
+    "package_ids": ["a1", "a2", "b1", "b2", "c1", "d1"],
+    "covered_package_ids": ["a1", "a2", "b1"],
+    "unsupported_package_ids": ["b2", "c1"],
+    "unknown_package_ids": ["d1"],
+    "limitations": [
+      {"reason": "offering_unsupported", "media_buy_id": "b", "package_ids": ["b2"]},
+      {"reason": "offering_unsupported", "media_buy_id": "c", "package_ids": ["c1"]},
+      {"reason": "capability_unknown", "media_buy_id": "d", "package_ids": ["d1"]}
+    ]
+  },
+  "booking_pairs": [
+    {"media_buy_id": "a", "package_id": "a1"},
+    {"media_buy_id": "a", "package_id": "a2"},
+    {"media_buy_id": "b", "package_id": "b1"},
+    {"media_buy_id": "b", "package_id": "b2"},
+    {"media_buy_id": "c", "package_id": "c1"},
+    {"media_buy_id": "d", "package_id": "d1"}
+  ],
+  "metrics": [
+    {"name": "spend", "aggregation": "sum", "source_expression": "spend", "unit": "USD"},
+    {"name": "events", "aggregation": "count", "source_expression": "events", "unit": "events"},
+    {"name": "ctr", "aggregation": "ratio", "source_expression": "ctr", "unit": "percent"},
+    {"name": "reach", "aggregation": "custom", "source_expression": "reach", "unit": "unique_users"}
+  ],
+  "vectors": [
+    {
+      "id": "partial_mixed_metrics",
+      "expected_canonical_adjustment_sha256": "0c47c986bab24e0856d18b1617c7cd87bbb2f74975e8b81fb51aba89382599c7",
+      "dimensions": ["media_buy_id", "package_id"],
+      "control_total_deltas": [
+        {"name": "spend", "value": "3.00", "value_type": "decimal", "unit": "USD"},
+        {"name": "ctr", "value": "0.2", "value_type": "decimal", "unit": "percent"},
+        {"name": "reach", "value": "7", "value_type": "integer", "unit": "unique_users"}
+      ],
+      "expected": "valid",
+      "media_buy_deltas": [
+        {
+          "media_buy_id": "a",
+          "package_id": "a1",
+          "control_total_deltas": [{"name": "spend", "value": "4.25", "value_type": "decimal", "unit": "USD"}]
+        },
+        {
+          "media_buy_id": "b",
+          "package_id": "b1",
+          "control_total_deltas": [{"name": "spend", "value": "-1.25", "value_type": "decimal", "unit": "USD"}]
+        }
+      ]
+    },
+    {
+      "id": "offsetting_packages",
+      "dimensions": ["media_buy_id", "package_id"],
+      "control_total_deltas": [{"name": "events", "value": "0", "value_type": "integer", "unit": "events"}],
+      "expected": "valid",
+      "media_buy_deltas": [
+        {
+          "media_buy_id": "a",
+          "package_id": "a1",
+          "control_total_deltas": [{"name": "events", "value": "5", "value_type": "integer", "unit": "events"}]
+        },
+        {
+          "media_buy_id": "a",
+          "package_id": "a2",
+          "control_total_deltas": [{"name": "events", "value": "-5", "value_type": "integer", "unit": "events"}]
+        }
+      ]
+    },
+    {
+      "id": "buy_net_and_unchanged_zero",
+      "dimensions": ["media_buy_id"],
+      "control_total_deltas": [
+        {"name": "spend", "value": "3.00", "value_type": "decimal", "unit": "USD"},
+        {"name": "events", "value": "0", "value_type": "integer", "unit": "events"}
+      ],
+      "expected": "valid",
+      "media_buy_deltas": [{"media_buy_id": "b", "control_total_deltas": [{"name": "spend", "value": "3", "value_type": "decimal", "unit": "USD"}]}]
+    },
+    {
+      "id": "nonadditive_only",
+      "dimensions": ["media_buy_id", "package_id"],
+      "control_total_deltas": [{"name": "ctr", "value": "0.1", "value_type": "decimal", "unit": "percent"}],
+      "expected": "valid"
+    },
+    {
+      "id": "mixed_grain",
+      "dimensions": ["media_buy_id", "package_id"],
+      "control_total_deltas": [{"name": "spend", "value": "3.00", "value_type": "decimal", "unit": "USD"}],
+      "expected": "invalid_schema",
+      "media_buy_deltas": [
+        {
+          "media_buy_id": "a",
+          "package_id": "a1",
+          "control_total_deltas": [{"name": "spend", "value": "4.25", "value_type": "decimal", "unit": "USD"}]
+        },
+        {
+          "media_buy_id": "b",
+          "control_total_deltas": [{"name": "spend", "value": "-1.25", "value_type": "decimal", "unit": "USD"}]
+        }
+      ]
+    },
+    {
+      "id": "unqualified_package_report",
+      "dimensions": ["media_buy_id", "package_id"],
+      "control_total_deltas": [{"name": "spend", "value": "1", "value_type": "decimal", "unit": "USD"}],
+      "expected": "invalid_semantics",
+      "media_buy_deltas": [{"media_buy_id": "a", "control_total_deltas": [{"name": "spend", "value": "1", "value_type": "decimal", "unit": "USD"}]}]
+    },
+    {
+      "id": "qualified_buy_report",
+      "dimensions": ["media_buy_id"],
+      "control_total_deltas": [{"name": "spend", "value": "4.25", "value_type": "decimal", "unit": "USD"}],
+      "expected": "invalid_semantics",
+      "media_buy_deltas": [
+        {
+          "media_buy_id": "a",
+          "package_id": "a1",
+          "control_total_deltas": [{"name": "spend", "value": "4.25", "value_type": "decimal", "unit": "USD"}]
+        }
+      ]
+    },
+    {
+      "id": "unsupported_package",
+      "dimensions": ["media_buy_id", "package_id"],
+      "control_total_deltas": [{"name": "spend", "value": "1", "value_type": "decimal", "unit": "USD"}],
+      "expected": "invalid_semantics",
+      "media_buy_deltas": [
+        {
+          "media_buy_id": "b",
+          "package_id": "b2",
+          "control_total_deltas": [{"name": "spend", "value": "1", "value_type": "decimal", "unit": "USD"}]
+        }
+      ]
+    },
+    {
+      "id": "unknown_package",
+      "dimensions": ["media_buy_id", "package_id"],
+      "control_total_deltas": [{"name": "spend", "value": "1", "value_type": "decimal", "unit": "USD"}],
+      "expected": "invalid_semantics",
+      "media_buy_deltas": [
+        {
+          "media_buy_id": "b",
+          "package_id": "d1",
+          "control_total_deltas": [{"name": "spend", "value": "1", "value_type": "decimal", "unit": "USD"}]
+        }
+      ]
+    },
+    {
+      "id": "unsupported_buy",
+      "dimensions": ["media_buy_id"],
+      "control_total_deltas": [{"name": "spend", "value": "1", "value_type": "decimal", "unit": "USD"}],
+      "expected": "invalid_semantics",
+      "media_buy_deltas": [{"media_buy_id": "c", "control_total_deltas": [{"name": "spend", "value": "1", "value_type": "decimal", "unit": "USD"}]}]
+    },
+    {
+      "id": "unknown_buy",
+      "dimensions": ["media_buy_id"],
+      "control_total_deltas": [{"name": "spend", "value": "1", "value_type": "decimal", "unit": "USD"}],
+      "expected": "invalid_semantics",
+      "media_buy_deltas": [{"media_buy_id": "d", "control_total_deltas": [{"name": "spend", "value": "1", "value_type": "decimal", "unit": "USD"}]}]
+    },
+    {
+      "id": "wrong_owner",
+      "dimensions": ["media_buy_id", "package_id"],
+      "control_total_deltas": [{"name": "spend", "value": "1", "value_type": "decimal", "unit": "USD"}],
+      "expected": "invalid_semantics",
+      "media_buy_deltas": [
+        {
+          "media_buy_id": "b",
+          "package_id": "a1",
+          "control_total_deltas": [{"name": "spend", "value": "1", "value_type": "decimal", "unit": "USD"}]
+        }
+      ]
+    },
+    {
+      "id": "duplicate_package",
+      "dimensions": ["media_buy_id", "package_id"],
+      "control_total_deltas": [{"name": "spend", "value": "5.25", "value_type": "decimal", "unit": "USD"}],
+      "expected": "invalid_semantics",
+      "media_buy_deltas": [
+        {
+          "media_buy_id": "a",
+          "package_id": "a1",
+          "control_total_deltas": [{"name": "spend", "value": "4.25", "value_type": "decimal", "unit": "USD"}]
+        },
+        {
+          "media_buy_id": "a",
+          "package_id": "a1",
+          "control_total_deltas": [{"name": "spend", "value": "1", "value_type": "decimal", "unit": "USD"}]
+        }
+      ]
+    },
+    {
+      "id": "nonadditive_entry",
+      "dimensions": ["media_buy_id", "package_id"],
+      "control_total_deltas": [{"name": "ctr", "value": "0.1", "value_type": "decimal", "unit": "percent"}],
+      "expected": "invalid_semantics",
+      "media_buy_deltas": [
+        {
+          "media_buy_id": "a",
+          "package_id": "a1",
+          "control_total_deltas": [{"name": "ctr", "value": "0.1", "value_type": "decimal", "unit": "percent"}]
+        }
+      ]
+    },
+    {
+      "id": "zero_entry",
+      "dimensions": ["media_buy_id", "package_id"],
+      "control_total_deltas": [{"name": "spend", "value": "0", "value_type": "decimal", "unit": "USD"}],
+      "expected": "invalid_semantics",
+      "media_buy_deltas": [
+        {
+          "media_buy_id": "a",
+          "package_id": "a1",
+          "control_total_deltas": [{"name": "spend", "value": "0", "value_type": "decimal", "unit": "USD"}]
+        }
+      ]
+    },
+    {
+      "id": "missing_nonzero",
+      "dimensions": ["media_buy_id", "package_id"],
+      "control_total_deltas": [
+        {"name": "spend", "value": "3", "value_type": "decimal", "unit": "USD"},
+        {"name": "events", "value": "1", "value_type": "integer", "unit": "events"}
+      ],
+      "expected": "invalid_semantics",
+      "media_buy_deltas": [
+        {
+          "media_buy_id": "a",
+          "package_id": "a1",
+          "control_total_deltas": [{"name": "spend", "value": "4.25", "value_type": "decimal", "unit": "USD"}]
+        },
+        {
+          "media_buy_id": "b",
+          "package_id": "b1",
+          "control_total_deltas": [{"name": "spend", "value": "-1.25", "value_type": "decimal", "unit": "USD"}]
+        }
+      ]
+    },
+    {
+      "id": "one_cent_short",
+      "dimensions": ["media_buy_id", "package_id"],
+      "control_total_deltas": [{"name": "spend", "value": "3.01", "value_type": "decimal", "unit": "USD"}],
+      "expected": "invalid_semantics",
+      "media_buy_deltas": [
+        {
+          "media_buy_id": "a",
+          "package_id": "a1",
+          "control_total_deltas": [{"name": "spend", "value": "4.25", "value_type": "decimal", "unit": "USD"}]
+        },
+        {
+          "media_buy_id": "b",
+          "package_id": "b1",
+          "control_total_deltas": [{"name": "spend", "value": "-1.25", "value_type": "decimal", "unit": "USD"}]
+        }
+      ]
+    },
+    {
+      "id": "wrong_unit",
+      "dimensions": ["media_buy_id", "package_id"],
+      "control_total_deltas": [{"name": "spend", "value": "4.25", "value_type": "decimal", "unit": "USD"}],
+      "expected": "invalid_semantics",
+      "media_buy_deltas": [
+        {
+          "media_buy_id": "a",
+          "package_id": "a1",
+          "control_total_deltas": [{"name": "spend", "value": "4.25", "value_type": "decimal", "unit": "EUR"}]
+        }
+      ]
+    },
+    {
+      "id": "duplicate_name",
+      "dimensions": ["media_buy_id", "package_id"],
+      "control_total_deltas": [{"name": "spend", "value": "3", "value_type": "decimal", "unit": "USD"}],
+      "expected": "invalid_semantics",
+      "media_buy_deltas": [
+        {
+          "media_buy_id": "a",
+          "package_id": "a1",
+          "control_total_deltas": [
+            {"name": "spend", "value": "1", "value_type": "decimal", "unit": "USD"},
+            {"name": "spend", "value": "2", "value_type": "decimal", "unit": "USD"}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "unknown_name",
+      "dimensions": ["media_buy_id", "package_id"],
+      "control_total_deltas": [{"name": "spend", "value": "0", "value_type": "decimal", "unit": "USD"}],
+      "expected": "invalid_semantics",
+      "media_buy_deltas": [
+        {
+          "media_buy_id": "a",
+          "package_id": "a1",
+          "control_total_deltas": [{"name": "events", "value": "1", "value_type": "integer", "unit": "events"}]
+        }
+      ]
+    },
+    {
+      "id": "wrong_value_type",
+      "dimensions": ["media_buy_id", "package_id"],
+      "control_total_deltas": [{"name": "spend", "value": "1", "value_type": "decimal", "unit": "USD"}],
+      "expected": "invalid_semantics",
+      "media_buy_deltas": [
+        {
+          "media_buy_id": "a",
+          "package_id": "a1",
+          "control_total_deltas": [{"name": "spend", "value": "1", "value_type": "integer", "unit": "USD"}]
+        }
+      ]
+    },
+    {
+      "id": "duplicate_buy",
+      "dimensions": ["media_buy_id"],
+      "control_total_deltas": [{"name": "spend", "value": "3", "value_type": "decimal", "unit": "USD"}],
+      "expected": "invalid_semantics",
+      "media_buy_deltas": [
+        {"media_buy_id": "a", "control_total_deltas": [{"name": "spend", "value": "1", "value_type": "decimal", "unit": "USD"}]},
+        {"media_buy_id": "a", "control_total_deltas": [{"name": "spend", "value": "2", "value_type": "decimal", "unit": "USD"}]}
+      ]
+    },
+    {
+      "id": "unique_users_in_entry",
+      "dimensions": ["media_buy_id", "package_id"],
+      "control_total_deltas": [{"name": "reach", "value": "2", "value_type": "integer", "unit": "unique_users"}],
+      "expected": "invalid_semantics",
+      "media_buy_deltas": [
+        {
+          "media_buy_id": "b",
+          "package_id": "b1",
+          "control_total_deltas": [{"name": "reach", "value": "2", "value_type": "integer", "unit": "unique_users"}]
+        }
+      ]
+    },
+    {
+      "id": "decimal_precision",
+      "dimensions": ["media_buy_id", "package_id"],
+      "control_total_deltas": [{"name": "spend", "value": "9007199254740992.01", "value_type": "decimal", "unit": "USD"}],
+      "expected": "valid",
+      "media_buy_deltas": [
+        {
+          "media_buy_id": "a",
+          "package_id": "a1",
+          "control_total_deltas": [{"name": "spend", "value": "9007199254740992", "value_type": "decimal", "unit": "USD"}]
+        },
+        {
+          "media_buy_id": "b",
+          "package_id": "b1",
+          "control_total_deltas": [{"name": "spend", "value": "0.01", "value_type": "decimal", "unit": "USD"}]
+        }
+      ]
+    }
+  ]
+}
