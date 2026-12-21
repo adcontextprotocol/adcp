@@ -36,8 +36,9 @@ The SI Protocol provides 4 standardized tasks for managing conversational sessio
 Start a conversational session with a brand agent.
 
 **Request:**
-```json
+```json schema=sponsored-intelligence/si-initiate-session-request.json
 {
+  "idempotency_key": "550e8400-e29b-41d4-a716-446655440005",
   "intent": "I'm interested in your winter jacket collection",
   "identity": {
     "consent_granted": true,
@@ -54,6 +55,7 @@ Start a conversational session with a brand agent.
 ```
 
 **Key fields:**
+- `idempotency_key` (string, required): Unique per request; reuse it only to retry the same request
 - `intent` (string, required): Natural language description of user intent — the conversation handoff from host to brand agent
 - `identity` (object, required): User identity with consent status
   - `consent_granted` (boolean, required): Whether user consented to share identity
@@ -80,21 +82,23 @@ Start a conversational session with a brand agent.
 Send a message within an active SI session.
 
 **Text message:**
-```json
+```json schema=sponsored-intelligence/si-send-message-request.json
 {
+  "idempotency_key": "550e8400-e29b-41d4-a716-446655440006",
   "session_id": "sess_abc123",
   "message": "Do you have this in size medium?"
 }
 ```
 
 **Action response (button click, form submit):**
-```json
+```json schema=sponsored-intelligence/si-send-message-request.json
 {
+  "idempotency_key": "550e8400-e29b-41d4-a716-446655440007",
   "session_id": "sess_abc123",
   "action_response": {
     "action": "add_to_cart",
-    "element_id": "btn_add_cart_sku789",
     "payload": {
+      "sku": "sku789",
       "size": "M",
       "color": "navy"
     }
@@ -103,9 +107,10 @@ Send a message within an active SI session.
 ```
 
 **Key fields:**
+- `idempotency_key` (string, required): Unique per message; reuse it only to retry the same message
 - `session_id` (string, required): Session ID from `si_initiate_session`
 - `message` (string, conditional): User's text message. Required unless `action_response` is provided.
-- `action_response` (object, conditional): Response to a UI action — `action`, `element_id`, `payload`. Required unless `message` is provided.
+- `action_response` (object, conditional): Response to a UI action — the triggered `action` and an action-specific `payload`. Required unless `message` is provided.
 
 **Response contains:**
 - `message`: Brand agent's response text
@@ -119,7 +124,7 @@ Send a message within an active SI session.
 Get offering details and availability before initiating a session. Allows showing rich previews before asking for user consent.
 
 **Request:**
-```json
+```json schema=sponsored-intelligence/si-get-offering-request.json
 {
   "offering_id": "winter-collection-2025",
   "intent": "Looking for warm jackets under $200",
@@ -147,7 +152,7 @@ Get offering details and availability before initiating a session. Allows showin
 End an SI session.
 
 **Request:**
-```json
+```json schema=sponsored-intelligence/si-terminate-session-request.json
 {
   "session_id": "sess_abc123",
   "reason": "user_exit"
