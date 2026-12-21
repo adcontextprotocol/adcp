@@ -695,7 +695,7 @@ The engine behind these tenants lives in `server/src/training-agent/inventory-si
 
 ## Run on your own world
 
-The hosted inventory tenants can run your market on a season you supply, in place of their own. Three serve `sandbox_world`: `inventory-adserver`, `inventory-content` and `adserver-us`, each at `https://test-agent.adcontextprotocol.org/<tenant>/mcp`. A season you put this way is a *world*. Use one to test against your own sites, products and scripted events without running the training agent yourself. The `sandbox_world` scenario of [`comply_test_controller`](/docs/building/by-layer/L3/comply-test-controller) stores it. The tenant then runs every call you make on it until you call `reset_state`.
+The hosted inventory tenants can run your market on a season you supply, in place of their own. Three serve `sandbox_world`: `inventory-adserver`, `inventory-content` and `adserver-us`, each under `/<tenant>/mcp` on the training agent host. A season you put this way is a *world*. Use one to test against your own sites, products and scripted events without running the training agent yourself. The `sandbox_world` scenario of [`comply_test_controller`](/docs/building/by-layer/L3/comply-test-controller) stores it. The tenant then runs every call you make on it until you call `reset_state`.
 
 ```json
 {
