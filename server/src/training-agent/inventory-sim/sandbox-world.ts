@@ -47,7 +47,8 @@ const BUSY_MESSAGE = 'This sandbox market is busy. Retry shortly.';
  */
 const PER_RUN_DEMO_PRINCIPAL = /^static:demo:demo-[a-z0-9]+(?:-[a-z0-9]+)*-[0-9a-f]{8,}-v\d+$/;
 
-function holdsOwnCredential(principal: string | undefined): boolean {
+/** Whether the principal holds a credential no other caller holds, so a world put under it is only its own. */
+export function holdsOwnCredential(principal: string | undefined): boolean {
   return principal !== undefined && (principal.startsWith('workos:') || PER_RUN_DEMO_PRINCIPAL.test(principal));
 }
 

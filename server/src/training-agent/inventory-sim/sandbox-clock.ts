@@ -24,7 +24,7 @@ import { loadSandbox, sandboxNowIso, sandboxNowMs, sandboxWallClockMs, type Load
 import { runSandboxClockAdvanceHooks } from '../subscription-probe.js';
 import type { TrainingContext } from '../types.js';
 import { DAY_MS, ENGINE_VERSION, type SeasonSeed } from './engine/index.js';
-import { advanceMarket } from './market-store.js';
+import { advanceMarketOn } from './market-store.js';
 import { effectiveSeedIn } from './sandbox-world.js';
 import { seasonFingerprint } from './season-file.js';
 
@@ -141,7 +141,7 @@ export async function handleSandboxClock(
   if (target - nowMs > MAX_ADVANCE_MS) return failure('INVALID_PARAMS', 'advance_time moves the clock at most ten years at a time');
   sandbox.doc.simulated_now = new Date(target).toISOString();
   sandbox.save();
-  await advanceMarket(market.tenantId, market.seed, ctx.principal);
+  await advanceMarketOn(sandbox, market.tenantId, seed, ctx.principal);
   const daysCrossed = Math.floor(target / DAY_MS) - Math.floor(nowMs / DAY_MS);
   await runSandboxClockAdvanceHooks(ctx, target);
   return {

@@ -694,7 +694,7 @@ describe('sandbox_world on the inventory tenants', () => {
       const token = runToken();
       routerWarn.mockClear();
       const handler = vi.mocked(handleSandboxWorld);
-      handler.mockRejectedValueOnce(new AdcpError('CONFLICT', { recovery: 'transient', message: 'Another world is being built. Retry shortly.' }));
+      handler.mockRejectedValueOnce(new AdcpError('CONFLICT', { recovery: 'transient', message: 'This sandbox market is busy. Retry shortly.' }));
       const { status, envelope } = await raw(ADSERVER, 'comply_test_controller', {
         scenario: 'sandbox_world', account: ACCOUNT, params: { operation: 'get' },
       }, token);
@@ -702,7 +702,7 @@ describe('sandbox_world on the inventory tenants', () => {
       expect(envelope.error).toBeUndefined();
       expect(envelope.result.isError).toBe(true);
       expect(envelope.result.structuredContent.adcp_error).toMatchObject({
-        code: 'CONFLICT', message: 'Another world is being built. Retry shortly.', recovery: 'transient',
+        code: 'CONFLICT', message: 'This sandbox market is busy. Retry shortly.', recovery: 'transient',
       });
       expect(routerWarn).toHaveBeenCalledTimes(1);
       expect(routerWarn).toHaveBeenCalledWith(

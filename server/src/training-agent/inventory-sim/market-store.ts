@@ -19,7 +19,7 @@
  */
 import { createHash } from 'node:crypto';
 import { AdcpError } from '@adcp/sdk/server';
-import { loadSandbox, sandboxNowMs, sandboxSessionKey } from '../account-sandbox.js';
+import { loadSandbox, sandboxNowMs, sandboxSessionKey, type LoadedSandbox } from '../account-sandbox.js';
 import { getIdempotencyStore } from '../idempotency.js';
 import { evictSessionFromRequestCache, flushDirtySessions } from '../state.js';
 import { ENGINE_VERSION, InventorySimulation, type SeasonSeed, type SimulationState } from './engine/index.js';
@@ -170,7 +170,17 @@ export async function openMarket(tenantId: string, tenantSeed: SeasonSeed, princ
  * the clock moves. Returns the days that ran. */
 export async function advanceMarket(tenantId: string, tenantSeed: SeasonSeed, principal: string | undefined): Promise<number> {
   const sandbox = await loadSandbox(principal);
-  const seed = effectiveSeedIn(sandbox.session, tenantId, principal, tenantSeed);
+  return advanceMarketOn(sandbox, tenantId, effectiveSeedIn(sandbox.session, tenantId, principal, tenantSeed), principal);
+}
+
+/** `advanceMarket` on a season the caller already resolved (`effectiveSeedIn`), so the advance itself can never
+ * build a world and fail after the clock has moved. */
+export async function advanceMarketOn(
+  sandbox: LoadedSandbox,
+  tenantId: string,
+  seed: SeasonSeed,
+  principal: string | undefined,
+): Promise<number> {
   const key = marketKey(tenantId, principal);
   const stored = sandbox.session.principalConfigurations.get(key) as MarketDocument | undefined;
   if (!isCurrent(stored, seed, sandboxNowMs(sandbox.doc))) return 0;
