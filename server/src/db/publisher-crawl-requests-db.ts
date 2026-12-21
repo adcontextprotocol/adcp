@@ -441,20 +441,23 @@ export class PublisherCrawlRequestsDatabase {
     leaseToken: string,
     errorCode: string,
     errorMessage: string,
+    options: { terminal?: boolean } = {},
   ): Promise<PublisherCrawlRequest | null> {
+    // `terminal` ends the request on this attempt whatever its budget: the
+    // failure is one a retry would only repeat.
     return withDatabaseDeadline(
       Date.now() + CRAWL_REQUEST_DB_DEADLINE_MS,
       async () => {
         const result = await query<PublisherCrawlRequest>(
           `UPDATE publisher_crawl_requests
-              SET status = CASE WHEN attempts >= max_attempts THEN 'failed' ELSE 'retrying' END,
+              SET status = CASE WHEN attempts >= max_attempts OR $5::boolean THEN 'failed' ELSE 'retrying' END,
                   available_at = NOW() + CASE
                     WHEN attempts <= 1 THEN INTERVAL '1 minute'
                     WHEN attempts = 2 THEN INTERVAL '5 minutes'
                     WHEN attempts = 3 THEN INTERVAL '30 minutes'
                     ELSE INTERVAL '2 hours'
                   END,
-                  completed_at = CASE WHEN attempts >= max_attempts THEN NOW() ELSE NULL END,
+                  completed_at = CASE WHEN attempts >= max_attempts OR $5::boolean THEN NOW() ELSE NULL END,
                   updated_at = NOW(),
                   lease_owner = NULL,
                   lease_token = NULL,
@@ -464,7 +467,7 @@ export class PublisherCrawlRequestsDatabase {
                   last_error = LEFT($4, 500)
             WHERE id = $1 AND status = 'running' AND lease_token = $2
             RETURNING *`,
-          [id, leaseToken, errorCode, errorMessage],
+          [id, leaseToken, errorCode, errorMessage, options.terminal === true],
         );
         return result.rows[0] ?? null;
       },
