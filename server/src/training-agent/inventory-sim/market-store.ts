@@ -191,15 +191,17 @@ export async function advanceMarketOn(
 }
 
 /** Whether the caller's stored market on each tenant holds media buys,
- * creatives, seeded products, a win share cut, a conversion cut or a
- * reporting gap. A tenant with no stored market has none. */
+ * creatives, seeded products, a win share cut, a conversion cut, a reporting
+ * gap or a clearing price shift, and whether it holds a shift. A tenant with no
+ * stored market has none. */
 export async function callerMarketContents(
   principal: string | undefined,
   tenantIds: readonly string[],
-): Promise<Array<{ tenantId: string; hasContent: boolean }>> {
+): Promise<Array<{ tenantId: string; hasContent: boolean; hasClearingPriceShift: boolean }>> {
   const sandbox = await loadSandbox(principal);
   return tenantIds.map(tenantId => {
     const stored = sandbox.session.principalConfigurations.get(marketKey(tenantId, principal)) as MarketDocument | undefined;
+    const hasClearingPriceShift = (stored?.sim.clearing_price_shifts?.length ?? 0) > 0;
     const hasContent = stored !== undefined
       && (stored.media_buys.length > 0
         || (stored.creatives?.length ?? 0) > 0
@@ -207,8 +209,9 @@ export async function callerMarketContents(
         || (stored.seeded?.pricing_options?.length ?? 0) > 0
         || (stored.sim.win_share_cuts?.length ?? 0) > 0
         || (stored.sim.conversion_cuts?.length ?? 0) > 0
-        || (stored.sim.reporting_gaps?.length ?? 0) > 0);
-    return { tenantId, hasContent };
+        || (stored.sim.reporting_gaps?.length ?? 0) > 0
+        || hasClearingPriceShift);
+    return { tenantId, hasContent, hasClearingPriceShift };
   });
 }
 
