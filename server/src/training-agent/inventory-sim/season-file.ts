@@ -289,8 +289,8 @@ export interface SeasonWork {
   installmentPlacementScans: number;
 }
 
-/** The most cell-days a hosted world may build; the shipped seasons use under an eighth of it. */
-export const MAX_WORLD_CELL_DAYS = 1_000_000;
+/** The most cell-days a hosted world may build; the largest shipped season uses under a quarter of it. */
+export const MAX_WORLD_CELL_DAYS = 500_000;
 /** The most revision draws a hosted world may build. */
 export const MAX_WORLD_REVISION_DRAWS = 2_000_000;
 /** The most product-cell checks a hosted world may make. */

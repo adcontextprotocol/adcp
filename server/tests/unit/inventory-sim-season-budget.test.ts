@@ -319,7 +319,7 @@ describe('shipped seasons against the world caps', () => {
     ['ADSERVER_US_SEASON', ADSERVER_US_SEASON],
   ] as Array<[string, SeasonSeed]>)('keeps %s under every cap', (_name, season) => {
     const work = seasonWork(season);
-    expect(work.cellDays).toBeLessThanOrEqual(MAX_WORLD_CELL_DAYS / 8);
+    expect(work.cellDays).toBeLessThanOrEqual(MAX_WORLD_CELL_DAYS / 4);
     expect(work.revisionDraws).toBeLessThanOrEqual(MAX_WORLD_REVISION_DRAWS);
     expect(work.productCellChecks).toBeLessThanOrEqual(MAX_WORLD_PRODUCT_CELL_CHECKS);
     expect(work.eventCellScans).toBeLessThanOrEqual(MAX_WORLD_EVENT_CELL_SCANS);
@@ -335,7 +335,7 @@ describe('shipped seasons against the world caps', () => {
       maxEventCellScans: MAX_WORLD_EVENT_CELL_SCANS,
       maxInstallmentPlacementScans: MAX_WORLD_INSTALLMENT_PLACEMENT_SCANS,
     });
-    expect(MAX_WORLD_CELL_DAYS).toBe(1_000_000);
+    expect(MAX_WORLD_CELL_DAYS).toBe(500_000);
     expect(MAX_WORLD_REVISION_DRAWS).toBe(2_000_000);
   });
 });
