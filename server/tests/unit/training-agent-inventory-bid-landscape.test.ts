@@ -8,7 +8,7 @@
  */
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import express from 'express';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -26,6 +26,7 @@ process.env.PUBLIC_TEST_AGENT_TOKEN = 'inventory-bid-landscape-test-public-token
 
 import { stopSessionCleanup } from '../../src/training-agent/state.js';
 import { setSandboxWallClockForTesting } from '../../src/training-agent/account-sandbox.js';
+import { setWorldBuildClockForTesting } from '../../src/training-agent/inventory-sim/sandbox-world.js';
 import { parseSeasonSeed, readSeasonFile, seasonFingerprint } from '../../src/training-agent/inventory-sim/season-file.js';
 import { TRAINING_FORMAT_LABELS } from '../../src/training-agent/product-factory.js';
 
@@ -55,7 +56,7 @@ describe('clearing_price_shift and the bid landscape on the inventory tenants', 
   let tokenCounter = 0;
   let keyCounter = 0;
 
-  const freshToken = () => `demo-bid-landscape-t${++tokenCounter}-v1`;
+  const freshToken = () => `demo-bid-landscape-t${++tokenCounter}-${(tokenCounter * 7919 + 0xabc).toString(16).padStart(8, '0')}-v1`;
   const flightStart = new Date(Date.parse(WALL_CLOCK.slice(0, 10)) + 2 * DAY_MS);
   const flightEnd = new Date(flightStart.getTime() + 30 * DAY_MS);
   const flightStartDate = flightStart.toISOString().slice(0, 10);
@@ -301,6 +302,12 @@ describe('clearing_price_shift and the bid landscape on the inventory tenants', 
     const fingerprintOf = (world: Record<string, any>) =>
       seasonFingerprint(parseSeasonSeed(world, 'world', { formats: TRAINING_FORMAT_LABELS }));
     const put = (token: string, season: unknown) => control(token, 'sandbox_world', { operation: 'put', season }, UPLOAD_TENANT);
+
+    beforeEach(() => {
+      let now = 0;
+      setWorldBuildClockForTesting(() => (now += 1000));
+    });
+    afterEach(() => setWorldBuildClockForTesting());
 
     it('accepts a placement bid_landscape through put, and its fingerprint differs from the same world without one', async () => {
       const withLandscape = landscapeWorld();
