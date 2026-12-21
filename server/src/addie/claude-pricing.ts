@@ -41,8 +41,9 @@ const PRICING_PER_MILLION_TOKENS: Record<string, ModelRates> = {
   'claude-sonnet-4-5': { inputUsd: 3, outputUsd: 15, cacheCreationUsd: 3.75, cacheReadUsd: 0.3 },
   'claude-sonnet-4-6': { inputUsd: 3, outputUsd: 15, cacheCreationUsd: 3.75, cacheReadUsd: 0.3 },
   'claude-sonnet-5': { inputUsd: 2, outputUsd: 10, cacheCreationUsd: 2.5, cacheReadUsd: 0.2 },
-  // Sonnet 5.5 keeps Sonnet 5's standard rates (checked 2026-10-01).
-  'claude-sonnet-5-5': { inputUsd: 2, outputUsd: 10, cacheCreationUsd: 2.5, cacheReadUsd: 0.2 },
+  // Sonnet 5.5 keeps Sonnet 5's input, output and 5-minute cache-write rates
+  // but cache reads cost $0.10/M, half of Sonnet 5's (checked 2026-12-08).
+  'claude-sonnet-5-5': { inputUsd: 2, outputUsd: 10, cacheCreationUsd: 2.5, cacheReadUsd: 0.1 },
   // Claude Haiku 4.x — fast / cheap tier (routing, classification)
   'claude-haiku-4-5': { inputUsd: 1, outputUsd: 5, cacheCreationUsd: 1.25, cacheReadUsd: 0.1 },
 };

@@ -23,6 +23,7 @@ requires_scenarios:
   - media_buy_seller/external_audience_source_binding
   - media_buy_seller/measurement_terms_rejected
   - media_buy_seller/measurement_terms_accepted
+  - media_buy_seller/unrecognized_terms_rejected
   - media_buy_seller/pending_creatives_to_start
   - media_buy_seller/inventory_list_targeting
   - media_buy_seller/inventory_list_no_match
@@ -52,6 +53,7 @@ requires_scenarios:
   - media_buy_seller/governance_agent_binding_acceptance
   - media_buy_seller/invalid_transitions
   - media_buy_seller/creative_fate_after_cancellation
+  - media_buy_seller/declared_format_option_acceptance
   - media_buy_seller/terminal_package_retention
   - media_buy_seller/inline_creatives_without_sync
   - media_buy_seller/create_media_buy_async
@@ -133,16 +135,22 @@ prerequisites:
 # base flow (create_buy + the dependent steps) for that entire seller class. The
 # guaranteed lifecycle (human IO approval, proposal_finalize) is covered by the
 # `sales-guaranteed` specialism bundle, which carries its own guaranteed fixtures.
+#
+# Both fixtures are display for the same reason (#9542): the runner seeds every
+# fixture before the first phase, so a channel the seller does not carry (a
+# video product on a display-only seller) failed the whole base flow at
+# seeding. Display is the one format every media-buy storyboard already assumes.
 fixtures:
   products:
-    - product_id: "sports_preroll_q2"
+    - product_id: "sports_display_q2"
       delivery_type: "non_guaranteed"
-      channels: ["olv"]
+      channels: ["display"]
       format_options:
-        - format_option_id: "video_30s"
-          format_kind: "video_hosted"
+        - format_option_id: "display_728x90"
+          format_kind: "image"
           params:
-            duration_ms_exact: 30000
+            width: 728
+            height: 90
     - product_id: "lifestyle_display_q2"
       delivery_type: "non_guaranteed"
       channels: ["display"]
@@ -153,7 +161,7 @@ fixtures:
             width: 300
             height: 250
   pricing_options:
-    - product_id: "sports_preroll_q2"
+    - product_id: "sports_display_q2"
       pricing_option_id: "cpm_non_guaranteed"
       pricing_model: "cpm"
       currency: "USD"
@@ -257,7 +265,7 @@ phases:
           accounts:
             - brand:
                 domain: "acmeoutdoor.example"
-              operator: "media-buy-lifecycle.pinnacle-agency.example"
+              operator: "pinnacle-media-buy-lifecycle.example"
               sandbox: true
               billing: "operator"
               payment_terms: "net_30"
@@ -324,7 +332,7 @@ phases:
           accounts:
             - brand:
                 domain: "acmeoutdoor.example"
-              operator: "media-buy-lifecycle.pinnacle-agency.example"
+              operator: "pinnacle-media-buy-lifecycle.example"
               timezone: "$context.account_timezone"
               billing: "operator"
               payment_terms: "net_30"
@@ -357,7 +365,7 @@ phases:
       targeting options, and creative requirements.
 
       This is where seller differentiation happens. The same brief sent to three sellers
-      produces three different product sets. Your AI interprets "premium video on sports
+      produces three different product sets. Your AI interprets "premium display on sports
       and outdoor lifestyle" against your specific inventory, audiences, and pricing.
 
     steps:
@@ -396,13 +404,13 @@ phases:
         sample_request:
           idempotency_key: "$generate:uuid_v4#media_buy_seller_product_discovery_get_products_brief"
           buying_mode: "brief"
-          brief: "Premium video inventory on sports and outdoor lifestyle publishers. Q2 flight, $50K budget. Adults 25-54, US and Canada."
+          brief: "Premium display inventory on sports and outdoor lifestyle publishers. Q2 flight, $50K budget. Adults 25-54, US and Canada."
           pagination:
             max_results: 5
           account:
             brand:
               domain: "acmeoutdoor.example"
-            operator: "media-buy-lifecycle.pinnacle-agency.example"
+            operator: "pinnacle-media-buy-lifecycle.example"
             sandbox: true
           context:
             correlation_id: "media_buy_seller--get_products_brief"
@@ -527,17 +535,17 @@ phases:
           account:
             brand:
               domain: "acmeoutdoor.example"
-            operator: "media-buy-lifecycle.pinnacle-agency.example"
+            operator: "pinnacle-media-buy-lifecycle.example"
             sandbox: true
           start_time: "asap"
           end_time: "2099-06-30T23:59:59Z"
           packages:
-            - product_id: "sports_preroll_q2"
+            - product_id: "sports_display_q2"
               budget: 25000
               pricing_option_id: "cpm_non_guaranteed"
               bid_price: 25
               context:
-                buyer_ref: "media_buy_seller--sports_preroll_package"
+                buyer_ref: "media_buy_seller--sports_display_package"
             - product_id: "lifestyle_display_q2"
               budget: 15000
               pricing_option_id: "cpm_standard"
@@ -598,7 +606,7 @@ phases:
           account:
             brand:
               domain: "acmeoutdoor.example"
-            operator: "media-buy-lifecycle.pinnacle-agency.example"
+            operator: "pinnacle-media-buy-lifecycle.example"
             sandbox: true
           media_buy_ids:
             - "$context.media_buy_id"
@@ -629,9 +637,9 @@ phases:
           - check: field_contains
             path: "media_buys[0].packages[*]"
             value:
-              product_id: "sports_preroll_q2"
+              product_id: "sports_display_q2"
               context:
-                buyer_ref: "media_buy_seller--sports_preroll_package"
+                buyer_ref: "media_buy_seller--sports_display_package"
             description: "get_media_buys returns each package's persisted context from create_media_buy on that package, in any order"
           - check: field_contains
             path: "media_buys[0].packages[*]"
@@ -682,7 +690,7 @@ phases:
           account:
             brand:
               domain: "acmeoutdoor.example"
-            operator: "media-buy-lifecycle.pinnacle-agency.example"
+            operator: "pinnacle-media-buy-lifecycle.example"
             sandbox: true
           media_buy_ids:
             - "$context.media_buy_id"
@@ -725,13 +733,13 @@ phases:
         sample_request:
           idempotency_key: "$generate:uuid_v4#media_buy_seller_buyer_timezone_get_products"
           buying_mode: "brief"
-          brief: "Premium video inventory on sports and outdoor lifestyle publishers. Q2 flight, $50K budget. Adults 25-54, US and Canada."
+          brief: "Premium display inventory on sports and outdoor lifestyle publishers. Q2 flight, $50K budget. Adults 25-54, US and Canada."
           pagination:
             max_results: 5
           account:
             brand:
               domain: "acmeoutdoor.example"
-            operator: "media-buy-lifecycle.pinnacle-agency.example"
+            operator: "pinnacle-media-buy-lifecycle.example"
             timezone: "$context.account_timezone"
             sandbox: true
           context:
@@ -800,18 +808,18 @@ phases:
           account:
             brand:
               domain: "acmeoutdoor.example"
-            operator: "media-buy-lifecycle.pinnacle-agency.example"
+            operator: "pinnacle-media-buy-lifecycle.example"
             timezone: "$context.account_timezone"
             sandbox: true
           start_time: "asap"
           end_time: "2099-06-30T23:59:59Z"
           packages:
-            - product_id: "sports_preroll_q2"
+            - product_id: "sports_display_q2"
               budget: 25000
               pricing_option_id: "cpm_non_guaranteed"
               bid_price: 25
               context:
-                buyer_ref: "media_buy_seller--sports_preroll_package"
+                buyer_ref: "media_buy_seller--sports_display_package"
             - product_id: "lifestyle_display_q2"
               budget: 15000
               pricing_option_id: "cpm_standard"
@@ -850,7 +858,7 @@ phases:
           account:
             brand:
               domain: "acmeoutdoor.example"
-            operator: "media-buy-lifecycle.pinnacle-agency.example"
+            operator: "pinnacle-media-buy-lifecycle.example"
             timezone: "$context.account_timezone"
             sandbox: true
           media_buy_ids:
@@ -881,9 +889,9 @@ phases:
           - check: field_contains
             path: "media_buys[0].packages[*]"
             value:
-              product_id: "sports_preroll_q2"
+              product_id: "sports_display_q2"
               context:
-                buyer_ref: "media_buy_seller--sports_preroll_package"
+                buyer_ref: "media_buy_seller--sports_display_package"
             description: "get_media_buys returns each package's persisted context from create_media_buy on that package, in any order"
           - check: field_contains
             path: "media_buys[0].packages[*]"
@@ -912,7 +920,7 @@ phases:
           account:
             brand:
               domain: "acmeoutdoor.example"
-            operator: "media-buy-lifecycle.pinnacle-agency.example"
+            operator: "pinnacle-media-buy-lifecycle.example"
             timezone: "$context.account_timezone"
             sandbox: true
           media_buy_ids:

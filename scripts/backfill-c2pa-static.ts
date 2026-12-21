@@ -88,7 +88,7 @@ async function main(): Promise<void> {
       continue;
     }
     try {
-      const signed = signC2PA(buffer, {
+      const signed = await signC2PA(buffer, {
         claimGenerator: "AAO Docs Storyboard Generator",
         title: path.basename(file),
         softwareAgent: { name: "gemini-3.1-flash-image-preview", version: "preview" },

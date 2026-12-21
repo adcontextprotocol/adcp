@@ -161,6 +161,11 @@
       "variants": 4,
       "note": "shared-required=[type]; 0:req=[type,value_type,value] | 1:req=[type,value_type,values] | 2:req=[type,value_type] | 3:req=[type,description]"
     },
+    "core/brand-ref.json##/$defs/brand_kit_font_role/oneOf": {
+      "kind": "dangerous",
+      "variants": 2,
+      "note": "shared-required=[∅]; 0:string | 1:req=[family]"
+    },
     "core/catchment.json##/oneOf": {
       "kind": "narrowable",
       "variants": 3,
@@ -281,16 +286,6 @@
       "variants": 3,
       "note": "0:[media_buy_id,confirmed_at,revision,packages] | 1:[errors] | 2:[status,task_id]"
     },
-    "media-buy/get-media-buy-delivery-request.json##/properties/status_filter/oneOf": {
-      "kind": "dangerous",
-      "variants": 2,
-      "note": "shared-required=[∅]; 0:ref-only(/schemas/enums/media-buy-status.json) | 1:array"
-    },
-    "media-buy/get-media-buys-request.json##/properties/status_filter/oneOf": {
-      "kind": "dangerous",
-      "variants": 2,
-      "note": "shared-required=[∅]; 0:ref-only(/schemas/enums/media-buy-status.json) | 1:array"
-    },
     "media-buy/get-products-response.json##/properties/filter_diagnostics/properties/excluded_by/additionalProperties/properties/values/items/oneOf": {
       "kind": "dangerous",
       "variants": 2,
@@ -331,30 +326,10 @@
       "variants": 2,
       "note": "shared-required=[∅]; 0:number | 1:req=[duration_seconds]"
     },
-    "pricing-options/price-adjustments.json##/items/oneOf/0/oneOf": {
-      "kind": "narrowable",
-      "variants": 2,
-      "note": "0:[rate] | 1:[amount]"
-    },
-    "pricing-options/price-adjustments.json##/items/oneOf/1/oneOf": {
-      "kind": "narrowable",
-      "variants": 2,
-      "note": "0:[rate] | 1:[amount]"
-    },
-    "pricing-options/price-adjustments.json##/items/oneOf/2/oneOf": {
-      "kind": "narrowable",
-      "variants": 2,
-      "note": "0:[rate] | 1:[amount]"
-    },
     "pricing-options/price-breakdown.json##/properties/adjustments/items/oneOf": {
       "kind": "narrowable",
       "variants": 2,
       "note": "0:[rate] | 1:[amount]"
-    },
-    "property/property-feature-result.json##/properties/property/oneOf": {
-      "kind": "dangerous",
-      "variants": 2,
-      "note": "shared-required=[∅]; 0:string | 1:ref-only(/schemas/core/property-id.json)"
     },
     "protocol/get-adcp-capabilities-response.json##/properties/media_buy/properties/execution/properties/targeting/properties/language/oneOf": {
       "kind": "dangerous",

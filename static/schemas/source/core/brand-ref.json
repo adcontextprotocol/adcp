@@ -44,11 +44,11 @@
         { "required": ["url"] },
         { "required": ["email"] }
       ],
-      "additionalProperties": false
+      "additionalProperties": true
     },
     "brand_kit_override": {
       "type": "object",
-      "description": "Inline override for brand-kit fields normally resolved from `/.well-known/brand.json` on `domain` (logo, colors, voice, tagline). Use when brand.json is missing, stale, or inappropriate for this specific call — e.g., a campaign-scoped tagline, a co-branded creative, a freshly-rebranded color palette the brand.json hasn't shipped yet. Same inline-override pattern as `industries` and `data_subject_contestation` above: brand.json is canonical, the override is per-call. Adopters needing to override fields outside this subset MUST publish a different brand.json and reference it via a different `domain` — the inline override is intentionally narrow to a small high-traffic subset. The brand-wide `prohibited_terms` list is one such field: it lives on brand.json and has no per-call override.\n\n**Merge semantics (normative).** The merge is **field-level**, not whole-object replacement. Each field within `brand_kit_override` (`logo`, `colors`, `voice`, `tagline`) is evaluated independently — when a field is present on the override the override value applies; when a field is absent the brand.json value applies (or is absent if brand.json doesn't carry one either). For composite fields (`colors.primary`, `colors.secondary`, `colors.accent`), the merge is one level deeper: each color slot is evaluated independently — a producer can override `colors.primary` while still inheriting `colors.secondary` from brand.json. SDKs MUST NOT treat a present `brand_kit_override.colors` as wiping the brand.json `colors` block entirely; only the per-slot fields present in the override take precedence. Without this rule, a partial-override semantics would diverge across SDKs and produce inconsistent rendering for the same payload.",
+      "description": "Inline override for brand-kit fields normally resolved from `/.well-known/brand.json` on `domain` (logo, colors, fonts, voice, tagline). Use when brand.json is missing, stale, or inappropriate for this specific call — e.g., a campaign-scoped tagline, a co-branded creative, a freshly-rebranded color palette the brand.json hasn't shipped yet. Same inline-override pattern as `industries` and `data_subject_contestation` above: brand.json is canonical, the override is per-call. Adopters needing to override fields outside this subset MUST publish a different brand.json and reference it via a different `domain` — the inline override is intentionally narrow to a small high-traffic subset. The brand-wide `prohibited_terms` list is one such field: it lives on brand.json and has no per-call override.\n\n**Merge semantics (normative).** The merge is **field-level**, not whole-object replacement. Each field within `brand_kit_override` (`logo`, `colors`, `fonts`, `voice`, `tagline`) is evaluated independently — when a field is present on the override the override value applies; when a field is absent the brand.json value applies (or is absent if brand.json doesn't carry one either). For composite fields (`colors.primary`, `colors.secondary`, `colors.accent`), the merge is one level deeper: each color slot is evaluated independently — a producer can override `colors.primary` while still inheriting `colors.secondary` from brand.json. SDKs MUST NOT treat a present `brand_kit_override.colors` as wiping the brand.json `colors` block entirely; only the per-slot fields present in the override take precedence. `fonts` merges one level deep in the same way, by role: an override `fonts.primary` replaces brand.json's `fonts.primary` entry as a whole and leaves `fonts.secondary` alone. Without this rule, a partial-override semantics would diverge across SDKs and produce inconsistent rendering for the same payload.",
       "properties": {
         "logo": {
           "$ref": "/schemas/core/assets/image-asset.json",
@@ -64,6 +64,16 @@
           },
           "additionalProperties": true
         },
+        "fonts": {
+          "type": "object",
+          "description": "Override brand typography. Only the `primary` and `secondary` roles are overridable, and each keeps both forms brand.json allows: a CSS font-family string, or a structured object with `family` and `files[]` (at most 8 files per role). This is deliberately narrower than `fonts` on brand.json, which allows any role name and up to 36 files per role: the override sits inside every BrandReference, so its size is multiplied across the capabilities document. Publish a different brand.json and reference it via a different `domain` for more roles. Merges by role: an override role replaces that role's brand.json entry and the other role is inherited. `files[].url` is a fetch target, so a consumer SHOULD load font files only from a host it controls, re-hosting them where needed, rather than fetching an arbitrary caller-supplied URL.",
+          "properties": {
+            "primary": { "$ref": "#/$defs/brand_kit_font_role", "description": "Primary font family" },
+            "secondary": { "$ref": "#/$defs/brand_kit_font_role", "description": "Secondary font family" }
+          },
+          "additionalProperties": false,
+          "x-added-in": "4.0.0"
+        },
         "voice": {
           "type": "string",
           "description": "Override brand-voice description for surface-composed text/audio output.",
@@ -78,8 +88,43 @@
       "additionalProperties": true
     }
   },
+  "$defs": {
+    "brand_kit_font_role": {
+      "description": "A font role entry for `brand_kit_override.fonts`, in either form brand.json allows: a CSS font-family string, or a structured object with a family name and font files. Same shape as `font_role` on brand.json, except that `files` holds at most 8 entries.",
+      "oneOf": [
+        { "type": "string", "x-max-length-4.0": 256, "description": "CSS font-family name (e.g., 'Montserrat', 'Arial, sans-serif')" },
+        {
+          "type": "object",
+          "description": "Structured font with family name, downloadable font files, and typographic metadata",
+          "properties": {
+            "family": { "type": "string", "x-max-length-4.0": 256, "description": "CSS font-family name (e.g., 'Brand Sans')" },
+            "files": {
+              "type": "array",
+              "items": { "$ref": "/schemas/core/brand-font-file.json" },
+              "maxItems": 8,
+              "description": "Font files for different weights and styles"
+            },
+            "opentype_features": {
+              "type": "array",
+              "items": { "type": "string", "pattern": "^[a-z0-9]{4}$" },
+              "maxItems": 20,
+              "description": "OpenType feature tags to enable (e.g., ['ss01', 'tnum', 'cv01']). These are four-character tags per the OpenType spec."
+            },
+            "fallbacks": {
+              "type": "array",
+              "items": { "type": "string", "maxLength": 100 },
+              "maxItems": 10,
+              "description": "Ordered fallback font-family names for when the primary font is unavailable or does not support the required script."
+            }
+          },
+          "required": ["family"],
+          "additionalProperties": true
+        }
+      ]
+    }
+  },
   "required": ["domain"],
-  "additionalProperties": false,
+  "additionalProperties": true,
   "examples": [
     {
       "domain": "nova-brands.com",

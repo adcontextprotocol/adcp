@@ -4,6 +4,9 @@ import { canonicalizeAgentUrl } from './db/publisher-db.js';
 import { declaredAgentUrl } from './db/registry-agent-url-key.js';
 import type { FederatedAgent, FederatedPublisher, DomainLookupResult, AgentType } from './types.js';
 import type { PoolClient } from 'pg';
+import { createLogger } from './logger.js';
+
+const log = createLogger('federated-index');
 
 /**
  * Service layer for the federated agent/publisher registry.
@@ -232,14 +235,26 @@ export class FederatedIndexService {
    */
   async getDomainsForAgent(agentUrl: string): Promise<string[]> {
     const authorizations = await this.db.getDomainsForAgent(agentUrl);
-    return authorizations.map(auth => auth.publisher_domain);
+    // One publisher can authorize the agent through more than one entry —
+    // say its bare origin and its full URL (#8943) — so list each domain once.
+    return [...new Set(authorizations.map(auth => auth.publisher_domain))];
   }
 
   /**
    * Get full authorization records for an agent (publisher domain, source, authorized_for).
    */
   async getAuthorizationsForAgent(agentUrl: string): Promise<AgentPublisherAuthorization[]> {
-    return this.db.getDomainsForAgent(agentUrl);
+    // A publisher can authorize the agent through more than one entry — its
+    // bare origin and its full URL (#8943) — which the database returns as
+    // one row per spelling. List each publisher once. Rows arrive ordered by
+    // source then publisher, so the first kept is the strongest evidence
+    // ('adagents_json' before 'agent_claim').
+    const seen = new Set<string>();
+    return (await this.db.getDomainsForAgent(agentUrl)).filter(auth => {
+      if (seen.has(auth.publisher_domain)) return false;
+      seen.add(auth.publisher_domain);
+      return true;
+    });
   }
 
   /**
@@ -346,12 +361,67 @@ export class FederatedIndexService {
    * freshly-crawled manifest, in any form — both sides are reduced to the
    * registry key before comparison. An empty list is valid and will delete
    * every prior adagents_json row for the publisher.
+   *
+   * An agent this de-authorizes that no publisher authorizes any more is
+   * also pruned from `discovered_agents`, so the crawler stops probing it.
+   * Registered agents and `list_authorized_properties` rows are kept.
    */
   async reconcileAdagentsAuthorizations(
     publisherDomain: string,
     currentAgentUrls: string[],
   ): Promise<void> {
-    await this.db.reconcileAdagentsAuthorizations(publisherDomain, currentAgentUrls);
+    const { agentsPruned } = await this.db.reconcileAdagentsAuthorizations(
+      publisherDomain,
+      currentAgentUrls,
+    );
+    if (agentsPruned.length > 0) {
+      log.info(
+        { publisherDomain, agentsPruned },
+        'Pruned discovered agents no publisher authorizes any more',
+      );
+    }
+  }
+
+  /**
+   * Prune agents a caller de-authorized outside a reconcile (the cache clear
+   * after consecutive missing re-validation checks) once no publisher
+   * authorizes them any more: the same rule the reconcile applies. Returns
+   * the URLs pruned.
+   */
+  async pruneAgentsAfterAuthorizationRemoval(
+    publisherDomain: string,
+    removedAgentUrls: string[],
+  ): Promise<string[]> {
+    const agentsPruned = await this.db.pruneAgentsAfterAuthorizationRemoval(removedAgentUrls);
+    if (agentsPruned.length > 0) {
+      log.info(
+        { publisherDomain, agentsPruned },
+        'Pruned discovered agents no publisher authorizes any more',
+      );
+    }
+    return agentsPruned;
+  }
+
+  /**
+   * Sweep `adagents_json` agents that no publisher authorizes any more and
+   * that no reconcile will revisit (for example, ones de-authorized before
+   * the reconcile prune existed). Bounded per run and gated by a grace
+   * period; see `FederatedIndexDatabase.sweepOrphanedAdagentsAgents`.
+   * A no-op when there is nothing to prune.
+   */
+  async sweepOrphanedAdagentsAgents(
+    options: { gracePeriodHours?: number; limit?: number } = {},
+  ): Promise<{ examined: number; pruned: number }> {
+    const { examined, agentsPruned } = await this.db.sweepOrphanedAdagentsAgents(options);
+    if (agentsPruned.length > 0) {
+      log.info(
+        { examined, pruned: agentsPruned.length, agentsPruned },
+        'Orphan sweep pruned discovered agents no publisher authorizes any more',
+      );
+    } else if (examined > 0) {
+      log.debug({ examined }, 'Orphan sweep found nothing to prune');
+    }
+    return { examined, pruned: agentsPruned.length };
   }
 
   /**

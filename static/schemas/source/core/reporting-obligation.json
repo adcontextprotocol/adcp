@@ -58,39 +58,39 @@
     },
     "account_id": {
       "type": "string",
+      "maxLength": 255,
       "minLength": 1,
       "x-entity": "account"
     },
     "media_buy_ids": {
       "type": "array",
+      "maxItems": 1000,
       "items": {
         "$ref": "/schemas/core/reporting-coverage.json#/definitions/ReportingMediaBuyId"
       },
       "uniqueItems": true,
-      "description": "Exact frozen media-buy denominator resolved for this period, including buys with zero rows. An empty array is the definitive zero-buy set; omission is never used to mean all, empty, or unknown."
+      "description": "Frozen period buy denominator, including zero-row buys and buys outside their flight. Revisions classify the latter not owed without waiving other constituents or changing obligation identity. Empty means no buys; omission never means all, empty, or unknown."
     },
     "scope_resolved_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "Instant at which the configured scope was resolved and frozen for this obligation. For all_media_buys, include every caller-authorized account media buy whose effective flight overlaps the half-open period and was known by this cutoff. Later-created or backdated buys do not rewrite this obligation."
     },
     "coverage": {
       "$ref": "/schemas/core/reporting-coverage.json",
-      "description": "Immutable effective coverage of the exact selected offering at this period boundary. Delivery health is evaluated separately over the covered denominator."
+      "description": "Frozen period coverage of the selected offering. Later not-owed revision evidence leaves the obligation denominator and coverage unchanged. Delivery health uses the covered denominator."
     },
     "period": {
       "type": "object",
       "properties": {
         "start": {
-          "type": "string",
-          "format": "date-time"
+          "$ref": "/schemas/core/timestamp.json"
         },
         "end": {
-          "type": "string",
-          "format": "date-time"
+          "$ref": "/schemas/core/timestamp.json"
         },
         "source_timezone": {
           "type": "string",
+          "maxLength": 64,
           "minLength": 1
         }
       },
@@ -99,11 +99,10 @@
         "end",
         "source_timezone"
       ],
-      "additionalProperties": false
+      "additionalProperties": true
     },
     "expected_at": {
-      "type": "string",
-      "format": "date-time"
+      "$ref": "/schemas/core/timestamp.json"
     },
     "schedule": {
       "$ref": "/schemas/core/reporting-schedule.json",
@@ -193,13 +192,13 @@
     "pending_adjustment_count": { "type": "integer", "minimum": 0, "description": "Number of applicable adjustments without an accepted receipt. Reconciled Billing complete/healthy requires zero." },
     "issues": {
       "type": "array",
+      "maxItems": 100,
       "items": {
         "$ref": "/schemas/core/reporting-status-issue.json"
       }
     },
     "resource_retained_until": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "Minimum time through which at least one verified materialization for a completed obligation remains readable. Managed-delivery only; Core revisions are retained per status_retention_days and readable through the existing API transports."
     }
   },
@@ -464,5 +463,5 @@
     "core_readability": "For a Core (API-delivered) obligation — no destination_ref — healthy and complete assert an authoritative readable revision: production_status published, at least one immutable revision retained per status_retention_days, and readable through the existing get_media_buy_delivery and reporting_webhook transports. An open REVISION_UNREADABLE issue for any revision of the obligation also blocks healthy and complete. Managed-delivery obligations additionally require at least one successful retained materialization.",
     "consumer_mismatch": "Consumer status is separately attributed and never satisfies production or billing reconciliation. A current statement that conflicts with the seller's otherwise healthy/complete projection degrades only this authenticated caller/account view with a CONSUMER_STATUS_MISMATCH issue carrying opened_at and the causing reporting_status_id. Conflicts are obligation_missing, revision_missing, unreadable, content_mismatch, and received naming a revision that is no longer the current required revision after a seller restatement. Every conflict except that last one is immediately action_required. A received statement made stale only by a seller restatement is delayed until the grace deadline defined by get-reporting-status-response.json stale_received_grace — the first superseding revision's created_at plus the configuration generation's schedule.delivery_sla, or automated_recovery_window_seconds when that SLA resolves to zero — and action_required at or after it, because the buyer consumed exactly what the seller then required and has not yet had a bounded chance to re-read. Later restatements do not restart that window, and an advertised consumer_mismatch_escalation_seconds boundary takes precedence over it. The issue keeps one issue_id and one opened_at across that severity change, and is retired only under reporting-status-issue.json consumer_mismatch_lifecycle. An exact bilateral waiver retires the issue and restores this obligation's underlying seller health even while current_consumer_status_id continues to name the immutable causing statement; a later statement or materially different conflict is evaluated independently. The seller assigns responsible_party from the diagnosed cause; an uncorroborated consumer statement or waiver never changes another caller's view or seller-advertised reliability_statistics. Absence of consumer status is never a conflict: after expected_at plus automated_recovery_window_seconds it is counted in the response's obligation_counts.consumer_status_pending and changes no health."
   },
-  "additionalProperties": false
+  "additionalProperties": true
 }

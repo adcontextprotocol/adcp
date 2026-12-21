@@ -1,5 +1,5 @@
 id: media_buy_seller/declined_proposal_execution
-version: "1.0.0"
+version: "1.1.0"
 title: "Seller rejects execution of a declined committed proposal"
 category: media_buy_seller
 summary: "Verifies decline terminality at both canonical and compatibility proposal-execution boundaries."
@@ -25,7 +25,13 @@ narrative: |
   that exact committed snapshot. Both the canonical accept_proposal call and
   the optional 3.x create_media_buy compatibility facade must reject later
   execution with INVALID_STATE. The advertised controller probe makes the
-  positive setup responses deterministic for the seeded product.
+  positive setup responses deterministic for the prepared product.
+
+  The product and its pricing option are run-scoped fixture handles. The
+  runner seeds them when the seller advertises seed_product and
+  seed_pricing_option; otherwise it discovers a sandbox product with a USD
+  price. The prepared product is compared with the bound handle, never the
+  authored literal.
 
 agent:
   interaction_model: media_buy_seller
@@ -70,12 +76,51 @@ fixtures:
       currency: "USD"
       fixed_price: 20
 
+# The fixture discovery sweep reads context.account; without it a runner
+# falls back to the test kit's default account, which this storyboard
+# never provisions. This is the same sandbox account fixtures.accounts seeds.
+context:
+  account:
+    brand:
+      domain: "acmeoutdoor.example"
+    operator: "pinnacle-agency.example"
+    operator_unit:
+      id: "compliance-media_buy_seller_declined_proposal_e-f625bc82"
+    sandbox: true
+
+# Seed first, so a seller that implements seed_* sees no change. No step
+# asserts a product or price value beyond the bound identity. The USD clause
+# matches the authored price and the compact storyboards' USD briefs, so a
+# non-USD catalog grades a visible fixture_unsatisfied.
+fixture_resolution:
+  products:
+    - handle: "decline_execution_video"
+      strategies: [seed, discover]
+      match:
+        - path: /pricing_options
+          operator: any_match
+          where:
+            - path: /currency
+              operator: equals
+              value: USD
+      context_outputs:
+        - key: __adcp_fixture_decline_execution_product_id
+          path: product_id
+  pricing_options:
+    - product_handle: "decline_execution_video"
+      handle: "decline_execution_cpm"
+      strategies: [seed, discover]
+      match:
+        - path: /currency
+          operator: equals
+          value: USD
+
 phases:
   - id: prepare_lifecycle
     title: "Prepare deterministic compact lifecycle behavior"
     steps:
       - id: prepare_decline_execution_product
-        title: "Prepare the seeded product"
+        title: "Prepare the bound product"
         task: comply_test_controller
         schema_ref: "compliance/comply-test-controller-request.json"
         response_schema_ref: "compliance/comply-test-controller-response.json"
@@ -104,10 +149,13 @@ phases:
             path: "simulated.prepared"
             value: true
             description: "The product is prepared for lifecycle testing"
-          - check: field_value
+          - check: field_present
             path: "simulated.product_id"
-            value: "decline_execution_video"
-            description: "The controller prepared the seeded product"
+            description: "The controller names the product it prepared"
+          - check: field_equals_context
+            path: "simulated.product_id"
+            context_key: "__adcp_fixture_decline_execution_product_id"
+            description: "The controller prepared the bound product"
 
   - id: create_committed_proposal
     title: "Create a committed proposal"

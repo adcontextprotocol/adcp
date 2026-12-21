@@ -97,12 +97,11 @@ This keeps responsibilities clear: sellers provide content samples via `get_medi
   "results": [
     {
       "record_id": "imp_12345",
-      "verdict": "pass",
+      "verdict": "passed",
       "features": [
         {
           "feature_id": "brand_safety",
-          "status": "passed",
-          "value": "safe"
+          "status": "passed"
         }
       ]
     },
@@ -113,14 +112,15 @@ This keeps responsibilities clear: sellers provide content samples via `get_medi
         {
           "feature_id": "brand_safety",
           "status": "failed",
-          "value": "high_risk",
-          "message": "Content contains violence"
+          "explanation": "Content contains violence"
         }
       ]
     }
   ]
 }
 ```
+
+Each result's `verdict` is `passed` or `fail`. `pass` is the deprecated spelling of `passed`: deprecated in 3.3 and removed in 4.0 ([#8791](https://github.com/adcontextprotocol/adcp/issues/8791)). Receivers accept both through 3.x; a 3.2 receiver treats `passed` as an unknown value.
 
 ## Use Cases
 

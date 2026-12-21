@@ -3,26 +3,30 @@
   "$id": "/schemas/core/media-buy-issue.json",
   "title": "Media Buy Issue",
   "x-added-in": "3.3.0",
-  "description": "Seller-owned report status, separate from transport task status and MediaBuy revision. Only the seller may acknowledge or resolve it. Reporting never changes delivery or commercial terms.",
+  "description": "Seller-owned report status, separate from transport task status and MediaBuy revision. Only the seller may acknowledge or resolve it. Reporting never changes delivery or commercial terms. Rejects `revision` and `sla`: an issue snapshot carries no revision of its own and doesn't repeat the commitment metadata.",
   "type": "object",
   "properties": {
     "issue_id": {
       "type": "string",
+      "maxLength": 255,
       "minLength": 1,
       "x-entity": "media_buy_issue"
     },
     "media_buy_id": {
       "type": "string",
+      "maxLength": 255,
       "minLength": 1,
       "x-entity": "media_buy"
     },
     "package_id": {
       "type": "string",
+      "maxLength": 255,
       "minLength": 1,
       "x-entity": "package"
     },
     "creative_id": {
       "type": "string",
+      "maxLength": 255,
       "minLength": 1,
       "x-entity": "creative"
     },
@@ -59,17 +63,14 @@
       "description": "reported is an automated receipt only. acknowledged means a person has taken responsibility. resolved means that person or their team recorded a terminal resolution. A seller may resolve immediately only if it also records human acknowledgement."
     },
     "received_at": {
-      "type": "string",
-      "format": "date-time"
+      "$ref": "/schemas/core/timestamp.json"
     },
     "acknowledged_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "Time of human acknowledgement, never an automated receipt."
     },
     "resolved_at": {
-      "type": "string",
-      "format": "date-time"
+      "$ref": "/schemas/core/timestamp.json"
     },
     "resolution": {
       "type": "string",
@@ -90,7 +91,8 @@
     "status",
     "received_at"
   ],
-  "additionalProperties": false,
+  "additionalProperties": true,
+  "not": { "anyOf": [{ "required": ["revision"] }, { "required": ["sla"] }] },
   "allOf": [
     {
       "if": {

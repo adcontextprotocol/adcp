@@ -107,7 +107,7 @@ These parties exchange impressions and money through the orchestration layer.
 
 ## State persistence and horizontal scaling
 
-AdCP is a multi-instance protocol. A single buyer's workflow with an agent may be routed across multiple backend replicas — [`create_media_buy`](/docs/media-buy/task-reference/create_media_buy) may land on one replica, the subsequent `get_media_buy` on another — and both calls MUST see the same state.
+AdCP is a multi-instance protocol. A single buyer's workflow with an agent may be routed across multiple backend replicas — [`create_media_buy`](/docs/media-buy/task-reference/create_media_buy) may land on one replica, the subsequent [`get_media_buys`](/docs/media-buy/task-reference/get_media_buys) on another — and both calls MUST see the same state.
 
 ### Normative requirements
 

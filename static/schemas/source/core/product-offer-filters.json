@@ -5,6 +5,15 @@
   "description": "Offer, commercial-fit, availability, and reporting filters for product discovery. This compact schema is independent of the legacy delivery-targeting filter graph. Brand and issuer selectors are stable keys; callers do not send brand assets or content provenance.",
   "type": "object",
   "properties": {
+    "product_ids_exclude": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1, "x-entity": "product" },
+      "minItems": 1,
+      "uniqueItems": true,
+      "x-canonicalization": "set",
+      "x-added-in": "4.0.0",
+      "description": "Seller-issued product_ids the buyer does not want offered. A seller MUST NOT return these products, and MUST NOT allocate to them in any proposal returned for this request. An exclusion wins when the same product_id is also in criteria.product_ids."
+    },
     "delivery_type": { "$ref": "/schemas/enums/delivery-type.json" },
     "exclusivity": { "$ref": "/schemas/enums/exclusivity.json" },
     "is_fixed_price": {
@@ -42,32 +51,29 @@
     "standard_formats_only": { "type": "boolean" },
     "min_exposures": { "type": "integer", "minimum": 1 },
     "start_date": {
-      "type": "string",
-      "format": "date",
+      "$ref": "/schemas/core/calendar-date.json",
       "description": "Fixed-flight availability filter: with end_date, declares the exact flight the buyer intends to run. Returned products MUST be able to serve that flight, and pricing and forecasts are scoped to it. Mutually exclusive with availability_horizon."
     },
     "end_date": {
-      "type": "string",
-      "format": "date",
+      "$ref": "/schemas/core/calendar-date.json",
       "description": "Fixed-flight availability filter end. See start_date. Mutually exclusive with availability_horizon."
     },
     "availability_horizon": {
       "type": "object",
-      "description": "Flexible-window availability discovery: the buyer is open to any bookable window inside [start_time, end_time) and asks the seller to describe when the returned inventory can run, instead of filtering to one exact flight. Sellers that support this field partition the horizon into time-dimensioned forecast rows (forecast-dimension-time) carrying availability_status; sellers that cannot cover the full horizon signal the gap via the response's incomplete[] mechanism. Unlike start_date/end_date this is not an eligibility filter — products remain returnable when only part of the horizon is open. The resulting availability is a snapshot bounded by the forecast's valid_until, never a hold. Mutually exclusive with start_date and end_date, which declare a fixed flight; buyers that already know their dates use those instead.",
+      "description": "Flexible-window availability discovery: the buyer is open to any bookable window inside [start_time, end_time) and asks the seller to describe when the returned inventory can run, instead of filtering to one exact flight. Sellers that support this field partition the horizon into time-dimensioned forecast rows (forecast-dimension-time) carrying availability_status; sellers that cannot cover the full horizon signal the gap via the response's incomplete[] mechanism. Unlike start_date/end_date this is not an eligibility filter — products remain returnable when only part of the horizon is open. The resulting availability is a snapshot bounded by the forecast's valid_until, never a hold. Mutually exclusive with start_date and end_date, which declare a fixed flight; buyers that already know their dates use those instead. Rejects `timezone`: the bounds are instants.",
       "properties": {
         "start_time": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "Inclusive horizon start (RFC 3339 date-time with timezone offset)."
         },
         "end_time": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "Exclusive horizon end (RFC 3339 date-time with timezone offset). MUST be after start_time."
         }
       },
       "required": ["start_time", "end_time"],
-      "additionalProperties": false
+      "additionalProperties": true,
+      "not": { "required": ["timezone"] }
     },
     "budget_range": {
       "$ref": "/schemas/core/budget-range.json"
@@ -109,7 +115,7 @@
           "system",
           "code"
         ],
-        "additionalProperties": false
+        "additionalProperties": true
       },
       "minItems": 1
     },
@@ -185,7 +191,7 @@
           "minItems": 1
         }
       },
-      "additionalProperties": false
+      "additionalProperties": true
     },
     "required_features": {
       "allOf": [{ "$ref": "/schemas/core/canonical-media-buy-features.json" }],
@@ -200,8 +206,7 @@
           "metric": { "$ref": "/schemas/enums/performance-standard-metric.json" },
           "threshold": { "type": "number", "minimum": 0, "maximum": 1 },
           "standard": { "$ref": "/schemas/enums/viewability-standard.json" },
-          "vendor": { "$ref": "/schemas/core/brand-key.json" },
-          "metric_id": { "$ref": "/schemas/core/vendor-metric-id.json", "x-added-in": "3.3.0" }
+          "vendor": { "$ref": "/schemas/core/brand-key.json" }
         },
         "required": ["metric", "threshold", "vendor"],
         "additionalProperties": true
@@ -223,7 +228,7 @@
           "metric_id": { "$ref": "/schemas/core/vendor-metric-id.json" }
         },
         "anyOf": [{ "required": ["vendor"] }, { "required": ["metric_id"] }],
-        "additionalProperties": false
+        "additionalProperties": true
       },
       "minItems": 1
     },
@@ -242,5 +247,5 @@
       }
     }
   ],
-  "additionalProperties": false
+  "additionalProperties": true
 }

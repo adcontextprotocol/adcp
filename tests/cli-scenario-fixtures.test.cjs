@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { isDeepStrictEqual } = require('node:util');
 const test = require('node:test');
 const YAML = require('yaml');
 const Ajv = require('ajv').default;
@@ -748,6 +749,9 @@ test('inline creatives: narrowing legacy discovery by format_kinds costs a legac
 // fail-closed seeder has no single owner to write to. The installed SDK still seeds
 // under the run-scoped default; newer runners (verified on 17.0.0-beta.15) seed
 // under context.account, which the static test below pins to the consuming account.
+// That account is itself seeded through fixtures.accounts under a storyboard-scoped
+// operator_unit: sync_accounts declares only test.example, so without the seed the
+// buys pass only when an earlier storyboard declared Acme (#9346).
 const DETERMINISTIC_TESTING = path.join(
   __dirname,
   '../static/compliance/source/universal/deterministic-testing.yaml'
@@ -755,6 +759,7 @@ const DETERMINISTIC_TESTING = path.join(
 const FIXTURE_CONSUMER = {
   brand: { domain: 'acmeoutdoor.example' },
   operator: 'pinnacle-agency.example',
+  operator_unit: { id: 'compliance-deterministic_testing-99d94eea' },
 };
 const PROVISIONED = { brand: { domain: 'test.example' }, operator: 'test.example' };
 
@@ -786,6 +791,7 @@ async function runDeterministicTesting({ omitPhases = [] } = {}) {
         success: true,
         supported_protocols: ['media_buy', 'creative'],
         scenarios: [
+          'seed_account',
           'seed_product',
           'seed_pricing_option',
           'force_account_status',
@@ -840,6 +846,16 @@ test('deterministic_testing names the fixture-consuming account as its fixture o
   const validateAccountRef = ajv.getSchema('/schemas/core/account-ref.json');
   assert.equal(validateAccountRef(owner), true, ajv.errorsText(validateAccountRef.errors));
   assert.deepEqual(owner, { ...FIXTURE_CONSUMER, sandbox: true });
+
+  // The storyboard seeds the owner itself instead of relying on run order (#9346).
+  const seeded = storyboard.fixtures.accounts.map(entry => entry.fixture);
+  assert.ok(
+    seeded.some(account => isDeepStrictEqual(
+      { brand: account.brand, operator: account.operator, operator_unit: account.operator_unit, sandbox: account.sandbox },
+      owner
+    )),
+    'fixtures.accounts must seed the fixture owner'
+  );
 
   // The owner is the account that actually buys the seeded product.
   const productIds = new Set(storyboard.fixtures.products.map(product => product.product_id));
@@ -962,7 +978,7 @@ async function runDeterministicAccountIsolation({ removeResourceScope = false, r
   const calls = [];
   const schemas = { sync_accounts: 'account/sync-accounts', list_accounts: 'account/list-accounts', create_media_buy: 'media-buy/create-media-buy', comply_test_controller: 'compliance/comply-test-controller' };
   let accountStatus = 'active';
-  const scenarios = ['seed_product', 'seed_pricing_option', 'force_account_status', 'force_media_buy_status', 'simulate_delivery'];
+  const scenarios = ['seed_account', 'seed_product', 'seed_pricing_option', 'force_account_status', 'force_media_buy_status', 'simulate_delivery'];
   const client = {
     executeTask: async (task, request) => {
       const call = { task, request: structuredClone(request) };
@@ -997,7 +1013,7 @@ async function runDeterministicAccountIsolation({ removeResourceScope = false, r
         assert.equal(task, 'comply_test_controller');
         const params = request.params ?? {};
         if (request.scenario === 'list_scenarios') data = { success: true, scenarios };
-        else if (['seed_product', 'seed_pricing_option'].includes(request.scenario)) {
+        else if (['seed_account', 'seed_product', 'seed_pricing_option'].includes(request.scenario)) {
           // Fixture owner declaration is pinned above; this regression isolates
           // resource control scoping after sync_accounts selects another account.
           data = { success: true };
@@ -1121,3 +1137,117 @@ test('deterministic_testing filters the effective account ID when buyer provisio
     assert.equal(call.response.success, true);
   }
 });
+
+// Automatic seed_product / seed_pricing_option writes need one fixture owner. The
+// runner infers it from the authored steps, but a storyboard that names two account
+// identities (a second buyer, several provisioned accounts, or a deliberately wrong
+// brand) gives it two candidates, and it refuses to seed: every phase is skipped with
+// controller_seeding_failed (#9582). The training-agent run supplies the test-kit
+// brand, which rewrites both identities to one and hides the refusal, so these tests
+// run the installed SDK runner without a run-scoped brand, as `adcp storyboard run`
+// does by default.
+const COMPLIANCE_SOURCE = path.join(__dirname, '../static/compliance/source');
+const SEED_SCENARIOS = ['seed_account', 'seed_product', 'seed_pricing_option', 'seed_creative', 'seed_plan', 'seed_media_buy'];
+
+function controllerSeededStoryboardFiles(dir, out = []) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) controllerSeededStoryboardFiles(full, out);
+    else if (entry.name.endsWith('.yaml')) {
+      const raw = YAML.parse(fs.readFileSync(full, 'utf8'));
+      if (
+        raw?.id &&
+        Array.isArray(raw.phases) &&
+        raw.prerequisites?.controller_seeding === true &&
+        (raw.fixtures?.products?.length || raw.fixtures?.pricing_options?.length)
+      ) {
+        out.push(full);
+      }
+    }
+  }
+  return out;
+}
+
+// Run a storyboard against a stub seller that accepts every call. Capability gates
+// and validations are removed so the run always reaches controller seeding; only the
+// seed calls the runner builds are under test.
+async function runSeedingWithoutRunBrand(file) {
+  const storyboard = loadStoryboardFile(file);
+  delete storyboard.requires_capability;
+  delete storyboard.requires_all_capabilities;
+  delete storyboard.requires_any_capability;
+  const tools = new Set(['comply_test_controller', 'get_adcp_capabilities', ...(storyboard.required_tools ?? [])]);
+  for (const phase of storyboard.phases) {
+    for (const step of phase.steps) {
+      step.validations = [];
+      if (step.task) tools.add(step.task);
+    }
+  }
+  const seeds = [];
+  const client = {
+    executeTask: async (task, request) => {
+      if (task === 'comply_test_controller' && String(request.scenario).startsWith('seed_')) {
+        seeds.push(structuredClone(request));
+      }
+      return { success: true, status: 'completed', data: { context: request.context, success: true, scenarios: SEED_SCENARIOS } };
+    },
+  };
+  const result = await runStoryboard('https://seller.example/mcp', storyboard, {
+    protocol: 'mcp',
+    agentTools: [...tools],
+    _client: client,
+    _profile: { name: 'stub seller', tools: [...tools] },
+  });
+  return { storyboard, result, seeds };
+}
+
+test('every controller-seeded storyboard names a single fixture owner', async () => {
+  const files = controllerSeededStoryboardFiles(COMPLIANCE_SOURCE);
+  assert.ok(files.length > 100, `expected the full controller-seeded corpus, found ${files.length}`);
+  const refused = [];
+  for (const file of files) {
+    const { storyboard, result } = await runSeedingWithoutRunBrand(file);
+    const errors = result.phases
+      .flatMap(phase => phase.steps)
+      .map(step => step.error)
+      .filter(error => typeof error === 'string' && error.includes('Automatic fixture seeding needs'));
+    if (errors.length) refused.push(`${storyboard.id}: ${errors[0]}`);
+  }
+  assert.deepEqual(refused, [], 'declare a top-level context.account naming the fixture owner');
+});
+
+for (const [relative, owner] of [
+  [
+    'specialisms/creative-generative/generative-seller.yaml',
+    { brand: { domain: 'acmeoutdoor.example' }, operator: 'pinnacle-generative-seller.example', sandbox: true },
+  ],
+  [
+    'protocols/media-buy/scenarios/hold_ranking.yaml',
+    {
+      brand: { domain: 'acmeoutdoor.example' },
+      operator: 'pinnacle-agency.example',
+      operator_unit: { id: 'compliance-media_buy_seller_hold_ranking-8d1e2a6b' },
+      sandbox: true,
+    },
+  ],
+  [
+    'protocols/media-buy/scenarios/execution_readiness.yaml',
+    { brand: { domain: 'acmeoutdoor.example' }, operator: 'pinnacle-agency.example', sandbox: true },
+  ],
+]) {
+  test(`${relative} seeds its products and pricing options under its declared owner`, async () => {
+    const { storyboard, result, seeds } = await runSeedingWithoutRunBrand(path.join(COMPLIANCE_SOURCE, relative));
+    const validateAccountRef = ajv.getSchema('/schemas/core/account-ref.json');
+    assert.equal(validateAccountRef(storyboard.context.account), true, ajv.errorsText(validateAccountRef.errors));
+    assert.deepEqual(storyboard.context.account, owner);
+    const steps = result.phases.flatMap(phase => phase.steps);
+    assert.deepEqual(steps.filter(step => step.skip_reason === 'controller_seeding_failed').map(step => step.step_id), []);
+    const scoped = seeds.filter(seed => seed.scenario === 'seed_product' || seed.scenario === 'seed_pricing_option');
+    assert.equal(
+      scoped.length,
+      storyboard.fixtures.products.length + storyboard.fixtures.pricing_options.length,
+      'every product and pricing option is seeded'
+    );
+    for (const seed of scoped) assert.deepEqual(seed.account, owner, `${seed.scenario} ${JSON.stringify(seed.params)}`);
+  });
+}

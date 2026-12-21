@@ -11,11 +11,16 @@ export type PublisherCrawlRequestStatus =
   | 'invalid'
   | 'failed';
 
+export type PublisherCrawlRequesterType = 'user' | 'static_admin' | 'system';
+
+/** Queue `source` of the rows the scheduled publisher re-validation sweep enqueues. */
+export const REVALIDATION_SWEEP_SOURCE = 'revalidation_sweep';
+
 export interface PublisherCrawlRequest {
   id: string;
   publisher_domain: string;
   source: string;
-  requester_type: 'user' | 'static_admin';
+  requester_type: PublisherCrawlRequesterType;
   requested_by_user_id: string | null;
   status: PublisherCrawlRequestStatus;
   attempts: number;
@@ -32,6 +37,67 @@ export interface PublisherCrawlRequest {
   started_at: Date | null;
   completed_at: Date | null;
   updated_at: Date;
+  catalog_authorizations_retired?: number | null;
+  legacy_authorizations_removed?: number | null;
+  /** Consecutive-missing count a sweep check reached; null when it did not count. */
+  adagents_missing_strike?: number | null;
+  /** The sweep check cleared the cached manifest after consecutive 404/410s. */
+  cache_cleared_missing?: boolean;
+  cleared_catalog_authorizations_retired?: number | null;
+  cleared_legacy_authorizations_removed?: number | null;
+}
+
+/** Authorizations a completed crawl's reconcile removed, recorded on the request. */
+export interface PublisherCrawlReconcileCounts {
+  catalogAuthorizationsRetired: number;
+  /** Null when the legacy reconcile failed or its count was unavailable. */
+  legacyAuthorizationsRemoved: number | null;
+}
+
+export interface RevalidationSweepEnqueueOptions {
+  /** A publisher is due once `last_validated` is older than this, or NULL. */
+  staleAfterMs: number;
+  /** Rows the sweep may create in any rolling hour, across all instances. */
+  hourlyLimit: number;
+  /** Rows one run may create; sweep rows still outstanding count against it. */
+  perRunLimit: number;
+  /** Spread the batch's `available_at` evenly over this window. */
+  spreadMs: number;
+  /** Queue history older than this is gone (retention), so backoff looks no further back. */
+  historyWindowMs: number;
+  maxAttempts: number;
+}
+
+/** How the most recent earlier sweep batch (one run's rows) has fared so far. */
+export interface RevalidationSweepBatchOutcome {
+  enqueuedAt: Date;
+  selected: number;
+  completed: number;
+  invalid: number;
+  failed: number;
+  outstanding: number;
+  /** Ordinary reconcile removals: agents the publisher's manifest no longer lists. */
+  catalogAuthorizationsRetired: number;
+  legacyAuthorizationsRemoved: number;
+  /** Checks that found the publisher's adagents.json missing (404/410) and counted it. */
+  missingCounted: number;
+  /** Checks that reached the threshold and cleared the cached manifest. */
+  cachesClearedMissing: number;
+  /** Removals those clears made, counted apart from the reconcile's. */
+  clearedCatalogAuthorizationsRetired: number;
+  clearedLegacyAuthorizationsRemoved: number;
+}
+
+export interface RevalidationSweepEnqueueResult {
+  /** False when another instance holds the sweep lock; nothing was enqueued. */
+  lockAcquired: boolean;
+  enqueuedLastHour: number;
+  outstanding: number;
+  budget: number;
+  selected: number;
+  neverValidated: number;
+  oldestLastValidated: Date | null;
+  previousBatch: RevalidationSweepBatchOutcome | null;
 }
 
 export interface ClaimedPublisherCrawlRequest extends PublisherCrawlRequest {
@@ -70,7 +136,7 @@ export interface CreatePublisherCrawlRequestInput {
   id: string;
   domain: string;
   source: string;
-  requesterType: 'user' | 'static_admin';
+  requesterType: Exclude<PublisherCrawlRequesterType, 'system'>;
   requestedByUserId: string | null;
   domainWindowMs?: number;
   requesterWindowMs?: number;
@@ -131,10 +197,14 @@ export class PublisherCrawlRequestsDatabase {
         `publisher-crawl-domain:${input.domain}`,
       ]);
 
+      // System rows (the re-validation sweep) are background work. A sweep
+      // row scheduled for later in its batch must not make a person's
+      // explicit request for the same publisher wait out the domain window.
       const domainLimit = await client.query<{ retry_at: Date }>(
         `SELECT created_at + ($2::double precision * INTERVAL '1 millisecond') AS retry_at
            FROM publisher_crawl_requests
           WHERE publisher_domain = $1
+            AND requester_type <> 'system'
             AND created_at > NOW() - ($2::double precision * INTERVAL '1 millisecond')
           ORDER BY created_at DESC
           LIMIT 1`,
@@ -299,6 +369,7 @@ export class PublisherCrawlRequestsDatabase {
     id: string,
     leaseToken: string,
     status: 'completed' | 'invalid',
+    reconcile?: PublisherCrawlReconcileCounts,
   ): Promise<boolean> {
     return withDatabaseDeadline(
       Date.now() + CRAWL_REQUEST_DB_DEADLINE_MS,
@@ -316,9 +387,17 @@ export class PublisherCrawlRequestsDatabase {
                     WHEN $3 = 'invalid' THEN 'publisher_manifest_invalid'
                     ELSE NULL
                   END,
-                  last_error = NULL
+                  last_error = NULL,
+                  catalog_authorizations_retired = $4,
+                  legacy_authorizations_removed = $5
             WHERE id = $1 AND status = 'running' AND lease_token = $2`,
-          [id, leaseToken, status],
+          [
+            id,
+            leaseToken,
+            status,
+            reconcile?.catalogAuthorizationsRetired ?? null,
+            reconcile?.legacyAuthorizationsRemoved ?? null,
+          ],
         );
         return (result.rowCount ?? 0) === 1;
       },
@@ -415,6 +494,224 @@ export class PublisherCrawlRequestsDatabase {
       },
       { readOnly: false },
     );
+  }
+
+  /**
+   * Enqueue the publishers whose re-validation is most overdue, as
+   * `revalidation_sweep` rows the regular queue worker drains.
+   *
+   * One transaction, under a transaction-scoped advisory lock: a second
+   * instance that ticks at the same moment gets `lockAcquired: false` and
+   * enqueues nothing. The hourly budget is counted from the rows already in
+   * the table, so it holds across instances and restarts whatever the tick
+   * interval.
+   *
+   * Selection, NULL `last_validated` first and then oldest first, skips a
+   * publisher that:
+   *   - already has an active request of any source;
+   *   - was requested (any source) more recently than the threshold, doubled
+   *     for each request that ended invalid or failed in the history window,
+   *     up to four times the threshold. `last_validated` does not move when a
+   *     re-check fails, so without this a failing domain would head the
+   *     selection every run;
+   *   - failed its last fetch by any path (`last_http_status` other than 200,
+   *     or a recorded `last_validation_error`) within the threshold, judged by
+   *     `publishers.updated_at`, which that failure stamped. A 404 or 410
+   *     does not hold a publisher back: the sweep is what counts a missing
+   *     file toward clearing the cache (migration 646), and the hourly crawl
+   *     re-stamps a member-registered publisher's 404 every hour, so the
+   *     skip would keep it out of the sweep for good. The queue history
+   *     above still spaces out the sweep's own re-checks.
+   */
+  async enqueueRevalidationSweep(
+    options: RevalidationSweepEnqueueOptions,
+  ): Promise<RevalidationSweepEnqueueResult> {
+    const client = await getClient();
+    let transactionStarted = false;
+    try {
+      await client.query('BEGIN');
+      transactionStarted = true;
+      await client.query("SELECT set_config('statement_timeout', '15000ms', true)");
+      await client.query("SELECT set_config('lock_timeout', '2000ms', true)");
+      const lock = await client.query<{ acquired: boolean }>(
+        'SELECT pg_try_advisory_xact_lock(hashtextextended($1, 0)) AS acquired',
+        ['publisher-revalidation-sweep'],
+      );
+      if (!lock.rows[0]?.acquired) {
+        await client.query('ROLLBACK');
+        return {
+          lockAcquired: false,
+          enqueuedLastHour: 0,
+          outstanding: 0,
+          budget: 0,
+          selected: 0,
+          neverValidated: 0,
+          oldestLastValidated: null,
+          previousBatch: null,
+        };
+      }
+
+      // Every row of one run shares its transaction's created_at, so the
+      // latest earlier created_at is the previous run's batch. Read before
+      // this run inserts its own.
+      const previous = await client.query<{
+        enqueued_at: Date;
+        selected: string;
+        completed: string;
+        invalid: string;
+        failed: string;
+        outstanding: string;
+        catalog_authorizations_retired: string;
+        legacy_authorizations_removed: string;
+        missing_counted: string;
+        caches_cleared_missing: string;
+        cleared_catalog_authorizations_retired: string;
+        cleared_legacy_authorizations_removed: string;
+      }>(
+        `WITH batch AS (
+           SELECT MAX(created_at) AS enqueued_at
+             FROM publisher_crawl_requests
+            WHERE source = $1
+              AND created_at > NOW() - INTERVAL '1 day'
+         )
+         SELECT batch.enqueued_at,
+                COUNT(r.id)::text AS selected,
+                COUNT(r.id) FILTER (WHERE r.status = 'completed')::text AS completed,
+                COUNT(r.id) FILTER (WHERE r.status = 'invalid')::text AS invalid,
+                COUNT(r.id) FILTER (WHERE r.status = 'failed')::text AS failed,
+                COUNT(r.id) FILTER (
+                  WHERE r.status IN ('queued', 'running', 'deferred', 'retrying')
+                )::text AS outstanding,
+                COALESCE(SUM(r.catalog_authorizations_retired), 0)::text AS catalog_authorizations_retired,
+                COALESCE(SUM(r.legacy_authorizations_removed), 0)::text AS legacy_authorizations_removed,
+                COUNT(r.id) FILTER (WHERE r.adagents_missing_strike IS NOT NULL)::text AS missing_counted,
+                COUNT(r.id) FILTER (WHERE r.cache_cleared_missing)::text AS caches_cleared_missing,
+                COALESCE(SUM(r.cleared_catalog_authorizations_retired), 0)::text AS cleared_catalog_authorizations_retired,
+                COALESCE(SUM(r.cleared_legacy_authorizations_removed), 0)::text AS cleared_legacy_authorizations_removed
+           FROM batch
+           JOIN publisher_crawl_requests r
+             ON r.source = $1 AND r.created_at = batch.enqueued_at
+          GROUP BY batch.enqueued_at`,
+        [REVALIDATION_SWEEP_SOURCE],
+      );
+      const previousRow = previous.rows[0];
+      const previousBatch: RevalidationSweepBatchOutcome | null = previousRow
+        ? {
+          enqueuedAt: previousRow.enqueued_at,
+          selected: Number(previousRow.selected),
+          completed: Number(previousRow.completed),
+          invalid: Number(previousRow.invalid),
+          failed: Number(previousRow.failed),
+          outstanding: Number(previousRow.outstanding),
+          catalogAuthorizationsRetired: Number(previousRow.catalog_authorizations_retired),
+          legacyAuthorizationsRemoved: Number(previousRow.legacy_authorizations_removed),
+          missingCounted: Number(previousRow.missing_counted),
+          cachesClearedMissing: Number(previousRow.caches_cleared_missing),
+          clearedCatalogAuthorizationsRetired: Number(previousRow.cleared_catalog_authorizations_retired),
+          clearedLegacyAuthorizationsRemoved: Number(previousRow.cleared_legacy_authorizations_removed),
+        }
+        : null;
+
+      const usage = await client.query<{ enqueued_last_hour: string; outstanding: string }>(
+        `SELECT COUNT(*) FILTER (WHERE created_at > NOW() - INTERVAL '1 hour')::text AS enqueued_last_hour,
+                COUNT(*) FILTER (
+                  WHERE status IN ('queued', 'running', 'deferred', 'retrying')
+                )::text AS outstanding
+           FROM publisher_crawl_requests
+          WHERE source = $1
+            AND (
+              created_at > NOW() - INTERVAL '1 hour'
+              OR status IN ('queued', 'running', 'deferred', 'retrying')
+            )`,
+        [REVALIDATION_SWEEP_SOURCE],
+      );
+      const enqueuedLastHour = Number(usage.rows[0]?.enqueued_last_hour ?? 0);
+      const outstanding = Number(usage.rows[0]?.outstanding ?? 0);
+      const budget = Math.max(0, Math.min(
+        options.perRunLimit - outstanding,
+        options.hourlyLimit - enqueuedLastHour,
+      ));
+      if (budget === 0) {
+        await client.query('COMMIT');
+        return {
+          lockAcquired: true,
+          enqueuedLastHour,
+          outstanding,
+          budget,
+          selected: 0,
+          neverValidated: 0,
+          oldestLastValidated: null,
+          previousBatch,
+        };
+      }
+
+      const candidates = await client.query<{ domain: string; last_validated: Date | null }>(
+        `WITH history AS (
+           SELECT publisher_domain,
+                  MAX(created_at) AS last_requested_at,
+                  COUNT(*) FILTER (WHERE status IN ('invalid', 'failed')) AS recent_failures,
+                  BOOL_OR(status IN ('queued', 'running', 'deferred', 'retrying')) AS active
+             FROM publisher_crawl_requests
+            WHERE created_at > NOW() - ($3::double precision * INTERVAL '1 millisecond')
+               OR status IN ('queued', 'running', 'deferred', 'retrying')
+            GROUP BY publisher_domain
+         )
+         SELECT p.domain, p.last_validated
+           FROM publishers p
+           LEFT JOIN history h ON h.publisher_domain = p.domain
+          WHERE (p.last_validated IS NULL
+                 OR p.last_validated < NOW() - ($1::double precision * INTERVAL '1 millisecond'))
+            AND NOT COALESCE(h.active, FALSE)
+            AND (
+              h.last_requested_at IS NULL
+              OR h.last_requested_at < NOW()
+                - ($1::double precision * POWER(2, LEAST(h.recent_failures, 2)) * INTERVAL '1 millisecond')
+            )
+            AND NOT (
+              (p.last_validation_error IS NOT NULL
+               OR (p.last_http_status IS NOT NULL AND p.last_http_status NOT IN (200, 404, 410)))
+              AND p.updated_at > NOW() - ($1::double precision * INTERVAL '1 millisecond')
+            )
+          ORDER BY p.last_validated ASC NULLS FIRST, p.domain ASC
+          LIMIT $2`,
+        [options.staleAfterMs, budget, options.historyWindowMs],
+      );
+      const rows = candidates.rows;
+      if (rows.length > 0) {
+        const stepMs = rows.length > 1 ? Math.floor(options.spreadMs / rows.length) : 0;
+        await client.query(
+          `INSERT INTO publisher_crawl_requests
+             (id, publisher_domain, source, requester_type, requested_by_user_id,
+              max_attempts, available_at)
+           SELECT gen_random_uuid(), batch.domain, $2, 'system', NULL, $3,
+                  NOW() + ((batch.ord - 1) * $4::double precision * INTERVAL '1 millisecond')
+             FROM unnest($1::text[]) WITH ORDINALITY AS batch(domain, ord)`,
+          [rows.map((row) => row.domain), REVALIDATION_SWEEP_SOURCE, options.maxAttempts, stepMs],
+        );
+      }
+      await client.query('COMMIT');
+      transactionStarted = false;
+      const validated = rows
+        .map((row) => row.last_validated)
+        .filter((value): value is Date => value instanceof Date);
+      return {
+        lockAcquired: true,
+        enqueuedLastHour,
+        outstanding,
+        budget,
+        selected: rows.length,
+        neverValidated: rows.length - validated.length,
+        oldestLastValidated: validated.length > 0
+          ? new Date(Math.min(...validated.map((value) => value.getTime())))
+          : null,
+        previousBatch,
+      };
+    } catch (error) {
+      if (transactionStarted) await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 
   async getQueueHealth(): Promise<PublisherCrawlQueueHealth> {

@@ -70,6 +70,16 @@ prerequisites:
   test_kit: "test-kits/acme-outdoor.yaml"
   controller_seeding: true
 
+# Bind pre-flight product and pricing-option seeds to the fixture-consuming
+# account. sync_creatives_invalid_brand deliberately names a second brand, so
+# the runner cannot infer the owner from the steps.
+context:
+  account:
+    brand:
+      domain: "acmeoutdoor.example"
+    operator: "pinnacle-generative-seller.example"
+    sandbox: true
+
 fixtures:
   products:
     - product_id: "outdoor_display_q2"
@@ -170,7 +180,7 @@ phases:
           accounts:
             - brand:
                 domain: "acmeoutdoor.example"
-              operator: "generative-seller.pinnacle-agency.example"
+              operator: "pinnacle-generative-seller.example"
               billing: "operator"
               payment_terms: "net_30"
 
@@ -234,7 +244,7 @@ phases:
           account:
             brand:
               domain: "acmeoutdoor.example"
-            operator: "generative-seller.pinnacle-agency.example"
+            operator: "pinnacle-generative-seller.example"
 
           context:
             correlation_id: "creative_generative--seller--get_products_brief"
@@ -306,7 +316,7 @@ phases:
           account:
             brand:
               domain: "acmeoutdoor.example"
-            operator: "generative-seller.pinnacle-agency.example"
+            operator: "pinnacle-generative-seller.example"
           start_time: "asap"
           end_time: "2099-06-30T23:59:59Z"
           packages:
@@ -383,7 +393,7 @@ phases:
           account:
             brand:
               domain: "acmeoutdoor.example"
-            operator: "generative-seller.pinnacle-agency.example"
+            operator: "pinnacle-generative-seller.example"
           creatives:
             - creative_id: "gen_display_summer_sale"
               name: "Summer Sale - Generated Display 300x250"
@@ -479,7 +489,7 @@ phases:
           account:
             brand:
               domain: "acmeoutdoor.example"
-            operator: "generative-seller.pinnacle-agency.example"
+            operator: "pinnacle-generative-seller.example"
           creatives:
             - creative_id: "static_display_300x250"
               name: "Trail Pro 3000 - Pre-built Display 300x250"
@@ -531,7 +541,7 @@ phases:
           account:
             brand:
               domain: "nonexistent-brand-xyz.example"
-            operator: "generative-seller.pinnacle-agency.example"
+            operator: "pinnacle-generative-seller.example"
           creatives:
             - creative_id: "gen_invalid_brand"
               name: "Invalid Brand Test"
@@ -600,7 +610,7 @@ phases:
           account:
             brand:
               domain: "acmeoutdoor.example"
-            operator: "generative-seller.pinnacle-agency.example"
+            operator: "pinnacle-generative-seller.example"
           creatives:
             - creative_id: "gen_display_summer_sale"
               name: "Summer Sale - Generated Display 300x250"
@@ -674,7 +684,7 @@ phases:
           account:
             brand:
               domain: "acmeoutdoor.example"
-            operator: "generative-seller.pinnacle-agency.example"
+            operator: "pinnacle-generative-seller.example"
           media_buy_ids:
             - "$context.media_buy_id"
           include_package_daily_breakdown: true

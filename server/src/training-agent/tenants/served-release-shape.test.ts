@@ -4,8 +4,9 @@
  * response validates against that release's schema and omits what the
  * release does not define.
  *
- * Every route is driven through the same read and lifecycle flow at 3.2, 3.1
- * and 3.0, and every response is held to three checks:
+ * Every route is driven through the same read and lifecycle flow at 3.3, 3.2,
+ * 3.1 and 3.0, and at the retained 3.3-rc.3 exact pin where the route serves
+ * it (RETAINED_PIN_ROUTES), and every response is held to three checks:
  *
  * - No field the source schemas mark as added after the served release
  *   (`x-added-in`). This catches a 3.3 field under an object 3.2 leaves open,
@@ -18,11 +19,11 @@
  *   or "Unknown tool" on /mcp) rather than answered with a payload that
  *   release cannot validate.
  *
- * The same flow runs at the opt-in 3.3 preview (#8181,
- * candidate-version.ts): an exact preview pin is echoed and every response
- * validates against the preview's published bundle, the release the preview
- * claims. The local candidate wire contract is covered in
- * tests/unit/training-agent-candidate-version.test.ts.
+ * The hosted preview (#8181, candidate-version.ts) retired at 3.3 GA, so 3.3
+ * is graded as the stable line. The last preview, 3.3-rc.3, is the retained
+ * checkpoint (types.ts): an exact pin is echoed and every response validates
+ * against its published bundle. The local candidate wire contract is covered
+ * in tests/unit/training-agent-candidate-version.test.ts.
  */
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -33,13 +34,29 @@ import { fieldsAddedAfterRelease } from '../served-release-fields.js';
 import { clearSessions, stopSessionCleanup } from '../state.js';
 import { clearAccountStore } from '../account-handlers.js';
 import { TRAINING_AGENT_HOSTED_PREVIEW, TRAINING_AGENT_PREVIEW_ADCP_VERSION } from '../candidate-version.js';
+import { TRAINING_AGENT_RETAINED_PREVIEW_ADCP_VERSION } from '../types.js';
 
 process.env.PUBLIC_TEST_AGENT_TOKEN = 'served-release-shape-token';
 
 const TOKEN = 'served-release-shape-token';
 
-/** Stable releases, then the opt-in preview this process serves. */
-const VERSIONS = ['3.2', '3.1', '3.0', TRAINING_AGENT_HOSTED_PREVIEW.wireVersion] as const;
+/** The last hosted preview, served only to an exact pin. */
+const RETAINED_PREVIEW = TRAINING_AGENT_RETAINED_PREVIEW_ADCP_VERSION;
+
+/** Stable releases, then the retained 3.3 preview checkpoint. */
+const VERSIONS = ['3.3', '3.2', '3.1', '3.0', RETAINED_PREVIEW] as const;
+
+/** Releases that carry the experimental 3.3 surfaces (holds, collections). */
+const SERVES_33_SURFACES: ReadonlySet<string> = new Set(['3.3', RETAINED_PREVIEW]);
+
+/**
+ * Routes that serve the retained preview to an exact pin: the v5 route and the
+ * sales tenant list their releases explicitly, as they do for the retained
+ * 3.2-rc.7 (#7841). The other tenant registries negotiate only the releases
+ * @adcp/sdk bundles and refuse an exact prerelease pin with VERSION_UNSUPPORTED.
+ * The retired hosted preview registry served 3.3-rc.3 on every tenant route.
+ */
+const RETAINED_PIN_ROUTES: ReadonlySet<string> = new Set(['', 'sales']);
 
 /** The source response schema each tool is graded against for `x-added-in`. */
 const RESPONSE_SCHEMAS: Record<string, string> = {
@@ -64,6 +81,7 @@ const RESPONSE_SCHEMAS: Record<string, string> = {
   get_property_list: 'property/get-property-list-response.json',
   list_collection_lists: 'collection/list-collection-lists-response.json',
   list_content_standards: 'content-standards/list-content-standards-response.json',
+  get_creative_features: 'creative/get-creative-features-response.json',
   get_brand_identity: 'brand/get-brand-identity-response.json',
   get_rights: 'brand/get-rights-response.json',
   acquire_rights: 'brand/acquire-rights-response.json',
@@ -83,13 +101,13 @@ const MEDIA_BUY_FLOW = [
 /** Each route's tools, in call order (later calls read earlier results). */
 const ROUTES: Record<string, readonly string[]> = {
   // request_proposals then a finalizing refine_proposals: the experimental
-  // 3.3 hold fields reach the preview and never a stable caller (#8181).
+  // 3.3 hold fields reach 3.3 callers and never a 3.2 or older one (#8181).
   sales: [
     'get_adcp_capabilities', 'list_accounts', ...MEDIA_BUY_FLOW, 'request_proposals', 'refine_proposals',
     'list_tasks', 'sync_audiences', 'sync_event_sources',
   ],
   signals: ['get_adcp_capabilities', 'list_accounts', 'get_signals', 'list_tasks'],
-  governance: ['get_adcp_capabilities', 'list_accounts', 'list_property_lists', 'create_property_list', 'get_property_list', 'list_collection_lists', 'list_content_standards', 'list_tasks'],
+  governance: ['get_adcp_capabilities', 'list_accounts', 'list_property_lists', 'create_property_list', 'get_property_list', 'list_collection_lists', 'list_content_standards', 'get_creative_features', 'list_tasks'],
   creative: ['get_adcp_capabilities', 'list_accounts', 'list_creative_formats', 'list_creatives', 'list_transformers', 'list_tasks'],
   'creative-builder': ['get_adcp_capabilities', 'list_accounts', 'list_creative_formats', 'list_transformers', 'list_tasks'],
   brand: ['get_adcp_capabilities', 'list_accounts', 'get_brand_identity', 'get_rights', 'acquire_rights', 'search_brands', 'list_tasks'],
@@ -148,9 +166,9 @@ function argsFor(tool: string, label: string, version: string, state: FlowState)
   const image = { asset_type: 'image', url: 'https://cdn.example.com/served-release.png', width: 300, height: 250 };
   switch (tool) {
     case 'get_products':
-      // Every release is asked for collection cards (experimental 3.3,
-      // #8181): get_products accepts unknown fields, so a stable caller's
-      // flag is ignored and only the preview answers with `collections`.
+      // Every release still sends include_collections: get_products accepts
+      // unknown fields and the flag was withdrawn from it (adcp#8501), so no
+      // release answers with `collections`; list_products carries them.
       return { buying_mode: 'brief', brief: 'Display and video for sports fans in the US', include_collections: true };
     case 'create_media_buy': {
       const product = state.products?.find(candidate => {
@@ -207,6 +225,8 @@ function argsFor(tool: string, label: string, version: string, state: FlowState)
       return { name: 'Served release list', idempotency_key: key('property-list') };
     case 'get_property_list':
       return state.propertyListId ? { list_id: state.propertyListId } : undefined;
+    case 'get_creative_features':
+      return { creative_manifest: { format_id: { agent_url: 'https://creative.example.com', id: 'display_300x250' }, assets: { image } } };
     case 'get_brand_identity':
       return { brand_id: 'daan_janssen' };
     case 'get_rights':
@@ -319,13 +339,15 @@ describe('served-release response shape below 3.3 (#8487)', () => {
     await new Promise<void>(resolve => server.close(() => resolve()));
   });
 
-  it('serves the hosted preview in this process', () => {
-    expect(TRAINING_AGENT_PREVIEW_ADCP_VERSION).toBe(TRAINING_AGENT_HOSTED_PREVIEW.wireVersion);
+  it('serves no hosted preview in this process; 3.3-rc.3 is a retained exact pin', () => {
+    expect(TRAINING_AGENT_HOSTED_PREVIEW).toBeUndefined();
+    expect(TRAINING_AGENT_PREVIEW_ADCP_VERSION).toBeUndefined();
   });
 
   for (const [route, tools] of Object.entries(ROUTES)) {
     const label = route ? `/${route}/mcp` : '/mcp';
-    it(`serves ${label} callers pinned to 3.2, 3.1, 3.0 and the 3.3 preview their release's shape`, async () => {
+    const servesRetainedPin = RETAINED_PIN_ROUTES.has(route);
+    it(`serves ${label} callers pinned to 3.3, 3.2, 3.1, 3.0${servesRetainedPin ? ' and retained 3.3-rc.3' : ''} their release's shape`, async () => {
       const url = `${baseUrl}${route ? `/${route}` : ''}/mcp`;
       await rpc(url, 1, 'initialize', {
         protocolVersion: '2025-03-26',
@@ -334,7 +356,14 @@ describe('served-release response shape below 3.3 (#8487)', () => {
       });
       const graded: string[] = [];
       const failures: string[] = [];
-      for (const version of VERSIONS) {
+      if (!servesRetainedPin) {
+        const { structured, raw } = await call(url, 'get_adcp_capabilities', { adcp_version: RETAINED_PREVIEW });
+        const code = (structured?.adcp_error as { code?: string } | undefined)?.code;
+        if (code !== 'VERSION_UNSUPPORTED') {
+          failures.push(`${label} get_adcp_capabilities @${RETAINED_PREVIEW}: expected VERSION_UNSUPPORTED ${JSON.stringify(raw).slice(0, 200)}`);
+        }
+      }
+      for (const version of VERSIONS.filter(entry => servesRetainedPin || entry !== RETAINED_PREVIEW)) {
         const account = {
           brand: { domain: `served-release-${route || 'v5'}.example` },
           operator: `served-release-${route || 'v5'}.example`,
@@ -382,8 +411,8 @@ describe('served-release response shape below 3.3 (#8487)', () => {
           capture(tool, structured, state);
           const served = typeof structured.adcp_version === 'string' ? structured.adcp_version : version;
           expect(served.startsWith(version), `${label} ${tool} echoed ${served} for ${version}`).toBe(true);
-          // The preview is only ever served to an exact pin, and says so.
-          if (version === TRAINING_AGENT_HOSTED_PREVIEW.wireVersion && structured.adcp_version !== version) {
+          // The retained preview is only ever served to an exact pin, and says so.
+          if (version === RETAINED_PREVIEW && structured.adcp_version !== version) {
             failures.push(`${label} ${tool} @${version}: echoed ${String(structured.adcp_version)}`);
           }
 
@@ -406,14 +435,8 @@ describe('served-release response shape below 3.3 (#8487)', () => {
             )))}`);
           }
           if (tool === 'get_products') {
-            const isPreview = version === TRAINING_AGENT_HOSTED_PREVIEW.wireVersion;
-            const referencesCollections = (structured.products as Array<Record<string, unknown>>)
-              .some(product => Array.isArray(product.collections) && product.collections.length > 0);
-            if (!isPreview && structured.collections !== undefined) {
-              failures.push(`${label} get_products @${version}: collection cards served to a stable caller`);
-            }
-            if (isPreview && referencesCollections && !Array.isArray(structured.collections)) {
-              failures.push(`${label} get_products @${version}: include_collections answered without collections`);
+            if (structured.collections !== undefined) {
+              failures.push(`${label} get_products @${version}: served collection cards (withdrawn from get_products, adcp#8501)`);
             }
           }
           // A 3.0 product card is a format reference plus its manifest; the
@@ -429,13 +452,13 @@ describe('served-release response shape below 3.3 (#8487)', () => {
             if (!releaseShaped) failures.push(`${label} get_products @${version}: no product carries the ${version} product_card shape`);
           }
           // The experimental 3.3 holds: a draft carries its binding policy and
-          // a finalized hold its placement, at the preview only.
+          // a finalized hold its placement, at 3.3 and the retained rc.3 only.
           if (tool === 'request_proposals' || tool === 'refine_proposals') {
             const proposal = tool === 'request_proposals'
               ? (structured.proposals as Array<Record<string, unknown>> | undefined)?.[0]
               : ((structured.results as Array<Record<string, unknown>> | undefined)?.[0]?.proposal as Record<string, unknown> | undefined);
             const holdFields = ['hold_policy', 'hold_placed_at'].filter(field => proposal && field in proposal);
-            const expected = version !== TRAINING_AGENT_HOSTED_PREVIEW.wireVersion
+            const expected = !SERVES_33_SURFACES.has(version)
               ? []
               : tool === 'request_proposals' ? ['hold_policy'] : ['hold_policy', 'hold_placed_at'];
             if (holdFields.join() !== expected.join()) {
@@ -446,27 +469,34 @@ describe('served-release response shape below 3.3 (#8487)', () => {
         }
       }
       expect(failures).toEqual([]);
-      // Every listed tool was graded at 3.2 and at the preview.
+      // Every listed tool was graded at 3.3, 3.2 and, where served, the
+      // retained preview.
+      expect(graded.filter(entry => entry.endsWith('@3.3')).map(entry => entry.split('@')[0])).toEqual([...tools]);
       expect(graded.filter(entry => entry.endsWith('@3.2')).map(entry => entry.split('@')[0])).toEqual([...tools]);
-      expect(graded.filter(entry => entry.endsWith(`@${TRAINING_AGENT_HOSTED_PREVIEW.wireVersion}`)).map(entry => entry.split('@')[0])).toEqual([...tools]);
+      expect(graded.filter(entry => entry.endsWith(`@${RETAINED_PREVIEW}`)).map(entry => entry.split('@')[0]))
+        .toEqual(servesRetainedPin ? [...tools] : []);
     }, 180_000);
   }
 
-  it('shows stable and major-only callers none of the experimental 3.3 collection surfaces (#8181)', async () => {
-    const preview = TRAINING_AGENT_HOSTED_PREVIEW.wireVersion;
+  it('shows callers served below 3.3 none of the experimental 3.3 collection surfaces (#8181)', async () => {
+    const preview = RETAINED_PREVIEW;
     const sales = `${baseUrl}/sales/mcp`;
     const brand = `${baseUrl}/brand/mcp`;
     const cardFeatures = ['media_buy.collection_cards', 'media_buy.collection_catalog', 'brand.collection_links'];
     const cardEvents = ['collection_card.updated', 'collection_card.removed', 'collection_catalog.bulk_change'];
     const brief = { buying_mode: 'brief', brief: 'Creator sponsored video integrations for a lifestyle audience', include_collections: true };
     const failures: string[] = [];
-    // Preview reads first: they must not leave anything behind that a later
-    // stable read of the shared catalog could see.
+    // Retained-preview reads first: they must not leave anything behind that
+    // a later 3.2-or-older read of the shared catalog could see.
+    // get_products no longer returns cards even at 3.3, but keeps the
+    // sample_content card projection (adcp#8501).
     const previewProducts = await call(sales, 'get_products', { adcp_version: preview, ...brief });
-    expect(Array.isArray(previewProducts.structured?.collections), JSON.stringify(previewProducts.raw).slice(0, 300)).toBe(true);
+    expect(previewProducts.structured?.collections, JSON.stringify(previewProducts.raw).slice(0, 300)).toBeUndefined();
     expect(JSON.stringify(previewProducts.structured)).toContain('"sample_content"');
     await call(`${baseUrl}/mcp`, 'get_products', { adcp_version: preview, ...brief });
-    for (const pin of [{ adcp_version: '3.2' }, { adcp_version: '3.1' }, { adcp_version: '3.0' }, { adcp_major_version: 3 }, {}]) {
+    // Major-only and unpinned callers are served 3.3 on these routes, so they
+    // are covered with the 3.3 callers below.
+    for (const pin of [{ adcp_version: '3.2' }, { adcp_version: '3.1' }, { adcp_version: '3.0' }]) {
       const label = JSON.stringify(pin);
       for (const url of [sales, brand]) {
         const { structured } = await call(url, 'get_adcp_capabilities', pin);
@@ -491,13 +521,28 @@ describe('served-release response shape below 3.3 (#8487)', () => {
       if (flagged.length > 0) failures.push(`tools/list ${label}: advertises include_collections on ${flagged.map(tool => tool.name).join(', ')}`);
     }
     expect(failures).toEqual([]);
-    // The same calls at the preview pin reach every surface.
+    // The same calls at the retained preview pin and at 3.3 reach every surface.
+    for (const pin of [{ adcp_version: '3.3' }, { adcp_version: preview }, { adcp_major_version: 3 }, {}]) {
+      const label = JSON.stringify(pin);
+      const { structured } = await call(sales, 'get_adcp_capabilities', pin);
+      const features = (structured?.experimental_features as string[] | undefined) ?? [];
+      for (const feature of cardFeatures.filter(entry => entry !== 'brand.collection_links')) {
+        expect(features, `${label} ${feature}`).toContain(feature);
+      }
+    }
+    const stableIdentity = await call(brand, 'get_brand_identity', { adcp_version: '3.3', brand_id: 'juniper_vale' });
+    expect(Array.isArray(stableIdentity.structured?.collections)).toBe(true);
+    const stableListing = await rpc(sales, rpcId += 1, 'tools/list', { _meta: { adcp_version: '3.3' } });
+    expect((stableListing.result as { tools: Array<{ name: string }> }).tools.map(tool => tool.name)).toContain('list_collections');
+    // The /brand registry does not serve the retained pin (RETAINED_PIN_ROUTES).
     const previewIdentity = await call(brand, 'get_brand_identity', { adcp_version: preview, brand_id: 'juniper_vale' });
-    expect(Array.isArray(previewIdentity.structured?.collections)).toBe(true);
+    expect((previewIdentity.structured?.adcp_error as { code?: string } | undefined)?.code).toBe('VERSION_UNSUPPORTED');
     const previewListing = await rpc(sales, rpcId += 1, 'tools/list', { _meta: { adcp_version: preview } });
     const previewTools = (previewListing.result as { tools: Array<{ name: string; inputSchema?: { properties?: Record<string, unknown> } }> }).tools;
     expect(previewTools.map(tool => tool.name)).toContain('list_collections');
-    expect(previewTools.find(tool => tool.name === 'get_products')?.inputSchema?.properties).toHaveProperty('include_collections');
+    // include_collections is withdrawn from get_products at every release and stays on list_products.
+    expect(previewTools.find(tool => tool.name === 'get_products')?.inputSchema?.properties).not.toHaveProperty('include_collections');
+    expect(previewTools.find(tool => tool.name === 'list_products')?.inputSchema?.properties).toHaveProperty('include_collections');
   }, 120_000);
 
   it('answers /mcp search_brands without a query with the correctable error the request schema requires', async () => {

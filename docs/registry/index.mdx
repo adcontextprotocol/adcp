@@ -166,6 +166,8 @@ Following a redirect never lets a domain adopt a house's identity. When a domain
 
 `fresh=true` bypasses the resolution cache and refetches from the origin. Its response is `Cache-Control: no-store`, so an HTTP intermediary cannot satisfy an explicit origin-read request from cache. When that fetch fails and a stored record is returned instead, `live_brand_json` carries that request's failed-fetch diagnostics so you can distinguish "stored evidence returned" from "origin checked successfully." Apply your own freshness policy to that fallback rather than silently treating it as live.
 
+`fresh=true` is a read. It does not update the stored record, so a later normal read can still return the previous stored values until the next scheduled crawl. To make the registry re-read a brand's own `brand.json` and store it now, call `POST /api/brands/{domain}/refresh` with any authenticated credential (a member API key or a signed-in session). It runs the crawler's own validation and persistence for that one domain, drops the in-process cached verdicts for it, and returns the stored record before and after, with `manifest_hash` and `logo_urls` for each. Only records with `source: brand_json` are refreshed; `hosted`, `community`, `enriched` and `stub` records return `status: not_applicable` with the reason. An unreachable or invalid origin leaves the stored record unchanged. Each domain can be refreshed once every five minutes (429 with `Retry-After`), and each caller 30 times per hour. Responses cached by an HTTP intermediary under the `Cache-Control` values below can lag by up to their `max-age`.
+
 #### Cache behavior and provenance surfaces
 
 The registry keeps successful origin validation/resolution in `BrandManager` for 24 hours. It keeps failed origin validation and resolution misses for only five minutes, so a negative entry cannot hide a newly published origin document after the resolution-miss TTL has elapsed. Stored `community` and `enriched` rows are selected from the database on each resolver request; they do **not** live in `BrandManager.resolutionCache`.
@@ -211,6 +213,35 @@ A brand that names a house but publishes no brand.json of its own (an enriched, 
 
 A verdict computed from stored records does not make a row `brand_declared`: the brand published nothing. A house's declaration does not list a brand whose own brand.json names a different house, or that is confirmed under a different house. Offer anything other than `confirmed` as a suggestion, under the brand's own domain, never as authority from the house.
 
+#### Brand logos
+
+Logos the registry hosts use `https://agenticadvertising.org/assets/brands/{domain}/{logoId}.{ext}`, or the legacy `/logos/brands/{domain}/{logoId}`. Some stored manifests carry the legacy path relative to the registry host. A logo id names immutable bytes: a changed logo is a new id, so both forms are served with a 30-day public cache lifetime.
+
+Clients that cannot draw SVG can ask either form for a PNG rendition:
+
+```text
+https://agenticadvertising.org/assets/brands/acmecorp.com/{logoId}.svg?format=png&w=512
+```
+
+| Parameter | Values | Notes |
+|---|---|---|
+| `format` | `png` | Omit `format` and `w` for the stored bytes. |
+| `w` | `64`, `128`, `256`, `512`, `1024` | Defaults to `512`. Height follows the aspect ratio, capped at 4× the width. Raster logos are never enlarged past their natural width. |
+
+A rendition is rasterised from the stored, sanitised logo; the endpoint never fetches a remote URL. A logo type with no rendition (ICO) returns `415`, a logo that cannot be rendered returns `422`, and a saturated renderer returns `503` with `Retry-After`. Error responses carry `Cache-Control: no-store`. External logo URLs (for example an enrichment provider's CDN) are not proxied; use them as published.
+
+Every logo in a resolve or bulk-resolve response (`brand_manifest.logos[]`, `brand_manifest.brands[].logos[]` and `brand.logos[]`) carries brand.json's `background` field when the registry knows it:
+
+| `background` | Drawn for | Typical ink |
+|---|---|---|
+| `light-bg` | Light backgrounds | Dark or saturated colour |
+| `dark-bg` | Dark backgrounds | White or light colour |
+| `transparent-bg` | Any background | Declared by the brand only |
+
+A `background` the brand declares as `light-bg`, `dark-bg` or `transparent-bg` is returned as published and never replaced. Any other declared value is treated as undeclared and is never returned. Without a declared value, a `light-bg` or `dark-bg` tag on the logo supplies it, and then a `transparent-bg` tag. For registry-hosted logos with neither, the registry derives `light-bg` or `dark-bg` from the luminance of the rendered logo: mostly light ink is `dark-bg`. An opaque logo is judged by its own background colour. A background job derives it shortly after a logo is uploaded, so treat a missing `background` as unknown rather than as either value. Enrichment-provider `light`/`dark` tags describe the ink, not the background, and are not read as a `background`.
+
+To pick a logo for a light interface, prefer `background: "light-bg"`, then `transparent-bg`; for a dark interface prefer `dark-bg`, then `transparent-bg`.
+
 | Method | Path | Description |
 |--------|------|-------------|
 | GET | `/api/brands/resolve` | Resolve a domain to its canonical brand |
@@ -220,6 +251,8 @@ A verdict computed from stored records does not make a row `brand_declared`: the
 | GET | `/api/brands/enrich` | Enrich brand data via Brandfetch |
 | GET | `/api/brands/history` | Edit history for a brand |
 | POST | `/api/brands/save` | Save or update a community brand (auth required) |
+| GET | `/assets/brands/{domain}/{logoId}.{ext}` | Download a hosted logo; `?format=png&w=` for a PNG rendition |
+| GET | `/logos/brands/{domain}/{logoId}` | Legacy logo URL; same rendition parameters |
 
 ### Property Resolution
 
@@ -305,6 +338,7 @@ that batch are not contributed. The reserved example names follow
 | GET | `/api/registry/publishers` | List all publishers |
 | GET | `/api/registry/stats` | Registry statistics |
 | POST | `/api/registry/crawl-request` | Request re-crawl of a publisher domain (auth required) |
+| GET | `/api/registry/crawl-request/{crawlRequestId}` | Status of a re-crawl request (auth required; the requester or a registry admin) |
 
 #### Measurement-vendor discovery
 
@@ -340,9 +374,9 @@ These semantics are stable properties of the named fields, so the response does 
 
 | Param | Match | Notes |
 |-------|-------|-------|
-| `metric_id=attention_units` | Exact match on `metrics[].metric_id` | Repeatable; multiple values are AND'd (vendor must carry all named metrics). |
-| `accreditation=MRC` | Exact match on `metrics[].accreditations[].accrediting_body` | Repeatable; multiple values are AND'd (vendor must carry all named accreditations). When combined with `metric_id`, a cross-product AND applies — see combined filter semantics below. Vendor-asserted — `verified_by_aao` is always `false` in the response; renderers should mark these as vendor claims, not AgenticAdvertising.org endorsements. |
-| `q=attention` | Case-insensitive substring on `metric_id` | v1 scope: metric_id only. Max 64 chars; SQL wildcards (`%`, `_`) rejected. Description/standard fuzzy search is a follow-up. |
+| `metric_id=attention_units` | Exact match on `metrics[].metric_id` | Repeatable; multiple values are AND'd (vendor must carry all named metrics). Duplicate values are ignored; maximum 20 unique values. |
+| `accreditation=MRC` | Exact match on `metrics[].accreditations[].accrediting_body` | Repeatable; multiple values are AND'd (vendor must carry all named accreditations). Duplicate values are ignored; maximum 20 unique values. When combined with `metric_id`, a cross-product AND applies — see combined filter semantics below. Vendor-asserted — `verified_by_aao` is always `false` in the response; renderers should mark these as vendor claims, not AgenticAdvertising.org endorsements. |
+| `q=attention` | Case-insensitive substring on `metric_id` | v1 scope: metric_id only. Max 64 chars; SQL wildcard characters (`%`, `_`) are escaped and match literally. Description/standard fuzzy search is a follow-up. |
 
 **Combined filter semantics.** When both `metric_id` and `accreditation` are present, per-metric semantics apply: the same `metrics[]` element must satisfy both constraints simultaneously. A vendor with an `attention_units` metric and a separately MRC-accredited `viewability` metric does **not** match — only a vendor whose `attention_units` metric itself carries MRC accreditation does.
 
@@ -353,7 +387,7 @@ With multiple values, every `(metric_id, accreditation)` pair must be satisfied 
 curl "https://agenticadvertising.org/api/registry/agents?metric_id=attention_units&metric_id=emissions&accreditation=MRC"
 ```
 
-Using multiple `accreditation` values alongside multiple `metric_id` values produces an all-pairs AND (`M × N` constraints) and typically returns few or no results. Prefer single `accreditation` with multiple `metric_id` values for discovery.
+Using multiple `accreditation` values alongside multiple `metric_id` values produces an all-pairs AND (`M × N` constraints) and typically returns few or no results. A request with more than 100 pairs, or more than 20 values for either parameter, returns `400`. Prefer single `accreditation` with multiple `metric_id` values for discovery.
 
 ```bash
 # All vendors offering attention measurement
@@ -902,7 +936,7 @@ The `matched_filters` array shows which filter dimensions matched, useful for un
 
 `POST /api/registry/crawl-request`
 
-Request an immediate re-crawl of a publisher domain. Use this after updating an `adagents.json` file so the registry picks up changes without waiting for the next scheduled crawl. The crawl runs asynchronously — the endpoint returns `202 Accepted` immediately.
+Request a re-crawl of a publisher domain. Use this after updating an `adagents.json` file so the registry picks up changes without waiting for the next scheduled crawl. The crawl runs asynchronously. The endpoint returns `202 Accepted` with a `crawl_request_id` once the request is committed to the durable crawl queue; acceptance does not mean the crawl has completed. Use the `crawl_request_id` with the [status endpoint](#crawl-request-status) to follow the crawl.
 
 Rate-limited to one request per domain every 5 minutes and 30 requests per user per hour.
 
@@ -955,7 +989,8 @@ result = requests.post(
 ```json 202 Accepted
 {
   "message": "Crawl request accepted",
-  "domain": "examplepub.com"
+  "domain": "examplepub.com",
+  "crawl_request_id": "8d127de4-5568-4756-b66c-dd9b0780fd8f"
 }
 ```
 
@@ -967,6 +1002,21 @@ result = requests.post(
 ```
 
 `retry_after` is the number of seconds to wait before retrying.
+
+A `503` means the durable crawl queue could not take the request, so it was not accepted. `code` is `crawl_queue_unavailable` or `crawl_queue_at_capacity`. Retry after the number of seconds in the `Retry-After` header (also returned as `retry_after`).
+
+#### Crawl request status
+
+`GET /api/registry/crawl-request/{crawlRequestId}`
+
+Return the lifecycle of a re-crawl request. The requester can read their own requests; registry administrators can read any request. The response carries `crawl_request_id`, `domain`, `status`, `attempts`, `max_attempts`, `requested_at`, `started_at`, `last_attempted_at`, `completed_at`, `next_attempt_at`, and `last_error_code`.
+
+`status` is one of `queued`, `running`, `deferred`, `retrying`, `completed`, `invalid`, or `failed`. See [Registry and heartbeat recovery](/docs/building/operating/support-recovery-runbooks#registry-and-heartbeat-recovery) for how a request moves through these states.
+
+```bash
+curl "https://agenticadvertising.org/api/registry/crawl-request/8d127de4-5568-4756-b66c-dd9b0780fd8f" \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
 
 #### Submit brand (legacy)
 

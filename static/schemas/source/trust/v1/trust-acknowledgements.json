@@ -8,14 +8,15 @@
   "type": "object",
   "properties": {
     "$schema": {
-      "type": "string"
+      "type": "string",
+      "maxLength": 2048
     },
     "last_updated": {
-      "type": "string",
-      "format": "date-time"
+      "$ref": "/schemas/core/timestamp.json"
     },
     "acknowledgements": {
       "type": "array",
+      "maxItems": 10000,
       "items": {
         "$ref": "/schemas/trust/v1/trust.json#/definitions/acknowledgement"
       }
@@ -30,5 +31,5 @@
   "required": [
     "acknowledgements"
   ],
-  "additionalProperties": false
+  "additionalProperties": true
 }

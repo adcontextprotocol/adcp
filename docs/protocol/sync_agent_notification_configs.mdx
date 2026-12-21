@@ -8,7 +8,7 @@ Register, replace, pause, or clear caller-scoped agent-level webhook subscribers
 
 This is the specialized compatibility surface. When the seller advertises [`sync_principal`](/docs/protocol/sync_principal), use its `notification_configs` section so webhooks and reusable connection resources share one versioned caller-scoped configuration. Sellers exposing both tasks maintain one underlying subscriber set.
 
-The initial event type is `capabilities.changed`, an invalidation signal for cached [`get_adcp_capabilities`](/docs/protocol/get_adcp_capabilities) responses.
+The first event type was `capabilities.changed`, an invalidation signal for cached [`get_adcp_capabilities`](/docs/protocol/get_adcp_capabilities) responses. Subscribers can also register the other caller-anchored types and, with an explicit all-accounts acknowledgment, account-anchored types; see [`event_types`](#request-parameters).
 
 **Request Schema**: [`/schemas/v3/protocol/sync-agent-notification-configs-request.json`](https://adcontextprotocol.org/schemas/v3/protocol/sync-agent-notification-configs-request.json)
 **Response Schema**: [`/schemas/v3/protocol/sync-agent-notification-configs-response.json`](https://adcontextprotocol.org/schemas/v3/protocol/sync-agent-notification-configs-response.json)
@@ -57,9 +57,13 @@ Each `notification_configs[]` entry has:
 |-------|------|-------------|
 | `subscriber_id` | string | **Required.** Stable logical key for this caller's endpoint. Re-sending the same ID replaces that caller's subscriber. |
 | `url` | URI | **Required.** HTTPS webhook endpoint. Sellers apply the same SSRF protections and proof-of-control rules as other webhook configs. |
-| `event_types` | string[] | **Required.** Currently only `capabilities.changed` is valid. |
-| `authentication` | object | Optional legacy Bearer or HMAC-SHA256 selector. Omit for the default RFC 9421 webhook profile. Credentials are write-only. |
+| `event_types` | string[] | **Required**, at least one. Notification types to receive on `url`. Caller-anchored types (`capabilities.changed`, `principal.changed`, and the experimental `account_request.changed`) fire principal-wide. Account-anchored types (such as `creative.status_changed` or `account.change_recorded`) are also accepted and require `all_authorized_accounts: true`. Media-buy-anchored types and the delivery-report types are rejected here; configure them through `push_notification_config`. The seller lists the types it fires in `adcp.capability_changes.notifications.event_types`. |
+| `all_authorized_accounts` | boolean | **Required as `true`** when `event_types` includes any account-anchored type. States that the subscriber receives those events for every account the caller is authorized for at each delivery attempt. Authorization is re-checked per attempt, including retries. |
+| `include_future_event_types` | boolean | Optional, default `false`. When `true`, the seller also fires invalidation-only notification types added by later AdCP versions. Payload-bearing types always need explicit listing. Receivers that set it MUST tolerate unknown `notification_type` values. |
+| `signing_profile` | string | Optional. The webhook-signing profile the seller uses for this `url`; omitted means `adcp/webhook-signing/v1`. Must be one the seller lists in `webhook_signing.profiles`. MUST NOT be combined with `authentication`. |
+| `authentication` | object | Optional legacy Bearer or HMAC-SHA256 selector, deprecated and removed in AdCP 4.0. Omit for the default RFC 9421 webhook profile. Credentials are write-only. |
 | `active` | boolean | Optional, default `true`. Set `false` to pause a subscriber without removing it. |
+| `ext` | object | Optional extension object. |
 
 ## Endpoint proof
 

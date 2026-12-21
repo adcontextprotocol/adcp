@@ -76,7 +76,7 @@
         "unidentified_records",
         "unidentified_impressions"
       ],
-      "additionalProperties": false
+      "additionalProperties": true
     },
     "aggregate": {
       "type": "object",
@@ -149,7 +149,7 @@
         "unknown_records",
         "unknown_impressions"
       ],
-      "additionalProperties": false
+      "additionalProperties": true
     },
     "results": {
       "type": "array",
@@ -159,13 +159,11 @@
       }
     },
     "validated_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "Timestamp when validation was performed"
     },
     "list_resolved_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "Timestamp of the property list resolution used for validation"
     },
     "context": {

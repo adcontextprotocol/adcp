@@ -49,13 +49,11 @@
       "default": 24
     },
     "created_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "When the list was created"
     },
     "updated_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "When the list was last modified"
     },
     "property_count": {
@@ -72,5 +70,5 @@
     }
   },
   "required": ["list_id", "name"],
-  "additionalProperties": false
+  "additionalProperties": true
 }

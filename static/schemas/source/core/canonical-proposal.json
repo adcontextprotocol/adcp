@@ -34,10 +34,9 @@
       "$ref": "/schemas/enums/proposal-status.json",
       "description": "draft is indicative and unreserved; committed has firm terms with inventory reserved until expires_at; accepted is the historical snapshot attached to a MediaBuy."
     },
-    "accepted_at": { "type": "string", "format": "date-time" },
+    "accepted_at": { "$ref": "/schemas/core/timestamp.json" },
     "expires_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "For a draft, the indicative-terms freshness deadline. For a committed proposal, the inventory-hold deadline under inventory_hold semantics, or the acceptance-window deadline under terms_only semantics (get_adcp_capabilities media_buy.proposal_refinement.hold_semantics, or hold_policy.available false). For a seller offer it is also the buyer's response deadline."
     },
     "hold_policy": {
@@ -47,8 +46,7 @@
       "description": "Experimental (media_buy.hold_policy). On a draft, the binding policy for a successful finalize of this draft, derived by the seller from the allocated products when it created the draft: available is false if any allocated product's effective policy is non-holdable, min_duration and max_duration do not exceed the max_duration of any allocated product that declares one, max_total_duration does not exceed that of any allocated product that declares one, extendable is true only if every allocated product is extendable, and rankable is true if any allocated product's effective policy is rankable. Product values are planning hints; the immutable draft governs finalize even if a product's policy changes. On a committed proposal, the seller carries the draft's policy forward unchanged; it governs the hold finalize placed, including extension limits, and each extend_hold successor carries it forward unchanged. A seller that lists media_buy.hold_policy MUST include it on every draft and committed proposal it returns to a caller at 3.3 or later, and MUST omit it for callers below 3.3. When absent, get_adcp_capabilities media_buy.proposal_refinement.hold_semantics applies."
     },
     "hold_placed_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "x-status": "experimental",
       "x-added-in": "3.3.0",
       "description": "Experimental (media_buy.hold_policy). When the seller placed this committed proposal's hold, which is when it created the committed proposal. Required on a committed proposal whose hold_policy.available is true; forbidden on drafts and when hold_policy.available is false. It MUST be no earlier than when the seller received the finalize request and no later than the synchronous response or, for a submitted finalize, the task's completion. On the committed proposal created by finalize, hold_placed_at plus hold_policy.min_duration MUST NOT be later than expires_at, and expires_at MUST NOT be later than hold_placed_at plus hold_policy.max_duration. An exact retry returns the original hold_placed_at and expires_at; it never restarts the clock. Each extend_hold successor carries hold_placed_at forward unchanged and is bounded by hold_policy.max_total_duration instead of max_duration: its expires_at MUST NOT be later than hold_placed_at plus max_total_duration, so extension never restarts that clock. Omitted, with hold_policy, for callers below 3.3."
@@ -62,15 +60,18 @@
     },
     "holds": {
       "type": "array",
+      "maxItems": 100,
       "minItems": 1,
       "x-status": "experimental",
       "x-added-in": "3.3.0",
       "description": "Experimental (media_buy.installment_holds). Readback of the specific installments this committed proposal's hold covers. It describes the one hold that finalize placed, not separate holds: every entry was placed by the same all-or-none finalize, shares hold_placed_at and this proposal's expires_at, and is accepted, extended, superseded, or lapses with the proposal as a whole. No task addresses an entry on its own, and there are no partial holds. Allowed only on a non-draft proposal whose hold_policy has available true; forbidden on drafts and on terms-only commitments. It is readback, not contract: commercial_terms stays authoritative. When present it lists every installment the hold covers, once per product_id and installment_ref; every product_id is a product in commercial_terms.purchases, and every installment is one that product includes, scheduled within that purchase's flight. Inventory that is not a specific installment, such as a run-of-collection product, is not listed. Entries carry no expires_at: this proposal's expires_at is the hold deadline for every entry, and it is already capped at the earliest booking_deadline or change_cutoff of the held installments. Under a rankable hold_policy (media_buy.hold_ranking), every entry carries hold_rank, and this proposal's hold_rank is no better than any entry's; it equals the worst entry's unless unlisted inventory is held at a worse position. The array lists only this proposal's own hold: sellers MUST NOT include or describe other buyers' holds on the same installments. A seller that lists media_buy.installment_holds MUST include holds on every committed proposal it returns to a caller at 3.3 or later that allocates a product declaring specific installments. Each extend_hold successor lists the same entries, at positions no worse than the source's. Omitted, with hold_policy, for callers below 3.3.",
       "items": {
+        "description": "Rejects `expires_at`: the proposal's expires_at covers every hold entry.",
         "type": "object",
         "properties": {
           "product_id": {
             "type": "string",
+            "maxLength": 255,
             "minLength": 1,
             "x-entity": "product",
             "description": "Allocated product, from commercial_terms.purchases, whose inventory in this installment is held."
@@ -86,7 +87,8 @@
           }
         },
         "required": ["product_id", "installment_ref"],
-        "additionalProperties": false
+        "additionalProperties": true,
+        "not": { "required": ["expires_at"] }
       }
     },
     "name": { "type": "string", "minLength": 1, "maxLength": 500 },
@@ -96,7 +98,7 @@
     "terms_digest": {
       "type": "string",
       "pattern": "^sha256:[A-Za-z0-9_-]{43}$",
-      "description": "Base64url SHA-256 digest of the RFC 8785 JCS serialization of commercial_terms, prefixed with sha256:."
+      "description": "Base64url SHA-256 digest of the RFC 8785 JCS serialization of commercial_terms, prefixed with sha256:. It covers the entire commercial_terms JSON value: every member at every depth, including ext and members a party does not recognize. A party computes or verifies it over the JSON value as received, never over a re-serialized parsed model, which can drop members the model does not declare. Accepting the terms binds the accepting party to every member, and a party that cannot interpret every member MUST NOT accept them (see commercial-terms.json)."
     },
     "insertion_order": { "$ref": "/schemas/core/insertion-order.json" },
     "total_budget_guidance": {
@@ -110,7 +112,7 @@
       },
       "required": ["currency"],
       "anyOf": [{ "required": ["recommended"] }, { "required": ["min"] }, { "required": ["max"] }],
-      "additionalProperties": false
+      "additionalProperties": true
     },
     "forecast": {
       "allOf": [{ "$ref": "/schemas/core/canonical-delivery-forecast.json" }],

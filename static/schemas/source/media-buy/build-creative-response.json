@@ -48,8 +48,7 @@
           "description": "When true, this response contains simulated data from sandbox mode."
         },
         "expires_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "ISO 8601 timestamp when generated asset URLs in the manifest expire. Set to the earliest expiration across all generated assets. Re-build the creative after this time to get fresh URLs."
         },
         "preview": {
@@ -114,8 +113,7 @@
               "description": "Optional URL to an interactive testing page that shows all preview variants with controls to switch between them."
             },
             "expires_at": {
-              "type": "string",
-              "format": "date-time",
+              "$ref": "/schemas/core/timestamp.json",
               "description": "ISO 8601 timestamp when preview URLs expire. May differ from the manifest's expires_at."
             }
           },
@@ -163,7 +161,10 @@
       "required": [
         "creative_manifest"
       ],
-      "additionalProperties": true
+      "additionalProperties": true,
+      "not": {
+        "$ref": "/schemas/core/task-submitted.json"
+      }
     },
     {
       "title": "BuildCreativeMultiSuccess",
@@ -183,8 +184,7 @@
           "description": "When true, this response contains simulated data from sandbox mode."
         },
         "expires_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "ISO 8601 timestamp when the earliest generated asset URL expires across all manifests. Re-build after this time to get fresh URLs."
         },
         "preview": {
@@ -259,8 +259,7 @@
               "description": "Optional URL to an interactive testing page that shows all format previews with controls to switch between them."
             },
             "expires_at": {
-              "type": "string",
-              "format": "date-time",
+              "$ref": "/schemas/core/timestamp.json",
               "description": "ISO 8601 timestamp when preview URLs expire. May differ from the manifest's expires_at."
             }
           },
@@ -308,7 +307,10 @@
       "required": [
         "creative_manifests"
       ],
-      "additionalProperties": true
+      "additionalProperties": true,
+      "not": {
+        "$ref": "/schemas/core/task-submitted.json"
+      }
     },
     {
       "title": "BuildCreativeVariantSuccess",
@@ -389,6 +391,7 @@
                       "properties": {
                         "features": {
                           "type": "array",
+                          "maxItems": 32,
                           "description": "Creative-feature values the evaluator measured for this leaf — `creative-feature-result[]` (e.g., a `creative_quality_score` number, an `on_brief` categorical, a calibrated `predicted_performance` in [0,1] from the exemplars form). The gate (evaluator.feature_requirement[]) and ranking (evaluator.rank_by) are evaluated over these values. Same shape get_creative_features returns.",
                           "items": {
                             "$ref": "/schemas/creative/creative-feature-result.json"
@@ -516,8 +519,7 @@
           "description": "When true, this response contains simulated data from sandbox mode."
         },
         "expires_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "ISO 8601 timestamp when the earliest generated asset URL expires across all variants. Re-build after this time to get fresh URLs."
         },
         "context": {
@@ -547,7 +549,10 @@
           }
         }
       },
-      "additionalProperties": true
+      "additionalProperties": true,
+      "not": {
+        "$ref": "/schemas/core/task-submitted.json"
+      }
     },
     {
       "title": "BuildCreativeEstimate",
@@ -598,8 +603,7 @@
           "additionalProperties": true
         },
         "expires_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "ISO 8601 timestamp after which this estimate's inputs/prices may no longer hold."
         },
         "context": {
@@ -613,7 +617,10 @@
         "mode",
         "estimate"
       ],
-      "additionalProperties": true
+      "additionalProperties": true,
+      "not": {
+        "$ref": "/schemas/core/task-submitted.json"
+      }
     },
     {
       "title": "BuildCreativeError",
@@ -694,31 +701,7 @@
           "$ref": "/schemas/core/ext.json"
         }
       },
-      "additionalProperties": true,
-      "not": {
-        "anyOf": [
-          {
-            "required": [
-              "creative_manifest"
-            ]
-          },
-          {
-            "required": [
-              "creative_manifests"
-            ]
-          },
-          {
-            "required": [
-              "creatives"
-            ]
-          },
-          {
-            "required": [
-              "estimate"
-            ]
-          }
-        ]
-      }
+      "additionalProperties": true
     }
   ],
   "properties": {}

@@ -271,8 +271,9 @@ test("frequency cap detail preserves the legacy boolean and separates aggregate 
     validateConstraints({
       max_impressions_constraints: { minimum: 1, maximum: 10, step: 2 },
     }),
-    false,
-    "count ranges have no step"
+    // Open by default (DR-0036): `step` is defined nowhere, so it is an unknown key and validates.
+    true,
+    "count ranges declare no step; it is an ignored unknown key"
   );
 
   const requirementsSchema = JSON.parse(
@@ -654,13 +655,15 @@ test("product responses expose symmetric property and collection list applicatio
   );
   assert.equal(
     validateReceipt({ ...collectionReceipt, mode: "exclude" }),
-    false,
-    "effect is the only application discriminator"
+    // Open by default (DR-0036): `mode` is defined nowhere, so it is an unknown key and validates.
+    true,
+    "effect is the only declared application discriminator; mode is ignored"
   );
   assert.equal(
     validateReceipt({ ...collectionReceipt, entries_total: 200 }),
-    false,
-    "counts are represented only by the closed summary partition"
+    // Open by default (DR-0036): `entries_total` is an unknown key and validates.
+    true,
+    "counts are declared only by the summary partition; entries_total is ignored"
   );
   assert.equal(
     validateCanonicalProduct({
@@ -1278,43 +1281,197 @@ test("targeting-aware storyboard grades filters and configured targeting end to 
     "refine mode must grade its replacement filters"
   );
 
+  const phase = (id) =>
+    storyboard.phases.find((candidate) => candidate.id === id);
+  const phaseOf = (stepId) =>
+    storyboard.phases.find((candidate) =>
+      candidate.steps.some((entry) => entry.id === stepId)
+    );
+
+  // Only country targeting is required of every seller. The core exact
+  // discovery request carries nothing else, so an unsupported optional
+  // dimension can never empty it and cascade into the lifecycle.
   assert.deepEqual(
-    step("get_exact_targeted_product").sample_request.targeting_overlay
+    step("get_exact_targeted_product").sample_request.targeting_overlay,
+    { geo_countries: ["US"] },
+    "core exact discovery must request only country targeting"
+  );
+  assert.deepEqual(
+    step("get_exact_targeted_product").sample_request.required_overlay_support,
+    { geo_countries: true },
+    "core exact discovery must require only later country control"
+  );
+  assert.ok(
+    step("get_exact_targeted_product").context_outputs.some(
+      (output) =>
+        output.key === "exact_overlay_support" &&
+        output.path === "products[0].overlay_support"
+    ),
+    "the core product's overlay_support is the catalog evidence for undeclared dimensions"
+  );
+  assert.deepEqual(phase("exact_targeting_discovery").depends_on, []);
+  assert.deepEqual(phase("exact_targeting_lifecycle").depends_on, [
+    "exact_targeting_discovery",
+  ]);
+  for (const id of ["create_exact_package", "update_exact_package", "read_exact_package"]) {
+    assert.equal(phaseOf(id).id, "exact_targeting_lifecycle", `${id} is core lifecycle`);
+  }
+
+  assert.deepEqual(
+    storyboard.requires_capability,
+    { path: "media_buy.execution.targeting.geo_countries", equals: true },
+    "the storyboard applies to sellers that declare country targeting"
+  );
+  assert.ok(
+    step("get_declared_targeting").context_outputs.some(
+      (output) =>
+        output.key === "declared_targeting" &&
+        output.path === "media_buy.execution.targeting"
+    ),
+    "declarations are captured so the combined phase can require all of them"
+  );
+
+  // Dimensions with a seller-wide declaration run only when it is declared
+  // and the core product lists the dimension.
+  for (const [phaseId, gate] of [
+    ["brief_demographic_confirmation", { path: "media_buy.execution.targeting.demographics.supported", equals: true }],
+    ["modified_targeting_discovery", { path: "media_buy.execution.targeting.demographics.supported", equals: true }],
+    ["placement_targeting", { path: "media_buy.execution.targeting.placement_selection", equals: true }],
+    ["inherent_fixed_placement_lifecycle", { path: "media_buy.execution.targeting.placement_selection", equals: true }],
+    ["property_list_targeting", { path: "media_buy.execution.targeting.property_list", equals: true }],
+    ["collection_list_targeting", { path: "media_buy.execution.targeting.collection_list", equals: true }],
+    ["geo_metro_support", { path: "media_buy.execution.targeting.geo_metros.nielsen_dma", equals: true }],
+    ["geo_proximity_targeting", { path: "media_buy.execution.targeting.geo_proximity.radius", equals: true }],
+    ["keyword_support", { path: "media_buy.execution.targeting.keyword_targets.supported_match_types", contains: "exact" }],
+    ["combined_targeting", { path: "media_buy.execution.targeting.demographics.supported", equals: true }],
+  ]) {
+    assert.deepEqual(phase(phaseId).requires_capability, gate, `${phaseId} gate`);
+  }
+  // Every optional phase also needs the core product to list its dimension.
+  for (const [phaseId, skipIf] of [
+    ["country_cardinality", "!context.exact_overlay_support.geo_countries.max_values_per_package"],
+    ["country_exclusion_cardinality", "!context.exact_overlay_support.geo_countries_exclude.max_values_per_package"],
+    ["platform_exclusion_targeting", "!context.exact_overlay_support.device_platform_exclude"],
+    ["browser_targeting", "!context.exact_overlay_support.browser || context.exact_overlay_support.browser.families.0 != 'chrome'"],
+    ["browser_exclusion_targeting", "!context.exact_overlay_support.browser_exclude || context.exact_overlay_support.browser_exclude.families.0 != 'chrome'"],
+    ["brief_demographic_confirmation", "!context.exact_overlay_support.demographics"],
+    ["modified_targeting_discovery", "!context.exact_overlay_support.demographics"],
+    ["placement_targeting", "!context.exact_overlay_support.placement_selection"],
+    ["inherent_fixed_placement_lifecycle", "!context.exact_overlay_support.placement_selection"],
+    ["property_list_targeting", "!context.exact_overlay_support.property_list"],
+    ["collection_list_targeting", "!context.exact_overlay_support.collection_list"],
+    ["geo_metro_support", "!context.exact_overlay_support.geo_metros || context.exact_overlay_support.geo_metros.systems.0 != 'nielsen_dma'"],
+    ["geo_proximity_targeting", "!context.exact_overlay_support.geo_proximity.radius"],
+    ["keyword_support", "context.exact_overlay_support.keyword_targets != true"],
+  ]) {
+    assert.equal(phase(phaseId).skip_if, skipIf, `${phaseId} catalog qualification`);
+  }
+  const combinedSkip = phase("combined_targeting").skip_if;
+  for (const required of [
+    "!context.declared_targeting.placement_selection",
+    "!context.declared_targeting.property_list",
+    "!context.declared_targeting.collection_list",
+    "!context.exact_overlay_support.demographics",
+    "!context.exact_overlay_support.device_platform",
+    "context.exact_overlay_support.browser.families.1 != 'safari'",
+    "context.exact_overlay_support.browser_exclude.families.3 != 'unknown'",
+  ]) {
+    assert.ok(combinedSkip.includes(required), `combined phase requires ${required}`);
+  }
+  // A disclosed limit is confirmed to be the seeded one before any overflow.
+  for (const [phaseId, checkStep, path] of [
+    ["country_cardinality", "get_country_limit", "products[0].overlay_support.geo_countries.max_values_per_package"],
+    ["country_exclusion_cardinality", "get_country_exclusion_limit", "products[0].overlay_support.geo_countries_exclude.max_values_per_package"],
+    ["geo_proximity_targeting", "get_proximity_supported_product", "products[0].overlay_support.geo_proximity.max_values_per_package"],
+  ]) {
+    assert.equal(phase(phaseId).steps[0].id, checkStep, `${phaseId} confirms its limit first`);
+    assert.equal(step(checkStep).stateful, true, `${checkStep} must stop the overflow when the limit differs`);
+    assert.equal(hasCheck(checkStep, "field_value", path, 1), true, `${checkStep} grades the seeded limit`);
+  }
+  // No optional phase can cascade into another or into the core.
+  for (const later of storyboard.phases.slice(
+    storyboard.phases.findIndex((candidate) => candidate.id === "exact_targeting_discovery")
+  )) {
+    assert.ok(Array.isArray(later.depends_on), `${later.id} declares its dependencies`);
+    for (const dependency of later.depends_on) {
+      assert.ok(
+        ["exact_targeting_discovery", "exact_targeting_lifecycle"].includes(dependency),
+        `${later.id} may depend only on the core`
+      );
+    }
+  }
+  assert.equal(phase("brief_targeting_confirmation").requires_capability, undefined);
+  assert.equal(phaseOf("reject_incompatible_browser_platform").id, "combined_targeting");
+  assert.equal(phaseOf("update_combined_overlay").id, "combined_targeting");
+  for (const [id, path] of [
+    ["create_browser_package", "packages[0].targeting_overlay.browser[0]"],
+    ["read_browser_package", "media_buys[0].packages[0].targeting_overlay.browser[0]"],
+    ["create_browser_excluded_package", "packages[0].targeting_overlay.browser_exclude[0]"],
+    ["read_browser_excluded_package", "media_buys[0].packages[0].targeting_overlay.browser_exclude[0]"],
+  ]) {
+    assert.equal(hasCheck(id, "field_value", path, "chrome"), true, `${id} grades only the requested family`);
+  }
+  assert.equal(
+    hasCheck(
+      "get_brief_country_product",
+      "field_value",
+      "targeting_resolution.brief_targeting.geo_countries[0]",
+      "US"
+    ),
+    true,
+    "every seller must confirm a hard country requirement stated in a brief"
+  );
+
+  assert.deepEqual(
+    step("get_platform_excluded_product").sample_request.targeting_overlay
       .device_platform_exclude,
     ["fire_os"]
   );
+  // Browser phases ask only for the family the core product lists first.
+  for (const [id, field] of [
+    ["get_browser_targeted_product", "browser"],
+    ["get_browser_excluded_product", "browser_exclude"],
+  ]) {
+    assert.deepEqual(step(id).sample_request.targeting_overlay[field], ["chrome"], id);
+    assert.deepEqual(
+      step(id).sample_request.required_overlay_support,
+      { [field]: { families: ["chrome"] } },
+      `${id} must require only the requested family`
+    );
+    assert.ok(
+      !step(id).validations.some((validation) =>
+        validation.path?.startsWith(`products[0].overlay_support.${field}`) &&
+        validation.check === "field_value"
+      ),
+      `${id} must not grade the seeded family set`
+    );
+  }
   assert.deepEqual(
-    step("get_exact_targeted_product").sample_request.targeting_overlay.browser,
+    step("get_combined_targeted_product").sample_request.targeting_overlay.browser,
     ["chrome", "safari", "unknown"],
-    "exact discovery must exercise named, overlapping, and unclassifiable browser families"
+    "combined discovery must exercise named, overlapping, and unclassifiable browser families"
   );
   assert.deepEqual(
-    step("get_exact_targeted_product").sample_request.targeting_overlay
+    step("get_combined_targeted_product").sample_request.targeting_overlay
       .browser_exclude,
     ["safari"],
-    "exact discovery must exercise exclusion-wins semantics"
+    "combined discovery must exercise exclusion-wins semantics"
   );
   assert.deepEqual(
-    step("get_exact_targeted_product").sample_request.required_overlay_support
+    step("get_combined_targeted_product").sample_request.required_overlay_support
       .browser,
     { families: ["chrome", "firefox"] },
-    "discovery must require later browser inclusion for the selected families"
+    "combined discovery must require later browser inclusion for the selected families"
   );
   assert.deepEqual(
-    step("get_exact_targeted_product").sample_request.required_overlay_support
-      .browser_exclude,
-    { families: ["unknown"] },
-    "discovery must require later browser exclusion independently"
-  );
-  assert.deepEqual(
-    step("get_exact_targeted_product").sample_request.required_overlay_support
+    step("get_keyword_supported_product").sample_request.required_overlay_support
       .keyword_targets,
     { supported_match_types: ["exact"] },
     "an object requirement must be graded against unrestricted true support"
   );
   assert.equal(
     hasCheck(
-      "get_exact_targeted_product",
+      "get_placement_targeted_product",
       "field_value",
       "products[0].overlay_support.placement_selection.max_values_per_package",
       2
@@ -1323,25 +1480,24 @@ test("targeting-aware storyboard grades filters and configured targeting end to 
     "requirement true must match constrained object support without comparing numeric limits"
   );
   assert.deepEqual(
-    step("get_exact_targeted_product").sample_request.required_overlay_support
+    step("get_proximity_supported_product").sample_request.required_overlay_support
       .geo_proximity,
     { radius: true },
     "discovery must require the proximity method without expressing a seller limit"
   );
-  for (const path of [
-    "products[0].overlay_support.geo_countries.max_values_per_package",
-    "products[0].overlay_support.geo_countries_exclude.max_values_per_package",
-    "products[0].overlay_support.geo_proximity.max_values_per_package",
-  ]) {
-    assert.equal(
-      hasCheck("get_exact_targeted_product", "field_value", path, 1),
-      true,
-      `${path} must disclose the seeded per-package limit`
-    );
-  }
   assert.equal(
     hasCheck(
-      "get_exact_targeted_product",
+      "get_proximity_supported_product",
+      "field_value",
+      "products[0].overlay_support.geo_proximity.max_values_per_package",
+      1
+    ),
+    true,
+    "proximity support must disclose the seeded per-package limit"
+  );
+  assert.equal(
+    hasCheck(
+      "get_keyword_supported_product",
       "field_value",
       "products[0].overlay_support.keyword_targets",
       true
@@ -1349,21 +1505,6 @@ test("targeting-aware storyboard grades filters and configured targeting end to 
     true,
     "support true must satisfy an object requirement"
   );
-  for (const field of [
-    "browser",
-    "browser_exclude",
-  ]) {
-    const validation = step("get_exact_targeted_product").validations.find(
-      (candidate) =>
-        candidate.check === "field_value" &&
-        candidate.path === `products[0].overlay_support.${field}`
-    );
-    assert.deepEqual(
-      validation?.value,
-      { families: ["chrome", "safari", "firefox", "unknown"] },
-      `${field} support must be graded independently by family`
-    );
-  }
   assert.deepEqual(
     storyboard.fixtures.products[0].browser_inventory,
     {
@@ -1375,12 +1516,12 @@ test("targeting-aware storyboard grades filters and configured targeting end to 
   );
 
   assert.deepEqual(
-    step("get_modified_age_product").sample_request.targeting_overlay.browser,
+    step("get_combined_modified_product").sample_request.targeting_overlay.browser,
     ["chrome", "safari"]
   );
   assert.equal(
     hasCheck(
-      "get_modified_age_product",
+      "get_combined_modified_product",
       "field_value",
       "products[0].targeting_resolution.modifications[1].operation",
       "remove_values"
@@ -1390,7 +1531,7 @@ test("targeting-aware storyboard grades filters and configured targeting end to 
   );
   assert.equal(
     hasCheck(
-      "get_modified_age_product",
+      "get_combined_modified_product",
       "field_value",
       "products[0].targeting_resolution.modifications[1].path",
       "/browser"
@@ -1400,12 +1541,27 @@ test("targeting-aware storyboard grades filters and configured targeting end to 
   );
   assert.equal(
     hasCheck(
-      "create_from_modified_product",
+      "create_from_combined_modified_product",
       "field_absent",
       "packages[0].targeting_overlay.browser[1]"
     ),
     true,
     "booked readback must prove the removed browser was not restored"
+  );
+  assert.equal(
+    step("get_modified_age_product").sample_request.targeting_overlay.browser,
+    undefined,
+    "the demographic alternative must not depend on browser support"
+  );
+  assert.equal(
+    hasCheck(
+      "get_combined_modified_product",
+      "field_value",
+      "products[0].targeting_resolution.modifications[0].path",
+      "/demographics/age"
+    ),
+    true,
+    "the combined alternative must grade the modification order"
   );
 
   const briefConfirmation = step("get_brief_targeted_product").validations.find(
@@ -1507,9 +1663,9 @@ test("targeting-aware storyboard grades filters and configured targeting end to 
     "recognized expired configured IDs must be graded as PRODUCT_EXPIRED"
   );
   for (const [id, path] of [
-    ["create_feed_package", "packages[0].targeting_overlay.device_platform_exclude[0]"],
+    ["create_platform_excluded_package", "packages[0].targeting_overlay.device_platform_exclude[0]"],
     [
-      "read_updated_placement",
+      "read_platform_excluded_package",
       "media_buys[0].packages[0].targeting_overlay.device_platform_exclude[0]",
     ],
   ]) {
@@ -1521,9 +1677,9 @@ test("targeting-aware storyboard grades filters and configured targeting end to 
   }
   assert.deepEqual(
     step("reject_country_exclusion_cardinality_on_create").sample_request
-      .packages[0].targeting_overlay.geo_countries_exclude,
-    ["CA", "MX"],
-    "create must exercise the advertised one-value country exclusion limit"
+      .packages[0].targeting_overlay,
+    { geo_countries: ["US"], geo_countries_exclude: ["CA", "MX"] },
+    "create must exercise the advertised one-value country exclusion limit and nothing else"
   );
   assert.equal(
     hasCheck(
@@ -1536,13 +1692,13 @@ test("targeting-aware storyboard grades filters and configured targeting end to 
     "create-time cardinality errors must identify the overflowing exclusion field"
   );
   for (const [id, path, value] of [
-    ["create_feed_package", "packages[0].targeting_overlay.browser[*]", "chrome"],
-    ["create_feed_package", "packages[0].targeting_overlay.browser[*]", "safari"],
-    ["create_feed_package", "packages[0].targeting_overlay.browser[*]", "unknown"],
-    ["create_feed_package", "packages[0].targeting_overlay.browser_exclude[*]", "safari"],
-    ["read_updated_placement", "media_buys[0].packages[0].targeting_overlay.browser[*]", "chrome"],
-    ["read_updated_placement", "media_buys[0].packages[0].targeting_overlay.browser[*]", "firefox"],
-    ["read_updated_placement", "media_buys[0].packages[0].targeting_overlay.browser_exclude[*]", "unknown"],
+    ["create_combined_package", "packages[0].targeting_overlay.browser[*]", "chrome"],
+    ["create_combined_package", "packages[0].targeting_overlay.browser[*]", "safari"],
+    ["create_combined_package", "packages[0].targeting_overlay.browser[*]", "unknown"],
+    ["create_combined_package", "packages[0].targeting_overlay.browser_exclude[*]", "safari"],
+    ["read_combined_package", "media_buys[0].packages[0].targeting_overlay.browser[*]", "chrome"],
+    ["read_combined_package", "media_buys[0].packages[0].targeting_overlay.browser[*]", "firefox"],
+    ["read_combined_package", "media_buys[0].packages[0].targeting_overlay.browser_exclude[*]", "unknown"],
   ]) {
     assert.equal(
       hasCheck(id, "field_contains", path, value),
@@ -1551,12 +1707,12 @@ test("targeting-aware storyboard grades filters and configured targeting end to 
     );
   }
   for (const [id, path] of [
-    ["create_feed_package", "packages[0].targeting_overlay.browser[3]"],
-    ["create_feed_package", "packages[0].targeting_overlay.browser_exclude[1]"],
-    ["update_to_short_video", "affected_packages[0].targeting_overlay.browser[2]"],
-    ["update_to_short_video", "affected_packages[0].targeting_overlay.browser_exclude[1]"],
-    ["read_updated_placement", "media_buys[0].packages[0].targeting_overlay.browser[2]"],
-    ["read_updated_placement", "media_buys[0].packages[0].targeting_overlay.browser_exclude[1]"],
+    ["create_combined_package", "packages[0].targeting_overlay.browser[3]"],
+    ["create_combined_package", "packages[0].targeting_overlay.browser_exclude[1]"],
+    ["update_combined_overlay", "affected_packages[0].targeting_overlay.browser[2]"],
+    ["update_combined_overlay", "affected_packages[0].targeting_overlay.browser_exclude[1]"],
+    ["read_combined_package", "media_buys[0].packages[0].targeting_overlay.browser[2]"],
+    ["read_combined_package", "media_buys[0].packages[0].targeting_overlay.browser_exclude[1]"],
   ]) {
     assert.equal(
       hasCheck(id, "field_absent", path),
@@ -1565,21 +1721,21 @@ test("targeting-aware storyboard grades filters and configured targeting end to 
     );
   }
   assert.deepEqual(
-    step("update_to_short_video").sample_request.packages[0].targeting_overlay.browser,
+    step("update_combined_overlay").sample_request.packages[0].targeting_overlay.browser,
     ["chrome", "firefox"],
     "update must exercise later package-level browser selection"
   );
   assert.deepEqual(
-    step("update_to_short_video").sample_request.packages[0].targeting_overlay
+    step("update_combined_overlay").sample_request.packages[0].targeting_overlay
       .browser_exclude,
     ["unknown"],
     "update must exercise later package-level browser exclusion"
   );
   assert.deepEqual(
     step("reject_country_cardinality_overflow").sample_request.packages[0]
-      .targeting_overlay.geo_countries,
-    ["US", "CA"],
-    "the negative path must exceed the advertised one-country package limit"
+      .targeting_overlay,
+    { geo_countries: ["US", "CA"] },
+    "the negative path must exceed the advertised one-country package limit and nothing else"
   );
   assert.equal(
     hasCheck(
@@ -1601,23 +1757,25 @@ test("targeting-aware storyboard grades filters and configured targeting end to 
     true,
     "the cardinality error must identify the overflowing targeting field"
   );
-  for (const [check, path, value] of [
-    [
-      "field_value",
-      "media_buys[0].packages[0].targeting_overlay.geo_countries[0]",
-      "US",
-    ],
-    [
-      "field_absent",
-      "media_buys[0].packages[0].targeting_overlay.geo_countries[1]",
-      undefined,
-    ],
-  ]) {
-    assert.equal(
-      hasCheck("read_after_rejected_country_overflow", check, path, value),
-      true,
-      `immediate readback must prove country rejection was atomic at ${path}`
-    );
+  for (const id of ["read_after_rejected_country_overflow", "read_exact_package"]) {
+    for (const [check, path, value] of [
+      [
+        "field_value",
+        "media_buys[0].packages[0].targeting_overlay.geo_countries[0]",
+        "US",
+      ],
+      [
+        "field_absent",
+        "media_buys[0].packages[0].targeting_overlay.geo_countries[1]",
+        undefined,
+      ],
+    ]) {
+      assert.equal(
+        hasCheck(id, check, path, value),
+        true,
+        `${id} readback must grade the committed single country at ${path}`
+      );
+    }
   }
   assert.equal(
     step("update_to_single_proximity").sample_request.packages[0]
@@ -1653,16 +1811,6 @@ test("targeting-aware storyboard grades filters and configured targeting end to 
   for (const [check, path, value] of [
     [
       "field_value",
-      "media_buys[0].packages[0].targeting_overlay.geo_countries[0]",
-      "US",
-    ],
-    [
-      "field_absent",
-      "media_buys[0].packages[0].targeting_overlay.geo_countries[1]",
-      undefined,
-    ],
-    [
-      "field_value",
       "media_buys[0].packages[0].targeting_overlay.geo_proximity[0].radius.value",
       5,
     ],
@@ -1673,9 +1821,9 @@ test("targeting-aware storyboard grades filters and configured targeting end to 
     ],
   ]) {
     assert.equal(
-      hasCheck("read_updated_placement", check, path, value),
+      hasCheck("read_proximity_package", check, path, value),
       true,
-      `readback must prove rejected cardinality updates were atomic at ${path}`
+      `readback must prove the rejected proximity update was atomic at ${path}`
     );
   }
   assert.equal(
@@ -1733,15 +1881,16 @@ test("targeting-aware storyboard grades filters and configured targeting end to 
     );
   }
 
-  for (const dimension of ["property_list", "collection_list"]) {
+  for (const [dimension, discovery, readback] of [
+    ["property_list", "get_property_list_product", "read_property_list_package"],
+    ["collection_list", "get_collection_list_product", "read_collection_list_package"],
+  ]) {
     assert.ok(
-      step("get_exact_targeted_product").sample_request.targeting_overlay[
-        dimension
-      ],
+      step(discovery).sample_request.targeting_overlay[dimension],
       `${dimension} must participate in discovery-time targeting`
     );
     assert.ok(
-      step("read_updated_placement").validations.some((validation) =>
+      step(readback).validations.some((validation) =>
         validation.path?.includes(`targeting_overlay.${dimension}.list_id`)
       ),
       `${dimension} must be graded on persisted readback`
@@ -2008,9 +2157,19 @@ test("required overlay requirements exclude seller limit fields", async () => {
     false,
     "seller maxima are response-only"
   );
+  // The requirements container is open (a correction under DR-0036). An unknown
+  // hard requirement still isn't ignored: matching fails closed on it. The
+  // functional case is in server/tests/unit/training-agent.test.ts.
   assert.equal(
     validate({ future_unknown_dimension: true }),
-    false,
+    true,
+    errors(validate)
+  );
+  assert.match(
+    JSON.parse(
+      fs.readFileSync(path.join(SCHEMA_ROOT, "core", "targeting-overlay-requirements.json"), "utf8")
+    ).description,
+    /Missing or unknown required fields do not match\./,
     "unknown hard requirements must not be ignored"
   );
   for (const zeroCapability of [
@@ -2078,7 +2237,6 @@ test("required overlay requirements exclude seller limit fields", async () => {
     { geo_countries: {} },
     { geo_countries: { ext: { vendor: "hint" } } },
     { geo_countries: { max_values_per_package: 0 } },
-    { geo_countries: { max_values_per_package: 1, unknown: true } },
     { geo_proximity: { radius: true, max_values_per_package: 0 } },
     { geo_proximity: { max_values_per_package: 1 } },
   ]) {
@@ -2090,6 +2248,13 @@ test("required overlay requirements exclude seller limit fields", async () => {
       )}`
     );
   }
+
+  // Open by default (DR-0036): an unknown key beside a valid seller maximum validates.
+  assert.equal(
+    validateSupport({ geo_countries: { max_values_per_package: 1, unknown: true } }),
+    true,
+    errors(validateSupport)
+  );
 
   const requirements = JSON.parse(
     fs.readFileSync(
@@ -2107,6 +2272,36 @@ test("required overlay requirements exclude seller limit fields", async () => {
     assert.match(description, /requirement value of true|requirement true/i);
     assert.match(description, /support true|matches true/i);
     assert.match(description, /numeric seller limits|numeric limits/i);
+  }
+});
+
+test("boolean demographics is the deprecated 3.2 shorthand for { age: true }", async () => {
+  for (const name of ["targeting-overlay-support", "targeting-overlay-requirements"]) {
+    const uri = `/schemas/core/${name}.json`;
+    const validate = await compile(uri);
+    for (const demographics of [true, { age: true }, { gender: true }, { age: true, gender: true }]) {
+      assert.equal(
+        validate({ demographics }),
+        true,
+        `${name} accepts demographics ${JSON.stringify(demographics)}: ${errors(validate)}`
+      );
+    }
+    assert.equal(validate({ demographics: false }), false, `${name} rejects demographics false`);
+
+    const source = JSON.parse(
+      fs.readFileSync(path.join(SCHEMA_ROOT, "core", `${name}.json`), "utf8")
+    );
+    for (const schema of [source, readBuiltSchema(uri)]) {
+      const [booleanBranch, objectBranch] = schema.properties.demographics.anyOf;
+      assert.equal(booleanBranch.deprecated, true, `${name} marks the boolean branch deprecated`);
+      assert.equal(booleanBranch["x-deprecated-in"], "3.3.0");
+      assert.equal(booleanBranch["x-removed-in"], "4.0.0");
+      assert.match(booleanBranch.description, /^Deprecated in 3\.3\./);
+      assert.match(booleanBranch.description, /The 3\.2 shorthand for \{ age: true \}\./);
+      assert.match(booleanBranch.description, /Senders MUST send the object; receivers MUST accept true\./);
+      assert.equal(objectBranch.type, "object");
+      assert.equal(objectBranch.deprecated, undefined, `${name} keeps the object branch current`);
+    }
   }
 });
 

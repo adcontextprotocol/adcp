@@ -2,6 +2,7 @@ import { PreparedFixturesDeniedError } from '@adcp/sdk/testing';
 import { getCachedComplianceStoryboardById } from "../compliance/storyboard-cache.js";
 import { withHostedReportingBudget, runCatalogReportingStoryboardStep as runStoryboardStep } from '../compliance/catalog-reporting-runner.js';
 import { supplyPathSnapshotEvidence } from '../services/supply-path-snapshot.js';
+import { refreshBrandFromOrigin, BRAND_REFRESH_COOLDOWN_MS } from '../services/brand-refresh.js';
 import { AgentService } from "../agent-service.js";
 import type { SupplyPathInput } from '../services/supply-path-contract.js';
 import { domain as supplyPathDomain, agentIdentity as supplyPathAgentIdentity } from '../services/supply-path-input.js';
@@ -42,7 +43,7 @@ import {
   AccountRequiredError,
 } from "@adcp/sdk";
 import { getFirstStepPreview, testCapabilityDiscovery, loadComplianceIndex, listAllComplianceStoryboards } from "@adcp/sdk/testing";
-import type { Agent, AgentType, AgentWithStats } from "../types.js";
+import type { AgentType, AgentWithStats } from "../types.js";
 import { isValidAgentType } from "../types.js";
 import { MemberDatabase } from "../db/member-db.js";
 import { query, withDatabaseDeadline } from "../db/client.js";
@@ -51,19 +52,21 @@ import * as manifestRefsDb from "../db/manifest-refs-db.js";
 import { isUuid } from "../utils/uuid.js";
 import { isRegistryDomain } from "../services/registry-domain.js";
 import { AsyncSemaphore, SemaphoreOverloadedError } from "../utils/async-semaphore.js";
-import { bulkResolveRateLimiter, brandBulkDomainRateLimiter, brandCreationRateLimiter, capabilityProbeRateLimiter, storyboardEvalRateLimiter, storyboardStepRateLimiter, agentReadRateLimiter, registryPublisherRateLimiter, registryReadRateLimiter } from "../middleware/rate-limit.js";
+import { annotateLogoBackgrounds } from "../services/logo-background.js";
+import { DEFAULT_LOGO_RENDITION_WIDTH, LOGO_RENDITION_WIDTHS } from "../services/logo-rendition.js";
+import { bulkResolveRateLimiter, brandBulkDomainRateLimiter, brandCreationRateLimiter, brandRefreshRateLimiter, capabilityProbeRateLimiter, storyboardEvalRateLimiter, storyboardStepRateLimiter, agentReadRateLimiter, registryPublisherRateLimiter, registryReadRateLimiter } from "../middleware/rate-limit.js";
 import { compareAdcpVersions, listStoryboards, getStoryboard, getTestKitForStoryboard } from "../services/storyboards.js";
 import {
   hostedComplianceTarget,
   hostedComplianceOptions,
+  SupersededComplianceTargetError,
   HOSTED_EXTENDED_COMPLIANCE_TIMEOUT_MS,
   HOSTED_COMPLIANCE_OVERRUN_MS,
   hostedAuthProbeTaskForProfile,
   withHostedStoryboardRunOptions,
   withHostedTestOptions,
   selectCanonicalHostedComplianceTargetForProfile,
-  agentAdvertisesBadgeEligibleHostedComplianceTarget,
-  badgeEligibleVersionsForHostedComplianceTarget,
+  badgeEligibleVersionsForGradedTarget,
 } from "../services/hosted-compliance-version.js";
 import {
   comply,
@@ -78,6 +81,7 @@ import {
   ELIGIBILITY_CRITERIA_VERSION,
   badgeEligibleVersionsForTargetSelection,
   hasTrustworthyComplianceTarget,
+  recordAdcp3_0OnlyGradeProvenance,
   selectComplianceTargetForAgent,
   selectComplianceTargetForAgentSelection,
   hostedCapabilityDiscoveryOptions,
@@ -106,19 +110,19 @@ import {
 import { notifyVerificationChange } from "../notifications/compliance.js";
 import { resolveOwnerMembership, tierLabel, type OwnerMembership } from "../services/membership-tiers.js";
 import { inferDiagnosticAgentType } from "../lib/diagnostic-agent-type-inference.js";
+import { hasA2AAgentCard } from "../lib/a2a-agent-card.js";
 import { isSupportedBadgeVersion, isValidAdcpVersionShape } from "../services/adcp-taxonomy.js";
 import { buildAaoVerificationBlock } from "../services/aao-verification-enrichment.js";
 import { PUBLIC_TEST_AGENT } from "../config/test-agent.js";
 import * as policiesDb from "../db/policies-db.js";
 import { createLogger } from "../logger.js";
 import { captureEvent } from "../utils/posthog.js";
-import { validateCrawlDomain, validateExternalUrl, safeFetchAxiosLike } from "../utils/url-security.js";
+import { validateCrawlDomain, validateExternalUrl } from "../utils/url-security.js";
 import {
   brandResolveCacheControl,
   type BrandResolutionOutcome,
 } from "../services/brand-resolution-cache-policy.js";
 import { verifySupplyPath } from "../services/supply-path-verifier.js";
-import { canonicalizePublisherDomain } from "../services/publisher-domain.js";
 
 import { fetchHostInventoryPartnerDomains } from '../services/supply-path-evidence.js';
 
@@ -151,6 +155,7 @@ import {
   AgentVerificationSchema,
   StoryboardStatusSchema,
   StoryboardSkippedStepSchema,
+  StoryboardVerdictExplanationSchema,
   RegistryMetadataSchema,
   MonitoringSettingsSchema,
   ComplianceRunSchema,
@@ -255,7 +260,12 @@ import {
   resolveRefreshOwnerOrg,
   runWithComplianceRefreshAuthorizationWatchdog,
 } from "../services/compliance-refresh-authorization.js";
+import {
+  refreshAdmissionErrorDetails,
+  type RefreshAdmissionStage,
+} from "../services/compliance-refresh-diagnostics.js";
 import { getSandboxBrand } from "../services/sandbox-brands.js";
+import { decideEnrichmentPersistence } from "../services/enrichment-persistence-guard.js";
 import { publicEditorName } from "./registry-revision-access.js";
 
 const RegistryAdminAuthorizationUnavailableSchema = z.object({
@@ -687,7 +697,7 @@ const badgeEligibilityMetadata = (eligibleVersions: readonly string[]) => ({
   badge_eligible_adcp_versions: [...eligibleVersions],
 });
 const INVALID_COMPLIANCE_TARGET_MESSAGE =
-  "Invalid compliance_target. Use 3.2, 3.1, 3.0, 3.2-rc, 3.2-beta, or an exact bundled version.";
+  "Invalid compliance_target. Use 3.3, 3.2, 3.1, 3.0, 3.3-rc, or an exact bundled version.";
 
 class InvalidComplianceTargetError extends Error {}
 
@@ -696,9 +706,33 @@ function targetFromRequestValue(value: unknown): ReturnType<typeof hostedComplia
   if (!requested) return complianceTarget;
   try {
     return hostedComplianceTarget(requested);
-  } catch {
+  } catch (error) {
+    // A superseded prerelease is a known target the hosted service retired;
+    // its refusal names the GA line and the CDN copy, so keep it.
+    if (error instanceof SupersededComplianceTargetError) throw error;
     throw new InvalidComplianceTargetError(INVALID_COMPLIANCE_TARGET_MESSAGE);
   }
+}
+
+/** Answer a rejected compliance_target with 400; false when `error` is not one. */
+function sendComplianceTargetRejection(res: Response, error: unknown): boolean {
+  if (error instanceof SupersededComplianceTargetError) {
+    res.status(400).json({
+      error: error.message,
+      error_kind: error.code,
+      requested_compliance_target: error.requested,
+      adcp_version: error.version,
+      ga_compliance_target: error.releaseLine,
+      schemas_url: error.schemasUrl,
+      compliance_url: error.complianceUrl,
+    });
+    return true;
+  }
+  if (error instanceof InvalidComplianceTargetError) {
+    res.status(400).json({ error: INVALID_COMPLIANCE_TARGET_MESSAGE });
+    return true;
+  }
+  return false;
 }
 
 function summarizeStoryboardsForTarget(
@@ -752,6 +786,7 @@ type StoryboardStatusLike = {
   first_failure_message?: string | null;
   first_failure_validations_jsonb?: unknown;
   skipped_steps?: unknown;
+  verdict_explanation?: unknown;
   run_org_id?: string | null;
   last_tested_at?: Date | string | null;
   last_passed_at?: Date | string | null;
@@ -782,6 +817,41 @@ function normalizeSkippedSteps(value: unknown): Array<Record<(typeof SKIPPED_STE
     ])) as Record<(typeof SKIPPED_STEP_FIELDS)[number], string | null>);
 }
 
+const VERDICT_CONTRIBUTOR_STRING_FIELDS = [
+  "kind", "id", "reason", "status", "phase_id", "skip_reason", "requirement", "message",
+] as const;
+
+type SerializedVerdictContributor =
+  Record<(typeof VERDICT_CONTRIBUTOR_STRING_FIELDS)[number], string | null> & { pass_index: number | null };
+
+/**
+ * Re-shape the stored storyboard-level verdict explanation (adcp#8576) into
+ * the documented response shape, dropping anything unexpected in the JSONB.
+ */
+function normalizeVerdictExplanation(value: unknown): {
+  reason: string;
+  detail: string | null;
+  contributing: SerializedVerdictContributor[];
+} | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const record = value as Record<string, unknown>;
+  if (typeof record.reason !== "string" || record.reason.length === 0) return null;
+  const rows = Array.isArray(record.contributing) ? record.contributing : [];
+  return {
+    reason: record.reason,
+    detail: typeof record.detail === "string" ? record.detail : null,
+    contributing: rows
+      .filter((row): row is Record<string, unknown> => !!row && typeof row === "object" && !Array.isArray(row))
+      .map((row) => ({
+        ...Object.fromEntries(VERDICT_CONTRIBUTOR_STRING_FIELDS.map((field) => [
+          field,
+          typeof row[field] === "string" ? row[field] as string : null,
+        ])),
+        pass_index: typeof row.pass_index === "number" && Number.isInteger(row.pass_index) ? row.pass_index : null,
+      }) as SerializedVerdictContributor),
+  };
+}
+
 function serializeStoryboardRunStatus(
   s: StoryboardStatusLike,
   options: { includeDiagnostics?: boolean } = {},
@@ -802,6 +872,9 @@ function serializeStoryboardRunStatus(
       ? normalizeValidationList(s.first_failure_validations_jsonb)
       : [],
     skipped_steps: includeDiagnostics ? normalizeSkippedSteps(s.skipped_steps) : [],
+    // Owner/operator only, like every other diagnostic field: the public
+    // compliance surface says details are available to the owner or operator.
+    verdict_explanation: includeDiagnostics ? normalizeVerdictExplanation(s.verdict_explanation) : null,
   };
 }
 
@@ -1128,6 +1201,76 @@ registry.registerPath({
     429: { description: "Rate limit exceeded", content: { "application/json": { schema: ErrorSchema } } },
     503: { description: "Too much resolution work is already queued", content: { "application/json": { schema: ErrorSchema } } },
   },
+});
+
+const LogoRenditionQuerySchema = z.object({
+  format: z.enum(["png"]).optional().openapi({
+    description: "Return a PNG rendition instead of the stored bytes. SVG logos are rasterised at the requested width; raster logos are converted to PNG and never enlarged past their natural width. Omit `format` and `w` for the original bytes.",
+  }),
+  w: z.enum(LOGO_RENDITION_WIDTHS.map(String) as [string, ...string[]]).optional().openapi({
+    description: `Rendition width in pixels; requires \`format=png\`. Defaults to ${DEFAULT_LOGO_RENDITION_WIDTH}. Height follows the logo's aspect ratio, capped at four times the width.`,
+    example: "512",
+  }),
+});
+
+const logoAssetResponses = {
+  200: {
+    description: "The logo, or its PNG rendition. Served with `Cache-Control: public, max-age=2592000`: a logo id names immutable bytes, so a changed logo gets a new id and URL.",
+    content: {
+      "image/png": { schema: z.string().openapi({ format: "binary" }) },
+      "image/svg+xml": { schema: z.string() },
+      "image/jpeg": { schema: z.string().openapi({ format: "binary" }) },
+      "image/webp": { schema: z.string().openapi({ format: "binary" }) },
+      "image/gif": { schema: z.string().openapi({ format: "binary" }) },
+    },
+  },
+  400: { description: "Invalid domain, logo id, `format` or `w`", content: { "application/json": { schema: ErrorSchema } } },
+  404: { description: "No approved logo with this id for this domain", content: { "application/json": { schema: ErrorSchema } } },
+  415: { description: "The stored logo type (for example ICO) has no PNG rendition", content: { "application/json": { schema: ErrorSchema } } },
+  422: { description: "The stored logo could not be rendered as PNG", content: { "application/json": { schema: ErrorSchema } } },
+  503: { description: "Too many renditions are already being rendered; retry after the `Retry-After` interval", content: { "application/json": { schema: ErrorSchema } } },
+} as const;
+
+registry.registerPath({
+  method: "get",
+  path: "/assets/brands/{domain}/{logoId}.{ext}",
+  operationId: "getBrandLogoAsset",
+  summary: "Get brand logo",
+  description: [
+    "Download an approved AgenticAdvertising.org-hosted brand logo. This is the URL form that `brand_manifest.logos[].url` uses. When `ext` does not match the stored type, the response is a 301 to the canonical extension, keeping `format` and `w`.",
+    "",
+    "Add `?format=png&w=<width>` for a PNG rendition, for clients that cannot draw SVG. Renditions are rasterised from the stored, sanitised logo only; the endpoint never fetches a remote URL.",
+  ].join("\n"),
+  tags: ["Brand Resolution"],
+  request: {
+    params: z.object({
+      domain: z.string().openapi({ example: "acmecorp.com" }),
+      logoId: z.string().uuid(),
+      ext: z.string().openapi({ example: "svg" }),
+    }),
+    query: LogoRenditionQuerySchema,
+  },
+  responses: {
+    ...logoAssetResponses,
+    301: { description: "Redirect to the URL with the stored type's extension" },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/logos/brands/{domain}/{logoId}",
+  operationId: "getBrandLogoLegacy",
+  summary: "Get brand logo (legacy URL)",
+  description: "Legacy form of the brand logo URL, without an extension. Accepts the same `format` and `w` rendition parameters as `/assets/brands/{domain}/{logoId}.{ext}`.",
+  tags: ["Brand Resolution"],
+  request: {
+    params: z.object({
+      domain: z.string().openapi({ example: "acmecorp.com" }),
+      logoId: z.string().uuid(),
+    }),
+    query: LogoRenditionQuerySchema,
+  },
+  responses: logoAssetResponses,
 });
 
 registry.registerPath({
@@ -1922,7 +2065,11 @@ registry.registerPath({
   path: "/api/registry/lookup/agent/{agentUrl}/domains",
   operationId: "getAgentDomains",
   summary: "Agent domain lookup",
-  description: "Get all publisher domains associated with an agent.",
+  description:
+    "Get all publisher domains whose adagents.json authorizes an agent. `agentUrl` is matched with the " +
+    "[adagents.json agent URL matching](/docs/governance/property/adagents#agent-url-matching) rule: an " +
+    "origin-only `authorized_agents[].url` (`https://agent.example.com`) authorizes every agent URL at that " +
+    "origin, and an entry with a path matches that canonical URL only, with a non-root trailing slash significant.",
   tags: ["Authorization Lookups"],
   request: { params: z.object({ agentUrl: z.string() }) },
   responses: {
@@ -1939,7 +2086,12 @@ const AgentPublishersEntrySchema = z.object({
   property_ids: z.array(z.string()).optional().openapi({
     description: "Canonical list of property_id strings the agent is authorized for under this publisher. Present iff the request included `?include=properties`. Same population as `properties_authorized` but surfaced as IDs for set-diff comparison.",
   }),
-  signing_keys_pinned: z.boolean(),
+  signing_keys_pinned: z.boolean().openapi({
+    description:
+      "Scope-agnostic summary: true only when every in-window authorized_agents entry " +
+      "that matches the agent carries signing_keys. Verifiers compute the pin per " +
+      "message scope, so a pin can apply where this reads false.",
+  }),
   status: z.enum(["authorized", "revoked"]),
   last_verified_at: z.string().datetime(),
 });
@@ -1954,11 +2106,15 @@ const AgentPublishersOpenApi = {
     "Spec: [docs/aao/directory-api.mdx](/docs/aao/directory-api) (adcp#4823). This endpoint is the spec-compliant " +
     "richer-shape replacement for the legacy `/api/registry/lookup/agent/{agentUrl}/domains`, which returns " +
     "domain strings only.\n\n" +
-    "`agent_url` is matched with [AdCP URL canonicalization](/docs/reference/url-canonicalization) and a " +
-    "**non-root trailing slash is significant**: `https://a.example/mcp` and `https://a.example/mcp/` are " +
-    "different agents and can return different publisher sets, the same rule the SDK applies in " +
-    "`verify_agent_authorization`. Ask for the spelling the publisher's adagents.json lists. " +
-    "(Through 2026-10-18 this endpoint folded the two spellings together and answered both with the " +
+    "`agent_url` is matched with the [adagents.json agent URL matching](/docs/governance/property/adagents#agent-url-matching) " +
+    "rule, after [AdCP URL canonicalization](/docs/reference/url-canonicalization) of both sides. A publisher " +
+    "whose `authorized_agents[].url` is **origin-only** (`https://a.example` or `https://a.example/`) authorizes " +
+    "every agent URL with that canonical origin (same scheme, host and port), so it is returned for " +
+    "`https://a.example/mcp` and `https://a.example/a2a` alike (DR-0023, AdCP 3.3). An entry **with a path** " +
+    "matches that canonical URL only, and a **non-root trailing slash is significant**: `https://a.example/mcp` " +
+    "and `https://a.example/mcp/` are different agents and can return different publisher sets. " +
+    "Ask for the spelling the publisher's adagents.json lists. " +
+    "(Through 2026-10-18 this endpoint folded the two trailing-slash spellings together and answered both with the " +
     "slashless agent's publishers; that disagreed with the spec and with the validator.) The `agent_url` " +
     "in the response echoes the canonicalized lookup key, slash included.",
   tags: ["Authorization Lookups"],
@@ -2235,6 +2391,69 @@ registry.registerPath({
       headers: z.object({ "Retry-After": z.string() }),
       content: { "application/json": { schema: RegistryAdminAuthorizationUnavailableSchema } },
     },
+  },
+});
+
+const BrandRefreshSnapshotSchema = z.object({
+  manifest_hash: z.string().nullable().openapi({
+    description: "sha256 of the stored manifest with object keys sorted; null when no manifest is stored.",
+  }),
+  brand_name: z.string().nullable(),
+  logo_urls: z.array(z.string()).openapi({
+    description: "Every `logos[].url` in the stored manifest, in document order, capped at 50.",
+  }),
+  last_validated: z.string().datetime().nullable(),
+});
+
+const BrandRefreshResultSchema = z.object({
+  domain: z.string(),
+  status: z.enum(["refreshed", "not_applicable", "origin_unavailable", "origin_invalid"]).openapi({
+    description: "`refreshed`: the origin's brand.json was accepted and stored. `origin_unavailable` / `origin_invalid`: the origin served no document or an invalid one, and the stored record was kept. `not_applicable`: the record is not sourced from the brand's own brand.json; see `reason`.",
+  }),
+  changed: z.boolean().openapi({
+    description: "True when the stored manifest hash or brand name differs after the refresh.",
+  }),
+  reason: z.enum(["no_registry_row", "not_public", "hosted", "community", "enriched", "stub"]).optional(),
+  message: z.string().optional(),
+  source: z.string().nullable().openapi({ description: "Registry source of the record before the refresh." }),
+  live_variant: z.enum(["authoritative_location", "house_redirect", "brand_agent", "house_portfolio", "brand_canonical"]).nullable(),
+  before: BrandRefreshSnapshotSchema.nullable(),
+  after: BrandRefreshSnapshotSchema.nullable(),
+  cache_entries_evicted: z.number().int(),
+  checked_at: z.string().datetime(),
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/brands/{domain}/refresh",
+  operationId: "refreshBrandJson",
+  summary: "Re-read a brand's own brand.json now",
+  description:
+    "Fetches the domain's live `/.well-known/brand.json` through the same validation, persistence and relationship-trust path as the scheduled crawler, stores it when valid, drops the cached verdicts for the domain, and returns the stored record before and after. It only re-reads the document the brand itself publishes, so any authenticated caller may use it. Applies to records with `source: brand_json`; hosted, community, enriched and stub records return `status: not_applicable` with the reason. An unreachable or invalid origin leaves the stored record unchanged.\n\n**Rate limits:** 5 minutes per domain, 30 requests per user per hour.",
+  tags: ["Brand Discovery"],
+  security: [{ bearerAuth: [] }, { oauth2: [] }],
+  request: {
+    params: z.object({
+      domain: z.string().openapi({ example: "brand.example" }),
+    }),
+  },
+  responses: {
+    200: { description: "Refresh outcome", content: { "application/json": { schema: BrandRefreshResultSchema } } },
+    400: { description: "Invalid domain format, private IP, or unresolvable domain", content: { "application/json": { schema: ErrorSchema } } },
+    401: { description: "Authentication required", content: { "application/json": { schema: ErrorSchema } } },
+    429: {
+      description: "Rate limit exceeded",
+      headers: z.object({ "Retry-After": z.string() }),
+      content: {
+        "application/json": {
+          schema: z.object({
+            error: z.string(),
+            retry_after: z.number().int(),
+          }),
+        },
+      },
+    },
+    500: { description: "Refresh failed", content: { "application/json": { schema: ErrorSchema } } },
   },
 });
 
@@ -3399,7 +3618,11 @@ const AuthorizationRowSchema = z.object({
       "Publisher-pinned JWK set (authorized_agents[*].signing_keys) from the source " +
       "adagents.json. Consumers verifying inbound TMP signatures key on kid → JWK. " +
       "Null when the publisher declared no keys; consumers fall back to the " +
-      "agent-hosted JWKS per spec R-2 (docs/governance/property/adagents.mdx).",
+      "agent-hosted JWKS per spec R-2 (docs/governance/property/adagents.mdx). " +
+      "This is one entry's pin. Rows from the same publisher combine per message " +
+      "scope: among the rows that authorize that scope, the publisher pins the agent " +
+      "only if every one carries keys, and the pin is the union of their keys " +
+      "(docs/governance/property/adagents.mdx#agent-url-matching).",
   }),
   collections: z
     .array(z.object({ publisher_domain: z.string(), collection_ids: z.array(z.string()).min(1).optional() }).passthrough())
@@ -3433,7 +3656,7 @@ registry.registerPath({
   security: [{ bearerAuth: [] }, { oauth2: [] }],
   request: {
     query: z.object({
-      agent_url: z.string().openapi({ description: "Agent URL to look up. Canonicalized server-side per AdCP URL canonicalization: the scheme and host fold, the path does not." }),
+      agent_url: z.string().openapi({ description: "Agent URL to look up. Canonicalized server-side per AdCP URL canonicalization: the scheme and host fold, the path does not. Returns the rows whose `agent_url` authorizes it under adagents.json agent URL matching: rows for the same canonical URL, plus rows whose `agent_url` is origin-only (`https://agent.example.com`) for the same canonical origin, which authorize every path at that origin." }),
       include: z.enum(["raw", "effective"]).optional().openapi({ description: "`effective` (default) applies override layer; `raw` reads base table." }),
       evidence: z.string().optional().openapi({ description: "Comma-separated evidence allowlist. Defaults to `adagents_json`.", example: "adagents_json,agent_claim" }),
     }),
@@ -3977,7 +4200,7 @@ registry.registerPath({
     params: z.object({
       encodedUrl: z.string().openapi({ description: "URL-encoded agent URL" }),
       role: BadgeRoleSchema.openapi({ description: "Canonical badge role" }),
-      version: z.string().openapi({ description: "AdCP release as MAJOR.MINOR (e.g. '3.1', '3.2')" }),
+      version: z.string().openapi({ description: "AdCP release as MAJOR.MINOR (e.g. '3.2', '3.3')" }),
     }),
   },
   responses: {
@@ -4453,10 +4676,10 @@ registry.registerPath({
               provenance: ComplianceRunProvenanceSchema.nullable().optional(),
               run_id: z.string().optional().openapi({ description: "Compliance run id written by this refresh. Use with /compliance/diagnostics?run_id=... to inspect failing-step wire evidence." }),
               test_session_id: z.string().optional().openapi({ description: "Fresh test session id used for the compliance run. Useful when matching seller-side logs to the refresh." }),
-              requested_compliance_target: z.string().optional().openapi({ description: "Requested compliance target before alias resolution, e.g. 3.2, 3.1, 3.0, 3.2-rc, or 3.2-beta. Present when `ran` is true." }),
-              adcp_version: z.string().optional().openapi({ description: "Concrete AdCP compliance bundle version used for the run, e.g. 3.2.1, 3.1.24, or 3.2.0-rc.7. Present when `ran` is true." }),
+              requested_compliance_target: z.string().optional().openapi({ description: "Requested compliance target before alias resolution, e.g. 3.3, 3.2, 3.1, 3.0, or 3.3-rc. Present when `ran` is true." }),
+              adcp_version: z.string().optional().openapi({ description: "Concrete AdCP compliance bundle version used for the run, e.g. 3.3.0, 3.2.12, or 3.3.0-rc.3. Present when `ran` is true." }),
               badge_eligible: z.boolean().optional().openapi({ description: "True when this run can update public badge state." }),
-              badge_eligible_adcp_versions: z.array(z.string()).optional().openapi({ description: "Public badge versions this run can issue, e.g. ['3.2']." }),
+              badge_eligible_adcp_versions: z.array(z.string()).optional().openapi({ description: "Public badge versions this run can issue, e.g. ['3.3']." }),
               overall_status: z.string().optional().openapi({ description: "Aggregate verdict from the run (passing / failing / partial / unknown). Only present when `ran` is true." }),
               storyboards_passing: z.number().int().optional().openapi({ description: "Number of storyboards passing on this run." }),
               storyboards_total: z.number().int().optional().openapi({ description: "Number of storyboards evaluated on this run." }),
@@ -4508,7 +4731,17 @@ registry.registerPath({
     502: { description: "Probe failed (timeout, DNS, OAuth wall, etc.)", content: { "application/json": { schema: ErrorSchema } } },
     503: {
       description: "Refresh queue or authorization temporarily unavailable.",
-      content: { "application/json": { schema: ErrorSchema } },
+      content: {
+        "application/json": {
+          schema: ErrorSchema.extend({
+            code: z.string().optional(),
+            retry_after: z.number().int().optional(),
+            diagnostic_id: z.string().uuid().optional().openapi({
+              description: "Identifies the server log entry for this failure. Quote it when reporting the problem.",
+            }),
+          }),
+        },
+      },
     },
   },
 });
@@ -4866,6 +5099,21 @@ registry.registerPath({
 
 // ── Storyboard Catalog ──────────────────────────────────────────
 
+const ComplianceTargetRejectionSchema = z.object({
+  error: z.string().openapi({ description: "Why the compliance_target was refused. For a superseded prerelease it names the version, the GA line to use and the CDN URLs that still publish its bundles." }),
+  error_kind: z.literal("superseded_compliance_target").optional().openapi({ description: "Present when the target is a superseded prerelease: its GA has shipped and the hosted service no longer grades it. Absent for an unknown target." }),
+  requested_compliance_target: z.string().optional().openapi({ description: "The compliance_target as sent." }),
+  adcp_version: z.string().optional().openapi({ description: "The superseded prerelease it resolves to, e.g. 3.3.0-beta.1." }),
+  ga_compliance_target: z.string().optional().openapi({ description: "The GA line to use instead, e.g. 3.3." }),
+  schemas_url: z.string().url().optional().openapi({ description: "CDN URL that still publishes the prerelease's schema bundle." }),
+  compliance_url: z.string().url().optional().openapi({ description: "CDN URL that still publishes the prerelease's compliance bundle." }),
+}).openapi("ComplianceTargetRejection");
+
+const COMPLIANCE_TARGET_REJECTION_RESPONSE = {
+  description: "compliance_target is unknown, or is a superseded prerelease the hosted service no longer grades",
+  content: { "application/json": { schema: ComplianceTargetRejectionSchema } },
+};
+
 registry.registerPath({
   method: "get",
   path: "/api/storyboards",
@@ -4877,7 +5125,7 @@ registry.registerPath({
   request: {
     query: z.object({
       category: z.string().optional().openapi({ description: "Filter by storyboard category" }),
-      compliance_target: z.string().optional().openapi({ description: "Compliance target to inspect, e.g. 3.2, 3.1, 3.0, 3.2-rc, or 3.2-beta" }),
+      compliance_target: z.string().optional().openapi({ description: "Compliance target to inspect, e.g. 3.3, 3.2, 3.1, 3.0, or 3.3-rc. A superseded prerelease (one whose GA has shipped) is refused with 400 and error_kind superseded_compliance_target." }),
     }),
   },
   responses: {
@@ -4894,6 +5142,7 @@ registry.registerPath({
         },
       },
     },
+    400: COMPLIANCE_TARGET_REJECTION_RESPONSE,
     500: { description: "Server error", content: { "application/json": { schema: ErrorSchema } } },
   },
 });
@@ -4911,7 +5160,7 @@ registry.registerPath({
       id: z.string().openapi({ description: "Storyboard ID" }),
     }),
     query: z.object({
-      compliance_target: z.string().optional().openapi({ description: "Compliance target to inspect, e.g. 3.2, 3.1, 3.0, 3.2-rc, or 3.2-beta" }),
+      compliance_target: z.string().optional().openapi({ description: "Compliance target to inspect, e.g. 3.3, 3.2, 3.1, 3.0, or 3.3-rc. A superseded prerelease (one whose GA has shipped) is refused with 400 and error_kind superseded_compliance_target." }),
     }),
   },
   responses: {
@@ -4928,6 +5177,7 @@ registry.registerPath({
         },
       },
     },
+    400: COMPLIANCE_TARGET_REJECTION_RESPONSE,
     404: { description: "Storyboard not found", content: { "application/json": { schema: ErrorSchema } } },
     500: { description: "Server error", content: { "application/json": { schema: ErrorSchema } } },
   },
@@ -5188,7 +5438,7 @@ registry.registerPath({
       storyboardId: z.string(),
     }),
     query: z.object({
-      compliance_target: z.string().optional().openapi({ description: "Compliance target to inspect, e.g. 3.2, 3.1, 3.0, 3.2-rc, or 3.2-beta" }),
+      compliance_target: z.string().optional().openapi({ description: "Compliance target to inspect, e.g. 3.3, 3.2, 3.1, 3.0, or 3.3-rc. A superseded prerelease (one whose GA has shipped) is refused with 400 and error_kind superseded_compliance_target." }),
     }),
   },
   responses: {
@@ -5205,6 +5455,7 @@ registry.registerPath({
         },
       },
     },
+    400: COMPLIANCE_TARGET_REJECTION_RESPONSE,
     404: { description: "Storyboard not found or has no steps", content: { "application/json": { schema: ErrorSchema } } },
     500: { description: "Server error", content: { "application/json": { schema: ErrorSchema } } },
   },
@@ -5223,6 +5474,7 @@ const StoryboardRunStatusResponseSchema = z.object({
   first_failure_message: z.string().nullable(),
   first_failure_validations: z.array(z.any()),
   skipped_steps: z.array(StoryboardSkippedStepSchema),
+  verdict_explanation: StoryboardVerdictExplanationSchema.nullable(),
 });
 
 const StoryboardRunDiagnosticResponseSchema = z.object({
@@ -5598,10 +5850,10 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
           registryRequestsDb
             .markResolved("brand", domain, discovered.canonical_domain || discovered.domain)
             .catch((err) => logger.debug({ err }, "Registry request tracking failed"));
-          const selected = storedBrandResolutionResponse(
+          const [selected] = await annotateLogoBackgrounds([storedBrandResolutionResponse(
             discovered,
             liveValidation ? serializeBrandValidation(liveValidation) : undefined,
-          );
+          )]);
           res.setHeader("Cache-Control", brandResolveCacheControl(selected.source, fresh));
           recordBrandResolutionOutcome(selected.source);
           return res.json(selected);
@@ -5620,7 +5872,9 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
         });
       }
 
-      const selected = selectResolvedBrandResponse(resolved, discovered, fresh);
+      const [selected] = await annotateLogoBackgrounds([
+        selectResolvedBrandResponse(resolved, discovered, fresh),
+      ]);
       registryRequestsDb
         .markResolved("brand", domain, selected.canonical_domain)
         .catch((err) => logger.debug({ err }, "Registry request tracking failed"));
@@ -5709,7 +5963,11 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
 
       let liveValidation: Awaited<ReturnType<typeof brandManager.validateDomain>> | undefined;
 
-      // If fresh=true, fetch live from external domain and update DB cache
+      // If fresh=true, fetch the live document from the domain and return it.
+      // This anonymous, read-rate-limited GET deliberately does not write the
+      // registry: persistence runs the crawler's validation and trust passes,
+      // which an unauthenticated read must not be able to trigger. To store
+      // the live document, POST /api/brands/:domain/refresh.
       if (fresh) {
         const result = await brandManager.validateDomain(domain, { skipCache: true });
         liveValidation = result;
@@ -5839,7 +6097,22 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
         : undefined;
       const sourceType = enrichment.raw ? 'enriched' : undefined;
 
-      if (enrichment.raw && enrichment.manifest) {
+      // Anyone may look a domain up, but only an identified caller may add
+      // the answer to the public registry, and never under a reserved name
+      // or a subdomain (#9024). The response is the same either way.
+      const persistence = enrichment.raw && enrichment.manifest
+        ? decideEnrichmentPersistence({
+            requestedDomain: enrichment.domain,
+            brandfetchDomain: enrichment.raw.domain,
+            authenticated: includeContext,
+            existingRecord: existing,
+          })
+        : null;
+      if (persistence && !persistence.persist) {
+        logger.info({ domain, reason: persistence.reason }, 'Enrichment result returned without saving it');
+      }
+
+      if (enrichment.raw && enrichment.manifest && persistence?.persist) {
         brandDb.upsertDiscoveredBrand({
           domain: enrichment.domain,
           brand_name: enrichment.manifest.name,
@@ -5887,7 +6160,7 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
         return res.status(400).json({ error: "All domains must be bare multi-label DNS hostnames" });
       }
 
-      const results: Record<string, unknown> = {};
+      const results: Record<string, ResolvedBrandResponse | null> = {};
       const uniqueDomains = [...new Set(domains.map((d: string) => d.trim().toLowerCase()))];
 
       for (let i = 0; i < uniqueDomains.length; i += BRAND_BULK_PROCESS_CONCURRENCY) {
@@ -5940,6 +6213,14 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
           }
         }
       }
+
+      const resolvedDomains = Object.keys(results).filter((domain) => results[domain] !== null);
+      const annotated = await annotateLogoBackgrounds(
+        resolvedDomains.map((domain) => results[domain] as ResolvedBrandResponse),
+      );
+      resolvedDomains.forEach((domain, i) => {
+        results[domain] = annotated[i];
+      });
 
       return res.json({ results });
     } catch (error) {
@@ -7007,10 +7288,12 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
 
 
       // The registry lists an agent once, under its folded identity key
-      // (#7830), but the directory answers authorization questions
-      // spec-exactly, with a non-root trailing slash significant (#7829,
-      // #8314): a publisher that declared `https://a.example/mcp/` has not
-      // authorized `https://a.example/mcp`. A consumer holding only the
+      // (#7830), but the directory answers authorization questions with the
+      // adagents.json rule, where a non-root trailing slash is significant
+      // for an entry with a path (#7829, #8314, #8943): a publisher that
+      // declared `https://a.example/mcp/` has not authorized
+      // `https://a.example/mcp`. (An origin-only entry is found for every
+      // spelling at its origin, so it needs no extra spelling here.) A consumer holding only the
       // listed URL therefore cannot ask the directory the right question for
       // such an agent — it would ask about the folded spelling and correctly
       // be told nothing. `declared_urls` is every spelling the directory has
@@ -7135,7 +7418,7 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
 
           if (withProperties && enrichedAgent.type === "sales") {
             const agentProperties = results[resultIndex++] as any[];
-            const publisherDomains = results[resultIndex++] as string[];
+            const publisherDomains = results[resultIndex] as string[];
 
             if (agentProperties && agentProperties.length > 0) {
               enrichedAgent.publisher_domains = publisherDomains;
@@ -8156,8 +8439,8 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
       }
 
       let modes: string[] = [];
-      let gradingProfile: 'legacy' | 'spec' = 'legacy';
-      let gradingRevision = '0';
+      let gradingProfile: 'legacy' | 'spec';
+      let gradingRevision: string;
       try {
         const badge = await complianceDb.getActiveBadge(agentUrl, role as any, version);
         if (badge) {
@@ -8244,7 +8527,7 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
 
       let verified = false;
       let adcpVersion: string | undefined;
-      let gradingProfile: 'legacy' | 'spec' = 'legacy';
+      let gradingProfile: 'legacy' | 'spec';
       try {
         const badge = await complianceDb.getHighestVersionActiveBadge(agentUrl, role as any);
         verified = !!badge;
@@ -8295,7 +8578,7 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
       }
 
       let verified = false;
-      let gradingProfile: 'legacy' | 'spec' = 'legacy';
+      let gradingProfile: 'legacy' | 'spec';
       try {
         const badge = await complianceDb.getActiveBadge(agentUrl, role as any, version);
         verified = !!badge;
@@ -9052,10 +9335,13 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
       let badgeVersions: readonly string[] = [];
       if (run.requested_compliance_target) {
         try {
-          const persistedTarget = hostedComplianceTarget(run.requested_compliance_target);
-          if (agentAdvertisesBadgeEligibleHostedComplianceTarget(supportedVersions, persistedTarget)) {
-            badgeVersions = badgeEligibleVersionsForHostedComplianceTarget(persistedTarget);
-          }
+          // The saved run is the only evidence here, so a 3.0-only grade is
+          // recognised from the provenance the live path recorded with it.
+          badgeVersions = badgeEligibleVersionsForGradedTarget(
+            hostedComplianceTarget(run.requested_compliance_target),
+            supportedVersions,
+            { adcp3_0Only: run.provenance_json?.adcp3_0_only === true },
+          );
         } catch {
           badgeVersions = [];
         }
@@ -9163,12 +9449,18 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
           dbInput.triggered_org_id = request.owner_org_id;
           dbInput.refresh_operation_id = request.id;
           dbInput.refresh_operation_lease_token = request.lease_token;
+          const adcp3_0OnlyGrade = recordAdcp3_0OnlyGradeProvenance(
+            dbInput,
+            runTargetSelection,
+            complyResult.agent_profile,
+          );
           if (isAuthoritativeComplianceRun(dbInput)) {
             dbInput.grading_profile_assessments = deriveVerificationProfileRoleAssessments({
               result: complyResult,
               lifecycleStage: metadata?.lifecycle_stage || 'production',
               requestedComplianceTarget: dbInput.requested_compliance_target,
               storyboardStatuses: dbInput.storyboard_statuses ?? [],
+              adcp3_0OnlyGrade,
             });
           }
           lease.assertValid();
@@ -9289,12 +9581,17 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
   router.post("/registry/agents/:encodedUrl/refresh", ...complianceWriteMiddleware, capabilityProbeRateLimiter, async (req, res) => {
     const principal = captureRegistryPrincipal(req);
     const responseDeadline = Date.now() + legacyRefreshWaitMs;
+    // Which admission step was running when something threw. Every failure
+    // below logs it, so a 503 can be traced to the step that caused it.
+    let stage: RefreshAdmissionStage = 'validate';
+    let agentUrlForLog: string | undefined;
     try {
       const rawAgentUrl = decodeURIComponent(req.params.encodedUrl);
       if (!validateAgentUrlParam(rawAgentUrl)) {
         return res.status(400).json({ error: "Invalid agent URL" });
       }
       const agentUrl = canonicalizeAgentUrl(rawAgentUrl) ?? rawAgentUrl;
+      agentUrlForLog = agentUrl;
       if (!principal.user && !principal.staticAdmin) {
         return res.status(401).json({ error: "Authentication required" });
       }
@@ -9313,6 +9610,7 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
       if (!principal.user) {
         return res.status(401).json({ error: "Authentication required" });
       }
+      stage = 'resolve_owner';
       const ownerOrgId = await resolveRefreshOwnerOrg(
         principal.user,
         agentUrl,
@@ -9328,9 +9626,11 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
         requested_by_auth_workos_user_id: credentialId,
         triggered_by: ownerOrgId ? 'owner_test' as const : 'manual' as const,
       };
+      stage = 'capture_authorization';
       const authorizationFingerprint = await captureComplianceRefreshAuthorization(context);
       try {
         const operationId = randomUUID();
+        stage = 'enqueue';
         const { request, coalesced } = await complianceRefreshQueue.enqueue({
           id: operationId,
           agentUrl,
@@ -9344,6 +9644,7 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
           requesterWindowMs: REFRESH_USER_WINDOW_MS,
           requesterLimit: REFRESH_USER_LIMIT,
         });
+        stage = 'respond';
         logger.info(
           {
             workos_user_id: credentialId,
@@ -9436,18 +9737,30 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
       }
     } catch (error) {
       if (respondToAdminAuthorizationError(error, res)) return;
+      // The id ties what the requester sees to this log line, so an
+      // escalation quoting it can be matched to the underlying error.
+      const diagnosticId = randomUUID();
+      const diagnostics = {
+        ...refreshAdmissionErrorDetails(error),
+        stage,
+        diagnostic_id: diagnosticId,
+        agent_url: agentUrlForLog,
+        workos_user_id: principal.user?.id,
+      };
       if (isComplianceRefreshAccessFailure(error) && error.code !== 'lease_lost') {
         const failure = publicRefreshFailure(error.code);
         const status = refreshFailureStatus(error.code);
+        logger.warn(diagnostics, 'Agent refresh admission was refused');
         if (status === 503) res.setHeader('Retry-After', '5');
-        return res.status(status).json({ error: failure.message, code: failure.code });
+        return res.status(status).json({ error: failure.message, code: failure.code, diagnostic_id: diagnosticId });
       }
-      logger.error({ err: error, path: req.path }, "Failed to enqueue agent refresh");
+      logger.error({ err: error, ...diagnostics }, "Failed to enqueue agent refresh");
       res.setHeader('Retry-After', '5');
       res.status(503).json({
         error: "Compliance refresh queue is temporarily unavailable",
         code: "refresh_queue_unavailable",
         retry_after: 5,
+        diagnostic_id: diagnosticId,
       });
     }
   });
@@ -9977,9 +10290,7 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
         count: results.length,
       });
     } catch (error) {
-      if (error instanceof InvalidComplianceTargetError) {
-        return res.status(400).json({ error: INVALID_COMPLIANCE_TARGET_MESSAGE });
-      }
+      if (sendComplianceTargetRejection(res, error)) return;
       logger.error({ err: error, path: req.path }, "Failed to list storyboards");
       res.status(500).json({ error: "Failed to list storyboards" });
     }
@@ -10006,9 +10317,7 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
         test_kit: testKit || null,
       });
     } catch (error) {
-      if (error instanceof InvalidComplianceTargetError) {
-        return res.status(400).json({ error: INVALID_COMPLIANCE_TARGET_MESSAGE });
-      }
+      if (sendComplianceTargetRejection(res, error)) return;
       logger.error({ err: error, path: req.path }, "Failed to get storyboard");
       res.status(500).json({ error: "Failed to get storyboard" });
     }
@@ -10249,7 +10558,7 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
           }
         }
 
-        const { context, dry_run } = req.body;
+        const { context } = req.body;
         if (context && (typeof context !== "object" || Array.isArray(context))) {
           return res.status(400).json({ error: "context must be a JSON object" });
         }
@@ -10327,9 +10636,7 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
           step: preview,
         });
       } catch (error) {
-        if (error instanceof InvalidComplianceTargetError) {
-          return res.status(400).json({ error: INVALID_COMPLIANCE_TARGET_MESSAGE });
-        }
+        if (sendComplianceTargetRejection(res, error)) return;
         logger.error({ err: error, path: req.path }, "Failed to get first step preview");
         res.status(500).json({ error: "Failed to get first step preview" });
       }
@@ -11545,10 +11852,13 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
     try {
       const federatedIndex = crawler.getFederatedIndex();
       // AUTHORIZATION route — deliberately NOT keyed here. "Which publishers
-      // authorize this agent" is decided spec-exactly, trailing slash
-      // significant (#7829); getDomainsForAgent keys internally for the
-      // index and then filters on the raw agent_url. Keying the parameter
-      // here would make /mcp/ inherit /mcp's authorizations.
+      // authorize this agent" is decided by the adagents.json rule
+      // (`agentUrlAuthorizedBy`): an origin-only entry authorizes every path
+      // at its origin (#8943), an entry with a path only its canonical URL,
+      // trailing slash significant (#7829). getDomainsForAgent keys
+      // internally for the index and then filters on the raw agent_url.
+      // Keying the parameter here would make /mcp/ inherit /mcp's
+      // authorizations.
       const agentUrl = decodeURIComponent(req.params.agentUrl);
       const domains = await federatedIndex.getDomainsForAgent(agentUrl);
       res.json({ agent_url: agentUrl, domains, count: domains.length });
@@ -11579,19 +11889,23 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
       } catch {
         return res.status(400).json({ error: "Malformed agent_url percent-encoding" });
       }
-      // AUTHORIZATION route — the parameter is matched SPEC-EXACTLY, with a
-      // non-root trailing slash significant (#7829), exactly as the validator
-      // and the sibling /registry/lookup/agent/:agentUrl/domains route match
-      // it, and as docs/aao/directory-api.mdx has always specified.
+      // AUTHORIZATION route — the parameter is matched with the adagents.json
+      // rule (`agentUrlAuthorizedBy`): an origin-only entry authorizes every
+      // path at its origin (#8943), and an entry with a path matches only its
+      // canonical URL, non-root trailing slash significant (#7829) — exactly
+      // as the validator and the sibling
+      // /registry/lookup/agent/:agentUrl/domains route match it, and as
+      // docs/aao/directory-api.mdx specifies.
       //
       // `canonicalizeAgentUrl` is the registry IDENTITY key, which folds
       // `/mcp/` into `/mcp` (#7830). It is used here ONLY as a validity gate:
       // an input the registry cannot key at all cannot name an indexed agent.
       // It MUST NOT become the lookup value — that made a `/mcp/` request
       // answer with `/mcp`'s publishers, a different authorization question.
-      // `getPublishersForAgentDetail` keys internally for the index and then
-      // restricts to the raw `agent_url` spellings that match spec-exactly,
-      // so it takes the URL as the caller wrote it.
+      // `getPublishersForAgentDetail` keys internally for the index (the
+      // agent's key and its origin's key) and then restricts to the raw
+      // `agent_url` spellings whose entry authorizes it, so it takes the URL
+      // as the caller wrote it.
       if (!canonicalizeAgentUrl(rawAgentUrl)) {
         return res.status(400).json({ error: "Invalid agent_url after canonicalization" });
       }
@@ -12032,19 +12346,8 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
       const agentName = agentInfo.name && agentInfo.name !== "discovery-client" ? agentInfo.name : hostname;
 
       const protocols: string[] = [agentInfo.protocol];
-      try {
-        if (agentInfo.protocol === "mcp") {
-          const a2aUrl = new URL("/.well-known/agent.json", url).toString();
-          const a2aResponse = await sdkSafeFetch(a2aUrl, {
-            headers: { Accept: "application/json" },
-            signal: AbortSignal.timeout(3000),
-          });
-          if (a2aResponse.ok) {
-            protocols.push("a2a");
-          }
-        }
-      } catch {
-        // Ignore A2A check failures
+      if (agentInfo.protocol === "mcp" && await hasA2AAgentCard(url)) {
+        protocols.push("a2a");
       }
 
       let stats: { format_count?: number; product_count?: number; publisher_count?: number } = {};
@@ -13225,7 +13528,6 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
   // ── Agent Search ──────────────────────────────────────────────
 
   if (config.profilesDb) {
-    if (!authMiddleware) throw new Error('requireAuth middleware is required when profilesDb is provided');
     const profilesDb = config.profilesDb;
 
     router.get("/registry/agents/search", authMiddleware, async (req, res) => {
@@ -13418,8 +13720,6 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
     }
   }
 
-  if (!authMiddleware) throw new Error('requireAuth middleware is required for crawl-request endpoint');
-
   router.post("/registry/publisher/:domain/adagents/revalidate", authMiddleware, async (req, res) => {
     const principal = captureRegistryPrincipal(req);
     const rateLimitMemberId = principal.user?.id ?? 'anonymous';
@@ -13471,6 +13771,48 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
       }
       logger.error({ error, path: req.path }, "Failed to revalidate publisher adagents.json");
       return res.status(500).json({ error: "Failed to revalidate publisher adagents.json" });
+    }
+  });
+
+  // Any authenticated caller may ask AAO to re-read a brand's own published
+  // brand.json: the crawler path only fetches what the origin serves, so the
+  // caller supplies no data. The per-domain cooldown lives in the service so
+  // the Addie tool shares it.
+  router.post("/brands/:domain/refresh", authMiddleware, brandRefreshRateLimiter, async (req, res) => {
+    try {
+      const principal = captureRegistryPrincipal(req);
+      if (!principal.user && !principal.staticAdmin) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+
+      const rawDomain = typeof req.params.domain === 'string'
+        ? extractDomain(req.params.domain)
+        : '';
+      if (!rawDomain || !isValidDomain(rawDomain)) {
+        return res.status(400).json({ error: "Invalid domain format" });
+      }
+      let normalizedDomain: string;
+      try {
+        normalizedDomain = await validateCrawlDomain(rawDomain);
+      } catch (err) {
+        logger.debug({ err, domain: rawDomain }, "Brand refresh rejected domain");
+        return res.status(400).json({ error: "Domain cannot be refreshed: it is not a public, resolvable hostname" });
+      }
+
+      const result = await refreshBrandFromOrigin(normalizedDomain, { crawler, brandDb });
+      if (result.status === 'cooldown') {
+        const retryAfter = result.retry_after_seconds ?? Math.ceil(BRAND_REFRESH_COOLDOWN_MS / 1000);
+        res.setHeader('Retry-After', String(retryAfter));
+        return res.status(429).json({
+          error: "Rate limit exceeded for this domain",
+          retry_after: retryAfter,
+        });
+      }
+      res.setHeader('Cache-Control', 'no-store');
+      return res.json(result);
+    } catch (error) {
+      logger.error({ error, path: req.path }, "Failed to refresh brand.json");
+      return res.status(500).json({ error: "Failed to refresh brand.json" });
     }
   });
 

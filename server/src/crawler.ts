@@ -14,14 +14,18 @@ import {
   PublisherDatabase,
   adagentsChangedFields,
   canonicalizeAgentUrl,
+  publisherPropertiesFanoutChildDomains,
   type AdagentsManifest,
   type AdagentsAuthorizedAgent,
+  type AdagentsMissingCheckResult,
+  type UpsertAdagentsCacheResult,
 } from "./db/publisher-db.js";
+import { registryAgentUrlLookupKey } from "./db/registry-agent-url-key.js";
 import { SupplyPathAuthorityChangeUnconfirmedError } from './services/supply-path-authority-state.js';
 import { canonicalizePublisherDomain } from "./services/publisher-domain.js";
 import { MemberDatabase } from "./db/member-db.js";
 import { CapabilityDiscovery } from "./capabilities.js";
-import { HealthChecker } from "./health.js";
+import { HealthChecker, settleTransientHealth } from "./health.js";
 import { AgentSnapshotDatabase, type AgentCapabilitiesSnapshotRow } from "./db/agent-snapshot-db.js";
 import { AgentContextDatabase } from "./db/agent-context-db.js";
 import { AAO_HOST } from "./config/aao.js";
@@ -43,9 +47,12 @@ import { adaptAuthForSdk, type SdkAuth } from "./services/sdk-auth-adapter.js";
 import { isComplianceRefreshAccessFailure, type ComplianceRefreshAuthorizationGuard } from "./services/compliance-refresh-authorization.js";
 import {
   PublisherCrawlRequestsDatabase,
+  REVALIDATION_SWEEP_SOURCE,
   type CreatePublisherCrawlRequestInput,
   type PublisherCrawlRequest,
   type ClaimedPublisherCrawlRequest,
+  type PublisherCrawlReconcileCounts,
+  type RevalidationSweepEnqueueResult,
 } from "./db/publisher-crawl-requests-db.js";
 
 const log = createLogger('crawler');
@@ -60,6 +67,9 @@ const PUBLISHER_CRAWL_LEASE_MS = 2 * 60_000;
 const PUBLISHER_CRAWL_HEARTBEAT_MS = 30_000;
 const PUBLISHER_CRAWL_DEFER_MS = 30_000;
 const PUBLISHER_CRAWL_RETENTION_MS = 30 * 24 * 60 * 60_000;
+// Consecutive re-validation sweep checks that must find a publisher's
+// adagents.json missing (404/410) before its cached manifest is cleared.
+const PUBLISHER_ADAGENTS_MISSING_CLEAR_THRESHOLD = 2;
 const CRAWL_EXECUTION_LOCK_OPERATION_TIMEOUT_MS = 10_000;
 const FULL_CRAWL_INTENT_LOCK_WAIT_MS = 10_000;
 // A single house manifest must not monopolize a crawl request. Pointer fetches
@@ -72,6 +82,81 @@ export type SingleDomainCrawlOutcome = 'completed' | 'invalid';
 
 export function isPublisherCrawlQueueEnabled(): boolean {
   return process.env.PUBLISHER_CRAWL_QUEUE_ENABLED === 'true';
+}
+
+// ── Publisher re-validation sweep configuration ──────────────────────
+//
+// The hourly crawl only re-checks publishers that a crawled agent or a
+// member profile still claims. The sweep re-validates every other publisher
+// on a schedule by enqueueing the stalest ones into publisher_crawl_requests.
+// Each knob is an env var so it can change without a code change:
+//
+//   PUBLISHER_REVALIDATION_SWEEP_ENABLED           'false' turns the sweep off (default on)
+//   PUBLISHER_REVALIDATION_SWEEP_STALE_DAYS        re-check once last_validated is older (default 7)
+//   PUBLISHER_REVALIDATION_SWEEP_HOURLY_LIMIT      domains enqueued per rolling hour, all instances (default 300)
+//   PUBLISHER_REVALIDATION_SWEEP_INTERVAL_MINUTES  minutes between runs, 1-60 (default 15)
+//
+// Each run enqueues at most HOURLY_LIMIT * INTERVAL / 60 domains (75 by
+// default) and spreads them over the interval, so the queue worker's bounded
+// concurrency (PUBLISHER_CRAWL_QUEUE_CONCURRENCY) drains them about one at a
+// time instead of in a burst.
+const PUBLISHER_REVALIDATION_SWEEP_DEFAULT_STALE_DAYS = 7;
+const PUBLISHER_REVALIDATION_SWEEP_DEFAULT_HOURLY_LIMIT = 300;
+const PUBLISHER_REVALIDATION_SWEEP_DEFAULT_INTERVAL_MINUTES = 15;
+// One retry a minute later for a transient origin failure; after that the
+// domain waits for the sweep's own backoff instead of the queue's 2-hour tail.
+const PUBLISHER_REVALIDATION_SWEEP_MAX_ATTEMPTS = 2;
+const PUBLISHER_REVALIDATION_SWEEP_INITIAL_DELAY_MS = 60_000;
+
+export interface PublisherRevalidationSweepConfig {
+  enabled: boolean;
+  staleAfterDays: number;
+  hourlyLimit: number;
+  intervalMinutes: number;
+  perRunLimit: number;
+}
+
+function sweepIntegerSetting(
+  env: NodeJS.ProcessEnv,
+  name: string,
+  fallback: number,
+  maximum: number,
+): number {
+  const raw = env[name];
+  if (raw === undefined || raw.trim() === '') return fallback;
+  const parsed = Number(raw);
+  if (!Number.isInteger(parsed) || parsed < 1 || parsed > maximum) {
+    log.warn({ setting: name, value: raw, fallback, maximum }, 'Ignoring invalid publisher re-validation sweep setting');
+    return fallback;
+  }
+  return parsed;
+}
+
+export function publisherRevalidationSweepConfig(
+  env: NodeJS.ProcessEnv = process.env,
+): PublisherRevalidationSweepConfig {
+  const staleAfterDays = sweepIntegerSetting(
+    env, 'PUBLISHER_REVALIDATION_SWEEP_STALE_DAYS', PUBLISHER_REVALIDATION_SWEEP_DEFAULT_STALE_DAYS, 365,
+  );
+  const hourlyLimit = sweepIntegerSetting(
+    env, 'PUBLISHER_REVALIDATION_SWEEP_HOURLY_LIMIT', PUBLISHER_REVALIDATION_SWEEP_DEFAULT_HOURLY_LIMIT, 10_000,
+  );
+  const intervalMinutes = sweepIntegerSetting(
+    env, 'PUBLISHER_REVALIDATION_SWEEP_INTERVAL_MINUTES', PUBLISHER_REVALIDATION_SWEEP_DEFAULT_INTERVAL_MINUTES, 60,
+  );
+  return {
+    enabled: env.PUBLISHER_REVALIDATION_SWEEP_ENABLED !== 'false',
+    staleAfterDays,
+    hourlyLimit,
+    intervalMinutes,
+    perRunLimit: Math.max(1, Math.ceil((hourlyLimit * intervalMinutes) / 60)),
+  };
+}
+
+function crawlRequestEventAttribution(source: string | undefined): { actor: string; source: string } {
+  return source === REVALIDATION_SWEEP_SOURCE
+    ? { actor: 'pipeline:revalidation_sweep', source: REVALIDATION_SWEEP_SOURCE }
+    : { actor: 'api:crawl-request', source: 'crawl_request' };
 }
 
 function unknownClassificationProbeDue(
@@ -144,6 +229,18 @@ export interface SingleDomainCrawlContext {
   source?: string;
   leaseToken?: string;
   isLeaseValid?: () => boolean;
+  /**
+   * Filled in when the crawl completes with a cached manifest: the
+   * authorizations its reconcile removed. The queue worker records these on
+   * the request so they can be attributed to its source.
+   */
+  reconcileCounts?: PublisherCrawlReconcileCounts;
+  /**
+   * Filled in when a re-validation sweep check found the publisher's
+   * adagents.json missing: whether it counted, and whether it cleared the
+   * cache. The database write already recorded it on the request.
+   */
+  missingManifestCheck?: AdagentsMissingCheckResult;
 }
 
 interface CrawlExecutionLock {
@@ -625,65 +722,65 @@ export class CrawlerService {
       this.crawling = true;
       coordinating = false;
 
-    // Filter out agents whose owners have paused monitoring
-    const pausedUrls = await this.getPausedAgentUrls();
-    const activeAgents = agents.filter(a => !pausedUrls.has(a.url));
-    if (activeAgents.length < agents.length) {
-      log.info({ paused: agents.length - activeAgents.length, active: activeAgents.length }, 'Skipping paused agents');
-    }
-    log.info({ agentCount: activeAgents.length }, 'Starting crawl');
+      // Filter out agents whose owners have paused monitoring
+      const pausedUrls = await this.getPausedAgentUrls();
+      const activeAgents = agents.filter(a => !pausedUrls.has(a.url));
+      if (activeAgents.length < agents.length) {
+        log.info({ paused: agents.length - activeAgents.length, active: activeAgents.length }, 'Skipping paused agents');
+      }
+      log.info({ agentCount: activeAgents.length }, 'Starting crawl');
 
-    // Convert our Agent type to AgentInfo for the crawler, starting with config-seeded agents
-    const seenAgentUrls = new Set<string>(activeAgents.map(a => a.url));
-    const agentInfos: AgentInfo[] = activeAgents.map((agent) => ({
-      agent_url: agent.url,
-      protocol: agent.protocol || "mcp",
-    }));
+      // Convert our Agent type to AgentInfo for the crawler, starting with config-seeded agents
+      const seenAgentUrls = new Set<string>(activeAgents.map(a => a.url));
+      const agentInfos: AgentInfo[] = activeAgents.map((agent) => ({
+        agent_url: agent.url,
+        protocol: agent.protocol || "mcp",
+      }));
 
-    // Merge in DB-discovered sales agents from prior crawl cycles so their
-    // list_authorized_properties is called by the PropertyCrawler and their
-    // publisher claims enter the PropertyIndex for step 2 (adcp#4849).
-    try {
-      const discoveredSales = await this.federatedIndex.listDiscoveredAgents('sales');
-      let added = 0;
-      for (const da of discoveredSales) {
-        if (seenAgentUrls.has(da.agent_url) || pausedUrls.has(da.agent_url)) continue;
-        seenAgentUrls.add(da.agent_url);
-        agentInfos.push({
-          agent_url: da.agent_url,
-          protocol: (da.protocol as 'mcp' | 'a2a') || 'mcp',
-        });
-        added++;
+      // Merge in DB-discovered sales agents from prior crawl cycles so their
+      // list_authorized_properties is called by the PropertyCrawler and their
+      // publisher claims enter the PropertyIndex for step 2 (adcp#4849).
+      try {
+        const discoveredSales = await this.federatedIndex.listDiscoveredAgents('sales');
+        let added = 0;
+        for (const da of discoveredSales) {
+          if (seenAgentUrls.has(da.agent_url) || pausedUrls.has(da.agent_url)) continue;
+          seenAgentUrls.add(da.agent_url);
+          agentInfos.push({
+            agent_url: da.agent_url,
+            protocol: (da.protocol as 'mcp' | 'a2a') || 'mcp',
+          });
+          added++;
+        }
+        if (added > 0) {
+          log.debug({ count: added }, 'Including discovered sales agents in PropertyCrawler pass');
+        }
+      } catch (err) {
+        log.warn({ err }, 'Failed to fetch discovered sales agents; proceeding with config agents only');
       }
-      if (added > 0) {
-        log.debug({ count: added }, 'Including discovered sales agents in PropertyCrawler pass');
-      }
-    } catch (err) {
-      log.warn({ err }, 'Failed to fetch discovered sales agents; proceeding with config agents only');
-    }
 
-    // Fetch sales_candidate agents discovered via publisher_properties fan-out.
-    // These get included in the same crawlAgents call so the SDK probes their
-    // list_authorized_properties alongside registered and confirmed sales agents.
-    let salesCandidates: DiscoveredAgent[] = [];
-    try {
-      salesCandidates = await this.federatedIndex.getSalesCandidatesForProbe();
-      let added = 0;
-      for (const candidate of salesCandidates) {
-        if (seenAgentUrls.has(candidate.agent_url) || pausedUrls.has(candidate.agent_url)) continue;
-        seenAgentUrls.add(candidate.agent_url);
-        agentInfos.push({
-          agent_url: candidate.agent_url,
-          protocol: (candidate.protocol as 'mcp' | 'a2a') || 'mcp',
-        });
-        added++;
+      // Fetch sales_candidate agents discovered via publisher_properties fan-out.
+      // These get included in the same crawlAgents call so the SDK probes their
+      // list_authorized_properties alongside registered and confirmed sales agents.
+      let salesCandidates: DiscoveredAgent[] = [];
+      try {
+        salesCandidates = await this.federatedIndex.getSalesCandidatesForProbe();
+        let added = 0;
+        for (const candidate of salesCandidates) {
+          if (seenAgentUrls.has(candidate.agent_url) || pausedUrls.has(candidate.agent_url)) continue;
+          seenAgentUrls.add(candidate.agent_url);
+          agentInfos.push({
+            agent_url: candidate.agent_url,
+            protocol: (candidate.protocol as 'mcp' | 'a2a') || 'mcp',
+          });
+          added++;
+        }
+        if (added > 0) {
+          log.debug({ count: added }, 'Including sales_candidate agents in PropertyCrawler pass');
+        }
+      } catch (err) {
+        log.warn({ err }, 'Failed to fetch sales_candidate agents; proceeding without candidate probes');
       }
-      if (added > 0) {
-        log.debug({ count: added }, 'Including sales_candidate agents in PropertyCrawler pass');
-      }
-    } catch (err) {
-      log.warn({ err }, 'Failed to fetch sales_candidate agents; proceeding without candidate probes');
-    }
 
       const result = await this.crawler.crawlAgents(agentInfos);
       assertExecutionLock();
@@ -1492,6 +1589,17 @@ export class CrawlerService {
       log.warn({ err }, 'Failed to process DB-discovered sales agents; skipping step 2b');
     }
 
+    // 2c. Sweep discovered agents no publisher authorizes any more. Step 1's
+    //     reconcile prunes the agents a crawl de-authorizes; this catches the
+    //     ones no reconcile will revisit, so they stop being probed in step 3.
+    try {
+      assertExecutionLock();
+      await this.federatedIndex.sweepOrphanedAdagentsAgents();
+    } catch (err) {
+      if (err instanceof CrawlExecutionLockLostError) throw err;
+      log.warn({ err: err instanceof Error ? err.message : err }, 'Orphaned discovered-agent sweep failed; skipping step 2c');
+    }
+
     // Log stats
     try {
       assertExecutionLock();
@@ -1630,16 +1738,21 @@ export class CrawlerService {
           const knownType = knownTypes.get(agent.url);
           const trackUnknownProbe = !knownType || knownType === 'unknown';
 
+          const healthTimeout = new Error('Health timeout');
           const [health, stats] = await Promise.all([
             Promise.race([
               this.healthChecker.checkHealth(agentForHealth, auth),
               new Promise<never>((_, reject) =>
-                setTimeout(() => reject(new Error('Health timeout')), PROBE_TIMEOUT_MS)
+                setTimeout(() => reject(healthTimeout), PROBE_TIMEOUT_MS)
               ),
             ]).catch((err): import('./types.js').AgentHealth => ({
               online: false,
               checked_at: new Date().toISOString(),
               error: err instanceof Error ? err.message : 'health check failed',
+              // Running out of the probe budget is a timeout, not evidence
+              // that the agent is gone. A probe that ends in a definitive
+              // failure after the budget is also reported this way.
+              ...(err === healthTimeout && { error_kind: 'transient' as const }),
             })),
             Promise.race([
               this.healthChecker.getStats(agentForHealth, auth),
@@ -1649,13 +1762,20 @@ export class CrawlerService {
             ]).catch((): import('./types.js').AgentStats => ({})),
           ]);
 
+          // A transient probe failure does not take a recently confirmed
+          // agent offline: it keeps its last confirmed status for a bounded
+          // grace window (adcp#9583). Manual refreshes report the live result.
+          const settledHealth = health.error_kind === 'transient'
+            ? settleTransientHealth(health, (await this.snapshotDb.bulkGetHealth([agent.url])).get(agent.url))
+            : health;
+
           await Promise.all([
             this.snapshotDb.upsertCapabilities(
               profile,
               inferredType === 'unknown' ? null : inferredType,
               { trackUnknownProbe },
             ),
-            this.snapshotDb.upsertHealth(agent.url, health, stats),
+            this.snapshotDb.upsertHealth(agent.url, settledHealth, stats),
           ]);
 
           // Type-update policy:
@@ -1839,11 +1959,12 @@ export class CrawlerService {
     const effectiveType = knownType || inferredType;
     const agentForHealth: Agent = { ...agent, type: effectiveType as Agent['type'], protocol: profile.protocol };
 
+    const healthTimeout = new Error('Health timeout');
     const [health, stats] = await Promise.all([
       Promise.race([
         this.healthChecker.checkHealth(agentForHealth, auth, true, authorization?.checkpoint),
         new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error('Health timeout')), PROBE_TIMEOUT_MS)
+          setTimeout(() => reject(healthTimeout), PROBE_TIMEOUT_MS)
         ),
       ]).catch((err): import('./types.js').AgentHealth => {
         if (isComplianceRefreshAccessFailure(err)) throw err;
@@ -1851,6 +1972,7 @@ export class CrawlerService {
           online: false,
           checked_at: new Date().toISOString(),
           error: err instanceof Error ? err.message : 'health check failed',
+          ...(err === healthTimeout && { error_kind: 'transient' as const }),
         };
       }),
       Promise.race([
@@ -1865,6 +1987,13 @@ export class CrawlerService {
     ]);
     await authorization?.checkpoint();
 
+    // The caller sees the live result, but a transient failure is stored
+    // the same way the periodic crawl stores it, so a refresh during a blip
+    // cannot take a recently confirmed agent offline (adcp#9583).
+    const storedHealth = health.error_kind === 'transient'
+      ? settleTransientHealth(health, (await this.snapshotDb.bulkGetHealth([agentUrl])).get(agentUrl))
+      : health;
+
     // Same type-promotion policy as refreshAgentSnapshots: promote when
     // stored is unknown; log disagreement without auto-flipping (see #3538).
     const canPromote = inferredType !== 'unknown' && !knownType;
@@ -1878,7 +2007,7 @@ export class CrawlerService {
           inferredType === 'unknown' ? null : inferredType,
           { trackUnknownProbe: !knownType, ...(client ? { client } : {}) },
         ),
-        this.snapshotDb.upsertHealth(agentUrl, health, stats, client),
+        this.snapshotDb.upsertHealth(agentUrl, storedHealth, stats, client),
       ]);
       if (isDisagreement) {
         log.warn(
@@ -1956,7 +2085,7 @@ export class CrawlerService {
       crawlRequestId?: string;
       crawlRequestLeaseToken?: string;
     },
-  ): Promise<boolean> {
+  ): Promise<UpsertAdagentsCacheResult | null> {
     try {
       // The database writer locks this publisher and atomically compares,
       // caches, and emits the revision event. The returned fields gate the
@@ -1987,7 +2116,7 @@ export class CrawlerService {
           'Manager adagents.json changed; enqueued delegating publishers for re-validation',
         );
       }
-      return true;
+      return result;
     } catch (err) {
       if (err instanceof CrawlExecutionLockLostError) throw err;
       if (err instanceof PublisherCrawlLeaseLostError) throw err;
@@ -1997,7 +2126,7 @@ export class CrawlerService {
       if (err instanceof AdagentsManifestProvenanceError) throw err;
       if (err instanceof AdagentsManifestRollbackError) throw err;
       log.warn({ domain, err: err instanceof Error ? err.message : err }, 'Publisher cache write failed');
-      return false;
+      return null;
     }
   }
 
@@ -2025,8 +2154,11 @@ export class CrawlerService {
    * legacy table. The catalog-side reconcile happens inside
    * upsertAdagentsCache. agent_claim rows are untouched. Best-effort —
    * a reconcile failure must not abort the rest of the crawl.
+   *
+   * Returns how many legacy rows the reconcile removed, or null when that
+   * is unknown (the reconcile or the count failed).
    */
-  private async reconcileLegacyAdagentsAgents(domain: string, manifest: AdagentsManifest): Promise<void> {
+  private async reconcileLegacyAdagentsAgents(domain: string, manifest: AdagentsManifest): Promise<number | null> {
     const entries = Array.isArray(manifest.authorized_agents) ? manifest.authorized_agents : [];
     // An entry that cannot be keyed drops out of the keep-set, so the
     // reconcile deletes whatever it used to authorize. Say so — the registry
@@ -2045,10 +2177,41 @@ export class CrawlerService {
       }
       canonical.push(key);
     }
+    const removable = await this.countLegacyAuthorizationsToReconcile(domain, canonical);
     try {
       await this.federatedIndex.reconcileAdagentsAuthorizations(domain, canonical);
     } catch (err) {
       log.warn({ domain, err: err instanceof Error ? err.message : err }, 'Adagents legacy reconcile failed');
+      return null;
+    }
+    return removable;
+  }
+
+  /**
+   * Count the legacy adagents_json rows the reconcile is about to delete,
+   * with the same registry-key comparison it uses. Callers hold the
+   * publisher's crawl execution lock, so no other crawl of this publisher
+   * writes between the count and the delete.
+   */
+  private async countLegacyAuthorizationsToReconcile(
+    domain: string,
+    currentAgentUrls: string[],
+  ): Promise<number | null> {
+    try {
+      const keep = new Set(currentAgentUrls.map((url) => registryAgentUrlLookupKey(url)));
+      const stored = await query<{ agent_url: string }>(
+        `SELECT agent_url
+           FROM agent_publisher_authorizations
+          WHERE publisher_domain = $1
+            AND source = 'adagents_json'`,
+        [domain],
+      );
+      return new Set(stored.rows
+        .map((row) => row.agent_url)
+        .filter((agentUrl) => !keep.has(registryAgentUrlLookupKey(agentUrl)))).size;
+    } catch (err) {
+      log.debug({ domain, err: err instanceof Error ? err.message : err }, 'Legacy reconcile count unavailable');
+      return null;
     }
   }
 
@@ -2087,6 +2250,104 @@ export class CrawlerService {
     }
 
     return false;
+  }
+
+  /**
+   * Whether a failed validation says the publisher's own
+   * /.well-known/adagents.json is gone: that fetch completed with HTTP 404
+   * or 410.
+   *
+   * `status_code` is the publisher's own response whenever
+   * `discovery_method` is still `direct` on a failed result: a MANAGERDOMAIN
+   * fallback that validated reports `ads_txt_managerdomain` (and the
+   * manager's status), one that failed returns the publisher's own response,
+   * and a broken `authoritative_location` keeps the stub's 200. So a 404 on
+   * a manager's or an authoritative file never reaches this as a 404.
+   */
+  private isPublisherAdagentsMissing(validation: AdAgentsValidationResult): boolean {
+    if (validation.valid) return false;
+    if (validation.discovery_method !== 'direct') return false;
+    if (validation.status_code !== 404 && validation.status_code !== 410) return false;
+    return !this.isTransientPublisherAdagentsFailure(validation);
+  }
+
+  /**
+   * Count a re-validation sweep check that found the publisher's
+   * adagents.json missing, and at the threshold clear the cached manifest
+   * and its authorizations (the admin revalidate path's clear), then prune
+   * the agents no publisher authorizes any more and refresh their inventory
+   * profiles. The count, the clear and its attribution on the request commit
+   * together; the prune and the profile refresh after it are best-effort
+   * (the hourly orphan sweep catches a missed prune).
+   *
+   * A manifest cached through ads.txt MANAGERDOMAIN counts only when the
+   * publisher's own file answered 410, or its ads.txt was read and names no
+   * manager any more (`managerdomain_lookup: 'none'`). A delegating
+   * publisher's own origin answers 404 by design, and when ads.txt still
+   * names a manager whose file is missing, that is the manager's file
+   * missing, not the publisher's.
+   */
+  private async recordMissingPublisherAdagents(
+    domain: string,
+    validation: AdAgentsValidationResult,
+    context: SingleDomainCrawlContext,
+    request: { id: string; leaseToken: string },
+    assertLease: () => void,
+    lifecycleContext: Record<string, unknown>,
+  ): Promise<void> {
+    const result = await this.publisherDb.recordAdagentsMissingCheck({
+      domain,
+      statusCode: validation.status_code,
+      responseBytes: validation.response_bytes,
+      resolvedUrl: validation.resolved_url,
+      error: validation.errors[0]?.message,
+      issues: this.validationIssues(validation),
+      crawlRequestId: request.id,
+      crawlRequestLeaseToken: request.leaseToken,
+      clearThreshold: PUBLISHER_ADAGENTS_MISSING_CLEAR_THRESHOLD,
+      delegationWithdrawn: validation.status_code === 410 || validation.managerdomain_lookup === 'none',
+    });
+    context.missingManifestCheck = result;
+    const missingContext = {
+      ...lifecycleContext,
+      http_status: validation.status_code,
+      missing_check_outcome: result.outcome,
+      consecutive_missing_checks: result.strike ?? result.consecutiveMissing,
+    };
+    if (result.outcome !== 'cleared') {
+      log.info(missingContext, 'Re-validation sweep found adagents.json missing');
+      return;
+    }
+    log.warn(
+      {
+        ...missingContext,
+        cleared_catalog_authorizations_retired: result.catalogAuthorizationsRetired,
+        cleared_legacy_authorizations_removed: result.legacyAuthorizationsRemoved,
+      },
+      'Cleared cached adagents.json after consecutive missing re-validation checks',
+    );
+    if (result.legacyAgentUrlsRemoved.length === 0) return;
+    try {
+      await this.federatedIndex.pruneAgentsAfterAuthorizationRemoval(domain, result.legacyAgentUrlsRemoved);
+    } catch (err) {
+      log.warn(
+        { ...lifecycleContext, err: err instanceof Error ? err.message : err },
+        'Orphaned agent prune after the missing-manifest clear failed; the hourly orphan sweep retries it',
+      );
+    }
+    try {
+      assertLease();
+      await this.buildInventoryProfiles({
+        agentUrls: [...new Set(result.legacyAgentUrlsRemoved.map((url) => canonicalizeAgentUrl(url) ?? url))],
+        deleteStale: false,
+      });
+    } catch (err) {
+      if (isCrawlOwnershipLoss(err)) throw err;
+      log.warn(
+        { ...lifecycleContext, err: err instanceof Error ? err.message : err },
+        'Inventory profile refresh after the missing-manifest clear failed',
+      );
+    }
   }
 
   private summarizePublisherAdagentsRevalidation(
@@ -2399,50 +2660,13 @@ export class CrawlerService {
     const agentUrl = authorizedAgent.url;
     if (!agentUrl) return;
 
-    const childDomains = new Set<string>();
-    for (const selector of authorizedAgent.publisher_properties) {
-      if (!selector || typeof selector !== 'object') continue;
-
-      const hasSingular = typeof selector.publisher_domain === 'string';
-      const hasPlural = Array.isArray(selector.publisher_domains)
-        && selector.publisher_domains.length > 0;
-
-      // XOR enforcement: schema requires exactly one of publisher_domain /
-      // publisher_domains[]. Both-present is malformed; mirrors the catalog
-      // projection's refuse-both invariant. Skip the whole selector entry
-      // rather than synthesize a hybrid fan-out from an ambiguous shape.
-      if (hasSingular && hasPlural) continue;
-      if (!hasSingular && !hasPlural) continue;
-
-      if (hasSingular) {
-        childDomains.add(selector.publisher_domain as string);
-      }
-
-      // Defense-in-depth against a malformed manager file: the schema
-      // rejects `by_id` with the compact `publisher_domains[]` form
-      // (property IDs are publisher-scoped, so fanning a fixed ID set
-      // across N publishers silently cross-authorizes whichever inventory
-      // shares an ID — the cross-publisher ID-collision attack). The
-      // hand-rolled validator in adagents-manager.ts does not yet enforce
-      // this; refuse to fan out `by_id` + `publisher_domains[]` here so a
-      // malformed file slipping past upstream validation can't synthesize
-      // wrong authz rows. The singular `publisher_domain` form on `by_id`
-      // stays honored above — that's the schema-conformant shape.
-      if (selector.selection_type === 'by_id') continue;
-      if (hasPlural) {
-        for (const d of selector.publisher_domains as string[]) {
-          if (typeof d === 'string') childDomains.add(d);
-        }
-      }
-    }
-
-    // Drop the manager domain from the child set — a manager that lists
-    // itself in publisher_domains[] is just declaring its own inventory
-    // (covered by the host-level authz row already written above).
+    // The selector rule (singular/plural XOR, no by_id with the compact form,
+    // the manager itself excluded) lives in publisherPropertiesFanoutChildDomains,
+    // shared with the missing-file cache clear so both agree on what this
+    // fan-out authorizes.
     const managerCanonical = canonicalizePublisherDomain(managerDomain);
-    for (const child of childDomains) {
-      const childCanonical = canonicalizePublisherDomain(child);
-      if (childCanonical === managerCanonical) continue;
+    const childDomains = publisherPropertiesFanoutChildDomains(authorizedAgent, managerDomain);
+    for (const childCanonical of childDomains) {
       try {
         await this.publisherDb.recordChildPublisherFromManager({
           childDomain: childCanonical,
@@ -2859,6 +3083,30 @@ export class CrawlerService {
             code: 'crawl_origin_temporarily_unavailable',
           });
         }
+        // Only the scheduled sweep counts a missing file toward clearing the
+        // cache, so the count has one meaning and its checks are days apart;
+        // a user's crawl request or the hourly crawl never counts (two hourly
+        // 404s an hour apart must not wipe a member's authorizations during a
+        // bad deploy). The sweep re-checks member-registered publishers too:
+        // its selection does not back off a 404/410. Any path's valid fetch
+        // resets the count (upsertAdagentsCache).
+        if (
+          context.source === REVALIDATION_SWEEP_SOURCE
+          && context.requestId
+          && context.leaseToken
+          && this.isPublisherAdagentsMissing(validation)
+        ) {
+          stage = 'missing_manifest_check';
+          assertLease();
+          await this.recordMissingPublisherAdagents(
+            domain,
+            validation,
+            context,
+            { id: context.requestId, leaseToken: context.leaseToken },
+            assertLease,
+            lifecycleContext,
+          );
+        }
         log.warn(
           {
             ...lifecycleContext,
@@ -2872,6 +3120,7 @@ export class CrawlerService {
       }
 
       stage = 'publisher_cache_write';
+      const eventAttribution = crawlRequestEventAttribution(context.source);
       const cachePersisted = await this.cacheAdagentsManifest(
         domain,
         validation.raw_data as AdagentsManifest,
@@ -2881,8 +3130,8 @@ export class CrawlerService {
           resolvedUrl: validation.resolved_url,
           discoveryMethod: validation.discovery_method,
           managerDomain: validation.manager_domain,
-          eventActor: 'api:crawl-request',
-          eventSource: 'crawl_request',
+          eventActor: eventAttribution.actor,
+          eventSource: eventAttribution.source,
           crawlRequestId: context.requestId,
           crawlRequestLeaseToken: context.leaseToken,
         },
@@ -2890,6 +3139,7 @@ export class CrawlerService {
       if (!cachePersisted) {
         throw new Error(`Publisher cache write failed for ${domain}`);
       }
+      const catalogAuthorizationsRetired = cachePersisted.catalogAuthorizationsRetired ?? 0;
 
       stage = 'authorization_projection';
       assertLease();
@@ -2926,7 +3176,25 @@ export class CrawlerService {
           await this.fanOutPublisherPropertiesAuthorizations(authorizedAgent, domain);
         }
       }
-      await this.reconcileLegacyAdagentsAgents(domain, validation.raw_data as AdagentsManifest);
+      const legacyAuthorizationsRemoved = await this.reconcileLegacyAdagentsAgents(
+        domain,
+        validation.raw_data as AdagentsManifest,
+      );
+      const reconcileCounts: PublisherCrawlReconcileCounts = {
+        catalogAuthorizationsRetired,
+        legacyAuthorizationsRemoved,
+      };
+      if (context.reconcileCounts) Object.assign(context.reconcileCounts, reconcileCounts);
+      if (catalogAuthorizationsRetired > 0 || (legacyAuthorizationsRemoved ?? 0) > 0) {
+        log.info(
+          {
+            ...lifecycleContext,
+            catalog_authorizations_retired: catalogAuthorizationsRetired,
+            legacy_authorizations_removed: legacyAuthorizationsRemoved,
+          },
+          'Publisher reconcile removed authorizations its manifest no longer lists',
+        );
+      }
       assertLease();
 
       // Scan brand.json for this domain
@@ -2951,6 +3219,8 @@ export class CrawlerService {
           ...lifecycleContext,
           crawl_status: 'completed',
           crawl_stage: 'complete',
+          catalog_authorizations_retired: reconcileCounts.catalogAuthorizationsRetired,
+          legacy_authorizations_removed: reconcileCounts.legacyAuthorizationsRemoved,
           duration_ms: Date.now() - startedAt,
         },
         'Single domain crawl complete',
@@ -3138,16 +3408,24 @@ export class CrawlerService {
     heartbeat.unref();
 
     try {
-      const outcome = await this.crawlSingleDomain(request.publisher_domain, {
+      const reconcileCounts: PublisherCrawlReconcileCounts = {
+        catalogAuthorizationsRetired: 0,
+        legacyAuthorizationsRemoved: 0,
+      };
+      const crawlContext: SingleDomainCrawlContext = {
         requestId: request.id,
         source: request.source,
         leaseToken: request.lease_token,
         isLeaseValid: () => leaseValid && Date.now() < leaseExpiresAtMs,
-      });
+        reconcileCounts,
+      };
+      const outcome = await this.crawlSingleDomain(request.publisher_domain, crawlContext);
+      const missingCheck = crawlContext.missingManifestCheck;
       const recorded = await this.crawlRequestsDb.markCompleted(
         request.id,
         request.lease_token,
         outcome,
+        outcome === 'completed' ? reconcileCounts : undefined,
       );
       if (!recorded) {
         log.warn(
@@ -3159,9 +3437,33 @@ export class CrawlerService {
         log.info(
           {
             crawl_request_id: request.id,
+            crawl_source: request.source,
             domain: request.publisher_domain,
             crawl_status: outcome,
             crawl_attempts: request.attempts,
+            ...(outcome === 'completed'
+              ? {
+                catalog_authorizations_retired: reconcileCounts.catalogAuthorizationsRetired,
+                legacy_authorizations_removed: reconcileCounts.legacyAuthorizationsRemoved,
+              }
+              : {}),
+            // An already_counted retry did not write the request's missing-check
+            // columns this attempt, so it reports only its outcome: the stored
+            // row, not this log line, says whether the earlier attempt cleared.
+            ...(missingCheck
+              ? {
+                missing_check_outcome: missingCheck.outcome,
+                ...(missingCheck.outcome === 'counted' || missingCheck.outcome === 'cleared'
+                  ? { cache_cleared_missing: missingCheck.outcome === 'cleared' }
+                  : {}),
+                ...(missingCheck.outcome === 'cleared'
+                  ? {
+                    cleared_catalog_authorizations_retired: missingCheck.catalogAuthorizationsRetired,
+                    cleared_legacy_authorizations_removed: missingCheck.legacyAuthorizationsRemoved,
+                  }
+                  : {}),
+              }
+              : {}),
             accepted_to_terminal_ms: Date.now() - request.created_at.getTime(),
           },
           'Durable publisher crawl request reached terminal state',
@@ -3273,6 +3575,135 @@ export class CrawlerService {
       log.warn(context, 'Publisher crawl request queue requires attention');
     } else {
       log.info(context, 'Publisher crawl request queue healthy');
+    }
+  }
+
+  // ── Publisher Re-validation Sweep ─────────────────────────────
+  //
+  // Re-validates publishers nothing else re-checks: each run enqueues the
+  // publishers whose last_validated is oldest (never-validated first) into
+  // publisher_crawl_requests with source 'revalidation_sweep'. The existing
+  // queue worker then crawls them through crawlSingleDomain, with its leases,
+  // retries, per-publisher execution locks and bounded concurrency, and
+  // records on each request how many authorizations the reconcile removed.
+  // Selection, the hourly budget and the backoff live in
+  // PublisherCrawlRequestsDatabase.enqueueRevalidationSweep.
+
+  private publisherRevalidationSweepIntervalId: NodeJS.Timeout | null = null;
+  private publisherRevalidationSweepInitialTimeoutId: NodeJS.Timeout | null = null;
+  private publisherRevalidationSweepRunning = false;
+
+  startPeriodicPublisherRevalidationSweep(
+    config: PublisherRevalidationSweepConfig = publisherRevalidationSweepConfig(),
+  ): boolean {
+    if (!config.enabled) {
+      log.info('Publisher re-validation sweep disabled by PUBLISHER_REVALIDATION_SWEEP_ENABLED');
+      return false;
+    }
+    if (!isPublisherCrawlQueueEnabled()) {
+      log.info('Publisher re-validation sweep needs the durable publisher crawl queue; not started');
+      return false;
+    }
+    const run = () => {
+      this.runPublisherRevalidationSweep(config).catch((err) => {
+        log.error({ err }, 'Publisher re-validation sweep run failed');
+      });
+    };
+    // Every machine restarts on deploy. The budget is counted in the
+    // database, so the first run is safe to take at once; the short delay
+    // only keeps it out of the startup path.
+    this.publisherRevalidationSweepInitialTimeoutId = setTimeout(() => {
+      this.publisherRevalidationSweepInitialTimeoutId = null;
+      run();
+    }, PUBLISHER_REVALIDATION_SWEEP_INITIAL_DELAY_MS);
+    this.publisherRevalidationSweepInitialTimeoutId.unref();
+    this.publisherRevalidationSweepIntervalId = setInterval(run, config.intervalMinutes * 60_000);
+    this.publisherRevalidationSweepIntervalId.unref();
+    log.info(
+      {
+        stale_after_days: config.staleAfterDays,
+        hourly_limit: config.hourlyLimit,
+        interval_minutes: config.intervalMinutes,
+        per_run_limit: config.perRunLimit,
+      },
+      'Publisher re-validation sweep started',
+    );
+    return true;
+  }
+
+  stopPeriodicPublisherRevalidationSweep(): void {
+    if (this.publisherRevalidationSweepInitialTimeoutId) {
+      clearTimeout(this.publisherRevalidationSweepInitialTimeoutId);
+      this.publisherRevalidationSweepInitialTimeoutId = null;
+    }
+    if (this.publisherRevalidationSweepIntervalId) {
+      clearInterval(this.publisherRevalidationSweepIntervalId);
+      this.publisherRevalidationSweepIntervalId = null;
+    }
+  }
+
+  /**
+   * One sweep run: enqueue the next batch and log it, with how the previous
+   * batch fared. Returns null when a run is already in progress here.
+   */
+  async runPublisherRevalidationSweep(
+    config: PublisherRevalidationSweepConfig = publisherRevalidationSweepConfig(),
+  ): Promise<RevalidationSweepEnqueueResult | null> {
+    if (this.publisherRevalidationSweepRunning) return null;
+    this.publisherRevalidationSweepRunning = true;
+    try {
+      const intervalMs = config.intervalMinutes * 60_000;
+      const result = await this.crawlRequestsDb.enqueueRevalidationSweep({
+        staleAfterMs: config.staleAfterDays * 24 * 60 * 60_000,
+        hourlyLimit: config.hourlyLimit,
+        perRunLimit: config.perRunLimit,
+        spreadMs: intervalMs,
+        historyWindowMs: PUBLISHER_CRAWL_RETENTION_MS,
+        maxAttempts: PUBLISHER_REVALIDATION_SWEEP_MAX_ATTEMPTS,
+      });
+      if (!result.lockAcquired) {
+        log.info(
+          { crawl_worker_id: this.publisherCrawlWorkerId },
+          'Publisher re-validation sweep skipped: another instance is running it',
+        );
+        return result;
+      }
+      const previous = result.previousBatch;
+      log.info(
+        {
+          crawl_worker_id: this.publisherCrawlWorkerId,
+          crawl_source: REVALIDATION_SWEEP_SOURCE,
+          selected: result.selected,
+          never_validated: result.neverValidated,
+          oldest_last_validated: result.oldestLastValidated?.toISOString() ?? null,
+          budget: result.budget,
+          enqueued_last_hour: result.enqueuedLastHour,
+          outstanding_before_run: result.outstanding,
+          stale_after_days: config.staleAfterDays,
+          hourly_limit: config.hourlyLimit,
+          per_run_limit: config.perRunLimit,
+          ...(previous
+            ? {
+              previous_batch_enqueued_at: previous.enqueuedAt.toISOString(),
+              previous_batch_selected: previous.selected,
+              previous_batch_validated: previous.completed,
+              previous_batch_invalid: previous.invalid,
+              previous_batch_failed: previous.failed,
+              previous_batch_outstanding: previous.outstanding,
+              previous_batch_catalog_authorizations_retired: previous.catalogAuthorizationsRetired,
+              previous_batch_legacy_authorizations_removed: previous.legacyAuthorizationsRemoved,
+              previous_batch_missing_counted: previous.missingCounted,
+              previous_batch_caches_cleared_missing: previous.cachesClearedMissing,
+              previous_batch_cleared_catalog_authorizations_retired: previous.clearedCatalogAuthorizationsRetired,
+              previous_batch_cleared_legacy_authorizations_removed: previous.clearedLegacyAuthorizationsRemoved,
+            }
+            : {}),
+        },
+        'Publisher re-validation sweep run',
+      );
+      return result;
+    } finally {
+      this.publisherRevalidationSweepRunning = false;
     }
   }
 
@@ -3532,6 +3963,7 @@ export class CrawlerService {
   }
 
   async stopPeriodicCrawlers(): Promise<void> {
+    this.stopPeriodicPublisherRevalidationSweep();
     this.stopPeriodicPublisherCrawlRequests();
     this.stopPeriodicCrawl();
     this.stopPeriodicCatalogCrawl();

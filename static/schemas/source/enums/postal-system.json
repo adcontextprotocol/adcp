@@ -16,6 +16,7 @@
     "postcode",
     "cep",
     "pin",
+    "pc4",
     "custom",
     "us_zip",
     "us_zip_plus_four",

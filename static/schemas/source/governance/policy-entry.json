@@ -40,7 +40,7 @@
     "requires_human_review": {
       "type": "boolean",
       "default": false,
-      "description": "When true, plans subject to this policy MUST set plan.human_review_required = true. Use for policies that mandate human oversight of decisions affecting data subjects — e.g., GDPR Article 22 (solely automated decisions with legal or similarly significant effects) and EU AI Act Annex III high-risk categories (credit, insurance pricing, recruitment, housing allocation). Governance agents MUST escalate any plan action whose resolved policies include requires_human_review: true. Unlike `enforcement`, this flag applies as soon as the policy is resolved — it is NOT gated by `effective_date`. Art 22 GDPR and similar foundational obligations may predate an AI-Act-specific effective date; the human-review requirement fires regardless."
+      "description": "When true, the governance agent MUST set plan.human_review_required = true on plans subject to this policy. Use for policies that mandate human oversight of decisions affecting data subjects — e.g., GDPR Article 22 (solely automated decisions with legal or similarly significant effects) and EU AI Act Annex III high-risk categories (credit, insurance pricing, recruitment, housing allocation). Governance agents MUST escalate any plan action whose resolved policies include requires_human_review: true. Unlike `enforcement`, this flag applies as soon as the policy is resolved — it is NOT gated by `effective_date`. Art 22 GDPR and similar foundational obligations may predate an AI-Act-specific effective date; the human-review requirement fires regardless."
     },
     "jurisdictions": {
       "type": "array",
@@ -71,13 +71,11 @@
       "description": "Governance sub-domains this policy applies to. Determines which types of governance agents can declare registry:{policy_id} features. For example, a policy with domains [\"creative\", \"property\"] can be declared as a feature by both creative and property governance agents."
     },
     "effective_date": {
-      "type": "string",
-      "format": "date",
+      "$ref": "/schemas/core/calendar-date.json",
       "description": "ISO 8601 date when the regulation or standard takes effect. Before this date, governance agents treat the policy as informational (evaluate but do not block). After this date, the policy is enforced at its declared enforcement level."
     },
     "sunset_date": {
-      "type": "string",
-      "format": "date",
+      "$ref": "/schemas/core/calendar-date.json",
       "description": "ISO 8601 date when the regulation or standard is no longer enforced. After this date, governance agents stop evaluating this policy. Omit if the policy has no expiration."
     },
     "source_url": {
@@ -101,7 +99,7 @@
         "name": { "type": "string", "minLength": 1 }
       },
       "required": ["domain"],
-      "additionalProperties": false
+      "additionalProperties": true
     },
     "acceptance_profile": {
       "$ref": "/schemas/media-buy/acceptance-policy-profile.json",
@@ -131,14 +129,14 @@
           "description": "Scenarios that violate this policy."
         }
       },
-      "additionalProperties": false
+      "additionalProperties": true
     },
     "ext": {
       "$ref": "/schemas/core/ext.json"
     }
   },
   "required": ["policy_id", "enforcement", "policy"],
-  "additionalProperties": false,
+  "additionalProperties": true,
   "$defs": {
     "exemplar": {
       "type": "object",
@@ -153,7 +151,7 @@
         }
       },
       "required": ["scenario", "explanation"],
-      "additionalProperties": false
+      "additionalProperties": true
     }
   }
 }

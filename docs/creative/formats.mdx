@@ -26,8 +26,10 @@ These declarations share the same canonical shape so buyers can compare them, bu
   "format_option_id": "vertical_video",
   "format_kind": "video_hosted",
   "params": {
-    "width": 1080,
-    "height": 1920,
+    "min_width": 1080,
+    "max_width": 1080,
+    "min_height": 1920,
+    "max_height": 1920,
     "duration_ms_range": [5000, 60000],
     "video_codecs": ["h264"],
     "slots": [
@@ -58,8 +60,10 @@ A creative agent wraps a canonical declaration in an agent-local operation entry
     "format_option_id": "vertical_video",
     "format_kind": "video_hosted",
     "params": {
-      "width": 1080,
-      "height": 1920,
+      "min_width": 1080,
+      "max_width": 1080,
+      "min_height": 1920,
+      "max_height": 1920,
       "duration_ms_range": [5000, 60000]
     }
   }
@@ -107,6 +111,8 @@ Canonical compatibility is directional. A creative capability or manifest satisf
 - Required slots must be present with compatible asset types.
 - An exact publisher claim must match both `publisher_domain` and `format_option_id`.
 - Equal `format_kind` values alone do not prove compatibility.
+
+Satisfaction binds the seller as well as the buyer. A seller never refuses, on format-conformance grounds, a value that a declared parameter permits, and a narrowing parameter the option omits does not narrow its slot: with no `cta_values`, the `cta` slot takes free text. Policy and review refusals are separate. See [`sync_creatives`: format conformance](/docs/creative/task-reference/sync_creatives#format-conformance).
 
 For a product with multiple included placements, the selected format set must cover every placement. A seller must reject or refine a package with an uncovered placement; it must not silently remove inventory. If a multi-publisher product omits `placements[]`, each `publisher_properties[]` selector is an eligibility slice: product-local options apply to every slice, publisher-scoped options only to their publisher, and an indeterminate slice fails closed until the seller supplies placements or a refined product.
 

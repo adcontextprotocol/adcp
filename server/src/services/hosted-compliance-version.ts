@@ -4,20 +4,22 @@ import type {
   ComplyOptions,
   ResolveOptions,
   StoryboardRunOptions,
+  TestKitAuth,
   TestOptions,
 } from '@adcp/sdk/testing';
 import { isComplianceVersionSupported } from '@adcp/sdk/testing';
 import { advertisesStableBadgeLine, SUPPORTED_BADGE_VERSIONS } from './adcp-taxonomy.js';
+import { prereleaseDiscoveryEnvelope } from '../compliance/prerelease-discovery-envelope.js';
 
 export const DEFAULT_HOSTED_COMPLIANCE_LINE = '3.0';
 // Lines graded by hosted compliance, newest first. Each line is tried as its
 // stable alias, then its RC and beta aliases (each followed by every bundled
 // checkpoint of that channel), so an agent that advertises a stable line is
 // graded on that line's GA bundle before any of its prereleases. Aliases that
-// do not resolve yet (for example "3.2" before 3.2.1 is registered in
+// do not resolve yet (for example "3.3" before 3.3.0 is registered in
 // published-versions.json) are skipped. The default line is the unpinned
 // fallback.
-export const HOSTED_COMPLIANCE_PREFERRED_LINES = ['3.2', '3.1'] as const;
+export const HOSTED_COMPLIANCE_PREFERRED_LINES = ['3.3', '3.2', '3.1'] as const;
 export const HOSTED_COMPLIANCE_TARGET_PREFERENCE: readonly string[] = Object.freeze([
   ...HOSTED_COMPLIANCE_PREFERRED_LINES.flatMap(line => [line, `${line}-rc`, `${line}-beta`]),
   DEFAULT_HOSTED_COMPLIANCE_LINE,
@@ -54,12 +56,8 @@ export interface HostedComplianceTarget {
 
 type HostedResolveOptions = ResolveOptions & { schemaRoot: string };
 type HostedRunResolveOptions = HostedResolveOptions & Pick<TestOptions, 'servedReleaseSchemaRoots'>;
-type RuntimeTestKitAuth = {
-  api_key?: string;
-  basic?: { username: string; password: string };
-  probe_task?: string;
-  [key: string]: unknown;
-};
+// The kit's auth block while it is assembled: probe_task is filled in last.
+type RuntimeTestKitAuth = Partial<TestKitAuth>;
 type RuntimeTestKit = Omit<NonNullable<TestOptions['test_kit']>, 'auth'> & {
   auth?: RuntimeTestKitAuth;
 };
@@ -200,6 +198,66 @@ function requirePublishedComplianceVersion(version: string): string {
   );
 }
 
+/** Public origin that serves every released schema and compliance bundle from R2. */
+export const ADCP_ARTIFACT_CDN_ORIGIN = 'https://adcontextprotocol.org';
+
+/** The GA release a `-beta.N`/`-rc.N` build leads to (3.3.0 for 3.3.0-rc.2). */
+function gaReleaseForPrerelease(version: string): string | undefined {
+  return version.match(/^([1-9][0-9]*\.[0-9]+\.[0-9]+)-(?:beta|rc)\.[0-9]+$/)?.[1];
+}
+
+/**
+ * Whether `version` is a prerelease the hosted service no longer grades: its
+ * GA release is published and the runtime image does not carry its bundles.
+ * scripts/prune-runtime-artifacts.cjs drops exactly these trees from the Fly
+ * image; they stay published on the artifact CDN. A checkout that still holds
+ * the bundles (local development, tests) keeps grading them.
+ */
+export function isRetiredSupersededPrerelease(version: string): boolean {
+  const ga = gaReleaseForPrerelease(version);
+  return ga !== undefined
+    && isPublishedComplianceVersion(ga)
+    && !existsSync(join(hostedComplianceDir(version), 'index.json'));
+}
+
+export function supersededPrereleaseRefusalMessage(requested: string, version: string): string {
+  const ga = gaReleaseForPrerelease(version) ?? version;
+  const line = complianceReleaseLine(ga) ?? ga;
+  const subject = requested === version ? `"${version}"` : `"${requested}" (${version})`;
+  return `AdCP compliance target ${subject} is a superseded prerelease: AdCP ${ga} has shipped, `
+    + `so ${version} is no longer graded on the hosted service. Use the GA line instead `
+    + `(compliance_target "${line}"). The ${version} bundles are still published at `
+    + `${ADCP_ARTIFACT_CDN_ORIGIN}/schemas/${version}/ and ${ADCP_ARTIFACT_CDN_ORIGIN}/compliance/${version}/.`;
+}
+
+/**
+ * A request pinned to a superseded prerelease the hosted service no longer
+ * grades (isRetiredSupersededPrerelease). Its message names the version, the
+ * GA line to use instead and the CDN URLs that still publish its bundles.
+ */
+export class SupersededComplianceTargetError extends Error {
+  readonly code = 'superseded_compliance_target' as const;
+  readonly releaseLine: string;
+  readonly schemasUrl: string;
+  readonly complianceUrl: string;
+
+  constructor(readonly requested: string, readonly version: string) {
+    super(supersededPrereleaseRefusalMessage(requested, version));
+    this.name = 'SupersededComplianceTargetError';
+    const ga = gaReleaseForPrerelease(version) ?? version;
+    this.releaseLine = complianceReleaseLine(ga) ?? ga;
+    this.schemasUrl = `${ADCP_ARTIFACT_CDN_ORIGIN}/schemas/${version}/`;
+    this.complianceUrl = `${ADCP_ARTIFACT_CDN_ORIGIN}/compliance/${version}/`;
+  }
+}
+
+function requireGradedComplianceVersion(requested: string, version: string): string {
+  if (isRetiredSupersededPrerelease(version)) {
+    throw new SupersededComplianceTargetError(requested, version);
+  }
+  return version;
+}
+
 function prereleaseComplianceLine(version: string): string | undefined {
   const fullSemver = version.match(/^([1-9][0-9]*)\.([0-9]+)\.[0-9]+-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*(?:\+[0-9A-Za-z.-]+)?$/);
   if (fullSemver) return `${fullSemver[1]}.${fullSemver[2]}`;
@@ -255,7 +313,13 @@ function latestStableComplianceVersionForLine(line: string): string {
 function latestPrereleaseComplianceVersionForLine(line: string, label: 'beta' | 'rc'): string {
   const complianceRoot = repoPath('dist', 'compliance');
   const prereleaseRe = new RegExp(`^${escapeRegex(line)}\\.0-${label}\\.\\d+$`);
-  const publishedCeiling = latestPublishedComplianceVersion(`${line}-${label}`);
+  // The channel alias names its newest published checkpoint. Once that
+  // checkpoint is superseded and no longer bundled, refuse the alias rather
+  // than silently grading an older checkpoint.
+  const publishedCeiling = requireGradedComplianceVersion(
+    `${line}-${label}`,
+    latestPublishedComplianceVersion(`${line}-${label}`),
+  );
   const versions = complianceVersions()
     .filter(name => prereleaseRe.test(name))
     .filter(isPublishedComplianceVersion)
@@ -334,15 +398,15 @@ export function resolveHostedComplianceVersion(target: string = DEFAULT_HOSTED_C
   }
   const wirePrereleaseMatch = target.match(/^([1-9][0-9]*\.[0-9]+)-(beta|rc)\.([0-9]+)$/);
   if (wirePrereleaseMatch) {
-    return requirePublishedComplianceVersion(
+    return requireGradedComplianceVersion(target, requirePublishedComplianceVersion(
       `${wirePrereleaseMatch[1]}.0-${wirePrereleaseMatch[2]}.${wirePrereleaseMatch[3]}`,
-    );
+    ));
   }
   if (/^[1-9][0-9]*\.[0-9]+\.[0-9]+(?:-(?:beta|rc)\.[0-9]+)?$/.test(target)) {
-    return requirePublishedComplianceVersion(target);
+    return requireGradedComplianceVersion(target, requirePublishedComplianceVersion(target));
   }
   throw new Error(
-    `Unsupported AdCP compliance target "${target}". Use a line alias like 3.0, a prerelease alias like 3.1-rc or 3.1-beta, or an exact bundled version like 3.0.12.`,
+    `Unsupported AdCP compliance target "${target}". Use a line alias like 3.0, a prerelease alias like 3.3-rc, or an exact bundled version like 3.0.12.`,
   );
 }
 
@@ -382,6 +446,41 @@ export function hostedComplianceTargetPreference(): HostedComplianceTarget[] {
       return [];
     }
   });
+}
+
+/**
+ * Stable hosted targets to pin a capability re-probe to, newest first.
+ *
+ * A major-only `get_adcp_capabilities` request is a 3.0-style request, and the
+ * 3.0 response schema has no `adcp.supported_versions`. An agent that serves
+ * both 3.0 and 3.1+ may therefore answer it without advertising its release
+ * range. Pinning the request to a release-precision version makes it answer
+ * with the 3.1+ shape, which does carry `supported_versions`. Lines whose
+ * published artifacts are absent on this branch are skipped.
+ */
+export function hostedCapabilityRecoveryTargets(): HostedComplianceTarget[] {
+  return HOSTED_COMPLIANCE_PREFERRED_LINES.flatMap(line => {
+    try {
+      return [hostedComplianceTarget(line)];
+    } catch {
+      return [];
+    }
+  });
+}
+
+/**
+ * The line an agent serves when it answers `get_adcp_capabilities` as an AdCP
+ * 3 agent but lists no `adcp.supported_versions`, even when asked at release
+ * precision for every newer hosted line. Only the 3.0 response shape omits
+ * `supported_versions`, so 3.0 is the line that agent serves. Named apart from
+ * DEFAULT_HOSTED_COMPLIANCE_LINE: if the unpinned default ever moves, a
+ * 3.0-only agent must still be graded on 3.0.
+ */
+export const ADCP_3_0_ONLY_COMPLIANCE_LINE = '3.0';
+
+/** Hosted target for an agent that serves only AdCP 3.0 (the latest 3.0.x bundle). */
+export function hostedComplianceTargetForAdcp3_0OnlyAgent(): HostedComplianceTarget {
+  return hostedComplianceTarget(ADCP_3_0_ONLY_COMPLIANCE_LINE);
 }
 
 function hostedComplianceTargetForBundledVersion(version: string): HostedComplianceTarget {
@@ -522,6 +621,30 @@ export function agentAdvertisesBadgeEligibleHostedComplianceTarget(
   return supportedVersions.some(version => advertisesStableBadgeLine(version, requestedLine));
 }
 
+/**
+ * Public badge lines a run graded on `target` may update.
+ *
+ * An agent that lists `adcp.supported_versions` must advertise the target's
+ * line, as always. An agent that lists none can update a badge only when the
+ * run is a trusted 3.0-only grade (live evidence that it answered as AdCP 3
+ * without supported versions at every hosted line), and then only the 3.0
+ * line: that evidence says nothing about 3.1 or later. Once the agent lists
+ * versions, the listed range decides, whatever earlier 3.0-only evidence said.
+ */
+export function badgeEligibleVersionsForGradedTarget(
+  target: HostedComplianceTarget,
+  supportedVersions: readonly string[] | undefined,
+  evidence: { adcp3_0Only?: boolean } = {},
+): readonly string[] {
+  const versions = badgeEligibleVersionsForHostedComplianceTarget(target);
+  if (versions.length === 0) return [];
+  if (supportedVersions?.length) {
+    return agentAdvertisesBadgeEligibleHostedComplianceTarget(supportedVersions, target) ? versions : [];
+  }
+  if (!evidence.adcp3_0Only || target.requested !== ADCP_3_0_ONLY_COMPLIANCE_LINE) return [];
+  return versions.filter(version => version === ADCP_3_0_ONLY_COMPLIANCE_LINE);
+}
+
 /** Whether the hosted schema bundle for an exact version is on disk. */
 export function hostedSchemaArtifactsExist(version: string): boolean {
   const schemaRoot = hostedSchemaRoot(version);
@@ -531,6 +654,7 @@ export function hostedSchemaArtifactsExist(version: string): boolean {
 function assertHostedArtifacts(version: string): void {
   const complianceDir = hostedComplianceDir(version);
   const schemaRoot = hostedSchemaRoot(version);
+  requireGradedComplianceVersion(version, version);
 
   if (!existsSync(join(complianceDir, 'index.json'))) {
     throw new Error(
@@ -591,6 +715,25 @@ export function hostedServedReleaseSchemaRoots(version: string): Record<string, 
 
 function versionMajor(version: string): string | undefined {
   return version.match(/^([1-9][0-9]*)\.[0-9]+/)?.[1];
+}
+
+/**
+ * Options for reading storyboard metadata (step ids, required tools) of a run
+ * already recorded against `version`. A run recorded against a superseded
+ * prerelease the image no longer carries reads its GA release's bundle
+ * instead: lookups that match steps by id or by an unambiguous title+task pair
+ * then resolve wherever the GA kept the step, and come out undefined where it
+ * did not, as they would for any bundle mismatch. Never use this to grade.
+ */
+export function hostedComplianceOptionsForRecordedVersion(version: string): HostedResolveOptions {
+  try {
+    return hostedComplianceOptions(hostedComplianceTarget(version));
+  } catch (error) {
+    if (!(error instanceof SupersededComplianceTargetError)) throw error;
+    const ga = gaReleaseForPrerelease(error.version);
+    if (!ga) throw error;
+    return hostedComplianceOptions(hostedComplianceTarget(ga));
+  }
 }
 
 export function hostedComplianceOptions(target: HostedComplianceTarget): HostedResolveOptions {
@@ -698,9 +841,13 @@ export function withHostedComplianceRunOptions<T extends Partial<ComplyOptions> 
   defaultApiKey?: string,
 ): (T extends undefined ? ComplyOptions : NonNullable<T> & ComplyOptions) {
   const input = withHostedAuthTestKit(options, defaultAuthProbeTask, defaultApiKey) as Partial<ComplyOptions>;
-  return withHostedComplianceOptions(input, target) as T extends undefined
-    ? ComplyOptions
-    : NonNullable<T> & ComplyOptions;
+  const resolved = withHostedComplianceOptions(input, target);
+  const versionEnvelope = input.versionEnvelope
+    ?? prereleaseDiscoveryEnvelope(input.wireAdcpVersion ?? resolved.hostedStableLineAlias ?? resolved.version);
+  return {
+    ...resolved,
+    ...(versionEnvelope && { versionEnvelope }),
+  } as T extends undefined ? ComplyOptions : NonNullable<T> & ComplyOptions;
 }
 
 export function withHostedStoryboardRunOptions<T extends Partial<StoryboardRunOptions> | undefined>(
@@ -713,6 +860,8 @@ export function withHostedStoryboardRunOptions<T extends Partial<StoryboardRunOp
   const version = resolveHostedComplianceVersion(input.adcpVersion ?? target.version);
   assertHostedArtifacts(version);
   const hostedStableLineAlias = hostedStableLineAliasForVersion(target, version);
+  const versionEnvelope = input.versionEnvelope
+    ?? prereleaseDiscoveryEnvelope(input.wireAdcpVersion ?? hostedStableLineAlias ?? version);
 
   return {
     ...input,
@@ -722,6 +871,7 @@ export function withHostedStoryboardRunOptions<T extends Partial<StoryboardRunOp
     // comply() does (withHostedComplianceOptions).
     servedReleaseSchemaRoots: input.servedReleaseSchemaRoots ?? hostedServedReleaseSchemaRoots(version),
     ...(hostedStableLineAlias && { wireAdcpVersion: hostedStableLineAlias }),
+    ...(versionEnvelope && { versionEnvelope }),
   } as T extends undefined ? StoryboardRunOptions : NonNullable<T> & StoryboardRunOptions;
 }
 
@@ -735,11 +885,14 @@ export function withHostedTestOptions<T extends Partial<TestOptions> | undefined
   const version = resolveHostedComplianceVersion(input.adcpVersion ?? target.version);
   assertHostedArtifacts(version);
   const hostedStableLineAlias = hostedStableLineAliasForVersion(target, version);
+  const versionEnvelope = input.versionEnvelope
+    ?? prereleaseDiscoveryEnvelope(input.wireAdcpVersion ?? hostedStableLineAlias ?? version);
 
   return {
     ...input,
     adcpVersion: version,
     schemaRoot: input.schemaRoot ?? hostedSchemaRootForVersion(version, target),
     ...(hostedStableLineAlias && { wireAdcpVersion: hostedStableLineAlias }),
+    ...(versionEnvelope && { versionEnvelope }),
   } as T extends undefined ? TestOptions : NonNullable<T> & TestOptions;
 }

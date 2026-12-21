@@ -148,6 +148,8 @@ describe('Rules Loader', () => {
     expect(coreRules).toContain('# Behaviors');
     expect(coreRules).toContain('## Verify Claims With Tools');
     expect(coreRules).toContain('## Tool Outcomes — Three Distinct Cases');
+    expect(coreRules).toContain('## Drafting Copy for People');
+    expect(coreRules).not.toContain('## AdCP 3.3: How to Talk About It');
     expect(coreRules).not.toContain('# Knowledge');
     expect(coreRules).not.toContain('## Meeting Tool Selection');
     expect(coreRules).not.toContain('## Partner Directory');
@@ -166,6 +168,7 @@ describe('Rules Loader', () => {
     expect(knowledgeRules).toContain('# Knowledge');
     expect(knowledgeRules).toContain('## Spec Feedback Response Pattern');
     expect(knowledgeRules).toContain('## Knowledge Search First');
+    expect(knowledgeRules).toContain('## AdCP 3.3: How to Talk About It');
     expect(knowledgeRules).not.toContain('## Meeting Tool Selection');
     expect(knowledgeRules).not.toContain('## Partner Directory');
 

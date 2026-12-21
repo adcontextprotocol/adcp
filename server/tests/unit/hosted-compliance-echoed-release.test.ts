@@ -16,6 +16,7 @@ const { createTrainingAgentRouter } = await import('../../src/training-agent/ind
 const { stopSessionCleanup } = await import('../../src/training-agent/state.js');
 const { hostedComplianceTarget } = await import('../../src/services/hosted-compliance-version.js');
 const { comply } = await import('../../src/addie/services/compliance-testing.js');
+const { TRAINING_AGENT_CURRENT_ADCP_VERSION } = await import('../../src/training-agent/types.js');
 
 type Capabilities = Record<string, any>;
 
@@ -70,12 +71,13 @@ function failurePointers(result: ComplianceResult): string[] {
 }
 
 // A 3.0 pin sends only adcp_major_version: 3, and the training agent's sales
-// tenant then serves and echoes 3.2, as a conformant agent may. Hosted
+// tenant then serves and echoes its current line (3.3 since the 3.3 GA bump,
+// 3.2 when this was written), as a conformant agent may. Hosted
 // compliance grades on the 3.0 target with its hosted schema root. @adcp/sdk
 // 15.9.5 validates the capabilities against the echoed release (from the
 // hosted roots withHostedComplianceOptions registers) when the echo is listed
 // in the response's adcp.supported_versions.
-describe('hosted compliance on a 3.0 target for an agent that echoes 3.2', () => {
+describe('hosted compliance on a 3.0 target for an agent that echoes a newer line', () => {
   let server: http.Server;
   let agentUrl: string;
 
@@ -128,7 +130,7 @@ describe('hosted compliance on a 3.0 target for an agent that echoes 3.2', () =>
       allow_http: true,
     }, target);
     const profile = result.agent_profile as { raw_capabilities?: Capabilities };
-    expect(profile.raw_capabilities?.adcp_version).toBe('3.2');
+    expect(profile.raw_capabilities?.adcp_version).toBe(TRAINING_AGENT_CURRENT_ADCP_VERSION);
     // Grading still comes from the selected target.
     expect(result.adcp_version).toBe(target.version);
     expect(result.storyboards_executed).toEqual(['capability_discovery']);
@@ -136,7 +138,7 @@ describe('hosted compliance on a 3.0 target for an agent that echoes 3.2', () =>
     return result;
   }
 
-  it('validates the capabilities against 3.2: no spurious notices or response_schema failures', async () => {
+  it('validates the capabilities against the echoed line: no spurious notices or response_schema failures', async () => {
     const result = await runCapabilityDiscovery();
 
     expect(capabilityNoticePointers(result)).toEqual([]);
@@ -144,7 +146,7 @@ describe('hosted compliance on a 3.0 target for an agent that echoes 3.2', () =>
     expect(capabilitySteps(result).every(step => step.passed)).toBe(true);
   }, 180_000);
 
-  it('still fails a capabilities response that 3.2 itself rejects', async () => {
+  it('still fails a capabilities response that the echoed line itself rejects', async () => {
     mutateCapabilities = capabilities => {
       if (capabilities.media_buy?.portfolio) capabilities.media_buy.portfolio.primary_channels = ['not_a_channel'];
     };
@@ -154,7 +156,7 @@ describe('hosted compliance on a 3.0 target for an agent that echoes 3.2', () =>
     expect(capabilitySteps(result).some(step => !step.passed)).toBe(true);
     const pointers = [...failurePointers(result), ...capabilityNoticePointers(result)];
     expect(pointers.some(pointer => pointer.startsWith('/media_buy/portfolio/primary_channels'))).toBe(true);
-    // Only the injected error: fields 3.2 allows are not reported.
+    // Only the injected error: fields the echoed line allows are not reported.
     expect(pointers.filter(pointer => PRE_3_2_POINTERS.some(re => re.test(pointer)))).toEqual([]);
   }, 180_000);
 
@@ -165,7 +167,9 @@ describe('hosted compliance on a 3.0 target for an agent that echoes 3.2', () =>
     mutateCapabilities = capabilities => {
       const supported = capabilities.adcp?.supported_versions;
       if (Array.isArray(supported)) {
-        capabilities.adcp.supported_versions = supported.filter((version: string) => !version.startsWith('3.2'));
+        capabilities.adcp.supported_versions = supported.filter(
+          (version: string) => !version.startsWith(TRAINING_AGENT_CURRENT_ADCP_VERSION),
+        );
       }
     };
     const result = await runCapabilityDiscovery();

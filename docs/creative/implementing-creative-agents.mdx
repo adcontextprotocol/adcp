@@ -253,8 +253,8 @@ Your capability declaration is authoritative for what your creative agent can do
   "format": {
     "format_kind": "image_carousel",
     "params": {
-      "cards_min": 5,
-      "cards_max": 5,
+      "min_cards": 5,
+      "max_cards": 5,
       "width": 1080,
       "height": 1920
     }
@@ -544,7 +544,7 @@ You're a creative agency building custom formats for brands:
   "operations": ["build", "preview"],
   "format": {
     "format_kind": "video_hosted",
-    "params": { "sizes": [{"w": 1920, "h": 1080}, {"w": 1080, "h": 1920}, {"w": 1080, "h": 1080}] }
+    "params": { "min_width": 1080, "max_width": 1920, "min_height": 1080, "max_height": 1920 }
   }
 }
 ```
@@ -594,10 +594,9 @@ You host ad formats that render as native content within your platform's feed:
     "format_option_id": "promoted_post",
     "format_kind": "native_in_feed",
     "params": {
-      "headline_max_chars": 300,
-      "body_max_chars": 1000,
-      "image_width": 1200,
-      "image_height": 628
+      "title_max_chars": 300,
+      "body_text_max_chars": 1000,
+      "main_image_sizes": [{ "width": 1200, "height": 628 }]
     }
   }
 }
