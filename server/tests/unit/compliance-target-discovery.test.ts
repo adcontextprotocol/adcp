@@ -421,6 +421,90 @@ describe('hosted compliance target discovery deadline', () => {
     expect(mocks.discovery).toHaveBeenCalledTimes(1);
   });
 
+  describe('observed production answer shapes', () => {
+    // Profiles as the SDK reports them for real agents the heartbeat skipped
+    // as target_unconfirmed, anonymised. A 3.0-only seller answered
+    // get_adcp_capabilities with `version: "v3"`, `major_versions: [3]` and no
+    // supported_versions on the major-only probe and on every pinned probe.
+    const adcp3_0OnlyAnswer = {
+      adcp_major_versions: [3],
+      adcp_version: 'v3',
+      supported_protocols: ['media_buy'],
+    };
+    const pinnedTargets = () => [
+      mocks.newerTarget,
+      { ...mocks.selectedTarget, requested: '3.2', version: '3.2.14' },
+      mocks.selectedTarget,
+    ];
+
+    it('grades a seller that answers every hosted line with the 3.0 shape on 3.0', async () => {
+      mocks.recoveryTargets.mockReturnValue(pinnedTargets());
+      mocks.discovery.mockResolvedValue({ profile: adcp3_0OnlyAnswer, steps: [] });
+
+      await expect(selectComplianceTargetForAgentSelection(
+        'https://agent.example/mcp',
+        {},
+        mocks.fallbackTarget,
+        'canonical',
+        [],
+      )).resolves.toEqual({
+        target: mocks.adcp30OnlyTarget,
+        confirmed: true,
+        source: 'live',
+        adcp3_0Only: true,
+      });
+      expect(mocks.discovery).toHaveBeenCalledTimes(4);
+    });
+
+    it.each([
+      ['a version error', 'VERSION_UNSUPPORTED: adcp_version 3.3 is not supported'],
+      [
+        'an argument-validation error naming the version fields',
+        'mcp_error: 2 validation errors for call[get_adcp_capabilities]\nadcp_major_version\n'
+          + '  Unexpected keyword argument [type=unexpected_keyword_argument, input_value=3, input_type=int]',
+      ],
+    ])('counts a pinned probe answered with %s as not confirming that line', async (_label, probeError) => {
+      mocks.recoveryTargets.mockReturnValue(pinnedTargets());
+      mocks.discovery
+        .mockResolvedValueOnce({ profile: adcp3_0OnlyAnswer, steps: [] })
+        .mockResolvedValue({
+          profile: { adcp_version: 'v3', capabilities_probe_error: probeError, supported_protocols: ['media_buy'] },
+          steps: [],
+        });
+
+      await expect(selectComplianceTargetForAgentSelection(
+        'https://agent.example/mcp',
+        {},
+        mocks.fallbackTarget,
+        'canonical',
+      )).resolves.toMatchObject({ target: mocks.adcp30OnlyTarget, source: 'live', adcp3_0Only: true });
+    });
+
+    it('keeps an agent that rejects the 3.0 adcp_major_version field unconfirmed without re-probing', async () => {
+      // A pre-GA build lists get_adcp_capabilities but rejects the
+      // adcp_major_version argument the 3.0 request schema defines. It never
+      // declares a major version, so nothing shows which line it serves.
+      mocks.recoveryTargets.mockReturnValue(pinnedTargets());
+      mocks.discovery.mockResolvedValue({
+        profile: {
+          adcp_version: 'v3',
+          capabilities_probe_error: 'mcp_error: 1 validation error for call[get_adcp_capabilities]\n'
+            + 'adcp_major_version\n  Unexpected keyword argument [type=unexpected_keyword_argument, input_value=3, input_type=int]',
+          supported_protocols: ['media_buy', 'creative'],
+        },
+        steps: [],
+      });
+
+      await expect(selectComplianceTargetForAgentSelection(
+        'https://agent.example/mcp',
+        {},
+        mocks.fallbackTarget,
+        'canonical',
+      )).resolves.toEqual({ target: mocks.fallbackTarget, confirmed: false, source: 'default' });
+      expect(mocks.discovery).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('does not re-probe when stored versions already pinned the probe', async () => {
     mocks.recoveryTargets.mockReturnValue([mocks.newerTarget, mocks.selectedTarget]);
     mocks.discovery.mockResolvedValue({ profile: { adcp_major_versions: [3] }, steps: [] });
