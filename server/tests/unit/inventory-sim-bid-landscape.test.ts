@@ -11,6 +11,7 @@ import {
   CONTENT_SEASON,
   EngineError,
   GUIDANCE_Z,
+  InventorySimulation,
   SeasonTraffic,
   allocateAuction,
   allocateLandscapeAuction,
@@ -722,9 +723,164 @@ describe('bid landscape: allocation', () => {
       const remainingAfterHi = counts([[0, 100], [1, 200], [2, 50], [3, 150]]);
       for (const [cell, count] of result.get('hi')!.taken) remainingAfterHi.set(cell, remainingAfterHi.get(cell)! - count);
       const { market, floorOf } = marketOf(ONE_PLACEMENT);
-      const lostWithoutShift = total(allocateLandscapeAuction(remainingAfterHi, [line('lo', [0, 1, 2, 3], 4)], floorOf, market).get('lo')!.taken);
-      expect(lo.lost!.get('a-first')).toBe(lostWithoutShift - total(lo.taken));
+      const wonWithoutShift = total(allocateLandscapeAuction(remainingAfterHi, [line('lo', [0, 1, 2, 3], 4)], floorOf, market).get('lo')!.taken);
+      expect(lo.lost!.get('a-first')).toBe(wonWithoutShift - total(lo.taken));
       expect(result.get('hi')!.lost!.get('a-first')).toBe(total(twin.get('hi')!.taken) - total(result.get('hi')!.taken));
+    });
+  });
+});
+
+describe('bid landscape: a simulated day', () => {
+  const at = (iso: string) => Date.parse(`${iso}T00:00:00Z`);
+  const NOW = Date.parse('2026-11-30T12:00:00Z');
+  const FLIGHT = { flight_start_ms: at('2026-12-01'), flight_end_ms: at('2026-12-30') };
+  const END = at('2026-12-31');
+  const roundMoney = (value: number) => Math.round(value * 100) / 100;
+  /** Below what a $3 bid wins on the quietest day of the flight (about $620), so the budget always binds. */
+  const DAILY_BUDGET = 600;
+
+  const landscapeSeed = (landscape: unknown = LANDSCAPE, placementId = 'northstar') => withLandscape(ADSERVER_US_SEASON, landscape, placementId);
+
+  function market(seed: SeasonSeed, lines: Record<string, { bid_cpm: number; budget?: number }>, product = 'northstar_auction'): InventorySimulation {
+    const sim = InventorySimulation.create(seed, NOW);
+    for (const [booking_id, line] of Object.entries(lines)) {
+      sim.book({ booking_id, product_id: product, ...FLIGHT, budget: line.budget ?? 1_000_000_000, bid_cpm: line.bid_cpm }, NOW);
+    }
+    sim.advanceTo(END);
+    return sim;
+  }
+
+  const daysOf = (sim: InventorySimulation, id: string) => sim.booking(id).days;
+
+  it('wins the share of what is left that the landscape gives the bid', () => {
+    const seed = landscapeSeed();
+    const northstar = seed.placements.find(placement => placement.placement_id === 'northstar')!;
+    const sim = market(seed, { n: { bid_cpm: 3 } });
+    const days = daysOf(sim, 'n');
+    expect(days.length).toBeGreaterThan(20);
+    for (const record of days) {
+      const auction = record.auction!;
+      const expected = winRate(3, dailyMedian(seed, northstar, record.day), 0.35);
+      expect(auction.bid_cpm).toBe(3);
+      expect(auction.win_rate).toBeCloseTo(expected, 12);
+      expect(auction.median_cpm_realised).toBe(dailyMedian(seed, northstar, record.day));
+      expect(auction.won).toBe(record.impressions);
+      expect(auction.won).toBe(Math.floor(auction.win_rate * auction.remaining + 1e-9));
+      expect(auction.limited_by).toBe('win_rate');
+    }
+  });
+
+  it('repeats the same days from separate seed clones and wobbles the median from day to day', () => {
+    const first = market(landscapeSeed(), { n: { bid_cpm: 3 } });
+    const second = market(landscapeSeed(), { n: { bid_cpm: 3 } });
+    expect(second.state).toEqual(first.state);
+    const medians = daysOf(first, 'n').map(record => record.auction!.median_cpm_realised);
+    expect(new Set(medians).size).toBeGreaterThan(1);
+  });
+
+  it('holds the median still without a daily spread', () => {
+    const sim = market(landscapeSeed({ ...LANDSCAPE, daily_sigma: 0 }), { n: { bid_cpm: 3 } });
+    for (const record of daysOf(sim, 'n')) expect(record.auction!.median_cpm_realised).toBe(2.62);
+  });
+
+  it('charges the bid on every impression won, as the change in rounded cumulative spend', () => {
+    const sim = market(landscapeSeed(), { n: { bid_cpm: 3.5 } });
+    let exact = 0;
+    let rounded = 0;
+    for (const record of daysOf(sim, 'n')) {
+      exact += (record.auction!.won * 3.5) / 1000;
+      const spend = roundMoney(roundMoney(exact) - rounded);
+      rounded = roundMoney(exact);
+      expect(record.spend).toBe(spend);
+      expect(record.impressions).toBeGreaterThan(0);
+      expect((record.spend / record.impressions) * 1000).toBeCloseTo(3.5, 1);
+    }
+    const lower = market(landscapeSeed(), { n: { bid_cpm: 3 } });
+    for (const record of daysOf(lower, 'n')) expect((record.spend / record.impressions) * 1000).toBeCloseTo(3, 1);
+    expect(sim.booking('n').delivered.spend / sim.booking('n').delivered.impressions)
+      .toBeGreaterThan(lower.booking('n').delivered.spend / lower.booking('n').delivered.impressions);
+  });
+
+  it('stops a line at its daily budget when the budget buys less than it could win', () => {
+    const base = market(landscapeSeed(), { n: { bid_cpm: 3, budget: 1 } });
+    const flightDays = base.booking('n').flight_end_day - base.booking('n').flight_start_day;
+    const sim = market(landscapeSeed(), { n: { bid_cpm: 3, budget: DAILY_BUDGET * flightDays } });
+    for (const record of daysOf(sim, 'n')) {
+      expect(record.auction!.limited_by).toBe('budget');
+      expect(record.spend).toBeCloseTo(DAILY_BUDGET, 0);
+      expect(record.impressions).toBeCloseTo((DAILY_BUDGET * 1000) / 3, -1);
+    }
+  });
+
+  it('serves each line on what higher bids left', () => {
+    const sim = market(landscapeSeed(), { hi: { bid_cpm: 4 }, lo: { bid_cpm: 3 } });
+    const high = daysOf(sim, 'hi');
+    const low = daysOf(sim, 'lo');
+    expect(low.length).toBe(high.length);
+    high.forEach((record, i) => {
+      expect(low[i].auction!.remaining).toBe(record.auction!.remaining - record.auction!.won);
+      expect(record.auction!.won).toBeGreaterThan(0);
+    });
+  });
+
+  it('wins nothing below the floor and records a win rate of 0', () => {
+    const sim = market(landscapeSeed(), { n: { bid_cpm: 1.5 } });
+    for (const record of daysOf(sim, 'n')) {
+      expect(record.impressions).toBe(0);
+      expect(record.spend).toBe(0);
+      expect(record.auction).toMatchObject({ bid_cpm: 1.5, win_rate: 0, won: 0 });
+    }
+  });
+
+  it('leaves guaranteed lines as they are on the shipped season', () => {
+    const run = (seed: SeasonSeed) => {
+      const sim = InventorySimulation.create(seed, NOW);
+      sim.book({ booking_id: 'g', product_id: 'harbor_guaranteed', ...FLIGHT, budget: 100_000, impression_goal: 5_000_000 }, NOW);
+      sim.book({ booking_id: 'n', product_id: 'northstar_auction', ...FLIGHT, budget: 1_000_000, bid_cpm: 3 }, NOW);
+      sim.advanceTo(END);
+      return sim;
+    };
+    const shipped = run(ADSERVER_US_SEASON);
+    const landscape = run(landscapeSeed());
+    expect(daysOf(landscape, 'g').length).toBeGreaterThan(20);
+    expect(daysOf(landscape, 'g')).toEqual(daysOf(shipped, 'g'));
+    expect(daysOf(landscape, 'g').every(record => record.auction === undefined)).toBe(true);
+  });
+
+  describe('without a landscape', () => {
+    const lines = { hi: { bid_cpm: 4, budget: 60_000 }, lo: { bid_cpm: 3, budget: 60_000 } };
+
+    it('writes no auction record on the shipped season', () => {
+      const sim = market(ADSERVER_US_SEASON, lines);
+      for (const id of ['hi', 'lo']) {
+        expect(daysOf(sim, id).length).toBeGreaterThan(20);
+        for (const record of daysOf(sim, id)) expect(Object.keys(record)).not.toContain('auction');
+      }
+    });
+
+    it('runs as the shipped season when the landscape sits on a placement no line bids on', () => {
+      const shipped = market(ADSERVER_US_SEASON, lines);
+      const unused = market(landscapeSeed(LANDSCAPE, 'harbor'), lines);
+      expect(unused.state).toEqual(shipped.state);
+    });
+
+    it('runs as the shipped season for a line only on a placement without a landscape', () => {
+      const extended = (landscape: boolean): SeasonSeed => {
+        const seed = landscape ? landscapeSeed() : structuredClone(ADSERVER_US_SEASON);
+        seed.products.push({
+          product_id: 'harbor_auction',
+          name: 'Harbor auction',
+          description: 'Run of site 300x250 display across Harbor, sold in an open auction.',
+          delivery_type: 'non_guaranteed',
+          placement_ids: ['harbor'],
+        });
+        return seed;
+      };
+      const shipped = market(extended(false), lines, 'harbor_auction');
+      const landscaped = market(extended(true), lines, 'harbor_auction');
+      expect(daysOf(landscaped, 'hi').length).toBeGreaterThan(20);
+      expect(landscaped.state).toEqual(shipped.state);
+      for (const record of daysOf(landscaped, 'hi')) expect(Object.keys(record)).not.toContain('auction');
     });
   });
 });

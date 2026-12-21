@@ -293,6 +293,8 @@ export interface BookingDay extends DeliveryMetrics {
   date: string;
   /** Daily target for goal bookings. */
   target?: number;
+  /** An auction line's day against the season's bid landscape. Engine state only: never on an AdCP read. */
+  auction?: AuctionDay;
   /** Impressions per cell slot, as [slot index, impressions] pairs. */
   cells: Array<[number, number]>;
   /** Delivery the host injected (`InventorySimulation#injectDelivery`)

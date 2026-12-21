@@ -7,7 +7,8 @@
 /** Cell slot index → impressions. */
 export type CellCounts = Map<number, number>;
 
-const EPSILON = 1e-9;
+/** Slack for floating-point products that should land on a whole number. */
+export const EPSILON = 1e-9;
 
 function compareIds(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;

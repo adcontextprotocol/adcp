@@ -3,7 +3,7 @@
  * win rate it implies, its seeded day-to-day wobble and the price guidance
  * a product publishes from it.
  */
-import { supplyOf, takeEqualShare, weightedShare, type BidRequest, type CellCounts } from './allocation.js';
+import { EPSILON, supplyOf, takeEqualShare, weightedShare, type BidRequest, type CellCounts } from './allocation.js';
 import { standardNormal } from './rng.js';
 import type { SeedProblem } from './traffic.js';
 import type { AuctionDay, ClearingPriceShift, SeasonSeed, SeedBidLandscape, SeedPlacement, SeedProduct } from './types.js';
@@ -15,8 +15,6 @@ const MAX_MEDIAN_CPM = 10_000;
 const MAX_LANDSCAPE_SIGMA = 5;
 
 const finite = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
-
-const EPSILON = 1e-9;
 
 /** Every problem with the bid landscapes of a seed, each with its season-file path.
  * Each check is positive, so a missing or NaN value fails. */
