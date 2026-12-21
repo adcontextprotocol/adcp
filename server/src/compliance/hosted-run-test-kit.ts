@@ -24,14 +24,16 @@ type HostedKitOptions = Pick<TestOptions, 'test_kit' | 'test_kit_auth'>;
  *
  * Leaves the options alone when the caller supplied its own kit, which stays
  * authoritative for every storyboard, and when the run kit carries no auth.
+ * A caller's own `test_kit_auth` wins over the run kit; the SDK refuses a run
+ * that carries both.
  */
 export function withHostedTestKitAuth<T extends HostedKitOptions>(
   options: T,
   callerKit: TestOptions['test_kit'],
 ): T {
-  if (callerKit !== undefined || options.test_kit_auth !== undefined) return options;
-  const auth = options.test_kit?.auth;
-  if (auth === undefined) return options;
-  const { test_kit: _runKit, ...withoutRunKit } = options;
-  return { ...withoutRunKit, test_kit_auth: auth } as T;
+  if (callerKit !== undefined) return options;
+  const { test_kit: runKit, ...withoutRunKit } = options;
+  if (options.test_kit_auth !== undefined) return withoutRunKit as T;
+  if (runKit?.auth === undefined) return options;
+  return { ...withoutRunKit, test_kit_auth: runKit.auth } as T;
 }

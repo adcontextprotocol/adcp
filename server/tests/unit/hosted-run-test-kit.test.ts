@@ -52,9 +52,10 @@ describe('withHostedTestKitAuth', () => {
     expect(withHostedTestKitAuth(noAuth, undefined)).toBe(noAuth);
   });
 
-  it('keeps a test_kit_auth the caller already set', () => {
-    const options = { test_kit: { auth: OWNER_AUTH }, test_kit_auth: { api_key: 'caller-overlay', probe_task: 'list_creatives' } };
-    expect(withHostedTestKitAuth(options, undefined)).toBe(options);
+  it('keeps a test_kit_auth the caller already set and drops the run kit', () => {
+    const callerOverlay = { api_key: 'caller-overlay', probe_task: 'list_creatives' };
+    const options = { test_kit: { auth: OWNER_AUTH }, test_kit_auth: callerOverlay };
+    expect(withHostedTestKitAuth(options, undefined)).toEqual({ test_kit_auth: callerOverlay });
   });
 });
 
