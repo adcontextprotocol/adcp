@@ -372,6 +372,150 @@ describe('clearing price shift: scope', () => {
   });
 });
 
+describe('clearing price shift: a budget-bound line with a scoped shift', () => {
+  const FIRST_DAY = '2026-12-01';
+  const BID_US = 3;
+  const BID_RUN = 4;
+
+  type Slot = { placement_id: string; property_id: string; region_id: string };
+
+  function runOneDay(seed: SeasonSeed, book: (sim: InventorySimulation) => unknown, shift?: ClearingPriceShiftInput): InventorySimulation {
+    const sim = newSim(seed);
+    book(sim);
+    if (shift) sim.setClearingPriceShift(shift, NOW);
+    sim.advanceTo(AFTER_DAY(FIRST_DAY));
+    return sim;
+  }
+
+  /**
+   * What the day's record has to say about the shifted cells: the line's win rate and realised median are the
+   * remaining-weighted summaries over its landscape cells, with the shifted cells' median raised by `1 + shift`.
+   */
+  function expectedSummary(sim: InventorySimulation, seed: SeasonSeed, bid: number, placementIds: string[], covers: (slot: Slot) => boolean, shift: number) {
+    const day = dayOfDate(FIRST_DAY);
+    let supply = 0;
+    let weighted = 0;
+    let logMedian = 0;
+    for (const [cell, count] of sim.traffic.day(day).actual) {
+      const slot = sim.traffic.slots[cell];
+      if (!placementIds.includes(slot.placement_id)) continue;
+      const placement = seed.placements.find(candidate => candidate.placement_id === slot.placement_id)!;
+      const median = dailyMedian(seed, placement, day) * (covers(slot) ? 1 + shift : 1);
+      supply += count;
+      weighted += count * winRate(bid, median, placement.bid_landscape!.sigma);
+      logMedian += count * Math.log(median);
+    }
+    return { remaining: supply, win_rate: weighted / supply, median_cpm_realised: Math.exp(logMedian / supply) };
+  }
+
+  /**
+   * The shift is exact where it covers: the line prices those cells against the raised median, and the record's
+   * win rate and median are the weighted summaries of that. The budget still binds, so the line wins what it
+   * always won and loses nothing to the shift. It spends that budget differently, though: a bound line takes an
+   * equal share of what it could win on each cell, so the shifted cells' pool shrinks and the cells out of scope
+   * pick up exactly what they gave up. Out-of-scope cells therefore never lose and the covered ones never gain.
+   */
+  function expectBudgetReallocation(
+    seed: SeasonSeed,
+    book: (sim: InventorySimulation) => unknown,
+    bid: number,
+    placementIds: string[],
+    scope: Partial<ClearingPriceShiftInput>,
+    covers: (slot: Slot) => boolean,
+  ): void {
+    const control = runOneDay(seed, book);
+    const shifted = runOneDay(seed, book, shiftInput({ shift: 0.5, ...scope }));
+    const day = dayOfDate(FIRST_DAY);
+    const before = control.booking('n').days.find(record => record.day === day)!;
+    const after = shifted.booking('n').days.find(record => record.day === day)!;
+    expect(before.auction!.limited_by).toBe('budget');
+    expect(after.auction!.limited_by).toBe('budget');
+    expect(after.auction!.won).toBe(before.auction!.won);
+    expect(shifted.clearingPriceShifts()[0].lost_impressions).toBe(0);
+
+    const expected = expectedSummary(shifted, seed, bid, placementIds, covers, 0.5);
+    expect(after.auction!.remaining).toBe(expected.remaining);
+    expect(after.auction!.win_rate).toBeCloseTo(expected.win_rate, 12);
+    expect(after.auction!.median_cpm_realised).toBeCloseTo(expected.median_cpm_realised, 12);
+    expect(after.auction!.win_rate).toBeLessThan(before.auction!.win_rate);
+
+    const kept = new Map(after.cells);
+    const full = new Map(before.cells);
+    let given = 0;
+    let gained = 0;
+    for (const [cell, count] of full) {
+      const now = kept.get(cell) ?? 0;
+      if (covers(control.traffic.slots[cell])) {
+        expect(now).toBeLessThan(count);
+        given += count - now;
+      } else {
+        expect(now).toBeGreaterThanOrEqual(count);
+        gained += now - count;
+      }
+    }
+    expect(given).toBeGreaterThan(0);
+    expect(gained).toBe(given);
+  }
+
+  // Daily budgets (about $600 and $900) sit well under what each bid could win on the first day, so they bind with and without the shift.
+  const northstarBook = (sim: InventorySimulation) => bookNorthstar(sim, 'n', { budget: 600 * 29, bid_cpm: BID_US });
+  const runBook = (sim: InventorySimulation) => sim.book({ booking_id: 'n', product_id: 'ros_display_auction', ...FLIGHT, budget: 900 * 29, bid_cpm: BID_RUN }, NOW);
+
+  it('reallocates a region-scoped shift to the regions it leaves alone', () => {
+    expectBudgetReallocation(US, northstarBook, BID_US, ['northstar'], { region_ids: ['us_west'] }, slot => slot.region_id === 'us_west');
+  });
+
+  it('reallocates a placement-scoped shift to the placements it leaves alone', () => {
+    expectBudgetReallocation(RUN, runBook, BID_RUN, ['leaderboard', 'medium_rectangle'], { placement_ids: ['leaderboard'] }, slot => slot.placement_id === 'leaderboard');
+  });
+
+  it('is shielded from loss only while the budget still binds: a shift on every cell leaves the line winning less', () => {
+    const control = runOneDay(US, northstarBook);
+    const shifted = runOneDay(US, northstarBook, shiftInput({ shift: 1, property_ids: ['northstar_site'] }));
+    const lost = wonOn(control, 'n', dayOfDate(FIRST_DAY)) - wonOn(shifted, 'n', dayOfDate(FIRST_DAY));
+    expect(lost).toBeGreaterThan(0);
+    expect(shifted.clearingPriceShifts()[0].lost_impressions).toBe(lost);
+  });
+});
+
+describe('clearing price shift: the clock advanced in steps', () => {
+  const stepped = (seed: SeasonSeed, book: (sim: InventorySimulation) => unknown, shifts: ClearingPriceShiftInput[], through: number, byDay: boolean) => {
+    const sim = newSim(seed);
+    book(sim);
+    for (const shift of shifts) sim.setClearingPriceShift(shift, NOW);
+    if (byDay) for (let day = 1; day <= through; day++) sim.advanceTo(AFTER_DAY(`2026-12-${String(day).padStart(2, '0')}`));
+    else sim.advanceTo(AFTER_DAY(`2026-12-${String(through).padStart(2, '0')}`));
+    return sim;
+  };
+
+  const expectSameRun = (seed: SeasonSeed, book: (sim: InventorySimulation) => unknown, shifts: ClearingPriceShiftInput[], id: string) => {
+    const once = stepped(seed, book, shifts, 12, false);
+    const daily = stepped(seed, book, shifts, 12, true);
+    expect(daily.clearingPriceShifts()).toEqual(once.clearingPriceShifts());
+    expect(daily.booking(id).delivered).toEqual(once.booking(id).delivered);
+    expect(daily.booking(id).days).toEqual(once.booking(id).days);
+    expect(daily.state).toEqual(once.state);
+    expect(once.clearingPriceShifts().every(shift => shift.lost_impressions > 0)).toBe(true);
+  };
+
+  it('ends with the same losses and delivery as one multi-day advance, one shift partway through the window', () => {
+    expectSameRun(US, sim => bookNorthstar(sim), [shiftInput({ start_date: '2026-12-04', end_date: '2026-12-09' })], 'n');
+  });
+
+  it('does the same with overlapping shifts on a two-placement line that a budget binds', () => {
+    const book = (sim: InventorySimulation) => sim.book({ booking_id: 'r', product_id: 'ros_display_auction', ...FLIGHT, budget: 900 * 29, bid_cpm: 4 }, NOW);
+    expectSameRun(
+      RUN,
+      book,
+      [
+        shiftInput({ shift_id: 'a', shift: 0.25, placement_ids: ['leaderboard'] }),
+        shiftInput({ shift_id: 'b', shift: 0.4, start_date: '2026-12-03', end_date: '2026-12-10' }),
+      ],
+      'r',
+    );
+  });
+});
+
 describe('clearing price shift: window', () => {
   it('includes the end date and leaves the days after it alone', () => {
     const control = runUs([], '2026-12-07');
