@@ -19,12 +19,13 @@
  */
 import { createHash } from 'node:crypto';
 import { AdcpError } from '@adcp/sdk/server';
-import { loadSandbox, sandboxNowMs, sandboxSessionKey } from '../account-sandbox.js';
+import { loadSandbox, sandboxNowMs, sandboxSessionKey, type LoadedSandbox } from '../account-sandbox.js';
 import { getIdempotencyStore } from '../idempotency.js';
 import { evictSessionFromRequestCache, flushDirtySessions } from '../state.js';
 import { ENGINE_VERSION, InventorySimulation, type SeasonSeed, type SimulationState } from './engine/index.js';
 import type { AssignmentRecord, CreativeRecord } from './creatives.js';
 import { engineProducts, type SeededCatalog } from './seeded-products.js';
+import { effectiveSeedIn } from './sandbox-world.js';
 import { seasonFingerprint } from './season-file.js';
 
 const MARKET_DOC_PREFIX = 'inventory_market\u001f';
@@ -104,6 +105,8 @@ export interface MarketDocument extends Record<string, unknown> {
 }
 
 export interface OpenMarket {
+  /** The season the market runs on: the caller's world on the tenant, else the tenant's own. */
+  seed: SeasonSeed;
   sim: InventorySimulation;
   doc: MarketDocument;
   nowMs: number;
@@ -133,9 +136,11 @@ function isCurrent(stored: MarketDocument | undefined, seed: SeasonSeed, nowMs: 
 }
 
 /** Open the caller's market on a tenant, caught up to the caller's sandbox
- * clock. */
-export async function openMarket(tenantId: string, seed: SeasonSeed, principal: string | undefined): Promise<OpenMarket> {
+ * clock. `tenantSeed` is the tenant's own season; the market runs on the
+ * caller's world instead when the caller has put one. */
+export async function openMarket(tenantId: string, tenantSeed: SeasonSeed, principal: string | undefined): Promise<OpenMarket> {
   const sandbox = await loadSandbox(principal);
+  const seed = effectiveSeedIn(sandbox.session, tenantId, principal, tenantSeed);
   const nowMs = sandboxNowMs(sandbox.doc);
   const key = marketKey(tenantId, principal);
   const stored = sandbox.session.principalConfigurations.get(key) as MarketDocument | undefined;
@@ -145,6 +150,7 @@ export async function openMarket(tenantId: string, seed: SeasonSeed, principal: 
   const sim = new InventorySimulation(seed, doc.sim, engineProducts(seed, doc.seeded));
   sim.advanceTo(nowMs);
   return {
+    seed,
     sim,
     doc,
     nowMs,
@@ -162,8 +168,19 @@ export async function openMarket(tenantId: string, seed: SeasonSeed, principal: 
 
 /** Catch the caller's market up to its sandbox clock and persist it, after
  * the clock moves. Returns the days that ran. */
-export async function advanceMarket(tenantId: string, seed: SeasonSeed, principal: string | undefined): Promise<number> {
+export async function advanceMarket(tenantId: string, tenantSeed: SeasonSeed, principal: string | undefined): Promise<number> {
   const sandbox = await loadSandbox(principal);
+  return advanceMarketOn(sandbox, tenantId, effectiveSeedIn(sandbox.session, tenantId, principal, tenantSeed), principal);
+}
+
+/** `advanceMarket` on a season the caller already resolved (`effectiveSeedIn`), so the advance itself can never
+ * build a world and fail after the clock has moved. */
+export async function advanceMarketOn(
+  sandbox: LoadedSandbox,
+  tenantId: string,
+  seed: SeasonSeed,
+  principal: string | undefined,
+): Promise<number> {
   const key = marketKey(tenantId, principal);
   const stored = sandbox.session.principalConfigurations.get(key) as MarketDocument | undefined;
   if (!isCurrent(stored, seed, sandboxNowMs(sandbox.doc))) return 0;
