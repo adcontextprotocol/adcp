@@ -466,7 +466,9 @@ When your market holds any reporting gap, the `simulation_truth` response has a 
 
 ## A bid landscape for the auction
 
-By default an auction line wins everything it can afford above the floor. A season can give a placement a `bid_landscape` instead, which describes the competing demand its auction lines face, so a higher bid wins more of what is left and costs more per impression. The two shipped seasons have none, so on the hosted test agent every auction line behaves as described above. A season without a landscape, in a file or shipped, behaves exactly as it did before the landscape existed: same results, same engine version, same fingerprint.
+By default an auction line wins everything it can afford above the floor. A season can give a placement a `bid_landscape` instead, which describes the competing demand its auction lines face, so a higher bid wins more of what is left and costs more per impression. The two shipped seasons have none, so on the hosted test agent every auction line behaves as described above. A season without a landscape, in a file or shipped: win rate 1 above the floor; results, engine version and fingerprint are those of the season.
+
+This excerpt of a season file shows one placement with only some of its fields. A placement also needs its `name`, `formats`, `rates` and `reporting_lag_days`; see [Run on your own season](#run-on-your-own-season).
 
 ```yaml
 placements:
@@ -487,10 +489,10 @@ All three are required when a placement has a `bid_landscape`. A placement witho
 ### What a bid wins
 
 - The competing clearing price of an impression is lognormal around the day's median `m`. A bid `b` wins the share `Φ((ln b − ln m) / sigma)` of the impressions left to the auction after the guaranteed lines, where `Φ` is the standard normal distribution function. Bidding the median wins half.
-- A bid below a cell's floor wins nothing there, as without a landscape. A line whose placement has no landscape wins everything it can afford, as before.
+- A bid below a cell's floor wins nothing there, as without a landscape. A line whose placement has no landscape wins everything it can afford above the floor.
 - Impressions are whole numbers, and the same seed and calls always give the same result.
 - With several lines, the highest bid goes first and each takes its share of what the earlier ones left. Equal bids are ordered by booking id.
-- A line takes the smaller of what its bid wins and what its daily budget buys at its bid. It spreads that over the cells it can win in equal shares. An auction line still spreads what is left of its budget over the days left in its flight.
+- A line takes the smaller of what its bid wins and what its daily budget buys at its bid. It spreads that over the cells it can win in equal shares. An auction line spreads what is left of its budget over the days left in its flight.
 - The auction is first price: a line pays its bid on every impression it wins. A higher bid wins more and costs more per impression.
 - What a bid does not win goes to competing buyers the simulation does not model. It is unsold to you, and no other line picks it up.
 
@@ -498,7 +500,7 @@ All three are required when a placement has a `bid_landscape`. A placement witho
 
 [`get_products`](/docs/media-buy/task-reference/get_products) reads the baseline landscape: each placement's own `median_cpm`, with no daily wobble and no fault. An auction product's forecast is the impressions its bid wins on that baseline, capped at what the budget buys at the bid. A `get_products` forecast is priced at the pricing option's floor, the lowest bid an auction booking places. At the floor, only part of the landscape clears, so the forecast is a fraction of the product's traffic, and a booking that bids above the floor can win more than it shows.
 
-The auction pricing option also publishes `price_guidance`, AdCP's own field, with the `floor` and the `p25`, `p50`, `p75` and `p90` of the competing clearing price, in CPM and rounded to cents. A percentile is never below the floor. On a landscape of median 2.62 and sigma 0.35 over a floor of 2:
+The auction pricing option also publishes AdCP's `price_guidance`. Its `p25`, `p50`, `p75` and `p90` are the percentiles of the competing clearing price of the baseline landscape, in CPM and rounded to cents. A percentile is never below the floor. The `floor` inside `price_guidance` is an extra key that repeats the option's `floor_price`. It is not part of AdCP's price-guidance object, which defines only `p25`, `p50`, `p75` and `p90`. On a landscape of median 2.62 and sigma 0.35 over a floor of 2:
 
 ```json
 {
@@ -536,12 +538,12 @@ The auction pricing option also publishes `price_guidance`, AdCP's own field, wi
 
 - `date` and `bid_cpm`: the day and the bid the line placed.
 - `median_cpm_realised`: the median competing clearing price the line faced that day, with the daily wobble and any shift applied. A line over cells with different medians reports their geometric mean, weighted by the supply each had left.
-- `win_rate`: the share of `remaining` the bid could win, before the daily budget limits it, from 0 to 1.
+- `win_rate`: the share of `remaining` the bid could win, before the daily budget limits it, from 0 to 1. On a day the daily budget is spent, it is still what the bid could win, and `won` is 0.
 - `remaining`: the impressions still unsold on the line's cells when its turn came.
 - `won`: the impressions the line won at auction. A later [`win_share_cut`](#cut-what-your-auction-lines-win) trims delivery below it, but does not change it.
-- `limited_by`: `budget` when the daily budget stopped the line winning more, and `win_rate` when the landscape did.
+- `limited_by`: `budget` when the daily budget stopped the line winning more, and `win_rate` when the landscape did. A line whose bid is below every floor on its cells reports `limited_by: "win_rate"` with `win_rate: 0`.
 
-Packages that are not auction lines on a landscape placement carry no `auction_days`. The window follows the rules of `cell_daily_actuals`: the last 92 processed days by default, and at most 92 days. Asking for `auction_days` on a season with no landscape is accepted and returns none.
+Packages that are not auction lines on a landscape placement carry no `auction_days` key. An auction package on a landscape placement with no processed day in the window has `auction_days: []`. The window follows the rules of `cell_daily_actuals`: the last 92 processed days by default, and at most 92 days. Asking for `auction_days` on a season with no landscape is accepted and returns none.
 
 ## Shift what your auction lines clear against
 
