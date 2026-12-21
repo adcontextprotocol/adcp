@@ -116,6 +116,7 @@ vi.mock('../../src/services/hosted-compliance-version.js', () => ({
   HOSTED_FULL_COMPLIANCE_TIMEOUT_MS: 600_000,
   HOSTED_EXTENDED_COMPLIANCE_TIMEOUT_MS: 1_800_000,
   HOSTED_COMPLIANCE_OVERRUN_MS: 300_000,
+  HOSTED_COMPLIANCE_PREFERRED_LINES: ['3.3', '3.2', '3.1'],
 }));
 
 vi.mock('../../src/db/outbound-log-db.js', () => ({
@@ -1317,8 +1318,10 @@ describe('runComplianceHeartbeatJob', () => {
 
       await run({ limit: 4 });
 
-      // One agent is one wave: budget + target discovery + 5 minute margin.
-      const oneWaveMs = 1_800_000 + 300_000 + (2 * 30_000) + 300_000;
+      // One agent is one wave: budget + every bounded capability discovery
+      // (major-only, a pinned re-probe per preferred line, comply's auth
+      // pre-discovery) + 5 minute margin.
+      const oneWaveMs = 1_800_000 + 300_000 + (5 * 30_000) + 300_000;
       const lockUntil = (claimCalls()[0][1][1] as Date).getTime();
       expect(lockUntil - before).toBeGreaterThanOrEqual(oneWaveMs);
       expect(lockUntil - before).toBeLessThan(oneWaveMs + 10_000);

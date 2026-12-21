@@ -64,11 +64,21 @@ import {
 import {
   hostedComplianceTarget,
   HOSTED_COMPLIANCE_OVERRUN_MS,
+  HOSTED_COMPLIANCE_PREFERRED_LINES,
   HOSTED_EXTENDED_COMPLIANCE_TIMEOUT_MS,
   HOSTED_FULL_COMPLIANCE_TIMEOUT_MS,
 } from '../../services/hosted-compliance-version.js';
 
 const logger = baseLogger.child({ module: 'compliance-heartbeat' });
+
+/**
+ * Worst-case bounded capability discoveries for one agent, each capped at
+ * HOSTED_TARGET_DISCOVERY_TIMEOUT_MS. Target selection probes major-only and,
+ * when that answer omits supported versions, re-probes pinned to each
+ * preferred hosted line (#9634); comply() then pre-discovers hosted auth
+ * defaults once more. The claim lock must outlast all of them.
+ */
+const MAX_CAPABILITY_DISCOVERIES_PER_AGENT = 1 + HOSTED_COMPLIANCE_PREFERRED_LINES.length + 1;
 const complianceDb = new ComplianceDatabase();
 const complianceRefreshDb = new ComplianceRefreshRequestsDatabase();
 const fallbackComplianceTarget = hostedComplianceTarget();
@@ -274,11 +284,8 @@ export async function runComplianceHeartbeatJob(
   // overlapping worker cannot select agents awaiting a local suite slot. It
   // lives in compliance_lock_until, never in the cadence (#7693).
   const selectedUrls = agentsDue.map(a => a.agent_url);
-  // Each agent has two bounded capability pre-discoveries: target selection,
-  // then hosted auth defaults inside comply(). Account for both explicitly so
-  // the lock remains valid for the documented worst case.
   const perAgentBudgetMs = HOSTED_EXTENDED_COMPLIANCE_TIMEOUT_MS
-    + HOSTED_COMPLIANCE_OVERRUN_MS + (2 * HOSTED_TARGET_DISCOVERY_TIMEOUT_MS);
+    + HOSTED_COMPLIANCE_OVERRUN_MS + (MAX_CAPABILITY_DISCOVERIES_PER_AGENT * HOSTED_TARGET_DISCOVERY_TIMEOUT_MS);
   const waves = Math.ceil(selectedUrls.length / COMPLIANCE_HEARTBEAT_GLOBAL_RUNNING_LIMIT);
   const lockUntil = new Date(Date.now() + waves * perAgentBudgetMs + 300_000);
   const claimedUrls = await claimHeartbeatAgents(selectedUrls, lockUntil, identity.owner);
