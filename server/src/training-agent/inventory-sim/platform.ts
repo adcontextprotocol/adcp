@@ -18,6 +18,7 @@ import {
   DAY_MS,
   EngineError,
   audienceCurve,
+  priceGuidance,
   toAdcpForecast,
   trafficFor,
   type BookingTargeting,
@@ -681,6 +682,9 @@ export class InventoryPlatform implements DecisioningPlatform<{ strict: boolean 
     const properties = seed.properties.filter(property => propertyIds.has(property.property_id));
     const lag = Math.max(...placements.map(placement => placement.reporting_lag_days));
     const guaranteed = product.delivery_type === 'guaranteed';
+    // The guidance is read from the season the caller's simulation runs on,
+    // at its baseline: a shift or the daily wobble never moves it.
+    const guidance = guaranteed ? undefined : priceGuidance(sim.seed, product);
     // Each pricing option books at its own CPM. The forecast is priced at the
     // first option's, and when another option books at a different rate its
     // point is labelled with the option it is for: the forecast schema has no
@@ -714,6 +718,7 @@ export class InventoryPlatform implements DecisioningPlatform<{ strict: boolean 
         pricing_model: 'cpm' as const,
         currency: seed.currency,
         ...(guaranteed ? { fixed_price: product.rate_cpm! } : { floor_price: this.optionCpm(product, undefined, seed) }),
+        ...(guidance && { price_guidance: guidance }),
       }],
       forecast: toAdcpForecast(forecast, {
         guaranteed,

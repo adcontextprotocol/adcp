@@ -79,9 +79,9 @@ describe('clearing_price_shift and the bid landscape on the inventory tenants', 
   const advanceTo = (token: string, to: string, on = LANDSCAPE_TENANT) => control(token, 'sandbox_clock', { operation: 'advance_time', to }, on);
   const truthOf = (token: string, params: Record<string, unknown> = {}, on = LANDSCAPE_TENANT) => control(token, 'simulation_truth', params, on);
 
-  const provision = async (token: string) => {
-    const synced = await call(LANDSCAPE_TENANT, 'sync_accounts', {
-      idempotency_key: `bid-landscape-provision-${token}`,
+  const provision = async (token: string, on = LANDSCAPE_TENANT) => {
+    const synced = await call(on, 'sync_accounts', {
+      idempotency_key: `bid-landscape-provision-${on}-${token}`,
       accounts: [{ ...ACCOUNT, billing: 'operator' }],
     }, token);
     if (synced.adcp_error || synced.__envelope) throw new Error(`sync_accounts failed: ${JSON.stringify(synced).slice(0, 500)}`);
@@ -368,6 +368,65 @@ describe('clearing_price_shift and the bid landscape on the inventory tenants', 
       expect(truth.packages[0]).not.toHaveProperty('auction_days');
       expect(truth).not.toHaveProperty('bid_landscape');
       expect(truth).not.toHaveProperty('clearing_price_shifts');
+    });
+  });
+
+  describe('price guidance on the products', () => {
+    const productsOf = async (token: string, on = LANDSCAPE_TENANT) => {
+      const read = await call(on, 'get_products', { buying_mode: 'wholesale', account: ACCOUNT, brand: BRAND, filters: { start_date: flightStartDate, end_date: flightEndDate } }, token);
+      expectCanonical('get_products', read);
+      return read.products as Structured[];
+    };
+    const optionOf = (products: Structured[], id: string) => products.find(product => product.product_id === id)!.pricing_options[0];
+
+    it('publishes the landscape percentiles on a landscape auction product only', async () => {
+      const token = freshToken();
+      await provision(token);
+      const products = await productsOf(token);
+      expect(optionOf(products, 'banner_auction')).toMatchObject({
+        floor_price: 2,
+        price_guidance: { floor: 2, p25: 2.07, p50: 2.62, p75: 3.32, p90: 4.1 },
+      });
+      for (const id of ['site_auction', 'sidebar_auction', 'banner_guaranteed']) {
+        expect(optionOf(products, id), id).not.toHaveProperty('price_guidance');
+      }
+    });
+
+    it('does not move with a shift or a day of auctions', async () => {
+      const token = freshToken();
+      await provision(token);
+      const before = optionOf(await productsOf(token), 'banner_auction').price_guidance;
+      expect(before).toBeDefined();
+      await bookBannerAuction(token);
+      expect((await shift(token, { shift: 0.5 })).success).toBe(true);
+      expect((await advanceTo(token, afterFirstDay)).success).toBe(true);
+      const after = optionOf(await productsOf(token), 'banner_auction').price_guidance;
+      expect(after).toEqual(before);
+    });
+
+    it('is absent on the shipped seasons, which have no landscape', async () => {
+      const token = freshToken();
+      for (const on of SHIPPED_TENANTS) {
+        await provision(token, on);
+        const products = await productsOf(token, on);
+        expect(products.length, on).toBeGreaterThan(0);
+        for (const product of products) {
+          for (const option of product.pricing_options) expect(option, `${on} ${product.product_id}`).not.toHaveProperty('price_guidance');
+        }
+      }
+    });
+
+    it('forecasts the default auction bid at the floor, where only part of the landscape clears', async () => {
+      const token = freshToken();
+      await provision(token);
+      const products = await productsOf(token);
+      const mid = (id: string) => products.find(product => product.product_id === id)!.forecast.points[0].metrics.impressions.mid as number;
+      // The sidebar has no landscape, so its forecast is all of its traffic. Scaled to the banner's
+      // daily traffic (100000 against 60000) it is what the banner would get with no landscape;
+      // a bid at the 2.00 floor against a median of 2.62 and a sigma of 0.35 wins about 22% of it.
+      const unconstrained = mid('sidebar_auction') * (100_000 / 60_000);
+      expect(mid('banner_auction') / unconstrained).toBeGreaterThan(0.15);
+      expect(mid('banner_auction') / unconstrained).toBeLessThan(0.3);
     });
   });
 
