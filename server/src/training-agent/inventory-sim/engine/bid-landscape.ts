@@ -277,7 +277,7 @@ export function allocateLandscapeAuction(
     const seen = supplyOf(remaining, request.cells);
     const summary = landscapeCells.length > 0 ? summaryMedian(landscapeCells, remaining, medianOf) : 0;
 
-    if (bid <= 0 || request.daily_budget <= 0) {
+    if (bid <= 0) {
       const entry: LandscapeAuctionResult = { taken: new Map() };
       if (landscapeCells.length > 0) {
         entry.record = {
@@ -294,7 +294,9 @@ export function allocateLandscapeAuction(
     }
 
     const eligible = request.cells.filter(cell => bid + EPSILON >= floorOf(cell));
-    const affordable = Math.floor((request.daily_budget * 1000) / bid + EPSILON);
+    // A line with no budget left wins nothing, but its record still says what the bid could have won.
+    const spent = request.daily_budget <= 0;
+    const affordable = spent ? 0 : Math.floor((request.daily_budget * 1000) / bid + EPSILON);
     if (landscapeCells.length === 0) {
       result.set(request.id, { taken: takeEqualShare(remaining, eligible, affordable) });
       continue;
@@ -327,7 +329,7 @@ export function allocateLandscapeAuction(
         win_rate: seen > 0 ? reachable.weighted / seen : 0,
         remaining: seen,
         won,
-        limited_by: affordable < reachable.total ? 'budget' : 'win_rate',
+        limited_by: spent || affordable < reachable.total ? 'budget' : 'win_rate',
       },
     };
     if (lost) entry.lost = lost;

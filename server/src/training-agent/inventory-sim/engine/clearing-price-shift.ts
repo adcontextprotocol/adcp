@@ -36,7 +36,8 @@ interface ShiftScope {
   last: number;
   cells: Set<number>;
 }
-const scopes = new WeakMap<ClearingPriceShift, ShiftScope>();
+/** A scope depends on the season's calendar and slots as well as the shift, so it is cached per season traffic and per shift object. */
+const scopes = new WeakMap<SeasonTraffic, WeakMap<ClearingPriceShift, ShiftScope>>();
 
 function invalid(message: string): never {
   throw new EngineError('INVALID_CLEARING_PRICE_SHIFT', message);
@@ -98,14 +99,19 @@ export function validateClearingPriceShift(traffic: SeasonTraffic, input: Cleari
 }
 
 function scopeOf(traffic: SeasonTraffic, shift: ClearingPriceShift): ShiftScope {
-  let scope = scopes.get(shift);
+  let forTraffic = scopes.get(traffic);
+  if (!forTraffic) {
+    forTraffic = new WeakMap();
+    scopes.set(traffic, forTraffic);
+  }
+  let scope = forTraffic.get(shift);
   if (!scope) {
     scope = {
       first: traffic.calendar.dayOfDate(shift.start_date),
       last: traffic.calendar.dayOfDate(shift.end_date),
       cells: new Set(traffic.slots.filter(slot => coversCell(shift, slot)).map(slot => slot.index)),
     };
-    scopes.set(shift, scope);
+    forTraffic.set(shift, scope);
   }
   return scope;
 }

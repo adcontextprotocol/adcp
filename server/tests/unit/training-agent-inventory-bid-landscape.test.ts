@@ -319,6 +319,22 @@ describe('clearing_price_shift and the bid landscape on the inventory tenants', 
       expectCanonical('comply_test_controller', truth);
     });
 
+    it('gives an auction package on a placement without a landscape no auction_days, beside one that has them', async () => {
+      const token = freshToken();
+      await provision(token);
+      await book(token, [
+        { product_id: 'banner_auction', pricing_option_id: 'banner_auction_cpm', budget: 30_000, bid_price: 3 },
+        { product_id: 'sidebar_auction', pricing_option_id: 'sidebar_auction_cpm', budget: 30_000, bid_price: 3 },
+      ]);
+      expect((await advanceTo(token, afterFirstDay)).success).toBe(true);
+      const truth = await truthOf(token, { include: ['auction_days'] });
+      expect(truth.success, JSON.stringify(truth).slice(0, 400)).toBe(true);
+      const banner = truth.packages.find((pkg: Structured) => pkg.product_id === 'banner_auction');
+      const sidebar = truth.packages.find((pkg: Structured) => pkg.product_id === 'sidebar_auction');
+      expect(banner.auction_days).toHaveLength(1);
+      expect(sidebar).not.toHaveProperty('auction_days');
+    });
+
     it('carries the landscape without per-day detail unless auction_days is asked for', async () => {
       const { token } = await shiftedFirstDay();
       const truth = await truthOf(token);

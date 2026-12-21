@@ -588,7 +588,8 @@ export class InventoryPlatform implements DecisioningPlatform<{ strict: boolean 
 
   /** The CPM a package books at under a pricing option when it names no bid:
    * a guaranteed option's fixed price, an auction option's floor, otherwise
-   * the product's own rate or its placements' lowest floor. */
+   * the product's own rate or its placements' lowest floor in `seed`, the
+   * season the caller's simulation runs on. */
   private optionCpm(product: SeedProduct, option: SeededPricingRecord | undefined, seed: SeasonSeed): number {
     if (product.delivery_type === 'guaranteed') return (option && fixedPrice(option)) ?? product.rate_cpm!;
     return (option && floorPrice(option))
@@ -683,7 +684,10 @@ export class InventoryPlatform implements DecisioningPlatform<{ strict: boolean 
     const lag = Math.max(...placements.map(placement => placement.reporting_lag_days));
     const guaranteed = product.delivery_type === 'guaranteed';
     // The guidance is read from the season the caller's simulation runs on,
-    // at its baseline: a shift or the daily wobble never moves it.
+    // at its baseline: a shift or the daily wobble never moves it. Its
+    // percentiles are the competing clearing prices of that baseline landscape.
+    // Its `floor` is an extra key repeating the option's `floor_price`; AdCP's
+    // price-guidance object defines only p25, p50, p75 and p90.
     const guidance = guaranteed ? undefined : priceGuidance(sim.seed, product);
     // Each pricing option books at its own CPM. The forecast is priced at the
     // first option's, and when another option books at a different rate its

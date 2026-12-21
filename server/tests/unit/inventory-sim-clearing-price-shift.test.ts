@@ -19,6 +19,7 @@ import {
   type SeedBidLandscape,
   type WinShareCutInput,
 } from '../../src/training-agent/inventory-sim/engine/index.js';
+import { shiftsCovering } from '../../src/training-agent/inventory-sim/engine/clearing-price-shift.js';
 
 const at = (iso: string) => Date.parse(iso);
 const NOW = at('2026-11-30T12:00:00Z');
@@ -369,6 +370,21 @@ describe('clearing price shift: scope', () => {
     const shifted = runDayOne([shiftInput({ placement_ids: ['medium_rectangle'] })]);
     expect(shifted.clearingPriceShifts()[0].lost_impressions).toBe(wonTotal(control, 'r') - wonTotal(shifted, 'r'));
     expect(shifted.clearingPriceShifts()[0].lost_impressions).toBeGreaterThan(0);
+  });
+});
+
+describe('clearing price shift: scope of a shift object used on two seasons', () => {
+  it('is worked out per season, so a reused shift object covers the cells of each', () => {
+    const small = trafficFor(US);
+    const large = trafficFor(RUN);
+    expect(large.slots.length).toBeGreaterThan(small.slots.length);
+    const shift = validateClearingPriceShift(small, shiftInput());
+    const day = small.calendar.dayOfDate('2026-12-01');
+    const lastSmall = small.slots.length - 1;
+    const lastLarge = large.slots.length - 1;
+    expect(shiftsCovering(small, [shift], day, lastSmall)).toEqual([shift]);
+    expect(shiftsCovering(large, [shift], large.calendar.dayOfDate('2026-12-01'), lastLarge)).toEqual([shift]);
+    expect(shiftsCovering(small, [shift], day, lastLarge)).toEqual([]);
   });
 });
 

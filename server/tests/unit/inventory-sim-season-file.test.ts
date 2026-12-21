@@ -942,12 +942,20 @@ describe('season file: bid landscape', () => {
     );
   });
 
-  it('fingerprints a shipped season as it did before the field existed', () => {
+  // An explicit undefined landscape is dropped from the canonical form, so it does not change the fingerprint.
+  // The real guards are the pinned fingerprints in the next test and the pinned engine outputs of the shipped seasons in inventory-sim-engine.test.ts.
+  it('does not change the fingerprint of a shipped season when a placement\'s landscape is set to undefined', () => {
     for (const [, seed] of [...SEEDS, ['ADSERVER_US_SEASON', ADSERVER_US_SEASON] as [string, SeasonSeed]]) {
       const clone = structuredClone(seed);
       for (const placement of clone.placements) placement.bid_landscape = undefined;
       expect(seasonFingerprint(clone)).toBe(seasonFingerprint(seed));
     }
+  });
+
+  it('pins the fingerprint of each shipped season', () => {
+    expect(seasonFingerprint(ADSERVER_SEASON)).toBe('sha256:5bead01d85ba6439752558d0888c171f2edb825bd0a17d552060788eaacf60f3');
+    expect(seasonFingerprint(CONTENT_SEASON)).toBe('sha256:7eb481c0feed40683e081fa3e60e62d6fd3c4a4d4f72b851e011f747b869e7ba');
+    expect(seasonFingerprint(ADSERVER_US_SEASON)).toBe('sha256:4220bd4a73cf3aa972a05e222b2ce9e0f3761f48c281e5a6e9542daf07c9974e');
   });
 
   it('fingerprints a season with a landscape differently, and a changed daily_sigma too', () => {

@@ -634,17 +634,38 @@ describe('bid landscape: allocation', () => {
     });
 
     it.each([
-      ['a bid of 0', 0, 5],
-      ['a negative bid', -1, 5],
-      ['a budget of 0', 4, 0],
-      ['a negative budget', 4, -3],
-    ])('takes nothing for %s and records a limit by budget', (_label, bid, budget) => {
+      ['a bid of 0', 0],
+      ['a negative bid', -1],
+    ])('takes nothing for %s and records a limit by budget', (_label, bid) => {
       const { market, floorOf } = marketOf(ONE_PLACEMENT);
       const remaining = counts([[0, 100], [1, 50]]);
-      const result = allocateLandscapeAuction(remaining, [line('a', [0, 1], bid, budget)], floorOf, market).get('a')!;
+      const result = allocateLandscapeAuction(remaining, [line('a', [0, 1], bid, 5)], floorOf, market).get('a')!;
       expect(result.taken).toEqual(new Map());
       expect(result.record).toEqual({ bid_cpm: bid, median_cpm_realised: 4, win_rate: 0, remaining: 150, won: 0, limited_by: 'budget' });
       expect(remaining).toEqual(counts([[0, 100], [1, 50]]));
+    });
+
+    it.each([
+      ['a budget of 0', 0],
+      ['a negative budget', -3],
+    ])('takes nothing for %s but still reports what the bid could win', (_label, budget) => {
+      const { market, floorOf } = marketOf(ONE_PLACEMENT);
+      const remaining = counts([[0, 100], [1, 50]]);
+      const result = allocateLandscapeAuction(remaining, [line('a', [0, 1], 4, budget)], floorOf, market).get('a')!;
+      const open = allocateLandscapeAuction(counts([[0, 100], [1, 50]]), [line('a', [0, 1], 4)], floorOf, market).get('a')!;
+      expect(result.taken).toEqual(new Map());
+      expect(result.record!.win_rate).toBeGreaterThan(0);
+      expect(result.record).toEqual({ ...open.record, won: 0, limited_by: 'budget' });
+      expect(remaining).toEqual(counts([[0, 100], [1, 50]]));
+    });
+
+    it('records the true win rate on a day the budget is spent, and a win rate of 0 only when the bid is below every floor', () => {
+      const { market, floorOf } = marketOf({ ...ONE_PLACEMENT, floors: { p: 3 } });
+      const spent = allocateLandscapeAuction(counts([[0, 100]]), [line('a', [0], 4, 0)], floorOf, market).get('a')!;
+      expect(spent.record).toMatchObject({ won: 0, limited_by: 'budget' });
+      expect(spent.record!.win_rate).toBeCloseTo(winRate(4, 4, SIGMA), 12);
+      const below = allocateLandscapeAuction(counts([[0, 100]]), [line('a', [0], 2.5)], floorOf, market).get('a')!;
+      expect(below.record).toMatchObject({ win_rate: 0, won: 0, limited_by: 'win_rate' });
     });
 
     it('records a degenerate line without a landscape cell as no record', () => {
@@ -1170,6 +1191,23 @@ describe('bid landscape: simulation truth', () => {
       expect(Object.keys(truth.g)).not.toContain('auction_days');
     });
 
+    it('gives an auction booking none when none of its placements has a landscape, but [] when one does and no day falls in the window', () => {
+      const mixed = structuredClone(seed);
+      mixed.products.push({ product_id: 'harbor_auction', name: 'Harbor auction', description: 'Harbor, auctioned.', delivery_type: 'non_guaranteed', placement_ids: ['harbor'] });
+      const both = InventorySimulation.create(mixed, NOW);
+      both.book({ booking_id: 'n', product_id: 'northstar_auction', ...FLIGHT, budget: 1_000_000_000, bid_cpm: 3 }, NOW);
+      both.book({ booking_id: 'h', product_id: 'harbor_auction', ...FLIGHT, budget: 1_000_000_000, bid_cpm: 3 }, NOW);
+      both.advanceTo(after('2026-12-05'));
+      const byId = (options: { startDay: number; endDay: number }) =>
+        Object.fromEntries(simulationTruth(both, { auctionDays: options }).bookings.map(booking => [booking.booking_id, booking]));
+      const inWindow = byId(window(mixed, '2026-12-01', '2026-12-31'));
+      expect(inWindow.n.auction_days).toHaveLength(5);
+      expect(Object.keys(inWindow.h)).not.toContain('auction_days');
+      const outside = byId(window(mixed, '2026-12-08', '2026-12-20'));
+      expect(outside.n.auction_days).toEqual([]);
+      expect(Object.keys(outside.h)).not.toContain('auction_days');
+    });
+
     it('adds no key without the option, and leaves the rest of the truth as it was', () => {
       const plain = simulationTruth(sim);
       expect(plain.bookings.every(booking => !('auction_days' in booking))).toBe(true);
@@ -1205,6 +1243,23 @@ describe('bid landscape: simulation truth', () => {
       const entries = simulationTruth(budgeted, { auctionDays: window(seed, '2026-12-01', '2026-12-31') }).bookings[0].auction_days!;
       expect(entries).toHaveLength(3);
       expect(entries.every(entry => entry.limited_by === 'budget')).toBe(true);
+    });
+
+    it('keeps the true win rate on the days after the budget is spent, with nothing won', () => {
+      const spent = InventorySimulation.create(seed, NOW);
+      spent.book({ booking_id: 'n', product_id: 'northstar_auction', ...FLIGHT, budget: 1_000_000_000, bid_cpm: 3 }, NOW);
+      spent.advanceTo(after('2026-12-02'));
+      spent.update('n', { budget: 1 }, after('2026-12-02'));
+      spent.advanceTo(after('2026-12-05'));
+      const entries = simulationTruth(spent, { auctionDays: window(seed, '2026-12-01', '2026-12-31') }).bookings[0].auction_days!;
+      const idle = entries.filter(entry => entry.won === 0);
+      expect(idle.map(entry => entry.date)).toEqual(['2026-12-03', '2026-12-04', '2026-12-05']);
+      expect(entries.filter(entry => entry.won > 0).length).toBeGreaterThan(0);
+      for (const entry of idle) {
+        expect(entry.limited_by).toBe('budget');
+        expect(entry.win_rate).toBeGreaterThan(0);
+        expect(entry.remaining).toBeGreaterThan(0);
+      }
     });
 
     it('reports the shifted median on the days a shift covers', () => {

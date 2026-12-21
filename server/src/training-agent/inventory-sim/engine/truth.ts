@@ -8,7 +8,7 @@ import type { InventorySimulation } from './simulation.js';
 import { seasonHasBidLandscape } from './bid-landscape.js';
 import { conversionFactorOn } from './conversion-cut.js';
 import { bookingDeliveryType } from './faults.js';
-import type { AuctionDay, BookingKind, BookingStatus, BookingTargeting, CellRates, ClearingPriceShift, ConversionCut, DeliveryMetrics, ReportingGap, WinShareCut } from './types.js';
+import type { AuctionDay, Booking, BookingKind, BookingStatus, BookingTargeting, CellRates, ClearingPriceShift, ConversionCut, DeliveryMetrics, ReportingGap, WinShareCut } from './types.js';
 
 export interface SimulationTruthOptions {
   /** Only these bookings. Default: all of them. */
@@ -112,6 +112,13 @@ interface CellSums {
   conversions: number;
 }
 
+/** Whether any cell a booking can serve on belongs to a placement with a bid landscape: the only bookings that have auction days to report. */
+function hasLandscapeCell(traffic: InventorySimulation['traffic'], booking: Pick<Booking, 'product_id' | 'targeting'>): boolean {
+  return traffic
+    .eligibleCells(booking.product_id, booking.targeting)
+    .some(cell => traffic.placements.get(traffic.placementOf(cell))?.bid_landscape !== undefined);
+}
+
 export function simulationTruth(sim: InventorySimulation, options: SimulationTruthOptions = {}): SimulationTruth {
   const { traffic, state } = sim;
   const slotLabels = (cell: number) => {
@@ -190,7 +197,7 @@ export function simulationTruth(sim: InventorySimulation, options: SimulationTru
         delivered: { ...booking.delivered },
         ...(simulated && { simulated }),
         cells,
-        ...(auctionWindow && booking.kind === 'auction' && {
+        ...(auctionWindow && booking.kind === 'auction' && hasLandscapeCell(traffic, booking) && {
           auction_days: booking.days
             .filter(day => day.auction !== undefined && day.day >= auctionWindow.first && day.day < auctionWindow.last)
             .map(({ date, auction }) => {
