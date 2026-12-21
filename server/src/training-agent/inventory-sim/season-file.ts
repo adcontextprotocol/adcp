@@ -49,6 +49,11 @@ function isCalendarDate(date: string): boolean {
 }
 
 const channel = z.enum(['display', 'olv', 'podcast', 'newsletter', 'creator_video']);
+const deliveryType = z.enum(['guaranteed', 'non_guaranteed']);
+/** The channels a placement may name. */
+export const SEASON_CHANNELS: readonly string[] = channel.options;
+/** The delivery types a product may name. */
+export const SEASON_DELIVERY_TYPES: readonly string[] = deliveryType.options;
 const isoDate = z
   .string()
   .regex(DATE_SHAPE, 'must be a YYYY-MM-DD date')
@@ -129,7 +134,7 @@ const product = z.strictObject({
   product_id: z.string(),
   name: z.string(),
   description: z.string(),
-  delivery_type: z.enum(['guaranteed', 'non_guaranteed']),
+  delivery_type: deliveryType,
   placement_ids: z.array(z.string()),
   property_ids: z.array(z.string()).optional(),
   segment_id: z.string().optional(),

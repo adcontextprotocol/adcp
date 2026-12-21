@@ -23,7 +23,7 @@ import { loadSandbox, type LoadedSandbox } from '../account-sandbox.js';
 import type { SessionState } from '../types.js';
 import { ENGINE_VERSION, EngineError, type SeasonSeed } from './engine/index.js';
 import { resetMarket } from './market-store.js';
-import { WORLD_BUILD_BUDGET, canonicalJson, parseSeasonSeed, seasonFingerprint } from './season-file.js';
+import { SEASON_CHANNELS, SEASON_DELIVERY_TYPES, WORLD_BUILD_BUDGET, canonicalJson, parseSeasonSeed, seasonFingerprint } from './season-file.js';
 
 export const SANDBOX_WORLD_SCENARIO = 'sandbox_world';
 
@@ -38,7 +38,7 @@ const WORLD_DOC_PREFIX = 'inventory_world\u001f';
 const NEUTRAL_CORRUPT_MESSAGE = 'This sandbox market cannot be loaded. Call reset_state.';
 
 /** Credentials every holder shares: one caller's world would be every holder's. */
-const SHARED_PRINCIPALS: ReadonlySet<string> = new Set(['static:public', 'anonymous']);
+const SHARED_PRINCIPALS: ReadonlySet<string> = new Set(['static:public', 'static:public:shared', 'static:primary', 'anonymous']);
 
 type Json = Record<string, unknown>;
 
@@ -103,26 +103,23 @@ function tenantWorldRules(tenantSeed: SeasonSeed): TenantWorldRules {
   return rules;
 }
 
-const KNOWN_CHANNELS: ReadonlySet<string> = new Set(['display', 'olv', 'podcast', 'newsletter', 'creator_video']);
-const KNOWN_DELIVERY_TYPES: ReadonlySet<string> = new Set(['guaranteed', 'non_guaranteed']);
-
 /** Channels and delivery types the tenant does not use, read from the raw season: both are valid values the
  * loader accepts, so only the tenant can refuse them. Formats the tenant lacks are the loader's own check. */
 function fitProblems(season: unknown, rules: TenantWorldRules): string[] {
   const problems: string[] = [];
   if (!isPlainObject(season)) return problems;
-  const list = (items: unknown, path: string, field: string, known: ReadonlySet<string>, allowed: ReadonlySet<string>, what: string, verb: string) => {
+  const list = (items: unknown, path: string, field: string, known: readonly string[], allowed: ReadonlySet<string>, what: string, verb: string) => {
     if (!Array.isArray(items)) return;
     items.forEach((item, i) => {
-      if (problems.length >= MAX_DETAIL_LINES || !isPlainObject(item)) return;
+      if (!isPlainObject(item)) return;
       const value = item[field];
-      if (typeof value === 'string' && known.has(value) && !allowed.has(value)) {
+      if (typeof value === 'string' && known.includes(value) && !allowed.has(value)) {
         problems.push(`${path}[${i}].${field}: ${value} is not a ${what} this tenant ${verb}; it ${verb} ${[...allowed].sort().join(', ')}`);
       }
     });
   };
-  list(season.placements, 'placements', 'channel', KNOWN_CHANNELS, rules.channels, 'channel', 'serves');
-  list(season.products, 'products', 'delivery_type', KNOWN_DELIVERY_TYPES, rules.deliveryTypes, 'delivery type', 'sells');
+  list(season.placements, 'placements', 'channel', SEASON_CHANNELS, rules.channels, 'channel', 'serves');
+  list(season.products, 'products', 'delivery_type', SEASON_DELIVERY_TYPES, rules.deliveryTypes, 'delivery type', 'sells');
   return problems;
 }
 
@@ -134,21 +131,18 @@ function problemLines(error: EngineError): string[] {
 
 type Built = { seed: SeasonSeed } | { problems: string[] };
 
-/** Parse a season for a tenant: the loader with the tenant's formats and the build budget, then the tenant's channels
- * and delivery types. */
+/** Parse a season for a tenant: the tenant's channels and delivery types, which refuse a world before any traffic is
+ * built, then the loader with the tenant's formats and the build budget. */
 function buildWorld(season: unknown, tenantSeed: SeasonSeed, source: string): Built {
   const rules = tenantWorldRules(tenantSeed);
   const fit = fitProblems(season, rules);
-  let seed: SeasonSeed | undefined;
-  let problems: string[] = [];
+  if (fit.length > 0) return { problems: fit };
   try {
-    seed = parseSeasonSeed(season, source, { ...WORLD_BUILD_BUDGET, formats: rules.formats });
+    return { seed: parseSeasonSeed(season, source, { ...WORLD_BUILD_BUDGET, formats: rules.formats }) };
   } catch (error) {
     if (!(error instanceof EngineError)) throw error;
-    problems = problemLines(error);
+    return { problems: problemLines(error) };
   }
-  problems.push(...fit);
-  return problems.length > 0 || !seed ? { problems } : { seed };
 }
 
 function refusalDetail(source: string, problems: string[]): string {

@@ -244,6 +244,17 @@ describe('clock provenance and truth follow the effective season', () => {
     expect(truth).toMatchObject({ success: true, seed_id: 'small-season', season_fingerprint: stored.season_fingerprint, engine_version: ENGINE_VERSION });
   });
 
+  it('refuses a bad clock operation without resolving the world', async () => {
+    const principal = demoPrincipal();
+    await put(principal, small());
+    await tamper(principal, ADSERVER, doc => {
+      doc.season_fingerprint = 'sha256:0000';
+    });
+    const clock = await runWithSessionContext(() => withCallerMarkets(principal, () =>
+      handleSandboxClock({ operation: 'rewind' }, ctx(principal), { tenantId: ADSERVER, seed: ADSERVER_SEASON }, unused)));
+    expect(clock).toEqual({ success: false, error: 'INVALID_PARAMS', error_detail: 'sandbox_clock requires params.operation: get, start or advance_time' });
+  });
+
   it('reports the tenant season when the caller has no world', async () => {
     const principal = demoPrincipal();
     const clock = await runWithSessionContext(() => withCallerMarkets(principal, () =>
@@ -279,7 +290,7 @@ describe('sandbox_world get', () => {
   });
 
   it('is open to the shared credential and to a caller with no credential', async () => {
-    for (const principal of ['static:public', 'anonymous', undefined]) {
+    for (const principal of ['static:public', 'static:primary', 'static:public:shared', 'anonymous', undefined]) {
       const result = await get(principal);
       expect(result.success).toBe(true);
       expect(worldOf(result).uploaded).toBe(false);
@@ -412,8 +423,29 @@ describe('tenant fit', () => {
     (season.placements as Json[])[0].channel = 'podcast';
     const result = await put(demoPrincipal(), season);
     expect(result.error).toBe('INVALID_PARAMS');
-    expect(String(result.error_detail)).toMatch(/^Season params\.season is invalid:\n/);
+    expect(String(result.error_detail)).toBe('Season params.season is invalid:\n  placements[0].channel: podcast is not a channel this tenant serves; it serves display, olv');
     expect(String(result.error_detail)).toContain('placements[0].channel: podcast is not a channel this tenant serves; it serves display, olv');
+  });
+
+  it('lists every fit problem and counts the ones past 50', async () => {
+    const season = small();
+    const placement = (season.placements as Json[])[0];
+    season.placements = Array.from({ length: 60 }, (_, i) => ({ ...placement, placement_id: `pod_${i}`, channel: 'podcast' }));
+    const lines = String((await put(demoPrincipal(), season)).error_detail).split('\n');
+    expect(lines[0]).toBe('Season params.season is invalid:');
+    expect(lines).toHaveLength(1 + 50 + 1);
+    expect(lines[1]).toContain('placements[0].channel: podcast is not a channel this tenant serves');
+    expect(lines[50]).toContain('placements[49].channel');
+    expect(lines[51]).toBe('  ...and 10 more');
+  });
+
+  it('refuses a world that does not fit the tenant before it builds any traffic', async () => {
+    const season = small();
+    (season.placements as Json[])[0].channel = 'podcast';
+    const before = parseCalls();
+    const result = await put(demoPrincipal(), season);
+    expect(result.error).toBe('INVALID_PARAMS');
+    expect(parseCalls()).toBe(before);
   });
 
   it('refuses a format outside the tenant\'s, with the formats it supports', async () => {
@@ -599,12 +631,12 @@ describe('shared credentials', () => {
     error_detail: 'sandbox_world put needs a credential of your own; the shared credential is not accepted',
   };
 
-  it('refuses put on the public token and on no credential, and stores nothing', async () => {
-    for (const principal of ['static:public', 'anonymous', undefined, '']) {
+  it('refuses put on the public token, the operator token, the shared public sandbox and on no credential, and stores nothing', async () => {
+    for (const principal of ['static:public', 'static:primary', 'static:public:shared', 'anonymous', undefined, '']) {
       expect(await put(principal, small())).toEqual(refusal);
     }
     await runWithSessionContext(async () => {
-      for (const principal of ['static:public', 'anonymous']) {
+      for (const principal of ['static:public', 'static:primary', 'static:public:shared', 'anonymous']) {
         const { session } = await loadSandbox(principal);
         expect([...session.principalConfigurations.keys()].some(key => key.startsWith('inventory_world'))).toBe(false);
       }

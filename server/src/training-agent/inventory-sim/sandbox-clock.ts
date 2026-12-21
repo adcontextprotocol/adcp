@@ -108,6 +108,9 @@ export async function handleSandboxClock(
   claimUnusedSandbox: UnusedSandboxClaim,
 ): Promise<Json> {
   const operation = params.operation;
+  if (operation !== 'get' && operation !== 'start' && operation !== 'advance_time') {
+    return failure('INVALID_PARAMS', 'sandbox_clock requires params.operation: get, start or advance_time');
+  }
   const sandbox = await loadSandbox(ctx.principal);
   const seed = effectiveSeedIn(sandbox.session, market.tenantId, ctx.principal, market.seed);
   const provenance = { seed_id: seed.seed_id, season_fingerprint: seasonFingerprint(seed), engine_version: ENGINE_VERSION };
@@ -120,9 +123,6 @@ export async function handleSandboxClock(
     };
   }
   if (operation === 'start') return startClock(params, ctx, sandbox, nowMs, claimUnusedSandbox, provenance);
-  if (operation !== 'advance_time') {
-    return failure('INVALID_PARAMS', 'sandbox_clock requires params.operation: get, start or advance_time');
-  }
   const hasTo = params.to !== undefined;
   const hasBy = params.by !== undefined;
   if (hasTo === hasBy) return failure('INVALID_PARAMS', 'advance_time takes exactly one of params.to (an RFC 3339 date-time) or params.by (an ISO 8601 duration)');
