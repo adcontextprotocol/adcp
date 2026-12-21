@@ -884,3 +884,173 @@ describe('bid landscape: a simulated day', () => {
     });
   });
 });
+
+describe('bid landscape: forecasts', () => {
+  const at = (iso: string) => Date.parse(`${iso}T00:00:00Z`);
+  const NOW = Date.parse('2026-11-30T12:00:00Z');
+  const FLIGHT = { flight_start_ms: at('2026-12-01'), flight_end_ms: at('2026-12-30') };
+
+  // Win rates of the 2.62 / 0.35 landscape, computed with `erf` outside the engine.
+  const W_AT_FLOOR = 0.2202035021966981;
+  const W_AT_3 = 0.650609173997143;
+
+  const stripped = (seed: SeasonSeed): SeasonSeed => {
+    const clone = structuredClone(seed);
+    for (const placement of clone.placements) delete placement.bid_landscape;
+    return clone;
+  };
+  const sims = (seed: SeasonSeed) => InventorySimulation.create(seed, NOW);
+
+  describe('on a season whose auction placement has a landscape', () => {
+    const landscape = withLandscape(ADSERVER_US_SEASON, LANDSCAPE, 'northstar');
+    const query = { product_id: 'northstar_auction', ...FLIGHT, budget: 1_000_000_000 };
+
+    it('weights what is available by the win rate of the bid, at 3 and at the floor', () => {
+      const shipped = sims(ADSERVER_US_SEASON).forecast({ ...query, bid_cpm: 3 }, NOW);
+      expect(shipped.available).toBeGreaterThan(1_000_000);
+      for (const [bid, w] of [[3, W_AT_3], [2, W_AT_FLOOR]] as const) {
+        const forecast = sims(landscape).forecast({ ...query, bid_cpm: bid }, NOW);
+        expect(Math.abs(forecast.available - Math.round(w * shipped.available))).toBeLessThanOrEqual(1);
+        expect(forecast.impressions).toBe(forecast.available);
+      }
+    });
+
+    it('forecasts nothing below the floor', () => {
+      const forecast = sims(landscape).forecast({ ...query, bid_cpm: 1.5 }, NOW);
+      expect(forecast).toMatchObject({ available: 0, impressions: 0, low: 0, high: 0, spend: 0 });
+      expect(forecast.capacity).toBeGreaterThan(0);
+    });
+
+    it('caps impressions at what the budget buys and keeps low and high around them', () => {
+      const shipped = sims(ADSERVER_US_SEASON).forecast({ ...query, bid_cpm: 3 }, NOW);
+      const open = sims(landscape).forecast({ ...query, bid_cpm: 3 }, NOW);
+      const budget = 1500;
+      const capped = sims(landscape).forecast({ ...query, budget, bid_cpm: 3 }, NOW);
+      expect(capped.available).toBe(open.available);
+      expect(capped.impressions).toBe(Math.floor((budget * 1000) / 3));
+      expect(capped.impressions).toBeLessThan(capped.available);
+      expect(capped.low).toBeLessThanOrEqual(capped.impressions);
+      expect(capped.high).toBeGreaterThanOrEqual(capped.impressions);
+      expect(open.low).toBeLessThanOrEqual(open.impressions);
+      expect(open.high).toBeGreaterThanOrEqual(open.impressions);
+      expect(open.capacity).toBe(shipped.capacity);
+      expect(open.booked).toBe(shipped.booked);
+    });
+
+    it('does not move with the daily spread', () => {
+      const steady = sims(withLandscape(ADSERVER_US_SEASON, { ...LANDSCAPE, daily_sigma: 0 }, 'northstar'));
+      const wobbly = sims(withLandscape(ADSERVER_US_SEASON, { ...LANDSCAPE, daily_sigma: 0.05 }, 'northstar'));
+      expect(wobbly.forecast({ ...query, bid_cpm: 3 }, NOW)).toEqual(steady.forecast({ ...query, bid_cpm: 3 }, NOW));
+    });
+
+    it('is untouched on the guaranteed products of the season', () => {
+      for (const product_id of ['harbor_guaranteed', 'meridian_guaranteed']) {
+        const guaranteed = { product_id, ...FLIGHT, budget: 100_000 };
+        expect(sims(landscape).forecast(guaranteed, NOW)).toEqual(sims(ADSERVER_US_SEASON).forecast(guaranteed, NOW));
+      }
+    });
+  });
+
+  describe('against bookings and mixed placements', () => {
+    const seed = fixtureSeed();
+    const plain = stripped(seed);
+    const GOAL = { booking_id: 'g', product_id: 'banner_guaranteed', ...FLIGHT, budget: 100_000, impression_goal: 1_500_000 };
+    const BID = 3;
+    const BUDGET = 2000;
+
+    const forecastOn = (season: SeasonSeed, productId: string, extra: { bid_cpm?: number; budget?: number } = {}) => {
+      const sim = sims(season);
+      sim.book(GOAL, NOW);
+      return sim.forecast({ product_id: productId, ...FLIGHT, ...extra }, NOW);
+    };
+
+    it('weights only what the bookings left on a placement with a landscape', () => {
+      const raw = forecastOn(plain, 'banner_auction');
+      const forecast = forecastOn(seed, 'banner_auction', { bid_cpm: BID });
+      // The booking holds part of the banner; weighting the whole forecast and then subtracting the booking would land far from the residual's weight.
+      expect(raw.booked).toBeGreaterThan(1_000_000);
+      expect(raw.available).toBe(raw.capacity - raw.booked);
+      expect(Math.abs(forecast.available - Math.round(W_AT_3 * raw.available))).toBeLessThanOrEqual(1);
+      expect(Math.abs(forecast.available - Math.round(W_AT_3 * raw.capacity - raw.booked))).toBeGreaterThan(100_000);
+      expect(forecast.capacity).toBe(raw.capacity);
+      expect(forecast.booked).toBe(raw.booked);
+    });
+
+    it('counts a placement without a landscape in full beside one with', () => {
+      const rawBanner = forecastOn(plain, 'banner_auction');
+      const rawSidebar = forecastOn(plain, 'sidebar_auction');
+      const rawSite = forecastOn(plain, 'site_auction');
+      expect(rawSite.available).toBe(rawBanner.available + rawSidebar.available);
+      // The sidebar is nobody's booking and has no landscape: the bid does not thin it.
+      expect(rawSidebar.available).toBe(rawSidebar.capacity);
+
+      const handComputed = W_AT_3 * rawBanner.available + rawSidebar.available;
+      const site = forecastOn(seed, 'site_auction', { bid_cpm: BID });
+      expect(Math.abs(site.available - Math.round(handComputed))).toBeLessThanOrEqual(1);
+      expect(forecastOn(seed, 'sidebar_auction', { bid_cpm: BID }).available).toBe(rawSidebar.available);
+      expect(site.capacity).toBe(rawSite.capacity);
+      expect(site.booked).toBe(rawSite.booked);
+    });
+
+    it('is the smaller of the weighted residual and what the budget buys', () => {
+      const rawBanner = forecastOn(plain, 'banner_auction');
+      const rawSidebar = forecastOn(plain, 'sidebar_auction');
+      const weighted = W_AT_3 * rawBanner.available + rawSidebar.available;
+      const affordable = Math.floor((BUDGET * 1000) / BID);
+      expect(affordable).toBeLessThan(weighted);
+      const capped = forecastOn(seed, 'site_auction', { bid_cpm: BID, budget: BUDGET });
+      expect(capped.impressions).toBe(affordable);
+      expect(capped.spend).toBe(BUDGET);
+      expect(Math.abs(capped.available - Math.round(weighted))).toBeLessThanOrEqual(1);
+      expect(capped.low).toBeLessThanOrEqual(affordable);
+      expect(capped.high).toBeLessThanOrEqual(affordable);
+
+      const open = forecastOn(seed, 'site_auction', { bid_cpm: BID });
+      expect(open.impressions).toBe(open.available);
+      expect(open.low).toBeLessThanOrEqual(open.impressions);
+      expect(open.high).toBeGreaterThanOrEqual(open.impressions);
+    });
+
+    it('wins nothing on the placement with a landscape below its floor and all of the one without', () => {
+      const rawSidebar = forecastOn(plain, 'sidebar_auction');
+      const rawBanner = forecastOn(plain, 'banner_auction');
+      expect(forecastOn(seed, 'banner_auction', { bid_cpm: 1.5 }).available).toBe(0);
+      const site = forecastOn(seed, 'site_auction', { bid_cpm: 1.5 });
+      expect(Math.abs(site.available - rawSidebar.available)).toBeLessThanOrEqual(1);
+      expect(site.available).toBeLessThan(rawSidebar.available + rawBanner.available);
+    });
+
+    it('leaves goal and share-of-voice forecasts as on the season without a landscape', () => {
+      const withShare = (season: SeasonSeed): SeasonSeed => {
+        const clone = structuredClone(season);
+        clone.products.push({
+          product_id: 'banner_takeover',
+          name: 'Banner takeover',
+          description: 'Half the banner impressions',
+          delivery_type: 'guaranteed',
+          placement_ids: ['banner'],
+          rate_cpm: 10,
+          share_of_voice: 0.5,
+        });
+        return clone;
+      };
+      const forecastWith = (season: SeasonSeed, product_id: string, booked: boolean) => {
+        const sim = sims(withShare(season));
+        if (booked) sim.book(GOAL, NOW);
+        return sim.forecast({ product_id, ...FLIGHT, budget: 50_000 }, NOW);
+      };
+      for (const product_id of ['banner_guaranteed', 'banner_takeover']) {
+        expect(forecastWith(seed, product_id, false).available).toBeGreaterThan(0);
+        for (const booked of [false, true]) {
+          expect(forecastWith(seed, product_id, booked)).toEqual(forecastWith(plain, product_id, booked));
+        }
+      }
+      // A bid on a guaranteed product changes nothing either.
+      expect(forecastOn(seed, 'banner_guaranteed', { bid_cpm: BID })).toEqual(forecastOn(plain, 'banner_guaranteed', { bid_cpm: BID }));
+    });
+
+    it('reads the plain forecast when no bid is given', () => {
+      expect(forecastOn(seed, 'site_auction')).toEqual(forecastOn(plain, 'site_auction'));
+    });
+  });
+});

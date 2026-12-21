@@ -31,7 +31,7 @@ import {
   type FractionalGoalRequest,
   type GoalRequest,
 } from './allocation.js';
-import { allocateLandscapeAuction, dailyMedian, seasonHasBidLandscape, type AuctionDayMarket } from './bid-landscape.js';
+import { allocateLandscapeAuction, baselineWinRateOf, dailyMedian, seasonHasBidLandscape, type AuctionDayMarket } from './bid-landscape.js';
 import { EngineError } from './errors.js';
 import { trafficFor, type SeasonTraffic } from './traffic.js';
 import type {
@@ -1434,6 +1434,8 @@ export class InventorySimulation {
     let booked = 0;
     let available: number;
     let refused = false;
+    const baseline = this.landscape && product.delivery_type === 'non_guaranteed' && query.bid_cpm !== undefined;
+    let weighted: { capacity: number; taken: number } | undefined;
     if (goalProduct) {
       const goal = this.goalAvailable(candidate, today, undefined, reader);
       capacity = goal.gross;
@@ -1441,6 +1443,27 @@ export class InventorySimulation {
       booked = Math.max(0, goal.held);
       goal.takes(available, tally);
       untouched = goal.untouched;
+    } else if (baseline) {
+      // An auction line wins the share `w` of what is left on a cell, so the forecast weights
+      // each cell's residual supply by the win rate of the bid on the baseline landscape.
+      const held = this.baseRun(today, undefined, reader).held;
+      let capacityW = 0;
+      let takenW = 0;
+      for (let day = first; day < last; day++) {
+        for (const cell of cells) {
+          const value = reader.read(day, cell);
+          if (value === 0) continue;
+          const part = Math.min(value, held.get(day)?.get(cell) ?? 0);
+          const w = baselineWinRateOf(this.traffic, cell, query.bid_cpm!);
+          capacity += value;
+          booked += part;
+          capacityW += value * w;
+          takenW += part * w;
+          if (value > part) tally(day, cell, (value - part) * w);
+        }
+      }
+      weighted = { capacity: capacityW, taken: takenW };
+      available = Math.max(0, Math.round(capacityW - takenW));
     } else {
       refused = product.share_of_voice !== undefined && this.harmsGoals(candidate, today, reader);
       const held = this.baseRun(today, undefined, reader).held;
@@ -1464,7 +1487,10 @@ export class InventorySimulation {
     const scale = goalProduct && !untouched ? (freeTotal > 0 ? impressions / freeTotal : 0) : (available > 0 ? impressions / available : 0);
     const sigma = Math.sqrt(this.forecastLogVariance(cells, first, last, today, reader.read));
     const halfWidth = Math.min(RANGE_Z * sigma, 2 * this.seed.forecast_error.log_clip);
-    const bound = (factor: number) => (refused ? 0 : Math.round(Math.min(affordable, Math.max(0, capacity * factor - booked))));
+    const bound = (factor: number) => {
+      if (weighted) return Math.round(Math.min(affordable, Math.max(0, weighted.capacity * factor - weighted.taken)));
+      return refused ? 0 : Math.round(Math.min(affordable, Math.max(0, capacity * factor - booked)));
+    };
     return {
       product_id: product.product_id,
       currency: this.seed.currency,
