@@ -1221,7 +1221,7 @@ function classifyRunStep(result: ComplianceResult, scenario: string, step: RunSt
   if (step.skipped && step.skip_reason === 'prerequisite_failed' && followsFixtureAbort(result, scenario, step)) {
     return 'setup_gap';
   }
-  return gradeOptionalPhaseStep(result, scenario, step, classifyComplianceStep(step, scenario));
+  return gradeOptionalPhaseStep(result, scenario, step, classifyComplianceStep(step, scenario, result));
 }
 
 /** The exact pinned storyboard phase a runner phase came from, if loadable. */
