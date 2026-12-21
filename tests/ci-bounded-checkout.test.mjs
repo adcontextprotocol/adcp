@@ -18,6 +18,10 @@ const FETCH_MERGE_BASE = path.join(REPO_ROOT, 'scripts', 'fetch-merge-base.sh');
 const FIXTURE_TIMEOUT_MS = 60_000;
 const ZERO_SHA = '0'.repeat(40);
 const UNKNOWN_SHA = '1'.repeat(40);
+// The fixtures drive bash scripts that only run on the Linux runners, and
+// fixtureEnv() points GIT_CONFIG_GLOBAL at os.devNull, which Git for Windows
+// cannot open. The workflow-shape checks below still run everywhere.
+const IS_WINDOWS = process.platform === 'win32';
 // Main runs this many commits past the PR's base, so the merge base sits
 // deeper than the first fetch window on the base side only.
 const MAIN_COMMITS_AFTER_PR_BASE = 10;
@@ -205,14 +209,14 @@ function runDetectWebChanges(clone, eventEnv, extraEnv = {}) {
 
 let origin;
 beforeAll(() => {
-  origin = createOrigin();
+  if (!IS_WINDOWS) origin = createOrigin();
 }, FIXTURE_TIMEOUT_MS);
 
 afterAll(() => {
   for (const directory of temporaryDirectories) fs.rmSync(directory, { recursive: true, force: true });
 });
 
-describe('scripts/fetch-merge-base.sh', () => {
+describe.skipIf(IS_WINDOWS)('scripts/fetch-merge-base.sh', () => {
   it('finds the full-history merge base when the base side needs deepening past a decoy ancestor', () => {
     const { prBase, docsMerge } = origin.shas;
     expect(git(origin.repo, ['merge-base', 'main', docsMerge])).toBe(prBase);
@@ -302,7 +306,7 @@ describe('scripts/fetch-merge-base.sh', () => {
   }, FIXTURE_TIMEOUT_MS);
 });
 
-describe('apps/web check change detection on a depth-1 checkout', () => {
+describe.skipIf(IS_WINDOWS)('apps/web check change detection on a depth-1 checkout', () => {
   it.each([
     ['a pull request that changes apps/web', 'webMerge', 'web=true'],
     ['a pull request that does not', 'docsMerge', 'web=false'],
