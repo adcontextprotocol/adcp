@@ -943,6 +943,17 @@ describe('bid landscape: forecasts', () => {
       expect(wobbly.forecast({ ...query, bid_cpm: 3 }, NOW)).toEqual(steady.forecast({ ...query, bid_cpm: 3 }, NOW));
     });
 
+    it('does not move with a clearing price shift, nor does the price guidance', () => {
+      const control = sims(landscape);
+      const shifted = sims(landscape);
+      shifted.setClearingPriceShift({ shift_id: 'squeeze', shift: 0.5, start_date: '2026-12-01', end_date: '2026-12-30' }, NOW);
+      for (const bid_cpm of [2, 3, 4]) {
+        expect(shifted.forecast({ ...query, bid_cpm }, NOW)).toEqual(control.forecast({ ...query, bid_cpm }, NOW));
+      }
+      const product = landscape.products.find(candidate => candidate.product_id === 'northstar_auction')!;
+      expect(priceGuidance(shifted.seed, product)).toEqual(priceGuidance(control.seed, product));
+    });
+
     it('is untouched on the guaranteed products of the season', () => {
       for (const product_id of ['harbor_guaranteed', 'meridian_guaranteed']) {
         const guaranteed = { product_id, ...FLIGHT, budget: 100_000 };

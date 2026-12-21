@@ -41,6 +41,8 @@ import type {
   BookingStatus,
   BookingTargeting,
   CellRates,
+  ClearingPriceShift,
+  ClearingPriceShiftInput,
   ConversionCut,
   ConversionCutInput,
   DayLog,
@@ -55,6 +57,7 @@ import type {
   WinShareCutInput,
 } from './types.js';
 import { MAX_WIN_SHARE_CUTS, cutWins, validateWinShareCut } from './win-share-cut.js';
+import { CLEARING_PRICE_SHIFT_FAULT, shiftsCovering, validateClearingPriceShift } from './clearing-price-shift.js';
 import { CONVERSION_CUT_FAULT, cutConversions, validateConversionCut } from './conversion-cut.js';
 import { REPORTING_GAP_FAULT, releaseDay, validateReportingGap } from './reporting-gap.js';
 import { addFault, bookingDeliveryType, faultHits, removeFaults, type FaultClock } from './faults.js';
@@ -352,6 +355,42 @@ export class InventorySimulation {
     const left = cuts.filter(cut => !doomed.includes(cut));
     if (left.length > 0) this.state.win_share_cuts = left;
     else delete this.state.win_share_cuts;
+    return structuredClone(left);
+  }
+
+  /** The clearing price shifts of this market, in `shift_id` order. */
+  clearingPriceShifts(): readonly ClearingPriceShift[] {
+    return this.state.clearing_price_shifts ?? [];
+  }
+
+  /**
+   * Add a clearing price shift, taking effect from the day its window opens.
+   * Setting a shift whose `shift_id` exists with the same params is a no-op,
+   * whatever the clock says; the same id with other params is refused, as is a
+   * window that opens before the first day not yet run. A market whose season
+   * has no bid landscape has nothing to shift and refuses every shift. Returns
+   * a copy of the stored shift.
+   */
+  setClearingPriceShift(input: ClearingPriceShiftInput, nowMs: number): ClearingPriceShift {
+    this.advanceTo(nowMs);
+    if (!this.landscape) throw new EngineError('INVALID_CLEARING_PRICE_SHIFT', 'this market has no bid landscape');
+    const shift = validateClearingPriceShift(this.traffic, input);
+    const { list, fault } = addFault(this.state.clearing_price_shifts ?? [], shift, CLEARING_PRICE_SHIFT_FAULT, this.faultClock());
+    this.state.clearing_price_shifts = list;
+    return structuredClone(fault);
+  }
+
+  /**
+   * Remove one clearing price shift, or every shift when `shiftId` is
+   * undefined, and return the shifts left. A shift whose window has opened
+   * cannot be removed, and nothing is removed if any named shift has. An id
+   * with no shift is not an error.
+   */
+  clearClearingPriceShifts(shiftId: string | undefined, nowMs: number): ClearingPriceShift[] {
+    this.advanceTo(nowMs);
+    const left = removeFaults(this.state.clearing_price_shifts ?? [], shiftId, CLEARING_PRICE_SHIFT_FAULT, this.faultClock());
+    if (left.length > 0) this.state.clearing_price_shifts = left;
+    else delete this.state.clearing_price_shifts;
     return structuredClone(left);
   }
 
@@ -724,6 +763,10 @@ export class InventorySimulation {
       for (const [id, result] of results) {
         allocations.set(id, result.taken);
         if (result.record) auctionRecords.set(id, result.record);
+        for (const [shiftId, lost] of result.lost ?? []) {
+          const shift = this.state.clearing_price_shifts?.find(candidate => candidate.shift_id === shiftId);
+          if (shift) shift.lost_impressions += lost;
+        }
       }
     }
 
@@ -765,6 +808,8 @@ export class InventorySimulation {
   /** What the landscape auction reads of this market on `day`. */
   private auctionDayMarket(day: number): AuctionDayMarket {
     const medians = new Map<string, number>();
+    const covering = new Map<number, readonly ClearingPriceShift[]>();
+    const shifts = this.state.clearing_price_shifts ?? [];
     return {
       placementOf: cell => this.traffic.placementOf(cell),
       landscapeOf: placementId => this.traffic.placements.get(placementId)?.bid_landscape,
@@ -776,7 +821,15 @@ export class InventorySimulation {
         }
         return median;
       },
-      shiftsCovering: () => [],
+      shiftsCovering: cell => {
+        if (shifts.length === 0) return shifts;
+        let found = covering.get(cell);
+        if (!found) {
+          found = shiftsCovering(this.traffic, shifts, day, cell);
+          covering.set(cell, found);
+        }
+        return found;
+      },
     };
   }
 

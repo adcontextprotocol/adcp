@@ -380,6 +380,9 @@ export interface ClearingPriceShift {
   lost_impressions: number;
 }
 
+/** What a caller supplies to set a shift. */
+export type ClearingPriceShiftInput = Omit<ClearingPriceShift, 'lost_impressions'>;
+
 /**
  * One auction line's day against the bid landscape. The scalars summarise
  * the line's landscape cells: `median_cpm_realised` and `win_rate` are exact
@@ -470,6 +473,8 @@ export interface SimulationState {
   log: DayLog[];
   /** In `cut_id` order. Absent when the market has none. */
   win_share_cuts?: WinShareCut[];
+  /** In `shift_id` order. Absent when the market has none. */
+  clearing_price_shifts?: ClearingPriceShift[];
   /** In `cut_id` order. Absent when the market has none. */
   conversion_cuts?: ConversionCut[];
   /** In `gap_id` order. Absent when the market has none. */
