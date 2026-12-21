@@ -18,13 +18,14 @@
  * keeps the write under the router's lock for that tenant. Each operation
  * reports `seed_id`, `season_fingerprint` and `engine_version` inside
  * `simulated`, which the response schema leaves open, so a run records which
- * season and engine produced its results.
+ * season (the caller's world when it has put one) and engine produced its results.
  */
 import { loadSandbox, sandboxNowIso, sandboxNowMs, sandboxWallClockMs, type LoadedSandbox } from '../account-sandbox.js';
 import { runSandboxClockAdvanceHooks } from '../subscription-probe.js';
 import type { TrainingContext } from '../types.js';
 import { DAY_MS, ENGINE_VERSION, type SeasonSeed } from './engine/index.js';
 import { advanceMarket } from './market-store.js';
+import { effectiveSeedIn } from './sandbox-world.js';
 import { seasonFingerprint } from './season-file.js';
 
 export const SANDBOX_CLOCK_SCENARIO = 'sandbox_clock';
@@ -107,8 +108,9 @@ export async function handleSandboxClock(
   claimUnusedSandbox: UnusedSandboxClaim,
 ): Promise<Json> {
   const operation = params.operation;
-  const provenance = { seed_id: market.seed.seed_id, season_fingerprint: seasonFingerprint(market.seed), engine_version: ENGINE_VERSION };
   const sandbox = await loadSandbox(ctx.principal);
+  const seed = effectiveSeedIn(sandbox.session, market.tenantId, ctx.principal, market.seed);
+  const provenance = { seed_id: seed.seed_id, season_fingerprint: seasonFingerprint(seed), engine_version: ENGINE_VERSION };
   const nowMs = sandboxNowMs(sandbox.doc);
   if (operation === 'get') {
     return {

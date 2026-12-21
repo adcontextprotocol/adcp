@@ -112,7 +112,7 @@ export async function handleSimulationTruth(
   return {
     success: true,
     seed_id: truth.seed_id,
-    season_fingerprint: seasonFingerprint(market.seed),
+    season_fingerprint: seasonFingerprint(open.seed),
     engine_version: ENGINE_VERSION,
     simulated_now: open.nowIso,
     ...(truth.processed_through_day > 0 && { processed_through_date: calendar.dateOf(truth.processed_through_day - 1) }),
