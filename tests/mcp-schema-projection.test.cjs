@@ -141,8 +141,11 @@ const ACTIVE_SURFACE_VERSION = semver.prerelease(PACKAGE_VERSION)
 // after the beta.1 cut.
 // Named rejections (DR-0036) are validation, so the model-context view omits
 // them with the bounds; the budget is unchanged.
+// brand_kit_override.fonts (#9604) reaches 15 media-buy inputs through the brand
+// reference; the context measures 499,254 bytes / 487.55 KiB (487,104 without
+// fonts), so bound it at 488 KiB.
 const MODEL_CONTEXT_BUDGET_KIB = {
-  'media-buy': 476,
+  'media-buy': 488,
   creative: 410,
 };
 // Keep parity compilation materially tighter than the 4 MiB protocol schema

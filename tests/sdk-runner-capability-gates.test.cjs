@@ -2067,6 +2067,29 @@ test('product_coverage_filters skips its wholesale get_products phase for brief-
   assert.notEqual(compactResult.steps[0].skip_reason, 'prerequisite_failed');
 });
 
+test('metric_container_subsumption is not applicable to brief-only sellers', async () => {
+  const storyboard = loadMediaBuyStoryboard('metric_container_subsumption');
+  assert.deepEqual(storyboard.requires_capability, { path: 'media_buy.buying_modes', contains: 'wholesale' });
+  // Every product read is a wholesale enumeration, and the buy is made from
+  // the product it returns, so no phase can run without wholesale.
+  const productReads = storyboard.phases.flatMap(phase => phase.steps).filter(step => step.task === 'get_products');
+  assert.equal(productReads.length, 2);
+  for (const step of productReads) assert.equal(step.sample_request.buying_mode, 'wholesale', step.id);
+
+  const fail = () => ({ success: false, status: 'failed', error: 'stub' });
+  // buying_modes defaults to ["brief"] when undeclared.
+  for (const capabilities of [{ media_buy: { buying_modes: ['brief', 'refine'] } }, { media_buy: {} }]) {
+    const { result, dispatched } = await runWithStubbedSeller(storyboard, capabilities, fail);
+    assert.deepEqual(dispatched, []);
+    assert.equal(result.overall_passed, true);
+    assert.equal(result.failed_count, 0);
+    assert.equal(result.phases[0].steps[0].skip_reason, 'capability_unsupported');
+  }
+
+  const wholesale = await runWithStubbedSeller(storyboard, { media_buy: { buying_modes: ['brief', 'wholesale'] } }, fail);
+  assert.ok(wholesale.dispatched.some(call => call.task === 'get_products' && call.request.buying_mode === 'wholesale'));
+});
+
 function portfolioCapabilities(buyingModes) {
   return {
     adcp: { major_versions: [3], idempotency: { supported: false } },
@@ -2318,6 +2341,66 @@ test('governance binding recovery is graded without the optional controller read
     'sync_governance',
   ]);
   assertNoCascadeFailures(withController.result);
+});
+
+// report_usage is optional. A missing_tool skip is graded not applicable only
+// when the step itself names the tool in requires_tool; the hosted grader reads
+// that from the pinned storyboard. Without it the same skip counted as a
+// failure and graded the storyboard partial.
+function billingFinalitySeller() {
+  let simulated;
+  return (task, request) => {
+    if (task === 'sync_accounts') return { accounts: [{ account_id: 'acct_billing_finality', status: 'active' }] };
+    if (task === 'create_media_buy') return { media_buy_id: 'mb_billing_finality', status: 'active' };
+    if (task === 'comply_test_controller') {
+      simulated = request.params;
+      return { success: true };
+    }
+    if (task === 'get_media_buy_delivery') {
+      const row = {
+        is_final: simulated.is_final,
+        measurement_window: simulated.measurement_window,
+        ...(simulated.finalized_at && { finalized_at: simulated.finalized_at }),
+      };
+      return {
+        media_buy_deliveries: [{ media_buy_id: 'mb_billing_finality', ...row, by_package: [{ package_id: 'pkg_billing_finality', ...row }] }],
+      };
+    }
+    if (task === 'report_usage') return { accepted: request.usage.length };
+    throw new Error(`unexpected task ${task}`);
+  };
+}
+
+test('billing finality skips final usage reporting, not fails it, for sellers without report_usage', async () => {
+  const storyboard = loadParsedMediaBuyStoryboard('billing_finality_delivery');
+  const usageSteps = storyboard.phases.flatMap(phase => phase.steps.filter(step => step.task === 'report_usage'));
+  assert.deepEqual(usageSteps.map(step => step.requires_tool), ['report_usage']);
+  // Nothing reads state from the usage report, so its skip cannot cascade.
+  assert.equal(storyboard.phases.at(-1).id, 'final_usage_reporting');
+  assert.deepEqual(storyboard.phases.at(-1).steps.map(step => step.task), ['report_usage']);
+
+  const simulate = 'comply_test_controller:simulate_delivery';
+  const delivery = ['sync_accounts', 'create_media_buy', simulate, 'get_media_buy_delivery', simulate, 'get_media_buy_delivery'];
+  const sellerTools = ['sync_accounts', 'create_media_buy', 'get_media_buy_delivery', 'comply_test_controller'];
+
+  const withoutUsage = await runOptionalToolSeller(storyboard, sellerTools, {}, billingFinalitySeller());
+  assert.deepEqual(withoutUsage.dispatched, delivery);
+  assertNoCascadeFailures(withoutUsage.result);
+  const [usage] = phaseSteps(withoutUsage.result, 'final_usage_reporting');
+  assert.equal(usage.skipped, true);
+  assert.equal(usage.skip_reason, 'missing_tool');
+  // The declared-gate skip, not the undeclared-task fallback ("Agent did not advertise tool").
+  assert.match(usage.skip.detail, /Required tool "report_usage" not advertised/);
+  const graded = withoutUsage.result.phases
+    .filter(phase => phase.phase_id !== 'final_usage_reporting')
+    .flatMap(phase => phase.steps);
+  assert.equal(graded.length, 6);
+  assert.ok(graded.every(step => step.passed && !step.skipped), JSON.stringify(graded));
+
+  const withUsage = await runOptionalToolSeller(storyboard, [...sellerTools, 'report_usage'], {}, billingFinalitySeller());
+  assert.deepEqual(withUsage.dispatched, [...delivery, 'report_usage']);
+  assertNoCascadeFailures(withUsage.result);
+  assert.equal(withUsage.result.skipped_count, 0);
 });
 
 // adcp#9609: targeting_aware_discovery grades only the targeting a seller

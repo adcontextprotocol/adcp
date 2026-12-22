@@ -149,6 +149,61 @@ describe('CrawlerService single-domain failure logging', () => {
     expect(mockLog.error).not.toHaveBeenCalled();
   });
 
+  it('logs the origin status and error field behind a publisher-origin failure', async () => {
+    const ctx = makeContext();
+    ctx.adAgentsManager = {
+      validateDomain: vi.fn().mockResolvedValue({
+        valid: false,
+        errors: [{ field: 'http_status', message: 'HTTP 503 error fetching https://publisher.example/.well-known/adagents.json' }],
+        warnings: [],
+        status_code: 503,
+        discovery_method: 'direct',
+      }),
+    };
+
+    await expect(ctx.crawlSingleDomain('publisher.example', { source: 'revalidation_sweep' }))
+      .rejects.toMatchObject({ code: 'crawl_origin_temporarily_unavailable' });
+
+    expect(mockLog.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ origin_http_status: 503, origin_error_field: 'http_status' }),
+      'Single domain crawl hit a retryable publisher-origin failure',
+    );
+  });
+
+  it('ends a durable request on an unusable origin response at warn level, without a retry', async () => {
+    const ctx = makeDurableWorkerContext('failed');
+    ctx.crawlSingleDomain.mockRejectedValue(Object.assign(
+      new Error('origin unusable'),
+      { code: 'crawl_origin_unusable' },
+    ));
+    ctx.crawlRequestsDb.markFailedAttempt.mockResolvedValue({
+      status: 'failed',
+      attempts: 1,
+      max_attempts: 2,
+      last_error_code: 'crawl_origin_unusable',
+    });
+
+    await expect(ctx.processClaimedPublisherCrawlRequest(makeClaimedRequest()))
+      .resolves.toBe('failed');
+
+    expect(ctx.crawlRequestsDb.markFailedAttempt).toHaveBeenCalledWith(
+      makeClaimedRequest().id,
+      makeClaimedRequest().lease_token,
+      'crawl_origin_unusable',
+      'Publisher origin returned no usable adagents.json',
+      { terminal: true },
+    );
+    expect(mockLog.warn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        crawl_status: 'failed',
+        crawl_attempts: 1,
+        error_code: 'crawl_origin_unusable',
+      }),
+      'Durable publisher crawl request ended on an unusable publisher-origin response',
+    );
+    expect(mockLog.error).not.toHaveBeenCalled();
+  });
+
   it('reports exhausted durable publisher-origin retries at error level', async () => {
     const ctx = makeDurableWorkerContext('failed');
 

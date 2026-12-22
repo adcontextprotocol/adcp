@@ -66,8 +66,7 @@ import {
   withHostedStoryboardRunOptions,
   withHostedTestOptions,
   selectCanonicalHostedComplianceTargetForProfile,
-  agentAdvertisesBadgeEligibleHostedComplianceTarget,
-  badgeEligibleVersionsForHostedComplianceTarget,
+  badgeEligibleVersionsForGradedTarget,
 } from "../services/hosted-compliance-version.js";
 import {
   comply,
@@ -82,6 +81,7 @@ import {
   ELIGIBILITY_CRITERIA_VERSION,
   badgeEligibleVersionsForTargetSelection,
   hasTrustworthyComplianceTarget,
+  recordAdcp3_0OnlyGradeProvenance,
   selectComplianceTargetForAgent,
   selectComplianceTargetForAgentSelection,
   hostedCapabilityDiscoveryOptions,
@@ -260,6 +260,10 @@ import {
   resolveRefreshOwnerOrg,
   runWithComplianceRefreshAuthorizationWatchdog,
 } from "../services/compliance-refresh-authorization.js";
+import {
+  refreshAdmissionErrorDetails,
+  type RefreshAdmissionStage,
+} from "../services/compliance-refresh-diagnostics.js";
 import { getSandboxBrand } from "../services/sandbox-brands.js";
 import { decideEnrichmentPersistence } from "../services/enrichment-persistence-guard.js";
 import { publicEditorName } from "./registry-revision-access.js";
@@ -4727,7 +4731,17 @@ registry.registerPath({
     502: { description: "Probe failed (timeout, DNS, OAuth wall, etc.)", content: { "application/json": { schema: ErrorSchema } } },
     503: {
       description: "Refresh queue or authorization temporarily unavailable.",
-      content: { "application/json": { schema: ErrorSchema } },
+      content: {
+        "application/json": {
+          schema: ErrorSchema.extend({
+            code: z.string().optional(),
+            retry_after: z.number().int().optional(),
+            diagnostic_id: z.string().uuid().optional().openapi({
+              description: "Identifies the server log entry for this failure. Quote it when reporting the problem.",
+            }),
+          }),
+        },
+      },
     },
   },
 });
@@ -9321,10 +9335,13 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
       let badgeVersions: readonly string[] = [];
       if (run.requested_compliance_target) {
         try {
-          const persistedTarget = hostedComplianceTarget(run.requested_compliance_target);
-          if (agentAdvertisesBadgeEligibleHostedComplianceTarget(supportedVersions, persistedTarget)) {
-            badgeVersions = badgeEligibleVersionsForHostedComplianceTarget(persistedTarget);
-          }
+          // The saved run is the only evidence here, so a 3.0-only grade is
+          // recognised from the provenance the live path recorded with it.
+          badgeVersions = badgeEligibleVersionsForGradedTarget(
+            hostedComplianceTarget(run.requested_compliance_target),
+            supportedVersions,
+            { adcp3_0Only: run.provenance_json?.adcp3_0_only === true },
+          );
         } catch {
           badgeVersions = [];
         }
@@ -9432,12 +9449,18 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
           dbInput.triggered_org_id = request.owner_org_id;
           dbInput.refresh_operation_id = request.id;
           dbInput.refresh_operation_lease_token = request.lease_token;
+          const adcp3_0OnlyGrade = recordAdcp3_0OnlyGradeProvenance(
+            dbInput,
+            runTargetSelection,
+            complyResult.agent_profile,
+          );
           if (isAuthoritativeComplianceRun(dbInput)) {
             dbInput.grading_profile_assessments = deriveVerificationProfileRoleAssessments({
               result: complyResult,
               lifecycleStage: metadata?.lifecycle_stage || 'production',
               requestedComplianceTarget: dbInput.requested_compliance_target,
               storyboardStatuses: dbInput.storyboard_statuses ?? [],
+              adcp3_0OnlyGrade,
             });
           }
           lease.assertValid();
@@ -9558,12 +9581,17 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
   router.post("/registry/agents/:encodedUrl/refresh", ...complianceWriteMiddleware, capabilityProbeRateLimiter, async (req, res) => {
     const principal = captureRegistryPrincipal(req);
     const responseDeadline = Date.now() + legacyRefreshWaitMs;
+    // Which admission step was running when something threw. Every failure
+    // below logs it, so a 503 can be traced to the step that caused it.
+    let stage: RefreshAdmissionStage = 'validate';
+    let agentUrlForLog: string | undefined;
     try {
       const rawAgentUrl = decodeURIComponent(req.params.encodedUrl);
       if (!validateAgentUrlParam(rawAgentUrl)) {
         return res.status(400).json({ error: "Invalid agent URL" });
       }
       const agentUrl = canonicalizeAgentUrl(rawAgentUrl) ?? rawAgentUrl;
+      agentUrlForLog = agentUrl;
       if (!principal.user && !principal.staticAdmin) {
         return res.status(401).json({ error: "Authentication required" });
       }
@@ -9582,6 +9610,7 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
       if (!principal.user) {
         return res.status(401).json({ error: "Authentication required" });
       }
+      stage = 'resolve_owner';
       const ownerOrgId = await resolveRefreshOwnerOrg(
         principal.user,
         agentUrl,
@@ -9597,9 +9626,11 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
         requested_by_auth_workos_user_id: credentialId,
         triggered_by: ownerOrgId ? 'owner_test' as const : 'manual' as const,
       };
+      stage = 'capture_authorization';
       const authorizationFingerprint = await captureComplianceRefreshAuthorization(context);
       try {
         const operationId = randomUUID();
+        stage = 'enqueue';
         const { request, coalesced } = await complianceRefreshQueue.enqueue({
           id: operationId,
           agentUrl,
@@ -9613,6 +9644,7 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
           requesterWindowMs: REFRESH_USER_WINDOW_MS,
           requesterLimit: REFRESH_USER_LIMIT,
         });
+        stage = 'respond';
         logger.info(
           {
             workos_user_id: credentialId,
@@ -9705,18 +9737,30 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
       }
     } catch (error) {
       if (respondToAdminAuthorizationError(error, res)) return;
+      // The id ties what the requester sees to this log line, so an
+      // escalation quoting it can be matched to the underlying error.
+      const diagnosticId = randomUUID();
+      const diagnostics = {
+        ...refreshAdmissionErrorDetails(error),
+        stage,
+        diagnostic_id: diagnosticId,
+        agent_url: agentUrlForLog,
+        workos_user_id: principal.user?.id,
+      };
       if (isComplianceRefreshAccessFailure(error) && error.code !== 'lease_lost') {
         const failure = publicRefreshFailure(error.code);
         const status = refreshFailureStatus(error.code);
+        logger.warn(diagnostics, 'Agent refresh admission was refused');
         if (status === 503) res.setHeader('Retry-After', '5');
-        return res.status(status).json({ error: failure.message, code: failure.code });
+        return res.status(status).json({ error: failure.message, code: failure.code, diagnostic_id: diagnosticId });
       }
-      logger.error({ err: error, path: req.path }, "Failed to enqueue agent refresh");
+      logger.error({ err: error, ...diagnostics }, "Failed to enqueue agent refresh");
       res.setHeader('Retry-After', '5');
       res.status(503).json({
         error: "Compliance refresh queue is temporarily unavailable",
         code: "refresh_queue_unavailable",
         retry_after: 5,
+        diagnostic_id: diagnosticId,
       });
     }
   });
