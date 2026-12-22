@@ -696,6 +696,10 @@ See [Accounts and Agents](/docs/building/by-layer/L2/accounts-and-agents#what-se
 
 Media-buy protocol capabilities. Only present if `media_buy` is in `supported_protocols`. Sellers declaring `media_buy` should also include `account` (with `supported_billing`) and `media_buy.portfolio` — buyers need both to establish billing and understand inventory coverage. Compliance testing validates their presence.
 
+#### buying_modes
+
+`media_buy.buying_modes` lists the [`get_products`](/docs/media-buy/task-reference/get_products) modes a seller accepts: `brief`, `wholesale`, `refine`. When the field is absent it means `["brief"]`. When it is present it is the full list: a seller that leaves out `brief` does not answer briefs, returns `UNSUPPORTED_FEATURE` for a request that carries one, and does not declare `supports_proposals: true`. Buyers read the field before sending a brief.
+
 #### anonymous_discovery
 
 `media_buy.anonymous_discovery` declares whether the seller accepts product-discovery calls without caller credentials. It covers [`list_products`](/docs/media-buy/task-reference/list_products) and [`get_products`](/docs/media-buy/task-reference/get_products) in `brief` or `wholesale` mode. It does not cover proposal refinement or finalization, purchasing, account-scoped reads, or mutations; those operations follow their normative authentication requirements.
