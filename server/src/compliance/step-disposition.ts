@@ -33,6 +33,9 @@ const NOT_APPLICABLE = new Set([
   'oauth_not_advertised', 'rate_limit_not_triggered', 'force_scenario_unsupported',
   'fixture_seed_unsupported', 'fixture_unsatisfied', 'capability_unsupported',
   'capability_prerequisite_unavailable', 'session_probe_ungradable',
+  // The agent declares account.sandbox: false, so a storyboard that needs a
+  // sandbox account is not applicable rather than failing (@adcp/sdk 18.x runner).
+  'sandbox_unsupported',
 ]);
 const SETUP_GAPS = new Set([
   'missing_test_controller', 'fixture_unavailable', 'unsatisfied_contract',

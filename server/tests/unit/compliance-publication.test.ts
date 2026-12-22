@@ -22,6 +22,7 @@ const DETAILED_SKIP_TO_CANONICAL: Record<string, string> = {
   session_probe_ungradable: 'not_applicable',
   capability_unsupported: 'not_applicable',
   capability_prerequisite_unavailable: 'not_applicable',
+  sandbox_unsupported: 'not_applicable',
   rate_abuse_opt_out: 'unsatisfied_contract',
   missing_test_kit_contract: 'unsatisfied_contract',
   live_side_effect_opt_in_required: 'unsatisfied_contract',
@@ -94,6 +95,7 @@ describe('hosted compliance publication policy', () => {
     'capability_profile_mismatch', 'mcp_mode_flattens_url_edges', 'oauth_not_advertised',
     'rate_limit_not_triggered', 'force_scenario_unsupported', 'fixture_seed_unsupported',
     'fixture_unsatisfied', 'capability_unsupported', 'capability_prerequisite_unavailable',
+    'sandbox_unsupported',
   ])('never grades %s as an agent failure, independently of diagnostic text', skip_reason => {
     const input = complianceResultToDbInput(result([{ passed: false, skipped: true, skip_reason, error: 'failure' }]), agentUrl, 'production');
     expect(input.storyboard_statuses?.[0]).toMatchObject({ status: 'untested', steps_total: 0 });
