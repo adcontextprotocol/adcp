@@ -22,6 +22,29 @@
       "type": "boolean",
       "description": "Whether creative templates are provided"
     },
+    "required_industry_identifiers": {
+      "type": "array",
+      "x-added-in": "4.0.0",
+      "description": "Industry identifiers (for example Ad-ID or ISCI) a creative must carry in industry_identifiers to run on this product. Every entry applies. Sellers that publish an entry MUST reject an assignment or sync for this product that lacks a required identifier with CREATIVE_VALIDATION_FAILED_GENERIC and field 'industry_identifiers'.",
+      "minItems": 1,
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "properties": {
+          "type": { "$ref": "/schemas/enums/creative-identifier-type.json" },
+          "format_kinds": {
+            "type": "array",
+            "description": "Canonical format kinds the requirement applies to. Omit to apply it to every format the product accepts.",
+            "minItems": 1,
+            "maxItems": 32,
+            "uniqueItems": true,
+            "items": { "$ref": "/schemas/core/canonical-format-kind.json" }
+          }
+        },
+        "required": ["type"],
+        "additionalProperties": true
+      }
+    },
     "provenance_required": {
       "type": "boolean",
       "description": "Whether creatives must include provenance metadata. When true, the seller requires buyers to attach provenance declarations to creative submissions. The seller may independently verify claims via get_creative_features."
