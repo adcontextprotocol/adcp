@@ -3391,6 +3391,10 @@
           "$ref": "/schemas/enums/ca-postal-system.json",
           "description": "Postal code system for Canada: fsa or full."
         },
+        "nl-postal-system": {
+          "$ref": "/schemas/enums/nl-postal-system.json",
+          "description": "Postal code system for the Netherlands: pc4, full, postal_code (deprecated in favour of full), or custom."
+        },
         "other-postal-system": {
           "$ref": "/schemas/enums/other-postal-system.json",
           "description": "Postal code system for a country without a system of its own: postal_code or custom."

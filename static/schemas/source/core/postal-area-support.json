@@ -71,6 +71,13 @@
       "minItems": 1,
       "uniqueItems": true
     },
+    "NL": {
+      "type": "array",
+      "description": "Dutch postal systems: pc4 is the four-digit postcode area (1012), full is the full postcode (1012 AB). postal_code is deprecated in favour of full.",
+      "items": { "$ref": "/schemas/enums/nl-postal-system.json" },
+      "minItems": 1,
+      "uniqueItems": true
+    },
     "us_zip": { "type": "boolean", "deprecated": true },
     "us_zip_plus_four": { "type": "boolean", "deprecated": true },
     "gb_outward": { "type": "boolean", "deprecated": true },

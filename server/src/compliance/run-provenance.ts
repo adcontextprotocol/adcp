@@ -20,6 +20,16 @@ export interface ComplianceRunProvenance {
    * the seller (adcp#9357). Absent on runs recorded before it existed.
    */
   runner_capabilities?: RunnerCapabilities;
+  /**
+   * The run is a trusted 3.0-only grade: target selection found live evidence
+   * that the agent serves only AdCP 3.0 (it answered capability discovery as
+   * an AdCP 3 agent without `adcp.supported_versions`, and no newer hosted
+   * line confirmed a range), and the completed run answered the same way.
+   * Badge issuance reads it so such a run can update the 3.0 badge, and only
+   * that one, although the agent lists no supported versions. Absent on every
+   * other run, including one graded on the untrusted default target.
+   */
+  adcp3_0_only?: true;
   sdk_version: string;
   agent_build_version: string | null;
   agent_library_version: string | null;

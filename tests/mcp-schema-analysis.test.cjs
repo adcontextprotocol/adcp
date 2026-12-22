@@ -92,9 +92,15 @@ test("input-field weight report attributes the largest transitive schema graphs"
   // this branch the canonical account reference also reaches
   // core/account-id.json, core/operator-unit.json and
   // core/registrable-domain.json, so it adds 4 instances: 1,237, 312 and 210.
-  assert.equal(report.definition_instances, 1237);
-  assert.equal(report.unique_definitions, 312);
-  assert.equal(report.repeated_definitions, 210);
+  // Merged with main at 145de80ba4: brand_kit_override.fonts (#9621) reaches
+  // core/brand-font-file.json from every input that carries a brand reference,
+  // and on this branch the font file and the override's font role reference
+  // the named font schemas (+35 instances, +5 unique, +5 repeated); the Dutch
+  // postal systems (#9592) add enums/nl-postal-system.json (+6 instances, +1
+  // unique, +1 repeated): 1,278, 318 and 216.
+  assert.equal(report.definition_instances, 1278);
+  assert.equal(report.unique_definitions, 318);
+  assert.equal(report.repeated_definitions, 216);
   assert.ok(report.repeated_definition_bytes > 180_000);
 
   assert.deepEqual(
@@ -221,7 +227,7 @@ test("shared dictionary resolves every experimental tool schema when explicitly 
 
   assert.equal(view.dictionary.$id, DICTIONARY_ID);
   // Must match the intentionally pinned unique-definition inventory above.
-  assert.equal(Object.keys(view.dictionary.$defs).length, 312);
+  assert.equal(Object.keys(view.dictionary.$defs).length, 318);
   for (const tool of Object.values(view.tools)) {
     assert.equal(tool.inputSchema.$defs, undefined);
     assert.match(
@@ -287,11 +293,14 @@ test("experiment report keeps all alternatives smaller than standalone model con
   // The meaningful invariants are that the standalone context stays large
   // enough for the experiment comparisons to matter and below the projection
   // budget; the ratio and payload-consistency assertions below carry the
-  // actual signal.
+  // actual signal. Merged with main at 145de80ba4, main's
+  // brand_kit_override.fonts (#9621) and Dutch postal systems (#9592) bring
+  // this branch's standalone context to 419,542 bytes / 409.71 KiB (410,883
+  // without the fonts), so the upper end moves to 410 KiB.
   assert.ok(
     variants.standalone.context_bytes > 200_000 &&
-      variants.standalone.context_bytes < 400 * 1024,
-    `standalone context outside [200 KiB, 400 KiB]: ${variants.standalone.context_bytes}`
+      variants.standalone.context_bytes < 410 * 1024,
+    `standalone context outside [200 KiB, 410 KiB]: ${variants.standalone.context_bytes}`
   );
   // Baseline projection improvements also shrink the denominator, so a fixed
   // additional percentage is not stable. Require a material absolute saving:

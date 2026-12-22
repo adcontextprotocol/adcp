@@ -211,3 +211,196 @@ describe('hosted coverage with runner-owned gaps (adcp#9357)', () => {
     expect(complianceResultToDbInput(withReceiver, AGENT_URL, 'production').overall_status).not.toBe('passing');
   });
 });
+
+/**
+ * A storyboard that seeds products through comply_test_controller cannot run
+ * against an agent with no media-buy surface. The runner skips its seeding
+ * phase as `fixture_seed_unsupported`; for a signals-only agent that is not
+ * missing coverage (adcp#9431). A media-buy seller whose controller lacks
+ * `seed_product` still has a gap it can close.
+ */
+describe('controller seeds outside the agent\'s declared surface (adcp#9431)', () => {
+  const SIGNALS_ONLY = {
+    supported_protocols: ['signals', 'compliance_testing'],
+    tools: ['get_adcp_capabilities', 'get_signals', 'activate_signal', 'comply_test_controller'],
+  };
+  const MEDIA_BUY_SELLER = {
+    supported_protocols: ['media_buy', 'compliance_testing'],
+    tools: ['get_adcp_capabilities', 'get_products', 'create_media_buy', 'comply_test_controller'],
+  };
+
+  // The SDK's buildUnsupportedSeedResult, as the track projection carries it:
+  // every seed call in the phase is skipped, including seeds the controller
+  // does support (seed_account here).
+  const unsupportedSeed = (stepId: string) => ({
+    step: `Seed ${stepId}`,
+    step_id: stepId,
+    task: 'comply_test_controller',
+    passed: true,
+    skipped: true,
+    skip_reason: 'fixture_seed_unsupported',
+    duration_ms: 0,
+    validations: [],
+  });
+  const skippedSteps = (count: number, reason: string, task: string) =>
+    Array.from({ length: count }, (_, i) => ({
+      step: `Step ${i + 1}`, step_id: `step_${i + 1}`, task, passed: true, skipped: true, skip_reason: reason,
+    }));
+
+  const idempotencySeeding = {
+    scenario: 'idempotency/__controller_seeding__',
+    overall_passed: true,
+    steps: [
+      unsupportedSeed('seed_account.buyer'),
+      unsupportedSeed('seed_product.idempotency_product'),
+      unsupportedSeed('seed_pricing_option.idempotency_product.cpm'),
+    ],
+  };
+  const deterministicSeeding = {
+    scenario: 'deterministic_testing/__controller_seeding__',
+    overall_passed: true,
+    steps: [
+      unsupportedSeed('seed_account.buyer'),
+      unsupportedSeed('seed_account.operator'),
+      unsupportedSeed('seed_product.state_machine_product'),
+      unsupportedSeed('seed_pricing_option.state_machine_product.cpm'),
+    ],
+  };
+
+  /**
+   * The hosted heartbeat's core track from the issue, anonymised:
+   * skipped_by_reason { missing_tool: 4, not_applicable: 40,
+   * requirement_unmet: 1, capability_unsupported: 7,
+   * fixture_seed_unsupported: 23 }.
+   */
+  function issueRun(agentProfile: Record<string, unknown>): ComplianceResult {
+    const scenarios = [
+      {
+        scenario: 'signal_marketplace/discovery',
+        overall_passed: true,
+        steps: [{ step: 'Discover signals', step_id: 'get_signals', task: 'get_signals', passed: true }],
+      },
+      idempotencySeeding,
+      deterministicSeeding,
+      {
+        scenario: 'idempotency/replay_same_payload',
+        overall_passed: true,
+        steps: skippedSteps(8, 'fixture_seed_unsupported', 'create_media_buy'),
+      },
+      {
+        scenario: 'deterministic_testing/media_buy_state_machine',
+        overall_passed: true,
+        steps: skippedSteps(8, 'fixture_seed_unsupported', 'comply_test_controller'),
+      },
+      ...['sales_catalog', 'creative_lifecycle', 'media_buy_reporting', 'brand_rights'].map(id => ({
+        scenario: `${id}/missing_tool`,
+        overall_passed: true,
+        steps: [{ step: 'Storyboard skipped: missing tool', step_id: 'missing_tool', task: '', passed: true,
+          skipped: true, skip_reason: 'missing_tool' }],
+      })),
+      { scenario: 'property_governance/not_applicable', overall_passed: true, steps: skippedSteps(40, 'not_applicable', '') },
+      { scenario: 'webhook_emission/requirement_unmet', overall_passed: true, steps: [webhookRequirementUnmet] },
+      {
+        scenario: 'signed_requests/capability_discovery',
+        overall_passed: true,
+        steps: skippedSteps(7, 'capability_unsupported', 'get_adcp_capabilities'),
+      },
+    ];
+    return {
+      agent_url: 'https://signals.example/mcp',
+      adcp_version: '3.3.4',
+      completeness: 'complete',
+      agent_profile: agentProfile,
+      overall_status: 'passing',
+      tracks: [{ track: 'core', label: 'Core', status: 'pass', duration_ms: 1, scenarios }],
+      tested_tracks: [],
+      skipped_tracks: [],
+      summary: { tracks_passed: 1, tracks_failed: 0, tracks_skipped: 0, tracks_partial: 0, headline: 'Passing' },
+      observations: [],
+      tested_at: '2026-12-08T12:07:19.000Z',
+      total_duration_ms: 1,
+      hosted_provenance: {
+        grading_policy_version: 'hosted-compliance-v1',
+        compliance_bundle_version: '3.3.4',
+        runner_capabilities: NO_RECEIVER,
+      },
+    } as unknown as ComplianceResult;
+  }
+
+  const ISSUE_SKIPPED_BY_REASON = {
+    missing_tool: 4,
+    not_applicable: 40,
+    requirement_unmet: 1,
+    capability_unsupported: 7,
+    fixture_seed_unsupported: 23,
+  };
+
+  it('does not mark a signals-only agent coverage-incomplete for product seeds it has no surface for', () => {
+    const input = complianceResultToDbInput(issueRun(SIGNALS_ONLY), 'https://signals.example/mcp', 'production');
+    expect(input.tracks_json[0]).toMatchObject({
+      track: 'core',
+      has_coverage_gap_skip: false,
+      // The webhook receiver is still the runner's gap (adcp#9357).
+      has_runner_gap_skip: true,
+      skipped_by_reason: ISSUE_SKIPPED_BY_REASON,
+    });
+    expect(isCoverageIncomplete(input.tracks_json)).toBe(false);
+    expect(input.overall_status).toBe('passing');
+  });
+
+  it('keeps the same skips a coverage gap for a media-buy seller whose controller lacks seed_product', () => {
+    const input = complianceResultToDbInput(issueRun(MEDIA_BUY_SELLER), 'https://sell.example/mcp', 'production');
+    expect(input.tracks_json[0]).toMatchObject({
+      track: 'core',
+      has_coverage_gap_skip: true,
+      skipped_by_reason: ISSUE_SKIPPED_BY_REASON,
+    });
+    expect(isCoverageIncomplete(input.tracks_json)).toBe(true);
+  });
+
+  it('grades every unsupported seed in the phase not_applicable, including seeds the controller supports', () => {
+    const run = { agent_profile: SIGNALS_ONLY, tracks: [{ scenarios: [deterministicSeeding] }] };
+    for (const step of deterministicSeeding.steps) {
+      expect(classifyComplianceStep(step, deterministicSeeding.scenario, run)).toBe('not_applicable');
+    }
+  });
+
+  it('keeps an unsupported seed a setup gap when the agent owes the fixture or its surface is unknown', () => {
+    const product = unsupportedSeed('seed_product.p');
+    const scenario = 'idempotency/__controller_seeding__';
+    const runFor = (agent: Record<string, unknown> | undefined, steps: unknown[] = [product]) =>
+      ({ agent_profile: agent, tracks: [{ scenarios: [{ scenario, steps }] }] });
+
+    // No run context: the classifier's previous behaviour.
+    expect(classifyComplianceStep(product, scenario)).toBe('setup_gap');
+    expect(classifyComplianceStep(product, scenario, runFor(MEDIA_BUY_SELLER))).toBe('setup_gap');
+    // Advertising a task that reads products owes the seed without the protocol claim.
+    expect(classifyComplianceStep(product, scenario,
+      runFor({ supported_protocols: ['signals'], tools: ['get_signals', 'get_products'] }))).toBe('setup_gap');
+    // Unknown declarations fail closed.
+    expect(classifyComplianceStep(product, scenario, runFor({ tools: ['get_signals'] }))).toBe('setup_gap');
+    expect(classifyComplianceStep(product, scenario, runFor(undefined))).toBe('setup_gap');
+    // Without the seed_* step id (rc.33 projection) the fixture kind is unknown.
+    const untitled = { ...product, step_id: undefined };
+    expect(classifyComplianceStep(untitled, scenario, runFor(SIGNALS_ONLY, [untitled]))).toBe('setup_gap');
+    // A seed every controller owes (seed_account alone) stays a gap.
+    const account = unsupportedSeed('seed_account.buyer');
+    expect(classifyComplianceStep(account, scenario, runFor(SIGNALS_ONLY, [account]))).toBe('setup_gap');
+  });
+
+  it('keeps genuine seeding failures setup gaps for a signals-only agent', () => {
+    const scenario = 'deterministic_testing/__controller_seeding__';
+    const missingControllerSeed = {
+      ...unsupportedSeed('seed_product.p'), skip_reason: 'missing_test_controller',
+    };
+    const failedSeedCall = {
+      step: 'Seed product p', step_id: 'seed_product.p', task: 'comply_test_controller', passed: false,
+      error: 'comply_test_controller seed_product call failed',
+    };
+    const seedingFailed = { ...unsupportedSeed('seed_product.p'), skip_reason: 'controller_seeding_failed' };
+    for (const step of [missingControllerSeed, failedSeedCall, seedingFailed]) {
+      const run = { agent_profile: SIGNALS_ONLY, tracks: [{ scenarios: [{ scenario, steps: [step] }] }] };
+      expect(classifyComplianceStep(step, scenario, run)).toBe('setup_gap');
+    }
+  });
+});

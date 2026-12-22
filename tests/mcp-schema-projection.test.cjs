@@ -154,15 +154,21 @@ const ACTIVE_SURFACE_VERSION = semver.prerelease(PACKAGE_VERSION)
 // (the booked package delivery_type, #9591; the optional refine_proposals
 // account, #9589; product_ids_exclude, #9593; per-package flight dates,
 // #9590), it measures 572,492 bytes / 559.07 KiB; bound it at 560 KiB.
+// Merged with main at 145de80ba4 (brand_kit_override.fonts, #9621, which
+// reaches 15 media-buy inputs through the brand reference; Dutch postal
+// systems, #9592), it measures 592,743 bytes / 578.85 KiB (574,188 without
+// the fonts); bound it at 579 KiB.
 const MODEL_CONTEXT_BUDGET_KIB = {
-  'media-buy': 560,
+  'media-buy': 579,
   // The further repeated scalar concepts of #8525 bring it to 434,267 bytes /
   // 424.09 KiB, repeated enums to 436,047 bytes / 425.83 KiB, and every remaining
   // repeat to 446,778 bytes / 436.31 KiB, and pointing every site at one
   // definition to 453,051 bytes / 442.43 KiB. Merged with main after #9122
   // (core/timestamp.json and core/calendar-date.json), it measures 454,882
-  // bytes / 444.22 KiB; bound it at 445 KiB.
-  creative: 445,
+  // bytes / 444.22 KiB; bound it at 445 KiB. Merged with main at 145de80ba4,
+  // brand_kit_override.fonts (#9621) brings it to 474,674 bytes / 463.55 KiB;
+  // bound it at 464 KiB.
+  creative: 464,
 };
 // Keep parity compilation materially tighter than the 4 MiB protocol schema
 // bound while allowing example-bearing schemas to carry the complete Product
@@ -274,8 +280,11 @@ const MODEL_CONTEXT_BUDGET_KIB = {
 // bytes; bound at 1_435_000. Main's empty-first-snapshot webhook rules bring
 // it to 1_436_536 bytes; bound at 1_437_000. No projection carries the lint
 // annotations x-entity and x-concept; merged with main at 5f4f195655, the
-// controller measures 1_434_403 bytes; bound at 1_435_000.
-const PARITY_COMPILE_LIMIT = 1_435_000;
+// controller measures 1_434_403 bytes; bound at 1_435_000. Merged with main at
+// 145de80ba4, the Dutch postal systems (#9592) and the read-only
+// macro_resolution_capabilities text (#9619) bring it to 1_435_823 bytes, and
+// brand_kit_override.fonts (#9621) to 1_440_498; bound at 1_441_000.
+const PARITY_COMPILE_LIMIT = 1_441_000;
 
 function readJson(filename) {
   return JSON.parse(fs.readFileSync(filename, 'utf8'));

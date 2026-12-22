@@ -89,6 +89,26 @@ function isManagerdomainFallbackEligibleResponse(status: number, data: unknown):
   return /<Code>\s*AccessDenied\s*<\/Code>/i.test(text);
 }
 
+/** ads.txt variable names (IAB ads.txt 1.1), as `NAME=value` lines. */
+const ADS_TXT_VARIABLE_LINE = /^(contact|subdomain|inventorypartnerdomain|ownerdomain|managerdomain)\s*=\s*\S/i;
+/** An ads.txt record: `<ad system domain>, <account id>, DIRECT|RESELLER[, <cert authority id>]`. */
+const ADS_TXT_RECORD_LINE = /^[a-z0-9-]+(\.[a-z0-9-]+)+\s*,\s*[^,\s][^,]*,\s*(direct|reseller)\s*(,|$)/i;
+
+/**
+ * Whether a 200 response to /ads.txt is actually an ads.txt file rather
+ * than, say, a single-page app's catch-all HTML: a text/plain content type,
+ * or at least one record or variable line.
+ */
+export function looksLikeAdsTxt(headers: Record<string, string> | undefined, body: string): boolean {
+  const contentType = Object.entries(headers ?? {})
+    .find(([name]) => name.toLowerCase() === 'content-type')?.[1] ?? '';
+  if (/^\s*text\/plain\b/i.test(contentType)) return true;
+  return body.split(/\r?\n/).some((line) => {
+    const content = line.replace(/#.*$/, '').trim();
+    return ADS_TXT_RECORD_LINE.test(content) || ADS_TXT_VARIABLE_LINE.test(content);
+  });
+}
+
 export interface ValidationError {
   field: string;
   message: string;
@@ -127,7 +147,25 @@ export interface AdAgentsValidationResult {
   raw_data?: any;
   discovery_method: DiscoveryMethod;
   manager_domain?: string;
+  /**
+   * What the ads.txt MANAGERDOMAIN lookup found, set when the publisher's own
+   * /.well-known/adagents.json answered with a status that allows the
+   * fallback (404, or an S3/CloudFront AccessDenied 403):
+   *   - `declared`: ads.txt names at least one usable manager domain, whatever
+   *     the fallback then made of it (the manager's file may be missing,
+   *     invalid, or not scope this publisher);
+   *   - `none`: ads.txt answered 200 with a body that is recognizably ads.txt
+   *     (a text/plain content type, or at least one ads.txt record or
+   *     variable line) and names no usable manager, or answered 404/410
+   *     (there is no ads.txt);
+   *   - `unavailable`: ads.txt could not be read (any other status, a
+   *     transport failure, or a 200 whose body is not ads.txt, such as a
+   *     soft-404 HTML page), so whether a manager is declared is unknown.
+   */
+  managerdomain_lookup?: ManagerdomainLookup;
 }
+
+export type ManagerdomainLookup = 'declared' | 'none' | 'unavailable';
 
 export interface AuthorizedAgent {
   url: string;
@@ -329,7 +367,8 @@ export class AdAgentsManager {
         // that shape is included but still must pass the manager-side
         // explicit-scope gate.
         if (isManagerdomainFallbackEligibleResponse(response.status, response.data)) {
-          const managerDomains = await this.tryResolveManagerDomains(normalizedDomain);
+          const { lookup, managerDomains } = await this.tryResolveManagerDomains(normalizedDomain);
+          result.managerdomain_lookup = lookup;
           const isHopAllowed = managerFallbackDepth < 1;
           if (managerDomains.length > 0 && isHopAllowed) {
             const managerDomain = managerDomains[managerDomains.length - 1];
@@ -457,7 +496,9 @@ export class AdAgentsManager {
     return result;
   }
 
-  private async tryResolveManagerDomains(domain: string): Promise<string[]> {
+  private async tryResolveManagerDomains(
+    domain: string,
+  ): Promise<{ lookup: ManagerdomainLookup; managerDomains: string[] }> {
     const adsTxtUrl = `https://${domain}/ads.txt`;
     try {
       const response = await safeFetchAxiosLike(adsTxtUrl, {
@@ -468,10 +509,18 @@ export class AdAgentsManager {
           'User-Agent': AAO_UA_VALIDATOR,
         },
       });
-      if (response.status !== 200) return [];
-      return this.parseManagerDomains(response.data.toString('utf-8'));
+      if (response.status === 404 || response.status === 410) {
+        return { lookup: 'none', managerDomains: [] };
+      }
+      if (response.status !== 200) return { lookup: 'unavailable', managerDomains: [] };
+      const body = response.data.toString('utf-8');
+      const managerDomains = this.parseManagerDomains(body);
+      if (managerDomains.length > 0) return { lookup: 'declared', managerDomains };
+      // "Names no manager" only counts when this really is an ads.txt: a
+      // catch-all 200 HTML page is not evidence that a delegation was dropped.
+      return { lookup: looksLikeAdsTxt(response.headers, body) ? 'none' : 'unavailable', managerDomains };
     } catch {
-      return [];
+      return { lookup: 'unavailable', managerDomains: [] };
     }
   }
 

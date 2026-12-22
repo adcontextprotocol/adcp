@@ -64,6 +64,16 @@ export interface SeedProperty {
   publisher_id?: string;
 }
 
+/** What competes with an auction line on a placement: the clearing CPM of competing demand, lognormal around a median. */
+export interface SeedBidLandscape {
+  /** Median competing clearing CPM. Above 0. */
+  median_cpm: number;
+  /** Spread of ln(clearing price) across impressions. Above 0. */
+  sigma: number;
+  /** Spread of ln(median) day to day, seeded. 0 or more. */
+  daily_sigma: number;
+}
+
 export interface SeedPlacement {
   placement_id: string;
   name: string;
@@ -83,6 +93,8 @@ export interface SeedPlacement {
   /** Days after a day closes before its delivery is reported. 0 means the
    * next day. */
   reporting_lag_days: number;
+  /** Competing demand on this placement's auction. Absent: the placement has no price model. */
+  bid_landscape?: SeedBidLandscape;
 }
 
 export type SeedDeliveryType = 'guaranteed' | 'non_guaranteed';
@@ -281,6 +293,8 @@ export interface BookingDay extends DeliveryMetrics {
   date: string;
   /** Daily target for goal bookings. */
   target?: number;
+  /** An auction line's day against the season's bid landscape. Engine state only: never on an AdCP read. */
+  auction?: AuctionDay;
   /** Impressions per cell slot, as [slot index, impressions] pairs. */
   cells: Array<[number, number]>;
   /** Delivery the host injected (`InventorySimulation#injectDelivery`)
@@ -348,6 +362,53 @@ export interface WinShareCut {
 export type WinShareCutInput = Omit<WinShareCut, 'withheld_impressions'>;
 
 /**
+ * A sandbox fault on the clearing prices of competing demand: on the cells in
+ * scope, for the dates `start_date` to `end_date` inclusive, the median
+ * clearing CPM of every placement with a bid landscape is multiplied by
+ * `1 + shift`. Omitted scope lists mean every placement, property or region.
+ */
+export interface ClearingPriceShift {
+  shift_id: string;
+  /** The fractional rise of the median clearing price: `0 < shift <= 1`. */
+  shift: number;
+  start_date: string;
+  end_date: string;
+  placement_ids?: string[];
+  property_ids?: string[];
+  region_ids?: string[];
+  /** Impressions the auction lines lost to this shift on the days that ran. */
+  lost_impressions: number;
+}
+
+/** What a caller supplies to set a shift. */
+export type ClearingPriceShiftInput = Omit<ClearingPriceShift, 'lost_impressions'>;
+
+/**
+ * One auction line's day against the bid landscape. The scalars summarise
+ * the line's landscape cells: `median_cpm_realised` and `win_rate` are exact
+ * for a line whose landscape cells share one realised median and sigma, and
+ * for a line that mixes them are summaries weighted by the supply each cell
+ * had left (`median_cpm_realised` the weighted geometric mean of the cells'
+ * medians, `win_rate` the share of `remaining` the cells could win, a cell
+ * without a landscape counting as won in full and a cell below the line's
+ * floor as lost in full).
+ */
+export interface AuctionDay {
+  bid_cpm: number;
+  /** The median competing clearing CPM the line faced: the placement's
+   * median that day, wobble and shifts applied. */
+  median_cpm_realised: number;
+  /** The share of `remaining` the bid could win before the budget bound, 0 to 1. */
+  win_rate: number;
+  /** Impressions still unsold on the line's cells when its turn came. */
+  remaining: number;
+  /** Impressions the line won at auction, before any `win_share_cut`. */
+  won: number;
+  /** What stopped the line winning more: its daily budget, or the win rate. */
+  limited_by: 'win_rate' | 'budget';
+}
+
+/**
  * A sandbox fault on the conversions of the caller's lines whose product has a
  * delivery type in `delivery_types`: for the dates `start_date` to `end_date`
  * inclusive, each such line's conversions on a day are scaled by
@@ -412,6 +473,8 @@ export interface SimulationState {
   log: DayLog[];
   /** In `cut_id` order. Absent when the market has none. */
   win_share_cuts?: WinShareCut[];
+  /** In `shift_id` order. Absent when the market has none. */
+  clearing_price_shifts?: ClearingPriceShift[];
   /** In `cut_id` order. Absent when the market has none. */
   conversion_cuts?: ConversionCut[];
   /** In `gap_id` order. Absent when the market has none. */
