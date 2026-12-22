@@ -29,9 +29,23 @@ MAY retain `reporting_revision_id` as supporting evidence.
 publishes a separate accounting-only reporting adjustment into a period
 derived from its pinned billing calendar and correction policy; that metadata does not
 authorize reopening books or altering invoices. The consumer recomputes the adjustment's
-`canonical_adjustment_sha256` and submits an `adjustment_receipts[]` accepted
+`canonical_adjustment_sha256` over the complete adjustment, including
+`media_buy_deltas` when present, and submits an `adjustment_receipts[]` accepted
 or rejected result. Reconciled Billing does not treat the correction as agreed
 until that exact adjustment digest has an accepted receipt.
+
+Verify the digest over the received object with only the digest field
+removed. For `media_buy_deltas`, check the adjusted revision's covered
+packages and fully or partially covered buys. Exclude unknown and
+unsupported scope and retain partial labels. A pinned `package_id` dimension
+requires a package on every entry. Check each pair against the retained
+booking or an official row. The flat coverage lists cannot prove ownership.
+Without that dimension, every entry must omit `package_id`.
+
+Reconcile only additive `sum` and `count` deltas using exact decimals,
+including offsetting changes. An absent contribution counts as zero.
+Rates, ratios and unique counts remain aggregate-only. See the
+[breakdown rules](/docs/media-buy/task-reference/get_reporting_status).
 
 For example, a buyer can retain `reporting_revision_id` next to a monthly external
 billing-system record while reconciling a `spend` control-total delta. Acceptance only

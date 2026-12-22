@@ -49,11 +49,11 @@
     },
     "start_time": {
       "$ref": "/schemas/core/timestamp.json",
-      "description": "Updated flight start date/time for this package in ISO 8601 format. Must fall within the media buy's date range."
+      "description": "Updated flight start date/time for this package in ISO 8601 format. Must fall within the media buy's date range. A seller that declares `media_buy.execution.package_flight_dates: false` does not accept this field."
     },
     "end_time": {
       "$ref": "/schemas/core/timestamp.json",
-      "description": "Updated flight end date/time for this package in ISO 8601 format. Must fall within the media buy's date range."
+      "description": "Updated flight end date/time for this package in ISO 8601 format. Must fall within the media buy's date range. A seller that declares `media_buy.execution.package_flight_dates: false` does not accept this field."
     },
     "paused": {
       "type": "boolean",

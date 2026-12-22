@@ -44,6 +44,8 @@ Wholesale support is optional. A seller that omits `list_products` from `media_b
 
 `offer_filters` select commercial offers. `targeting_overlay` instead constrains the inventory or impressions that may deliver, so every returned price and forecast must account for the effective overlay. `required_overlay_support` asks for targeting dimensions the buyer can select independently on packages later. For aggregate frequency capping, use `criteria.required_media_buy_support` to require product participation and `criteria.media_buy_frequency_cap` to preflight an exact shared cap.
 
+**Excluding products (added in 4.0).** `criteria.offer_filters.product_ids_exclude` names seller-issued `product_id` values you do not want offered. The seller MUST NOT return them or allocate to them in any proposal for the request, and an exclusion wins over `criteria.product_ids`. Send each seller only its own IDs. A seller on an earlier release can ignore the field, so also check what comes back.
+
 `criteria.outcome_target` is inert here for every seller: `list_products` returns no proposals, so a reverse-forecast goal or cost target has no answer, does not filter or rank products, and MUST NOT cause a rejection beyond schema validation. Send it through [`request_proposals`](/docs/media-buy/task-reference/request_proposals#reverse-forecasting-with-outcome_target).
 
 Geographic coverage belongs in `offer_filters.countries`, `regions`, `metros`,

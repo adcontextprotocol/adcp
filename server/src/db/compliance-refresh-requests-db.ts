@@ -1,6 +1,8 @@
 import type { PoolClient } from 'pg';
 import { getClient, getDedicatedClient, query, withDatabaseDeadline } from './client.js';
+import { createLogger } from '../logger.js';
 
+const logger = createLogger('compliance-refresh-requests-db');
 const DB_DEADLINE_MS = 5_000;
 const EXECUTION_FENCE_KEEPALIVE_MS = 15_000;
 const EXECUTION_FENCE_OPERATION_TIMEOUT_MS = 5_000;
@@ -125,10 +127,13 @@ export function isComplianceRefreshAuthorizationFingerprint(credentialId: string
   return /^[1-9][0-9]{0,18}$/.test(epoch) && BigInt(epoch) <= 9223372036854775807n;
 }
 
-function authorizationStateError(code: 'authorization_revoked' | 'authorization_unavailable'): Error & { code: typeof code } {
+function authorizationStateError(
+  code: 'authorization_revoked' | 'authorization_unavailable',
+  cause?: unknown,
+): Error & { code: typeof code } {
   return Object.assign(new Error(code === 'authorization_revoked'
     ? 'Authorization changed before the refresh started'
-    : 'Refresh authorization is temporarily unavailable'), { code });
+    : 'Refresh authorization is temporarily unavailable', cause === undefined ? undefined : { cause }), { code });
 }
 
 /** Fence both existing epoch changes and the first epoch INSERT until commit. */
@@ -170,7 +175,10 @@ export async function assertComplianceRefreshAuthorizationFingerprint(
     if (error && typeof error === 'object' && 'code' in error && error.code === 'authorization_revoked') {
       throw error;
     }
-    throw authorizationStateError('authorization_unavailable');
+    // A lock timeout or a failed query here reaches the requester only as
+    // "temporarily unavailable"; log what actually happened.
+    logger.warn({ err: error }, 'Refresh admission authorization check failed; reporting authorization_unavailable');
+    throw authorizationStateError('authorization_unavailable', error);
   }
   if (current !== expected) throw authorizationStateError('authorization_revoked');
 }

@@ -119,7 +119,7 @@ function isControllerCascade(step: ShadowStep): boolean {
 function isNeutralNonControllerSkip(step: ShadowStep): boolean {
   if (!step.skipped) return false;
   if (step.skip_reason === 'peer_branch_taken' || step.skip_reason === 'peer_substituted') return true;
-  if (step.skip_reason === 'not_applicable' || step.skip_reason === 'capability_unsupported') return true;
+  if (step.skip_reason === 'not_applicable' || step.skip_reason === 'capability_unsupported' || step.skip_reason === 'sandbox_unsupported') return true;
   // Keep this allowlist aligned with the public compliance summarizer. Other
   // requirement names include seeded state, required tool families, and
   // forward-compatible runtime gates; treating those as neutral would promote

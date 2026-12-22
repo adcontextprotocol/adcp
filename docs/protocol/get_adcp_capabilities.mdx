@@ -1251,6 +1251,13 @@ Technical execution capabilities:
 | `axe_integrations` | string[] | Deprecated. Legacy AXE URLs this seller can execute through. Use `trusted_match` for new integrations.                                                                            |
 | `creative_specs`   | object   | Creative specification support (VAST versions, MRAID, etc.)                                                                                                                       |
 | `targeting`        | object   | Targeting capabilities (geo granularity)                                                                                                                                          |
+| `package_flight_dates` | boolean | Whether packages may carry their own `start_time` and `end_time`. Default `true`. See [package_flight_dates](#package_flight_dates). |
+
+##### package_flight_dates
+
+**Added in 4.0.** Whether the seller accepts `start_time` and `end_time` on individual packages of [`create_media_buy`](/docs/media-buy/task-reference/create_media_buy#flight-date-validation) or `update_media_buy`, including `new_packages`. Absent means `true`.
+
+When `false`, the seller refuses a request that sets either field on a package with [`UNSUPPORTED_FEATURE`](/docs/building/verification/compliance-catalog#error-code-unsupported-feature) and a `field` naming it, such as `packages[0].end_time`. The buyer sets the flight on the media buy and omits package dates. Reading the capability first avoids the refusal and the retry under a new `idempotency_key`.
 
 ##### axe_integrations
 
@@ -1327,6 +1334,7 @@ Subdivision inclusion and exclusion are declared independently through `geo_regi
   "US": ["zip", "zip_plus_four"],
   "GB": ["outward", "full"],
   "CA": ["fsa", "full"],
+  "NL": ["pc4", "full"],
   "ZA": ["postal_code"]
 }
 ```

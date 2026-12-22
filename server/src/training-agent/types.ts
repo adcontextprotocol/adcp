@@ -740,11 +740,19 @@ export interface ComplyDeliveryAccumulator {
   }>>;
   /** Per-call snapshots with a UTC delivery date for deterministic range tests. */
   datedSimulations?: ComplyDatedDeliverySimulation[];
+  /** Set once an undated simulate_delivery call adds to the totals, so the dated batches no longer account for all of them. */
+  hasUndatedSimulation?: boolean;
 }
 
 export interface ComplyDatedDeliverySimulation {
   deliveryDate: string;
   metrics: Omit<ComplyDeliveryAccumulator, 'datedSimulations'>;
+  /**
+   * The creatives assigned to each package when this batch was delivered, keyed
+   * by package_id. Per-creative delivery for a window is read from these, so a
+   * later assignment change doesn't rewrite a past window (adcp#8897).
+   */
+  creativeAssignmentsByPackage?: Record<string, string[]>;
 }
 
 export interface ComplyBudgetSimulation {

@@ -70,6 +70,16 @@ prerequisites:
   test_kit: "test-kits/acme-outdoor.yaml"
   controller_seeding: true
 
+# Bind pre-flight product and pricing-option seeds to the fixture-consuming
+# account. sync_creatives_invalid_brand deliberately names a second brand, so
+# the runner cannot infer the owner from the steps.
+context:
+  account:
+    brand:
+      domain: "acmeoutdoor.example"
+    operator: "pinnacle-generative-seller.example"
+    sandbox: true
+
 fixtures:
   products:
     - product_id: "outdoor_display_q2"
