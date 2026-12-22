@@ -58,7 +58,7 @@
     },
     "publisher_domain": {
       "type": "string",
-      "description": "Domain where adagents.json should be checked for authorization validation. Optional in adagents.json (file location implies domain)."
+      "description": "Domain where adagents.json should be checked for authorization validation. Optional in adagents.json (file location implies domain). For an aggregator_channel property this is the publisher whose content the channel carries, never the aggregator's domain."
     }
   },
   "required": [

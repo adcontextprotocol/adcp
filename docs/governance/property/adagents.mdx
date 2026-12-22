@@ -974,6 +974,93 @@ This lets a publisher say "buy host reads directly from us in some markets, but 
 
 `adagents.json` now provides a canonical publisher-level placement registry. Products still return their own `placements`, but placement IDs are publisher-scoped: catalog-backed placements SHOULD reference the publisher registry with `{ publisher_domain, placement_id }`. When a product spans multiple publishers and catalog IDs collide, the `publisher_domain` disambiguates them; creative assignments should use structured `placement_refs` for those cases. Referencing a catalog placement means the product is inheriting that placement's identity; the product can narrow canonical `format_options`, preserve or narrow placement tags, or add operational detail, but it should not redefine the placement into something incompatible.
 
+## Aggregator channels
+
+A publisher's channel or edition on a third-party content aggregator or syndication platform, such as Apple News, Google News Showcase, MSN Start or SmartNews, is its own ad surface. It is not the publisher's website or app. Declare it with `property_type: "aggregator_channel"`, added in AdCP 4.0.
+
+**Identifier.** Identify the channel with an `aggregator_channel_id` identifier whose value is `<platform>:<channel id>`. The platform slug namespaces the ID the same way an authority slug namespaces a `facility_id`. The slug is lowercase. The channel ID is the platform's own ID, kept exactly as the platform issues it, because it may be case-sensitive.
+
+| Platform slug | Platform |
+|---|---|
+| `apple_news` | Apple News |
+| `google_news_showcase` | Google News Showcase |
+| `msn_start` | MSN Start |
+| `smartnews` | SmartNews |
+
+New slugs may be added to this list without a schema change. `network_id` stays the generic, un-namespaced identifier. For an aggregator channel, senders SHOULD use `aggregator_channel_id` instead.
+
+**Authorizing domain.** The property's `publisher_domain` is the publisher whose content and brand the channel carries. Authorization is checked against that domain's `adagents.json`, as for any property. The aggregator's own domain is never the authorizing domain: the aggregator operates the surface, but the publisher grants the rights. A syndication partner that manages the publisher's presence on the platform is authorized when the publisher's `adagents.json` names the partner's agent for the channel property.
+
+**Verification.** No `ads.txt` or `app-ads.txt` evidence applies to an `aggregator_channel` property:
+
+- The aggregator's `app-ads.txt` lists the aggregator's own sellers, not a publisher's syndication partner.
+- The publisher's `ads.txt` covers the publisher's own site.
+
+A verifier treats the type as having no IAB-file evidence and reports the supply path on the publisher's `adagents.json` alone. It does not borrow web or app evidence.
+
+The schema does not constrain `supported_channels` for this type. Aggregator ads are typically display, native and video inside the platform's app.
+
+### Example: a syndication partner's Apple News channel
+
+Acme Daily publishes at `acmedaily.example`. Its syndication partner sells the ads in Acme Daily's Apple News channel, but none of its website or app inventory. Acme Daily's `adagents.json` declares the channel and authorizes the partner's agent for that property only:
+
+{/* Using latest because aggregator_channel is not yet in a released schema.
+     Update to the 4.x version alias after 4.0.0-beta.1 ships. */}
+
+```json
+{
+  "$schema": "https://adcontextprotocol.org/schemas/latest/adagents.json",
+  "contact": {
+    "name": "Acme Daily Ad Operations",
+    "domain": "acmedaily.example"
+  },
+  "properties": [
+    {
+      "property_id": "acme_daily_site",
+      "property_type": "website",
+      "name": "Acme Daily",
+      "identifiers": [
+        {"type": "domain", "value": "acmedaily.example"}
+      ],
+      "publisher_domain": "acmedaily.example"
+    },
+    {
+      "property_id": "acme_daily_apple_news",
+      "property_type": "aggregator_channel",
+      "name": "Acme Daily on Apple News",
+      "identifiers": [
+        {"type": "aggregator_channel_id", "value": "apple_news:TAbCdEf0123456789"}
+      ],
+      "tags": ["apple_news"],
+      "supported_channels": ["display", "olv"],
+      "publisher_domain": "acmedaily.example"
+    }
+  ],
+  "authorized_agents": [
+    {
+      "url": "https://sales.syndication-partner.example",
+      "authorized_for": "Acme Daily's Apple News channel only",
+      "authorization_type": "property_ids",
+      "property_ids": ["acme_daily_apple_news"],
+      "delegation_type": "delegated"
+    }
+  ],
+  "last_updated": "2027-01-10T12:00:00Z"
+}
+```
+
+`publisher_domain` is `acmedaily.example`, not the aggregator's domain. A buyer verifies the partner's agent against this file. It does not look for the partner in `acmedaily.example/ads.txt` or in the aggregator's `app-ads.txt`.
+
+### Migrating from the interim guidance
+
+Before 4.0, the interim guidance was to list an aggregator channel as `mobile_app`, identified by a `network_id` of the form `<platform>:<channel id>` and tagged with the platform. Move each such property to the new type:
+
+1. Change `property_type` from `mobile_app` to `aggregator_channel`.
+2. Change the identifier `type` from `network_id` to `aggregator_channel_id`. Keep the value; lowercase the platform slug if it isn't already.
+3. Keep the `property_id` and tags, so existing `property_ids` and `property_tags` grants still resolve.
+
+Receivers built before 4.0 don't recognize `aggregator_channel` and ignore or reject the property, as they do any unknown enum value.
+
 ## Agent URL Matching
 
 `authorized_agents[].url` names the agent the publisher authorizes. Buyers, TMP providers, and registries check authorization by comparing the agent URL they connect to, or are given, with each entry. Both sides are canonicalized first with the [AdCP URL canonicalization](/docs/reference/url-canonicalization) rules. How an entry matches depends on its path. These rules follow [DR-0023](https://github.com/adcontextprotocol/adcp/blob/main/governance/decisions/DR-0023-agent-identity-is-an-origin.md): an origin hosts one agent, and the origin is that agent's identity.
