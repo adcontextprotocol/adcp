@@ -151,6 +151,8 @@ Returns delivery data as per-media-buy rows:
 | `by_package` | Sellers SHOULD return at least one row, one per package; 4.0 is expected to require it (adcp#8973). Package-level breakdowns with delivery_status, paused state, pacing_index, and an optional forward-looking `projection` |
 | `daily_breakdown` | Day-by-day delivery for single-currency rows, one row per calendar date in the reporting timezone. Omitted for legacy/external mixed-currency buys because daily rows have no package currency grain. |
 
+When `include_package_daily_breakdown` is true, each `by_package[].daily_breakdown` row can also carry `grps`, the Gross Rating Points the package delivered that day against its priced demographic, so a buyer can pace a cost-per-point package through its flight. Daily points follow the package row's `measurement_window` and `is_final`. Sellers omit `grps` when the package is not rated or daily points are not yet available.
+
 See the pinned [3.2.1 schema](https://adcontextprotocol.org/schemas/3.2.1/media-buy/get-media-buy-delivery-response.json) for the released field list, including exact-revision reads.
 
 ### Final vs provisional numbers
