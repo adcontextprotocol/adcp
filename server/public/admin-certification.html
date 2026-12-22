@@ -840,7 +840,7 @@
           const badgeStatus = !c.certifier_configured
             ? '<span class="badge">Certifier not configured</span>'
             : !c.certifier_credential_id && c.certifier_issuance_state !== 'not_started'
-              ? '<span class="badge badge-stuck">manual reconciliation required</span>'
+              ? '<span class="badge badge-stuck">Certifier reconciliation pending (recovery job)</span>'
             : !c.certifier_credential_id
               ? '<span class="badge badge-stuck">not issued</span>'
               : !c.certifier_public_id

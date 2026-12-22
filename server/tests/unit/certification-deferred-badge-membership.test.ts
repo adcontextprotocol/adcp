@@ -39,6 +39,9 @@ vi.mock('../../src/services/certification-credential-issuance.js', () => ({
 
 import { createCertificationToolHandlers } from '../../src/addie/mcp/certification-tools.js';
 
+// Well past the former 24-hour retry window.
+const LONG_AGO_AWARDED_AT = '2026-08-01T00:00:00.000Z';
+
 describe('deferred certification badge membership gate', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -53,6 +56,7 @@ describe('deferred certification badge membership gate', () => {
     mocks.getUserCredentials.mockResolvedValue([{
       credential_id: 'practitioner',
       certifier_credential_id: null,
+      certifier_issuance_state: 'not_started',
       awarded_at: new Date().toISOString(),
     }]);
     mocks.attemptStripeReconciliation.mockResolvedValue({
@@ -149,7 +153,7 @@ describe('deferred certification badge membership gate', () => {
   });
 
   it('renders links for an older credential with no Certifier group', async () => {
-    const awardedAt = '2026-08-01T00:00:00.000Z';
+    const awardedAt = LONG_AGO_AWARDED_AT;
     mocks.getCredentials.mockResolvedValue([{
       id: 'decision_makers',
       name: 'AdCP for Decision-Makers',
@@ -179,19 +183,53 @@ describe('deferred certification badge membership gate', () => {
     expect(mocks.ensureCertifierCredential).not.toHaveBeenCalled();
   });
 
-  it('does not retry an older configured credential while still rendering its links', async () => {
+  it('finishes a name-gated issuance however long after the award the name arrives', async () => {
     mocks.hasEffectiveMembershipForUser.mockResolvedValue(true);
     mocks.getUserCredentials.mockResolvedValue([{
       credential_id: 'practitioner',
       certifier_credential_id: null,
       certifier_public_id: null,
-      awarded_at: '2026-08-01T00:00:00.000Z',
+      certifier_issuance_state: 'not_started',
+      awarded_at: LONG_AGO_AWARDED_AT,
+    }]);
+    mocks.ensureCertifierCredential.mockResolvedValue({
+      credentialId: 'certifier-credential-id',
+      publicId: 'certifier-public-id',
+      badgeUrl: 'https://badge.example.test/practitioner',
+      outcome: 'issued',
+    });
+
+    const handlers = createCertificationToolHandlers({
+      is_member: true,
+      workos_user: {
+        workos_user_id: 'user_named_late',
+        email: 'learner@example.test',
+      },
+    } as any);
+
+    const result = await handlers.get('check_credentials')?.({});
+
+    expect(mocks.ensureCertifierCredential).toHaveBeenCalledWith({
+      userId: 'user_named_late',
+      credentialId: 'practitioner',
+    });
+    expect(result).toContain('Credential earned: AdCP Practitioner!');
+  });
+
+  it('does not retry an award whose issuance already started while still rendering its links', async () => {
+    mocks.hasEffectiveMembershipForUser.mockResolvedValue(true);
+    mocks.getUserCredentials.mockResolvedValue([{
+      credential_id: 'practitioner',
+      certifier_credential_id: null,
+      certifier_public_id: null,
+      certifier_issuance_state: 'issued',
+      awarded_at: new Date().toISOString(),
     }]);
 
     const handlers = createCertificationToolHandlers({
       is_member: true,
       workos_user: {
-        workos_user_id: 'user_lapsed',
+        workos_user_id: 'user_corrupt_row',
         email: 'learner@example.test',
       },
     } as any);

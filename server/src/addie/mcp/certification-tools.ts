@@ -142,6 +142,8 @@ export const LIVE_DEMO_RESULT_FORMATTING_RULE = 'When pasting the tool result, p
 export const LIVE_DEMO_CODE_FENCE_ARTIFACT_RULE = 'The code fence is the artifact learners are here to see.';
 export const LIVE_DEMO_NO_RAW_JSON_EXCEPTION = 'Exception: on the live demo turn (step 2 of the TWO-STEP SEQUENCE), preserve the code-fenced result verbatim -- the no-raw-JSON rule does not apply to live demo output.';
 const CERTIFICATION_ATTEMPT_STALE_MS = 30 * 24 * 60 * 60 * 1000;
+// Issuance state of an award that no process has ever tried to send to Certifier.
+const NEVER_CLAIMED_ISSUANCE_STATE = 'not_started';
 
 export const SAGE_OPENING_HANDOFF = `On the first learner-facing turn after this successful certification start, make the handoff explicit. Use this default unless the conversation already supplies a more natural transition: "Addie's handed you over to me for protocol training. I'm Sage — the teal, protocol-focused side of the same family. I'll start with what you already know and be exact about what the spec requires and why." Treat the learner as a practitioner bringing real experience, not as a beginner by default. Do not repeat this introduction later in the same conversation.`;
 
@@ -672,27 +674,27 @@ async function checkAndFormatCredentials(
   const credMap = new Map(creds.map(c => [c.id, c]));
 
   // Pick up the "awarded earlier, never issued to Certifier" backlog so a
-  // post-set_my_name retry actually finalizes the certificate. Bounded to a
-  // 24-hour window so we never accidentally re-issue a legitimately-issued
-  // older credential whose `certifier_credential_id` got nulled by an
-  // out-of-band operation (corrupt-row defense). The admin backfill route +
-  // repair script handle anything outside this window.
-  const RETRY_WINDOW_MS = 24 * 60 * 60 * 1000;
-  const now = Date.now();
+  // post-set_my_name retry actually finalizes the certificate, however long
+  // after the award the learner supplies their name. Only rows whose issuance
+  // was never claimed qualify: a legitimately-issued credential whose
+  // `certifier_credential_id` got nulled by an out-of-band operation keeps its
+  // `issued`/`complete` state, so it can never be re-issued from here
+  // (corrupt-row defense). Partly-started issuance is settled by the
+  // certification-recovery job instead.
   const existing = await certDb.getUserCredentials(userId);
   const existingByCredentialId = new Map(existing.map(c => [c.credential_id, c]));
   const deferred = existing
     .filter(c =>
       !c.certifier_credential_id &&
+      c.certifier_issuance_state === NEVER_CLAIMED_ISSUANCE_STATE &&
       !awarded.includes(c.credential_id) &&
-      (allowPaidCredentials || (credMap.get(c.credential_id)?.tier ?? Number.POSITIVE_INFINITY) <= 1) &&
-      (now - new Date(c.awarded_at).getTime()) < RETRY_WINDOW_MS,
+      (allowPaidCredentials || (credMap.get(c.credential_id)?.tier ?? Number.POSITIVE_INFINITY) <= 1),
     )
     .map(c => c.credential_id);
 
   // Link rendering is independent of Certifier delivery. In particular,
   // credentials without a Certifier group (such as Decision-Makers) are
-  // still useful on LinkedIn long after the issuance-retry window closes.
+  // still useful on LinkedIn even though they are never issued externally.
   // Keep this set distinct from `deferred`: adding these records to the
   // issuance queue would defeat the corrupt-row double-issuance defense.
   const shareOnly = existing
