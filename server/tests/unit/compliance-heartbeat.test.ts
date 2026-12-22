@@ -458,6 +458,32 @@ describe('runComplianceHeartbeatJob', () => {
         .toMatchObject({ needs_credentials: 1, audit_only: 0 });
     });
 
+    it('publishes an SDK auth_required + needs_credentials run as not graded, not as audit evidence', async () => {
+      // adcp-client#4067: the SDK marks the run itself. The heartbeat must not
+      // short-circuit on auth_required; the conversion decides.
+      mocks.comply.mockResolvedValue({
+        completeness: 'complete', overall_status: 'auth_required', not_graded_reason: 'needs_credentials',
+        notices: [{ severity: 'info', code: 'needs_credentials', message: 'Some calls were not graded.', storyboard_ids: [] }],
+        observations: [],
+        agent_profile: { specialisms: ['sales-guaranteed'], adcp_supported_versions: ['3.1'] },
+        summary: { headline: 'Not graded: the agent refused 3 call(s) made without credentials.' },
+      });
+      mocks.recordComplianceRun.mockResolvedValue({ run: { id: 'not-graded-run' }, statusTransition: null, storyboardStatuses: [] });
+      const { runComplianceHeartbeatJob } = await import('../../src/addie/jobs/compliance-heartbeat.js');
+
+      expect(await runComplianceHeartbeatJob({ limit: 1 })).toEqual({ checked: 0, passed: 0, failed: 0, skipped: 1 });
+
+      expect(mocks.complianceResultToDbInput).toHaveBeenCalledWith(
+        expect.objectContaining({ overall_status: 'auth_required', not_graded_reason: 'needs_credentials' }),
+        'https://agent.example.com/mcp', 'testing', 'heartbeat', undefined, { credentialed: false },
+      );
+      expect(mocks.deferComplianceCheckAfterInconclusiveTarget)
+        .toHaveBeenCalledWith('https://agent.example.com/mcp', 'needs_credentials', { exponentialBackoff: true });
+      expect(mocks.deferComplianceCheckAfterInconclusiveTarget)
+        .not.toHaveBeenCalledWith('https://agent.example.com/mcp', 'audit_only', expect.anything());
+      expect(mocks.runBadgeFanOut).not.toHaveBeenCalled();
+    });
+
     it('sends no badge notification when there was no badge to revoke', async () => {
       mocks.recordComplianceRun.mockResolvedValue({ run: { id: 'not-graded-run' }, statusTransition: null, storyboardStatuses: [] });
       const { runComplianceHeartbeatJob } = await import('../../src/addie/jobs/compliance-heartbeat.js');

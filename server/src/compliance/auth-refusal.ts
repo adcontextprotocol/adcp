@@ -2,12 +2,21 @@
  * Recognise a hosted compliance run that could not be graded because the
  * agent refused every protected call made without signing in.
  *
- * The SDK flags a run `auth_required` only when discovery itself is refused.
- * An agent that answers get_adcp_capabilities anonymously but refuses
- * get_products, sync_accounts or comply_test_controller seeding reaches the
- * graded path instead, and every refusal reads as a seller failure. When the
- * run carried no credential, those failures say nothing about the agent's
- * protocol behaviour, so the run is published as not graded instead.
+ * Older SDKs flag a run `auth_required` only when discovery itself is
+ * refused. An agent that answers get_adcp_capabilities anonymously but
+ * refuses get_products, sync_accounts or comply_test_controller seeding
+ * reaches the graded path instead, and every refusal reads as a seller
+ * failure. When the run carried no credential, those failures say nothing
+ * about the agent's protocol behaviour, so the run is published as not graded
+ * instead.
+ *
+ * Newer SDKs (adcp-client#4067/#4068) classify the same refusals themselves:
+ * each refused call is a skipped step with `skip_reason: 'needs_credentials'`
+ * (canonical `skip.reason: 'requirement_unmet'`, `requirement: 'credentials'`),
+ * the run carries a `needs_credentials` notice, and when the agent served no
+ * protected call the run reports `overall_status: 'auth_required'` with
+ * `not_graded_reason: 'needs_credentials'`. Both shapes reach the same
+ * not-graded publication here.
  */
 
 /** Why a run was published without a grade. */
@@ -122,14 +131,24 @@ interface RunStepLike extends AuthRejectionEvidence {
   task?: string;
   passed?: boolean;
   skipped?: boolean;
+  skip_reason?: string;
+  /** Canonical skip on a storyboard step result; the track projection flattens it to skip_reason/requirement. */
+  skip?: { reason?: string; requirement?: unknown };
+  requirement?: unknown;
   observation_data?: unknown;
 }
 
 interface RunLike {
   overall_status?: string;
   completeness?: string;
+  /** Set by newer SDKs on a run they could not grade at all (adcp-client#4067). */
+  not_graded_reason?: string;
+  notices?: ReadonlyArray<{ code?: unknown } | null | undefined> | null;
   tracks?: ReadonlyArray<{ scenarios?: ReadonlyArray<{ steps?: ReadonlyArray<RunStepLike> }> }>;
 }
+
+/** The SDK's skip requirement for a call refused because the run carried no credential. */
+const CREDENTIALS_REQUIREMENT = 'credentials';
 
 function observedErrorStatus(step: RunStepLike): boolean {
   const observed = step.observation_data && typeof step.observation_data === 'object'
@@ -150,8 +169,45 @@ function servedProtectedCall(step: RunStepLike): boolean {
     !step.error && !step.adcp_error && !observedErrorStatus(step);
 }
 
+/**
+ * A step a newer SDK already skipped because the agent refused it without a
+ * credential: the detailed `needs_credentials` reason, or the canonical
+ * `requirement_unmet` skip whose requirement is `credentials`.
+ */
+export function isNeedsCredentialsSkip(step: RunStepLike): boolean {
+  if (step.skipped !== true) return false;
+  if (step.skip_reason === NEEDS_CREDENTIALS_NOTICE_CODE || step.skip?.reason === NEEDS_CREDENTIALS_NOTICE_CODE) return true;
+  const reason = step.skip?.reason ?? step.skip_reason;
+  const requirement = step.skip?.requirement ?? step.requirement;
+  return reason === 'requirement_unmet' && requirement === CREDENTIALS_REQUIREMENT;
+}
+
 function refusedProtectedCall(step: RunStepLike): boolean {
+  if (isNeedsCredentialsSkip(step)) return true;
   return step.passed === false && step.skipped !== true && isAuthenticationRejection(step);
+}
+
+function hasNeedsCredentialsNotice(run: RunLike): boolean {
+  return Array.isArray(run.notices) &&
+    run.notices.some(notice => notice?.code === NEEDS_CREDENTIALS_NOTICE_CODE);
+}
+
+/**
+ * Walk the run's non-discovery steps: whether any was refused for lack of a
+ * credential, and whether any was served.
+ */
+function protectedCallOutcomes(run: RunLike): { refused: boolean; served: boolean } {
+  let refused = false;
+  for (const track of run.tracks ?? []) {
+    for (const scenario of track.scenarios ?? []) {
+      for (const step of scenario.steps ?? []) {
+        if (typeof step.task !== 'string' || DISCOVERY_TASKS.has(step.task)) continue;
+        if (servedProtectedCall(step)) return { refused, served: true };
+        if (refusedProtectedCall(step)) refused = true;
+      }
+    }
+  }
+  return { refused, served: false };
 }
 
 /**
@@ -159,39 +215,53 @@ function refusedProtectedCall(step: RunStepLike): boolean {
  * call was refused for authentication, and no non-discovery call was served.
  * Discovery passes never count against it. A run where any protected call
  * returned real data is gradable and keeps its grade, even if other calls
- * failed. Runs the SDK already classified as auth_required or unreachable
- * keep their existing handling.
+ * failed.
+ *
+ * Reads both SDK generations:
+ * - The SDK's own verdict, `not_graded_reason: 'needs_credentials'` (it comes
+ *   with `overall_status: 'auth_required'`), decides on its own: the SDK
+ *   reports it only on a complete anonymous run that served no protected
+ *   call, and it can tell an agent tool call from a probe, which the
+ *   projected steps cannot.
+ * - An SDK that skipped calls as `needs_credentials` and still graded the run
+ *   (its `needs_credentials` notice without `not_graded_reason`) found a
+ *   served protected call: a mixed run, which keeps its grade. The notice is
+ *   emitted whenever any step was skipped that way, so it never means "not
+ *   graded" on its own.
+ * - Otherwise the steps decide (older SDKs): a failed step the
+ *   authentication matcher recognises, or a `needs_credentials` /
+ *   `requirement_unmet: credentials` skip, is a refusal; any served protected
+ *   call keeps the run graded.
+ * - An `auth_required` run without the SDK's verdict is a discovery refusal
+ *   and keeps its existing handling, as does `unreachable`.
  */
 export function isAuthRefusedAnonymousRun(run: RunLike, context: { credentialed: boolean }): boolean {
   if (context.credentialed) return false;
   if ((run.completeness ?? 'complete') !== 'complete') return false;
-  if (run.overall_status === 'auth_required' || run.overall_status === 'unreachable') return false;
+  if (run.overall_status === 'unreachable') return false;
+  if (run.not_graded_reason === NEEDS_CREDENTIALS_NOTICE_CODE) return true;
+  if (run.overall_status === 'auth_required') return false;
+  if (hasNeedsCredentialsNotice(run)) return false;
 
-  let refused = false;
-  for (const track of run.tracks ?? []) {
-    for (const scenario of track.scenarios ?? []) {
-      for (const step of scenario.steps ?? []) {
-        if (typeof step.task !== 'string' || DISCOVERY_TASKS.has(step.task)) continue;
-        if (servedProtectedCall(step)) return false;
-        if (refusedProtectedCall(step)) refused = true;
-      }
-    }
-  }
-  return refused;
+  const { refused, served } = protectedCallOutcomes(run);
+  return refused && !served;
 }
 
 /**
  * The not-graded reason a recorded run carries, read back from its stored
- * notice (the run row has no column for it). Only a non-authoritative run
- * qualifies, so a runner notice that happened to reuse the code on a graded
- * run is never misread.
+ * notice (the run row has no column for it). Only the hosted notice counts
+ * (code and headline both match), and only on a non-authoritative run: newer
+ * SDKs emit their own `needs_credentials` notice, with different text, on any
+ * run that skipped a step for lack of credentials, including mixed runs that
+ * keep their grade and targeted or timed-out audit runs.
  */
 export function notGradedReasonForRun(run: {
   is_authoritative?: boolean;
-  notices_json?: ReadonlyArray<{ code?: unknown }> | null;
+  notices_json?: ReadonlyArray<{ code?: unknown; message?: unknown } | null> | null;
 }): NotGradedReason | undefined {
   if (run.is_authoritative !== false || !Array.isArray(run.notices_json)) return undefined;
-  return run.notices_json.some(notice => notice?.code === NEEDS_CREDENTIALS_NOTICE_CODE)
+  return run.notices_json.some(notice =>
+    notice?.code === NEEDS_CREDENTIALS_NOTICE_CODE && notice.message === NEEDS_CREDENTIALS_HEADLINE)
     ? 'needs_credentials'
     : undefined;
 }

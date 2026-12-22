@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 import {
   isAuthenticationRejection,
   isAuthRefusedAnonymousRun,
+  isNeedsCredentialsSkip,
   NEEDS_CREDENTIALS_HEADLINE,
   NEEDS_CREDENTIALS_NOTICE_CODE,
   notGradedReasonForRun,
 } from '../../src/compliance/auth-refusal.js';
 import { complianceResultToDbInput, type ComplianceResult } from '../../src/addie/services/compliance-testing.js';
 import { isAuthoritativeComplianceRun } from '../../src/compliance/run-publication.js';
+import { classifyComplianceStep } from '../../src/compliance/step-disposition.js';
 
 // The exact step error a seller's sandbox agent returned to the anonymous
 // heartbeat for every protected call.
@@ -242,5 +244,217 @@ describe('complianceResultToDbInput for an anonymous run the agent refused', () 
       { credentialed: false });
     expect(input.not_graded_reason).toBeUndefined();
     expect(input.headline).toBe('2 partial, 3 failing');
+  });
+});
+
+// Shapes emitted by @adcp/sdk once adcp-client#4067/#4068 land: the runner
+// re-grades an anonymous auth refusal as a needs_credentials skip itself.
+const SDK_SKIP_DETAIL =
+  'Not graded: the agent refused this call because the run carried no credentials ' +
+  '(an HTTP 401/403 or an AUTH_REQUIRED, AUTH_MISSING or AUTH_INVALID error). Re-run with credentials ' +
+  'for the agent, or allow anonymous calls on sandbox accounts.';
+const SDK_NOTICE = {
+  severity: 'info',
+  code: 'needs_credentials',
+  message: 'Some calls were not graded: the agent refused them because the run carried no credentials. ' +
+    'Re-run with credentials for the agent, or allow anonymous calls on sandbox accounts.',
+  storyboard_ids: ['media_buy_seller'],
+};
+
+/** A refused call as the SDK's track projection (TestStepResult) carries it. */
+const sdkTrackSkip = (task: string, step_id: string, http_status = 401): Step => ({
+  step: task, step_id, task, passed: true, skipped: true, duration_ms: 3,
+  error: `Streamable HTTP error: Error POSTing to endpoint (HTTP ${http_status}): Unauthorized`,
+  http_status,
+  skip_reason: 'needs_credentials',
+  requirement: 'credentials',
+  validations: [],
+  warnings: [SDK_SKIP_DETAIL],
+});
+
+/** The same refusal as a storyboard step result (StoryboardStepResult), with the canonical skip object. */
+const sdkStoryboardSkip = (task: string, step_id: string): Step => ({
+  step: task, step_id, task, passed: true, skipped: true, duration_ms: 3,
+  http_status: 403,
+  response_record: { transport: 'mcp', payload: null, status: 403, duration_ms: 3 },
+  skip_reason: 'needs_credentials',
+  skip: { reason: 'requirement_unmet', requirement: 'credentials', detail: SDK_SKIP_DETAIL },
+  validations: [],
+});
+
+/** A canonical-only skip: requirement_unmet whose requirement is credentials. */
+const canonicalCredentialsSkip = (task: string, step_id: string): Step => ({
+  step: task, step_id, task, passed: true, skipped: true, duration_ms: 0,
+  skip_reason: 'requirement_unmet', requirement: 'credentials', warnings: [SDK_SKIP_DETAIL],
+});
+
+const SDK_NOT_GRADED_HEADLINE =
+  'Not graded: the agent refused 5 call(s) made without credentials. ' +
+  'Re-run with credentials for the agent, or allow anonymous calls on sandbox accounts.';
+
+/** A full anonymous run the SDK itself marked not graded. */
+function sdkNotGradedRun(): ComplianceResult {
+  const run = sandboxRun({
+    seeding: [
+      sdkTrackSkip('comply_test_controller', 'seed_product'),
+      sdkTrackSkip('comply_test_controller', 'seed_media_buy'),
+    ],
+    media: [
+      sdkTrackSkip('get_products', 'get_products'),
+      sdkTrackSkip('sync_accounts', 'sync_accounts', 403),
+      sdkTrackSkip('update_media_buy', 'update_media_buy'),
+    ],
+  });
+  return {
+    ...run,
+    overall_status: 'auth_required',
+    not_graded_reason: 'needs_credentials',
+    notices: [SDK_NOTICE],
+    summary: { ...run.summary, headline: SDK_NOT_GRADED_HEADLINE },
+  } as unknown as ComplianceResult;
+}
+
+/** An anonymous run where the agent served some protected calls and refused others. */
+function sdkMixedRun(): ComplianceResult {
+  const run = sandboxRun({
+    media: [
+      { step: 'get_products', step_id: 'get_products', task: 'get_products', passed: true, duration_ms: 4 },
+      sdkTrackSkip('sync_accounts', 'sync_accounts'),
+      sdkTrackSkip('update_media_buy', 'update_media_buy', 403),
+    ],
+  });
+  return {
+    ...run,
+    overall_status: 'partial',
+    notices: [SDK_NOTICE],
+    summary: { ...run.summary, headline: '1 passing, 1 partial; 2 step(s) not graded (needs credentials)' },
+  } as unknown as ComplianceResult;
+}
+
+describe('the SDK needs_credentials skip', () => {
+  it.each([
+    ['the track projection (skip_reason + requirement)', sdkTrackSkip('get_products', 'get_products')],
+    ['a storyboard step result (canonical skip object)', sdkStoryboardSkip('get_products', 'get_products')],
+    ['a canonical requirement_unmet / credentials skip', canonicalCredentialsSkip('get_products', 'get_products')],
+  ])('recognises %s', (_label, step) => {
+    expect(isNeedsCredentialsSkip(step)).toBe(true);
+  });
+
+  it('does not treat other requirement_unmet skips or executed steps as a credentials skip', () => {
+    expect(isNeedsCredentialsSkip({ skipped: true, skip_reason: 'requirement_unmet', requirement: 'controller' })).toBe(false);
+    expect(isNeedsCredentialsSkip({ skipped: true, skip: { reason: 'requirement_unmet', requirement: 'webhook_receiver' } })).toBe(false);
+    expect(isNeedsCredentialsSkip({ skipped: false, skip_reason: 'needs_credentials' })).toBe(false);
+  });
+
+  describe('classifyComplianceStep', () => {
+    it.each([
+      ['the track projection', sdkTrackSkip('get_products', 'get_products'), 'media_buy_seller/buy'],
+      ['a storyboard step result', sdkStoryboardSkip('get_products', 'get_products'), 'media_buy_seller/buy'],
+      ['a canonical requirement_unmet / credentials skip', canonicalCredentialsSkip('get_products', 'get_products'), 'media_buy_seller/buy'],
+      ['a refused seed call', sdkTrackSkip('comply_test_controller', 'seed_product'), 'media_buy_seller/__controller_seeding__'],
+      ['a dependent step the SDK cascaded', {
+        step: 'Check delivery', step_id: 'delivery', task: 'get_media_buy_delivery', passed: true, skipped: true,
+        duration_ms: 0, skip_reason: 'needs_credentials', requirement: 'credentials',
+      }, 'media_buy_seller/cascade'],
+    ])('grades %s as a setup gap, never a failure', (_label, step, scenario) => {
+      expect(classifyComplianceStep(step as Parameters<typeof classifyComplianceStep>[0], scenario)).toBe('setup_gap');
+    });
+  });
+});
+
+describe('isAuthRefusedAnonymousRun with SDK needs_credentials output', () => {
+  it('honours the SDK verdict: auth_required with not_graded_reason needs_credentials', () => {
+    expect(isAuthRefusedAnonymousRun(sdkNotGradedRun(), { credentialed: false })).toBe(true);
+  });
+
+  it('recognises a run whose refusals are needs_credentials skips, without the run-level verdict', () => {
+    const run = sandboxRun({
+      seeding: [sdkStoryboardSkip('comply_test_controller', 'seed_product')],
+      media: [sdkTrackSkip('get_products', 'get_products'), canonicalCredentialsSkip('sync_accounts', 'sync_accounts')],
+    });
+    expect(isAuthRefusedAnonymousRun(run, { credentialed: false })).toBe(true);
+  });
+
+  it('keeps a mixed run gradable: some protected calls were served', () => {
+    expect(isAuthRefusedAnonymousRun(sdkMixedRun(), { credentialed: false })).toBe(false);
+  });
+
+  it('keeps a run gradable when the SDK noticed refusals but did not mark it not graded', () => {
+    // The SDK emits the notice whenever any step was skipped that way and
+    // grades the run when it saw a served call, even one the projected steps
+    // do not show.
+    const run = { ...sandboxRun({ media: [sdkTrackSkip('get_products', 'get_products')] }), notices: [SDK_NOTICE] };
+    expect(isAuthRefusedAnonymousRun(run, { credentialed: false })).toBe(false);
+  });
+
+  it('leaves an auth_required run without the SDK verdict to the discovery-refusal path', () => {
+    const run = { ...sdkNotGradedRun(), not_graded_reason: undefined, notices: [SDK_NOTICE] };
+    expect(isAuthRefusedAnonymousRun(run, { credentialed: false })).toBe(false);
+  });
+
+  it('never applies to a timed-out run, even with the SDK verdict', () => {
+    expect(isAuthRefusedAnonymousRun({ ...sdkNotGradedRun(), completeness: 'timed_out' }, { credentialed: false })).toBe(false);
+  });
+
+  it('never applies to an authenticated run, whatever the SDK shapes say', () => {
+    expect(isAuthRefusedAnonymousRun(sdkNotGradedRun(), { credentialed: true })).toBe(false);
+    expect(isAuthRefusedAnonymousRun(sdkMixedRun(), { credentialed: true })).toBe(false);
+    const skipsOnly = sandboxRun({ media: [sdkTrackSkip('get_products', 'get_products'), sdkStoryboardSkip('sync_accounts', 'sync_accounts')] });
+    expect(isAuthRefusedAnonymousRun(skipsOnly, { credentialed: true })).toBe(false);
+  });
+});
+
+describe('complianceResultToDbInput with SDK needs_credentials output', () => {
+  it('publishes the SDK auth_required + needs_credentials run on the not-graded path', () => {
+    const input = complianceResultToDbInput(sdkNotGradedRun(), agentUrl, 'production', 'heartbeat', undefined,
+      { credentialed: false });
+    expect(input).toMatchObject({
+      not_graded_reason: 'needs_credentials',
+      headline: NEEDS_CREDENTIALS_HEADLINE,
+      completeness: 'complete',
+      is_authoritative: false,
+    });
+    expect(isAuthoritativeComplianceRun(input)).toBe(false);
+    // One needs_credentials notice: the hosted one, keeping the SDK's storyboards.
+    const credentialNotices = (input.notices_json ?? []).filter(notice => notice.code === NEEDS_CREDENTIALS_NOTICE_CODE);
+    expect(credentialNotices).toEqual([{
+      severity: 'warning', code: NEEDS_CREDENTIALS_NOTICE_CODE, message: NEEDS_CREDENTIALS_HEADLINE,
+      storyboard_ids: ['media_buy_seller'],
+    }]);
+    expect(notGradedReasonForRun(input)).toBe('needs_credentials');
+    // No storyboard is graded failing on a refusal.
+    expect(input.storyboard_statuses?.some(status => status.status === 'failing')).toBe(false);
+  });
+
+  it('keeps a mixed run graded and its refusals out of the failures', () => {
+    const input = complianceResultToDbInput(sdkMixedRun(), agentUrl, 'production', 'heartbeat', undefined,
+      { credentialed: false });
+    expect(input.not_graded_reason).toBeUndefined();
+    expect(input.is_authoritative).toBe(true);
+    expect(input.headline).toBe('1 passing, 1 partial; 2 step(s) not graded (needs credentials)');
+    // The SDK's own notice stays, unchanged, and is never read back as not graded.
+    expect(input.notices_json).toContainEqual(SDK_NOTICE);
+    expect(notGradedReasonForRun(input)).toBeUndefined();
+    const buy = input.storyboard_statuses?.find(status => status.storyboard_id === 'media_buy_seller');
+    expect(buy?.failure_count ?? 0).toBe(0);
+    expect(input.tracks_json.find(track => track.track === 'media_buy')?.has_coverage_gap_skip).toBe(true);
+  });
+
+  it('never publishes an authenticated run as not graded, whatever the SDK shapes say', () => {
+    for (const run of [sdkNotGradedRun(), sdkMixedRun()]) {
+      const input = complianceResultToDbInput(run, agentUrl, 'production', 'heartbeat', undefined, { credentialed: true });
+      expect(input.not_graded_reason).toBeUndefined();
+      expect(input.headline).not.toBe(NEEDS_CREDENTIALS_HEADLINE);
+      expect(notGradedReasonForRun(input)).toBeUndefined();
+    }
+  });
+
+  it('does not read the SDK notice back as not graded on an audit-only run', () => {
+    // A timed-out or targeted run is not authoritative and may carry the SDK's notice.
+    expect(notGradedReasonForRun({ is_authoritative: false, notices_json: [SDK_NOTICE] })).toBeUndefined();
+    const targeted = complianceResultToDbInput(sdkNotGradedRun(), agentUrl, 'production', 'owner_test', ['media_buy_seller'],
+      { credentialed: false });
+    expect(targeted.not_graded_reason).toBeUndefined();
+    expect(notGradedReasonForRun(targeted)).toBeUndefined();
   });
 });

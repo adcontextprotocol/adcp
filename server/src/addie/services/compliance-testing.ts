@@ -2315,11 +2315,17 @@ export function complianceResultToDbInput(
   // publishes the card.
   const needsCredentials = runAuth !== undefined && !storyboardIds?.length &&
     isAuthRefusedAnonymousRun(result, runAuth);
+  // Newer SDKs emit their own needs_credentials notice (adcp-client#4067). On
+  // a run published as not graded, the hosted notice replaces it, keeping the
+  // storyboards it named, so the stored run carries one notice per code.
+  const sdkNeedsCredentialsNotice = runnerNotices?.find(notice => notice.code === NEEDS_CREDENTIALS_NOTICE_CODE);
+  const sdkStoryboardIds = sdkNeedsCredentialsNotice?.storyboard_ids;
   const notices = needsCredentials
-    ? [...(runnerNotices ?? []), {
+    ? [...(runnerNotices ?? []).filter(notice => notice !== sdkNeedsCredentialsNotice), {
         severity: 'warning',
         code: NEEDS_CREDENTIALS_NOTICE_CODE,
         message: NEEDS_CREDENTIALS_HEADLINE,
+        ...(Array.isArray(sdkStoryboardIds) && sdkStoryboardIds.length > 0 && { storyboard_ids: sdkStoryboardIds }),
       }]
     : runnerNotices;
 

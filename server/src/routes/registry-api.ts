@@ -9,6 +9,7 @@ import { domain as supplyPathDomain, agentIdentity as supplyPathAgentIdentity } 
 import { declaredSpecialismsNotApplicableForTarget } from '../compliance/forward-introduced-specialisms.js';
 import { isAuthoritativeComplianceRun, isCoverageIncomplete } from '../compliance/run-publication.js';
 import {
+  isAuthRefusedAnonymousRun,
   NEEDS_CREDENTIALS_HEADLINE,
   notGradedReasonForRun,
   type NotGradedReason,
@@ -9462,7 +9463,15 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
           response_time_ms: Date.now() - complianceStart,
           success: true,
         });
-        if (complyResult.overall_status === 'auth_required' || isOAuthOwnerReauthorizationError(complyResult.agent_profile?.capabilities_probe_error)) {
+        // A run the SDK marks auth_required because the agent refused every
+        // protected call made without a credential (not_graded_reason
+        // needs_credentials) still ran: record it and publish it as not
+        // graded, like the older-SDK shape. Only a discovery refusal is the
+        // "needs OAuth" outcome.
+        const sdkNeedsCredentials = complyResult.overall_status === 'auth_required' &&
+          isAuthRefusedAnonymousRun(complyResult, { credentialed: complianceAuth !== undefined });
+        if ((complyResult.overall_status === 'auth_required' && !sdkNeedsCredentials) ||
+          isOAuthOwnerReauthorizationError(complyResult.agent_profile?.capabilities_probe_error)) {
           complianceSummary = {
             ran: false,
             test_session_id: request.test_session_id,
