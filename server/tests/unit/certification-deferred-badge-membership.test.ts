@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   getUserCredentials: vi.fn(),
   ensureCertifierCredential: vi.fn(),
   attemptStripeReconciliation: vi.fn(),
+  notifySpecialistCredential: vi.fn(),
 }));
 
 vi.mock('../../src/db/certification-db.js', () => ({
@@ -24,6 +25,10 @@ vi.mock('../../src/billing/stripe-client.js', () => ({ stripe: {} }));
 
 vi.mock('../../src/billing/lazy-reconcile.js', () => ({
   attemptStripeReconciliation: mocks.attemptStripeReconciliation,
+}));
+
+vi.mock('../../src/addie/jobs/credential-digest.js', () => ({
+  notifySpecialistCredential: mocks.notifySpecialistCredential,
 }));
 
 vi.mock('../../src/db/client.js', () => ({
@@ -238,6 +243,40 @@ describe('deferred certification badge membership gate', () => {
 
     expect(result).toContain('Credential earned: AdCP Practitioner!');
     expect(result).toContain('[Add to LinkedIn profile]');
+    expect(mocks.ensureCertifierCredential).not.toHaveBeenCalled();
+  });
+
+  it('does not re-announce an older specialist award that has no Certifier group', async () => {
+    mocks.hasEffectiveMembershipForUser.mockResolvedValue(true);
+    mocks.notifySpecialistCredential.mockResolvedValue(undefined);
+    mocks.getCredentials.mockResolvedValue([{
+      id: 'specialist_brand',
+      name: 'AdCP Specialist — Brand',
+      tier: 3,
+      certifier_group_id: null,
+    }]);
+    mocks.getUserCredentials.mockResolvedValue([{
+      credential_id: 'specialist_brand',
+      certifier_credential_id: null,
+      certifier_public_id: null,
+      certifier_issuance_state: 'not_started',
+      awarded_at: LONG_AGO_AWARDED_AT,
+    }]);
+
+    const handlers = createCertificationToolHandlers({
+      is_member: true,
+      workos_user: {
+        workos_user_id: 'user_specialist',
+        email: 'learner@example.test',
+        first_name: 'Test',
+        last_name: 'Learner',
+      },
+    } as any);
+
+    const result = await handlers.get('check_credentials')?.({});
+
+    expect(result).toContain('Credential earned: AdCP Specialist — Brand!');
+    expect(mocks.notifySpecialistCredential).not.toHaveBeenCalled();
     expect(mocks.ensureCertifierCredential).not.toHaveBeenCalled();
   });
 });

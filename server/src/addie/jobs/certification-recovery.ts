@@ -252,7 +252,8 @@ async function escalateAmbiguousIssuance(
     addie_context: [
       `Certification recovery searched Certifier to settle an unknown draft creation for credential ${candidate.credential_id},`,
       `but several draft or issued credentials match this learner and group.`,
-      `Pick the credential to keep in Certifier, record its ID on the award, then use the admin reissue action.`,
+      `Pick the Certifier credential to keep.`,
+      `There is no admin route to attach an ID: record the kept ID in user_credentials.certifier_credential_id by a manual database edit, then use the admin reissue action.`,
     ].join(' '),
     dedup_key: `certification-issuance-reconcile:${candidate.id}`,
   });

@@ -686,6 +686,10 @@ async function checkAndFormatCredentials(
   const deferred = existing
     .filter(c =>
       !c.certifier_credential_id &&
+      // Credentials without a Certifier group never leave `not_started`;
+      // retrying them would re-run every issuance side effect (such as the
+      // specialist Slack post) on each check.
+      Boolean(credMap.get(c.credential_id)?.certifier_group_id) &&
       c.certifier_issuance_state === NEVER_CLAIMED_ISSUANCE_STATE &&
       !awarded.includes(c.credential_id) &&
       (allowPaidCredentials || (credMap.get(c.credential_id)?.tier ?? Number.POSITIVE_INFINITY) <= 1),
@@ -695,8 +699,8 @@ async function checkAndFormatCredentials(
   // Link rendering is independent of Certifier delivery. In particular,
   // credentials without a Certifier group (such as Decision-Makers) are
   // still useful on LinkedIn even though they are never issued externally.
-  // Keep this set distinct from `deferred`: adding these records to the
-  // issuance queue would defeat the corrupt-row double-issuance defense.
+  // Keep this set distinct from `deferred`: these records render links only
+  // and must not re-trigger issuance or its notifications.
   const shareOnly = existing
     .filter(c =>
       !c.certifier_credential_id &&

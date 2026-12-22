@@ -1341,10 +1341,18 @@ export async function getCertifierIssuanceRecoveryCandidates(
        JOIN users u ON u.workos_user_id = uc.workos_user_id
       WHERE cc.certifier_group_id IS NOT NULL
         AND (
-          (uc.certifier_issuance_state IN ('creating', 'reconcile_required', 'draft_created', 'issuing')
+          (uc.certifier_issuance_state IN ('creating', 'reconcile_required')
             AND (uc.certifier_issuance_claimed_at IS NULL
               OR uc.certifier_issuance_claimed_at < NOW() - make_interval(secs => $1)))
-          OR (uc.certifier_issuance_state = 'issued' AND uc.certifier_badge_url IS NULL)
+          -- Later states need the external ID; a row that lost it is a manual
+          -- repair and would only fail (and burn a batch slot) every run.
+          OR (uc.certifier_issuance_state IN ('draft_created', 'issuing')
+            AND uc.certifier_credential_id IS NOT NULL
+            AND (uc.certifier_issuance_claimed_at IS NULL
+              OR uc.certifier_issuance_claimed_at < NOW() - make_interval(secs => $1)))
+          OR (uc.certifier_issuance_state = 'issued'
+            AND uc.certifier_credential_id IS NOT NULL
+            AND uc.certifier_badge_url IS NULL)
         )
       -- Random order keeps rows that fail on every run (for example a group
       -- with no badge design) from starving the rest of a bounded batch.
