@@ -73,7 +73,7 @@ Every response has an explicit `outcome`:
 | `feed_version` | string | Opaque version of the selected offer feed. Pass it as `if_feed_version` on a later request to avoid downloading an unchanged feed. |
 | `pricing_version` | string | Opaque version of the selected pricing layer. Pass it as `if_pricing_version` together with `if_feed_version` when checking both versions. |
 | `cache_scope` | string | Whether the version applies to the seller's `public` feed or an `account`-specific overlay. |
-| `incomplete` | object[] | Optional details about portions of the response the seller could not complete. |
+| `incomplete` | object[] | Optional details about portions of the response the seller could not complete. `scope` is `products`, `pricing`, `forecast`, `wholesale_feed` or `signals`. `signals` means a product's `included_signals` or `signal_targeting_options` may be missing signals because the seller could not read all of its signal sources; [`get_signals`](/docs/signals/tasks/get_signals) reports its own completeness. |
 
 A product page can include continuation and cache state:
 
