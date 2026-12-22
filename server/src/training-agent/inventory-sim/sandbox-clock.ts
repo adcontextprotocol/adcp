@@ -18,13 +18,14 @@
  * keeps the write under the router's lock for that tenant. Each operation
  * reports `seed_id`, `season_fingerprint` and `engine_version` inside
  * `simulated`, which the response schema leaves open, so a run records which
- * season and engine produced its results.
+ * season (the caller's world when it has put one) and engine produced its results.
  */
 import { loadSandbox, sandboxNowIso, sandboxNowMs, sandboxWallClockMs, type LoadedSandbox } from '../account-sandbox.js';
 import { runSandboxClockAdvanceHooks } from '../subscription-probe.js';
 import type { TrainingContext } from '../types.js';
 import { DAY_MS, ENGINE_VERSION, type SeasonSeed } from './engine/index.js';
-import { advanceMarket } from './market-store.js';
+import { advanceMarketOn } from './market-store.js';
+import { effectiveSeedIn } from './sandbox-world.js';
 import { seasonFingerprint } from './season-file.js';
 
 export const SANDBOX_CLOCK_SCENARIO = 'sandbox_clock';
@@ -107,8 +108,12 @@ export async function handleSandboxClock(
   claimUnusedSandbox: UnusedSandboxClaim,
 ): Promise<Json> {
   const operation = params.operation;
-  const provenance = { seed_id: market.seed.seed_id, season_fingerprint: seasonFingerprint(market.seed), engine_version: ENGINE_VERSION };
+  if (operation !== 'get' && operation !== 'start' && operation !== 'advance_time') {
+    return failure('INVALID_PARAMS', 'sandbox_clock requires params.operation: get, start or advance_time');
+  }
   const sandbox = await loadSandbox(ctx.principal);
+  const seed = effectiveSeedIn(sandbox.session, market.tenantId, ctx.principal, market.seed);
+  const provenance = { seed_id: seed.seed_id, season_fingerprint: seasonFingerprint(seed), engine_version: ENGINE_VERSION };
   const nowMs = sandboxNowMs(sandbox.doc);
   if (operation === 'get') {
     return {
@@ -118,9 +123,6 @@ export async function handleSandboxClock(
     };
   }
   if (operation === 'start') return startClock(params, ctx, sandbox, nowMs, claimUnusedSandbox, provenance);
-  if (operation !== 'advance_time') {
-    return failure('INVALID_PARAMS', 'sandbox_clock requires params.operation: get, start or advance_time');
-  }
   const hasTo = params.to !== undefined;
   const hasBy = params.by !== undefined;
   if (hasTo === hasBy) return failure('INVALID_PARAMS', 'advance_time takes exactly one of params.to (an RFC 3339 date-time) or params.by (an ISO 8601 duration)');
@@ -139,7 +141,7 @@ export async function handleSandboxClock(
   if (target - nowMs > MAX_ADVANCE_MS) return failure('INVALID_PARAMS', 'advance_time moves the clock at most ten years at a time');
   sandbox.doc.simulated_now = new Date(target).toISOString();
   sandbox.save();
-  await advanceMarket(market.tenantId, market.seed, ctx.principal);
+  await advanceMarketOn(sandbox, market.tenantId, seed, ctx.principal);
   const daysCrossed = Math.floor(target / DAY_MS) - Math.floor(nowMs / DAY_MS);
   await runSandboxClockAdvanceHooks(ctx, target);
   return {

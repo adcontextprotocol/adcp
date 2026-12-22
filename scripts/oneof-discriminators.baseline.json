@@ -136,6 +136,11 @@
       "variants": 2,
       "note": "shared-required=[∅]; 0:string | 1:req=[family]"
     },
+    "core/brand-kit-font-role.json##/oneOf": {
+      "kind": "dangerous",
+      "variants": 2,
+      "note": "shared-required=[∅]; 0:string | 1:req=[family]"
+    },
     "core/calibration-exemplar.json##/oneOf": {
       "kind": "narrowable",
       "variants": 2,

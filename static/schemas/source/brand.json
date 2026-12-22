@@ -147,10 +147,7 @@
       },
       "additionalProperties": { "$ref": "#/definitions/color_value" }
     },
-    "font_file": {
-      "$ref": "/schemas/core/font-file.json",
-      "description": "A font file with weight, style, and variable font metadata"
-    },
+    "font_file": { "$ref": "/schemas/core/brand-font-file.json" },
     "font_role": {
       "$ref": "/schemas/core/brand-font-role.json"
     },

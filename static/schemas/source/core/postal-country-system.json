@@ -72,9 +72,15 @@
     },
     {
       "properties": {
+        "country": { "const": "NL" },
+        "system": { "$ref": "/schemas/enums/nl-postal-system.json" }
+      }
+    },
+    {
+      "properties": {
         "country": {
           "not": {
-            "enum": ["US", "GB", "CA", "DE", "CH", "AT", "FR", "AU", "BR", "IN", "ZA"]
+            "enum": ["US", "GB", "CA", "DE", "CH", "AT", "FR", "AU", "BR", "IN", "ZA", "NL"]
           }
         },
         "system": { "$ref": "/schemas/enums/other-postal-system.json" }

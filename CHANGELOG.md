@@ -75,6 +75,20 @@
 - 78e099a: Brand schema (#8735): `brand.json#/definitions/data_subject_contestation` now carries `title: "Data Subject Contestation"`, so code generators have a stable name for this structure. Annotation only: no validation keyword changes, and no instance changes validity.
 - 5b750a9: Stop tracking the compiled `storyboard-runner-options` module at the top level of `dist/compliance/`. It is a build output of `server/src/compliance/`, stale since adcp#8272, and nothing imports the committed copy. The released `dist/compliance/<version>/` bundles are unchanged.
 
+## 3.3.7
+
+### Patch Changes
+
+- 4165ad7: `billing_finality_delivery` (1.0.2): the final usage step declares `requires_tool: report_usage`. `report_usage` is optional, so a seller that does not advertise it now has that step graded not applicable instead of failed, and the storyboard is no longer graded partial. Its provisional and final delivery checks are still graded. No later step reads state from the usage report, so the skip cannot cascade.
+- b447205: `metric_container_subsumption` (1.0.2): the storyboard requires `media_buy.buying_modes` to contain `wholesale`. Every product read is a wholesale enumeration and the media buy is created from the product it returns, so brief-only sellers, which may reject wholesale calls with `INVALID_REQUEST`, are now not applicable instead of failing discovery and every step after it.
+- 950ae7c: Experimental Reliable Reporting lets sellers classify frozen media buys and packages outside their effective flight as not owed. Buyers check coverage and missing IDs over owed constituents only. A period with nothing owed has full coverage without measured zero rows or control totals. A later snapshot may measure a constituent after a flight extension. Official revisions remain immutable.
+
+## 3.3.6
+
+### Patch Changes
+
+- 1c35763: Compliance storyboards: `creative_generative/seller`, `media_buy_seller/hold_ranking` and `media_buy_seller/execution_readiness` now name the owner of their seeded products and pricing options in a top-level `context.account` (#9582). Each storyboard addresses more than one account: `creative_generative/seller` sends `sync_creatives_invalid_brand` under a deliberately unknown brand, `hold_ranking` has two buyers, and `execution_readiness` provisions four accounts. Without a run-scoped brand the runner could not infer a single fixture owner, so it refused to seed and skipped every phase with `controller_seeding_failed`. The training-agent run supplies the test-kit brand, which hid the gap. The owners are the accounts the runner already resolved with that brand, so branded runs are unchanged. No step, validation, fixture or schema changes.
+
 ## 3.3.5
 
 ### Patch Changes
@@ -2571,6 +2585,28 @@
   
   Directory scenarios in `scenarios.json` can carry `requests`, which a harness signs with a named key and verifies against that directory. D03 and D11 use them: a request signed with a key that has no valid directory signature gets `403`. D15 adds malformed extra Ed25519 keys, one with no `x` and one with a 31-byte `x`, which a verifier ignores.
 
+## 3.2.14
+
+### Patch Changes
+
+- 3822417: `billing_finality_delivery` (1.0.2): the final usage step declares `requires_tool: report_usage`. `report_usage` is optional, so a seller that does not advertise it now has that step graded not applicable instead of failed, and the storyboard is no longer graded partial. Its provisional and final delivery checks are still graded. No later step reads state from the usage report, so the skip cannot cascade.
+- ec8de41: `pricing_currency_filter` (1.0.1): the storyboard requires `media_buy.buying_modes` to contain `wholesale`. Its only product read is a wholesale enumeration, which a brief-only seller may validly reject with `INVALID_REQUEST`, so brief-only sellers are now not applicable instead of failing. Wholesale sellers run the storyboard unchanged. This matches the gate 3.3 already carries.
+- caede54: Two storyboards no longer fail brief-only sellers on wholesale product reads they may validly reject with `INVALID_REQUEST`.
+  
+  - `metric_container_subsumption` (1.0.2): the storyboard requires `media_buy.buying_modes` to contain `wholesale`. Every product read is a wholesale enumeration and the media buy is created from the product it returns, so brief-only sellers are now not applicable instead of failing discovery and every step after it.
+  - `product_coverage_filters` (1.0.1): the `legacy_coverage` phase, whose `get_products` read is a wholesale enumeration, requires `media_buy.buying_modes` to contain `wholesale`, and the `compact_coverage` phase runs independently of it. Brief-only sellers skip the legacy read as not applicable; their `list_products` coverage is still graded.
+
+## 3.2.13
+
+### Patch Changes
+
+- e9bb90f: Compliance (3.2.x backport of #8730, fixes #9211): the `deterministic_testing` storyboard now declares the Acme Outdoor / Pinnacle sandbox account as the owner of its product and pricing-option fixtures, and explicitly scopes media-buy, creative, delivery and budget controller calls to that same consuming account. Its separate `test.example` account-provisioning and account-state checks keep their own identity, with account listing filtered to the effective run account so unrelated visible accounts cannot supply the state-transition account ID. Without this, current runners refuse to seed the storyboard's fixtures on the 3.2 line ("Automatic fixture seeding needs an explicit context.account when a storyboard uses multiple accounts") and the universal storyboard fails before any request is sent.
+- e7b2bcf: In two storyboards, a skipped optional tool no longer causes the stateful steps after it to fail.
+  
+  - `create_media_buy_async_lifecycle` (1.1.0): each optional `get_task_status` and `list_tasks` read runs in its own phase, after the submit or completion phase it depends on. The completed-task reads keep the `force_task_completion` gate. A missing read no longer blocks the other read or the controller completion.
+  - `governance_agent_binding_acceptance` (1.1.0): the optional `comply_test_controller` read and the recovery `sync_governance` each run in their own phase after account setup. Sellers without the controller still have their recovery graded.
+- 4f56ede: Compliance (refs #9609): the `media_buy_seller/targeting_aware_discovery` storyboard now grades a seller only on the targeting it declares and exhibits. It applies to sellers that declare `media_buy.execution.targeting.geo_countries`. Exact discovery and its create, update and readback lifecycle require country targeting only, so a seller that returns `products: []` for a dimension it does not support no longer cascade-skips the lifecycle. Every other dimension runs in its own phase only when the product returned by the core discovery step lists it in `overlay_support`. Placement selection, property and collection lists, Nielsen DMA, radius proximity, exact keywords and demographics also need their `media_buy.execution.targeting` declaration. Browser phases ask only for the family the product lists. Per-package country and proximity limits are confirmed to be the seeded limit of one before the overflow is sent. One combined phase keeps the cross-dimension checks for sellers that declare and list everything the seed offers. A hard US-only brief is confirmed by every in-scope seller; the US-plus-age brief needs demographics. Storyboard version 1.1.1.
+
 ## 3.2.12
 
 ### Patch Changes
@@ -3730,6 +3766,15 @@ This is the first stable 3.2 release. `3.2.0` is a permanently withdrawn version
 - 0547bde: Seed fixture accounts in package_correlation_legacy_fallback storyboard so account-scoped requests resolve before attribution is checked.
 - 7b5472f: Stop the universal `read_tool_idempotency` storyboard from sending the creative-agent-only `type` filter to `list_creative_formats`, avoiding spurious `input_schema_field_stripped` notices when the target is a media-buy agent.
 - e82f055: Tighten the unreleased `viewable_rate` optimization goal before 3.2.0-rc.7. The legacy goal shape now accepts only `threshold_rate` targets for `viewable_rate`, so a meaningless `cost_per` target is rejected rather than silently capped at 1. Viewability `standard` and `vendor` are now allowed on `viewed_seconds` goals too, which were already governed by the viewability standard, and both goal shapes reject those fields on other metrics. The migration guide documents the `BrandRef`-to-`BrandKey` vendor mapping when converting legacy goals to the canonical shape.
+
+## 3.1.35
+
+### Patch Changes
+
+- 646e9af: `billing_finality_delivery` (1.0.2): the final usage step declares `requires_tool: report_usage`. `report_usage` is optional, so a seller that does not advertise it now has that step graded not applicable instead of failed, and the storyboard is no longer graded partial. Its provisional and final delivery checks are still graded. No later step reads state from the usage report, so the skip cannot cascade.
+- 2ea277a: Compliance storyboards that need `comply_test_controller` now declare `requires: [controller]`. That covers storyboards that seed fixtures through the controller (`prerequisites.controller_seeding: true`) and storyboards that list it in `required_tools`. `required_tools` is an any-of list, so naming the controller there never gated a storyboard: a seller without a controller ran it, had every controller-dependent step skipped, and failed it. Such a seller now gets one storyboard-level `requirement_unmet` skip naming `controller`, and the storyboard is not applicable. A controller lost mid-run still grades per step. This backports #7986 to 3.1: 38 storyboards gain the gate and a patch version bump, including `delivery_reporting`, `dependency_impairment` and `dependency_impairment_cardinality`. A new lint (`lint-storyboard-controller-requires`, wired into the compliance build) fails if a storyboard needs the controller without the gate.
+
+  `invalid_transitions`, `creative_fate_after_cancellation` and `measurement_terms_rejected` now declare the sandbox account their steps address, as on 3.2.x: a `fixtures.accounts[]` entry with `sandbox: true`, and `sandbox: true` on every step's account. Their requests previously got `sandbox: true` only from the runner's account routing, so a runner could not tell from the storyboard that they need a sandbox account, and a seller that declares `account.sandbox: false` ran them and failed its correct refusals. A runner can now grade them not applicable for that seller. This line does not seed the fixture (the storyboards have no `controller_seeding`), so they still run without a test controller, and a sandbox-capable seller sees the same calls, with `account.sandbox: true` on the accounts the storyboards author. Each gets a patch version bump.
 
 ## 3.1.34
 

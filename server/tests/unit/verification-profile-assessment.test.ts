@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ComplianceResult } from '@adcp/sdk/testing';
 import { deriveVerificationProfileRoleAssessments } from '../../src/services/verification-profile-assessment.js';
+import { hostedComplianceTarget } from '../../src/services/hosted-compliance-version.js';
 
 function result(overrides: Partial<ComplianceResult> = {}): ComplianceResult {
   return {
@@ -165,6 +166,69 @@ describe('verification profile role assessment', () => {
 
     expect(assessments).toHaveLength(3);
     expect(assessments.every(assessment => assessment.adcp_version === '3.1')).toBe(true);
+  });
+
+  describe('a trusted 3.0-only grade', () => {
+    // A 3.0-only agent answers as AdCP 3 and lists no supported versions.
+    const adcp3_0OnlyRun = (overrides: Partial<ComplianceResult> = {}) => result({
+      adcp_version: hostedComplianceTarget('3.0').version,
+      agent_profile: { specialisms: ['sales-non-guaranteed'], adcp_major_versions: [3] },
+      ...overrides,
+    });
+
+    it('produces 3.0 evidence on the same terms as an advertised 3.0 run', () => {
+      const assessments = deriveVerificationProfileRoleAssessments({
+        result: adcp3_0OnlyRun(),
+        lifecycleStage: 'production',
+        requestedComplianceTarget: '3.0',
+        storyboardStatuses: statuses,
+        adcp3_0OnlyGrade: true,
+      });
+      const advertised = deriveVerificationProfileRoleAssessments({
+        result: adcp3_0OnlyRun({
+          agent_profile: { specialisms: ['sales-non-guaranteed'], adcp_supported_versions: ['3.0'] },
+        }),
+        lifecycleStage: 'production',
+        requestedComplianceTarget: '3.0',
+        storyboardStatuses: statuses,
+      });
+
+      expect(assessments).toHaveLength(3);
+      expect(assessments.every(assessment => assessment.adcp_version === '3.0')).toBe(true);
+      expect(assessments.map(a => [a.grading_profile, a.status, a.selectable]))
+        .toEqual(advertised.map(a => [a.grading_profile, a.status, a.selectable]));
+    });
+
+    it('produces nothing for the same run without the 3.0-only evidence', () => {
+      expect(deriveVerificationProfileRoleAssessments({
+        result: adcp3_0OnlyRun(),
+        lifecycleStage: 'production',
+        requestedComplianceTarget: '3.0',
+        storyboardStatuses: statuses,
+      })).toEqual([]);
+    });
+
+    it('never produces evidence for a newer line', () => {
+      expect(deriveVerificationProfileRoleAssessments({
+        result: adcp3_0OnlyRun({ adcp_version: '3.1.4' }),
+        lifecycleStage: 'production',
+        requestedComplianceTarget: '3.1',
+        storyboardStatuses: statuses,
+        adcp3_0OnlyGrade: true,
+      })).toEqual([]);
+    });
+
+    it('follows the listed range once the agent lists versions', () => {
+      expect(deriveVerificationProfileRoleAssessments({
+        result: adcp3_0OnlyRun({
+          agent_profile: { specialisms: ['sales-non-guaranteed'], adcp_supported_versions: ['3.1'] },
+        }),
+        lifecycleStage: 'production',
+        requestedComplianceTarget: '3.0',
+        storyboardStatuses: statuses,
+        adcp3_0OnlyGrade: true,
+      })).toEqual([]);
+    });
   });
 });
 

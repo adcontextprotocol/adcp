@@ -4117,9 +4117,12 @@
           btn.dataset.refreshPaused = 'true';
           btn.title = data.alternative_description || 'Requeue comply is a separate scheduled-heartbeat operation and is not a retry or ETA for this refresh.';
         } else {
+          // diagnostic_id names the server log entry; showing it lets an
+          // owner quote it so support can find the actual failure.
+          const reference = typeof data.diagnostic_id === 'string' ? ` (reference ${data.diagnostic_id})` : '';
           renderFlash({
             severity: 'error',
-            text: data.error || `Recheck failed (HTTP ${effectiveStatus})`,
+            text: `${data.error || `Recheck failed (HTTP ${effectiveStatus})`}${reference}`,
           });
         }
       } catch (err) {

@@ -62,6 +62,15 @@ changes:
             const: postal_code
       - properties:
           country:
+            const: NL
+          system:
+            enum:
+              - custom
+              - full
+              - pc4
+              - postal_code
+      - properties:
+          country:
             not:
               enum:
                 - AT
@@ -73,6 +82,7 @@ changes:
                 - FR
                 - GB
                 - IN
+                - NL
                 - US
                 - ZA
           system:
