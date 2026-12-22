@@ -1,15 +1,15 @@
 {
   "meta": {
     "schema_version": "4.0.0-beta.0",
-    "last_stable_release": "3.2.12",
-    "source_files": 1120,
-    "already_bounded_arrays": 476,
+    "last_stable_release": "3.2.14",
+    "source_files": 1121,
+    "already_bounded_arrays": 485,
     "skipped_strings": {
       "const": 604,
       "enum": 986,
       "format:uri": 308,
-      "bounded-pattern": 522,
-      "bounded": 860,
+      "bounded-pattern": 523,
+      "bounded": 862,
       "format:email": 11,
       "format:date": 1,
       "format:uuid": 18,
@@ -47,15 +47,15 @@
   },
   "summary": {
     "array": {
-      "total": 1482,
+      "total": 1483,
       "files": 396,
       "by_stability": {
         "experimental": 30,
         "new-3.3": 9,
-        "stable": 1443
+        "stable": 1444
       },
       "by_side": {
-        "both": 456,
+        "both": 457,
         "other": 232,
         "request": 235,
         "response": 559
@@ -66,7 +66,7 @@
         "experimental/response": 24,
         "new-3.3/both": 4,
         "new-3.3/response": 5,
-        "stable/both": 447,
+        "stable/both": 448,
         "stable/other": 231,
         "stable/request": 235,
         "stable/response": 530
@@ -74,7 +74,7 @@
       "by_tier": {
         "array-batch": 166,
         "array-catalog": 4,
-        "array-enum": 409,
+        "array-enum": 410,
         "array-large": 61,
         "array-small": 131,
         "array-typical": 657,
@@ -84,19 +84,19 @@
         "deferred (#8198)": 27,
         "deferred (SDK generation)": 6,
         "move out of band (4.0)": 54,
-        "tighten in 4.0": 1395
+        "tighten in 4.0": 1396
       }
     },
     "string": {
-      "total": 1842,
+      "total": 1844,
       "files": 466,
       "by_stability": {
         "experimental": 1,
         "new-3.3": 1,
-        "stable": 1840
+        "stable": 1842
       },
       "by_side": {
-        "both": 566,
+        "both": 568,
         "other": 414,
         "request": 292,
         "response": 570
@@ -104,7 +104,7 @@
       "by_stability_and_side": {
         "experimental/response": 1,
         "new-3.3/response": 1,
-        "stable/both": 566,
+        "stable/both": 568,
         "stable/other": 414,
         "stable/request": 292,
         "stable/response": 568
@@ -113,15 +113,15 @@
         "string-body": 15,
         "string-code": 208,
         "string-domain": 65,
-        "string-generic": 434,
-        "string-id": 866,
+        "string-generic": 435,
+        "string-id": 867,
         "string-text": 200,
         "string-token": 43,
         "string-url": 11
       },
       "by_action": {
         "deferred (SDK generation)": 1,
-        "tighten in 4.0": 1840,
+        "tighten in 4.0": 1842,
         "withdrawn (#8501)": 1
       }
     },
@@ -157,7 +157,6 @@
     "brand.json#/definitions/brand_agent_entry/properties/jwks_uri",
     "brand.json#/definitions/brand_agent_entry/properties/url",
     "brand.json#/definitions/data_subject_contestation/properties/url",
-    "brand.json#/definitions/font_file/properties/url",
     "brand.json#/definitions/logo/properties/url",
     "brand.json#/definitions/logo_usage_rule/properties/logo_url",
     "brand.json#/definitions/product_catalog/properties/agentic_checkout/properties/endpoint",
@@ -249,6 +248,7 @@
     "core/audience-evidence.json#/properties/baseline/properties/system",
     "core/audience-evidence.json#/properties/methodology_url",
     "core/authorized-agent-base.json#/properties/url",
+    "core/brand-font-file.json#/properties/url",
     "core/brand-ref.json#/properties/data_subject_contestation/properties/url",
     "core/brand-response-authorization-result.json#/properties/jwks_uri",
     "core/buyer-onboarding-posture.json#/properties/url",
@@ -1291,6 +1291,8 @@
     {"file":"core/brand-ref.json","pointer":"/properties/data_subject_contestation/properties/languages/items","kind":"string","property":"languages","side":"both","stability":"stable","in_last_stable":"yes","proposed_limit":64,"tier":"string-code","rationale":"Short code or version; 64 covers every registered value with room.","action":"tighten in 4.0"},
     {"file":"core/brand-ref.json","pointer":"/properties/brand_kit_override/properties/voice","kind":"string","property":"voice","side":"both","stability":"stable","in_last_stable":"yes","proposed_limit":500,"tier":"string-generic","rationale":"No name signal: 500, to be confirmed by the owning working group.","action":"tighten in 4.0"},
     {"file":"core/brand-ref.json","pointer":"/properties/brand_kit_override/properties/tagline","kind":"string","property":"tagline","side":"both","stability":"stable","in_last_stable":"yes","proposed_limit":255,"tier":"string-id","rationale":"One-line marketing text.","action":"tighten in 4.0"},
+    {"file":"core/brand-ref.json","pointer":"/$defs/brand_kit_font_role/oneOf/0","kind":"string","property":"brand_kit_font_role","side":"both","stability":"stable","in_last_stable":"unknown","proposed_limit":255,"tier":"string-id","rationale":"Identifier or name; 255 is the repository default (262 fields).","action":"tighten in 4.0"},
+    {"file":"core/brand-ref.json","pointer":"/$defs/brand_kit_font_role/oneOf/1/properties/family","kind":"string","property":"family","side":"both","stability":"stable","in_last_stable":"unknown","proposed_limit":500,"tier":"string-generic","rationale":"No name signal: 500, to be confirmed by the owning working group.","action":"tighten in 4.0"},
     {"file":"core/brand-response-authorization-result.json","pointer":"/properties/kid","kind":"string","property":"kid","side":"other","stability":"stable","in_last_stable":"yes","proposed_limit":500,"tier":"string-generic","rationale":"No name signal: 500, to be confirmed by the owning working group.","action":"tighten in 4.0"},
     {"file":"core/budget-allocation.json","pointer":"/oneOf/1/properties/optimization_goals","kind":"array","property":"optimization_goals","side":"both","stability":"stable","in_last_stable":"yes","items":"schema","proposed_limit":100,"tier":"array-typical","rationale":"Typical nested list; 100 until the owning group names a real ceiling.","action":"tighten in 4.0"},
     {"file":"core/business-calendar.json","pointer":"/properties/working_periods/items/properties/days","kind":"array","property":"days","side":"response","stability":"new-3.3","added_in_3_3":true,"in_last_stable":"no","items":"string","proposed_limit":32,"tier":"array-enum","rationale":"Enum-valued items (7 values), so the enum bounds it; 32 floor.","action":"deferred (#8198)"},
@@ -1990,6 +1992,7 @@
     {"file":"core/postal-area-support.json","pointer":"/properties/BR","kind":"array","property":"BR","side":"both","stability":"stable","in_last_stable":"yes","items":"schema","proposed_limit":32,"tier":"array-enum","rationale":"Enum-valued items (1 values), so the enum bounds it; 32 floor.","action":"tighten in 4.0"},
     {"file":"core/postal-area-support.json","pointer":"/properties/IN","kind":"array","property":"IN","side":"both","stability":"stable","in_last_stable":"yes","items":"schema","proposed_limit":32,"tier":"array-enum","rationale":"Enum-valued items (1 values), so the enum bounds it; 32 floor.","action":"tighten in 4.0"},
     {"file":"core/postal-area-support.json","pointer":"/properties/ZA","kind":"array","property":"ZA","side":"both","stability":"stable","in_last_stable":"yes","items":"schema","proposed_limit":32,"tier":"array-enum","rationale":"Enum-valued items (1 values), so the enum bounds it; 32 floor.","action":"tighten in 4.0"},
+    {"file":"core/postal-area-support.json","pointer":"/properties/NL","kind":"array","property":"NL","side":"both","stability":"stable","in_last_stable":"no","items":"schema","proposed_limit":32,"tier":"array-enum","rationale":"Enum-valued items (4 values), so the enum bounds it; 32 floor.","action":"tighten in 4.0"},
     {"file":"core/postal-area.json","pointer":"/anyOf/0/properties/values","kind":"array","property":"values","side":"both","stability":"stable","in_last_stable":"yes","items":"string","proposed_limit":100,"tier":"array-typical","rationale":"Typical nested list; 100 until the owning group names a real ceiling.","action":"tighten in 4.0"},
     {"file":"core/postal-area.json","pointer":"/anyOf/0/properties/values/items","kind":"string","property":"values","side":"both","stability":"stable","in_last_stable":"yes","proposed_limit":500,"tier":"string-generic","rationale":"No name signal: 500, to be confirmed by the owning working group.","action":"tighten in 4.0"},
     {"file":"core/postal-area.json","pointer":"/anyOf/1/properties/values","kind":"array","property":"values","side":"both","stability":"stable","in_last_stable":"yes","items":"string","proposed_limit":100,"tier":"array-typical","rationale":"Typical nested list; 100 until the owning group names a real ceiling.","action":"tighten in 4.0"},
