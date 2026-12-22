@@ -115,9 +115,15 @@ test("input-field weight report attributes the largest transitive schema graphs"
   // core/calendar-date.json by 6 more and becomes repeated (+6, +1 repeated),
   // and the refine_proposals account (#9533) reaches the canonical account
   // reference and the three schemas it references (+4): 1,491, 387 and 262.
-  assert.equal(report.definition_instances, 1491);
-  assert.equal(report.unique_definitions, 387);
-  assert.equal(report.repeated_definitions, 262);
+  // Merged with #9180 after main's 145de80ba4: brand_kit_override.fonts
+  // (#9621) reaches core/brand-font-file.json and the named font schemas, and
+  // its font role, structured font and font files are named documents here
+  // (core/brand-kit-font-role.json, core/brand-kit-structured-font.json,
+  // core/brand-kit-font-files.json); enums/nl-postal-system.json (#9592) is
+  // reached too: +62 instances, +9 unique, +9 repeated: 1,553, 396 and 271.
+  assert.equal(report.definition_instances, 1553);
+  assert.equal(report.unique_definitions, 396);
+  assert.equal(report.repeated_definitions, 271);
   assert.ok(report.repeated_definition_bytes > 180_000);
 
   assert.deepEqual(
@@ -247,7 +253,7 @@ test("shared dictionary resolves every experimental tool schema when explicitly 
 
   assert.equal(view.dictionary.$id, DICTIONARY_ID);
   // Must match the intentionally pinned unique-definition inventory above.
-  assert.equal(Object.keys(view.dictionary.$defs).length, 387);
+  assert.equal(Object.keys(view.dictionary.$defs).length, 396);
   for (const tool of Object.values(view.tools)) {
     assert.equal(tool.inputSchema.$defs, undefined);
     assert.match(
@@ -318,11 +324,13 @@ test("experiment report keeps all alternatives smaller than standalone model con
   // their own titles and descriptions, which moved the standalone context to
   // 409,997 bytes (400.39 KiB); the upper end of the band is 420 KiB. Merged
   // with #9180 after main's #9122 and 5f4f195655, one definition per field
-  // measures 434,738 bytes (424.55 KiB); the upper end is 425 KiB.
+  // measures 434,738 bytes (424.55 KiB); the upper end is 425 KiB. Merged
+  // with #9180 after main's 145de80ba4 (brand_kit_override.fonts, #9621; Dutch
+  // postal systems, #9592): 446,225 bytes (435.77 KiB); the upper end is 436 KiB.
   assert.ok(
     variants.standalone.context_bytes > 200_000 &&
-      variants.standalone.context_bytes < 425 * 1024,
-    `standalone context outside [200 KiB, 425 KiB]: ${variants.standalone.context_bytes}`
+      variants.standalone.context_bytes < 436 * 1024,
+    `standalone context outside [200 KiB, 436 KiB]: ${variants.standalone.context_bytes}`
   );
   // Baseline projection improvements also shrink the denominator, so a fixed
   // additional percentage is not stable. Require a material absolute saving:

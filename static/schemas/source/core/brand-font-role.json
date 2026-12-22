@@ -6,6 +6,7 @@
   "oneOf": [
     {
       "type": "string",
+      "x-max-length-4.0": 256,
       "description": "CSS font-family name (e.g., 'Montserrat', 'Arial, sans-serif')"
     },
     {

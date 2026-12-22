@@ -2672,6 +2672,10 @@
           "$ref": "/schemas/core/brand-elevation.json",
           "description": "Named shadow/elevation levels. Brands use elevation as identity — from Stripe's blue-tinted multi-layer shadows to Apple's single diffuse shadow. Values are CSS box-shadow syntax."
         },
+        "brand-kit-font-role": {
+          "$ref": "/schemas/core/brand-kit-font-role.json",
+          "description": "A font role entry for `brand_kit_override.fonts`, in either form brand.json allows: a CSS font-family string, or a structured object with a family name and font files. Same shape as `font_role` on brand.json, except that `files` holds at most 8 entries."
+        },
         "brand-font-role": {
           "$ref": "/schemas/core/brand-font-role.json",
           "description": "A font role entry. Either a CSS font-family string (simple) or a structured object with family name and font files (rich)."
@@ -2928,9 +2932,9 @@
           "$ref": "/schemas/core/flight-history-entry.json",
           "description": "A recorded change to a flight: the start and stop times in effect and when they were recorded."
         },
-        "font-file": {
-          "$ref": "/schemas/core/font-file.json",
-          "description": "A downloadable font file with its weight or variable weight range and its style."
+        "brand-font-file": {
+          "$ref": "/schemas/core/brand-font-file.json",
+          "description": "A font file with weight, style, and variable font metadata"
         },
         "forecast-metrics": {
           "$ref": "/schemas/core/forecast-metrics.json",
@@ -3275,6 +3279,14 @@
         "signal-taxonomy-value-mapping": {
           "$ref": "/schemas/core/signal-taxonomy-value-mapping.json",
           "description": "Maps one categorical allowed_values[] string to a stable taxonomy node identifier."
+        },
+        "brand-kit-structured-font": {
+          "$ref": "/schemas/core/brand-kit-structured-font.json",
+          "description": "A font in `brand_kit_override.fonts`, described by family name, downloadable font files (at most 8), OpenType features, and fallback families."
+        },
+        "brand-kit-font-files": {
+          "$ref": "/schemas/core/brand-kit-font-files.json",
+          "description": "Font files for one `brand_kit_override.fonts` role: at most 8, because the override sits inside every BrandReference."
         },
         "structured-font": {
           "$ref": "/schemas/core/structured-font.json",
@@ -4534,6 +4546,10 @@
         "ca-postal-system": {
           "$ref": "/schemas/enums/ca-postal-system.json",
           "description": "Postal code system for Canada: fsa or full."
+        },
+        "nl-postal-system": {
+          "$ref": "/schemas/enums/nl-postal-system.json",
+          "description": "Postal code system for the Netherlands: pc4, full, postal_code (deprecated in favour of full), or custom."
         },
         "other-postal-system": {
           "$ref": "/schemas/enums/other-postal-system.json",

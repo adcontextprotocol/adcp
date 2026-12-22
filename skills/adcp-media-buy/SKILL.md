@@ -30,10 +30,12 @@ The Media Buy Protocol provides these common standardized tasks:
 | `refine_proposals` | Revise drafts or finalize unchanged terms into inventory holds | ~60s or async |
 | `decline_proposals` | Record terminal buyer disposition | ~1-5s |
 | `accept_proposal` | Accept a finalized proposal into a MediaBuy | Minutes-Days |
+| `buy_products` | Buy published `list_products` offers directly | Minutes-Days |
+| `control_media_buy` | Pause, resume, or re-budget a live MediaBuy | ~1-5s or async |
 | `get_products` | Use the 3.x compatibility facade for discovery and proposals | ~60s |
 | `get_adcp_capabilities` | See agent capabilities, supported protocols, and publisher properties | ~1s |
-| `create_media_buy` | Create direct buys or use the 3.x proposal adapter | Minutes-Days |
-| `update_media_buy` | Modify campaigns | Minutes-Days |
+| `create_media_buy` | 3.x compatibility facade for direct buys and proposal execution | Minutes-Days |
+| `update_media_buy` | 3.x compatibility facade for campaign changes | Minutes-Days |
 | `get_media_buys` | Retrieve campaign state and status | ~1-5s |
 | `sync_creatives` | Upload creative assets | Minutes-Days |
 | `sync_catalogs` | Sync product feeds and catalogs | Minutes-Days |
@@ -46,7 +48,7 @@ The Media Buy Protocol provides these common standardized tasks:
 1. **Discover products**: use `list_products`, or `request_proposals` with a brief
 2. **Verify the offer**: inspect formats, pricing, forecast, `overlay_support`, and any `targeting_resolution`
 3. **Negotiate and hold**: revise a draft as needed, then finalize it without changing terms
-4. **Accept or decline**: call `accept_proposal` for the held snapshot or `decline_proposals` when the buyer stops pursuing it
+4. **Buy, accept, or decline**: call `buy_products` for published offers, `accept_proposal` for the held snapshot, or `decline_proposals` when the buyer stops pursuing it
 5. **Upload creatives**: use `sync_creatives` to add creative assets
 6. **Monitor delivery**: use `get_media_buy_delivery` to track performance
 
@@ -103,7 +105,7 @@ prose that materially affects eligibility, pricing, or forecasting, require one 
 
 **Request:**
 
-```json
+```json schema=media-buy/get-products-request.json
 {
   "buying_mode": "brief",
   "brief": "Premium video for a developer-tool launch; prioritize engineering and open-source contexts",
@@ -150,14 +152,60 @@ within the same discovery/refinement context and purchase it before
 
 ---
 
-### create_media_buy
+### buy_products
 
-Create an advertising campaign from selected products.
+Create a MediaBuy directly from published `list_products` offers, accepting their published terms. Inline creatives and creative assignments are not accepted here; use `sync_creatives` after the buy.
 
 **Request:**
 
-```json
+```json schema=media-buy/buy-products-request.json
 {
+  "idempotency_key": "buy-acme-q1-2024-0001",
+  "account": { "account_id": "acct_acme" },
+  "brand": { "domain": "acme.com" },
+  "feed_version": "products-2024-01-15T12:00:00Z",
+  "pricing_version": "pricing-42",
+  "purchases": [
+    {
+      "product_id": "prod_configured_us_18_44",
+      "pricing_option_id": "cpm-standard",
+      "budget": 10000,
+      "targeting_overlay": {
+        "geo_metros": [
+          { "system": "nielsen_dma", "values": ["501"] }
+        ]
+      }
+    }
+  ],
+  "start_time": "asap",
+  "end_time": "2024-03-31T23:59:59Z"
+}
+```
+
+**Key fields:**
+
+- `idempotency_key` (string, required): Reuse the same key and payload on retry
+- `account` (object, required): The execution account, `{ "account_id": "..." }`
+- `brand` (object): Required when `account` is ID-only; omit it when `account` is a natural key that already names the brand and operator
+- `feed_version` (string, required) and `pricing_version`: The versions `list_products` returned; sellers reject stale versions rather than apply changed terms
+- `purchases` (array, required): One entry per product, with `product_id`, `pricing_option_id`, `budget`, and optional `targeting_overlay` within the product's `overlay_support`
+- `start_time` (string, required): `"asap"` or an ISO 8601 datetime
+- `end_time` (string, required): ISO 8601 datetime
+
+**Response contains:** the `media_buy_id`, an immutable `accepted_proposal` snapshot of the purchased terms, and `purchase_bindings[]` mapping each purchase position to its seller-assigned `package_id`.
+
+---
+
+### create_media_buy
+
+3.x compatibility facade for creating an advertising campaign from selected products. New callers use `buy_products` for published offers and `accept_proposal` for proposals.
+
+**Request:**
+
+```json schema=media-buy/create-media-buy-request.json
+{
+  "idempotency_key": "create-mb-acme-q1-2024-0001",
+  "account": { "account_id": "acct_acme" },
   "brand": {
     "domain": "acme.com"
   },
@@ -180,14 +228,16 @@ Create an advertising campaign from selected products.
 
 **Key fields:**
 
+- `idempotency_key` (string, required): Reuse the same key and payload on retry
+- `account` (object, required): The account the buy is placed under, `{ "account_id": "..." }`
 - `brand` (object, required): Brand identity - `{ "domain": "acmecorp.com" }`
-- `packages` (array, required): Products to purchase, each with:
+- `packages` (array, required unless executing a `proposal_id`): Products to purchase, each with:
   - `product_id`: From `get_products` response
   - `pricing_option_id`: From product's `pricing_options`
-  - `budget`: Amount in dollars
+  - `budget`: Amount in the pricing option's currency
   - `bid_price`: Required for auction pricing
   - `targeting_overlay`: Package targeting permitted by the selected product's `overlay_support`; it composes with targeting already bound during discovery and must not silently broaden it
-  - `creative_ids` or `creatives`: Creative assignments
+  - `creative_assignments` or `creatives`: Creative assignments
 - `start_time` (string, required): `"asap"` or an ISO 8601 datetime (e.g., `"2024-06-01T00:00:00Z"`)
 - `end_time` (string, required): ISO 8601 datetime
 
@@ -199,28 +249,71 @@ Create an advertising campaign from selected products.
 
 ---
 
-### update_media_buy
+### control_media_buy
 
-Modify an existing campaign.
+Apply operational controls to a live MediaBuy: pause or resume, budget and daily caps, pacing, and package-level controls. The buy's `available_actions[]` says which controls it accepts. Flight-date and other commercial changes are not controls; they go through `refine_proposals` and `accept_proposal`.
 
 **Request:**
 
-```json
+```json schema=media-buy/control-media-buy-request.json
 {
-  "idempotency_key": "update-mb-abc123-2024-04-pause",
+  "idempotency_key": "control-mb-abc123-2024-04-pause",
+  "account": { "account_id": "acct_acme" },
   "media_buy_id": "mb_abc123",
-  "updates": {
-    "budget_change": 5000,
-    "end_time": "2024-04-30T23:59:59Z",
-    "status": "paused"
-  }
+  "revision": 3,
+  "paused": true,
+  "packages": [
+    {
+      "package_id": "pkg_001",
+      "budget": 15000
+    }
+  ]
 }
 ```
 
 **Key fields:**
 
+- `idempotency_key` (string, required): Reuse the same key and payload on retry
+- `account` (object, required): The account that owns the buy
+- `media_buy_id` (string, required): The buy to control
+- `revision` (integer, required): The buy's current revision from `get_media_buys`; a stale revision is rejected
+- `paused`, `total_budget`, `daily_budget_cap`, `pacing`: Buy-level controls
+- `packages` (array): Package controls keyed by `package_id`, such as `budget`, `daily_budget_cap`, or `paused`
+
+A control the buy has no right to returns `ACTION_NOT_ALLOWED`; one outside the negotiated bounds returns `REQUOTE_REQUIRED`, and the change then goes through `refine_proposals`.
+
+---
+
+### update_media_buy
+
+3.x compatibility facade for modifying an existing campaign. New callers use `control_media_buy` for operational controls and `refine_proposals` for commercial amendments.
+
+**Request:**
+
+```json schema=media-buy/update-media-buy-request.json
+{
+  "idempotency_key": "update-mb-abc123-2024-04-pause",
+  "account": { "account_id": "acct_acme" },
+  "media_buy_id": "mb_abc123",
+  "revision": 3,
+  "end_time": "2024-04-30T23:59:59Z",
+  "paused": true,
+  "packages": [
+    {
+      "package_id": "pkg_001",
+      "budget": 15000
+    }
+  ]
+}
+```
+
+**Key fields:**
+
+- `idempotency_key` (string, required): Reuse the same key and payload on retry
+- `account` (object, required): The account that owns the buy
 - `media_buy_id` (string, required): The campaign to update
-- `updates` (object): Changes to apply - budget_change, end_time, status, targeting, etc.
+- `revision` (integer, optional): Expected current revision; a mismatch is rejected with `CONFLICT`
+- Changes are top-level fields, not an `updates` object: `paused`, `start_time`, `end_time`, `total_budget`, and `packages[]` patches keyed by `package_id` (`budget`, `paused`, `targeting_overlay`, and so on)
 
 ---
 
@@ -230,8 +323,9 @@ Sync product catalogs, store locations, job postings, and other structured feeds
 
 **Request:**
 
-```json
+```json schema=media-buy/sync-catalogs-request.json
 {
+  "idempotency_key": "sync-catalogs-acct-123-winter-2025",
   "account": {
     "account_id": "acct_123"
   },
@@ -255,6 +349,7 @@ Sync product catalogs, store locations, job postings, and other structured feeds
 
 **Key fields:**
 
+- `idempotency_key` (string, required): Reuse the same key and payload on retry
 - `account` (object, required): Account that owns the catalogs — `{ account_id }`
 - `catalogs` (array, optional): Catalog objects to sync. Omit for discovery mode.
   - `type` (string, required): `offering`, `product`, `inventory`, `store`, `promotion`, `hotel`, `flight`, `job`, `vehicle`, `real_estate`, `education`, `destination`, `app`
@@ -272,8 +367,10 @@ Upload and manage creative assets.
 
 **Request:**
 
-```json
+```json schema=creative/sync-creatives-request.json
 {
+  "idempotency_key": "sync-creatives-acme-hero-0001",
+  "account": { "account_id": "acct_acme" },
   "creatives": [
     {
       "creative_id": "hero_video_30s",
@@ -284,29 +381,35 @@ Upload and manage creative assets.
         "format_option_id": "video_30s"
       },
       "assets": {
-        "video": {
-          "url": "https://cdn.example.com/hero.mp4",
-          "width": 1920,
-          "height": 1080,
-          "duration_ms": 30000
-        }
+        "video": [
+          {
+            "asset_type": "video",
+            "url": "https://cdn.example.com/hero.mp4",
+            "width": 1920,
+            "height": 1080,
+            "duration_ms": 30000
+          }
+        ]
       }
     }
   ],
-  "assignments": {
-    "hero_video_30s": ["pkg_001", "pkg_002"]
-  }
+  "assignment_operations": [
+    { "operation": "assign", "creative_id": "hero_video_30s", "package_id": "pkg_001" },
+    { "operation": "assign", "creative_id": "hero_video_30s", "package_id": "pkg_002" }
+  ]
 }
 ```
 
 **Key fields:**
 
-- `creatives` (array, required): Creative assets to sync
+- `idempotency_key` (string, required): Reuse the same key and payload on retry
+- `account` (object, required): The account that owns the creative library
+- `creatives` (array): Creative assets to sync
   - `creative_id`: Your unique identifier
   - `format_kind`: Canonical format accepted by the selected product
   - `format_option_ref`: Product or publisher option when `format_kind` alone is ambiguous
-  - `assets`: Asset content (video, image, html, etc.)
-- `assignments` (object, optional): Map creative_id to package IDs
+  - `assets`: Asset content keyed by slot (video, image, html, etc.). Each slot holds an array of assets, each tagged with `asset_type`
+- `assignment_operations` (array, optional): Ordered operations, such as `assign` and `unassign`, linking creatives to packages. The older `assignments` shorthand is deprecated
 - `dry_run` (boolean): Preview changes without applying
 - `delete_missing` (boolean): Archive creatives not in this sync
 
@@ -318,12 +421,14 @@ Query the creative library with filtering.
 
 **Request:**
 
-```json
+```json schema=creative/list-creatives-request.json
 {
   "filters": {
-    "status": ["active"]
+    "statuses": ["approved"]
   },
-  "limit": 20
+  "pagination": {
+    "max_results": 20
+  }
 }
 ```
 
@@ -335,7 +440,7 @@ Retrieve media buy state: status, valid_actions, creative approvals, pending for
 
 **Request:**
 
-```json
+```json schema=media-buy/get-media-buys-request.json
 {
   "media_buy_ids": ["mb_abc123"],
   "include_snapshot": true,
@@ -381,7 +486,7 @@ Submit one compact optimizer-ready assertion. Measurement agents call a buyer-co
 
 **Request:**
 
-```json
+```json schema=media-buy/provide-performance-feedback-request.json
 {
   "idempotency_key": "feedback-mb-abc123-2025-01-final",
   "media_buy_id": "mb_abc123",
@@ -429,22 +534,29 @@ Retrieve performance metrics for a campaign.
 
 **Request:**
 
-```json
+```json schema=media-buy/get-media-buy-delivery-request.json
 {
-  "media_buy_id": "mb_abc123",
-  "granularity": "daily",
-  "date_range": {
-    "start": "2024-01-01",
-    "end": "2024-01-31"
-  }
+  "account": { "account_id": "acct_acme" },
+  "media_buy_ids": ["mb_abc123"],
+  "start_date": "2024-01-01",
+  "end_date": "2024-02-01",
+  "include_package_daily_breakdown": true
 }
 ```
 
+**Key fields:**
+
+- `media_buy_ids` (array, optional): The buys to report on
+- `start_date` (string, optional): Inclusive first day, `YYYY-MM-DD`, in the products' reporting timezone
+- `end_date` (string, optional): Exclusive end day, `YYYY-MM-DD`; omit both dates for lifetime data. Dates are accepted only when the product's `reporting_capabilities.date_range_support` is `date_range`
+- `include_package_daily_breakdown` (boolean, optional): Adds `daily_breakdown` to each package row
+- `time_granularity` (string, optional): Per-window slices; send only a value the seller lists in `reporting_capabilities.windowed_pull_granularities`
+
 **Response contains:**
 
-- `delivery`: Aggregated metrics (impressions, spend, clicks, etc.)
-- `by_package`: Breakdown by package
-- `timeseries`: Data points over time if granularity specified
+- `reporting_period`: The period the data covers
+- `media_buy_deliveries`: One entry per buy, with `status`, `totals` (impressions, spend, clicks, etc.), and `by_package` rows
+- `aggregated_totals`: Totals across the returned buys
 
 ---
 
@@ -454,7 +566,7 @@ Retrieve performance metrics for a campaign.
 
 Brand context is provided by domain reference:
 
-```json
+```json test=false
 {
   "brand": {
     "domain": "acmecorp.com"
@@ -468,7 +580,7 @@ The agent resolves the domain to retrieve the brand's identity (name, colors, gu
 
 Products declare their closed accepted set directly:
 
-```json
+```json schema=core/product-format-declaration.json
 {
   "format_option_id": "display_image_300x250",
   "format_kind": "image",
@@ -493,7 +605,7 @@ For auction pricing, include `bid_price` in your package.
 
 Operations like `create_media_buy` and `sync_creatives` may require human approval. The response includes:
 
-- `status: "pending"` - Operation awaiting approval
+- `status: "submitted"` - Operation queued or awaiting approval
 - `task_id` - For tracking async progress
 
 Poll or use webhooks to check completion status.
@@ -509,10 +621,11 @@ Common error patterns:
 - **404 Not Found**: Invalid product_id, media_buy_id, or creative_id
 - **422 Validation Error**: Schema validation failure - check field types
 
-Error responses include:
+A failed `create_media_buy` response carries the task status and an `errors` array:
 
-```json
+```json schema=media-buy/create-media-buy-response.json
 {
+  "status": "failed",
   "errors": [
     {
       "code": "VALIDATION_ERROR",
@@ -531,7 +644,7 @@ Use **sandbox mode** for testing without real transactions. Sandbox is account-l
 
 Check whether the agent supports sandbox via `get_adcp_capabilities`:
 
-```json
+```json test=false
 {
   "account": {
     "sandbox": true
@@ -541,7 +654,7 @@ Check whether the agent supports sandbox via `get_adcp_capabilities`:
 
 To enter sandbox mode, set `sandbox: true` on the account reference:
 
-```json
+```json test=false
 {
   "account": {
     "brand": { "domain": "acme-corp.com" },
