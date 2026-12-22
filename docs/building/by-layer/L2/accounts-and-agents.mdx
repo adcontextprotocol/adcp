@@ -480,7 +480,7 @@ Buyer-declared-account sellers SHOULD also expose `list_accounts` as the recover
 | `operator_unit` | Optional operator-owned business unit, seat, or platform account, an account attribute with an `id` and a display `name` |
 | `currency` | Optional account currency when the seller's advertiser object is currency-bound |
 | `billing` | Who gets the invoice — `operator`, `agent`, or `advertiser` |
-| `billing_entity` | Structured business entity details for the party responsible for payment — legal name, VAT ID, tax ID, address, contacts, and bank details. Used for formal B2B invoicing. Bank details are write-only (never echoed in responses). |
+| `billing_entity` | Structured business entity details for the party responsible for payment — legal name, VAT ID, tax ID, address, contacts, and bank details. Used for formal B2B invoicing. Bank details are write-only (never echoed in responses). A seller may decline to retain them and declares that with `account.retains_bank_details: false` in `get_adcp_capabilities`. |
 | `payment_terms` | Payment terms for this account (`net_15`, `net_30`, `net_45`, `net_60`, `net_90`, `prepay`). The seller must accept these terms or reject the account — terms are never silently remapped. |
 | `sandbox` | Whether this is a sandbox (test) account — no real spend. Only used with buyer-declared accounts; account-id namespace sandboxes are pre-existing and discovered through `list_accounts` or supplied out-of-band. |
 

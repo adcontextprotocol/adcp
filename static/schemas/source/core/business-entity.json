@@ -96,7 +96,7 @@
     "bank": {
       "type": "object",
       "writeOnly": true,
-      "description": "Bank account details for payment processing. Write-only: included in requests to provide payment coordinates, but MUST NOT be echoed in responses. Sellers store these details and confirm receipt without returning them.",
+      "description": "Bank account details for payment processing. Write-only: included in requests to provide payment coordinates, but MUST NOT be echoed in responses. Sellers MAY retain these details and, when they do, confirm receipt without returning them. A seller that declares get_adcp_capabilities account.retains_bank_details: false accepts the field and discards it without storing or forwarding it.",
       "properties": {
         "account_holder": {
           "type": "string",
