@@ -2059,3 +2059,23 @@ test('no projection carries the annotations the schema lints read', () => {
   assert.deepEqual(found.slice(0, 5), [], `${found.length} projected nodes carry x-concept or x-entity`);
 });
 
+test('no projection carries the schema build\'s record of a generated task response', () => {
+  const found = [];
+  (function visitDir(dir) {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) visitDir(full);
+      else if (entry.name.endsWith('.json')) {
+        (function visit(node, pointer) {
+          if (Array.isArray(node)) { node.forEach((child, i) => visit(child, `${pointer}/${i}`)); return; }
+          if (!node || typeof node !== 'object') return;
+          if ('x-generated' in node) found.push(`${path.relative(PROJECTION_DIR, full)}#${pointer}`);
+          for (const [key, child] of Object.entries(node)) {
+            if (key !== 'const' && key !== 'default' && key !== 'enum' && key !== 'examples') visit(child, `${pointer}/${key}`);
+          }
+        })(readJson(full), '');
+      }
+    }
+  })(PROJECTION_DIR);
+  assert.deepEqual(found.slice(0, 5), [], `${found.length} projected nodes carry x-generated`);
+});

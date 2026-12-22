@@ -28,6 +28,12 @@ const PRESENTATION_ANNOTATIONS = new Set([
 // carries them.
 const LINT_ANNOTATIONS = new Set(['x-concept', 'x-entity']);
 
+// The schema build's record of how it generated a task response
+// (x-generated, scripts/task-responses.cjs): the status body each branch
+// composes and the rule each status sets. The branches themselves carry both,
+// so no projection repeats the record.
+const BUILD_ANNOTATIONS = new Set(['x-generated']);
+
 // Model prompt views communicate request shape while the parent role profile
 // remains the validation authority. Omit low-signal primitive constraints and
 // implementation extensions, but preserve properties, required fields,
@@ -820,6 +826,14 @@ function stripLintAnnotations(schema) {
   return schema;
 }
 
+function stripBuildAnnotations(schema) {
+  walkSchema(schema, node => {
+    if (!node || typeof node !== 'object' || Array.isArray(node)) return;
+    for (const annotation of BUILD_ANNOTATIONS) delete node[annotation];
+  });
+  return schema;
+}
+
 function stripPresentationAnnotations(schema) {
   const stripped = clone(schema);
   walkSchema(stripped, node => {
@@ -1138,6 +1152,7 @@ function projectSourceSchema(
   }
   else if (annotationMode !== 'full') throw new Error(`Unknown annotation mode ${JSON.stringify(annotationMode)}`);
   projected = stripLintAnnotations(projected);
+  projected = stripBuildAnnotations(projected);
   if (discoveryInput && annotationMode !== 'model-context') {
     restoreRootConstraintDescriptions(projected, discoveryDescriptions);
     if (typeof discoveryRootDescription === 'string') projected.description = discoveryRootDescription;
