@@ -18147,7 +18147,7 @@ export async function handleGetMediaBuyDelivery(args: ToolArgs, ctx: TrainingCon
     if (!supportsReliableReporting(ctx.servedAdcpVersion)) {
       return { errors: [{ code: 'VERSION_UNSUPPORTED', message: 'Exact reporting revision content is available only in AdCP 3.2 RC.1 and later.', field: 'adcp_version' }] };
     }
-    const incompatible = ['media_buy_id', 'media_buy_ids', 'start_date', 'end_date', 'status_filter', 'requested_metrics', 'reporting_dimensions', 'attribution_window', 'include_package_daily_breakdown', 'time_granularity', 'include_window_breakdown']
+    const incompatible = ['media_buy_id', 'media_buy_ids', 'start_date', 'end_date', 'status_filter', 'requested_metrics', 'reporting_dimensions', 'attribution_window', 'include_package_daily_breakdown', 'include_daily_breakdown', 'time_granularity', 'include_window_breakdown']
       .find(key => (req as Record<string, unknown>)[key] !== undefined);
     if (incompatible) return { errors: [{ code: 'VALIDATION_ERROR', message: `reporting_revision_id cannot be combined with ${incompatible}`, field: incompatible }] };
     // An exact ID is intentionally nondisclosing: an omitted, unknown, or
