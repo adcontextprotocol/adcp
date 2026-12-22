@@ -205,6 +205,19 @@ describe('hosted compliance publication policy', () => {
     expect(classifyComplianceStep({ skipped: true, skip_reason: 'requirement_unmet', requirement: 'request_signer' })).toBe('setup_gap');
   });
 
+  it('neutralizes a controller seed skipped because the agent declares no sandbox accounts', () => {
+    const seed = { passed: false, skipped: true, task: 'comply_test_controller', skip_reason: 'sandbox_unsupported' };
+    expect(classifyComplianceStep(seed, 'first/__controller_seeding__')).toBe('not_applicable');
+    expect(classifyComplianceStep({ ...seed, skip_reason: undefined, skip: { reason: 'sandbox_unsupported' } } as never,
+      'first/__controller_seeding__')).toBe('not_applicable');
+    // Other seeding skips stay setup gaps.
+    expect(classifyComplianceStep({ ...seed, skip_reason: 'controller_seeding_failed' }, 'first/__controller_seeding__')).toBe('setup_gap');
+    const run = result([seed]);
+    run.tracks[0].scenarios[0].scenario = 'first/__controller_seeding__' as never;
+    const input = complianceResultToDbInput(run, agentUrl, 'production');
+    expect(input.tracks_json?.[0]).toMatchObject({ has_coverage_gap_skip: false });
+  });
+
   it('does not promote a skipped dependency track beside a healthy track', () => {
     const run = result([{ passed: true }]);
     run.tracks.push({ ...run.tracks[0], track: 'signals', status: 'skip', scenarios: [{

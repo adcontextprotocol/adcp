@@ -117,6 +117,8 @@ export function classifyComplianceStep(step: GradedStep, scenario = '', run?: Co
   // Retain its failed wire evidence separately for the owner/operator.
   if (scenario.endsWith(CONTROLLER_SEEDING_SUFFIX) && step.task === 'comply_test_controller') {
     if (step.passed && !step.skipped) return 'not_applicable';
+    // The agent declares account.sandbox: false, so this seed was never owed.
+    if (step.skipped && (step.skip?.reason ?? step.skip_reason) === 'sandbox_unsupported') return 'not_applicable';
     // A seed the controller does not support, for a protocol the agent does
     // not offer, is not missing coverage. Every other seeding skip or failure
     // (no controller, controller_seeding_failed, a failed seed call) is.
