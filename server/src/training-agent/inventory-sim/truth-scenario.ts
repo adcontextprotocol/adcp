@@ -5,6 +5,8 @@
  *
  *   { "scenario": "simulation_truth", "params": { "media_buy_ids": ["mb_0001"], "include": ["cell_daily_actuals"], "start_date": "2026-12-01", "end_date": "2026-12-31" } }
  *
+ * `include` may also list `auction_days`: per auction package and day, how the
+ * line fared against the market's bid landscape, over the same window rules.
  * It is sandbox-only and read-only: the market is opened caught up to the
  * clock and never saved, and the clock is untouched.
  */
@@ -48,8 +50,8 @@ export async function handleSimulationTruth(
   let include: string[] = [];
   if (params.include !== undefined) {
     const listed = stringList(params.include);
-    if (!listed || listed.some(item => item !== 'cell_daily_actuals')) {
-      return failure('INVALID_PARAMS', 'params.include may only list cell_daily_actuals');
+    if (!listed || listed.some(item => item !== 'cell_daily_actuals' && item !== 'auction_days')) {
+      return failure('INVALID_PARAMS', 'params.include may only list cell_daily_actuals and auction_days');
     }
     include = listed;
   }
@@ -85,8 +87,8 @@ export async function handleSimulationTruth(
     return failure('INVALID_PARAMS', `${bookingIds.length} packages exceed the limit of ${MAX_TRUTH_PACKAGES}; pass media_buy_ids to narrow the response`);
   }
 
-  let dailyActuals: { startDay: number; endDay: number } | undefined;
-  if (include.includes('cell_daily_actuals')) {
+  let window: { startDay: number; endDay: number } | undefined;
+  if (include.length > 0) {
     const ceiling = Math.min(processed, calendar.days);
     const endDay = Math.max(0, Math.min(
       typeof params.end_date === 'string' ? calendar.dayOfDate(params.end_date) + 1 : ceiling,
@@ -99,12 +101,17 @@ export async function handleSimulationTruth(
       endDay,
     ));
     if (endDay - startDay > MAX_TRUTH_WINDOW_DAYS) {
-      return failure('INVALID_PARAMS', `cell_daily_actuals covers at most ${MAX_TRUTH_WINDOW_DAYS} days; narrow start_date and end_date`);
+      const asked = include.includes('cell_daily_actuals') ? 'cell_daily_actuals' : 'auction_days';
+      return failure('INVALID_PARAMS', `${asked} covers at most ${MAX_TRUTH_WINDOW_DAYS} days; narrow start_date and end_date`);
     }
-    dailyActuals = { startDay, endDay };
+    window = { startDay, endDay };
   }
 
-  const truth = simulationTruth(open.sim, { bookingIds, ...(dailyActuals && { dailyActuals }) });
+  const truth = simulationTruth(open.sim, {
+    bookingIds,
+    ...(window && include.includes('cell_daily_actuals') && { dailyActuals: window }),
+    ...(window && include.includes('auction_days') && { auctionDays: window }),
+  });
   const packages = truth.bookings.flatMap(({ booking_id, ...rest }) => {
     const who = owner.get(booking_id);
     return who ? [{ package_id: booking_id, media_buy_id: who.media_buy_id, account_id: who.account_id, ...rest }] : [];
@@ -112,7 +119,7 @@ export async function handleSimulationTruth(
   return {
     success: true,
     seed_id: truth.seed_id,
-    season_fingerprint: seasonFingerprint(market.seed),
+    season_fingerprint: seasonFingerprint(open.seed),
     engine_version: ENGINE_VERSION,
     simulated_now: open.nowIso,
     ...(truth.processed_through_day > 0 && { processed_through_date: calendar.dateOf(truth.processed_through_day - 1) }),
@@ -121,6 +128,8 @@ export async function handleSimulationTruth(
     ...(truth.win_share_cuts && { win_share_cuts: truth.win_share_cuts }),
     ...(truth.conversion_cuts && { conversion_cuts: truth.conversion_cuts }),
     ...(truth.reporting_gaps && { reporting_gaps: truth.reporting_gaps }),
+    ...(truth.bid_landscape && { bid_landscape: truth.bid_landscape }),
+    ...(truth.clearing_price_shifts && { clearing_price_shifts: truth.clearing_price_shifts }),
     ...(truth.dailyActuals && {
       cell_index: truth.dailyActuals.cell_index,
       cell_daily_actuals: truth.dailyActuals.cell_daily_actuals,

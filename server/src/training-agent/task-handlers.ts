@@ -58,7 +58,7 @@ import { packageReportingOfferingIds } from './package-reporting-offerings.js';
 import { installmentFlightEnd, plannedHoldExpiry } from './holds/context.js';
 import { loadHoldDocument, saveHoldDocument } from './holds/store.js';
 import { TRAINING_AGENT_PREVIEW_ADCP_VERSION } from './candidate-version.js';
-import { parseAdcpReleaseVersion, type ParsedAdcpReleaseVersion, servesReleaseBefore, supportsAccountSurfaces33, supportsBiddingPolicyCapability, TRAINING_BIDDING_POLICY_CAPABILITY, TRAINING_CONVERSION_TRACKING_SUPPORTED_TARGETS, supportsGetProductsRejected, supportsReliableReporting, supportsSalesFixedRate, supportsSellerGovernanceDiscovery, TRAINING_AGENT_CURRENT_ADCP_VERSION, TRAINING_AGENT_DEFAULT_ADCP_VERSION, TRAINING_AGENT_SUPPORTED_RELEASE_VERSIONS, type TrainingContext, type CatalogProduct, type MediaBuyState, type MediaBuyAvailableActionState, type MediaBuyProductAllowedActionState, type PackageState, type SignalActivationState, type CreativeState, type CreativeManifest, type ToolArgs, type ListReference, type PackageTargeting, type AccountRef, type SessionState, type SeededProductAvailability, TERMINAL_MEDIA_BUY_STATUSES, type PackageFrequencyCapEligibility, supportsAccountChangeFeed, atLeastAdcpVersion } from './types.js';
+import { parseAdcpReleaseVersion, type ParsedAdcpReleaseVersion, servesReleaseBefore, supportsAccountSurfaces33, supportsBiddingPolicyCapability, TRAINING_BIDDING_POLICY_CAPABILITY, TRAINING_CONVERSION_TRACKING_SUPPORTED_TARGETS, supportsGetProductsRejected, supportsReliableReporting, supportsSalesFixedRate, supportsSellerGovernanceDiscovery, TRAINING_AGENT_CURRENT_ADCP_VERSION, TRAINING_AGENT_DEFAULT_ADCP_VERSION, TRAINING_AGENT_SUPPORTED_RELEASE_VERSIONS, type TrainingContext, type CatalogProduct, type MediaBuyState, type MediaBuyAvailableActionState, type MediaBuyProductAllowedActionState, type PackageState, type SignalActivationState, type CreativeState, type CreativeManifest, type ToolArgs, type ListReference, type PackageTargeting, type AccountRef, type SessionState, type SeededProductAvailability, type ComplyDatedDeliverySimulation, TERMINAL_MEDIA_BUY_STATUSES, type PackageFrequencyCapEligibility, supportsAccountChangeFeed, atLeastAdcpVersion } from './types.js';
 import { planAssignmentOperations, commitAssignmentPlan, assignmentReadbackFields, assignmentRow, isTrackerSlot, trackerAllocationProblem, TRAINING_ASSIGNMENT_OPERATIONS } from './assignment-operations.js';
 import { isOpenMediaBuy, classifyCreativeChange, decideLiveUpdate, livePackageIds, servingContent, stagedUpdateWire, liveUpdatesCapability, servedChangeKind, type CreativeChangeKind, type LiveUpdateServingMode, type StagedCreativeContent, type StagedCreativeUpdate } from './live-creative-updates.js';
 import {
@@ -2426,6 +2426,90 @@ function formatDeliveryBreakdown(
   };
 }
 
+type CreativeTotals = { impressions: number; spend: number; conversions: number };
+type CreativeRow = { creative_id: string } & CreativeTotals;
+
+/** Split `units` across keys in proportion to their weights; the sum is exact. */
+function apportionUnits(units: number, weights: Array<[string, number]>): Map<string, number> {
+  const total = weights.reduce((sum, [, weight]) => sum + weight, 0);
+  const out = new Map(weights.map(([key]) => [key, 0]));
+  if (units <= 0 || total <= 0) return out;
+  const exact = weights.map(([key, weight]) => [key, (units * weight) / total] as const);
+  let given = 0;
+  for (const [key, share] of exact) {
+    out.set(key, Math.floor(share));
+    given += Math.floor(share);
+  }
+  const byRemainder = exact
+    .map(([key, share], index) => ({ key, rest: share - Math.floor(share), index }))
+    .sort((a, b) => b.rest - a.rest || a.index - b.index);
+  for (let i = 0; i < units - given; i++) {
+    const { key } = byRemainder[i % byRemainder.length]!;
+    out.set(key, out.get(key)! + 1);
+  }
+  return out;
+}
+
+/**
+ * Legacy reads with no dated batches: the package's totals split evenly
+ * across its current creative assignments.
+ */
+function evenCreativeRows(creativeIds: string[], totals: CreativeTotals): CreativeRow[] {
+  const even: Array<[string, number]> = creativeIds.map(id => [id, 1]);
+  const impressions = apportionUnits(totals.impressions, even);
+  const spendCents = apportionUnits(Math.round(totals.spend * 100), even);
+  const conversions = apportionUnits(totals.conversions, even);
+  return creativeIds.map(id => ({
+    creative_id: id,
+    impressions: impressions.get(id)!,
+    spend: spendCents.get(id)! / 100,
+    conversions: conversions.get(id)!,
+  }));
+}
+
+/**
+ * adcp#8897: per-creative delivery for a window, read from the dated batches
+ * inside it. Each batch is credited to the creatives the package had assigned
+ * when the batch was delivered, so a later assignment change leaves a past
+ * window as it was. A batch delivered while the package had no creative
+ * assigned stays unattributed, so the rows can sum to less than the package.
+ */
+function creativeRowsFromBatches(
+  batches: ComplyDatedDeliverySimulation[],
+  packageId: string,
+  totals: CreativeTotals,
+): CreativeRow[] {
+  const order: string[] = [];
+  const metric = (batch: ComplyDatedDeliverySimulation, key: keyof CreativeTotals): number => (
+    key === 'spend' ? batch.metrics.reportedSpend.amount : batch.metrics[key]
+  );
+  const rowsFor = (key: keyof CreativeTotals, units: number): Map<string, number> => {
+    const weights = new Map<string, number>();
+    let batchTotal = 0;
+    for (const batch of batches) {
+      const value = metric(batch, key);
+      batchTotal += value;
+      const assigned = batch.creativeAssignmentsByPackage?.[packageId] ?? [];
+      for (const id of assigned) {
+        if (!order.includes(id)) order.push(id);
+        weights.set(id, (weights.get(id) ?? 0) + value / assigned.length);
+      }
+    }
+    const attributed = [...weights.values()].reduce((sum, weight) => sum + weight, 0);
+    const attributedUnits = batchTotal > 0 ? Math.round((units * attributed) / batchTotal) : 0;
+    return apportionUnits(attributedUnits, [...weights.entries()]);
+  };
+  const impressions = rowsFor('impressions', totals.impressions);
+  const spendCents = rowsFor('spend', Math.round(totals.spend * 100));
+  const conversions = rowsFor('conversions', totals.conversions);
+  return order.map(id => ({
+    creative_id: id,
+    impressions: impressions.get(id) ?? 0,
+    spend: (spendCents.get(id) ?? 0) / 100,
+    conversions: conversions.get(id) ?? 0,
+  }));
+}
+
 /**
  * Property-grain breakdowns echo only rows injected through
  * comply_test_controller simulate_delivery. They are never derived from
@@ -3375,6 +3459,7 @@ import {
   handleComplyTestController,
   getDeliverySimulation,
   getDeliverySimulationForPeriod,
+  getDeliveryCreativeBatches,
   getAccountStatus,
   getSeededCreativeFormats,
 } from './comply-test-controller.js';
@@ -18288,6 +18373,13 @@ export async function handleGetMediaBuyDelivery(args: ToolArgs, ctx: TrainingCon
   const simDeliveryEarly = (req.start_date || req.end_date
     ? getDeliverySimulationForPeriod(session, mb.mediaBuyId, reportingStart, reportingEnd, reportingTimezone)
     : getDeliverySimulation(session, mb.mediaBuyId)) ?? complianceFixtureDelivery;
+  // adcp#8897: per-creative rows come from the batches in the window and the
+  // creatives assigned when each was delivered, not from today's assignments.
+  const creativeBatches = getDeliveryCreativeBatches(
+    session,
+    mb.mediaBuyId,
+    req.start_date || req.end_date ? { start: reportingStart, end: reportingEnd, reportingTimezone } : undefined,
+  );
 
   // Build per-package metrics
   let totalImpressions = 0;
@@ -18501,22 +18593,19 @@ export async function handleGetMediaBuyDelivery(args: ToolArgs, ctx: TrainingCon
       }
       : {};
     const packageConversions = simulatedConversionsByPackage.get(pkg.packageId) ?? 0;
-    const byCreative = packageConversions > 0 && pkg.creativeAssignments.length > 0
+    const creativeRows = creativeBatches
+      ? creativeRowsFromBatches(creativeBatches, pkg.packageId, { impressions, spend, conversions: packageConversions })
+      : evenCreativeRows(pkg.creativeAssignments, { impressions, spend, conversions: packageConversions });
+    const byCreative = packageConversions > 0 && creativeRows.length > 0
       ? {
-        by_creative: pkg.creativeAssignments.map((creativeId, index) => {
-          const base = Math.floor(packageConversions / pkg.creativeAssignments.length);
-          const remainder = packageConversions % pkg.creativeAssignments.length;
-          const impressionBase = Math.floor(impressions / pkg.creativeAssignments.length);
-          const impressionRemainder = impressions % pkg.creativeAssignments.length;
-          const spendBase = Math.floor((spend / pkg.creativeAssignments.length) * 100) / 100;
-          const spendRemainderCents = Math.round((spend - (spendBase * pkg.creativeAssignments.length)) * 100);
-          const creativeName = session.creatives.get(creativeId)?.name;
+        by_creative: creativeRows.map(row => {
+          const creativeName = session.creatives.get(row.creative_id)?.name;
           return {
-            creative_id: creativeId,
+            creative_id: row.creative_id,
             ...(creativeName && { creative_name: creativeName }),
-            impressions: impressionBase + (index < impressionRemainder ? 1 : 0),
-            spend: Math.round((spendBase + (index < spendRemainderCents ? 0.01 : 0)) * 100) / 100,
-            conversions: base + (index < remainder ? 1 : 0),
+            impressions: row.impressions,
+            spend: row.spend,
+            conversions: row.conversions,
           };
         }),
       }
