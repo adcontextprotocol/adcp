@@ -98,6 +98,10 @@ Registered metro systems are `nielsen_dma`, `uk_itl1`, `uk_itl2`, `eurostat_nuts
 | `FR` | `code_postal` | Code postal | `75001`, `13001` |
 | `AU` | `postcode` | Postcode | `2000`, `3000` |
 | `ZA` | `postal_code` | Normal postal code | `2196` |
+| `NL` | `pc4` | Four-digit postcode area, `1000` to `9999` | `1012`, `3511` |
+| `NL` | `full` | Full postcode: four digits, a space, two upper-case letters | `1012 AB`, `3511 LX` |
+
+**Netherlands (added in 4.0).** For `NL`, `postal_code` means the full postcode and is deprecated in favour of `full`. It stays valid so existing requests keep working, and a seller SHOULD keep honoring it for a buyer that sends it, alongside declaring `pc4`, `full` or both.
 
 Use `postal_code` for the normal postal code string in countries without a more specific registered local system. Deprecated country-fused aliases such as `us_zip` remain accepted for compatibility and SDK backfill.
 

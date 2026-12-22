@@ -36,7 +36,7 @@ Taking identity from the origin collapses key discovery to one fetch. Because on
 
 Web Bot Auth is the IETF-adopted mechanism for exactly this header, directory, and fetch model. Using it as written means any conforming WBA library can sign for AdCP, and it avoids an AdCP-only header that 4.0 would retire.
 
-The 3.2 profile is deprecated now because `versioning.mdx` requires 6 months' notice before a removal. The accepted trust.json plan already removes the 3.2 key chain in 4.0.
+The 3.2 profile is deprecated now because `versioning.mdx` requires 6 months' notice before a removal. The accepted trust.json plan already removes the 3.2 key chain in 4.0. *Note, 2026-12-18: the 6-month notice rule cited here was later removed. Since 3.3.0, `versioning.mdx` lets a major remove anything deprecated in an earlier release with no minimum notice, and protects implementers with the previous major's support window instead (ruled 2026-11-10 on #8756). The deprecation and the 4.0 removal decided here are unchanged.*
 
 ## Implications
 

@@ -32,10 +32,12 @@ import {
   hostedComplianceOptions,
   hostedComplianceOptionsForRecordedVersion,
   hostedAuthProbeTaskForProfile,
+  hostedCapabilityRecoveryTargets,
+  hostedComplianceTargetForAdcp3_0OnlyAgent,
   hostedStaticApiKeyForProfile,
   agentAdvertisesHostedComplianceTarget,
-  agentAdvertisesBadgeEligibleHostedComplianceTarget,
-  badgeEligibleVersionsForHostedComplianceTarget,
+  badgeEligibleVersionsForGradedTarget,
+  ADCP_3_0_ONLY_COMPLIANCE_LINE,
   selectCanonicalHostedComplianceTargetForProfile,
   selectHostedComplianceTargetForProfile,
   withHostedComplianceRunOptions,
@@ -49,10 +51,13 @@ import {
 } from '../../compliance/forward-introduced-specialisms.js';
 import {
   classifyComplianceStep,
+  isCapabilityGatedPhase,
+  isNonGatingOptionalPhaseStep,
   isRunnerOwnedGap,
   NOT_APPLICABLE_WITHOUT_CONTRACT,
   runnerCapabilitiesFromProvenance,
   type RunnerCapabilities,
+  type StepDisposition,
 } from '../../compliance/step-disposition.js';
 import {
   complianceDirWith3_0GovernanceScoping,
@@ -117,7 +122,23 @@ export interface ComplianceTargetSelection {
   confirmed: boolean;
   source: 'live' | 'stored' | 'explicit' | 'default';
   supportedVersions?: readonly string[];
+  /**
+   * Live evidence that the agent serves only AdCP 3.0: it answered capability
+   * discovery as an AdCP 3 agent without `adcp.supported_versions`, and the
+   * release-precision re-probes for every newer hosted line did not confirm
+   * one. The target is the 3.0 line and `supportedVersions` stays unset,
+   * because the agent never listed any.
+   */
+  adcp3_0Only?: true;
 }
+
+/** The capability fields target selection reads from a discovery or run profile. */
+type ObservedCapabilityProfile = {
+  adcp_supported_versions?: readonly string[];
+  adcp_major_versions?: readonly number[];
+  adcp_version?: string;
+  capabilities_probe_error?: string;
+};
 
 export const UNRESOLVED_COMPLIANCE_TARGET_MESSAGE =
   'Could not determine a compatible compliance target from live capabilities or compliance history.';
@@ -133,12 +154,16 @@ export function hasTrustworthyComplianceTarget(selection: ComplianceTargetSelect
  */
 export function selectedComplianceTargetMatchesObservedProfile(
   selection: ComplianceTargetSelection,
-  profile?: { adcp_supported_versions?: readonly string[] },
+  profile?: ObservedCapabilityProfile,
 ): boolean {
   // Explicit diagnostics keep their caller-selected target semantics. For
   // automatically selected targets, the completed run is newer evidence than
   // either pre-discovery or history and must still advertise that target.
   if (selection.source !== 'stored' && selection.source !== 'live') return true;
+  // A 3.0-only agent never lists supported versions. The run still matches
+  // when the agent again answered as AdCP 3 without them; if it now lists a
+  // range, that range must include the 3.0 target like any other selection.
+  if (selection.adcp3_0Only && answeredAsAdcp3WithoutSupportedVersions(profile)) return true;
   return agentAdvertisesHostedComplianceTarget(
     profile?.adcp_supported_versions,
     selection.target,
@@ -567,6 +592,73 @@ export function defaultComplianceTarget(): HostedComplianceTarget {
   return hostedComplianceTarget();
 }
 
+type CapabilityDiscoveryResult = Awaited<ReturnType<typeof testCapabilityDiscovery>>;
+
+/**
+ * The agent answered `get_adcp_capabilities` as an AdCP 3 agent but did not
+ * list `adcp.supported_versions`. That is the 3.0 response shape, which a
+ * dual 3.0/3.1+ agent legitimately returns for a major-only request.
+ */
+function answeredWithoutSupportedVersions(profile: ObservedCapabilityProfile | undefined): boolean {
+  if (!profile || profile.capabilities_probe_error) return false;
+  if (profile.adcp_supported_versions?.length) return false;
+  return Boolean(profile.adcp_major_versions?.length || profile.adcp_version);
+}
+
+/**
+ * As above, and the answer declared AdCP major version 3. The SDK sets
+ * `adcp_major_versions` only from a response it recognised as an AdCP 3
+ * `get_adcp_capabilities` result, so a dead, erroring or non-AdCP URL never
+ * qualifies.
+ */
+function answeredAsAdcp3WithoutSupportedVersions(profile: ObservedCapabilityProfile | undefined): boolean {
+  return answeredWithoutSupportedVersions(profile) && Boolean(profile?.adcp_major_versions?.includes(3));
+}
+
+type PinnedRediscovery =
+  /** A pinned probe reported supported versions. */
+  | { outcome: 'recovered'; discovery: CapabilityDiscoveryResult }
+  /** Every pinned probe completed (answered or was rejected), and none reported supported versions. */
+  | { outcome: 'not_confirmed' }
+  /** A pinned probe threw (deadline or transport fault), so its line is unknown. */
+  | { outcome: 'inconclusive' };
+
+/**
+ * Re-probe pinned to each hosted line, newest first, and return the first
+ * discovery that reports supported versions. A failed or still version-less
+ * probe moves on to the next line; caller cancellation is rethrown.
+ */
+async function rediscoverWithPinnedTargets(
+  agentUrl: string,
+  options: ComplyOptions,
+): Promise<PinnedRediscovery> {
+  let inconclusive = false;
+  for (const target of hostedCapabilityRecoveryTargets()) {
+    try {
+      const discovery = await discoverCapabilitiesWithDeadline(
+        agentUrl,
+        hostedCapabilityDiscoveryOptions(options, target),
+      );
+      if (discovery.profile?.adcp_supported_versions?.length) {
+        logger.info(
+          {
+            agentUrl,
+            pinnedTarget: target.requested,
+            supportedVersions: discovery.profile.adcp_supported_versions,
+          },
+          'Recovered supported versions with a pinned capability probe',
+        );
+        return { outcome: 'recovered', discovery };
+      }
+    } catch (err) {
+      if (options.signal?.aborted) throw err;
+      inconclusive = true;
+      logger.warn({ err, agentUrl, pinnedTarget: target.requested }, 'Pinned capability re-probe failed');
+    }
+  }
+  return { outcome: inconclusive ? 'inconclusive' : 'not_confirmed' };
+}
+
 export async function selectComplianceTargetForAgentSelection(
   agentUrl: string,
   options: ComplyOptions,
@@ -593,10 +685,34 @@ export async function selectComplianceTargetForAgentSelection(
     // declared range. Pin a last-known compatible target when available so
     // the probe can recover the current profile instead of failing before it
     // gets a chance to report supported_versions.
-    const discovery = await discoverCapabilitiesWithDeadline(
+    let discovery = await discoverCapabilitiesWithDeadline(
       agentUrl,
       hostedCapabilityDiscoveryOptions(options, compatibleSeededTarget),
     );
+    if (!compatibleSeededTarget && answeredWithoutSupportedVersions(discovery.profile)) {
+      // No history to pin to, and the major-only bootstrap got a 3.0-shaped
+      // answer. Ask again at release precision so an agent that also serves
+      // 3.1+ reports its range instead of being skipped indefinitely.
+      const rediscovery = await rediscoverWithPinnedTargets(agentUrl, options);
+      if (rediscovery.outcome === 'recovered') {
+        discovery = rediscovery.discovery;
+      } else if (
+        rediscovery.outcome === 'not_confirmed'
+        && seededVersions.length === 0
+        && answeredAsAdcp3WithoutSupportedVersions(discovery.profile)
+      ) {
+        // The agent answered as AdCP 3, and no newer hosted line confirmed a
+        // range at release precision: it serves only 3.0. Grade it on 3.0,
+        // never on a newer line its answer did not claim. Stored versions
+        // the probe could not use are left to the default path below.
+        const target = hostedComplianceTargetForAdcp3_0OnlyAgent();
+        logger.info(
+          { agentUrl, selectedTarget: target.requested, selectedVersion: target.version },
+          'Agent answered as AdCP 3 without supported versions at every hosted line; grading on 3.0',
+        );
+        return { target, confirmed: true, source: 'live', adcp3_0Only: true };
+      }
+    }
     const target = mode === 'canonical'
       ? selectCanonicalHostedComplianceTargetForProfile(discovery.profile, fallback)
       : selectHostedComplianceTargetForProfile(discovery.profile, fallback);
@@ -661,19 +777,52 @@ export async function selectComplianceTargetForAgent(
   return selection.target;
 }
 
+/**
+ * Whether a completed run is a trusted 3.0-only grade: target selection chose
+ * the 3.0 line on live evidence that the agent serves only AdCP 3.0, and the
+ * run itself again answered as AdCP 3 without supported versions. A run that
+ * now lists versions is not one; its listed range decides instead. Neither a
+ * default, stored nor explicit selection ever qualifies.
+ */
+export function isTrustedAdcp3_0OnlyGrade(
+  selection: ComplianceTargetSelection,
+  profile: ObservedCapabilityProfile | undefined,
+): boolean {
+  return selection.adcp3_0Only === true
+    && selection.source === 'live'
+    && selection.confirmed
+    && selection.target.requested === ADCP_3_0_ONLY_COMPLIANCE_LINE
+    && answeredAsAdcp3WithoutSupportedVersions(profile);
+}
+
+/**
+ * Mark a trusted 3.0-only grade on the run's provenance before it is
+ * recorded, so badge decisions made later from the stored run (a refresh that
+ * resumes from its saved run) match the decision made from the live
+ * selection. Returns whether the run is one.
+ */
+export function recordAdcp3_0OnlyGradeProvenance(
+  dbInput: { provenance_json?: ComplianceRunProvenance | null },
+  selection: ComplianceTargetSelection,
+  profile: ObservedCapabilityProfile | undefined,
+): boolean {
+  if (!isTrustedAdcp3_0OnlyGrade(selection, profile)) return false;
+  if (dbInput.provenance_json) {
+    dbInput.provenance_json = { ...dbInput.provenance_json, adcp3_0_only: true };
+  }
+  return true;
+}
+
 export function badgeEligibleVersionsForTargetSelection(
   selection: ComplianceTargetSelection,
-  profile?: { adcp_supported_versions?: readonly string[] },
+  profile?: ObservedCapabilityProfile,
 ): readonly string[] {
   if (!hasTrustworthyComplianceTarget(selection)) return [];
-  const versions = badgeEligibleVersionsForHostedComplianceTarget(selection.target);
-  if (versions.length === 0) return [];
-  return agentAdvertisesBadgeEligibleHostedComplianceTarget(
-    profile?.adcp_supported_versions ?? selection.supportedVersions,
+  return badgeEligibleVersionsForGradedTarget(
     selection.target,
-  )
-    ? versions
-    : [];
+    profile?.adcp_supported_versions ?? selection.supportedVersions,
+    { adcp3_0Only: isTrustedAdcp3_0OnlyGrade(selection, profile) },
+  );
 }
 
 // ── Capability-resolution error classification ───────────────────
@@ -1072,7 +1221,47 @@ function classifyRunStep(result: ComplianceResult, scenario: string, step: RunSt
   if (step.skipped && step.skip_reason === 'prerequisite_failed' && followsFixtureAbort(result, scenario, step)) {
     return 'setup_gap';
   }
-  return classifyComplianceStep(step, scenario);
+  return gradeOptionalPhaseStep(result, scenario, step, classifyComplianceStep(step, scenario, result));
+}
+
+/** The exact pinned storyboard phase a runner phase came from, if loadable. */
+function pinnedRunPhase(result: ComplianceResult, scenario: string) {
+  const storyboardId = scenarioStoryboardIdForFallback(scenario);
+  const phaseId = phaseIdFromScenario(scenario, storyboardId);
+  if (!storyboardId || !phaseId) return undefined;
+  try {
+    return pinnedStoryboard(result, storyboardId)?.phases.find(candidate => candidate.id === phaseId);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Apply optional-phase semantics to a step's disposition. The runner's
+ * `counts_toward_failure: false` marker is honoured unless the pinned phase is
+ * capability-gated. Without the marker (the SDK's track projection drops it),
+ * a failure or cascade skip is recovered as non_gating from the pinned
+ * storyboard (isNonGatingOptionalPhaseStep). Without the exact pinned phase it
+ * keeps counting.
+ */
+function gradeOptionalPhaseStep(
+  result: ComplianceResult,
+  scenario: string,
+  step: RunStep,
+  disposition: StepDisposition,
+): StepDisposition {
+  if (disposition === 'non_gating') {
+    const phase = pinnedRunPhase(result, scenario);
+    return phase && isCapabilityGatedPhase(phase) ? 'failed' : 'non_gating';
+  }
+  if (disposition !== 'failed' && disposition !== 'dependency_failed') return disposition;
+  if (step.counts_toward_failure !== undefined) return disposition;
+  const phase = pinnedRunPhase(result, scenario);
+  if (!phase?.optional) return disposition;
+  const phaseSteps = result.tracks.flatMap(track => track.scenarios)
+    .find(candidate => candidate.scenario === scenario &&
+      (candidate.steps as readonly unknown[] | undefined)?.includes(step))?.steps ?? [];
+  return isNonGatingOptionalPhaseStep(step, { phase, phaseSteps }) ? 'non_gating' : disposition;
 }
 
 /**
@@ -1322,8 +1511,12 @@ function normalizeGradedTracks(result: ComplianceResult): ComplianceResult {
       const dispositions = scenario.steps.map(step => classifyRunStep(result, String(scenario.scenario), step));
       const hasFailure = dispositions.some(d => d === 'failed' || d === 'dependency_failed');
       const fixtureAborted = scenario.steps.some(step => step.skipped && step.skip_reason === 'fixture_unavailable');
+      // A non_gating step is neither a pass nor a failure for the track status
+      // below, but its phase still did not pass: tracks_json passed_count keeps
+      // it visible.
+      const hasNonGatingFailure = dispositions.includes('non_gating');
       return {
-        scenario: { ...scenario, overall_passed: !hasFailure },
+        scenario: { ...scenario, overall_passed: !hasFailure && !hasNonGatingFailure },
         dispositions: fixtureAborted && !hasFailure ? [] : dispositions,
       };
     });
@@ -1531,7 +1724,10 @@ export function deriveStoryboardStatuses(
       agg.steps.push(...s.steps);
       for (const step of s.steps) {
         const disposition = classifyRunStep(result, String(s.scenario), step);
-        if (disposition === 'not_applicable') continue;
+        // A failure or cascade skip the runner does not count (optional
+        // phase) is neither passed nor in the total; step_diagnostics still
+        // store the failure.
+        if (disposition === 'not_applicable' || disposition === 'non_gating') continue;
         if (disposition === 'setup_gap') {
           agg.controllerSkipped++;
           if (step.skip_reason === 'fixture_unavailable') agg.fixtureUnavailable = true;

@@ -659,6 +659,16 @@
       "pullRequestNo": 3945,
       "comment_id": 7709337775,
       "comment_url": "https://github.com/adcontextprotocol/adcp-client/pull/3945#issuecomment-7709337775"
+    },
+    {
+      "name": "kkrlstrm",
+      "id": 206712803,
+      "created_at": "2026-12-21T11:03:51Z",
+      "method": "pr_comment",
+      "repo": "adcontextprotocol/adcp",
+      "pullRequestNo": 9335,
+      "comment_id": 7909940273,
+      "comment_url": "https://github.com/adcontextprotocol/adcp/pull/9335#issuecomment-7909940273"
     }
   ]
 }

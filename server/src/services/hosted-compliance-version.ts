@@ -448,6 +448,41 @@ export function hostedComplianceTargetPreference(): HostedComplianceTarget[] {
   });
 }
 
+/**
+ * Stable hosted targets to pin a capability re-probe to, newest first.
+ *
+ * A major-only `get_adcp_capabilities` request is a 3.0-style request, and the
+ * 3.0 response schema has no `adcp.supported_versions`. An agent that serves
+ * both 3.0 and 3.1+ may therefore answer it without advertising its release
+ * range. Pinning the request to a release-precision version makes it answer
+ * with the 3.1+ shape, which does carry `supported_versions`. Lines whose
+ * published artifacts are absent on this branch are skipped.
+ */
+export function hostedCapabilityRecoveryTargets(): HostedComplianceTarget[] {
+  return HOSTED_COMPLIANCE_PREFERRED_LINES.flatMap(line => {
+    try {
+      return [hostedComplianceTarget(line)];
+    } catch {
+      return [];
+    }
+  });
+}
+
+/**
+ * The line an agent serves when it answers `get_adcp_capabilities` as an AdCP
+ * 3 agent but lists no `adcp.supported_versions`, even when asked at release
+ * precision for every newer hosted line. Only the 3.0 response shape omits
+ * `supported_versions`, so 3.0 is the line that agent serves. Named apart from
+ * DEFAULT_HOSTED_COMPLIANCE_LINE: if the unpinned default ever moves, a
+ * 3.0-only agent must still be graded on 3.0.
+ */
+export const ADCP_3_0_ONLY_COMPLIANCE_LINE = '3.0';
+
+/** Hosted target for an agent that serves only AdCP 3.0 (the latest 3.0.x bundle). */
+export function hostedComplianceTargetForAdcp3_0OnlyAgent(): HostedComplianceTarget {
+  return hostedComplianceTarget(ADCP_3_0_ONLY_COMPLIANCE_LINE);
+}
+
 function hostedComplianceTargetForBundledVersion(version: string): HostedComplianceTarget {
   const stableLine = complianceReleaseLine(version);
   if (stableLine === DEFAULT_HOSTED_COMPLIANCE_LINE && !version.includes('-')) {
@@ -584,6 +619,30 @@ export function agentAdvertisesBadgeEligibleHostedComplianceTarget(
   }
 
   return supportedVersions.some(version => advertisesStableBadgeLine(version, requestedLine));
+}
+
+/**
+ * Public badge lines a run graded on `target` may update.
+ *
+ * An agent that lists `adcp.supported_versions` must advertise the target's
+ * line, as always. An agent that lists none can update a badge only when the
+ * run is a trusted 3.0-only grade (live evidence that it answered as AdCP 3
+ * without supported versions at every hosted line), and then only the 3.0
+ * line: that evidence says nothing about 3.1 or later. Once the agent lists
+ * versions, the listed range decides, whatever earlier 3.0-only evidence said.
+ */
+export function badgeEligibleVersionsForGradedTarget(
+  target: HostedComplianceTarget,
+  supportedVersions: readonly string[] | undefined,
+  evidence: { adcp3_0Only?: boolean } = {},
+): readonly string[] {
+  const versions = badgeEligibleVersionsForHostedComplianceTarget(target);
+  if (versions.length === 0) return [];
+  if (supportedVersions?.length) {
+    return agentAdvertisesBadgeEligibleHostedComplianceTarget(supportedVersions, target) ? versions : [];
+  }
+  if (!evidence.adcp3_0Only || target.requested !== ADCP_3_0_ONLY_COMPLIANCE_LINE) return [];
+  return versions.filter(version => version === ADCP_3_0_ONLY_COMPLIANCE_LINE);
 }
 
 /** Whether the hosted schema bundle for an exact version is on disk. */
