@@ -161,17 +161,32 @@ Library-only `sync_creatives` can validate manifest structure and preserve revis
 
 Every package that selects a contract-bearing format stores a `PackageFormatSnapshot` in `formats_to_provide[]`, even when creative coverage is already complete. `formats_pending[]` may be empty, but the snapshot remains because serving uses the package-time commitment rather than mutable product discovery.
 
+This snapshot is `package_snapshot` from the [tracker execution contract test vectors](https://github.com/adcontextprotocol/adcp/blob/main/static/compliance/source/test-vectors/tracker-execution-contracts.json):
+
 ```json
 {
-  "product_id": "prod_acme_video",
-  "format_option_id": "acme_vast_preroll",
+  "product_id": "prod-acme-video",
+  "format_option_id": "acme-vast-preroll",
   "format_kind": "video_vast",
   "params": {
-    "vast_versions": ["4.2", "4.3"]
+    "vast_versions": ["4.2", "4.3"],
+    "slots": [
+      { "asset_group_id": "vast_start_tracker", "asset_type": "vast_tracker" }
+    ]
   },
   "tracker_execution_contract": {
     "complete": true,
-    "honored": []
+    "honored": [
+      {
+        "selector_id": "vast-start",
+        "asset_type": "vast_tracker",
+        "vast_versions": ["4.2", "4.3"],
+        "vast_event": "start",
+        "target": "linear",
+        "execution_actor": "request_executor",
+        "firing_paths": ["client"]
+      }
+    ]
   },
   "execution_vast_version": "4.3",
   "placement_refs": [
@@ -180,14 +195,93 @@ Every package that selects a contract-bearing format stores a `PackageFormatSnap
       "placement_id": "preroll"
     }
   ],
-  "tracker_execution_contract_digest": "sha256:11ba6e00858e9da168d855433c21052b6c2599abbc8b59e3a587e207b10669e0",
-  "product_snapshot_digest": "sha256:9f3abb83f15c6d16940d4ada694476397a71a9adc3a5dbc602f432bfd194bff2"
+  "tracker_execution_contract_digest": "sha256:e916445d0d6619903d2a151388efa1dc8f260b0111d4437f94c1b53108708e29",
+  "product_snapshot_digest": "sha256:763e49570a0fc8c27e4e4562c9c1070620b1afcc20fab6936b542e012d0b7c68"
 }
 ```
 
-`tracker_execution_contract_digest` is SHA-256 over RFC 8785 canonical JSON of the contract object. `product_snapshot_digest` covers the product ID, complete selected format declaration, sorted effective placement references, exact execution version when applicable, and the tracker-contract digest. Optional fields are omitted rather than encoded as `null`, schema defaults are not materialized, and duplicate JSON members are rejected before canonicalization.
+`tracker_execution_contract_digest` is SHA-256 over RFC 8785 canonical JSON of the `tracker_execution_contract` object alone. `product_snapshot_digest` binds the product ID, complete selected format declaration, sorted effective placement references, exact execution version when applicable, and the tracker-contract digest; [Snapshot digest preimage](#snapshot-digest-preimage) defines the exact object it hashes. Both digests hash the values as transmitted: optional fields are omitted rather than encoded as `null`, schema defaults are not materialized, and duplicate JSON members are rejected before canonicalization.
 
 The snapshot and both digests are immutable for the package lifetime. Changing the selected format, placement set, execution version, or tracker contract requires a replacement package with a new `package_id`. A package spanning placements can snapshot only their common effective intersection; differing contracts require separate snapshots with disjoint placement sets or separate packages.
+
+### Snapshot digest preimage
+
+`product_snapshot_digest` is not a hash of the snapshot as returned. The snapshot keeps the format declaration's members flattened at its root for 3.x compatibility. The digest preimage nests those members under `format` and keeps the package-level members beside it. Hashing the flat snapshot, with or without either digest member, gives a different value.
+
+The preimage is a closed object with these members and no others:
+
+| Member | Value | Presence |
+|---|---|---|
+| `product_id` | The snapshot's `product_id`. | Always. |
+| `format` | An object holding every snapshot member that is not package-level (see below), unchanged. | Always. |
+| `placement_refs` | The snapshot's `placement_refs` array, in its transmitted order. | Only when the snapshot carries it. |
+| `execution_vast_version` | The snapshot's `execution_vast_version`. | Only when the snapshot carries it. |
+| `execution_daast_version` | The snapshot's `execution_daast_version`. | Only when the snapshot carries it. |
+| `tracker_execution_contract_digest` | The snapshot's `tracker_execution_contract_digest`. | Only when the snapshot carries it, which it does whenever it carries `tracker_execution_contract`. |
+
+The six package-level members are `product_id`, `placement_refs`, `execution_vast_version`, `execution_daast_version`, `tracker_execution_contract_digest` and `product_snapshot_digest`. They never appear inside `format`, and `product_snapshot_digest` does not appear anywhere in the preimage.
+
+Every other member of the snapshot goes into `format`, so `format` is the selected format declaration as the snapshot transmits it. That includes `format_kind`, `params`, `format_option_id` and the full `tracker_execution_contract` object. It also includes any other declaration member the snapshot carries, such as `publisher_domain`, `display_name`, `macro_resolution_capabilities` or `v1_format_ref`, and members this schema version does not name. No member is filtered out. The contract therefore appears twice in the preimage: whole inside `format`, and as its digest at the top level.
+
+To compute the digest:
+
+1. Parse the snapshot and reject it if any object has a duplicate member name.
+2. Build `format` from every snapshot member except the six package-level members.
+3. Build the preimage from `product_id` and `format`. Add `placement_refs`, `execution_vast_version`, `execution_daast_version` and `tracker_execution_contract_digest` only if the snapshot carries them. Leave an absent member out; never write `null` or an empty array in its place.
+4. Serialize the preimage with the [RFC 8785](https://www.rfc-editor.org/rfc/rfc8785) JSON Canonicalization Scheme. JCS sorts object member names, so member order in the snapshot does not matter. Array order is kept, so `placement_refs` must already be in its required order: by `publisher_domain`, then `placement_id`, in ascending UTF-8 byte order.
+5. Hash the UTF-8 bytes of the canonical JSON with SHA-256. Write the result as `sha256:` followed by 64 lowercase hex digits.
+
+For the snapshot above, the preimage is:
+
+```json
+{
+  "product_id": "prod-acme-video",
+  "format": {
+    "format_option_id": "acme-vast-preroll",
+    "format_kind": "video_vast",
+    "params": {
+      "vast_versions": ["4.2", "4.3"],
+      "slots": [
+        { "asset_group_id": "vast_start_tracker", "asset_type": "vast_tracker" }
+      ]
+    },
+    "tracker_execution_contract": {
+      "complete": true,
+      "honored": [
+        {
+          "selector_id": "vast-start",
+          "asset_type": "vast_tracker",
+          "vast_versions": ["4.2", "4.3"],
+          "vast_event": "start",
+          "target": "linear",
+          "execution_actor": "request_executor",
+          "firing_paths": ["client"]
+        }
+      ]
+    }
+  },
+  "placement_refs": [
+    {
+      "publisher_domain": "publisher.example",
+      "placement_id": "preroll"
+    }
+  ],
+  "execution_vast_version": "4.3",
+  "tracker_execution_contract_digest": "sha256:e916445d0d6619903d2a151388efa1dc8f260b0111d4437f94c1b53108708e29"
+}
+```
+
+Its RFC 8785 canonical JSON, which is the exact input to SHA-256, is:
+
+```text
+{"execution_vast_version":"4.3","format":{"format_kind":"video_vast","format_option_id":"acme-vast-preroll","params":{"slots":[{"asset_group_id":"vast_start_tracker","asset_type":"vast_tracker"}],"vast_versions":["4.2","4.3"]},"tracker_execution_contract":{"complete":true,"honored":[{"asset_type":"vast_tracker","execution_actor":"request_executor","firing_paths":["client"],"selector_id":"vast-start","target":"linear","vast_event":"start","vast_versions":["4.2","4.3"]}]}},"placement_refs":[{"placement_id":"preroll","publisher_domain":"publisher.example"}],"product_id":"prod-acme-video","tracker_execution_contract_digest":"sha256:e916445d0d6619903d2a151388efa1dc8f260b0111d4437f94c1b53108708e29"}
+```
+
+Its SHA-256 is the snapshot's `product_snapshot_digest`:
+
+```text
+sha256:763e49570a0fc8c27e4e4562c9c1070620b1afcc20fab6936b542e012d0b7c68
+```
 
 ## Buyer checklist
 
