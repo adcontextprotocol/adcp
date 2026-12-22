@@ -33,6 +33,9 @@ const NOT_APPLICABLE = new Set([
   'oauth_not_advertised', 'rate_limit_not_triggered', 'force_scenario_unsupported',
   'fixture_seed_unsupported', 'fixture_unsatisfied', 'capability_unsupported',
   'capability_prerequisite_unavailable', 'session_probe_ungradable',
+  // The agent declares account.sandbox: false, so a storyboard that needs a
+  // sandbox account is not applicable rather than failing (@adcp/sdk 18.x runner).
+  'sandbox_unsupported',
 ]);
 const SETUP_GAPS = new Set([
   'missing_test_controller', 'fixture_unavailable', 'unsatisfied_contract',
@@ -114,6 +117,8 @@ export function classifyComplianceStep(step: GradedStep, scenario = '', run?: Co
   // Retain its failed wire evidence separately for the owner/operator.
   if (scenario.endsWith(CONTROLLER_SEEDING_SUFFIX) && step.task === 'comply_test_controller') {
     if (step.passed && !step.skipped) return 'not_applicable';
+    // The agent declares account.sandbox: false, so this seed was never owed.
+    if (step.skipped && (step.skip?.reason ?? step.skip_reason) === 'sandbox_unsupported') return 'not_applicable';
     // A seed the controller does not support, for a protocol the agent does
     // not offer, is not missing coverage. Every other seeding skip or failure
     // (no controller, controller_seeding_failed, a failed seed call) is.

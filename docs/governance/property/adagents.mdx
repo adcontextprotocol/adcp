@@ -1004,12 +1004,12 @@ The schema does not constrain `supported_channels` for this type. Aggregator ads
 
 Acme Daily publishes at `acmedaily.example`. Its syndication partner sells the ads in Acme Daily's Apple News channel, but none of its website or app inventory. Acme Daily's `adagents.json` declares the channel and authorizes the partner's agent for that property only:
 
-{/* Using latest because aggregator_channel is not yet in a released schema.
-     Update to the 4.x version alias after 4.0.0-beta.1 ships. */}
+{/* adagents.json is a released schema, so the check-schema-links workflow requires the v3 alias.
+     The aggregator_channel value itself first ships in 4.0.0-beta.1; switch to the v4 alias once it exists. */}
 
 ```json
 {
-  "$schema": "https://adcontextprotocol.org/schemas/latest/adagents.json",
+  "$schema": "https://adcontextprotocol.org/schemas/v3/adagents.json",
   "contact": {
     "name": "Acme Daily Ad Operations",
     "domain": "acmedaily.example"
