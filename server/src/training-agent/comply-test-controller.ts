@@ -34,6 +34,7 @@ import type {
   AccountRef,
   BrandRef,
   ComplyDeliveryAccumulator,
+  ComplyDatedDeliverySimulation,
   ComplyBudgetSimulation,
   SeededProductAvailability,
 } from './types.js';
@@ -348,6 +349,31 @@ export function getDeliverySimulationForPeriod(
   if (cumulative.propertyDelivery) filtered.propertyDelivery = cumulative.propertyDelivery;
   if (cumulative.installmentPropertyDelivery) filtered.installmentPropertyDelivery = cumulative.installmentPropertyDelivery;
   return filtered;
+}
+
+/**
+ * The dated batches behind a delivery read, each with the creatives every
+ * package had assigned when it was delivered (adcp#8897). A period read covers
+ * the batches dated inside it; a lifetime read covers every batch, but only
+ * when no undated simulation added to the totals. Returns undefined when the
+ * batches can't account for the read, and the caller keeps its fallback.
+ */
+export function getDeliveryCreativeBatches(
+  session: SessionState,
+  mediaBuyId: string,
+  period?: { start: Date; end: Date; reportingTimezone: string },
+): ComplyDatedDeliverySimulation[] | undefined {
+  const cumulative = getDeliverySimulation(session, mediaBuyId);
+  if (!cumulative?.datedSimulations?.length) return undefined;
+  if (!period && cumulative.hasUndatedSimulation) return undefined;
+  const dated = cumulative.datedSimulations;
+  const batches = period
+    ? dated.filter(simulation => {
+      const timestamp = reportingDayStart(simulation.deliveryDate, period.reportingTimezone).getTime();
+      return timestamp >= period.start.getTime() && timestamp < period.end.getTime();
+    })
+    : dated;
+  return batches.every(batch => batch.creativeAssignmentsByPackage !== undefined) ? batches : undefined;
 }
 
 /** Get budget simulation data for an entity (used by get_account_financials). */
@@ -1337,7 +1363,12 @@ function createStore(
         cumulative.datedSimulations.push({
           deliveryDate,
           metrics: deliverySimulationSnapshot(typedParams, reportedSpend?.currency || mb.currency),
+          creativeAssignmentsByPackage: Object.fromEntries(
+            mb.packages.map(pkg => [pkg.packageId, [...pkg.creativeAssignments]]),
+          ),
         });
+      } else {
+        cumulative.hasUndatedSimulation = true;
       }
 
       const simulated: Record<string, unknown> = {};

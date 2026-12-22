@@ -1,0 +1,115 @@
+{
+  "fixture_version": "1.0",
+  "period": { "start": "2026-08-26T00:00:00Z", "end": "2026-08-27T00:00:00Z", "source_timezone": "UTC" },
+  "dimensions": ["date", "media_buy_id", "package_id"],
+  "packages_by_buy": { "buy-1": ["pkg-1"], "buy-2": ["pkg-2", "pkg-3"] },
+  "obligation_coverage": {
+    "status": "full",
+    "evaluated_at": "2026-08-27T00:00:00Z",
+    "media_buy_ids": ["buy-1", "buy-2"],
+    "fully_covered_media_buy_ids": ["buy-1", "buy-2"],
+    "partially_covered_media_buy_ids": [],
+    "unsupported_media_buy_ids": [],
+    "unknown_media_buy_ids": [],
+    "package_ids": ["pkg-1", "pkg-2", "pkg-3"],
+    "covered_package_ids": ["pkg-1", "pkg-2", "pkg-3"],
+    "unsupported_package_ids": [],
+    "unknown_package_ids": [],
+    "limitations": []
+  },
+  "status_vectors": [
+    {
+      "id": "all_not_owed",
+      "partition": {
+        "not_owed_media_buy_ids": ["buy-1", "buy-2"],
+        "not_owed_package_ids": ["pkg-1", "pkg-2", "pkg-3"]
+      },
+      "expected_status": "full"
+    },
+    {
+      "id": "covered_and_not_owed",
+      "partition": {
+        "not_owed_media_buy_ids": ["buy-1"],
+        "fully_covered_media_buy_ids": ["buy-2"],
+        "not_owed_package_ids": ["pkg-1", "pkg-3"],
+        "covered_package_ids": ["pkg-2"]
+      },
+      "expected_status": "full"
+    },
+    {
+      "id": "partial_and_not_owed",
+      "partition": {
+        "not_owed_media_buy_ids": ["buy-1"],
+        "partially_covered_media_buy_ids": ["buy-2"],
+        "not_owed_package_ids": ["pkg-1"],
+        "covered_package_ids": ["pkg-2"],
+        "unsupported_package_ids": ["pkg-3"],
+        "limitations": [{ "reason": "offering_unsupported", "media_buy_id": "buy-2", "package_ids": ["pkg-3"] }]
+      },
+      "expected_status": "partial"
+    },
+    {
+      "id": "unsupported_and_not_owed",
+      "partition": {
+        "not_owed_media_buy_ids": ["buy-1"],
+        "unsupported_media_buy_ids": ["buy-2"],
+        "not_owed_package_ids": ["pkg-1"],
+        "unsupported_package_ids": ["pkg-2", "pkg-3"],
+        "limitations": [{ "reason": "offering_unsupported", "media_buy_id": "buy-2" }]
+      },
+      "expected_status": "none"
+    },
+    {
+      "id": "unknown_and_not_owed",
+      "partition": {
+        "not_owed_media_buy_ids": ["buy-1"],
+        "unknown_media_buy_ids": ["buy-2"],
+        "not_owed_package_ids": ["pkg-1"],
+        "unknown_package_ids": ["pkg-2", "pkg-3"],
+        "limitations": [{ "reason": "capability_unknown", "media_buy_id": "buy-2" }]
+      },
+      "expected_status": "unknown"
+    },
+    {
+      "id": "no_exemptions",
+      "partition": {
+        "fully_covered_media_buy_ids": ["buy-1", "buy-2"],
+        "covered_package_ids": ["pkg-1", "pkg-2", "pkg-3"]
+      },
+      "expected_status": "full"
+    }
+  ],
+  "consumer_vectors": [
+    {
+      "id": "only_owed_package_present",
+      "status_vector": "covered_and_not_owed",
+      "reporting_rows": [
+        { "date": "2026-08-26", "media_buy_id": "buy-2", "package_id": "pkg-2", "impressions": "2", "spend": "3.50" }
+      ],
+      "expected": { "consumer_status": "received" }
+    },
+    {
+      "id": "nothing_owed",
+      "status_vector": "all_not_owed",
+      "reporting_rows": [],
+      "expected": { "consumer_status": "received" }
+    },
+    {
+      "id": "owed_buy_absent",
+      "status_vector": "no_exemptions",
+      "reporting_rows": [
+        { "date": "2026-08-26", "media_buy_id": "buy-2", "package_id": "pkg-2", "impressions": "2", "spend": "3.50" },
+        { "date": "2026-08-26", "media_buy_id": "buy-2", "package_id": "pkg-3", "impressions": "0", "spend": "0.00" }
+      ],
+      "expected": { "consumer_status": "content_mismatch", "mismatch_code": "scope_media_buy_missing" }
+    },
+    {
+      "id": "one_exemption_cannot_hide_an_owed_package",
+      "status_vector": "partial_and_not_owed",
+      "reporting_rows": [
+        { "date": "2026-08-26", "media_buy_id": "buy-2", "package_id": "pkg-2", "impressions": "2", "spend": "3.50" }
+      ],
+      "expected": { "consumer_status": "content_mismatch", "mismatch_code": "coverage_short" }
+    }
+  ]
+}

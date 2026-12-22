@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { parse as parseYaml } from 'yaml';
 import {
   ADSERVER_SEASON,
+  ADSERVER_US_SEASON,
   CONTENT_SEASON,
   EngineError,
   InventorySimulation,
@@ -913,5 +914,65 @@ describe('resolveInventoryTenantProfiles', () => {
     expect(() => resolveInventoryTenantProfiles({ [ADSERVER_VAR]: bad })).toThrow(
       new RegExp(`${ADSERVER_VAR}.*${bad.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`),
     );
+  });
+});
+
+describe('season file: bid landscape', () => {
+  const fixturePath = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../fixtures/inventory-sim/landscape-season.yaml');
+  const fixtureText = () => fs.readFileSync(fixturePath, 'utf8');
+  const placementsOf = (seed: SeasonSeed) => seed.placements;
+
+  it('loads the landscape fixture and round-trips its landscape unchanged', () => {
+    const seed = readSeasonFile(fixturePath);
+    expect(placementsOf(seed)[0].bid_landscape).toEqual({ median_cpm: 2.62, sigma: 0.35, daily_sigma: 0.05 });
+    expect(placementsOf(seed)[1].bid_landscape).toBeUndefined();
+    const again = readSeasonFile(write('landscape-round-trip.yaml', seasonToYaml(seed)));
+    expect(again).toEqual(seed);
+    expect(placementsOf(again)[0].bid_landscape).toEqual(placementsOf(seed)[0].bid_landscape);
+  });
+
+  it('refuses an unknown key inside bid_landscape', () => {
+    const text = fixtureText().replace('daily_sigma: 0.05 }', 'daily_sigma: 0.05, foo: 1 }');
+    expect(invalidSeedMessage(() => readSeasonFile(write('landscape-foo.yaml', text)))).toContain(
+      'placements[0].bid_landscape.foo: unrecognized key',
+    );
+  });
+
+  it('refuses a non-number inside bid_landscape', () => {
+    const text = fixtureText().replace('median_cpm: 2.62', 'median_cpm: high');
+    expect(invalidSeedMessage(() => readSeasonFile(write('landscape-string.yaml', text)))).toContain('placements[0].bid_landscape.median_cpm: ');
+  });
+
+  it('refuses a sigma of 0 with the path and the engine message', () => {
+    const text = fixtureText().replace('sigma: 0.35', 'sigma: 0');
+    expect(invalidSeedMessage(() => readSeasonFile(write('landscape-sigma-zero.yaml', text)))).toContain(
+      'placements[0].bid_landscape.sigma: must be above 0 and at most 5',
+    );
+  });
+
+  // An explicit undefined landscape is dropped from the canonical form, so it does not change the fingerprint.
+  // The real guards are the pinned fingerprints in the next test and the pinned engine outputs of the shipped seasons in inventory-sim-engine.test.ts.
+  it('does not change the fingerprint of a shipped season when a placement\'s landscape is set to undefined', () => {
+    for (const [, seed] of [...SEEDS, ['ADSERVER_US_SEASON', ADSERVER_US_SEASON] as [string, SeasonSeed]]) {
+      const clone = structuredClone(seed);
+      for (const placement of clone.placements) placement.bid_landscape = undefined;
+      expect(seasonFingerprint(clone)).toBe(seasonFingerprint(seed));
+    }
+  });
+
+  it('pins the fingerprint of each shipped season', () => {
+    expect(seasonFingerprint(ADSERVER_SEASON)).toBe('sha256:5bead01d85ba6439752558d0888c171f2edb825bd0a17d552060788eaacf60f3');
+    expect(seasonFingerprint(CONTENT_SEASON)).toBe('sha256:7eb481c0feed40683e081fa3e60e62d6fd3c4a4d4f72b851e011f747b869e7ba');
+    expect(seasonFingerprint(ADSERVER_US_SEASON)).toBe('sha256:4220bd4a73cf3aa972a05e222b2ce9e0f3761f48c281e5a6e9542daf07c9974e');
+  });
+
+  it('fingerprints a season with a landscape differently, and a changed daily_sigma too', () => {
+    const base = seasonFingerprint(ADSERVER_SEASON);
+    const withLandscape = structuredClone(ADSERVER_SEASON);
+    withLandscape.placements[0].bid_landscape = { median_cpm: 2.62, sigma: 0.35, daily_sigma: 0.05 };
+    expect(seasonFingerprint(withLandscape)).not.toBe(base);
+    const calmer = structuredClone(withLandscape);
+    calmer.placements[0].bid_landscape!.daily_sigma = 0.06;
+    expect(seasonFingerprint(calmer)).not.toBe(seasonFingerprint(withLandscape));
   });
 });

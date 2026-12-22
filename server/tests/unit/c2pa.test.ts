@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, beforeEach, afterEach, afterAll } from 'vitest';
 import { mkdtempSync, readFileSync, rmSync } from 'fs';
+import { createServer } from 'http';
 import { execFileSync } from 'child_process';
 import { join } from 'path';
 import { tmpdir } from 'os';
@@ -11,6 +12,7 @@ import {
   isC2PASigningEnabled,
   resetC2PASignerCache,
 } from '../../src/services/c2pa.js';
+import { listenOnLoopback } from '../../src/testing/loopback-server.js';
 
 const FIXTURE_DIR = mkdtempSync(join(tmpdir(), 'adcp-c2pa-unit-'));
 const CERT_PATH = join(FIXTURE_DIR, 'aao-c2pa.cert.pem');
@@ -45,6 +47,7 @@ const originalEnv = {
   enabled: process.env.C2PA_SIGNING_ENABLED,
   cert: process.env.C2PA_CERT_PEM_B64,
   key: process.env.C2PA_PRIVATE_KEY_PEM_B64,
+  tsaUrl: process.env.C2PA_TSA_URL,
 };
 
 beforeEach(() => {
@@ -55,6 +58,8 @@ afterEach(() => {
   process.env.C2PA_SIGNING_ENABLED = originalEnv.enabled;
   process.env.C2PA_CERT_PEM_B64 = originalEnv.cert;
   process.env.C2PA_PRIVATE_KEY_PEM_B64 = originalEnv.key;
+  if (originalEnv.tsaUrl === undefined) delete process.env.C2PA_TSA_URL;
+  else process.env.C2PA_TSA_URL = originalEnv.tsaUrl;
   resetC2PASignerCache();
 });
 
@@ -178,5 +183,31 @@ describe('signC2PA', () => {
       (a) => a.label === 'org.agenticadvertising.generation',
     );
     expect(customAssertion).toBeUndefined();
+  });
+
+  it('still signs when C2PA_TSA_URL is set, without contacting the timestamp authority (#9407)', async () => {
+    let tsaRequests = 0;
+    const tsa = createServer((_req, res) => {
+      tsaRequests++;
+      res.statusCode = 500;
+      res.end();
+    });
+    const { origin: tsaOrigin } = await listenOnLoopback(tsa);
+    try {
+      process.env.C2PA_TSA_URL = `${tsaOrigin}/tsa`;
+      const result = await signC2PA(testPng, {
+        claimGenerator: 'AAO Test Generator/1.0',
+        softwareAgent: { name: 'gemini-3.1-flash-image-preview', version: 'preview' },
+      });
+
+      const reader = await Reader.fromAsset({
+        buffer: result.signedBuffer,
+        mimeType: 'image/png',
+      });
+      expect(reader.getActive()).not.toBeNull();
+      expect(tsaRequests).toBe(0);
+    } finally {
+      await new Promise<void>((resolve) => tsa.close(() => resolve()));
+    }
   });
 });
