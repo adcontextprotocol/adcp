@@ -241,8 +241,10 @@ const MODEL_CONTEXT_BUDGET_KIB = {
 // controller measures 1_352_802 bytes, within the bound.
 // Merged with #9122 (core/timestamp.json and core/calendar-date.json in the
 // controller closure) and this branch's schema examples, the controller
-// measures 1_390_903 bytes; bound at 1_391_000.
-const PARITY_COMPILE_LIMIT = 1_391_000;
+// measures 1_390_903 bytes; bound at 1_391_000. Merged with main at
+// 145de80ba4 (1_361_460 bytes without the examples), it measures 1_395_839;
+// bound at 1_396_000.
+const PARITY_COMPILE_LIMIT = 1_396_000;
 
 function readJson(filename) {
   return JSON.parse(fs.readFileSync(filename, 'utf8'));
@@ -1331,7 +1333,10 @@ test('generated MCP projection covers every tool within AdCP safety bounds', () 
   // render from them. A shared definition such as core/error.json carries its
   // examples into every tool that bundles it: the projection grows to
   // 24,824,643 bytes (621,948 more); model-context views strip `examples`.
-  assert.ok(totalBytes < 24 * 1024 * 1024, `projection is unexpectedly large: ${totalBytes} bytes`);
+  // Main at 145de80ba4 measures 24,565,955 bytes; with the examples merged
+  // in, the projection measures 25,187,818. That is past 24 MiB, so the cap
+  // moves to 25 MiB.
+  assert.ok(totalBytes < 25 * 1024 * 1024, `projection is unexpectedly large: ${totalBytes} bytes`);
 
   const draft07 = createValidator(AjvDraft07);
   const draft2020 = createValidator(Ajv2020);
