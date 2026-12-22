@@ -1330,12 +1330,11 @@ test('generated MCP projection covers every tool within AdCP safety bounds', () 
   // calendar dates through core/calendar-date.json (#9122), adds about
   // 180 KB on main (each tool bundles its own copy of the two definitions,
   // and each reference is longer than the inline format it replaces);
-  // with both, 24,823,123 bytes, under the 24 MiB cap.
-  // Main's later additions, such as brand_kit_override fonts (#9604), take
-  // main to 24,565,955 bytes. The status unions add 664,604 bytes to that
-  // (each tool response bundles its status bodies; 109,313 of them in
-  // get_task_status, above): 25,230,559 bytes, so the cap moves to 25 MiB.
-  assert.ok(totalBytes < 25 * 1024 * 1024, `projection is unexpectedly large: ${totalBytes} bytes`);
+  // with both, 24,823,123 bytes, under the 24 MiB cap. Main's later
+  // additions, such as brand_kit_override fonts (#9604), take main to
+  // 24,565,955 bytes; with no projection carrying x-entity, x-concept or the
+  // build's x-generated record, 25,109,873 bytes, under the 24 MiB cap.
+  assert.ok(totalBytes < 24 * 1024 * 1024, `projection is unexpectedly large: ${totalBytes} bytes`);
 
   const draft07 = createValidator(AjvDraft07);
   const draft2020 = createValidator(Ajv2020);
