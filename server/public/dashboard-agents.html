@@ -2347,15 +2347,20 @@
         }
 
         if (!hasData) {
+          // A checked agent the runner could not grade (e.g. it refused calls
+          // made without signing in) is published as 'unknown' with a headline
+          // that says what to do.
+          const notGraded = cs?.status === 'unknown' && Boolean(cs?.headline);
           return `
           <div class="agent-compliance-card" id="${cardId}">
             <div class="agent-compliance-header">
               <div style="display: flex; align-items: center; gap: var(--space-2); min-width: 0;">
                 <span class="agent-status-dot agent-status-dot--unknown"></span>
                 <span class="agent-hostname">${escapeHtml(hostname)}</span>
-                <span class="agent-status-label" style="color: var(--color-text-secondary);">${hasPartialData ? 'loading compliance…' : 'not yet checked'}</span>
+                <span class="agent-status-label" style="color: var(--color-text-secondary);">${hasPartialData ? 'loading compliance…' : notGraded ? 'not graded' : 'not yet checked'}</span>
               </div>
             </div>
+            ${notGraded ? '<div class="agent-headline">' + escapeHtml(cs.headline) + '</div>' : ''}
             ${hasAuth
               ? '<div style="padding: var(--space-4) 0; color: var(--color-text-secondary); font-size: var(--text-sm);">Auth configured' + (authInfo?.auth_type === 'oauth' ? ' via OAuth' : authInfo?.auth_type === 'oauth_client_credentials' ? ' via OAuth client credentials' : '') + '. Compliance check will run on the next heartbeat cycle.</div>'
               : buildConnectForm(escapeHtml(agent.url), authInfo?.agent_context_id)}
@@ -3893,7 +3898,9 @@
         } else if (requestedTarget) {
           parts.push(`Retested against AdCP ${requestedTarget}`);
         }
-        if (data.compliance.is_authoritative === false || data.compliance.completeness === 'timed_out') {
+        if (data.compliance.not_graded_reason === 'needs_credentials') {
+          parts.push('Not graded: the agent refused calls made without signing in. Save a credential, or allow anonymous calls on sandbox accounts');
+        } else if (data.compliance.is_authoritative === false || data.compliance.completeness === 'timed_out') {
           parts.push('Incomplete assessment; previous grade and badges preserved');
         } else {
           const passing = data.compliance.storyboards_passing ?? 0;

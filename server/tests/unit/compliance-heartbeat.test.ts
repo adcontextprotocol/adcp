@@ -405,6 +405,79 @@ describe('runComplianceHeartbeatJob', () => {
     expect(claimCalls()[0][0]).toContain('compliance_lock_until');
   });
 
+  describe('an anonymous run the agent refused', () => {
+    const notGradedInput = {
+      agent_url: 'https://agent.example.com/mcp', lifecycle_stage: 'testing', overall_status: 'failing',
+      headline: 'Not graded: the agent refused calls made without signing in.',
+      completeness: 'complete', is_authoritative: false, not_graded_reason: 'needs_credentials',
+      tracks_json: [], storyboard_statuses: [], replace_storyboard_statuses: true,
+    };
+
+    beforeEach(() => {
+      mocks.complianceResultToDbInput.mockReturnValue(notGradedInput);
+      mocks.comply.mockResolvedValue({
+        completeness: 'complete', overall_status: 'failing', observations: [],
+        agent_profile: { specialisms: ['sales-guaranteed'], adcp_supported_versions: ['3.1'] },
+        summary: { headline: '2 partial, 3 failing' },
+      });
+      mocks.badgeEligibleVersionsForTargetSelection.mockReturnValue(['3.1']);
+    });
+
+    it('is published as not graded, awards no badge, and backs off like an SDK auth_required run', async () => {
+      mocks.recordComplianceRun.mockResolvedValue({
+        run: { id: 'not-graded-run' }, statusTransition: null, storyboardStatuses: [],
+        revokedBadges: [{ role: 'media-buy', adcp_version: '3.1' }],
+      });
+      const { runComplianceHeartbeatJob } = await import('../../src/addie/jobs/compliance-heartbeat.js');
+      const { notifyComplianceChange, notifyVerificationChange } = await import('../../src/notifications/compliance.js');
+
+      expect(await runComplianceHeartbeatJob({ limit: 1 })).toEqual({ checked: 0, passed: 0, failed: 0, skipped: 1 });
+
+      // No credential was resolved, so the conversion is told the run was anonymous.
+      expect(mocks.complianceResultToDbInput).toHaveBeenCalledWith(
+        expect.anything(), 'https://agent.example.com/mcp', 'testing', 'heartbeat', undefined, { credentialed: false },
+      );
+      expect(mocks.recordComplianceRun).toHaveBeenCalledWith(expect.objectContaining({
+        not_graded_reason: 'needs_credentials', is_authoritative: false, dry_run: false,
+      }));
+      expect(mocks.runBadgeFanOut).not.toHaveBeenCalled();
+      expect(mocks.revokeUnsupportedPublicBadges).not.toHaveBeenCalled();
+      expect(mocks.recordVerificationProfileShadowAssessment).not.toHaveBeenCalled();
+      expect(notifyComplianceChange).not.toHaveBeenCalled();
+      expect(notifyVerificationChange).toHaveBeenCalledWith({
+        agentUrl: 'https://agent.example.com/mcp',
+        issued: [],
+        revoked: [{ role: 'media-buy', adcp_version: '3.1', reason: 'Not graded: needs credentials' }],
+      });
+      expect(mocks.deferComplianceCheckAfterInconclusiveTarget)
+        .toHaveBeenCalledWith('https://agent.example.com/mcp', 'needs_credentials', { exponentialBackoff: true });
+      const healthCall = mocks.loggerInfo.mock.calls.find(
+        ([, message]) => message === 'Compliance heartbeat shadow flush completed after public processing',
+      );
+      expect((healthCall?.[0] as { skipReasons: Record<string, number> }).skipReasons)
+        .toMatchObject({ needs_credentials: 1, audit_only: 0 });
+    });
+
+    it('sends no badge notification when there was no badge to revoke', async () => {
+      mocks.recordComplianceRun.mockResolvedValue({ run: { id: 'not-graded-run' }, statusTransition: null, storyboardStatuses: [] });
+      const { runComplianceHeartbeatJob } = await import('../../src/addie/jobs/compliance-heartbeat.js');
+      const { notifyVerificationChange } = await import('../../src/notifications/compliance.js');
+      await runComplianceHeartbeatJob({ limit: 1 });
+      expect(notifyVerificationChange).not.toHaveBeenCalled();
+    });
+
+    it('tells the conversion the run was credentialed when a saved credential was sent', async () => {
+      mocks.resolveOwnerAuth.mockResolvedValueOnce({ type: 'bearer', token: 'fixture-token' });
+      mocks.adaptAuthForSdk.mockResolvedValueOnce({ type: 'bearer', token: 'fixture-token' });
+      mocks.recordComplianceRun.mockResolvedValue({ run: { id: 'run' }, statusTransition: null, storyboardStatuses: [] });
+      const { runComplianceHeartbeatJob } = await import('../../src/addie/jobs/compliance-heartbeat.js');
+      await runComplianceHeartbeatJob({ limit: 1 });
+      expect(mocks.complianceResultToDbInput).toHaveBeenCalledWith(
+        expect.anything(), 'https://agent.example.com/mcp', 'testing', 'heartbeat', undefined, { credentialed: true },
+      );
+    });
+  });
+
   // adcp#8268 — a heartbeat that runs out of time is never published, so the
   // owner's only signal is a card that silently stops advancing unless we DM
   // them. Both shapes count: a runner-reported `timed_out`, and a run the hard
@@ -1373,6 +1446,7 @@ describe('assertComplianceHeartbeatOperationalProgress', () => {
       target_unconfirmed: 9,
       target_superseded: 1,
       audit_only: 0,
+      needs_credentials: 0,
       pre_target_error: 0,
       agent_error: 0,
     },

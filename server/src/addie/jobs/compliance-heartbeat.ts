@@ -258,6 +258,7 @@ export async function runComplianceHeartbeatJob(
     target_unconfirmed: 0,
     target_superseded: 0,
     audit_only: 0,
+    needs_credentials: 0,
     pre_target_error: 0,
     agent_error: 0,
   };
@@ -442,6 +443,8 @@ export async function runComplianceHeartbeatJob(
         agent.agent_url,
         agent.lifecycle_stage as LifecycleStage,
         'heartbeat',
+        undefined,
+        { credentialed: sdkAuth !== undefined },
       ), complianceResult);
       dbInput.dry_run = false;
       dbInput.triggered_org_id = credentialOrgId;
@@ -460,9 +463,33 @@ export async function runComplianceHeartbeatJob(
         });
       }
       assertExecutionFence();
-      const { run, statusTransition, storyboardStatuses } = await complianceDb.recordComplianceRun(dbInput);
+      const { run, statusTransition, storyboardStatuses, revokedBadges } = await complianceDb.recordComplianceRun(dbInput);
       runsRecorded++;
       assertExecutionFence();
+
+      // An anonymous run the agent refused is published as not graded and
+      // backs off on the same path as the SDK's run-level auth_required.
+      if (dbInput.not_graded_reason === 'needs_credentials') {
+        await complianceDb.deferComplianceCheckAfterInconclusiveTarget(
+          agent.agent_url, 'needs_credentials', { exponentialBackoff: true },
+        );
+        result.skipped++;
+        skipReasons.needs_credentials++;
+        logger.info({ agentUrl: agent.agent_url, runId: run.id, revokedBadges: revokedBadges?.length ?? 0 },
+          'Published compliance as not graded: the agent refused calls made without credentials');
+        if (revokedBadges?.length) {
+          try {
+            await notifyVerificationChange({
+              agentUrl: agent.agent_url,
+              issued: [],
+              revoked: revokedBadges.map(badge => ({ ...badge, reason: 'Not graded: needs credentials' })),
+            });
+          } catch (notifyError) {
+            logger.error({ notifyError, agentUrl: agent.agent_url }, 'Failed to send verification notification');
+          }
+        }
+        return;
+      }
 
       if (!isAuthoritativeComplianceRun(dbInput)) {
         await complianceDb.deferComplianceCheckAfterInconclusiveTarget(

@@ -1,4 +1,6 @@
+import type { PoolClient } from 'pg';
 import type { ComplianceRunProvenance } from '../compliance/run-provenance.js';
+import type { NotGradedReason } from '../compliance/auth-refusal.js';
 import type { V4ReadinessReport } from '../compliance/v4-readiness.js';
 import { isAuthoritativeComplianceRun, type RunCompleteness } from '../compliance/run-publication.js';
 import { query, getClient, getClientWithDeadline, withDatabaseDeadline } from './client.js';
@@ -18,6 +20,7 @@ const OPERATIONAL_DIAGNOSTIC_DEADLINE_MS = 2_000;
 /** How long a heartbeat waits before retrying an agent whose full suite is already running elsewhere. */
 const CONTENTION_RETRY_MINUTES = 5;
 const CONTENTION_SKIP_REASON: HeartbeatSkipReason = 'execution_fence_busy';
+const NOT_GRADED_BADGE_REVOCATION_REASON = 'Not graded: the agent refused calls made without signing in';
 /**
  * True when an owner requeued the agent after the current heartbeat attempt's
  * suite started. That attempt cannot have seen whatever the owner changed.
@@ -44,6 +47,7 @@ export type HeartbeatSkipReason =
   | 'target_unconfirmed'
   | 'target_superseded'
   | 'audit_only'
+  | 'needs_credentials'
   | 'pre_target_error'
   | 'agent_error'
   | 'worker_died';
@@ -436,6 +440,16 @@ export interface RecordComplianceRunInput {
    */
   v4_readiness_json?: V4ReadinessReport | null;
   /**
+   * Set when the run could not be graded at all, e.g. an anonymous run the
+   * agent refused (see compliance/auth-refusal.ts). Honoured only on a
+   * non-dry-run, non-authoritative run: the run stays audit evidence, and the
+   * agent's public card is published as not graded (status 'unknown', the
+   * run's headline), its materialized storyboard verdicts are cleared, and
+   * its badges are revoked. Failure timestamps, streaks, and the heartbeat
+   * schedule are left to the caller.
+   */
+  not_graded_reason?: NotGradedReason | null;
+  /**
    * Exact role/version grading evidence precomputed from this same full run.
    * Persisted in the run transaction so a selection can never reference a
    * comparison whose source run did not commit.
@@ -738,8 +752,11 @@ export class ComplianceDatabase {
     statusTransition: { previous: ComplianceStatus; current: ComplianceStatus } | null;
     storyboardStatuses: StoryboardStatusEntry[];
     replayedExisting: boolean;
+    /** Badges this run revoked because it was published as not graded. */
+    revokedBadges?: Array<Pick<AgentVerificationBadge, 'role' | 'adcp_version'>>;
   }> {
     const authoritative = isAuthoritativeComplianceRun(input);
+    const publishesNotGraded = !authoritative && input.dry_run === false && Boolean(input.not_graded_reason);
     const fencedEvaluation = Boolean(input.agent_quality_evaluation_id || input.agent_quality_evaluation_lease_token);
     const client = await (fencedEvaluation ? getClientWithDeadline(5_000) : getClient());
     const assertEvaluationLease = async (): Promise<void> => {
@@ -780,7 +797,8 @@ export class ComplianceDatabase {
       // Profile selection and authoritative evidence publication share this
       // lock. A selection can therefore only commit against the latest fully
       // committed run, never race a newer run into place behind its check.
-      if (authoritative) {
+      // A not-graded publication revokes badges, so it takes the lock too.
+      if (authoritative || publishesNotGraded) {
         await client.query(
           'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
           [`verification-badge:${input.agent_url}`],
@@ -964,9 +982,21 @@ export class ComplianceDatabase {
 
       // Publication invariant: audit evidence cannot change the public card,
       // storyboard materialization, scheduling, or transition notifications.
+      // The one exception is a run that could not be graded at all: it
+      // replaces the card with "not graded", so a stale verdict never stands
+      // in for a run that could not test the agent.
       if (!authoritative) {
+        const revokedBadges = publishesNotGraded
+          ? await this.publishNotGraded(client, input)
+          : undefined;
         await commitRun();
-        return { run, statusTransition: null, storyboardStatuses, replayedExisting: false };
+        return {
+          run,
+          statusTransition: null,
+          storyboardStatuses,
+          replayedExisting: false,
+          ...(revokedBadges && { revokedBadges }),
+        };
       }
 
       if (input.grading_profile_assessments?.length) {
@@ -1279,6 +1309,64 @@ export class ComplianceDatabase {
     } finally {
       client.release();
     }
+  }
+
+  /**
+   * Publish an agent as not graded inside recordComplianceRun's transaction.
+   *
+   * The card becomes 'unknown' with the run's headline. last_failed_at and
+   * last_passed_at are untouched, so the run starts no failure episode and
+   * fires no regression or recovery notification. Materialized storyboard
+   * verdicts are cleared, so no older verdict can re-earn a badge, and badges
+   * are revoked: a run that could not grade the agent never keeps one.
+   */
+  private async publishNotGraded(
+    client: PoolClient,
+    input: RecordComplianceRunInput,
+  ): Promise<Array<Pick<AgentVerificationBadge, 'role' | 'adcp_version'>>> {
+    await client.query(
+      `INSERT INTO agent_compliance_status (
+         agent_url, status, last_checked_at, tracks_summary_json, headline,
+         requested_compliance_target, adcp_version, previous_status, status_changed_at, updated_at
+       ) VALUES ($1, 'unknown', NOW(), '{}'::jsonb, $2, $3, $4, NULL, NOW(), NOW())
+       ON CONFLICT (agent_url) DO UPDATE SET
+         previous_status = agent_compliance_status.status,
+         status = 'unknown',
+         last_checked_at = NOW(),
+         status_changed_at = CASE
+           WHEN agent_compliance_status.status != 'unknown' THEN NOW()
+           ELSE agent_compliance_status.status_changed_at
+         END,
+         streak_days = 0,
+         streak_started_at = NULL,
+         tracks_summary_json = '{}'::jsonb,
+         headline = $2,
+         requested_compliance_target = $3,
+         adcp_version = $4,
+         updated_at = NOW()`,
+      [
+        input.agent_url,
+        input.headline ?? null,
+        input.requested_compliance_target ?? null,
+        input.adcp_version ?? null,
+      ],
+    );
+    await client.query('SAVEPOINT not_graded_storyboards');
+    try {
+      await client.query('DELETE FROM agent_storyboard_status WHERE agent_url = $1', [input.agent_url]);
+      await client.query('RELEASE SAVEPOINT not_graded_storyboards');
+    } catch (sbErr) {
+      await client.query('ROLLBACK TO SAVEPOINT not_graded_storyboards');
+      logger.warn({ err: sbErr, agentUrl: input.agent_url }, 'Storyboard status clear failed (table may not exist yet)');
+    }
+    const revoked = await client.query(
+      `UPDATE agent_verification_badges
+       SET status = 'revoked', revoked_at = NOW(), revocation_reason = $2, updated_at = NOW()
+       WHERE agent_url = $1 AND status IN ('active', 'degraded')
+       RETURNING role, adcp_version`,
+      [input.agent_url, NOT_GRADED_BADGE_REVOCATION_REASON],
+    );
+    return revoked.rows as Array<Pick<AgentVerificationBadge, 'role' | 'adcp_version'>>;
   }
 
   /** Recover immutable evidence after a refresh worker restarts post-persistence. */

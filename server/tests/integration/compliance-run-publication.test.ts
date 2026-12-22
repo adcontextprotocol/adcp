@@ -6,6 +6,7 @@ import * as databaseClient from '../../src/db/client.js';
 import { closeDatabase, initializeDatabase } from '../../src/db/client.js';
 import { runMigrations } from '../../src/db/migrate.js';
 import { ComplianceDatabase, type RecordComplianceRunInput } from '../../src/db/compliance-db.js';
+import { NEEDS_CREDENTIALS_HEADLINE } from '../../src/compliance/auth-refusal.js';
 import {
   claimHeartbeatAgents,
   createHeartbeatProcessIdentity,
@@ -172,6 +173,73 @@ describe.skipIf(!process.env.DATABASE_URL)('compliance publication transaction',
     expect((await db.getComplianceHistory(agentUrl)).map(run => run.id)).toEqual([complete.run.id]);
     expect(await db.getLatestObservations(agentUrl)).toEqual(input.observations_json);
     expect(await db.getLatestDeclaredSpecialisms(agentUrl)).toEqual(input.agent_profile_json.specialisms);
+  });
+
+  it('publishes an anonymous refused run as not graded, with no failure, badge, or storyboard verdict', async () => {
+    const url = `https://${randomUUID()}.example.test/mcp`;
+    const tables = ['agent_compliance_step_diagnostics', 'agent_storyboard_status', 'agent_verification_badges',
+      'agent_compliance_status', 'agent_compliance_runs', 'agent_registry_metadata'];
+    try {
+      await db.upsertRegistryMetadata(url, { lifecycle_stage: 'production' });
+      const graded = await db.recordComplianceRun({
+        ...input, agent_url: url, overall_status: 'failing', headline: '2 partial, 3 failing',
+        storyboard_statuses: [{ storyboard_id: 'first', status: 'failing', steps_passed: 0, steps_total: 1 }],
+      });
+      await db.upsertBadge({ agent_url: url, role: 'signals', adcp_version: '3.1', verified_specialisms: ['signals-audience-activation'] });
+      const before = await db.getComplianceStatus(url);
+      const scheduleBefore = (await pool.query(
+        'SELECT next_compliance_check_at, compliance_inconclusive_streak FROM agent_registry_metadata WHERE agent_url = $1', [url],
+      )).rows[0];
+      expect(before).toMatchObject({ status: 'failing', last_run_id: graded.run.id });
+
+      // A dry run never publishes, even when it could not be graded.
+      const dry = await db.recordComplianceRun({
+        ...input, agent_url: url, overall_status: 'failing', headline: NEEDS_CREDENTIALS_HEADLINE,
+        is_authoritative: false, not_graded_reason: 'needs_credentials', dry_run: true,
+      });
+      expect(dry.revokedBadges).toBeUndefined();
+      expect((await db.getComplianceStatus(url))?.status).toBe('failing');
+
+      const notGraded = await db.recordComplianceRun({
+        ...input, agent_url: url, overall_status: 'failing', headline: NEEDS_CREDENTIALS_HEADLINE,
+        is_authoritative: false, not_graded_reason: 'needs_credentials',
+        notices_json: [{ severity: 'warning', code: 'needs_credentials', message: NEEDS_CREDENTIALS_HEADLINE }],
+        storyboard_statuses: [{ storyboard_id: 'first', status: 'failing', steps_passed: 0, steps_total: 1 }],
+        step_diagnostics: [{ storyboard_id: 'first', phase_id: 'buy', step_id: 'get_products', task: 'get_products',
+          step_passed: false, error_text: 'Error POSTing to endpoint: {"error":"signed_out"}' }],
+      });
+      expect(notGraded.run).toMatchObject({ is_authoritative: false, completeness: 'complete', dry_run: false });
+      expect(notGraded.statusTransition).toBeNull();
+      expect(notGraded.revokedBadges).toEqual([{ role: 'signals', adcp_version: '3.1' }]);
+
+      const after = await db.getComplianceStatus(url);
+      expect(after).toMatchObject({
+        status: 'unknown', previous_status: 'failing', headline: NEEDS_CREDENTIALS_HEADLINE,
+        streak_days: 0, tracks_summary_json: {},
+      });
+      // Not a failure: the failure timestamp still belongs to the graded run.
+      expect(after?.last_failed_at?.toISOString()).toBe(before?.last_failed_at?.toISOString());
+      expect(await db.getBadgesForAgent(url)).toEqual([]);
+      expect((await pool.query(
+        'SELECT status, revocation_reason FROM agent_verification_badges WHERE agent_url = $1', [url],
+      )).rows).toEqual([{ status: 'revoked', revocation_reason: 'Not graded: the agent refused calls made without signing in' }]);
+      expect(await db.getStoryboardStatuses(url)).toEqual([]);
+      // Owner evidence is kept; the public history and the schedule are untouched.
+      expect((await db.getStepDiagnostics(url, { runId: notGraded.run.id }))[0].error_text).toContain('signed_out');
+      expect((await db.getComplianceHistory(url)).map(run => run.id)).toEqual([graded.run.id]);
+      expect((await pool.query(
+        'SELECT next_compliance_check_at, compliance_inconclusive_streak FROM agent_registry_metadata WHERE agent_url = $1', [url],
+      )).rows[0]).toEqual(scheduleBefore);
+
+      // The next graded run replaces the card as usual.
+      await db.recordComplianceRun({ ...input, agent_url: url });
+      expect((await db.getComplianceStatus(url))?.status).toBe('passing');
+    } finally {
+      for (const table of tables) {
+        // Table names are fixed test constants, never request data.
+        await pool.query(`DELETE FROM ${table} WHERE agent_url = $1`, [url]);
+      }
+    }
   });
 
   it('keeps scheduler locks and deferrals out of the authoritative timestamp', async () => {
