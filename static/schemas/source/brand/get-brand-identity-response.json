@@ -384,6 +384,13 @@
           },
           "additionalProperties": true
         },
+        "prohibited_terms": {
+          "type": "array",
+          "x-added-in": "4.0.0",
+          "maxItems": 100,
+          "items": { "type": "string", "minLength": 1, "maxLength": 2000 },
+          "description": "Words or phrases the brand never uses in copy, across all formats and sellers. Same meaning as brand.json prohibited_terms: plain strings that apply regardless of copy language, enforcement advisory. For a text slot the effective list is the union of this list and the slot's text-asset-requirements.prohibited_terms. Requires authorization."
+        },
         "tagline": {
           "oneOf": [
             {
@@ -591,7 +598,8 @@
               "voice_synthesis",
               "assets",
               "rights",
-              "collections"
+              "collections",
+              "prohibited_terms"
             ]
           }
         },
