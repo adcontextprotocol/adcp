@@ -218,7 +218,9 @@ describe('product discovery MCP schema parity', () => {
     // adds those documents as definitions, with the same content once refs
     // are expanded: 143,454 bytes / 140.09 KiB measured. Merged with the 4.0
     // line (main's #8512 size caps), 143,754 bytes / 140.38 KiB measured.
-    expect(totalBytes).toBeLessThanOrEqual(144 * 1024);
+    // Merged with #9220 after main's 145de80ba4 (Dutch postal systems, #9592),
+    // 148,017 bytes / 144.55 KiB measured, bounded at 145 KiB.
+    expect(totalBytes).toBeLessThanOrEqual(145 * 1024);
 
     const list = tools.find(tool => tool.name === 'list_products')!.inputSchema as JsonSchema;
     const criteria = resolveLocalRef(list, list.properties.criteria);

@@ -46,6 +46,9 @@ Four Core ideas, plus one opt-in status loop:
    missing first report is detectable, not silent.
 2. **A zero-row report differs from no report.** An empty period commits a
    revision like any other; absence means something is wrong.
+   A frozen buy or package proved outside its effective flight can be listed
+   as not owed in revision coverage. It contributes no row, measured zero or
+   control total. Other constituents can still make the period fully covered.
 3. **Revisions are immutable logical content.** A provisional restatement is a
    new snapshot revision superseding the old snapshot, never an edit. An
    `official` revision is immutable billing-purpose evidence and cannot be
@@ -227,12 +230,45 @@ digest is intentionally retained).
    generations change *future* obligations, never past ones. A principal-level
    [reporting subscription](#configuring-through-a-reporting-subscription)
    produces the same obligations for every account it covers.
+   A configured buy may stay in that frozen denominator for a period outside
+   its flight. List its ID in the revision’s `not_owed_media_buy_ids`
+   and, at package grain, its frozen packages in `not_owed_package_ids`.
+   Compute [revision coverage](/docs/media-buy/task-reference/get_reporting_status#revision-coverage)
+   over owed constituents only. Keep the obligation unchanged.
 4. **Commit revisions.** When a period's data is final enough for its
    declared finality, record an immutable revision — including zero-row
    periods. Snapshot restatements create superseding revisions. Official
    revisions are terminal; publish any later source correction as a signed
    delta in a `reporting-adjustment` record applied to an open accounting
-   period.
+   period. Keep the official rows and totals unchanged.
+
+   A later snapshot can measure a constituent previously listed as not owed when a
+   flight extension supplies rows. The seller must preserve an official revision’s
+   classification. Neither `revision_content_sha256` nor `canonical_content_digest`
+   covers the coverage object, so digest verification cannot detect a change
+   to the classification alone. An extension cannot reopen an official day.
+
+   To attribute an adjustment, start with the revision's frozen
+   `coverage.covered_package_ids`. Exclude unsupported and unknown packages
+   and buys. For a partially covered buy, use only its covered packages
+   and keep the partial label. Retain each package's booking-time link to
+   its buy, including packages with no original delivery rows.
+
+   Publish `media_buy_deltas` only when you can allocate every change to
+   additive totals (sums and additive counts). Keep rates, ratios and
+   unique counts at the top level. If the pinned dimensions include
+   `package_id`, report each changed package once with its `media_buy_id`.
+   Include both packages when one gains five events and another loses
+   five, even when their buy nets to zero. Otherwise, net by buy first,
+   omit `package_id` and skip buys with no remaining change. Omit the
+   breakdown if no entries remain. Never truncate it. The 1,000-entry
+   limit matches the largest frozen package or buy denominator.
+
+   Reconcile each additive name exactly using decimal arithmetic. See
+   [adjustment examples and validation](/docs/media-buy/task-reference/get_reporting_status)
+   and the reusable cases in
+   `static/compliance/source/test-vectors/reporting-adjustment-media-buy-deltas/vectors.json`.
+
 5. **Opt in to consumer status.** When implemented, advertise
    `consumer_status_task: "sync_reporting_status"` and accept it idempotently.
    Validate the expected period from the authenticated caller's immutable

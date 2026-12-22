@@ -801,6 +801,7 @@ export const ComplianceRunProvenanceSchema = z.object({
     webhook_receiver: z.boolean(),
     contracts: z.array(z.string()),
   }).optional().openapi({ description: "What the hosted runner offered the agent on this run: whether a webhook receiver was attached and which test-kit contracts were configured. A step skipped for lack of one of these is a runner gap, not the agent's. Absent on runs recorded before it was captured." }),
+  adcp3_0_only: z.literal(true).optional().openapi({ description: "The agent was graded on AdCP 3.0 because it answered get_adcp_capabilities as an AdCP 3 agent without adcp.supported_versions, both at every hosted line and on this run. Such a run can update the agent's 3.0 badge only. Absent on every other run." }),
 }).openapi('ComplianceRunProvenance');
 
 export const AgentComplianceSchema = z

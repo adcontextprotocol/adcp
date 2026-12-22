@@ -67,6 +67,7 @@
   ],
   "exemptions": [
     { "rule": "suffix-type", "match": "protocol/get-adcp-capabilities-response.json#/properties/media_buy/properties/execution/properties/package_flight_dates", "rationale": "A capability flag named for the package date fields it governs (#9540), not a list of dates." },
+    { "rule": "casing", "match": "core/postal-area-support.json#/properties/NL", "rationale": "An ISO 3166-1 alpha-2 country key, like the US and GB keys beside it." },
     {
       "rule": "*",
       "match": "a2ui/",

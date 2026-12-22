@@ -51,7 +51,7 @@
         "$ref": "/schemas/core/reporting-media-buy-id.json"
       },
       "uniqueItems": true,
-      "description": "Exact frozen media-buy denominator resolved for this period, including buys with zero rows. An empty array is the definitive zero-buy set; omission is never used to mean all, empty, or unknown."
+      "description": "Frozen period buy denominator, including zero-row buys and buys outside their flight. Revisions classify the latter not owed without waiving other constituents or changing obligation identity. Empty means no buys; omission never means all, empty, or unknown."
     },
     "scope_resolved_at": {
       "description": "Instant at which the configured scope was resolved and frozen for this obligation. For all_media_buys, include every caller-authorized account media buy whose effective flight overlaps the half-open period and was known by this cutoff. Later-created or backdated buys do not rewrite this obligation.",
@@ -59,7 +59,7 @@
     },
     "coverage": {
       "$ref": "/schemas/core/reporting-coverage.json",
-      "description": "Immutable effective coverage of the exact selected offering at this period boundary. Delivery health is evaluated separately over the covered denominator."
+      "description": "Frozen period coverage of the selected offering. Later not-owed revision evidence leaves the obligation denominator and coverage unchanged. Delivery health uses the covered denominator."
     },
     "period": {
       "$ref": "/schemas/core/reporting-period.json"

@@ -119,9 +119,13 @@ test("input-field weight report attributes the largest transitive schema graphs"
   // core/targeting-audiences.json comes: -55 instances, -11 unique, -11
   // repeated), and the product purchase flight times reference
   // core/timestamp.json (-2, -2): 1,563, 413 and 276.
-  assert.equal(report.definition_instances, 1563);
-  assert.equal(report.unique_definitions, 413);
-  assert.equal(report.repeated_definitions, 276);
+  // Merged with #9220 after main's 145de80ba4: brand_kit_override.fonts
+  // (#9621), its font role, structured font and font files (named documents
+  // here) and the named font schemas, and enums/nl-postal-system.json (#9592):
+  // +62 instances, +9 unique, +9 repeated: 1,625, 422 and 285.
+  assert.equal(report.definition_instances, 1625);
+  assert.equal(report.unique_definitions, 422);
+  assert.equal(report.repeated_definitions, 285);
   assert.ok(report.repeated_definition_bytes > 180_000);
 
   assert.deepEqual(
@@ -248,7 +252,7 @@ test("shared dictionary resolves every experimental tool schema when explicitly 
 
   assert.equal(view.dictionary.$id, DICTIONARY_ID);
   // Must match the intentionally pinned unique-definition inventory above.
-  assert.equal(Object.keys(view.dictionary.$defs).length, 413);
+  assert.equal(Object.keys(view.dictionary.$defs).length, 422);
   for (const tool of Object.values(view.tools)) {
     assert.equal(tool.inputSchema.$defs, undefined);
     assert.match(
@@ -319,11 +323,13 @@ test("experiment report keeps all alternatives smaller than standalone model con
   // their own titles and descriptions, which moved the standalone context to
   // 409,997 bytes (400.39 KiB); the upper end of the band is 420 KiB. Merged
   // with #9180 after main's #9122 and 5f4f195655, one definition per field
-  // measures 434,738 bytes (424.55 KiB); the upper end is 425 KiB.
+  // measures 434,738 bytes (424.55 KiB); the upper end is 425 KiB. Merged
+  // with #9180 after main's 145de80ba4 (brand_kit_override.fonts, #9621; Dutch
+  // postal systems, #9592): 446,225 bytes (435.77 KiB); the upper end is 436 KiB.
   assert.ok(
     variants.standalone.context_bytes > 200_000 &&
-      variants.standalone.context_bytes < 425 * 1024,
-    `standalone context outside [200 KiB, 425 KiB]: ${variants.standalone.context_bytes}`
+      variants.standalone.context_bytes < 436 * 1024,
+    `standalone context outside [200 KiB, 436 KiB]: ${variants.standalone.context_bytes}`
   );
   // Baseline projection improvements also shrink the denominator, so a fixed
   // additional percentage is not stable. Require a material absolute saving:

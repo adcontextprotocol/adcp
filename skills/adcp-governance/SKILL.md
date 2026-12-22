@@ -86,7 +86,7 @@ The Governance Protocol provides 21 standardized tasks across four areas:
 Create a property list for brand safety and inventory targeting.
 
 **Request:**
-```json
+```json schema=property/create-property-list-request.json
 {
   "name": "Premium News Properties",
   "description": "Tier 1 news publishers for brand campaigns",
@@ -121,7 +121,7 @@ Create a property list for brand safety and inventory targeting.
 Modify an existing property list.
 
 **Request:**
-```json
+```json schema=property/update-property-list-request.json
 {
   "list_id": "pl_abc123",
   "filters": {
@@ -144,7 +144,7 @@ Modify an existing property list.
 Retrieve a property list with optional resolution.
 
 **Request:**
-```json
+```json schema=property/get-property-list-request.json
 {
   "list_id": "pl_abc123",
   "resolve": true,
@@ -164,7 +164,7 @@ Retrieve a property list with optional resolution.
 List all property lists accessible to the authenticated principal.
 
 **Request:**
-```json
+```json schema=property/list-property-lists-request.json
 {
   "name_contains": "premium"
 }
@@ -181,7 +181,7 @@ List all property lists accessible to the authenticated principal.
 Delete a property list.
 
 **Request:**
-```json
+```json schema=property/delete-property-list-request.json
 {
   "list_id": "pl_abc123"
 }
@@ -197,7 +197,7 @@ Delete a property list.
 Create a collection list for program-level brand safety (CTV, podcast, streaming).
 
 **Request:**
-```json
+```json schema=collection/create-collection-list-request.json
 {
   "name": "Family-Safe CTV Programs",
   "description": "Programs suitable for family brand campaigns",
@@ -236,7 +236,7 @@ Create a collection list for program-level brand safety (CTV, podcast, streaming
 Modify an existing collection list.
 
 **Request:**
-```json
+```json schema=collection/update-collection-list-request.json
 {
   "list_id": "cl_abc123",
   "filters": {
@@ -259,7 +259,7 @@ Modify an existing collection list.
 Retrieve a collection list with optional resolution.
 
 **Request:**
-```json
+```json schema=collection/get-collection-list-request.json
 {
   "list_id": "cl_abc123",
   "resolve": true
@@ -278,7 +278,7 @@ Retrieve a collection list with optional resolution.
 List all collection lists accessible to the authenticated principal.
 
 **Request:**
-```json
+```json schema=collection/list-collection-lists-request.json
 {
   "name_contains": "family"
 }
@@ -291,7 +291,7 @@ List all collection lists accessible to the authenticated principal.
 Delete a collection list.
 
 **Request:**
-```json
+```json schema=collection/delete-collection-list-request.json
 {
   "list_id": "cl_abc123"
 }
@@ -304,7 +304,7 @@ Delete a collection list.
 Create content standards (brand safety rules) for campaign compliance.
 
 **Request:**
-```json
+```json schema=content-standards/create-content-standards-request.json
 {
   "name": "Automotive Brand Safety",
   "description": "Content rules for automotive brand campaigns",
@@ -331,7 +331,7 @@ Create content standards (brand safety rules) for campaign compliance.
 Retrieve content standards by ID.
 
 **Request:**
-```json
+```json schema=content-standards/get-content-standards-request.json
 {
   "standards_id": "cs_abc123"
 }
@@ -344,7 +344,7 @@ Retrieve content standards by ID.
 Modify existing content standards.
 
 **Request:**
-```json
+```json schema=content-standards/update-content-standards-request.json
 {
   "standards_id": "cs_abc123",
   "rules": [
@@ -360,7 +360,7 @@ Modify existing content standards.
 List all content standards accessible to the authenticated principal.
 
 **Request:**
-```json
+```json schema=content-standards/list-content-standards-request.json
 {
   "name_contains": "automotive"
 }
@@ -373,7 +373,7 @@ List all content standards accessible to the authenticated principal.
 Test content samples against content standards to validate configuration.
 
 **Request:**
-```json
+```json schema=content-standards/calibrate-content-request.json
 {
   "standards_id": "cs_abc123",
   "samples": [
@@ -395,7 +395,7 @@ Test content samples against content standards to validate configuration.
 Get creative artifacts from a media buy for compliance review.
 
 **Request:**
-```json
+```json schema=content-standards/get-media-buy-artifacts-request.json
 {
   "media_buy_id": "mb_abc123",
   "sales_agent_url": "https://sales.publisher.com"
@@ -413,7 +413,7 @@ Get creative artifacts from a media buy for compliance review.
 Validate delivered content against content standards.
 
 **Request:**
-```json
+```json schema=content-standards/validate-content-delivery-request.json
 {
   "standards_id": "cs_abc123",
   "media_buy_id": "mb_abc123",
@@ -438,7 +438,7 @@ Validate delivered content against content standards.
 Register or update a campaign plan that defines authorized parameters (budget, channels, policies) for an orchestrator's autonomous action.
 
 **Request:**
-```json
+```json schema=governance/sync-plans-request.json
 {
   "plan_id": "plan_q1_2026_launch",
   "plan_version": 1,
@@ -463,7 +463,7 @@ Register or update a campaign plan that defines authorized parameters (budget, c
 Validate an action against the plan. Called twice in the lifecycle: once on intent (pre-discovery), once on execution (pre-buy). Sellers MUST call execution checks independently using credentials synced via `sync_governance`.
 
 **Request (execution check):**
-```json
+```json schema=governance/check-governance-request.json
 {
   "plan_id": "plan_q1_2026_launch",
   "plan_version": 1,
@@ -489,7 +489,7 @@ Validate an action against the plan. Called twice in the lifecycle: once on inte
 Report the result of a governed action so plan budget and state advance.
 
 **Request:**
-```json
+```json schema=governance/report-plan-outcome-request.json
 {
   "plan_id": "plan_q1_2026_launch",
   "governance_context": "gc_mb_seller_456",
@@ -510,7 +510,7 @@ Report the result of a governed action so plan budget and state advance.
 Retrieve governance state, budget tracking, and audit trail for one or more plans.
 
 **Request:**
-```json
+```json schema=governance/get-plan-audit-logs-request.json
 {
   "plan_ids": ["plan_q1_2026_launch"],
   "governance_contexts": ["gc_mb_seller_456"],

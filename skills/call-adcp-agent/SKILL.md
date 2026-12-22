@@ -47,7 +47,7 @@ Missing the key → `adcp_error.code: 'VALIDATION_ERROR'` with `/idempotency_key
 
 Probably the single most common stumble for naive LLMs. `account` is a discriminated union. Per AdCP 3.0, two variants on `create_media_buy` / `update_media_buy`:
 
-```json
+```json test=false
 // variant 0: by seller-assigned id (from sync_accounts or list_accounts)
 "account": { "account_id": "seller_assigned_id" }
 
@@ -59,7 +59,7 @@ Probably the single most common stumble for naive LLMs. `account` is a discrimin
 
 ### `brand` takes `{domain}` — not `{brand_id}`
 
-```json
+```json test=false
 "brand": { "domain": "acme.example" }
 ```
 
@@ -67,7 +67,7 @@ Probably the single most common stumble for naive LLMs. `account` is a discrimin
 
 A mutating tool can return one of three shapes:
 
-```json
+```json test=false
 // Success (sync): the work is done
 { "media_buy_id": "mb_123", "packages": [...], "confirmed_at": "..." }
 
@@ -75,20 +75,20 @@ A mutating tool can return one of three shapes:
 { "status": "submitted", "task_id": "tk_abc", "message": "Awaiting IO signature" }
 
 // Error: don't retry without fixing
-{ "errors": [{ "code": "PRODUCT_NOT_FOUND", "message": "..." }] }
+{ "status": "failed", "errors": [{ "code": "PRODUCT_NOT_FOUND", "message": "..." }] }
 ```
 
 When you see `status: 'submitted'`, the work is NOT complete. Under the AdCP v3 A2A profile, the enclosing A2A Task is completed and the AdCP `task_id` appears only in the artifact DataPart. Poll by sending fresh profile invocations of `get_task_status` with that `task_id`; do not poll the completed A2A Task and do not look for `artifact.metadata.adcp_task_id`. On MCP, use the AdCP polling task the agent advertises.
 
 ### `packages[*]` on media buys
 
-```json
+```json test=false
 "packages": [
-  { "buyer_ref": "pkg_1", "product_id": "p_from_catalog", "budget": 10000, "pricing_option_id": "po_xyz" }
+  { "product_id": "p_from_catalog", "budget": 10000, "pricing_option_id": "po_xyz", "context": { "buyer_ref": "pkg_1" } }
 ]
 ```
 
-`budget` is a **number** (not `{amount, currency}` — currency is implied by the pricing option). Required per package: `product_id`, `budget`, `pricing_option_id`. `buyer_ref` is optional but strongly recommended as a buyer-side correlation id across retries and reporting.
+`budget` is a **number** (not `{amount, currency}` — currency is implied by the pricing option). Required per package: `product_id`, `budget`, `pricing_option_id`. There is no top-level `buyer_ref` in v3: put buyer-side correlation in the package's opaque `context` (for example `context.buyer_ref`), which the seller echoes unchanged in responses, webhooks, and reads.
 
 ### Webhook signing — omit `authentication` for new integrations
 
@@ -113,7 +113,7 @@ full verifier checklist and downgrade-resistance rules.
 
 Every validation failure produces:
 
-```json
+```json test=false
 {
   "adcp_error": {
     "code": "VALIDATION_ERROR",
@@ -156,7 +156,7 @@ Both fields are optional in the spec — their presence shortens recovery; their
 
 ### get_products
 
-```json
+```json schema=media-buy/get-products-request.json
 {
   "buying_mode": "brief",
   "brief": "premium CTV sports inventory for live NBA finals in major US markets"
@@ -167,19 +167,19 @@ Returns `{ products: [{ product_id, name, description, delivery_type, pricing_op
 
 ### create_media_buy
 
-```json
+```json schema=media-buy/create-media-buy-request.json
 {
-  "idempotency_key": "<uuid>",
+  "idempotency_key": "550e8400-e29b-41d4-a716-446655440001",
   "account": { "account_id": "seller_assigned_id" },
   "brand": { "domain": "acme.example" },
   "start_time": "2026-05-01T00:00:00Z",
   "end_time": "2026-05-31T23:59:59Z",
   "packages": [
     {
-      "buyer_ref": "pkg_1",
       "product_id": "<product_id from get_products>",
       "budget": 10000,
-      "pricing_option_id": "<pricing_option_id from product.pricing_options>"
+      "pricing_option_id": "<pricing_option_id from product.pricing_options>",
+      "context": { "buyer_ref": "pkg_1" }
     }
   ]
 }
@@ -192,9 +192,9 @@ Returns **either** `{ media_buy_id, packages: [...], confirmed_at }` (sync) **or
 
 ### sync_creatives
 
-```json
+```json schema=creative/sync-creatives-request.json
 {
-  "idempotency_key": "<uuid>",
+  "idempotency_key": "550e8400-e29b-41d4-a716-446655440002",
   "account": { "account_id": "seller_assigned_id" },
   "creatives": [
     {
@@ -221,7 +221,7 @@ Per-creative required: `creative_id`, `name`, canonical `format_kind`, and `asse
 
 ### get_signals
 
-```json
+```json schema=signals/get-signals-request.json
 {
   "signal_spec": "female professionals 25-54 in major US metros"
 }
@@ -231,9 +231,9 @@ Returns `{ signals: [{ signal_agent_segment_id, match_rate, pricing, ... }] }`. 
 
 ### activate_signal
 
-```json
+```json schema=signals/activate-signal-request.json
 {
-  "idempotency_key": "<uuid>",
+  "idempotency_key": "550e8400-e29b-41d4-a716-446655440003",
   "signal_agent_segment_id": "sig_premium_ctv_sports",
   "destinations": [
     { "type": "platform", "platform": "the-trade-desk" }
