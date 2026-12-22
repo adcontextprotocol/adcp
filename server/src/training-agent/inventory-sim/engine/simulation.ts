@@ -31,14 +31,18 @@ import {
   type FractionalGoalRequest,
   type GoalRequest,
 } from './allocation.js';
+import { allocateLandscapeAuction, baselineWinRateOf, dailyMedian, seasonHasBidLandscape, type AuctionDayMarket } from './bid-landscape.js';
 import { EngineError } from './errors.js';
 import { trafficFor, type SeasonTraffic } from './traffic.js';
 import type {
+  AuctionDay,
   Booking,
   BookingDay,
   BookingStatus,
   BookingTargeting,
   CellRates,
+  ClearingPriceShift,
+  ClearingPriceShiftInput,
   ConversionCut,
   ConversionCutInput,
   DayLog,
@@ -53,6 +57,7 @@ import type {
   WinShareCutInput,
 } from './types.js';
 import { MAX_WIN_SHARE_CUTS, cutWins, validateWinShareCut } from './win-share-cut.js';
+import { CLEARING_PRICE_SHIFT_FAULT, shiftsCovering, validateClearingPriceShift } from './clearing-price-shift.js';
 import { CONVERSION_CUT_FAULT, cutConversions, validateConversionCut } from './conversion-cut.js';
 import { REPORTING_GAP_FAULT, releaseDay, validateReportingGap } from './reporting-gap.js';
 import { addFault, bookingDeliveryType, faultHits, removeFaults, type FaultClock } from './faults.js';
@@ -261,6 +266,8 @@ export class InventorySimulation {
   private revision = 0;
   private dryRunCount = 0;
   private bookingsRun = 0;
+  /** Whether any placement has a bid landscape: the one switch between the plain auction and the landscape auction. */
+  private readonly landscape: boolean;
 
   /** `products` are sold beside the seed's own, on its placements. */
   constructor(readonly seed: SeasonSeed, readonly state: SimulationState, products: readonly SeedProduct[] = []) {
@@ -268,6 +275,7 @@ export class InventorySimulation {
       throw new EngineError('INVALID_SEED', `State belongs to seed ${state.seed_id}, not ${seed.seed_id}`);
     }
     this.traffic = trafficFor(seed).withProducts(products);
+    this.landscape = seasonHasBidLandscape(seed);
   }
 
   /** A fresh market whose first unprocessed day is the day `nowMs` falls on. */
@@ -347,6 +355,42 @@ export class InventorySimulation {
     const left = cuts.filter(cut => !doomed.includes(cut));
     if (left.length > 0) this.state.win_share_cuts = left;
     else delete this.state.win_share_cuts;
+    return structuredClone(left);
+  }
+
+  /** The clearing price shifts of this market, in `shift_id` order. */
+  clearingPriceShifts(): readonly ClearingPriceShift[] {
+    return this.state.clearing_price_shifts ?? [];
+  }
+
+  /**
+   * Add a clearing price shift, taking effect from the day its window opens.
+   * Setting a shift whose `shift_id` exists with the same params is a no-op,
+   * whatever the clock says; the same id with other params is refused, as is a
+   * window that opens before the first day not yet run. A market whose season
+   * has no bid landscape has nothing to shift and refuses every shift. Returns
+   * a copy of the stored shift.
+   */
+  setClearingPriceShift(input: ClearingPriceShiftInput, nowMs: number): ClearingPriceShift {
+    this.advanceTo(nowMs);
+    if (!this.landscape) throw new EngineError('INVALID_CLEARING_PRICE_SHIFT', 'this market has no bid landscape');
+    const shift = validateClearingPriceShift(this.traffic, input);
+    const { list, fault } = addFault(this.state.clearing_price_shifts ?? [], shift, CLEARING_PRICE_SHIFT_FAULT, this.faultClock());
+    this.state.clearing_price_shifts = list;
+    return structuredClone(fault);
+  }
+
+  /**
+   * Remove one clearing price shift, or every shift when `shiftId` is
+   * undefined, and return the shifts left. A shift whose window has opened
+   * cannot be removed, and nothing is removed if any named shift has. An id
+   * with no shift is not an error.
+   */
+  clearClearingPriceShifts(shiftId: string | undefined, nowMs: number): ClearingPriceShift[] {
+    this.advanceTo(nowMs);
+    const left = removeFaults(this.state.clearing_price_shifts ?? [], shiftId, CLEARING_PRICE_SHIFT_FAULT, this.faultClock());
+    if (left.length > 0) this.state.clearing_price_shifts = left;
+    else delete this.state.clearing_price_shifts;
     return structuredClone(left);
   }
 
@@ -711,7 +755,20 @@ export class InventorySimulation {
       bid_cpm: booking.cpm,
       daily_budget: Math.max(0, booking.budget - booking.delivered.spend) / (booking.flight_end_day - day),
     }));
-    for (const [id, taken] of allocateAuction(remaining, bids, cell => this.traffic.floorOf(cell))) allocations.set(id, taken);
+    const auctionRecords = new Map<string, AuctionDay>();
+    if (!this.landscape) {
+      for (const [id, taken] of allocateAuction(remaining, bids, cell => this.traffic.floorOf(cell))) allocations.set(id, taken);
+    } else {
+      const results = allocateLandscapeAuction(remaining, bids, cell => this.traffic.floorOf(cell), this.auctionDayMarket(day));
+      for (const [id, result] of results) {
+        allocations.set(id, result.taken);
+        if (result.record) auctionRecords.set(id, result.record);
+        for (const [shiftId, lost] of result.lost ?? []) {
+          const shift = this.state.clearing_price_shifts?.find(candidate => candidate.shift_id === shiftId);
+          if (shift) shift.lost_impressions += lost;
+        }
+      }
+    }
 
     // A win share cut takes from what auction lines won; the impressions it
     // withholds stay unsold.
@@ -726,7 +783,7 @@ export class InventorySimulation {
     let sold = 0;
     for (const booking of serving) {
       const taken = allocations.get(booking.booking_id) ?? new Map<number, number>();
-      const record = this.recordDay(booking, day, taken, targets.get(booking.booking_id));
+      const record = this.recordDay(booking, day, taken, targets.get(booking.booking_id), auctionRecords.get(booking.booking_id));
       sold += record.impressions;
     }
 
@@ -748,7 +805,35 @@ export class InventorySimulation {
     });
   }
 
-  private recordDay(booking: Booking, day: number, taken: CellCounts, target: number | undefined): BookingDay {
+  /** What the landscape auction reads of this market on `day`. */
+  private auctionDayMarket(day: number): AuctionDayMarket {
+    const medians = new Map<string, number>();
+    const covering = new Map<number, readonly ClearingPriceShift[]>();
+    const shifts = this.state.clearing_price_shifts ?? [];
+    return {
+      placementOf: cell => this.traffic.placementOf(cell),
+      landscapeOf: placementId => this.traffic.placements.get(placementId)?.bid_landscape,
+      baseMedianOf: placementId => {
+        let median = medians.get(placementId);
+        if (median === undefined) {
+          median = dailyMedian(this.seed, this.traffic.placements.get(placementId)!, day);
+          medians.set(placementId, median);
+        }
+        return median;
+      },
+      shiftsCovering: cell => {
+        if (shifts.length === 0) return shifts;
+        let found = covering.get(cell);
+        if (!found) {
+          found = shiftsCovering(this.traffic, shifts, day, cell);
+          covering.set(cell, found);
+        }
+        return found;
+      },
+    };
+  }
+
+  private recordDay(booking: Booking, day: number, taken: CellCounts, target: number | undefined, auction?: AuctionDay): BookingDay {
     let clicks = 0;
     let viewable = 0;
     let completed = 0;
@@ -788,6 +873,7 @@ export class InventorySimulation {
       completed_views: Math.round(completed),
       conversions: faulted ? faulted.conversions : Math.round(conversions),
       ...(target !== undefined && { target }),
+      ...(auction && { auction }),
       cells,
     };
     booking.days.push(record);
@@ -1401,6 +1487,8 @@ export class InventorySimulation {
     let booked = 0;
     let available: number;
     let refused = false;
+    const baseline = this.landscape && product.delivery_type === 'non_guaranteed' && query.bid_cpm !== undefined;
+    let weighted: { capacity: number; taken: number } | undefined;
     if (goalProduct) {
       const goal = this.goalAvailable(candidate, today, undefined, reader);
       capacity = goal.gross;
@@ -1408,6 +1496,27 @@ export class InventorySimulation {
       booked = Math.max(0, goal.held);
       goal.takes(available, tally);
       untouched = goal.untouched;
+    } else if (baseline) {
+      // An auction line wins the share `w` of what is left on a cell, so the forecast weights
+      // each cell's residual supply by the win rate of the bid on the baseline landscape.
+      const held = this.baseRun(today, undefined, reader).held;
+      let capacityW = 0;
+      let takenW = 0;
+      for (let day = first; day < last; day++) {
+        for (const cell of cells) {
+          const value = reader.read(day, cell);
+          if (value === 0) continue;
+          const part = Math.min(value, held.get(day)?.get(cell) ?? 0);
+          const w = baselineWinRateOf(this.traffic, cell, query.bid_cpm!);
+          capacity += value;
+          booked += part;
+          capacityW += value * w;
+          takenW += part * w;
+          if (value > part) tally(day, cell, (value - part) * w);
+        }
+      }
+      weighted = { capacity: capacityW, taken: takenW };
+      available = Math.max(0, Math.round(capacityW - takenW));
     } else {
       refused = product.share_of_voice !== undefined && this.harmsGoals(candidate, today, reader);
       const held = this.baseRun(today, undefined, reader).held;
@@ -1431,7 +1540,10 @@ export class InventorySimulation {
     const scale = goalProduct && !untouched ? (freeTotal > 0 ? impressions / freeTotal : 0) : (available > 0 ? impressions / available : 0);
     const sigma = Math.sqrt(this.forecastLogVariance(cells, first, last, today, reader.read));
     const halfWidth = Math.min(RANGE_Z * sigma, 2 * this.seed.forecast_error.log_clip);
-    const bound = (factor: number) => (refused ? 0 : Math.round(Math.min(affordable, Math.max(0, capacity * factor - booked))));
+    const bound = (factor: number) => {
+      if (weighted) return Math.round(Math.min(affordable, Math.max(0, weighted.capacity * factor - weighted.taken)));
+      return refused ? 0 : Math.round(Math.min(affordable, Math.max(0, capacity * factor - booked)));
+    };
     return {
       product_id: product.product_id,
       currency: this.seed.currency,

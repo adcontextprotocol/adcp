@@ -2656,9 +2656,9 @@
           "$ref": "/schemas/core/flight-history-entry.json",
           "description": "A recorded change to a flight: the start and stop times in effect and when they were recorded."
         },
-        "font-file": {
-          "$ref": "/schemas/core/font-file.json",
-          "description": "A downloadable font file with its weight or variable weight range and its style."
+        "brand-font-file": {
+          "$ref": "/schemas/core/brand-font-file.json",
+          "description": "A font file with weight, style, and variable font metadata"
         },
         "forecast-metrics": {
           "$ref": "/schemas/core/forecast-metrics.json",
@@ -4130,6 +4130,10 @@
         "ca-postal-system": {
           "$ref": "/schemas/enums/ca-postal-system.json",
           "description": "Postal code system for Canada: fsa or full."
+        },
+        "nl-postal-system": {
+          "$ref": "/schemas/enums/nl-postal-system.json",
+          "description": "Postal code system for the Netherlands: pc4, full, postal_code (deprecated in favour of full), or custom."
         },
         "other-postal-system": {
           "$ref": "/schemas/enums/other-postal-system.json",

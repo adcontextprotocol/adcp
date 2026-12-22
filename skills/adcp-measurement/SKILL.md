@@ -24,7 +24,7 @@ The measurement agent never needs seller credentials. The orchestrator controls 
 
 Publish an agent entry with `type: "measurement"` in the provider's `brand.json`. The agent's `get_adcp_capabilities` response includes:
 
-```json
+```json test=false
 {
   "supported_protocols": ["measurement"],
   "experimental_features": ["measurement.core"],
@@ -53,7 +53,7 @@ The buyer orchestrator's experimental `measurement_gateway` capability means it 
 
 The provider's authenticated principal receives the two first-tier gateway tasks on its orchestrator account:
 
-```json
+```json test=false
 {
   "allowed_tasks": ["get_media_buy_delivery", "provide_performance_feedback"],
   "read_only": false
@@ -70,7 +70,7 @@ The orchestrator exposes measurement-facing media-buy, package, and creative IDs
 
 Submit one assertion per task call:
 
-```json
+```json schema=media-buy/provide-performance-feedback-request.json
 {
   "idempotency_key": "f7a3e291-4c58-4d6b-9012-a3e9b27c5f08",
   "media_buy_id": "mb_123",
@@ -105,7 +105,7 @@ Rules:
 
 ## Reading receipts
 
-```json
+```json schema=media-buy/provide-performance-feedback-response.json
 {
   "status": "completed",
   "success": true,

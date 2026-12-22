@@ -91,9 +91,13 @@ test("input-field weight report attributes the largest transitive schema graphs"
   // core/calendar-date.json by 6 more and becomes repeated (+6, +1 repeated),
   // and the refine_proposals account (#9533) reaches the canonical account
   // reference and the three schemas it references (+4): 1,340, 343 and 237.
-  assert.equal(report.definition_instances, 1340);
-  assert.equal(report.unique_definitions, 343);
-  assert.equal(report.repeated_definitions, 237);
+  // Merged with #8536 after main's 145de80ba4: brand_kit_override.fonts
+  // (#9621) and the named font schemas it references (+35 instances, +5
+  // unique, +5 repeated) and enums/nl-postal-system.json (#9592; +6, +1, +1):
+  // 1,381, 349 and 243.
+  assert.equal(report.definition_instances, 1381);
+  assert.equal(report.unique_definitions, 349);
+  assert.equal(report.repeated_definitions, 243);
   assert.ok(report.repeated_definition_bytes > 180_000);
 
   assert.deepEqual(
@@ -220,7 +224,7 @@ test("shared dictionary resolves every experimental tool schema when explicitly 
 
   assert.equal(view.dictionary.$id, DICTIONARY_ID);
   // Must match the intentionally pinned unique-definition inventory above.
-  assert.equal(Object.keys(view.dictionary.$defs).length, 343);
+  assert.equal(Object.keys(view.dictionary.$defs).length, 349);
   for (const tool of Object.values(view.tools)) {
     assert.equal(tool.inputSchema.$defs, undefined);
     assert.match(

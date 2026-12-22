@@ -7,12 +7,13 @@
   "properties": {
     "family": {
       "type": "string",
+      "x-max-length-4.0": 256,
       "description": "CSS font-family name (e.g., 'Brand Sans')"
     },
     "files": {
       "type": "array",
       "items": {
-        "$ref": "/schemas/core/font-file.json"
+        "$ref": "/schemas/core/brand-font-file.json"
       },
       "maxItems": 36,
       "description": "Font files for different weights and styles"

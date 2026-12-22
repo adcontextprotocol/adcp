@@ -160,9 +160,11 @@ const ACTIVE_SURFACE_VERSION = semver.prerelease(PACKAGE_VERSION)
 // core/timestamp.json and core/calendar-date.json) and 5f4f195655 (the booked
 // package delivery_type, the optional refine_proposals account,
 // product_ids_exclude, per-package flight dates), it measures 581,957 bytes
-// (568.32 KiB); bound it at 569 KiB.
+// (568.32 KiB); bound it at 569 KiB. Merged with #8536 after main's
+// 145de80ba4 (brand_kit_override.fonts, #9621; Dutch postal systems, #9592),
+// it measures 602,208 bytes (588.09 KiB); bound it at 589 KiB.
 const MODEL_CONTEXT_BUDGET_KIB = {
-  'media-buy': 569,
+  'media-buy': 589,
   // The further repeated scalar concepts of #8525 bring it to 434,267 bytes /
   // 424.09 KiB, repeated enums to 436,047 bytes / 425.83 KiB, and every remaining
   // repeat to 446,778 bytes / 436.31 KiB, and pointing every site at one
@@ -171,8 +173,10 @@ const MODEL_CONTEXT_BUDGET_KIB = {
   // one-definition-per-object tree measures 453,701 bytes / 443.07 KiB.
   // Merged with #8536 after main's 37ea17da72 (#9122's core/timestamp.json
   // and core/calendar-date.json) and 5f4f195655, it measures 458,692 bytes /
-  // 447.94 KiB; bound it at 448 KiB.
-  creative: 448,
+  // 447.94 KiB; bound it at 448 KiB. Merged with #8536 after main's
+  // 145de80ba4 (brand_kit_override.fonts, #9621), it measures 478,484 bytes /
+  // 467.27 KiB; bound it at 468 KiB.
+  creative: 468,
 };
 // Keep parity compilation materially tighter than the 4 MiB protocol schema
 // bound while allowing example-bearing schemas to carry the complete Product
@@ -287,8 +291,11 @@ const MODEL_CONTEXT_BUDGET_KIB = {
 // Main's empty-first-snapshot webhook rules bring it to 1_462_705 bytes;
 // bound at 1_463_000. Merged with #8536, whose projections no longer carry the
 // lint annotations x-entity and x-concept, after main's 5f4f195655, it
-// measures 1_460_608 bytes; bound at 1_461_000.
-const PARITY_COMPILE_LIMIT = 1_461_000;
+// measures 1_460_608 bytes; bound at 1_461_000. Merged with #8536 after
+// main's 145de80ba4 (Dutch postal systems, #9592; the read-only
+// macro_resolution_capabilities text, #9619; brand_kit_override.fonts,
+// #9621), it measures 1_466_661 bytes; bound at 1_467_000.
+const PARITY_COMPILE_LIMIT = 1_467_000;
 
 function readJson(filename) {
   return JSON.parse(fs.readFileSync(filename, 'utf8'));
@@ -1369,7 +1376,10 @@ test('generated MCP projection covers every tool within AdCP safety bounds', () 
   // the cap moves to 25 MiB. Replacing repeated inline object copies with
   // shared definitions takes it from 26,030,614 bytes (24.82 MiB) at the start
   // of this series to 26,317,378 bytes (25.10 MiB), so the cap moves to 26 MiB.
-  assert.ok(totalBytes < 26 * 1024 * 1024, `projection is unexpectedly large: ${totalBytes} bytes`);
+  // Merged with #8536 after main's 145de80ba4, whose brand_kit_override.fonts
+  // (#9621) every tool that carries a brand reference bundles, it measures
+  // 27,360,239 bytes (26.09 MiB), so the cap moves to 27 MiB.
+  assert.ok(totalBytes < 27 * 1024 * 1024, `projection is unexpectedly large: ${totalBytes} bytes`);
 
   const draft07 = createValidator(AjvDraft07);
   const draft2020 = createValidator(Ajv2020);

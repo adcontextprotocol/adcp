@@ -1,12 +1,12 @@
 {
   "meta": {
     "schema_version": "4.0.0-beta.0",
-    "last_stable_release": "3.2.12",
-    "source_files": 1713,
-    "already_bounded_arrays": 464,
+    "last_stable_release": "3.2.14",
+    "source_files": 1714,
+    "already_bounded_arrays": 473,
     "skipped_strings": {
       "const": 571,
-      "enum": 807,
+      "enum": 808,
       "format:uri": 216,
       "bounded": 564,
       "format:email": 6,
@@ -47,15 +47,15 @@
   },
   "summary": {
     "array": {
-      "total": 1424,
+      "total": 1425,
       "files": 430,
       "by_stability": {
         "experimental": 30,
         "new-3.3": 9,
-        "stable": 1385
+        "stable": 1386
       },
       "by_side": {
-        "both": 457,
+        "both": 458,
         "other": 182,
         "request": 221,
         "response": 564
@@ -66,7 +66,7 @@
         "experimental/response": 24,
         "new-3.3/both": 4,
         "new-3.3/response": 5,
-        "stable/both": 448,
+        "stable/both": 449,
         "stable/other": 181,
         "stable/request": 221,
         "stable/response": 535
@@ -74,7 +74,7 @@
       "by_tier": {
         "array-batch": 158,
         "array-catalog": 4,
-        "array-enum": 390,
+        "array-enum": 391,
         "array-large": 59,
         "array-small": 127,
         "array-typical": 632,
@@ -84,23 +84,23 @@
         "deferred (#8198)": 27,
         "deferred (SDK generation)": 6,
         "move out of band (4.0)": 54,
-        "tighten in 4.0": 1337
+        "tighten in 4.0": 1338
       }
     },
     "string": {
-      "total": 1391,
+      "total": 1393,
       "files": 514,
       "by_stability": {
-        "stable": 1391
+        "stable": 1393
       },
       "by_side": {
-        "both": 437,
+        "both": 439,
         "other": 259,
         "request": 187,
         "response": 508
       },
       "by_stability_and_side": {
-        "stable/both": 437,
+        "stable/both": 439,
         "stable/other": 259,
         "stable/request": 187,
         "stable/response": 508
@@ -109,14 +109,14 @@
         "string-body": 15,
         "string-code": 124,
         "string-domain": 19,
-        "string-generic": 416,
-        "string-id": 644,
+        "string-generic": 417,
+        "string-id": 645,
         "string-text": 144,
         "string-token": 18,
         "string-url": 11
       },
       "by_action": {
-        "tighten in 4.0": 1391
+        "tighten in 4.0": 1393
       }
     },
     "inline_property_lists": {
@@ -1058,6 +1058,8 @@
     {"file":"core/brand-ref.json","pointer":"/properties/industries/items","kind":"string","property":"industries","side":"both","stability":"stable","in_last_stable":"yes","proposed_limit":500,"tier":"string-generic","rationale":"No name signal: 500, to be confirmed by the owning working group.","action":"tighten in 4.0"},
     {"file":"core/brand-ref.json","pointer":"/properties/brand_kit_override/properties/voice","kind":"string","property":"voice","side":"both","stability":"stable","in_last_stable":"yes","proposed_limit":500,"tier":"string-generic","rationale":"No name signal: 500, to be confirmed by the owning working group.","action":"tighten in 4.0"},
     {"file":"core/brand-ref.json","pointer":"/properties/brand_kit_override/properties/tagline","kind":"string","property":"tagline","side":"both","stability":"stable","in_last_stable":"yes","proposed_limit":255,"tier":"string-id","rationale":"One-line marketing text.","action":"tighten in 4.0"},
+    {"file":"core/brand-ref.json","pointer":"/$defs/brand_kit_font_role/oneOf/0","kind":"string","property":"brand_kit_font_role","side":"both","stability":"stable","in_last_stable":"unknown","proposed_limit":255,"tier":"string-id","rationale":"Identifier or name; 255 is the repository default (262 fields).","action":"tighten in 4.0"},
+    {"file":"core/brand-ref.json","pointer":"/$defs/brand_kit_font_role/oneOf/1/properties/family","kind":"string","property":"family","side":"both","stability":"stable","in_last_stable":"unknown","proposed_limit":500,"tier":"string-generic","rationale":"No name signal: 500, to be confirmed by the owning working group.","action":"tighten in 4.0"},
     {"file":"core/brand-response-authorization-result.json","pointer":"/properties/kid","kind":"string","property":"kid","side":"other","stability":"stable","in_last_stable":"yes","proposed_limit":500,"tier":"string-generic","rationale":"No name signal: 500, to be confirmed by the owning working group.","action":"tighten in 4.0"},
     {"file":"core/brand-shapes.json","pointer":"/properties/primary_shape","kind":"string","property":"primary_shape","side":"response","stability":"stable","in_last_stable":"no","proposed_limit":500,"tier":"string-generic","rationale":"No name signal: 500, to be confirmed by the owning working group.","action":"tighten in 4.0"},
     {"file":"core/brand-shapes.json","pointer":"/properties/secondary_shapes","kind":"array","property":"secondary_shapes","side":"response","stability":"stable","in_last_stable":"no","items":"string","proposed_limit":100,"tier":"array-typical","rationale":"Typical nested list; 100 until the owning group names a real ceiling.","action":"tighten in 4.0"},
@@ -1779,6 +1781,7 @@
     {"file":"core/postal-area-support.json","pointer":"/properties/BR","kind":"array","property":"BR","side":"both","stability":"stable","in_last_stable":"yes","items":"schema","proposed_limit":32,"tier":"array-enum","rationale":"Enum-valued items (1 values), so the enum bounds it; 32 floor.","action":"tighten in 4.0"},
     {"file":"core/postal-area-support.json","pointer":"/properties/IN","kind":"array","property":"IN","side":"both","stability":"stable","in_last_stable":"yes","items":"schema","proposed_limit":32,"tier":"array-enum","rationale":"Enum-valued items (1 values), so the enum bounds it; 32 floor.","action":"tighten in 4.0"},
     {"file":"core/postal-area-support.json","pointer":"/properties/ZA","kind":"array","property":"ZA","side":"both","stability":"stable","in_last_stable":"yes","items":"schema","proposed_limit":32,"tier":"array-enum","rationale":"Enum-valued items (1 values), so the enum bounds it; 32 floor.","action":"tighten in 4.0"},
+    {"file":"core/postal-area-support.json","pointer":"/properties/NL","kind":"array","property":"NL","side":"both","stability":"stable","in_last_stable":"no","items":"$ref /schemas/enums/nl-postal-system.json","proposed_limit":32,"tier":"array-enum","rationale":"Enum-valued items (4 values), so the enum bounds it; 32 floor.","action":"tighten in 4.0"},
     {"file":"core/postal-area.json","pointer":"/anyOf/0/properties/values","kind":"array","property":"values","side":"both","stability":"stable","in_last_stable":"yes","items":"string","proposed_limit":100,"tier":"array-typical","rationale":"Typical nested list; 100 until the owning group names a real ceiling.","action":"tighten in 4.0"},
     {"file":"core/postal-area.json","pointer":"/anyOf/0/properties/values/items","kind":"string","property":"values","side":"both","stability":"stable","in_last_stable":"yes","proposed_limit":500,"tier":"string-generic","rationale":"No name signal: 500, to be confirmed by the owning working group.","action":"tighten in 4.0"},
     {"file":"core/postal-area.json","pointer":"/anyOf/1/properties/values","kind":"array","property":"values","side":"both","stability":"stable","in_last_stable":"yes","items":"string","proposed_limit":100,"tier":"array-typical","rationale":"Typical nested list; 100 until the owning group names a real ceiling.","action":"tighten in 4.0"},
