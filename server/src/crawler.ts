@@ -23,6 +23,7 @@ import {
 import { registryAgentUrlLookupKey } from "./db/registry-agent-url-key.js";
 import { SupplyPathAuthorityChangeUnconfirmedError } from './services/supply-path-authority-state.js';
 import { canonicalizePublisherDomain } from "./services/publisher-domain.js";
+import { catalogIdentifierTypeForPropertyType } from "./services/property-types.js";
 import { MemberDatabase } from "./db/member-db.js";
 import { CapabilityDiscovery } from "./capabilities.js";
 import { HealthChecker, settleTransientHealth } from "./health.js";
@@ -1229,22 +1230,11 @@ export class CrawlerService {
 
     if (allProperties.length === 0) return;
 
-    // Map brand.json property types to catalog identifier types
-    const typeMap: Record<string, string> = {
-      website: 'domain',
-      mobile_app: 'bundle_id',
-      ctv_app: 'bundle_id',
-      desktop_app: 'bundle_id',
-      dooh: 'domain',
-      podcast: 'domain',
-      radio: 'domain',
-      streaming_audio: 'domain',
-    };
-
     try {
       const { uuidv7 } = await import('./db/uuid.js');
       for (const prop of allProperties) {
-        const identifierType = typeMap[prop.type] || 'domain';
+        // brand.json property type -> catalog identifier type
+        const identifierType = catalogIdentifierTypeForPropertyType(prop.type);
 
         // Check if this identifier already exists in the catalog
         const existing = await query<{ property_rid: string }>(
