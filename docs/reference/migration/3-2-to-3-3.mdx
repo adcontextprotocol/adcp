@@ -700,6 +700,10 @@ New enum values (`nmo`, `videoamp`, `mxf`, `mpeg2`, `avc_intra`, `xavc`, `3gp`, 
 
 `get_adcp_capabilities` runs before negotiation, so a seller cannot gate its capability document. A 3.3 seller's `media_buy.features.catalog_ingestion` object fails a 3.2 schema that admits only booleans there. Buyers parse capabilities tolerantly, as [Versioning](/docs/reference/versioning) recommends.
 
+### One exception: creative asset size
+
+A buyer MAY send the 3.3 creative asset size (`width` and `height`, or `sizes`, on `html` and `zip` assets, and on `display_tag` assets, which exist from 3.2) to a seller that negotiates 3.1 or 3.2. A 3.1 or 3.2 seller SHOULD read it when the creative carries no other size. Those releases' asset schemas allow additional properties, so a seller that does not read the fields ignores them. This is an exception to the recommendation above to emit only properties the served release defines: without it a buyer has no AdCP-defined place to state the size of a creative it syncs into a library before any buy.
+
 ## What can fail validation
 
 A schema-valid 3.2 message stays schema-valid under 3.3 except for the [domain identifier constraints](#property-domain-identifiers-have-an-enforceable-format) (mixed-case, trailing-dot, and URL-shaped `domain` / `subdomain` values are now rejected) and names 3.3 now defines:
