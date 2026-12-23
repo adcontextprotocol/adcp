@@ -17,8 +17,7 @@
         "type": "object",
         "properties": {
           "country": {
-            "type": "string",
-            "pattern": "^[A-Z]{2}$",
+            "$ref": "/schemas/core/country-code.json",
             "description": "ISO 3166-1 alpha-2 country code."
           },
           "region": {
@@ -49,8 +48,7 @@
       }
     },
     "notes": {
-      "type": "string",
-      "maxLength": 2000,
+      "$ref": "/schemas/core/agent-text.json",
       "description": "Optional provider notes on how the disclosure should be interpreted. Informational only; buyers should not branch programmatically on this text."
     }
   },
