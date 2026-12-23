@@ -223,7 +223,7 @@ The union of `supported_versions` (parsed to majors) and `major_versions` define
 
 ### What happens on a mismatch
 
-If a buyer's request carries an `adcp_major_version` (or `adcp_version`) that isn't in the accepted set, the SDK returns a `VERSION_UNSUPPORTED` error envelope. The envelope echoes the seller's `supported_versions` so the buyer can downgrade their pin without an out-of-band lookup. See [VERSION_UNSUPPORTED error data](/docs/reference/versioning#version-unsupported-error-data) for the envelope shape.
+If a buyer's request carries an `adcp_major_version` (or `adcp_version`) that isn't in the accepted set, the SDK returns a `VERSION_UNSUPPORTED` error envelope. The envelope echoes the seller's `supported_versions` so the buyer can downgrade their pin without an out-of-band lookup. See [VERSION_UNSUPPORTED error data](/docs/reference/versioning#version_unsupported-error-data) for the envelope shape.
 
 ### Buyer side: two surfaces
 

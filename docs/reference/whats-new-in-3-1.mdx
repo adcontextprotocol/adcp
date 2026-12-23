@@ -101,7 +101,7 @@ A brand can now publish its **own** canonical `brand.json` on its own domain whi
 
 Same shape as IAB's `ads.txt` / `sellers.json` / `app-ads.txt` reciprocal-publication pattern, applied to brand identity. Plus: typed `trademarks[]` with optional `status`, `license_type`, `licensor_domain`, `countries`, `nice_classes` (cross-industry disambiguation). Compliance fields resolve strictest-of (brand-level can tighten, never weaken) while identity fields stay brand-wins.
 
-→ Normative spec: [`brand.json` § Distributed publishing](/docs/brand-protocol/brand-json#distributed-publishing) · PR [#4505](https://github.com/adcontextprotocol/adcp/pull/4505)
+→ Normative spec: [`brand.json` § Distributed publishing](/docs/brand-protocol/brand-json#4-house-portfolio) · PR [#4505](https://github.com/adcontextprotocol/adcp/pull/4505)
 
 ### `verify_brand_claim` / `verify_brand_claims` — federated brand verification
 
@@ -120,7 +120,7 @@ When a resource a media buy depends on transitions to an offline state — an au
 
 Either path is complete; buyers reconcile via the snapshot when push and pull disagree. Sellers declare which surfaces they use via `capabilities.media_buy.propagation_surfaces` (`["snapshot"]`, `["webhook"]`, `["snapshot", "webhook"]`, or `["out_of_band"]`). The `impairment.coherence` compliance invariant grades the contract end-to-end (forward, inverse, and health-iff rules; relaxes on terminal-status buys).
 
-→ Spec: [Media Buy Lifecycle § Health & impairments](/docs/media-buy/media-buys/lifecycle#health-impairments) · [Snapshot and log contract](/docs/protocol/snapshot-and-log) · RFC #2853 · PRs #4588, #4601, #4677, #4685, #4690
+→ Spec: [Media Buy Lifecycle § Health & impairments](/docs/media-buy/media-buys/lifecycle#health-and-dependency-impairment) · [Snapshot and log contract](/docs/protocol/snapshot-and-log) · RFC #2853 · PRs #4588, #4601, #4677, #4685, #4690
 
 ### Webhook foundation + buyer-side delivery visibility
 
@@ -226,7 +226,7 @@ Sellers declare per-product `vendor_metric_optimization` with `supported_metrics
 
 The measurement-vendor catalog that defines `measurement.metrics[]` is experimental in 3.1. Vendors implementing it must declare `measurement.core` in `experimental_features`; buyers should treat catalog discovery as a 3.x experimental surface until measurement tasks and compliance storyboards are frozen.
 
-→ Spec: [Optimization goals § `vendor_metric` kind](/docs/media-buy/media-buys/optimization-reporting#vendor-metric-goals) · PRs [#4668](https://github.com/adcontextprotocol/adcp/pull/4668), [#4669](https://github.com/adcontextprotocol/adcp/pull/4669), [#4649](https://github.com/adcontextprotocol/adcp/pull/4649)
+→ Spec: [Optimization goals § `vendor_metric` kind](/docs/media-buy/conversion-tracking#kind-vendor_metric) · PRs [#4668](https://github.com/adcontextprotocol/adcp/pull/4668), [#4669](https://github.com/adcontextprotocol/adcp/pull/4669), [#4649](https://github.com/adcontextprotocol/adcp/pull/4649)
 
 ### Delivery reporting — `reach_window`, `viewed_seconds`, windowed pulls
 
@@ -238,7 +238,7 @@ Three additive surfaces close reporting gaps. **`reach_window`** declares the me
 
 Two complementary changes close the billing-grade reporting story. **Authority + finality flags:** `get_media_buy_delivery` responses now carry row-level `is_final` + `finalized_at` on `media_buy_deliveries[*]` and on each `by_package[*]` — buyers know when a number stops moving and is safe for invoice reconciliation. Symmetric on `report_usage`: each usage record carries `final` (default `true`), `finalized_at`, and `measurement_window`. **`bills_through_adcp` + `BILLING_OUT_OF_BAND`:** creative agents declare via `capabilities.creative.bills_through_adcp` whether they bill on-protocol or out-of-band (flat license, SaaS, bundled enterprise — CM360 is the canonical case). Buyers pre-filter; sellers in out-of-band mode reject `report_usage` calls with the new `BILLING_OUT_OF_BAND` error rather than silently accepting.
 
-→ Spec: [Billing measurement](/docs/media-buy/advanced-topics/accountability#billing-measurement) · [`report_usage`](/docs/accounts/tasks/report_usage) · PRs [#4735](https://github.com/adcontextprotocol/adcp/pull/4735), [#4561](https://github.com/adcontextprotocol/adcp/pull/4561)
+→ Spec: [Billing measurement](/docs/media-buy/advanced-topics/accountability#4-buy-creation-buyer-proposes-seller-accepts) · [`report_usage`](/docs/accounts/tasks/report_usage) · PRs [#4735](https://github.com/adcontextprotocol/adcp/pull/4735), [#4561](https://github.com/adcontextprotocol/adcp/pull/4561)
 
 ### Action discovery — `allowed_actions` and `available_actions`
 
@@ -246,7 +246,7 @@ Structured action vocabulary for buy lifecycle mutations. Products advertise `al
 
 3.1 removes the pre-GA `requires_proposal` action mode. Proposal lifecycle now has one path: `proposal_status` says whether finalization is required; `finalize` is seller commitment to firm pricing/terms/hold; `create_media_buy(proposal_id)` is buyer acceptance/execution. If an `update_media_buy` request exceeds the current quoted envelope, sellers return `REQUOTE_REQUIRED` instead of modeling a proposal-required action mode. Buyers with cached prerelease action metadata containing `requires_proposal` must discard it and re-read the current product or buy action surface. 3.1 does not define an amendment-quote artifact for updates.
 
-→ Spec: [Media Buy Lifecycle § Action discovery](/docs/media-buy/media-buys/lifecycle#action-discovery) · [Product discovery § Proposals](/docs/media-buy/product-discovery/media-products#proposals) · PR [#4514](https://github.com/adcontextprotocol/adcp/pull/4514)
+→ Spec: [Media Buy Lifecycle § Action discovery](/docs/media-buy/media-buys/lifecycle#discovering-valid-actions-at-runtime) · [Product discovery § Proposals](/docs/media-buy/product-discovery/media-products#proposals) · PR [#4514](https://github.com/adcontextprotocol/adcp/pull/4514)
 
 ### Auth + security tightening
 
