@@ -263,6 +263,8 @@ This enables the host to show:
 
 The `offering_token` is the key to **session continuity**. When a user sees products from `si_get_offering` and then initiates a conversation, the token allows the brand agent to know exactly what was shown.
 
+A host may also keep the token to match outcome reports sent through [`log_event`](/docs/media-buy/task-reference/log_event) with `click_id_type: "si_offering_token"` (experimental). Treat it as a per-session pseudonymous join key, subject to the same retention and consent rules as click IDs.
+
 ### Why Session Continuity Matters
 
 Without the token, this conversation breaks:

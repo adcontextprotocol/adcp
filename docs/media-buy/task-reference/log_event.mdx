@@ -141,10 +141,10 @@ At least one of `uids`, `hashed_email`, `hashed_phone`, `click_id`, or `client_i
 | `client_ip` | string | Client IP address for probabilistic matching |
 | `client_user_agent` | string | Client user agent string for probabilistic matching |
 
-**Sponsored Intelligence outcomes.** An order that follows a [Sponsored Intelligence](/docs/sponsored-intelligence/specification) offering may have no other identifier. Report the `offering_token` as the click id, so the AI platform that received it can match the event:
+**Sponsored Intelligence outcomes.** An order that follows a [Sponsored Intelligence](/docs/sponsored-intelligence/specification) offering may have no other identifier. Report the `offering_token` as the click id, so the AI platform that received it can match the event. This convention is experimental, like the Sponsored Intelligence surface it comes from. The token is a per-session pseudonymous join key, subject to the same retention and consent rules as click IDs.
 
 ```json
-"user_match": { "click_id": "otk_8fQ2mZ", "click_id_type": "si_offering_token" }
+"user_match": { "click_id": "offering_abc123xyz", "click_id_type": "si_offering_token" }
 ```
 
 **Hashing:** Hashed identifiers must be SHA-256 hex strings (64 characters, lowercase). Normalize before hashing: emails to lowercase with whitespace trimmed, phone numbers to E.164 format (e.g. `+12065551234`).
