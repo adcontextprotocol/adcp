@@ -72,6 +72,7 @@ import { notifyUser } from '../../notifications/notification-service.js';
 import { createLogger } from '../../logger.js';
 import { getAuthorizationEnforcementWorkos } from '../../auth/workos-client.js';
 import { runOrganizationOnboardingReconciliationJob } from './organization-onboarding-reconciliation.js';
+import { runWorkosRoleContractCheck } from './workos-role-contract.js';
 
 const logger = createLogger('job-definitions');
 
@@ -195,6 +196,17 @@ export function registerAllJobs(): void {
     runner: runInviteExpirySweep,
     shouldLogResult: (r) =>
       r.emitted > 0 || r.resolveFailures > 0 || r.recordFailures > 0,
+  });
+
+  // WorkOS role → permission contract (#9384). First run shortly after boot,
+  // then daily, so a later dashboard edit is caught too.
+  jobScheduler.register({
+    name: 'workos-role-contract',
+    description: 'WorkOS role permission check',
+    interval: { value: 24, unit: 'hours' },
+    initialDelay: { value: 1, unit: 'minutes' },
+    runner: runWorkosRoleContractCheck,
+    shouldLogResult: (r: { missing: string[] }) => r.missing.length > 0,
   });
 
   // Channel privacy audit (#2849) — daily backstop for the send-time
