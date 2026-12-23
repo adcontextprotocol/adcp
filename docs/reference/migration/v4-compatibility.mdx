@@ -137,6 +137,8 @@ The working group decided to bound list sizes and string lengths across the prot
 | Cursors, tokens, consent strings | 4,096 characters |
 | Long bodies (asset content, briefs, preview markup) | 100,000 characters |
 
+4.0 states each bound once, on the named schema for its concept, so every site of a concept carries the same bound ([#8536](https://github.com/adcontextprotocol/adcp/pull/8536)). A domain name (`core/domain-name.json`) is at most 253 characters, and each label at most 63, the RFC 1035 limits. A timezone identifier (`core/iana-timezone.json`) is 1 to 64 characters and must resolve in the implementation's IANA Time Zone Database. A concept that 3.x bounded at some sites, such as `proposal_id`, `account_id`, `media_buy_id`, `package_id`, or a webhook `token`, carries that bound at every site, and `governance_context` is printable ASCII on every request.
+
 The limits are proposals until the owning working groups confirm them. The same release moves property and collection lists out of band: they are passed by reference (`agent_url` and `list_id`) and never inline.
 
 **Fix:** keep lists and strings inside these limits, and send property and collection lists by reference. The per-field inventory and the reasoning are in [the proposal](https://github.com/adcontextprotocol/adcp/blob/main/specs/collection-bounds-proposal.md).

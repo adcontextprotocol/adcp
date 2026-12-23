@@ -331,8 +331,6 @@
     {"rule":"same-schema-two-paths","site":"core/tasks-list-request.json#"},
     {"rule":"same-schema-two-paths","site":"core/tasks-list-response.json#"},
     {"rule":"same-schema-two-paths","site":"creative/sync-creatives-async-response-submitted.json#"},
-    {"rule":"same-schema-two-paths","site":"enums/catalog-action.json#"},
-    {"rule":"same-schema-two-paths","site":"enums/creative-action.json#"},
     {"rule":"same-schema-two-paths","site":"media-buy/build-creative-async-response-submitted.json#"},
     {"rule":"same-schema-two-paths","site":"media-buy/sync-catalogs-async-response-submitted.json#"},
     {"rule":"same-schema-two-paths","site":"media-buy/update-media-buy-async-response-submitted.json#"},
