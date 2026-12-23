@@ -171,7 +171,8 @@
   "required": ["product_id", "name"],
   "dependencies": {
     "targeting_resolution": ["expires_at"],
-    "installments": ["collections"]
+    "installments": ["collections"],
+    "simulated_disclosure": {"required": ["simulated"], "properties": {"simulated": {"const": true}}}
   },
   "allOf": [
     {

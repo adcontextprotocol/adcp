@@ -723,6 +723,9 @@
     "pricing_options",
     "reporting_capabilities"
   ],
+  "dependencies": {
+    "simulated_disclosure": {"required": ["simulated"], "properties": {"simulated": {"const": true}}}
+  },
   "allOf": [
     {
       "description": "Products with package-level signal targeting options or rules MUST declare the signal targeting surface explicitly.",

@@ -2058,4 +2058,4 @@ Products are discovered through the [Product Discovery](/docs/media-buy/product-
 
 ## Simulated inventory
 
-A seller that serves synthetic sample products, for example for demos or canary checks, sets `simulated: true` on each such product, and may add `simulated_disclosure`, a sentence to show wherever the product is shown. Buyers do not use simulated products for commercial decisions, and keep the flag on copies they store or forward. This marks one product; [`sandbox`](/docs/protocol/get_adcp_capabilities) marks an account or a whole response.
+A seller that serves synthetic sample products, for example for demos or canary checks, sets `simulated: true` on each such product, and may add `simulated_disclosure`, a sentence to show wherever the product is shown. Buyers MUST NOT use simulated products for commercial decisions, and SHOULD keep the flag on copies they store or forward. This marks one product; [`sandbox`](/docs/protocol/get_adcp_capabilities) applies to an account and to the responses that carry the field, which `list_products` and `request_proposals` responses do not.
