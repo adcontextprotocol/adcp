@@ -41,7 +41,7 @@
     },
     "click_id_type": {
       "type": "string",
-      "description": "Type of click identifier (e.g. fbclid, gclid, ttclid, msclkid, ScCid)"
+      "description": "Type of click identifier (e.g. fbclid, gclid, ttclid, msclkid, ScCid). si_offering_token: click_id carries the offering_token a Sponsored Intelligence brand agent returned from si_get_offering."
     },
     "client_ip": {
       "type": "string",
