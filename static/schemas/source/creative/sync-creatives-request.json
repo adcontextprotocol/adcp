@@ -214,7 +214,7 @@
           },
           "placement_ids": {
             "type": "array",
-            "description": "Restrict this creative to specific placements within the package. When omitted, the creative is eligible for all placements.",
+            "description": "Restrict this creative to specific placements within the package. When omitted on a new assignment, the creative is eligible for all placements. On an existing assignment, omitting keeps the current placement routing, and a supplied value replaces it, placement_refs included.",
             "items": {
               "type": "string"
             },
