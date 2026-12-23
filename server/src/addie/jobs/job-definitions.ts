@@ -205,6 +205,7 @@ export function registerAllJobs(): void {
     description: 'WorkOS role permission check',
     interval: { value: 24, unit: 'hours' },
     initialDelay: { value: 1, unit: 'minutes' },
+    executionTimeoutMs: 60_000,
     runner: runWorkosRoleContractCheck,
     shouldLogResult: (r: { missing: string[] }) => r.missing.length > 0,
   });
