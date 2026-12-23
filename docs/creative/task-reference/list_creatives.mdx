@@ -62,6 +62,8 @@ Implemented by any agent that hosts a creative library — creative agents (ad s
 | `account` | [AccountRef](/docs/building/by-layer/L2/accounts-and-agents#account-references) | No | Account reference for pricing. When provided with `include_pricing`, the agent returns `pricing_options` from this account's rate card on each creative. |
 | `fields` | array | No | Specific optional fields to return (omit for all fields). Every row still includes the released base envelope: `creative_id`, `name`, `status`, `created_at`, `updated_at`, and exactly one of `format_id` or `format_kind`. Optional selections include `"assignments"`, `"assets"`, `"pricing_options"`, the experimental `"staged_update"` (which also returns `status`), and `"rights"` / `"rights_attestation_evaluations"`; selecting rights evaluations automatically includes `rights`. |
 
+Select `delivery_platform_qc` for the current revision's [broadcast quality check](/docs/creative/channels/broadcast#delivery-by-reference-experimental). The seller returns the owning account, revision ID and creative approval status alongside the check. A completed list request can still report pending or failed QC.
+
 ## Filtering options
 
 The `filters` object supports these optional, composable filters:

@@ -8,18 +8,21 @@
     "ad_id",
     "isci",
     "clearcast_clock",
-    "idcrea"
+    "idcrea",
+    "delivery_platform"
   ],
   "enumDescriptions": {
     "ad_id": "Ad-ID registry code. Common for US television workflows and accepted by some radio/audio workflows. Often 12-character alphanumeric (4-character company prefix + 8-character unique identifier, e.g., ABCD1234000H). Managed by the Ad-ID registry (ad-id.org). Ties creative assets to rotation instructions and traffic systems.",
     "isci": "Industry Standard Coding Identification. Longstanding creative identifier still used by broadcast radio and legacy traffic systems, sometimes interchangeably with Ad-ID in audio workflows.",
     "clearcast_clock": "Clearcast clock number. UK broadcast creative identifier assigned during the Clearcast clearance process and used from clearance through transmission and reporting.",
+    "delivery_platform": "Experimental creative.broadcast_delivery reference to a spot already on the identified platform. Only for negotiated video_hosted sync.",
     "idcrea": "IDcrea identifier. French ARPP.PUB creative identifier for current ARPP.PUB workflows; historical PubID values remain valid for older creatives."
   },
   "examples": [
     "ad_id",
     "isci",
     "clearcast_clock",
-    "idcrea"
+    "idcrea",
+    "delivery_platform"
   ]
 }

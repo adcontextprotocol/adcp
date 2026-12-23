@@ -138,6 +138,8 @@ approved assignments start independently. A buyer may instead set a package's
 
 For campaigns with a short launch window, [sync the creative into a seller library before booking, wait for review, then assign it to a package](/docs/creative/creative-libraries#prepare-creatives-before-a-time-sensitive-launch). Library approval and package assignment eligibility are separate checks.
 
+For [broadcast delivery by reference](/docs/creative/channels/broadcast#delivery-by-reference-experimental), send the platform identifier on the revisioned creative with empty `assets`. The reference is buyer content. The seller reports technical checks through [`list_creatives`](/docs/creative/task-reference/list_creatives).
+
 ## Read-after-write visibility
 
 Creatives accepted via a synchronous `sync_creatives` success response MUST be committed to the creative library before the response is returned. They MUST be immediately visible to subsequent [`list_creatives`](/docs/creative/task-reference/list_creatives) calls from the same account and authorized caller, including creatives whose review lifecycle status is `processing` or `pending_review`.
