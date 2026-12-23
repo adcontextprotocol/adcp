@@ -662,6 +662,7 @@ export const COMMITTEE_LEADERSHIP_DOMAIN_TOOL_SETS = {
     "add_committee_co_leader",
     "remove_committee_co_leader",
     "list_committee_co_leaders",
+    "list_chapter_members",
     "list_working_groups",
   ],
   committee_event_planning: [
@@ -692,6 +693,7 @@ export const COMMITTEE_FULL_LEADERSHIP_TOOLS = [
   "add_committee_co_leader",
   "remove_committee_co_leader",
   "list_committee_co_leaders",
+  "list_chapter_members",
   "list_working_groups",
   "create_event",
   "update_event",
@@ -1297,7 +1299,7 @@ export const TOOL_SETS: Record<string, ToolSet> = {
 
   committee_co_leaders: {
     name: "committee_co_leaders",
-    description: "List, add, or remove co-leaders for a committee led by the current member",
+    description: "List, add, or remove co-leaders for a committee led by the current member, or list the members of a chapter they lead",
     tools: [...COMMITTEE_LEADERSHIP_DOMAIN_TOOL_SETS.committee_co_leaders],
   },
 
