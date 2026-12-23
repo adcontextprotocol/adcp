@@ -410,7 +410,7 @@ Governance thresholds (`reallocation_threshold`, `human_review_required` trigger
 Governance agents MUST aggregate committed spend across all of the following when evaluating any threshold:
 
 - All plans attributable to the same `(owner_principal, seller_agent)` tuple — fragmentation across plans owned by the same principal does not reset the aggregate. `owner_principal` is a defined term, not a wire field: the authenticated buyer principal that synchronized the plan (see [Delegations](#delegations)). Delegated sub-agents share the delegating buyer's aggregate: the `owner_principal` element of the key is the delegating principal, not the sub-agent's `agent_url`. A delegation does NOT mint a fresh per-agent aggregation window, because otherwise the delegation surface itself reopens the fragmentation hole (\$999,900 split across 100 sub-agents, each getting their own \$9,999 budget).
-- Every [spend-commit task](#spend-commit-tasks) — fragmentation across task surfaces does not reset the aggregate. The spend-commit task inventory is the single authoritative list; new spend-commit tasks added there join the aggregate automatically, without a separate edit in this section.
+- Every [spend-commit task](#spend-commit-invocation) — fragmentation across task surfaces does not reset the aggregate. The spend-commit task inventory is the single authoritative list; new spend-commit tasks added there join the aggregate automatically, without a separate edit in this section.
 - The trailing window declared via the `governance.aggregation_window_days` capability (see [get_adcp_capabilities](#governance-aggregation-capability) below). The window slides with wall-clock time, not plan boundaries.
 
 **Evaluation-time semantics (testable).** At the moment of a spend-commit, the governance agent computes
@@ -462,7 +462,7 @@ The schema and hosting mechanism for brand compliance configuration are under de
 A brand's compliance configuration contains two kinds of policies:
 
 - **Registry policies**: References to standardized policies in the [AdCP policy registry](/docs/governance/policy-registry), identified by ID. Each reference MAY include configuration parameters that customize the policy for the brand.
-- **Custom policies**: Brand-specific rules expressed as natural language strings, evaluated by the governance agent using the same approach as [prompt-based policies](/docs/governance/overview#prompt-based-policies).
+- **Custom policies**: Brand-specific rules expressed as natural language strings, evaluated by the governance agent using the same approach as [prompt-based policies](/docs/governance/overview).
 
 The policy team selects registry policies that apply to the brand, configures parameters where needed, and adds any custom policies specific to the brand. The buying team never interacts with this configuration -- they create campaign plans that reference the brand, and the governance agent resolves applicable policies automatically.
 
