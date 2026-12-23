@@ -698,7 +698,7 @@ Media-buy protocol capabilities. Only present if `media_buy` is in `supported_pr
 
 #### accepts_create_without_creatives
 
-`media_buy.accepts_create_without_creatives` says whether [`create_media_buy`](/docs/media-buy/task-reference/create_media_buy) is accepted when no package carries creatives. With `true`, the buy is accepted and reports `pending_creatives`, or another non-failed status, until a creative is assigned, so a buyer can book while a creative is still in review. With `false`, the seller requires at least one creative at create and returns an error otherwise. Absence means not declared; buyers MUST NOT read it as `false`.
+`media_buy.accepts_create_without_creatives` says whether [`create_media_buy`](/docs/media-buy/task-reference/create_media_buy) is accepted when no package carries creatives. With `true`, the buy is accepted and reports `pending_creatives` until a creative is assigned, so a buyer can book while a creative is still in review. With `false`, the seller requires at least one creative at create and returns [`UNSUPPORTED_FEATURE`](/docs/building/verification/compliance-catalog#error-code-unsupported-feature) otherwise. Absence means not declared; buyers MUST NOT read it as `false`. When the flag is absent, send creatives at create or be ready to handle the error.
 
 #### anonymous_discovery
 
