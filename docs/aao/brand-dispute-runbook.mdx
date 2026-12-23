@@ -1,0 +1,66 @@
+---
+title: Brand ownership dispute runbook
+description: Internal procedure for AAO staff resolving contested brand domains that self-service verification cannot settle.
+"og:title": "AdCP — Brand ownership dispute runbook"
+noindex: true
+---
+
+# Brand ownership dispute runbook
+
+**Status: proposed.** The role assignments and response deadlines below need confirmation from the brand and governance owners before this is treated as policy.
+
+A dispute is open when two parties claim the same brand domain, or when someone says the organization listed for a domain should not control it.
+
+## Try self-service first
+
+If the claimant can publish a DNS record for the domain, do not adjudicate by hand. Ask them to sign in to their company organization and ask Addie to verify the domain (`request_brand_domain_challenge`, then `verify_brand_domain_challenge`). DNS verification is the one method that moves a verified brand to a new organization.
+
+**Manual resolution is prohibited** when:
+
+- the claimant can complete the DNS challenge but has not tried;
+- the only evidence is an assertion by email, chat or phone;
+- the person adjudicating works for, or does business with, either party.
+
+Manual handling applies when the DNS challenge reports a collision, when neither party can change DNS (for example during a court or contract dispute), or for an acquisition or transfer that needs documents.
+
+## Roles
+
+| Role | Responsibility |
+|---|---|
+| Intake owner (a named AAO site admin) | Keeps one escalation per domain and dispute, acknowledges the claimant, collects evidence |
+| Adjudicator (a second AAO site admin) | Decides, records the reason, applies the change |
+
+## Evidence, strongest first
+
+1. **Control of the domain:** a completed DNS challenge, or `/.well-known/brand.json` served from the domain. The served file is the brand owner's own declaration, so the registry record cannot override it.
+2. **Domain identity:** sign-in with a verified email address on the domain, or the domain verified on the organization in WorkOS.
+3. **Contractual or legal evidence:** acquisition or assignment agreement, registrar records, trademark registration, court order.
+4. **History:** earlier registry revisions and previously published `brand.json`. This shows who managed the record, not who owns the brand.
+5. **Manual assertion:** a statement from either party. It never decides a dispute alone, and an administrator marking a domain verified is not proof of control.
+
+Higher evidence wins. If both parties hold evidence at the same level, escalate and change nothing.
+
+## Procedure
+
+1. **Intake.** Find the open escalation for the domain (`list_escalations`). Add later reports to it instead of opening another. Acknowledge within 2 business days.
+2. **Request evidence.** Ask both parties, including the current holder. Allow 10 business days.
+3. **Decide** within 5 business days of the evidence window closing.
+4. **Apply.**
+   - New owner confirmed: `transfer_brand_ownership` with a reason that names the escalation.
+   - A bad edit, not a change of owner: roll the record back to an earlier revision from the brand viewer.
+   - Insufficient evidence: leave ownership as it is and say what would change the outcome.
+5. **Close** with `resolve_escalation`: `resolved` if ownership or the record changed, `wont_do` if it did not.
+
+## Conflicts, acquisitions and transfers
+
+- **Two organizations, one domain:** the current holder keeps the record while the dispute is open.
+- **Acquisition or transfer:** prefer the DNS challenge run by the acquirer. Without DNS access, require the agreement or a written release from the previous holder.
+- **Previous holder unreachable:** the claimant still needs evidence at level 1–3.
+
+## Escalation and reversal
+
+Take the case to AAO leadership and legal counsel when there is litigation or a legal demand, when evidence conflicts at the same level, or when a party contests the decision. A decision is reversed by the same procedure: new evidence, a second transfer with its own reason, and a note on the original escalation.
+
+## Audit notes
+
+Record on the escalation: who reported, the evidence received and its level, who decided, the date, the action taken and the reason. Do not paste personal documents into the notes; record where they are held.
