@@ -42,7 +42,7 @@ incomplete legacy result into an apparently complete compact success.
 
 | Operation or behavior | 2.5 | 3.0 | 3.1 | 3.2 native |
 |---|---|---|---|---|
-| Published product listing | No wholesale or pagination contract; not losslessly projectable | Wholesale and pagination exist, but no seller-issued feed or pricing fence | Lossless for the common representable field subset when a real wholesale feed version and cache scope are returned | `list_products` |
+| Published product listing | No listed or pagination contract; not losslessly projectable | Listed and pagination exist, but no seller-issued feed or pricing fence | Lossless for the common representable field subset when a real listing version and cache scope are returned | `list_products` |
 | Exact product-ID lookup | No exhaustive-feed guarantee | Coordinator may exhaust pages, but cannot claim a snapshot fence | Coordinator may exhaust pages under one feed version and MUST abort if the version changes | `criteria.product_ids` |
 | Brief with proposals | Products only; proposals do not exist | Proposals are optional | Proposals are optional | `request_proposals` requires proposals on native success |
 | Brief with products and no proposals | Valid | Valid | Valid | Compatibility `products_available`; never native seller output |
@@ -279,7 +279,7 @@ blindly repeated.
 The coordinator may offer `listed_purchase` only after it has:
 
 1. re-read the selected products from a real seller-issued, account-scoped
-   wholesale feed;
+   listing;
 2. verified that every selected product and pricing option is present in that
    same selection;
 3. obtained the seller-issued `feed_version` and, when the seller separates
@@ -367,10 +367,10 @@ additional implementation-specific preflight required by the legacy seller.
 
 ## Product listing projection
 
-`list_products` may project to 3.1 `get_products` wholesale when every requested
+`list_products` may project to 3.1 `get_products` listed when every requested
 criterion has an exact legacy representation. The mapping is:
 
-- `wholesale_feed_version` to `feed_version`;
+- `listing_version` to `feed_version`;
 - legacy `pricing_version` to compact `pricing_version`;
 - the same `cache_scope` without widening account scope; and
 - legacy pagination cursor to compact `next_cursor`.
@@ -381,7 +381,7 @@ feed version. A changed or missing version invalidates the walk; combining rows
 from different versions would fabricate a snapshot.
 
 3.0 has pagination but no seller-issued feed/pricing fence. 2.5 has neither a
-wholesale nor exhaustive pagination contract. A coordinator MUST NOT represent
+listed nor exhaustive pagination contract. A coordinator MUST NOT represent
 either as an ordinary fenced `list_products` result. It may expose a separately
 named read-only compatibility view, but that view is not actionable through
 `buy_products` without the products-only continuation rules above.

@@ -77,7 +77,7 @@
     {"rule":"missing-spec","site":"core/targeting.json#/x-adcp-validation"},
     {"rule":"missing-spec","site":"core/tracker-execution-contract.json#/x-adcp-validation"},
     {"rule":"missing-spec","site":"core/vast-media-file-requirements.json#/x-adcp-validation"},
-    {"rule":"missing-spec","site":"core/wholesale-feed-webhook.json#/x-adcp-validation"},
+    {"rule":"missing-spec","site":"core/listing-webhook.json#/x-adcp-validation"},
     {"rule":"missing-spec","site":"creative/list-creatives-response.json#/properties/creatives/items/x-adcp-validation"},
     {"rule":"missing-spec","site":"error-details/creative-representation-unresolved.json#/properties/representation_rejections/x-adcp-validation"},
     {"rule":"missing-spec","site":"governance/policy-category-definition.json#/x-adcp-validation"},

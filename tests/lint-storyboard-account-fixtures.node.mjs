@@ -401,9 +401,9 @@ test('fixture variants match the SDK request builder sandbox behavior', () => {
     sample_request: { buying_mode: 'brief', account },
   }, {}, options);
   const wholesale = enrichRequest({
-    id: 'wholesale',
+    id: 'listed',
     task: 'get_products',
-    sample_request: { buying_mode: 'wholesale', account },
+    sample_request: { buying_mode: 'listed', account },
   }, {}, options);
 
   assert.equal(ordinary.account.sandbox, true);

@@ -271,15 +271,15 @@ exactly, it either omits the product or returns sparse
 `targeting_resolution.modifications`; selecting that request-scoped product
 accepts the disclosed changes.
 
-### Q: What does `buying_mode: "wholesale"` mean? We don't expose a wholesale product feed.
+### Q: What does `buying_mode: "listed"` mean? We don't expose a product listing.
 
-**A:** In wholesale mode, buyers are requesting baseline products available without publisher curation or proposal generation.
+**A:** In listed mode, buyers are requesting baseline products available without publisher curation or proposal generation.
 
-This does not make filters wholesale-only. Filters are hard product constraints
-in `brief`, `wholesale`, and `refine`; wholesale only changes the curation,
+This does not make filters listed-only. Filters are hard product constraints
+in `brief`, `listed`, and `refine`; listed only changes the curation,
 response-timing, and feed-versioning behavior.
 
-**If you don't offer a wholesale product feed**, return an error:
+**If you don't offer a product listing**, return an error:
 ```json
 {
   "message": "We require a campaign brief to recommend products. Please provide details about your campaign goals, audience, and objectives.",
@@ -287,7 +287,7 @@ response-timing, and feed-versioning behavior.
 }
 ```
 
-**If you do offer wholesale access**, return products matching the provided filters (format types, delivery type, etc.).
+**If you do offer listed access**, return products matching the provided filters (format types, delivery type, etc.).
 
 ### Q: Should buyers call `list_creative_formats` before or after `get_products`?
 

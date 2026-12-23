@@ -10,7 +10,7 @@ requires:
   - collect_product_pages_runner
 requires_all_capabilities:
   - path: media_buy.buying_modes
-    contains: wholesale
+    contains: listed
   - path: compliance_testing.scenarios
     contains: seed_product
 required_tools:
@@ -28,7 +28,7 @@ caller:
   role: buyer_agent
   example: Compliance test harness
 prerequisites:
-  description: Wholesale discovery must expose a native custom declaration with the exact format_shape, format_schema URI and digest used by this fixture. The controller seeds that contract only after this evidence is established; a different custom schema produces a visible fixture_unsatisfied coverage gap.
+  description: Listed discovery must expose a native custom declaration with the exact format_shape, format_schema URI and digest used by this fixture. The controller seeds that contract only after this evidence is established; a different custom schema produces a visible fixture_unsatisfied coverage gap.
   test_kit: test-kits/acme-outdoor.yaml
   controller_seeding: true
 context:
@@ -104,7 +104,7 @@ phases:
             product_id: canonical_formats_custom_takeover
             fixture:
               name: Canonical Formats Custom Takeover
-              description: Seeded wholesale product for custom v2-only format_schema declaration validation.
+              description: Seeded listed product for custom v2-only format_schema declaration validation.
               publisher_properties:
                 - publisher_domain: outdoormagazine.example
                   selection_type: all
@@ -174,7 +174,7 @@ phases:
           Return the seeded canonical_formats_custom_takeover product with a
           custom v2-only declaration and digest-pinned format_schema reference.
         sample_request:
-          buying_mode: wholesale
+          buying_mode: listed
           filters:
             channels:
               - display

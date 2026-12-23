@@ -117,7 +117,7 @@ asyncio.run(main())
 | `billing_entity` | object | No | Structured business entity details for the account's current invoiced party. Contains `legal_name` (required), plus optional `vat_id`, `tax_id`, `registration_number`, `address`, `contacts`, and `bank`. Bank details are write-only — included in requests but never echoed in responses. Do not use this field to stage a destination operator during a handoff; use `destination_billing_entity`. See [billing entity and invoice recipient](/docs/building/by-layer/L2/accounts-and-agents#billing-entity-and-invoice-recipient). |
 | `payment_terms` | string | No | Payment terms for this account: `net_15`, `net_30`, `net_45`, `net_60`, `net_90`, or `prepay`. The seller must either accept these terms or reject the account — terms are never silently remapped. When omitted, the seller applies its default terms. |
 | `sandbox` | boolean | No | When true, set up a sandbox account with no real platform calls or billing. An account attribute set when the account opens; it never changes. Only applicable to buyer-declared accounts (`require_operator_auth: false`). For account-id namespaces, sandbox accounts are pre-existing test accounts discovered via [`list_accounts`](/docs/accounts/tasks/list_accounts) or supplied out-of-band. |
-| `notification_configs` | array | No | Account-level webhook subscribers for events that outlive any single media buy: creative lifecycle notifications, account status changes, and wholesale feed change webhooks. Omit to leave existing subscribers unchanged; send `[]` to remove all subscribers; send a full array to replace. Entries are keyed by account-scoped `subscriber_id`; an existing `subscriber_id` is upserted, and persisted IDs absent from the sent array are removed. |
+| `notification_configs` | array | No | Account-level webhook subscribers for events that outlive any single media buy: creative lifecycle notifications, account status changes, and listing change webhooks. Omit to leave existing subscribers unchanged; send `[]` to remove all subscribers; send a full array to replace. Entries are keyed by account-scoped `subscriber_id`; an existing `subscriber_id` is upserted, and persisted IDs absent from the sent array are removed. |
 | `reporting_delivery_configs` | array | No | Experimental caller/account-owned durable reporting desired state. Each entry selects one atomic capability `offering_id` and its exact `report_definition_id`, chooses `delivery_only` or `consumer_receipt` reconciliation, and creates an immutable semantic `(delivery_config_id, delivery_config_version)` generation; only lifecycle intent may change in place. Billing uses `consumer_receipt`. A billing generation follows the subscription continuity rules: a new generation or an account timezone change is a cutover that owes a stub period when the schedules' boundaries don't meet, and the seller delivers on a buy only inside its flight ([billing stubs](/docs/media-buy/task-reference/get_reporting_status#which-periods-are-owed)). Omit to preserve the caller's set; send `[]` to deactivate it. Destination coordinates are secret-free, and a caller-scoped immutable `destination_ref` may be reused across separately authorized accounts. A `delivery_config_id` equal to one of the caller's [reporting subscription](/docs/protocol/sync_principal#reporting-subscriptions) `subscription_id` values is rejected, and an active entry takes precedence over the caller's own subscriptions for this account and its `feed_purpose`, never another caller's. See [`get_reporting_status`](/docs/media-buy/task-reference/get_reporting_status). |
 
 **Account identity**: The seller-assigned `account_id` identifies the account. `brand.domain`, optional `brand.brand_id`, and `operator` name the account's parties. `brand.countries`, `operator_unit`, `currency`, `timezone`, and `sandbox` are account attributes: an entry sets them, and they never change which account the `account_id` names. Country order has no meaning, and per-call BrandRef fields never affect lookup or account creation.
@@ -297,7 +297,7 @@ The response result row mirrors the request's discriminator, and the two identit
 
 ## Account-level webhook subscriptions
 
-`notification_configs[]` carries account-level webhook subscribers for creative lifecycle and assignment changes, `indicators.changed`, account status, wholesale feed changes, and future account-anchored events.
+`notification_configs[]` carries account-level webhook subscribers for creative lifecycle and assignment changes, `indicators.changed`, account status, listing changes, and future account-anchored events.
 
 Indicator and assignment subscriptions are prospective: activation or reactivation does not replay conditions that were already current. After activation, buyers establish a complete baseline through [`get_media_buys`](/docs/media-buy/task-reference/get_media_buys) before relying on later invalidations: enumerate known media-buy IDs or request every media-buy status and follow pagination to exhaustion, without an indicator filter. The optional bounded [`list_creatives`](/docs/creative/task-reference/list_creatives) projection is not sufficient to prove complete state.
 
@@ -325,7 +325,7 @@ optional `through_cursor` is a target watermark, never a checkpoint to install
 without reading intervening pages. Existing specialized notifications may
 overlap this generic fire.
 
-For these event types, "wholesale feed" means the seller's buyable wholesale product and signals feeds returned by [`get_products`](/docs/media-buy/task-reference/get_products) or [`get_signals`](/docs/signals/tasks/get_signals); it is not the buyer-provided feeds managed by [`sync_catalogs`](/docs/media-buy/task-reference/sync_catalogs).
+For these event types, "listing" means the seller's buyable listed product and signals feeds returned by [`get_products`](/docs/media-buy/task-reference/get_products) or [`get_signals`](/docs/signals/tasks/get_signals); it is not the buyer-provided feeds managed by [`sync_catalogs`](/docs/media-buy/task-reference/sync_catalogs).
 
 Permitted in **both** provisioning and settings-update modes. Declarative semantics:
 
@@ -341,7 +341,7 @@ Each entry has:
 
 - `subscriber_id` — buyer-supplied identifier, unique within the account; echoed on every fire so multi-subscriber accounts can route by endpoint
 - `url` — HTTPS endpoint URL. Sellers MUST complete an endpoint activation challenge or equivalent proof-of-control before treating a new or changed active subscriber as active.
-- `event_types[]` — types the subscriber wants. Only account-anchored types are permitted (today: `creative.status_changed`, `creative.assignment_changed`, `indicators.changed`, `creative.purged`, `account.status_changed`, `account.change_recorded`, `product.created`, `product.updated`, `product.priced`, `product.removed`, `signal.created`, `signal.updated`, `signal.priced`, `signal.removed`, `wholesale_feed.bulk_change`, the experimental `proposal.offered`, and the experimental `collection_card.updated`, `collection_card.removed` and `collection_catalog.bulk_change`, which a buyer registers only with a seller that lists them in `wholesale_feed_webhooks.event_types`; see [`list_collections`](/docs/media-buy/task-reference/list_collections#collection-card-webhooks)). Sellers MUST reject any media-buy-anchored type (`scheduled`, `final`, `delayed`, `adjusted`, `window_update`, `impairment`) or agent-anchored type (`capabilities.changed`) as a per-account validation failure with [`INVALID_REQUEST`](/docs/building/verification/compliance-catalog#error-code-invalid-request) or [`VALIDATION_ERROR`](/docs/building/verification/compliance-catalog#error-code-validation-error) in `accounts[].errors[]`, and `error.field` MUST point at the invalid `event_types` entry.
+- `event_types[]` — types the subscriber wants. Only account-anchored types are permitted (today: `creative.status_changed`, `creative.assignment_changed`, `indicators.changed`, `creative.purged`, `account.status_changed`, `account.change_recorded`, `product.created`, `product.updated`, `product.priced`, `product.removed`, `signal.created`, `signal.updated`, `signal.priced`, `signal.removed`, `listing.bulk_change`, the experimental `proposal.offered`, and the experimental `collection_card.updated`, `collection_card.removed` and `collection_catalog.bulk_change`, which a buyer registers only with a seller that lists them in `listing_webhooks.event_types`; see [`list_collections`](/docs/media-buy/task-reference/list_collections#collection-card-webhooks)). Sellers MUST reject any media-buy-anchored type (`scheduled`, `final`, `delayed`, `adjusted`, `window_update`, `impairment`) or agent-anchored type (`capabilities.changed`) as a per-account validation failure with [`INVALID_REQUEST`](/docs/building/verification/compliance-catalog#error-code-invalid-request) or [`VALIDATION_ERROR`](/docs/building/verification/compliance-catalog#error-code-validation-error) in `accounts[].errors[]`, and `error.field` MUST point at the invalid `event_types` entry.
 - `product_payload_view` — `canonical` for a [`list_products`](/docs/media-buy/task-reference/list_products) mirror or `legacy` for the 3.x `get_products` shape. Omission defaults to `legacy`; valid only when a product event is selected. Sellers echoing configs MUST NOT add `product_payload_view` to a config that selects no product event.
 - `authentication` (optional) — legacy Bearer or HMAC-SHA256. Omit to use the default RFC 9421 webhook profile. A seller with `legacy_hmac_fallback: false` rejects an entry that carries it with [`UNSUPPORTED_FEATURE`](/docs/building/verification/compliance-catalog#error-code-unsupported-feature) in `accounts[].errors[]`. When present, the same signed-registration downgrade-resistance rules as `push_notification_config.authentication` apply. Credentials are write-only — sellers omit them on reads.
 - `active` (default `true`) — set `false` to pause a subscriber without removing the registration. Sellers MAY skip only the outbound proof challenge while `active: false`; they MUST still enforce HTTPS parsing, hostname normalization, and reserved-range rejection on write. Paused subscribers MUST NOT receive fires until reactivated. Reactivation MUST repeat full SSRF validation with connect pinning plus proof-of-control for any tuple without current valid proof.
@@ -436,7 +436,7 @@ Example — register a buyer-side endpoint plus an audit bus on an account-id na
 }
 ```
 
-Example — register a wholesale feed mirror subscriber for wholesale product and signal changes:
+Example — register a listing mirror subscriber for listed product and signal changes:
 
 ```json
 {
@@ -446,8 +446,8 @@ Example — register a wholesale feed mirror subscriber for wholesale product an
       "account": { "account_id": "acc_acme_pinnacle" },
       "notification_configs": [
         {
-          "subscriber_id": "wholesale-feed-sync",
-          "url": "https://buyer.example/webhooks/adcp/wholesale-feed",
+          "subscriber_id": "listing-sync",
+          "url": "https://buyer.example/webhooks/adcp/listing",
           "event_types": [
             "product.created",
             "product.updated",
@@ -457,7 +457,7 @@ Example — register a wholesale feed mirror subscriber for wholesale product an
             "signal.updated",
             "signal.priced",
             "signal.removed",
-            "wholesale_feed.bulk_change"
+            "listing.bulk_change"
           ],
           "active": true
         }
@@ -492,7 +492,7 @@ Governance agents registered via [`sync_governance`](/docs/accounts/tasks/sync_g
 
 Verify applied state via [`list_accounts`](/docs/accounts/tasks/list_accounts) — the response carries the current persisted `notification_configs[]` per account with credentials redacted. `sync_accounts` also echoes the current sanitized set on `created`, `updated`, and `unchanged` results when the request included `notification_configs` or any persisted subscribers already exist.
 
-Wholesale feed notifications are registered here, not through a separate subscription task. The webhook body is [`wholesale-feed-webhook.json`](https://adcontextprotocol.org/schemas/v3/core/wholesale-feed-webhook.json): it carries a canonical product replacement for `list_products` subscribers (or the legacy Product view for `get_products` subscribers), signal changes, or a bulk-change summary plus the post-change `wholesale_feed_version`. Sellers MUST apply the same per-subscriber authorization and scope predicate used by the corresponding wholesale read before emitting each webhook. For a detected gap, repair with the mirror's last applied version; for uncertain or bulk state, omit the conditional token and replace from `list_products` / `get_signals`. See [wholesale_feed_webhooks](/docs/protocol/get_adcp_capabilities#wholesale_feed_webhooks) for capability declaration and event semantics.
+Listing notifications are registered here, not through a separate subscription task. The webhook body is [`listing-webhook.json`](https://adcontextprotocol.org/schemas/v3/core/listing-webhook.json): it carries a canonical product replacement for `list_products` subscribers (or the legacy Product view for `get_products` subscribers), signal changes, or a bulk-change summary plus the post-change `listing_version`. Sellers MUST apply the same per-subscriber authorization and scope predicate used by the corresponding listing read before emitting each webhook. For a detected gap, repair with the mirror's last applied version; for uncertain or bulk state, omit the conditional token and replace from `list_products` / `get_signals`. See [listing_webhooks](/docs/protocol/get_adcp_capabilities#listing_webhooks) for capability declaration and event semantics.
 
 ## Common scenarios
 

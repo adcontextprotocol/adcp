@@ -25,7 +25,7 @@ const CAPS = {
   status: 'completed',
   adcp: { major_versions: [3], supported_versions: ['3.2'], idempotency: { supported: false } },
   supported_protocols: ['media_buy'],
-  media_buy: { buying_modes: ['brief', 'wholesale'] },
+  media_buy: { buying_modes: ['brief', 'listed'] },
   compliance_testing: { scenarios: SCENARIOS },
 };
 
@@ -105,9 +105,9 @@ async function execute(kind, { adversarialAccount = false, broken, configureBran
           data = { success: true };
         }
       } else if (name === 'get_products') {
-        assert.equal(request.buying_mode, 'wholesale');
+        assert.equal(request.buying_mode, 'listed');
         assert.deepEqual(request.account, expectedAccount, 'discovery uses the same sandbox account as purchase');
-        data = { status: 'completed', products: discoveryFailure ? [{ product_id: 'malformed-private-fixture' }] : [offer], cache_scope: 'account', wholesale_feed_version: 'v1' };
+        data = { status: 'completed', products: discoveryFailure ? [{ product_id: 'malformed-private-fixture' }] : [offer], cache_scope: 'account', listing_version: 'v1' };
       } else if (name === 'create_media_buy') {
         assert.deepEqual(request.account, expectedAccount, 'untrusted controller data cannot downgrade the purchase account');
         if (!configureBrand && request.brand?.domain !== doc.context.sandbox_brand.domain) {

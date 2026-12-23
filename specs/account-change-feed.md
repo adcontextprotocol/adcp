@@ -129,7 +129,7 @@ resource.
 | Audiences | `sync_audiences` discovery mode | Native/connected identity, management origin, and current revision are required before a seller advertises audience coverage. Raw members never enter the feed. |
 | Event sources | `sync_event_sources` discovery mode | Buyer- and seller-managed sources are source-neutral and changes are recorded. |
 | Catalogs | `sync_catalogs` discovery mode | Native/connected identity, management origin, and current revision are required before catalog coverage is advertised. Item bodies do not enter the feed. |
-| Wholesale products and signals | `list_products` / `get_signals` | Existing versioned feeds stay authoritative. Account changes record control or bulk revisions rather than duplicating every feed entity body. |
+| Listed products and signals | `list_products` / `get_signals` | Existing versioned feeds stay authoritative. Account changes record control or bulk revisions rather than duplicating every feed entity body. |
 
 An implementation MUST NOT advertise a resource type whose current material
 state cannot be recovered through its named read. Inline-only creative bodies,

@@ -6,7 +6,7 @@ description: "How to keep AdCP responses lean with proposal planning, product fi
 ---
 
 When a buyer agent calls an AdCP seller, the response can range from a few
-seller-planned proposals to a wholesale mirror containing detailed product,
+seller-planned proposals to a listing mirror containing detailed product,
 signal, and placement metadata. This page covers the controls that keep those
 responses right-sized—and the client-side projection that matters most.
 
@@ -46,7 +46,7 @@ Practical levers, in the order worth reaching for:
 4. **Paginate what remains.** `tools/list` is cursor-pageable at the MCP layer; clients that need the whole catalog follow `nextCursor` until it is absent.
 5. **Trim capability declarations to what you support.** A capabilities document is a declaration, not a product catalog — move anything enumerable behind a task that can paginate.
 
-**Not every byte is self-declared.** Two fields enumerate relationships a *counterparty* asserts: `media_buy.portfolio.publisher_domains` and `signals.data_provider_domains` are populated from those counterparties' own `adagents.json`, which any domain owner writes unilaterally and without your consent. Mirror either one wholesale and a stranger can inflate your capabilities document past 64 KiB — and if you sign under the deprecated RFC 9421 profile, whose signing-key path does not narrow, what breaks is your signature verification, a cache cycle after the fact. From 3.3 a normative byte budget caps any single counterparty-asserted field at 8,192 bytes and both together at 16,384, measured as uncompressed serialized JSON; the structural bounds (100 unique entries, 253 chars each) are graded by the conformance storyboard and become schema constraints in 4.0. Select what you actually represent rather than reflecting whatever asserts you; where the real set does not fit, truncate and set `publisher_domains_complete: false` (or `data_provider_domains_complete: false`) so buyers resolve authorization per-publisher instead of reading your sample as an allowlist. See [Response size bounds](/docs/building/by-layer/L1/security#response-size-bounds).
+**Not every byte is self-declared.** Two fields enumerate relationships a *counterparty* asserts: `media_buy.portfolio.publisher_domains` and `signals.data_provider_domains` are populated from those counterparties' own `adagents.json`, which any domain owner writes unilaterally and without your consent. Mirror either one listed and a stranger can inflate your capabilities document past 64 KiB — and if you sign under the deprecated RFC 9421 profile, whose signing-key path does not narrow, what breaks is your signature verification, a cache cycle after the fact. From 3.3 a normative byte budget caps any single counterparty-asserted field at 8,192 bytes and both together at 16,384, measured as uncompressed serialized JSON; the structural bounds (100 unique entries, 253 chars each) are graded by the conformance storyboard and become schema constraints in 4.0. Select what you actually represent rather than reflecting whatever asserts you; where the real set does not fit, truncate and set `publisher_domains_complete: false` (or `data_provider_domains_complete: false`) so buyers resolve authorization per-publisher instead of reading your sample as an allowlist. See [Response size bounds](/docs/building/by-layer/L1/security#response-size-bounds).
 
 **Large format catalogs.** `creative.supported_formats` is the 3.2 source of truth for format discovery — it replaced the pageable `list_creative_formats` task — so a creative agent with a real format catalog serves a larger capabilities document. From 3.3 the capabilities schema bounds every array, string, and map by structure, including 256 entries for this catalog, so a producer has a per-field limit to design to ([Response Size Bounds](/docs/building/by-layer/L1/security#response-size-bounds)). Those structural bounds are the protocol's limit on the document, and agents MUST NOT design to a byte figure ([#8198](https://github.com/adcontextprotocol/adcp/issues/8198)). Receivers commonly apply a backstop around 64 KiB (`MAX_CAPABILITIES_BYTES`) at the HTTP or gateway layer, so a catalog that nears that figure is a reason to declare less, not a budget to fill. The 64 KiB budget binds only the discovery path of the [RFC 9421 signing profile](/docs/building/by-layer/L1/security#discovering-an-agents-signing-keys-via-brand_json_url), which 3.3 deprecates, and 3.x adds no way around it to that profile. A creative agent that signs and has a large catalog has two options. Adopt the [Web Bot Auth profile](/docs/building/by-layer/L1/wba-profile): its keys come from the origin's key directory and no capabilities call is made, so the catalog does not gate signing. Or, while it stays on the RFC 9421 profile, keep the capabilities document under 64 KiB by declaring the format contracts you actually build rather than every variant you could. Note that the counterparty budgets above are sub-caps, not an allowance: bounding the counterparty-asserted fields does not buy headroom for a catalog, and on that profile a document that clears 64 KiB on self-declared content alone fails the same way.
 
@@ -96,7 +96,7 @@ typed `refine_proposals` requests to narrow the plan without retransmitting the
 full source response.
 
 Use `list_products` instead when the buyer wants published offers or maintains
-a wholesale mirror. A mirror is a feed-synchronization topology, not a cheaper
+a listing mirror. A mirror is a feed-synchronization topology, not a cheaper
 proposal mode.
 
 ## `fields` selector for lightweight discovery
@@ -177,11 +177,11 @@ A token-efficient AdCP integration follows this pattern:
 2. **Use typed `refine_proposals`.** Carry proposal IDs and changes, not the full prior response, into the next turn.
 3. **Store raw responses client-side.** Don't feed full product objects into the model context. Extract what matters, summarize the rest.
 4. **Read truncation flags before paginating delivery.** If `by_geo_truncated: false`, you already have everything — no need for follow-up calls.
-5. **Treat wholesale as synchronization.** Bootstrap with `list_products`, apply product webhooks, and use versioned reads for repair.
+5. **Treat listed as synchronization.** Bootstrap with `list_products`, apply product webhooks, and use versioned reads for repair.
 
 <CardGroup cols={2}>
   <Card title="Discovery and planning" icon="magnifying-glass" href="/docs/media-buy/product-discovery/">
-    Choose published offers, wholesale mirroring, or seller-planned proposals.
+    Choose published offers, listed mirroring, or seller-planned proposals.
   </Card>
   <Card title="list_products reference" icon="list" href="/docs/media-buy/task-reference/list_products">
     Field selection, cursor pagination, feed versions, and mirror repair.

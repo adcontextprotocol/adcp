@@ -157,7 +157,7 @@ function seller({ defect, reject, order = 'fixture', pageSize } = {}) {
   return { client, calls, reads };
 }
 
-async function run(name, options = {}, buyingModes = ['brief', 'wholesale', 'refine']) {
+async function run(name, options = {}, buyingModes = ['brief', 'listed', 'refine']) {
   const { client, calls, reads } = seller(options);
   const result = await runStoryboard('https://seller.example/mcp', scenario(name), {
     protocol: 'mcp',
@@ -264,14 +264,14 @@ test('fields: a seller that ignores the projection is still conformant', async (
   client.executeTask = async (task, request) => original(task, task === 'get_products' ? { ...request, fields: undefined } : request);
   const result = await runStoryboard('https://seller.example/mcp', scenario('fields'), {
     protocol: 'mcp', agentTools: TOOLS,
-    _profile: { tools: TOOLS, raw_capabilities: { media_buy: { buying_modes: ['wholesale'] } } },
+    _profile: { tools: TOOLS, raw_capabilities: { media_buy: { buying_modes: ['listed'] } } },
     _controllerCapabilities: { detected: true, scenarios: SEED_SCENARIOS },
     _client: client,
   });
   assert.equal(result.overall_passed, true, JSON.stringify(failedSteps(result)));
 });
 
-for (const [name, mode] of [['format_ids', 'wholesale'], ['preferred_delivery_types', 'wholesale'], ['fields', 'wholesale'], ['refine_batch', 'refine']]) {
+for (const [name, mode] of [['format_ids', 'listed'], ['preferred_delivery_types', 'listed'], ['fields', 'listed'], ['refine_batch', 'refine']]) {
   test(`${name}: a seller without ${mode} is not graded and is not seeded`, async () => {
     const { result, calls } = await run(name, {}, ['brief']);
     assert.equal(result.failed_count, 0);

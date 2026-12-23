@@ -2,7 +2,7 @@ id: media_buy_seller/product_filter_behavior
 version: "1.0.1"
 title: "Seller applies deterministic product filters in supported buying modes"
 category: media_buy_seller
-summary: "Verifies schema-valid get_products filters affect brief curation, wholesale feeds, and refinement instead of silently no-oping."
+summary: "Verifies schema-valid get_products filters affect brief curation, listings, and refinement instead of silently no-oping."
 track: media_buy
 requires:
   - controller
@@ -14,12 +14,12 @@ required_tools:
 
 narrative: |
   Deterministic offer filters have the same exclusion semantics in brief,
-  wholesale, and refine modes. Buying mode changes curation and lifecycle
+  listed, and refine modes. Buying mode changes curation and lifecycle
   behavior, not whether filters apply.
 
-  Brief is universally supported. Wholesale and refine are tested only when
+  Brief is universally supported. Listed and refine are tested only when
   advertised in media_buy.buying_modes; an absent declaration defaults to brief.
-  Refinement uses a product returned by the brief, independently of wholesale.
+  Refinement uses a product returned by the brief, independently of listed.
 
   The controller seeds a matching OLV product and a display-channel negative
   control, both with non-guaranteed auction pricing. A separate request asks
@@ -187,21 +187,21 @@ phases:
             description: "Every returned product satisfies the requested guaranteed delivery type"
 
   - id: wholesale_filters
-    title: "Apply filters to the wholesale product feed"
+    title: "Apply filters to the product listing"
     requires_capability:
       path: media_buy.buying_modes
-      contains: wholesale
+      contains: listed
     depends_on: []
     steps:
       - id: get_filtered_wholesale_products
-        title: "Exclude the channel negative control from the wholesale feed"
+        title: "Exclude the channel negative control from the listing"
         task: get_products
         schema_ref: "media-buy/get-products-request.json"
         response_schema_ref: "media-buy/get-products-response.json"
         doc_ref: "/media-buy/task-reference/get_products"
         stateful: true
         sample_request:
-          buying_mode: "wholesale"
+          buying_mode: "listed"
           brand:
             domain: "acmeoutdoor.example"
           filters: *matching_filters
@@ -225,11 +225,11 @@ phases:
           - check: field_contains
             path: "products[0].channels[*]"
             value: "olv"
-            description: "Returned wholesale product has the requested channel"
+            description: "Returned listed product has the requested channel"
           - check: field_value
             path: "products[0].delivery_type"
             value: "non_guaranteed"
-            description: "Returned wholesale product has the requested delivery type"
+            description: "Returned listed product has the requested delivery type"
           - check: field_excludes
             path: "products[*].product_id"
             value: "filter_behavior_negative_channel"
@@ -240,14 +240,14 @@ phases:
             description: "The requested delivery-type comparand is echoed unchanged"
 
       - id: get_filtered_wholesale_guaranteed_products
-        title: "Apply the delivery predicate to the wholesale feed"
+        title: "Apply the delivery predicate to the listing"
         task: get_products
         schema_ref: "media-buy/get-products-request.json"
         response_schema_ref: "media-buy/get-products-response.json"
         doc_ref: "/media-buy/task-reference/get_products"
         stateful: true
         sample_request:
-          buying_mode: "wholesale"
+          buying_mode: "listed"
           brand:
             domain: "acmeoutdoor.example"
           filters: *guaranteed_filters
@@ -267,7 +267,7 @@ phases:
           - check: all_fields_in_context_array
             path: "products[*].delivery_type"
             context_key: "filter_behavior_wholesale_negative_delivery_types"
-            description: "Every wholesale product satisfies the requested guaranteed delivery type"
+            description: "Every listed product satisfies the requested guaranteed delivery type"
 
   - id: refine_filters
     title: "Apply replacement filters during refinement"

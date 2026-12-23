@@ -93,7 +93,7 @@
       },
       {
         "required": [
-          "wholesale_feed_version"
+          "listing_version"
         ]
       },
       {

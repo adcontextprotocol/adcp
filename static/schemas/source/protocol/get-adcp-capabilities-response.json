@@ -440,7 +440,7 @@
       "description": "Collection card webhook event types are repaired through list_collections, so listing any of them requires media_buy.collection_catalog.",
       "if": {
         "properties": {
-          "wholesale_feed_webhooks": {
+          "listing_webhooks": {
             "properties": {
               "event_types": {
                 "contains": {
@@ -451,7 +451,7 @@
             "required": ["event_types"]
           }
         },
-        "required": ["wholesale_feed_webhooks"]
+        "required": ["listing_webhooks"]
       },
       "then": {
         "properties": {
@@ -1761,7 +1761,7 @@
         },
         "anonymous_discovery": {
           "type": "boolean",
-          "description": "Whether this seller accepts product discovery without caller credentials. This applies to list_products and to get_products in brief or wholesale mode; it does not apply to proposal refinement or finalization, purchasing, account-scoped reads, or mutations. true means an anonymous discovery request can produce a successful response, but the response may be a public subset and may differ from results for an authenticated principal or selected account. false means these discovery calls require an authenticated principal. Absence means unspecified legacy behavior, so callers probe and handle AUTH_MISSING. A valid authenticated request is never rejected merely because credentials were supplied. true is inconsistent with account.required_for_products=true because an anonymous caller cannot select protected account context.",
+          "description": "Whether this seller accepts product discovery without caller credentials. This applies to list_products and to get_products in brief or listed mode; it does not apply to proposal refinement or finalization, purchasing, account-scoped reads, or mutations. true means an anonymous discovery request can produce a successful response, but the response may be a public subset and may differ from results for an authenticated principal or selected account. false means these discovery calls require an authenticated principal. Absence means unspecified legacy behavior, so callers probe and handle AUTH_MISSING. A valid authenticated request is never rejected merely because credentials were supplied. true is inconsistent with account.required_for_products=true because an anonymous caller cannot select protected account context.",
           "x-added-in": "3.2.0"
         },
         "acceptance_policy_discovery": {
@@ -1812,10 +1812,10 @@
         },
         "buying_modes": {
           "type": "array",
-          "description": "Buying modes this seller supports on get_products. 'brief' (semantic discovery driven by the brief) is universally supported and implicit. 'wholesale' (raw wholesale product feed enumeration — caller omits brief and the seller returns the full priced product feed, paginated) is opt-in and SHOULD be declared explicitly so buyers can probe before issuing wholesale calls. 'refine' lets buyers iterate on prior products/proposals and is also the vehicle for finalizing draft proposals when the seller returns them. Sellers MAY declare ['brief', 'wholesale'] to signal wholesale support; absent declaration is treated as ['brief'] for wholesale-feed probing purposes and sellers MAY return INVALID_REQUEST for wholesale calls they do not support. Symmetric with signals.discovery_modes.",
+          "description": "Buying modes this seller supports on get_products. 'brief' (semantic discovery driven by the brief) is universally supported and implicit. 'listed' (raw product listing enumeration — caller omits brief and the seller returns the full priced product feed, paginated) is opt-in and SHOULD be declared explicitly so buyers can probe before issuing listed calls. 'refine' lets buyers iterate on prior products/proposals and is also the vehicle for finalizing draft proposals when the seller returns them. Sellers MAY declare ['brief', 'listed'] to signal listed support; absent declaration is treated as ['brief'] for listing probing purposes and sellers MAY return INVALID_REQUEST for listed calls they do not support. Symmetric with signals.discovery_modes.",
           "items": {
             "type": "string",
-            "enum": ["brief", "wholesale", "refine"]
+            "enum": ["brief", "listed", "refine"]
           },
           "minItems": 1,
           "uniqueItems": true,
@@ -2949,7 +2949,7 @@
       "properties": {
         "anonymous_discovery": {
           "type": "boolean",
-          "description": "Whether this agent accepts get_signals discovery without caller credentials in brief or wholesale mode. true means an anonymous discovery request can produce a successful response, but the response may be a public subset and may differ from results for an authenticated principal or selected account. false means get_signals requires an authenticated principal. Absence means unspecified legacy behavior, so callers probe and handle AUTH_MISSING. A valid authenticated request is never rejected merely because credentials were supplied.",
+          "description": "Whether this agent accepts get_signals discovery without caller credentials in brief or listed mode. true means an anonymous discovery request can produce a successful response, but the response may be a public subset and may differ from results for an authenticated principal or selected account. false means get_signals requires an authenticated principal. Absence means unspecified legacy behavior, so callers probe and handle AUTH_MISSING. A valid authenticated request is never rejected merely because credentials were supplied.",
           "x-added-in": "3.2.0"
         },
         "data_provider_domains": {
@@ -2995,10 +2995,10 @@
         },
         "discovery_modes": {
           "type": "array",
-          "description": "Discovery modes this signals agent supports on get_signals. 'brief' (default — every signals agent supports this): semantic discovery driven by signal_spec or signal_refs, with deprecated signal_ids accepted for older clients. 'wholesale': raw wholesale signals feed enumeration — caller omits signal_spec, signal_refs, and signal_ids and the agent returns its full priced signals feed, paginated, scoped by filters/account/destinations/countries. Agents that do not declare 'wholesale' MAY return INVALID_REQUEST for wholesale calls. Absent declaration is treated as ['brief'].",
+          "description": "Discovery modes this signals agent supports on get_signals. 'brief' (default — every signals agent supports this): semantic discovery driven by signal_spec or signal_refs, with deprecated signal_ids accepted for older clients. 'listed': raw signals listing enumeration — caller omits signal_spec, signal_refs, and signal_ids and the agent returns its full priced signals feed, paginated, scoped by filters/account/destinations/countries. Agents that do not declare 'listed' MAY return INVALID_REQUEST for listed calls. Absent declaration is treated as ['brief'].",
           "items": {
             "type": "string",
-            "enum": ["brief", "wholesale"]
+            "enum": ["brief", "listed"]
           },
           "minItems": 1,
           "uniqueItems": true,
@@ -3933,7 +3933,7 @@
       "properties": {
         "supported": {
           "type": "boolean",
-          "description": "Whether this agent signs outbound webhooks with the AdCP RFC 9421 webhook profile. When false or absent, webhooks are delivered with legacy Bearer or HMAC-SHA256 auth only and receivers MUST NOT expect a Signature header. When the seller advertises mutating-webhook emission (i.e., `media_buy.reporting_delivery_methods` includes `webhook`, `media_buy.content_standards.supports_webhook_delivery` is true, `media_buy.relationship_notifications.supported` is true, `wholesale_feed_webhooks.supported` is true, `adcp.capability_changes.notifications.supported` is true, or `account.notifications.supported` is true), this MUST be `true` — emitting state-changing webhooks unsigned is a downgrade vector that lets an on-path attacker forge delivery callbacks. See `x-adcp-validation`.",
+          "description": "Whether this agent signs outbound webhooks with the AdCP RFC 9421 webhook profile. When false or absent, webhooks are delivered with legacy Bearer or HMAC-SHA256 auth only and receivers MUST NOT expect a Signature header. When the seller advertises mutating-webhook emission (i.e., `media_buy.reporting_delivery_methods` includes `webhook`, `media_buy.content_standards.supports_webhook_delivery` is true, `media_buy.relationship_notifications.supported` is true, `listing_webhooks.supported` is true, `adcp.capability_changes.notifications.supported` is true, or `account.notifications.supported` is true), this MUST be `true` — emitting state-changing webhooks unsigned is a downgrade vector that lets an on-path attacker forge delivery callbacks. See `x-adcp-validation`.",
           "x-adcp-validation": {
             "verifier_constraints": {
               "must_equal_when": {
@@ -3948,7 +3948,7 @@
                     "equals": true
                   },
                   {
-                    "field": "wholesale_feed_webhooks.supported",
+                    "field": "listing_webhooks.supported",
                     "equals": true
                   },
                   {
@@ -4326,17 +4326,17 @@
       "uniqueItems": true,
       "x-max-items-4.0": 32
     },
-    "wholesale_feed_versioning": {
+    "listing_versioning": {
       "type": "object",
-      "description": "Conditional-fetch token capabilities for get_products and get_signals. Independent of wholesale feed webhooks: an agent MAY support cheap version probes via if_wholesale_feed_version without pushing change payloads (and vice versa). When supported is true, the agent returns wholesale_feed_version on every get_products / get_signals response and honors if_wholesale_feed_version on subsequent requests. When absent or supported is false, callers MAY still send if_wholesale_feed_version — pre-3.1 agents that ignore it just return the full payload (correct, just inefficient). Pre-flight declaration here lets buyers fast-path which agents to bother caching versions for. See get_products / get_signals 'Wholesale feed versioning' sections.",
+      "description": "Conditional-fetch token capabilities for get_products and get_signals. Independent of listing webhooks: an agent MAY support cheap version probes via if_listing_version without pushing change payloads (and vice versa). When supported is true, the agent returns listing_version on every get_products / get_signals response and honors if_listing_version on subsequent requests. When absent or supported is false, callers MAY still send if_listing_version — pre-3.1 agents that ignore it just return the full payload (correct, just inefficient). Pre-flight declaration here lets buyers fast-path which agents to bother caching versions for. See get_products / get_signals 'Listing versioning' sections.",
       "properties": {
         "supported": {
           "type": "boolean",
-          "description": "Whether the agent returns wholesale_feed_version on responses and honors if_wholesale_feed_version on requests. When absent, treated as false; buyers MAY still probe (the field-presence detection path) but cannot pre-flight-decide."
+          "description": "Whether the agent returns listing_version on responses and honors if_listing_version on requests. When absent, treated as false; buyers MAY still probe (the field-presence detection path) but cannot pre-flight-decide."
         },
         "pricing_version_separate": {
           "type": "boolean",
-          "description": "Whether the agent tracks pricing_version independently of wholesale_feed_version. When true, the agent returns both tokens and honors if_pricing_version separately — useful for rate-card sweeps that don't change product and signal metadata. When false or absent, the agent collapses both into wholesale_feed_version; callers SHOULD NOT send if_pricing_version (it will be ignored and may produce INVALID_REQUEST when sent without if_wholesale_feed_version per the dependencies rule)."
+          "description": "Whether the agent tracks pricing_version independently of listing_version. When true, the agent returns both tokens and honors if_pricing_version separately — useful for rate-card sweeps that don't change product and signal metadata. When false or absent, the agent collapses both into listing_version; callers SHOULD NOT send if_pricing_version (it will be ignored and may produce INVALID_REQUEST when sent without if_listing_version per the dependencies rule)."
         },
         "cache_scope_account": {
           "type": "boolean",
@@ -4363,17 +4363,17 @@
     "ext": {
       "$ref": "/schemas/core/ext.json"
     },
-    "wholesale_feed_webhooks": {
+    "listing_webhooks": {
       "type": "object",
-      "description": "Per-agent wholesale product-feed, wholesale signals-feed, and (experimental, media_buy.collection_catalog) collection card webhook capabilities. Consumers register durable sync_accounts notification subscribers and receive actual product.*, signal.*, collection_card.*, wholesale_feed.bulk_change, or collection_catalog.bulk_change payloads without polling. Product mirrors bootstrap and repair through list_products(if_feed_version); signal mirrors use get_signals(if_wholesale_feed_version); collection card mirrors use an unfiltered list_collections(if_collections_version). Deprecated wholesale get_products remains the 3.x product compatibility path. Webhook emission MUST apply the same caller/account authorization and cache-scope predicate as the corresponding read.",
+      "description": "Per-agent product-listing, signals-listing, and (experimental, media_buy.collection_catalog) collection card webhook capabilities. Consumers register durable sync_accounts notification subscribers and receive actual product.*, signal.*, collection_card.*, listing.bulk_change, or collection_catalog.bulk_change payloads without polling. Product mirrors bootstrap and repair through list_products(if_feed_version); signal mirrors use get_signals(if_listing_version); collection card mirrors use an unfiltered list_collections(if_collections_version). Deprecated listed get_products remains the 3.x product compatibility path. Webhook emission MUST apply the same caller/account authorization and cache-scope predicate as the corresponding read.",
       "properties": {
         "supported": {
           "type": "boolean",
-          "description": "Whether this agent can push wholesale feed change payloads through account-level sync_accounts.accounts[].notification_configs[]. When false or absent, consumers fall back to wholesale polling, optionally with if_wholesale_feed_version probes."
+          "description": "Whether this agent can push listing change payloads through account-level sync_accounts.accounts[].notification_configs[]. When false or absent, consumers fall back to listing polling, optionally with if_listing_version probes."
         },
         "event_types": {
           "type": "array",
-          "description": "Wholesale feed webhook event types this agent can emit. Sales agents emit product.* events and MUST expose list_products or the deprecated 3.x wholesale get_products compatibility path. Signals agents emit signal.* events and MUST support wholesale get_signals. wholesale_feed.bulk_change requires at least one corresponding repair path. collection_card.updated, collection_card.removed and collection_catalog.bulk_change (experimental) require list_collections, so listing any of them requires media_buy.collection_catalog in experimental_features; buyers MUST NOT register them with a seller that does not list them here, and sellers reject undeclared types.",
+          "description": "Listing webhook event types this agent can emit. Sales agents emit product.* events and MUST expose list_products or the deprecated 3.x listed get_products compatibility path. Signals agents emit signal.* events and MUST support listed get_signals. listing.bulk_change requires at least one corresponding repair path. collection_card.updated, collection_card.removed and collection_catalog.bulk_change (experimental) require list_collections, so listing any of them requires media_buy.collection_catalog in experimental_features; buyers MUST NOT register them with a seller that does not list them here, and sellers reject undeclared types.",
           "items": {
             "type": "string",
             "enum": [
@@ -4385,7 +4385,7 @@
               "signal.updated",
               "signal.priced",
               "signal.removed",
-              "wholesale_feed.bulk_change",
+              "listing.bulk_change",
               "collection_card.updated",
               "collection_card.removed",
               "collection_catalog.bulk_change"
@@ -4395,23 +4395,23 @@
           "uniqueItems": true,
           "x-adcp-validation": {
             "verifier_constraints": {
-              "wholesale_feed_webhook_capability_consistency": {
+              "listing_webhook_capability_consistency": {
                 "product_events_require": {
                   "field": "media_buy.buying_modes",
-                  "contains_item": "wholesale"
+                  "contains_item": "listed"
                 },
                 "signal_events_require": {
                   "field": "signals.discovery_modes",
-                  "contains_item": "wholesale"
+                  "contains_item": "listed"
                 },
                 "bulk_change_requires_any": [
                   {
                     "field": "media_buy.buying_modes",
-                    "contains_item": "wholesale"
+                    "contains_item": "listed"
                   },
                   {
                     "field": "signals.discovery_modes",
-                    "contains_item": "wholesale"
+                    "contains_item": "listed"
                   }
                 ],
                 "bulk_change_affected_entity_type_must_match_declared_repair_path": true,
@@ -4421,7 +4421,7 @@
                 }
               }
             },
-            "spec": "specs/wholesale-feed-webhooks.md#capability-declaration"
+            "spec": "specs/listing-webhooks.md#capability-declaration"
           }
         }
       },

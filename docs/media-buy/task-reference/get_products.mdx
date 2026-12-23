@@ -122,12 +122,12 @@ uvx adcp \
 
 ### Using Structured Filters
 
-Use structured filters for hard product requirements such as channel, delivery type, format, currency, and reporting support. Filters are valid and have the same exclusion semantics in `brief`, `wholesale`, and `refine` modes; the mode changes curation and lifecycle behavior, not whether filters apply. Concrete delivery targeting belongs in `targeting_overlay`; future selectable targeting belongs in `required_overlay_support`.
+Use structured filters for hard product requirements such as channel, delivery type, format, currency, and reporting support. Filters are valid and have the same exclusion semantics in `brief`, `listed`, and `refine` modes; the mode changes curation and lifecycle behavior, not whether filters apply. Concrete delivery targeting belongs in `targeting_overlay`; future selectable targeting belongs in `required_overlay_support`.
 
 For every deterministic predicate in `filters`, every returned product MUST
 satisfy that predicate according to the field's documented match semantics.
 Sellers MUST exclude non-matching products in all three buying modes; they MUST
-NOT accept a schema-valid filter and return the unfiltered curated set, wholesale
+NOT accept a schema-valid filter and return the unfiltered curated set, listed
 feed, or refinement result. A filter can validly produce the same result as an
 unfiltered request, so conformance is established from the returned products'
 membership and field values—not merely by requiring two responses to differ.
@@ -186,24 +186,24 @@ asyncio.run(discover_with_filters())
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `idempotency_key` | string | No | Optional on every arm of this 3.x compatibility facade. A seller MAY ignore it on a guaranteed side-effect-free synchronous read. Buyers SHOULD supply it whenever the request may allocate a task, finalize a proposal, or otherwise change observable state. When supplied and the seller declares `adcp.idempotency.supported: true`, the seller applies replay before the effect. If the key is omitted or the seller declares `adcp.idempotency.supported: false`, an ambiguous result has no portable at-most-once retry guarantee. The key is 16–255 characters using letters, digits, `_`, `.`, `:`, and `-`. Retry a replay-protected operation with the same key and exact payload. Poll the resulting task through [`get_task_status`](https://adcontextprotocol.org/schemas/v3/protocol/get-task-status-request.json) or MCP task APIs without reusing this operation key. Use a new key whenever any request parameter changes. |
-| `buying_mode` | string | Yes | `"brief"`, `"wholesale"`, or `"refine"`. `"brief"`: publisher curates products from the brief. `"wholesale"`: raw product feed access for buyer-directed targeting, `brief` must not be provided. `"refine"`: iterate on products and proposals from a previous response using the `refine` array of change requests. v3 clients MUST include `buying_mode`. Sellers receiving requests from pre-v3 clients without `buying_mode` SHOULD default to `"brief"`. **Timing semantics:** `"wholesale"` is a wholesale product feed read — sellers SHOULD return a synchronous response and MUST NOT route a `"wholesale"` request through the async/Submitted arm. Partial completion is signalled via [`incomplete[]`](#incomplete-array), not a task handoff. `"brief"` and `"refine"` MAY complete synchronously OR MAY return a `Submitted` envelope when curation requires upstream-system queries or HITL review the seller cannot complete inside `time_budget`. Buyers needing predictable fast wholesale product feed access MUST use `"wholesale"`. |
-| `brief` | string | Conditional | Natural-language campaign goals, context, preferences, and requirements without a structured representation. Required when `buying_mode` is `"brief"`. Must not be provided when `buying_mode` is `"wholesale"` or `"refine"`. Explicit hard requirements remain binding, but buyers SHOULD use an available structured field instead. When a seller's structured interpretation of hard prose materially affects eligibility, pricing, or forecasting, the response MUST confirm it in `targeting_resolution.brief_targeting`. |
-| `refine` | [Refine[]](#refine-array) | Conditional | Array of change requests for iterating on products and proposals. Required when `buying_mode` is `"refine"`. Must not be provided when `buying_mode` is `"brief"` or `"wholesale"`. See [Refine array](#refine-array) below. |
+| `buying_mode` | string | Yes | `"brief"`, `"listed"`, or `"refine"`. `"brief"`: publisher curates products from the brief. `"listed"`: raw product feed access for buyer-directed targeting, `brief` must not be provided. `"refine"`: iterate on products and proposals from a previous response using the `refine` array of change requests. v3 clients MUST include `buying_mode`. Sellers receiving requests from pre-v3 clients without `buying_mode` SHOULD default to `"brief"`. **Timing semantics:** `"listed"` is a product listing read — sellers SHOULD return a synchronous response and MUST NOT route a `"listed"` request through the async/Submitted arm. Partial completion is signalled via [`incomplete[]`](#incomplete-array), not a task handoff. `"brief"` and `"refine"` MAY complete synchronously OR MAY return a `Submitted` envelope when curation requires upstream-system queries or HITL review the seller cannot complete inside `time_budget`. Buyers needing predictable fast product listing access MUST use `"listed"`. |
+| `brief` | string | Conditional | Natural-language campaign goals, context, preferences, and requirements without a structured representation. Required when `buying_mode` is `"brief"`. Must not be provided when `buying_mode` is `"listed"` or `"refine"`. Explicit hard requirements remain binding, but buyers SHOULD use an available structured field instead. When a seller's structured interpretation of hard prose materially affects eligibility, pricing, or forecasting, the response MUST confirm it in `targeting_resolution.brief_targeting`. |
+| `refine` | [Refine[]](#refine-array) | Conditional | Array of change requests for iterating on products and proposals. Required when `buying_mode` is `"refine"`. Must not be provided when `buying_mode` is `"brief"` or `"listed"`. See [Refine array](#refine-array) below. |
 | `brand` | BrandRef | No | Brand reference (domain + optional brand_id). Resolved to full identity at execution time. |
 | `account` | AccountRef | No | Account reference for account-specific pricing. Returns products with pricing from this account's rate card. The account must already be provisioned: a reference that doesn't resolve returns [`ACCOUNT_NOT_FOUND`](/docs/building/verification/compliance-catalog#error-code-account-not-found), not public products, and `get_products` never provisions an account. A lazy-provisioning seller MAY instead answer for the account it would create. Omit it before [`sync_accounts`](/docs/accounts/tasks/sync_accounts) succeeds. See [Account references before provisioning](/docs/accounts/overview#account-references-before-provisioning). |
 | `catalog` | [Catalog](/docs/creative/catalogs) | No | Catalog of items the buyer wants to promote. The seller matches catalog items against its inventory and returns products where matches exist. Requires `brand`. See [Catalog discovery](#catalog-discovery) below. |
-| `filters` | Filters | No | Offer filters such as channel, format, delivery type, dates, budget, currency, and reporting support. They decide which products may be returned but do not become package delivery targeting. Valid in `brief`, `wholesale`, and `refine`; non-matching products are excluded in every mode. Legacy targeting-like fields remain accepted during migration but are deprecated. |
+| `filters` | Filters | No | Offer filters such as channel, format, delivery type, dates, budget, currency, and reporting support. They decide which products may be returned but do not become package delivery targeting. Valid in `brief`, `listed`, and `refine`; non-matching products are excluded in every mode. Legacy targeting-like fields remain accepted during migration but are deprecated. |
 | `targeting_overlay` | TargetingOverlay | No | Concrete delivery constraints the buyer expects to carry into [`create_media_buy`](/docs/media-buy/task-reference/create_media_buy). Prefer this over equivalent brief prose: it is compact, deterministic, and avoids lossy extraction. Returned products, pricing, and forecasts MUST account for the effective targeting. A product that cannot honor the request exactly is omitted or returned with sparse Product `targeting_resolution.modifications`; absence of Product resolution confirms exact acceptance of the structured overlay for that product. |
 | `media_buy_frequency_cap` | MediaBuyFrequencyCap | No | Exact aggregate max-impression cap intended for the MediaBuy root. Every returned product must support one shared counter for it, so when the value is known this field alone suffices. Legacy `get_products` proposals echo it as `frequency_cap`; compact proposals carry it in `commercial_terms.frequency_cap`. |
 | `required_overlay_support` | TargetingOverlayRequirements | No | Buyer minimums for targeting dimensions whose values will be supplied on packages later. This requests selectable capability, not current values, value-specific availability or forecasts, and not one product per value. Requirement `true` matches support `true` or any valid support object; an object requirement matches `true` or a containing support object. The daypart exception is that legacy `daypart_targets: true` satisfies only `inventory_local`, not `iana`, requirements. Unrequested fields and numeric seller limits do not participate. Missing or unknown requirements exclude the product. For frequency caps, send `frequency_cap_support` (an empty object requests any support); it also matches legacy `frequency_cap: true`. A requirement carrying both fields is rejected by the schema, because `frequency_cap: true` matches only the broad legacy declaration and would exclude every product that declares constraints. |
 | `required_media_buy_support` | MediaBuySupportRequirements | No | Product participation required for shared MediaBuy controls when the exact cap is not yet known. `frequency_cap: true` requires aggregate-counter participation; sibling constraints use subset containment after seller-wide inheritance. |
 | `fields` | string[] | No | Specific product fields to include for lightweight discovery. `product_id` and `name` are always included; request `identity` to receive the experimental product-scoped identity declaration, and `execution_requirements` to receive the experimental resources a package needs before creation. Request `audience_evidence` for the full evidence payload. Projection never suppresses required decision readback: modified products include `targeting_resolution` and `expires_at`; a request with `required_overlay_support` receives `overlay_support`; and when an audience-evidence policy affects inclusion or ranking, the seller returns `audience_evidence_selections`. When requesting signal metadata, buyers SHOULD request `included_signals` for bundled/planned signals and the `signal_targeting_*` fields for package-level selection. A request with `required_media_buy_support` or `media_buy_frequency_cap` receives `media_buy_support`. |
 | `property_list` | PropertyListRef | No | Deprecated discovery-only property filter. Use `targeting_overlay.property_list` for a concrete delivery constraint or `required_overlay_support.property_list` when the list will be selected later. |
-| `pagination` | PaginationRequest | No | Cursor-based pagination to cap returned `products[]` in curated/refined responses or walk wholesale product feeds (see below) |
-| `if_wholesale_feed_version` | string | No | Opaque `wholesale_feed_version` token from a prior wholesale-mode `get_products` response from this agent. Only valid with `buying_mode: "wholesale"`. Version scope excludes `pagination.cursor`: `public` is keyed by (agent, `buying_mode`, `filters`, `targeting_overlay`, `media_buy_frequency_cap`, `required_overlay_support`, `required_media_buy_support`, deprecated `property_list`, `catalog`); `account` adds account identity. See [Wholesale feed versioning](#wholesale-feed-versioning). |
-| `if_pricing_version` | string | No | Opaque `pricing_version` token from a prior response. MUST only be sent together with `if_wholesale_feed_version`. Evaluation order: `if_wholesale_feed_version` mismatch → full payload; `if_wholesale_feed_version` matches but `if_pricing_version` mismatches → full payload (so the buyer sees updated `pricing_options`); both match → seller MAY return `unchanged: true`. Sellers that don't track pricing separately ignore this. |
+| `pagination` | PaginationRequest | No | Cursor-based pagination to cap returned `products[]` in curated/refined responses or walk product listings (see below) |
+| `if_listing_version` | string | No | Opaque `listing_version` token from a prior listed-mode `get_products` response from this agent. Only valid with `buying_mode: "listed"`. Version scope excludes `pagination.cursor`: `public` is keyed by (agent, `buying_mode`, `filters`, `targeting_overlay`, `media_buy_frequency_cap`, `required_overlay_support`, `required_media_buy_support`, deprecated `property_list`, `catalog`); `account` adds account identity. See [Listing versioning](#listing-versioning). |
+| `if_pricing_version` | string | No | Opaque `pricing_version` token from a prior response. MUST only be sent together with `if_listing_version`. Evaluation order: `if_listing_version` mismatch → full payload; `if_listing_version` matches but `if_pricing_version` mismatches → full payload (so the buyer sees updated `pricing_options`); both match → seller MAY return `unchanged: true`. Sellers that don't track pricing separately ignore this. |
 | `time_budget` | Duration | No | Maximum time the buyer will commit to this request. The seller returns the best results achievable within this budget and does not start processes (human approvals, expensive external queries) that cannot complete in time. When omitted, the seller decides timing. Example: `{"interval": 30, "unit": "seconds"}`. |
-| `push_notification_config` | PushNotificationConfig | No | Optional webhook channel for async terminal completion/failure notifications on `brief` / `refine` curated discovery. `submitted` responses with a `task_id` remain pollable through [`get_task_status`](https://adcontextprotocol.org/schemas/v3/protocol/get-task-status-request.json) (legacy `tasks/get`) whether or not this field is present. If the request includes this field and the seller returns `submitted`, the seller MUST deliver at least the terminal completion/failure notification to the configured webhook; intermediate progress notifications are MAY. If the seller cannot honor the webhook channel, it MUST reject the request with a structured error instead of silently accepting. Ignored for `wholesale`; sellers MUST NOT route wholesale reads through the Submitted arm because this field is present. |
+| `push_notification_config` | PushNotificationConfig | No | Optional webhook channel for async terminal completion/failure notifications on `brief` / `refine` curated discovery. `submitted` responses with a `task_id` remain pollable through [`get_task_status`](https://adcontextprotocol.org/schemas/v3/protocol/get-task-status-request.json) (legacy `tasks/get`) whether or not this field is present. If the request includes this field and the seller returns `submitted`, the seller MUST deliver at least the terminal completion/failure notification to the configured webhook; intermediate progress notifications are MAY. If the seller cannot honor the webhook channel, it MUST reject the request with a structured error instead of silently accepting. Ignored for `listed`; sellers MUST NOT route listing reads through the Submitted arm because this field is present. |
 
 <Note>
 ### Targeting-aware discovery
@@ -448,7 +448,7 @@ targeting filter and the legacy top-level `property_list`.
 
 ### Audience evidence requirements
 
-The reusable `audience_evidence_requirements` object attaches under `filters`, so the same contract applies to natural-language brief curation, wholesale feeds, and refine requests.
+The reusable `audience_evidence_requirements` object attaches under `filters`, so the same contract applies to natural-language brief curation, listings, and refine requests.
 
 ```json
 {
@@ -573,7 +573,7 @@ Signal-targeting filter example:
 {
   "$schema": "/schemas/media-buy/get-products-request.json",
   "idempotency_key": "550e8400-e29b-41d4-a716-446655441005",
-  "buying_mode": "wholesale",
+  "buying_mode": "listed",
   "filters": {
     "signal_targeting": [
       {
@@ -614,7 +614,7 @@ Currency-only filter example:
 {
   "$schema": "/schemas/media-buy/get-products-request.json",
   "idempotency_key": "550e8400-e29b-41d4-a716-446655441006",
-  "buying_mode": "wholesale",
+  "buying_mode": "listed",
   "filters": {
     "pricing_currencies": ["USD"]
   },
@@ -714,7 +714,7 @@ result set. Otherwise confirmation remains a best practice.
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `product_id` | string | Opaque buyable identifier. A non-custom wholesale ID remains stable for the same logical offer within the seller and declared `cache_scope`, including across reads and webhooks. A custom ID is stable only in its issuing discovery/refinement lineage. Selecting it accepts any disclosed `targeting_resolution`. |
+| `product_id` | string | Opaque buyable identifier. A non-custom listed ID remains stable for the same logical offer within the seller and declared `cache_scope`, including across reads and webhooks. A custom ID is stable only in its issuing discovery/refinement lineage. Selecting it accepts any disclosed `targeting_resolution`. |
 | `is_custom` | boolean | `true` for a request-specific configured offer. Products issued through targeting-aware discovery include `expires_at`, including exact targeting configurations with no Product resolution echo. Legacy custom products remain schema-valid when expiry is absent. |
 | `name` | string | Human-readable product name |
 | `description` | string | Detailed product description |
@@ -807,12 +807,12 @@ buying mode:
   plan metadata, but `pagination.max_results`, `has_more`, `cursor`, and
   `total_count` are scoped to the product result set, not to a separate
   proposal list or a combined product/proposal count.
-- In `wholesale` mode, pagination walks the wholesale product feed. This is the
-  exhaustive/feed-style read and is the mode that pairs with wholesale feed
+- In `listed` mode, pagination walks the product listing. This is the
+  exhaustive/feed-style read and is the mode that pairs with listing
   versioning.
 
 Use cursor-based pagination to cap returned products in curated/refined
-responses or walk wholesale product feeds:
+responses or walk product listings:
 
 | Request Parameter | Type | Description |
 |---|---|---|
@@ -840,10 +840,10 @@ updated `pagination.cursor`.
 | `refinement_applied` | [RefinementResult[]](#refinement_applied-response) | Seller acknowledgment of each `refine` entry, matched by position. Only present when `buying_mode` is `"refine"`. See [refinement_applied](#refinement_applied-response) above. |
 | `incomplete` | [IncompleteEntry[]](#incomplete-array) | Declares what the seller could not finish within the `time_budget` or due to internal limits. Each entry identifies a scope with a human-readable explanation. Absent when the response is fully complete. See [incomplete array](#incomplete-array) below. |
 | `filter_diagnostics` | object | Optional non-fatal observability block describing how `filters` narrowed the candidate set — `total_candidates` plus per-filter `excluded_by` counts (keyed by filter name). Disambiguates "no inventory" from "your filter excluded everything" when the result list is empty or unexpectedly small. Counts only — never product names — to avoid leaking competitive intelligence. See [filter_diagnostics](#filter_diagnostics) below. |
-| `wholesale_feed_version` | string | Opaque token representing the version of the wholesale product feed state used to compose this response. Sellers implementing conditional-fetch (`if_wholesale_feed_version`) MUST return this on every wholesale-mode response so buyers can cache and probe later. Treat as opaque — no format, no ordering, no inspection. See [Wholesale feed versioning](#wholesale-feed-versioning). |
-| `pricing_version` | string | Optional opaque token representing the version of the pricing layer, including product `pricing_options` and nested `signal_targeting_options[].pricing_options`. When the seller supports independent pricing versioning, `pricing_version` changes when prices move but `wholesale_feed_version` changes only when structure/metadata moves. Sellers not separating these MAY omit `pricing_version` and use `wholesale_feed_version` for both. |
+| `listing_version` | string | Opaque token representing the version of the product listing state used to compose this response. Sellers implementing conditional-fetch (`if_listing_version`) MUST return this on every listed-mode response so buyers can cache and probe later. Treat as opaque — no format, no ordering, no inspection. See [Listing versioning](#listing-versioning). |
+| `pricing_version` | string | Optional opaque token representing the version of the pricing layer, including product `pricing_options` and nested `signal_targeting_options[].pricing_options`. When the seller supports independent pricing versioning, `pricing_version` changes when prices move but `listing_version` changes only when structure/metadata moves. Sellers not separating these MAY omit `pricing_version` and use `listing_version` for both. |
 | `cache_scope` | string | `"public"` or `"account"`. **REQUIRED on every response** (schema-enforced — the safety property of the two-layer cache depends on it). When the request had no `account`, MUST be `"public"`. When the request had `account`, the seller declares either `"public"` (account prices off the rate card — buyer dedupes) or `"account"` (account-specific overrides). See [Cache layering](#cache-layering). |
-| `unchanged` | boolean | Present and `true` ONLY when the request carried `if_wholesale_feed_version` (and/or `if_pricing_version`) matching the seller's current version for the buyer's `cache_scope`, in which case `products[]` MUST be omitted; `wholesale_feed_version`, `cache_scope`, and `pricing_version` (when used) MUST still be echoed. Sellers MUST NOT emit `unchanged: false` — absence of the field IS the "response carries products" signal (one shape per state). Buyers receiving `unchanged: true` MUST NOT mutate their local wholesale product mirror. |
+| `unchanged` | boolean | Present and `true` ONLY when the request carried `if_listing_version` (and/or `if_pricing_version`) matching the seller's current version for the buyer's `cache_scope`, in which case `products[]` MUST be omitted; `listing_version`, `cache_scope`, and `pricing_version` (when used) MUST still be echoed. Sellers MUST NOT emit `unchanged: false` — absence of the field IS the "response carries products" signal (one shape per state). Buyers receiving `unchanged: true` MUST NOT mutate their local listed product mirror. |
 
 ### filter_diagnostics
 
@@ -882,15 +882,15 @@ When the seller returns usable results but cannot complete all work within the `
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `scope` | string | Yes | `"products"`: not all inventory sources were searched. `"pricing"`: products returned but pricing is absent or unconfirmed. `"forecast"`: products returned but forecast data is absent. `"proposals"`: proposals were not generated or are incomplete. `"wholesale_feed"`: in wholesale mode, full feed enumeration could not complete. |
+| `scope` | string | Yes | `"products"`: not all inventory sources were searched. `"pricing"`: products returned but pricing is absent or unconfirmed. `"forecast"`: products returned but forecast data is absent. `"proposals"`: proposals were not generated or are incomplete. `"listing"`: in listed mode, full feed enumeration could not complete. |
 | `description` | string | Yes | Human-readable explanation of what is missing and why. |
 | `estimated_wait` | Duration | No | Additional time expected to help resolve this scope. This is planning guidance, not a retry instruction or guarantee. |
 
-### Wholesale feed versioning
+### Listing versioning
 
-A buyer that just synced a seller's wholesale product feed can ask "has anything changed since version X?" in one cheap call, regardless of feed size. Sellers return an opaque `wholesale_feed_version` on every wholesale-mode response; buyers pass it back via `if_wholesale_feed_version` on the next call and the seller MAY short-circuit with `unchanged: true` — no products payload, no per-page diff. Patterned on HTTP `ETag` / `If-None-Match`.
+A buyer that just synced a seller's product listing can ask "has anything changed since version X?" in one cheap call, regardless of feed size. Sellers return an opaque `listing_version` on every listed-mode response; buyers pass it back via `if_listing_version` on the next call and the seller MAY short-circuit with `unchanged: true` — no products payload, no per-page diff. Patterned on HTTP `ETag` / `If-None-Match`.
 
-This is the seller-side wholesale product feed returned by `get_products`. It is not a [`sync_catalogs`](/docs/media-buy/task-reference/sync_catalogs) feed; `sync_catalogs` manages buyer-provided campaign input feeds on the seller account.
+This is the seller-side product listing returned by `get_products`. It is not a [`sync_catalogs`](/docs/media-buy/task-reference/sync_catalogs) feed; `sync_catalogs` manages buyer-provided campaign input feeds on the seller account.
 
 **Unchanged response example:**
 
@@ -900,34 +900,34 @@ Request:
 {
   "$schema": "/schemas/media-buy/get-products-request.json",
   "idempotency_key": "550e8400-e29b-41d4-a716-446655441007",
-  "buying_mode": "wholesale",
-  "if_wholesale_feed_version": "v2026-05-18T08:00:00Z-acme-rev412"
+  "buying_mode": "listed",
+  "if_listing_version": "v2026-05-18T08:00:00Z-acme-rev412"
 }
 ```
 
-Response (wholesale product feed unchanged):
+Response (product listing unchanged):
 
 ```json
 {
   "$schema": "/schemas/media-buy/get-products-response.json",
   "status": "completed",
-  "message": "Wholesale product feed unchanged since v2026-05-18T08:00:00Z-acme-rev412.",
+  "message": "Product listing unchanged since v2026-05-18T08:00:00Z-acme-rev412.",
   "context_id": "ctx-abc-789",
   "unchanged": true,
-  "wholesale_feed_version": "v2026-05-18T08:00:00Z-acme-rev412",
+  "listing_version": "v2026-05-18T08:00:00Z-acme-rev412",
   "pricing_version": "v2026-05-18T08:00:00Z-acme-rev412",
   "cache_scope": "public"
 }
 ```
 
-Response (wholesale product feed changed — full payload returned, abbreviated):
+Response (product listing changed — full payload returned, abbreviated):
 
 ```json test=false
 {
   "status": "completed",
-  "message": "Returning 50 of 312 products (wholesale feed version advanced).",
+  "message": "Returning 50 of 312 products (listing version advanced).",
   "context_id": "ctx-abc-790",
-  "wholesale_feed_version": "v2026-05-18T10:15:00Z-acme-rev415",
+  "listing_version": "v2026-05-18T10:15:00Z-acme-rev415",
   "pricing_version": "v2026-05-18T10:15:00Z-acme-rev415",
   "cache_scope": "public",
   "products": [
@@ -950,28 +950,28 @@ Response (wholesale product feed changed — full payload returned, abbreviated)
 **Rules**
 
 - Tokens are **opaque**. No format, no ordering, no inspection.
-- A returned `wholesale_feed_version` is scoped to the request parameters that produced it. Buyers MUST cache the version alongside the `(account, buying_mode, filters, targeting_overlay, media_buy_frequency_cap, required_overlay_support, required_media_buy_support, deprecated property_list, catalog)` tuple used.
-- `pricing_version` is an optional finer-grained token: when present, it changes when prices move but `wholesale_feed_version` changes only when structure/metadata moves. Common for rate-card sweeps that don't change product metadata.
-- **`if_pricing_version` requires `if_wholesale_feed_version`.** Pricing has no structural baseline of its own. Sending `if_pricing_version` without `if_wholesale_feed_version` is a schema-level error. The seller's evaluation is two-stage: wholesale feed mismatch returns the full payload (pricing is implicitly stale); wholesale feed match with pricing mismatch also returns the full payload (so the buyer sees updated `pricing_options`); both match → `unchanged: true`.
-- **`filters` canonicalization.** Sellers MUST treat the `filters` object as canonicalized before hashing into the `wholesale_feed_version` keyspace: keys MUST be sorted lexicographically, omitted-and-default values MUST be treated identically (a missing `delivery_type` key is the same scope as `delivery_type: null`), array values MUST be sorted where the filter has set semantics (e.g., `channels`, `format_kinds`, `format_option_refs`, `required_metrics`) and preserved-order where the filter has sequence semantics (e.g., `preferred_delivery_types`). Buyers that pass equivalent-but-differently-shaped filter objects MUST receive the same `wholesale_feed_version` from the seller. This rule prevents silent stale-mirror bugs from key-order or default-elision differences between buyer SDKs. **Forward-compat default:** new filter fields added in 3.x minor versions MUST declare set-vs-sequence semantics in their schema (via `x-canonicalization: set | sequence` or equivalent prose); absent an explicit declaration, the rule defaults to **set-semantics** (sort before hashing). Sellers and SDKs that drift on this default produce cache misses that consumers can't explain.
-- **Pagination interaction.** `wholesale_feed_version` describes the wholesale product feed as a whole, not individual pages. Sellers MUST return `wholesale_feed_version` on every paginated page (not only the first) when they declare `wholesale_feed_versioning.supported: true`; sellers that do not declare versioning SHOULD do the same. When the wholesale feed mutates between pages, the new version surfaces on the next page and the buyer MUST restart pagination from `cursor: null` — the partial pages they've already received describe a stale version. Sellers MAY alternatively snapshot the feed at the start of pagination and serve all pages from that snapshot under the original version; either implementation is conformant as long as `wholesale_feed_version` on a given page is the version that page belongs to.
-- **`unchanged: true` and in-progress pagination.** A buyer that is mid-pagination on `cursor: X` MAY send `if_wholesale_feed_version` matching the version their pages so far were drawn from. If the seller confirms `unchanged: true`, the response omits `products[]` and pagination envelope entirely; the buyer abandons their in-progress walk under that version with confidence that no further pages would have produced new data. Sellers MAY NOT use the conditional-fetch short-circuit to skip individual pages within an active pagination — `unchanged` is feed-versus-cached-version, not per-page.
-- Pre-v3.1 sellers that ignore `if_wholesale_feed_version` simply return the full payload — semantically correct, just inefficient (same as the unchanged-server path in HTTP).
+- A returned `listing_version` is scoped to the request parameters that produced it. Buyers MUST cache the version alongside the `(account, buying_mode, filters, targeting_overlay, media_buy_frequency_cap, required_overlay_support, required_media_buy_support, deprecated property_list, catalog)` tuple used.
+- `pricing_version` is an optional finer-grained token: when present, it changes when prices move but `listing_version` changes only when structure/metadata moves. Common for rate-card sweeps that don't change product metadata.
+- **`if_pricing_version` requires `if_listing_version`.** Pricing has no structural baseline of its own. Sending `if_pricing_version` without `if_listing_version` is a schema-level error. The seller's evaluation is two-stage: listing mismatch returns the full payload (pricing is implicitly stale); listing match with pricing mismatch also returns the full payload (so the buyer sees updated `pricing_options`); both match → `unchanged: true`.
+- **`filters` canonicalization.** Sellers MUST treat the `filters` object as canonicalized before hashing into the `listing_version` keyspace: keys MUST be sorted lexicographically, omitted-and-default values MUST be treated identically (a missing `delivery_type` key is the same scope as `delivery_type: null`), array values MUST be sorted where the filter has set semantics (e.g., `channels`, `format_kinds`, `format_option_refs`, `required_metrics`) and preserved-order where the filter has sequence semantics (e.g., `preferred_delivery_types`). Buyers that pass equivalent-but-differently-shaped filter objects MUST receive the same `listing_version` from the seller. This rule prevents silent stale-mirror bugs from key-order or default-elision differences between buyer SDKs. **Forward-compat default:** new filter fields added in 3.x minor versions MUST declare set-vs-sequence semantics in their schema (via `x-canonicalization: set | sequence` or equivalent prose); absent an explicit declaration, the rule defaults to **set-semantics** (sort before hashing). Sellers and SDKs that drift on this default produce cache misses that consumers can't explain.
+- **Pagination interaction.** `listing_version` describes the product listing as a whole, not individual pages. Sellers MUST return `listing_version` on every paginated page (not only the first) when they declare `listing_versioning.supported: true`; sellers that do not declare versioning SHOULD do the same. When the listing mutates between pages, the new version surfaces on the next page and the buyer MUST restart pagination from `cursor: null` — the partial pages they've already received describe a stale version. Sellers MAY alternatively snapshot the feed at the start of pagination and serve all pages from that snapshot under the original version; either implementation is conformant as long as `listing_version` on a given page is the version that page belongs to.
+- **`unchanged: true` and in-progress pagination.** A buyer that is mid-pagination on `cursor: X` MAY send `if_listing_version` matching the version their pages so far were drawn from. If the seller confirms `unchanged: true`, the response omits `products[]` and pagination envelope entirely; the buyer abandons their in-progress walk under that version with confidence that no further pages would have produced new data. Sellers MAY NOT use the conditional-fetch short-circuit to skip individual pages within an active pagination — `unchanged` is feed-versus-cached-version, not per-page.
+- Pre-v3.1 sellers that ignore `if_listing_version` simply return the full payload — semantically correct, just inefficient (same as the unchanged-server path in HTTP).
 
-For pushed change tracking beyond conditional fetch, see `specs/wholesale-feed-webhooks.md`. Wholesale feed webhooks carry the changed product payload, pricing payload, removal tombstone, or bulk-change summary; `get_products` remains the repair and reconciliation read.
+For pushed change tracking beyond conditional fetch, see `specs/listing-webhooks.md`. Listing webhooks carry the changed product payload, pricing payload, removal tombstone, or bulk-change summary; `get_products` remains the repair and reconciliation read.
 
 ### Cache layering
 
 Sellers publish two notional layers: a **public layer** (the rate-card / structural view) and **per-account overlays** (custom deals, account-specific rate cards). The conditional-fetch path is layer-aware via `cache_scope`.
 
-**Why this matters.** A buyer mirroring wholesale products across N accounts at one seller doesn't want to hold N copies of inventory that's actually identical for every buyer. The public layer is the seller's published rate card; most accounts at most sellers price off it directly. Premium custom deals are the exception.
+**Why this matters.** A buyer mirroring listed products across N accounts at one seller doesn't want to hold N copies of inventory that's actually identical for every buyer. The public layer is the seller's published rate card; most accounts at most sellers price off it directly. Premium custom deals are the exception.
 
 **Two-layer cache.**
 
 | Layer | Cache key | What's stored |
 |---|---|---|
-| Public | `(agent, buying_mode, filters, targeting_overlay, media_buy_frequency_cap, required_overlay_support, required_media_buy_support, deprecated property_list, catalog)` | `wholesale_feed_version_public`, the wholesale product feed payload as seen without an account ref |
-| Account overlay | `(agent, buying_mode, filters, targeting_overlay, media_buy_frequency_cap, required_overlay_support, required_media_buy_support, deprecated property_list, catalog, account_id)` | `wholesale_feed_version_account`, the wholesale product feed payload as seen WITH this account ref, when `cache_scope: "account"` was returned |
+| Public | `(agent, buying_mode, filters, targeting_overlay, media_buy_frequency_cap, required_overlay_support, required_media_buy_support, deprecated property_list, catalog)` | `listing_version_public`, the product listing payload as seen without an account ref |
+| Account overlay | `(agent, buying_mode, filters, targeting_overlay, media_buy_frequency_cap, required_overlay_support, required_media_buy_support, deprecated property_list, catalog, account_id)` | `listing_version_account`, the product listing payload as seen WITH this account ref, when `cache_scope: "account"` was returned |
 
 **Behavior.**
 
@@ -981,15 +981,15 @@ Sellers publish two notional layers: a **public layer** (the rate-card / structu
   - `"account"`: this response carries account-specific overrides. Buyer caches under the account overlay key.
 - Sellers MAY downgrade an account from `"account"` back to `"public"` by returning `cache_scope: "public"` on a request that previously got `"account"` — buyers SHOULD interpret this as "this account no longer has overrides" and drop their account overlay.
 
-**Conditional fetch with `if_wholesale_feed_version`.** Send the token paired with whichever scope it was returned in. The seller compares against the current version for that scope. If the buyer's token belongs to an `"account"` scope but the seller responds with `cache_scope: "public"`, that's the downgrade signal — buyer drops the overlay.
+**Conditional fetch with `if_listing_version`.** Send the token paired with whichever scope it was returned in. The seller compares against the current version for that scope. If the buyer's token belongs to an `"account"` scope but the seller responds with `cache_scope: "public"`, that's the downgrade signal — buyer drops the overlay.
 
-**Webhook invalidation.** Wholesale feed webhook events declare `applies_to.scope` on `*.priced` and `*.updated` payloads. Sellers MUST apply the same account/caller authorization predicate used by `get_products buying_mode: "wholesale"` when deciding which subscribers receive product webhooks:
+**Webhook invalidation.** Listing webhook events declare `applies_to.scope` on `*.priced` and `*.updated` payloads. Sellers MUST apply the same account/caller authorization predicate used by `get_products buying_mode: "listed"` when deciding which subscribers receive product webhooks:
 
 - `applies_to: { scope: "public" }` → invalidate the public-layer cache for the entity. All account overlays referencing that public version are also stale and SHOULD be refetched.
 - `applies_to: { scope: "account", account_ids: [...] }` → invalidate only the named accounts' overlays. The public layer is unaffected.
 - `applies_to: { scope: "account" }` without `account_ids` → the seller is withholding the affected set; the per-subscriber scope filter routes the event only to subscribers whose principal is in the affected set. Receiving the event means "your overlay is stale."
 
-See `specs/wholesale-feed-webhooks.md` §"Cache layering and event scoping" for the full webhook-side spec.
+See `specs/listing-webhooks.md` §"Cache layering and event scoping" for the full webhook-side spec.
 
 **See schema for complete field list**: [`get-products-response.json`](https://adcontextprotocol.org/schemas/v3/media-buy/get-products-response.json)
 
@@ -1090,17 +1090,17 @@ A response with incomplete data — products are returned but some scopes are mi
 }
 ```
 
-### Wholesale Product Discovery
+### Listed Product Discovery
 
 <CodeGroup>
 
 ```javascript JavaScript
 import { testAgent } from '@adcp/sdk/testing';
 
-// wholesale mode: buyer applies their own audiences, no publisher curation
+// listed mode: buyer applies their own audiences, no publisher curation
 const result = await testAgent.getProducts({
   idempotency_key: '550e8400-e29b-41d4-a716-446655441010',
-  buying_mode: 'wholesale',
+  buying_mode: 'listed',
   brand: {
     domain: 'acmecorp.com'
   },
@@ -1110,7 +1110,7 @@ const result = await testAgent.getProducts({
 });
 
 if (result.success && result.data) {
-  console.log(`Found ${result.data.products.length} standard wholesale products`);
+  console.log(`Found ${result.data.products.length} standard listed products`);
 }
 ```
 
@@ -1118,11 +1118,11 @@ if (result.success && result.data) {
 import asyncio
 from adcp.testing import test_agent
 
-async def discover_standard_wholesale_products():
-    # wholesale mode: buyer applies their own audiences, no publisher curation
+async def discover_standard_listed_products():
+    # listed mode: buyer applies their own audiences, no publisher curation
     result = await test_agent.simple.get_products(
         idempotency_key='550e8400-e29b-41d4-a716-446655441011',
-        buying_mode='wholesale',
+        buying_mode='listed',
         brand={
             'domain': 'acmecorp.com'
         },
@@ -1130,9 +1130,9 @@ async def discover_standard_wholesale_products():
             'delivery_type': 'non_guaranteed'
         }
     )
-    print(f"Found {len(result.products)} standard wholesale products")
+    print(f"Found {len(result.products)} standard listed products")
 
-asyncio.run(discover_standard_wholesale_products())
+asyncio.run(discover_standard_listed_products())
 ```
 
 </CodeGroup>
@@ -1367,7 +1367,7 @@ import { testAgent } from '@adcp/sdk/testing';
 // Find products that only accept IAB standard formats
 const result = await testAgent.getProducts({
   idempotency_key: '550e8400-e29b-41d4-a716-446655441020',
-  buying_mode: 'wholesale',
+  buying_mode: 'listed',
   brand: {
     domain: 'acmecorp.com'
   },
@@ -1389,7 +1389,7 @@ async def discover_standard_formats():
     # Find products that only accept IAB standard formats
     result = await test_agent.simple.get_products(
         idempotency_key='550e8400-e29b-41d4-a716-446655441021',
-        buying_mode='wholesale',
+        buying_mode='listed',
         brand={
             'domain': 'acmecorp.com'
         },
@@ -1416,7 +1416,7 @@ import { testAgent } from '@adcp/sdk/testing';
 // Discover retail media products for specific catalog items
 const result = await testAgent.getProducts({
   idempotency_key: '550e8400-e29b-41d4-a716-446655441022',
-  buying_mode: 'wholesale',
+  buying_mode: 'listed',
   brand: {
     domain: 'acmecorp.com'
   },
@@ -1447,7 +1447,7 @@ async def discover_commerce_products():
     # Discover retail media products for specific catalog items
     result = await test_agent.simple.get_products(
         idempotency_key='550e8400-e29b-41d4-a716-446655441023',
-        buying_mode='wholesale',
+        buying_mode='listed',
         brand={
             'domain': 'acmecorp.com'
         },
@@ -1472,7 +1472,7 @@ asyncio.run(discover_commerce_products())
 uvx adcp \
   https://test-agent.adcontextprotocol.org/sales/mcp \
   get_products \
-  '{"idempotency_key":"550e8400-e29b-41d4-a716-446655441024","buying_mode":"wholesale","brand":{"domain":"acmecorp.com"},"catalog":{"type":"product","tags":["ketchup","organic"],"category":"food/condiments"},"filters":{"channels":["retail_media"]}}' \
+  '{"idempotency_key":"550e8400-e29b-41d4-a716-446655441024","buying_mode":"listed","brand":{"domain":"acmecorp.com"},"catalog":{"type":"product","tags":["ketchup","organic"],"category":"food/condiments"},"filters":{"channels":["retail_media"]}}' \
   --auth $ADCP_AUTH_TOKEN
 ```
 
@@ -1620,11 +1620,11 @@ Minimal example:
 
 Key rules to know before sending:
 
-- **`refine` is only valid in `refine` mode.** Requests that include this field in `brief` or `wholesale` mode are rejected with [`INVALID_REQUEST`](/docs/building/verification/compliance-catalog#error-code-invalid-request).
+- **`refine` is only valid in `refine` mode.** Requests that include this field in `brief` or `listed` mode are rejected with [`INVALID_REQUEST`](/docs/building/verification/compliance-catalog#error-code-invalid-request).
 - **Filters are absolute**, not deltas. Always send the full filter set you want applied.
 - **Proposals are actionable through status.** `proposal_status: "draft"` requires finalization before create; `proposal_status: "committed"` can be executed with `create_media_buy(proposal_id)` before `expires_at`; absent status is legacy ready-to-buy.
 - **Proposals are ephemeral.** Proposals typically include an `expires_at` timestamp. After expiration, the seller returns [`PROPOSAL_EXPIRED`](/docs/building/verification/compliance-catalog#error-code-proposal-expired).
-- **Wholesale product IDs are scoped stable identifiers.** A non-custom product keeps the same ID for the same logical offer within the seller and declared `cache_scope`, including across reads and webhooks. Feed and pricing versions communicate mutation; retirement or replacement may end that identity.
+- **Listed product IDs are scoped stable identifiers.** A non-custom product keeps the same ID for the same logical offer within the seller and declared `cache_scope`, including across reads and webhooks. Feed and pricing versions communicate mutation; retirement or replacement may end that identity.
 - **Targeting-aware custom product IDs are ephemeral configurations.** A request-specific product issued by this flow sets `is_custom: true`, is usable only in the authenticated account and discovery/refinement lineage that issued it, and includes `expires_at`. The generic Product schema remains compatible with earlier custom products that omitted expiry. After expiration, a seller that still recognizes the caller-authorized ID returns [`PRODUCT_EXPIRED`](/docs/building/verification/compliance-catalog#error-code-product-expired); after the seller no longer retains a tombstone—or when the ID is outside the caller's account/lineage—it returns [`PRODUCT_NOT_FOUND`](/docs/building/verification/compliance-catalog#error-code-product-not-found) without revealing whether another tenant has that ID.
 
 ## Seller Declines
@@ -1683,9 +1683,9 @@ The rejection arm carries no `products`, `proposals`, `incomplete`, `filter_diag
 | [`AUTH_INVALID`](/docs/building/verification/compliance-catalog#error-code-auth-invalid) | Credentials rejected (expired / revoked) | Human credential rotation required; do not auto-retry |
 | [`INVALID_REQUEST`](/docs/building/verification/compliance-catalog#error-code-invalid-request) | Brief too long or malformed filters | Check request parameters |
 | [`PRODUCT_NOT_FOUND`](/docs/building/verification/compliance-catalog#error-code-product-not-found) | One or more referenced product IDs are unknown | Remove invalid IDs and retry, or re-discover with a `brief` request |
-| [`PRODUCT_EXPIRED`](/docs/building/verification/compliance-catalog#error-code-product-expired) | One or more recognized configured products passed `expires_at` | Re-discover with a new `brief` or `wholesale` request |
-| [`PROPOSAL_EXPIRED`](/docs/building/verification/compliance-catalog#error-code-proposal-expired) | A referenced proposal ID has passed its `expires_at` timestamp | Re-discover with a new `brief` or `wholesale` request |
-| [`PROPOSAL_NOT_FOUND`](/docs/building/verification/compliance-catalog#error-code-proposal-not-found) | The referenced `proposal_id` is unknown to the seller (never issued, wrong tenant, or evicted from cache) | Re-issue `get_products` in `brief` or `wholesale` mode to obtain a fresh draft; finalize that recognized proposal before creating the media buy |
+| [`PRODUCT_EXPIRED`](/docs/building/verification/compliance-catalog#error-code-product-expired) | One or more recognized configured products passed `expires_at` | Re-discover with a new `brief` or `listed` request |
+| [`PROPOSAL_EXPIRED`](/docs/building/verification/compliance-catalog#error-code-proposal-expired) | A referenced proposal ID has passed its `expires_at` timestamp | Re-discover with a new `brief` or `listed` request |
+| [`PROPOSAL_NOT_FOUND`](/docs/building/verification/compliance-catalog#error-code-proposal-not-found) | The referenced `proposal_id` is unknown to the seller (never issued, wrong tenant, or evicted from cache) | Re-issue `get_products` in `brief` or `listed` mode to obtain a fresh draft; finalize that recognized proposal before creating the media buy |
 | [`MULTI_FINALIZE_UNSUPPORTED`](/docs/building/verification/compliance-catalog#error-code-multi-finalize-unsupported) | `refine[]` carried multiple `action: 'finalize'` entries but the seller cannot guarantee atomic multi-proposal commit | Sequence single-proposal finalize calls — one finalize entry per `get_products` call |
 | [`POLICY_VIOLATION`](/docs/building/verification/compliance-catalog#error-code-policy-violation) | The request itself violates an applicable policy and must be corrected | Review the structured policy details and revise the request. A seller making a deliberate business decision to decline an otherwise well-formed brief uses `status: "rejected"` instead. |
 

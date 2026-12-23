@@ -225,7 +225,7 @@ phases:
           scoped to Amsterdam. Its overlay_support grants later GeoNames
           NL/city exclusions at the captured catalog version.
         sample_request:
-          buying_mode: "wholesale"
+          buying_mode: "listed"
           filters:
             channels: ["display"]
             is_fixed_price: false
@@ -302,7 +302,7 @@ phases:
           exclusion support without claiming availability, price, or forecast
           for any place value that the buyer has not supplied yet.
         sample_request:
-          buying_mode: "wholesale"
+          buying_mode: "listed"
           filters:
             channels: ["display"]
             is_fixed_price: false

@@ -465,8 +465,8 @@ test('get_products no longer declares include_collections or collections (adcp#8
   const rejected = read('media-buy/get-products-rejected.json');
   assert.equal(rejected.properties.collections, undefined);
   const tuple = /include_collections/;
-  assert.doesNotMatch(request.properties.if_wholesale_feed_version.description, tuple);
-  assert.doesNotMatch(response.properties.wholesale_feed_version.description, tuple);
+  assert.doesNotMatch(request.properties.if_listing_version.description, tuple);
+  assert.doesNotMatch(response.properties.listing_version.description, tuple);
   // The flag stays advertised on every other discovery surface.
   for (const file of ['list-products-request', 'request-proposals-request', 'refine-proposals-request']) {
     assert.ok(read(`media-buy/${file}.json`).properties.include_collections, `${file} keeps include_collections`);

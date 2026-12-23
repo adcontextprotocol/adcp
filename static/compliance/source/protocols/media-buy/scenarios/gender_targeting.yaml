@@ -159,7 +159,7 @@ phases:
             operator_unit:
               id: compliance-media_buy_seller_gender_targeting-6bfd65f4
             sandbox: true
-          buying_mode: wholesale
+          buying_mode: listed
           fields:
             - product_id
             - pricing_options

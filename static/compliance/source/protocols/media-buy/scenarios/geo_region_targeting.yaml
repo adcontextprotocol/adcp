@@ -185,7 +185,7 @@ phases:
         doc_ref: "/media-buy/task-reference/get_products"
         stateful: true
         sample_request:
-          buying_mode: "wholesale"
+          buying_mode: "listed"
           filters:
             channels: ["display"]
             is_fixed_price: false
@@ -254,7 +254,7 @@ phases:
         doc_ref: "/media-buy/task-reference/get_products"
         stateful: true
         sample_request:
-          buying_mode: "wholesale"
+          buying_mode: "listed"
           filters:
             channels: ["display"]
             is_fixed_price: false
@@ -311,7 +311,7 @@ phases:
         doc_ref: "/media-buy/task-reference/get_products"
         stateful: true
         sample_request:
-          buying_mode: "wholesale"
+          buying_mode: "listed"
           filters:
             channels: ["display"]
             is_fixed_price: false
@@ -364,7 +364,7 @@ phases:
         negative_path: payload_well_formed
         stateful: false
         sample_request:
-          buying_mode: "wholesale"
+          buying_mode: "listed"
           filters:
             channels: ["display"]
             is_fixed_price: false
@@ -408,7 +408,7 @@ phases:
         doc_ref: "/media-buy/task-reference/get_products"
         stateful: false
         sample_request:
-          buying_mode: "wholesale"
+          buying_mode: "listed"
           filters:
             channels: ["display"]
             is_fixed_price: false

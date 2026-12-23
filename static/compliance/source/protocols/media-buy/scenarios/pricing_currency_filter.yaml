@@ -10,7 +10,7 @@ requires:
 
 requires_capability:
   path: media_buy.buying_modes
-  contains: wholesale
+  contains: listed
 
 required_tools:
   - get_products
@@ -51,7 +51,7 @@ caller:
 
 prerequisites:
   description: |
-    Seller advertises get_products wholesale discovery and can seed auction
+    Seller advertises get_products listed discovery and can seed auction
     CPM products. The seeded catalog includes mixed-currency media pricing,
     an optional EUR signal add-on, and a mandatory EUR signal charge. The seller
     may expose those prices in its account's effective transaction currency.
@@ -159,7 +159,7 @@ phases:
           page with a continuation cursor is valid. Product IDs, rate-card IDs,
           ordering, and currency conversion are seller-defined.
         sample_request:
-          buying_mode: "wholesale"
+          buying_mode: "listed"
           account: &pricing_account
             brand:
               domain: "acmeoutdoor.example"
@@ -199,7 +199,7 @@ phases:
           inspect every media price on the following filtered read.
         sample_request:
           idempotency_key: "$generate:uuid_v4#pricing_currency_filter_scope"
-          buying_mode: "wholesale"
+          buying_mode: "listed"
           filters:
             pricing_currencies: ["$context.pricing_filter_currency"]
           account: *pricing_account
@@ -241,7 +241,7 @@ phases:
           Optional signal prices may advertise other currencies. Mandatory charges
           must be satisfiable in the requested currency, including via conversion.
         sample_request:
-          buying_mode: "wholesale"
+          buying_mode: "listed"
           filters:
             pricing_currencies: "$context.pricing_filter_currencies"
           account: *pricing_account

@@ -1,27 +1,27 @@
 id: wholesale_feed_bulk_webhooks
 version: "1.0.0"
-title: "Wholesale feed bulk-change webhook registration"
+title: "Listing bulk-change webhook registration"
 category: account_lifecycle
-summary: "Validates account-level notification_configs[] registration for agents that advertise wholesale_feed.bulk_change webhook events."
+summary: "Validates account-level notification_configs[] registration for agents that advertise listing.bulk_change webhook events."
 track: core
 introduced_in: "3.1"
 
 requires_capability:
-  path: wholesale_feed_webhooks.event_types
-  contains: "wholesale_feed.bulk_change"
+  path: listing_webhooks.event_types
+  contains: "listing.bulk_change"
 
 required_tools:
   - sync_accounts
 
 narrative: |
-  Agents that advertise the bulk-change wholesale feed webhook event must accept
+  Agents that advertise the bulk-change listing webhook event must accept
   that account-level event type through `sync_accounts.accounts[].notification_configs[]`.
-  The event tells consumers to repair by re-reading the affected wholesale feed.
+  The event tells consumers to repair by re-reading the affected listing.
 
 agent:
   interaction_model: marketplace_catalog
   capabilities:
-    - wholesale_feed_webhooks
+    - listing_webhooks
 
 caller:
   role: buyer_agent
@@ -29,8 +29,8 @@ caller:
 
 prerequisites:
   description: |
-    The agent advertises `wholesale_feed.bulk_change` in
-    `wholesale_feed_webhooks.event_types`.
+    The agent advertises `listing.bulk_change` in
+    `listing_webhooks.event_types`.
   test_kit: "test-kits/acme-outdoor.yaml"
 
 phases:
@@ -38,7 +38,7 @@ phases:
     title: "Register bulk-change webhook"
     steps:
       - id: register_bulk_change_webhook
-        title: "Register wholesale_feed.bulk_change subscriber"
+        title: "Register listing.bulk_change subscriber"
         task: sync_accounts
         schema_ref: "account/sync-accounts-request.json"
         response_schema_ref: "account/sync-accounts-response.json"
@@ -56,7 +56,7 @@ phases:
                 - subscriber_id: "bulk-feed-sync"
                   url: "https://example.com/webhooks/adcp/bulk-feed"
                   event_types:
-                    - "wholesale_feed.bulk_change"
+                    - "listing.bulk_change"
                   active: false
           idempotency_key: "$generate:uuid_v4#wholesale_feed_bulk_webhooks"
           context:
@@ -70,7 +70,7 @@ phases:
             description: "Subscriber key is echoed"
           - check: field_value
             path: "accounts[0].notification_configs[0].event_types[0]"
-            value: "wholesale_feed.bulk_change"
+            value: "listing.bulk_change"
             description: "Bulk-change event is persisted"
           - check: field_value
             path: "accounts[0].notification_configs[0].active"

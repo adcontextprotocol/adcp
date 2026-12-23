@@ -27,7 +27,7 @@ narrative: |
   The scenario first discovers native canonical image and named-format support.
   Only then does it seed deterministic display products. Format checks bind
   each contract to its product ID without requiring vendor metrics. The
-  buyer requests the wholesale product feed and verifies that the seeded
+  buyer requests the product listing and verifies that the seeded
   products cover the migration shapes from the canonical-formats conformance
   track: agreeing compatibility projection, deprecated named-format-only
   emission, canonical-only emission, and divergent compatibility projection
@@ -56,7 +56,7 @@ caller:
   role: buyer_agent
   example: Compliance test harness
 prerequisites:
-  description: This optional compatibility slice requires wholesale catalog evidence of canonical image declarations and a named-format projection. A valid no-match produces a fixture_unsatisfied coverage gap before feature seeding. Custom and experimental format families have independent scenarios and do not gate this base slice. This optional compatibility slice does not relax canonical requirements in AdCP 3.2 and later. The controller must advertise seed_product and accept supported deterministic fixtures.
+  description: This optional compatibility slice requires listing catalog evidence of canonical image declarations and a named-format projection. A valid no-match produces a fixture_unsatisfied coverage gap before feature seeding. Custom and experimental format families have independent scenarios and do not gate this base slice. This optional compatibility slice does not relax canonical requirements in AdCP 3.2 and later. The controller must advertise seed_product and accept supported deterministic fixtures.
   test_kit: test-kits/acme-outdoor.yaml
   controller_seeding: true
 fixtures:
@@ -96,7 +96,7 @@ phases:
             product_id: canonical_formats_mrec_display
             fixture:
               name: Canonical Formats MREC Display
-              description: Seeded wholesale product for canonical image dual-emission validation.
+              description: Seeded listed product for canonical image dual-emission validation.
               publisher_properties:
                 - publisher_domain: outdoormagazine.example
                   selection_type: all
@@ -167,7 +167,7 @@ phases:
             product_id: canonical_formats_ids_only_display
             fixture:
               name: Canonical Formats IDs Only Display
-              description: Seeded wholesale product for v1-only format declaration validation.
+              description: Seeded listed product for v1-only format declaration validation.
               publisher_properties:
                 - publisher_domain: outdoormagazine.example
                   selection_type: all
@@ -216,7 +216,7 @@ phases:
             product_id: canonical_formats_options_only_display
             fixture:
               name: Canonical Formats Options Only Display
-              description: Seeded wholesale product for v2-only canonical image declaration validation.
+              description: Seeded listed product for v2-only canonical image declaration validation.
               publisher_properties:
                 - publisher_domain: outdoormagazine.example
                   selection_type: all
@@ -281,7 +281,7 @@ phases:
             product_id: canonical_formats_divergent_display
             fixture:
               name: Canonical Formats Divergent Display
-              description: Seeded wholesale product with intentionally divergent v1 and v2 references.
+              description: Seeded listed product with intentionally divergent v1 and v2 references.
               publisher_properties:
                 - publisher_domain: outdoormagazine.example
                   selection_type: all
@@ -337,7 +337,7 @@ phases:
   - id: canonical_product_discovery
     title: Canonical product discovery
     narrative: |
-      The buyer reads the wholesale product feed and checks each seeded
+      The buyer reads the product listing and checks each seeded
       product by identity and format contract within the same response object.
       Catalog order, unrelated products, and reporting vendor support do not
       affect the canonical or named-format compatibility assertions.
@@ -345,7 +345,7 @@ phases:
       - id: get_seeded_canonical_product
         title: Read products with canonical format declarations
         narrative: |
-          Request the wholesale product feed so seeded catalog entries are
+          Request the product listing so seeded catalog entries are
           returned without brief-mode ranking or curation. The response schema
           validates the full product shape, while a same-product membership
           check verifies the canonical declaration and its v1 projection link.
@@ -363,7 +363,7 @@ phases:
           - v1_format_ref[] linking the image declaration back to that fallback
           - params.width = 300 and params.height = 250
         sample_request:
-          buying_mode: wholesale
+          buying_mode: listed
           filters:
             channels:
               - display
@@ -424,7 +424,7 @@ phases:
           v1 fallback format_id. No producer-side `format_options[]` projection
           is required for v1-only products.
         sample_request:
-          buying_mode: wholesale
+          buying_mode: listed
           filters:
             channels:
               - display
@@ -466,7 +466,7 @@ phases:
           Return the seeded canonical_formats_options_only_display product with
           an image canonical declaration and no format_ids fallback.
         sample_request:
-          buying_mode: wholesale
+          buying_mode: listed
           filters:
             channels:
               - display
@@ -553,7 +553,7 @@ phases:
           flag the divergent declarations with a non-fatal
           FORMAT_DECLARATION_DIVERGENT advisory in `errors[]`.
         sample_request:
-          buying_mode: wholesale
+          buying_mode: listed
           filters:
             channels:
               - display
@@ -609,7 +609,7 @@ phases:
           validations can compare package format selectors against the product's
           canonical format_options[] declaration.
         sample_request:
-          buying_mode: wholesale
+          buying_mode: listed
           filters:
             channels:
               - display
@@ -1134,7 +1134,7 @@ phases:
             product_id: canonical_formats_repeated_kind_display
             fixture:
               name: Canonical Formats Repeated Kind Display
-              description: Seeded wholesale product with two image declarations for manifest routing validation.
+              description: Seeded listed product with two image declarations for manifest routing validation.
               publisher_properties:
                 - publisher_domain: outdoormagazine.example
                   selection_type: all
@@ -1202,7 +1202,7 @@ phases:
       - id: get_repeated_kind_product
         title: Read the product with two image declarations
         narrative: |
-          Reread the wholesale feed so the runner's product context points at
+          Reread the listing so the runner's product context points at
           `canonical_formats_repeated_kind_display`, and confirm the product
           still publishes both image declarations under their own IDs.
         task: get_products
@@ -1216,7 +1216,7 @@ phases:
           with two image declarations: canonical_formats_repeated_image_mrec
           (300x250) and canonical_formats_repeated_image_leaderboard (728x90).
         sample_request:
-          buying_mode: wholesale
+          buying_mode: listed
           filters:
             channels:
               - display
@@ -1360,7 +1360,7 @@ phases:
             description: Seller rejects a manifest that omits format_option_ref when two declarations share its format_kind
 requires_all_capabilities:
   - path: media_buy.buying_modes
-    contains: wholesale
+    contains: listed
   - path: compliance_testing.scenarios
     contains: seed_product
 fixture_resolution:

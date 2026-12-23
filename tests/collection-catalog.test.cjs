@@ -46,10 +46,10 @@ test('the three card event types appear in every enumeration of webhook types', 
   const lists = {
     'enums/notification-type.json': read('enums/notification-type.json').enum,
     'core/notification-config.json event_types': read('core/notification-config.json').properties.event_types.items.enum,
-    'wholesale_feed_webhooks.event_types': read('protocol/get-adcp-capabilities-response.json')
-      .properties.wholesale_feed_webhooks.properties.event_types.items.enum,
-    'core/wholesale-feed-event.json event_type': read('core/wholesale-feed-event.json').properties.event_type.enum,
-    'core/wholesale-feed-webhook.json notification_type': read('core/wholesale-feed-webhook.json').properties.notification_type.enum,
+    'listing_webhooks.event_types': read('protocol/get-adcp-capabilities-response.json')
+      .properties.listing_webhooks.properties.event_types.items.enum,
+    'core/listing-event.json event_type': read('core/listing-event.json').properties.event_type.enum,
+    'core/listing-webhook.json notification_type': read('core/listing-webhook.json').properties.notification_type.enum,
     'core/agent-notification-config.json account-anchored list': read('core/agent-notification-config.json')
       .if.properties.event_types.contains.enum,
   };
@@ -64,7 +64,7 @@ test('the three card event types appear in every enumeration of webhook types', 
 });
 
 test('each card event has an event-union branch with its entity_type and an envelope type binding', () => {
-  const event = read('core/wholesale-feed-event.json');
+  const event = read('core/listing-event.json');
   assert.ok(event.properties.entity_type.enum.includes('collection'));
   for (const type of CARD_EVENTS) {
     const branches = event.oneOf.filter(b => b.properties.event_type.const === type);
@@ -76,7 +76,7 @@ test('each card event has an event-union branch with its entity_type and an enve
   }
   const updated = event.oneOf.find(b => b.properties.event_type.const === 'collection_card.updated');
   assert.equal(updated.properties.payload.properties.collection.$ref, '/schemas/core/response-collection.json');
-  const envelope = read('core/wholesale-feed-webhook.json');
+  const envelope = read('core/listing-webhook.json');
   for (const type of CARD_EVENTS) {
     assert.ok(envelope.allOf.some(rule => (
       rule.if && rule.if.properties.notification_type && rule.if.properties.notification_type.const === type
@@ -85,9 +85,9 @@ test('each card event has an event-union branch with its entity_type and an enve
   }
 });
 
-test('the bulk event is not a wholesale_feed.bulk_change and the closed affected_entity_type enum is unchanged', () => {
-  const event = read('core/wholesale-feed-event.json');
-  const wholesale = event.oneOf.find(b => b.properties.event_type.const === 'wholesale_feed.bulk_change');
+test('the bulk event is not a listing.bulk_change and the closed affected_entity_type enum is unchanged', () => {
+  const event = read('core/listing-event.json');
+  const wholesale = event.oneOf.find(b => b.properties.event_type.const === 'listing.bulk_change');
   assert.deepEqual(wholesale.properties.payload.properties.affected_entity_type.enum, ['product', 'signal']);
 });
 
@@ -150,7 +150,7 @@ test('list_collections response: listed and unchanged arms', () => {
   assert.equal(schema.properties.pagination.$ref, '/schemas/core/pagination-response.json');
   assert.match(schema.description, /MUST equal the one a product or proposal read with include_collections returns/);
   assert.match(schema.properties.collections_version.description, /bounds and precision unchanged is not a change/);
-  assert.match(schema.properties.collections_version.description, /Independent of feed_version and wholesale_feed_version/);
+  assert.match(schema.properties.collections_version.description, /Independent of feed_version and listing_version/);
 });
 
 test('capabilities: collection_catalog requires collection_cards, and card events require collection_catalog', () => {
@@ -162,13 +162,13 @@ test('capabilities: collection_catalog requires collection_cards, and card event
   assert.equal(catalogNeedsCards({ experimental_features: ['media_buy.collection_cards'] }), true);
   const eventsNeedCatalog = ajv.compile(rule('repaired through list_collections'));
   for (const type of CARD_EVENTS) {
-    const doc = { wholesale_feed_webhooks: { supported: true, event_types: [type] } };
+    const doc = { listing_webhooks: { supported: true, event_types: [type] } };
     assert.equal(eventsNeedCatalog(doc), false, `${type} without the feature id`);
     assert.equal(eventsNeedCatalog({ ...doc, experimental_features: ['media_buy.collection_catalog'] }), true, type);
   }
-  assert.equal(eventsNeedCatalog({ wholesale_feed_webhooks: { supported: true, event_types: ['product.updated'] } }), true);
-  const constraint = caps.properties.wholesale_feed_webhooks.properties.event_types['x-adcp-validation']
-    .verifier_constraints.wholesale_feed_webhook_capability_consistency;
+  assert.equal(eventsNeedCatalog({ listing_webhooks: { supported: true, event_types: ['product.updated'] } }), true);
+  const constraint = caps.properties.listing_webhooks.properties.event_types['x-adcp-validation']
+    .verifier_constraints.listing_webhook_capability_consistency;
   assert.deepEqual(constraint.collection_events_require, { field: 'experimental_features', contains_item: 'media_buy.collection_catalog' });
 });
 

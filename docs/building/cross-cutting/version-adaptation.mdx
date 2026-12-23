@@ -66,7 +66,7 @@ AdCP 3.2's compact lifecycle replaces the broad `get_products`, `create_media_bu
 
 | Current SDK method | Legacy peer tool | Fallback mode | Required behavior |
 |---|---|---|---|
-| `listProducts` | `get_products` wholesale | `orchestrated` | Translate only the representable criteria subset. A normal compact result requires a real seller-issued feed version and cache scope; exact `product_ids` require paging one stable feed until every ID is found or the feed is exhausted. 3.0 and 2.5 cannot supply the ordinary fenced result. |
+| `listProducts` | `get_products` listed | `orchestrated` | Translate only the representable criteria subset. A normal compact result requires a real seller-issued feed version and cache scope; exact `product_ids` require paging one stable feed until every ID is found or the feed is exhausted. 3.0 and 2.5 cannot supply the ordinary fenced result. |
 | `requestProposals` | `get_products` brief | `orchestrated` | Project genuine proposals only when every canonical commercial term is present. A products-only legacy result becomes the projection-only `products_available` compatibility outcome with an actionable continuation; never fabricate a proposal or digest. |
 | `refineProposals` | `get_products` refine or proposal finalize | `orchestrated` | Translate only dimensions the legacy peer represents exactly. Mint and durably map immutable successors; finalize batches require the same all-or-none hold boundary. |
 | `declineProposals` | none | `none` | Throw a typed capability error before sending a call; never silently discard terminal feedback |
@@ -81,10 +81,10 @@ be sent to every earlier 3.x peer. Adapters MUST preflight each structured field
 and fail before calling the peer when the older version has no exact
 representation. They MUST preserve legacy `incomplete[]`, time-budget, and
 product-pagination semantics instead of turning a partial result into complete
-success. In particular, 2.5 has no wholesale-feed contract, while 3.0 has
-wholesale pagination but no seller-issued feed or pricing fence. Released 3.1
+success. In particular, 2.5 has no listing contract, while 3.0 has
+listed pagination but no seller-issued feed or pricing fence. Released 3.1
 can support a normal `listProducts` projection only when the seller returns a
-real scope-correct wholesale feed version and all requested criteria map
+real scope-correct listing version and all requested criteria map
 exactly.
 
 ### Products-only brief results

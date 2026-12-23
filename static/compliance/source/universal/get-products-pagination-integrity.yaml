@@ -1,12 +1,12 @@
 id: get_products_pagination_integrity
 version: "1.0.0"
-title: "get_products wholesale pagination cursor integrity"
+title: "get_products listed pagination cursor integrity"
 category: schema_validation
-summary: "Validates get_products wholesale-mode pagination by walking a seeded product feed from continuation to terminal, while documenting that brief/refine pagination caps returned products in curated results."
+summary: "Validates get_products listed-mode pagination by walking a seeded product feed from continuation to terminal, while documenting that brief/refine pagination caps returned products in curated results."
 track: media_buy
 requires_capability:
   path: media_buy.buying_modes
-  contains: "wholesale"
+  contains: "listed"
 
 required_tools:
   - get_products
@@ -21,15 +21,15 @@ narrative: |
   mode, pagination bounds the refined result set implied by `refine[]` and
   filters. Neither mode turns the result into an exhaustive catalog feed.
 
-  `wholesale` mode is the catalog-feed surface. This storyboard seeds two
-  products that share a unique compliance-test format, queries wholesale mode
+  `listed` mode is the catalog-feed surface. This storyboard seeds two
+  products that share a unique compliance-test format, queries listed mode
   with that format filter and `max_results: 1`, then follows the returned
   cursor. Page 1 MUST be non-terminal (`has_more=true` with a cursor) and
   capped to one row. Page 2 MUST be terminal (`has_more=false` with no stale
   cursor) because the other seeded product is the only remaining item in the
   filtered feed.
 
-  This storyboard grades the deterministic wholesale feed behavior only.
+  This storyboard grades the deterministic listing behavior only.
   `brief` and `refine` calls may legitimately return async Submitted
   envelopes when curation requires more time, so this universal runtime check
   does not force those modes through a synchronous product-response arm just
@@ -52,7 +52,7 @@ caller:
 prerequisites:
   description: |
     The runner seeds two products under a unique canonical format option so
-    wholesale pagination can be exercised against a deterministic filtered
+    listed pagination can be exercised against a deterministic filtered
     feed.
   test_kit: "test-kits/acme-outdoor.yaml"
   controller_seeding: true
@@ -159,18 +159,18 @@ phases:
             description: "Context correlation_id returned unchanged"
 
   - id: wholesale_pagination_walk
-    title: "Walk wholesale pages"
+    title: "Walk listed pages"
     narrative: |
       With two products seeded under the unique test format and
-      `max_results: 1`, the first wholesale call MUST return a continuation
+      `max_results: 1`, the first listed call MUST return a continuation
       page. The runner captures the cursor and follows it using the same
       result-defining request context, adding only the cursor.
 
     steps:
       - id: wholesale_first_page
-        title: "Request the first wholesale page"
+        title: "Request the first listed page"
         narrative: |
-          The buyer asks for up to one wholesale-feed product matching the
+          The buyer asks for up to one listing product matching the
           unique test format. Two fixtures match, so the response must be
           non-terminal and capped to one product.
         task: get_products
@@ -189,7 +189,7 @@ phases:
 
         sample_request:
           idempotency_key: "$generate:uuid_v4#get_products_pagination_integrity_wholesale_pagination_walk_wholesale_first_page"
-          buying_mode: "wholesale"
+          buying_mode: "listed"
           account:
             brand:
               domain: "acmeoutdoor.example"
@@ -245,10 +245,10 @@ phases:
             description: "Context correlation_id returned unchanged"
 
       - id: wholesale_terminal_page
-        title: "Follow the wholesale cursor"
+        title: "Follow the listed cursor"
         narrative: |
           The buyer follows the captured cursor with the same result-defining
-          wholesale request context. One seeded product remains, so the
+          listed request context. One seeded product remains, so the
           response must be terminal and must not carry a stale cursor.
         task: get_products
         schema_ref: "media-buy/get-products-request.json"
@@ -263,7 +263,7 @@ phases:
 
         sample_request:
           idempotency_key: "$generate:uuid_v4#get_products_pagination_integrity_wholesale_pagination_walk_wholesale_terminal_page"
-          buying_mode: "wholesale"
+          buying_mode: "listed"
           account:
             brand:
               domain: "acmeoutdoor.example"

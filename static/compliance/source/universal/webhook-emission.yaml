@@ -46,7 +46,7 @@ narrative: |
      not ask the seller to duplicate an inline terminal result onto the webhook
      channel. Buyer SDKs may normalize synchronous responses into local
      callbacks, promises, or handler invocations, but those local conveniences
-     are not AdCP webhooks. In particular, advertised guaranteed-sync wholesale
+     are not AdCP webhooks. In particular, advertised guaranteed-sync listed
      discovery requests either reject `push_notification_config` as a
      well-formed but unsupported runtime condition or stay synchronous without
      firing a completion webhook. The same rule applies to the primary
@@ -618,34 +618,34 @@ phases:
     title: "Synchronous-only reads stay terminal when accepted"
     narrative: |
       The runner calls a guaranteed-sync operation with
-      `push_notification_config` present. Because wholesale `get_products` is
+      `push_notification_config` present. Because listed `get_products` is
       a synchronous repair and reconciliation read, a conformant seller may
       accept the request only if it remains synchronous and does not treat the
       webhook registration as an opt-in sync-completion notification mode.
 
-      This branch uses `get_products` with `buying_mode: "wholesale"` as the
-      canonical conformance probe because wholesale product feed reads are
+      This branch uses `get_products` with `buying_mode: "listed"` as the
+      canonical conformance probe because product listing reads are
       explicitly synchronous repair and reconciliation reads. The webhook
       channel is meaningful only if curated `brief` or `refine` discovery
-      enters the async lifecycle. A seller MUST NOT route advertised wholesale
+      enters the async lifecycle. A seller MUST NOT route advertised listed
       discovery through Submitted in response to an unsupported
       `push_notification_config`.
 
       Runners skip this phase unless the agent exposes `get_products` and
-      advertises `media_buy.buying_modes` including `"wholesale"`.
+      advertises `media_buy.buying_modes` including `"listed"`.
     optional: true
     requires_capability:
       path: "media_buy.buying_modes"
-      contains: "wholesale"
+      contains: "listed"
     branch_set:
       id: synchronous_completion_handled
       semantics: any_of
 
     steps:
       - id: sync_get_products_with_webhook_config_success
-        title: "Keep wholesale discovery synchronous when webhook config is present"
+        title: "Keep listed discovery synchronous when webhook config is present"
         narrative: |
-          Runner sends a wholesale get_products request with an explicit
+          Runner sends a listed get_products request with an explicit
           operation_id and a receiver URL. The request is schema-valid; if the
           seller accepts it, the response must remain a terminal synchronous
           get_products response with no task_id. The load-bearing assertion is
@@ -658,7 +658,7 @@ phases:
         stateful: false
         sample_request:
           idempotency_key: "$generate:uuid_v4#webhook_emission_synchronous_completion_success_path_sync_get_products_with_webhook_config_success"
-          buying_mode: "wholesale"
+          buying_mode: "listed"
           account:
             brand:
               domain: "acmeoutdoor.example"
@@ -672,13 +672,13 @@ phases:
             correlation_id: "webhook_emission--sync_get_products_no_webhook"
         validations:
           - check: response_schema
-            description: "Accepted wholesale get_products response matches get-products-response.json"
+            description: "Accepted listed get_products response matches get-products-response.json"
           - check: field_present
             path: "products"
-            description: "Accepted wholesale get_products response returns the synchronous products collection"
+            description: "Accepted listed get_products response returns the synchronous products collection"
           - check: field_absent
             path: "task_id"
-            description: "Accepted wholesale get_products response does not mint an async task_id"
+            description: "Accepted listed get_products response does not mint an async task_id"
           - check: field_value
             path: "context.correlation_id"
             value: "webhook_emission--sync_get_products_no_webhook"
@@ -707,14 +707,14 @@ phases:
   - id: synchronous_completion_rejection_path
     title: "Synchronous-only reads may reject webhook registration"
     narrative: |
-      Some sellers choose to reject `push_notification_config` on the wholesale
+      Some sellers choose to reject `push_notification_config` on the listed
       `get_products` path rather than accepting it inertly. That is conformant
       only as a structured runtime rejection of a schema-valid request; the
       payload is not a malformed JSON Schema instance.
     optional: true
     requires_capability:
       path: "media_buy.buying_modes"
-      contains: "wholesale"
+      contains: "listed"
     branch_set:
       id: synchronous_completion_handled
       semantics: any_of
@@ -723,7 +723,7 @@ phases:
       - id: sync_get_products_with_webhook_config_reject
         title: "Reject webhook registration as a well-formed runtime error"
         narrative: |
-          Runner sends the same wholesale get_products request with an explicit
+          Runner sends the same listed get_products request with an explicit
           operation_id and a receiver URL. A seller may reject the webhook
           registration, but because the request payload is schema-valid the
           rejection must be a structured INVALID_REQUEST-class runtime error,
@@ -740,7 +740,7 @@ phases:
         contributes: true
         sample_request:
           idempotency_key: "$generate:uuid_v4#webhook_emission_synchronous_completion_rejection_path_sync_get_products_with_webhook_config_reject"
-          buying_mode: "wholesale"
+          buying_mode: "listed"
           account:
             brand:
               domain: "acmeoutdoor.example"
@@ -755,7 +755,7 @@ phases:
         validations:
           - check: error_code
             allowed_values: ["INVALID_REQUEST", "VALIDATION_ERROR"]
-            description: "Webhook registration on wholesale get_products may be rejected as a structured well-formed runtime error"
+            description: "Webhook registration on listed get_products may be rejected as a structured well-formed runtime error"
 
   - id: synchronous_completion_assertion
     title: "Synchronous-only reads do not enter async lifecycle"
@@ -766,7 +766,7 @@ phases:
       error. A Submitted envelope satisfies neither branch.
     requires_capability:
       path: "media_buy.buying_modes"
-      contains: "wholesale"
+      contains: "listed"
 
     steps:
       - id: assert_synchronous_completion_handled
@@ -781,7 +781,7 @@ phases:
         validations:
           - check: any_of
             allowed_values: ["synchronous_completion_handled"]
-            description: "Wholesale get_products with push_notification_config must either complete synchronously without task_id or reject as a well-formed runtime error; it must not enter Submitted async lifecycle."
+            description: "Listed get_products with push_notification_config must either complete synchronously without task_id or reject as a well-formed runtime error; it must not enter Submitted async lifecycle."
 
   - id: idempotency_key_stability
     title: "idempotency_key is byte-identical across retries of the same event"
@@ -1086,7 +1086,7 @@ grading:
     synchronous_trigger_silence MUST pass and those phases, plus
     idempotency_replay_side_effects, are skipped. The
     synchronous completion branch set MUST pass for agents that expose
-    get_products and advertise `media_buy.buying_modes` including `"wholesale"`;
+    get_products and advertise `media_buy.buying_modes` including `"listed"`;
     otherwise the branch steps grade not_applicable.
     Agents without a published webhook-valid signing JWKS fail
     signing_keys_published — there is no exemption for "HMAC legacy mode."

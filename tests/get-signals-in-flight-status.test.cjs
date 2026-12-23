@@ -3,7 +3,7 @@
  * document (sibling of adcontextprotocol/adcp#9353).
  *
  * signals/get-signals-response.json required signals + cache_scope for every
- * status except failed (and the wholesale unchanged arm). That caught in-flight
+ * status except failed (and the listed unchanged arm). That caught in-flight
  * statuses (submitted, working, input-required, ...) whose bodies the
  * status-specific schemas define. The fix scopes the standard arm to the
  * completed body this document defines. It only loosens: the completed, failed
@@ -88,7 +88,7 @@ test('the failed arm behaves as before', async () => {
 });
 
 test('the unchanged arm behaves as before', async () => {
-  const unchanged = { status: 'completed', unchanged: true, wholesale_feed_version: 'feed_v1', cache_scope: 'public' };
+  const unchanged = { status: 'completed', unchanged: true, listing_version: 'feed_v1', cache_scope: 'public' };
   await assertAccepts(RESPONSE, unchanged, 'unchanged wholesale response');
   await assertRefuses(RESPONSE, { ...unchanged, signals: [] }, 'unchanged + signals');
   await assertRefuses(RESPONSE, { status: 'completed', unchanged: true, cache_scope: 'public' }, 'unchanged without feed version');

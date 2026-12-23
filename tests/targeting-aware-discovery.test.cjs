@@ -337,7 +337,7 @@ test("frequency cap scope is determined by request location", async () => {
 
   assert.equal(
     validateGetProducts({
-      buying_mode: "wholesale",
+      buying_mode: "listed",
       media_buy_frequency_cap: cap,
       required_media_buy_support: { frequency_cap: true },
     }),
@@ -1132,7 +1132,7 @@ test("product filters are valid in brief, wholesale, and refine modes", async ()
   const filters = { channels: ["olv"], delivery_type: "non_guaranteed" };
   const requests = [
     { buying_mode: "brief", brief: "Premium video", filters },
-    { buying_mode: "wholesale", filters },
+    { buying_mode: "listed", filters },
     {
       buying_mode: "refine",
       refine: [{ scope: "product", product_id: "prod_configured_123" }],
@@ -1255,14 +1255,14 @@ test("targeting-aware storyboard grades filters and configured targeting end to 
   );
   assert.ok(filterStoryboard.fixtures.products.every(product => product.delivery_type === "non_guaranteed"),
     "delivery filtering must not require a guaranteed fixture on an auction-only seller");
-  for (const mode of ["brief", "wholesale"]) {
+  for (const mode of ["brief", "listed"]) {
     const id = `get_filtered_${mode}_guaranteed_products`;
     assert.equal(filterStep(id).sample_request.filters.delivery_type, "guaranteed");
     assert.equal(hasFilterCheck(id, "all_fields_in_context_array", "products[*].delivery_type"), true,
       "the delivery negative probe checks every returned product while allowing valid empty results");
   }
 
-  for (const mode of ["brief", "wholesale"]) {
+  for (const mode of ["brief", "listed"]) {
     const id = `get_filtered_${mode}_products`;
     assert.equal(
       hasFilterCheck(id, "field_excludes", "products[*].product_id", "filter_behavior_negative_channel"),
@@ -1991,7 +1991,7 @@ test("buyer teaching surfaces explain structured-first targeting", () => {
   for (const teaching of [skill, addieKnowledge, buyerSupplement]) {
     assert.match(
       teaching,
-      /brief[^\n]*wholesale[^\n]*refine/,
+      /brief[^\n]*(?:listed|listing|wholesale)[^\n]*refine/,
       "buyer teaching must not imply that filters are wholesale-only"
     );
   }
@@ -2309,7 +2309,7 @@ test("product identity and forecast semantics distinguish wholesale from custom 
   const product = JSON.parse(
     fs.readFileSync(path.join(SCHEMA_ROOT, "core", "product.json"), "utf8")
   );
-  assert.match(product.properties.product_id.description, /non-custom wholesale/i);
+  assert.match(product.properties.product_id.description, /non-custom listed/i);
   assert.match(product.properties.product_id.description, /cache_scope/);
   assert.match(product.properties.product_id.description, /is_custom: true/);
   assert.match(product.properties.forecast.description, /discovery\/default scope/);

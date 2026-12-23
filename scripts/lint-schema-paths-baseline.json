@@ -252,7 +252,7 @@
     {"rule":"ref-into-other-file","site":"core/vendor-metric-provenance.json#/properties/metric_id/$ref"},
     {"rule":"ref-into-other-file","site":"core/vendor-metric-provenance.json#/properties/qualifier/$ref"},
     {"rule":"ref-into-other-file","site":"core/vendor-metric-provenance.json#/properties/vendor/$ref"},
-    {"rule":"ref-into-other-file","site":"core/wholesale-feed-event.json#/oneOf/10/properties/payload/properties/publisher_domain/$ref"},
+    {"rule":"ref-into-other-file","site":"core/listing-event.json#/oneOf/10/properties/payload/properties/publisher_domain/$ref"},
     {"rule":"ref-into-other-file","site":"formats/canonical/audio_daast.json#/properties/daast_versions/$ref"},
     {"rule":"ref-into-other-file","site":"media-buy/accept-proposal-request.json#/properties/adcp_major_version/$ref"},
     {"rule":"ref-into-other-file","site":"media-buy/accept-proposal-request.json#/properties/adcp_version/$ref"},
