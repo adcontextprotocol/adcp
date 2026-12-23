@@ -562,6 +562,91 @@ test('package snapshot digests bind the contract, product, format, placement, an
   );
 });
 
+// The guide's "Snapshot digest preimage" section is normative. This test builds the
+// preimage from the documented steps and checks it against both the guide's worked
+// example and the published vector, so the docs, vector, and schema cannot drift.
+const SNAPSHOT_PACKAGE_LEVEL_MEMBERS = [
+  'product_id',
+  'placement_refs',
+  'execution_vast_version',
+  'execution_daast_version',
+  'tracker_execution_contract_digest',
+  'product_snapshot_digest'
+];
+
+function snapshotDigestPreimage(snapshot) {
+  const format = {};
+  for (const [key, value] of Object.entries(snapshot)) {
+    if (!SNAPSHOT_PACKAGE_LEVEL_MEMBERS.includes(key)) format[key] = value;
+  }
+  const preimage = { product_id: snapshot.product_id, format };
+  for (const key of [
+    'placement_refs',
+    'execution_vast_version',
+    'execution_daast_version',
+    'tracker_execution_contract_digest'
+  ]) {
+    if (Object.hasOwn(snapshot, key)) preimage[key] = snapshot[key];
+  }
+  return preimage;
+}
+
+test('guide defines the product_snapshot_digest preimage that reproduces the vector', async () => {
+  const canonicalize = (await import('canonicalize')).default;
+  const sha256 = text => `sha256:${crypto.createHash('sha256').update(text, 'utf8').digest('hex')}`;
+  const snapshot = JSON.parse(fs.readFileSync(VECTORS, 'utf8')).package_snapshot;
+  const guide = fs.readFileSync(path.join(ROOT, 'docs/creative/tracker-execution-contracts.mdx'), 'utf8');
+
+  const sectionStart = guide.indexOf('## Immutable package snapshots');
+  const sectionEnd = guide.indexOf('\n## ', sectionStart + 1);
+  assert.ok(sectionStart >= 0 && sectionEnd > sectionStart, 'guide keeps its package snapshot section');
+  const section = guide.slice(sectionStart, sectionEnd);
+  const blocks = [...section.matchAll(/```(json|text)\n([\s\S]*?)\n```/g)]
+    .map(([, lang, body]) => ({ lang, body }));
+  const [snapshotBlock, preimageBlock, canonicalBlock, digestBlock] = blocks;
+  assert.deepEqual(blocks.map(block => block.lang), ['json', 'json', 'text', 'text'],
+    'snapshot, preimage, canonical JSON, and digest blocks appear in that order');
+
+  const documentedMembers = section
+    .match(/The six package-level members are ([^.]+)\./)[1]
+    .match(/`[a-z_]+`/g)
+    .map(name => name.slice(1, -1));
+  assert.deepEqual(documentedMembers, SNAPSHOT_PACKAGE_LEVEL_MEMBERS);
+
+  assert.deepEqual(JSON.parse(snapshotBlock.body), snapshot, 'worked example is the vector snapshot');
+  const preimage = snapshotDigestPreimage(snapshot);
+  assert.deepEqual(JSON.parse(preimageBlock.body), preimage);
+  const canonical = canonicalize(preimage);
+  assert.equal(canonicalBlock.body, canonical);
+  assert.equal(sha256(canonical), snapshot.product_snapshot_digest);
+  assert.equal(digestBlock.body, snapshot.product_snapshot_digest);
+
+  const { product_snapshot_digest: _snapshotDigest, ...flat } = snapshot;
+  const { tracker_execution_contract_digest: _contractDigest, ...flatWithoutDigests } = flat;
+  assert.notEqual(sha256(canonicalize(flat)), snapshot.product_snapshot_digest,
+    'the flat snapshot as returned is not the preimage');
+  assert.notEqual(sha256(canonicalize(flatWithoutDigests)), snapshot.product_snapshot_digest);
+
+  const minimal = snapshotDigestPreimage({
+    product_id: 'prod-acme-display',
+    format_kind: 'image',
+    params: { width: 300, height: 250 },
+    display_name: 'Medium rectangle',
+    macro_resolution_capabilities: [{ example: true }],
+    product_snapshot_digest: `sha256:${'0'.repeat(64)}`
+  });
+  assert.deepEqual(Object.keys(minimal), ['product_id', 'format'],
+    'absent optional package-level members are omitted, not encoded as null');
+  assert.deepEqual(Object.keys(minimal.format),
+    ['format_kind', 'params', 'display_name', 'macro_resolution_capabilities'],
+    'every non-package-level member is kept in format');
+
+  const constraint = ajv.getSchema('/schemas/core/package-format-snapshot.json')
+    .schema['x-adcp-validation'].verifier_constraints.product_snapshot_digest;
+  assert.match(constraint,
+    /\{product_id, format, placement_refs\?, execution_vast_version\?, execution_daast_version\?, tracker_execution_contract_digest\?\}/);
+});
+
 test('representation resolution carries exact tracker execution versions and distinct mismatch reasons', () => {
   const destination = ajv.getSchema('/schemas/core/representation-destination.json');
   const baseDestination = {
