@@ -445,7 +445,6 @@
     {"rule":"synonym","site":"core/event-custom-data.json#/properties/progress_percent"},
     {"rule":"synonym","site":"core/event.json#/properties/event_time"},
     {"rule":"synonym","site":"core/format.json#/properties/accepts_parameters"},
-    {"rule":"synonym","site":"core/format.json#/properties/canonical_parameters"},
     {"rule":"synonym","site":"core/format.json#/properties/renders/items/oneOf/1/properties/parameters_from_format_id"},
     {"rule":"synonym","site":"core/format.json#/properties/renders/items/properties/parameters_from_format_id"},
     {"rule":"synonym","site":"core/frequency-cap-impression-constraints.json#/properties/maximum"},

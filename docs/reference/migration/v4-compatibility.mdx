@@ -339,7 +339,14 @@ None yet.
 
 ### Creative and formats
 
-None yet.
+| Removed | Use instead | Issue |
+|---|---|---|
+| `input_format_ids`, `output_format_ids` and `pricing_options` on `core/format.json` | `list_transformers` (with `include_pricing` and `account`), where each transformer declares its own inputs, outputs and pricing | [#8377](https://github.com/adcontextprotocol/adcp/issues/8377) |
+| `canonical_parameters` on `core/format.json`, with the rule that required `canonical` beside it | `v1_format_ref` on the v2 `ProductFormatDeclaration` | [#8377](https://github.com/adcontextprotocol/adcp/issues/8377) |
+| `include_pricing` on the creative-agent `list_creative_formats` request, with the rule that it requires `account` | `list_transformers` with `include_pricing` and `account` | [#8377](https://github.com/adcontextprotocol/adcp/issues/8377) |
+| `pagination.total` on `get_creative_delivery` | `pagination.total_count`, which 3.x already required beside it | [#8383](https://github.com/adcontextprotocol/adcp/issues/8383) |
+
+Every object that held these is open, so a 4.0 receiver ignores them when a 3.x peer still sends them.
 
 ### Signals and Trusted Match
 
