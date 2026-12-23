@@ -12,6 +12,7 @@ const Ajv2020 = require('ajv/dist/2020');
 const addFormats = require('ajv-formats');
 const yaml = require('js-yaml');
 const semver = require('semver');
+const { addNamedScalarSchemas } = require('./helpers/named-scalar-schemas.cjs');
 const { reportingSummaryCases } = require('./helpers/reporting-summary-cases.cjs');
 const {
   normalizeStoryboardSampleRequests,
@@ -137,15 +138,45 @@ const ACTIVE_SURFACE_VERSION = semver.prerelease(PACKAGE_VERSION)
 // 3.3.0-beta.1 window: the queued account, pricing, seller-terms and creative
 // PRs each add a few hundred bytes to a few KiB (measured 465-467 KiB each on
 // top of main). Bound at 476 KiB once for the window; resume per-PR bounding
-// after the beta.1 cut.
+// after the beta.1 cut. Naming five repeated scalar subschemas (#8525) makes
+// each a shared definition, which brings the media-buy context to 496,720
+// bytes / 485.08 KiB. Naming the further repeated scalar concepts brings it to
+// 529,573 bytes / 517.16 KiB, and repeated enums to 533,507 bytes / 521.00 KiB.
+// Naming every remaining repeat, including repeats inside one document, brings
+// it to 551,679 bytes / 538.75 KiB. Pointing every site at one definition
+// brings it to 561,291 bytes / 548.14 KiB; bound it at 549 KiB.
 // Named rejections (DR-0036) are validation, so the model-context view omits
 // them with the bounds; the budget is unchanged.
-// brand_kit_override.fonts (#9604) reaches 15 media-buy inputs through the brand
-// reference; the context measures 499,254 bytes / 487.55 KiB (487,104 without
-// fonts), so bound it at 488 KiB.
+// Replacing repeated inline object copies with shared core definitions adds 31
+// definitions to the media-buy inputs, each with its own title and description:
+// 558,798 → 567,927 bytes (545.70 → 554.62 KiB measured); bound it at 555 KiB.
+// Merged with main's single-value deprecations (#9123) and
+// PROPOSAL_TERMS_CHANGED (#9171), the media-buy inputs measure 571,034 bytes
+// (557.65 KiB); bound it at 558 KiB. Merged with the 4.0 line (main's #8512
+// size caps), it measures 574,310 bytes (560.85 KiB); bound it at 561 KiB.
+// Merged with main 38e4ef3ab3 (#9551's protocols filter, now
+// enums/supported-protocol.json), it measures 574,481 bytes (561.02 KiB);
+// bound it at 562 KiB. Merged with #8536 after main's 37ea17da72 (#9122's
+// core/timestamp.json and core/calendar-date.json) and 5f4f195655 (the booked
+// package delivery_type, the optional refine_proposals account,
+// product_ids_exclude, per-package flight dates), it measures 581,957 bytes
+// (568.32 KiB); bound it at 569 KiB. Merged with #8536 after main's
+// 145de80ba4 (brand_kit_override.fonts, #9621; Dutch postal systems, #9592),
+// it measures 602,208 bytes (588.09 KiB); bound it at 589 KiB.
 const MODEL_CONTEXT_BUDGET_KIB = {
-  'media-buy': 488,
-  creative: 410,
+  'media-buy': 589,
+  // The further repeated scalar concepts of #8525 bring it to 434,267 bytes /
+  // 424.09 KiB, repeated enums to 436,047 bytes / 425.83 KiB, and every remaining
+  // repeat to 446,778 bytes / 436.31 KiB, and pointing every site at one
+  // definition to 453,051 bytes / 442.43 KiB. Merged with main 38e4ef3ab3
+  // (#9551's protocols filter, now enums/supported-protocol.json), the
+  // one-definition-per-object tree measures 453,701 bytes / 443.07 KiB.
+  // Merged with #8536 after main's 37ea17da72 (#9122's core/timestamp.json
+  // and core/calendar-date.json) and 5f4f195655, it measures 458,692 bytes /
+  // 447.94 KiB; bound it at 448 KiB. Merged with #8536 after main's
+  // 145de80ba4 (brand_kit_override.fonts, #9621), it measures 478,484 bytes /
+  // 467.27 KiB; bound it at 468 KiB.
+  creative: 468,
 };
 // Keep parity compilation materially tighter than the 4 MiB protocol schema
 // bound while allowing example-bearing schemas to carry the complete Product
@@ -236,10 +267,35 @@ const MODEL_CONTEXT_BUDGET_KIB = {
 // Reserved-word enum replacements (#8791) add a replacement value and its
 // deprecation metadata to enums in the controller closure; merged with the
 // above they stay within 1_388_000.
-// The 3.3 bounds slice (#8512) adds maxItems/maxLength to the new and
-// experimental fields in the controller closure; rebased on the above, the
-// controller measures 1_352_802 bytes, within the bound.
-const PARITY_COMPILE_LIMIT = 1_388_000;
+// Naming five repeated scalar subschemas (#8525) brings the
+// controller to 1_378_383 bytes, and the further repeated
+// scalar concepts to 1_401_918, repeated enums to 1_412_332, and every remaining
+// repeat to 1_442_008, pointing every site at one definition to 1_452_778,
+// and building the incomplete scope from the product incomplete scope to
+// 1_453_708, all measured before match keys. With match keys on top, the
+// controller measures 1_461_855 bytes; bound it at 1_462_000.
+// Merged with main's withdrawals and the reserved-word enum replacements, the
+// controller measures 1_424_038 bytes; bound it at 1_425_000.
+// Naming the two legacy webhook authentication objects (#8907) puts them in
+// the controller closure as shared definitions: 1_425_903 bytes, bound at
+// 1_426_000. The 4.0 length annotations on the named URL and ID schemas
+// (#8899, #8900) bring it to 1_426_550 bytes; bound at 1_427_000.
+// Defaulting every tagged-union tag to its const brings it to 1_430_635 bytes.
+// Replacing repeated inline object copies with shared definitions puts their
+// titles and descriptions in the controller closure: 1_452_389 bytes measured;
+// bound at 1_453_000.
+// Merged with main's reporting dimension systems (#9049), single-value
+// deprecations (#9123), and PROPOSAL_TERMS_CHANGED (#9171), the controller
+// measures 1_456_358 bytes; bound at 1_457_000. Merged with the 4.0 line
+// (main's #8512 size caps), it measures 1_460_564 bytes; bound at 1_461_000.
+// Main's empty-first-snapshot webhook rules bring it to 1_462_705 bytes;
+// bound at 1_463_000. Merged with #8536, whose projections no longer carry the
+// lint annotations x-entity and x-concept, after main's 5f4f195655, it
+// measures 1_460_608 bytes; bound at 1_461_000. Merged with #8536 after
+// main's 145de80ba4 (Dutch postal systems, #9592; the read-only
+// macro_resolution_capabilities text, #9619; brand_kit_override.fonts,
+// #9621), it measures 1_466_661 bytes; bound at 1_467_000.
+const PARITY_COMPILE_LIMIT = 1_467_000;
 
 function readJson(filename) {
   return JSON.parse(fs.readFileSync(filename, 'utf8'));
@@ -1048,9 +1104,7 @@ test('generated MCP projection covers every tool within AdCP safety bounds', () 
   const canonicalManifest = readJson(path.join(LATEST_DIR, 'manifest.json'));
   const projectionManifest = readJson(path.join(PROJECTION_DIR, 'manifest.json'));
   const storyboardFixtures = collectStoryboardRequestFixtures();
-  const manifestValidator = createValidator(AjvDraft07);
-  manifestValidator.addSchema(readJson(path.join(SOURCE_DIR, 'core', 'timestamp.json')));
-  const validateCanonicalManifest = manifestValidator.compile(
+  const validateCanonicalManifest = addNamedScalarSchemas(createValidator(AjvDraft07)).compile(
     readJson(path.join(SOURCE_DIR, 'manifest.schema.json'))
   );
   assert.equal(
@@ -1315,16 +1369,17 @@ test('generated MCP projection covers every tool within AdCP safety bounds', () 
   // requests, reached from request_account and list_accounts (23,090,968 bytes
   // measured), so the cap moves to 23 MiB. Composing the protocol envelope
   // into every task response (every response bundles the envelope) also
-  // grows it; the 23 MiB cap holds both. Requiring every timestamp in UTC
-  // through core/timestamp.json, and calendar dates through
-  // core/calendar-date.json (#9122), takes main's 24,020,832 bytes to
-  // 24,202,695 (+181,863): each tool bundles its own copy of the two
-  // definitions (180 copies, 64,800 bytes), and each of the 1,715 references
-  // is longer than the inline format it replaces (117,436 bytes; most are
-  // absolute schema URLs inside nested definitions); the nullable rewrites,
-  // dropped guards and renamed fields save 373. That is past 23 MiB, so the
-  // cap moves to 24 MiB.
-  assert.ok(totalBytes < 24 * 1024 * 1024, `projection is unexpectedly large: ${totalBytes} bytes`);
+  // grows it; the 23 MiB cap holds both. Naming five repeated scalar subschemas
+  // (#8525) brings it to 24,176,139 bytes, the further concepts to 25,034,871
+  // bytes, naming every remaining repeat to 25,664,885 bytes (24.48 MiB), and
+  // pointing every site at one definition to 25,961,497 bytes (24.76 MiB), so
+  // the cap moves to 25 MiB. Replacing repeated inline object copies with
+  // shared definitions takes it from 26,030,614 bytes (24.82 MiB) at the start
+  // of this series to 26,317,378 bytes (25.10 MiB), so the cap moves to 26 MiB.
+  // Merged with #8536 after main's 145de80ba4, whose brand_kit_override.fonts
+  // (#9621) every tool that carries a brand reference bundles, it measures
+  // 27,360,239 bytes (26.09 MiB), so the cap moves to 27 MiB.
+  assert.ok(totalBytes < 27 * 1024 * 1024, `projection is unexpectedly large: ${totalBytes} bytes`);
 
   const draft07 = createValidator(AjvDraft07);
   const draft2020 = createValidator(Ajv2020);
@@ -2024,3 +2079,27 @@ test('generated role profiles are host-compatible discovery catalogs with bounde
   assert.ok(creativeTools.has('sync_creatives'));
   assert.ok(!creativeTools.has('list_products'));
 });
+
+test('no projection carries the annotations the schema lints read', () => {
+  const found = [];
+  (function visitDir(dir) {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) visitDir(full);
+      else if (entry.name.endsWith('.json')) {
+        (function visit(node, pointer) {
+          if (Array.isArray(node)) { node.forEach((child, i) => visit(child, `${pointer}/${i}`)); return; }
+          if (!node || typeof node !== 'object') return;
+          for (const key of ['x-concept', 'x-entity']) {
+            if (key in node) found.push(`${path.relative(PROJECTION_DIR, full)}#${pointer} ${key}`);
+          }
+          for (const [key, child] of Object.entries(node)) {
+            if (key !== 'const' && key !== 'default' && key !== 'enum' && key !== 'examples') visit(child, `${pointer}/${key}`);
+          }
+        })(readJson(full), '');
+      }
+    }
+  })(PROJECTION_DIR);
+  assert.deepEqual(found.slice(0, 5), [], `${found.length} projected nodes carry x-concept or x-entity`);
+});
+
