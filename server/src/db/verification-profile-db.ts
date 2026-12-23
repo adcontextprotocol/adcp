@@ -592,10 +592,11 @@ export async function selectGradingProfile(input: {
            verification_modes, membership_org_id, status, verified_at,
            grading_profile, grading_policy_version, grading_source_run_id,
            grading_assessment_id, grading_profile_revision, degraded_at,
-           verification_token, token_expires_at, updated_at
+           verification_token, token_expires_at, updated_at, renewed_at
          ) VALUES (
            $1, $2, $3, $4, ARRAY['spec']::text[], $5, 'active', NOW(),
-           $6, $7, $8, $9, $10, NULL, NULL, NULL, NOW()
+           $6, $7, $8, $9, $10, NULL, NULL, NULL, NOW(),
+           LEAST($11::timestamptz, NOW())
          )
          ON CONFLICT (agent_url, role, adcp_version) DO UPDATE SET
            verified_specialisms = EXCLUDED.verified_specialisms,
@@ -612,6 +613,9 @@ export async function selectGradingProfile(input: {
            grading_assessment_id = EXCLUDED.grading_assessment_id,
            grading_profile_revision = EXCLUDED.grading_profile_revision,
            degraded_at = NULL, verification_token = NULL, token_expires_at = NULL,
+           -- Renewed as of the assessed run, never later than now and never
+           -- backwards, so a retried projection cannot extend the window.
+           renewed_at = GREATEST(agent_verification_badges.renewed_at, EXCLUDED.renewed_at),
            updated_at = NOW()
          RETURNING status`,
         [
@@ -625,6 +629,7 @@ export async function selectGradingProfile(input: {
           assessment.source_run_id,
           assessment.id,
           nextRevision,
+          assessment.source_tested_at,
         ],
       );
       if (projection.rowCount === 1) actualEffect = predictedEffect;
@@ -639,7 +644,9 @@ export async function selectGradingProfile(input: {
            grading_profile = $4, grading_policy_version = $5,
            grading_source_run_id = $6, grading_assessment_id = $7,
            grading_profile_revision = $8,
-           verification_token = NULL, token_expires_at = NULL, updated_at = NOW()
+           verification_token = NULL, token_expires_at = NULL,
+           renewed_at = GREATEST(renewed_at, LEAST($9::timestamptz, NOW())),
+           updated_at = NOW()
          WHERE agent_url = $1 AND role = $2 AND adcp_version = $3
            AND status = 'active'
          RETURNING status`,
@@ -652,6 +659,7 @@ export async function selectGradingProfile(input: {
           assessment.source_run_id,
           assessment.id,
           nextRevision,
+          assessment.source_tested_at,
         ],
       );
       if (projection.rowCount === 1) actualEffect = 'regrade';

@@ -2047,6 +2047,11 @@ function specialismsGradableAtRelease(
     : declaredSpecialisms.filter(specialism => !notApplicable.has(specialism));
 }
 
+/** The storyboard whose result is a specialism's badge evidence, if the catalog knows it. */
+export function storyboardIdForSpecialism(specialism: string): string | undefined {
+  return SPECIALISM_CATALOG[specialism]?.storyboard_id;
+}
+
 /**
  * Project public, remediation-oriented badge blockers from the raw latest-run
  * storyboard rows. This is intentionally independent from

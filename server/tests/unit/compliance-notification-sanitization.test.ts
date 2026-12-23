@@ -281,6 +281,32 @@ describe('notifyVerificationChange', () => {
     expectNoLiveMrkdwn(channelText());
   });
 
+  it('tells only the owner a stale badge degraded, with why and how long until revocation', async () => {
+    await notifyVerificationChange({
+      agentUrl: AGENT_URL,
+      issued: [],
+      revoked: [],
+      degraded: [{
+        role: 'media-buy',
+        adcp_version: '3.0',
+        reason: 'Badge not renewed in 30 days: run a check with a saved credential to renew it',
+        graceHours: 48,
+      }],
+      emitFeedEvents: false,
+      notifyChannel: true,
+    });
+
+    const stored = storedNotification() as { title: string; body?: string; type?: string };
+    expect(stored.type).toBe('verification_degraded');
+    expect(stored.title).toBe(
+      "Your agent hostile.example.com's AAO Verified media-buy (AdCP 3.0) badge will be revoked in 48 hours.",
+    );
+    expect(stored.body).toBe(
+      'Reason: Badge not renewed in 30 days: run a check with a saved credential to renew it',
+    );
+    expect(slackMocks.sendChannelMessage).not.toHaveBeenCalled();
+  });
+
   it('falls back to a placeholder when the declared role is only whitespace', async () => {
     await notifyVerificationChange({
       agentUrl: AGENT_URL,

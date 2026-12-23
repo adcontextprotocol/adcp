@@ -31,6 +31,7 @@ const mocks = vi.hoisted(() => ({
   adaptAuthForSdk: vi.fn(),
   revokeUnsupportedPublicBadges: vi.fn(),
   runBadgeFanOut: vi.fn(),
+  expireStaleBadges: vi.fn(),
   recordVerificationProfileShadowAssessment: vi.fn(),
   pruneVerificationProfileShadowAssessments: vi.fn(),
   deriveVerificationProfileShadowAssessment: vi.fn(),
@@ -128,6 +129,11 @@ vi.mock('../../src/services/sdk-auth-adapter.js', () => ({
 }));
 
 vi.mock('../../src/services/badge-issuance.js', () => ({
+  BADGE_DEGRADED_GRACE_HOURS: 48,
+  BADGE_LINE_REGRADE_AFTER_DAYS: 21,
+  BADGE_LINE_REGRADE_RETRY_HOURS: 72,
+  BADGE_NOT_RENEWED_REASON: 'Badge not renewed in 30 days: run a check with a saved credential to renew it',
+  expireStaleBadges: mocks.expireStaleBadges,
   revokeUnsupportedPublicBadges: mocks.revokeUnsupportedPublicBadges,
   runBadgeFanOut: mocks.runBadgeFanOut,
 }));
@@ -208,6 +214,7 @@ describe('runComplianceHeartbeatJob', () => {
     mocks.recordVerificationProfileShadowAssessment.mockResolvedValue(true);
     mocks.pruneVerificationProfileShadowAssessments.mockResolvedValue(0);
     mocks.revokeUnsupportedPublicBadges.mockResolvedValue({ issued: [], revoked: [], degraded: [], unchanged: [] });
+    mocks.expireStaleBadges.mockResolvedValue({ agents: 0, changes: [], failed: 0 });
     mocks.deriveVerificationProfileShadowAssessment.mockReturnValue({
       policy_version: 'verification-profiles-v1',
       current_public_status: 'passing',
@@ -232,6 +239,95 @@ describe('runComplianceHeartbeatJob', () => {
 
     expect(mocks.getAgentsDueForCheck).not.toHaveBeenCalled();
     expect(mocks.acquireHeartbeatExecutionFence).not.toHaveBeenCalled();
+    expect(mocks.expireStaleBadges).not.toHaveBeenCalled();
+  });
+
+  it('sweeps stale badges each batch and tells owners about degrades and revocations', async () => {
+    mocks.getAgentsDueForCheck.mockResolvedValueOnce([]);
+    mocks.expireStaleBadges.mockResolvedValueOnce({
+      agents: 1,
+      failed: 0,
+      changes: [{
+        agentUrl: 'https://stale.example.com/mcp',
+        degraded: [{ role: 'media-buy', adcp_version: '3.0' }],
+        revoked: [{
+          role: 'creative',
+          adcp_version: '3.1',
+          reason: 'Badge not renewed in 30 days: run a check with a saved credential to renew it',
+        }],
+      }],
+    });
+
+    // Current state still matches what the sweep did.
+    mocks.getBadgesForAgent.mockResolvedValueOnce([
+      { role: 'media-buy', adcp_version: '3.0', status: 'degraded' },
+    ]);
+
+    const { runComplianceHeartbeatJob } = await import('../../src/addie/jobs/compliance-heartbeat.js');
+    const { notifyVerificationChange } = await import('../../src/notifications/compliance.js');
+    await runComplianceHeartbeatJob({ limit: 1 });
+
+    expect(mocks.getBadgesForAgent).toHaveBeenCalledWith('https://stale.example.com/mcp');
+    expect(notifyVerificationChange).toHaveBeenCalledWith({
+      agentUrl: 'https://stale.example.com/mcp',
+      issued: [],
+      revoked: [{
+        role: 'creative',
+        adcp_version: '3.1',
+        reason: 'Badge not renewed in 30 days: run a check with a saved credential to renew it',
+      }],
+      degraded: [{
+        role: 'media-buy',
+        adcp_version: '3.0',
+        reason: 'Badge not renewed in 30 days: run a check with a saved credential to renew it',
+        graceHours: 48,
+      }],
+    });
+  });
+
+  it('sends no stale notice for a badge a run renewed after the sweep changed it', async () => {
+    mocks.getAgentsDueForCheck.mockResolvedValueOnce([]);
+    mocks.expireStaleBadges.mockResolvedValueOnce({
+      agents: 1,
+      failed: 0,
+      changes: [{
+        agentUrl: 'https://stale.example.com/mcp',
+        degraded: [{ role: 'media-buy', adcp_version: '3.0' }],
+        revoked: [{ role: 'creative', adcp_version: '3.1', reason: 'Badge not renewed in 30 days: run a check with a saved credential to renew it' }],
+      }],
+    });
+    // Both badges are active again: a passing run renewed them.
+    mocks.getBadgesForAgent.mockResolvedValueOnce([
+      { role: 'media-buy', adcp_version: '3.0', status: 'active' },
+      { role: 'creative', adcp_version: '3.1', status: 'active' },
+    ]);
+
+    const { runComplianceHeartbeatJob } = await import('../../src/addie/jobs/compliance-heartbeat.js');
+    const { notifyVerificationChange } = await import('../../src/notifications/compliance.js');
+    await runComplianceHeartbeatJob({ limit: 1 });
+
+    expect(notifyVerificationChange).not.toHaveBeenCalled();
+  });
+
+  it('still sweeps stale badges when the batch fails', async () => {
+    mocks.getAgentsDueForCheck.mockRejectedValueOnce(new Error('due-agent query failed'));
+
+    const { runComplianceHeartbeatJob } = await import('../../src/addie/jobs/compliance-heartbeat.js');
+    await expect(runComplianceHeartbeatJob({ limit: 1 })).rejects.toThrow('due-agent query failed');
+
+    expect(mocks.expireStaleBadges).toHaveBeenCalledOnce();
+  });
+
+  it('does not fail the batch when the stale badge sweep fails', async () => {
+    mocks.getAgentsDueForCheck.mockResolvedValueOnce([]);
+    mocks.expireStaleBadges.mockRejectedValueOnce(new Error('database unavailable'));
+
+    const { runComplianceHeartbeatJob } = await import('../../src/addie/jobs/compliance-heartbeat.js');
+    await expect(runComplianceHeartbeatJob({ limit: 1 })).resolves.toMatchObject({ checked: 0 });
+    expect(mocks.loggerError).toHaveBeenCalledWith(
+      expect.objectContaining({ sweepError: expect.any(Error) }),
+      'Stale badge sweep failed without affecting the compliance heartbeat',
+    );
   });
 
   it('runs retention cleanup even when no agents are due', async () => {
@@ -246,6 +342,7 @@ describe('runComplianceHeartbeatJob', () => {
     });
 
     expect(mocks.pruneVerificationProfileShadowAssessments).toHaveBeenCalledOnce();
+    expect(mocks.expireStaleBadges).toHaveBeenCalledOnce();
     expect(mocks.comply).not.toHaveBeenCalled();
     expect(mocks.query.mock.calls.filter(([sql]) => String(sql).includes('INSERT INTO agent_registry_metadata')))
       .toHaveLength(0);
@@ -894,6 +991,194 @@ describe('runComplianceHeartbeatJob', () => {
       supportedVersions: undefined,
     }));
     expect(mocks.revokeUnsupportedPublicBadges).not.toHaveBeenCalled();
+  });
+
+  // A heartbeat grades one AdCP line per run, so a badge held on another line
+  // is renewed only when the heartbeat re-grades that line (adcp#9738).
+  describe('badge line re-grades', () => {
+    const agentUrl = 'https://agent.example.com/mcp';
+    const lineTarget = (line: string) => ({ requested: line, version: `${line}.9` });
+    const liveSelection = {
+      target: lineTarget('3.1'), confirmed: true, source: 'live', supportedVersions: ['3.0', '3.1'],
+    };
+    const dueWith = (lines: string[]) => mocks.getAgentsDueForCheck.mockResolvedValueOnce([{
+      agent_url: agentUrl, lifecycle_stage: 'production', last_checked_at: null,
+      heartbeat_orphan_streak: 0, badge_regrade_lines: lines,
+    }]);
+    const passingRun = (supportedVersions: string[]) => ({
+      overall_status: 'passing',
+      summary: { headline: 'All good' },
+      agent_profile: { specialisms: ['sales-broadcast-tv'], adcp_supported_versions: supportedVersions },
+    });
+    const runInput = (overrides: Record<string, unknown> = {}) => ({
+      agent_url: agentUrl, lifecycle_stage: 'production', overall_status: 'passing', headline: 'All good',
+      tracks_json: [], storyboard_statuses: [], completeness: 'complete', is_authoritative: true,
+      ...overrides,
+    });
+
+    beforeEach(() => {
+      mocks.hostedComplianceTarget.mockImplementation((line?: string) => (line ? lineTarget(line) : target));
+      mocks.badgeEligibleVersionsForHostedComplianceTarget.mockImplementation(
+        (hosted: { requested: string }) => [hosted.requested],
+      );
+      mocks.agentAdvertisesBadgeEligibleHostedComplianceTarget.mockImplementation(
+        (supported: string[] | undefined, hosted: { requested: string }) => Boolean(supported?.includes(hosted.requested)),
+      );
+      mocks.badgeEligibleVersionsForTargetSelection.mockImplementation(
+        (selection: { target: { requested: string } }) => [selection.target.requested],
+      );
+      mocks.selectComplianceTargetForAgentSelection.mockResolvedValue(liveSelection);
+      mocks.runBadgeFanOut.mockResolvedValue({ issued: [], revoked: [], degraded: [], unchanged: [] });
+    });
+
+    it('asks the scheduler for held lines due for a re-grade', async () => {
+      mocks.getAgentsDueForCheck.mockResolvedValueOnce([]);
+      const { runComplianceHeartbeatJob } = await import('../../src/addie/jobs/compliance-heartbeat.js');
+      await runComplianceHeartbeatJob({ limit: 3 });
+      expect(mocks.getAgentsDueForCheck).toHaveBeenCalledWith(3, { afterDays: 21, retryHours: 72 });
+    });
+
+    it('grades a held older line on that line, and fans badges out on that line alone', async () => {
+      dueWith(['3.0']);
+      mocks.comply.mockResolvedValueOnce(passingRun(['3.0', '3.1']));
+      mocks.complianceResultToDbInput.mockReturnValueOnce(runInput({ requested_compliance_target: '3.0' }));
+      const storedRun = { id: 'regrade-30', tested_at: new Date('2026-12-01T00:00:00Z') };
+      mocks.recordComplianceRun.mockResolvedValueOnce({
+        run: storedRun,
+        // The card last showed the 3.1 grade.
+        statusTransition: { previous: 'passing', current: 'failing' },
+        storyboardStatuses: [],
+      });
+
+      const { runComplianceHeartbeatJob } = await import('../../src/addie/jobs/compliance-heartbeat.js');
+      const { notifyComplianceChange } = await import('../../src/notifications/compliance.js');
+      expect(await runComplianceHeartbeatJob({ limit: 1 })).toEqual({ checked: 1, passed: 1, failed: 0, skipped: 0 });
+
+      // Same claim and fence as any heartbeat.
+      expect(mocks.acquireHeartbeatExecutionFence).toHaveBeenCalledWith(agentUrl);
+      expect(mocks.comply).toHaveBeenCalledWith(agentUrl, expect.any(Object), lineTarget('3.0'));
+      expect(mocks.badgeEligibleVersionsForTargetSelection).toHaveBeenCalledWith(
+        { target: lineTarget('3.0'), confirmed: true, source: 'live', supportedVersions: ['3.0', '3.1'] },
+        expect.objectContaining({ adcp_supported_versions: ['3.0', '3.1'] }),
+      );
+      // Renewal or degradation of the 3.0 badges, and nothing else, comes from this run's evidence.
+      expect(mocks.runBadgeFanOut).toHaveBeenCalledOnce();
+      expect(mocks.runBadgeFanOut).toHaveBeenCalledWith(expect.objectContaining({
+        agentUrl, runId: 'regrade-30', adcpVersions: ['3.0'], sourceRun: storedRun,
+      }));
+      // Compared with a card the 3.1 grade published, the transition says nothing about the agent.
+      expect(notifyComplianceChange).not.toHaveBeenCalled();
+      expect(mocks.releaseExecutionFence).toHaveBeenCalledOnce();
+    });
+
+    it('hands a failing re-grade to the line fan-out, which degrades or revokes through the usual path', async () => {
+      dueWith(['3.0']);
+      mocks.comply.mockResolvedValueOnce({ ...passingRun(['3.0', '3.1']), overall_status: 'failing' });
+      mocks.complianceResultToDbInput.mockReturnValueOnce(runInput({ overall_status: 'failing', requested_compliance_target: '3.0' }));
+      mocks.recordComplianceRun.mockResolvedValueOnce({ run: { id: 'failing-30' }, statusTransition: null, storyboardStatuses: [] });
+      mocks.runBadgeFanOut.mockResolvedValueOnce({
+        issued: [], revoked: [], degraded: [{ role: 'media-buy', adcp_version: '3.0' }], unchanged: [],
+      });
+
+      const { runComplianceHeartbeatJob } = await import('../../src/addie/jobs/compliance-heartbeat.js');
+      expect(await runComplianceHeartbeatJob({ limit: 1 })).toEqual({ checked: 1, passed: 0, failed: 1, skipped: 0 });
+      expect(mocks.runBadgeFanOut).toHaveBeenCalledWith(expect.objectContaining({ runId: 'failing-30', adcpVersions: ['3.0'] }));
+    });
+
+    it('grades the preferred line when no held line is due', async () => {
+      dueWith([]);
+      mocks.comply.mockResolvedValueOnce(passingRun(['3.0', '3.1']));
+      mocks.complianceResultToDbInput.mockReturnValueOnce(runInput());
+      mocks.recordComplianceRun.mockResolvedValueOnce({
+        run: { id: 'run-31' }, statusTransition: { previous: 'failing', current: 'passing' }, storyboardStatuses: [],
+      });
+
+      const { runComplianceHeartbeatJob } = await import('../../src/addie/jobs/compliance-heartbeat.js');
+      const { notifyComplianceChange } = await import('../../src/notifications/compliance.js');
+      await runComplianceHeartbeatJob({ limit: 1 });
+
+      expect(mocks.comply).toHaveBeenCalledWith(agentUrl, expect.any(Object), lineTarget('3.1'));
+      expect(mocks.runBadgeFanOut).toHaveBeenCalledWith(expect.objectContaining({ adcpVersions: ['3.1'] }));
+      expect(notifyComplianceChange).toHaveBeenCalledOnce();
+    });
+
+    it('does not re-grade a held line the agent no longer advertises', async () => {
+      dueWith(['3.0']);
+      mocks.selectComplianceTargetForAgentSelection.mockResolvedValueOnce({ ...liveSelection, supportedVersions: ['3.1'] });
+      mocks.comply.mockResolvedValueOnce(passingRun(['3.1']));
+      mocks.complianceResultToDbInput.mockReturnValueOnce(runInput());
+      mocks.recordComplianceRun.mockResolvedValueOnce({ run: { id: 'run-31' }, statusTransition: null, storyboardStatuses: [] });
+
+      const { runComplianceHeartbeatJob } = await import('../../src/addie/jobs/compliance-heartbeat.js');
+      await runComplianceHeartbeatJob({ limit: 1 });
+
+      // The preferred line runs; nothing renews 3.0, and the fan-out sees the
+      // agent's current range (it revokes a line no longer advertised).
+      expect(mocks.comply).toHaveBeenCalledWith(agentUrl, expect.any(Object), lineTarget('3.1'));
+      expect(mocks.runBadgeFanOut).toHaveBeenCalledWith(expect.objectContaining({
+        adcpVersions: ['3.1'], supportedVersions: ['3.1'],
+      }));
+    });
+
+    it('renews nothing when the re-grade cannot reach the agent', async () => {
+      dueWith(['3.0']);
+      mocks.comply.mockRejectedValueOnce(new Error('connect ECONNREFUSED'));
+      mocks.recordComplianceRun.mockResolvedValueOnce({ run: { id: 'unreachable-30' }, statusTransition: null, storyboardStatuses: [] });
+
+      const { runComplianceHeartbeatJob } = await import('../../src/addie/jobs/compliance-heartbeat.js');
+      expect(await runComplianceHeartbeatJob({ limit: 1 })).toMatchObject({ checked: 0, skipped: 1 });
+
+      // Recorded on the re-graded line as audit-only evidence, so the
+      // scheduler spaces the next attempt; no badge is touched.
+      expect(mocks.recordComplianceRun).toHaveBeenCalledWith(expect.objectContaining({
+        requested_compliance_target: '3.0', adcp_version: '3.0.9', is_authoritative: false, completeness: 'not_completed',
+      }));
+      expect(mocks.runBadgeFanOut).not.toHaveBeenCalled();
+      expect(mocks.revokeUnsupportedPublicBadges).not.toHaveBeenCalled();
+      expect(mocks.deferComplianceCheckAfterInconclusiveTarget).toHaveBeenCalledWith(
+        agentUrl, 'agent_error', { exponentialBackoff: true },
+      );
+    });
+
+    it('renews nothing when the re-grade times out', async () => {
+      dueWith(['3.0']);
+      mocks.comply.mockResolvedValueOnce({ ...passingRun(['3.0', '3.1']), completeness: 'timed_out' });
+      mocks.complianceResultToDbInput.mockReturnValueOnce(runInput({
+        completeness: 'timed_out', is_authoritative: false, requested_compliance_target: '3.0',
+      }));
+      mocks.recordComplianceRun.mockResolvedValueOnce({ run: { id: 'timed-out-30' }, statusTransition: null, storyboardStatuses: [] });
+
+      const { runComplianceHeartbeatJob } = await import('../../src/addie/jobs/compliance-heartbeat.js');
+      expect(await runComplianceHeartbeatJob({ limit: 1 })).toMatchObject({ checked: 0, skipped: 1 });
+      expect(mocks.comply).toHaveBeenCalledWith(agentUrl, expect.any(Object), lineTarget('3.0'));
+      expect(mocks.runBadgeFanOut).not.toHaveBeenCalled();
+    });
+
+    it('does not publish a re-grade the completed run no longer supports', async () => {
+      dueWith(['3.0']);
+      // Pre-discovery listed 3.0; the run itself no longer does.
+      mocks.comply.mockResolvedValueOnce(passingRun(['3.1']));
+
+      const { runComplianceHeartbeatJob } = await import('../../src/addie/jobs/compliance-heartbeat.js');
+      expect(await runComplianceHeartbeatJob({ limit: 1 })).toMatchObject({ checked: 0, skipped: 1 });
+      expect(mocks.recordComplianceRun).not.toHaveBeenCalled();
+      expect(mocks.runBadgeFanOut).not.toHaveBeenCalled();
+      expect(mocks.deferComplianceCheckAfterInconclusiveTarget).toHaveBeenCalledWith(
+        agentUrl, 'target_superseded', { exponentialBackoff: true },
+      );
+    });
+
+    it('never overlaps a suite already running for the agent', async () => {
+      dueWith(['3.0']);
+      mocks.acquireHeartbeatExecutionFence.mockResolvedValueOnce(null);
+
+      const { runComplianceHeartbeatJob } = await import('../../src/addie/jobs/compliance-heartbeat.js');
+      expect(await runComplianceHeartbeatJob({ limit: 1 })).toMatchObject({ checked: 0, skipped: 1 });
+
+      expect(mocks.selectComplianceTargetForAgentSelection).not.toHaveBeenCalled();
+      expect(mocks.comply).not.toHaveBeenCalled();
+      expect(mocks.deferComplianceCheckAfterContention).toHaveBeenCalledWith(agentUrl, expect.any(Date));
+    });
   });
 
   it('uses the extended budget after a timed-out attempt and retains it for slow complete suites', async () => {
