@@ -31,6 +31,15 @@ Each result has an explicit `declined` or `unable` outcome and preserves request
 
 When `opportunity` is present, every proposal must belong to its `opportunity_id`. Proposal outcomes are independent, but the opportunity update is applied only if every result is `declined`; any `unable` result leaves the opportunity unchanged.
 
+**Declining a committed proposal releases its hold (added in 4.0).** When a seller returns `declined` for a committed proposal, it MUST release the inventory hold that proposal carries. Two effects apply as soon as the seller returns the result:
+
+- A [ranked hold](/docs/media-buy/task-reference/refine_proposals#hold-ranking-experimental) behind the declined one moves up, as it would if the declined hold had lapsed.
+- The declined hold no longer counts toward any limit the seller applies to concurrent holds.
+
+The seller frees the reserved inventory for other buyers promptly. An ad server that releases reservations asynchronously may finish after the response, but the two effects above do not wait for it.
+
+A committed proposal whose effective policy is [terms-only](/docs/media-buy/task-reference/refine_proposals#finalize-and-hold-inventory) holds no inventory, so declining it only ends its acceptance window. Declining a draft releases nothing, because a draft reserves nothing, and replaying a decline or repeating it under a new key releases nothing further. Earlier releases do not say what a decline does to a hold, so a seller on 3.x may keep a declined proposal's inventory held until `expires_at`.
+
 **Missed deadline (added in 4.0).** Use `close_reason: "response_deadline_passed"` when you close an opportunity for a seller because no answer arrived by `response_deadline`, so the seller can tell a missed deadline from losing to someone else. Earlier releases reject the value.
 
 Declining a seller offer (experimental in AdCP 3.3, a proposal with `proposal_initiator: "seller"` against an accepted buy) works the same way: the signed terms of the accepted buy stand and the offer can no longer be accepted. An offer the buyer ignores lapses at `expires_at` (disposition `expired`) with no call and the signed terms stand, and declining an offer that has already lapsed returns `declined`. See [Seller offers](/docs/media-buy/product-discovery/proposal-negotiation#seller-offers).
