@@ -36,6 +36,8 @@ interface AwardedCredentialRow {
   certifier_issuance_key: string | null;
   certifier_issuance_state: 'not_started' | 'creating' | 'draft_created' | 'issuing' | 'issued' | 'complete' | 'reconcile_required';
   certifier_delivery_state: 'not_started' | 'sending' | 'sent' | 'unknown';
+  /** Completed specialization tracks, for credentials that require any one of them. */
+  track_names: string | null;
 }
 
 export interface EnsureCertifierCredentialResult {
@@ -62,7 +64,20 @@ async function loadAwardedCredential(
     `SELECT u.first_name, u.last_name, u.email,
             cc.tier, cc.certifier_group_id,
             uc.certifier_credential_id, uc.certifier_public_id, uc.certifier_badge_url,
-            uc.certifier_issuance_key, uc.certifier_issuance_state, uc.certifier_delivery_state
+            uc.certifier_issuance_key, uc.certifier_issuance_state, uc.certifier_delivery_state,
+            CASE WHEN cc.requires_any_track_complete THEN (
+              SELECT string_agg(done.name, ', ' ORDER BY done.sort_order)
+                FROM (
+                  SELECT t.name, t.sort_order
+                    FROM certification_tracks t
+                    JOIN certification_modules m ON m.track_id = t.id
+                    LEFT JOIN learner_progress lp
+                      ON lp.module_id = m.id AND lp.workos_user_id = uc.workos_user_id
+                   WHERE t.badge_type IS NOT NULL
+                   GROUP BY t.id, t.name, t.sort_order
+                  HAVING bool_and(COALESCE(lp.status IN ('completed', 'tested_out'), false))
+                ) done
+            ) END AS track_names
        FROM user_credentials uc
        JOIN users u ON u.workos_user_id = uc.workos_user_id
        JOIN certification_credentials cc ON cc.id = uc.credential_id
@@ -267,6 +282,7 @@ export async function ensureCertifierCredential(input: {
             email: awarded.email,
           },
           ...(expiryDate && { expiryDate }),
+          ...(awarded.track_names && { customAttributes: { track_name: awarded.track_names } }),
         });
       } catch (error) {
         await client.query(
