@@ -98,6 +98,11 @@ export function seedsUndeclaredSurface(phaseSteps: readonly GradedStep[], agent:
   });
 }
 
+/** Whether the agent's declared tools include comply_test_controller; false when unknown. */
+function advertisesController(agent: DeclaredAgentSurface | undefined): boolean {
+  return Array.isArray(agent?.tools) && agent.tools.includes('comply_test_controller');
+}
+
 /** The runner phase holding `step`, or just `step` when the run does not contain it. */
 function phaseStepsOf(run: ControllerSeedingRun, scenario: string, step: GradedStep): readonly GradedStep[] {
   for (const track of run.tracks ?? []) {
@@ -137,11 +142,13 @@ export function classifyComplianceStep(step: GradedStep, scenario = '', run?: Co
   }
   const reason = step.skip?.reason ?? step.skip_reason;
   if (reason === 'missing_tool') {
-    // The step calls the controller itself, which production deployments MUST
-    // NOT expose. The runner says missing_tool rather than
-    // missing_test_controller only because the step omits requires_tool
-    // (adcp#9499).
-    if (step.task === 'comply_test_controller') return 'setup_gap';
+    // A controller step skipped because the missing tool is the controller,
+    // which production deployments MUST NOT expose (adcp#9499). Without
+    // requires_tool the runner reports that as missing_tool, not
+    // missing_test_controller. When the agent advertises the controller, the
+    // missing tool is another one (a requires_tool such as sync_creatives), so
+    // the skip keeps its usual grading.
+    if (step.task === 'comply_test_controller' && !advertisesController(run?.agent_profile)) return 'setup_gap';
     // rc.33 omits step_id in the synthetic projection. If a producer supplies
     // an identity, require it to agree with the reserved gate phase.
     const syntheticGate = scenario.endsWith('/missing_tool') &&

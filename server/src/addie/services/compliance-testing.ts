@@ -1526,11 +1526,13 @@ function normalizeGradedTracks(result: ComplianceResult): ComplianceResult {
     if (!track.scenarios.some(scenario => scenario.steps?.length)) return track;
     const phases = track.scenarios.map(scenario => {
       // Beside step results, a passed phase without steps is one the runner
-      // skipped whole (skip_if, an unsatisfied fixture). Nothing ran, so it is
-      // not a pass, as in the SDK's computeTrackStatus (adcp#9499).
+      // skipped whole (skip_if, an unsatisfied fixture). Nothing ran, so on
+      // its own it does not make the track pass (adcp#9499). Beside a failure
+      // it still keeps the track partial, as before.
       if (!scenario.steps?.length) return {
         scenario,
         dispositions: scenario.overall_passed ? [] : ['failed'],
+        isStepLessPass: scenario.overall_passed === true,
       };
       const dispositions = scenario.steps.map(step => classifyRunStep(result, String(scenario.scenario), step));
       const hasFailure = dispositions.some(d => d === 'failed' || d === 'dependency_failed');
@@ -1542,17 +1544,19 @@ function normalizeGradedTracks(result: ComplianceResult): ComplianceResult {
       return {
         scenario: { ...scenario, overall_passed: !hasFailure && !hasNonGatingFailure },
         dispositions: fixtureAborted && !hasFailure ? [] : dispositions,
+        isStepLessPass: false,
       };
     });
     const scenarios = phases.map(phase => phase.scenario);
     const gradedSteps = phases.flatMap(phase => phase.dispositions);
     const hasPassed = gradedSteps.includes('passed');
+    const hasStepLessPass = phases.some(phase => phase.isStepLessPass);
     const hasFailed = gradedSteps.some(d => d === 'failed' || d === 'dependency_failed') ||
       [...(track.observations ?? []), ...(result.observations ?? []).filter(observation => observation.track === track.track)]
         .some(observation => observation.source?.code === 'storyboard-assertion-failed');
     // Unverified signing ranks below failures and above everything else, as in
     // the SDK's computeTrackStatus: it is neither a pass nor a skip.
-    const status: TrackResult['status'] = hasFailed ? hasPassed ? 'partial' : 'fail'
+    const status: TrackResult['status'] = hasFailed ? hasPassed || hasStepLessPass ? 'partial' : 'fail'
       : trackHasUnverifiedSigningCoverage(track) ? 'partial'
       : !hasPassed ? 'skip' : track.status === 'silent' ? 'silent' : 'pass';
     if (status === track.status && scenarios.every((scenario, index) =>
