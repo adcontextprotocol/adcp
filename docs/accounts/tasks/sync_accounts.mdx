@@ -641,6 +641,14 @@ asyncio.run(main())
 
 </CodeGroup>
 
+### Provisioning on a seller's own agent
+
+A platform may call an agent on behalf of that agent's own customer, for example when a marketplace creates advertiser accounts in a publisher's ad server with the publisher's credential. The agent is the seller on that call and the publisher is the caller.
+
+- `billing: "agent"` means the agent invoices the publisher under their existing agreement. It is the same for every advertiser, and does not describe how the advertiser pays the publisher.
+- `brand` and `operator` name the advertiser and its agency, but neither is a party to the agent's invoicing.
+- If the agent refuses `agent` and suggests `operator`, the caller should report the refusal and not take the suggested value: retrying with `operator` would ask the agent to invoice a party that has no agreement with it.
+
 ### Handling rejection
 
 When a seller declines a request, the account entry has `status: "rejected"`:
