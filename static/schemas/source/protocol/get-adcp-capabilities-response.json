@@ -1759,6 +1759,11 @@
           "x-added-in": "3.3.0",
           "description": "Supports report_media_buy_issue and get_media_buy_issue, including durable human acknowledgement and resolution polling. Products advertise the report_media_buy_issue action and any critical-report SLA through allowed_actions; each buy resolves current support and commitment in available_actions. Absence or false means unsupported. Reporting is separate from controls and does not pause delivery."
         },
+        "accepts_create_without_creatives": {
+          "type": "boolean",
+          "x-added-in": "4.0.0",
+          "description": "Whether create_media_buy is accepted when no package carries creatives. true: the buy is accepted and reports pending_creatives, or another non-failed status, until a creative is assigned. false: the seller requires at least one creative at create and returns an error otherwise. Absent means not declared; buyers MUST NOT read absence as false."
+        },
         "anonymous_discovery": {
           "type": "boolean",
           "description": "Whether this seller accepts product discovery without caller credentials. This applies to list_products and to get_products in brief or wholesale mode; it does not apply to proposal refinement or finalization, purchasing, account-scoped reads, or mutations. true means an anonymous discovery request can produce a successful response, but the response may be a public subset and may differ from results for an authenticated principal or selected account. false means these discovery calls require an authenticated principal. Absence means unspecified legacy behavior, so callers probe and handle AUTH_MISSING. A valid authenticated request is never rejected merely because credentials were supplied. true is inconsistent with account.required_for_products=true because an anonymous caller cannot select protected account context.",
