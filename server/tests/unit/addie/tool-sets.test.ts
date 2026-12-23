@@ -620,7 +620,7 @@ describe('getToolsForSets', () => {
     it('separates co-leaders, event planning, and registrations with exact compatibility surfaces', () => {
       expect(COMMITTEE_CO_LEADER_TOOLS).toEqual([
         'add_committee_co_leader', 'remove_committee_co_leader',
-        'list_committee_co_leaders', 'list_working_groups',
+        'list_committee_co_leaders', 'list_chapter_members', 'list_working_groups',
       ]);
       expect(COMMITTEE_EVENT_PLANNING_TOOLS).toEqual([
         'list_working_groups', 'create_event', 'update_event',
@@ -632,7 +632,7 @@ describe('getToolsForSets', () => {
       expect(COMMITTEE_FULL_LEADERSHIP_TOOLS).toEqual(COMMITTEE_LEADERSHIP_TOOLS);
       expect(COMMITTEE_LEADERSHIP_TOOLS).toEqual([
         'add_committee_co_leader', 'remove_committee_co_leader',
-        'list_committee_co_leaders', 'list_working_groups',
+        'list_committee_co_leaders', 'list_chapter_members', 'list_working_groups',
         'create_event', 'update_event', 'manage_event_registrations',
         'check_person_event_status', 'invite_to_event',
       ]);
