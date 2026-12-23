@@ -85,6 +85,12 @@
             "minimum": 1,
             "description": "Per-slot character limit. Valid only when `asset_type` is `text`, `markdown`, or `brief`. Mutually exclusive with `max_size_kb` (which applies to binary asset types). Schema enforces via if/then so a producer can't set both on the same slot."
           },
+          "recommended_chars": {
+            "type": "integer",
+            "minimum": 1,
+            "x-added-in": "4.0.0",
+            "description": "Length past which the seller may truncate the value in some placements. A longer value up to max_chars is still accepted, so this is advisory and never a validation failure. MUST NOT exceed max_chars when both are set."
+          },
           "max_size_kb": {
             "type": "integer",
             "minimum": 1,
@@ -147,7 +153,7 @@
               "properties": { "asset_type": { "enum": ["image", "video", "audio", "zip"] } },
               "required": ["asset_type"]
             },
-            "then": { "not": { "required": ["max_chars"] } }
+            "then": { "not": { "anyOf": [{ "required": ["max_chars"] }, { "required": ["recommended_chars"] }] } }
           },
           {
             "$comment": "Logo slot narrowing is only meaningful on the canonical logo asset group.",
@@ -195,6 +201,7 @@
             "then": {
               "not": { "anyOf": [
                 { "required": ["max_chars"] },
+                { "required": ["recommended_chars"] },
                 { "required": ["max_size_kb"] }
               ] }
             }

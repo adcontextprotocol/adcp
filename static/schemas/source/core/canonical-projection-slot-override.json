@@ -24,6 +24,12 @@
       "minimum": 1,
       "description": "Max character count for text slots."
     },
+    "recommended_chars": {
+      "type": "integer",
+      "minimum": 1,
+      "x-added-in": "4.0.0",
+      "description": "Length past which the seller may truncate the value in some placements. A longer value up to max_chars is still accepted, so this is advisory and never a validation failure. MUST NOT exceed max_chars when both are set."
+    },
     "consumed_for_production": {
       "type": "boolean",
       "default": true,
