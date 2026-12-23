@@ -1460,7 +1460,7 @@
           "type": "boolean",
           "default": true,
           "x-added-in": "4.0.0",
-          "description": "Whether the seller retains billing_entity.bank. When false, the seller accepts the field and discards it without storing or forwarding it, so a buyer that needs the details retained knows they will not be. Absent means true."
+          "description": "Whether the seller retains the bank details on any BusinessEntity the buyer sends. A seller that does not retain them MUST declare false, accepts the field, and MUST NOT persist, log or forward it. Buyers SHOULD omit bank when false. Absent means true."
         },
         "authorization_endpoint": {
           "type": "string",
