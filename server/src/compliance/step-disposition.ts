@@ -137,6 +137,11 @@ export function classifyComplianceStep(step: GradedStep, scenario = '', run?: Co
   }
   const reason = step.skip?.reason ?? step.skip_reason;
   if (reason === 'missing_tool') {
+    // The step calls the controller itself, which production deployments MUST
+    // NOT expose. The runner says missing_tool rather than
+    // missing_test_controller only because the step omits requires_tool
+    // (adcp#9499).
+    if (step.task === 'comply_test_controller') return 'setup_gap';
     // rc.33 omits step_id in the synthetic projection. If a producer supplies
     // an identity, require it to agree with the reserved gate phase.
     const syntheticGate = scenario.endsWith('/missing_tool') &&
