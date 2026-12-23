@@ -217,6 +217,17 @@ function formatSkipDiagnostics(step: StoryboardStepLike): string[] {
     return lines;
   }
 
+  const isCredentialsSkip =
+    step.skip_reason === 'needs_credentials' ||
+    (step.skip_reason === 'requirement_unmet' && step.requirement === 'credentials');
+  if (isCredentialsSkip) {
+    lines.push(
+      '  - classification: not graded, not a failed seller assertion: the agent refused this call because the run carried no credentials.',
+      '  - guidance: save a credential for the agent (or allow anonymous calls on sandbox accounts) and re-run; do not describe the step as failing.',
+    );
+    return lines;
+  }
+
   const warning = Array.isArray(step.warnings)
     ? step.warnings.find((w): w is string => typeof w === 'string' && w.trim().length > 0)
     : undefined;

@@ -5047,6 +5047,7 @@ export function createMemberToolHandlers(
                     runId: tracks ? null : run.id,
                     adcpVersions: badgeEligibleAdcpVersions,
                     supportedVersions: result.agent_profile?.adcp_supported_versions ?? runTargetSelection.supportedVersions,
+                    sourceRun: run,
                   });
                 } catch (badgeError) {
                   logger.warn({ badgeError, agentUrl: resolved.resolvedUrl }, 'Badge fan-out failed after owner_test run');

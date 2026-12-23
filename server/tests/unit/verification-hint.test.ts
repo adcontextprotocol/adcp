@@ -172,4 +172,30 @@ describe('pickVerificationHint', () => {
       pickVerificationHint({ status: 'opted_out', declaredSpecialismCount: 0, hasAuth: false, badgeCount: 0 }),
     ).toBe('no_auth');
   });
+
+  // adcp#9701: a graded run that skipped steps for lack of a credential earns
+  // no badge, so the passing / failing copy would promise one it cannot award.
+  it('explains a badge withheld for credentials ahead of the passing and no-auth copy', () => {
+    for (const status of ['passing', 'failing', 'degraded'] as const) {
+      for (const hasAuth of [true, false]) {
+        expect(
+          pickVerificationHint({
+            status, declaredSpecialismCount: 1, hasAuth, badgeCount: 0, badgeWithheldNeedsCredentials: true,
+          }),
+        ).toBe('badge_withheld_needs_credentials');
+      }
+    }
+  });
+
+  it('leaves opted-out, not-graded, and badged agents to their own copy', () => {
+    expect(
+      pickVerificationHint({ status: 'opted_out', declaredSpecialismCount: 1, hasAuth: true, badgeCount: 0, badgeWithheldNeedsCredentials: true }),
+    ).toBe('opted_out');
+    expect(
+      pickVerificationHint({ status: 'unknown', declaredSpecialismCount: 1, hasAuth: true, badgeCount: 0, badgeWithheldNeedsCredentials: true }),
+    ).toBe('unknown_default');
+    expect(
+      pickVerificationHint({ status: 'passing', declaredSpecialismCount: 1, hasAuth: true, badgeCount: 1, badgeWithheldNeedsCredentials: true }),
+    ).toBeNull();
+  });
 });
