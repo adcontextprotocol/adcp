@@ -347,7 +347,14 @@ None yet.
 
 ### Governance, property lists and brand
 
-None yet.
+| Removed | Use instead | Issue |
+|---|---|---|
+| The body-level `signature` marker on property-list change webhooks (`property/property-list-changed-webhook.json`), required in 3.x | The RFC 9421 `Signature`, `Signature-Input` and `Content-Digest` headers, already required | [#8384](https://github.com/adcontextprotocol/adcp/issues/8384) |
+| The verdict `pass` in `enums/binary-verdict.json` and `get_media_buy_artifacts` `local_verdict` | `passed` | [#8791](https://github.com/adcontextprotocol/adcp/issues/8791) |
+| The single-string form of each `get_brand_identity` `colors` role (`brand/get-brand-identity-response.json`) | A one-item array | [#8477](https://github.com/adcontextprotocol/adcp/issues/8477) |
+| Inline `service_account.credentials` on secured asset access (`content-standards/artifact.json`), deprecated in 3.2 without an `x-removed-in` marker. The `service_account` method is now closed to any other field. | Workload identity, `bearer_token` or `signed_url` | [#5699](https://github.com/adcontextprotocol/adcp/issues/5699) |
+
+A 3.x peer may still send each of these. A 4.0 receiver ignores a property-list `signature`, and rejects `pass`, a single-string color, or an access object that carries credentials. `brand.json` colors keep their single-string form until 5.0, and the registry change feed's compliance-track `pass` (`core/registry-event.json`) stays until that feed can send `passed`.
 
 ### Webhook authentication and signing
 

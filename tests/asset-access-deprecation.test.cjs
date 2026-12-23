@@ -25,11 +25,12 @@ function branch(method) {
   );
 }
 
-test('deprecates only inline service-account credentials', () => {
+test('4.0 removes inline service-account credentials and closes the method (#5699)', () => {
   const serviceAccount = branch('service_account');
 
   assert.ok(serviceAccount, 'service_account access remains supported');
-  assert.equal(serviceAccount.properties.credentials.deprecated, true);
+  assert.deepEqual(Object.keys(serviceAccount.properties), ['method', 'provider']);
+  assert.equal(serviceAccount.additionalProperties, false);
   assert.ok(!serviceAccount.properties.authorized_principal);
   assert.deepEqual(serviceAccount.required, ['method', 'provider']);
 });
@@ -55,10 +56,6 @@ test('fails closed at credential and recipient trust boundaries', () => {
     /authenticated out-of-band onboarding/
   );
   assert.match(branch('signed_url').description, /MUST NOT forward/);
-  assert.match(
-    branch('service_account').properties.credentials.description,
-    /MUST NOT activate/
-  );
   assert.match(
     trustedMatchSchema.properties.artifact.description,
     /MUST NOT include bearer tokens, service-account credentials, or signed URLs/

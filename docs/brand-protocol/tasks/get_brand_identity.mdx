@@ -111,9 +111,9 @@ If a request includes `fields` that require authorization the caller does not ha
   "house": { "domain": "lotientertainment.com", "name": "Loti Entertainment" },
   "names": [{"en": "Daan Janssen"}],
   "colors": {
-    "primary": "#FF6600",
-    "secondary": "#1A1A2E",
-    "accent": "#FBA007"
+    "primary": ["#FF6600"],
+    "secondary": ["#1A1A2E"],
+    "accent": ["#FBA007"]
   },
   "fonts": {
     "primary": {
@@ -189,7 +189,7 @@ The response mirrors the brand.json brand definition, extended with dynamic data
 | `industries` | string[] | No | Industries or categories |
 | `keller_type` | string | No | Brand architecture type: `master`, `sub_brand`, `endorsed`, `independent` |
 | `logos` | object[] | No | Brand logos (matches brand.json logo shape: `url`, `variant`, `orientation`, `background`, `tags`) |
-| `colors` | object | No | Brand color palette with structured roles (`primary`, `secondary`, `accent`, `background`, `text`) |
+| `colors` | object | No | Brand color palette with structured roles (`primary`, `secondary`, `accent`, `background`, `text`). Each role is an array of hex colors; send a one-item array for one color. 4.0 removes the single-string form ([#8477](https://github.com/adcontextprotocol/adcp/issues/8477)), which brand.json keeps until 5.0. |
 | `fonts` | object | No | Brand typography. Keys are role names (`primary`, `secondary`). Values are a CSS font-family string or an object with `family`, `files` (array of `{url, weight, weight_range, style}`), `opentype_features`, and `fallbacks` |
 | `visual_guidelines` | object | No | Photography, graphic style, colorways, type scale, motion rules, restrictions |
 | `tone` | object | No | Brand voice and messaging guidelines. Sub-fields: `voice` (personality adjectives), `attributes` (prompt guidance traits), `dos` (approved approaches), `donts` (prohibited topics) |

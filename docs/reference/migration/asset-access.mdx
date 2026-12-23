@@ -23,11 +23,10 @@ Do not place long-lived API keys, private keys, cloud access keys, or other stan
 
 ## Before: inline provider credentials
 
-This legacy shape remains schema-valid during the 3.x compatibility window, but new producers must not emit it:
+This legacy shape is schema-valid throughout 3.x, but new producers must not emit it. AdCP 4.0 removes the field, and a 4.0 schema rejects this access object:
 
 ```json
 {
-  "$schema": "https://adcontextprotocol.org/schemas/v3/content-standards/artifact.json",
   "property_rid": "property_streamhaus_001",
   "artifact_id": "episode_42_segment_3",
   "assets": [
@@ -111,11 +110,11 @@ Never select or attach ambient credentials based only on `access.method`, `provi
 
 ## Consumer checklist
 
-- Continue parsing and validating legacy `service_account.credentials` throughout 3.x. Process it only for an explicitly allowlisted legacy peer; otherwise reject or quarantine it.
+- Continue parsing and validating legacy `service_account.credentials` from 3.x peers. Process it only for an explicitly allowlisted legacy peer; otherwise reject or quarantine it.
 - Never infer authorization from an identity string in the payload; authorization is enforced by the asset origin.
 - Keep any temporary encrypted cache no longer than both the credential expiry and a configured maximum lifetime.
 - Do not fall back between supplied credentials, workload identity, bearer tokens, and signed URLs after an authorization failure.
-- Expect `service_account.credentials` to become removable in AdCP 4.0 or later, once the deprecation-policy notice and release-cycle gates are satisfied.
+- AdCP 4.0 removes `service_account.credentials` and closes the `service_account` method to any other field ([#5699](https://github.com/adcontextprotocol/adcp/issues/5699)), so a 4.0 schema rejects an access object that carries credentials.
 
 ## Related
 
