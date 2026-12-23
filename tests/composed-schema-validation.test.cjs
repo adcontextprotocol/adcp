@@ -1772,20 +1772,17 @@ async function runTests() {
     'Delivery response with aggregate metrics (allOf composition)'
   );
 
+  // 4.0 removes the response-wide currency (#8379): a 3.x root-only currency no
+  // longer denominates a row, so the row's monetary total has no currency.
   const legacyRootCurrencyResponse = JSON.parse(JSON.stringify(deliveryResponseWithBreakdowns));
   legacyRootCurrencyResponse.currency = 'USD';
   delete legacyRootCurrencyResponse.media_buy_deliveries[0].currency;
-  await testSchemaValidation(
-    '/schemas/media-buy/get-media-buy-delivery-response.json',
-    legacyRootCurrencyResponse,
-    'Delivery response preserves legacy root-only currency compatibility'
-  );
   totalTests++;
-  if (deliveryCurrencyErrors(legacyRootCurrencyResponse).length === 0) {
-    log('  ✓ Runtime currency verifier accepts a uniform legacy root-only currency response', 'success');
+  if (deliveryCurrencyErrors(legacyRootCurrencyResponse).length > 0) {
+    log('  ✓ Runtime currency verifier rejects a 3.x root-only currency response', 'success');
     passedTests++;
   } else {
-    log(`  ✗ Runtime currency verifier rejected a valid legacy response: ${deliveryCurrencyErrors(legacyRootCurrencyResponse).join('; ')}`, 'error');
+    log('  ✗ Runtime currency verifier accepted a 3.x root-only currency response', 'error');
     failedTests++;
   }
 
