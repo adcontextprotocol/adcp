@@ -40,7 +40,13 @@ import { logger as baseLogger } from '../../logger.js';
 import { logOutboundRequest } from '../../db/outbound-log-db.js';
 import { flattenToSingleLine } from '../../utils/slack-escape.js';
 import { AAO_UA_COMPLIANCE } from '../../config/user-agents.js';
-import { revokeUnsupportedPublicBadges, runBadgeFanOut } from '../../services/badge-issuance.js';
+import {
+  BADGE_DEGRADED_GRACE_HOURS,
+  BADGE_NOT_RENEWED_REASON,
+  expireStaleBadges,
+  revokeUnsupportedPublicBadges,
+  runBadgeFanOut,
+} from '../../services/badge-issuance.js';
 import { adaptAuthForSdk } from '../../services/sdk-auth-adapter.js';
 import {
   pruneVerificationProfileShadowAssessments,
@@ -228,6 +234,51 @@ async function notifyHeartbeatTimeout(agentUrl: string, runId: string): Promise<
       { notifyError, agentUrl, runId },
       'Failed to prepare the timed-out compliance heartbeat notification',
     );
+  }
+}
+
+/**
+ * Degrade badges no run renewed within the renewal window, and revoke them
+ * after the degraded grace (expireStaleBadges). Runs once per heartbeat batch,
+ * whether or not agents were due, and never fails the batch. Owners hear about
+ * a degrade so they can renew before revocation; a revocation is announced
+ * like any other.
+ */
+async function expireStaleBadgesBestEffort(): Promise<void> {
+  let sweep: Awaited<ReturnType<typeof expireStaleBadges>>;
+  try {
+    sweep = await expireStaleBadges({ complianceDb });
+  } catch (sweepError) {
+    logger.error({ sweepError }, 'Stale badge sweep failed without affecting the compliance heartbeat');
+    return;
+  }
+  if (sweep.changes.length > 0 || sweep.failed > 0) {
+    logger.info(
+      {
+        agents: sweep.agents,
+        changedAgents: sweep.changes.length,
+        degraded: sweep.changes.reduce((n, change) => n + change.degraded.length, 0),
+        revoked: sweep.changes.reduce((n, change) => n + change.revoked.length, 0),
+        failed: sweep.failed,
+      },
+      'Stale badge sweep completed',
+    );
+  }
+  for (const change of sweep.changes) {
+    try {
+      await notifyVerificationChange({
+        agentUrl: change.agentUrl,
+        issued: [],
+        revoked: change.revoked,
+        degraded: change.degraded.map(badge => ({
+          ...badge,
+          reason: BADGE_NOT_RENEWED_REASON,
+          graceHours: BADGE_DEGRADED_GRACE_HOURS,
+        })),
+      });
+    } catch (notifyError) {
+      logger.error({ notifyError, agentUrl: change.agentUrl }, 'Failed to send stale badge notification');
+    }
   }
 }
 
@@ -907,6 +958,7 @@ export async function runComplianceHeartbeatJob(
     'Compliance heartbeat shadow flush completed after public processing',
   );
   await pruneShadowLedgerBestEffort();
+  await expireStaleBadgesBestEffort();
 
   if (options.includeOperationalDiagnostics) {
     result.diagnostics = {

@@ -4,7 +4,7 @@
  */
 
 import { ComplianceDatabase, DEFAULT_BADGE_ADCP_VERSION, type BadgeRole, type StoryboardStatus, type StoryboardStatusEntry } from '../db/compliance-db.js';
-import { deriveVerificationStatus } from '../addie/services/compliance-testing.js';
+import { deriveVerificationStatus, storyboardIdForSpecialism } from '../addie/services/compliance-testing.js';
 import { signVerificationToken, isTokenSigningEnabled } from './verification-token.js';
 import { advertisesStableBadgeLine, isVerificationMode, SUPPORTED_BADGE_VERSIONS, type VerificationMode } from './adcp-taxonomy.js';
 import { getStoryboardIdsForVersion } from './storyboards.js';
@@ -37,6 +37,19 @@ export interface BadgeIssuanceResult {
 
 /** The stored run a badge fan-out draws its evidence from; only its notices are read. */
 export type BadgeSourceRun = Parameters<typeof badgeWithheldReasonForRun>[0];
+
+/**
+ * A badge degrades once it has gone this long without a renewing run: the
+ * lifetime of the verification token a renewal signs (verification-token.ts).
+ */
+export const BADGE_RENEWAL_WINDOW_DAYS = 30;
+
+/** How long a badge stays degraded, still shown, before it is revoked. */
+export const BADGE_DEGRADED_GRACE_HOURS = 48;
+
+/** Revocation reason for a badge no run renewed within the renewal window. */
+export const BADGE_NOT_RENEWED_REASON =
+  `Badge not renewed in ${BADGE_RENEWAL_WINDOW_DAYS} days: run a check with a saved credential to renew it`;
 
 function advertisesPublicBadgeVersion(
   supportedVersions: readonly string[] | undefined,
@@ -116,6 +129,9 @@ export async function revokeUnsupportedPublicBadges(params: {
  *   (badgeWithheldReasonForRun): a role it verifies is neither issued, renewed
  *   (no re-signed token), nor restored from degraded. Degradation and
  *   revocation of roles it does not verify are unaffected.
+ * @param withheldStoryboardIds - Storyboards whose latest result came from a
+ *   withheld run, when the statuses combine several runs: a role whose
+ *   evidence includes any of them is withheld the same way.
  */
 export async function processAgentBadges(
   complianceDb: ComplianceDatabase,
@@ -130,6 +146,7 @@ export async function processAgentBadges(
   sourceRunId?: string | null,
   onlyRoles?: ReadonlySet<BadgeRole>,
   withholdIssuance = false,
+  withheldStoryboardIds?: ReadonlySet<string>,
 ): Promise<BadgeIssuanceResult> {
   const result: BadgeIssuanceResult = { issued: [], revoked: [], degraded: [], unchanged: [] };
 
@@ -232,7 +249,14 @@ export async function processAgentBadges(
       policyVersion: grading.assessment?.policy_version ?? null,
     };
 
-    if (gradingPasses && withholdIssuance) {
+    const roleWithheld = withholdIssuance || (withheldStoryboardIds !== undefined
+      && withheldStoryboardIds.size > 0
+      && roleResult.specialisms.some(specialism => {
+        const storyboardId = storyboardIdForSpecialism(specialism);
+        return storyboardId !== undefined && withheldStoryboardIds.has(storyboardId);
+      }));
+
+    if (gradingPasses && roleWithheld) {
       // The run left calls untested because the agent refused them without a
       // credential. It cannot award, renew or upgrade the badge; an existing
       // one keeps its current status, token and evidence.
@@ -330,7 +354,7 @@ export async function processAgentBadges(
           : existing.degraded_at ?? existing.updated_at;
         const hoursSinceDegraded = (Date.now() - degradedAt.getTime()) / (1000 * 60 * 60);
 
-        if (hoursSinceDegraded >= 48) {
+        if (hoursSinceDegraded >= BADGE_DEGRADED_GRACE_HOURS) {
           const reason = [
             roleResult.failing.length > 0 ? `Failing specialisms: ${roleResult.failing.join(', ')}` : undefined,
             roleResult.untested.length > 0 ? `Untested specialisms: ${roleResult.untested.join(', ')}` : undefined,
@@ -432,7 +456,8 @@ export async function runBadgeFanOut(params: {
    * The stored run this fan-out's evidence comes from. Every caller passes
    * it: a run that skipped any step for lack of a credential
    * (badgeWithheldReasonForRun) may still degrade or revoke badges, but it
-   * never awards, renews or upgrades one.
+   * never awards, renews or upgrades one. Without `runId` the evidence spans
+   * earlier runs too, and each of those is checked the same way per role.
    */
   sourceRun?: BadgeSourceRun;
 }): Promise<BadgeIssuanceResult> {
@@ -540,6 +565,35 @@ export async function runBadgeFanOut(params: {
   const latestStatuses = runId
     ? await complianceDb.getStoryboardStatuses(agentUrl, { runId })
     : await complianceDb.getStoryboardStatuses(agentUrl);
+  // Without a run id the statuses combine every run's latest row per
+  // storyboard, so the source run's notices do not cover them all. A role is
+  // withheld when any storyboard in its evidence came from a run that skipped
+  // steps for lack of a credential. A run since pruned by retention has no
+  // notices left to read and withholds nothing.
+  let withheldStoryboardIds: Set<string> | undefined;
+  if (!runId) {
+    const contributingRunIds = [...new Set(
+      latestStatuses.map(s => s.run_id).filter((id): id is string => typeof id === 'string' && id.length > 0),
+    )];
+    if (contributingRunIds.length > 0) {
+      const contributingRuns = await complianceDb.getComplianceRunNotices(agentUrl, contributingRunIds);
+      const withheldRunIds = new Set(
+        contributingRuns.filter(run => badgeWithheldReasonForRun(run) !== undefined).map(run => run.id),
+      );
+      withheldStoryboardIds = new Set(
+        latestStatuses
+          .filter(s => typeof s.run_id === 'string' && withheldRunIds.has(s.run_id))
+          .map(s => s.storyboard_id),
+      );
+      if (withheldStoryboardIds.size > 0) {
+        logger.info(
+          { agentUrl, withheldRunIds: [...withheldRunIds], storyboards: [...withheldStoryboardIds] },
+          'Badge issuance withheld for roles whose evidence comes from a run that skipped steps for lack of a credential',
+        );
+      }
+    }
+  }
+
   const storyboardStatuses: StoryboardStatusEntry[] = latestStatuses.map(s => ({
     storyboard_id: s.storyboard_id,
     status: s.status as StoryboardStatus,
@@ -567,6 +621,7 @@ export async function runBadgeFanOut(params: {
       runId,
       onlyRoles,
       withholdIssuance,
+      withheldStoryboardIds,
     );
     return result;
   }
@@ -642,6 +697,7 @@ export async function runBadgeFanOut(params: {
         runId,
         onlyRoles,
         withholdIssuance,
+        withheldStoryboardIds,
       );
 
       for (const issued of versionResult.issued) aggregate.issued.push(issued);
@@ -675,4 +731,66 @@ export async function runBadgeFanOut(params: {
   }
 
   return aggregate;
+}
+
+export interface StaleBadgeSweepResult {
+  agents: number;
+  /** Per agent, the badges this sweep degraded and revoked. */
+  changes: Array<{
+    agentUrl: string;
+    degraded: Array<{ role: BadgeRole; adcp_version: string }>;
+    revoked: Array<{ role: BadgeRole; adcp_version: string; reason: string }>;
+  }>;
+  failed: number;
+}
+
+/**
+ * Degrade every badge that has gone BADGE_RENEWAL_WINDOW_DAYS without a
+ * renewing run, and revoke one that has also been degraded for
+ * BADGE_DEGRADED_GRACE_HOURS. A run that withholds, times out, is audit-only
+ * or grades another AdCP line never renews a badge, so without this a badge
+ * could stay active indefinitely while its signed token, which lives just as
+ * long, had long expired. A later renewing run restores a degraded badge
+ * through upsertBadge, and re-issues a revoked one, as before.
+ *
+ * Idempotent and safe beside concurrent runs: each agent's badges are expired
+ * under the shared per-agent badge lock with every predicate re-checked
+ * there, and only rows a call actually changed are reported. One agent's
+ * failure does not stop the sweep.
+ */
+export async function expireStaleBadges(params: {
+  complianceDb: ComplianceDatabase;
+  limit?: number;
+}): Promise<StaleBadgeSweepResult> {
+  const { complianceDb } = params;
+  const window = {
+    renewalWindowDays: BADGE_RENEWAL_WINDOW_DAYS,
+    degradedGraceHours: BADGE_DEGRADED_GRACE_HOURS,
+  };
+  const agentUrls = await complianceDb.listAgentsWithStaleBadges({ ...window, limit: params.limit ?? 200 });
+  const result: StaleBadgeSweepResult = { agents: agentUrls.length, changes: [], failed: 0 };
+  for (const agentUrl of agentUrls) {
+    try {
+      const expired = await complianceDb.expireStaleBadges(agentUrl, {
+        ...window,
+        revocationReason: BADGE_NOT_RENEWED_REASON,
+      });
+      if (expired.degraded.length === 0 && expired.revoked.length === 0) continue;
+      result.changes.push({
+        agentUrl,
+        degraded: expired.degraded.map(({ role, adcp_version }) => ({ role, adcp_version })),
+        revoked: expired.revoked.map(({ role, adcp_version }) => ({
+          role, adcp_version, reason: BADGE_NOT_RENEWED_REASON,
+        })),
+      });
+      logger.info(
+        { agentUrl, degraded: expired.degraded, revoked: expired.revoked },
+        'Expired badges no run renewed within the renewal window',
+      );
+    } catch (error) {
+      result.failed += 1;
+      logger.error({ error, agentUrl }, 'Stale badge expiry failed for one agent; continuing');
+    }
+  }
+  return result;
 }

@@ -31,6 +31,7 @@ const mocks = vi.hoisted(() => ({
   adaptAuthForSdk: vi.fn(),
   revokeUnsupportedPublicBadges: vi.fn(),
   runBadgeFanOut: vi.fn(),
+  expireStaleBadges: vi.fn(),
   recordVerificationProfileShadowAssessment: vi.fn(),
   pruneVerificationProfileShadowAssessments: vi.fn(),
   deriveVerificationProfileShadowAssessment: vi.fn(),
@@ -128,6 +129,9 @@ vi.mock('../../src/services/sdk-auth-adapter.js', () => ({
 }));
 
 vi.mock('../../src/services/badge-issuance.js', () => ({
+  BADGE_DEGRADED_GRACE_HOURS: 48,
+  BADGE_NOT_RENEWED_REASON: 'Badge not renewed in 30 days: run a check with a saved credential to renew it',
+  expireStaleBadges: mocks.expireStaleBadges,
   revokeUnsupportedPublicBadges: mocks.revokeUnsupportedPublicBadges,
   runBadgeFanOut: mocks.runBadgeFanOut,
 }));
@@ -208,6 +212,7 @@ describe('runComplianceHeartbeatJob', () => {
     mocks.recordVerificationProfileShadowAssessment.mockResolvedValue(true);
     mocks.pruneVerificationProfileShadowAssessments.mockResolvedValue(0);
     mocks.revokeUnsupportedPublicBadges.mockResolvedValue({ issued: [], revoked: [], degraded: [], unchanged: [] });
+    mocks.expireStaleBadges.mockResolvedValue({ agents: 0, changes: [], failed: 0 });
     mocks.deriveVerificationProfileShadowAssessment.mockReturnValue({
       policy_version: 'verification-profiles-v1',
       current_public_status: 'passing',
@@ -234,6 +239,55 @@ describe('runComplianceHeartbeatJob', () => {
     expect(mocks.acquireHeartbeatExecutionFence).not.toHaveBeenCalled();
   });
 
+  it('sweeps stale badges each batch and tells owners about degrades and revocations', async () => {
+    mocks.getAgentsDueForCheck.mockResolvedValueOnce([]);
+    mocks.expireStaleBadges.mockResolvedValueOnce({
+      agents: 1,
+      failed: 0,
+      changes: [{
+        agentUrl: 'https://stale.example.com/mcp',
+        degraded: [{ role: 'media-buy', adcp_version: '3.0' }],
+        revoked: [{
+          role: 'creative',
+          adcp_version: '3.1',
+          reason: 'Badge not renewed in 30 days: run a check with a saved credential to renew it',
+        }],
+      }],
+    });
+
+    const { runComplianceHeartbeatJob } = await import('../../src/addie/jobs/compliance-heartbeat.js');
+    const { notifyVerificationChange } = await import('../../src/notifications/compliance.js');
+    await runComplianceHeartbeatJob({ limit: 1 });
+
+    expect(notifyVerificationChange).toHaveBeenCalledWith({
+      agentUrl: 'https://stale.example.com/mcp',
+      issued: [],
+      revoked: [{
+        role: 'creative',
+        adcp_version: '3.1',
+        reason: 'Badge not renewed in 30 days: run a check with a saved credential to renew it',
+      }],
+      degraded: [{
+        role: 'media-buy',
+        adcp_version: '3.0',
+        reason: 'Badge not renewed in 30 days: run a check with a saved credential to renew it',
+        graceHours: 48,
+      }],
+    });
+  });
+
+  it('does not fail the batch when the stale badge sweep fails', async () => {
+    mocks.getAgentsDueForCheck.mockResolvedValueOnce([]);
+    mocks.expireStaleBadges.mockRejectedValueOnce(new Error('database unavailable'));
+
+    const { runComplianceHeartbeatJob } = await import('../../src/addie/jobs/compliance-heartbeat.js');
+    await expect(runComplianceHeartbeatJob({ limit: 1 })).resolves.toMatchObject({ checked: 0 });
+    expect(mocks.loggerError).toHaveBeenCalledWith(
+      expect.objectContaining({ sweepError: expect.any(Error) }),
+      'Stale badge sweep failed without affecting the compliance heartbeat',
+    );
+  });
+
   it('runs retention cleanup even when no agents are due', async () => {
     mocks.getAgentsDueForCheck.mockResolvedValueOnce([]);
 
@@ -246,6 +300,7 @@ describe('runComplianceHeartbeatJob', () => {
     });
 
     expect(mocks.pruneVerificationProfileShadowAssessments).toHaveBeenCalledOnce();
+    expect(mocks.expireStaleBadges).toHaveBeenCalledOnce();
     expect(mocks.comply).not.toHaveBeenCalled();
     expect(mocks.query.mock.calls.filter(([sql]) => String(sql).includes('INSERT INTO agent_registry_metadata')))
       .toHaveLength(0);
