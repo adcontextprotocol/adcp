@@ -24,8 +24,8 @@ combine business durations from different calendars without computing a common b
 
 ## Creative review
 
-`creative_policy.review_sla` is a creative review SLA with a required
-`completion_max`, in elapsed time by default or in business time on a declared
+`creative_policy.review_sla` is a creative review SLA with a
+`completion_max` commitment, a `typical_duration` duration, or both, in elapsed time by default or in business time on a declared
 calendar. Completion means an **approved or rejected decision** for a
 creative in an accepted format. Ingestion, `processing`, `pending_review`, and
 `suspended` do not complete review. Every applicable approval scope must reach
@@ -62,6 +62,12 @@ requeues MUST NOT restart one. Sellers preserve the received time, SLA, and
 calendar for pending reviews. Buyers read authoritative decisions through
 `list_creatives` or authenticated review notifications; `sync_creatives` status
 alone cannot authorize spend.
+
+`typical_duration` is how long most submissions take to reach a decision, as the seller
+or its platform publishes it (for example `PT24H`), on the same clock. It is
+informational and never a commitment: a buyer MUST NOT treat a decision that
+takes longer as a breach. Use `typical_duration` alone when the seller can say what is
+usual but commits to nothing; only `completion_max` is a bound.
 
 ## Business-time calendars
 
