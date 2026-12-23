@@ -16,9 +16,7 @@
       "type": "object",
       "properties": {
         "proposal_id": {
-          "type": "string",
-          "minLength": 1,
-          "x-entity": "proposal",
+          "$ref": "/schemas/core/proposal-id.json",
           "description": "The immutable committed proposal executed by this media buy, echoed when proposal_id was supplied in the request."
         },
         "media_buy_id": {
@@ -27,10 +25,7 @@
           "x-entity": "media_buy"
         },
         "name": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 255,
-          "pattern": "\\S",
+          "$ref": "/schemas/core/media-buy-name.json",
           "description": "Persisted human-readable name for this media buy. When create_media_buy supplied name, the seller MUST echo it unchanged here. This display label is shared for trafficking UI display and operational communication; it is not an identifier or financial reference."
         },
         "account": {
@@ -47,8 +42,12 @@
         },
         "confirmed_at": {
           "anyOf": [
-            { "$ref": "/schemas/core/timestamp.json" },
-            { "type": "null" }
+            {
+              "$ref": "/schemas/core/timestamp.json"
+            },
+            {
+              "type": "null"
+            }
           ],
           "description": "ISO 8601 timestamp when this media buy was committed by the seller. Stable after it is set; do not update on later pause/resume/status/reporting transitions. May be null in deferred or manual-approval flows until seller commitment occurs."
         },
@@ -62,9 +61,8 @@
           "minimum": 1
         },
         "currency": {
-          "type": "string",
-          "description": "Single ISO 4217 currency code for total_budget, package budget constraints, and canonical BiddingPolicy monetary fields. Every selected pricing option MUST declare this currency; packages needing another currency belong in another media buy. In proposal mode the seller derives it from total_budget.currency; in explicit-package mode the seller derives or validates one common pricing-option currency. Matches subsequent get_media_buys responses.",
-          "pattern": "^[A-Z]{3}$"
+          "$ref": "/schemas/core/currency-code.json",
+          "description": "Single ISO 4217 currency code for total_budget, package budget constraints, and canonical BiddingPolicy monetary fields. Every selected pricing option MUST declare this currency; packages needing another currency belong in another media buy. In proposal mode the seller derives it from total_budget.currency; in explicit-package mode the seller derives or validates one common pricing-option currency. Matches subsequent get_media_buys responses."
         },
         "total_budget": {
           "type": "number",
@@ -81,7 +79,7 @@
           "description": "Accepted shared MediaBuy frequency cap. Sellers MUST echo it whenever the request or executed proposal set one."
         },
         "budget_cap_timezone": {
-          "type": "string",
+          "$ref": "/schemas/core/iana-timezone.json",
           "description": "Accepted IANA timezone shared by every aggregate and package daily cap. Sellers MUST echo it whenever any daily cap is set on the media buy."
         },
         "budget_allocation": {
@@ -98,7 +96,9 @@
         },
         "bidding": {
           "allOf": [
-            { "$ref": "/schemas/core/bidding-policy.json" }
+            {
+              "$ref": "/schemas/core/bidding-policy.json"
+            }
           ],
           "description": "Accepted media-buy-authored bidding policy with goal binding and monetary denomination preserved. Packages that inherit it omit package.bidding; explicit package policies, including `{automatic:true}`, remain at package scope."
         },
@@ -158,7 +158,9 @@
                 "type": "null"
               }
             },
-            "required": ["confirmed_at"]
+            "required": [
+              "confirmed_at"
+            ]
           },
           "then": {
             "not": {
@@ -167,13 +169,17 @@
                   "const": "active"
                 }
               },
-              "required": ["media_buy_status"]
+              "required": [
+                "media_buy_status"
+              ]
             },
             "properties": {
               "packages": {
                 "items": {
                   "not": {
-                    "required": ["committed_metrics"]
+                    "required": [
+                      "committed_metrics"
+                    ]
                   }
                 }
               }
@@ -204,28 +210,23 @@
     {
       "title": "CreateMediaBuyError",
       "description": "Error response - operation failed, no media buy created",
-      "type": "object",
+      "allOf": [
+        {
+          "$ref": "/schemas/core/task-error.json"
+        }
+      ],
+      "required": [
+        "errors"
+      ],
       "properties": {
         "errors": {
-          "type": "array",
-          "description": "Array of errors explaining why the operation failed",
-          "items": {
-            "$ref": "/schemas/core/error.json"
-          },
-          "minItems": 1
+          "description": "Array of errors explaining why the operation failed"
         },
         "context": {
           "$ref": "/schemas/core/context.json",
           "description": "Opaque media-buy-level correlation data echoed unchanged from the create_media_buy request. Sellers MUST echo this object verbatim when the originating request carried context, including synchronous success, error, submitted, and webhook task-status payloads. Sellers MUST NOT parse this object for business logic."
-        },
-        "ext": {
-          "$ref": "/schemas/core/ext.json"
         }
       },
-      "required": [
-        "errors"
-      ],
-      "additionalProperties": true,
       "not": {
         "anyOf": [
           {
@@ -262,32 +263,8 @@
       }
     },
     {
-      "allOf": [{ "$ref": "/schemas/core/task-submitted.json" }],
-      "title": "CreateMediaBuySubmitted",
-      "description": "Async task envelope returned when the media buy cannot be confirmed before the response is emitted — for example, when a guaranteed buy requires IO signing, when governance review is outstanding, or when the seller has queued the request for batch processing. The buyer invokes get_task_status with task_id or receives a webhook when the task completes; the media_buy_id and packages land in the terminal result, not this envelope. Do not use a 'pending_approval' MediaBuy.status for this case — that value is not in MediaBuyStatus; IO review and similar pre-issuance workflows are modeled at the task layer only.",
-      "type": "object",
-      "properties": {
-        "expected_confirmation_at": {
-          "$ref": "/schemas/core/timestamp.json",
-          "x-added-in": "3.3.0",
-          "description": "Optional estimate of when the seller expects to confirm this request, used when confirmation depends on a scheduled event such as a booking round or a manual review window. A seller SHOULD set it when it knows that event; omit it when it does not. Buyers SHOULD schedule a status check (get_task_status, or reconciling against the webhook) for this time rather than polling tightly before it. This is an estimate, not a commitment: the seller MAY confirm earlier or later, the task status remains authoritative, and buyers MUST NOT treat a passed timestamp as a failure or auto-cancel on it. Sellers SHOULD NOT send a timestamp in the past. Not an expiry or SLA."
-        },
-        "errors": {
-          "type": "array",
-          "description": "Optional advisory errors accompanying the submitted envelope. Use only for non-blocking warnings (e.g., throttled_severity advisories, governance observations). Terminal failures belong in the error branch, not here.",
-          "items": {
-            "$ref": "/schemas/core/error.json"
-          }
-        },
-        "context": {
-          "$ref": "/schemas/core/context.json",
-          "description": "Opaque media-buy-level correlation data echoed unchanged from the create_media_buy request. Sellers MUST echo this object verbatim when the originating request carried context, including synchronous success, error, submitted, and webhook task-status payloads. Sellers MUST NOT parse this object for business logic."
-        },
-        "ext": {
-          "$ref": "/schemas/core/ext.json"
-        }
-      },
-      "additionalProperties": true
+      "$ref": "/schemas/core/media-buy-submitted.json",
+      "description": "Async task envelope returned when the media buy cannot be confirmed before the response is emitted — for example, when a guaranteed buy requires IO signing, when governance review is outstanding, or when the seller has queued the request for batch processing. The buyer invokes get_task_status with task_id or receives a webhook when the task completes; the media_buy_id and packages land in the terminal result, not this envelope. Do not use a 'pending_approval' MediaBuy.status for this case — that value is not in MediaBuyStatus; IO review and similar pre-issuance workflows are modeled at the task layer only."
     }
   ],
   "properties": {}

@@ -4,5 +4,6 @@
   "title": "Frequency Cap Duration Unit",
   "description": "A duration unit supported for a frequency-cap window or suppression period.",
   "type": "string",
+  "x-concept": "frequency-cap-duration-unit",
   "enum": ["seconds", "minutes", "hours", "days", "campaign"]
 }

@@ -59,6 +59,10 @@ function baseFixture() {
       'core/date-range.json': DATE_RANGE,
       'core/context.json': { type: 'object', additionalProperties: true },
       'core/ext.json': { type: 'object', additionalProperties: true },
+      // Named ID schemas: each document root declares its ID, so an inline site
+      // with the same entity and structure is a copy of it.
+      'core/creative-id.json': { type: 'string', 'x-entity': 'creative' },
+      'core/media-buy-id.json': { type: 'string', 'x-entity': 'media_buy' },
       'creative/creative.json': {
         type: 'object',
         properties: { creative_id: { type: 'string', 'x-entity': 'creative' } },
@@ -189,8 +193,11 @@ test('the repository tree passes against its inventory and baseline', () => {
   const result = lintSchemaValueDomains();
   assert.equal(result.ok, true, result.errors.join('\n'));
   // #9122 replaced the inline timestamps and calendar dates (548 sources)
-  // with core/timestamp.json and core/calendar-date.json; 683 remain.
-  assert.ok(result.sourceCount > 500, 'expected the lint to see the real inline sources');
+  // with core/timestamp.json and core/calendar-date.json; 683 remained. #8536
+  // points the remaining copies at named schemas, and a named ID schema is the
+  // declaration of its ID, so only inline copies of a declared ID or of a
+  // concept's match rule remain: 30.
+  assert.ok(result.sourceCount > 0, 'expected the lint to see the real inline sources');
 });
 
 const TWIN_FILES = {
@@ -437,6 +444,7 @@ test('detectSources keeps listed copies, places a new ID by its entity, and repo
   });
   fixture.files['creative/creative.json'].properties.parent_id = { type: 'string', 'x-entity': 'creative' };
   fixture.files['creative/creative.json'].properties.audience_id = { type: 'string', 'x-entity': 'audience' };
+  fixture.files['core/audience-id.json'] = { type: 'string', 'x-entity': 'audience' };
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'schema-value-domains-detect-'));
   try {
     for (const [relativePath, body] of Object.entries(fixture.files)) {
@@ -588,3 +596,60 @@ test('collectSites visits subschemas but not instance data', () => {
     ['', '/properties/a', '/properties/a/items'],
   );
 });
+
+test('a named ID schema declares its ID; only an inline copy of its structure is a copy', () => {
+  // core/creative-id.json carries x-entity at its root: it is the type, not an
+  // inline copy, and needs no listing. An inline site with the same entity and
+  // the same constraints copies it; one with other constraints does not.
+  const fixture = withChange((f) => {
+    f.files['core/creative-id.json'] = { type: 'string', 'x-entity': 'creative', minLength: 1, maxLength: 255 };
+    f.files['creative/creative.json'].properties.creative_id = { type: 'string', 'x-entity': 'creative', minLength: 1, maxLength: 255 };
+    f.files['creative/creative.json'].properties.parent_id = { type: 'string', 'x-entity': 'creative', minLength: 1, maxLength: 255 };
+    f.files['creative/creative.json'].properties.legacy_id = { type: 'string', 'x-entity': 'creative' };
+  });
+  const result = run(fixture);
+  assert.deepEqual(result.errors, [
+    'new inline record-id: creative/creative.json#/properties/parent_id declares the concept inline; reference an existing schema, or list the copy under the concept\'s sources (--update-sources)',
+  ]);
+});
+
+test('twin detection keeps x-concept and x-entity: different values are distinct, equal or absent values are twins', () => {
+  const pair = (a, b) => withChange((f) => {
+    f.files['enums/acceptance-coverage.json'] = { type: 'string', enum: ['partial', 'complete'], ...a };
+    f.files['enums/bucket-completeness.json'] = { type: 'string', enum: ['complete', 'partial'], ...b };
+  });
+  const twin = /new named-twin: enums\/acceptance-coverage\.json = enums\/bucket-completeness\.json/;
+  assert.deepEqual(run(pair({ 'x-concept': 'acceptance-coverage' }, { 'x-concept': 'bucket-completeness' })).errors, []);
+  assert.deepEqual(run(pair({ 'x-entity': 'creative' }, { 'x-entity': 'media_buy' })).errors, []);
+  assert.match(run(pair({ 'x-concept': 'same' }, { 'x-concept': 'same' })).errors.join('\n'), twin);
+  assert.match(run(pair({}, {})).errors.join('\n'), twin);
+});
+
+test('a reference concept matches its entity exactly: a format-id copy is caught, a local format id is not', () => {
+  const fixture = withChange((f) => {
+    f.files['core/format-id.json'] = {
+      type: 'object',
+      'x-entity': 'creative_format',
+      properties: { agent_url: { type: 'string', format: 'uri' }, id: { $ref: '/schemas/core/format-local-id.json' } },
+      required: ['agent_url', 'id'],
+    };
+    f.files['core/format-local-id.json'] = { type: 'string', 'x-entity': 'format_local_id', pattern: '^[a-zA-Z0-9_-]+$' };
+    f.files['creative/creative.json'].properties.format_id = {
+      type: 'object',
+      'x-entity': 'creative_format',
+      properties: { agent_url: { type: 'string', format: 'uri' }, id: { type: 'string' } },
+    };
+    f.files['creative/creative.json'].properties.format_ref = { $ref: '/schemas/core/format-local-id.json' };
+    f.inventory.value_domains.reference = 'References.';
+    f.inventory.concepts.push({
+      id: 'format-reference', value_domain: 'reference', meaning: 'A format by agent and id.',
+      kernel_type: '/schemas/core/format-id.json', match: { 'x-entity': 'creative_format' }, sources: [],
+    });
+  });
+  const errors = run(fixture).errors;
+  assert.deepEqual(errors.filter((e) => e.includes('format_id')), [
+    'new inline format-reference: creative/creative.json#/properties/format_id declares the concept inline; reference /schemas/core/format-id.json instead',
+  ]);
+  assert.deepEqual(errors.filter((e) => e.includes('format-local-id') || e.includes('format_ref')), []);
+});
+

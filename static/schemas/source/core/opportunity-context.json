@@ -6,11 +6,7 @@
   "type": "object",
   "properties": {
     "opportunity_id": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 255,
-      "pattern": "^[A-Za-z0-9_.:-]{1,255}$",
-      "x-entity": "opportunity",
+      "$ref": "/schemas/core/opportunity-id.json",
       "description": "Opaque buyer-assigned identifier for this planning cycle, scoped to the seller and account."
     },
     "phase": {
@@ -32,22 +28,11 @@
       "description": "Deadline by which the buyer needs a seller response."
     },
     "status": {
-      "type": "string",
-      "enum": ["open", "closed"],
+      "$ref": "/schemas/enums/opportunity-status.json",
       "description": "Whether the planning cycle remains open. On calls after initial creation, omission means no status update and MUST NOT reopen or close the opportunity implicitly, except that successful create_media_buy proposal execution explicitly infers accepted closure."
     },
     "close_reason": {
-      "type": "string",
-      "enum": [
-        "accepted_with_seller",
-        "purchased_elsewhere",
-        "selected_alternative",
-        "not_pursued",
-        "budget_changed",
-        "timing_changed",
-        "response_deadline_passed",
-        "other"
-      ],
+      "$ref": "/schemas/enums/opportunity-close-reason.json",
       "description": "Why the opportunity closed. Required when status is closed. response_deadline_passed (added in 4.0) means the buyer closed the opportunity for this seller because no answer arrived by response_deadline. Earlier releases reject this value, so send it only to a seller that negotiates a release defining it."
     },
     "close_detail": {
@@ -71,14 +56,12 @@
           "description": "Later-proposal window end."
         },
         "max_count": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 50,
+          "$ref": "/schemas/core/later-proposal-limit.json",
           "default": 5,
           "description": "Defaults to 5."
         },
         "min_interval": {
-          "allOf": [{ "$ref": "/schemas/core/duration.json" }, { "not": { "properties": { "unit": { "const": "campaign" } }, "required": ["unit"] } }],
+          "$ref": "/schemas/core/fixed-duration.json",
           "description": "Defaults to 1 day."
         }
       },

@@ -557,7 +557,9 @@ async function runTests() {
     const enforcementAjv = new Ajv({ strict: false });
     addFormats(enforcementAjv);
     enforcementAjv.addSchema(loadSchema(path.join(SCHEMA_BASE_DIR, 'governance/accepted-governance-agents.json')));
-    const validateEnforcement = enforcementAjv.compile(enforcementSchema);
+    enforcementAjv.addSchema(loadSchema(path.join(SCHEMA_BASE_DIR, 'enums/verification-token-mode.json')));
+    // The subschema references the capability document's own definitions.
+    const validateEnforcement = enforcementAjv.compile({ ...enforcementSchema, definitions: capabilities.definitions });
     if (!validateEnforcement({ tasks: [{ task: 'create_media_buy', modes: ['signed_context', 'online_execution_check'] }] })) {
       return 'valid media-buy online enforcement claim was rejected';
     }
@@ -952,7 +954,14 @@ async function runTests() {
   // Test 5: Validate enum schemas
   await test('All vocabulary schemas have finite values or constrained parameterized names', () => {
     const enumSchemas = schemas.filter(([path]) => path.includes('/enums/'));
-    const isFiniteEnum = branch => Array.isArray(branch.enum) && branch.enum.length > 0;
+    // A branch that references another vocabulary is finite: this test checks
+    // that vocabulary as its own document. An alias left at an old path
+    // (allOf of one $ref) references it the same way.
+    const refsVocabulary = node => typeof node.$ref === 'string' && node.$ref.startsWith('/schemas/enums/');
+    const isFiniteEnum = branch => (Array.isArray(branch.enum) && branch.enum.length > 0) ||
+      'const' in branch ||
+      refsVocabulary(branch) ||
+      (Array.isArray(branch.allOf) && branch.allOf.length === 1 && refsVocabulary(branch.allOf[0]));
     const isParameterizedName = branch => typeof branch.pattern === 'string' &&
       branch.pattern.startsWith('^') && branch.pattern.endsWith('$');
 
@@ -2666,7 +2675,7 @@ async function runTests() {
             description: 'Weather context',
             signal_type: 'marketplace',
             coverage_forecast: signalCoverageForecast,
-            deployments: []
+            deployments: [{ type: 'platform', platform: 'the-trade-desk', is_live: false }]
           }
         ]
       },

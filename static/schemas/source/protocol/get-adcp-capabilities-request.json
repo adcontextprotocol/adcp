@@ -15,16 +15,7 @@
       "type": "array",
       "description": "Specific protocols to query capabilities for. Values match `supported_protocols` on the response. If omitted, returns capabilities for all supported protocols.",
       "items": {
-        "type": "string",
-        "enum": [
-          "media_buy",
-          "signals",
-          "governance",
-          "sponsored_intelligence",
-          "creative",
-          "brand",
-          "measurement"
-        ]
+        "$ref": "/schemas/enums/supported-protocol.json"
       },
       "minItems": 1
     },
