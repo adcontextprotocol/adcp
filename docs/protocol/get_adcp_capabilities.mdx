@@ -696,6 +696,10 @@ See [Accounts and Agents](/docs/building/by-layer/L2/accounts-and-agents#what-se
 
 Media-buy protocol capabilities. Only present if `media_buy` is in `supported_protocols`. Sellers declaring `media_buy` should also include `account` (with `supported_billing`) and `media_buy.portfolio` — buyers need both to establish billing and understand inventory coverage. Compliance testing validates their presence.
 
+#### accepts_unassigned_creatives
+
+`media_buy.accepts_unassigned_creatives` says whether a sales agent takes a creative before any buy exists. With `true`, [`sync_creatives`](/docs/creative/task-reference/sync_creatives) with no `assignments` or `assignment_operations` stores the creative in the caller's account library, where it can be reviewed early. With `false`, the seller takes creatives only together with a package assignment and SHOULD fail an unassigned sync with `UNSUPPORTED_FEATURE` instead of succeeding and dropping the creative. Absence means not declared; buyers MUST NOT read it as `false`.
+
 #### anonymous_discovery
 
 `media_buy.anonymous_discovery` declares whether the seller accepts product-discovery calls without caller credentials. It covers [`list_products`](/docs/media-buy/task-reference/list_products) and [`get_products`](/docs/media-buy/task-reference/get_products) in `brief` or `wholesale` mode. It does not cover proposal refinement or finalization, purchasing, account-scoped reads, or mutations; those operations follow their normative authentication requirements.
