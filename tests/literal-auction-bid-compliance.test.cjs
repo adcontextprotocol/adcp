@@ -25,7 +25,7 @@ test('literal auction buys reach pricing admission over official MCP without dis
   const receipts = [];
   let prices = [];
   server.registerTool('get_adcp_capabilities', { inputSchema: z.object({}).passthrough() }, async () => {
-    const data = { status: 'completed', adcp: { major_versions: [3], supported_versions: [wireVersion.normalize(ADCP_VERSION)] }, supported_protocols: ['media_buy'] };
+    const data = { status: 'completed', adcp: { supported_versions: [wireVersion.normalize(ADCP_VERSION)] }, supported_protocols: ['media_buy'] };
     return { structuredContent: data, content: [{ type: 'text', text: JSON.stringify(data) }] };
   });
   server.registerTool('create_media_buy', { inputSchema: z.object({}).passthrough() }, async request => {

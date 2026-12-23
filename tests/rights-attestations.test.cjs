@@ -408,7 +408,7 @@ describe('rights attestation domain vectors', () => {
   it('requires the shared attestation capability and rights claim when rights evaluation is advertised', () => {
     const capabilityResponse = {
       status: 'completed',
-      adcp: { major_versions: [3], idempotency: { supported: false }, attestations: fixture.capabilities },
+      adcp: { supported_versions: ['4.0'], idempotency: { supported: false }, attestations: fixture.capabilities },
       supported_protocols: ['media_buy'],
       media_buy: { rights_attestations: { requirement: 'required' } },
     };

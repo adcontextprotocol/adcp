@@ -74,6 +74,11 @@
       "rationale": "These schemas mirror the external A2UI component specification. Its property names and types are A2UI's, not AdCP's."
     },
     {
+      "rule": "singular-array",
+      "match": "error-details/requote-required.json#/properties/envelope_field",
+      "rationale": "`envelope_field` names the detail, and its value lists every request field path that left the accepted envelope. 4.0 removes the single-string form (#8477)."
+    },
+    {
       "rule": "casing",
       "match": "name:$schema",
       "rationale": "`$schema` is the JSON Schema convention for a document that names its own schema (adagents.json, brand.json, trust.json)."

@@ -1025,7 +1025,6 @@ test("seller targeting rollups are explicit true-valued routing hints", async ()
     adcp_major_version: 3,
     status: "completed",
     adcp: {
-      major_versions: [3],
       supported_versions: ["3.1", "3.2-beta"],
       idempotency: { supported: false },
     },

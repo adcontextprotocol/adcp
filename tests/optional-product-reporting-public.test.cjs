@@ -23,7 +23,7 @@ const TOOLS = ['get_adcp_capabilities', 'get_products', 'create_media_buy', 'get
 const SCENARIOS = ['seed_account', 'simulate_delivery'];
 const CAPS = {
   status: 'completed',
-  adcp: { major_versions: [3], supported_versions: ['3.2'], idempotency: { supported: false } },
+  adcp: { supported_versions: ['3.2'], idempotency: { supported: false } },
   supported_protocols: ['media_buy'],
   media_buy: { buying_modes: ['brief', 'wholesale'] },
   compliance_testing: { scenarios: SCENARIOS },
