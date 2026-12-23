@@ -716,6 +716,22 @@ list `reset_state`. For the caller, `reset_state` MUST:
 Without this, a storyboard that pins the clock in one year leaves the next storyboard
 unable to start earlier, and probe state from one run leaks into the next.
 
+### `sandbox_clock`
+
+Reads or moves the caller's one sandbox clock, the same clock `reporting_subscription_probe` `advance_time` moves.
+
+`params.operation` takes one of:
+
+- `get`: returns `simulated.simulated_now` without moving the clock.
+- `start`, with `to` (RFC 3339): pins an unused sandbox at any instant, past or future.
+- `advance_time`, with exactly one of `to` (RFC 3339) or `by` (ISO 8601 duration in weeks, days, hours, minutes or seconds): moves the clock forward.
+
+The clock only moves forward: a target at or before the current instant, or `start` on a sandbox already in use, fails with [`INVALID_TRANSITION`](/docs/building/by-layer/L3/comply-test-controller#error-codes). `reset_state` unpins the clock.
+
+```json
+{ "scenario": "sandbox_clock", "params": { "operation": "advance_time", "by": "P30D" } }
+```
+
 ### `force_create_media_buy_arm`
 
 Shapes the next [`create_media_buy`](/docs/media-buy/task-reference/create_media_buy) call from the caller's authenticated sandbox account into a specific response arm. v1 supports two arms: `submitted` (the async task envelope, no `media_buy_id` yet) and `input-required` (the errors-branch). Unlike `force_media_buy_status`, no entity transitions — there is no media buy yet — so the response carries `forced.arm` rather than `previous_state`/`current_state`.
