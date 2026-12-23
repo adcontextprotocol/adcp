@@ -252,6 +252,72 @@ describe.skipIf(!process.env.DATABASE_URL)('stale badge expiry', () => {
     expect(Date.now() - row.renewed_at.getTime()).toBeLessThan(60_000);
   });
 
+  it('skips an agent whose full suite is running, so the run cannot silently re-issue a revoked badge', async () => {
+    const agentUrl = await agentWithBadge({ renewedDaysAgo: 31 });
+
+    // A heartbeat or owner refresh holds this session lock for its whole suite.
+    const suite = await pool.connect();
+    try {
+      await suite.query('SELECT pg_advisory_lock(hashtextextended($1, 0))', [`compliance-agent-execution:${agentUrl}`]);
+      expect(await db.expireStaleBadges(agentUrl, SWEEP)).toEqual({ degraded: [], revoked: [] });
+      expect((await badgeRow(agentUrl)).status).toBe('active');
+    } finally {
+      await suite.query('SELECT pg_advisory_unlock(hashtextextended($1, 0))', [`compliance-agent-execution:${agentUrl}`]);
+      suite.release();
+    }
+
+    expect((await db.expireStaleBadges(agentUrl, SWEEP)).degraded).toEqual([{ role: 'media-buy', adcp_version: '3.1' }]);
+  });
+
+  it('stamps renewed_at with the evidence time, never backwards and never past now', async () => {
+    const agentUrl = await agentWithBadge({ renewedDaysAgo: 50 });
+    const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000);
+    const renew = (evidenceAt: Date) => db.upsertBadge({
+      agent_url: agentUrl,
+      role: 'media-buy',
+      adcp_version: '3.1',
+      verified_specialisms: ['sales-broadcast-tv'],
+      evidence_at: evidenceAt,
+    });
+    const ageDays = async () => (Date.now() - (await badgeRow(agentUrl)).renewed_at.getTime()) / 86_400_000;
+
+    // A projection retried long after its run renews only as of that run.
+    await renew(daysAgo(40));
+    expect(await ageDays()).toBeCloseTo(40, 1);
+    expect((await db.expireStaleBadges(agentUrl, SWEEP)).degraded).toHaveLength(1);
+
+    // Older evidence never moves the clock backwards.
+    await renew(daysAgo(10));
+    await renew(daysAgo(45));
+    expect(await ageDays()).toBeCloseTo(10, 1);
+
+    // A clock-skewed future time is capped at now.
+    await renew(new Date(Date.now() + 5 * 86_400_000));
+    expect(await ageDays()).toBeGreaterThanOrEqual(0);
+    expect(await ageDays()).toBeLessThan(0.01);
+  });
+
+  it('reads run notices by run id alone, whatever URL spelling the run was stored under', async () => {
+    const agentUrl = await agentWithBadge({ renewedDaysAgo: 1 });
+    // The registry key fold rewrites storyboard rows but not runs, so a run can
+    // keep the pre-fold spelling of the agent's URL.
+    const legacySpelling = agentUrl.replace(/\/mcp$/, '/mcp/');
+    const run = await pool.query<{ id: string }>(
+      `INSERT INTO agent_compliance_runs (agent_url, lifecycle_stage, overall_status, notices_json)
+       VALUES ($1, 'production', 'passing', $2::jsonb) RETURNING id`,
+      [legacySpelling, JSON.stringify([{ severity: 'warning', code: 'needs_credentials', message: 'withheld' }])],
+    );
+    try {
+      const notices = await db.getComplianceRunNotices([run.rows[0].id]);
+      expect(notices).toEqual([{
+        id: run.rows[0].id,
+        notices_json: [{ severity: 'warning', code: 'needs_credentials', message: 'withheld' }],
+      }]);
+    } finally {
+      await pool.query('DELETE FROM agent_compliance_runs WHERE id = $1', [run.rows[0].id]);
+    }
+  });
+
   it('leaves an opted-out agent to the opt-out flow', async () => {
     const agentUrl = await agentWithBadge({ renewedDaysAgo: 60, optedOut: true });
 

@@ -239,10 +239,13 @@ async function notifyHeartbeatTimeout(agentUrl: string, runId: string): Promise<
 
 /**
  * Degrade badges no run renewed within the renewal window, and revoke them
- * after the degraded grace (expireStaleBadges). Runs once per heartbeat batch,
- * whether or not agents were due, and never fails the batch. Owners hear about
- * a degrade so they can renew before revocation; a revocation is announced
- * like any other.
+ * after the degraded grace (expireStaleBadges). Runs after every heartbeat
+ * batch, whether agents were due, the batch completed or it failed (only a
+ * scheduler abort skips it), and never fails the batch. Owners hear about a
+ * degrade so they can renew before revocation; a revocation is announced like
+ * any other. Each notice is re-checked against the badge's current state just
+ * before it is sent, so a run that renewed the badge in between is not
+ * contradicted by a stale "lost" or "will be revoked" message.
  */
 async function expireStaleBadgesBestEffort(): Promise<void> {
   let sweep: Awaited<ReturnType<typeof expireStaleBadges>>;
@@ -266,11 +269,17 @@ async function expireStaleBadgesBestEffort(): Promise<void> {
   }
   for (const change of sweep.changes) {
     try {
+      const current = await complianceDb.getBadgesForAgent(change.agentUrl);
+      const statusOf = (badge: { role: string; adcp_version: string }) =>
+        current.find(row => row.role === badge.role && row.adcp_version === badge.adcp_version)?.status ?? 'revoked';
+      const revoked = change.revoked.filter(badge => statusOf(badge) === 'revoked');
+      const degraded = change.degraded.filter(badge => statusOf(badge) === 'degraded');
+      if (revoked.length === 0 && degraded.length === 0) continue;
       await notifyVerificationChange({
         agentUrl: change.agentUrl,
         issued: [],
-        revoked: change.revoked,
-        degraded: change.degraded.map(badge => ({
+        revoked,
+        degraded: degraded.map(badge => ({
           ...badge,
           reason: BADGE_NOT_RENEWED_REASON,
           graceHours: BADGE_DEGRADED_GRACE_HOURS,
@@ -298,6 +307,19 @@ async function pruneShadowLedgerBestEffort(): Promise<void> {
 
 export async function runComplianceHeartbeatJob(
   options: HeartbeatOptions = {},
+  signal?: AbortSignal,
+): Promise<HeartbeatResult> {
+  signal?.throwIfAborted();
+  try {
+    return await runComplianceHeartbeatBatch(options, signal);
+  } finally {
+    // A failed batch still sweeps; a scheduler abort does not start new work.
+    if (!signal?.aborted) await expireStaleBadgesBestEffort();
+  }
+}
+
+async function runComplianceHeartbeatBatch(
+  options: HeartbeatOptions,
   signal?: AbortSignal,
 ): Promise<HeartbeatResult> {
   signal?.throwIfAborted();
@@ -958,7 +980,6 @@ export async function runComplianceHeartbeatJob(
     'Compliance heartbeat shadow flush completed after public processing',
   );
   await pruneShadowLedgerBestEffort();
-  await expireStaleBadgesBestEffort();
 
   if (options.includeOperationalDiagnostics) {
     result.diagnostics = {

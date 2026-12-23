@@ -1534,16 +1534,21 @@ export class ComplianceDatabase {
     return result.rows[0] ?? null;
   }
 
-  /** The stored notices of several of an agent's runs, for badge-withholding checks. */
+  /**
+   * The stored notices of runs, by id, for badge-withholding checks. Run ids
+   * are UUIDs, so this deliberately does not filter on agent_url: the registry
+   * key fold rewrites agent_storyboard_status but not agent_compliance_runs,
+   * so a storyboard row can point at a run stored under an older spelling of
+   * the agent's URL, and missing it would withhold nothing.
+   */
   async getComplianceRunNotices(
-    agentUrl: string,
     runIds: readonly string[],
   ): Promise<Array<Pick<ComplianceRun, 'id' | 'notices_json'>>> {
     if (runIds.length === 0) return [];
     const result = await query<Pick<ComplianceRun, 'id' | 'notices_json'>>(
       `SELECT id, notices_json FROM agent_compliance_runs
-       WHERE agent_url = $1 AND id = ANY($2::uuid[])`,
-      [agentUrl, [...runIds]],
+       WHERE id = ANY($1::uuid[])`,
+      [[...runIds]],
     );
     return result.rows;
   }
@@ -2485,6 +2490,13 @@ export class ComplianceDatabase {
     grading_source_run_id?: string | null;
     grading_assessment_id?: string | null;
     grading_profile_revision?: string;
+    /**
+     * When the evidence behind this renewal was produced (the source run's
+     * tested_at). renewed_at never moves backwards and never past now, so a
+     * retried projection cannot hand out a fresh renewal window for old
+     * evidence. Defaults to now.
+     */
+    evidence_at?: Date | null;
   }): Promise<AgentVerificationBadge | null> {
     const modes = badge.verification_modes ?? ['spec'];
     const client = await getClient();
@@ -2504,7 +2516,7 @@ export class ComplianceDatabase {
         grading_profile_revision, degraded_at, renewed_at
       )
       SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, 'active', NOW(), NOW(),
-             $12, $13, $14, $15, $16, NULL, NOW()
+             $12, $13, $14, $15, $16, NULL, LEAST(COALESCE($17::timestamptz, NOW()), NOW())
       WHERE NOT EXISTS (
         SELECT 1
         FROM agent_registry_metadata
@@ -2569,7 +2581,10 @@ export class ComplianceDatabase {
         grading_assessment_id = $15,
         grading_profile_revision = $16,
         degraded_at = NULL,
-        renewed_at = NOW(),
+        renewed_at = GREATEST(
+          agent_verification_badges.renewed_at,
+          LEAST(COALESCE($17::timestamptz, NOW()), NOW())
+        ),
         updated_at = NOW()
         RETURNING *`,
         [
@@ -2589,6 +2604,7 @@ export class ComplianceDatabase {
           badge.grading_source_run_id ?? null,
           badge.grading_assessment_id ?? null,
           badge.grading_profile_revision ?? '0',
+          badge.evidence_at ?? null,
         ],
       );
       // The per-agent lock is shared with setComplianceOptOut. The metadata
@@ -3084,6 +3100,12 @@ export class ComplianceDatabase {
    * and profile selection, and re-checks every predicate after acquiring it,
    * so a renewal that commits first wins and a second sweep finds nothing to
    * do. Only rows this call changed are returned.
+   *
+   * An agent whose full suite is running right now (a heartbeat or owner
+   * refresh holds its `compliance-agent-execution` session lock) is skipped:
+   * that run's badge fan-out read the badges before this sweep could change
+   * them, and would silently re-issue a badge the sweep had just revoked. The
+   * next sweep after the suite finishes picks the agent up.
    */
   async expireStaleBadges(agentUrl: string, options: {
     renewalWindowDays: number;
@@ -3101,6 +3123,22 @@ export class ComplianceDatabase {
         'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
         [`verification-badge:${agentUrl}`],
       );
+      const suiteRunning = await client.query<{ running: boolean }>(
+        `SELECT EXISTS (
+           SELECT 1
+           FROM pg_locks l
+           CROSS JOIN (SELECT hashtextextended($1, 0) AS k) h
+           WHERE l.locktype = 'advisory' AND l.granted AND l.objsubid = 1
+             AND l.database = (SELECT oid FROM pg_database WHERE datname = current_database())
+             AND l.classid = ((h.k >> 32) & 4294967295)::oid
+             AND l.objid = (h.k & 4294967295)::oid
+         ) AS running`,
+        [`compliance-agent-execution:${agentUrl}`],
+      );
+      if (suiteRunning.rows[0]?.running) {
+        await client.query('COMMIT');
+        return { degraded: [], revoked: [] };
+      }
       const monitored = `NOT EXISTS (
         SELECT 1 FROM agent_registry_metadata m
         WHERE m.agent_url = $1

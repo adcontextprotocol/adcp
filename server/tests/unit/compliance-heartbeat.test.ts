@@ -237,6 +237,7 @@ describe('runComplianceHeartbeatJob', () => {
 
     expect(mocks.getAgentsDueForCheck).not.toHaveBeenCalled();
     expect(mocks.acquireHeartbeatExecutionFence).not.toHaveBeenCalled();
+    expect(mocks.expireStaleBadges).not.toHaveBeenCalled();
   });
 
   it('sweeps stale badges each batch and tells owners about degrades and revocations', async () => {
@@ -255,10 +256,16 @@ describe('runComplianceHeartbeatJob', () => {
       }],
     });
 
+    // Current state still matches what the sweep did.
+    mocks.getBadgesForAgent.mockResolvedValueOnce([
+      { role: 'media-buy', adcp_version: '3.0', status: 'degraded' },
+    ]);
+
     const { runComplianceHeartbeatJob } = await import('../../src/addie/jobs/compliance-heartbeat.js');
     const { notifyVerificationChange } = await import('../../src/notifications/compliance.js');
     await runComplianceHeartbeatJob({ limit: 1 });
 
+    expect(mocks.getBadgesForAgent).toHaveBeenCalledWith('https://stale.example.com/mcp');
     expect(notifyVerificationChange).toHaveBeenCalledWith({
       agentUrl: 'https://stale.example.com/mcp',
       issued: [],
@@ -274,6 +281,39 @@ describe('runComplianceHeartbeatJob', () => {
         graceHours: 48,
       }],
     });
+  });
+
+  it('sends no stale notice for a badge a run renewed after the sweep changed it', async () => {
+    mocks.getAgentsDueForCheck.mockResolvedValueOnce([]);
+    mocks.expireStaleBadges.mockResolvedValueOnce({
+      agents: 1,
+      failed: 0,
+      changes: [{
+        agentUrl: 'https://stale.example.com/mcp',
+        degraded: [{ role: 'media-buy', adcp_version: '3.0' }],
+        revoked: [{ role: 'creative', adcp_version: '3.1', reason: 'Badge not renewed in 30 days: run a check with a saved credential to renew it' }],
+      }],
+    });
+    // Both badges are active again: a passing run renewed them.
+    mocks.getBadgesForAgent.mockResolvedValueOnce([
+      { role: 'media-buy', adcp_version: '3.0', status: 'active' },
+      { role: 'creative', adcp_version: '3.1', status: 'active' },
+    ]);
+
+    const { runComplianceHeartbeatJob } = await import('../../src/addie/jobs/compliance-heartbeat.js');
+    const { notifyVerificationChange } = await import('../../src/notifications/compliance.js');
+    await runComplianceHeartbeatJob({ limit: 1 });
+
+    expect(notifyVerificationChange).not.toHaveBeenCalled();
+  });
+
+  it('still sweeps stale badges when the batch fails', async () => {
+    mocks.getAgentsDueForCheck.mockRejectedValueOnce(new Error('due-agent query failed'));
+
+    const { runComplianceHeartbeatJob } = await import('../../src/addie/jobs/compliance-heartbeat.js');
+    await expect(runComplianceHeartbeatJob({ limit: 1 })).rejects.toThrow('due-agent query failed');
+
+    expect(mocks.expireStaleBadges).toHaveBeenCalledOnce();
   });
 
   it('does not fail the batch when the stale badge sweep fails', async () => {

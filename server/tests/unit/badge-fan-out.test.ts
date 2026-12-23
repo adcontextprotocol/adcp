@@ -82,7 +82,7 @@ function makeDb(opts: {
     ),
     getBadgesForAgent: vi.fn().mockResolvedValue(opts.existingBadges ?? []),
     getStoryboardStatuses: vi.fn().mockResolvedValue(opts.latestStatuses ?? []),
-    getComplianceRunNotices: vi.fn().mockImplementation((_agentUrl: string, ids: readonly string[]) =>
+    getComplianceRunNotices: vi.fn().mockImplementation((ids: readonly string[]) =>
       Promise.resolve((opts.runs ?? []).filter(run => ids.includes(run.id)))),
     upsertBadge: vi.fn().mockImplementation((b: any) => { upserts.push(b); return Promise.resolve({ ...badge(b.role), ...b }); }),
     degradeBadge: vi.fn().mockImplementation((...args: any[]) => { degrades.push(args); return Promise.resolve(true); }),
@@ -733,8 +733,9 @@ describe('runBadgeFanOut over evidence combined from several runs (no run id)', 
 
     const result = await fanOut(db);
 
+    // Looked up by run id alone: a run stored under an older spelling of the
+    // agent's URL still counts.
     expect(db.getComplianceRunNotices).toHaveBeenCalledWith(
-      'https://example.com/mcp',
       expect.arrayContaining([withheldRun.id, cleanFilteredRun.id]),
     );
     expect(result.issued).toEqual([
@@ -811,6 +812,32 @@ describe('runBadgeFanOut over evidence combined from several runs (no run id)', 
 
     expect(db.getComplianceRunNotices).not.toHaveBeenCalled();
     expect(db.upsertBadge).toHaveBeenCalledOnce();
+  });
+});
+
+describe('runBadgeFanOut renewal time', () => {
+  beforeEach(() => queryMock.mockReset());
+
+  it('stamps a renewal with the source run\'s test time, not the write time', async () => {
+    queryMock.mockResolvedValueOnce(
+      { rows: [{ workos_organization_id: 'org_member' }], rowCount: 1, command: 'SELECT', oid: 0, fields: [] } as never,
+    );
+    const db = makeDb({
+      existingBadges: [badge('media-buy', 'active', '3.0')],
+      latestStatuses: [status('sales_broadcast_tv', 'passing')],
+    });
+    const testedAt = new Date('2026-12-01T00:00:00.000Z');
+
+    await runBadgeFanOut({
+      complianceDb: db,
+      agentUrl: 'https://example.com/mcp',
+      declaredSpecialisms: ['sales-broadcast-tv'],
+      runId: 'source-run',
+      adcpVersions: ['3.0'],
+      sourceRun: { id: 'source-run', notices_json: [], tested_at: testedAt } as never,
+    });
+
+    expect((db as any)._upserts).toEqual([expect.objectContaining({ evidence_at: testedAt })]);
   });
 });
 

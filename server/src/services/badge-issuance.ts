@@ -35,8 +35,14 @@ export interface BadgeIssuanceResult {
   withheld?: Array<{ role: BadgeRole; adcp_version: string }>;
 }
 
-/** The stored run a badge fan-out draws its evidence from; only its notices are read. */
-export type BadgeSourceRun = Parameters<typeof badgeWithheldReasonForRun>[0];
+/**
+ * The stored run a badge fan-out draws its evidence from: its notices decide
+ * withholding, and its tested_at is when a renewal's evidence was produced.
+ */
+export type BadgeSourceRun =
+  | (NonNullable<Parameters<typeof badgeWithheldReasonForRun>[0]> & { tested_at?: Date | string | null })
+  | null
+  | undefined;
 
 /**
  * A badge degrades once it has gone this long without a renewing run: the
@@ -132,6 +138,8 @@ export async function revokeUnsupportedPublicBadges(params: {
  * @param withheldStoryboardIds - Storyboards whose latest result came from a
  *   withheld run, when the statuses combine several runs: a role whose
  *   evidence includes any of them is withheld the same way.
+ * @param evidenceAt - When the source run was tested; a renewal stamps
+ *   renewed_at with it rather than with the write time.
  */
 export async function processAgentBadges(
   complianceDb: ComplianceDatabase,
@@ -147,6 +155,7 @@ export async function processAgentBadges(
   onlyRoles?: ReadonlySet<BadgeRole>,
   withholdIssuance = false,
   withheldStoryboardIds?: ReadonlySet<string>,
+  evidenceAt?: Date | null,
 ): Promise<BadgeIssuanceResult> {
   const result: BadgeIssuanceResult = { issued: [], revoked: [], degraded: [], unchanged: [] };
 
@@ -310,6 +319,7 @@ export async function processAgentBadges(
         grading_source_run_id: grading.assessment?.source_run_id ?? sourceRunId ?? null,
         grading_assessment_id: grading.assessment?.id ?? null,
         grading_profile_revision: grading.revision,
+        evidence_at: evidenceAt ?? null,
       });
 
       if (!persistedBadge) {
@@ -464,6 +474,8 @@ export async function runBadgeFanOut(params: {
   const { complianceDb, agentUrl, declaredSpecialisms, runId, supportedVersions } = params;
   const badgeWithheldReason = badgeWithheldReasonForRun(params.sourceRun);
   const withholdIssuance = badgeWithheldReason !== undefined;
+  const sourceTestedAt = params.sourceRun?.tested_at ? new Date(params.sourceRun.tested_at) : null;
+  const evidenceAt = sourceTestedAt && !Number.isNaN(sourceTestedAt.getTime()) ? sourceTestedAt : null;
   if (withholdIssuance) {
     logger.info(
       { agentUrl, runId, reason: badgeWithheldReason },
@@ -576,7 +588,7 @@ export async function runBadgeFanOut(params: {
       latestStatuses.map(s => s.run_id).filter((id): id is string => typeof id === 'string' && id.length > 0),
     )];
     if (contributingRunIds.length > 0) {
-      const contributingRuns = await complianceDb.getComplianceRunNotices(agentUrl, contributingRunIds);
+      const contributingRuns = await complianceDb.getComplianceRunNotices(contributingRunIds);
       const withheldRunIds = new Set(
         contributingRuns.filter(run => badgeWithheldReasonForRun(run) !== undefined).map(run => run.id),
       );
@@ -622,6 +634,7 @@ export async function runBadgeFanOut(params: {
       onlyRoles,
       withholdIssuance,
       withheldStoryboardIds,
+      evidenceAt,
     );
     return result;
   }
@@ -698,6 +711,7 @@ export async function runBadgeFanOut(params: {
         onlyRoles,
         withholdIssuance,
         withheldStoryboardIds,
+        evidenceAt,
       );
 
       for (const issued of versionResult.issued) aggregate.issued.push(issued);
