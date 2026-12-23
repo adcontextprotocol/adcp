@@ -111,7 +111,7 @@ Works for working groups, councils, chapters, and industry gatherings.`,
   },
   {
     name: 'list_chapter_members',
-    description: `List members of a regional chapter you lead: name, organization, membership status and interest level. Read-only, first ${CHAPTER_MEMBER_LIMIT} by name.`,
+    description: `List members of a regional chapter you lead: name, organization, membership status and interest level. Read-only, first 50 by name.`,
     usage_hints: 'Chapter leaders asking who is in their chapter',
     input_schema: {
       type: 'object',

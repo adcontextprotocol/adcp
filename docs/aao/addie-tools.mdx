@@ -728,7 +728,7 @@ Execute any registered AdCP protocol task against an agent. For uncommon tasks o
 Does NOT include capability discovery — use the `get_adcp_capabilities` tool directly for that (it is not a task).
 
 Two rules a search round-trip cannot rescue you from after a mutating call:
-• idempotency_key: REQUIRED on every mutating task (UUID). Same key on retry replays the same response. Generating a fresh UUID after a failed attempt is how you double-book.
+• idempotency_key: REQUIRED on every mutating task (UUID). Same key resends the identical request. New key for a changed one only once the original did not apply.
 • On adcp_error: read issues[].variants[] before retrying. It lists the exact valid shape — do not re-guess.
 
 Full buyer rules: ask_about_adcp_task with area="buyer".
@@ -738,7 +738,7 @@ Full buyer rules: ask_about_adcp_task with area="buyer".
 ### `call_adcp_get_products`
 
 Execute get_products with a machine-checkable request shape.
-idempotency_key is required by this adapter and must remain identical when correcting or retrying the same logical request.
+idempotency_key is required by this adapter; it is reused only to resend the identical request.
 For buying_mode="brief", provide brief and omit refine. For "wholesale", omit both brief and refine. For "refine", provide refine and omit brief.
 
 *Source: `server/src/addie/mcp/adcp-tools.ts`*
@@ -1414,7 +1414,7 @@ Works for working groups, councils, chapters, and industry gatherings.
 
 ### `list_chapter_members`
 
-List members of a regional chapter you lead: name, organization, membership status and interest level. Read-only, first &#36;&#123;...&#125; by name.
+List members of a regional chapter you lead: name, organization, membership status and interest level. Read-only, first 50 by name.
 
 *Source: `server/src/addie/mcp/committee-leader-tools.ts`*
 
@@ -1527,7 +1527,7 @@ Works for working groups, councils, chapters, and industry gatherings.
 
 ### `list_chapter_members`
 
-List members of a regional chapter you lead: name, organization, membership status and interest level. Read-only, first &#36;&#123;...&#125; by name.
+List members of a regional chapter you lead: name, organization, membership status and interest level. Read-only, first 50 by name.
 
 *Source: `server/src/addie/mcp/committee-leader-tools.ts`*
 
@@ -2214,7 +2214,7 @@ Execute any registered AdCP protocol task against an agent. For uncommon tasks o
 Does NOT include capability discovery — use the `get_adcp_capabilities` tool directly for that (it is not a task).
 
 Two rules a search round-trip cannot rescue you from after a mutating call:
-• idempotency_key: REQUIRED on every mutating task (UUID). Same key on retry replays the same response. Generating a fresh UUID after a failed attempt is how you double-book.
+• idempotency_key: REQUIRED on every mutating task (UUID). Same key resends the identical request. New key for a changed one only once the original did not apply.
 • On adcp_error: read issues[].variants[] before retrying. It lists the exact valid shape — do not re-guess.
 
 Full buyer rules: ask_about_adcp_task with area="buyer".
@@ -2224,7 +2224,7 @@ Full buyer rules: ask_about_adcp_task with area="buyer".
 ### `call_adcp_get_products`
 
 Execute get_products with a machine-checkable request shape.
-idempotency_key is required by this adapter and must remain identical when correcting or retrying the same logical request.
+idempotency_key is required by this adapter; it is reused only to resend the identical request.
 For buying_mode="brief", provide brief and omit refine. For "wholesale", omit both brief and refine. For "refine", provide refine and omit brief.
 
 *Source: `server/src/addie/mcp/adcp-tools.ts`*
@@ -2289,7 +2289,7 @@ Execute any registered AdCP protocol task against an agent. For uncommon tasks o
 Does NOT include capability discovery — use the `get_adcp_capabilities` tool directly for that (it is not a task).
 
 Two rules a search round-trip cannot rescue you from after a mutating call:
-• idempotency_key: REQUIRED on every mutating task (UUID). Same key on retry replays the same response. Generating a fresh UUID after a failed attempt is how you double-book.
+• idempotency_key: REQUIRED on every mutating task (UUID). Same key resends the identical request. New key for a changed one only once the original did not apply.
 • On adcp_error: read issues[].variants[] before retrying. It lists the exact valid shape — do not re-guess.
 
 Full buyer rules: ask_about_adcp_task with area="buyer".
@@ -2299,7 +2299,7 @@ Full buyer rules: ask_about_adcp_task with area="buyer".
 ### `call_adcp_get_products`
 
 Execute get_products with a machine-checkable request shape.
-idempotency_key is required by this adapter and must remain identical when correcting or retrying the same logical request.
+idempotency_key is required by this adapter; it is reused only to resend the identical request.
 For buying_mode="brief", provide brief and omit refine. For "wholesale", omit both brief and refine. For "refine", provide refine and omit brief.
 
 *Source: `server/src/addie/mcp/adcp-tools.ts`*
