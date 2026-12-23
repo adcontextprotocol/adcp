@@ -53,6 +53,20 @@ When refining an accepted proposal, omitted criteria inherit. Set
 `remove_media_buy_frequency_cap: true` on the refinement to negotiate a draft
 that clears the root cap; supplying `criteria.media_buy_frequency_cap` replaces it.
 
+## Budget limit on the first request
+
+`constraints.total_budget` asks for proposals of a given size without disclosing the buyer's overall budget. It means what it means on [`refine_proposals`](/docs/media-buy/task-reference/refine_proposals): inclusive bounds in one currency, at least one of `min` and `max`.
+
+```json
+"constraints": { "total_budget": { "min": 5000, "max": 20000, "currency": "USD" } }
+```
+
+- Every returned proposal carries `commercial_terms.total_budget`, in that currency and within the bounds. `total_budget_guidance` keeps its meaning.
+- A seller that cannot propose within them returns `outcome: "rejected"` with `reason_code: "constraint_unsatisfiable"` and `unsatisfied_constraints: ["total_budget"]`. It may also report its floor as a [`BUDGET_TOO_LOW`](/docs/building/verification/compliance-catalog#error-code-budget-too-low) entry in `errors[]` with `minimum_budget`, `currency` and `constraint: "product_minimum"`.
+- `criteria.offer_filters.budget_range` stays a product filter: it limits which products may be used, not the size of the proposal.
+- Send `constraints` only to a seller that lists the key in `media_buy.proposal_request_constraints`.
+- A 3.0 or 3.1 compatibility layer may project `constraints.total_budget` onto `budget_range` on an initial request only with exact amounts, the same currency and inclusive bounds, and rejects it before dispatch otherwise.
+
 ## Binding the product universe with product_ids_exclusive
 
 <Note>

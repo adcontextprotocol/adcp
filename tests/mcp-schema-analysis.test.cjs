@@ -69,9 +69,11 @@ test("input-field weight report attributes the largest transitive schema graphs"
   // and the brand key it references from one more input (+2 instances).
   // brand_kit_override.fonts (#9604) reaches core/brand-font-file.json from
   // every input that carries a brand reference (+7 instances, +1 unique, +1 repeated).
-  assert.equal(report.definition_instances, 746);
+  // request_proposals constraints.total_budget (#9231) reaches the shared
+  // proposal budget constraint from one more input (+1 instance).
+  assert.equal(report.definition_instances, 747);
   assert.equal(report.unique_definitions, 198);
-  assert.equal(report.repeated_definitions, 139);
+  assert.equal(report.repeated_definitions, 140);
   assert.ok(report.repeated_definition_bytes > 180_000);
 
   assert.deepEqual(

@@ -47,6 +47,19 @@
       "description": "Campaign goal, strategy, and requirements that are not represented in structured criteria."
     },
     "criteria": { "$ref": "/schemas/media-buy/product-discovery-criteria.json" },
+    "constraints": {
+      "type": "object",
+      "x-added-in": "4.0.0",
+      "description": "Hard requirements for every returned proposal, with the meaning they have on refine_proposals. Distinct from criteria.offer_filters, which filters the products a proposal may use and says nothing about the proposal's size. A seller that cannot satisfy them returns outcome rejected with reason_code constraint_unsatisfiable and the failing keys in unsatisfied_constraints. Buyers MUST NOT send this object unless the seller lists each key in media_buy.proposal_request_constraints.",
+      "properties": {
+        "total_budget": {
+          "$ref": "/schemas/media-buy/proposal-budget-constraint.json",
+          "description": "Inclusive bounds on each returned proposal's commercial_terms.total_budget, which MUST be present, in this currency and within every supplied bound. total_budget_guidance keeps its meaning."
+        }
+      },
+      "minProperties": 1,
+      "additionalProperties": false
+    },
     "opportunity": {
       "allOf": [
         { "$ref": "/schemas/core/opportunity-context.json" },
