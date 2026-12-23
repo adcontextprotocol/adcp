@@ -698,7 +698,7 @@ Media-buy protocol capabilities. Only present if `media_buy` is in `supported_pr
 
 #### buying_modes
 
-`media_buy.buying_modes` lists the [`get_products`](/docs/media-buy/task-reference/get_products) modes a seller accepts: `brief`, `wholesale`, `refine`. When the field is absent it means `["brief"]`. When it is present it is the full list: a seller that leaves out `brief` does not answer briefs, returns `UNSUPPORTED_FEATURE` for a request that carries one, and does not declare `supports_proposals: true`. Buyers read the field before sending a brief.
+`media_buy.buying_modes` lists the [`get_products`](/docs/media-buy/task-reference/get_products) modes a seller accepts: `brief`, `wholesale`, `refine`. When the field is absent it means `["brief"]`. When it is present it is the full list: a seller that leaves out `brief` does not answer briefs, and returns `UNSUPPORTED_FEATURE` for a `get_products` request that carries one. If it also does not list `request_proposals` in `media_buy.lifecycle_tools`, it does not declare `supports_proposals: true`. Buyers read the field before sending a brief.
 
 #### anonymous_discovery
 
