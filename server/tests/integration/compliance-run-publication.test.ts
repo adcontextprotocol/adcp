@@ -176,7 +176,7 @@ describe.skipIf(!process.env.DATABASE_URL)('compliance publication transaction',
     expect(await db.getLatestDeclaredSpecialisms(agentUrl)).toEqual(input.agent_profile_json.specialisms);
   });
 
-  it('publishes an anonymous refused run as not graded, with no failure, badge, or storyboard verdict', async () => {
+  it('publishes an anonymous refused run as not graded, with no failure or storyboard verdict, and degrades its badge', async () => {
     const url = `https://${randomUUID()}.example.test/mcp`;
     const tables = ['agent_compliance_step_diagnostics', 'agent_storyboard_status', 'agent_verification_badges',
       'agent_compliance_status', 'agent_compliance_runs', 'agent_registry_metadata'];
@@ -198,7 +198,7 @@ describe.skipIf(!process.env.DATABASE_URL)('compliance publication transaction',
         ...input, agent_url: url, overall_status: 'failing', headline: NEEDS_CREDENTIALS_HEADLINE,
         is_authoritative: false, not_graded_reason: 'needs_credentials', dry_run: true,
       });
-      expect(dry.revokedBadges).toBeUndefined();
+      expect(dry.degradedBadges).toBeUndefined();
       expect((await db.getComplianceStatus(url))?.status).toBe('failing');
 
       const notGraded = await db.recordComplianceRun({
@@ -211,7 +211,7 @@ describe.skipIf(!process.env.DATABASE_URL)('compliance publication transaction',
       });
       expect(notGraded.run).toMatchObject({ is_authoritative: false, completeness: 'complete', dry_run: false });
       expect(notGraded.statusTransition).toBeNull();
-      expect(notGraded.revokedBadges).toEqual([{ role: 'signals', adcp_version: '3.1' }]);
+      expect(notGraded.degradedBadges).toEqual([{ role: 'signals', adcp_version: '3.1' }]);
 
       const after = await db.getComplianceStatus(url);
       expect(after).toMatchObject({
@@ -220,10 +220,19 @@ describe.skipIf(!process.env.DATABASE_URL)('compliance publication transaction',
       });
       // Not a failure: the failure timestamp still belongs to the graded run.
       expect(after?.last_failed_at?.toISOString()).toBe(before?.last_failed_at?.toISOString());
-      expect(await db.getBadgesForAgent(url)).toEqual([]);
-      expect((await pool.query(
-        'SELECT status, revocation_reason FROM agent_verification_badges WHERE agent_url = $1', [url],
-      )).rows).toEqual([{ status: 'revoked', revocation_reason: 'Not graded: the agent refused calls made without signing in' }]);
+      // Not revoked: the badge enters a failing run's 48-hour grace, still
+      // shown, with its signed token cleared as any degrade clears it.
+      expect(await db.getBadgesForAgent(url)).toEqual([
+        expect.objectContaining({ role: 'signals', adcp_version: '3.1', status: 'degraded' }),
+      ]);
+      const degradedRow = (await pool.query(
+        `SELECT status, degraded_at, revoked_at, revocation_reason, verification_token
+         FROM agent_verification_badges WHERE agent_url = $1`, [url],
+      )).rows;
+      expect(degradedRow).toEqual([{
+        status: 'degraded', degraded_at: expect.any(Date), revoked_at: null,
+        revocation_reason: null, verification_token: null,
+      }]);
       expect(await db.getStoryboardStatuses(url)).toEqual([]);
       // Owner evidence is kept; the public history and the schedule are untouched.
       expect((await db.getStepDiagnostics(url, { runId: notGraded.run.id }))[0].error_text).toContain('signed_out');
@@ -245,7 +254,8 @@ describe.skipIf(!process.env.DATABASE_URL)('compliance publication transaction',
 
   // adcp#9701 badge policy: a graded run that skipped any step for lack of a
   // credential publishes its grade but never awards or renews a badge; a
-  // not-graded run still revokes immediately.
+  // not-graded run degrades it with a failing run's 48-hour grace, and a
+  // passing credentialed run inside the grace restores it.
   it('withholds badge award and renewal on a credential-skipped run, end to end', async () => {
     const url = `https://${randomUUID()}.example.test/mcp`;
     const orgId = `org_badge_withheld_${randomUUID()}`;
@@ -306,13 +316,35 @@ describe.skipIf(!process.env.DATABASE_URL)('compliance publication transaction',
       expect(notRenewed.unchanged).toEqual([{ role: 'media-buy', adcp_version: '3.1' }]);
       expect(await badgeRow()).toEqual([{ role: 'media-buy', status: 'active', grading_source_run_id: credentialed.run.id }]);
 
-      // 4. Regression guard: a not-graded run still revokes it immediately.
-      const notGraded = await db.recordComplianceRun({
+      // 4. A not-graded run degrades it, keeping the credentialed evidence:
+      //    the same 48-hour grace as a failing run, not an immediate revoke.
+      const notGradedInput: RecordComplianceRunInput = {
         ...mixed, headline: NEEDS_CREDENTIALS_HEADLINE, is_authoritative: false, not_graded_reason: 'needs_credentials',
         notices_json: [{ severity: 'warning', code: 'needs_credentials', message: NEEDS_CREDENTIALS_HEADLINE }],
-      });
-      expect(notGraded.revokedBadges).toEqual([{ role: 'media-buy', adcp_version: '3.1' }]);
-      expect(await badgeRow()).toEqual([{ role: 'media-buy', status: 'revoked', grading_source_run_id: credentialed.run.id }]);
+      };
+      const notGraded = await db.recordComplianceRun(notGradedInput);
+      expect(notGraded.degradedBadges).toEqual([{ role: 'media-buy', adcp_version: '3.1' }]);
+      expect(await badgeRow()).toEqual([{ role: 'media-buy', status: 'degraded', grading_source_run_id: credentialed.run.id }]);
+
+      // 5. A later mixed run cannot restore it: it withholds and leaves the
+      //    badge degraded.
+      const mixedAfterNotGraded = await db.recordComplianceRun(mixed);
+      expect((await fanOut(mixedAfterNotGraded.run)).withheld).toEqual([{ role: 'media-buy', adcp_version: '3.1' }]);
+      expect(await badgeRow()).toEqual([{ role: 'media-buy', status: 'degraded', grading_source_run_id: credentialed.run.id }]);
+
+      // 6. A passing credentialed run inside the grace restores it through
+      //    the ordinary fan-out: nothing about the not-graded state blocks it.
+      await pool.query(
+        `UPDATE agent_verification_badges SET degraded_at = NOW() - INTERVAL '30 hours' WHERE agent_url = $1`, [url],
+      );
+      const restoring = await db.recordComplianceRun(graded);
+      const restored = await fanOut(restoring.run);
+      expect(restored.unchanged).toEqual([{ role: 'media-buy', adcp_version: '3.1' }]);
+      expect(restored.withheld).toBeUndefined();
+      expect(await badgeRow()).toEqual([{ role: 'media-buy', status: 'active', grading_source_run_id: restoring.run.id }]);
+      expect((await pool.query(
+        'SELECT degraded_at FROM agent_verification_badges WHERE agent_url = $1', [url],
+      )).rows).toEqual([{ degraded_at: null }]);
     } finally {
       for (const table of tables) {
         // Table names are fixed test constants, never request data.
