@@ -72,9 +72,11 @@ test("input-field weight report attributes the largest transitive schema graphs"
   // 4.0 removes the legacy webhook authentication block and
   // enums/auth-scheme.json (#8662), which every webhook registration reached
   // (-8 instances, -1 unique, -1 repeated).
-  assert.equal(report.definition_instances, 740);
+  // request_proposals constraints.total_budget (#9231) reaches the shared
+  // proposal budget constraint from one more input (+1 instance).
+  assert.equal(report.definition_instances, 741);
   assert.equal(report.unique_definitions, 198);
-  assert.equal(report.repeated_definitions, 139);
+  assert.equal(report.repeated_definitions, 140);
   assert.ok(report.repeated_definition_bytes > 180_000);
 
   assert.deepEqual(
