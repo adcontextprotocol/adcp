@@ -12,7 +12,7 @@
     },
     "weight": {
       "type": "number",
-      "description": "Relative delivery weight for this creative (0–100). Valid when the package's effective rotation_mode is weighted, including the backward-compatible default when rotation_mode is omitted. Weights determine impression distribution proportionally — a creative with weight 2 gets twice the delivery of weight 1. When omitted, the creative receives equal weight with other unweighted creatives. A weight of 0 means the creative is assigned but paused (receives no delivery). In a weighted package with two or more assignments, buyers SHOULD send integer weights that sum to 100: some traffic systems take rotation as percentages and reject other totals. Sellers still read weights as relative.",
+      "description": "Relative delivery weight for this creative (0–100). Valid when the package's effective rotation_mode is weighted, including the backward-compatible default when rotation_mode is omitted. Weights determine impression distribution proportionally — a creative with weight 2 gets twice the delivery of weight 1. When omitted, the creative receives equal weight with other unweighted creatives. A weight of 0 means the creative is assigned but paused (receives no delivery). When a weighted package's resulting assignments number two or more and each carries an explicit weight, buyers SHOULD send integers that sum to 100, because some traffic systems take rotation as percentages. Sellers read weights as relative and SHOULD normalize them rather than reject other totals.",
       "minimum": 0,
       "maximum": 100
     },
