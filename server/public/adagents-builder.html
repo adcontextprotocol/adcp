@@ -4671,6 +4671,22 @@
       // is normalized where possible (e.g. uppercase countries) rather than
       // dropped — the agent edit flow's save-time guards will catch anything
       // that still needs attention.
+      // Shared by both ways an existing file is loaded: JSON upload and domain fetch.
+      function stripGeneratedAllTag(data) {
+        // Drop the "all" tag an earlier export generated, so it does not come back
+        // as an ordinary tag. Export adds it again for all-future agents.
+        const allTag = data.tags?.all;
+        if (allTag?.name === 'All properties' && allTag.description === 'Every property in this file'
+            && (data.authorized_agents || []).every(a => !a.property_tags?.includes('all') || isAllFutureAgent(a))) {
+          delete data.tags.all;
+          (data.properties || []).forEach(p => {
+            if (!p.tags) return;
+            p.tags = p.tags.filter(t => t !== 'all');
+            if (p.tags.length === 0) delete p.tags;
+          });
+        }
+      }
+
       function normalizeImportedData(data) {
         const warnings = [];
         (data.authorized_agents || []).forEach((agent, i) => {
@@ -4701,18 +4717,7 @@
           }
         });
 
-        // Drop the "all" tag an earlier export generated, so it does not come back
-        // as an ordinary tag. Export adds it again for all-future agents.
-        const allTag = data.tags?.all;
-        if (allTag?.name === 'All properties' && allTag.description === 'Every property in this file'
-            && (data.authorized_agents || []).every(a => !a.property_tags?.includes('all') || isAllFutureAgent(a))) {
-          delete data.tags.all;
-          (data.properties || []).forEach(p => {
-            if (!p.tags) return;
-            p.tags = p.tags.filter(t => t !== 'all');
-            if (p.tags.length === 0) delete p.tags;
-          });
-        }
+        stripGeneratedAllTag(data);
 
         // Normalize contact.domain to lowercase
         if (data.contact && data.contact.domain) {
@@ -5040,6 +5045,7 @@
           const result = await response.json();
 
           if (result.success && result.data.found && result.data.validation.raw_data) {
+            stripGeneratedAllTag(result.data.validation.raw_data);
             // File exists and is valid
             state.fileFound = true;
             const lastUpdated = result.data.validation.raw_data.last_updated
