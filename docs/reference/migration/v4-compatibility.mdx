@@ -343,7 +343,13 @@ None yet.
 
 ### Signals and Trusted Match
 
-None yet.
+| Removed | Use instead | Issue |
+|---|---|---|
+| `get_signals` top-level `max_results` (`signals/get-signals-request.json`) | `pagination.max_results` | [#8382](https://github.com/adcontextprotocol/adcp/issues/8382) |
+| The signal `onboarder.match_keys` value `name` (`core/signal-definition.json`, `core/signal-definition-enrichment.json`) | `full_name` | [#8791](https://github.com/adcontextprotocol/adcp/issues/8791) |
+| Single-token `tmpx` on the router-to-publisher Identity Match response (`trusted-match/identity-match-response.json`) | `tmpx_providers` | [#8385](https://github.com/adcontextprotocol/adcp/issues/8385) |
+
+A 3.x buyer may still send top-level `max_results`. The 4.0 schema no longer defines it, so page size comes from `pagination.max_results` (default 50). A 4.0 receiver rejects `name` in `match_keys`. A 3.x router may still populate `tmpx` beside `tmpx_providers`, and a 4.0 publisher ignores it.
 
 ### Governance, property lists and brand
 
