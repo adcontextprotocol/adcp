@@ -87,6 +87,16 @@
       "rule": "casing",
       "match": "core/truncation-sentinel.json#/properties/_truncation",
       "rationale": "The leading underscore marks a control key that can't collide with the payload field it replaces."
+    },
+    {
+      "rule": "singular-array",
+      "match": "media-buy/get-media-buys-request.json#/properties/status_filter",
+      "rationale": "`status_filter` names the filter, and its value lists every status it matches. 4.0 removes the single-status form (#8477)."
+    },
+    {
+      "rule": "singular-array",
+      "match": "media-buy/get-media-buy-delivery-request.json#/properties/status_filter",
+      "rationale": "`status_filter` names the filter, and its value lists every status it matches. 4.0 removes the single-status form (#8477)."
     }
   ],
   "massNouns": ["data", "metadata", "media", "status", "criteria", "analytics", "semantics", "news", "series", "notes", "instructions", "terms"],

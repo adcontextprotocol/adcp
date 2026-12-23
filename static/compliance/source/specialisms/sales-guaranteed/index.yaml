@@ -554,7 +554,7 @@ phases:
           - status: pending_creatives (IO has been signed, creatives are outstanding)
           - confirmed_at: timestamp when the IO was signed
           - packages: line items with reserved inventory
-          - valid_actions: appropriate for a buy awaiting creatives
+          - available_actions: appropriate for a buy awaiting creatives
 
         sample_request:
           account:

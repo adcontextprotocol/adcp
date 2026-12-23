@@ -150,7 +150,7 @@ test('format_ids is deprecated in 3.2 and removed in 4.0 everywhere', () => {
   );
 });
 
-test('delivery reporting deprecates cross-buy totals and report-wide currency', () => {
+test('4.0 removes cross-buy totals and report-wide currency from delivery reporting (#8379)', () => {
   const response = JSON.parse(fs.readFileSync(
     path.join(SOURCE_DIR, 'media-buy/get-media-buy-delivery-response.json'),
     'utf8',
@@ -160,9 +160,9 @@ test('delivery reporting deprecates cross-buy totals and report-wide currency', 
     'utf8',
   ));
 
-  assert.equal(response.properties.aggregated_totals.deprecated, true);
-  assert.equal(response.properties.currency.deprecated, true);
-  assert.equal(webhook.properties.currency.deprecated, true);
+  assert.equal(response.properties.aggregated_totals, undefined);
+  assert.equal(response.properties.currency, undefined);
+  assert.equal(webhook.properties.currency, undefined);
 
   const responseMetricValue = response.properties.media_buy_deliveries.items
     .properties.by_package.items.allOf[1].properties.metric_values.items;
@@ -194,9 +194,6 @@ test('delivery reporting deprecates cross-buy totals and report-wide currency', 
       schema['x-adcp-validation'].verifier_constraints.mixed_currency_row,
       /MUST be omitted/,
     );
-    assert.match(
-      schema['x-adcp-validation'].verifier_constraints.legacy_currency_consistency,
-      /MUST equal/,
-    );
+    assert.equal(schema['x-adcp-validation'].verifier_constraints.legacy_currency_consistency, undefined);
   }
 });
