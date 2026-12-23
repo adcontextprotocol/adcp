@@ -547,7 +547,7 @@ schema_removals_not_checked:
     reason: >-
       Projections a 3.2 seller emits only for 3.1 peers (a native 3.2 seller
       must not emit purchase_continuation). Not graded.
-    sites:
+    removed_sites:
       - "core/media-buy-legacy-terms-ref.json#"
       - "media-buy/request-proposals-response.json#/properties/purchase_continuation"
 

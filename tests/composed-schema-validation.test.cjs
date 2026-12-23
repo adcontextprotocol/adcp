@@ -5525,31 +5525,9 @@ async function runTests() {
   await testSchemaRejection(
     '/schemas/media-buy/request-proposals-response.json',
     { status: 'completed', products: [] },
-    'request_proposals products-only compatibility requires an explicit outcome and continuation'
+    'request_proposals requires an explicit outcome'
   );
-  await testSchemaValidation(
-    '/schemas/media-buy/request-proposals-response.json',
-    {
-      status: 'completed',
-      outcome: 'products_available',
-      products: [{ ...canonicalProductBase, product_id: 'brief-composed-video' }],
-      incomplete: [{
-        scope: 'proposals',
-        description: 'The established seller returned products but did not construct a proposal.'
-      }],
-      purchase_continuation: {
-        kind: 'legacy_create',
-        continuation_token: 'products-only-composed-token-01',
-        continuation_expires_at: '2027-01-01T00:05:00Z',
-        product_ids: ['brief-composed-video'],
-        source_adcp_version: '3.1',
-        losses: ['feed_version_not_atomic', 'pricing_version_not_atomic'],
-        requires_explicit_acceptance: true
-      }
-    },
-    'request_proposals preserves a products-only established result without fabricating proposal terms'
-  );
-  await testSchemaValidation(
+  await testSchemaRejection(
     '/schemas/media-buy/request-proposals-response.json',
     {
       status: 'completed',
@@ -5563,62 +5541,7 @@ async function runTests() {
         pricing_version: 'account-pricing-v9'
       }
     },
-    'request_proposals can direct an adapter to obtain a real account-scoped listing fence'
-  );
-  await testSchemaRejection(
-    '/schemas/media-buy/request-proposals-response.json',
-    {
-      status: 'completed',
-      outcome: 'products_available',
-      products: [{ ...canonicalProductBase, product_id: 'brief-composed-video' }],
-      incomplete: [{
-        scope: 'pricing',
-        description: 'The established seller did not return complete pricing.'
-      }],
-      purchase_continuation: {
-        kind: 'listed_purchase',
-        product_ids: ['brief-composed-video'],
-        cache_scope: 'account',
-        feed_version: 'account-feed-v17',
-        pricing_version: 'account-pricing-v9'
-      }
-    },
-    'listed purchase cannot claim an atomic fence when pricing is incomplete'
-  );
-  await testSchemaRejection(
-    '/schemas/media-buy/request-proposals-response.json',
-    {
-      status: 'completed',
-      outcome: 'products_available',
-      products: [{ ...canonicalProductBase, product_id: 'brief-composed-video' }],
-      proposals: [{ proposal_id: 'synthetic-proposal' }],
-      purchase_continuation: {
-        kind: 'legacy_create',
-        continuation_token: 'products-only-composed-token-01',
-        continuation_expires_at: '2027-01-01T00:05:00Z',
-        product_ids: ['brief-composed-video'],
-        losses: ['feed_version_not_atomic', 'pricing_version_not_atomic'],
-        requires_explicit_acceptance: true
-      }
-    },
-    'products_available cannot carry a synthetic proposal or terms digest'
-  );
-  await testSchemaRejection(
-    '/schemas/media-buy/request-proposals-response.json',
-    {
-      status: 'completed',
-      outcome: 'products_available',
-      products: [{ ...canonicalProductBase, product_id: 'brief-composed-video' }],
-      purchase_continuation: {
-        kind: 'legacy_create',
-        continuation_token: 'products-only-composed-token-01',
-        continuation_expires_at: '2027-01-01T00:05:00Z',
-        product_ids: ['brief-composed-video'],
-        losses: ['feed_version_not_atomic'],
-        requires_explicit_acceptance: true
-      }
-    },
-    'legacy products-only continuation names every lost fence and fails closed'
+    '4.0 removes the 3.x projection-only products_available outcome and its purchase_continuation (#8386)'
   );
   await testSchemaRejection(
     '/schemas/media-buy/request-proposals-response.json',
