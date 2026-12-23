@@ -1207,7 +1207,7 @@
           },
           "daily_breakdown": {
             "type": "array",
-            "description": "Day-by-day delivery for a media-buy row with one currency. Sellers MUST omit this aggregate breakdown for a legacy or externally created mixed-currency buy because these rows have no package currency field. Sellers MUST also omit this aggregate breakdown when the media buy's packages span more than one reporting timezone; package-level daily_breakdown remains, each in its own product's reporting timezone. A row may omit impressions from AdCP 3.3 (see core/delivery-metrics.json impressions): absence means not measured, not zero.",
+            "description": "Day-by-day delivery for a media-buy row with one currency. Sellers MUST omit this aggregate breakdown for a legacy or externally created mixed-currency buy because these rows have no package currency field. Sellers MUST also omit this aggregate breakdown when the media buy's packages span more than one reporting timezone; package-level daily_breakdown remains, each in its own product's reporting timezone. Returned when include_daily_breakdown is true, subject to those omissions; otherwise the seller MAY leave it out. A row may omit impressions from AdCP 3.3 (see core/delivery-metrics.json impressions): absence means not measured, not zero.",
             "items": {
               "type": "object",
               "properties": {

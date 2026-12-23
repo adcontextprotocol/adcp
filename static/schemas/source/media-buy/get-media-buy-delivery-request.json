@@ -90,7 +90,7 @@
       "type": "boolean",
       "default": false,
       "x-added-in": "4.0.0",
-      "description": "When true, the seller returns media_buy_deliveries[].daily_breakdown over the requested range, under that field's existing rules: it is omitted for mixed-currency buys and for buys whose packages span more than one reporting timezone. When false or omitted, the seller MAY leave daily_breakdown out."
+      "description": "When true, the seller MUST return media_buy_deliveries[].daily_breakdown over the requested range, under that field's existing rules: it is omitted for mixed-currency buys and for buys whose packages span more than one reporting timezone. When false or omitted, the seller MAY leave daily_breakdown out."
     },
     "requested_metrics": {
       "type": "array",
