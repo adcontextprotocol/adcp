@@ -1624,6 +1624,21 @@ describe('comply_test_controller', () => {
             action: 'pause',
             service_mode: 'self_serve',
             allowed_statuses: ['active'],
+            constraints: { kind: 'effective_timing', min_notice: { interval: 1, unit: 'hours' } },
+          },
+          tool: 'control_media_buy',
+          request: { paused: true },
+          constraint: 'min_notice',
+        },
+        {
+          // A term written for 3.x spells the bound minimum_notice; the
+          // rejection names it as the term does.
+          id: 'pause_requires_notice_3x_name',
+          term: {
+            term_id: 'scheduled_pause_only_3x',
+            action: 'pause',
+            service_mode: 'self_serve',
+            allowed_statuses: ['active'],
             constraints: { kind: 'effective_timing', minimum_notice: { interval: 1, unit: 'hours' } },
           },
           tool: 'control_media_buy',

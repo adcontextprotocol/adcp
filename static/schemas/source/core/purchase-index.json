@@ -1,0 +1,8 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/purchase-index.json",
+  "title": "Purchase Index",
+  "description": "Zero-based position of a purchase in commercial_terms.purchases.",
+  "type": "integer",
+  "minimum": 0
+}

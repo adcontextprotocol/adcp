@@ -133,7 +133,7 @@ import { getGovernanceSigningPublicJwk } from './governance-signing.js';
 import { getCanonicalBase, getTrainingGovernanceIssuer } from './canonical-base.js';
 import { validateProtocolSchema } from '../services/protocol-schema-validator.js';
 import { projectTaskOutcomeForRelease } from './served-outcome-status.js';
-import { ASSIGNMENT_FIELDS_RENAMED_IN_4_0, CREATIVE_FIELDS_RENAMED_IN_4_0, fieldNameIn4_0, renameKeys, servesNamesBefore4_0 } from './served-field-renames.js';
+import { ASSIGNMENT_FIELDS_RENAMED_IN_4_0, CHANGE_TERM_CONSTRAINT_FIELDS_RENAMED_IN_4_0, CREATIVE_FIELDS_RENAMED_IN_4_0, fieldNameIn4_0, renameKeys, servesNamesBefore4_0 } from './served-field-renames.js';
 import { getPromotedFormatShapes } from '../services/format-shape-promotion-registry.js';
 import { validateCtvSemantics } from './ctv-experience-matrix.js';
 import {
@@ -5914,6 +5914,18 @@ function durationMilliseconds(value: unknown): number | undefined {
   return multiplier === undefined ? undefined : value.interval * multiplier;
 }
 
+/**
+ * The notice bound a term's constraints carry, under the name the term uses:
+ * `min_notice` in 4.0, `minimum_notice` in a term written for 3.x.
+ */
+function noticeConstraintField(constraints: Record<string, unknown>): string | undefined {
+  for (const [current, previous] of Object.entries(CHANGE_TERM_CONSTRAINT_FIELDS_RENAMED_IN_4_0)) {
+    if (constraints[current] !== undefined) return current;
+    if (constraints[previous] !== undefined) return previous;
+  }
+  return undefined;
+}
+
 function acceptedConstraintRejection(
   term: Record<string, unknown>,
   field: string,
@@ -6055,10 +6067,11 @@ function enforceAcceptedChangeConstraint(
     if (changes.length === 0 || changes.some(change => !Number.isFinite(change.current) || !Number.isFinite(change.requested))) {
       return acceptedConstraintRejection(term, attempt.action, 'cannot_preflight');
     }
-    if (constraints.minimum_notice !== undefined) {
+    const notice = noticeConstraintField(constraints);
+    if (notice !== undefined) {
       // The mutation APIs do not carry a future effective_at, so a positive
       // notice requirement cannot be proven for an immediate mutation.
-      return acceptedConstraintRejection(term, changes[0]!.field, 'minimum_notice');
+      return acceptedConstraintRejection(term, changes[0]!.field, notice);
     }
     const maxChange = constraints.max_change === undefined ? undefined : durationMilliseconds(constraints.max_change);
     if (constraints.max_change !== undefined && maxChange === undefined) return acceptedConstraintRejection(term, changes[0]!.field, 'cannot_preflight');
@@ -6074,7 +6087,8 @@ function enforceAcceptedChangeConstraint(
   if (constraints.kind === 'effective_timing') {
     if (!['pause', 'resume', 'cancel'].includes(attempt.action)) return acceptedConstraintRejection(term, attempt.action, 'constraint_kind_mismatch');
     const now = Date.now();
-    if (constraints.minimum_notice !== undefined) return acceptedConstraintRejection(term, attempt.action, 'minimum_notice');
+    const notice = noticeConstraintField(constraints);
+    if (notice !== undefined) return acceptedConstraintRejection(term, attempt.action, notice);
     const earliest = typeof constraints.earliest_effective_at === 'string' ? Date.parse(constraints.earliest_effective_at) : undefined;
     const latest = typeof constraints.latest_effective_at === 'string' ? Date.parse(constraints.latest_effective_at) : undefined;
     if (earliest !== undefined && (!Number.isFinite(earliest) || now < earliest)) return acceptedConstraintRejection(term, attempt.action, 'earliest_effective_at');
