@@ -4701,6 +4701,19 @@
           }
         });
 
+        // Drop the "all" tag an earlier export generated, so it does not come back
+        // as an ordinary tag. Export adds it again for all-future agents.
+        const allTag = data.tags?.all;
+        if (allTag?.name === 'All properties' && allTag.description === 'Every property in this file'
+            && (data.authorized_agents || []).every(a => !a.property_tags?.includes('all') || isAllFutureAgent(a))) {
+          delete data.tags.all;
+          (data.properties || []).forEach(p => {
+            if (!p.tags) return;
+            p.tags = p.tags.filter(t => t !== 'all');
+            if (p.tags.length === 0) delete p.tags;
+          });
+        }
+
         // Normalize contact.domain to lowercase
         if (data.contact && data.contact.domain) {
           data.contact.domain = data.contact.domain.toLowerCase();
