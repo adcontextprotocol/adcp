@@ -1896,7 +1896,12 @@ export class ComplianceDatabase {
    * Joins current discovered and owner-registered agents with metadata and status.
    * Respects owner-configured check_interval_hours and monitoring_paused.
    */
-  async getAgentsDueForCheck(limit: number = 10): Promise<Array<{
+  async getAgentsDueForCheck(limit: number = 10, badgeLineRegrade?: {
+    /** A held line is due once its oldest badge is this many days unrenewed, or the line this long ungraded. */
+    afterDays: number;
+    /** A line any run tried within this many hours is not due yet. */
+    retryHours: number;
+  }): Promise<Array<{
     agent_url: string;
     lifecycle_stage: LifecycleStage;
     last_checked_at: Date | null;
@@ -1904,6 +1909,12 @@ export class ComplianceDatabase {
     heartbeat_orphan_streak: number;
     /** Total due before LIMIT; repeated on each selected row for one-query telemetry. */
     eligible_backlog: number;
+    /**
+     * AdCP lines this agent holds an active or degraded badge on that are due
+     * for a re-grade, most stale first; empty when none is, or when
+     * `badgeLineRegrade` was not passed.
+     */
+    badge_regrade_lines: string[];
   }>> {
     // Metadata is scheduling/configuration state, not proof that an agent is
     // still registered. Backfills and old discovery probes left metadata-only
@@ -1932,6 +1943,48 @@ export class ComplianceDatabase {
     // requires the cadence and a free lock, so this never overrides backoff.
     // ORDER BY adds `agent_url` as a deterministic tiebreaker so two
     // never-checked agents land in a stable order across heartbeat runs.
+    // Badge lines due for a re-grade, computed for the selected agents only,
+    // and only for a caller that asks. A run grades one AdCP line and renews
+    // only that line's badges, so a badge held on another line needs a run of
+    // its own (BADGE_LINE_REGRADE_AFTER_DAYS). A line is due when its oldest
+    // badge has gone `afterDays` without renewal, or no complete
+    // authoritative run graded the line in `afterDays`, unless any run tried
+    // the line in the last `retryHours`. Lines are matched on the stable
+    // release a run recorded, as the badge grading guard does; prerelease
+    // runs never count.
+    const badgeRegradeLinesSql = badgeLineRegrade ? `COALESCE((
+          SELECT array_agg(held.adcp_version ORDER BY held.oldest_renewal ASC, held.adcp_version DESC)
+          FROM (
+            SELECT b.adcp_version, MIN(b.renewed_at) AS oldest_renewal
+            FROM agent_verification_badges b
+            WHERE b.agent_url = s.agent_url AND b.status IN ('active', 'degraded')
+            GROUP BY b.adcp_version
+          ) held
+          WHERE NOT EXISTS (
+              SELECT 1 FROM agent_registry_metadata gate
+              WHERE gate.agent_url = s.agent_url AND gate.badge_requalification_required = TRUE
+            )
+            AND (
+              held.oldest_renewal < NOW() - make_interval(days => $2::int)
+              OR NOT EXISTS (
+                SELECT 1 FROM agent_compliance_runs graded
+                WHERE graded.agent_url = s.agent_url AND graded.dry_run = FALSE
+                  AND graded.is_authoritative = TRUE AND graded.completeness = 'complete'
+                  AND graded.tested_at >= NOW() - make_interval(days => $2::int)
+                  AND graded.adcp_version ~ '^[1-9][0-9]*\.[0-9]+(\.[0-9]+)?$'
+                  AND split_part(graded.adcp_version, '.', 1) || '.' || split_part(graded.adcp_version, '.', 2)
+                    = held.adcp_version
+              )
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM agent_compliance_runs tried
+              WHERE tried.agent_url = s.agent_url AND tried.dry_run = FALSE
+                AND tried.tested_at >= NOW() - make_interval(hours => $3::int)
+                AND tried.adcp_version ~ '^[1-9][0-9]*\.[0-9]+(\.[0-9]+)?$'
+                AND split_part(tried.adcp_version, '.', 1) || '.' || split_part(tried.adcp_version, '.', 2)
+                  = held.adcp_version
+            )
+        ), ARRAY[]::text[])` : 'ARRAY[]::text[]';
     const result = await query(
       `WITH known_agents AS (
         SELECT agent_url, BOOL_OR(is_member_registered) AS is_member_registered,
@@ -1978,18 +2031,32 @@ export class ComplianceDatabase {
           AND (m.compliance_lock_until IS NULL OR m.compliance_lock_until < NOW())
           AND (ka.is_member_registered OR ka.has_active_badge OR m.requeued_at IS NOT NULL
             OR s.last_checked_at IS NULL OR s.last_checked_at < NOW() - INTERVAL '48 hours')
+      ),
+      selected AS (
+        SELECT
+          agent_url,
+          lifecycle_stage,
+          last_checked_at,
+          heartbeat_orphan_streak,
+          COUNT(*) OVER()::int AS eligible_backlog,
+          ROW_NUMBER() OVER (
+            ORDER BY requeued_at ASC NULLS LAST, is_member_registered DESC, has_active_badge DESC,
+              last_heartbeat_success_at ASC NULLS FIRST, agent_url ASC
+          ) AS due_rank
+        FROM due_agents
+        ORDER BY due_rank
+        LIMIT $1
       )
       SELECT
-        agent_url,
-        lifecycle_stage,
-        last_checked_at,
-        heartbeat_orphan_streak,
-        COUNT(*) OVER()::int AS eligible_backlog
-      FROM due_agents
-      ORDER BY requeued_at ASC NULLS LAST, is_member_registered DESC, has_active_badge DESC,
-        last_heartbeat_success_at ASC NULLS FIRST, agent_url ASC
-      LIMIT $1`,
-      [limit],
+        s.agent_url,
+        s.lifecycle_stage,
+        s.last_checked_at,
+        s.heartbeat_orphan_streak,
+        s.eligible_backlog,
+        ${badgeRegradeLinesSql} AS badge_regrade_lines
+      FROM selected s
+      ORDER BY s.due_rank`,
+      badgeLineRegrade ? [limit, badgeLineRegrade.afterDays, badgeLineRegrade.retryHours] : [limit],
     );
     return result.rows;
   }

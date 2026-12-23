@@ -42,6 +42,8 @@ import { flattenToSingleLine } from '../../utils/slack-escape.js';
 import { AAO_UA_COMPLIANCE } from '../../config/user-agents.js';
 import {
   BADGE_DEGRADED_GRACE_HOURS,
+  BADGE_LINE_REGRADE_AFTER_DAYS,
+  BADGE_LINE_REGRADE_RETRY_HOURS,
   BADGE_NOT_RENEWED_REASON,
   expireStaleBadges,
   revokeUnsupportedPublicBadges,
@@ -74,6 +76,7 @@ import {
   HOSTED_EXTENDED_COMPLIANCE_TIMEOUT_MS,
   HOSTED_FULL_COMPLIANCE_TIMEOUT_MS,
 } from '../../services/hosted-compliance-version.js';
+import { selectBadgeLineRegrade } from '../../compliance/badge-line-regrade.js';
 
 const logger = baseLogger.child({ module: 'compliance-heartbeat' });
 
@@ -339,7 +342,10 @@ async function runComplianceHeartbeatBatch(
   const identity = options.processIdentity ?? processIdentity;
   await reconcileOrphanedHeartbeatClaims(identity);
 
-  const selectedAgents = await complianceDb.getAgentsDueForCheck(limit);
+  const selectedAgents = await complianceDb.getAgentsDueForCheck(limit, {
+    afterDays: BADGE_LINE_REGRADE_AFTER_DAYS,
+    retryHours: BADGE_LINE_REGRADE_RETRY_HOURS,
+  });
   // COUNT(*) OVER() is calculated before LIMIT in the due-agent query. Keep a
   // defensive fallback for tests and rolling deploys where an older database
   // result shape may briefly coexist with this worker build.
@@ -416,6 +422,8 @@ async function runComplianceHeartbeatBatch(
       confirmed: false,
       source: 'default',
     };
+    // Set when this run grades a held badge line instead of the preferred one.
+    let badgeRegradeLine: string | null = null;
     try {
       const previousAttempt = await complianceDb.getLatestComplianceAttempt(agent.agent_url, null);
       // adcp#8268 — timeout policy, evaluated and deliberately left as is.
@@ -481,6 +489,25 @@ async function runComplianceHeartbeatBatch(
         result.skipped++;
         skipReasons.target_unconfirmed++;
         return;
+      }
+      // A badge held on another AdCP line is renewed only by a run graded on
+      // that line. When one is due, this run grades it instead, through the
+      // same claim, fence and publication path as any heartbeat; the
+      // preferred line gets the agent's next run. Its outcome decides only
+      // that line's badges: passing renews them, failing degrades or revokes
+      // them, and a run that cannot grade renews nothing.
+      const regrade = selectBadgeLineRegrade(runTargetSelection, agent.badge_regrade_lines ?? []);
+      if (regrade) {
+        logger.info(
+          {
+            agentUrl: agent.agent_url,
+            badgeLine: regrade.line,
+            preferredTarget: runTargetSelection.target.requested,
+          },
+          'Compliance heartbeat re-grading an AdCP line the agent holds a badge on',
+        );
+        runTargetSelection = regrade.selection;
+        badgeRegradeLine = regrade.line;
       }
       runTarget = runTargetSelection.target;
       assertExecutionFence();
@@ -588,8 +615,16 @@ async function runComplianceHeartbeatBatch(
         result.failed++;
       }
 
-      // Notify on status transitions
-      if (statusTransition) {
+      // Notify on status transitions. A re-grade of a held badge line is
+      // compared with a card the preferred line published, so its transition
+      // says nothing about the agent; the badge notice below carries what it
+      // changed.
+      if (statusTransition && badgeRegradeLine) {
+        logger.info(
+          { agentUrl: agent.agent_url, badgeLine: badgeRegradeLine, ...statusTransition },
+          'Skipped the compliance status notification for a badge line re-grade',
+        );
+      } else if (statusTransition) {
         try {
           await notifyComplianceChange({
             agentUrl: agent.agent_url,

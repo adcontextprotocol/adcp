@@ -53,6 +53,24 @@ export const BADGE_RENEWAL_WINDOW_DAYS = 30;
 /** How long a badge stays degraded, still shown, before it is revoked. */
 export const BADGE_DEGRADED_GRACE_HOURS = 48;
 
+/**
+ * A heartbeat grades one AdCP line per run, so a badge held on another line is
+ * re-graded on that line once it has gone this many days without a renewal,
+ * or without a complete authoritative run on that line. That leaves nine days
+ * before the renewal window closes: at the default 12-hour cadence, room for
+ * three attempts BADGE_LINE_REGRADE_RETRY_HOURS apart; even on the slowest
+ * cadence an owner can choose (168 hours), at least one.
+ */
+export const BADGE_LINE_REGRADE_AFTER_DAYS = 21;
+
+/**
+ * A line any run tried within this many hours, whatever the outcome, is not
+ * re-graded again yet. A line that keeps failing, timing out or withholding is
+ * tried a few times before its badge lapses, not on every heartbeat, and the
+ * agent's own line keeps most of its runs.
+ */
+export const BADGE_LINE_REGRADE_RETRY_HOURS = 72;
+
 /** Revocation reason for a badge no run renewed within the renewal window. */
 export const BADGE_NOT_RENEWED_REASON =
   `Badge not renewed in ${BADGE_RENEWAL_WINDOW_DAYS} days: run a check with a saved credential to renew it`;
