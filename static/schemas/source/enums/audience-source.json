@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/enums/audience-source.json",
   "title": "Audience Source",
-  "description": "Origin of an audience segment in delivery reporting breakdowns. Only 'synced' audiences are directly targetable via the targeting overlay; other sources are informational. 'signal' is a signal from get_signals, targeted through signal_targeting_groups.",
+  "description": "Origin of an audience segment in delivery reporting breakdowns. 'synced' audiences (through the targeting overlay) and 'signal' rows (through signal_targeting_groups) are directly targetable; other sources are informational. 'signal' is a signal from get_signals.",
   "type": "string",
   "enum": [
     "synced",
