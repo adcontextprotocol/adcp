@@ -26,6 +26,7 @@ import {
   isDefaultHostedComplianceTarget,
   agentAdvertisesHostedComplianceTarget,
   agentAdvertisesBadgeEligibleHostedComplianceTarget,
+  badgeEligibleVersionsForGradedTarget,
   selectCanonicalHostedComplianceTargetForSupportedVersions,
   selectHostedComplianceTargetForSupportedVersions,
   withHostedAuthTestKit,
@@ -40,8 +41,12 @@ import {
 } from '@adcp/sdk/testing';
 import {
   badgeEligibleVersionsForTargetSelection,
+  isTrustedAdcp3_0OnlyGrade,
+  recordAdcp3_0OnlyGradeProvenance,
   selectedComplianceTargetMatchesObservedProfile,
 } from '../../src/addie/services/compliance-testing.js';
+import { complianceRunProvenance } from '../../src/compliance/run-provenance.js';
+import { SUPPORTED_BADGE_VERSIONS } from '../../src/services/adcp-taxonomy.js';
 
 /**
  * These tests cover the wrapper in services/storyboards.ts. Catalog content
@@ -350,9 +355,9 @@ describe('wrapper contract', () => {
     // release.
     const aliases: Array<{ alias: string; channel: RegExp; floor: string }> = [
       { alias: '3.0', channel: /^3\.0\.\d+$/, floor: '3.0.28' },
-      { alias: '3.1', channel: /^3\.1\.\d+$/, floor: '3.1.34' },
-      { alias: '3.2', channel: /^3\.2\.\d+$/, floor: '3.2.13' },
-      { alias: '3.3', channel: /^3\.3\.\d+$/, floor: '3.3.6' },
+      { alias: '3.1', channel: /^3\.1\.\d+$/, floor: '3.1.35' },
+      { alias: '3.2', channel: /^3\.2\.\d+$/, floor: '3.2.14' },
+      { alias: '3.3', channel: /^3\.3\.\d+$/, floor: '3.3.7' },
       { alias: '3.1-beta', channel: /^3\.1\.0-beta\.\d+$/, floor: '3.1.0-beta.7' },
       { alias: '3.1-rc', channel: /^3\.1\.0-rc\.\d+$/, floor: '3.1.0-rc.14' },
       { alias: '3.3-beta', channel: /^3\.3\.0-beta\.\d+$/, floor: '3.3.0-beta.6' },
@@ -538,6 +543,94 @@ describe('wrapper contract', () => {
       { capabilities_probe_error: 'connect ECONNREFUSED' },
     )).toBe(false);
     expect(selectedComplianceTargetMatchesObservedProfile(selection, undefined)).toBe(false);
+  });
+
+  describe('3.0 badges for agents that serve only AdCP 3.0', () => {
+    const stable = hostedComplianceTarget('3.0');
+    const adcp3_0Only = { target: stable, confirmed: true, source: 'live' as const, adcp3_0Only: true as const };
+    // What a 3.0-only agent returns: an AdCP 3 answer without supported_versions.
+    const answeredAs3_0 = { adcp_major_versions: [3], adcp_version: 'v3' };
+
+    it('lets a trusted 3.0-only grade update the 3.0 badge', () => {
+      expect(isTrustedAdcp3_0OnlyGrade(adcp3_0Only, answeredAs3_0)).toBe(true);
+      expect(badgeEligibleVersionsForTargetSelection(adcp3_0Only, answeredAs3_0)).toEqual(['3.0']);
+    });
+
+    it('never lets an untrusted, stored or explicit selection qualify as 3.0-only', () => {
+      for (const source of ['default', 'stored', 'explicit'] as const) {
+        const selection = { ...adcp3_0Only, source };
+        expect(isTrustedAdcp3_0OnlyGrade(selection, answeredAs3_0)).toBe(false);
+        expect(badgeEligibleVersionsForTargetSelection(selection, answeredAs3_0)).toEqual([]);
+      }
+      const unconfirmed = { ...adcp3_0Only, confirmed: false };
+      expect(badgeEligibleVersionsForTargetSelection(unconfirmed, answeredAs3_0)).toEqual([]);
+      // The ordinary live selection of an agent that lists no versions is unchanged.
+      const plainLive = { target: stable, confirmed: true, source: 'live' as const };
+      expect(badgeEligibleVersionsForTargetSelection(plainLive, answeredAs3_0)).toEqual([]);
+    });
+
+    it('requires the completed run to answer as AdCP 3 again', () => {
+      expect(badgeEligibleVersionsForTargetSelection(adcp3_0Only, undefined)).toEqual([]);
+      expect(badgeEligibleVersionsForTargetSelection(
+        adcp3_0Only,
+        { capabilities_probe_error: 'connect ECONNREFUSED' },
+      )).toEqual([]);
+      expect(badgeEligibleVersionsForTargetSelection(adcp3_0Only, { adcp_major_versions: [4] })).toEqual([]);
+    });
+
+    it('never yields a 3.1+ badge from 3.0-only evidence', () => {
+      for (const line of SUPPORTED_BADGE_VERSIONS.filter(version => version !== '3.0')) {
+        const newer = hostedComplianceTarget(line);
+        const forged = { target: newer, confirmed: true, source: 'live' as const, adcp3_0Only: true as const };
+        expect(isTrustedAdcp3_0OnlyGrade(forged, answeredAs3_0)).toBe(false);
+        expect(badgeEligibleVersionsForTargetSelection(forged, answeredAs3_0)).toEqual([]);
+        expect(badgeEligibleVersionsForGradedTarget(newer, undefined, { adcp3_0Only: true })).toEqual([]);
+        expect(badgeEligibleVersionsForGradedTarget(newer, [], { adcp3_0Only: true })).toEqual([]);
+      }
+      expect(badgeEligibleVersionsForGradedTarget(stable, undefined, { adcp3_0Only: true })).toEqual(['3.0']);
+      expect(badgeEligibleVersionsForGradedTarget(stable, undefined)).toEqual([]);
+      expect(badgeEligibleVersionsForGradedTarget(hostedComplianceTarget('3.0.5'), undefined, { adcp3_0Only: true }))
+        .toEqual([]);
+    });
+
+    it('follows the listed range once the agent lists supported versions', () => {
+      expect(isTrustedAdcp3_0OnlyGrade(adcp3_0Only, { adcp_supported_versions: ['3.0'] })).toBe(false);
+      expect(badgeEligibleVersionsForTargetSelection(adcp3_0Only, { adcp_supported_versions: ['3.0'] }))
+        .toEqual(['3.0']);
+      expect(badgeEligibleVersionsForTargetSelection(adcp3_0Only, { adcp_supported_versions: ['3.1'] }))
+        .toEqual([]);
+      // Stored evidence too: the listed range decides, whatever the provenance says.
+      expect(badgeEligibleVersionsForGradedTarget(stable, ['3.1'], { adcp3_0Only: true })).toEqual([]);
+      expect(badgeEligibleVersionsForGradedTarget(stable, ['3.0', '3.1'], { adcp3_0Only: true })).toEqual(['3.0']);
+    });
+
+    it('leaves agents with stored or listed versions on the existing rule', () => {
+      const listed = { target: hostedComplianceTarget('3.1'), confirmed: true, source: 'live' as const, supportedVersions: ['3.1'] };
+      expect(badgeEligibleVersionsForTargetSelection(listed, { adcp_supported_versions: ['3.1'] })).toEqual(['3.1']);
+      expect(badgeEligibleVersionsForTargetSelection(listed, { adcp_supported_versions: ['3.0'] })).toEqual([]);
+      expect(badgeEligibleVersionsForGradedTarget(hostedComplianceTarget('3.1'), ['3.1'])).toEqual(['3.1']);
+      expect(badgeEligibleVersionsForGradedTarget(hostedComplianceTarget('3.1'), ['3.0'])).toEqual([]);
+    });
+
+    it('records the 3.0-only grade on the run provenance, and nothing else', () => {
+      const provenance = complianceRunProvenance({ adcp_version: stable.version, agent_profile: undefined });
+
+      const trusted = { provenance_json: { ...provenance } };
+      expect(recordAdcp3_0OnlyGradeProvenance(trusted, adcp3_0Only, answeredAs3_0)).toBe(true);
+      expect(trusted.provenance_json).toEqual({ ...provenance, adcp3_0_only: true });
+
+      const listed = { provenance_json: { ...provenance } };
+      expect(recordAdcp3_0OnlyGradeProvenance(listed, adcp3_0Only, { adcp_supported_versions: ['3.0'] })).toBe(false);
+      expect(listed.provenance_json).toEqual(provenance);
+
+      const untrusted = { provenance_json: { ...provenance } };
+      expect(recordAdcp3_0OnlyGradeProvenance(
+        untrusted,
+        { ...adcp3_0Only, source: 'default' },
+        answeredAs3_0,
+      )).toBe(false);
+      expect(untrusted.provenance_json).not.toHaveProperty('adcp3_0_only');
+    });
   });
 
   it('rejects unsupported compliance targets before path resolution', () => {

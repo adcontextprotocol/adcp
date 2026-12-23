@@ -26,6 +26,7 @@ import {
 } from '../../src/db/compliance-refresh-requests-db.js';
 import { ComplianceDatabase } from '../../src/db/compliance-db.js';
 import { complianceRunProvenance } from '../../src/compliance/run-provenance.js';
+import { UNRESOLVED_COMPLIANCE_TARGET_MESSAGE } from '../../src/addie/services/compliance-testing.js';
 import type { ComplianceResult, ComplyOptions } from '@adcp/sdk/testing';
 import { bumpAuthorizationEpochs } from '../../src/db/authorization-epoch-db.js';
 import { isRefreshAdmin } from '../../src/services/compliance-refresh-authorization.js';
@@ -98,6 +99,10 @@ const ALL_OWNED_URLS = [
   ownedAgentUrl('polling-credential-deleted'),
   ownedAgentUrl('polling-credential-mismatched'),
   ownedAgentUrl('polling-credential-outage'),
+  ownedAgentUrl('adcp30-only-pass'),
+  ownedAgentUrl('adcp30-only-fail'),
+  ownedAgentUrl('adcp30-only-unconfirmed'),
+  ownedAgentUrl('adcp30-only-retry'),
 ];
 
 // Toggle which user the auth middleware stamps onto the request. Tests
@@ -1591,6 +1596,154 @@ describe('POST /api/registry/agents/:encodedUrl/refresh (integration)', () => {
         membership_org_id: TEST_ORG_ID,
       }),
     ]));
+  });
+
+  describe('agents that serve only AdCP 3.0', () => {
+    const SPECIALISM = 'sales-broadcast-tv';
+    // The 3.0 capabilities shape: an AdCP 3 answer with no supported_versions.
+    const adcp3_0OnlyProfile = {
+      name: '3.0-only agent',
+      tools: [],
+      supported_protocols: ['media_buy'],
+      specialisms: [SPECIALISM],
+      adcp_major_versions: [3],
+      adcp_version: 'v3',
+    };
+    const answerAsAdcp3_0Only = (options: { pinnedProbesFail?: boolean } = {}) => {
+      testCapabilityDiscoveryMock.mockImplementation(async (_agentUrl: string, discoveryOptions?: { adcpVersion?: string }) => {
+        // Pinned re-probes carry the newer line's release; the bootstrap is major-only.
+        if (options.pinnedProbesFail && discoveryOptions?.adcpVersion) {
+          throw new Error('Hosted compliance target pre-discovery timed out after 30000ms');
+        }
+        return {
+          profile: adcp3_0OnlyProfile,
+          steps: [{ step: 'Discover agent profile', passed: true, duration_ms: 1 }],
+        };
+      });
+    };
+    const adcp3_0OnlyResult = (passed: boolean) => {
+      const result = makeComplianceResult({ specialisms: [SPECIALISM], storyboardId: 'sales_broadcast_tv' });
+      return {
+        ...result,
+        overall_status: passed ? 'passing' : 'failing',
+        summary: {
+          ...result.summary,
+          headline: passed ? 'All storyboards passing' : 'A storyboard failed',
+          tracks_passed: passed ? 1 : 0,
+          tracks_failed: passed ? 0 : 1,
+        },
+        tracks: result.tracks.map(track => ({
+          ...track,
+          status: passed ? 'pass' : 'fail',
+          scenarios: track.scenarios.map(scenario => ({
+            ...scenario,
+            overall_passed: passed,
+            steps: scenario.steps.map(step => ({ ...step, passed })),
+          })),
+        })),
+        agent_profile: { specialisms: [SPECIALISM], adcp_major_versions: [3], adcp_version: 'v3' },
+      };
+    };
+    const badgeRows = async (agentUrl: string) => (await pool.query(
+      `SELECT role, adcp_version, status
+       FROM agent_verification_badges
+       WHERE agent_url = $1
+       ORDER BY adcp_version, role`,
+      [agentUrl],
+    )).rows;
+
+    it('issues the 3.0 badge, and no other line, when every required storyboard passes', async () => {
+      currentUserId = ADMIN_USER_ID;
+      const agentUrl = ownedAgentUrl('adcp30-only-pass');
+      answerAsAdcp3_0Only();
+      complyMock.mockResolvedValueOnce(adcp3_0OnlyResult(true));
+
+      const res = await request(app).post(url(agentUrl)).send();
+
+      expect(res.status).toBe(200);
+      expect(res.body.compliance).toMatchObject({
+        ran: true,
+        requested_compliance_target: '3.0',
+        badge_eligible: true,
+        badge_eligible_adcp_versions: ['3.0'],
+        storyboards_passing: 1,
+        storyboards_total: 1,
+        provenance: expect.objectContaining({ adcp3_0_only: true }),
+      });
+      expect(complyMock).toHaveBeenCalledOnce();
+      expect(await badgeRows(agentUrl)).toEqual([
+        { role: 'media-buy', adcp_version: '3.0', status: 'active' },
+      ]);
+    });
+
+    it('issues no badge when a required storyboard fails', async () => {
+      currentUserId = ADMIN_USER_ID;
+      const agentUrl = ownedAgentUrl('adcp30-only-fail');
+      answerAsAdcp3_0Only();
+      complyMock.mockResolvedValueOnce(adcp3_0OnlyResult(false));
+
+      const res = await request(app).post(url(agentUrl)).send();
+
+      expect(res.status).toBe(200);
+      expect(res.body.compliance).toMatchObject({
+        ran: true,
+        badge_eligible: true,
+        badge_eligible_adcp_versions: ['3.0'],
+        storyboards_passing: 0,
+        storyboards_total: 1,
+      });
+      expect(await badgeRows(agentUrl)).toEqual([]);
+    });
+
+    it('neither grades nor badges the agent when selection stays on the untrusted default', async () => {
+      // A pinned re-probe that could not complete leaves that line unknown,
+      // so selection keeps the untrusted default and no run is recorded.
+      currentUserId = ADMIN_USER_ID;
+      const agentUrl = ownedAgentUrl('adcp30-only-unconfirmed');
+      answerAsAdcp3_0Only({ pinnedProbesFail: true });
+
+      const res = await request(app).post(url(agentUrl)).send();
+
+      expect(res.status).toBe(200);
+      expect(res.body.compliance).toMatchObject({ ran: false, error: UNRESOLVED_COMPLIANCE_TARGET_MESSAGE });
+      expect(complyMock).not.toHaveBeenCalled();
+      expect(await badgeRows(agentUrl)).toEqual([]);
+      const runs = await pool.query('SELECT 1 FROM agent_compliance_runs WHERE agent_url = $1', [agentUrl]);
+      expect(runs.rowCount).toBe(0);
+    });
+
+    it('reissues the 3.0 badge from the saved run when the first badge write fails', async () => {
+      // The retry has only the saved run to go on, so the 3.0-only grade must
+      // be recoverable from the provenance stored with it.
+      currentUserId = ADMIN_USER_ID;
+      const agentUrl = ownedAgentUrl('adcp30-only-retry');
+      answerAsAdcp3_0Only();
+      complyMock.mockResolvedValueOnce(adcp3_0OnlyResult(true));
+      const upsertBadge = vi.spyOn(ComplianceDatabase.prototype, 'upsertBadge')
+        .mockRejectedValueOnce(new Error('simulated badge persistence failure'));
+      try {
+        const accepted = await request(app)
+          .post(url(agentUrl))
+          .set('Prefer', 'respond-async')
+          .send();
+        expect(accepted.status).toBe(202);
+
+        // Read the operation from the database: the status route is rate
+        // limited, and earlier cases in this file spend that budget.
+        const operation = await waitForOperation(accepted.body.refresh_operation_id, 'succeeded');
+        expect(operation).toMatchObject({
+          attempts: 2,
+          result_json: { compliance: { badge_eligible: true, badge_eligible_adcp_versions: ['3.0'] } },
+        });
+        expect(complyMock).toHaveBeenCalledOnce();
+        expect(upsertBadge).toHaveBeenCalledTimes(2);
+      } finally {
+        upsertBadge.mockRestore();
+      }
+      expect(await badgeRows(agentUrl)).toEqual([
+        { role: 'media-buy', adcp_version: '3.0', status: 'active' },
+      ]);
+    }, 40_000);
   });
 
   // Regression for #7070: admin-refresh must not probe or run comply() anonymously

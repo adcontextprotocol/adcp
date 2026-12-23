@@ -18,6 +18,7 @@ import {
   DAY_MS,
   EngineError,
   audienceCurve,
+  priceGuidance,
   toAdcpForecast,
   trafficFor,
   type BookingTargeting,
@@ -27,6 +28,7 @@ import {
   type SeasonSeed,
   type SeedProduct,
 } from './engine/index.js';
+import { effectiveSeed } from './sandbox-world.js';
 import { openMarket, withCallerMarkets, type DeliveryFinality, type MediaBuyRecord, type OpenMarket, type PackageRecord } from './market-store.js';
 import { TestControllerError } from '@adcp/sdk/testing';
 import {
@@ -229,30 +231,61 @@ function parseDateStart(value: unknown, field: string): number {
   return ms;
 }
 
+/** A season's format declarations and the creative catalogue built on them. */
+interface CatalogEntry {
+  declarations: FormatDeclaration[];
+  catalog: CreativeCatalog;
+}
+
 export class InventoryPlatform implements DecisioningPlatform<{ strict: boolean }, InventoryMeta> {
   private readonly products: SeedProduct[];
   private readonly declarations: FormatDeclaration[];
   private readonly catalog: CreativeCatalog;
   /** format_option_id for each training catalogue format a placement names. */
   private readonly formatOptionIds: Map<string, string>;
+  /** The catalogue of each season a market runs on. The tenant's own season
+   * keeps the one built at construction; a caller's world gets one on first
+   * use, over the tenant's declarations for the formats the world names. */
+  private readonly catalogs = new WeakMap<SeasonSeed, CatalogEntry>();
 
   constructor(private readonly profile: InventoryTenantProfile) {
     this.products = profile.seed.products;
     this.declarations = seedFormatDeclarations(profile.seed.placements.flatMap(placement => placement.formats));
     // Placements name formats by training catalogue id; the creative library
     // keys them by format_option_id.
-    const optionIds = new Map(this.declarations.map(declaration => [catalogIdOf(declaration), declaration.format_option_id]));
-    this.formatOptionIds = optionIds;
-    const productFormats = new Map(this.products.map(product => [product.product_id, this.formatsOf(product)]));
-    const labels = new Map(this.declarations.map(declaration => [declaration.format_option_id, catalogIdOf(declaration)]));
-    this.catalog = {
+    this.formatOptionIds = new Map(this.declarations.map(declaration => [catalogIdOf(declaration), declaration.format_option_id]));
+    this.catalog = this.buildCatalog(profile.seed, this.declarations);
+    this.catalogs.set(profile.seed, { declarations: this.declarations, catalog: this.catalog });
+  }
+
+  private buildCatalog(seed: SeasonSeed, declarations: FormatDeclaration[]): CreativeCatalog {
+    const optionIds = new Map(declarations.map(declaration => [catalogIdOf(declaration), declaration.format_option_id]));
+    const productFormats = new Map(seed.products.map(product => [product.product_id, this.formatsOf(product, seed)]));
+    const labels = new Map(declarations.map(declaration => [declaration.format_option_id, catalogIdOf(declaration)]));
+    return {
       formats: new Set(optionIds.values()),
       productFormats: productId => productFormats.get(productId) ?? new Set(),
       label: formatOptionId => labels.get(formatOptionId) ?? formatOptionId,
-      resolve: (input, field, allowed) => resolveCreativeFormat(this.declarations, input, field, allowed),
-      wire: formatOptionId => wireFormat(this.declarations, formatOptionId),
-      filter: filters => formatFilter(this.declarations, filters),
+      resolve: (input, field, allowed) => resolveCreativeFormat(declarations, input, field, allowed),
+      wire: formatOptionId => wireFormat(declarations, formatOptionId),
+      filter: filters => formatFilter(declarations, filters),
     };
+  }
+
+  private catalogEntry(seed: SeasonSeed): CatalogEntry {
+    let entry = this.catalogs.get(seed);
+    if (!entry) {
+      const labels = new Set(seed.placements.flatMap(placement => placement.formats));
+      const declarations = this.declarations.filter(declaration => labels.has(catalogIdOf(declaration)));
+      entry = { declarations, catalog: this.buildCatalog(seed, declarations) };
+      this.catalogs.set(seed, entry);
+    }
+    return entry;
+  }
+
+  /** The creative catalogue of a season a market runs on. */
+  private catalogOf(seed: SeasonSeed): CreativeCatalog {
+    return this.catalogEntry(seed).catalog;
   }
 
   get capabilities() {
@@ -340,10 +373,10 @@ export class InventoryPlatform implements DecisioningPlatform<{ strict: boolean 
    * fixture again; the SDK refuses a divergent one.
    */
   seedProduct(principal: string | undefined, productId: string, fixture: Record<string, unknown>): Promise<void> {
-    if (this.products.some(product => product.product_id === productId)) {
-      throw new TestControllerError('INVALID_PARAMS', `${productId} is one of this tenant's own products`);
-    }
-    return this.seed(principal, seeded => {
+    return this.seed(principal, (seeded, market) => {
+      if (market.seed.products.some(product => product.product_id === productId)) {
+        throw new TestControllerError('INVALID_PARAMS', `${productId} is one of this tenant's own products`);
+      }
       seeded.products = [...(seeded.products ?? []).filter(record => record.product_id !== productId), { product_id: productId, fixture: structuredClone(fixture) }];
     });
   }
@@ -356,13 +389,13 @@ export class InventoryPlatform implements DecisioningPlatform<{ strict: boolean 
     });
   }
 
-  private seed(principal: string | undefined, change: (seeded: SeededCatalog) => void): Promise<void> {
+  private seed(principal: string | undefined, change: (seeded: SeededCatalog, market: OpenMarket) => void): Promise<void> {
     return withCallerMarkets(principal, async () => {
       const market = await openMarket(this.profile.tenantId, this.profile.seed, principal);
       const seeded = structuredClone(market.doc.seeded ?? {});
-      change(seeded);
+      change(seeded, market);
       try {
-        trafficFor(this.profile.seed).withProducts(engineProducts(this.profile.seed, seeded));
+        trafficFor(market.seed).withProducts(engineProducts(market.seed, seeded));
       } catch (error) {
         throw new TestControllerError('INVALID_PARAMS', error instanceof Error ? error.message : String(error));
       }
@@ -511,7 +544,7 @@ export class InventoryPlatform implements DecisioningPlatform<{ strict: boolean 
         }, market.nowMs);
       }
       market.save();
-      const currency = this.profile.seed.currency;
+      const currency = market.seed.currency;
       return {
         success: true,
         simulated: {
@@ -535,9 +568,9 @@ export class InventoryPlatform implements DecisioningPlatform<{ strict: boolean 
   }
 
   /** The format_option_ids a product's placements serve. */
-  private formatsOf(product: SeedProduct): Set<string> {
+  private formatsOf(product: SeedProduct, seed: SeasonSeed): Set<string> {
     return new Set(product.placement_ids.flatMap(id =>
-      (this.profile.seed.placements.find(placement => placement.placement_id === id)?.formats ?? []).map(label => this.formatOptionIds.get(label)!)));
+      (seed.placements.find(placement => placement.placement_id === id)?.formats ?? []).map(label => this.formatOptionIds.get(label)!)));
   }
 
   /** What the caller seeded for a product, if it is a seeded one. */
@@ -555,11 +588,12 @@ export class InventoryPlatform implements DecisioningPlatform<{ strict: boolean 
 
   /** The CPM a package books at under a pricing option when it names no bid:
    * a guaranteed option's fixed price, an auction option's floor, otherwise
-   * the product's own rate or its placements' lowest floor. */
-  private optionCpm(product: SeedProduct, option: SeededPricingRecord | undefined): number {
+   * the product's own rate or its placements' lowest floor in `seed`, the
+   * season the caller's simulation runs on. */
+  private optionCpm(product: SeedProduct, option: SeededPricingRecord | undefined, seed: SeasonSeed): number {
     if (product.delivery_type === 'guaranteed') return (option && fixedPrice(option)) ?? product.rate_cpm!;
     return (option && floorPrice(option))
-      ?? Math.min(...product.placement_ids.map(id => this.profile.seed.placements.find(placement => placement.placement_id === id)!.floor_cpm));
+      ?? Math.min(...product.placement_ids.map(id => seed.placements.find(placement => placement.placement_id === id)!.floor_cpm));
   }
 
   /** The AdCP channels a product sells: a seeded product's own, when its
@@ -567,39 +601,40 @@ export class InventoryPlatform implements DecisioningPlatform<{ strict: boolean 
   private channelsOf(market: OpenMarket, product: SeedProduct): string[] {
     const channels = this.seededProduct(market, product.product_id)?.record.fixture.channels;
     if (Array.isArray(channels)) return channels.map(String);
-    return product.placement_ids.map(id => ADCP_CHANNEL[this.profile.seed.placements.find(placement => placement.placement_id === id)!.channel]);
+    return product.placement_ids.map(id => ADCP_CHANNEL[market.seed.placements.find(placement => placement.placement_id === id)!.channel]);
   }
 
   /** The creative catalogue for a caller's market. A product the caller
    * seeded serves the formats of the placements it sells on and the format
    * options its fixture declares, and creatives may be in those options too. */
   private catalogFor(market: OpenMarket): CreativeCatalog {
+    const { declarations: own, catalog: base } = this.catalogEntry(market.seed);
     const records = market.doc.seeded?.products ?? [];
-    if (records.length === 0) return this.catalog;
+    if (records.length === 0) return base;
     const { declarations: seeded, byProduct } = seededFormats(records);
-    const all = [...this.declarations, ...seeded];
+    const all = [...own, ...seeded];
     const labels = new Map(seeded.map(declaration => [declaration.format_option_id, catalogIdOf(declaration)]));
     return {
-      formats: new Set([...this.catalog.formats, ...seeded.map(declaration => declaration.format_option_id)]),
+      formats: new Set([...base.formats, ...seeded.map(declaration => declaration.format_option_id)]),
       productFormats: productId => {
-        const own = this.catalog.productFormats(productId);
-        if (own.size > 0 || !market.sim.traffic.products.has(productId)) return own;
-        return new Set([...this.formatsOf(market.sim.traffic.requireProduct(productId)), ...(byProduct.get(productId) ?? [])]);
+        const ownFormats = base.productFormats(productId);
+        if (ownFormats.size > 0 || !market.sim.traffic.products.has(productId)) return ownFormats;
+        return new Set([...this.formatsOf(market.sim.traffic.requireProduct(productId), market.seed), ...(byProduct.get(productId) ?? [])]);
       },
-      label: formatOptionId => labels.get(formatOptionId) ?? this.catalog.label(formatOptionId),
-      resolve: (input, field, allowed) => resolveSeededCreativeFormat(this.declarations, seeded, input, field, allowed),
+      label: formatOptionId => labels.get(formatOptionId) ?? base.label(formatOptionId),
+      resolve: (input, field, allowed) => resolveSeededCreativeFormat(own, seeded, input, field, allowed),
       wire: formatOptionId => wireFormat(all, formatOptionId),
       // Named formats are the seller's own.
-      filter: this.catalog.filter,
+      filter: base.filter,
     };
   }
 
   /** A product's engine targeting and echoed overlay for a request's
    * `targeting_overlay`; a refusal becomes the AdCP error with the same code
    * and field. */
-  private parseTargeting(overlay: unknown, product: SeedProduct, field: string): ParsedOverlay {
+  private parseTargeting(overlay: unknown, seed: SeasonSeed, product: SeedProduct, field: string): ParsedOverlay {
     try {
-      return parseOverlay(overlay, this.profile.seed, product, field);
+      return parseOverlay(overlay, seed, product, field);
     } catch (error) {
       throw targetingFailure(error);
     }
@@ -628,7 +663,7 @@ export class InventoryPlatform implements DecisioningPlatform<{ strict: boolean 
     return installments.map(installment => {
       const collection = sim.traffic.collections.get(installment.collection_id)!;
       const status = known.get(installment.installment_id)!;
-      const domain = this.profile.seed.properties.find(property => property.property_id === collection.property_id)!.domain;
+      const domain = sim.seed.properties.find(property => property.property_id === collection.property_id)!.domain;
       return {
         installment_id: installment.installment_id,
         collection_ref: { publisher_domain: domain, collection_id: collection.collection_id },
@@ -641,20 +676,26 @@ export class InventoryPlatform implements DecisioningPlatform<{ strict: boolean 
   }
 
   private wireProduct(product: SeedProduct, sim: InventorySimulation, nowMs: number, flight: { startMs: number; endMs: number }, targeting: BookingTargeting, budget?: number, seeded?: { record: SeededProductRecord; pricing: SeededPricingRecord[] }) {
-    const seed = this.profile.seed;
+    const seed = sim.seed;
     const installments = product.collection_ids ? this.installmentsIn(product, sim, flight.startMs, flight.endMs) : undefined;
     const placements = product.placement_ids.map(id => seed.placements.find(placement => placement.placement_id === id)!);
     const propertyIds = new Set(product.property_ids ?? placements.flatMap(placement => placement.property_ids));
     const properties = seed.properties.filter(property => propertyIds.has(property.property_id));
     const lag = Math.max(...placements.map(placement => placement.reporting_lag_days));
     const guaranteed = product.delivery_type === 'guaranteed';
+    // The guidance is read from the season the caller's simulation runs on,
+    // at its baseline: a shift or the daily wobble never moves it. Its
+    // percentiles are the competing clearing prices of that baseline landscape.
+    // Its `floor` is an extra key repeating the option's `floor_price`; AdCP's
+    // price-guidance object defines only p25, p50, p75 and p90.
+    const guidance = guaranteed ? undefined : priceGuidance(sim.seed, product);
     // Each pricing option books at its own CPM. The forecast is priced at the
     // first option's, and when another option books at a different rate its
     // point is labelled with the option it is for: the forecast schema has no
     // field that references one.
     const options = seeded?.pricing ?? [];
-    const rate = this.optionCpm(product, options[0]);
-    const label = options.some(option => this.optionCpm(product, option) !== rate) ? forecastLabel(options[0].pricing_option_id) : undefined;
+    const rate = this.optionCpm(product, options[0], seed);
+    const label = options.some(option => this.optionCpm(product, option, seed) !== rate) ? forecastLabel(options[0].pricing_option_id) : undefined;
     const forecast: ForecastResult = installments?.length === 0
       ? { ...sim.forecast({ product_id: product.product_id, flight_start_ms: flight.startMs, flight_end_ms: flight.endMs }, nowMs), available: 0, impressions: 0, low: 0, high: 0, spend: 0, clicks: 0, viewable_impressions: 0, completed_views: 0, conversions: 0 }
       : sim.forecast({
@@ -680,7 +721,8 @@ export class InventoryPlatform implements DecisioningPlatform<{ strict: boolean 
         pricing_option_id: this.pricingOptionId(product),
         pricing_model: 'cpm' as const,
         currency: seed.currency,
-        ...(guaranteed ? { fixed_price: product.rate_cpm! } : { floor_price: this.optionCpm(product, undefined) }),
+        ...(guaranteed ? { fixed_price: product.rate_cpm! } : { floor_price: this.optionCpm(product, undefined, seed) }),
+        ...(guidance && { price_guidance: guidance }),
       }],
       forecast: toAdcpForecast(forecast, {
         guaranteed,
@@ -823,7 +865,7 @@ export class InventoryPlatform implements DecisioningPlatform<{ strict: boolean 
       const requestOverlay = req.targeting_overlay;
       if (requestOverlay !== undefined && requestOverlay !== null) {
         try {
-          validateOverlayGlobally(requestOverlay, this.profile.seed, 'targeting_overlay');
+          validateOverlayGlobally(requestOverlay, market.seed, 'targeting_overlay');
         } catch (error) {
           throw targetingFailure(error);
         }
@@ -834,11 +876,11 @@ export class InventoryPlatform implements DecisioningPlatform<{ strict: boolean 
        * product cannot serve it. */
       const targetingFor = (product: SeedProduct): BookingTargeting | undefined => {
         try {
-          const { targeting } = this.parseTargeting(requestOverlay, product, 'targeting_overlay');
+          const { targeting } = this.parseTargeting(requestOverlay, market.seed, product, 'targeting_overlay');
           if (!countries) return targeting;
           let wanted: string[];
           try {
-            wanted = parseOverlay({ geo_countries: countries }, this.profile.seed, product, 'filters').targeting.region_ids ?? [];
+            wanted = parseOverlay({ geo_countries: countries }, market.seed, product, 'filters').targeting.region_ids ?? [];
           } catch (error) {
             if (error instanceof TargetingError) {
               throw new TargetingError(error.code, error.message, error.field.replace(/^filters\.geo_countries/, 'filters.countries'));
@@ -862,7 +904,7 @@ export class InventoryPlatform implements DecisioningPlatform<{ strict: boolean 
       // card: the season's products against an empty market, the same for
       // every caller at the same simulated time.
       const scoped = req.account !== undefined && req.account !== null;
-      const sim = scoped ? market.sim : InventorySimulation.create(this.profile.seed, market.nowMs);
+      const sim = scoped ? market.sim : InventorySimulation.create(market.seed, market.nowMs);
       const pagination = req.pagination as { max_results?: unknown; cursor?: string } | undefined;
       const offset = pagination ? decodeOffsetCursor('products', pagination.cursor) : 0;
       if (offset === null) throw invalid('pagination.cursor is malformed', 'pagination.cursor');
@@ -924,10 +966,10 @@ export class InventoryPlatform implements DecisioningPlatform<{ strict: boolean 
           .find(option => option.pricing_option_id === pricingOptionId);
         // A booking pays the price of the option chosen, not the first one the
         // product lists.
-        const rate = this.optionCpm(product, seededOption);
+        const rate = this.optionCpm(product, seededOption, market.seed);
         const startMs = pkg.start_time !== undefined ? parseInstant(pkg.start_time, `${field}.start_time`, market.nowMs) : buyStart;
         const endMs = pkg.end_time !== undefined ? parseInstant(pkg.end_time, `${field}.end_time`, market.nowMs) : buyEnd;
-        const { targeting, echo } = this.parseTargeting(pkg.targeting_overlay, product, `${field}.targeting_overlay`);
+        const { targeting, echo } = this.parseTargeting(pkg.targeting_overlay, market.seed, product, `${field}.targeting_overlay`);
         const bid = typeof pkg.bid_price === 'number' ? pkg.bid_price : undefined;
         const impressions = typeof pkg.impressions === 'number' ? pkg.impressions : undefined;
         let bookingEndMs = endMs;
@@ -982,7 +1024,7 @@ export class InventoryPlatform implements DecisioningPlatform<{ strict: boolean 
         media_buy_id: mediaBuyId,
         account_id: accountIdOf(ctx),
         ...(typeof req.name === 'string' && { name: req.name }),
-        currency: this.profile.seed.currency,
+        currency: market.seed.currency,
         start_time: new Date(buyStart).toISOString(),
         end_time: new Date(buyEnd).toISOString(),
         confirmed_at: market.nowIso,
@@ -1268,7 +1310,7 @@ export class InventoryPlatform implements DecisioningPlatform<{ strict: boolean 
           start: new Date(Math.min(periodStart, periodEnd)).toISOString(),
           end: new Date(periodEnd).toISOString(),
         },
-        currency: this.profile.seed.currency,
+        currency: market.seed.currency,
         media_buy_deliveries: deliveries,
         sandbox: true,
       } as never;
@@ -1297,12 +1339,14 @@ export class InventoryPlatform implements DecisioningPlatform<{ strict: boolean 
         market.save();
         return payload as never;
       }),
-      // The training creative catalogue, limited to the formats this seed
-      // serves.
+      // The training creative catalogue, limited to the formats the caller's
+      // season serves. Read-only: it opens no market.
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       listCreativeFormats: async (req: any, ctx: Ctx) => {
-        const training: TrainingContext = { mode: 'open', principal: principalOf(ctx) ?? 'anonymous', ...(storyboardCompat && { storyboardCompat }) };
-        return await listSeedCreativeFormats(this.declarations, req ?? {}, training) as never;
+        const principal = principalOf(ctx);
+        const training: TrainingContext = { mode: 'open', principal: principal ?? 'anonymous', ...(storyboardCompat && { storyboardCompat }) };
+        const seed = await effectiveSeed(this.profile.tenantId, principal, this.profile.seed);
+        return await listSeedCreativeFormats(this.catalogEntry(seed).declarations, req ?? {}, training) as never;
       },
     };
   }

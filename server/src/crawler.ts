@@ -14,13 +14,16 @@ import {
   PublisherDatabase,
   adagentsChangedFields,
   canonicalizeAgentUrl,
+  publisherPropertiesFanoutChildDomains,
   type AdagentsManifest,
   type AdagentsAuthorizedAgent,
+  type AdagentsMissingCheckResult,
   type UpsertAdagentsCacheResult,
 } from "./db/publisher-db.js";
 import { registryAgentUrlLookupKey } from "./db/registry-agent-url-key.js";
 import { SupplyPathAuthorityChangeUnconfirmedError } from './services/supply-path-authority-state.js';
 import { canonicalizePublisherDomain } from "./services/publisher-domain.js";
+import { catalogIdentifierTypeForPropertyType } from "./services/property-types.js";
 import { MemberDatabase } from "./db/member-db.js";
 import { CapabilityDiscovery } from "./capabilities.js";
 import { HealthChecker, settleTransientHealth } from "./health.js";
@@ -65,6 +68,9 @@ const PUBLISHER_CRAWL_LEASE_MS = 2 * 60_000;
 const PUBLISHER_CRAWL_HEARTBEAT_MS = 30_000;
 const PUBLISHER_CRAWL_DEFER_MS = 30_000;
 const PUBLISHER_CRAWL_RETENTION_MS = 30 * 24 * 60 * 60_000;
+// Consecutive re-validation sweep checks that must find a publisher's
+// adagents.json missing (404/410) before its cached manifest is cleared.
+const PUBLISHER_ADAGENTS_MISSING_CLEAR_THRESHOLD = 2;
 const CRAWL_EXECUTION_LOCK_OPERATION_TIMEOUT_MS = 10_000;
 const FULL_CRAWL_INTENT_LOCK_WAIT_MS = 10_000;
 // A single house manifest must not monopolize a crawl request. Pointer fetches
@@ -100,6 +106,8 @@ const PUBLISHER_REVALIDATION_SWEEP_DEFAULT_HOURLY_LIMIT = 300;
 const PUBLISHER_REVALIDATION_SWEEP_DEFAULT_INTERVAL_MINUTES = 15;
 // One retry a minute later for a transient origin failure; after that the
 // domain waits for the sweep's own backoff instead of the queue's 2-hour tail.
+// A completed but unusable origin answer (crawl_origin_unusable) is not
+// retried at all.
 const PUBLISHER_REVALIDATION_SWEEP_MAX_ATTEMPTS = 2;
 const PUBLISHER_REVALIDATION_SWEEP_INITIAL_DELAY_MS = 60_000;
 
@@ -230,6 +238,12 @@ export interface SingleDomainCrawlContext {
    * the request so they can be attributed to its source.
    */
   reconcileCounts?: PublisherCrawlReconcileCounts;
+  /**
+   * Filled in when a re-validation sweep check found the publisher's
+   * adagents.json missing: whether it counted, and whether it cleared the
+   * cache. The database write already recorded it on the request.
+   */
+  missingManifestCheck?: AdagentsMissingCheckResult;
 }
 
 interface CrawlExecutionLock {
@@ -1216,22 +1230,11 @@ export class CrawlerService {
 
     if (allProperties.length === 0) return;
 
-    // Map brand.json property types to catalog identifier types
-    const typeMap: Record<string, string> = {
-      website: 'domain',
-      mobile_app: 'bundle_id',
-      ctv_app: 'bundle_id',
-      desktop_app: 'bundle_id',
-      dooh: 'domain',
-      podcast: 'domain',
-      radio: 'domain',
-      streaming_audio: 'domain',
-    };
-
     try {
       const { uuidv7 } = await import('./db/uuid.js');
       for (const prop of allProperties) {
-        const identifierType = typeMap[prop.type] || 'domain';
+        // brand.json property type -> catalog identifier type
+        const identifierType = catalogIdentifierTypeForPropertyType(prop.type);
 
         // Check if this identifier already exists in the catalog
         const existing = await query<{ property_rid: string }>(
@@ -2241,6 +2244,136 @@ export class CrawlerService {
     return false;
   }
 
+  /**
+   * Whether a transient (non-destructive) publisher-origin failure could
+   * clear on a retry minutes later: no completed response (timeout, DNS,
+   * connect, TLS or other transport failure), HTTP 408, 425, 429 or 5xx, an
+   * ads.txt MANAGERDOMAIN lookup that could not finish or whose manager did
+   * not validate, or a failure behind an authoritative_location pointer.
+   *
+   * A completed origin answer that is simply unusable is not retryable: a 200
+   * whose body is not JSON (a soft-404 page, or a redirect to the home page),
+   * a redirect the fetcher will not follow, or 401, 403, 451 or another 4xx.
+   * Fetching it again a minute later gets the same answer. It stays
+   * non-destructive all the same: callers use this only to decide whether to
+   * retry, never to count a missing file or clear a cache.
+   */
+  private isRetryablePublisherOriginFailure(validation: AdAgentsValidationResult): boolean {
+    const status = validation.status_code;
+    if (status === undefined) return true;
+    if (status === 408 || status === 425 || status === 429 || status >= 500) return true;
+    if (validation.managerdomain_lookup === 'unavailable' || validation.managerdomain_lookup === 'declared') {
+      return true;
+    }
+    return validation.errors.some((error) =>
+      error.field === 'timeout'
+      || error.field === 'connection'
+      || error.field === 'network'
+      || error.field === 'unknown'
+      || error.field === 'authoritative_location'
+      || /HTTP (408|425|429|5\d\d)\b/i.test(error.message)
+      || /timed out|timeout|Cannot connect|ECONN|ENOTFOUND|EAI_/i.test(error.message)
+    );
+  }
+
+  /**
+   * Whether a failed validation says the publisher's own
+   * /.well-known/adagents.json is gone: that fetch completed with HTTP 404
+   * or 410.
+   *
+   * `status_code` is the publisher's own response whenever
+   * `discovery_method` is still `direct` on a failed result: a MANAGERDOMAIN
+   * fallback that validated reports `ads_txt_managerdomain` (and the
+   * manager's status), one that failed returns the publisher's own response,
+   * and a broken `authoritative_location` keeps the stub's 200. So a 404 on
+   * a manager's or an authoritative file never reaches this as a 404.
+   */
+  private isPublisherAdagentsMissing(validation: AdAgentsValidationResult): boolean {
+    if (validation.valid) return false;
+    if (validation.discovery_method !== 'direct') return false;
+    if (validation.status_code !== 404 && validation.status_code !== 410) return false;
+    return !this.isTransientPublisherAdagentsFailure(validation);
+  }
+
+  /**
+   * Count a re-validation sweep check that found the publisher's
+   * adagents.json missing, and at the threshold clear the cached manifest
+   * and its authorizations (the admin revalidate path's clear), then prune
+   * the agents no publisher authorizes any more and refresh their inventory
+   * profiles. The count, the clear and its attribution on the request commit
+   * together; the prune and the profile refresh after it are best-effort
+   * (the hourly orphan sweep catches a missed prune).
+   *
+   * A manifest cached through ads.txt MANAGERDOMAIN counts only when the
+   * publisher's own file answered 410, or its ads.txt was read and names no
+   * manager any more (`managerdomain_lookup: 'none'`). A delegating
+   * publisher's own origin answers 404 by design, and when ads.txt still
+   * names a manager whose file is missing, that is the manager's file
+   * missing, not the publisher's.
+   */
+  private async recordMissingPublisherAdagents(
+    domain: string,
+    validation: AdAgentsValidationResult,
+    context: SingleDomainCrawlContext,
+    request: { id: string; leaseToken: string },
+    assertLease: () => void,
+    lifecycleContext: Record<string, unknown>,
+  ): Promise<void> {
+    const result = await this.publisherDb.recordAdagentsMissingCheck({
+      domain,
+      statusCode: validation.status_code,
+      responseBytes: validation.response_bytes,
+      resolvedUrl: validation.resolved_url,
+      error: validation.errors[0]?.message,
+      issues: this.validationIssues(validation),
+      crawlRequestId: request.id,
+      crawlRequestLeaseToken: request.leaseToken,
+      clearThreshold: PUBLISHER_ADAGENTS_MISSING_CLEAR_THRESHOLD,
+      delegationWithdrawn: validation.status_code === 410 || validation.managerdomain_lookup === 'none',
+    });
+    context.missingManifestCheck = result;
+    const missingContext = {
+      ...lifecycleContext,
+      http_status: validation.status_code,
+      missing_check_outcome: result.outcome,
+      consecutive_missing_checks: result.strike ?? result.consecutiveMissing,
+    };
+    if (result.outcome !== 'cleared') {
+      log.info(missingContext, 'Re-validation sweep found adagents.json missing');
+      return;
+    }
+    log.warn(
+      {
+        ...missingContext,
+        cleared_catalog_authorizations_retired: result.catalogAuthorizationsRetired,
+        cleared_legacy_authorizations_removed: result.legacyAuthorizationsRemoved,
+      },
+      'Cleared cached adagents.json after consecutive missing re-validation checks',
+    );
+    if (result.legacyAgentUrlsRemoved.length === 0) return;
+    try {
+      await this.federatedIndex.pruneAgentsAfterAuthorizationRemoval(domain, result.legacyAgentUrlsRemoved);
+    } catch (err) {
+      log.warn(
+        { ...lifecycleContext, err: err instanceof Error ? err.message : err },
+        'Orphaned agent prune after the missing-manifest clear failed; the hourly orphan sweep retries it',
+      );
+    }
+    try {
+      assertLease();
+      await this.buildInventoryProfiles({
+        agentUrls: [...new Set(result.legacyAgentUrlsRemoved.map((url) => canonicalizeAgentUrl(url) ?? url))],
+        deleteStale: false,
+      });
+    } catch (err) {
+      if (isCrawlOwnershipLoss(err)) throw err;
+      log.warn(
+        { ...lifecycleContext, err: err instanceof Error ? err.message : err },
+        'Inventory profile refresh after the missing-manifest clear failed',
+      );
+    }
+  }
+
   private summarizePublisherAdagentsRevalidation(
     domain: string,
     validation: AdAgentsValidationResult,
@@ -2551,50 +2684,13 @@ export class CrawlerService {
     const agentUrl = authorizedAgent.url;
     if (!agentUrl) return;
 
-    const childDomains = new Set<string>();
-    for (const selector of authorizedAgent.publisher_properties) {
-      if (!selector || typeof selector !== 'object') continue;
-
-      const hasSingular = typeof selector.publisher_domain === 'string';
-      const hasPlural = Array.isArray(selector.publisher_domains)
-        && selector.publisher_domains.length > 0;
-
-      // XOR enforcement: schema requires exactly one of publisher_domain /
-      // publisher_domains[]. Both-present is malformed; mirrors the catalog
-      // projection's refuse-both invariant. Skip the whole selector entry
-      // rather than synthesize a hybrid fan-out from an ambiguous shape.
-      if (hasSingular && hasPlural) continue;
-      if (!hasSingular && !hasPlural) continue;
-
-      if (hasSingular) {
-        childDomains.add(selector.publisher_domain as string);
-      }
-
-      // Defense-in-depth against a malformed manager file: the schema
-      // rejects `by_id` with the compact `publisher_domains[]` form
-      // (property IDs are publisher-scoped, so fanning a fixed ID set
-      // across N publishers silently cross-authorizes whichever inventory
-      // shares an ID — the cross-publisher ID-collision attack). The
-      // hand-rolled validator in adagents-manager.ts does not yet enforce
-      // this; refuse to fan out `by_id` + `publisher_domains[]` here so a
-      // malformed file slipping past upstream validation can't synthesize
-      // wrong authz rows. The singular `publisher_domain` form on `by_id`
-      // stays honored above — that's the schema-conformant shape.
-      if (selector.selection_type === 'by_id') continue;
-      if (hasPlural) {
-        for (const d of selector.publisher_domains as string[]) {
-          if (typeof d === 'string') childDomains.add(d);
-        }
-      }
-    }
-
-    // Drop the manager domain from the child set — a manager that lists
-    // itself in publisher_domains[] is just declaring its own inventory
-    // (covered by the host-level authz row already written above).
+    // The selector rule (singular/plural XOR, no by_id with the compact form,
+    // the manager itself excluded) lives in publisherPropertiesFanoutChildDomains,
+    // shared with the missing-file cache clear so both agree on what this
+    // fan-out authorizes.
     const managerCanonical = canonicalizePublisherDomain(managerDomain);
-    for (const child of childDomains) {
-      const childCanonical = canonicalizePublisherDomain(child);
-      if (childCanonical === managerCanonical) continue;
+    const childDomains = publisherPropertiesFanoutChildDomains(authorizedAgent, managerDomain);
+    for (const childCanonical of childDomains) {
       try {
         await this.publisherDb.recordChildPublisherFromManager({
           childDomain: childCanonical,
@@ -3007,9 +3103,53 @@ export class CrawlerService {
           resolvedUrl: validation.resolved_url,
         });
         if (this.isTransientPublisherAdagentsFailure(validation)) {
+          const originDetail = {
+            originHttpStatus: validation.status_code ?? null,
+            originErrorField: validation.errors[0]?.field ?? null,
+          };
+          // The sweep re-checks every publisher days later whatever this
+          // request ends as, so a completed origin answer that a retry would
+          // only repeat (a soft-404 page, a WAF 403) ends the request now
+          // under its own code instead of being fetched again and reported
+          // as an outage. Neither code counts a missing file or clears
+          // anything.
+          if (
+            context.source === REVALIDATION_SWEEP_SOURCE
+            && !this.isRetryablePublisherOriginFailure(validation)
+          ) {
+            throw Object.assign(new Error('Publisher origin returned no usable adagents.json'), {
+              code: 'crawl_origin_unusable',
+              ...originDetail,
+            });
+          }
           throw Object.assign(new Error('Publisher origin was temporarily unavailable'), {
             code: 'crawl_origin_temporarily_unavailable',
+            ...originDetail,
           });
+        }
+        // Only the scheduled sweep counts a missing file toward clearing the
+        // cache, so the count has one meaning and its checks are days apart;
+        // a user's crawl request or the hourly crawl never counts (two hourly
+        // 404s an hour apart must not wipe a member's authorizations during a
+        // bad deploy). The sweep re-checks member-registered publishers too:
+        // its selection does not back off a 404/410. Any path's valid fetch
+        // resets the count (upsertAdagentsCache).
+        if (
+          context.source === REVALIDATION_SWEEP_SOURCE
+          && context.requestId
+          && context.leaseToken
+          && this.isPublisherAdagentsMissing(validation)
+        ) {
+          stage = 'missing_manifest_check';
+          assertLease();
+          await this.recordMissingPublisherAdagents(
+            domain,
+            validation,
+            context,
+            { id: context.requestId, leaseToken: context.leaseToken },
+            assertLease,
+            lifecycleContext,
+          );
         }
         log.warn(
           {
@@ -3142,11 +3282,21 @@ export class CrawlerService {
         duration_ms: Date.now() - startedAt,
         err,
       };
-      if (errorCode === 'crawl_origin_temporarily_unavailable') {
+      if (errorCode === 'crawl_origin_temporarily_unavailable' || errorCode === 'crawl_origin_unusable') {
         // Publisher outages are expected external failures and do not require
         // operator action per attempt. Durable requests escalate only after
         // exhausting retries; best-effort callers retain the warning here.
-        log.warn(logContext, 'Single domain crawl hit a retryable publisher-origin failure');
+        const origin = err as { originHttpStatus?: number | null; originErrorField?: string | null };
+        log.warn(
+          {
+            ...logContext,
+            origin_http_status: origin.originHttpStatus ?? null,
+            origin_error_field: origin.originErrorField ?? null,
+          },
+          errorCode === 'crawl_origin_unusable'
+            ? 'Single domain crawl got an unusable publisher-origin response'
+            : 'Single domain crawl hit a retryable publisher-origin failure',
+        );
       } else {
         log.error(logContext, 'Single domain crawl failed');
       }
@@ -3316,13 +3466,15 @@ export class CrawlerService {
         catalogAuthorizationsRetired: 0,
         legacyAuthorizationsRemoved: 0,
       };
-      const outcome = await this.crawlSingleDomain(request.publisher_domain, {
+      const crawlContext: SingleDomainCrawlContext = {
         requestId: request.id,
         source: request.source,
         leaseToken: request.lease_token,
         isLeaseValid: () => leaseValid && Date.now() < leaseExpiresAtMs,
         reconcileCounts,
-      });
+      };
+      const outcome = await this.crawlSingleDomain(request.publisher_domain, crawlContext);
+      const missingCheck = crawlContext.missingManifestCheck;
       const recorded = await this.crawlRequestsDb.markCompleted(
         request.id,
         request.lease_token,
@@ -3349,6 +3501,23 @@ export class CrawlerService {
                 legacy_authorizations_removed: reconcileCounts.legacyAuthorizationsRemoved,
               }
               : {}),
+            // An already_counted retry did not write the request's missing-check
+            // columns this attempt, so it reports only its outcome: the stored
+            // row, not this log line, says whether the earlier attempt cleared.
+            ...(missingCheck
+              ? {
+                missing_check_outcome: missingCheck.outcome,
+                ...(missingCheck.outcome === 'counted' || missingCheck.outcome === 'cleared'
+                  ? { cache_cleared_missing: missingCheck.outcome === 'cleared' }
+                  : {}),
+                ...(missingCheck.outcome === 'cleared'
+                  ? {
+                    cleared_catalog_authorizations_retired: missingCheck.catalogAuthorizationsRetired,
+                    cleared_legacy_authorizations_removed: missingCheck.legacyAuthorizationsRemoved,
+                  }
+                  : {}),
+              }
+              : {}),
             accepted_to_terminal_ms: Date.now() - request.created_at.getTime(),
           },
           'Durable publisher crawl request reached terminal state',
@@ -3368,11 +3537,14 @@ export class CrawlerService {
         && typeof error.code === 'string' && /^[a-zA-Z0-9_.:-]{1,100}$/.test(error.code)
         ? error.code
         : 'crawl_failed';
+      const originUnusable = errorCode === 'crawl_origin_unusable';
       const errorMessage = errorCode === 'crawl_origin_temporarily_unavailable'
         ? 'Publisher origin was temporarily unavailable'
-        : errorCode === 'crawl_deferred'
-          ? 'Full crawl in progress; publisher crawl deferred'
-          : 'Publisher crawl execution failed';
+        : originUnusable
+          ? 'Publisher origin returned no usable adagents.json'
+          : errorCode === 'crawl_deferred'
+            ? 'Full crawl in progress; publisher crawl deferred'
+            : 'Publisher crawl execution failed';
       if (errorCode === 'crawl_deferred') {
         const deferred = await this.crawlRequestsDb.markDeferred(
           request.id,
@@ -3384,18 +3556,44 @@ export class CrawlerService {
         return 'deferred';
       }
 
-      const updated = await this.crawlRequestsDb.markFailedAttempt(
-        request.id,
-        request.lease_token,
-        errorCode,
-        errorMessage,
-      );
+      // An unusable origin answer would only repeat on a retry: end the
+      // request on this attempt, as an expected outcome rather than an error.
+      const updated = originUnusable
+        ? await this.crawlRequestsDb.markFailedAttempt(
+          request.id,
+          request.lease_token,
+          errorCode,
+          errorMessage,
+          { terminal: true },
+        )
+        : await this.crawlRequestsDb.markFailedAttempt(
+          request.id,
+          request.lease_token,
+          errorCode,
+          errorMessage,
+        );
       if (!updated) {
         log.warn(
           { crawl_request_id: request.id, domain: request.publisher_domain },
           'Publisher crawl request failure lost its lease',
         );
         return 'lostLease';
+      }
+      if (originUnusable) {
+        log.warn(
+          {
+            crawl_request_id: request.id,
+            crawl_source: request.source,
+            domain: request.publisher_domain,
+            crawl_status: updated.status,
+            crawl_attempts: updated.attempts,
+            max_attempts: updated.max_attempts,
+            error_code: updated.last_error_code,
+            accepted_to_outcome_ms: Date.now() - request.created_at.getTime(),
+          },
+          'Durable publisher crawl request ended on an unusable publisher-origin response',
+        );
+        return updated.status === 'failed' ? 'failed' : 'retried';
       }
       log[updated.status === 'failed' ? 'error' : 'warn'](
         {
@@ -3577,6 +3775,10 @@ export class CrawlerService {
               previous_batch_outstanding: previous.outstanding,
               previous_batch_catalog_authorizations_retired: previous.catalogAuthorizationsRetired,
               previous_batch_legacy_authorizations_removed: previous.legacyAuthorizationsRemoved,
+              previous_batch_missing_counted: previous.missingCounted,
+              previous_batch_caches_cleared_missing: previous.cachesClearedMissing,
+              previous_batch_cleared_catalog_authorizations_retired: previous.clearedCatalogAuthorizationsRetired,
+              previous_batch_cleared_legacy_authorizations_removed: previous.clearedLegacyAuthorizationsRemoved,
             }
             : {}),
         },

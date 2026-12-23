@@ -295,3 +295,163 @@ describe('single-domain crawl reconcile attribution', () => {
     );
   });
 });
+
+describe('sweep classification of publisher-origin failures', () => {
+  function makeFailureContext(validation: Record<string, unknown>) {
+    const ctx = Object.create((CrawlerService as any).prototype);
+    Object.assign(ctx, {
+      crawling: false,
+      coordinateCrawlsAcrossInstances: false,
+      adAgentsManager: {
+        validateDomain: vi.fn().mockResolvedValue({
+          valid: false,
+          warnings: [],
+          domain: 'publisher.example',
+          url: 'https://publisher.example/.well-known/adagents.json',
+          discovery_method: 'direct',
+          ...validation,
+        }),
+      },
+      publisherDb: {
+        recordFailedAdagentsFetch: vi.fn().mockResolvedValue(undefined),
+        recordAdagentsMissingCheck: vi.fn(),
+        recordAdagentsValidationFailure: vi.fn(),
+      },
+      federatedIndex: {
+        getAuthorizationsForDomain: vi.fn(),
+        reconcileAdagentsAuthorizations: vi.fn(),
+        pruneAgentsAfterAuthorizationRemoval: vi.fn(),
+      },
+      cacheAdagentsManifest: vi.fn(),
+      reconcileLegacyAdagentsAgents: vi.fn(),
+      buildInventoryProfiles: vi.fn(),
+    });
+    return ctx;
+  }
+
+  const sweepContext = {
+    requestId: 'request-1',
+    source: 'revalidation_sweep',
+    leaseToken: '11111111-1111-4111-8111-111111111111',
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockLog.child.mockReturnValue(mockLog);
+  });
+
+  const unusable: Array<[string, Record<string, unknown>]> = [
+    ['a 200 whose body is not JSON (soft-404 page or home-page redirect)', {
+      status_code: 200,
+      errors: [{ field: 'json', message: 'Invalid JSON response from https://publisher.example/.well-known/adagents.json' }],
+    }],
+    ['a WAF or bot-challenge 403', {
+      status_code: 403,
+      errors: [{ field: 'http_status', message: 'HTTP 403 error fetching https://publisher.example/.well-known/adagents.json' }],
+    }],
+    ['a 403 S3 AccessDenied whose ads.txt names no manager', {
+      status_code: 403,
+      managerdomain_lookup: 'none',
+      errors: [{ field: 'http_status', message: 'HTTP 403 error fetching https://publisher.example/.well-known/adagents.json' }],
+    }],
+    ['a redirect the fetcher does not follow', {
+      status_code: 301,
+      errors: [{ field: 'http_status', message: 'HTTP 301 error fetching https://publisher.example/.well-known/adagents.json' }],
+    }],
+    ['a 451', {
+      status_code: 451,
+      errors: [{ field: 'http_status', message: 'HTTP 451 error fetching https://publisher.example/.well-known/adagents.json' }],
+    }],
+    ['another 4xx', {
+      status_code: 405,
+      errors: [{ field: 'http_status', message: 'HTTP 405 error fetching https://publisher.example/.well-known/adagents.json' }],
+    }],
+  ];
+
+  it.each(unusable)('ends the sweep request without a retry on %s, and changes nothing', async (_label, validation) => {
+    const ctx = makeFailureContext(validation);
+
+    await expect(ctx.crawlSingleDomain('publisher.example', { ...sweepContext })).rejects.toMatchObject({
+      code: 'crawl_origin_unusable',
+      originHttpStatus: validation.status_code,
+    });
+
+    expect(ctx.publisherDb.recordFailedAdagentsFetch).toHaveBeenCalledOnce();
+    expect(ctx.publisherDb.recordAdagentsMissingCheck).not.toHaveBeenCalled();
+    expect(ctx.publisherDb.recordAdagentsValidationFailure).not.toHaveBeenCalled();
+    expect(ctx.cacheAdagentsManifest).not.toHaveBeenCalled();
+    expect(ctx.reconcileLegacyAdagentsAgents).not.toHaveBeenCalled();
+    expect(ctx.federatedIndex.reconcileAdagentsAuthorizations).not.toHaveBeenCalled();
+    expect(ctx.federatedIndex.pruneAgentsAfterAuthorizationRemoval).not.toHaveBeenCalled();
+    expect(ctx.buildInventoryProfiles).not.toHaveBeenCalled();
+    expect(mockLog.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ crawl_source: 'revalidation_sweep', origin_http_status: validation.status_code }),
+      'Single domain crawl got an unusable publisher-origin response',
+    );
+    expect(mockLog.error).not.toHaveBeenCalled();
+  });
+
+  const retryable: Array<[string, Record<string, unknown>]> = [
+    ['a timeout', { errors: [{ field: 'timeout', message: 'Request timed out' }] }],
+    ['a DNS or connect failure', { errors: [{ field: 'connection', message: 'Cannot connect to publisher.example' }] }],
+    ['a TLS or other transport failure', { errors: [{ field: 'network', message: 'fetch failed' }] }],
+    ['a 5xx', {
+      status_code: 503,
+      errors: [{ field: 'http_status', message: 'HTTP 503 error fetching https://publisher.example/.well-known/adagents.json' }],
+    }],
+    ['a CDN origin error', {
+      status_code: 525,
+      errors: [{ field: 'http_status', message: 'HTTP 525 error fetching https://publisher.example/.well-known/adagents.json' }],
+    }],
+    ['a 429', {
+      status_code: 429,
+      errors: [{ field: 'http_status', message: 'HTTP 429 error fetching https://publisher.example/.well-known/adagents.json' }],
+    }],
+    ['a 408', {
+      status_code: 408,
+      errors: [{ field: 'http_status', message: 'HTTP 408 error fetching https://publisher.example/.well-known/adagents.json' }],
+    }],
+    ['a 403 S3 AccessDenied whose ads.txt could not be read', {
+      status_code: 403,
+      managerdomain_lookup: 'unavailable',
+      errors: [{ field: 'http_status', message: 'HTTP 403 error fetching https://publisher.example/.well-known/adagents.json' }],
+    }],
+    ['a 403 S3 AccessDenied whose declared manager did not validate', {
+      status_code: 403,
+      managerdomain_lookup: 'declared',
+      errors: [{ field: 'http_status', message: 'HTTP 403 error fetching https://publisher.example/.well-known/adagents.json' }],
+    }],
+    ['a failure behind an authoritative_location pointer', {
+      status_code: 200,
+      errors: [{ field: 'authoritative_location', message: 'Failed to fetch authoritative file: fetch failed' }],
+    }],
+  ];
+
+  it.each(retryable)('keeps %s retryable, and changes nothing', async (_label, validation) => {
+    const ctx = makeFailureContext(validation);
+
+    await expect(ctx.crawlSingleDomain('publisher.example', { ...sweepContext })).rejects.toMatchObject({
+      code: 'crawl_origin_temporarily_unavailable',
+    });
+
+    expect(ctx.publisherDb.recordAdagentsMissingCheck).not.toHaveBeenCalled();
+    expect(ctx.cacheAdagentsManifest).not.toHaveBeenCalled();
+    expect(ctx.reconcileLegacyAdagentsAgents).not.toHaveBeenCalled();
+    expect(mockLog.warn).toHaveBeenCalledWith(
+      expect.anything(),
+      'Single domain crawl hit a retryable publisher-origin failure',
+    );
+  });
+
+  it('leaves other sources on the retryable code for the same unusable response', async () => {
+    const ctx = makeFailureContext({
+      status_code: 403,
+      errors: [{ field: 'http_status', message: 'HTTP 403 error fetching https://publisher.example/.well-known/adagents.json' }],
+    });
+
+    await expect(ctx.crawlSingleDomain('publisher.example', {
+      requestId: 'request-2',
+      source: 'api:crawl-request',
+    })).rejects.toMatchObject({ code: 'crawl_origin_temporarily_unavailable' });
+  });
+});

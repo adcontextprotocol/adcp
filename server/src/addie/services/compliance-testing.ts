@@ -36,8 +36,8 @@ import {
   hostedComplianceTargetForAdcp3_0OnlyAgent,
   hostedStaticApiKeyForProfile,
   agentAdvertisesHostedComplianceTarget,
-  agentAdvertisesBadgeEligibleHostedComplianceTarget,
-  badgeEligibleVersionsForHostedComplianceTarget,
+  badgeEligibleVersionsForGradedTarget,
+  ADCP_3_0_ONLY_COMPLIANCE_LINE,
   selectCanonicalHostedComplianceTargetForProfile,
   selectHostedComplianceTargetForProfile,
   withHostedComplianceRunOptions,
@@ -777,19 +777,52 @@ export async function selectComplianceTargetForAgent(
   return selection.target;
 }
 
+/**
+ * Whether a completed run is a trusted 3.0-only grade: target selection chose
+ * the 3.0 line on live evidence that the agent serves only AdCP 3.0, and the
+ * run itself again answered as AdCP 3 without supported versions. A run that
+ * now lists versions is not one; its listed range decides instead. Neither a
+ * default, stored nor explicit selection ever qualifies.
+ */
+export function isTrustedAdcp3_0OnlyGrade(
+  selection: ComplianceTargetSelection,
+  profile: ObservedCapabilityProfile | undefined,
+): boolean {
+  return selection.adcp3_0Only === true
+    && selection.source === 'live'
+    && selection.confirmed
+    && selection.target.requested === ADCP_3_0_ONLY_COMPLIANCE_LINE
+    && answeredAsAdcp3WithoutSupportedVersions(profile);
+}
+
+/**
+ * Mark a trusted 3.0-only grade on the run's provenance before it is
+ * recorded, so badge decisions made later from the stored run (a refresh that
+ * resumes from its saved run) match the decision made from the live
+ * selection. Returns whether the run is one.
+ */
+export function recordAdcp3_0OnlyGradeProvenance(
+  dbInput: { provenance_json?: ComplianceRunProvenance | null },
+  selection: ComplianceTargetSelection,
+  profile: ObservedCapabilityProfile | undefined,
+): boolean {
+  if (!isTrustedAdcp3_0OnlyGrade(selection, profile)) return false;
+  if (dbInput.provenance_json) {
+    dbInput.provenance_json = { ...dbInput.provenance_json, adcp3_0_only: true };
+  }
+  return true;
+}
+
 export function badgeEligibleVersionsForTargetSelection(
   selection: ComplianceTargetSelection,
-  profile?: { adcp_supported_versions?: readonly string[] },
+  profile?: ObservedCapabilityProfile,
 ): readonly string[] {
   if (!hasTrustworthyComplianceTarget(selection)) return [];
-  const versions = badgeEligibleVersionsForHostedComplianceTarget(selection.target);
-  if (versions.length === 0) return [];
-  return agentAdvertisesBadgeEligibleHostedComplianceTarget(
-    profile?.adcp_supported_versions ?? selection.supportedVersions,
+  return badgeEligibleVersionsForGradedTarget(
     selection.target,
-  )
-    ? versions
-    : [];
+    profile?.adcp_supported_versions ?? selection.supportedVersions,
+    { adcp3_0Only: isTrustedAdcp3_0OnlyGrade(selection, profile) },
+  );
 }
 
 // ── Capability-resolution error classification ───────────────────
@@ -1188,7 +1221,7 @@ function classifyRunStep(result: ComplianceResult, scenario: string, step: RunSt
   if (step.skipped && step.skip_reason === 'prerequisite_failed' && followsFixtureAbort(result, scenario, step)) {
     return 'setup_gap';
   }
-  return gradeOptionalPhaseStep(result, scenario, step, classifyComplianceStep(step, scenario));
+  return gradeOptionalPhaseStep(result, scenario, step, classifyComplianceStep(step, scenario, result));
 }
 
 /** The exact pinned storyboard phase a runner phase came from, if loadable. */

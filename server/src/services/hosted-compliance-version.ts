@@ -621,6 +621,30 @@ export function agentAdvertisesBadgeEligibleHostedComplianceTarget(
   return supportedVersions.some(version => advertisesStableBadgeLine(version, requestedLine));
 }
 
+/**
+ * Public badge lines a run graded on `target` may update.
+ *
+ * An agent that lists `adcp.supported_versions` must advertise the target's
+ * line, as always. An agent that lists none can update a badge only when the
+ * run is a trusted 3.0-only grade (live evidence that it answered as AdCP 3
+ * without supported versions at every hosted line), and then only the 3.0
+ * line: that evidence says nothing about 3.1 or later. Once the agent lists
+ * versions, the listed range decides, whatever earlier 3.0-only evidence said.
+ */
+export function badgeEligibleVersionsForGradedTarget(
+  target: HostedComplianceTarget,
+  supportedVersions: readonly string[] | undefined,
+  evidence: { adcp3_0Only?: boolean } = {},
+): readonly string[] {
+  const versions = badgeEligibleVersionsForHostedComplianceTarget(target);
+  if (versions.length === 0) return [];
+  if (supportedVersions?.length) {
+    return agentAdvertisesBadgeEligibleHostedComplianceTarget(supportedVersions, target) ? versions : [];
+  }
+  if (!evidence.adcp3_0Only || target.requested !== ADCP_3_0_ONLY_COMPLIANCE_LINE) return [];
+  return versions.filter(version => version === ADCP_3_0_ONLY_COMPLIANCE_LINE);
+}
+
 /** Whether the hosted schema bundle for an exact version is on disk. */
 export function hostedSchemaArtifactsExist(version: string): boolean {
   const schemaRoot = hostedSchemaRoot(version);

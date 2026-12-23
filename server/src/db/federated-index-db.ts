@@ -938,6 +938,29 @@ export class FederatedIndexDatabase {
   }
 
   /**
+   * The reconcile prune (`pruneOrphanedAdagentsAgents`), in its own
+   * transaction, for a caller that has already deleted a publisher's
+   * `adagents_json` authorizations outside a reconcile: the cache clear after
+   * consecutive missing re-validation checks, which deletes them in the same
+   * transaction as the cached manifest. Returns the URLs pruned.
+   */
+  async pruneAgentsAfterAuthorizationRemoval(removedAgentUrls: string[]): Promise<string[]> {
+    if (removedAgentUrls.length === 0) return [];
+    const client = await getClient();
+    try {
+      await client.query('BEGIN');
+      const agentsPruned = await this.pruneOrphanedAdagentsAgents(client, removedAgentUrls);
+      await client.query('COMMIT');
+      return agentsPruned;
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  /**
    * Delete the `discovered_agents` rows for agents whose `adagents_json`
    * authorization was just removed, when nothing else keeps them.
    * Runs inside `reconcileAdagentsAuthorizations`' transaction.

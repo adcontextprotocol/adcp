@@ -39,6 +39,12 @@ export interface PublisherCrawlRequest {
   updated_at: Date;
   catalog_authorizations_retired?: number | null;
   legacy_authorizations_removed?: number | null;
+  /** Consecutive-missing count a sweep check reached; null when it did not count. */
+  adagents_missing_strike?: number | null;
+  /** The sweep check cleared the cached manifest after consecutive 404/410s. */
+  cache_cleared_missing?: boolean;
+  cleared_catalog_authorizations_retired?: number | null;
+  cleared_legacy_authorizations_removed?: number | null;
 }
 
 /** Authorizations a completed crawl's reconcile removed, recorded on the request. */
@@ -70,8 +76,16 @@ export interface RevalidationSweepBatchOutcome {
   invalid: number;
   failed: number;
   outstanding: number;
+  /** Ordinary reconcile removals: agents the publisher's manifest no longer lists. */
   catalogAuthorizationsRetired: number;
   legacyAuthorizationsRemoved: number;
+  /** Checks that found the publisher's adagents.json missing (404/410) and counted it. */
+  missingCounted: number;
+  /** Checks that reached the threshold and cleared the cached manifest. */
+  cachesClearedMissing: number;
+  /** Removals those clears made, counted apart from the reconcile's. */
+  clearedCatalogAuthorizationsRetired: number;
+  clearedLegacyAuthorizationsRemoved: number;
 }
 
 export interface RevalidationSweepEnqueueResult {
@@ -427,20 +441,23 @@ export class PublisherCrawlRequestsDatabase {
     leaseToken: string,
     errorCode: string,
     errorMessage: string,
+    options: { terminal?: boolean } = {},
   ): Promise<PublisherCrawlRequest | null> {
+    // `terminal` ends the request on this attempt whatever its budget: the
+    // failure is one a retry would only repeat.
     return withDatabaseDeadline(
       Date.now() + CRAWL_REQUEST_DB_DEADLINE_MS,
       async () => {
         const result = await query<PublisherCrawlRequest>(
           `UPDATE publisher_crawl_requests
-              SET status = CASE WHEN attempts >= max_attempts THEN 'failed' ELSE 'retrying' END,
+              SET status = CASE WHEN attempts >= max_attempts OR $5::boolean THEN 'failed' ELSE 'retrying' END,
                   available_at = NOW() + CASE
                     WHEN attempts <= 1 THEN INTERVAL '1 minute'
                     WHEN attempts = 2 THEN INTERVAL '5 minutes'
                     WHEN attempts = 3 THEN INTERVAL '30 minutes'
                     ELSE INTERVAL '2 hours'
                   END,
-                  completed_at = CASE WHEN attempts >= max_attempts THEN NOW() ELSE NULL END,
+                  completed_at = CASE WHEN attempts >= max_attempts OR $5::boolean THEN NOW() ELSE NULL END,
                   updated_at = NOW(),
                   lease_owner = NULL,
                   lease_token = NULL,
@@ -450,7 +467,7 @@ export class PublisherCrawlRequestsDatabase {
                   last_error = LEFT($4, 500)
             WHERE id = $1 AND status = 'running' AND lease_token = $2
             RETURNING *`,
-          [id, leaseToken, errorCode, errorMessage],
+          [id, leaseToken, errorCode, errorMessage, options.terminal === true],
         );
         return result.rows[0] ?? null;
       },
@@ -502,7 +519,12 @@ export class PublisherCrawlRequestsDatabase {
    *     selection every run;
    *   - failed its last fetch by any path (`last_http_status` other than 200,
    *     or a recorded `last_validation_error`) within the threshold, judged by
-   *     `publishers.updated_at`, which that failure stamped.
+   *     `publishers.updated_at`, which that failure stamped. A 404 or 410
+   *     does not hold a publisher back: the sweep is what counts a missing
+   *     file toward clearing the cache (migration 646), and the hourly crawl
+   *     re-stamps a member-registered publisher's 404 every hour, so the
+   *     skip would keep it out of the sweep for good. The queue history
+   *     above still spaces out the sweep's own re-checks.
    */
   async enqueueRevalidationSweep(
     options: RevalidationSweepEnqueueOptions,
@@ -544,6 +566,10 @@ export class PublisherCrawlRequestsDatabase {
         outstanding: string;
         catalog_authorizations_retired: string;
         legacy_authorizations_removed: string;
+        missing_counted: string;
+        caches_cleared_missing: string;
+        cleared_catalog_authorizations_retired: string;
+        cleared_legacy_authorizations_removed: string;
       }>(
         `WITH batch AS (
            SELECT MAX(created_at) AS enqueued_at
@@ -560,7 +586,11 @@ export class PublisherCrawlRequestsDatabase {
                   WHERE r.status IN ('queued', 'running', 'deferred', 'retrying')
                 )::text AS outstanding,
                 COALESCE(SUM(r.catalog_authorizations_retired), 0)::text AS catalog_authorizations_retired,
-                COALESCE(SUM(r.legacy_authorizations_removed), 0)::text AS legacy_authorizations_removed
+                COALESCE(SUM(r.legacy_authorizations_removed), 0)::text AS legacy_authorizations_removed,
+                COUNT(r.id) FILTER (WHERE r.adagents_missing_strike IS NOT NULL)::text AS missing_counted,
+                COUNT(r.id) FILTER (WHERE r.cache_cleared_missing)::text AS caches_cleared_missing,
+                COALESCE(SUM(r.cleared_catalog_authorizations_retired), 0)::text AS cleared_catalog_authorizations_retired,
+                COALESCE(SUM(r.cleared_legacy_authorizations_removed), 0)::text AS cleared_legacy_authorizations_removed
            FROM batch
            JOIN publisher_crawl_requests r
              ON r.source = $1 AND r.created_at = batch.enqueued_at
@@ -578,6 +608,10 @@ export class PublisherCrawlRequestsDatabase {
           outstanding: Number(previousRow.outstanding),
           catalogAuthorizationsRetired: Number(previousRow.catalog_authorizations_retired),
           legacyAuthorizationsRemoved: Number(previousRow.legacy_authorizations_removed),
+          missingCounted: Number(previousRow.missing_counted),
+          cachesClearedMissing: Number(previousRow.caches_cleared_missing),
+          clearedCatalogAuthorizationsRetired: Number(previousRow.cleared_catalog_authorizations_retired),
+          clearedLegacyAuthorizationsRemoved: Number(previousRow.cleared_legacy_authorizations_removed),
         }
         : null;
 
@@ -638,7 +672,7 @@ export class PublisherCrawlRequestsDatabase {
             )
             AND NOT (
               (p.last_validation_error IS NOT NULL
-               OR (p.last_http_status IS NOT NULL AND p.last_http_status <> 200))
+               OR (p.last_http_status IS NOT NULL AND p.last_http_status NOT IN (200, 404, 410)))
               AND p.updated_at > NOW() - ($1::double precision * INTERVAL '1 millisecond')
             )
           ORDER BY p.last_validated ASC NULLS FIRST, p.domain ASC
