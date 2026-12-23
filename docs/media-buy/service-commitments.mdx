@@ -67,7 +67,9 @@ alone cannot authorize spend.
 or its platform publishes it (for example `PT24H`), on the same clock. It is
 informational and never a commitment: a buyer MUST NOT treat a decision that
 takes longer as a breach. Use `typical_duration` alone when the seller can say what is
-usual but commits to nothing; only `completion_max` is a bound.
+usual but commits to nothing; only `completion_max` is a bound. `typical_duration` SHOULD NOT
+exceed `completion_max`. A 3.x schema rejects a `review_sla` without `completion_max`, so a seller
+serving a 3.x caller omits `review_sla` unless `completion_max` is present.
 
 ## Business-time calendars
 

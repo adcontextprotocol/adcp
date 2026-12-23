@@ -32,7 +32,7 @@
     "review_sla": {
       "$ref": "/schemas/core/creative-review-sla.json",
       "x-added-in": "3.3.0",
-      "description": "Product review commitment resolved for applicable packages. Separate from the SLA for applying the creative mutation; not a negotiated change term."
+      "description": "Product review SLA resolved for applicable packages: a commitment (completion_max) and/or a typical time. Separate from the SLA for applying the creative mutation; not a negotiated change term."
     },
     "change_term_id": {
       "$ref": "/schemas/core/media-buy-change-term-id.json"

@@ -30,7 +30,7 @@
       "type": "string",
       "maxLength": 255,
       "x-added-in": "4.0.0",
-      "description": "ISO 8601 duration from seller receipt to a decision that most submissions take, as the seller or its platform publishes it. Informational and never a commitment: a buyer MUST NOT treat a decision that takes longer as a breach. Measured on the same clock as the rest of this object. MAY appear without completion_max.",
+      "description": "ISO 8601 duration from seller receipt to a decision that most submissions take, as the seller or its platform publishes it. Informational and never a commitment: a buyer MUST NOT treat a decision that takes longer as a breach. Measured on the same clock as the rest of this object. MAY appear without completion_max. SHOULD NOT exceed completion_max. A 3.x schema rejects a review SLA without completion_max, so a seller serving a 3.x caller omits review_sla unless completion_max is present.",
       "pattern": "^P(?!$)(\\d+Y)?(\\d+M)?(\\d+D)?(T(\\d+H)?(\\d+M)?(\\d+S)?)?$",
       "examples": ["PT24H", "P1D"]
     },
