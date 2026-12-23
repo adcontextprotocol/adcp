@@ -729,7 +729,8 @@ The `by_package` array provides per-package delivery details with these key fiel
   - `goal_met` - Package achieved its impression/conversion goal
 
 **Performance**:
-- **`pacing_index`**: Delivery pace (1.0 = on track, below 1.0 = behind, above 1.0 = ahead)
+- **`pacing_index`**: Delivery pace (1.0 = on track, below 1.0 = behind, above 1.0 = ahead): delivery from the package's start to `pacing_as_of`, divided by what its current budget, goal and flight would have expected by then under its pacing mode. It is not a `reporting_period` aggregate. Absent when expected delivery is zero or the seller cannot determine it
+- **`pacing_as_of`**: Time of the latest delivery `pacing_index` was computed from
 - **`projection`**: Optional seller projection of where the package is headed by flight end; see [Delivery projection](#delivery-projection)
 - **`rate`**: Effective pricing rate (e.g., CPM)
 - **`pricing_model`**: How the package is billed (cpm, cpcv, cpp, revenue_share, etc.)

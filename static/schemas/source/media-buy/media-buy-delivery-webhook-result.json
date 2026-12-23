@@ -133,8 +133,14 @@
           },
           "pacing_index": {
             "type": "number",
-            "description": "Aggregate media-buy delivery pace relative to the media-buy pacing plan. Authoritative for seller-optimized buys.",
+            "description": "The media buy's delivery from its start to pacing_as_of, divided by the delivery its current budget, goal and flight would have expected by then under its pacing mode (1.0 = on track, <1.0 = behind, >1.0 = ahead). Independent of reporting_period. Absent when expected delivery is zero or the seller cannot determine it. Authoritative for seller-optimized buys.",
             "minimum": 0
+          },
+          "pacing_as_of": {
+            "type": "string",
+            "format": "date-time",
+            "x-added-in": "4.0.0",
+            "description": "Time of the latest delivery pacing_index was computed from."
           },
           "totals": {
             "allOf": [
@@ -171,8 +177,14 @@
                     },
                     "pacing_index": {
                       "type": "number",
-                      "description": "Subordinate package pacing diagnostic. May be absent for seller-optimized packages without package-level pacing.",
+                      "description": "The package's delivery from its start to pacing_as_of, divided by the delivery its current budget, goal and flight would have expected by then under its pacing mode (1.0 = on track, <1.0 = behind, >1.0 = ahead). Independent of reporting_period. Absent when expected delivery is zero or the seller cannot determine it. A subordinate diagnostic for seller-optimized packages, which may omit it without package-level pacing.",
                       "minimum": 0
+                    },
+                    "pacing_as_of": {
+                      "type": "string",
+                      "format": "date-time",
+                      "x-added-in": "4.0.0",
+                      "description": "Time of the latest delivery pacing_index was computed from."
                     },
                     "pricing_model": {
                       "$ref": "/schemas/enums/pricing-model.json"
