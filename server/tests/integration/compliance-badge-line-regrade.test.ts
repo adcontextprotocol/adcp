@@ -142,8 +142,6 @@ describe.skipIf(!process.env.DATABASE_URL)('badge line re-grades', () => {
     }]));
   }
 
-  const ageDays = (at: Date) => (Date.now() - at.getTime()) / 86_400_000;
-
   function fanOutOn(agentUrl: string, line: string, run: Awaited<ReturnType<ComplianceDatabase['recordComplianceRun']>>['run']) {
     return runBadgeFanOut({
       complianceDb: db, agentUrl, declaredSpecialisms: PROFILE.specialisms, runId: run.id,
