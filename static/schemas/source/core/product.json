@@ -196,6 +196,18 @@
     "creative_policy": {
       "$ref": "/schemas/core/creative-policy.json"
     },
+    "simulated": {
+      "type": "boolean",
+      "x-added-in": "4.0.0",
+      "description": "When true, this product's data is simulated or synthetic. Buyers MUST NOT use it for commercial decisions, and SHOULD keep the flag on any copy they store or forward. Absent means not declared as simulated."
+    },
+    "simulated_disclosure": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000,
+      "x-added-in": "4.0.0",
+      "description": "Human-readable disclosure to show wherever the simulated product is shown. Present only with simulated true."
+    },
     "is_custom": {
       "type": "boolean",
       "description": "Whether this product is a request-specific configured offer rather than a reusable baseline product. Sellers MUST set true when targeting, disclosed resolution, pricing, forecast assumptions, inventory, or terms are bound for a particular discovery/refinement lineage. Products issued through targeting-aware discovery include expires_at even when exact acceptance omits targeting_resolution. For backward compatibility, is_custom alone does not make expires_at schema-required."
