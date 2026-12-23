@@ -2839,8 +2839,17 @@
       // Keep them in sync.
       if (badges.length === 0) {
         const status = cs?.status;
+        // A graded run that skipped steps the agent refused without a
+        // credential carries a needs_credentials notice and earns no badge.
+        // A not-graded card ('unknown') explains itself in its headline.
+        const badgeWithheldNeedsCredentials = status !== 'opted_out' && status !== 'unknown' &&
+          Array.isArray(cs?.notices) && cs.notices.some(notice => notice?.code === 'needs_credentials');
         let hint;
-        if (!hasAuth) {
+        if (badgeWithheldNeedsCredentials) {
+          hint = hasAuth
+            ? `Badge withheld: the last check skipped steps the agent refused without credentials. A credential is now saved, so the next check ${nextCheckCopy} can earn a badge.`
+            : 'Badge withheld: some steps couldn\'t be tested without credentials. Save a credential (above) to earn a badge.';
+        } else if (!hasAuth) {
           // Three flavors: eligible reassurance, not-eligible upfront, generic.
           // Earlier draft conflated not-eligible with eligible by appending
           // "so once storyboards pass…" — promising a badge they can't earn.

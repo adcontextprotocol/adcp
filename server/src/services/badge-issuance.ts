@@ -15,6 +15,7 @@ import { notifySystemError } from '../addie/error-notifier.js';
 import { logger as baseLogger } from '../logger.js';
 import { getEffectiveGradingDecision } from '../db/verification-profile-db.js';
 import { isComplianceRefreshAccessFailure } from './compliance-refresh-authorization.js';
+import { badgeWithheldReasonForRun } from '../compliance/auth-refusal.js';
 
 const logger = baseLogger.child({ module: 'badge-issuance' });
 
@@ -26,7 +27,16 @@ export interface BadgeIssuanceResult {
   revoked: Array<{ role: BadgeRole; reason: string; adcp_version: string }>;
   degraded: Array<{ role: BadgeRole; adcp_version: string }>;
   unchanged: Array<{ role: BadgeRole; adcp_version: string }>;
+  /**
+   * Roles this run verified but could not award, renew or upgrade because it
+   * skipped steps for lack of a credential. An existing badge among them is
+   * also reported as unchanged.
+   */
+  withheld?: Array<{ role: BadgeRole; adcp_version: string }>;
 }
+
+/** The stored run a badge fan-out draws its evidence from; only its notices are read. */
+export type BadgeSourceRun = Parameters<typeof badgeWithheldReasonForRun>[0];
 
 function advertisesPublicBadgeVersion(
   supportedVersions: readonly string[] | undefined,
@@ -102,6 +112,10 @@ export async function revokeUnsupportedPublicBadges(params: {
  * @param storyboardStatuses - Latest storyboard results from the compliance run
  * @param overallPassing - Whether the overall compliance run was passing
  * @param membershipOrgId - The org that owns the agent (for membership gating)
+ * @param withholdIssuance - The run skipped steps for lack of a credential
+ *   (badgeWithheldReasonForRun): a role it verifies is neither issued, renewed
+ *   (no re-signed token), nor restored from degraded. Degradation and
+ *   revocation of roles it does not verify are unaffected.
  */
 export async function processAgentBadges(
   complianceDb: ComplianceDatabase,
@@ -115,6 +129,7 @@ export async function processAgentBadges(
   requalificationAttempt = false,
   sourceRunId?: string | null,
   onlyRoles?: ReadonlySet<BadgeRole>,
+  withholdIssuance = false,
 ): Promise<BadgeIssuanceResult> {
   const result: BadgeIssuanceResult = { issued: [], revoked: [], degraded: [], unchanged: [] };
 
@@ -217,7 +232,17 @@ export async function processAgentBadges(
       policyVersion: grading.assessment?.policy_version ?? null,
     };
 
-    if (gradingPasses) {
+    if (gradingPasses && withholdIssuance) {
+      // The run left calls untested because the agent refused them without a
+      // credential. It cannot award, renew or upgrade the badge; an existing
+      // one keeps its current status, token and evidence.
+      (result.withheld ??= []).push({ role: roleResult.role, adcp_version: adcpVersion });
+      if (existing) result.unchanged.push({ role: roleResult.role, adcp_version: adcpVersion });
+      logger.info(
+        { agentUrl, role: roleResult.role, adcpVersion, existingStatus: existing?.status ?? null },
+        'Badge withheld: the run skipped steps for lack of a credential',
+      );
+    } else if (gradingPasses) {
       // Spec-only issuance for now. The 'live' axis lights up later when the
       // canonical-campaign runner ships; an existing 'live' mode on a badge
       // is preserved (we only add 'spec' here, never remove 'live').
@@ -403,8 +428,23 @@ export async function runBadgeFanOut(params: {
   throwOnFailure?: boolean;
   /** Restrict reconciliation to exact roles (used by profile selection). */
   roles?: readonly BadgeRole[];
+  /**
+   * The stored run this fan-out's evidence comes from. Every caller passes
+   * it: a run that skipped any step for lack of a credential
+   * (badgeWithheldReasonForRun) may still degrade or revoke badges, but it
+   * never awards, renews or upgrades one.
+   */
+  sourceRun?: BadgeSourceRun;
 }): Promise<BadgeIssuanceResult> {
   const { complianceDb, agentUrl, declaredSpecialisms, runId, supportedVersions } = params;
+  const badgeWithheldReason = badgeWithheldReasonForRun(params.sourceRun);
+  const withholdIssuance = badgeWithheldReason !== undefined;
+  if (withholdIssuance) {
+    logger.info(
+      { agentUrl, runId, reason: badgeWithheldReason },
+      'Badge issuance withheld for this run: it skipped steps for lack of a credential',
+    );
+  }
   const adcpVersions = (params.adcpVersions === undefined ? [DEFAULT_BADGE_ADCP_VERSION] : params.adcpVersions)
     .filter((version): version is string => typeof version === 'string' && version.length > 0);
   const aggregate: BadgeIssuanceResult = { issued: [], revoked: [], degraded: [], unchanged: [] };
@@ -526,6 +566,7 @@ export async function runBadgeFanOut(params: {
       requalificationGeneration !== undefined,
       runId,
       onlyRoles,
+      withholdIssuance,
     );
     return result;
   }
@@ -600,12 +641,14 @@ export async function runBadgeFanOut(params: {
         requalificationGeneration !== undefined,
         runId,
         onlyRoles,
+        withholdIssuance,
       );
 
       for (const issued of versionResult.issued) aggregate.issued.push(issued);
       for (const revoked of versionResult.revoked) aggregate.revoked.push(revoked);
       for (const degraded of versionResult.degraded) aggregate.degraded.push(degraded);
       for (const unchanged of versionResult.unchanged) aggregate.unchanged.push(unchanged);
+      if (versionResult.withheld?.length) (aggregate.withheld ??= []).push(...versionResult.withheld);
     } catch (versionError) {
       if (isComplianceRefreshAccessFailure(versionError)) throw versionError;
       processingFailed = true;

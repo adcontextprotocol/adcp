@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BADGE_WITHHELD_NEEDS_CREDENTIALS_MESSAGE,
+  badgeWithheldReasonForRun,
+  hasCredentialSkippedStep,
   isAuthenticationRejection,
   isAuthRefusedAnonymousRun,
   isNeedsCredentialsSkip,
@@ -432,8 +435,12 @@ describe('complianceResultToDbInput with SDK needs_credentials output', () => {
     expect(input.not_graded_reason).toBeUndefined();
     expect(input.is_authoritative).toBe(true);
     expect(input.headline).toBe('1 passing, 1 partial; 2 step(s) not graded (needs credentials)');
-    // The SDK's own notice stays, unchanged, and is never read back as not graded.
-    expect(input.notices_json).toContainEqual(SDK_NOTICE);
+    // The SDK's notice gives way to the hosted badge-withheld notice, keeping
+    // its storyboards, and is never read back as not graded.
+    expect(input.notices_json?.filter(notice => notice.code === NEEDS_CREDENTIALS_NOTICE_CODE)).toEqual([{
+      severity: 'warning', code: NEEDS_CREDENTIALS_NOTICE_CODE, message: BADGE_WITHHELD_NEEDS_CREDENTIALS_MESSAGE,
+      storyboard_ids: ['media_buy_seller'],
+    }]);
     expect(notGradedReasonForRun(input)).toBeUndefined();
     const buy = input.storyboard_statuses?.find(status => status.storyboard_id === 'media_buy_seller');
     expect(buy?.failure_count ?? 0).toBe(0);
@@ -456,5 +463,131 @@ describe('complianceResultToDbInput with SDK needs_credentials output', () => {
       { credentialed: false });
     expect(targeted.not_graded_reason).toBeUndefined();
     expect(notGradedReasonForRun(targeted)).toBeUndefined();
+  });
+});
+
+/**
+ * Badge policy (adcp#9701): a graded run that skipped any step for lack of a
+ * credential is published normally but never awards, renews or upgrades a
+ * badge. Setup gaps are left out of the storyboard denominator, so without
+ * this a mixed anonymous run could grade passing on partial evidence.
+ */
+describe('a run that skipped any step for lack of a credential', () => {
+  /** An anonymous run where the agent served every call: nothing skipped for credentials. */
+  function servedAnonymousRun(): ComplianceResult {
+    const run = sandboxRun({
+      media: [
+        { step: 'get_products', step_id: 'get_products', task: 'get_products', passed: true, duration_ms: 4 },
+        { step: 'create_media_buy', step_id: 'create_media_buy', task: 'create_media_buy', passed: true, duration_ms: 4 },
+      ],
+    });
+    return { ...run, overall_status: 'passing', notices: [] } as unknown as ComplianceResult;
+  }
+
+  /** get_products served anonymously, create_media_buy refused; `skip` builds the refusal's shape. */
+  function mixedRun(skip: (task: string, stepId: string) => Step, notices: unknown[] = []): ComplianceResult {
+    const run = sandboxRun({
+      media: [
+        { step: 'get_products', step_id: 'get_products', task: 'get_products', passed: true, duration_ms: 4 },
+        skip('create_media_buy', 'create_media_buy'),
+      ],
+    });
+    return { ...run, overall_status: 'passing', notices } as unknown as ComplianceResult;
+  }
+
+  describe('hasCredentialSkippedStep', () => {
+    it.each([
+      ['a needs_credentials skip (track projection)', mixedRun(sdkTrackSkip)],
+      ['a canonical requirement_unmet / credentials skip', mixedRun(canonicalCredentialsSkip)],
+      ['a canonical skip object on a storyboard step result', mixedRun(sdkStoryboardSkip)],
+    ])('matches %s', (_label, run) => {
+      expect(hasCredentialSkippedStep(run)).toBe(true);
+    });
+
+    it('matches a refused seed call, in any track', () => {
+      const run = sandboxRun({
+        seeding: [sdkTrackSkip('comply_test_controller', 'seed_product')],
+        media: [{ step: 'get_products', step_id: 'get_products', task: 'get_products', passed: true, duration_ms: 4 }],
+      });
+      expect(hasCredentialSkippedStep(run)).toBe(true);
+    });
+
+    it('matches a dependent step the SDK cascaded the skip to', () => {
+      const run = servedAnonymousRun();
+      run.tracks[1].scenarios.push({
+        scenario: 'media_buy_seller/deliver', overall_passed: true,
+        steps: [{ step: 'Check delivery', step_id: 'delivery', task: 'get_media_buy_delivery', passed: true, skipped: true,
+          duration_ms: 0, skip_reason: 'needs_credentials', requirement: 'credentials' }],
+      } as never);
+      expect(hasCredentialSkippedStep(run)).toBe(true);
+    });
+
+    it("matches the SDK's run-level notice on its own", () => {
+      expect(hasCredentialSkippedStep({ ...servedAnonymousRun(), notices: [SDK_NOTICE] })).toBe(true);
+    });
+
+    it('does not fire on a fully served anonymous run, or on other setup gaps', () => {
+      expect(hasCredentialSkippedStep(servedAnonymousRun())).toBe(false);
+      const otherGaps = mixedRun((task, step_id) => ({
+        step: task, step_id, task, passed: true, skipped: true, duration_ms: 0,
+        skip_reason: 'requirement_unmet', requirement: 'controller',
+      }));
+      expect(hasCredentialSkippedStep(otherGaps)).toBe(false);
+    });
+  });
+
+  describe('complianceResultToDbInput', () => {
+    it.each([
+      ['a needs_credentials skip', mixedRun(sdkTrackSkip, [SDK_NOTICE])],
+      ['a canonical requirement_unmet / credentials skip, with no SDK notice', mixedRun(canonicalCredentialsSkip)],
+    ])('grades and publishes a mixed anonymous run with %s, and stores the badge-withheld notice', (_label, result) => {
+      const input = complianceResultToDbInput(result, agentUrl, 'production', 'heartbeat', undefined, { credentialed: false });
+      // Graded and published normally: the owner sees their status.
+      expect(input.not_graded_reason).toBeUndefined();
+      expect(input.is_authoritative).toBe(true);
+      expect(isAuthoritativeComplianceRun(input)).toBe(true);
+      expect(input.headline).not.toBe(NEEDS_CREDENTIALS_HEADLINE);
+      // One needs_credentials notice, carrying the owner-facing explanation.
+      expect(input.notices_json?.filter(notice => notice.code === NEEDS_CREDENTIALS_NOTICE_CODE))
+        .toEqual([expect.objectContaining({ severity: 'warning', message: BADGE_WITHHELD_NEEDS_CREDENTIALS_MESSAGE })]);
+      // Badge paths read the stored run, and withhold.
+      expect(badgeWithheldReasonForRun(input)).toBe('needs_credentials');
+      expect(notGradedReasonForRun(input)).toBeUndefined();
+    });
+
+    it('lets a fully served anonymous run earn its badge: no notice, nothing withheld', () => {
+      const input = complianceResultToDbInput(servedAnonymousRun(), agentUrl, 'production', 'heartbeat', undefined,
+        { credentialed: false });
+      expect(input.is_authoritative).toBe(true);
+      expect(input.notices_json?.some(notice => notice.code === NEEDS_CREDENTIALS_NOTICE_CODE)).toBe(false);
+      expect(badgeWithheldReasonForRun(input)).toBeUndefined();
+    });
+
+    it('leaves a credentialed run unaffected', () => {
+      // The SDK never skips a step for credentials on a run that sent one.
+      const input = complianceResultToDbInput(servedAnonymousRun(), agentUrl, 'production', 'heartbeat', undefined,
+        { credentialed: true });
+      expect(input.is_authoritative).toBe(true);
+      expect(badgeWithheldReasonForRun(input)).toBeUndefined();
+    });
+
+    it('still publishes a fully refused run as not graded, which also withholds', () => {
+      const input = complianceResultToDbInput(sdkNotGradedRun(), agentUrl, 'production', 'heartbeat', undefined,
+        { credentialed: false });
+      expect(input.not_graded_reason).toBe('needs_credentials');
+      expect(input.is_authoritative).toBe(false);
+      expect(notGradedReasonForRun(input)).toBe('needs_credentials');
+      expect(badgeWithheldReasonForRun(input)).toBe('needs_credentials');
+    });
+  });
+
+  describe('badgeWithheldReasonForRun', () => {
+    it('reads any stored needs_credentials notice, and nothing else', () => {
+      expect(badgeWithheldReasonForRun({ notices_json: [SDK_NOTICE] })).toBe('needs_credentials');
+      expect(badgeWithheldReasonForRun({ notices_json: [{ code: 'deprecated_field' }, null] })).toBeUndefined();
+      expect(badgeWithheldReasonForRun({ notices_json: null })).toBeUndefined();
+      expect(badgeWithheldReasonForRun(null)).toBeUndefined();
+      expect(badgeWithheldReasonForRun(undefined)).toBeUndefined();
+    });
   });
 });

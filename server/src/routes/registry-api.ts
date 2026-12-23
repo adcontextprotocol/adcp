@@ -8232,6 +8232,7 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
             supportedVersions,
             roles: [role],
             throwOnFailure: true,
+            sourceRun: source,
           });
           await completeGradingProfileProjectionJob({
             agentUrl, role, adcpVersion, selectionRevision: selection.revision,
@@ -9400,6 +9401,7 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
             adcpVersions: badgeVersions,
             supportedVersions,
             throwOnFailure: true,
+            sourceRun: run,
           });
         } else {
           await revokeUnsupportedPublicBadges({
@@ -9546,6 +9548,7 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
                   supportedVersions: complyResult.agent_profile?.adcp_supported_versions
                     ?? runTargetSelection.supportedVersions,
                   throwOnFailure: true,
+                  sourceRun: run,
                 });
               } catch (error) {
                 if (isComplianceRefreshAccessFailure(error)) throw error;

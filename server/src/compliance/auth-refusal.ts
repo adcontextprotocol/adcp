@@ -138,7 +138,7 @@ interface RunStepLike extends AuthRejectionEvidence {
   observation_data?: unknown;
 }
 
-interface RunLike {
+export interface RunLike {
   overall_status?: string;
   completeness?: string;
   /** Set by newer SDKs on a run they could not grade at all (adcp-client#4067). */
@@ -245,6 +245,60 @@ export function isAuthRefusedAnonymousRun(run: RunLike, context: { credentialed:
 
   const { refused, served } = protectedCallOutcomes(run);
   return refused && !served;
+}
+
+/** Why a graded run could not award, renew or upgrade a badge. */
+export type BadgeWithheldReason = 'needs_credentials';
+
+/**
+ * Owner notice on a graded run that skipped any step for lack of a credential.
+ * Stored with the `needs_credentials` code; the message, not the code, tells
+ * it apart from the not-graded headline and from the SDK's own notice.
+ */
+export const BADGE_WITHHELD_NEEDS_CREDENTIALS_MESSAGE =
+  "Badge withheld: some steps couldn't be tested without credentials. Save a credential for this agent to earn a badge.";
+
+/**
+ * True when any step of the run, in any track, was skipped because the agent
+ * refused it without a credential: a `needs_credentials` skip or a canonical
+ * `requirement_unmet` / `credentials` skip, including fixture seeding and the
+ * dependent steps the SDK cascades it to. The SDK's run-level
+ * `needs_credentials` notice counts too: it is emitted whenever any step was
+ * skipped that way. Discovery steps are not exempt here.
+ *
+ * Setup gaps such as these are left out of the storyboard denominator, so a
+ * mixed anonymous run can grade `passing` without ever testing the calls the
+ * agent refused. Such a run is graded and published normally, but it never
+ * awards, renews or upgrades a badge (see badgeWithheldReasonForRun). The SDK
+ * skips steps this way only on a run that carried no credential.
+ */
+export function hasCredentialSkippedStep(run: RunLike): boolean {
+  if (hasNeedsCredentialsNotice(run)) return true;
+  for (const track of run.tracks ?? []) {
+    for (const scenario of track.scenarios ?? []) {
+      for (const step of scenario.steps ?? []) {
+        if (isNeedsCredentialsSkip(step)) return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * Why a recorded run may not award, renew or upgrade a badge, read back from
+ * its stored notices. complianceResultToDbInput stores a `needs_credentials`
+ * notice on every run hasCredentialSkippedStep matches, and the SDK emits one
+ * only when it skipped a step for lack of a credential, so any stored notice
+ * with that code withholds the badge. Every badge path calls this on the run
+ * its evidence comes from; called without a run, it withholds nothing.
+ */
+export function badgeWithheldReasonForRun(run: {
+  notices_json?: ReadonlyArray<{ code?: unknown } | null> | null;
+} | null | undefined): BadgeWithheldReason | undefined {
+  if (!run || !Array.isArray(run.notices_json)) return undefined;
+  return run.notices_json.some(notice => notice?.code === NEEDS_CREDENTIALS_NOTICE_CODE)
+    ? 'needs_credentials'
+    : undefined;
 }
 
 /**

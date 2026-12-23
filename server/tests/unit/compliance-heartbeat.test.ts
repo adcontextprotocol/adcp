@@ -804,6 +804,42 @@ describe('runComplianceHeartbeatJob', () => {
     expect(mocks.releaseExecutionFence).toHaveBeenCalledOnce();
   });
 
+  // adcp#9701 badge policy: a mixed anonymous run (some calls served, some
+  // refused without a credential) is graded and published as usual, and the
+  // badge fan-out gets the stored run so it can withhold issuance and renewal.
+  it('publishes a graded mixed anonymous run and hands its stored run to badge fan-out', async () => {
+    const badgeWithheldNotice = {
+      severity: 'warning', code: 'needs_credentials',
+      message: "Badge withheld: some steps couldn't be tested without credentials. Save a credential for this agent to earn a badge.",
+    };
+    mocks.comply.mockResolvedValueOnce({
+      completeness: 'complete', overall_status: 'passing', observations: [],
+      summary: { headline: '3 passing; 1 step(s) not graded (needs credentials)' },
+      agent_profile: { specialisms: ['sales-broadcast-tv'], adcp_supported_versions: ['3.1'] },
+    });
+    mocks.complianceResultToDbInput.mockReturnValueOnce({
+      agent_url: 'https://agent.example.com/mcp', lifecycle_stage: 'testing', overall_status: 'passing',
+      headline: '3 passing; 1 step(s) not graded (needs credentials)', completeness: 'complete', is_authoritative: true,
+      tracks_json: [], storyboard_statuses: [], notices_json: [badgeWithheldNotice],
+    });
+    mocks.badgeEligibleVersionsForTargetSelection.mockReturnValue(['3.1']);
+    const storedRun = { id: 'mixed-run', notices_json: [badgeWithheldNotice] };
+    mocks.recordComplianceRun.mockResolvedValueOnce({ run: storedRun, statusTransition: null, storyboardStatuses: [] });
+    mocks.runBadgeFanOut.mockResolvedValueOnce({
+      issued: [], revoked: [], degraded: [], unchanged: [], withheld: [{ role: 'media-buy', adcp_version: '3.1' }],
+    });
+
+    const { runComplianceHeartbeatJob } = await import('../../src/addie/jobs/compliance-heartbeat.js');
+    const { notifyVerificationChange } = await import('../../src/notifications/compliance.js');
+
+    // Graded and published normally: the owner sees their status.
+    expect(await runComplianceHeartbeatJob({ limit: 1 })).toEqual({ checked: 1, passed: 1, failed: 0, skipped: 0 });
+    expect(mocks.recordComplianceRun).toHaveBeenCalledWith(expect.objectContaining({ is_authoritative: true, dry_run: false }));
+    expect(mocks.runBadgeFanOut).toHaveBeenCalledWith(expect.objectContaining({ runId: 'mixed-run', sourceRun: storedRun }));
+    expect(notifyVerificationChange).not.toHaveBeenCalled();
+    expect(mocks.deferComplianceCheckAfterInconclusiveTarget).not.toHaveBeenCalled();
+  });
+
   it('records a trusted 3.0-only grade and fans badges out on the 3.0 line alone', async () => {
     const adcp30Target = { requested: '3.0', version: '3.0.28' };
     const selection = { target: adcp30Target, confirmed: true, source: 'live', adcp3_0Only: true };

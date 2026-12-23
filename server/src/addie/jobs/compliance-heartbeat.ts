@@ -554,6 +554,7 @@ export async function runComplianceHeartbeatJob(
             runId: run.id,
             adcpVersions: badgeEligibleAdcpVersions,
             supportedVersions: complianceResult.agent_profile?.adcp_supported_versions ?? runTargetSelection.supportedVersions,
+            sourceRun: run,
           });
           assertExecutionFence();
 
