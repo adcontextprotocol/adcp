@@ -41,6 +41,13 @@ const SETUP_GAPS = new Set([
   'missing_test_controller', 'fixture_unavailable', 'unsatisfied_contract',
   'rate_abuse_opt_out', 'live_side_effect_opt_in_required',
   'operator_skip', 'controller_seeding_failed',
+  // The run carried no credential and the agent refused the call (HTTP
+  // 401/403 or AUTH_REQUIRED / AUTH_MISSING / AUTH_INVALID; adcp-client#4067).
+  // We could not grade it, so it is missing coverage, never an agent failure
+  // and never not_applicable. The track projection carries only this detailed
+  // reason; the canonical requirement_unmet / credentials skip on storyboard
+  // results is already a setup gap below.
+  'needs_credentials',
   // Deliberate deviation: the SDK canonicalizes this to not_applicable for a
   // wire-shape reason and weighs it through signingCoverage instead. No vector
   // reached the agent's verifier, so it is missing coverage, never a pass

@@ -8,6 +8,12 @@ import type { SupplyPathInput } from '../services/supply-path-contract.js';
 import { domain as supplyPathDomain, agentIdentity as supplyPathAgentIdentity } from '../services/supply-path-input.js';
 import { declaredSpecialismsNotApplicableForTarget } from '../compliance/forward-introduced-specialisms.js';
 import { isAuthoritativeComplianceRun, isCoverageIncomplete } from '../compliance/run-publication.js';
+import {
+  isAuthRefusedAnonymousRun,
+  NEEDS_CREDENTIALS_HEADLINE,
+  notGradedReasonForRun,
+  type NotGradedReason,
+} from '../compliance/auth-refusal.js';
 import { withStoryboardSkipDetails } from '../compliance/storyboard-skip-details.js';
 import {
   HEARTBEAT_TIMEOUT_STREAK_WINDOW,
@@ -205,7 +211,13 @@ import { verifyHostedPropertyOrigin } from "../services/hosted-property-origin-v
 import { PropertyCheckService } from "../services/property-check.js";
 import { PropertyCheckDatabase } from "../db/property-check-db.js";
 import { BulkPropertyCheckService } from "../services/bulk-property-check.js";
-import { ComplianceDatabase, type ComplianceRun, type LifecycleStage } from "../db/compliance-db.js";
+import {
+  ComplianceDatabase,
+  type AgentComplianceStatus,
+  type ComplianceRun,
+  type LifecycleStage,
+  type TrackSummaryEntry,
+} from "../db/compliance-db.js";
 import { VERIFICATION_MODES, isVerificationMode } from "../services/adcp-taxonomy.js";
 import { AgentSnapshotDatabase } from "../db/agent-snapshot-db.js";
 import { resolveUserAgentAuth } from "./helpers/resolve-user-agent-auth.js";
@@ -929,8 +941,28 @@ function toPublicComplianceObservation(obs: unknown, includeDiagnostics = false)
 
 function publicComplianceHeadline(status: string, headline: string | null): string | null {
   if (!headline) return null;
+  // Platform-authored text with nothing agent-supplied in it: the public sees
+  // why the agent is not graded, not just that an assessment was recorded.
+  if (status === 'unknown' && headline === NEEDS_CREDENTIALS_HEADLINE) return headline;
   return status === 'passing' ? 'Compliance check passed.'
     : 'Compliance assessment recorded. Details are available to the owner or operator.';
+}
+
+/**
+ * Track details join the newest authoritative run. A card published as not
+ * graded ('unknown') has no graded run behind it, so an older run's tracks
+ * would describe a verdict the card no longer shows.
+ */
+function publishedTrackDetails(status: Pick<AgentComplianceStatus, 'status' | 'track_details_json'>): TrackSummaryEntry[] {
+  return status.status === 'unknown' ? [] : status.track_details_json || [];
+}
+
+/** A refresh run's verdict; a run published as not graded reports `unknown`, never its stored status. */
+function refreshRunVerdict(run: ComplianceRun): { overall_status: string; not_graded_reason?: NotGradedReason } {
+  const notGradedReason = notGradedReasonForRun(run);
+  return notGradedReason
+    ? { overall_status: 'unknown', not_graded_reason: notGradedReason }
+    : { overall_status: run.overall_status };
 }
 
 /** Owner-only view of the newest attempt; never used to update the public verdict. */
@@ -4681,6 +4713,7 @@ registry.registerPath({
               badge_eligible: z.boolean().optional().openapi({ description: "True when this run can update public badge state." }),
               badge_eligible_adcp_versions: z.array(z.string()).optional().openapi({ description: "Public badge versions this run can issue, e.g. ['3.3']." }),
               overall_status: z.string().optional().openapi({ description: "Aggregate verdict from the run (passing / failing / partial / unknown). Only present when `ran` is true." }),
+              not_graded_reason: z.enum(['needs_credentials']).optional().openapi({ description: "Present when the run could not grade the agent and published it as not graded (overall_status `unknown`). `needs_credentials`: the agent refused calls made without signing in; save a credential for the agent, or allow anonymous calls on sandbox accounts." }),
               storyboards_passing: z.number().int().optional().openapi({ description: "Number of storyboards passing on this run." }),
               storyboards_total: z.number().int().optional().openapi({ description: "Number of storyboards evaluated on this run." }),
               observations_count: z.number().int().optional().openapi({ description: "Number of advisory observations emitted by this run." }),
@@ -7463,8 +7496,8 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
                 adcp_version: cs.adcp_version ?? null,
                 lifecycle_stage: cs.lifecycle_stage,
                 tracks: cs.tracks_summary_json || {},
-                track_details: cs.track_details_json || [],
-                coverage_incomplete: isCoverageIncomplete(cs.track_details_json),
+                track_details: publishedTrackDetails(cs),
+                coverage_incomplete: isCoverageIncomplete(publishedTrackDetails(cs)),
                 provenance: cs.provenance_json ?? null,
                 streak_days: cs.streak_days,
                 last_checked_at: cs.last_checked_at?.toISOString() || null,
@@ -7990,8 +8023,8 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
         badge_requalification_required: metadata?.badge_requalification_required ?? false,
         refresh_availability: HUMAN_REFRESH_AVAILABILITY,
         tracks: status.tracks_summary_json || {},
-        track_details: status.track_details_json || [],
-        coverage_incomplete: isCoverageIncomplete(status.track_details_json),
+        track_details: publishedTrackDetails(status),
+        coverage_incomplete: isCoverageIncomplete(publishedTrackDetails(status)),
         provenance: status.provenance_json ?? null,
         streak_days: status.streak_days,
         last_checked_at: status.last_checked_at?.toISOString() || null,
@@ -8199,6 +8232,7 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
             supportedVersions,
             roles: [role],
             throwOnFailure: true,
+            sourceRun: source,
           });
           await completeGradingProfileProjectionJob({
             agentUrl, role, adcpVersion, selectionRevision: selection.revision,
@@ -9299,6 +9333,7 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
       badge_eligible?: boolean;
       badge_eligible_adcp_versions?: string[];
       overall_status?: string;
+      not_graded_reason?: NotGradedReason;
       completeness?: string;
       is_authoritative?: boolean;
       provenance?: unknown;
@@ -9319,7 +9354,7 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
         test_session_id: request.test_session_id,
         requested_compliance_target: run.requested_compliance_target ?? undefined,
         adcp_version: run.adcp_version ?? undefined,
-        overall_status: run.overall_status,
+        ...refreshRunVerdict(run),
         completeness: run.completeness,
         is_authoritative: isAuthoritativeComplianceRun(run),
         provenance: run.provenance_json ?? null,
@@ -9366,6 +9401,7 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
             adcpVersions: badgeVersions,
             supportedVersions,
             throwOnFailure: true,
+            sourceRun: run,
           });
         } else {
           await revokeUnsupportedPublicBadges({
@@ -9429,7 +9465,15 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
           response_time_ms: Date.now() - complianceStart,
           success: true,
         });
-        if (complyResult.overall_status === 'auth_required' || isOAuthOwnerReauthorizationError(complyResult.agent_profile?.capabilities_probe_error)) {
+        // A run the SDK marks auth_required because the agent refused every
+        // protected call made without a credential (not_graded_reason
+        // needs_credentials) still ran: record it and publish it as not
+        // graded, like the older-SDK shape. Only a discovery refusal is the
+        // "needs OAuth" outcome.
+        const sdkNeedsCredentials = complyResult.overall_status === 'auth_required' &&
+          isAuthRefusedAnonymousRun(complyResult, { credentialed: complianceAuth !== undefined });
+        if ((complyResult.overall_status === 'auth_required' && !sdkNeedsCredentials) ||
+          isOAuthOwnerReauthorizationError(complyResult.agent_profile?.capabilities_probe_error)) {
           complianceSummary = {
             ran: false,
             test_session_id: request.test_session_id,
@@ -9442,6 +9486,8 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
             agentUrl,
             metadata?.lifecycle_stage || 'production',
             request.triggered_by,
+            undefined,
+            { credentialed: complianceAuth !== undefined },
           ), complyResult);
           dbInput.dry_run = false;
           dbInput.requested_compliance_target = runTargetSelection.target.requested;
@@ -9474,7 +9520,7 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
             requested_compliance_target: run.requested_compliance_target ?? undefined,
             adcp_version: run.adcp_version ?? undefined,
             ...(replayedExisting ? {} : badgeEligibilityMetadata(isAuthoritativeComplianceRun(run) ? runBadgeEligibleVersions : [])),
-            overall_status: run.overall_status,
+            ...refreshRunVerdict(run),
             completeness: run.completeness,
             is_authoritative: isAuthoritativeComplianceRun(run),
             provenance: run.provenance_json ?? null,
@@ -9502,6 +9548,7 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
                   supportedVersions: complyResult.agent_profile?.adcp_supported_versions
                     ?? runTargetSelection.supportedVersions,
                   throwOnFailure: true,
+                  sourceRun: run,
                 });
               } catch (error) {
                 if (isComplianceRefreshAccessFailure(error)) throw error;
