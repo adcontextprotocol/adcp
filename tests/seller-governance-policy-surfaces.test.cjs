@@ -435,7 +435,9 @@ test('failed outcomes preserve structured, attributed seller dispositions in aud
   }), true, JSON.stringify(request.errors));
 
   const auditSchema = readSchema('/schemas/governance/get-plan-audit-logs-response.json');
-  const entry = auditSchema.properties.plans.items.properties.entries.items;
+  const planRef = auditSchema.properties.plans.items.$ref;
+  assert.equal(planRef, '#/$defs/plan_audit_record');
+  const entry = auditSchema.$defs.plan_audit_record.properties.entries.items;
   assert.equal(entry.properties.error.$ref, '/schemas/governance/reported-outcome-error.json');
 });
 
@@ -482,11 +484,12 @@ test('governance-agent acceptance is an any-of matcher with a typed rejection', 
     rule.arrays.includes('profiles') && rule.arrays.includes('registry_profiles')));
 
   const productFields = readSchema('/schemas/media-buy/product-fields.json');
-  assert.ok(productFields.items.enum.includes('acceptance_policy_profile_ids'));
+  assert.equal(productFields.items.$ref, '/schemas/media-buy/product-field.json');
+  assert.ok(readSchema('/schemas/media-buy/product-field.json').enum.includes('acceptance_policy_profile_ids'));
   const legacyProductRequest = readSchema('/schemas/media-buy/get-products-request.json');
   assert.equal(
     legacyProductRequest.properties.fields.items.anyOf[0].$ref,
-    '/schemas/media-buy/product-fields.json#/items',
+    '/schemas/media-buy/product-field.json',
   );
   const validateLegacyProductRequest = await validator('/schemas/media-buy/get-products-request.json');
   assert.equal(validateLegacyProductRequest({

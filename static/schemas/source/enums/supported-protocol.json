@@ -1,0 +1,16 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/enums/supported-protocol.json",
+  "title": "Supported Protocol",
+  "description": "AdCP protocol an agent declares in get_adcp_capabilities supported_protocols, and a buyer names in the request's protocols filter. Values are snake_case; enums/adcp-protocol.json names the same protocols in kebab-case for task-lifecycle surfaces.",
+  "type": "string",
+  "enum": [
+    "media_buy",
+    "signals",
+    "governance",
+    "sponsored_intelligence",
+    "creative",
+    "brand",
+    "measurement"
+  ]
+}
