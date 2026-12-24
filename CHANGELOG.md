@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.2.15
+
+### Patch Changes
+
+- 4ae5ce6: Hosted grading on 3.2.x now recognises compliance bundle 3.1.34, which `@adcp/sdk` already publishes. The `3.1` alias resolves to 3.1.34, and its compliance, schema and signed protocol artifacts are copied unchanged from the 3.3 line. No protocol content changes.
+- 9698e2e: Let the `reporting_core` storyboard step `exact_nonempty_reject_mixed_selector` accept `INVALID_REQUEST` as well as `VALIDATION_ERROR`. The step sends `get_media_buy_delivery` with `reporting_revision_id` plus a delivery filter, which the request schema rejects, and the `get_media_buy_delivery` error table gives `INVALID_REQUEST` for a request that violates its schema. A seller that validates requests against the schema was failing the step for answering the spec code.
+
 ## 3.2.14
 
 ### Patch Changes
