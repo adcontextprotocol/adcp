@@ -124,7 +124,7 @@ async function execute(kind, {
     },
   };
   const capabilities = {
-    status: 'completed', adcp: { supported_versions: ['3.2'], idempotency: { supported: false } },
+    status: 'completed', adcp: { major_versions: [3], supported_versions: ['3.2'], idempotency: { supported: false } },
     supported_protocols: ['media_buy'], media_buy: { buying_modes: ['brief', 'wholesale'] },
     compliance_testing: { scenarios: ['seed_account', 'seed_product', 'seed_pricing_option', 'simulate_delivery'] },
   };

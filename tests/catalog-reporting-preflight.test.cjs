@@ -42,6 +42,7 @@ function io({
   const caps = {
     status: "completed",
     adcp: {
+      major_versions: [3],
       supported_versions: ["3.2"],
       idempotency: { supported: false },
     },
