@@ -102,7 +102,6 @@
     {"rule":"one-type","site":"name:follows (number,object)"},
     {"rule":"one-type","site":"name:format (object,string)"},
     {"rule":"one-type","site":"name:format_id (object,string)"},
-    {"rule":"one-type","site":"name:format_ids (array<object>,array<string>)"},
     {"rule":"one-type","site":"name:formats (array<object>,array<string>)"},
     {"rule":"one-type","site":"name:frequency (number,object)"},
     {"rule":"one-type","site":"name:frequency_cap (boolean,object)"},

@@ -52,7 +52,7 @@ In raw runner output, a check observed by a validation appears as a `validation_
 
 4.0 removes the exact plural `format_ids` fields. `format_options[]` becomes the only way a product declares the creative formats it accepts, so a 4.0 buyer sees no formats on a product that carries `format_ids` alone.
 
-**Fix:** author canonical `format_options[]` on every product. You can keep projecting `format_ids` for older 3.x buyers until 4.0. See [Canonical formats migration](/docs/creative/canonical-formats-migration).
+**Fix:** author canonical `format_options[]` on every product. The 4.0 product schema requires it. You can keep projecting `format_ids` for 3.x buyers. See [Canonical formats migration](/docs/creative/canonical-formats-migration).
 
 The check inspects every product in the `media_buy_seller` brief response, which returns up to five products. It uses the `all_fields_present` check kind; a runner that does not implement it reports the check as not observable.
 
@@ -344,6 +344,19 @@ None yet.
 ### Signals and Trusted Match
 
 None yet.
+
+### Format IDs
+
+| Removed | Use instead | Issue |
+|---|---|---|
+| `format_ids` on a product (`core/product.json`), with the deprecated branch that let a product carry `format_ids` alone | `format_options[]`, now required on every product | [#7629](https://github.com/adcontextprotocol/adcp/issues/7629) |
+| `format_ids` on a product placement (`core/placement.json`) and on a Trusted Match available package (`trusted-match/available-package.json`) | `format_options[]` | [#7629](https://github.com/adcontextprotocol/adcp/issues/7629) |
+| `format_ids` on a `create_media_buy` package (`media-buy/package-request.json`), and its echo on a package (`core/package.json`) and on a `get_media_buys` package | `format_option_refs`, or `format_kind` with `params` | [#7629](https://github.com/adcontextprotocol/adcp/issues/7629) |
+| The `format_ids` filter on `get_products` (`core/product-filters.json`), `list_creatives` (`core/creative-filters.json`) and the `acquire_rights` `campaign` | `format_kinds`, and `format_option_refs` where the filter has it | [#7629](https://github.com/adcontextprotocol/adcp/issues/7629) |
+| `format_ids` on both `list_creative_formats` requests | Canonical format discovery: the product's `format_options` and the creative agent's `creative.supported_formats` | [#7629](https://github.com/adcontextprotocol/adcp/issues/7629) |
+| `format_ids` on a `format_restriction` acceptance-policy requirement (`media-buy/acceptance-policy-requirement.json`) | Name the format options in `description` | [#7629](https://github.com/adcontextprotocol/adcp/issues/7629) |
+
+Every object that held `format_ids` is open, so a 4.0 receiver ignores it when a 3.x peer still sends it. The one new failure is a product without `format_options`, which the 4.0 product schema rejects; the [`format_ids_removed_in_4_0`](#format_ids_removed_in_4_0) check grades it. An agent that serves both lines keeps accepting `format_ids` from 3.x callers and may keep projecting it for them; the training agent does both. The agent-profile `format_ids` on the AAO registry change feed (`core/registry-event.json`) stays for now, because that feed is not version-negotiated.
 
 ### Governance, property lists and brand
 

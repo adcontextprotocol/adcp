@@ -435,10 +435,10 @@ async function runTests() {
           "selection_type": "all"
         }
       ],
-      "format_ids": [
+      "format_options": [
         {
-          "agent_url": "https://creative.adcontextprotocol.org",
-          "id": "display_300x250_image"
+          "format_kind": "image",
+          "params": { "width": 300, "height": 250 }
         }
       ],
       "delivery_type": "non_guaranteed",

@@ -22,8 +22,10 @@ const VECTOR_PATH = path.join(
 const vectors = JSON.parse(fs.readFileSync(VECTOR_PATH, 'utf8'));
 
 function loadSchemaUri(uri) {
-  if (!uri.startsWith('/schemas/')) throw new Error(`Unexpected schema URI: ${uri}`);
-  const relative = uri.slice('/schemas/'.length);
+  // Released bundles under dist/schemas reference each other by absolute URL.
+  const local = uri.replace(/^https:\/\/adcontextprotocol\.org(?=\/schemas\/)/, '');
+  if (!local.startsWith('/schemas/')) throw new Error(`Unexpected schema URI: ${uri}`);
+  const relative = local.slice('/schemas/'.length);
   const versionMatch = relative.match(/^(\d+\.\d+\.\d+)\/(.+)$/);
   const filename = versionMatch
     ? path.join(REPO_ROOT, 'dist', 'schemas', versionMatch[1], versionMatch[2])
@@ -245,14 +247,27 @@ test('listed_purchase uses only seller-issued account fences and ordinary buy_pr
   }
 });
 
-test('a 3.2 seller keeps products-only legacy discovery executable through its legacy create facade', async () => {
-  const [validateDiscoveryRequest, validateDiscoveryResponse, validateCreateRequest] = await Promise.all([
-    compileSchema(loadSchemaUri('/schemas/media-buy/get-products-request.json')),
-    compileSchema(loadSchemaUri('/schemas/media-buy/get-products-response.json')),
-    compileSchema(loadSchemaUri('/schemas/media-buy/create-media-buy-request.json')),
-  ]);
+// The newest released bundle of a release line, such as 3.2 -> 3.2.14. The
+// legacy facade answers in its own line's shape: 4.0 removes the products'
+// format_ids (#7629), so the source schemas no longer describe it.
+function latestReleasedBundle(line) {
+  const pattern = new RegExp(`^${line.replace('.', '\\.')}\\.(\\d+)$`);
+  const patches = fs.readdirSync(path.join(REPO_ROOT, 'dist', 'schemas'))
+    .map(name => name.match(pattern))
+    .filter(Boolean)
+    .map(match => Number(match[1]));
+  assert.ok(patches.length > 0, `no released ${line}.x schema bundle under dist/schemas`);
+  return `${line}.${Math.max(...patches)}`;
+}
 
+test('a 3.2 seller keeps products-only legacy discovery executable through its legacy create facade', async () => {
   for (const reverse of vectors.reverse_compatibility_cases) {
+    const bundle = latestReleasedBundle(reverse.seller_version);
+    const [validateDiscoveryRequest, validateDiscoveryResponse, validateCreateRequest] = await Promise.all([
+      compileSchema(loadSchemaUri(`/schemas/${bundle}/media-buy/get-products-request.json`)),
+      compileSchema(loadSchemaUri(`/schemas/${bundle}/media-buy/get-products-response.json`)),
+      compileSchema(loadSchemaUri(`/schemas/${bundle}/media-buy/create-media-buy-request.json`)),
+    ]);
     const source = vectors.cases[reverse.source_case_index];
     assert.equal(validateDiscoveryRequest(source.legacy_request), true, validationMessage(validateDiscoveryRequest));
     assert.equal(validateDiscoveryResponse(source.legacy_response), true, validationMessage(validateDiscoveryResponse));

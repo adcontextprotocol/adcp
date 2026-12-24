@@ -2563,7 +2563,7 @@ test("targeting resolution requires expiration without tightening legacy custom 
       },
     ],
     channels: ["olv"],
-    format_ids: [{ agent_url: "https://creative.example", id: "video_30s" }],
+    format_options: [{ format_kind: "video_hosted", params: { duration_ms_exact: 30000 } }],
     placements: [
       {
         kind: "publisher_ref",
