@@ -1,5 +1,5 @@
 id: media_buy_seller/pending_creatives_to_start
-version: "1.0.1"
+version: "1.0.2"
 title: "Creative sync unblocks pending_creatives → pending_start"
 category: media_buy_seller
 summary: "Verifies that a media buy created without creatives sits in pending_creatives until sync_creatives completes, then transitions to pending_start."
@@ -7,13 +7,19 @@ track: media_buy
 requires:
   - controller
 
-# This scenario requires both a creative library and an explicit auto-approval
-# declaration. Sellers that lack either capability grade not_applicable rather
-# than false-failing on an out-of-scope or manual-review workflow.
+# This scenario requires a creative library, an explicit auto-approval
+# declaration, and an explicit declaration that the seller accepts a buy with
+# no creatives. Sellers that lack any of these grade not_applicable rather
+# than false-failing on an out-of-scope or manual-review workflow — a seller
+# that declares media_buy.accepts_create_without_creatives: false (or does
+# not declare it) rejects the create in the first phase by design, so it must
+# not be graded on the pending_creatives transition that follows.
 requires_all_capabilities:
   - path: media_buy.creative_approval_mode
     equals: auto_approve
   - path: creative.has_creative_library
+    equals: true
+  - path: media_buy.accepts_create_without_creatives
     equals: true
 
 required_tools:
@@ -34,6 +40,9 @@ narrative: |
   common integration gap when creative and media buy systems live on different backends.
   Sellers with manual creative review declare media_buy.creative_approval_mode:
   require_human and skip this auto-approval-dependent scenario as not_applicable.
+  Sellers that declare media_buy.accepts_create_without_creatives: false, and
+  sellers that do not declare it, also grade not_applicable — the create in the
+  first phase is one they reject (with UNSUPPORTED_FEATURE) by design.
 
 agent:
   interaction_model: media_buy_seller
