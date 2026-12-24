@@ -126,34 +126,6 @@ test('lifecycle status is metadata, not part of generated type names', () => {
   assert.deepEqual(offenders, [], `Lifecycle markers belong in metadata, not titles:\n${offenders.join('\n')}`);
 });
 
-test('format_ids is deprecated in 3.2 and removed in 4.0 everywhere', () => {
-  const offenders = [];
-
-  for (const file of findJsonFiles(SOURCE_DIR)) {
-    const schema = JSON.parse(fs.readFileSync(file, 'utf8'));
-    walk(schema, '', (node, pointer) => {
-      if (pointer.includes('/examples/')) return;
-      const formatIds = node.properties?.format_ids;
-      if (formatIds === null || typeof formatIds !== 'object') return;
-
-      const description = formatIds.description || '';
-      if (
-        formatIds.deprecated !== true ||
-        !/deprecated in AdCP 3\.2/i.test(description) ||
-        !/removed in AdCP 4\.0/i.test(description)
-      ) {
-        offenders.push(`${path.relative(SOURCE_DIR, file)}#${pointer || '/'}/properties/format_ids`);
-      }
-    });
-  }
-
-  assert.deepEqual(
-    offenders,
-    [],
-    `Every format_ids field must be deprecated in 3.2 and scheduled for 4.0 removal:\n${offenders.join('\n')}`,
-  );
-});
-
 // #7629: 4.0 removes the exact plural format_ids. The registry-event agent
 // profile keeps it for now: AAO serves that change feed without version
 // negotiation (see the v4-compatibility registry).
@@ -232,6 +204,34 @@ test('4.0 removes the exact plural format_ids and requires format_options on pro
     validateProduct({ ...product, format_options: formatOptions, format_ids: formatIds }),
     true,
     'a 3.x dual-emitting product still validates: the product is open, so 4.0 ignores its format_ids',
+  );
+});
+
+test('format_ids is deprecated in 3.2 and removed in 4.0 everywhere', () => {
+  const offenders = [];
+
+  for (const file of findJsonFiles(SOURCE_DIR)) {
+    const schema = JSON.parse(fs.readFileSync(file, 'utf8'));
+    walk(schema, '', (node, pointer) => {
+      if (pointer.includes('/examples/')) return;
+      const formatIds = node.properties?.format_ids;
+      if (formatIds === null || typeof formatIds !== 'object') return;
+
+      const description = formatIds.description || '';
+      if (
+        formatIds.deprecated !== true ||
+        !/deprecated in AdCP 3\.2/i.test(description) ||
+        !/removed in AdCP 4\.0/i.test(description)
+      ) {
+        offenders.push(`${path.relative(SOURCE_DIR, file)}#${pointer || '/'}/properties/format_ids`);
+      }
+    });
+  }
+
+  assert.deepEqual(
+    offenders,
+    [],
+    `Every format_ids field must be deprecated in 3.2 and scheduled for 4.0 removal:\n${offenders.join('\n')}`,
   );
 });
 
