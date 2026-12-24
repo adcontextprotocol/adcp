@@ -1,0 +1,178 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://adcontextprotocol.org/schemas/3.3.8/core/reporting-coverage.json",
+  "title": "Reporting Coverage",
+  "x-status": "experimental",
+  "description": "Reporting support for one offering at one evaluation boundary, independent of freshness, finality and delivery health.",
+  "type": "object",
+  "definitions": {
+    "ReportingMediaBuyId": {
+      "title": "Reporting Media Buy ID",
+      "x-adcp-model-context-inline": true,
+      "type": "string",
+      "maxLength": 500,
+      "minLength": 1,
+      "x-entity": "media_buy"
+    },
+    "ReportingPackageId": {
+      "title": "Reporting Package ID",
+      "x-adcp-model-context-inline": true,
+      "type": "string",
+      "maxLength": 500,
+      "minLength": 1,
+      "x-entity": "package"
+    }
+  },
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": [
+        "full",
+        "partial",
+        "none",
+        "unknown"
+      ]
+    },
+    "evaluated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "media_buy_ids": {
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+        "$ref": "#/definitions/ReportingMediaBuyId"
+      },
+      "uniqueItems": true,
+      "description": "Exact media-buy denominator, including unsupported and unknown buys. An empty array is an explicitly evaluated zero-buy scope."
+    },
+    "fully_covered_media_buy_ids": {
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+        "$ref": "#/definitions/ReportingMediaBuyId"
+      },
+      "uniqueItems": true
+    },
+    "partially_covered_media_buy_ids": {
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+        "$ref": "#/definitions/ReportingMediaBuyId"
+      },
+      "uniqueItems": true
+    },
+    "unsupported_media_buy_ids": {
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+        "$ref": "#/definitions/ReportingMediaBuyId"
+      },
+      "uniqueItems": true
+    },
+    "unknown_media_buy_ids": {
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+        "$ref": "#/definitions/ReportingMediaBuyId"
+      },
+      "uniqueItems": true
+    },
+    "not_owed_media_buy_ids": {
+      "$ref": "https://adcontextprotocol.org/schemas/3.3.8/core/reporting-coverage.json#/properties/unknown_media_buy_ids"
+    },
+    "package_ids": {
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+        "$ref": "#/definitions/ReportingPackageId"
+      },
+      "uniqueItems": true,
+      "description": "Exact package denominator for the evaluated media buys."
+    },
+    "covered_package_ids": {
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+        "$ref": "#/definitions/ReportingPackageId"
+      },
+      "uniqueItems": true
+    },
+    "unsupported_package_ids": {
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+        "$ref": "#/definitions/ReportingPackageId"
+      },
+      "uniqueItems": true
+    },
+    "unknown_package_ids": {
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+        "$ref": "#/definitions/ReportingPackageId"
+      },
+      "uniqueItems": true
+    },
+    "not_owed_package_ids": {
+      "$ref": "https://adcontextprotocol.org/schemas/3.3.8/core/reporting-coverage.json#/properties/unknown_package_ids"
+    },
+    "limitations": {
+      "type": "array",
+      "maxItems": 100,
+      "description": "Stable reasons that some requested scope is not covered by the exact selected offering. These are capability facts, not delivery failures.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "offering_unsupported",
+              "account_entitlement_unavailable",
+              "credential_scope_insufficient",
+              "provider_limitation",
+              "capability_unknown"
+            ]
+          },
+          "media_buy_id": {
+            "$ref": "#/definitions/ReportingMediaBuyId"
+          },
+          "package_ids": {
+            "type": "array",
+            "maxItems": 1000,
+            "items": {
+              "$ref": "#/definitions/ReportingPackageId"
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "reason",
+          "media_buy_id"
+        ],
+        "additionalProperties": true
+      }
+    }
+  },
+  "required": [
+    "status",
+    "evaluated_at",
+    "media_buy_ids",
+    "fully_covered_media_buy_ids",
+    "partially_covered_media_buy_ids",
+    "unsupported_media_buy_ids",
+    "unknown_media_buy_ids",
+    "package_ids",
+    "covered_package_ids",
+    "unsupported_package_ids",
+    "unknown_package_ids",
+    "limitations"
+  ],
+  "x-adcp-validation": {
+    "partition": "Buy and package classes MUST each partition their denominator (pairwise disjoint, exact union). Omitted not_owed_media_buy_ids and not_owed_package_ids are empty. Only revisions may use these exemptions (see reporting-revision.json, coverage). Limitations MUST name in-scope IDs.",
+    "status": "Ignore not-owed IDs for status only. The explicit empty denominator is full, including all not owed. Use full if every owed buy is fully covered and every owed package covered. Otherwise use partial for any covered package, fully covered media buy, or partially covered media buy. A partially covered media buy counts as a covered item when excluding none and unknown. With no coverage use unknown for any unknown item, else none (all unsupported).",
+    "aggregation": "Not owed contributes no row, measured zero, or control total. Metrics over covered_package_ids are partial unless full; never label them complete buy/campaign totals. Do not weaken the selected definition."
+  },
+  "additionalProperties": true
+}
