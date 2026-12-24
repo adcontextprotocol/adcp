@@ -135,6 +135,8 @@ A `partial` response to the request above looks like:
 
 Every returned proposal carries typed `commercial_terms` and a `terms_digest` — the base64url SHA-256 of the [RFC 8785 JCS](https://www.rfc-editor.org/rfc/rfc8785) serialization of `commercial_terms`, prefixed with `sha256:`. Buyers can and should recompute it: digest agreement, not seller assertion, is what makes drafts comparable and alternatives verifiably distinct. Only `commercial_terms` is contractual. Narrative fields — `reason`, `suggestions`, `description`, and anything a buyer wrote in `ask` — are explanatory and never part of the deal a later [`accept_proposal`](/docs/media-buy/task-reference/accept_proposal) binds.
 
+The same holds for visuals (added in 4.0). A returned proposal can carry a [`presentation`](/docs/media-buy/task-reference/request_proposals#proposal-presentation), and returned products can carry `product_card` and `product_card_detailed`. They are [seller-supplied display content](/docs/media-buy/product-discovery/media-products#seller-supplied-display-content), outside `commercial_terms` and `terms_digest`. A successor does not inherit its source's `presentation`; the seller includes it again when it should remain.
+
 ## A realistic negotiation
 
 Sam is buying a $50,000 Acme Outdoor campaign from StreamHaus. Capability discovery says StreamHaus supports `total_budget`, `product_changes`, `alternatives`, and `criteria`, with `max_alternatives: 3`. Sam can therefore construct one mechanically checkable request: cap spend at USD 50,000, include premium video, omit run-of-site display, narrow geography to the US and Canada, and ask for three distinct mixes.

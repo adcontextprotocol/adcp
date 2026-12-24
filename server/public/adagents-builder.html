@@ -1547,6 +1547,29 @@
                     <input
                       type="radio"
                       name="agent-access-type"
+                      value="all-future"
+                      onchange="updateAgentAccessOptions()"
+                      style="margin-right: 8px"
+                    />
+                    <strong>Can sell all current and future properties</strong>
+                    <p style="margin: 4px 0 0 24px; font-size: 13px; color: #666">
+                        Tag-based: tags every property in this file "all", including ones you add later.
+                      </p>
+                  </label>
+
+                  <label
+                    style="
+                      display: block;
+                      padding: 8px;
+                      cursor: pointer;
+                      border: 2px solid var(--color-border);
+                      border-radius: 8px;
+                      margin-bottom: 8px;
+                    "
+                  >
+                    <input
+                      type="radio"
+                      name="agent-access-type"
                       value="properties"
                       onchange="updateAgentAccessOptions()"
                       style="margin-right: 8px"
@@ -2223,6 +2246,13 @@
         }
       }
 
+      // Tag-based "all current + future" scope. The "all" tag is added to the
+      // exported file, never to state, so it goes away with the last agent using it.
+      function isAllFutureAgent(agent) {
+        return agent.authorization_type === 'property_tags'
+          && agent.property_tags?.length === 1 && agent.property_tags[0] === 'all';
+      }
+
       function updateJsonPreview() {
         syncFormatsFromTextarea({ silent: true });
         const fileType = document.querySelector('input[name="file-type"]:checked').value;
@@ -2288,6 +2318,13 @@
 
           if (state.properties.length > 0) {
             adagents.properties = state.properties;
+          }
+
+          if (state.agents.some(isAllFutureAgent)) {
+            if (adagents.properties) {
+              adagents.properties = state.properties.map(p => ({ ...p, tags: [...new Set([...(p.tags || []), 'all'])] }));
+            }
+            adagents.tags = { all: { name: 'All properties', description: 'Every property in this file' } };
           }
 
           if (state.formats.length > 0) {
@@ -4349,7 +4386,9 @@
         let accessType = 'properties';
         let selectedItems = [];
 
-        if (agent.authorization_type === 'property_tags') {
+        if (isAllFutureAgent(agent)) {
+          accessType = 'all-future';
+        } else if (agent.authorization_type === 'property_tags') {
           accessType = 'tags';
           selectedItems = agent.property_tags || [];
         } else if (agent.authorization_type === 'property_ids') {
@@ -4483,6 +4522,19 @@
           }
           agent.authorization_type = 'property_tags';
           agent.property_tags = tags;
+        } else if (accessType === 'all-future') {
+          if (state.properties.length === 0) {
+            alert('Add at least one property to the file before authorizing an agent for all properties.');
+            return;
+          }
+          // A publisher's own "all" tag on only some properties means something else.
+          const tagged = state.properties.filter(p => p.tags?.includes('all')).length;
+          if (tagged > 0 && tagged < state.properties.length && !state.agents.some(isAllFutureAgent)) {
+            alert('A tag named "all" is already used on only some properties. Rename or delete that tag before using this option.');
+            return;
+          }
+          agent.authorization_type = 'property_tags';
+          agent.property_tags = ['all'];
         } else {
           // "All" snapshots every property currently in the file as an explicit property_ids list.
           // v3 has no implicit "all + future" scope; re-edit the agent after adding new properties.
@@ -4619,6 +4671,22 @@
       // is normalized where possible (e.g. uppercase countries) rather than
       // dropped — the agent edit flow's save-time guards will catch anything
       // that still needs attention.
+      // Shared by both ways an existing file is loaded: JSON upload and domain fetch.
+      function stripGeneratedAllTag(data) {
+        // Drop the "all" tag an earlier export generated, so it does not come back
+        // as an ordinary tag. Export adds it again for all-future agents.
+        const allTag = data.tags?.all;
+        if (allTag?.name === 'All properties' && allTag.description === 'Every property in this file'
+            && (data.authorized_agents || []).every(a => !a.property_tags?.includes('all') || isAllFutureAgent(a))) {
+          delete data.tags.all;
+          (data.properties || []).forEach(p => {
+            if (!p.tags) return;
+            p.tags = p.tags.filter(t => t !== 'all');
+            if (p.tags.length === 0) delete p.tags;
+          });
+        }
+      }
+
       function normalizeImportedData(data) {
         const warnings = [];
         (data.authorized_agents || []).forEach((agent, i) => {
@@ -4648,6 +4716,8 @@
             });
           }
         });
+
+        stripGeneratedAllTag(data);
 
         // Normalize contact.domain to lowercase
         if (data.contact && data.contact.domain) {
@@ -4975,6 +5045,7 @@
           const result = await response.json();
 
           if (result.success && result.data.found && result.data.validation.raw_data) {
+            stripGeneratedAllTag(result.data.validation.raw_data);
             // File exists and is valid
             state.fileFound = true;
             const lastUpdated = result.data.validation.raw_data.last_updated

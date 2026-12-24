@@ -64,6 +64,13 @@ import {
   HOSTED_3_0_GOVERNANCE_POLICY,
 } from '../../compliance/hosted-3-0-governance.js';
 import { v4ReadinessReportForComplianceResult } from '../../compliance/v4-readiness.js';
+import {
+  BADGE_WITHHELD_NEEDS_CREDENTIALS_MESSAGE,
+  hasCredentialSkippedStep,
+  isAuthRefusedAnonymousRun,
+  NEEDS_CREDENTIALS_HEADLINE,
+  NEEDS_CREDENTIALS_NOTICE_CODE,
+} from '../../compliance/auth-refusal.js';
 import { createLogger } from '../../logger.js';
 import { withSdkSafeTransport, type SdkTransportOptions } from '../../utils/sdk-safe-fetch.js';
 import { createHostedRouteStoryboard } from '../../compliance/hosted-route-storyboard.js';
@@ -2040,6 +2047,11 @@ function specialismsGradableAtRelease(
     : declaredSpecialisms.filter(specialism => !notApplicable.has(specialism));
 }
 
+/** The storyboard whose result is a specialism's badge evidence, if the catalog knows it. */
+export function storyboardIdForSpecialism(specialism: string): string | undefined {
+  return SPECIALISM_CATALOG[specialism]?.storyboard_id;
+}
+
 /**
  * Project public, remediation-oriented badge blockers from the raw latest-run
  * storyboard rows. This is intentionally independent from
@@ -2249,8 +2261,28 @@ export function deriveVerificationStatus(
 // ── DB Adapter ────────────────────────────────────────────────────
 
 /**
+ * How the hosted runner authenticated a run. `credentialed` is true when it
+ * sent any credential: owner auth resolved from a member profile or agent
+ * context, or auth supplied with the request. Callers that cannot say leave
+ * it out, and the run is graded as before.
+ */
+export interface ComplianceRunAuthContext {
+  credentialed: boolean;
+}
+
+/**
  * Convert a ComplianceResult from @adcp/sdk into the shape expected
  * by ComplianceDatabase.recordComplianceRun().
+ *
+ * An anonymous run the agent refused (compliance/auth-refusal.ts) is recorded
+ * as not graded: audit evidence with the per-step diagnostics kept, a
+ * needs-credentials headline and notice, and `not_graded_reason` so
+ * recordComplianceRun publishes the card as not graded instead of failing.
+ *
+ * A graded run that skipped any step for lack of a credential is recorded
+ * with a badge-withheld `needs_credentials` notice instead: it publishes its
+ * grade as usual, but no badge path awards, renews or upgrades a badge from
+ * it (badgeWithheldReasonForRun).
  */
 export function complianceResultToDbInput(
   result: ComplianceResult,
@@ -2258,6 +2290,7 @@ export function complianceResultToDbInput(
   lifecycleStage: LifecycleStage,
   triggeredBy: TriggeredBy = 'manual',
   storyboardIds?: string[],
+  runAuth?: ComplianceRunAuthContext,
 ): RecordComplianceRunInput {
   const gradedResult = normalizeGradedTracks(result);
   const selectedStoryboardIds = storyboardIds?.length ? storyboardIds
@@ -2287,9 +2320,31 @@ export function complianceResultToDbInput(
   // empty top-level array so a clean run clears any older advisory state; only
   // payloads that omit the field entirely fall back to the legacy summary
   // location.
-  const notices = resultWithCompatibleNotices.notices !== undefined
+  const runnerNotices = resultWithCompatibleNotices.notices !== undefined
     ? resultWithCompatibleNotices.notices
     : resultWithCompatibleNotices.summary?.notices ?? null;
+  // Full-suite runs only: a targeted rerun is already audit-only and never
+  // publishes the card.
+  const needsCredentials = runAuth !== undefined && !storyboardIds?.length &&
+    isAuthRefusedAnonymousRun(result, runAuth);
+  // Newer SDKs emit their own needs_credentials notice (adcp-client#4067). On
+  // a run published as not graded, the hosted notice replaces it with the
+  // not-graded headline; on a graded run that skipped any step for lack of a
+  // credential, with the badge-withheld message. Either keeps the storyboards
+  // the SDK named, so the stored run carries one notice per code.
+  const hostedNeedsCredentialsMessage = needsCredentials
+    ? NEEDS_CREDENTIALS_HEADLINE
+    : hasCredentialSkippedStep(result) ? BADGE_WITHHELD_NEEDS_CREDENTIALS_MESSAGE : undefined;
+  const sdkNeedsCredentialsNotice = runnerNotices?.find(notice => notice.code === NEEDS_CREDENTIALS_NOTICE_CODE);
+  const sdkStoryboardIds = sdkNeedsCredentialsNotice?.storyboard_ids;
+  const notices = hostedNeedsCredentialsMessage
+    ? [...(runnerNotices ?? []).filter(notice => notice !== sdkNeedsCredentialsNotice), {
+        severity: 'warning',
+        code: NEEDS_CREDENTIALS_NOTICE_CODE,
+        message: hostedNeedsCredentialsMessage,
+        ...(Array.isArray(sdkStoryboardIds) && sdkStoryboardIds.length > 0 && { storyboard_ids: sdkStoryboardIds }),
+      }]
+    : runnerNotices;
 
   return {
     agent_url: agentUrl,
@@ -2299,7 +2354,7 @@ export function complianceResultToDbInput(
     runner_capability_version: result.summary.runner_capability_version ?? null,
     lifecycle_stage: lifecycleStage,
     overall_status,
-    headline: result.summary.headline,
+    headline: needsCredentials ? NEEDS_CREDENTIALS_HEADLINE : result.summary.headline,
     total_duration_ms: result.total_duration_ms,
     tracks_json: tracksJson,
     tracks_passed,
@@ -2313,7 +2368,12 @@ export function complianceResultToDbInput(
       (result as ComplianceResult & { hosted_provenance?: ComplianceRunProvenance }).hosted_provenance ?? complianceRunProvenance(result),
     ) as ComplianceRunProvenance,
     completeness: result.completeness ?? 'complete',
-    is_authoritative: result.completeness !== 'timed_out' && result.overall_status !== 'auth_required' && !storyboardIds?.length,
+    // An anonymous run the agent refused is not authoritative, like the SDK's
+    // run-level auth_required: it sets no failure timestamp, earns no badge,
+    // and the heartbeat backs off instead of advancing its cadence.
+    is_authoritative: result.completeness !== 'timed_out' && result.overall_status !== 'auth_required' &&
+      !storyboardIds?.length && !needsCredentials,
+    ...(needsCredentials && { not_graded_reason: 'needs_credentials' as const }),
     storyboard_statuses: deriveStoryboardStatuses(result, selectedStoryboardIds),
     replace_storyboard_statuses: !storyboardIds?.length,
     step_diagnostics: extractFailingStepDiagnostics(result),
