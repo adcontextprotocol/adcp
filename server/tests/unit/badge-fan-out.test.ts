@@ -9,6 +9,8 @@ vi.mock('../../src/db/client.js', () => ({
 import { query } from '../../src/db/client.js';
 import {
   BADGE_DEGRADED_GRACE_HOURS,
+  BADGE_NOT_GRADED_DEGRADED_REASON,
+  BADGE_NOT_GRADED_REVOCATION_REASON,
   BADGE_NOT_RENEWED_REASON,
   BADGE_RENEWAL_WINDOW_DAYS,
   expireStaleBadges,
@@ -844,7 +846,10 @@ describe('runBadgeFanOut renewal time', () => {
 describe('expireStaleBadges', () => {
   function sweepDb(opts: {
     agents: string[];
-    expired?: Record<string, { degraded: Array<{ role: BadgeRole; adcp_version: string }>; revoked: Array<{ role: BadgeRole; adcp_version: string }> } | Error>;
+    expired?: Record<string, {
+      degraded: Array<{ role: BadgeRole; adcp_version: string }>;
+      revoked: Array<{ role: BadgeRole; adcp_version: string; reason: string }>;
+    } | Error>;
   }) {
     return {
       listAgentsWithStaleBadges: vi.fn().mockResolvedValue(opts.agents),
@@ -859,7 +864,10 @@ describe('expireStaleBadges', () => {
     const db = sweepDb({
       agents: ['https://a.example/mcp', 'https://b.example/mcp'],
       expired: {
-        'https://a.example/mcp': { degraded: [{ role: 'media-buy', adcp_version: '3.0' }], revoked: [{ role: 'creative', adcp_version: '3.1' }] },
+        'https://a.example/mcp': {
+          degraded: [{ role: 'media-buy', adcp_version: '3.0' }],
+          revoked: [{ role: 'creative', adcp_version: '3.1', reason: BADGE_NOT_RENEWED_REASON }],
+        },
       },
     });
 
@@ -876,6 +884,7 @@ describe('expireStaleBadges', () => {
       renewalWindowDays: 30,
       degradedGraceHours: 48,
       revocationReason: BADGE_NOT_RENEWED_REASON,
+      notGradedRevocationReason: BADGE_NOT_GRADED_REVOCATION_REASON,
     });
     expect(result).toEqual({
       agents: 2,
@@ -888,6 +897,45 @@ describe('expireStaleBadges', () => {
     });
     expect(BADGE_NOT_RENEWED_REASON).toBe(
       'Badge not renewed in 30 days: run a check with a saved credential to renew it',
+    );
+  });
+
+  it('reports each revocation with the reason the database recorded for it', async () => {
+    // A badge a not-graded run degraded is revoked by the same sweep once its
+    // 48-hour grace ends, with its own reason, beside one no run renewed.
+    const db = sweepDb({
+      agents: ['https://a.example/mcp'],
+      expired: {
+        'https://a.example/mcp': {
+          degraded: [],
+          revoked: [
+            { role: 'media-buy', adcp_version: '3.1', reason: BADGE_NOT_GRADED_REVOCATION_REASON },
+            { role: 'creative', adcp_version: '3.0', reason: BADGE_NOT_RENEWED_REASON },
+          ],
+        },
+      },
+    });
+
+    const result = await expireStaleBadges({ complianceDb: db });
+
+    expect(result.changes).toEqual([{
+      agentUrl: 'https://a.example/mcp',
+      degraded: [],
+      revoked: [
+        { role: 'media-buy', adcp_version: '3.1', reason: BADGE_NOT_GRADED_REVOCATION_REASON },
+        { role: 'creative', adcp_version: '3.0', reason: BADGE_NOT_RENEWED_REASON },
+      ],
+    }]);
+  });
+
+  it('words the not-graded grace like a failing run, with the credential guidance', () => {
+    expect(BADGE_NOT_GRADED_DEGRADED_REASON).toBe(
+      'Not graded: the agent refused calls made without signing in. To keep the badge, save a credential '
+        + 'for this agent, or allow anonymous calls on sandbox accounts, so a passing check can restore it',
+    );
+    expect(BADGE_NOT_GRADED_REVOCATION_REASON).toBe(
+      'Not graded for 48+ hours: the agent refused calls made without signing in. Save a credential for '
+        + 'this agent, or allow anonymous calls on sandbox accounts, to earn it again',
     );
   });
 
