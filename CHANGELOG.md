@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.3.8
+
+### Patch Changes
+
+- efdc1a5: Migration guidance: a buyer MAY send the 3.3 creative asset size to a seller that negotiates 3.1 or 3.2, and that seller SHOULD read it when the creative carries no other size. Closes #9587.
+- 30f834a: Let the `reporting_core` storyboard step `exact_nonempty_reject_mixed_selector` accept `INVALID_REQUEST` as well as `VALIDATION_ERROR`. The step sends `get_media_buy_delivery` with `reporting_revision_id` plus a delivery filter, which the request schema rejects, and the `get_media_buy_delivery` error table gives `INVALID_REQUEST` for a request that violates its schema. A seller that validates requests against the schema was failing the step for answering the spec code.
+
 ## 3.3.7
 
 ### Patch Changes
