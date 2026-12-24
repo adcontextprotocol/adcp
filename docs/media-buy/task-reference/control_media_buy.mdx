@@ -28,6 +28,12 @@ cannot join this transaction, but an assignment change it commits does
 advance the MediaBuy revision. A control request that carries a revision read
 before that sync is rejected with [`CONFLICT`](/docs/building/verification/compliance-catalog#error-code-conflict), so re-read before retrying.
 
+A retry with the same `idempotency_key` and body still carries the `revision`
+its first attempt moved. Sellers return the
+[stored response](/docs/building/by-layer/L1/security#idempotency) before
+comparing `revision`. `CONFLICT` tells the buyer to re-read and retry with a
+fresh key, which can apply the committed change twice.
+
 `name` is revision-checked non-commercial metadata. Changing it updates the
 shared trafficking display label and increments MediaBuy revision, but does not
 change the accepted commercial terms or create an accepted-proposal successor.
