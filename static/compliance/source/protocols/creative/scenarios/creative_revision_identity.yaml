@@ -111,10 +111,10 @@ phases:
               format_kind: "image"
               assets:
                 image:
-                  asset_type: "image"
-                  url: "https://cdn.pinnacle-agency.example/revision-launch-v1.png"
-                  width: 300
-                  height: 250
+                  - asset_type: "image"
+                    url: "https://cdn.pinnacle-agency.example/revision-launch-v1.png"
+                    width: 300
+                    height: 250
           idempotency_key: "$generate:uuid_v4#creative_revision_identity_initial"
           context:
             correlation_id: "creative_revision_identity--initial"
@@ -153,10 +153,10 @@ phases:
               format_kind: "image"
               assets:
                 image:
-                  asset_type: "image"
-                  url: "https://cdn.pinnacle-agency.example/revision-launch-mutated.png"
-                  width: 300
-                  height: 250
+                  - asset_type: "image"
+                    url: "https://cdn.pinnacle-agency.example/revision-launch-mutated.png"
+                    width: 300
+                    height: 250
           idempotency_key: "$generate:uuid_v4#creative_revision_identity_mismatch"
           context:
             correlation_id: "creative_revision_identity--mismatch"
@@ -211,7 +211,7 @@ phases:
             value: "rev_launch_1"
             description: "The current revision reads back exactly"
           - check: field_value
-            path: "creatives[0].assets.image.url"
+            path: "creatives[0].assets.image[0].url"
             value: "https://cdn.pinnacle-agency.example/revision-launch-v1.png"
             description: "The failed mismatch did not mutate stored content"
           - check: field_absent
@@ -243,10 +243,10 @@ phases:
               format_kind: "image"
               assets:
                 image:
-                  asset_type: "image"
-                  url: "https://cdn.pinnacle-agency.example/revision-launch-v2.png"
-                  width: 300
-                  height: 250
+                  - asset_type: "image"
+                    url: "https://cdn.pinnacle-agency.example/revision-launch-v2.png"
+                    width: 300
+                    height: 250
               provenance:
                 digital_source_type: "trained_algorithmic_media"
                 ai_tool:

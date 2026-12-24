@@ -123,10 +123,10 @@ phases:
             format_kind: "image"
             assets:
               image_main:
-                asset_type: "image"
-                url: "https://cdn.acme.example/creative/mrec.png"
-                width: 300
-                height: 250
+                - asset_type: "image"
+                  url: "https://cdn.acme.example/creative/mrec.png"
+                  width: 300
+                  height: 250
           targets:
             - kind: "canonical"
               id: "image"
@@ -153,8 +153,8 @@ phases:
             format_kind: "html5"
             assets:
               html5_bundle:
-                asset_type: "zip"
-                url: "https://cdn.acme.example/creative/banner.zip"
+                - asset_type: "zip"
+                  url: "https://cdn.acme.example/creative/banner.zip"
           targets:
             - kind: "canonical"
               id: "html5"
@@ -179,8 +179,8 @@ phases:
             format_kind: "display_tag"
             assets:
               tag_url:
-                asset_type: "url"
-                url: "https://tags.acme.example/display.js?click={CLICK_URL}"
+                - asset_type: "url"
+                  url: "https://tags.acme.example/display.js?click={CLICK_URL}"
           targets:
             - kind: "canonical"
               id: "display_tag"
@@ -243,11 +243,11 @@ phases:
             format_kind: "video_hosted"
             assets:
               video_main:
-                asset_type: "video"
-                url: "https://cdn.acme.example/creative/spot.mp4"
-                width: 1920
-                height: 1080
-                duration_ms: 30000
+                - asset_type: "video"
+                  url: "https://cdn.acme.example/creative/spot.mp4"
+                  width: 1920
+                  height: 1080
+                  duration_ms: 30000
           targets:
             - kind: "canonical"
               id: "video_hosted"
@@ -272,10 +272,10 @@ phases:
             format_kind: "video_vast"
             assets:
               vast_tag:
-                asset_type: "vast"
-                delivery_type: "url"
-                url: "https://vast.acme.example/tag.xml"
-                vast_version: "4.0"
+                - asset_type: "vast"
+                  delivery_type: "url"
+                  url: "https://vast.acme.example/tag.xml"
+                  vast_version: "4.0"
           targets:
             - kind: "canonical"
               id: "video_vast"
@@ -300,9 +300,9 @@ phases:
             format_kind: "audio_hosted"
             assets:
               audio_main:
-                asset_type: "audio"
-                url: "https://cdn.acme.example/creative/audio.mp3"
-                duration_ms: 30000
+                - asset_type: "audio"
+                  url: "https://cdn.acme.example/creative/audio.mp3"
+                  duration_ms: 30000
           targets:
             - kind: "canonical"
               id: "audio_hosted"
@@ -327,9 +327,9 @@ phases:
             format_kind: "audio_daast"
             assets:
               daast_tag:
-                asset_type: "daast"
-                delivery_type: "url"
-                url: "https://daast.acme.example/tag.xml"
+                - asset_type: "daast"
+                  delivery_type: "url"
+                  url: "https://daast.acme.example/tag.xml"
           targets:
             - kind: "canonical"
               id: "audio_daast"
@@ -354,11 +354,11 @@ phases:
             format_kind: "sponsored_placement"
             assets:
               source_catalog:
-                asset_type: "catalog"
-                type: "product"
-                items:
-                  - sku: "ACME-TRAIL-001"
-                    name: "Trail jacket"
+                - asset_type: "catalog"
+                  type: "product"
+                  items:
+                    - sku: "ACME-TRAIL-001"
+                      name: "Trail jacket"
           targets:
             - kind: "canonical"
               id: "sponsored_placement"
@@ -383,14 +383,14 @@ phases:
             format_kind: "native_in_feed"
             assets:
               title:
-                asset_type: "text"
-                content: "Gear for every trail"
+                - asset_type: "text"
+                  content: "Gear for every trail"
               advertiser_name:
-                asset_type: "text"
-                content: "Acme Outdoor"
+                - asset_type: "text"
+                  content: "Acme Outdoor"
               landing_page_url:
-                asset_type: "url"
-                url: "https://acmeoutdoor.example/trails"
+                - asset_type: "url"
+                  url: "https://acmeoutdoor.example/trails"
           targets:
             - kind: "canonical"
               id: "native_in_feed"
@@ -427,13 +427,13 @@ phases:
                 - asset_type: "text"
                   content: "Shop fictional outdoor essentials."
               logo:
-                asset_type: "image"
-                url: "https://cdn.acme.example/creative/logo.png"
-                width: 512
-                height: 512
+                - asset_type: "image"
+                  url: "https://cdn.acme.example/creative/logo.png"
+                  width: 512
+                  height: 512
               landing_page_url:
-                asset_type: "url"
-                url: "https://acmeoutdoor.example/responsive"
+                - asset_type: "url"
+                  url: "https://acmeoutdoor.example/responsive"
           targets:
             - kind: "canonical"
               id: "responsive_creative"
@@ -460,8 +460,8 @@ phases:
               domain: "acmeoutdoor.example"
             assets:
               landing_page_url:
-                asset_type: "url"
-                url: "https://acmeoutdoor.example/agent-placement"
+                - asset_type: "url"
+                  url: "https://acmeoutdoor.example/agent-placement"
           targets:
             - kind: "canonical"
               id: "agent_placement"
@@ -494,8 +494,8 @@ phases:
             format_kind: "image"
             assets:
               headline:
-                asset_type: "text"
-                content: "No image supplied"
+                - asset_type: "text"
+                  content: "No image supplied"
           targets:
             - kind: "canonical"
               id: "image"
@@ -542,8 +542,8 @@ phases:
                 - asset_type: "text"
                   content: "Shop fictional outdoor essentials."
               landing_page_url:
-                asset_type: "url"
-                url: "https://acmeoutdoor.example/responsive"
+                - asset_type: "url"
+                  url: "https://acmeoutdoor.example/responsive"
           targets:
             - kind: "canonical"
               id: "responsive_creative"
@@ -631,15 +631,15 @@ phases:
               format_option_id: "validate_input_video_brief"
             assets:
               creative_brief:
-                asset_type: "brief"
-                name: "Acme Outdoor Launch Video"
-                objective: "awareness"
-                tone: "Cinematic and energetic"
-                audience: "Outdoor enthusiasts planning weekend trips"
-                territory: "Trail-ready gear for every forecast"
-                messaging:
-                  headline: "Ready for the next trail"
-                  cta: "Explore the collection"
+                - asset_type: "brief"
+                  name: "Acme Outdoor Launch Video"
+                  objective: "awareness"
+                  tone: "Cinematic and energetic"
+                  audience: "Outdoor enthusiasts planning weekend trips"
+                  territory: "Trail-ready gear for every forecast"
+                  messaging:
+                    headline: "Ready for the next trail"
+                    cta: "Explore the collection"
           targets:
             - kind: "product"
               id: "validate_input_nondeterministic_video"

@@ -341,14 +341,14 @@ Before the campaign runs, use single or batch mode to preview what the agent *co
   "creative_manifest": {
     "format_kind": "agent_placement",
     "assets": {
-      "brief": {
+      "brief": [{
         "asset_type": "brief",
         "name": "Sustainability story",
         "objective": "awareness",
         "messaging": {
           "key_messages": ["Highlight our sustainability story. Match tone to editorial context."]
         }
-      }
+      }]
     }
   },
   "inputs": [
@@ -446,8 +446,8 @@ Variant previews (post-flight) depend on the agent retaining variant data. Agent
   "creative_manifest": {
     "format_kind": "native_in_feed",
     "assets": {
-      "hero_image": { "asset_type": "image", "url": "https://cdn.example.com/hero.jpg", "width": 1200, "height": 627 },
-      "headline": { "asset_type": "text", "content": "Veterinarian Recommended" }
+      "hero_image": [{ "asset_type": "image", "url": "https://cdn.example.com/hero.jpg", "width": 1200, "height": 627 }],
+      "headline": [{ "asset_type": "text", "content": "Veterinarian Recommended" }]
     }
   },
   "inputs": [
@@ -481,8 +481,8 @@ Preview multiple creatives for a grid layout:
   "creative_manifest": {
     "format_kind": "audio_hosted",
     "assets": {
-      "script_template": { "asset_type": "text", "content": "This episode brought to you by {{BRAND_NAME}}..." },
-      "brand_voice": { "asset_type": "text", "content": "Friendly, enthusiastic, conversational." }
+      "script_template": [{ "asset_type": "text", "content": "This episode brought to you by {{BRAND_NAME}}..." }],
+      "brand_voice": [{ "asset_type": "text", "content": "Friendly, enthusiastic, conversational." }]
     }
   },
   "inputs": [

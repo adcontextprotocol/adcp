@@ -251,11 +251,11 @@ phases:
                 format_option_id: "$context.available_actions_format_option_id"
               assets:
                 image:
-                  asset_type: "image"
-                  url: "https://cdn.pinnacle-agency.example/available-actions-display.png"
-                  width: 300
-                  height: 250
-                  mime_type: "image/png"
+                  - asset_type: "image"
+                    url: "https://cdn.pinnacle-agency.example/available-actions-display.png"
+                    width: 300
+                    height: 250
+                    mime_type: "image/png"
           idempotency_key: "$generate:uuid_v4#available_actions_sync_creative"
           context:
             correlation_id: "available_actions--sync_creative"

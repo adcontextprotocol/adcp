@@ -134,6 +134,7 @@ import { getCanonicalBase, getTrainingGovernanceIssuer } from './canonical-base.
 import { validateProtocolSchema } from '../services/protocol-schema-validator.js';
 import { projectTaskOutcomeForRelease } from './served-outcome-status.js';
 import { ASSIGNMENT_FIELDS_RENAMED_IN_4_0, CREATIVE_FIELDS_RENAMED_IN_4_0, fieldNameIn4_0, renameKeys, servesNamesBefore4_0 } from './served-field-renames.js';
+import { assetMapsForServedRelease, manifestPathAsSent, servesArrayAssetSlots, slotAssets, withArrayAssetSlots } from './served-asset-maps.js';
 import { getPromotedFormatShapes } from '../services/format-shape-promotion-registry.js';
 import { validateCtvSemantics } from './ctv-experience-matrix.js';
 import {
@@ -7667,19 +7668,23 @@ export function nativeInFeedParamViolation(
 }
 
 function nativeInFeedTrackerError(assets: Record<string, unknown>, fieldPrefix: string): TaskError | null {
-  for (const [assetName, asset] of Object.entries(assets)) {
-    const record = asset as { asset_type?: unknown; event?: unknown; custom_event_name?: unknown };
-    if (
-      record?.asset_type === 'pixel_tracker'
-      && record.event === 'custom'
-      && typeof record.custom_event_name !== 'string'
-    ) {
-      return {
-        code: 'VALIDATION_ERROR',
-        message: 'native_in_feed pixel_tracker event=custom requires custom_event_name.',
-        field: `${fieldPrefix}.assets.${assetName}.custom_event_name`,
-        recovery: 'correctable',
-      };
+  // A slot holds one tracker or an array of them (the only form in 4.0, #8477).
+  for (const assetName of Object.keys(assets)) {
+    for (const [index, asset] of slotValues(assets, assetName).entries()) {
+      const record = asset as { asset_type?: unknown; event?: unknown; custom_event_name?: unknown } | null;
+      if (
+        record?.asset_type === 'pixel_tracker'
+        && record.event === 'custom'
+        && typeof record.custom_event_name !== 'string'
+      ) {
+        const indexSuffix = Array.isArray(assets[assetName]) ? `[${index}]` : '';
+        return {
+          code: 'VALIDATION_ERROR',
+          message: 'native_in_feed pixel_tracker event=custom requires custom_event_name.',
+          field: `${fieldPrefix}.assets.${assetName}${indexSuffix}.custom_event_name`,
+          recovery: 'correctable',
+        };
+      }
     }
   }
   return null;
@@ -14136,10 +14141,13 @@ async function validateManifestSchema(manifest: NonNullable<ValidateInputArgs['m
       ? value.replace(/[。．｡]/g, '.')
       : value
   ))) as typeof manifest;
-  const result = await validateProtocolSchema('/schemas/core/creative-manifest.json', schemaValue);
+  // The served schema tree is 4.0's, which removes the single-object asset
+  // slot (#8477). Every caller may still send that form, so validate the
+  // array form and report each issue at the path the caller sent.
+  const result = await validateProtocolSchema('/schemas/core/creative-manifest.json', withArrayAssetSlots(schemaValue));
   return result.errors.map(issue => ({
     rule: 'schema',
-    field: schemaIssueField(jsonPointerPath(issue.instancePath)),
+    field: schemaIssueField(manifestPathAsSent(schemaValue, jsonPointerPath(issue.instancePath))),
     expected: issue.message ?? 'valid creative manifest',
     predicted: issue.keyword,
   }));
@@ -18995,7 +19003,7 @@ function runtimeCreativePolicyErrors(creative: {
 }, enforcedPolicies: ReadonlySet<string>): TaskError[] {
   const dualViolationFixtureUrl = 'https://adcontextprotocol.org/test-assets/acme-outdoor/policy-backed-auto-redirect-http.js';
   const assets = creative.assets ?? creative.manifest?.assets ?? {};
-  const urls = Object.values(assets).flatMap(asset => {
+  const urls = Object.values(assets).flat().flatMap(asset => {
     if (!isRecord(asset)) return [];
     return typeof asset.url === 'string' ? [asset.url] : [];
   });
@@ -19034,7 +19042,12 @@ function runtimeCreativePolicyErrors(creative: {
   return errors;
 }
 
+/** See {@link handleSyncCreativesAtCurrentShape}; asset maps follow the served release (served-asset-maps.ts). */
 export async function handleSyncCreatives(args: ToolArgs, ctx: TrainingContext) {
+  return assetMapsForServedRelease(await handleSyncCreativesAtCurrentShape(args, ctx), ctx.servedAdcpVersion);
+}
+
+async function handleSyncCreativesAtCurrentShape(args: ToolArgs, ctx: TrainingContext) {
   const req = args as unknown as SyncCreativesRequest & ToolArgs & { dry_run?: boolean };
   const sessionKey = creativeSessionKey(req, ctx);
   const session = await getSession(sessionKey, controllerFixtureSessionKey(req, ctx));
@@ -19074,7 +19087,7 @@ export async function handleSyncCreatives(args: ToolArgs, ctx: TrainingContext) 
   // creatives or legacy assignments, rehearse it first so a failure leaves
   // nothing changed.
   if (assignmentOperations?.length && (req.creatives?.length || req.assignments?.length) && !isDryRun) {
-    const rehearsal = await handleSyncCreatives({ ...args, dry_run: true } as ToolArgs, ctx) as {
+    const rehearsal = await handleSyncCreativesAtCurrentShape({ ...args, dry_run: true } as ToolArgs, ctx) as {
       errors?: TaskError[];
       creatives?: SyncCreativeResult[];
     };
@@ -19852,18 +19865,30 @@ function creativeMatchesAnyFormatKind(
   return typeof projected.format_kind === 'string' && requested.has(projected.format_kind);
 }
 
-function creativeHasAnyTopLevelAssetType(creative: CreativeState, requested: Set<string>): boolean {
+/**
+ * `asset_types` matching over top-level slots. 4.0 matches every item of each
+ * slot array (#8477). 3.x matched single-object values only, and a one-item
+ * array is the same single value there, so a 3.x caller's match counts those
+ * two forms and leaves larger slot arrays unmatched, as before.
+ */
+function creativeHasAnyTopLevelAssetType(creative: CreativeState, requested: Set<string>, servedAdcpVersion: string | undefined): boolean {
   const assets = creative.manifest?.assets as Record<string, unknown> | undefined;
   if (!assets) return false;
+  const oneItemArraysOnly = !servesArrayAssetSlots(servedAdcpVersion);
   for (const slotValue of Object.values(assets)) {
-    if (!slotValue || typeof slotValue !== 'object' || Array.isArray(slotValue)) continue;
-    const assetType = (slotValue as { asset_type?: unknown }).asset_type;
-    if (typeof assetType === 'string' && requested.has(assetType)) return true;
+    for (const asset of slotAssets(slotValue, oneItemArraysOnly)) {
+      if (typeof asset.asset_type === 'string' && requested.has(asset.asset_type)) return true;
+    }
   }
   return false;
 }
 
+/** See {@link handleListCreativesAtCurrentShape}; asset maps follow the served release (served-asset-maps.ts). */
 export async function handleListCreatives(args: ToolArgs, ctx: TrainingContext) {
+  return assetMapsForServedRelease(await handleListCreativesAtCurrentShape(args, ctx), ctx.servedAdcpVersion);
+}
+
+async function handleListCreativesAtCurrentShape(args: ToolArgs, ctx: TrainingContext) {
   const req = args as unknown as ListCreativesRequest & ToolArgs & {
     creative_ids?: string[];
     include_pricing?: boolean;
@@ -20000,7 +20025,7 @@ export async function handleListCreatives(args: ToolArgs, ctx: TrainingContext) 
   }
   if (filters.asset_types?.length) {
     const assetTypes = new Set(filters.asset_types);
-    creatives = creatives.filter(c => creativeHasAnyTopLevelAssetType(c, assetTypes));
+    creatives = creatives.filter(c => creativeHasAnyTopLevelAssetType(c, assetTypes, ctx.servedAdcpVersion));
   }
 
   const totalMatching = creatives.length;
@@ -22508,7 +22533,12 @@ export async function handleActivateSignal(args: ToolArgs, ctx: TrainingContext)
   };
 }
 
+/** See {@link handleGetCreativeDeliveryAtCurrentShape}; asset maps follow the served release (served-asset-maps.ts). */
 export async function handleGetCreativeDelivery(args: ToolArgs, ctx: TrainingContext) {
+  return assetMapsForServedRelease(await handleGetCreativeDeliveryAtCurrentShape(args, ctx), ctx.servedAdcpVersion);
+}
+
+async function handleGetCreativeDeliveryAtCurrentShape(args: ToolArgs, ctx: TrainingContext) {
   const req = args as unknown as GetCreativeDeliveryRequest & ToolArgs;
   const session = await getSession(creativeSessionKey(req, ctx));
 
@@ -22711,7 +22741,12 @@ function buildCanonicalAudioAssets(): AdcpCreativeManifest['assets'] {
   } as AdcpCreativeManifest['assets'];
 }
 
+/** See {@link handleBuildCreativeAtCurrentShape}; asset maps follow the served release (served-asset-maps.ts). */
 export async function handleBuildCreative(args: ToolArgs, ctx: TrainingContext): Promise<BuildCreativeResponse & { pricing_option_id?: string; vendor_cost?: number; currency?: string; consumption?: Record<string, unknown>; governance_context?: string }> {
+  return assetMapsForServedRelease(await handleBuildCreativeAtCurrentShape(args, ctx), ctx.servedAdcpVersion);
+}
+
+async function handleBuildCreativeAtCurrentShape(args: ToolArgs, ctx: TrainingContext): Promise<BuildCreativeResponse & { pricing_option_id?: string; vendor_cost?: number; currency?: string; consumption?: Record<string, unknown>; governance_context?: string }> {
   const req = args as unknown as BuildCreativeArgs;
   const session = await getSession(creativeSessionKey(req as unknown as ToolArgs, ctx));
   const agentUrl = getAgentUrl();
@@ -23205,7 +23240,12 @@ interface PreviewCreativeArgs {
   item_limit?: number;
 }
 
+/** See {@link handlePreviewCreativeAtCurrentShape}; asset maps follow the served release (served-asset-maps.ts). */
 export async function handlePreviewCreative(args: ToolArgs, ctx: TrainingContext) {
+  return assetMapsForServedRelease(await handlePreviewCreativeAtCurrentShape(args, ctx), ctx.servedAdcpVersion);
+}
+
+async function handlePreviewCreativeAtCurrentShape(args: ToolArgs, ctx: TrainingContext) {
   const req = args as unknown as PreviewCreativeArgs;
   const session = await getSession(creativeSessionKey(req as unknown as ToolArgs, ctx));
   const agentUrl = getAgentUrl();
@@ -23602,7 +23642,7 @@ const AI_TRUE_DST = new Set([
 
 function detectAiFromManifest(creative_manifest: GetCreativeFeaturesArgs['creative_manifest']): { value: boolean; confidence: number } {
   const assets = creative_manifest?.assets ?? {};
-  for (const asset of Object.values(assets)) {
+  for (const asset of Object.values(assets).flat()) {
     const url = typeof asset?.url === 'string' ? asset.url.toLowerCase() : '';
     if (url.includes('ai-generated-true') || url.includes('ai_gen_true')) return { value: true, confidence: 0.95 };
     if (url.includes('ai-generated-false') || url.includes('ai_gen_false')) return { value: false, confidence: 0.95 };

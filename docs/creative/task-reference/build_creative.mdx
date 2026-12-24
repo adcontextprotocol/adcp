@@ -111,7 +111,7 @@ For pure generation, provide a minimal source manifest with the required input a
   "creative_manifest": {
     "format_kind": "image",
     "assets": {
-      "offering_catalog": {
+      "offering_catalog": [{
         "asset_type": "catalog",
         "type": "offering",
         "items": [
@@ -121,7 +121,7 @@ For pure generation, provide a minimal source manifest with the required input a
             "description": "50% off all winter items"
           }
         ]
-      }
+      }]
     }
   }
 }
@@ -139,16 +139,16 @@ For transformation, provide the complete source manifest:
   "creative_manifest": {
     "format_kind": "image",
     "assets": {
-      "banner_image": {
+      "banner_image": [{
         "asset_type": "image",
         "url": "https://cdn.example.com/original-banner.png",
         "width": 300,
         "height": 250
-      },
-      "headline": {
+      }],
+      "headline": [{
         "asset_type": "text",
         "content": "Winter Sale - 50% Off"
-      }
+      }]
     }
   },
   "target_capability_id": "display_mobile_320x50"
@@ -197,14 +197,14 @@ Retrieve a creative from the agent's library and resolve it into a manifest with
   "creative_manifest": {
     "format_kind": "image",
     "assets": {
-      "ad_tag": {
+      "ad_tag": [{
         "asset_type": "javascript",
         "content": "<script src=\"https://cdn.example.com/frameworks/js/sdk.js\"></script><script>AdSDK.createBanner({clickTag:'https://publisher.example.com/click/abc123',width:300,height:250,id:'ft_88201_{CACHEBUSTER}'});</script>"
-      },
-      "clickthrough_url": {
+      }],
+      "clickthrough_url": [{
         "asset_type": "url",
         "url": "https://acmecorp.example.com/holiday-sale?campaign={MEDIA_BUY_ID}"
-      }
+      }]
     }
   }
 }
@@ -238,20 +238,20 @@ Generate creatives for multiple formats in a single call using `target_capabilit
   "creative_manifest": {
     "format_kind": "image",
     "assets": {
-      "banner_image": {
+      "banner_image": [{
         "asset_type": "image",
         "url": "https://cdn.acmecorp.com/spring-hero.png",
         "width": 1200,
         "height": 628
-      },
-      "headline": {
+      }],
+      "headline": [{
         "asset_type": "text",
         "content": "Spring Collection Now Available"
-      },
-      "clickthrough_url": {
+      }],
+      "clickthrough_url": [{
         "asset_type": "url",
         "url": "https://acmecorp.example.com/spring?campaign={MEDIA_BUY_ID}"
-      }
+      }]
     }
   }
 }
@@ -404,14 +404,14 @@ When the creative agent charges and `account` is provided, the response includes
   "creative_manifest": {
     "format_kind": "display_tag",
     "assets": {
-      "ad_tag": {
+      "ad_tag": [{
         "asset_type": "display_tag",
         "delivery_type": "inline_markup",
         "markup_type": "standard",
         "markup": "<div data-adcp-creative='cr_hero_banner' style='width:728px;height:90px;'>...</div>",
         "width": 728,
         "height": 90
-      }
+      }]
     }
   },
   "pricing_option_id": "po_standard_per_format",
@@ -452,25 +452,25 @@ When the request uses `target_capability_id`, the response contains a single cre
   "creative_manifest": {
     "format_kind": "image",
     "assets": {
-      "offering_catalog": {
+      "offering_catalog": [{
         "asset_type": "catalog",
         "type": "offering",
         "catalog_id": "winter-sale"
-      },
-      "banner_image": {
+      }],
+      "banner_image": [{
         "asset_type": "image",
         "url": "https://cdn.example.com/generated-banner.png",
         "width": 300,
         "height": 250
-      },
-      "headline": {
+      }],
+      "headline": [{
         "asset_type": "text",
         "content": "50% Off Winter Sale"
-      },
-      "clickthrough_url": {
+      }],
+      "clickthrough_url": [{
         "asset_type": "url",
         "url": "https://mybrand.example.com/winter-sale?campaign={MEDIA_BUY_ID}"
-      }
+      }]
     }
   }
 }
@@ -725,12 +725,12 @@ The check needs the output's channel. If the agent cannot determine which channe
   "creative_manifest": {
     "format_kind": "image",
     "assets": {
-      "banner_image": {
+      "banner_image": [{
         "asset_type": "image",
         "url": "https://cdn.novabrands.example/renders/talent-banner.png",
         "width": 300,
         "height": 250
-      }
+      }]
     },
     "rights": [
       {
@@ -892,7 +892,7 @@ Generate a creative from scratch using a generative format:
   "creative_manifest": {
     "format_kind": "image",
     "assets": {
-      "offering_catalog": {
+      "offering_catalog": [{
         "asset_type": "catalog",
         "type": "offering",
         "items": [
@@ -902,7 +902,7 @@ Generate a creative from scratch using a generative format:
             "description": "50% off all winter items"
           }
         ]
-      }
+      }]
     }
   }
 }
@@ -916,21 +916,21 @@ Generate a creative from scratch using a generative format:
   "creative_manifest": {
     "format_kind": "image",
     "assets": {
-      "offering_catalog": {
+      "offering_catalog": [{
         "asset_type": "catalog",
         "type": "offering",
         "catalog_id": "winter-sale"
-      },
-      "banner_image": {
+      }],
+      "banner_image": [{
         "asset_type": "image",
         "url": "https://cdn.creative-agent.com/generated/banner_12345.png",
         "width": 300,
         "height": 250
-      },
-      "clickthrough_url": {
+      }],
+      "clickthrough_url": [{
         "asset_type": "url",
         "url": "https://mybrand.example.com/winter-sale?campaign={MEDIA_BUY_ID}"
-      }
+      }]
     }
   }
 }
@@ -948,20 +948,20 @@ Transform an existing 728x90 leaderboard to a 300x250 banner:
   "creative_manifest": {
     "format_kind": "image",
     "assets": {
-      "banner_image": {
+      "banner_image": [{
         "asset_type": "image",
         "url": "https://cdn.mybrand.com/leaderboard.png",
         "width": 728,
         "height": 90
-      },
-      "headline": {
+      }],
+      "headline": [{
         "asset_type": "text",
         "content": "Spring Sale - 30% Off Everything"
-      },
-      "clickthrough_url": {
+      }],
+      "clickthrough_url": [{
         "asset_type": "url",
         "url": "https://mybrand.example.com/spring?campaign={MEDIA_BUY_ID}"
-      }
+      }]
     }
   },
   "target_capability_id": "display_300x250"
@@ -976,20 +976,20 @@ Transform an existing 728x90 leaderboard to a 300x250 banner:
   "creative_manifest": {
     "format_kind": "image",
     "assets": {
-      "banner_image": {
+      "banner_image": [{
         "asset_type": "image",
         "url": "https://cdn.creative-agent.com/resized/banner_67890.png",
         "width": 300,
         "height": 250
-      },
-      "headline": {
+      }],
+      "headline": [{
         "asset_type": "text",
         "content": "Spring Sale - 30% Off"
-      },
-      "clickthrough_url": {
+      }],
+      "clickthrough_url": [{
         "asset_type": "url",
         "url": "https://mybrand.example.com/spring?campaign={MEDIA_BUY_ID}"
-      }
+      }]
     }
   }
 }
@@ -1007,24 +1007,24 @@ Adapt a creative for mobile with specific design changes:
   "creative_manifest": {
     "format_kind": "image",
     "assets": {
-      "background_image": {
+      "background_image": [{
         "asset_type": "image",
         "url": "https://cdn.mybrand.com/bg.jpg",
         "width": 300,
         "height": 600
-      },
-      "headline": {
+      }],
+      "headline": [{
         "asset_type": "text",
         "content": "Discover Our New Collection"
-      },
-      "body_text": {
+      }],
+      "body_text": [{
         "asset_type": "text",
         "content": "Shop the latest styles with free shipping on orders over $50"
-      },
-      "cta_text": {
+      }],
+      "cta_text": [{
         "asset_type": "text",
         "content": "Shop Now"
-      }
+      }]
     }
   },
   "target_capability_id": "display_mobile_320x50"
@@ -1039,20 +1039,20 @@ Adapt a creative for mobile with specific design changes:
   "creative_manifest": {
     "format_kind": "image",
     "assets": {
-      "banner_image": {
+      "banner_image": [{
         "asset_type": "image",
         "url": "https://cdn.creative-agent.com/mobile/banner_mobile_123.png",
         "width": 320,
         "height": 50
-      },
-      "headline": {
+      }],
+      "headline": [{
         "asset_type": "text",
         "content": "New Collection - Shop Now"
-      },
-      "clickthrough_url": {
+      }],
+      "clickthrough_url": [{
         "asset_type": "url",
         "url": "https://mybrand.example.com/new?campaign={MEDIA_BUY_ID}"
-      }
+      }]
     }
   }
 }
@@ -1074,7 +1074,7 @@ Generate a creative using structured campaign context via `brand` and a brief as
   "creative_manifest": {
     "format_kind": "image",
     "assets": {
-      "brief": {
+      "brief": [{
         "asset_type": "brief",
         "name": "Holiday Sale 2025",
         "objective": "conversion",
@@ -1095,8 +1095,8 @@ Generate a creative using structured campaign context via `brand` and a brief as
             "description": "Holiday campaign mood board with festive color palette"
           }
         ]
-      },
-      "offering_catalog": {
+      }],
+      "offering_catalog": [{
         "asset_type": "catalog",
         "type": "offering",
         "items": [
@@ -1106,7 +1106,7 @@ Generate a creative using structured campaign context via `brand` and a brief as
             "description": "Up to 50% off select holiday items"
           }
         ]
-      }
+      }]
     }
   }
 }
@@ -1128,7 +1128,7 @@ Generate a financial services creative with regulatory disclosures and prohibite
   "creative_manifest": {
     "format_kind": "image",
     "assets": {
-      "brief": {
+      "brief": [{
         "asset_type": "brief",
         "name": "Retirement Advisory Q1 2026",
         "objective": "consideration",
@@ -1173,7 +1173,7 @@ Generate a financial services creative with regulatory disclosures and prohibite
             "outperform the market"
           ]
         }
-      }
+      }]
     }
   }
 }
@@ -1197,7 +1197,7 @@ Generate a sponsored product carousel with campaign context, compliance disclosu
   "creative_manifest": {
     "format_kind": "sponsored_placement",
     "assets": {
-      "brief": {
+      "brief": [{
         "asset_type": "brief",
         "name": "Spring Sale 2026",
         "objective": "conversion",
@@ -1218,12 +1218,12 @@ Generate a sponsored product carousel with campaign context, compliance disclosu
             }
           ]
         }
-      },
-      "product_catalog": {
+      }],
+      "product_catalog": [{
         "asset_type": "catalog",
         "type": "product",
         "catalog_id": "spring_sale_2026"
-      }
+      }]
     }
   }
 }
@@ -1252,7 +1252,7 @@ Build a creative and get preview renders in the same response:
   "creative_manifest": {
     "format_kind": "image",
     "assets": {
-      "offering_catalog": {
+      "offering_catalog": [{
         "asset_type": "catalog",
         "type": "offering",
         "items": [
@@ -1262,7 +1262,7 @@ Build a creative and get preview renders in the same response:
             "description": "30% off new arrivals"
           }
         ]
-      }
+      }]
     }
   }
 }
@@ -1276,21 +1276,21 @@ Build a creative and get preview renders in the same response:
   "creative_manifest": {
     "format_kind": "image",
     "assets": {
-      "offering_catalog": {
+      "offering_catalog": [{
         "asset_type": "catalog",
         "type": "offering",
         "catalog_id": "spring-promo"
-      },
-      "banner_image": {
+      }],
+      "banner_image": [{
         "asset_type": "image",
         "url": "https://cdn.creative-agent.com/generated/spring_abc123.png",
         "width": 300,
         "height": 250
-      },
-      "clickthrough_url": {
+      }],
+      "clickthrough_url": [{
         "asset_type": "url",
         "url": "https://novabrands.com/spring"
-      }
+      }]
     }
   },
   "preview": {
@@ -1348,11 +1348,11 @@ Generate a draft-quality creative from a large catalog, capping the number of it
   "creative_manifest": {
     "format_kind": "sponsored_placement",
     "assets": {
-      "product_catalog": {
+      "product_catalog": [{
         "asset_type": "catalog",
         "type": "product",
         "catalog_id": "spring_sale_2026"
-      }
+      }]
     }
   }
 }
@@ -1368,35 +1368,35 @@ The catalog may contain hundreds of products, but `item_limit: 4` ensures only 4
   "creative_manifest": {
     "format_kind": "sponsored_placement",
     "assets": {
-      "product_catalog": {
+      "product_catalog": [{
         "asset_type": "catalog",
         "type": "product",
         "catalog_id": "spring_sale_2026"
-      },
-      "card_1_image": {
+      }],
+      "card_1_image": [{
         "asset_type": "image",
         "url": "https://cdn.creative-agent.com/draft/card1_abc123.jpg",
         "width": 400,
         "height": 400
-      },
-      "card_2_image": {
+      }],
+      "card_2_image": [{
         "asset_type": "image",
         "url": "https://cdn.creative-agent.com/draft/card2_def456.jpg",
         "width": 400,
         "height": 400
-      },
-      "card_3_image": {
+      }],
+      "card_3_image": [{
         "asset_type": "image",
         "url": "https://cdn.creative-agent.com/draft/card3_ghi789.jpg",
         "width": 400,
         "height": 400
-      },
-      "card_4_image": {
+      }],
+      "card_4_image": [{
         "asset_type": "image",
         "url": "https://cdn.creative-agent.com/draft/card4_jkl012.jpg",
         "width": 400,
         "height": 400
-      }
+      }]
     }
   },
   "expires_at": "2026-03-02T06:00:00Z"
@@ -1469,20 +1469,20 @@ To refine, pass the previous response's `creative_manifest` back as input with a
   "creative_manifest": {
     "format_kind": "image",
     "assets": {
-      "banner_image": {
+      "banner_image": [{
         "asset_type": "image",
         "url": "https://cdn.creative-agent.com/generated/banner_12345.png",
         "width": 300,
         "height": 250
-      },
-      "headline": {
+      }],
+      "headline": [{
         "asset_type": "text",
         "content": "50% Off Winter Sale"
-      },
-      "clickthrough_url": {
+      }],
+      "clickthrough_url": [{
         "asset_type": "url",
         "url": "https://mybrand.example.com/winter-sale?campaign={MEDIA_BUY_ID}"
-      }
+      }]
     }
   }
 }
