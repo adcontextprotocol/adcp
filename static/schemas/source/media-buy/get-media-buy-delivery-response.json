@@ -354,8 +354,7 @@
             "minimum": 0
           },
           "pacing_as_of": {
-            "type": "string",
-            "format": "date-time",
+            "$ref": "/schemas/core/timestamp.json",
             "x-added-in": "4.0.0",
             "description": "Time of the latest delivery pacing_index was computed from."
           },
@@ -400,8 +399,7 @@
                       "minimum": 0
                     },
                     "pacing_as_of": {
-                      "type": "string",
-                      "format": "date-time",
+                      "$ref": "/schemas/core/timestamp.json",
                       "x-added-in": "4.0.0",
                       "description": "Time of the latest delivery pacing_index was computed from."
                     },
