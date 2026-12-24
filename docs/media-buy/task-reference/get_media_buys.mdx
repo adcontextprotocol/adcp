@@ -228,7 +228,6 @@ been deleted. `ext.streamhaus.ad_set_id` here is a seller-defined extension:
 | `bidding` | Package-authored bidding override. `{automatic: true}` explicitly overrides media-buy controls; omission inherits media-buy `bidding`. |
 | `bid_price` | Deprecated legacy bid representation; 3.2 sellers should normalize and echo `bidding`. |
 | `optimization_goals` | Current package objective functions, separate from currency-bearing `bidding` policy. |
-| `format_ids` | Legacy named-format IDs supplied on `create_media_buy`, echoed whenever the original request included them, including dual-emission cases where another selector won precedence. |
 | `format_option_refs` | Structured 3.1+ format option references supplied on `create_media_buy`, echoed whenever the original request included them. |
 | `format_kind` | Direct canonical selector supplied on `create_media_buy`, echoed whenever the original request included it, including informational-echo cases where another selector won precedence. |
 | `params` | Parameters for the direct canonical selector in `format_kind`, echoed whenever the original request included them; requires `format_kind`. |
