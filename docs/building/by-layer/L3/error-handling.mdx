@@ -726,6 +726,16 @@ function isRetryable(error, knownRecoveryByCode) {
 
 For an async task the claim exists from submit, so only (b) can apply to a failure after submit.
 
+**A part booked and then undone (added in 4.0).** [`buy_products`](/docs/media-buy/task-reference/buy_products#all-or-nothing) and [`accept_proposal`](/docs/media-buy/task-reference/accept_proposal#all-or-nothing) book everything or nothing. A seller that books in several systems can book one part, have another refused, and undo the first before it answers. A booking that the seller has undone, or that the seller has kept at its own cost, is not a committed mutation of the request, once the seller has definitive evidence that nothing from the request binds the buyer ([Request Safety → Idempotency](/docs/building/by-layer/L1/security#idempotency), rule 9). The undone booking was still a write, so it is not pre-commit evidence. Three cases follow:
+
+| What the seller knows | Retry key | Error |
+|---|---|---|
+| It refused before the first write | Released | The code of the refusal, such as [`PRODUCT_UNAVAILABLE`](/docs/building/verification/compliance-catalog#error-code-product-unavailable), with `mutation_outcome: "not_applied"` |
+| It booked a part, and nothing from the request binds the buyer now | Released | The code of the refusal, without `mutation_outcome`. `not_applied` is allowed only before the first write |
+| It cannot tell yet, because an undo is not confirmed | Kept | A transient code, such as [`SERVICE_UNAVAILABLE`](/docs/building/verification/compliance-catalog#error-code-service-unavailable), with `mutation_outcome: "unknown"` for the whole request. The buyer resends only the same request with the same key |
+
+Once the key is released, a resend with the same key runs the request again. For a downstream call that the seller undid, that run uses a new downstream key ([Request Safety → Idempotency](/docs/building/by-layer/L1/security#idempotency), rule 10). To accept a proposal again after a refusal, the buyer uses a new key, because a request that was answered with `submitted` replays that answer for the old key.
+
 **Worked example of (b).** [`PROPOSAL_EXPIRED`](/docs/building/verification/compliance-catalog#error-code-proposal-expired) from [`accept_proposal`](/docs/media-buy/task-reference/accept_proposal) is pre-commit when the seller checks `expires_at` before mutating any state, so no MediaBuy is created or amended. A seller that verified expiry first SHOULD set `mutation_outcome: "not_applied"`. A `SERVICE_UNAVAILABLE` from the same task because a downstream call failed mid-write is a different case and follows the rules above for its own failure point.
 
 **Seller obligations (sellers declaring AdCP 3.3 or later in `supported_versions`; earlier sellers MAY emit the field on the same terms).** Emitting `unknown` on a fenced claim is a SHOULD in 3.3 and becomes a MUST in 4.0, the same two-step cadence used for other hardening rules; the prohibitions below apply from 3.3.
