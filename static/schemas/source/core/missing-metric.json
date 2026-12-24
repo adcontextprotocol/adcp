@@ -4,7 +4,7 @@
   "title": "Missing Metric",
   "description": "One metric the binding reporting contract declared but that is not populated in a delivery report. Symmetric with `committed_metrics` and discriminated by `scope`.",
   "type": "object",
-  "definitions": {
+  "$defs": {
     "reason": {
       "type": "string",
       "minLength": 1,
@@ -26,7 +26,7 @@
         "metric_id": {
           "$ref": "/schemas/enums/available-metric.json"
         },
-        "reason": { "$ref": "#/definitions/reason", "x-added-in": "4.0.0" },
+        "reason": { "$ref": "#/$defs/reason", "x-added-in": "4.0.0" },
         "qualifier": {
           "type": "object",
           "description": "Mirrors the qualifier on `committed_metrics` so the missing entry preserves the contract distinction (e.g., flagging MRC viewability as missing when only GroupM was reported, vendor-attested completion as missing when only seller-attested was reported, or deterministic_purchase attribution as missing when only probabilistic was reported). MUST match the qualifier on the corresponding `committed_metrics` entry the missing flag refers to.",
@@ -68,7 +68,7 @@
         "metric_id": {
           "$ref": "/schemas/core/vendor-metric-id.json"
         },
-        "reason": { "$ref": "#/definitions/reason", "x-added-in": "4.0.0" },
+        "reason": { "$ref": "#/$defs/reason", "x-added-in": "4.0.0" },
         "qualifier": {
           "type": "object",
           "description": "Mirrors the qualifier on the corresponding vendor-scope `committed_metrics` entry. MUST match that entry so reconciliation joins on (vendor, metric_id, qualifier).",
