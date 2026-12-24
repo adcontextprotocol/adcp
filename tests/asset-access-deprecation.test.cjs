@@ -25,12 +25,14 @@ function branch(method) {
   );
 }
 
-test('4.0 removes inline service-account credentials and closes the method (#5699)', () => {
+test('4.0 removes inline service-account credentials and leaves the method open (#5699, DR-0036)', () => {
   const serviceAccount = branch('service_account');
 
   assert.ok(serviceAccount, 'service_account access remains supported');
   assert.deepEqual(Object.keys(serviceAccount.properties), ['method', 'provider']);
-  assert.equal(serviceAccount.additionalProperties, false);
+  // DR-0036: catching a stray field is not a reason to close a schema; the
+  // conformance runner's undefined_properties check reports it instead.
+  assert.notEqual(serviceAccount.additionalProperties, false);
   assert.ok(!serviceAccount.properties.authorized_principal);
   assert.deepEqual(serviceAccount.required, ['method', 'provider']);
 });

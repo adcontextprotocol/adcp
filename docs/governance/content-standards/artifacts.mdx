@@ -252,7 +252,7 @@ For ongoing partnerships, the asset origin can authorize an identity already con
 }
 ```
 
-4.0 removes the inline `service_account.credentials` field that AdCP 3.2 deprecated, and the `service_account` method accepts no field besides `method` and `provider` ([#5699](https://github.com/adcontextprotocol/adcp/issues/5699)). A 4.0 schema rejects an access object that carries credentials. A 3.x peer may still send them; never activate received credentials automatically. See [Secured asset access](/docs/reference/migration/asset-access).
+4.0 removes the inline `service_account.credentials` field that AdCP 3.2 deprecated ([#5699](https://github.com/adcontextprotocol/adcp/issues/5699)). The `service_account` method stays open, so a 4.0 schema treats a stray `credentials` as an undeclared property and the conformance runner reports it. A 3.x peer may still send them; never activate received credentials automatically. See [Secured asset access](/docs/reference/migration/asset-access).
 
 ### Bearer tokens
 

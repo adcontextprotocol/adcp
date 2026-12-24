@@ -286,7 +286,7 @@
   "$defs": {
     "asset_access": {
       "type": "object",
-      "description": "Access instructions for a secured asset URL. Producers SHOULD use `signed_url` for one-off delivery unless the parties already have an identity-based access relationship. `bearer_token` is the explicit short-lived credential path. Consumers MUST treat asset URLs and access metadata as untrusted, use credentials only for HTTPS origins and resource prefixes authorized out of band, and fail closed without falling back between access methods. 4.0 removes the inline `service_account.credentials` that 3.x deprecated, and the `service_account` method accepts no other field (#5699).",
+      "description": "Access instructions for a secured asset URL. Producers SHOULD use `signed_url` for one-off delivery unless the parties already have an identity-based access relationship. `bearer_token` is the explicit short-lived credential path. Consumers MUST treat asset URLs and access metadata as untrusted, use credentials only for HTTPS origins and resource prefixes authorized out of band, and fail closed without falling back between access methods. 4.0 removes the inline `service_account.credentials` that 3.x deprecated (#5699). The `service_account` method stays open, so a stray `credentials` from a 3.x peer is an undeclared property, which consumers MUST NOT activate.",
       "discriminator": {
         "propertyName": "method"
       },
@@ -314,8 +314,7 @@
               "description": "Cloud provider"
             }
           },
-          "required": ["method", "provider"],
-          "additionalProperties": false
+          "required": ["method", "provider"]
         },
         {
           "type": "object",
