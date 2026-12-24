@@ -647,7 +647,7 @@ A platform may call an agent on behalf of that agent's own customer, for example
 
 - `billing: "agent"` makes the caller the invoiced party: the ad server invoices the publisher whose credential the platform uses, under their existing agreement. It is the same for every advertiser, and does not describe how the advertiser pays the publisher.
 - `brand` and `operator` name the advertiser and its agency, but neither is a party to the ad server's invoicing.
-- If the ad server rejects `agent` with `BILLING_NOT_PERMITTED_FOR_AGENT` and `suggested_billing: "operator"`, the caller SHOULD report the refusal instead of retrying with the suggested value: `operator` would ask the ad server to invoice a party that has no agreement with it.
+- If the ad server rejects `agent` with [`BILLING_NOT_PERMITTED_FOR_AGENT`](/docs/building/verification/compliance-catalog#error-code-billing-not-permitted-for-agent) and `suggested_billing: "operator"`, the caller SHOULD report the refusal instead of retrying with the suggested value: `operator` would ask the ad server to invoice a party that has no agreement with it.
 
 ### Handling rejection
 
