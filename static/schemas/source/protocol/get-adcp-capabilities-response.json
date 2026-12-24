@@ -335,7 +335,7 @@
             "properties": {
               "supported": { "const": true }
             },
-            "required": ["supported", "profile", "algorithms", "legacy_hmac_fallback"]
+            "required": ["supported", "profile", "algorithms"]
           }
         }
       }
@@ -669,7 +669,7 @@
                 "const": true
               }
             },
-            "required": ["supported", "profile", "algorithms", "legacy_hmac_fallback"]
+            "required": ["supported", "profile", "algorithms"]
           }
         }
       }
@@ -3929,11 +3929,11 @@
     },
     "webhook_signing": {
       "type": "object",
-      "description": "RFC 9421 webhook-signature and delivery-retry support for outbound webhook callbacks (top-level peer of request_signing). Declares which AdCP webhook-signing profile version and algorithms this agent produces on delivery, whether it supports the legacy HMAC-SHA256 fallback for receivers that have not yet adopted RFC 9421, and the maximum retry horizon receivers use to retain immutable delivery evidence. See docs/building/by-layer/L3/webhooks.mdx.",
+      "description": "RFC 9421 webhook-signature and delivery-retry support for outbound webhook callbacks (top-level peer of request_signing). Declares which AdCP webhook-signing profile version and algorithms this agent produces on delivery and the maximum retry horizon receivers use to retain immutable delivery evidence. AdCP 4.0 removes `legacy_hmac_fallback`, the 3.x flag for the legacy HMAC-SHA256 fallback (#8662); an agent serving 3.x callers may keep sending it, and a 4.0 receiver ignores it. See docs/building/by-layer/L3/webhooks.mdx.",
       "properties": {
         "supported": {
           "type": "boolean",
-          "description": "Whether this agent signs outbound webhooks with the AdCP RFC 9421 webhook profile. When false or absent, webhooks are delivered with legacy Bearer or HMAC-SHA256 auth only and receivers MUST NOT expect a Signature header. When the seller advertises mutating-webhook emission (i.e., `media_buy.reporting_delivery_methods` includes `webhook`, `media_buy.content_standards.supports_webhook_delivery` is true, `media_buy.relationship_notifications.supported` is true, `wholesale_feed_webhooks.supported` is true, `adcp.capability_changes.notifications.supported` is true, or `account.notifications.supported` is true), this MUST be `true` — emitting state-changing webhooks unsigned is a downgrade vector that lets an on-path attacker forge delivery callbacks. See `x-adcp-validation`.",
+          "description": "Whether this agent signs outbound webhooks with the AdCP RFC 9421 webhook profile. When false or absent, receivers MUST NOT expect a Signature header. When the seller advertises mutating-webhook emission (i.e., `media_buy.reporting_delivery_methods` includes `webhook`, `media_buy.content_standards.supports_webhook_delivery` is true, `media_buy.relationship_notifications.supported` is true, `wholesale_feed_webhooks.supported` is true, `adcp.capability_changes.notifications.supported` is true, or `account.notifications.supported` is true), this MUST be `true` — emitting state-changing webhooks unsigned is a downgrade vector that lets an on-path attacker forge delivery callbacks. See `x-adcp-validation`.",
           "x-adcp-validation": {
             "verifier_constraints": {
               "must_equal_when": {
@@ -3983,13 +3983,6 @@
           },
           "minItems": 1,
           "uniqueItems": true
-        },
-        "legacy_hmac_fallback": {
-          "type": "boolean",
-          "deprecated": true,
-          "x-removed-in": "4.0.0",
-          "description": "Whether this agent will fall back to HMAC-SHA256 on the legacy push_notification_config.authentication, accounts[].notification_configs[].authentication, sync_principal.configuration.notification_configs[].authentication, sync_agent_notification_configs.notification_configs[].authentication, reporting_webhook.authentication, or create_media_buy.artifact_webhook.authentication paths for receivers that have not adopted RFC 9421. A discovery flag: a buyer checks it before asking for legacy signing, and the buyer's registration, not this flag, selects the mode. When false, the seller rejects a registration carrying `authentication` with `UNSUPPORTED_FEATURE`. Deprecated; removed in AdCP 4.0.",
-          "default": false
         },
         "delivery_retry_horizon_seconds": {
           "type": "integer",

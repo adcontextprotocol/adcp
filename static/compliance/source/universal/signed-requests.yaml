@@ -27,16 +27,12 @@ narrative: |
   the agent does not offer verified signed requests. Same gating model as
   `deterministic_testing` (gated on `compliance_testing.supported: true`).
 
-  **Backward-compatible specialism claims.** The deprecated `signed-requests` specialism
-  enum value remains in the schema for back-compat (see
-  [#3075](https://github.com/adcontextprotocol/adcp/issues/3075)). Agents that still
-  advertise `specialisms: ["signed-requests"]` are graded via this universal storyboard;
-  the runner SHOULD emit the `signed_requests_specialism_deprecated` notice (severity
-  `deprecation`, see `runner-output-contract.yaml` > `notice` > `canonical_codes`) advising
-  the agent to drop the now-redundant specialism claim and rely solely on
-  `request_signing.supported: true`. The notice MUST NOT change `step_result.passed` —
-  it is an advisory, not a failure. 4.0 removes the enum value entirely — see
-  [#3078](https://github.com/adcontextprotocol/adcp/issues/3078).
+  **No specialism claim.** 4.0 removes the `signed-requests` specialism value
+  ([#3078](https://github.com/adcontextprotocol/adcp/issues/3078)); `request_signing.supported: true`
+  is the only claim. When this storyboard runs against a 3.x agent that still lists the
+  value, the runner SHOULD emit the `signed_requests_specialism_deprecated` notice
+  (see `runner-output-contract.yaml` > `notice` > `canonical_codes`), which reports
+  4.0 readiness and MUST NOT change `step_result.passed`.
 
   **Composition with other storyboards.** This storyboard runs independently of any
   specialism a seller also claims. A seller advertising `request_signing.supported: true`
@@ -198,16 +194,12 @@ phases:
       It's the only vector that targets a JSON-RPC protocol method rather
       than a `tools/call` AdCP envelope.
 
-      Vector 027 (deprecated condition (b), adcp#7563) is gated on
-      `webhook_signing.legacy_hmac_fallback: true`: the runner skips it (not a
-      failure) when the flag is `false` or the `webhook_signing` block is absent.
-      Such a seller's task handler rejects a registration carrying
-      `authentication` with `UNSUPPORTED_FEATURE`, not
-      `request_signature_required`. Functional storyboards omit
-      `push_notification_config.authentication` so they do not conflict with
-      this vector.
+      4.0 removes vector 027 with condition (b) of `request_signature_required`
+      and the webhook `authentication` block it tested
+      ([#8662](https://github.com/adcontextprotocol/adcp/issues/8662)). The 3.x
+      bundles keep it.
 
-      Vectors 021-027 (enumerated in the
+      Vectors 021-026 (enumerated in the
       negative/ directory but not in the summary above) cover later
       additions to the checklist that share the `tools/call` envelope shape
       with vectors 001-020.

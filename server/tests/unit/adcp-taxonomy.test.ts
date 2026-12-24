@@ -27,9 +27,13 @@ describe('adcp-taxonomy enum sync', () => {
     expect([...ADCP_PROTOCOLS].sort()).toEqual([...canonical].sort());
   });
 
-  it('ADCP_SPECIALISMS matches enums/specialism.json', () => {
+  it('ADCP_SPECIALISMS matches enums/specialism.json, plus the 3.x values 4.0 removed', () => {
     const canonical = loadJsonEnum('static/schemas/source/enums/specialism.json');
-    expect([...ADCP_SPECIALISMS].sort()).toEqual([...canonical].sort());
+    // AAO still grades 3.x agents, which may claim a specialism 4.0 removed
+    // (signed-requests, #3078), so the taxonomy keeps recognizing it.
+    const removedIn4 = ['signed-requests'];
+    expect(canonical).not.toEqual(expect.arrayContaining(removedIn4));
+    expect([...ADCP_SPECIALISMS].sort()).toEqual([...canonical, ...removedIn4].sort());
   });
 });
 

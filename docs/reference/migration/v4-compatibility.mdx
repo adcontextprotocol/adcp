@@ -109,9 +109,9 @@ Request signing is optional in 3.x. 4.0 requires it on spend-committing operatio
 
 **Detects:** `get_adcp_capabilities` advertises `webhook_signing.legacy_hmac_fallback: true`.
 
-4.0 removes the HMAC-SHA256 webhook fallback.
+4.0 removes the HMAC-SHA256 webhook fallback, the `legacy_hmac_fallback` flag and the webhook `authentication` block.
 
-**Fix:** sign webhooks with RFC 9421 only and stop advertising `legacy_hmac_fallback`. See [Webhooks](/docs/building/by-layer/L3/webhooks).
+**Fix:** sign webhooks with RFC 9421 only and stop advertising `legacy_hmac_fallback: true`. See [Webhooks](/docs/building/by-layer/L3/webhooks).
 
 <a id="schema_bounds_required_in_4_0"></a>
 ### Lists and strings carry bounds
@@ -351,7 +351,19 @@ None yet.
 
 ### Webhook authentication and signing
 
-None yet.
+Removing the RFC 9421 request and webhook profiles, so that Web Bot Auth is the only 4.0 signing mechanism, is tracked separately in [#9455](https://github.com/adcontextprotocol/adcp/issues/9455).
+
+| Removed | Use instead | Issue |
+|---|---|---|
+| The `authentication` block (Bearer or HMAC-SHA256) on every webhook registration: `push_notification_config` (`core/push-notification-config.json`), `accounts[].notification_configs[]` (`core/notification-config.json`), the agent-level `notification_configs[]` of `sync_principal` and `sync_agent_notification_configs` (`core/agent-notification-config.json`), `reporting_webhook` (`core/reporting-webhook.json`) and `create_media_buy.artifact_webhook`. The rules tied to it go too: its exclusion with `signing_profile`, and the request-side rule that required `credentials` with it. | RFC 9421 webhook signing under the profile `signing_profile` selects (`adcp/webhook-signing/v1` when omitted) | [#8662](https://github.com/adcontextprotocol/adcp/issues/8662) |
+| `enums/auth-scheme.json` (`Bearer`, `HMAC-SHA256`) | None | [#8662](https://github.com/adcontextprotocol/adcp/issues/8662) |
+| The scheme-only `authentication` selector on agent-level notification read-backs (`core/agent-notification-config-state.json`), which carried no `x-removed-in` marker | None | [#8662](https://github.com/adcontextprotocol/adcp/issues/8662) |
+| `webhook_signing.legacy_hmac_fallback` (`protocol/get-adcp-capabilities-response.json`), and its place in the `webhook_signing` fields required when an agent advertises reporting or relationship webhooks | None: every webhook is RFC 9421-signed | [#8662](https://github.com/adcontextprotocol/adcp/issues/8662), [#4205](https://github.com/adcontextprotocol/adcp/issues/4205) |
+| Condition (b) of `request_signature_required`: a signing-capable seller with the HMAC fallback required a signature on any request carrying a webhook `authentication` block | Condition (a): the operation is in `required_for` | [#8662](https://github.com/adcontextprotocol/adcp/issues/8662) |
+| Request-signing conformance vector `negative/027-webhook-registration-authentication-unsigned` and its `profile-3.2` mirror, which graded condition (b) | None | [#8662](https://github.com/adcontextprotocol/adcp/issues/8662) |
+| The `signed-requests` specialism value (`enums/specialism.json`) | `request_signing.supported: true`, graded by the universal `signed_requests` storyboard | [#3078](https://github.com/adcontextprotocol/adcp/issues/3078) |
+
+A 3.x buyer may still send `authentication`, and a 3.x agent may still advertise `legacy_hmac_fallback`. Every object that carried them is open, so a 4.0 receiver ignores them. A seller that serves both lines keeps honoring the block, and condition (b), for callers on a 3.x release. While runners validate 4.x capabilities against the `4.0.0-beta.0` schema, which still requires the flag where webhooks are advertised, such a seller tells 4.x callers `legacy_hmac_fallback: false`. `specialisms` is a closed enum, so a 4.0 capabilities response that lists `signed-requests` fails validation. The 3.x compliance bundles keep vector 027.
 
 ### Errors, version negotiation and the envelope
 

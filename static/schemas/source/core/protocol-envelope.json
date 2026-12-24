@@ -95,13 +95,7 @@
       "message": "Media buy creation submitted. Processing will take approximately 5-10 minutes. You'll receive updates via webhook.",
       "timestamp": "2025-10-14T14:30:00Z",
       "push_notification_config": {
-        "url": "https://buyer.example.com/webhooks/adcp",
-        "authentication": {
-          "schemes": [
-            "HMAC-SHA256"
-          ],
-          "credentials": "shared_secret_exchanged_during_onboarding_min_32_chars"
-        }
+        "url": "https://buyer.example.com/webhooks/adcp"
       }
     },
     {

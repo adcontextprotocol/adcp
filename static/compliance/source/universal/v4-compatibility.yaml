@@ -201,7 +201,7 @@ checks:
       validation:
         storyboard: capability_discovery
         steps: [get_capabilities]
-    schema_sites:
+    removed_schema_sites:
       - "protocol/get-adcp-capabilities-response.json#/properties/webhook_signing/properties/legacy_hmac_fallback"
 
   - id: schema_bounds_required_in_4_0
@@ -459,8 +459,10 @@ schema_removals_not_checked:
     issue: 4205
     reason: >-
       Buyer-sent webhook registration. The seller-side dependency is graded by
-      legacy_hmac_fallback_removed_in_4_0.
-    sites:
+      legacy_hmac_fallback_removed_in_4_0. 4.0 also drops condition (b) of
+      request_signature_required and conformance vector 027, which exist only
+      for this block (#8662).
+    removed_sites:
       - "core/agent-notification-config.json#/properties/authentication"
       - "core/notification-config.json#/properties/authentication"
       - "core/push-notification-config.json#/properties/authentication"

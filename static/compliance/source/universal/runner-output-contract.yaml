@@ -1530,9 +1530,9 @@ notice:
     notice `code` (not the prose). The reference adopter currently
     motivating the contract is the `signed_requests_specialism_deprecated`
     notice in `universal/signed-requests.yaml` — the runner SHOULD emit
-    this notice when an agent claims the deprecated `signed-requests`
-    specialism alongside `request_signing.supported: true`, advising
-    the agent to drop the now-redundant specialism claim.
+    this notice when a 3.x agent claims the `signed-requests` specialism,
+    which 4.0 removes, alongside `request_signing.supported: true`,
+    advising the agent to drop the now-redundant specialism claim.
 
     Forward compatibility: receivers MUST treat an unknown `code` or
     `severity` value as well-formed and surface the notice verbatim. New

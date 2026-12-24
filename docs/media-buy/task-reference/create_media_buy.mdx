@@ -937,10 +937,6 @@ const result = await testAgent.createMediaBuy({
   reporting_webhook: {
     url: 'https://buyer.example.com/webhooks/reporting',
     operation_id: 'op_reporting_001',
-    authentication: {
-      schemes: ['Bearer'],
-      credentials: 'secret_token_xyz_minimum_32_chars'
-    },
     reporting_frequency: 'daily',
     requested_metrics: ['impressions', 'spend', 'completed_views']
   }
@@ -987,10 +983,6 @@ async def create_with_reporting():
         reporting_webhook={
             'url': 'https://buyer.example.com/webhooks/reporting',
             'operation_id': 'op_reporting_001',
-            'authentication': {
-                'schemes': ['Bearer'],
-                'credentials': 'secret_token_xyz_minimum_32_chars'
-            },
             'reporting_frequency': 'daily',
             'requested_metrics': ['impressions', 'spend', 'completed_views']
         }
@@ -1596,11 +1588,7 @@ const response = await session.call('create_media_buy',
   },
   {
     pushNotificationConfig: {
-      url: 'https://your-app.com/webhooks/adcp',
-      authentication: {
-        schemes: ['bearer'],
-        credentials: 'your_webhook_secret'
-      }
+      url: 'https://your-app.com/webhooks/adcp'
     }
   }
 );

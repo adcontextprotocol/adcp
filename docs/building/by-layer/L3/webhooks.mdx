@@ -1,6 +1,6 @@
 ---
 title: Push Notifications
-description: "AdCP push notifications: how sellers deliver async task status updates to your webhook endpoint via RFC 9421–signed POST requests (with legacy HMAC fallback). Setup, URL templates, and idempotency."
+description: "AdCP push notifications: how sellers deliver async task status updates to your webhook endpoint via RFC 9421–signed POST requests. Setup, URL templates, and idempotency."
 "og:title": "AdCP — Push Notifications"
 ---
 
@@ -48,8 +48,8 @@ Webhook v1 retains this legacy unpadded Base64URL encoding throughout AdCP 3.x; 
 
 If you're using the `@adcp/sdk` library, this entire flow is handled automatically. As a **buyer**, configure `webhookUrlTemplate` and your agent URL on the client; `push_notification_config` is injected into every outgoing task call, and incoming webhooks are verified against the seller's JWKS automatically. As a **seller emitting webhooks**, publish a signing JWK at your brand.json `agents[]` entry. New signers use `adcp_use: "request-signing"`; if you want webhook-only key material, publish a second `request-signing` JWK with a distinct `kid`.
 
-:::warning Legacy HMAC fallback (deprecated)
-Buyers integrating with receivers that have not yet adopted the RFC 9421 webhook profile MAY ask for the legacy HMAC-SHA256 scheme by populating `push_notification_config.authentication.credentials`. Check the seller's `webhook_signing.legacy_hmac_fallback` first: a seller with `legacy_hmac_fallback: false` rejects a registration carrying the block with `UNSUPPORTED_FEATURE`. That path is deprecated and removed in AdCP 4.0 — see [Legacy HMAC-SHA256 fallback](#legacy-hmac-sha256-fallback-deprecated) below. Because the inbound request that registers the webhook is typically not 9421-signed in 3.0, the `authentication` block is susceptible to on-path strip/inject — see [Downgrade and injection resistance](/docs/building/by-layer/L1/security#webhook-callbacks) for the operational mitigations.
+:::note Legacy webhook authentication removed in 4.0
+AdCP 4.0 removes the `authentication` block on webhook registrations, the Bearer and HMAC-SHA256 schemes it selected, and `webhook_signing.legacy_hmac_fallback` ([#8662](https://github.com/adcontextprotocol/adcp/issues/8662)). Every webhook is signed under the profile its registration selects. A seller that also serves 3.x callers keeps the 3.x rules for their registrations; see the 3.3 version of this page.
 :::
 
 ## Naming: snake_case vs camelCase
@@ -95,7 +95,7 @@ Include `push_notification_config` as a task argument, merged with the rest of y
 }
 ```
 
-`authentication` is omitted in the default case — the seller signs with its own `adcp_use: "request-signing"` key. Deprecated `webhook-signing` keys remain accepted during the compatibility window. Include `authentication.credentials` only if you need the legacy HMAC-SHA256 fallback.
+The seller signs with its own `adcp_use: "request-signing"` key. Deprecated `webhook-signing` keys remain accepted during the compatibility window.
 
 ### A2A
 
@@ -430,95 +430,6 @@ app.use(express.json({
 The `created`/`expires`/`nonce` sig-params enforce a 5-minute max validity window and `(keyid, nonce)` replay dedup. See [Transport replay dedup](/docs/building/by-layer/L1/security#transport-replay-dedup) for the per-keyid cap and memory-bounding rules.
 :::
 
-### Legacy HMAC-SHA256 fallback (deprecated)
-
-:::warning Deprecated — removed in AdCP 4.0
-The HMAC-SHA256 scheme below is a compatibility affordance for 3.x only. New integrations SHOULD omit `push_notification_config.authentication` and use the [9421 webhook profile](#signature-verification) above. Sellers MAY decline to support the legacy scheme.
-:::
-
-Buyers can opt into HMAC-SHA256 by populating `push_notification_config.authentication.credentials`. When present, the seller signs with HMAC-SHA256 using a shared secret and includes a timestamp for replay protection.
-
-**Configuration (legacy):**
-```json
-{
-  "authentication": {
-    "schemes": ["HMAC-SHA256"],
-    "credentials": "your_shared_secret_min_32_chars"
-  }
-}
-```
-
-**Publisher sends two headers (legacy):**
-```
-X-ADCP-Signature: sha256=<hex digest>
-X-ADCP-Timestamp: <unix timestamp in seconds>
-```
-
-**Signature algorithm (legacy):**
-
-The signed message is `{unix_timestamp}.{raw_json_body}` — the Unix timestamp (in seconds), a dot, then the exact JSON bytes being sent in the HTTP body.
-
-```
-Signature = sha256= + hex( HMAC-SHA256( secret, "{timestamp}.{rawBody}" ) )
-```
-
-The `rawBody` **must** be the exact bytes sent on the wire. When serializing a JSON payload to produce the body, use **compact separators** (`","` and `":"`, no surrounding whitespace) — this matches JavaScript `JSON.stringify` and most HTTP-client defaults, and is what the receiver sees as `raw_body`. The common cross-SDK failure here is a signer that calls a language default which inserts spaces (e.g., Python `json.dumps(payload)`) while the HTTP client writes compact bytes on the wire — the signer then signs over bytes the receiver never sees. Use `json.dumps(payload, separators=(",", ":"))` (or equivalent) for byte-equality. See [Webhook Security — legacy normative rules](/docs/building/by-layer/L1/security#legacy-hmac-sha256-fallback-deprecated-removed-in-40) for the full rules on canonical on-wire form and verifier input handling.
-
-**Publisher implementation (legacy):**
-```typescript
-import { createHmac } from 'crypto';
-
-function signWebhook(rawBody: string, secret: string): { signature: string; timestamp: string } {
-  const timestamp = Math.floor(Date.now() / 1000).toString();
-  const message = `${timestamp}.${rawBody}`;
-  const hex = createHmac('sha256', secret).update(message).digest('hex');
-  return { signature: `sha256=${hex}`, timestamp };
-}
-```
-
-**Receiver implementation (legacy):**
-```typescript
-import { createHmac, timingSafeEqual } from 'crypto';
-
-function verifyWebhook(
-  rawBody: string, signature: string, timestamp: string, secret: string,
-): boolean {
-  const ts = parseInt(timestamp, 10);
-  if (isNaN(ts)) return false;
-  const now = Math.floor(Date.now() / 1000);
-  if (Math.abs(now - ts) > 300) return false;
-
-  const message = `${ts}.${rawBody}`;
-  const expected = `sha256=${createHmac('sha256', secret).update(message).digest('hex')}`;
-  if (signature.length !== expected.length) return false;
-  return timingSafeEqual(Buffer.from(signature), Buffer.from(expected));
-}
-```
-
-Normative rules for the legacy scheme are in [Webhook Security](/docs/building/by-layer/L1/security#legacy-hmac-sha256-fallback-deprecated-removed-in-40).
-
-### Legacy Bearer token (deprecated)
-
-The A2A `authentication.schemes: ["Bearer"]` scheme is also supported for compatibility and removed in AdCP 4.0. Bearer provides no tamper protection on the body. The 9421 profile is stronger on signer identity (JWKS-anchored, rotatable, revocable) and key management (no shared secret on the wire); body-integrity protection is comparable to the legacy HMAC scheme since both cover the body bytes. Sellers SHOULD refuse Bearer for any mutating callback.
-
-```json
-{
-  "authentication": {
-    "schemes": ["Bearer"],
-    "credentials": "your_bearer_token_min_32_chars"
-  }
-}
-```
-
-```javascript
-app.post('/webhooks/adcp', (req, res) => {
-  const token = req.headers.authorization?.replace('Bearer ', '');
-  if (token !== process.env.ADCP_WEBHOOK_TOKEN) return res.status(401).end();
-  processWebhook(req.body);
-  res.status(200).end();
-});
-```
-
 ## Reliability
 
 Webhooks use **at-least-once delivery** — you may receive the same event more than once, and events may arrive out of order.
@@ -541,7 +452,7 @@ Every webhook payload — MCP task envelope, governance list-change webhooks (`c
 - The binding between key and canonical payload lasts for the seller's advertised retry window. A logical notification re-emitted with a changed envelope uses a fresh delivery key and retains its `notification_id` when that event type defines one.
 
 **Receiver requirements:**
-- Dedup scope is `(authenticated sender identity, idempotency_key)`. "Authenticated sender identity" means the sender's cryptographic identity as established by signature verification — under the 9421 default, the resolved `keyid` → signer `agents[]` entry URL; under the legacy fallback, the credential binding from the verified HMAC secret or Bearer token. Never derive identity from a payload field. Keys from different senders MUST be kept in independent keyspaces; a receiver integrated with multiple sellers MUST NOT collapse them. During an HMAC→9421 migration, a receiver SHOULD map both sender-identity forms for the same logical seller to one keyspace so that a duplicate across schemes still dedupes.
+- Dedup scope is `(authenticated sender identity, idempotency_key)`. "Authenticated sender identity" means the sender's cryptographic identity as established by signature verification: the resolved `keyid` → signer `agents[]` entry URL. Never derive identity from a payload field. Keys from different senders MUST be kept in independent keyspaces; a receiver integrated with multiple sellers MUST NOT collapse them.
 - **Cross-endpoint dedup (MUST).** A receiver that exposes more than one webhook endpoint (per-integration, per-environment, per-tenant, or per-pod in a horizontally-scaled fleet) MUST share the `(sender identity, idempotency_key)` keyspace across every endpoint a given sender can reach — per-pod in-memory caches are non-conformant. Without a shared tier, the same signed event replayed to a sibling endpoint executes twice. See [Webhook replay dedup sizing](/docs/building/by-layer/L1/security#webhook-replay-dedup-sizing) for the transport-layer companion rule on `(keyid, nonce)` scoping.
 - Dedup state, its canonical payload fingerprint, and terminal publication proof MUST persist for at least the greater of 24h and `webhook_signing.delivery_retry_horizon_seconds` in durable storage that survives process restarts, pod replacements, and region failovers. For a 3.x sender that does not advertise a window, the compatibility floor is 24h. An in-memory-only cache (per-pod `Map` or LRU without a backing tier) is non-conformant — the asymmetry between the ~360 s signature-nonce window and the longer delivery window creates a **displaced-replay window** in which a legitimate signed retry (fresh nonce, same `idempotency_key`) passes signature verification after the receiver forgot its first payload. Side effects can run twice.
 - Receivers SHOULD bound dedup cache size per sender and return `429 Too Many Requests` (or drop the connection) rather than grow unbounded — a misbehaving or hostile seller emitting high-volume fresh keys is otherwise a storage-amplification vector.
@@ -556,7 +467,7 @@ app.post('/webhooks/adcp', async (req, res) => {
   const { idempotency_key, task_id, status, timestamp, result } = payload;
 
   // Scope dedup to the authenticated sender — never trust a payload field for identity.
-  const sender = req.verifiedSenderId; // set by 9421 verifier (keyid → agent URL) or legacy HMAC/Bearer middleware
+  const sender = req.verifiedSenderId; // set by the 9421 verifier (keyid → agent URL)
 
   // Atomically bind this key to the authenticated canonical payload and claim
   // publication. The claim state is one of: claimed, processing, completed,
@@ -615,10 +526,9 @@ When a buyer suspects a webhook isn't reaching its endpoint — gateway 5xx, sta
 1. **Always implement polling as backup** — webhooks can fail; poll at a reduced interval (e.g. every 2 minutes) when webhooks are configured, and stop once you receive a terminal status
 2. **Bind `idempotency_key` to its payload** — every payload carries a required key stable across exact retries; retain the binding for the advertised retry window, or at least 24h for an undeclared 3.x peer
 3. **Return 2xx on completed duplicates** — return `503` while an identical delivery is still active and `409` for the same key with a different payload
-4. **Verify signatures before processing** — run the 9421 webhook verifier checklist (or the legacy HMAC check if you opted in) before any side effects
+4. **Verify signatures before processing** — run the 9421 webhook verifier checklist before any side effects
 5. **Acknowledge durably** — before `2xx`, either complete publication or durably enqueue one owned publication; if neither is complete, return `503` so the sender retries
 6. **Don't rely on URL structure** — use `operation_id` from the payload for business correlation; URL paths may only demux endpoints
-7. **Plan for HMAC removal in 4.0** — if you're currently on the legacy HMAC fallback, migrate to the 9421 webhook profile during 3.x
 
 ## Payload extraction
 
@@ -657,8 +567,8 @@ function detectFormat(payload) {
 ### Security requirements
 
 - **Content-Type validation**: Senders MUST send `application/json`. Receivers MUST reject other types before signature verification.
-- **Payload size limit**: Receivers SHOULD enforce a 1MB limit. Reject before signature verification — computing a digest or HMAC over large payloads is a DoS vector. Return `413 Content Too Large`. This is the tighter per-feature cap under the [inbound body bounds](/docs/building/by-layer/L1/security#inbound-body-bounds) precedence rule, so it governs webhook deliveries over the 4 MiB default; the depth and member bounds there apply too.
-- **Deduplication**: `idempotency_key` is the canonical dedup field. Signature verification (9421 or legacy HMAC) plus replay dedup protect the transport; `idempotency_key` protects against duplicate side effects at the application layer.
+- **Payload size limit**: Receivers SHOULD enforce a 1MB limit. Reject before signature verification — computing a digest over large payloads is a DoS vector. Return `413 Content Too Large`. This is the tighter per-feature cap under the [inbound body bounds](/docs/building/by-layer/L1/security#inbound-body-bounds) precedence rule, so it governs webhook deliveries over the 4 MiB default; the depth and member bounds there apply too.
+- **Deduplication**: `idempotency_key` is the canonical dedup field. Signature verification plus replay dedup protect the transport; `idempotency_key` protects against duplicate side effects at the application layer.
 - **Format detection**: Auto-detection is a defensive fallback. Receivers SHOULD use the known format from their transport configuration (`knownFormat` parameter) rather than relying solely on payload inspection. A compromised intermediary could craft an ambiguous payload that routes extraction to the wrong path.
 
 ### Test vectors
@@ -754,7 +664,7 @@ Sellers MUST honor the updated config on the next fire after the update is ackno
 
 ### Auth renewal
 
-Persistent webhooks outlive bearer tokens. Receivers using bearer auth (legacy HMAC profile or token-based mTLS) SHOULD rotate tokens via `update_media_buy` before expiry. Receivers using the 9421 signing profile do not need token rotation — verification is against the seller's published JWKS, which the seller rotates independently.
+Persistent webhooks outlive bearer tokens. Receivers that layer a `token` echo or token-based mTLS on top of signature verification SHOULD rotate those tokens via `update_media_buy` before expiry. Receivers using the 9421 signing profile do not need token rotation — verification is against the seller's published JWKS, which the seller rotates independently.
 
 If a seller's fire receives a 401 from the receiver, the seller SHOULD treat this as a transient receiver-side configuration error: retry per the standard schedule, surface the failure in `webhook_activity[]` for debugging, and do not auto-disable the webhook.
 
