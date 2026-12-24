@@ -216,16 +216,16 @@ The seller sends the creative manifest to the AI detection agent:
   "creative_manifest": {
     "format_kind": "image",
     "assets": {
-      "banner_image": {
+      "banner_image": [{
         "asset_type": "image",
         "url": "https://cdn.novabrands.example.com/hero.jpg",
         "width": 300,
         "height": 250
-      },
-      "headline": {
+      }],
+      "headline": [{
         "asset_type": "text",
         "content": "Nutrition dogs love"
-      }
+      }]
     }
   },
   "feature_ids": ["ai_generated", "ai_modified", "ai_confidence"]

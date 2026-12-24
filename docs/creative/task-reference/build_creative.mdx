@@ -266,14 +266,14 @@ The response uses `creative_manifests` instead of singular `creative_manifest`. 
     {
       "format_kind": "image",
       "assets": {
-        "banner_image": {
+        "banner_image": [{
           "asset_type": "image",
           "url": "https://cdn.creative-agent.com/generated/spring_300x250.png",
           "width": 300,
           "height": 250
-        },
-        "headline": { "asset_type": "text", "content": "Spring Collection Now Available" },
-        "clickthrough_url": { "asset_type": "url", "url": "https://acmecorp.example.com/spring?campaign={MEDIA_BUY_ID}" }
+        }],
+        "headline": [{ "asset_type": "text", "content": "Spring Collection Now Available" }],
+        "clickthrough_url": [{ "asset_type": "url", "url": "https://acmecorp.example.com/spring?campaign={MEDIA_BUY_ID}" }]
       }
     },
     {
@@ -333,7 +333,7 @@ const result = await testAgent.buildCreative({
   target_capability_id: 'audio_vo',
   creative_manifest: {
     format_kind: 'audio_hosted',
-    assets: { script: { asset_type: 'text', content: 'Discover the new winter collection.' } },
+    assets: { script: [{ asset_type: 'text', content: 'Discover the new winter collection.' }] },
   },
   max_variants: 3,
   variant_axis: { dimension: 'best_of_n', label: 'Read takes' },
@@ -362,7 +362,7 @@ async def main():
         target_capability_id="audio_vo",
         creative_manifest={
             "format_kind": "audio_hosted",
-            "assets": {"script": {"asset_type": "text", "content": "Discover the new winter collection."}},
+            "assets": {"script": [{"asset_type": "text", "content": "Discover the new winter collection."}]},
         },
         max_variants=3,
         variant_axis={"dimension": "best_of_n", "label": "Read takes"},
@@ -820,11 +820,11 @@ Use `preview_quality` to control render fidelity independently from build qualit
   "creative_manifest": {
     "format_kind": "image",
     "assets": {
-      "product_catalog": {
+      "product_catalog": [{
         "asset_type": "catalog",
         "type": "product",
         "catalog_id": "winter-products"
-      }
+      }]
     }
   }
 }
@@ -839,11 +839,11 @@ Use `preview_quality` to control render fidelity independently from build qualit
   "creative_manifest": {
     "format_kind": "image",
     "assets": {
-      "product_catalog": {
+      "product_catalog": [{
         "asset_type": "catalog",
         "type": "product",
         "catalog_id": "winter-products"
-      }
+      }]
     }
   }
 }

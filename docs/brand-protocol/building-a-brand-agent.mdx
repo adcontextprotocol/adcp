@@ -809,11 +809,11 @@ const creative = await creativeAgent.callTool({
     creative_manifest: {
       format_kind: "video_hosted",
       assets: {
-        creative_brief: {
+        creative_brief: [{
           asset_type: "brief",
           name: "Bistro Oranje Daan Janssen endorsement",
           objective: "awareness",
-        },
+        }],
       },
       rights: [acquireResponse.rights_constraint],
     },
