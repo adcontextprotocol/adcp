@@ -1324,6 +1324,8 @@ test('generated MCP projection covers every tool within AdCP safety bounds', () 
   // absolute schema URLs inside nested definitions); the nullable rewrites,
   // dropped guards and renamed fields save 373. That is past 23 MiB, so the
   // cap moves to 24 MiB.
+  // Referencing the canonical manifest branch adds 10,221 bytes
+  // (24,212,916 measured).
   assert.ok(totalBytes < 24 * 1024 * 1024, `projection is unexpectedly large: ${totalBytes} bytes`);
 
   const draft07 = createValidator(AjvDraft07);
