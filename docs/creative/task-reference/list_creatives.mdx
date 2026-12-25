@@ -126,7 +126,7 @@ Agents that do not implement `asset_types` MUST ignore that field and apply all 
 </Note>
 
 <Note>
-For published-post reference products, `list_creatives` is limited to the downstream publisher identities the seller is authorized to inspect. If a product requires a second platform connection such as `publisher_identity` and it is missing, the seller should return [`AUTHORIZATION_REQUIRED`](/docs/building/verification/compliance-catalog#error-code-authorization-required) with `error.details.missing_connections[]`. It should not present `list_creatives` as global platform post search.
+For published-post reference products, `list_creatives` is limited to the downstream advertiser identities the seller is authorized to inspect. If a product requires a second platform connection such as `advertiser_identity` and it is missing, the seller should return [`AUTHORIZATION_REQUIRED`](/docs/building/verification/compliance-catalog#error-code-authorization-required) with `error.details.missing_connections[]`. It should not present `list_creatives` as global platform post search.
 </Note>
 
 
