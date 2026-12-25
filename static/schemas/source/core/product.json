@@ -439,87 +439,12 @@
       "description": "Expiration timestamp. Required for request-specific configured products whose targeting resolution, price, forecast, inventory, or terms are time-bound. After this time, a seller that still recognizes the issued configured ID within the authenticated account and referenced discovery/refinement lineage rejects create_media_buy with PRODUCT_EXPIRED and the buyer re-runs get_products. Once the seller no longer retains an expiry tombstone, or whenever the ID belongs to another account or lineage, PRODUCT_NOT_FOUND applies instead; sellers are not required to retain tombstones indefinitely and MUST NOT disclose cross-tenant existence through error choice."
     },
     "product_card": {
-      "type": "object",
-      "description": "Optional standard visual card for displaying this product in user interfaces (catalog browsers, dashboards, agent UIs). Distinct from `format` — product_card describes the UI rendering of the product itself, not the ad creative the product accepts. Typed inline; no format_id indirection. Receivers render the card directly from these fields.",
-      "properties": {
-        "image": {
-          "$ref": "/schemas/core/assets/image-asset.json",
-          "description": "Hero image for the card. Recommended ~300x400 (4:3 portrait) for the standard card layout; receivers may scale."
-        },
-        "title": {
-          "type": "string",
-          "description": "Card title (typically the product name).",
-          "maxLength": 60
-        },
-        "description": {
-          "type": "string",
-          "description": "Short descriptive blurb shown below the title.",
-          "maxLength": 200
-        },
-        "price_label": {
-          "type": "string",
-          "description": "Formatted price or pricing summary (e.g., 'From $5 CPM', 'Auction floor $0.50 CPC'). Free-text — receivers render verbatim.",
-          "maxLength": 30
-        },
-        "cta_label": {
-          "type": "string",
-          "description": "Call-to-action button label (e.g., 'View details', 'Get proposal').",
-          "maxLength": 25
-        }
-      },
-      "additionalProperties": true
+      "$ref": "/schemas/core/product-card.json",
+      "description": "Optional standard visual card for displaying this product in user interfaces. Seller-supplied display content; see core/product-card.json."
     },
     "product_card_detailed": {
-      "type": "object",
-      "description": "Optional detailed card with hero + carousel + structured specifications, for rich product presentation (media-kit-style pages, full product detail views). Distinct from `format` — describes the UI rendering of the product itself, not the ad creative the product accepts. Typed inline; no format_id indirection.",
-      "properties": {
-        "hero_image": {
-          "$ref": "/schemas/core/assets/image-asset.json",
-          "description": "Primary hero image at the top of the detailed view."
-        },
-        "carousel_images": {
-          "type": "array",
-          "description": "Additional images for a swipeable carousel below the hero.",
-          "items": { "$ref": "/schemas/core/assets/image-asset.json" }
-        },
-        "title": {
-          "type": "string",
-          "description": "Page title (typically the product name)."
-        },
-        "description": {
-          "type": "string",
-          "description": "Full descriptive copy. Markdown allowed in client renderers that support it; otherwise treat as plain text."
-        },
-        "specifications": {
-          "type": "array",
-          "description": "Structured key/value specifications (e.g., 'Aspect ratio: 9:16', 'Duration: 30s'). Each item is a labeled fact about the product.",
-          "items": {
-            "type": "object",
-            "required": ["label", "value"],
-            "properties": {
-              "label": { "type": "string", "maxLength": 60 },
-              "value": { "type": "string", "maxLength": 200 }
-            },
-            "additionalProperties": true
-          }
-        },
-        "price_label": {
-          "type": "string",
-          "description": "Formatted price or pricing summary."
-        },
-        "cta_label": {
-          "type": "string",
-          "description": "Call-to-action button label."
-        },
-        "reference_assets": {
-          "type": "array",
-          "description": "Typed seller collateral for buyer planning — coverage maps, sample renders, environment photos, media kits. Distinct from hero_image/carousel_images, which are display-oriented.",
-          "items": {
-            "$ref": "/schemas/core/product-card-reference-asset.json"
-          }
-        }
-      },
-      "additionalProperties": true
+      "$ref": "/schemas/core/product-card-detailed.json",
+      "description": "Optional detailed card for rich product presentation (media-kit-style pages, full product detail views). Seller-supplied display content; see core/product-card-detailed.json."
     },
     "collections": {
       "type": "array",
