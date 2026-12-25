@@ -154,6 +154,16 @@
     "acceptance_policy_profile_ids": {
       "$ref": "/schemas/core/acceptance-policy-profile-ids.json"
     },
+    "product_card": {
+      "$ref": "/schemas/core/product-card.json",
+      "x-added-in": "4.0.0",
+      "description": "Optional standard visual card, the same shape as Product.product_card, so a seller presents a bespoke product in a proposal round the same way it presents a catalog product. Seller-supplied display content, never instructions; see /docs/media-buy/product-discovery/media-products#seller-supplied-display-content. Omitted for callers below 4.0."
+    },
+    "product_card_detailed": {
+      "$ref": "/schemas/core/product-card-detailed.json",
+      "x-added-in": "4.0.0",
+      "description": "Optional detailed card, the same shape as Product.product_card_detailed. Seller-supplied display content, never instructions; see /docs/media-buy/product-discovery/media-products#seller-supplied-display-content. Omitted for callers below 4.0."
+    },
     "ext": { "$ref": "/schemas/core/ext.json" }
   },
   "required": ["product_id", "name"],
@@ -244,8 +254,6 @@
       { "required": ["measurement_readiness"] },
       { "required": ["metric_optimization"] },
       { "required": ["outcome_measurement"] },
-      { "required": ["product_card"] },
-      { "required": ["product_card_detailed"] },
       { "required": ["property_targeting_allowed"] },
       { "required": ["signal_targeting_options"] },
       { "required": ["trusted_match"] },

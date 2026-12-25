@@ -132,6 +132,8 @@ vi.mock('../../src/services/badge-issuance.js', () => ({
   BADGE_DEGRADED_GRACE_HOURS: 48,
   BADGE_LINE_REGRADE_AFTER_DAYS: 21,
   BADGE_LINE_REGRADE_RETRY_HOURS: 72,
+  BADGE_NOT_GRADED_DEGRADED_REASON: 'Not graded: the agent refused calls made without signing in. To keep the badge, '
+    + 'save a credential for this agent, or allow anonymous calls on sandbox accounts, so a passing check can restore it',
   BADGE_NOT_RENEWED_REASON: 'Badge not renewed in 30 days: run a check with a saved credential to renew it',
   expireStaleBadges: mocks.expireStaleBadges,
   revokeUnsupportedPublicBadges: mocks.revokeUnsupportedPublicBadges,
@@ -523,7 +525,7 @@ describe('runComplianceHeartbeatJob', () => {
     it('is published as not graded, awards no badge, and backs off like an SDK auth_required run', async () => {
       mocks.recordComplianceRun.mockResolvedValue({
         run: { id: 'not-graded-run' }, statusTransition: null, storyboardStatuses: [],
-        revokedBadges: [{ role: 'media-buy', adcp_version: '3.1' }],
+        degradedBadges: [{ role: 'media-buy', adcp_version: '3.1' }, { role: 'media-buy', adcp_version: '3.0' }],
       });
       const { runComplianceHeartbeatJob } = await import('../../src/addie/jobs/compliance-heartbeat.js');
       const { notifyComplianceChange, notifyVerificationChange } = await import('../../src/notifications/compliance.js');
@@ -541,11 +543,23 @@ describe('runComplianceHeartbeatJob', () => {
       expect(mocks.revokeUnsupportedPublicBadges).not.toHaveBeenCalled();
       expect(mocks.recordVerificationProfileShadowAssessment).not.toHaveBeenCalled();
       expect(notifyComplianceChange).not.toHaveBeenCalled();
+      // adcp#9701 follow-up: a not-graded run gets a failing run's 48-hour
+      // grace. Its badges are degraded on every line, not revoked, so the
+      // owners hear "will be revoked in 48 hours" with what keeps the badge,
+      // and nothing is announced as lost.
+      expect(notifyVerificationChange).toHaveBeenCalledTimes(1);
       expect(notifyVerificationChange).toHaveBeenCalledWith({
         agentUrl: 'https://agent.example.com/mcp',
         issued: [],
-        revoked: [{ role: 'media-buy', adcp_version: '3.1', reason: 'Not graded: needs credentials' }],
+        revoked: [],
+        degraded: [
+          { role: 'media-buy', adcp_version: '3.1', reason: expect.stringContaining('save a credential'), graceHours: 48 },
+          { role: 'media-buy', adcp_version: '3.0', reason: expect.stringContaining('save a credential'), graceHours: 48 },
+        ],
       });
+      const notice = vi.mocked(notifyVerificationChange).mock.calls[0][0].degraded?.[0];
+      expect(notice?.reason).toMatch(/^Not graded: the agent refused calls made without signing in\./);
+      expect(notice?.reason).toContain('allow anonymous calls on sandbox accounts');
       expect(mocks.deferComplianceCheckAfterInconclusiveTarget)
         .toHaveBeenCalledWith('https://agent.example.com/mcp', 'needs_credentials', { exponentialBackoff: true });
       const healthCall = mocks.loggerInfo.mock.calls.find(
