@@ -13,6 +13,7 @@
  */
 
 import { createLogger } from '../../logger.js';
+import { wrapUntrustedInput } from './untrusted-input.js';
 import type { AddieTool } from '../types.js';
 import type { MemberContext } from '../member-context.js';
 import { WorkingGroupDatabase } from '../../db/working-group-db.js';
@@ -111,12 +112,13 @@ Works for working groups, councils, chapters, and industry gatherings.`,
   },
   {
     name: 'list_chapter_members',
-    description: `List members of a regional chapter you lead: name, organization, membership status and interest level. Read-only, first 50 by name.`,
+    description: `List members of a regional chapter you lead: name, organization and interest level. Read-only, 50 per page by name. Private: not available in public channels.`,
     usage_hints: 'Chapter leaders asking who is in their chapter',
     input_schema: {
       type: 'object',
       properties: {
         committee_slug: { type: 'string', description: 'Chapter slug (e.g., "india-chapter")' },
+        offset: { type: 'number', description: 'Members to skip, for the next page (default 0)' },
       },
       required: ['committee_slug'],
     },
@@ -458,26 +460,33 @@ Use add_committee_co_leader to add a co-leader.`;
     if (committee.committee_type !== 'chapter') {
       return `⚠️ ${committee.name} is not a chapter. Member lists are only available for chapters.`;
     }
+    const offset = Math.max(0, Math.floor(Number(input.offset) || 0));
 
     try {
       const { rows } = await getPool().query<{
         name: string | null;
         org_name: string | null;
-        subscription_status: string | null;
+        hidden: boolean;
         interest_level: string | null;
         total: string;
       }>(
-        `SELECT COALESCE(NULLIF(wgm.user_name, ''), NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), '')) AS name,
-                o.name AS org_name, o.subscription_status, wgm.interest_level,
+        // A hidden profile's name (and a personal org's name, which is usually
+        // the person's) never leaves the database, so it cannot affect sort order.
+        `SELECT CASE WHEN u.is_public IS FALSE THEN NULL ELSE
+                  COALESCE(NULLIF(wgm.user_name, ''), NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), ''))
+                END AS name,
+                CASE WHEN u.is_public IS FALSE AND o.is_personal THEN 'Individual' ELSE o.name END AS org_name,
+                u.is_public IS FALSE AS hidden,
+                wgm.interest_level,
                 COUNT(*) OVER()::text AS total
            FROM working_group_memberships wgm
            LEFT JOIN users u ON u.workos_user_id = wgm.workos_user_id
            LEFT JOIN organizations o
              ON o.workos_organization_id = COALESCE(wgm.workos_organization_id, u.primary_organization_id)
           WHERE wgm.working_group_id = $1 AND wgm.status = 'active'
-          ORDER BY name NULLS LAST
-          LIMIT $2`,
-        [committee.id, CHAPTER_MEMBER_LIMIT],
+          ORDER BY name NULLS LAST, wgm.id
+          LIMIT $2 OFFSET $3`,
+        [committee.id, CHAPTER_MEMBER_LIMIT, offset],
       );
       const total = Number(rows[0]?.total ?? 0);
       logger.info(
@@ -485,13 +494,17 @@ Use add_committee_co_leader to add a co-leader.`;
         'Chapter member list read',
       );
       if (rows.length === 0) {
-        return `ℹ️ **${committee.name}** has no members yet.`;
+        return offset > 0
+          ? `ℹ️ No more members in **${committee.name}** at offset ${offset}.`
+          : `ℹ️ **${committee.name}** has no members yet.`;
       }
-      const lines = rows.map(row => `- ${plainLine(row.name ?? 'Unnamed member')}`
-        + ` | ${plainLine(row.org_name ?? 'No organization')}`
-        + ` | membership: ${row.subscription_status ?? 'none'}`
+      const untrusted = (value: string) => wrapUntrustedInput(plainLine(value), 120);
+      const lines = rows.map(row => `- ${row.hidden ? 'Hidden member' : untrusted(row.name ?? 'Unnamed member')}`
+        + ` | ${untrusted(row.org_name ?? 'No organization')}`
         + ` | interest: ${row.interest_level ?? 'not set'}`);
-      return `## Members of ${committee.name} (${rows.length} of ${total})\n\n${lines.join('\n')}`;
+      const end = offset + rows.length;
+      const more = end < total ? `\n\nMore members: call again with offset ${end}.` : '';
+      return `## Members of ${committee.name} (${offset + 1}-${end} of ${total})\n\n${lines.join('\n')}${more}`;
     } catch (error) {
       logger.error({ error, committeeSlug }, 'Error listing chapter members');
       return '❌ Failed to list chapter members. Please try again.';
