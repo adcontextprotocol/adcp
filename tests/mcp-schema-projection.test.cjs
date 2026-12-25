@@ -10,6 +10,7 @@ const assert = require('node:assert/strict');
 const AjvDraft07 = require('ajv');
 const Ajv2020 = require('ajv/dist/2020');
 const addFormats = require('ajv-formats');
+const { readSourceSchemaDocument, sourceSchemaExists } = require('../scripts/task-responses.cjs');
 const yaml = require('js-yaml');
 const semver = require('semver');
 const { reportingSummaryCases } = require('./helpers/reporting-summary-cases.cjs');
@@ -289,6 +290,7 @@ function createValidator(AjvClass) {
 }
 
 test('complete reporting summary vectors agree across canonical, bundled, and MCP profiles', async t => {
+  // The tool's task response: completed reads and failed lookups.
   const schemaPath = 'media-buy/get-reporting-status-response.json';
   const variants = [
     [schemaPath, AjvDraft07],
@@ -1018,8 +1020,8 @@ test('compact lifecycle routes every operational control and declares cross-item
     packageControl['x-adcp-validation'].verifier_constraints.keyword_identity_sets.positive_add_remove,
     'disjoint_by_normalized_keyword_and_match_type'
   );
-  const commitment = readJson(path.join(SOURCE_DIR, 'media-buy', 'media-buy-commitment-response.json'));
-  const bindingRule = commitment.oneOf[0].properties.purchase_bindings['x-adcp-validation']
+  const commitment = readJson(path.join(SOURCE_DIR, 'media-buy', 'media-buy-commitment-completed.json'));
+  const bindingRule = commitment.properties.purchase_bindings['x-adcp-validation']
     .verifier_constraints.complete_purchase_bijection;
   assert.equal(bindingRule.purchase_indexes, 'unique_contiguous_zero_based_range');
   assert.equal(bindingRule.product_id, 'equals_indexed_purchase.product_id');
@@ -1138,8 +1140,12 @@ test('generated MCP projection covers every tool within AdCP safety bounds', () 
   const projectedTaskStatus = readJson(
     path.join(PROJECTION_DIR, projectionManifest.tools.get_task_status.outputSchema)
   );
+  // The bound catches embedding the global task-result union (over 1 MB). The
+  // get_products rejected body types the five fields it shares with the
+  // completed body, which brings their targeting schemas in: 170,093 bytes,
+  // against 63,027 on the base.
   assert.ok(
-    measureSchema(projectedTaskStatus).bytes < 100_000,
+    measureSchema(projectedTaskStatus).bytes < 200_000,
     'generic get_task_status output should not embed the global task-result union'
   );
 
@@ -1264,7 +1270,8 @@ test('generated MCP projection covers every tool within AdCP safety bounds', () 
       const projectedPath = path.join(PROJECTION_DIR, relativePath);
       const sourcePath = path.join(SOURCE_DIR, relativePath);
       assert.ok(fs.existsSync(projectedPath), `${toolName}.${field} projection is missing`);
-      assert.ok(fs.existsSync(sourcePath), `${toolName}.${field} source schema is missing`);
+      // A tool's outputSchema is its task response, which the schema build generates.
+      assert.ok(sourceSchemaExists(sourcePath, SOURCE_DIR), `${toolName}.${field} source schema is missing`);
       if (seen.has(relativePath)) continue;
       seen.add(relativePath);
 
@@ -1298,7 +1305,7 @@ test('generated MCP projection covers every tool within AdCP safety bounds', () 
         paritySchemas.set(relativePath, {
           bytes: metrics.bytes,
           fixtures,
-          sourceSchema: readJson(sourcePath),
+          sourceSchema: readSourceSchemaDocument(sourcePath, SOURCE_DIR),
         });
       }
     }
@@ -1315,15 +1322,18 @@ test('generated MCP projection covers every tool within AdCP safety bounds', () 
   // requests, reached from request_account and list_accounts (23,090,968 bytes
   // measured), so the cap moves to 23 MiB. Composing the protocol envelope
   // into every task response (every response bundles the envelope) also
-  // grows it; the 23 MiB cap holds both. Requiring every timestamp in UTC
-  // through core/timestamp.json, and calendar dates through
-  // core/calendar-date.json (#9122), takes main's 24,020,832 bytes to
-  // 24,202,695 (+181,863): each tool bundles its own copy of the two
-  // definitions (180 copies, 64,800 bytes), and each of the 1,715 references
-  // is longer than the inline format it replaces (117,436 bytes; most are
-  // absolute schema URLs inside nested definitions); the nullable rewrites,
-  // dropped guards and renamed fields save 373. That is past 23 MiB, so the
-  // cap moves to 24 MiB.
+  // grows it; the 23 MiB cap holds both (23,815,187 bytes measured).
+  // Declaring task responses as status bodies, each output schema a
+  // generated status union, and typing the get_products rejected body's
+  // shared fields takes it to 24,427,253 bytes, so the cap moves to 24 MiB.
+  // Requiring every timestamp in UTC through core/timestamp.json, and
+  // calendar dates through core/calendar-date.json (#9122), adds about
+  // 180 KB on main (each tool bundles its own copy of the two definitions,
+  // and each reference is longer than the inline format it replaces);
+  // with both, 24,823,123 bytes, under the 24 MiB cap. Main's later
+  // additions, such as brand_kit_override fonts (#9604), take main to
+  // 24,565,955 bytes; with no projection carrying x-entity, x-concept or the
+  // build's x-generated record, 25,109,873 bytes, under the 24 MiB cap.
   assert.ok(totalBytes < 24 * 1024 * 1024, `projection is unexpectedly large: ${totalBytes} bytes`);
 
   const draft07 = createValidator(AjvDraft07);
@@ -2023,4 +2033,48 @@ test('generated role profiles are host-compatible discovery catalogs with bounde
   assert.ok(creativeTools.has('sync_catalogs'));
   assert.ok(creativeTools.has('sync_creatives'));
   assert.ok(!creativeTools.has('list_products'));
+});
+
+test('no projection carries the annotations the schema lints read', () => {
+  const found = [];
+  (function visitDir(dir) {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) visitDir(full);
+      else if (entry.name.endsWith('.json')) {
+        (function visit(node, pointer) {
+          if (Array.isArray(node)) { node.forEach((child, i) => visit(child, `${pointer}/${i}`)); return; }
+          if (!node || typeof node !== 'object') return;
+          for (const key of ['x-concept', 'x-entity']) {
+            if (key in node) found.push(`${path.relative(PROJECTION_DIR, full)}#${pointer} ${key}`);
+          }
+          for (const [key, child] of Object.entries(node)) {
+            if (key !== 'const' && key !== 'default' && key !== 'enum' && key !== 'examples') visit(child, `${pointer}/${key}`);
+          }
+        })(readJson(full), '');
+      }
+    }
+  })(PROJECTION_DIR);
+  assert.deepEqual(found.slice(0, 5), [], `${found.length} projected nodes carry x-concept or x-entity`);
+});
+
+test('no projection carries the schema build\'s record of a generated task response', () => {
+  const found = [];
+  (function visitDir(dir) {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) visitDir(full);
+      else if (entry.name.endsWith('.json')) {
+        (function visit(node, pointer) {
+          if (Array.isArray(node)) { node.forEach((child, i) => visit(child, `${pointer}/${i}`)); return; }
+          if (!node || typeof node !== 'object') return;
+          if ('x-generated' in node) found.push(`${path.relative(PROJECTION_DIR, full)}#${pointer}`);
+          for (const [key, child] of Object.entries(node)) {
+            if (key !== 'const' && key !== 'default' && key !== 'enum' && key !== 'examples') visit(child, `${pointer}/${key}`);
+          }
+        })(readJson(full), '');
+      }
+    }
+  })(PROJECTION_DIR);
+  assert.deepEqual(found.slice(0, 5), [], `${found.length} projected nodes carry x-generated`);
 });

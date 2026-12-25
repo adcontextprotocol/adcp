@@ -1,0 +1,137 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/media-buy/request-proposals-completed.json",
+  "title": "Request Proposals - Completed",
+  "description": "One or more immutable draft media-plan proposals and compact canonical products referenced by their purchases. Products always carry product_id and name and never carry legacy named-format identifiers. During the AdCP 3.x compatibility window, an SDK projecting a valid products-only get_products brief result may instead return the deprecated products_available outcome with an explicit purchase continuation. Native 3.2 sellers MUST NOT use that compatibility outcome, and adapters MUST NOT fabricate a proposal, terms digest, or feed version.",
+  "type": "object",
+  "properties": {
+    "outcome": {
+      "$ref": "/schemas/media-buy/request-proposals-outcome.json"
+    },
+    "reason": { "type": "string", "minLength": 1 },
+    "suggestions": {
+      "$ref": "/schemas/media-buy/request-proposals-suggestions.json"
+    },
+    "proposals": {
+      "$ref": "/schemas/media-buy/request-proposals-proposals.json"
+    },
+    "products": {
+      "$ref": "/schemas/media-buy/request-proposals-products.json"
+    },
+    "collections": {
+      "$ref": "/schemas/media-buy/proposal-collections.json",
+      "description": "Experimental (media_buy.collection_cards). Full collection objects for collections referenced by the collections selectors of the returned products. Sellers MUST NOT return this array unless the request set include_collections to true; when it is set, sellers SHOULD include every referenced collection and MUST NOT include one that no returned product references. At most one entry per (publisher_domain, collection_id). If a key appears more than once, that collection is unresolvable from this response; buyers fall back to the publisher's adagents.json, as they do for an omitted collection, and ignore entries that no returned product references. These are convenience copies, never authorization evidence: a copy wins over adagents.json only on images, sample_content, url, description, season, cadence and distribution[].followers (see core/response-collection.json). Present only alongside products, so never on a rejected outcome.",
+      "x-status": "experimental",
+      "x-added-in": "3.3.0"
+    },
+    "incomplete": {
+      "$ref": "/schemas/media-buy/request-proposals-incomplete.json",
+      "description": "Usable partial discovery result retained from the established get_products response. Absence means the source response did not declare an incomplete scope; it does not authorize an adapter to infer missing proposal terms."
+    },
+    "purchase_continuation": {
+      "$ref": "/schemas/media-buy/request-proposals-purchase-continuation.json",
+      "deprecated": true,
+      "x-deprecated-in": "3.2.0",
+      "x-removed-in": "4.0.0",
+      "x-compatibility-projection-only": true,
+      "description": "Deprecated AdCP 3.x projection instruction for purchasing products returned without a proposal. This is coordinator state, not a claim that the established seller implements a compact task. A native 3.2 seller MUST NOT emit it."
+    },
+    "targeting_resolution": {
+      "$ref": "/schemas/media-buy/get-products-targeting-resolution.json",
+      "description": "Response-level confirmation of structured targeting interpreted from explicit hard requirements in the brief. Sellers MUST emit this when that interpretation materially affects eligibility, pricing, or forecasting; otherwise it remains a best practice. Product-specific changes to explicit criteria.targeting_overlay values remain on Product.targeting_resolution."
+    },
+    "later_proposals": {
+      "$ref": "/schemas/core/later-proposals-state.json",
+      "description": "Experimental (media_buy.open_opportunities). Effective later-proposal consent for the request's opportunity, as the seller recorded it. Sellers that advertise media_buy.open_opportunities.later_proposals.supported MUST return it whenever the request carried opportunity.later_proposals. accepted false here means the seller will not send later proposals, whatever the request asked for.",
+      "x-added-in": "3.3.0"
+    },
+    "errors": { "type": "array", "items": { "$ref": "/schemas/core/error.json" } },
+    "ext": { "$ref": "/schemas/core/ext.json" }
+  },
+  "dependencies": {
+    "collections": ["products"]
+  },
+  "anyOf": [
+    {
+      "properties": {
+        "outcome": { "type": "string", "const": "proposed" }
+      },
+      "required": ["outcome", "proposals", "products"],
+      "not": {
+        "anyOf": [
+          { "required": ["reason"] },
+          { "required": ["suggestions"] },
+          { "required": ["purchase_continuation"] }
+        ]
+      }
+    },
+    {
+      "properties": {
+        "outcome": { "type": "string", "const": "products_available" }
+      },
+      "required": ["outcome", "products", "purchase_continuation"],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "purchase_continuation": {
+                "properties": { "kind": { "const": "listed_purchase" } },
+                "required": ["kind"]
+              }
+            },
+            "required": ["purchase_continuation"]
+          },
+          "then": {
+            "properties": {
+              "products": { "items": { "required": ["pricing_options"] } }
+            },
+            "not": {
+              "properties": {
+                "incomplete": {
+                  "contains": {
+                    "properties": { "scope": { "enum": ["products", "pricing", "wholesale_feed"] } },
+                    "required": ["scope"]
+                  }
+                }
+              },
+              "required": ["incomplete"]
+            }
+          }
+        }
+      ],
+      "not": {
+        "anyOf": [
+          { "required": ["proposals"] },
+          { "required": ["reason"] },
+          { "required": ["suggestions"] }
+        ]
+      }
+    },
+    {
+      "properties": {
+        "outcome": { "type": "string", "const": "rejected" }
+      },
+      "required": ["outcome", "reason"],
+      "not": {
+        "anyOf": [
+          { "required": ["proposals"] },
+          { "required": ["products"] },
+          { "required": ["collections"] },
+          { "required": ["incomplete"] },
+          { "required": ["purchase_continuation"] }
+        ]
+      }
+    }
+  ],
+  "not": {
+    "anyOf": [
+      { "required": ["refinement_applied"] },
+      { "required": ["pagination"] },
+      { "required": ["unchanged"] },
+      { "required": ["wholesale_feed_version"] },
+      { "required": ["feed_version"] },
+      { "required": ["pricing_version"] }
+    ]
+  },
+  "additionalProperties": true
+}

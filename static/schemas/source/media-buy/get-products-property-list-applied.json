@@ -1,0 +1,8 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/media-buy/get-products-property-list-applied.json",
+  "title": "Get Products Property List Applied",
+  "description": "[AdCP 3.0] Indicates whether deprecated top-level property_list filtering was applied. True if the agent filtered products based on the provided property_list; every returned product also carries the corresponding property/include list_applications receipt. Absent or false if property_list was not provided or not supported by this agent.",
+  "type": "boolean",
+  "x-concept": "get-products-property-list-applied"
+}

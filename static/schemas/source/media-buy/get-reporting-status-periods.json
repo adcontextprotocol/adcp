@@ -1,0 +1,11 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/media-buy/get-reporting-status-periods.json",
+  "title": "Get Reporting Status Periods",
+  "description": "Reporting obligations in the evaluated scope, one per period.",
+  "type": "array",
+  "maxItems": 1000,
+  "items": {
+    "$ref": "/schemas/core/reporting-obligation.json"
+  }
+}

@@ -17,7 +17,7 @@ const SCHEMA_ROOT = path.join(__dirname, '../static/schemas/source');
 const REPLACEMENTS = [
   ['enums/binary-verdict.json', '', 'pass', 'passed'],
   [
-    'content-standards/get-media-buy-artifacts-response.json',
+    'content-standards/get-media-buy-artifacts-completed.json',
     '/oneOf/0/properties/artifacts/items/properties/local_verdict',
     'pass',
     'passed',

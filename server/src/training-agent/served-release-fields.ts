@@ -331,7 +331,11 @@ export function servedReleaseEnum(
   return allowed;
 }
 
+// Released bundles and the build name the capabilities response
+// get-adcp-capabilities-response.json; in source it is the build's output, and
+// the body that declares its fields is get-adcp-capabilities-completed.json.
 const CAPABILITIES_RESPONSE_SCHEMA = 'protocol/get-adcp-capabilities-response.json';
+const CAPABILITIES_SOURCE_BODY = 'protocol/get-adcp-capabilities-completed.json';
 const LIFECYCLE_TOOLS_ITEMS = '/properties/media_buy/properties/lifecycle_tools/items';
 
 /**
@@ -351,7 +355,7 @@ export function servedLifecycleTools(servedTools: Iterable<string>, servedVersio
 }
 
 function sourceLifecycleToolVocabulary(): string[] {
-  const items = pointerTarget(sourceSchemaDocument(CAPABILITIES_RESPONSE_SCHEMA), LIFECYCLE_TOOLS_ITEMS);
+  const items = pointerTarget(sourceSchemaDocument(CAPABILITIES_SOURCE_BODY), LIFECYCLE_TOOLS_ITEMS);
   const values = isRecord(items) ? items.enum : undefined;
   return Array.isArray(values) ? values.filter((value): value is string => typeof value === 'string') : [];
 }

@@ -187,18 +187,13 @@
       "rule": "undeclared-domain-dependency"
     },
     {
-      "from": "protocol/get-adcp-capabilities-response.json",
+      "from": "protocol/get-adcp-capabilities-completed.json",
       "to": "governance/accepted-governance-agents.json",
       "rule": "shared-to-domain"
     },
     {
-      "from": "protocol/get-adcp-capabilities-response.json",
+      "from": "protocol/get-adcp-capabilities-completed.json",
       "to": "sponsored-intelligence/si-capabilities.json",
-      "rule": "shared-to-domain"
-    },
-    {
-      "from": "protocol/get-task-status-response.json",
-      "to": "media-buy/get-products-rejected.json",
       "rule": "shared-to-domain"
     }
   ]

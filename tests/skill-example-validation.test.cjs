@@ -9,6 +9,10 @@
  *
  *   ```json schema=media-buy/create-media-buy-request.json
  *
+ * A task response (`<protocol>/<task>-response.json`) is a document the schema
+ * build generates from the task's status bodies, so it names no source file;
+ * the checker builds it from the source tree.
+ *
  * or opts out explicitly with `test=false` (the docs snippet convention) when
  * it is a fragment, pseudo-JSON with comments, or not a protocol payload.
  *
@@ -28,7 +32,7 @@ const path = require('node:path');
 
 const { ensureBuiltSchemas } = require('../scripts/built-schemas.cjs');
 const { createAjvInstance } = require('./json-schema-validation.test.cjs');
-const { auditValue, loadSchemas } = require('../scripts/docs-json-field-audit.cjs');
+const { auditValue, loadSchemas, lookupSchema } = require('../scripts/docs-json-field-audit.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
 const SKILLS_DIR = path.join(ROOT, 'skills');
@@ -98,12 +102,11 @@ function extractJsonBlocks(file) {
   return blocks;
 }
 
-function schemaFileFor(schema) {
+/** The source schema `schema` names, or the task response the build generates for it. */
+function schemaFor(sourceSchemas, schema) {
   const file = path.resolve(SCHEMAS_DIR, schema);
-  if (!file.startsWith(SCHEMAS_DIR + path.sep) || !file.endsWith('.json') || !fs.existsSync(file)) {
-    return null;
-  }
-  return file;
+  if (!file.startsWith(SCHEMAS_DIR + path.sep) || !file.endsWith('.json')) return null;
+  return lookupSchema(sourceSchemas, `/schemas/${schema}`) ?? null;
 }
 
 function createChecker() {
@@ -121,7 +124,8 @@ function createChecker() {
 
   /** Problems with `value` as an instance of `schema`; empty when it is valid. */
   return async function check(value, schema) {
-    if (!schemaFileFor(schema)) return [`schema=${schema} does not name a file under static/schemas/source`];
+    const auditSchema = schemaFor(sourceSchemas, schema);
+    if (!auditSchema) return [`schema=${schema} names neither a file under static/schemas/source nor a generated task response`];
     const validate = await validatorFor(schema);
     const problems = [];
     if (!validate(value)) {
@@ -130,7 +134,7 @@ function createChecker() {
       }
     }
     const findings = [];
-    auditValue({ value, schema: sourceSchemas.get(`/schemas/${schema}`), schemas: sourceSchemas, jsonPath: '$', findings });
+    auditValue({ value, schema: auditSchema, schemas: sourceSchemas, jsonPath: '$', findings });
     for (const finding of findings) problems.push(`${finding.message} (not defined by ${schema})`);
     return problems;
   };

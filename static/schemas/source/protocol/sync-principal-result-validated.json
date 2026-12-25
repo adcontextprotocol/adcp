@@ -1,0 +1,52 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/protocol/sync-principal-result-validated.json",
+  "title": "Sync Principal Result Validated",
+  "description": "Validated principal dry run. Rejects `destination_ref` and `configuration_version`: a dry run issues no durable identifier.",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "type": "string",
+      "const": "validated"
+    },
+    "action": {
+      "type": "string",
+      "enum": [
+        "would_update",
+        "would_be_unchanged",
+        "would_clear"
+      ]
+    },
+    "dry_run": {
+      "type": "boolean",
+      "const": true
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "$ref": "/schemas/core/error.json"
+      },
+      "maxItems": 16
+    }
+  },
+  "required": [
+    "kind",
+    "action",
+    "dry_run"
+  ],
+  "not": {
+    "anyOf": [
+      {
+        "required": [
+          "destination_ref"
+        ]
+      },
+      {
+        "required": [
+          "configuration_version"
+        ]
+      }
+    ]
+  },
+  "additionalProperties": true
+}

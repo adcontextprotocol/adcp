@@ -185,3 +185,21 @@ test('reports how many name lists were skipped for an unresolvable $ref', (t) =>
   );
   assert.deepEqual(lint(dir), { violations: [], skipped: 1 });
 });
+
+test('the generated task responses are checked, so a status rule on an envelope field resolves through the root', () => {
+  // request_account's failed branch requires adcp_error (scripts/task-response-rules.json);
+  // the response declares it through the protocol envelope it composes at its root.
+  const docs = loadSchemas(SCHEMA_DIR);
+  const response = docs.get('account/request-account-response.json');
+  assert.ok(response, 'the generated request_account response is in the linted tree');
+  const failed = response.oneOf.find((branch) => branch.properties.status.const === 'failed');
+  assert.deepEqual(failed.allOf[0].required, ['adcp_error']);
+  assert.deepEqual(lintSchemas(docs).violations, []);
+  // Without the envelope at the root, the same rule names an undeclared field.
+  const bare = new Map(docs);
+  bare.set('account/request-account-response.json', { ...response, allOf: [] });
+  assert.deepEqual(
+    lintSchemas(bare).violations.filter((v) => v.file === 'account/request-account-response.json'),
+    [{ file: 'account/request-account-response.json', path: '/oneOf/1/allOf/0', missing: ['adcp_error'] }],
+  );
+});

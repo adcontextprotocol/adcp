@@ -498,14 +498,18 @@ test('the task-input-required rule does not match the request-proposals response
   const inventory = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'scripts', 'schema-value-domains.json'), 'utf8'));
   const { match } = inventory.concepts.find((entry) => entry.id === 'task-input-required');
   const registry = loadSchemaRegistry(path.join(__dirname, '..', 'static', 'schemas', 'source'));
+  // The build generates request-proposals-response.json from the status
+  // bodies; the completed body declares the response's own fields.
   const root = collectSites(registry)
-    .find((site) => site.root && site.file === 'media-buy/request-proposals-response.json');
-  assert.ok(root, 'expected the request-proposals response schema');
+    .find((site) => site.root && site.file === 'media-buy/request-proposals-completed.json');
+  assert.ok(root, 'expected the request-proposals completed body');
   assert.equal(matchesConcept(root, match), false);
   // #8547 moved `message` into core/protocol-envelope.json, so the root no longer
   // declares it. A response root that still declares it holds every name the rule
   // lists plus its own fields: only the exact rule keeps it out.
-  const withMessage = { ...root, node: { ...root.node, properties: { ...root.node.properties, message: { type: 'string' } } } };
+  // The body leaves context, an envelope field, to the generated response
+  // too, so the copy declares both.
+  const withMessage = { ...root, node: { ...root.node, properties: { ...root.node.properties, message: { type: 'string' }, context: { type: 'object' } } } };
   assert.equal(matchesConcept(withMessage, match), false);
   assert.equal(matchesConcept(withMessage, { ...match, exact: false }), true, 'a presence rule would match it');
 });

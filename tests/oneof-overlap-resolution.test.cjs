@@ -21,10 +21,21 @@ const roots = new Map();
 // A document, or a sub-schema of one (`ref` is `<file>#/oneOf/1` and the like).
 function compile(ref) {
   const [file, pointer] = ref.split('#');
-  if (!roots.has(file)) roots.set(file, ajv.compileAsync(read(file)));
-  if (!pointer) return roots.get(file);
+  if (!pointer) {
+    if (!roots.has(file)) roots.set(file, ajv.compileAsync(read(file)));
+    return roots.get(file);
+  }
   if (!compiled.has(ref)) {
-    compiled.set(ref, roots.get(file).then(() => ajv.compileAsync({ $ref: `/schemas/${file}#${pointer}` })));
+    // A document another one references (a task's completed body, say) is
+    // already loaded once that one has compiled; compile it only if not.
+    compiled.set(ref, (async () => {
+      await Promise.all(roots.values());
+      if (!ajv.getSchema(`/schemas/${file}`)) {
+        if (!roots.has(file)) roots.set(file, ajv.compileAsync(read(file)));
+        await roots.get(file);
+      }
+      return ajv.compileAsync({ $ref: `/schemas/${file}#${pointer}` });
+    })());
   }
   return compiled.get(ref);
 }
@@ -86,9 +97,12 @@ const RESPONSES = [
 ];
 
 for (const { name, file, success, badKey } of RESPONSES) {
+  // The task response dispatches on status; the success and error shapes are
+  // the two branches of the completed body's union.
   const root = `${file}`;
-  const loser = `${file}#/oneOf/1`;
-  const winner = `${file}#/oneOf/0`;
+  const completed = file.replace(/-response\.json$/, '-completed.json');
+  const loser = `${completed}#/oneOf/1`;
+  const winner = `${completed}#/oneOf/0`;
 
   test(`${name} response that is both a success and an error is accepted as the success shape`, async () => {
     const body = { ...envelope, ...success, errors };

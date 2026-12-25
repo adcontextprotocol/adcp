@@ -5,5 +5,48 @@
   "description": "Bounded submitted task envelope for request_proposals when consultative planning requires upstream queries or human review.",
   "allOf": [
     { "$ref": "/schemas/core/compact-task-submitted.json" }
-  ]
+  ],
+  "properties": {
+    "outcome": {
+      "$ref": "/schemas/media-buy/request-proposals-outcome.json"
+    },
+    "reason": {
+      "$ref": "/schemas/media-buy/request-proposals-completed.json#/properties/reason"
+    },
+    "suggestions": {
+      "$ref": "/schemas/media-buy/request-proposals-suggestions.json"
+    },
+    "proposals": {
+      "$ref": "/schemas/media-buy/request-proposals-proposals.json"
+    },
+    "products": {
+      "$ref": "/schemas/media-buy/request-proposals-products.json"
+    },
+    "collections": {
+      "$ref": "/schemas/media-buy/proposal-collections.json"
+    },
+    "incomplete": {
+      "$ref": "/schemas/media-buy/request-proposals-incomplete.json"
+    },
+    "purchase_continuation": {
+      "$ref": "/schemas/media-buy/request-proposals-purchase-continuation.json"
+    },
+    "targeting_resolution": {
+      "$ref": "/schemas/media-buy/get-products-targeting-resolution.json"
+    },
+    "later_proposals": {
+      "$ref": "/schemas/core/later-proposals-state.json"
+    }
+  },
+  "dependencies": { "collections": ["products"] },
+  "not": {
+    "anyOf": [
+      { "required": ["refinement_applied"] },
+      { "required": ["pagination"] },
+      { "required": ["unchanged"] },
+      { "required": ["wholesale_feed_version"] },
+      { "required": ["feed_version"] },
+      { "required": ["pricing_version"] }
+    ]
+  }
 }

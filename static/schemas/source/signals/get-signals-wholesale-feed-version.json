@@ -1,0 +1,17 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/signals/get-signals-wholesale-feed-version.json",
+  "title": "Get Signals Wholesale Feed Version",
+  "description": "Opaque token representing the version of the wholesale signals feed state used to compose this response. Agents that implement conditional-fetch (if_wholesale_feed_version) MUST return this on every wholesale-mode response so callers can cache and probe later. Callers MUST treat the value as opaque — no format, no ordering, no inspection. The token is scope-keyed: it describes a version for the cache_scope declared on this response, NOT a global agent version. A caller caches `(cache_scope, wholesale_feed_version)` pairs and presents the matching token on the next request. Scoping dimensions: (agent, discovery_mode, filters, destinations, countries) for cache_scope: 'public'; that tuple plus account_id for cache_scope: 'account'. pagination.cursor is NOT part of the scoping tuple. See specs/wholesale-feed-webhooks.md for the full cache layering model.",
+  "type": "string",
+  "x-adcp-validation": {
+    "verifier_constraints": {
+      "required_for_wholesale_request": {
+        "task": "get_signals",
+        "request_field": "discovery_mode",
+        "equals": "wholesale"
+      }
+    },
+    "spec": "specs/wholesale-feed-webhooks.md#consumer-pattern"
+  }
+}

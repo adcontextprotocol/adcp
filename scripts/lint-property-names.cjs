@@ -238,6 +238,60 @@ function summarize(sigSet) {
 // ---------------------------------------------------------------------------
 // Collecting property declarations
 
+// A task's status bodies (<task>-completed.json, <task>-failed.json,
+// <task>-async-response-submitted.json, ...) together declare one wire
+// response: the build generates <task>-response.json from them.
+const STATUS_BODY = /^(.+)-(completed|failed|rejected|canceled|auth-required|unknown|async-response-[a-z-]+)\.json$/;
+const ANNOTATION_KEYS = new Set(['description', 'title', 'examples', '$comment', 'deprecated']);
+
+/** The task a status body belongs to and the body's place in its order (completed first), or null. */
+function statusBodyOf(file) {
+  const match = STATUS_BODY.exec(file);
+  return match ? { task: match[1], rank: match[2] === 'completed' ? '0' : `1${match[2]}` } : null;
+}
+
+/** A property schema without its annotations, so two declarations of one field compare equal. */
+function declarationKey(schema) {
+  if (isSchema(schema) && typeof schema.$ref === 'string') return `$ref:${schema.$ref}`;
+  const strip = (node) => {
+    if (Array.isArray(node)) return node.map(strip);
+    if (!node || typeof node !== 'object') return node;
+    return Object.fromEntries(Object.keys(node).sort()
+      .filter((key) => !ANNOTATION_KEYS.has(key) && !(key.startsWith('x-') && key !== 'x-entity'))
+      .map((key) => [key, strip(node[key])]));
+  };
+  return JSON.stringify(strip(schema));
+}
+
+/**
+ * One site per wire field: when several status bodies of one task declare a
+ * property at the same pointer with the same schema (the same $ref, or the
+ * same subtree), it is one field of the task's response, so it is judged
+ * once, at the first body that declares it (the completed body, then the
+ * others by name). A field whose schema differs between bodies is judged in
+ * each body.
+ */
+function oneSitePerWireField(sites) {
+  const first = new Map();
+  const ordered = [...sites].sort((a, b) => {
+    const ba = statusBodyOf(a.file);
+    const bb = statusBodyOf(b.file);
+    const ka = ba ? `${ba.task}\u0000${ba.rank}\u0000${a.file}` : a.file;
+    const kb = bb ? `${bb.task}\u0000${bb.rank}\u0000${b.file}` : b.file;
+    return ka < kb ? -1 : ka > kb ? 1 : 0;
+  });
+  const keep = new Set();
+  for (const site of ordered) {
+    const body = statusBodyOf(site.file);
+    if (!body) { keep.add(site); continue; }
+    const key = `${body.task}\u0000${site.pointer}\u0000${declarationKey(site.schema)}`;
+    if (first.has(key)) continue;
+    first.set(key, site);
+    keep.add(site);
+  }
+  return sites.filter((site) => keep.has(site));
+}
+
 function collectProperties(registry) {
   const sites = [];
   for (const document of registry.documents) {
@@ -257,7 +311,7 @@ function collectProperties(registry) {
       }
     }
   }
-  return sites;
+  return oneSitePerWireField(sites);
 }
 
 // ---------------------------------------------------------------------------

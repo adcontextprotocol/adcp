@@ -1,0 +1,43 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/account/list-account-changes-failed.json",
+  "title": "List Account Changes - Failed",
+  "x-status": "experimental",
+  "description": "Body of a failed list_account_changes response. Both error layers are present: the envelope's adcp_error and at least one errors[] entry.",
+  "type": "object",
+  "properties": {
+    "errors": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "$ref": "/schemas/core/error.json"
+      },
+      "minItems": 1
+    },
+    "changes": {
+      "$ref": "/schemas/account/list-account-changes-changes.json"
+    },
+    "cursor": {
+      "$ref": "/schemas/core/account-change-cursor.json"
+    },
+    "has_more": {
+      "$ref": "/schemas/account/list-account-changes-has-more.json"
+    },
+    "available_since": {
+      "$ref": "/schemas/core/timestamp.json"
+    },
+    "generated_at": {
+      "$ref": "/schemas/core/timestamp.json"
+    },
+    "source_coverage": {
+      "$ref": "/schemas/account/list-account-changes-source-coverage.json"
+    },
+    "ext": {
+      "$ref": "/schemas/core/ext.json"
+    }
+  },
+  "required": [
+    "errors"
+  ],
+  "additionalProperties": true
+}

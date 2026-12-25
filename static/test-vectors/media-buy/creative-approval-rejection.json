@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "schema": "/schemas/media-buy/get-media-buys-response.json",
+  "description": "Positive wire-level vector for a successful get_media_buys read in which the seller rejects one creative on a package. The rejected creative_approvals[] entry carries approval_status rejected and the seller's rejection_reason, beside an approved creative on the same package. A buyer needs the package_id, the creative_id and the rejection_reason to know which creative to fix and what to change.",
+  "vectors": [
+    {
+      "id": "creative-approval-rejected-with-reason",
+      "description": "Completed read of an active buy whose package has one approved creative and one rejected creative with a rejection_reason.",
+      "payload": {
+        "status": "completed",
+        "media_buys": [
+          {
+            "media_buy_id": "mb_nova_spring_001",
+            "status": "active",
+            "currency": "USD",
+            "total_budget": 25000,
+            "confirmed_at": "2026-06-02T10:00:00Z",
+            "revision": 2,
+            "start_time": "2026-06-05T00:00:00Z",
+            "end_time": "2026-07-05T23:59:59Z",
+            "created_at": "2026-06-02T10:00:00Z",
+            "updated_at": "2026-06-04T09:30:00Z",
+            "packages": [
+              {
+                "package_id": "pkg_nova_spring_display",
+                "product_id": "prod_display_standard",
+                "budget": 25000,
+                "currency": "USD",
+                "start_time": "2026-06-05T00:00:00Z",
+                "end_time": "2026-07-05T23:59:59Z",
+                "creative_approvals": [
+                  {
+                    "creative_id": "crt_nova_spring_300x250",
+                    "approval_status": "approved"
+                  },
+                  {
+                    "creative_id": "crt_nova_spring_728x90",
+                    "approval_status": "rejected",
+                    "rejection_reason": "The landing page returns HTTP 404. Update the click-through URL and resubmit the creative."
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "assertions": [
+        {
+          "path": "media_buys[0].packages[0].package_id",
+          "value": "pkg_nova_spring_display"
+        },
+        {
+          "path": "media_buys[0].packages[0].creative_approvals[1].creative_id",
+          "value": "crt_nova_spring_728x90"
+        },
+        {
+          "path": "media_buys[0].packages[0].creative_approvals[1].approval_status",
+          "value": "rejected"
+        },
+        {
+          "path": "media_buys[0].packages[0].creative_approvals[1].rejection_reason",
+          "value": "The landing page returns HTTP 404. Update the click-through URL and resubmit the creative."
+        }
+      ]
+    }
+  ]
+}

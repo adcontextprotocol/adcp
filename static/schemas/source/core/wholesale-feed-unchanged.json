@@ -1,0 +1,8 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/wholesale-feed-unchanged.json",
+  "title": "Wholesale Feed Unchanged",
+  "description": "Present and true only on a wholesale-mode response whose request carried if_wholesale_feed_version (and/or if_pricing_version) matching the current version for the resolved cache_scope; the response then omits the feed items. A sender never emits false: the absence of the field is the signal that the response carries the feed.",
+  "type": "boolean",
+  "const": true
+}

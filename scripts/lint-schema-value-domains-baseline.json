@@ -48,15 +48,6 @@
     {
       "check": "named-twin",
       "types": [
-        "core/tasks-list-response.json",
-        "protocol/list-tasks-response.json"
-      ],
-      "verdict": "alias",
-      "reason": "Two names for the list-tasks response, kept for callers of either name until the next major version."
-    },
-    {
-      "check": "named-twin",
-      "types": [
         "enums/canonical-media-buy-action-mode.json",
         "enums/media-buy-action-mode.json"
       ],
@@ -121,28 +112,28 @@
     },
     {
       "check": "kernel-twin",
-      "site": "governance/check-governance-response.json#/properties/delivery_statement/properties/reporting_period",
+      "site": "governance/check-governance-completed.json#/properties/delivery_statement/properties/reporting_period",
       "kernel_type": "core/datetime-range.json",
       "verdict": "replace",
       "reason": "An inline copy of the datetime range. A later change references core/datetime-range.json."
     },
     {
       "check": "kernel-twin",
-      "site": "governance/get-plan-audit-logs-response.json#/properties/plans/items/properties/entries/items/properties/delivery/properties/reporting_period",
+      "site": "governance/get-plan-audit-logs-completed.json#/properties/plans/items/properties/entries/items/properties/delivery/properties/reporting_period",
       "kernel_type": "core/datetime-range.json",
       "verdict": "replace",
       "reason": "An inline copy of the datetime range. A later change references core/datetime-range.json."
     },
     {
       "check": "kernel-twin",
-      "site": "governance/get-plan-audit-logs-response.json#/properties/plans/items/properties/entries/items/properties/delivery_statement/properties/reporting_period",
+      "site": "governance/get-plan-audit-logs-completed.json#/properties/plans/items/properties/entries/items/properties/delivery_statement/properties/reporting_period",
       "kernel_type": "core/datetime-range.json",
       "verdict": "replace",
       "reason": "An inline copy of the datetime range. A later change references core/datetime-range.json."
     },
     {
       "check": "kernel-twin",
-      "site": "governance/get-plan-audit-logs-response.json#/properties/plans/items/properties/governed_actions/items/properties/delivery_reporting_period",
+      "site": "governance/get-plan-audit-logs-completed.json#/properties/plans/items/properties/governed_actions/items/properties/delivery_reporting_period",
       "kernel_type": "core/datetime-range.json",
       "verdict": "replace",
       "reason": "An inline copy of the datetime range. A later change references core/datetime-range.json."

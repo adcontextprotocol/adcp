@@ -1,0 +1,11 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/media-buy/get-reporting-status-receipts.json",
+  "title": "Get Reporting Status Receipts",
+  "description": "Authenticated caller's durable reconciliation receipts. Receipts from another consumer principal are never disclosed.",
+  "type": "array",
+  "maxItems": 1000,
+  "items": {
+    "$ref": "/schemas/core/reporting-receipt.json"
+  }
+}
