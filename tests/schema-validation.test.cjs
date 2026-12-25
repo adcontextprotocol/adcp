@@ -1514,7 +1514,7 @@ async function runTests() {
     const customScenarioCapabilities = {
       status: 'completed',
       adcp: {
-        major_versions: [3],
+        supported_versions: ['4.0'],
         idempotency: {
           supported: false
         }
@@ -1554,7 +1554,7 @@ async function runTests() {
     const validateCapabilities = await testAjv.compileAsync(capabilitiesSchema);
     const base = {
       status: 'completed',
-      adcp: { major_versions: [3], idempotency: { supported: false } },
+      adcp: { supported_versions: ['4.0'], idempotency: { supported: false } },
       supported_protocols: ['media_buy', 'signals']
     };
 
@@ -1755,7 +1755,7 @@ async function runTests() {
       {
         status: 'completed',
         adcp: {
-          major_versions: [3],
+          supported_versions: ['4.0'],
           idempotency: { supported: false }
         },
         supported_protocols: ['media_buy'],
@@ -1780,7 +1780,7 @@ async function runTests() {
       {
         status: 'completed',
         adcp: {
-          major_versions: [3],
+          supported_versions: ['4.0'],
           idempotency: { supported: false }
         },
         supported_protocols: ['media_buy'],
@@ -1801,7 +1801,7 @@ async function runTests() {
       {
         status: 'completed',
         adcp: {
-          major_versions: [3],
+          supported_versions: ['4.0'],
           idempotency: { supported: false }
         },
         supported_protocols: ['media_buy'],
@@ -1822,7 +1822,7 @@ async function runTests() {
       {
         status: 'completed',
         adcp: {
-          major_versions: [3],
+          supported_versions: ['4.0'],
           idempotency: { supported: false }
         },
         supported_protocols: ['media_buy'],
@@ -1843,7 +1843,7 @@ async function runTests() {
       {
         status: 'completed',
         adcp: {
-          major_versions: [3],
+          supported_versions: ['4.0'],
           idempotency: { supported: false }
         },
         supported_protocols: ['media_buy'],
@@ -1955,7 +1955,7 @@ async function runTests() {
       {
         status: 'completed',
         adcp: {
-          major_versions: [3],
+          supported_versions: ['4.0'],
           idempotency: { supported: false }
         },
         supported_protocols: ['media_buy'],
@@ -1976,7 +1976,7 @@ async function runTests() {
       {
         status: 'completed',
         adcp: {
-          major_versions: [3],
+          supported_versions: ['4.0'],
           idempotency: { supported: false }
         },
         supported_protocols: ['media_buy'],
@@ -1997,7 +1997,7 @@ async function runTests() {
       {
         status: 'completed',
         adcp: {
-          major_versions: [3],
+          supported_versions: ['4.0'],
           idempotency: { supported: false }
         },
         supported_protocols: ['media_buy'],
@@ -2098,7 +2098,7 @@ async function runTests() {
 
     const capabilityBase = {
       status: 'completed',
-      adcp: { major_versions: [3], idempotency: { supported: false } },
+      adcp: { supported_versions: ['4.0'], idempotency: { supported: false } },
       supported_protocols: ['media_buy'],
       media_buy: { execution: { targeting: {} } }
     };
@@ -3094,7 +3094,7 @@ async function runTests() {
     const validate = await testAjv.compileAsync(schema);
     const base = {
       status: 'completed',
-      adcp: { major_versions: [3], idempotency: { supported: false } },
+      adcp: { supported_versions: ['4.0'], idempotency: { supported: false } },
       supported_protocols: ['creative']
     };
 

@@ -1566,7 +1566,6 @@ async function runTests() {
     {
       "status": "completed",
       "adcp": {
-        "major_versions": [3],
         "supported_versions": ["3.0"],
         "idempotency": { "supported": true, "replay_ttl_seconds": 86400 }
       },
@@ -1613,7 +1612,6 @@ async function runTests() {
   await expectInvalid(
     {
       "adcp": {
-        "major_versions": [3],
         "supported_versions": ["3.0"],
         "idempotency": { "supported": true, "replay_ttl_seconds": 86400 }
       },

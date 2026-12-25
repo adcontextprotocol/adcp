@@ -1919,7 +1919,8 @@ async function runTests() {
 
   const capabilitiesBase = {
     status: 'completed',
-    adcp: { major_versions: [3] },
+    // 3.1, below the 3.2 signing-posture rule, as the 3.x major_versions-only base was.
+    adcp: { supported_versions: ['3.1'] },
     supported_protocols: ['media_buy'],
     account: {
       supported_billing: ['operator', 'agent'],
@@ -5256,7 +5257,7 @@ async function runTests() {
   const splitCapabilityBase = {
     status: 'completed',
     adcp: {
-      major_versions: [3],
+      supported_versions: ['4.0'],
       idempotency: { supported: true, replay_ttl_seconds: 86400 }
     },
     supported_protocols: ['media_buy']
@@ -6973,7 +6974,7 @@ async function runTests() {
     {
       status: 'completed',
       adcp: {
-        major_versions: [3],
+        supported_versions: ['4.0'],
         idempotency: { supported: false }
       },
       supported_protocols: ['media_buy'],
@@ -6993,7 +6994,7 @@ async function runTests() {
     {
       status: 'completed',
       adcp: {
-        major_versions: [3],
+        supported_versions: ['4.0'],
         idempotency: { supported: false }
       },
       supported_protocols: ['media_buy'],
@@ -7013,7 +7014,7 @@ async function runTests() {
     {
       status: 'completed',
       adcp: {
-        major_versions: [3],
+        supported_versions: ['4.0'],
         idempotency: { supported: false }
       },
       supported_protocols: ['media_buy'],
@@ -7032,7 +7033,7 @@ async function runTests() {
     {
       status: 'completed',
       adcp: {
-        major_versions: [3],
+        supported_versions: ['4.0'],
         idempotency: { supported: false }
       },
       supported_protocols: ['media_buy'],
@@ -8075,7 +8076,7 @@ async function runTests() {
     adcp_version: '3.1',
     status: 'completed',
     adcp: {
-      major_versions: [3],
+      supported_versions: ['3.1'],
       idempotency: { supported: true, replay_ttl_seconds: 86400 }
     },
     supported_protocols: ['creative'],

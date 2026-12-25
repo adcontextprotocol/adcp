@@ -4,7 +4,7 @@
   "capability_response": {
     "status": "completed",
     "adcp": {
-      "major_versions": [3],
+      "supported_versions": ["4.0"],
       "idempotency": { "supported": false },
       "attestations": {
         "accepted_claim_types": ["https://claims.example/audience/methodology-reviewed"],

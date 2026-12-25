@@ -5617,6 +5617,24 @@ function untypedAcceptedChangeEnvelopeField(req: MediaBuyMutationRequest): strin
   return undefined;
 }
 
+/**
+ * REQUOTE_REQUIRED `details.envelope_field` at the served release. 4.0 removes
+ * the single-string form (#8477), so a 4.x caller gets a one-item array; a
+ * 3.x caller, or one with no served version, keeps the string it always got.
+ */
+export function requoteDetailsForServedRelease<T>(result: T, servedAdcpVersion: string | undefined): T {
+  if (servesReleaseBefore(servedAdcpVersion ?? TRAINING_AGENT_CURRENT_ADCP_VERSION, 4, 0)) return result;
+  const errors = (result as { errors?: unknown } | undefined)?.errors;
+  if (!Array.isArray(errors)) return result;
+  for (const error of errors) {
+    const details = (error as { code?: unknown; details?: unknown } | undefined)?.details;
+    if ((error as { code?: unknown }).code !== 'REQUOTE_REQUIRED' || !details || typeof details !== 'object') continue;
+    const record = details as Record<string, unknown>;
+    if (typeof record.envelope_field === 'string') record.envelope_field = [record.envelope_field];
+  }
+  return result;
+}
+
 function acceptedEnvelopeRequiresRequote(field: string, context?: unknown): MediaBuyActionRejection {
   return {
     errors: [{
@@ -20232,7 +20250,7 @@ export async function handleUpdateMediaBuy(
     evictSessionFromRequestCache(mutex.sessionScope);
     const result = await handleUpdateMediaBuyUnlocked(args, ctx, options);
     await flushDirtySessions();
-    return result;
+    return requoteDetailsForServedRelease(result, ctx.servedAdcpVersion);
   } finally {
     await releaseMediaBuyMutationMutex(mutex);
   }
@@ -25446,7 +25464,7 @@ export async function handleControlMediaBuy(
     evictSessionFromRequestCache(mutex.sessionScope);
     const result = await handleControlMediaBuyUnlocked(args, ctx, options);
     await flushDirtySessions();
-    return result;
+    return requoteDetailsForServedRelease(result, ctx.servedAdcpVersion);
   } finally {
     await releaseMediaBuyMutationMutex(mutex);
   }

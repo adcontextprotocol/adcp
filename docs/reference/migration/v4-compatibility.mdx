@@ -63,7 +63,7 @@ The check inspects every product in the `media_buy_seller` brief response, which
 
 **Detects:** `get_adcp_capabilities` declares `adcp.major_versions` without `adcp.supported_versions`.
 
-4.0 removes `adcp.major_versions` and the request field `adcp_major_version`. A 4.0 buyer reads `adcp.supported_versions` only.
+4.0 removes `adcp.major_versions` and makes `adcp.supported_versions` required, so a 4.0 capabilities document without it is invalid. A 4.0 buyer reads `adcp.supported_versions` only. The request field `adcp_major_version` is removed later, once the SDKs stop sending it on 4.x requests.
 
 **Fix:** list every release you speak in `adcp.supported_versions`, as release-precision strings such as `"3.2"`. Keep emitting `adcp.major_versions` through 3.x. See [Versioning](/docs/reference/versioning).
 
@@ -387,7 +387,14 @@ None yet.
 
 ### Errors, version negotiation and the envelope
 
-None yet.
+| Removed | Use instead | Issue |
+|---|---|---|
+| `adcp.major_versions` on `get_adcp_capabilities` (`protocol/get-adcp-capabilities-response.json`), required in 3.x. `adcp.supported_versions` is now required in its place. | `adcp.supported_versions`, release-precision strings such as `"4.0"` | [#3572](https://github.com/adcontextprotocol/adcp/issues/3572), [#9462](https://github.com/adcontextprotocol/adcp/issues/9462) |
+| `supported_majors` on `VERSION_UNSUPPORTED` details (`error-details/version-unsupported.json`) | `supported_versions` | [#3572](https://github.com/adcontextprotocol/adcp/issues/3572) |
+| The single-string form of `envelope_field` on `REQUOTE_REQUIRED` details (`error-details/requote-required.json`) | A one-item array | [#8477](https://github.com/adcontextprotocol/adcp/issues/8477) |
+| The `RATE_LIMITED` scope `global` (`error-details/rate-limited.json`) | `all` | [#8791](https://github.com/adcontextprotocol/adcp/issues/8791) |
+
+A 3.x peer may still send each of these. The capabilities `adcp` object and the error details are open, so a 4.0 receiver ignores `major_versions` and `supported_majors`, and rejects a single-string `envelope_field` or the scope `global`. The request field `adcp_major_version` (`core/version-envelope.json` and the two Trusted Match match requests) stays for now: `@adcp/sdk` sends it on every request, and the request schemas that redeclare it are closed, so removing it first would reject every SDK request.
 
 ## Adding a check
 

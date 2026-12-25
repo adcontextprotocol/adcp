@@ -147,7 +147,7 @@ checks:
       validation:
         storyboard: version_negotiation
         steps: [get_capabilities_with_version]
-    schema_sites:
+    removed_schema_sites:
       - "protocol/get-adcp-capabilities-response.json#/properties/adcp/properties/major_versions"
 
   - id: adcp_version_echo_required_in_4_0
@@ -477,12 +477,16 @@ schema_removals_not_checked:
     reason: >-
       Request envelopes are buyer-sent. supported_majors appears only on a
       VERSION_UNSUPPORTED error, which the suite does not provoke yet.
-      Trusted Match requests are outside seller runs.
+      Trusted Match requests are outside seller runs. adcp_major_version
+      stays until the SDKs stop sending it on 4.x requests: @adcp/sdk adds it
+      to every request, and the request schemas that redeclare it are closed
+      (#9463).
     sites:
       - "core/version-envelope.json#/properties/adcp_major_version"
-      - "error-details/version-unsupported.json#/properties/supported_majors"
       - "trusted-match/context-match-request.json#/properties/adcp_major_version"
       - "trusted-match/identity-match-request.json#/properties/adcp_major_version"
+    removed_sites:
+      - "error-details/version-unsupported.json#/properties/supported_majors"
 
   - change: "Flat valid_actions vocabulary, replaced by available_actions"
     issue: 8378
@@ -584,7 +588,7 @@ schema_removals_not_checked:
     reason: >-
       Both forms are valid through 3.x, and the suite does not provoke a
       REQUOTE_REQUIRED error yet.
-    sites:
+    removed_sites:
       - "error-details/requote-required.json#/properties/envelope_field/oneOf/0"
 
   - change: "Single-value creative asset maps, where a one-item array says the same"
@@ -643,5 +647,5 @@ schema_removals_not_checked:
     reason: >-
       3.3 adds all beside global, so both are accepted through 3.x. Senders
       keep global for 3.2 counterparties, so a 3.x run cannot grade its use.
-    sites:
+    removed_sites:
       - "error-details/rate-limited.json#/properties/scope/enumMetadata/global"

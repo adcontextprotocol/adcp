@@ -285,7 +285,7 @@ test('creative and legacy projection surfaces reject seller tracker authority', 
   const validateCapabilities = await compile('/schemas/protocol/get-adcp-capabilities-response.json');
   assert.equal(validateCapabilities({
     status: 'completed',
-    adcp: { major_versions: [3], idempotency: { supported: false } },
+    adcp: { supported_versions: ['4.0'], idempotency: { supported: false } },
     supported_protocols: ['creative'],
     creative: {
       supported_formats: [{
