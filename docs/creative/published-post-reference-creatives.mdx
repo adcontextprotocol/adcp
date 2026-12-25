@@ -32,7 +32,7 @@ The product declares the canonical format, sets `asset_source: "publisher_owned_
       },
       {
         "provider": "social.example",
-        "connection_type": "publisher_identity",
+        "connection_type": "advertiser_identity",
         "required_for": ["list_creatives", "sync_creatives", "create_media_buy"],
         "scope": "identity",
         "authorization_instructions": "Connect the creator or page that owns the source post."
@@ -65,7 +65,7 @@ The product declares the canonical format, sets `asset_source: "publisher_owned_
 
 ## Downstream connections
 
-Published-post products often need more than one downstream platform grant. A short-video platform, for example, may require an advertiser account connection to buy ads and a separate publisher identity connection for the creator, page, or profile that owns the source post.
+Published-post products often need more than one downstream platform grant. A short-video platform, for example, may require an advertiser account connection to buy ads and a separate advertiser identity connection for the creator, page, or profile the ads run as, usually the one that owns the source post.
 
 AdCP does not model those as multiple AdCP authentications. The caller authenticates to the seller once. The seller stores and uses downstream connections to call the platform on the buyer's behalf, and declares those requirements with `params.required_connections[]`.
 
@@ -74,7 +74,7 @@ Use `connection_type` to distinguish the platform grants:
 | Connection type | Meaning |
 |---|---|
 | `advertiser_account` | Platform account used to buy, manage, or report on ads. |
-| `publisher_identity` | Creator, page, channel, organization, or profile that owns published posts. |
+| `advertiser_identity` | Identity the ads run as: the creator, page, channel, organization, or profile, usually the one that owns the published posts. Named `publisher_identity` before 4.0. |
 | `post_authorization` | Post-scoped grant when the platform authorizes individual posts instead of, or in addition to, the owning identity. |
 
 If a call cannot proceed because one of those downstream grants is missing, expired, or revoked, return `AUTHORIZATION_REQUIRED` with `error.details.missing_connections[]`. Each blocked entry must include either `provider` or `authorization_url` so a buyer can route the human to the correct provider-specific connection flow. Entries can also carry `authorization_instructions` and a safe `resource_ref` hint such as the post URL or profile URL.
@@ -121,13 +121,13 @@ If the seller can resolve the post but needs creator/page authorization before p
   "errors": [
     {
       "code": "AUTHORIZATION_REQUIRED",
-      "message": "Connect the publisher identity that owns this post before paid serving.",
+      "message": "Connect the advertiser identity that owns this post before paid serving.",
       "field": "creatives[0].assets.published_post",
       "details": {
         "missing_connections": [
           {
             "provider": "social.example",
-            "connection_type": "publisher_identity",
+            "connection_type": "advertiser_identity",
             "required_for": ["sync_creatives"],
             "scope": "identity",
             "status": "missing",
@@ -163,6 +163,6 @@ If the seller later determines the dependency cannot be restored for that creati
 
 `list_creatives` is a library/read surface, not a post search API. Sellers MAY expose already-authorized or previously-synced post references as virtual creatives in `list_creatives`, but AdCP does not require sellers to enumerate every native platform post.
 
-For platforms that require publisher identity authorization, `list_creatives` can only enumerate posts the seller is allowed to see through connected identities. If the buyer asks for a published-post library view and the required publisher identity connection is missing, the seller should return `AUTHORIZATION_REQUIRED` with `missing_connections[]` rather than silently implying there are no posts.
+For platforms that require advertiser identity authorization, `list_creatives` can only enumerate posts the seller is allowed to see through connected identities. If the buyer asks for a published-post library view and the required advertiser identity connection is missing, the seller should return `AUTHORIZATION_REQUIRED` with `missing_connections[]` rather than silently implying there are no posts.
 
 When the buyer already knows the post URL or platform post ID, `sync_creatives` is the canonical write path. If the seller cannot serve it yet because authorization is missing, the correct response is `AUTHORIZATION_REQUIRED`, not a new identity-discovery task.
