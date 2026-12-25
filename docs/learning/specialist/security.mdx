@@ -26,7 +26,7 @@ The following `specialisms` fall under the security domain. Each has its own com
 | Specialism | Status | What it covers |
 |---|---|---|
 | `security` | stable | Authentication baseline — unauth rejection, static-credential enforcement, OAuth discovery + RFC 9728 audience binding |
-| `signed-requests` | stable | RFC 9421 transport-layer request-signing verification |
+| `signed-requests` (universal storyboard) | stable | RFC 9421 transport-layer request-signing verification. Runs for any agent advertising `request_signing.supported: true`; 4.0 removes the `signed-requests` specialism value ([#3078](https://github.com/adcontextprotocol/adcp/issues/3078)) |
 
 ## What you'll demonstrate
 

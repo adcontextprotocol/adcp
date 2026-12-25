@@ -470,7 +470,6 @@
     {"rule":"title-not-name","site":"creative/sync-creatives-async-response-working.json#/title"},
     {"rule":"title-not-name","site":"enums/activation-method.json#/title"},
     {"rule":"title-not-name","site":"enums/adjustment-kind.json#/title"},
-    {"rule":"title-not-name","site":"enums/auth-scheme.json#/title"},
     {"rule":"title-not-name","site":"enums/canonical-media-buy-action.json#/title"},
     {"rule":"title-not-name","site":"enums/channels.json#/title"},
     {"rule":"title-not-name","site":"enums/geo-level.json#/title"},
