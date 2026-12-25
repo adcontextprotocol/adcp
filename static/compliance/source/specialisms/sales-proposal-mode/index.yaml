@@ -394,7 +394,7 @@ phases:
           - confirmed_at: timestamp
           - packages: line items derived from the proposal's budget allocations
           - proposal_id: echoed back to confirm which proposal was accepted
-          - valid_actions: creative sync, pause, get_delivery
+          - available_actions: creative sync, pause, get_delivery
 
         sample_request:
           brand:

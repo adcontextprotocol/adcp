@@ -618,7 +618,7 @@ phases:
           - status: pending_creatives (awaiting spot files) or active
           - packages: line items with confirmed budget, CPM rate, and flight dates
           - measurement_terms: confirmed billing vendor and guarantee window (c7)
-          - valid_actions: sync_creatives as the next step
+          - available_actions: sync_creatives as the next step
 
           If traffic-manager review is needed, return a completed A2A task envelope
           whose artifact DataPart contains:
@@ -714,11 +714,11 @@ phases:
           - media_buy_id: matches what was returned from create_media_buy
           - status: pending_creatives, pending_start, active, paused, completed
           - packages: line items with scheduling confirmation
-          - valid_actions: what operations are available in this state
+          - available_actions: what operations are available in this state
 
           If pending_creatives:
           - Include message explaining that broadcast spot files are needed
-          - valid_actions should include sync_creatives
+          - available_actions should include sync_creatives
 
         sample_request:
           account:

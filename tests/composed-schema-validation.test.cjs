@@ -152,7 +152,6 @@ function hasMonetaryValue(metrics) {
 
 function deliveryCurrencyErrors(report) {
   const errors = [];
-  const legacyCurrency = report.currency;
   for (const row of report.media_buy_deliveries || []) {
     const packageRows = [
       ...(row.by_package || []),
@@ -164,7 +163,7 @@ function deliveryCurrencyErrors(report) {
       if (knownCurrencies.some((currency) => currency !== row.currency)) {
         errors.push(`${row.media_buy_id}: package currency differs from row currency`);
       }
-    } else if (!legacyCurrency) {
+    } else {
       if (hasMonetaryValue(row.totals)) {
         errors.push(`${row.media_buy_id}: monetary row total has no row currency`);
       }
@@ -178,17 +177,11 @@ function deliveryCurrencyErrors(report) {
       }
     }
 
-    if (!row.currency && !legacyCurrency) {
+    if (!row.currency) {
       for (const pkg of packageRows) {
         if (hasMonetaryValue(pkg) && !pkg.currency) {
           errors.push(`${row.media_buy_id}: monetary package value has no currency`);
         }
-      }
-    }
-    if (legacyCurrency) {
-      const declaredCurrencies = [row.currency, ...knownCurrencies].filter(Boolean);
-      if (declaredCurrencies.some((currency) => currency !== legacyCurrency)) {
-        errors.push(`${row.media_buy_id}: declared currency differs from legacy response currency`);
       }
     }
   }
@@ -1779,20 +1772,17 @@ async function runTests() {
     'Delivery response with aggregate metrics (allOf composition)'
   );
 
+  // 4.0 removes the response-wide currency (#8379): a 3.x root-only currency no
+  // longer denominates a row, so the row's monetary total has no currency.
   const legacyRootCurrencyResponse = JSON.parse(JSON.stringify(deliveryResponseWithBreakdowns));
   legacyRootCurrencyResponse.currency = 'USD';
   delete legacyRootCurrencyResponse.media_buy_deliveries[0].currency;
-  await testSchemaValidation(
-    '/schemas/media-buy/get-media-buy-delivery-response.json',
-    legacyRootCurrencyResponse,
-    'Delivery response preserves legacy root-only currency compatibility'
-  );
   totalTests++;
-  if (deliveryCurrencyErrors(legacyRootCurrencyResponse).length === 0) {
-    log('  ✓ Runtime currency verifier accepts a uniform legacy root-only currency response', 'success');
+  if (deliveryCurrencyErrors(legacyRootCurrencyResponse).length > 0) {
+    log('  ✓ Runtime currency verifier rejects a 3.x root-only currency response', 'success');
     passedTests++;
   } else {
-    log(`  ✗ Runtime currency verifier rejected a valid legacy response: ${deliveryCurrencyErrors(legacyRootCurrencyResponse).join('; ')}`, 'error');
+    log('  ✗ Runtime currency verifier accepted a 3.x root-only currency response', 'error');
     failedTests++;
   }
 
@@ -1835,14 +1825,11 @@ async function runTests() {
   mixedWithRowSpend.media_buy_deliveries[0].totals.spend = 2950;
   const mixedWithoutPackageCurrency = JSON.parse(JSON.stringify(mixedCurrencyExternalResponse));
   delete mixedWithoutPackageCurrency.media_buy_deliveries[0].by_package[0].currency;
-  const conflictingLegacyCurrency = JSON.parse(JSON.stringify(mixedCurrencyExternalResponse));
-  conflictingLegacyCurrency.currency = 'USD';
 
   for (const [description, invalidReport] of [
     ['unequal row/package currencies', inconsistentCurrencyResponse],
     ['mixed-currency row with an undenominated row total', mixedWithRowSpend],
-    ['monetary package without row, response, or package currency', mixedWithoutPackageCurrency],
-    ['legacy response currency that conflicts with a package currency', conflictingLegacyCurrency]
+    ['monetary package without row or package currency', mixedWithoutPackageCurrency]
   ]) {
     totalTests++;
     if (deliveryCurrencyErrors(invalidReport).length > 0) {
@@ -1862,76 +1849,12 @@ async function runTests() {
     'Delivery response requires spend when row currency is present'
   );
   delete emptySingleCurrencyTotals.media_buy_deliveries[0].currency;
-  emptySingleCurrencyTotals.currency = 'USD';
   emptySingleCurrencyTotals.media_buy_deliveries[0].status = 'reporting_delayed';
   emptySingleCurrencyTotals.media_buy_deliveries[0].by_package = [];
   await testSchemaValidation(
     '/schemas/media-buy/get-media-buy-delivery-response.json',
     emptySingleCurrencyTotals,
-    'Delivery response permits a delayed non-monetary row with legacy response currency'
-  );
-
-  const ambiguousAggregatedTotals = JSON.parse(JSON.stringify(deliveryResponseWithBreakdowns));
-  ambiguousAggregatedTotals.aggregated_totals = {
-    impressions: 1000000,
-    spend: 25000,
-    media_buy_count: 1
-  };
-  await testSchemaRejection(
-    '/schemas/media-buy/get-media-buy-delivery-response.json',
-    ambiguousAggregatedTotals,
-    'Delivery response rejects aggregated totals without legacy response currency'
-  );
-  ambiguousAggregatedTotals.currency = 'USD';
-  await testSchemaValidation(
-    '/schemas/media-buy/get-media-buy-delivery-response.json',
-    ambiguousAggregatedTotals,
-    'Delivery response requires legacy response currency to denominate aggregated totals'
-  );
-
-  const deduplicatedReachTotals = JSON.parse(JSON.stringify(ambiguousAggregatedTotals));
-  Object.assign(deduplicatedReachTotals.aggregated_totals, {
-    reach: 800000,
-    reach_unit: 'individuals',
-    reach_aggregation: 'deduplicated',
-    frequency: 1.25
-  });
-  await testSchemaValidation(
-    '/schemas/media-buy/get-media-buy-delivery-response.json',
-    deduplicatedReachTotals,
-    'Delivery response permits frequency with explicitly deduplicated aggregate reach'
-  );
-
-  const summedReachTotals = JSON.parse(JSON.stringify(ambiguousAggregatedTotals));
-  Object.assign(summedReachTotals.aggregated_totals, {
-    reach: 850000,
-    reach_unit: 'individuals',
-    reach_aggregation: 'sum_of_constituent_reach'
-  });
-  await testSchemaValidation(
-    '/schemas/media-buy/get-media-buy-delivery-response.json',
-    summedReachTotals,
-    'Delivery response permits summed constituent reach when aggregate frequency is omitted'
-  );
-
-  const invalidSummedReachFrequency = JSON.parse(JSON.stringify(summedReachTotals));
-  invalidSummedReachFrequency.aggregated_totals.frequency = 1.18;
-  await testSchemaRejection(
-    '/schemas/media-buy/get-media-buy-delivery-response.json',
-    invalidSummedReachFrequency,
-    'Delivery response rejects aggregate frequency derived from summed constituent reach'
-  );
-
-  const legacyReachTotals = JSON.parse(JSON.stringify(ambiguousAggregatedTotals));
-  Object.assign(legacyReachTotals.aggregated_totals, {
-    reach: 800000,
-    reach_unit: 'individuals',
-    frequency: 1.25
-  });
-  await testSchemaValidation(
-    '/schemas/media-buy/get-media-buy-delivery-response.json',
-    legacyReachTotals,
-    'Delivery response preserves legacy aggregate reach and frequency without a discriminator'
+    'Delivery response permits a delayed non-monetary row without a currency'
   );
 
   await testSchemaValidation(
@@ -1939,10 +1862,9 @@ async function runTests() {
     {
       notification_type: 'delayed',
       reporting_period: emptySingleCurrencyTotals.reporting_period,
-      currency: 'USD',
       media_buy_deliveries: emptySingleCurrencyTotals.media_buy_deliveries
     },
-    'Delivery webhook permits a delayed non-monetary row with legacy response currency'
+    'Delivery webhook permits a delayed non-monetary row without a currency'
   );
 
   const unqualifiedMetricValueResponse = JSON.parse(JSON.stringify(deliveryResponseWithBreakdowns));

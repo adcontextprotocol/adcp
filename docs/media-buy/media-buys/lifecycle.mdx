@@ -358,7 +358,7 @@ When a media buy reaches `rejected`, `canceled`, or `completed`, creative assign
 | `status` | Operational state | `pending_creatives`, `pending_start`, `active`, `paused`, `completed`, `rejected`, `canceled` |
 | `health` | Dependency state | `ok`, `impaired` |
 
-The two are orthogonal. A buy can be `paused`-and-impaired, `pending_creatives`-and-impaired, or `active`-and-impaired. Health does not change `status`; `valid_actions` is unaffected.
+The two are orthogonal. A buy can be `paused`-and-impaired, `pending_creatives`-and-impaired, or `active`-and-impaired. Health does not change `status`; `available_actions` is unaffected.
 
 ### When `health` is `impaired`
 

@@ -339,7 +339,15 @@ These schema nodes were marked `x-removed-in: "4.0.0"` in 3.x and are gone from 
 
 ### Media buy
 
-None yet.
+| Removed | Use instead | Issue |
+|---|---|---|
+| Flat `valid_actions` on `create_media_buy`, `update_media_buy` and `get_media_buys` responses | `available_actions[]`, whose `action` takes every `valid_actions` value | [#8378](https://github.com/adcontextprotocol/adcp/issues/8378) |
+| Response-wide `currency` and the cross-buy `aggregated_totals` on `get_media_buy_delivery`, and `currency` on the delivery webhook result | Per-buy `media_buy_deliveries[].currency` (package `currency` otherwise); buyers aggregate compatible rows themselves | [#8379](https://github.com/adcontextprotocol/adcp/issues/8379) |
+| `plan_id` on the seller-facing `create_media_buy` request | `governance_context` on the protocol envelope | [#8381](https://github.com/adcontextprotocol/adcp/issues/8381) |
+| Boolean `demographics` in product overlay support and in overlay requirements | The object form, such as `{ "age": true }` | [#8778](https://github.com/adcontextprotocol/adcp/issues/8778) |
+| The single-status form of `status_filter` on `get_media_buys` and `get_media_buy_delivery`, and the single scalar form of an audience characteristic `value` | A one-item array | [#8477](https://github.com/adcontextprotocol/adcp/issues/8477) |
+
+A 3.x peer may still send or return each of these. A 4.0 receiver ignores `valid_actions`, the response-wide `currency`, `aggregated_totals` and `plan_id`, because their objects are open, and rejects boolean `demographics`, a single-string `status_filter`, or a scalar characteristic `value`.
 
 ### Creative and formats
 

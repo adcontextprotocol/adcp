@@ -344,9 +344,6 @@ phases:
               action: "cancel"
               mode: "requires_approval"
             description: "Created buy carries the approval-routed cancellation action"
-          - check: field_present
-            path: "valid_actions"
-            description: "Legacy valid_actions may still be present during the 3.x deprecation window"
 
   - id: read_persisted_buy_actions
     title: "Read persisted buy actions"

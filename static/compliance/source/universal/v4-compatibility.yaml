@@ -489,7 +489,7 @@ schema_removals_not_checked:
     reason: >-
       Seller-emitted and observable on create, update, and get_media_buys
       responses, but not graded yet.
-    sites:
+    removed_sites:
       - "media-buy/create-media-buy-response.json#/oneOf/0/properties/valid_actions"
       - "media-buy/get-media-buys-response.json#/properties/media_buys/items/properties/valid_actions"
       - "media-buy/update-media-buy-response.json#/oneOf/0/properties/valid_actions"
@@ -499,7 +499,7 @@ schema_removals_not_checked:
     reason: >-
       Seller-emitted legacy rollups that 4.0 buyers stop reading. Observable on
       get_media_buy_delivery but not graded yet.
-    sites:
+    removed_sites:
       - "media-buy/get-media-buy-delivery-response.json#/properties/currency"
       - "media-buy/get-media-buy-delivery-response.json#/properties/aggregated_totals"
       - "media-buy/media-buy-delivery-webhook-result.json#/properties/currency"
@@ -515,7 +515,7 @@ schema_removals_not_checked:
   - change: "plan_id on create_media_buy"
     issue: 8381
     reason: "Buyer-sent field, replaced by governance_context on the envelope."
-    sites:
+    removed_sites:
       - "media-buy/create-media-buy-request.json#/properties/plan_id"
 
   - change: "get_signals top-level max_results"
@@ -560,7 +560,7 @@ schema_removals_not_checked:
     reason: >-
       Product support is seller-emitted and observable on get_products, but
       not graded yet. Requirements are buyer-sent.
-    sites:
+    removed_sites:
       - "core/targeting-overlay-support.json#/properties/demographics/anyOf/0"
       - "core/targeting-overlay-requirements.json#/properties/demographics/anyOf/0"
 
@@ -607,7 +607,7 @@ schema_removals_not_checked:
       Both forms are valid through 3.x, so a 3.x run cannot grade which one a
       party sends. Status filters are buyer-sent; audience characteristic
       values in product responses are not graded yet.
-    sites:
+    removed_sites:
       - "media-buy/get-media-buy-delivery-request.json#/properties/status_filter/oneOf/0"
       - "media-buy/get-media-buys-request.json#/properties/status_filter/oneOf/0"
       - "core/audience-characteristic.json#/properties/value/oneOf/0"
