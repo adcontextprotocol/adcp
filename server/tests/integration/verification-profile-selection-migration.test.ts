@@ -16,6 +16,10 @@ const MIGRATION = readFileSync(
   resolve(__dirname, '../../src/db/migrations/598_owner_selectable_grading_profiles.sql'),
   'utf8',
 );
+const RENEWAL_MIGRATION = readFileSync(
+  resolve(__dirname, '../../src/db/migrations/648_badge_renewed_at.sql'),
+  'utf8',
+);
 
 describe.skipIf(!process.env.DATABASE_URL)('owner-selectable grading profile migration', () => {
   let pool: Pool;
@@ -96,6 +100,7 @@ describe.skipIf(!process.env.DATABASE_URL)('owner-selectable grading profile mig
     const run = await client.query<{ id: string }>('INSERT INTO agent_compliance_runs DEFAULT VALUES RETURNING id');
     runId = run.rows[0].id;
     await client.query(MIGRATION);
+    await client.query(RENEWAL_MIGRATION);
     const assessment = await client.query<{ id: string }>(
       `INSERT INTO verification_profile_role_assessments (
          source_run_id, agent_url, role, adcp_version, grading_profile, status,
@@ -217,6 +222,7 @@ describe.skipIf(!process.env.DATABASE_URL)('owner-selectable grading profile mig
   });
 
   it('commits selection, badge projection, audit, idempotent replay, and revision CAS together', async () => {
+    await client.query(`UPDATE agent_verification_badges SET renewed_at = NOW() - INTERVAL '40 days'`);
     const first = await selectGradingProfile({
       agentUrl: 'https://seller.example.test/mcp',
       role: 'media-buy',
@@ -238,6 +244,10 @@ describe.skipIf(!process.env.DATABASE_URL)('owner-selectable grading profile mig
        FROM agent_verification_badges`,
     );
     expect(badge.rows).toEqual([{ grading_profile: 'spec', grading_profile_revision: '1', verification_token: null }]);
+    // A passing regrade from the latest run's fresh assessment renews the badge.
+    expect((await client.query(
+      `SELECT renewed_at > NOW() - INTERVAL '1 minute' AS renewed FROM agent_verification_badges`,
+    )).rows).toEqual([{ renewed: true }]);
     expect((await client.query('SELECT 1 FROM agent_grading_profile_audit')).rowCount).toBe(1);
     expect((await client.query(
       `SELECT status, selection_revision::text, source_run_id, assessment_id
