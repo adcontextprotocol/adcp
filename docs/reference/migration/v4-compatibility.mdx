@@ -325,7 +325,7 @@ A check is added once its 4.0 change is decided. These changes are still proposa
 - every timestamp in UTC with a `Z` offset (`core/timestamp.json`), a SHOULD in 3.3 that becomes a MUST in 4.0: a numeric offset such as `-04:00` or `+00:00` is rejected ([Timestamp format](/docs/building/by-layer/L1/security#timestamp-format), [#9122](https://github.com/adcontextprotocol/adcp/pull/9122)); decided, with no check yet
 - declining a committed proposal releases its inventory hold: a ranked hold behind it moves up and the hold stops counting toward concurrent-hold limits when the seller returns `declined`, where 3.x says nothing and a seller may keep the hold until `expires_at` ([`decline_proposals`](/docs/media-buy/task-reference/decline_proposals), [#9412](https://github.com/adcontextprotocol/adcp/issues/9412)); decided, with no check yet ([#9760](https://github.com/adcontextprotocol/adcp/issues/9760))
 
-The 3.x schemas mark every field that 4.0 removes with `x-removed-in: "4.0.0"`, including the deprecated enum values and single-value union branches described below. The registry lists each one, either under the check that covers it or in `schema_removals_not_checked` with the reason no check covers it yet. Most uncovered fields are sent by buyers, so a seller run can't observe them. A few are seller-emitted and checkable but not graded yet: flat `valid_actions`, response-wide delivery `currency` and `aggregated_totals`, `inline_creative_management`, boolean `demographics` in product support, the format-level build and pricing surface that `list_transformers` replaces, and the single-value form of `get_brand_identity` colors, `envelope_field` on `REQUOTE_REQUIRED`, `list_creatives` assets, and audience characteristic `value` in product responses.
+The 3.x schemas mark every field that 4.0 removes with `x-removed-in: "4.0.0"`, including the deprecated enum values and single-value union branches described below. The registry lists each one, either under the check that covers it or in `schema_removals_not_checked` with the reason no check covers it yet. Most uncovered fields are sent by buyers, so a seller run can't observe them. A few are seller-emitted and checkable but not graded yet: flat `valid_actions`, response-wide delivery `currency` and `aggregated_totals`, `inline_creative_management`, boolean `demographics` in product support, and the single-value form of `get_brand_identity` colors, `envelope_field` on `REQUOTE_REQUIRED`, `list_creatives` assets, and audience characteristic `value` in product responses.
 
 Deprecated enum values carry the same marker on a per-value `enumMetadata` entry. 4.0 removes the values that collide with SDK reserved words or the enum member protocol ([#8791](https://github.com/adcontextprotocol/adcp/issues/8791)), each replaced in 3.3: `pass` by `passed`, `global` by `all`, and the signal `match_keys` value `name` by `full_name`. Send the replacement only when the release served is 3.3 or later; a 3.2 receiver treats it as an unknown value. A published file, such as `adagents.json`, keeps the original through 3.x.
 
@@ -343,7 +343,14 @@ None yet.
 
 ### Creative and formats
 
-None yet.
+| Removed | Use instead | Issue |
+|---|---|---|
+| `input_format_ids`, `output_format_ids` and `pricing_options` on `core/format.json` | `list_transformers` (with `include_pricing` and `account`), where each transformer declares its own inputs, outputs and pricing | [#8377](https://github.com/adcontextprotocol/adcp/issues/8377) |
+| `canonical_parameters` on `core/format.json`, with the rule that required `canonical` beside it | `v1_format_ref` on the v2 `ProductFormatDeclaration` | [#8377](https://github.com/adcontextprotocol/adcp/issues/8377) |
+| `include_pricing` on the creative-agent `list_creative_formats` request, with the rule that it requires `account` | `list_transformers` with `include_pricing` and `account` | [#8377](https://github.com/adcontextprotocol/adcp/issues/8377) |
+| `pagination.total` on `get_creative_delivery` | `pagination.total_count`, which 3.x already required beside it | [#8383](https://github.com/adcontextprotocol/adcp/issues/8383) |
+
+Every object that held these is open, so a 4.0 receiver ignores them when a 3.x peer still sends them.
 
 ### Signals and Trusted Match
 

@@ -446,14 +446,18 @@ schema_removals_not_checked:
       Creative-agent surface deprecated in 3.1. The response fields are
       observable on list_creative_formats but not graded yet; the request
       fields are buyer-sent.
+      The two list_creative_formats account sites stay until #8757 retires
+      the task: the universal pagination-integrity-creative-formats
+      storyboard scopes its seeded formats by account.
     sites:
+      - "creative/list-creative-formats-request.json#/properties/account"
+      - "media-buy/list-creative-formats-request.json#/properties/account"
+    removed_sites:
       - "core/format.json#/properties/input_format_ids"
       - "core/format.json#/properties/output_format_ids"
       - "core/format.json#/properties/pricing_options"
       - "core/format.json#/properties/canonical_parameters"
       - "creative/list-creative-formats-request.json#/properties/include_pricing"
-      - "creative/list-creative-formats-request.json#/properties/account"
-      - "media-buy/list-creative-formats-request.json#/properties/account"
 
   - change: "Legacy Bearer and HMAC webhook authentication"
     issue: 4205
@@ -525,7 +529,7 @@ schema_removals_not_checked:
     reason: >-
       3.x already requires total_count alongside it, so dropping the alias
       needs no agent change.
-    sites:
+    removed_sites:
       - "creative/get-creative-delivery-response.json#/properties/pagination/properties/total"
 
   - change: "property_list_changed signature marker"

@@ -1805,7 +1805,7 @@ SDKs project `width` and `height` as canonical logical dimensions and project a 
 }
 ```
 
-This replaces the earlier `canonical_parameters` field on v1 `format.json` files (which is deprecated in 3.1 and removed at 4.0). The directional link from v2 → v1 captures the same fact without the parallel-shape drift surface — v1 files no longer mirror the v2 shape.
+This replaces the `canonical_parameters` field that v1 `format.json` files carried through 3.x; 4.0 removes it ([#8377](https://github.com/adcontextprotocol/adcp/issues/8377)). The directional link from v2 → v1 captures the same fact without the parallel-shape drift surface — v1 files no longer mirror the v2 shape.
 
 `v1_format_ref` is mutually exclusive with `canonical_formats_only: true` — a declaration either has a v1 home (linked via `v1_format_ref`) or doesn't (asserted via `canonical_formats_only: true`). For `format_kind: "custom"` declarations, exactly one of the two MUST be set.
 

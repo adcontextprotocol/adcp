@@ -6,28 +6,7 @@
   "x-deprecated-in": "3.2.0",
   "description": "**DEPRECATED in 3.2.** Compatibility request for legacy named-format discovery. Creative agents advertise canonical operation capabilities on get_adcp_capabilities `creative.supported_formats[]`.",
   "type": "object",
-  "allOf": [
-    {
-      "$ref": "/schemas/core/version-envelope.json"
-    },
-    {
-      "if": {
-        "properties": {
-          "include_pricing": {
-            "const": true
-          }
-        },
-        "required": [
-          "include_pricing"
-        ]
-      },
-      "then": {
-        "required": [
-          "account"
-        ]
-      }
-    }
-  ],
+  "allOf": [{ "$ref": "/schemas/core/version-envelope.json" }],
   "properties": {
     "format_ids": {
       "type": "array",
@@ -120,13 +99,6 @@
         "$ref": "/schemas/core/format-id.json"
       },
       "minItems": 1
-    },
-    "include_pricing": {
-      "type": "boolean",
-      "default": false,
-      "deprecated": true,
-      "x-removed-in": "4.0.0",
-      "description": "**DEPRECATED in 3.1. Removed at 4.0.** Use `list_transformers` with `include_pricing` and `account` for transformation and generation pricing. *Legacy 3.x behavior:* include `pricing_options` on each returned format. Requires `account`; when false or omitted, pricing is not computed. Agents supporting the 3.1 format-pricing surface MUST continue to honor this field through 3.x."
     },
     "account": {
       "$ref": "/schemas/core/account-ref.json",
