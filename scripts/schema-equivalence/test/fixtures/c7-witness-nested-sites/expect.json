@@ -1,0 +1,12 @@
+{
+  "why": "A tightening at the root (mode required) and a loosening at a nested site (a new mode value): each site's search attributes a payload to its own lines, so the root's loosening payload belongs to the nested line and the nested site's tightening payload to the root line, and neither site reports an undeclared direction.",
+  "exit": 0,
+  "class": 3,
+  "args": [
+    "--manifest",
+    "manifest.yaml",
+    "--witness"
+  ],
+  "witnesses": 2,
+  "siteUndeclared": 0
+}

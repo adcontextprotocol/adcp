@@ -1,0 +1,11 @@
+{
+  "why": "The property an added else forbids is an object that its schema declares as any object and each oneOf branch refines (required members, closed). The witness gives it a value that satisfies both, so reverting the member alone restores the base verdict.",
+  "exit": 0,
+  "class": 3,
+  "args": [
+    "--manifest",
+    "manifest.yaml",
+    "--witness"
+  ],
+  "witnesses": 1
+}
