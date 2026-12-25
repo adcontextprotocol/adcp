@@ -25,7 +25,8 @@
     "spotify_collection_id",
     "podcast_guid",
     "station_id",
-    "facility_id"
+    "facility_id",
+    "aggregator_channel_id"
   ],
   "enumDescriptions": {
     "domain": "Web domain (e.g., example.com)",
@@ -48,7 +49,8 @@
     "spotify_collection_id": "Spotify show or collection URI",
     "podcast_guid": "Podcast GUID (podcasting 2.0 namespace)",
     "station_id": "Broadcast station identifier — call sign, station name, or other locally recognized identifier (e.g., WCBS-FM, BBC Radio 4, France Inter, 2GB)",
-    "facility_id": "Broadcast facility or license ID from a national regulator, prefixed with authority slug (e.g., fcc:73953, ofcom:AL000001). Known prefixes: fcc (US), crtc (Canada), ift (Mexico), ofcom (UK), arcom (France), bnetza/medienanstalt (Germany), acma (Australia), mic (Japan), kcc (South Korea), anatel (Brazil), enacom (Argentina), trai (India)"
+    "facility_id": "Broadcast facility or license ID from a national regulator, prefixed with authority slug (e.g., fcc:73953, ofcom:AL000001). Known prefixes: fcc (US), crtc (Canada), ift (Mexico), ofcom (UK), arcom (France), bnetza/medienanstalt (Germany), acma (Australia), mic (Japan), kcc (South Korea), anatel (Brazil), enacom (Argentina), trai (India)",
+    "aggregator_channel_id": "A publisher's channel or edition on a content aggregator or syndication platform, prefixed with the platform slug (e.g., apple_news:<channel id>, google_news_showcase:<publication id>). Known slugs: apple_news (Apple News), google_news_showcase (Google News Showcase), msn_start (MSN Start), smartnews (SmartNews). The slug is lowercase; the channel ID is the platform's own ID, kept as issued (it may be case-sensitive). New slugs may be added to this list without a schema change. Used with the aggregator_channel property type. Added in 4.0.0."
   },
   "examples": [
     "domain",

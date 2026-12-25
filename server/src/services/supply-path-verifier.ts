@@ -20,7 +20,7 @@ const PROPERTY_IDENTIFIER_TYPES = new Set([
   'apple_app_store_id', 'google_play_id', 'roku_store_id', 'fire_tv_asin',
   'samsung_app_id', 'apple_tv_bundle', 'bundle_id', 'venue_id', 'screen_id',
   'openooh_venue_type', 'rss_url', 'apple_podcast_id', 'spotify_collection_id',
-  'podcast_guid', 'station_id', 'facility_id',
+  'podcast_guid', 'station_id', 'facility_id', 'aggregator_channel_id',
 ]);
 const PROPERTY_CHANNELS = new Set([
   'display', 'olv', 'social', 'search', 'ctv', 'linear_tv', 'radio',
@@ -509,7 +509,10 @@ export function supplyPathAdsTxtPolicy(input: SupplyPathInput): {
     if (property.property_type === 'website') files.add('ads.txt');
     if (property.property_type === 'mobile_app' || property.property_type === 'ctv_app') files.add('app-ads.txt');
   }
-  // Unknown surfaces have no applicable typed evidence. Without a host
+  // Other surfaces have no applicable typed evidence. aggregator_channel in
+  // particular: the aggregator's app-ads.txt lists its own sellers and the
+  // publisher's ads.txt covers its own site, so neither binds a syndication
+  // partner to the channel (adcp#9687). Without a host
   // manifest, the canonical interim path can only inspect domain-level files.
   if (!input.hostManifest || !properties.length) return { files: ['app-ads.txt', 'ads.txt'], requireAll: false };
   return { files: [...files].sort(), requireAll: true };

@@ -14,7 +14,8 @@
     "radio",
     "linear_tv",
     "streaming_audio",
-    "ai_assistant"
+    "ai_assistant",
+    "aggregator_channel"
   ],
   "enumDescriptions": {
     "website": "Web properties accessible via browser, identified by domain",
@@ -26,6 +27,7 @@
     "radio": "Radio station properties, identified by station ID or facility ID",
     "linear_tv": "Linear television stations and networks, identified by station ID or facility ID",
     "streaming_audio": "Digital audio streaming properties, identified by platform-specific IDs",
-    "ai_assistant": "AI-powered conversational interfaces including chatbots, AI assistants, and conversational AI platforms, identified by platform-specific IDs"
+    "ai_assistant": "AI-powered conversational interfaces including chatbots, AI assistants, and conversational AI platforms, identified by platform-specific IDs",
+    "aggregator_channel": "A publisher's channel or edition on a third-party content aggregator or syndication platform (e.g., Apple News, Google News Showcase, MSN Start, SmartNews), identified by platform and channel ID with an aggregator_channel_id identifier. The property's publisher_domain is the publisher whose content and brand the channel carries, and authorization is checked against that domain's adagents.json; the aggregator's own domain is never the authorizing domain. No ads.txt or app-ads.txt evidence applies to this type. Added in 4.0.0."
   }
 }

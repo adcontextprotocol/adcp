@@ -205,6 +205,23 @@ function normalizeRssUrl(raw: string): { value: string; reason: string | null } 
 }
 
 /**
+ * Normalize an aggregator channel ID (`<platform>:<channel id>`).
+ * Lowercases the platform slug and trims; keeps the channel ID as issued,
+ * because platform channel IDs can be case-sensitive.
+ */
+function normalizeAggregatorChannelId(raw: string): { value: string; reason: string | null } {
+  const trimmed = raw.trim();
+  const sep = trimmed.indexOf(':');
+  const canonical = sep === -1
+    ? trimmed
+    : `${trimmed.slice(0, sep).trim().toLowerCase()}:${trimmed.slice(sep + 1).trim()}`;
+  return {
+    value: canonical,
+    reason: canonical !== trimmed ? 'normalized' : null,
+  };
+}
+
+/**
  * Default normalization: lowercase only.
  */
 function normalizeDefault(raw: string): { value: string; reason: string | null } {
@@ -230,6 +247,9 @@ export function normalizeIdentifier(type: string, value: string): NormalizeResul
       break;
     case 'rss_url':
       result = normalizeRssUrl(value);
+      break;
+    case 'aggregator_channel_id':
+      result = normalizeAggregatorChannelId(value);
       break;
     default:
       // ios_bundle, android_package, apple_app_store_id, google_play_id,

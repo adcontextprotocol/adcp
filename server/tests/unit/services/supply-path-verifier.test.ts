@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import {
   verifySupplyPath,
   parseInventoryPartnerDomains,
+  supplyPathAdsTxtPolicy,
+  inventoryPartnersForInput,
   type SupplyPathInput,
 } from '../../../src/services/supply-path-verifier.js';
 import type { AdagentsManifest } from '../../../src/db/publisher-db.js';
@@ -194,6 +196,55 @@ describe('verifySupplyPath', () => {
       hostInventoryPartnerDomains: [],
     }));
     expect(absent.legs.inventory_partner_domain.failure).toBe('not_declared');
+  });
+});
+
+describe('aggregator_channel properties (adcp#9687)', () => {
+  const channel = {
+    property_id: 'hoststream_ctv',
+    property_type: 'aggregator_channel',
+    name: 'Acme Retro News on Apple News',
+    identifiers: [{ type: 'aggregator_channel_id', value: 'apple_news:TAbCdEf123' }],
+  };
+
+  it('applies no ads.txt or app-ads.txt evidence', () => {
+    const policyInput = input({ hostManifest: hostManifest({ properties: [channel] as never }) });
+    expect(supplyPathAdsTxtPolicy(policyInput)).toEqual({ files: [], requireAll: true });
+  });
+
+  it('does not borrow web or app evidence that names the owner', () => {
+    const verdict = verifySupplyPath(input({
+      hostManifest: hostManifest({ properties: [channel] as never, authorized_agents: [] }),
+      hostInventoryPartnerDomainsByFile: {
+        'ads.txt': ['channel-owner.example'],
+        'app-ads.txt': ['channel-owner.example'],
+      },
+    }));
+    expect(inventoryPartnersForInput(input({
+      hostManifest: hostManifest({ properties: [channel] as never }),
+      hostInventoryPartnerDomainsByFile: { 'ads.txt': ['channel-owner.example'] },
+    }))).toBeNull();
+    expect(verdict.legs.inventory_partner_domain.failure).toBe('ads_txt_unavailable');
+    expect(verdict.state).toBe('owner_attested');
+  });
+
+  it('accepts the type and identifier in an inline property grant', () => {
+    const inline = (property: Record<string, unknown>) => verifySupplyPath(input({
+      ownerManifest: ownerManifest({
+        authorized_agents: [{
+          url: AGENT,
+          authorized_for: 'Apple News channel',
+          authorization_type: 'inline_properties',
+          properties: [property],
+        }] as never,
+      }),
+    }));
+    expect(inline(channel).legs.owner_agent_declared.ok).toBe(true);
+    expect(inline({ ...channel, property_type: 'news_channel' }).legs.owner_agent_declared.ok).toBe(false);
+    expect(inline({
+      ...channel,
+      identifiers: [{ type: 'news_channel_id', value: 'apple_news:TAbCdEf123' }],
+    }).legs.owner_agent_declared.ok).toBe(false);
   });
 });
 
