@@ -62,7 +62,7 @@ const APP_INSTALL_REQUIREMENTS = [
   {
     kind: "downstream_connection",
     connection: {
-      connection_type: "publisher_identity",
+      connection_type: "advertiser_identity",
       scope: "identity",
       required_for: ["create_media_buy"],
     },
@@ -231,7 +231,7 @@ test("connection requirements stay account-independent", async () => {
   );
   const base = {
     kind: "downstream_connection",
-    connection: { connection_type: "publisher_identity" },
+    connection: { connection_type: "advertiser_identity" },
   };
   assert.equal(validate(base), true, validationMessage(validate));
   assert.equal(
