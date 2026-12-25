@@ -177,10 +177,10 @@ The buyer accepts or disputes.
 
 ## Cancellation Policy
 
-Cancellation policy is not a negotiation surface. The seller declares it on the product; the buyer accepts it by creating a media buy. A guaranteed buy canceled without sufficient notice incurs the declared cancellation fee.
+Cancellation policy is not a negotiation surface on `create_media_buy`. The seller declares it on the product; the buyer accepts it by creating a media buy. From 4.0, a compact proposal can carry a negotiated policy, and any policy can limit how much of the commitment may be cancelled: see [Cancellation terms](/docs/media-buy/product-discovery/proposal-negotiation#cancellation-terms). A guaranteed buy canceled without sufficient notice incurs the declared cancellation fee.
 
 **Cancellation fee types:**
-- `percent_remaining` — percentage of remaining committed spend (e.g., 50%)
+- `percent_remaining` — percentage of remaining committed spend, which is the booked budget not yet delivered (e.g., 50%)
 - `full_commitment` — buyer owes the full committed budget
 - `fixed_fee` — flat monetary amount
 - `none` — no cancellation fee

@@ -2,12 +2,19 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/core/cancellation-policy.json",
   "title": "Cancellation Policy",
-  "description": "Seller-declared cancellation terms for a product. Declares the minimum notice period required before cancellation takes effect and the cancellation fee for insufficient notice. Buyers accept these terms by creating a media buy against the product.",
+  "description": "Seller-declared cancellation terms: how much notice a cancellation needs, the fee for giving less, and how much of the commitment may be cancelled. On a product it is the seller's default. On an accepted purchase it is the resolved policy, covered by terms_digest. It prices and bounds a cancellation; it does not grant the right to cancel. See /docs/media-buy/product-discovery/proposal-negotiation#cancellation-terms.",
   "type": "object",
+  "x-adcp-validation": {
+    "spec": "docs/media-buy/product-discovery/proposal-negotiation.mdx#cancellation-terms",
+    "verifier_constraints": {
+      "dated_share_windows": "Windows do not overlap, and each lies inside the purchase's flight.",
+      "dated_share_amounts": "The purchase carries a budget, and the amounts add up to no more than it."
+    }
+  },
   "properties": {
     "notice_period": {
       "$ref": "/schemas/core/duration.json",
-      "description": "Minimum notice period before cancellation takes effect (e.g., { interval: 30, unit: 'days' }). A guaranteed buy canceled without sufficient notice incurs the declared cancellation fee."
+      "description": "Minimum notice period before cancellation takes effect (e.g., { interval: 30, unit: 'days' }). A guaranteed buy canceled without sufficient notice incurs the declared cancellation fee. A cancellation of a dated_shares window that has not started takes effect at window.start."
     },
     "cancellation_fee": {
       "type": "object",
@@ -16,13 +23,13 @@
         "type": {
           "type": "string",
           "enum": ["percent_remaining", "full_commitment", "fixed_fee", "none"],
-          "description": "Fee calculation method. 'percent_remaining': percentage of remaining uncommitted spend. 'full_commitment': buyer owes the full committed budget regardless of delivery. 'fixed_fee': flat monetary amount. 'none': no financial fee (cancellation with notice is free)."
+          "description": "Fee calculation method. 'percent_remaining': percentage of remaining committed spend, which is the booked budget not yet delivered. 'full_commitment': buyer owes the full committed budget regardless of delivery. 'fixed_fee': flat monetary amount. 'none': no financial fee (cancellation with notice is free)."
         },
         "rate": {
           "type": "number",
           "minimum": 0,
           "maximum": 1,
-          "description": "Fee rate as a decimal proportion of remaining committed spend. Required when type is 'percent_remaining' (e.g., 0.5 means 50% of remaining spend)."
+          "description": "Fee rate as a decimal proportion of remaining committed spend. Required when type is 'percent_remaining' (e.g., 0.5 means 50% of remaining spend). When only part of the commitment is cancelled, it applies to the undelivered budget being cancelled, not to all of the remaining spend."
         },
         "amount": {
           "type": "number",
@@ -50,8 +57,44 @@
         }
       ],
       "additionalProperties": true
+    },
+    "max_share": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "x-added-in": "4.0.0",
+      "description": "The largest share of the purchase's commitment, as accepted, that may be cancelled, as a fraction, counting every cancellation of it. 0 means non-cancellable. When absent, the policy sets no limit on the share. Omitted for callers below 4.0."
+    },
+    "dated_shares": {
+      "type": "array",
+      "minItems": 1,
+      "x-added-in": "4.0.0",
+      "description": "The share that may be cancelled in each dated window of an accepted purchase, such as quarterly options on an upfront commitment. Each window adds its own limit to the policy's max_share, so a firm window is listed with 0. notice_period and cancellation_fee apply to every window. A product does not carry it, because the amounts depend on the purchase. Omitted for callers below 4.0.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "window": {
+            "$ref": "/schemas/core/datetime-range.json",
+            "description": "The part of the flight this share applies to."
+          },
+          "amount": {
+            "type": "number",
+            "minimum": 0,
+            "description": "The budget committed to this window as accepted, in the purchase's pricing currency. max_share is a share of this amount, and earlier cancellations do not reduce it."
+          },
+          "max_share": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "The largest share of amount that may be cancelled, as a fraction, counting every cancellation in this window. 0 means the window is firm."
+          }
+        },
+        "required": ["window", "amount", "max_share"],
+        "additionalProperties": true
+      }
     }
   },
   "required": ["notice_period", "cancellation_fee"],
+  "dependencies": { "dated_shares": ["max_share"] },
   "additionalProperties": true
 }
