@@ -239,7 +239,13 @@ const MODEL_CONTEXT_BUDGET_KIB = {
 // The 3.3 bounds slice (#8512) adds maxItems/maxLength to the new and
 // experimental fields in the controller closure; rebased on the above, the
 // controller measures 1_352_802 bytes, within the bound.
-const PARITY_COMPILE_LIMIT = 1_388_000;
+// Merged with #9122 (core/timestamp.json and core/calendar-date.json in the
+// controller closure) and this branch's schema examples, the controller
+// measures 1_390_903 bytes; bound at 1_391_000. Merged with main at
+// 145de80ba4 (1_361_460 bytes without the examples) and with x-entity and
+// x-concept dropped from every projection, it measures 1_393_098; bound at
+// 1_394_000.
+const PARITY_COMPILE_LIMIT = 1_394_000;
 
 function readJson(filename) {
   return JSON.parse(fs.readFileSync(filename, 'utf8'));
@@ -1324,6 +1330,13 @@ test('generated MCP projection covers every tool within AdCP safety bounds', () 
   // absolute schema URLs inside nested definitions); the nullable rewrites,
   // dropped guards and renamed fields save 373. That is past 23 MiB, so the
   // cap moves to 24 MiB.
+  // Docs payload examples moved into the schema `examples`, so the docs
+  // render from them. A shared definition such as core/error.json carries its
+  // examples into every tool that bundles it: the projection grows to
+  // 24,824,643 bytes (621,948 more); model-context views strip `examples`.
+  // Main at 145de80ba4 measures 24,565,955 bytes. With the examples merged in
+  // and no projection carrying the lint annotations x-entity and x-concept,
+  // the projection measures 25,136,282, within the 24 MiB cap.
   assert.ok(totalBytes < 24 * 1024 * 1024, `projection is unexpectedly large: ${totalBytes} bytes`);
 
   const draft07 = createValidator(AjvDraft07);
@@ -2024,3 +2037,27 @@ test('generated role profiles are host-compatible discovery catalogs with bounde
   assert.ok(creativeTools.has('sync_creatives'));
   assert.ok(!creativeTools.has('list_products'));
 });
+
+test('no projection carries the annotations the schema lints read', () => {
+  const found = [];
+  (function visitDir(dir) {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) visitDir(full);
+      else if (entry.name.endsWith('.json')) {
+        (function visit(node, pointer) {
+          if (Array.isArray(node)) { node.forEach((child, i) => visit(child, `${pointer}/${i}`)); return; }
+          if (!node || typeof node !== 'object') return;
+          for (const key of ['x-concept', 'x-entity']) {
+            if (key in node) found.push(`${path.relative(PROJECTION_DIR, full)}#${pointer} ${key}`);
+          }
+          for (const [key, child] of Object.entries(node)) {
+            if (key !== 'const' && key !== 'default' && key !== 'enum' && key !== 'examples') visit(child, `${pointer}/${key}`);
+          }
+        })(readJson(full), '');
+      }
+    }
+  })(PROJECTION_DIR);
+  assert.deepEqual(found.slice(0, 5), [], `${found.length} projected nodes carry x-concept or x-entity`);
+});
+
