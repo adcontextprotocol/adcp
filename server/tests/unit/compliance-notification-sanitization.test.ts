@@ -307,6 +307,31 @@ describe('notifyVerificationChange', () => {
     expect(slackMocks.sendChannelMessage).not.toHaveBeenCalled();
   });
 
+  it('tells only the owner a not-graded run degraded a badge, with the credential guidance, never that it was lost', async () => {
+    // The heartbeat's not-graded branch sends BADGE_NOT_GRADED_DEGRADED_REASON
+    // (pinned in badge-fan-out.test.ts) with the 48-hour grace.
+    const reason = 'Not graded: the agent refused calls made without signing in. To keep the badge, save a credential '
+      + 'for this agent, or allow anonymous calls on sandbox accounts, so a passing check can restore it';
+    await notifyVerificationChange({
+      agentUrl: AGENT_URL,
+      issued: [],
+      revoked: [],
+      degraded: [{ role: 'media-buy', adcp_version: '3.1', reason, graceHours: 48 }],
+      emitFeedEvents: false,
+      notifyChannel: true,
+    });
+
+    const stored = storedNotification() as { title: string; body?: string; type?: string };
+    expect(stored.type).toBe('verification_degraded');
+    expect(stored.title).toBe(
+      "Your agent hostile.example.com's AAO Verified media-buy (AdCP 3.1) badge will be revoked in 48 hours.",
+    );
+    expect(stored.body).toBe(`Reason: ${reason}`);
+    expect(notificationDbMocks.createNotification).toHaveBeenCalledTimes(1);
+    expect(dmText()).not.toContain('lost');
+    expect(slackMocks.sendChannelMessage).not.toHaveBeenCalled();
+  });
+
   it('falls back to a placeholder when the declared role is only whitespace', async () => {
     await notifyVerificationChange({
       agentUrl: AGENT_URL,

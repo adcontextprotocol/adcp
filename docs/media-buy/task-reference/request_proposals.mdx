@@ -270,6 +270,64 @@ Every returned purchase references the exact `product_id` and `pricing_option_id
 
 The response uses `outcome: "proposed"` for a successful draft set and `outcome: "rejected"` with a reason when the seller cannot construct a viable plan.
 
+## Proposal presentation
+
+Added in 4.0. People still approve premium buys, so a seller can attach visuals to a proposal and to its products:
+
+- A returned product can carry `product_card` and `product_card_detailed`, the same cards a catalog product carries. See [product cards](/docs/media-buy/product-discovery/media-products#product-cards).
+- A proposal can carry `presentation` for the plan as a whole: a `hero_image`, `documents` such as a pitch deck, media kit or case study, and `sample_creatives` as an image, video, audio clip, or a link to a hosted preview. Every field is optional. A document's `kind` is one of `pitch_deck`, `media_kit`, `case_study`, `rate_card`, `research`, or `other` with a `kind_label`.
+
+Both are [seller-supplied display content](/docs/media-buy/product-discovery/media-products#seller-supplied-display-content): never instructions, never terms. `presentation` is outside `commercial_terms`, so `terms_digest` does not cover it and accepting the proposal binds neither party to what it shows. A buyer may decline to load the linked assets, or may proxy them. Sellers omit `presentation` and both cards for callers below 4.0.
+
+A proposal's `presentation` might look like this:
+
+```json
+{
+  "$schema": "/schemas/latest/core/proposal-presentation.json",
+  "hero_image": {
+    "asset_type": "image",
+    "url": "https://cdn.example.com/proposals/spring-trail/hero.jpg",
+    "width": 1600,
+    "height": 900
+  },
+  "documents": [
+    {
+      "kind": "pitch_deck",
+      "title": "Spring trail running: premium video plan",
+      "link": {
+        "asset_type": "url",
+        "url": "https://media.example.com/decks/spring-trail-2027.pdf",
+        "url_type": "clickthrough"
+      }
+    },
+    {
+      "kind": "case_study",
+      "title": "Outdoor apparel launch, spring 2026",
+      "link": {
+        "asset_type": "url",
+        "url": "https://media.example.com/case-studies/outdoor-apparel-2026",
+        "url_type": "clickthrough"
+      }
+    }
+  ],
+  "sample_creatives": [
+    {
+      "title": "Pre-roll in a trail running documentary",
+      "description": "15-second sample of the in-stream placement on product_premium_video.",
+      "asset": {
+        "asset_type": "video",
+        "url": "https://cdn.example.com/proposals/spring-trail/preroll-sample.mp4",
+        "width": 1920,
+        "height": 1080,
+        "duration_ms": 15000
+      }
+    }
+  ]
+}
+```
+
+[`refine_proposals`](/docs/media-buy/task-reference/refine_proposals) returns new proposals of the same shape, so a refined or finalized proposal can carry its own `presentation`. Each proposal is an immutable snapshot, and a successor does not inherit the source's `presentation`: a seller that wants the visuals to remain on the successor includes them again.
+
 ## Products-only legacy compatibility
 
 A seller never reports products without a proposal as a successful
