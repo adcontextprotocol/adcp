@@ -734,6 +734,8 @@ For an async task the claim exists from submit, so only (b) can apply to a failu
 | It booked a part, and nothing from the request binds the buyer now | Released | The code of the refusal, without `mutation_outcome`. `not_applied` is allowed only before the first write |
 | It cannot tell yet, because an undo is not confirmed | Kept | A transient code, such as [`SERVICE_UNAVAILABLE`](/docs/building/verification/compliance-catalog#error-code-service-unavailable), with `mutation_outcome: "unknown"` for the whole request. The buyer resends only the same request with the same key |
 
+The "Retry key" column is for a seller that answers at once. After `submitted`, the old key keeps replaying that answer, whatever the task's outcome.
+
 Once the key is released, a resend with the same key runs the request again. For a downstream call that the seller undid, that run uses a new downstream key ([Request Safety → Idempotency](/docs/building/by-layer/L1/security#idempotency), rule 10). To accept a proposal again after a refusal, the buyer uses a new key, because a request that was answered with `submitted` replays that answer for the old key.
 
 **Worked example of (b).** [`PROPOSAL_EXPIRED`](/docs/building/verification/compliance-catalog#error-code-proposal-expired) from [`accept_proposal`](/docs/media-buy/task-reference/accept_proposal) is pre-commit when the seller checks `expires_at` before mutating any state, so no MediaBuy is created or amended. A seller that verified expiry first SHOULD set `mutation_outcome: "not_applied"`. A `SERVICE_UNAVAILABLE` from the same task because a downstream call failed mid-write is a different case and follows the rules above for its own failure point.
