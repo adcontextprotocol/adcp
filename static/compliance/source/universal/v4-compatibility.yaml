@@ -81,6 +81,9 @@
 #   schema_sites    optional: the schema nodes marked `x-removed-in: "4.0.0"`
 #                   whose removal this check covers, as
 #                   `<path under static/schemas/source>#<JSON Pointer>`.
+#   removed_schema_sites
+#                   optional: sites from schema_sites that 4.0 has already
+#                   removed from the source schemas (see "Landed removals").
 #
 # Schema removals
 # ---------------
@@ -91,6 +94,16 @@
 # for 4.0 removal therefore forces a decision here and a tracking issue. `tests/schema-deprecation-metadata.test.cjs` requires the
 # marker on every deprecated node whose description says it is removed in 4.0.
 #
+# Landed removals
+# ---------------
+# When 4.0 removes a node from the source schemas, its site moves from
+# `schema_sites` to `removed_schema_sites` (a check) or from `sites` to
+# `removed_sites` (a `schema_removals_not_checked` group). It stays in the
+# registry, because a 3.x agent still needs to learn what 4.0 removed. A removed
+# site must resolve to a node marked `x-removed-in: "4.0.0"` in the released
+# bundle named by `removal_baseline` (`dist/schemas/<removal_baseline>/`), and
+# must no longer be marked in the source schemas.
+#
 # Each id has an anchor of the same name on the migration guide
 # (`migration_guide` below). `scripts/lint-v4-compatibility-registry.cjs`
 # checks the ids, the observing validations and notices, and the anchors.
@@ -100,6 +113,9 @@ version: "1.0.0"
 title: "AdCP 4.0 compatibility checks"
 target_version: "4.0"
 migration_guide: "docs/reference/migration/v4-compatibility.mdx"
+# The last released bundle that still carries every node marked for 4.0
+# removal. Removed sites are checked against it.
+removal_baseline: "4.0.0-beta.0"
 
 checks:
   - id: format_ids_removed_in_4_0
@@ -544,27 +560,50 @@ schema_removals_not_checked:
       - "core/targeting-overlay-support.json#/properties/demographics/anyOf/0"
       - "core/targeting-overlay-requirements.json#/properties/demographics/anyOf/0"
 
-  - change: "Single-value form of the scalar-or-list unions, where a one-item array says the same"
+  - change: "Single-value get_brand_identity colors, where a one-item array says the same"
     issue: 8477
     reason: >-
       Both forms are valid through 3.x, so a 3.x run cannot grade which one a
-      party sends. Status filters and creative asset maps are buyer-sent; the
-      response sites are not graded yet. brand.json#/definitions/color_value/oneOf/0
-      is marked x-removed-in "5.0.0", not 4.0, because brand.json is read without
-      version negotiation, so it is outside this 4.0 registry by design.
+      brand agent sends, and the response sites are not graded yet.
+      brand.json#/definitions/color_value/oneOf/0 is marked x-removed-in
+      "5.0.0", not 4.0, because brand.json is read without version
+      negotiation, so it is outside this 4.0 registry by design.
     sites:
       - "brand/get-brand-identity-response.json#/oneOf/0/properties/colors/properties/primary/oneOf/0"
       - "brand/get-brand-identity-response.json#/oneOf/0/properties/colors/properties/secondary/oneOf/0"
       - "brand/get-brand-identity-response.json#/oneOf/0/properties/colors/properties/accent/oneOf/0"
       - "brand/get-brand-identity-response.json#/oneOf/0/properties/colors/properties/background/oneOf/0"
       - "brand/get-brand-identity-response.json#/oneOf/0/properties/colors/properties/text/oneOf/0"
+
+  - change: "Single-value envelope_field on REQUOTE_REQUIRED, where a one-item array says the same"
+    issue: 8477
+    reason: >-
+      Both forms are valid through 3.x, and the suite does not provoke a
+      REQUOTE_REQUIRED error yet.
+    sites:
       - "error-details/requote-required.json#/properties/envelope_field/oneOf/0"
+
+  - change: "Single-value creative asset maps, where a one-item array says the same"
+    issue: 8477
+    reason: >-
+      Both forms are valid through 3.x, so a 3.x run cannot grade which one a
+      party sends. Creative asset maps are buyer-sent; the list_creatives
+      response site is not graded yet.
+    sites:
       - "core/creative-asset.json#/properties/assets/patternProperties/^/oneOf/0"
       - "core/creative-assets.json#/patternProperties/^/anyOf/0"
       - "core/creative-manifest.json#/properties/assets/patternProperties/^/oneOf/0"
       - "creative/list-creatives-response.json#/properties/creatives/items/properties/assets/patternProperties/^/oneOf/0"
       - "core/creative-localization.json#/properties/target_variants/items/properties/assets/patternProperties/^[a-z0-9_]+$/anyOf/0"
       - "core/creative-localization-readback.json#/definitions/resolvedAssets/patternProperties/^[a-z0-9_]+$/anyOf/0"
+
+  - change: "Single-value media buy status filters and audience characteristic values, where a one-item array says the same"
+    issue: 8477
+    reason: >-
+      Both forms are valid through 3.x, so a 3.x run cannot grade which one a
+      party sends. Status filters are buyer-sent; audience characteristic
+      values in product responses are not graded yet.
+    sites:
       - "media-buy/get-media-buy-delivery-request.json#/properties/status_filter/oneOf/0"
       - "media-buy/get-media-buys-request.json#/properties/status_filter/oneOf/0"
       - "core/audience-characteristic.json#/properties/value/oneOf/0"
@@ -572,17 +611,29 @@ schema_removals_not_checked:
       - "core/audience-characteristic.json#/properties/value/oneOf/2"
       - "core/audience-characteristic.json#/allOf/0/then/properties/value/oneOf/0"
 
-  - change: "Enum values that collide with SDK reserved words, replaced in 3.3"
+  - change: "The pass verdict, replaced by passed in 3.3 because pass is a reserved word"
     issue: 8791
     reason: >-
-      3.3 adds a replacement beside each value (pass to passed, global to
-      all, name to full_name), so both are accepted through 3.x. Senders
-      keep the old value for 3.2 counterparties, so a 3.x run cannot grade its
-      use.
+      3.3 adds passed beside pass, so both are accepted through 3.x. Senders
+      keep pass for 3.2 counterparties, so a 3.x run cannot grade its use.
     sites:
       - "content-standards/get-media-buy-artifacts-response.json#/oneOf/0/properties/artifacts/items/properties/local_verdict/enumMetadata/pass"
       - "core/registry-event.json#/$defs/compliancePayload/properties/tracks/additionalProperties/enumMetadata/pass"
+      - "enums/binary-verdict.json#/enumMetadata/pass"
+
+  - change: "The signal match_keys value name, replaced by full_name in 3.3"
+    issue: 8791
+    reason: >-
+      3.3 adds full_name beside name, so both are accepted through 3.x. Senders
+      keep name for 3.2 counterparties, so a 3.x run cannot grade its use.
+    sites:
       - "core/signal-definition-enrichment.json#/properties/onboarder/properties/match_keys/items/enumMetadata/name"
       - "core/signal-definition.json#/properties/onboarder/properties/match_keys/items/enumMetadata/name"
-      - "enums/binary-verdict.json#/enumMetadata/pass"
+
+  - change: "The RATE_LIMITED scope global, replaced by all in 3.3 because global is a reserved word"
+    issue: 8791
+    reason: >-
+      3.3 adds all beside global, so both are accepted through 3.x. Senders
+      keep global for 3.2 counterparties, so a 3.x run cannot grade its use.
+    sites:
       - "error-details/rate-limited.json#/properties/scope/enumMetadata/global"
