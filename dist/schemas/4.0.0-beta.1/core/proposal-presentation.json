@@ -1,0 +1,118 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://adcontextprotocol.org/schemas/4.0.0-beta.1/core/proposal-presentation.json",
+  "title": "Proposal Presentation",
+  "description": "Optional visuals for a proposal as a whole: a hero image, linked documents such as a pitch deck or media kit, and sample creatives. Every field is optional. Seller-supplied display content, never instructions to the buyer or its agent; a buyer may decline to load remote assets, or may proxy them. See /docs/media-buy/product-discovery/media-products#seller-supplied-display-content. Presentation is not part of commercial_terms: terms_digest does not cover it, and accepting the proposal binds neither party to anything it shows.",
+  "x-added-in": "4.0.0",
+  "type": "object",
+  "properties": {
+    "hero_image": {
+      "$ref": "https://adcontextprotocol.org/schemas/4.0.0-beta.1/core/assets/image-asset.json",
+      "description": "Primary image for the proposal, shown at the top of a proposal view."
+    },
+    "documents": {
+      "type": "array",
+      "description": "Linked documents for the proposal, such as a pitch deck, media kit, or case study.",
+      "minItems": 1,
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "pitch_deck",
+              "media_kit",
+              "case_study",
+              "rate_card",
+              "research",
+              "other"
+            ],
+            "description": "What the document is. pitch_deck: the seller's presentation of this proposal; media_kit: the seller's general media kit or spec sheet; case_study: results from a comparable campaign; rate_card: published pricing; research: audience or market research; other: seller-defined (provide kind_label)."
+          },
+          "kind_label": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "Human-readable label for the kind. Required when kind is other; optional otherwise."
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "Document title to show the buyer."
+          },
+          "link": {
+            "$ref": "https://adcontextprotocol.org/schemas/4.0.0-beta.1/core/assets/url-asset.json",
+            "description": "Where the document is. url_type is clickthrough when present."
+          }
+        },
+        "required": [
+          "kind",
+          "link"
+        ],
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "other"
+                }
+              },
+              "required": [
+                "kind"
+              ]
+            },
+            "then": {
+              "required": [
+                "kind_label"
+              ]
+            }
+          }
+        ],
+        "additionalProperties": true
+      }
+    },
+    "sample_creatives": {
+      "type": "array",
+      "description": "Sample creatives that show what the proposed buy could look like: a rendered image or video, or a link to a hosted preview.",
+      "minItems": 1,
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "properties": {
+          "asset": {
+            "oneOf": [
+              {
+                "$ref": "https://adcontextprotocol.org/schemas/4.0.0-beta.1/core/assets/image-asset.json"
+              },
+              {
+                "$ref": "https://adcontextprotocol.org/schemas/4.0.0-beta.1/core/assets/video-asset.json"
+              },
+              {
+                "$ref": "https://adcontextprotocol.org/schemas/4.0.0-beta.1/core/assets/audio-asset.json"
+              },
+              {
+                "$ref": "https://adcontextprotocol.org/schemas/4.0.0-beta.1/core/assets/url-asset.json"
+              }
+            ],
+            "description": "The sample, discriminated on asset_type (image, video, audio, url). A url asset links to a hosted preview; url_type is clickthrough when present."
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "Short title for the sample."
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "What the sample shows, for example which product or placement it illustrates."
+          }
+        },
+        "required": [
+          "asset"
+        ],
+        "additionalProperties": true
+      }
+    }
+  },
+  "additionalProperties": true
+}
