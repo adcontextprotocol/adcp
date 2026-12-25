@@ -303,7 +303,7 @@ Each entry's `kind` determines where the resource is bound:
     { "kind": "catalog", "catalog_types": ["app"] },
     {
       "kind": "downstream_connection",
-      "connection": { "connection_type": "publisher_identity", "scope": "identity", "required_for": ["create_media_buy"] }
+      "connection": { "connection_type": "advertiser_identity", "scope": "identity", "required_for": ["create_media_buy"] }
     }
   ]
 }
@@ -426,11 +426,11 @@ for an event source and `purchases[].catalog_ids[]` for a catalog. The
           {
             "requirement": {
               "kind": "downstream_connection",
-              "connection": { "connection_type": "publisher_identity", "scope": "identity", "required_for": ["create_media_buy"] }
+              "connection": { "connection_type": "advertiser_identity", "scope": "identity", "required_for": ["create_media_buy"] }
             },
             "readiness_status": "setup_required",
             "connection_state": {
-              "connection_type": "publisher_identity",
+              "connection_type": "advertiser_identity",
               "provider": "social.example",
               "scope": "identity",
               "status": "missing",
