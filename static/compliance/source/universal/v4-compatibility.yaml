@@ -533,7 +533,7 @@ schema_removals_not_checked:
     reason: >-
       3.x requires the literal rfc9421 marker and receivers already ignore it,
       so dropping the field needs no agent change.
-    sites:
+    removed_sites:
       - "property/property-list-changed-webhook.json#/properties/signature"
 
   - change: "Single-token tmpx on identity_match responses"
@@ -568,7 +568,7 @@ schema_removals_not_checked:
       brand.json#/definitions/color_value/oneOf/0 is marked x-removed-in
       "5.0.0", not 4.0, because brand.json is read without version
       negotiation, so it is outside this 4.0 registry by design.
-    sites:
+    removed_sites:
       - "brand/get-brand-identity-response.json#/oneOf/0/properties/colors/properties/primary/oneOf/0"
       - "brand/get-brand-identity-response.json#/oneOf/0/properties/colors/properties/secondary/oneOf/0"
       - "brand/get-brand-identity-response.json#/oneOf/0/properties/colors/properties/accent/oneOf/0"
@@ -616,9 +616,13 @@ schema_removals_not_checked:
     reason: >-
       3.3 adds passed beside pass, so both are accepted through 3.x. Senders
       keep pass for 3.2 counterparties, so a 3.x run cannot grade its use.
+      The registry change feed is not version-negotiated and AAO still
+      emits pass on it, so the registry-event site stays until that feed
+      can send passed (#9463).
     sites:
-      - "content-standards/get-media-buy-artifacts-response.json#/oneOf/0/properties/artifacts/items/properties/local_verdict/enumMetadata/pass"
       - "core/registry-event.json#/$defs/compliancePayload/properties/tracks/additionalProperties/enumMetadata/pass"
+    removed_sites:
+      - "content-standards/get-media-buy-artifacts-response.json#/oneOf/0/properties/artifacts/items/properties/local_verdict/enumMetadata/pass"
       - "enums/binary-verdict.json#/enumMetadata/pass"
 
   - change: "The signal match_keys value name, replaced by full_name in 3.3"

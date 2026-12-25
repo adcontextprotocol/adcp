@@ -66,6 +66,15 @@
     { "canonical": "source", "variants": ["src"], "concept": "origin of a value; `source` is used 97 times and `src` once" }
   ],
   "exemptions": [
+    {
+      "rule": "singular-array",
+      "match": "brand/get-brand-identity-response.json#/oneOf/0/properties/colors/properties/",
+      "rationale": "Each key names a palette role, and its value lists every hex color in that role. 4.0 removes the single-string form (#8477), so the role keeps its singular name and holds an array."
+    },
+    { "rule": "one-type", "match": "name:accent", "rationale": "A get_brand_identity color role is an array of hex colors in 4.0 (#8477), while brand.json and brand_kit_override keep one string per role until 5.0." },
+    { "rule": "one-type", "match": "name:background", "rationale": "A get_brand_identity color role is an array of hex colors in 4.0 (#8477), while brand.json keeps one string per role until 5.0." },
+    { "rule": "one-type", "match": "name:secondary", "rationale": "A get_brand_identity color role is an array of hex colors in 4.0 (#8477), while brand_kit_override keeps one string per role." },
+    { "rule": "one-type", "match": "name:text", "rationale": "A get_brand_identity color role is an array of hex colors in 4.0 (#8477); every other `text` is a string." },
     { "rule": "suffix-type", "match": "protocol/get-adcp-capabilities-response.json#/properties/media_buy/properties/execution/properties/package_flight_dates", "rationale": "A capability flag named for the package date fields it governs (#9540), not a list of dates." },
     { "rule": "casing", "match": "core/postal-area-support.json#/properties/NL", "rationale": "An ISO 3166-1 alpha-2 country key, like the US and GB keys beside it." },
     {
