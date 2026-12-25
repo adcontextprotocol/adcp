@@ -831,12 +831,12 @@ const result = await testAgent.createMediaBuy({
       format_kind: 'image',
       format_option_ref: { scope: 'product', format_option_id: 'display_300x250_image' },
       assets: {
-        image: {
+        image: [{
           asset_type: 'image',
           url: 'https://cdn.example.com/hero-banner.jpg',
           width: 300,
           height: 250
-        }
+        }]
       }
     }]
   }],
@@ -884,12 +884,12 @@ async def create_with_creatives():
                 'name': 'Hero Video',
                 'format_kind': 'image',
                 'assets': {
-                    'image_main': {
+                    'image_main': [{
                         'asset_type': 'image',
                         'url': 'https://cdn.example.com/hero-banner.jpg',
                         'width': 300,
                         'height': 250
-                    }
+                    }]
                 }
             }]
         }],

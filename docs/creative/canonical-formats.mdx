@@ -196,11 +196,11 @@ Each archetype below is a full worked product declaration under `static/examples
   "format_kind": "seller_rendered_stateful_display",
   "format_option_ref": { "scope": "product", "format_option_id": "flex_frame_components" },
   "assets": {
-    "logo": { "asset_type": "image", "url": "https://cdn.streamhaus.example/logo.png", "width": 200, "height": 200, "focal_point": [0.5, 0.5] },
-    "headline": { "asset_type": "text", "content": "Premiere night is here" },
-    "cta": { "asset_type": "text", "content": "Watch now" },
-    "imagery": { "asset_type": "image", "url": "https://cdn.streamhaus.example/hero.png", "width": 640, "height": 210, "focal_point": [0.6, 0.4] },
-    "landing_page_url": { "asset_type": "url", "url": "https://streamhaus.example/premiere" }
+    "logo": [{ "asset_type": "image", "url": "https://cdn.streamhaus.example/logo.png", "width": 200, "height": 200, "focal_point": [0.5, 0.5] }],
+    "headline": [{ "asset_type": "text", "content": "Premiere night is here" }],
+    "cta": [{ "asset_type": "text", "content": "Watch now" }],
+    "imagery": [{ "asset_type": "image", "url": "https://cdn.streamhaus.example/hero.png", "width": 640, "height": 210, "focal_point": [0.6, 0.4] }],
+    "landing_page_url": [{ "asset_type": "url", "url": "https://streamhaus.example/premiere" }]
   }
 }
 ```
@@ -212,8 +212,8 @@ Each archetype below is a full worked product declaration under `static/examples
   "format_kind": "seller_rendered_stateful_display",
   "format_option_ref": { "scope": "product", "format_option_id": "topscroll_reveal" },
   "assets": {
-    "video_main": { "asset_type": "video", "url": "https://cdn.streamhaus.example/topscroll.mp4", "width": 1080, "height": 1920, "duration_ms": 6000 },
-    "landing_page_url": { "asset_type": "url", "url": "https://streamhaus.example/premiere" }
+    "video_main": [{ "asset_type": "video", "url": "https://cdn.streamhaus.example/topscroll.mp4", "width": 1080, "height": 1920, "duration_ms": 6000 }],
+    "landing_page_url": [{ "asset_type": "url", "url": "https://streamhaus.example/premiere" }]
   }
 }
 ```
@@ -235,7 +235,7 @@ Each archetype below is a full worked product declaration under `static/examples
       { "asset_type": "url", "url": "https://streamhaus.example/premiere", "state_id": "frame_a" },
       { "asset_type": "url", "url": "https://streamhaus.example/premiere/tickets", "state_id": "frame_b" }
     ],
-    "landing_page_url": { "asset_type": "url", "url": "https://streamhaus.example/premiere" }
+    "landing_page_url": [{ "asset_type": "url", "url": "https://streamhaus.example/premiere" }]
   }
 }
 ```
@@ -247,22 +247,22 @@ Each archetype below is a full worked product declaration under `static/examples
   "format_kind": "coordinated_placements",
   "format_option_ref": { "scope": "product", "format_option_id": "sequenced_takeover" },
   "assets": {
-    "video_main": { "asset_type": "video", "url": "https://cdn.streamhaus.example/spot.mp4", "width": 1920, "height": 1080, "duration_ms": 15000 },
-    "cta": { "asset_type": "text", "content": "Watch now" }
+    "video_main": [{ "asset_type": "video", "url": "https://cdn.streamhaus.example/spot.mp4", "width": 1920, "height": 1080, "duration_ms": 15000 }],
+    "cta": [{ "asset_type": "text", "content": "Watch now" }]
   },
   "component_assets": {
     "skin": {
-      "imagery": { "asset_type": "image", "url": "https://cdn.streamhaus.example/skin.png", "width": 1280, "height": 1440 }
+      "imagery": [{ "asset_type": "image", "url": "https://cdn.streamhaus.example/skin.png", "width": 1280, "height": 1440 }]
     },
     "leaderboard": {
-      "imagery": { "asset_type": "image", "url": "https://cdn.streamhaus.example/leaderboard.png", "width": 970, "height": 250 },
-      "landing_page_url": { "asset_type": "url", "url": "https://streamhaus.example/premiere" }
+      "imagery": [{ "asset_type": "image", "url": "https://cdn.streamhaus.example/leaderboard.png", "width": 970, "height": 250 }],
+      "landing_page_url": [{ "asset_type": "url", "url": "https://streamhaus.example/premiere" }]
     },
     "message_a": {
-      "image_main": { "asset_type": "image", "url": "https://cdn.streamhaus.example/message-a.png", "width": 300, "height": 250 }
+      "image_main": [{ "asset_type": "image", "url": "https://cdn.streamhaus.example/message-a.png", "width": 300, "height": 250 }]
     },
     "message_b": {
-      "image_main": { "asset_type": "image", "url": "https://cdn.streamhaus.example/message-b.png", "width": 300, "height": 250 }
+      "image_main": [{ "asset_type": "image", "url": "https://cdn.streamhaus.example/message-b.png", "width": 300, "height": 250 }]
     }
   }
 }
@@ -280,7 +280,7 @@ The original two-state expandable leaderboard — [`streamhaus_expandable_sticky
       { "asset_type": "image", "url": "https://cdn.streamhaus.example/collapsed-desktop.png", "state_id": "collapsed", "breakpoint_id": "desktop", "width": 640, "height": 70 },
       { "asset_type": "image", "url": "https://cdn.streamhaus.example/collapsed-mobile.png", "state_id": "collapsed", "breakpoint_id": "mobile", "width": 320, "height": 70 }
     ],
-    "landing_page_url": { "asset_type": "url", "url": "https://streamhaus.example/premiere" }
+    "landing_page_url": [{ "asset_type": "url", "url": "https://streamhaus.example/premiere" }]
   }
 }
 ```
@@ -391,12 +391,12 @@ The matching manifest supplies the declared asset type. Its brief is consumed to
   "$schema": "https://adcontextprotocol.org/schemas/v3/core/creative-manifest.json",
   "format_kind": "video_hosted",
   "assets": {
-    "video_brief": {
+    "video_brief": [{
       "asset_type": "video_brief",
       "segments": [
         { "order": 1, "duration_ms": 6000, "prompt": "Show Acme's trail boot crossing a mountain stream." }
       ]
-    }
+    }]
   }
 }
 ```
@@ -1221,7 +1221,7 @@ CanvasForge renders an MREC PNG and returns a canonical manifest:
   "creative_manifest": {
     "format_kind": "image",
     "assets": {
-      "image_main": { "asset_type": "image", "url": "https://cdn.canvasforge.example/creative/mrec-88299.png", "width": 300, "height": 250 }
+      "image_main": [{ "asset_type": "image", "url": "https://cdn.canvasforge.example/creative/mrec-88299.png", "width": 300, "height": 250 }]
     }
   }
 }
@@ -1396,13 +1396,13 @@ Buyers can preflight a manifest against canonicals and/or specific products with
   "manifest": {
     "format_kind": "video_hosted",
     "assets": {
-      "video_main": {
+      "video_main": [{
         "asset_type": "video",
         "url": "https://cdn.acme.example/spring-95s.mp4",
         "duration_ms": 95000,
         "width": 1080,
         "height": 1920
-      }
+      }]
     },
     "brand": { "domain": "acme.example" }
   },
@@ -1601,7 +1601,7 @@ For the case where brand.json is missing or stale, the BrandRef itself carries a
 {
   "format_kind": "image",
   "assets": {
-    "image_main": { "asset_type": "image", "url": "https://cdn.acme.example/banner.jpg", "width": 300, "height": 250 }
+    "image_main": [{ "asset_type": "image", "url": "https://cdn.acme.example/banner.jpg", "width": 300, "height": 250 }]
   },
   "brand": {
     "domain": "acme.example",

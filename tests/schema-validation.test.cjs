@@ -2995,7 +2995,7 @@ async function runTests() {
     const manifest = {
       format_kind: 'image',
       assets: {
-        image_main: { asset_type: 'image', url: 'https://cdn.acme.example/banner.png', width: 300, height: 250 }
+        image_main: [{ asset_type: 'image', url: 'https://cdn.acme.example/banner.png', width: 300, height: 250 }]
       }
     };
 

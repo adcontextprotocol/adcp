@@ -220,11 +220,11 @@ phases:
                 format_option_id: "$context.product_format_option_id"
               assets:
                 image:
-                  asset_type: "image"
-                  url: "https://cdn.pinnacle-agency.example/state-machine-display.png"
-                  width: 300
-                  height: 250
-                  mime_type: "image/png"
+                  - asset_type: "image"
+                    url: "https://cdn.pinnacle-agency.example/state-machine-display.png"
+                    width: 300
+                    height: 250
+                    mime_type: "image/png"
 
           idempotency_key: "$generate:uuid_v4#media_buy_state_machine_setup_sync_creative"
           context:

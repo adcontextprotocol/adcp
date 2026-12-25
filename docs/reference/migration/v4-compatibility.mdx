@@ -369,6 +369,17 @@ A 3.x peer may still send or read these. An available action is an open object, 
 
 Every object that held these is open, so a 4.0 receiver ignores them when a 3.x peer still sends them.
 
+### Creative asset maps
+
+| Removed | Use instead | Issue |
+|---|---|---|
+| The single-object value of a creative asset slot: `assets` on a creative manifest (`core/creative-manifest.json`) and on a `list_creatives` row (`creative/list-creatives-response.json`), and each `component_assets` entry (`core/creative-assets.json`) | A one-item array, such as `"image": [{ "asset_type": "image", ... }]` | [#8477](https://github.com/adcontextprotocol/adcp/issues/8477) |
+| The single-object value of a locale-variant asset slot: `target_variants[].assets` (`core/creative-localization.json`) and the resolved assets in localization readback (`core/creative-localization-readback.json`) | A one-item array | [#8477](https://github.com/adcontextprotocol/adcp/issues/8477) |
+
+3.1 and later accept both forms and 3.0 accepts only the single object, so a 3.x peer may still send one. A 4.0 receiver that validates rejects it, and a 4.0 sender writes every slot as an array, a one-item array for a single-valued slot. The `list_creatives` `asset_types` filter now matches the items of each slot array, since 3.x matched only single-object values. An agent that serves both lines accepts both forms from any caller and sends arrays to callers on 4.x; the training agent does both.
+
+The `assets` of a `sync_creatives` creative and of an inline package creative (`core/creative-asset.json`) still accept the single object in 4.0. The `@adcp/sdk` storyboard runner builds single asset objects for `$build_assets_from_format` and for its default `sync_creatives` request, so that form goes once the SDK sends arrays. Send arrays there too.
+
 ### Signals and Trusted Match
 
 | Removed | Use instead | Issue |

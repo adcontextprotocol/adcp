@@ -7087,17 +7087,17 @@ async function runTests() {
     name: 'Summer image — localized',
     format_kind: 'image',
     assets: {
-      image: {
+      image: [{
         asset_type: 'image',
         url: 'https://cdn.nova.example/summer-en.jpg',
         width: 1080,
         height: 1080
-      },
-      headline: {
+      }],
+      headline: [{
         asset_type: 'text',
         content: 'Summer starts here',
         language: 'en-US'
-      }
+      }]
     },
     localization: {
       source: { locale_variant_id: 'loc_en_us', locale: 'en-US' },
@@ -7106,11 +7106,11 @@ async function runTests() {
           locale_variant_id: 'loc_es_es',
           locale: 'es-ES',
           assets: {
-            headline: {
+            headline: [{
               asset_type: 'text',
               content: 'El verano empieza aquí',
               language: 'es-ES'
-            }
+            }]
           }
         }
       ],
@@ -7139,11 +7139,11 @@ async function runTests() {
     name: 'Québec image — French',
     assets: {
       ...structuredClone(localizedCreative.assets),
-      headline: {
+      headline: [{
         asset_type: 'text',
         content: 'L’été commence ici',
         language: 'fr-CA'
-      }
+      }]
     },
     localization: {
       source: { locale_variant_id: 'loc_fr_ca', locale: 'fr-CA' },
@@ -7334,7 +7334,7 @@ async function runTests() {
   );
 
   const mismatchedTargetAssetLanguage = structuredClone(localizedCreative);
-  mismatchedTargetAssetLanguage.localization.target_variants[0].assets.headline.language = 'es-MX';
+  mismatchedTargetAssetLanguage.localization.target_variants[0].assets.headline[0].language = 'es-MX';
   await testSchemaValidation(
     '/schemas/creative/sync-creatives-request.json',
     localizedSyncRequest(mismatchedTargetAssetLanguage),
@@ -7345,12 +7345,12 @@ async function runTests() {
       mismatchedTargetAssetLanguage.localization,
       mismatchedTargetAssetLanguage.assets
     ),
-    'asset headline language must equal enclosing variant locale',
+    'asset headline[0] language must equal enclosing variant locale',
     'Localization verifier rejects asset language that contradicts its variant locale'
   );
 
   const nonProfileSourceAssetLanguage = structuredClone(localizedCreative);
-  nonProfileSourceAssetLanguage.assets.headline.language = 'en_US';
+  nonProfileSourceAssetLanguage.assets.headline[0].language = 'en_US';
   await testSchemaValidation(
     '/schemas/creative/sync-creatives-request.json',
     localizedSyncRequest(nonProfileSourceAssetLanguage),
@@ -7361,7 +7361,7 @@ async function runTests() {
       nonProfileSourceAssetLanguage.localization,
       nonProfileSourceAssetLanguage.assets
     ),
-    'asset headline language must use the AdCP canonical wire profile',
+    'asset headline[0] language must use the AdCP canonical wire profile',
     'Localized source verifier rejects a legacy underscore asset language key'
   );
 
@@ -7443,10 +7443,10 @@ async function runTests() {
             locale: 'es-ES',
             translation_mode: 'provider_generated',
             assets: {
-              headline: {
+              headline: [{
                 asset_type: 'text',
                 content: 'Ambiguous supplied copy'
-              }
+              }]
             }
           }
         ],
@@ -7497,11 +7497,11 @@ async function runTests() {
         role: 'target',
         assets: {
           ...localizedCreative.assets,
-          headline: {
+          headline: [{
             asset_type: 'text',
             content: 'El verano empieza aquí',
             language: 'es-ES'
-          }
+          }]
         }
       }
     ]
@@ -7651,13 +7651,13 @@ async function runTests() {
   );
 
   const mismatchedReadbackAssetLanguage = structuredClone(localizationReadback);
-  mismatchedReadbackAssetLanguage.variants[1].assets.headline.language = 'es-MX';
+  mismatchedReadbackAssetLanguage.variants[1].assets.headline[0].language = 'es-MX';
   testSemanticValidation(
     validateLocalizationReadbackSemantics(
       mismatchedReadbackAssetLanguage,
       localizedCreative.assets
     ),
-    'asset headline language must equal enclosing variant locale',
+    'asset headline[0] language must equal enclosing variant locale',
     'Localization readback verifier rejects contradictory asset language metadata'
   );
 
@@ -7698,7 +7698,7 @@ async function runTests() {
   );
 
   const driftedSourceAssets = structuredClone(localizationReadback);
-  driftedSourceAssets.variants[0].assets.headline.content = 'Drifted source';
+  driftedSourceAssets.variants[0].assets.headline[0].content = 'Drifted source';
   testSemanticValidation(
     validateLocalizationReadbackSemantics(driftedSourceAssets, localizedCreative.assets),
     'source localization assets must equal enclosing creative assets',
@@ -7970,7 +7970,7 @@ async function runTests() {
   );
 
   const changedLocalizedSource = structuredClone(unchangedLocalizedSource);
-  changedLocalizedSource.assets.headline.content = 'A changed source headline';
+  changedLocalizedSource.assets.headline[0].content = 'A changed source headline';
   testSemanticValidation(
     validateLocalizedSourceUpsert(localizationReadback, changedLocalizedSource),
     'localization omission requires top-level assets to equal prior localized source assets',

@@ -596,9 +596,15 @@ schema_removals_not_checked:
     reason: >-
       Both forms are valid through 3.x, so a 3.x run cannot grade which one a
       party sends. Creative asset maps are buyer-sent; the list_creatives
-      response site is not graded yet.
+      response site is not graded yet. The sync_creatives creative site
+      (core/creative-asset.json, also inline package creatives) stays until
+      the SDK sends arrays: the @adcp/sdk storyboard runner builds single
+      asset objects for $build_assets_from_format, its default sync_creatives
+      request and its conformance seeder, so removing it first would reject
+      the runner's own requests (#9463).
     sites:
       - "core/creative-asset.json#/properties/assets/patternProperties/^/oneOf/0"
+    removed_sites:
       - "core/creative-assets.json#/patternProperties/^/anyOf/0"
       - "core/creative-manifest.json#/properties/assets/patternProperties/^/oneOf/0"
       - "creative/list-creatives-response.json#/properties/creatives/items/properties/assets/patternProperties/^/oneOf/0"

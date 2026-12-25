@@ -117,14 +117,14 @@ phases:
               format_kind: "image"
               assets:
                 image:
-                  asset_type: "image"
-                  url: "https://cdn.pinnacle-agency.example/trail-sale-en.png"
-                  width: 1080
-                  height: 1080
+                  - asset_type: "image"
+                    url: "https://cdn.pinnacle-agency.example/trail-sale-en.png"
+                    width: 1080
+                    height: 1080
                 headline:
-                  asset_type: "text"
-                  content: "Find your next trail"
-                  language: "en-US"
+                  - asset_type: "text"
+                    content: "Find your next trail"
+                    language: "en-US"
               localization:
                 source:
                   locale_variant_id: "loc_en_us"
@@ -134,9 +134,9 @@ phases:
                     locale: "es-MX"
                     assets:
                       headline:
-                        asset_type: "text"
-                        content: "Encuentra tu próximo sendero"
-                        language: "es-MX"
+                        - asset_type: "text"
+                          content: "Encuentra tu próximo sendero"
+                          language: "es-MX"
                 locale_fallbacks:
                   - language_range: "es"
                     locale_variant_id: "loc_es_mx"
@@ -193,14 +193,14 @@ phases:
               format_kind: "image"
               assets:
                 image:
-                  asset_type: "image"
-                  url: "https://cdn.pinnacle-agency.example/trail-sale-fr-ca.png"
-                  width: 1080
-                  height: 1080
+                  - asset_type: "image"
+                    url: "https://cdn.pinnacle-agency.example/trail-sale-fr-ca.png"
+                    width: 1080
+                    height: 1080
                 headline:
-                  asset_type: "text"
-                  content: "Trouvez votre prochain sentier"
-                  language: "fr-CA"
+                  - asset_type: "text"
+                    content: "Trouvez votre prochain sentier"
+                    language: "fr-CA"
               localization:
                 source:
                   locale_variant_id: "loc_fr_ca"
@@ -256,14 +256,14 @@ phases:
               format_kind: "image"
               assets:
                 image:
-                  asset_type: "image"
-                  url: "https://cdn.pinnacle-agency.example/trail-sale-replacement.png"
-                  width: 1080
-                  height: 1080
+                  - asset_type: "image"
+                    url: "https://cdn.pinnacle-agency.example/trail-sale-replacement.png"
+                    width: 1080
+                    height: 1080
                 headline:
-                  asset_type: "text"
-                  content: "This replacement must roll back"
-                  language: "en-US"
+                  - asset_type: "text"
+                    content: "This replacement must roll back"
+                    language: "en-US"
               localization:
                 source:
                   locale_variant_id: "loc_en_us"
@@ -273,9 +273,9 @@ phases:
                     locale: "fr-FR"
                     assets:
                       headline:
-                        asset_type: "text"
-                        content: "Ce remplacement doit être annulé"
-                        language: "fr-FR"
+                        - asset_type: "text"
+                          content: "Ce remplacement doit être annulé"
+                          language: "fr-FR"
                 default_locale_variant_id: "loc_missing"
                 unmatched_locale_action: "serve_default"
           idempotency_key: "$generate:uuid_v4#creative_native_localization_invalid_replace"
@@ -349,7 +349,7 @@ phases:
             path: "creatives[0].localization.variants[2]"
             description: "Failed French replacement did not append an orphan target"
           - check: field_value
-            path: "creatives[0].assets.headline.content"
+            path: "creatives[0].assets.headline[0].content"
             value: "Find your next trail"
             description: "Failed replacement left prior source assets unchanged"
           - check: field_absent

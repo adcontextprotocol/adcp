@@ -468,11 +468,11 @@ describe('rights attestation domain vectors', () => {
       creative_manifest: {
         format_kind: 'video_hosted',
         assets: {
-          creative_brief: {
+          creative_brief: [{
             asset_type: 'brief',
             name: 'Licensed talent endorsement',
             objective: 'awareness',
-          },
+          }],
         },
         rights: [fixture.base_constraint],
       },

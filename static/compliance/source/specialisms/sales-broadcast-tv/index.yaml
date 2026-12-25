@@ -801,13 +801,13 @@ phases:
                   value: "NOVA0042000H"
               assets:
                 video_file:
-                  asset_type: "video"
-                  url: "https://cdn.pinnacle-agency.example/nova-volta-30s.mp4"
-                  width: 1920
-                  height: 1080
-                  duration_ms: 30000
-                  container_format: "mp4"
-                  video_codec: "h264"
+                  - asset_type: "video"
+                    url: "https://cdn.pinnacle-agency.example/nova-volta-30s.mp4"
+                    width: 1920
+                    height: 1080
+                    duration_ms: 30000
+                    container_format: "mp4"
+                    video_codec: "h264"
             - creative_id: "volta_ev_launch_15s"
               name: "Nova Volta EV Launch - :15"
               format_kind: "video_hosted"
@@ -816,13 +816,13 @@ phases:
                   value: "NOVA0042001H"
               assets:
                 video_file:
-                  asset_type: "video"
-                  url: "https://cdn.pinnacle-agency.example/nova-volta-15s.mp4"
-                  width: 1920
-                  height: 1080
-                  duration_ms: 15000
-                  container_format: "mp4"
-                  video_codec: "h264"
+                  - asset_type: "video"
+                    url: "https://cdn.pinnacle-agency.example/nova-volta-15s.mp4"
+                    width: 1920
+                    height: 1080
+                    duration_ms: 15000
+                    container_format: "mp4"
+                    video_codec: "h264"
 
           assignment_operations:
             - operation: "assign"
