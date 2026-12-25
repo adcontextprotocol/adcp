@@ -3909,7 +3909,9 @@
           parts.push(`Retested against AdCP ${requestedTarget}`);
         }
         if (data.compliance.not_graded_reason === 'needs_credentials') {
-          parts.push('Not graded: the agent refused calls made without signing in. Save a credential, or allow anonymous calls on sandbox accounts');
+          // An owner refresh sends no degrade DM, so say what the run did to
+          // badges here: the same 48-hour grace as a failing run.
+          parts.push('Not graded: the agent refused calls made without signing in. Save a credential, or allow anonymous calls on sandbox accounts. Any AAO Verified badge is degraded and will be revoked within 48 hours unless a passing check restores it');
         } else if (data.compliance.is_authoritative === false || data.compliance.completeness === 'timed_out') {
           parts.push('Incomplete assessment; previous grade and badges preserved');
         } else {

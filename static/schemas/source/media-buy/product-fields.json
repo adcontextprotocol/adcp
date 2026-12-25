@@ -48,7 +48,9 @@
       "execution_requirements",
       "expires_at",
       "allowed_actions",
-      "creative_policy"
+      "creative_policy",
+      "product_card",
+      "product_card_detailed"
     ]
   }
 }
