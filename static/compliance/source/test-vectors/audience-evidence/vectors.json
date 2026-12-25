@@ -96,8 +96,8 @@
     "publisher_properties": [
       { "publisher_domain": "northstar.example", "selection_type": "all" }
     ],
-    "format_ids": [
-      { "agent_url": "https://creative.example", "id": "video_16x9_30s" }
+    "format_options": [
+      { "format_kind": "video_hosted", "params": { "aspect_ratio": "16:9", "duration_ms_exact": 30000 } }
     ],
     "delivery_type": "guaranteed",
     "pricing_options": [

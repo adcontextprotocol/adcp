@@ -49,13 +49,15 @@ fixtures:
     - product_id: "cost_binding_clicks"
       delivery_type: "non_guaranteed"
       channels: ["display"]
-      format_ids:
-        - id: "display_300x250"
+      format_options:
+        - format_kind: image
+          params: {width: 300, height: 250}
     - product_id: "cost_binding_views"
       delivery_type: "non_guaranteed"
       channels: ["display"]
-      format_ids:
-        - id: "display_300x250"
+      format_options:
+        - format_kind: image
+          params: {width: 300, height: 250}
   pricing_options:
     - product_id: "cost_binding_clicks"
       pricing_option_id: "clicks_cpm"

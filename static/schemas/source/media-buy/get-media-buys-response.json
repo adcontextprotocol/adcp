@@ -371,16 +371,6 @@
                   },
                   "minItems": 1
                 },
-                "format_ids": {
-                  "type": "array",
-                  "deprecated": true,
-                  "x-removed-in": "4.0.0",
-                  "description": "Deprecated in AdCP 3.2; removed in AdCP 4.0. Legacy named-format IDs supplied for this package on create_media_buy. Sellers SHOULD echo this field whenever the request included it, including dual-emission cases where another selector won precedence.",
-                  "items": {
-                    "$ref": "/schemas/core/format-id.json"
-                  },
-                  "minItems": 1
-                },
                 "format_option_refs": {
                   "type": "array",
                   "description": "Structured 3.1+ format option references supplied for this package on create_media_buy. Sellers SHOULD echo this field whenever the request included it.",

@@ -90,8 +90,6 @@ test('codegen-facing schema titles remain stable', () => {
   const expectations = [
     ['core/geo-metro.json', ['title'], 'Geo Metro'],
     ['core/negative-keyword.json', ['title'], 'Negative Keyword'],
-    ['core/product.json', ['anyOf', 0, 'title'], 'Named-format product'],
-    ['core/product.json', ['anyOf', 1, 'title'], 'Canonical-format product'],
     ['core/creative-asset.json', ['oneOf', 0, 'title'], 'v1 creative (named-format reference)'],
     ['core/creative-asset.json', ['oneOf', 1, 'title'], 'v2 creative (canonical format kind)'],
     ['core/creative-manifest.json', ['oneOf', 0, 'title'], 'Named-format manifest'],
@@ -105,6 +103,12 @@ test('codegen-facing schema titles remain stable', () => {
     for (const segment of segments) value = value[segment];
     assert.equal(value, expected, `${relativePath}#/${segments.join('/')}`);
   }
+
+  // 4.0 removes format_ids (#7629), so core/product.json no longer splits into
+  // a named-format and a canonical-format branch: format_options is required.
+  const product = JSON.parse(fs.readFileSync(path.join(SOURCE_DIR, 'core/product.json'), 'utf8'));
+  assert.equal(product.anyOf, undefined, 'core/product.json has no format branches in 4.0');
+  assert.ok(product.required.includes('format_options'), 'core/product.json requires format_options');
 });
 
 test('lifecycle status is metadata, not part of generated type names', () => {
@@ -120,6 +124,87 @@ test('lifecycle status is metadata, not part of generated type names', () => {
   }
 
   assert.deepEqual(offenders, [], `Lifecycle markers belong in metadata, not titles:\n${offenders.join('\n')}`);
+});
+
+// #7629: 4.0 removes the exact plural format_ids. The registry-event agent
+// profile keeps it for now: AAO serves that change feed without version
+// negotiation (see the v4-compatibility registry).
+const FORMAT_IDS_REMOVED_PARENTS = [
+  ['brand/acquire-rights-request.json', '/properties/campaign'],
+  ['core/creative-filters.json', ''],
+  ['core/product-filters.json', ''],
+  ['creative/list-creative-formats-request.json', ''],
+  ['media-buy/list-creative-formats-request.json', ''],
+  ['media-buy/package-request.json', ''],
+  ['core/package.json', ''],
+  ['core/placement.json', ''],
+  ['media-buy/acceptance-policy-requirement.json', '/oneOf/13'],
+  ['media-buy/get-media-buys-response.json', '/properties/media_buys/items/properties/packages/items'],
+  ['trusted-match/available-package.json', ''],
+  ['core/product.json', ''],
+];
+
+function readSource(relativePath) {
+  return JSON.parse(fs.readFileSync(path.join(SOURCE_DIR, relativePath), 'utf8'));
+}
+
+function nodeAt(document, pointer) {
+  return pointer
+    .split('/')
+    .slice(1)
+    .map(segment => segment.replaceAll('~1', '/').replaceAll('~0', '~'))
+    .reduce((node, segment) => node[segment], document);
+}
+
+test('4.0 removes the exact plural format_ids and requires format_options on products (#7629)', async () => {
+  for (const [file, pointer] of FORMAT_IDS_REMOVED_PARENTS) {
+    const parent = nodeAt(readSource(file), pointer);
+    assert.ok(parent.properties, `${file}#${pointer} still declares properties`);
+    assert.equal(parent.properties.format_ids, undefined, `${file}#${pointer}/properties/format_ids is removed in 4.0`);
+    assert.notEqual(parent.additionalProperties, false, `${file}#${pointer} stays open, so a 3.x peer's format_ids is ignored`);
+  }
+  const feedProfile = readSource('core/registry-event.json').$defs.agentProfilePayload.properties.format_ids;
+  assert.equal(feedProfile['x-removed-in'], '4.0.0', 'the registry change feed keeps its marked agent-profile format_ids');
+
+  const Ajv = require('ajv');
+  const addFormats = require('ajv-formats');
+  const ajv = new Ajv({
+    allErrors: true,
+    strict: false,
+    loadSchema: async uri => readSource(uri.replace(/^\/schemas\//, '')),
+  });
+  addFormats(ajv);
+  const validateProduct = await ajv.compileAsync(readSource('core/product.json'));
+  const product = {
+    product_id: 'homepage_mrec',
+    name: 'Homepage MREC',
+    description: 'Medium rectangle on the homepage.',
+    publisher_properties: [{ publisher_domain: 'publisher.example', selection_type: 'all' }],
+    delivery_type: 'non_guaranteed',
+    pricing_options: [{ pricing_option_id: 'cpm', pricing_model: 'cpm', currency: 'USD', floor_price: 2 }],
+    reporting_capabilities: {
+      available_reporting_frequencies: ['daily'],
+      expected_delay_minutes: 60,
+      timezone: 'UTC',
+      supports_webhooks: false,
+      available_metrics: ['impressions'],
+      date_range_support: 'date_range',
+    },
+  };
+  const formatOptions = [{ format_kind: 'image', params: { width: 300, height: 250 } }];
+  const formatIds = [{ agent_url: 'https://creative.adcontextprotocol.org', id: 'display_300x250_image' }];
+
+  assert.equal(validateProduct({ ...product, format_options: formatOptions }), true, JSON.stringify(validateProduct.errors));
+  assert.equal(validateProduct({ ...product, format_ids: formatIds }), false, 'a product with format_ids alone is rejected');
+  assert.ok(
+    validateProduct.errors.some(error => error.keyword === 'required' && error.params.missingProperty === 'format_options'),
+    JSON.stringify(validateProduct.errors),
+  );
+  assert.equal(
+    validateProduct({ ...product, format_options: formatOptions, format_ids: formatIds }),
+    true,
+    'a 3.x dual-emitting product still validates: the product is open, so 4.0 ignores its format_ids',
+  );
 });
 
 test('format_ids is deprecated in 3.2 and removed in 4.0 everywhere', () => {

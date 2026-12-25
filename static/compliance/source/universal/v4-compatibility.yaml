@@ -131,7 +131,7 @@ checks:
       validation:
         storyboard: media_buy_seller
         steps: [get_products_brief, get_products_brief_buyer_selected_timezone]
-    schema_sites:
+    removed_schema_sites:
       - "core/product.json#/properties/format_ids"
 
   - id: major_versions_removed_in_4_0
@@ -418,7 +418,7 @@ schema_removals_not_checked:
     reason: >-
       Buyer-sent fields. Sellers keep accepting them through 3.x, and a seller
       run cannot observe whether a buyer still sends them.
-    sites:
+    removed_sites:
       - "brand/acquire-rights-request.json#/properties/campaign/properties/format_ids"
       - "core/creative-filters.json#/properties/format_ids"
       - "core/product-filters.json#/properties/format_ids"
@@ -431,11 +431,14 @@ schema_removals_not_checked:
     reason: >-
       Seller-emitted projections of the product's canonical declaration.
       format_ids_removed_in_4_0 grades the authoring change on the product;
-      these projections are not graded separately yet.
+      these projections are not graded separately yet. AAO serves the
+      registry change feed without version negotiation, so the registry-event
+      site waits for the same decision as that feed's pass value (#9463).
     sites:
+      - "core/registry-event.json#/$defs/agentProfilePayload/properties/format_ids"
+    removed_sites:
       - "core/package.json#/properties/format_ids"
       - "core/placement.json#/properties/format_ids"
-      - "core/registry-event.json#/$defs/agentProfilePayload/properties/format_ids"
       - "media-buy/acceptance-policy-requirement.json#/oneOf/13/properties/format_ids"
       - "media-buy/get-media-buys-response.json#/properties/media_buys/items/properties/packages/items/properties/format_ids"
       - "trusted-match/available-package.json#/properties/format_ids"

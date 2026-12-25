@@ -1659,7 +1659,7 @@ Buyer's SDK caches by URI@digest. Subsequent `get_products` responses can refere
 
 ## Deprecated named-format compatibility projection (normative)
 
-AdCP 3.2 products are authored with canonical `format_options`. A producer MAY derive deprecated `format_ids` from those declarations only for a negotiated older-3.x compatibility response. When both shapes ship to such a peer, they MUST refer to the same underlying format declaration — divergent shapes are a contract violation. New products and examples MUST NOT be authored from `format_ids`, and AdCP 4.0 removes every field named exactly `format_ids`.
+AdCP 3.2 products are authored with canonical `format_options`, and 4.0 removes `format_ids` from the product ([#7629](https://github.com/adcontextprotocol/adcp/issues/7629)). A producer MAY derive deprecated `format_ids` from those declarations only for a negotiated older-3.x compatibility response. When both shapes ship to such a peer, they MUST refer to the same underlying format declaration — divergent shapes are a contract violation. New products and examples MUST NOT be authored from `format_ids`, and AdCP 4.0 removes every field named exactly `format_ids`.
 
 ### Producer rules
 

@@ -8,16 +8,6 @@
   "type": "object",
   "allOf": [{ "$ref": "/schemas/core/version-envelope.json" }],
   "properties": {
-    "format_ids": {
-      "type": "array",
-      "deprecated": true,
-      "x-removed-in": "4.0.0",
-      "description": "Deprecated in AdCP 3.2; removed in AdCP 4.0. Return only these specific named-format IDs. Use canonical-format discovery in 4.0.",
-      "items": {
-        "$ref": "/schemas/core/format-id.json"
-      },
-      "minItems": 1
-    },
     "type": {
       "type": "string",
       "description": "Filter by format type (technical categories with distinct requirements)",

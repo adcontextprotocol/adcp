@@ -3296,6 +3296,9 @@ async function runTests() {
   log('');
 
   log('product signal targeting invariants:', 'info');
+  // 4.0 removes the product's format_ids (#7629); legacyFormatIds stays only to
+  // prove the canonical product cards reject it.
+  const legacyFormatIds = [{ agent_url: 'https://creative.example.com', id: 'video_30s' }];
   const productBase = {
     product_id: 'signal_targeting_product',
     name: 'Signal Targeting Product',
@@ -3303,7 +3306,7 @@ async function runTests() {
     publisher_properties: [
       { publisher_domain: 'example.com', selection_type: 'all' }
     ],
-    format_ids: [{ agent_url: 'https://creative.example.com', id: 'video_30s' }],
+    format_options: [{ format_kind: 'video_hosted', params: { duration_ms_exact: 30000 } }],
     delivery_type: 'guaranteed',
     delivery_measurement: { provider: 'Test' },
     pricing_options: [{ pricing_option_id: 'cpm', pricing_model: 'cpm', rate: 10, currency: 'USD', is_fixed: true }],
@@ -3317,7 +3320,6 @@ async function runTests() {
     }
   };
   const canonicalProductBase = structuredClone(productBase);
-  delete canonicalProductBase.format_ids;
   delete canonicalProductBase.delivery_measurement;
   canonicalProductBase.pricing_options = [{ pricing_option_id: 'cpm', pricing_model: 'cpm', fixed_price: 10, currency: 'USD' }];
   canonicalProductBase.format_options = [{
@@ -5351,12 +5353,12 @@ async function runTests() {
   );
   await testSchemaRejection(
     '/schemas/core/canonical-product.json',
-    productBase,
+    (({ format_options: _canonical, ...legacyOnly }) => ({ ...legacyOnly, format_ids: legacyFormatIds }))(productBase),
     'split product tools reject legacy-only product format IDs'
   );
   await testSchemaRejection(
     '/schemas/core/canonical-product.json',
-    { ...canonicalProductBase, format_ids: productBase.format_ids },
+    { ...canonicalProductBase, format_ids: legacyFormatIds },
     'split product tools reject dual-emitted legacy product format IDs'
   );
   await testSchemaRejection(
@@ -5365,7 +5367,7 @@ async function runTests() {
       ...canonicalProductBase,
       format_options: [{
         ...canonicalProductBase.format_options[0],
-        v1_format_ref: productBase.format_ids
+        v1_format_ref: legacyFormatIds
       }]
     },
     'split product tools reject legacy named-format links inside canonical options'
@@ -5379,7 +5381,7 @@ async function runTests() {
         placement_id: 'homepage',
         name: 'Homepage',
         mode: 'targetable',
-        format_ids: productBase.format_ids
+        format_ids: legacyFormatIds
       }]
     },
     'split product tools reject legacy placement format IDs'
@@ -5395,7 +5397,7 @@ async function runTests() {
         mode: 'targetable',
         format_options: [{
           ...canonicalProductBase.format_options[0],
-          v1_format_ref: productBase.format_ids
+          v1_format_ref: legacyFormatIds
         }]
       }]
     },
@@ -6375,7 +6377,7 @@ async function runTests() {
       publisher_properties: [
         { publisher_domain: 'example.com', selection_type: 'all' }
       ],
-      format_ids: [{ agent_url: 'https://creative.example.com', id: 'video_30s' }],
+      format_options: [{ format_kind: 'video_hosted', params: { duration_ms_exact: 30000 } }],
       delivery_type: 'guaranteed',
       delivery_measurement: { provider: 'Test' },
       pricing_options: [{ pricing_option_id: 'cpm', pricing_model: 'cpm', rate: 10, currency: 'USD', is_fixed: true }],
@@ -6399,7 +6401,7 @@ async function runTests() {
       publisher_properties: [
         { publisher_domains: ['example.com', 'other.example'], selection_type: 'by_tag', property_tags: ['t'] }
       ],
-      format_ids: [{ agent_url: 'https://creative.example.com', id: 'video_30s' }],
+      format_options: [{ format_kind: 'video_hosted', params: { duration_ms_exact: 30000 } }],
       delivery_type: 'guaranteed',
       delivery_measurement: { provider: 'Test' },
       pricing_options: [{ pricing_option_id: 'cpm', pricing_model: 'cpm', rate: 10, currency: 'USD', is_fixed: true }],
@@ -6423,7 +6425,7 @@ async function runTests() {
       publisher_properties: [
         { publisher_domains: ['example.com'], selection_type: 'all' }
       ],
-      format_ids: [{ agent_url: 'https://creative.example.com', id: 'video_30s' }],
+      format_options: [{ format_kind: 'video_hosted', params: { duration_ms_exact: 30000 } }],
       delivery_type: 'guaranteed',
       delivery_measurement: { provider: 'Test' },
       pricing_options: [{ pricing_option_id: 'cpm', pricing_model: 'cpm', rate: 10, currency: 'USD', is_fixed: true }],
@@ -7045,7 +7047,7 @@ async function runTests() {
                   selection_type: 'all'
                 }
               ],
-              format_ids: [{ agent_url: 'https://creative.example.com', id: 'video_30s' }],
+              format_options: [{ format_kind: 'video_hosted', params: { duration_ms_exact: 30000 } }],
               delivery_type: 'guaranteed',
               delivery_measurement: {
                 provider: 'Google Ad Manager'
