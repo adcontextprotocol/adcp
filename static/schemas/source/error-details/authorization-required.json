@@ -41,7 +41,7 @@
       "missing_connections": [
         {
           "provider": "social.example",
-          "connection_type": "publisher_identity",
+          "connection_type": "advertiser_identity",
           "required_for": ["sync_creatives"],
           "scope": "identity",
           "status": "missing",
