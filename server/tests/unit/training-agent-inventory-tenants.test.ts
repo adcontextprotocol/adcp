@@ -4242,7 +4242,7 @@ describe('inventory tenants', () => {
       const result = await sync('inventory-adserver', [carousel('carousel_bad', ['SHOP_NOW', 'SHOP_NOW', 'BUY_ME'])]);
       const error = result.errors?.[0] ?? result.adcp_error;
       expect(error, JSON.stringify(result).slice(0, 800)).toMatchObject({ code: 'CREATIVE_VALUE_NOT_ALLOWED', field: 'creatives[0].assets.cards[2].cta' });
-      expect(error.details.allowed_values).toEqual(CTAS);
+      expect(error.details.accepted_values).toEqual(CTAS);
     });
 
     it('accepts a carousel with declared ctas and lists it by format_kind and format_option_ref', async () => {

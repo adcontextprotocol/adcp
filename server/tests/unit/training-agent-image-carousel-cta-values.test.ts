@@ -122,7 +122,7 @@ describe('training agent holds image_carousel card cta to declared cta_values (#
       recovery: 'correctable',
       details: {
         constraint: 'cta_values',
-        allowed_values: ['SHOP_NOW', 'LEARN_MORE'],
+        accepted_values: ['SHOP_NOW', 'LEARN_MORE'],
         format_option_id: DECLARED_OPTION,
       },
     });

@@ -182,7 +182,7 @@ function declaredValueError(declaration: FormatDeclaration, input: Json, field: 
     details: {
       constraint: violation.constraint,
       declared: violation.expected,
-      ...(violation.code === 'CREATIVE_VALUE_NOT_ALLOWED' && { allowed_values: violation.expected }),
+      ...(violation.code === 'CREATIVE_VALUE_NOT_ALLOWED' && { accepted_values: violation.expected }),
       format_option_id: seededLabel(declaration),
     },
   };

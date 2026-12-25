@@ -217,7 +217,8 @@ function matchesAssetTypes(format: Format, assetTypes: string[]): boolean {
       }
     }
   }
-  return assetTypes.some(t => formatAssetTypes.has(t));
+  // All-of, per list-creative-formats-request `asset_types` (#8630).
+  return assetTypes.every(t => formatAssetTypes.has(t));
 }
 
 function matchesNameSearch(format: Format, search: string): boolean {
