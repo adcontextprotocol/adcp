@@ -25,7 +25,22 @@ describe('served-release field gate (#8487)', () => {
       { properties?: Record<string, unknown>; additionalProperties?: unknown } | undefined;
     expect(threeTwo?.additionalProperties).toBe(true);
     for (const field of withheld) expect(threeTwo?.properties, field).not.toHaveProperty(field);
-    expect(propertiesAddedAfterRelease('core/canonical-product.json', '3.3-beta.1')).toEqual(new Set());
+    // 3.3 still excludes the product cards that 4.0 adds to the compact product (#9563).
+    expect(propertiesAddedAfterRelease('core/canonical-product.json', '3.3-beta.1'))
+      .toEqual(new Set(['product_card', 'product_card_detailed']));
+    expect(propertiesAddedAfterRelease('core/canonical-product.json', '4.0-beta.0')).toEqual(new Set());
+  });
+
+  it('withholds 4.0 proposal presentation and compact product cards from 3.3 (#9563)', () => {
+    expect(propertiesAddedAfterRelease('core/canonical-proposal.json', '3.3')).toEqual(new Set(['presentation']));
+    expect(propertiesAddedAfterRelease('core/canonical-proposal.json', '4.0')).toEqual(new Set());
+    const card = { title: 'Premium video', description: 'In-stream video on trail running documentaries.' };
+    const product = { product_id: 'p1', name: 'Premium video', product_card: card, product_card_detailed: card };
+    expect(fieldsAddedAfterRelease(product, 'core/canonical-product.json', '3.3'))
+      .toEqual(['/product_card', '/product_card_detailed']);
+    expect(omitFieldsAddedAfterRelease(product, 'core/canonical-product.json', '3.3'))
+      .toEqual({ product_id: 'p1', name: 'Premium video' });
+    expect(omitFieldsAddedAfterRelease(product, 'core/canonical-product.json', '4.0')).toBe(product);
   });
 
   it('finds 3.3 fields under objects 3.2 leaves open, and leaves undeclared keys alone', () => {

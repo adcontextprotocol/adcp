@@ -1535,10 +1535,8 @@
         currentGroup = data.working_group;
         isMember = data.is_member || false;
 
-        // Check if current user is a leader (use canonical_user_id for Slack/WorkOS ID resolution)
-        if (currentUser && currentGroup) {
-          isLeader = currentGroup.leaders?.some(l => l.canonical_user_id === currentUser.id) ?? false;
-        }
+        // The server resolves leadership (including Slack/WorkOS ID mapping).
+        isLeader = !!currentUser && data.is_leader === true;
 
         renderWorkingGroup();
         // Governance committees (e.g. editorial) use content admin, not WG posts
@@ -1657,7 +1655,7 @@
         let html = '';
 
         for (const leader of currentGroup.leaders) {
-          const displayName = leader.name || leader.user_id;
+          const displayName = leader.name || 'Leader';
           html += `
             <div class="leader-card">
               <div class="leader-avatar">${getInitials(displayName)}</div>
@@ -1683,15 +1681,20 @@
         descSection.style.display = 'block';
       }
 
-      // Members
-      if (currentGroup.memberships && currentGroup.memberships.length > 0) {
+      // Members. Admins and leaders of this group receive every membership;
+      // everyone else receives only members with a public profile, so the
+      // count comes from member_count and the remainder is summarized.
+      const totalMembers = currentGroup.member_count || 0;
+      const listedMembers = currentGroup.memberships || [];
+      if (totalMembers > 0 || listedMembers.length > 0) {
         const membersSection = document.getElementById('membersSection');
         const membersList = document.getElementById('membersList');
         const memberCount = document.getElementById('memberCount');
 
-        memberCount.textContent = currentGroup.memberships.length;
+        memberCount.textContent = Math.max(totalMembers, listedMembers.length);
+        const unlistedCount = totalMembers - listedMembers.length;
 
-        membersList.innerHTML = currentGroup.memberships.map(member => {
+        membersList.innerHTML = listedMembers.map(member => {
           const tag = member.user_slug ? 'a' : 'div';
           const href = member.user_slug ? ` href="/community/people/${encodeURIComponent(member.user_slug)}"` : '';
           return `<${tag}${href} class="member-item" style="${member.user_slug ? 'text-decoration:none;color:inherit;' : ''}">
@@ -1701,7 +1704,9 @@
               ${member.user_org_name ? `<div class="member-org">${escapeHtml(member.user_org_name)}</div>` : ''}
             </div>
           </${tag}>`;
-        }).join('');
+        }).join('') + (unlistedCount > 0
+          ? `<div class="member-item"><div class="member-info"><div class="member-org">${listedMembers.length > 0 ? '+' : ''}${unlistedCount} ${unlistedCount === 1 ? 'member' : 'members'} without a public profile</div></div></div>`
+          : '');
 
         membersSection.style.display = 'block';
       }
