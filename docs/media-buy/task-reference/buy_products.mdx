@@ -78,6 +78,16 @@ A submitted arm MAY carry `expected_confirmation_at` (added in 3.3) when confirm
 
 The accepted snapshot records the published terms the buyer purchased. It does not imply that every direct product is non-guaranteed: discovery mode, buyer composition, and delivery guarantee are independent dimensions.
 
+## All or nothing
+
+Added in 4.0. A `buy_products` request books every entry in `purchases[]` or none of them. A seller that will not book one entry as requested MUST NOT book the others. It refuses the whole request, or returns `input-required` before commitment. After a refusal, the request MUST NOT leave the buyer with a MediaBuy, a charge, delivery, or any other change, such as a closed `opportunity`. In a completed response, `accepted_proposal.commercial_terms.purchases[]` MUST have the same length and order as the request's `purchases[]`, with the same `product_id` at each position.
+
+The rule applies until the seller commits the buy, which is when `confirmed_at` is set. A request that the seller answers with `submitted` ends with everything booked, or fails with nothing booked. A completed response with `confirmed_at: null` is not a commitment: the seller later confirms the whole buy or rejects the whole buy. A buy with status `rejected` stays readable, and does not count as a MediaBuy that the refusal left behind.
+
+A seller that booked one part and undid it before refusing may release the retry key, but the error never carries `mutation_outcome: "not_applied"`. While an undo is not confirmed, the seller keeps the key and returns `mutation_outcome: "unknown"`. See [Mutation outcome](/docs/building/by-layer/L3/error-handling#mutation-outcome) for the three cases, and [Booking one request in several systems](/docs/media-buy/media-buys/lifecycle#booking-one-request-in-several-systems) for guidance on how a seller meets the rule.
+
+Earlier releases describe `buy_products` as atomic but state no rule, so a 3.x seller may book some purchases of a request and refuse the others. A buyer talking to a 3.x seller compares each completed response with its request.
+
 ## Version check
 
 `feed_version` and `pricing_version` are the versions [`list_products`](/docs/media-buy/task-reference/list_products) returned with the offers being bought. The seller refuses the buy when they no longer describe the current offer or rate of a purchased product, so it never accepts a changed offer or price silently.
