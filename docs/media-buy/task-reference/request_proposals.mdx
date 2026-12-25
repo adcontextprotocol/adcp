@@ -260,7 +260,7 @@ The purchase's only optimization goal is `clicks`, so the media-buy `cost_per` b
 
 Explicit hard requirements in the brief remain binding. When the seller's structured interpretation materially affects product eligibility, pricing, or forecasting, the response includes `targeting_resolution.brief_targeting`. Exact structured overlays are not echoed; any product-specific alternative appears as sparse `Product.targeting_resolution.modifications` for buyer approval. A product carrying `targeting_resolution` also carries `expires_at`, which is how compact products mark request-specific configured offers; they have no `is_custom` flag.
 
-When the request sets `include_collections: true` (experimental, `media_buy.collection_cards`, default `false`), any response that returns `products` (`proposed`, or a compatibility coordinator's `products_available`) can also carry a top-level `collections` array with the full object for each collection the returned products reference, so a buyer can render creator or show cards without fetching each publisher's `adagents.json`. Sellers MUST NOT return it otherwise, and a `rejected` response never carries it. The 3.2 schema of this request rejects unknown fields, so send the flag only to a seller that lists `media_buy.collection_cards` in `experimental_features`. The copies are not authorization evidence; see [Collections in responses](/docs/media-buy/product-discovery/collections-and-installments#collections-in-responses).
+When the request sets `include_collections: true` (experimental, `media_buy.collection_cards`, default `false`), a `proposed` response, which returns `products`, can also carry a top-level `collections` array with the full object for each collection the returned products reference, so a buyer can render creator or show cards without fetching each publisher's `adagents.json`. Sellers MUST NOT return it otherwise, and a `rejected` response never carries it. The 3.2 schema of this request rejects unknown fields, so send the flag only to a seller that lists `media_buy.collection_cards` in `experimental_features`. The copies are not authorization evidence; see [Collections in responses](/docs/media-buy/product-discovery/collections-and-installments#collections-in-responses).
 
 When the effective criteria include property or collection lists, every product returned alongside the proposals carries its own `list_applications` receipts. Proposal objects do not duplicate them. The receipts show how each list snapshot intersected that product at evaluation time, and the proposal uses the resulting price and forecast.
 
@@ -268,7 +268,7 @@ Every returned purchase references the exact `product_id` and `pricing_option_id
 
 `opportunity` is optional shared planning-cycle context and must be open when supplied here. Its buyer-assigned `opportunity_id` can span request, decline, and purchase calls without becoming part of proposal identity. Sellers associate it with every proposal created by the request, and revised proposals inherit the same association.
 
-The native response uses `outcome: "proposed"` for a successful draft set and `outcome: "rejected"` with a reason when the seller cannot construct a viable plan. A compatibility coordinator may also return the projection-only `products_available` outcome defined below.
+The response uses `outcome: "proposed"` for a successful draft set and `outcome: "rejected"` with a reason when the seller cannot construct a viable plan.
 
 ## Proposal presentation
 
@@ -330,48 +330,18 @@ A proposal's `presentation` might look like this:
 
 ## Products-only legacy compatibility
 
-A native 3.2 seller never reports products without a proposal as successful
-`request_proposals`; `outcome: "proposed"` continues to require at least one
-seller-authored immutable draft. Compatibility coordinators have one temporary
-exception for older peers: a valid 2.5, 3.0, or 3.1 [`get_products`](/docs/media-buy/task-reference/get_products) brief may
-return useful products and no proposal. The coordinator preserves that result
-as the projection-only `products_available` outcome instead of dropping the
-products or fabricating a proposal.
-
-`products_available` carries one discriminated `purchase_continuation`:
-
-- `listed_purchase` means the coordinator successfully re-read the exact
-  products from a real seller-issued, account-scoped feed and obtained its
-  feed and pricing fences. The buyer continues through ordinary
-  [`buy_products`](/docs/media-buy/task-reference/buy_products) with those
-  seller-issued values.
-- `legacy_create` means no truthful fence is available. The coordinator can
-  continue through explicit-package
-  [`create_media_buy`](/docs/media-buy/task-reference/create_media_buy), but
-  only after the caller accepts every named loss for that logical operation.
-  The response always names `feed_version_not_atomic` and
-  `pricing_version_not_atomic`; an AdCP 2.5 source also names
-  `mutation_idempotency_not_guaranteed` because that release has no mutation
-  replay contract.
-
-The second path fails closed by default. A compatibility token may bind the
-observed products and prices to the caller and account, but it is not a feed or
-pricing fence. The coordinator MUST NOT synthesize a proposal,
-`commercial_terms`, `terms_digest`, `feed_version`, or `pricing_version`.
-Products with incomplete or unconfirmed pricing cannot use `listed_purchase`.
-The legacy seller revalidates price, expiry, and availability at create time,
-and its rejection is terminal for that attempt.
-
-Legacy `incomplete[]` remains a completeness statement. The coordinator
-preserves its compatible product, pricing, forecast, and proposal scopes;
-`scope: "proposals"` explains the absence of a proposal and is not a business
-rejection. Legacy brief pagination limits products, not proposals, and a legacy
-`time_budget` instructs the seller not to begin work it cannot complete in
-time. A 3.2 compatibility facade must preserve those semantics rather than
-silently converting them into an unbounded, apparently complete proposal call.
-
-This bridge is deprecated with the established lifecycle in 3.2 and removed in
-AdCP 4.0. See the [full compatibility and transaction-boundary
-matrix](https://github.com/adcontextprotocol/adcp/blob/main/specs/legacy-compact-lifecycle-compatibility.md).
+A seller never reports products without a proposal as a successful
+`request_proposals`; `outcome: "proposed"` requires at least one
+seller-authored immutable draft. In 3.x, an SDK's compatibility coordinator
+could return a products-only 2.5, 3.0, or 3.1
+[`get_products`](/docs/media-buy/task-reference/get_products) brief result as
+the projection-only `products_available` outcome, with a
+`purchase_continuation` that said how to buy the products. AdCP 4.0 removes
+both ([#8386](https://github.com/adcontextprotocol/adcp/issues/8386)). An
+adapter that gets products and no proposal from an older peer must not
+fabricate a proposal, `commercial_terms`, `terms_digest`, `feed_version`, or
+`pricing_version`; the buyer can read the products through
+[`list_products`](/docs/media-buy/task-reference/list_products) and buy them
+through [`buy_products`](/docs/media-buy/task-reference/buy_products).
 
 Sellers MAY respond asynchronously with `status: "submitted"` when consultative planning requires upstream system queries or human sales-desk review. In that case the response contains a `task_id` for polling via [`get_task_status`](https://adcontextprotocol.org/schemas/v3/protocol/get-task-status-request.json); terminal draft proposals are delivered on the completion artifact or via push notification if `push_notification_config` was supplied.

@@ -336,7 +336,6 @@ phases:
             value:
               action: "extend_flight"
               mode: "requires_approval"
-              terms_ref: "terms://available-actions/extension"
             description: "Created buy carries the approval-routed flight extension action"
           - check: field_contains
             path: "available_actions[*]"

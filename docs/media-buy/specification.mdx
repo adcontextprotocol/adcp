@@ -932,7 +932,7 @@ terms and their digest. A supporting seller MUST expose that package-scoped
 action before release so the buyer can set or clear the policy. A seller MUST
 include `task: "control_media_buy"` and explicit `applicable_package_ids` naming
 exactly the packages where it currently permits startup-policy changes; it
-MUST omit commercial `change_term_id` and `terms_ref` on this action. Buyers
+MUST omit commercial `change_term_id` on this action. Buyers
 use this seller-owned scope rather than infer package enablement from the
 aggregate buy status. A seller MUST reject a policy change after this package's first enablement with
 `INVALID_STATE`. Later assignment changes and re-review follow ordinary

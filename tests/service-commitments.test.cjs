@@ -196,7 +196,6 @@ test('report actions resolve through product and buy projections with elapsed cr
     rejects(validate, { ...value, task: 'control_media_buy' });
     rejects(validate, { ...value, mode: 'self_serve' });
     rejects(validate, { ...value, change_term_id: 'report_right' });
-    rejects(validate, { ...value, terms_ref: 'commercial_terms' });
     const withoutTask = { ...value };
     delete withoutTask.task;
     rejects(validate, withoutTask);

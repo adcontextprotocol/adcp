@@ -349,6 +349,15 @@ These schema nodes were marked `x-removed-in: "4.0.0"` in 3.x and are gone from 
 
 A 3.x peer may still send or return each of these. A 4.0 receiver ignores `valid_actions`, the response-wide `currency`, `aggregated_totals` and `plan_id`, because their objects are open, and rejects boolean `demographics`, a single-string `status_filter`, or a scalar characteristic `value`.
 
+### Media buy: 3.1 projections
+
+| Removed | Use instead | Issue |
+|---|---|---|
+| `core/media-buy-legacy-terms-ref.json`, the 3.1 `terms_ref` on `available_actions[]` entries | `change_term_id`, which names the accepted `commercial_terms.change_terms[].term_id` | [#8386](https://github.com/adcontextprotocol/adcp/issues/8386) |
+| `purchase_continuation` on `request_proposals` responses, with the projection-only `products_available` outcome that carried it and the SDK-local coordinator input that redeemed it (`media-buy/legacy-purchase-continuation-input.json`) | A seller-authored proposal (`outcome: "proposed"`), or `list_products` and `buy_products` | [#8386](https://github.com/adcontextprotocol/adcp/issues/8386) |
+
+A 3.x peer may still send or read these. An available action is an open object, so a 4.0 receiver ignores a `terms_ref` from a 3.x seller; it isn't a change-term identity. Native sellers never emitted `purchase_continuation`: only a 3.x SDK's compatibility coordinator returned it to its own caller, and a 4.0 `request_proposals` response rejects `outcome: "products_available"`. Product `allowed_actions[].terms_ref` and change-term `terms_ref` are document references, not this alias, and stay.
+
 ### Creative and formats
 
 | Removed | Use instead | Issue |
