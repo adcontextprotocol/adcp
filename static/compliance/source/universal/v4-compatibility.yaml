@@ -517,7 +517,7 @@ schema_removals_not_checked:
   - change: "get_signals top-level max_results"
     issue: 8382
     reason: "Buyer-sent field, replaced by pagination.max_results."
-    sites:
+    removed_sites:
       - "signals/get-signals-request.json#/properties/max_results"
 
   - change: "get_creative_delivery pagination.total"
@@ -539,7 +539,7 @@ schema_removals_not_checked:
   - change: "Single-token tmpx on identity_match responses"
     issue: 8385
     reason: "Trusted Match router output, outside seller runs. Replaced by tmpx_providers."
-    sites:
+    removed_sites:
       - "trusted-match/identity-match-response.json#/properties/tmpx"
 
   - change: "3.1 compatibility projections for older buyers"
@@ -626,7 +626,7 @@ schema_removals_not_checked:
     reason: >-
       3.3 adds full_name beside name, so both are accepted through 3.x. Senders
       keep name for 3.2 counterparties, so a 3.x run cannot grade its use.
-    sites:
+    removed_sites:
       - "core/signal-definition-enrichment.json#/properties/onboarder/properties/match_keys/items/enumMetadata/name"
       - "core/signal-definition.json#/properties/onboarder/properties/match_keys/items/enumMetadata/name"
 

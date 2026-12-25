@@ -162,7 +162,7 @@ For the implementation details — the fcap_keys label model, the reference valk
 
 ### How Buyers Learn About Exposures
 
-The `tmpx` field on the Identity Match response carries a TMPX token — an HPKE-encrypted blob containing the user's resolved identity tokens. The publisher substitutes `{TMPX}` into creative tracking URLs. When the ad serves, your impression pixel receives the encrypted token. Your impression tracker decrypts it, applies your fcap policy logic against the resolved identities, and (when a cap fires) writes a cap-fire entry to the Identity Match cap-state store. Most production deployments separate decode (synchronous, at intake) from policy evaluation and cap-state writes (asynchronous, behind a queue) for buffering.
+The `tmpx_providers` field on the Identity Match response carries TMPX tokens: HPKE-encrypted blobs containing the user's resolved identity tokens, as ordered chunks keyed by the identity provider that minted them. The publisher substitutes each chunk into the destination its TMPX macro mapping names, such as `{TMPX}` in creative tracking URLs. When the ad serves, your impression pixel receives the encrypted token. Your impression tracker decrypts it, applies your fcap policy logic against the resolved identities, and (when a cap fires) writes a cap-fire entry to the Identity Match cap-state store. Most production deployments separate decode (synchronous, at intake) from policy evaluation and cap-state writes (asynchronous, behind a queue) for buffering.
 
 This gives you real-time per-user exposure signals without the publisher seeing user identity.
 
