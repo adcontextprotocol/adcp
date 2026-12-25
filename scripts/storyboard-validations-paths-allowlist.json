@@ -18,6 +18,12 @@
       "step": "exact_nonempty_page_one",
       "path": "reporting_materialization_id",
       "reason": "This negative assertion intentionally guards the Core/Managed boundary: a Core exact read must not surface a materialization identifier."
+    },
+    {
+      "file": "static/compliance/source/protocols/media-buy/scenarios/inline_creatives_without_sync.yaml",
+      "step": "get_products_legacy_format",
+      "path": "products[0].format_ids[0].id",
+      "reason": "4.0 removes the product's format_ids (#7629). This optional legacy-creative lane still reads the 3.x projection that a seller serving both lines keeps emitting, and stands down when it is absent."
     }
   ]
 }

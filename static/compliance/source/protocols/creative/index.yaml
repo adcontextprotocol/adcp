@@ -135,11 +135,11 @@ phases:
               format_kind: "image"
               assets:
                 image:
-                  asset_type: "image"
-                  url: "https://cdn.pinnacle-agency.example/trail-pro-300x250.png"
-                  width: 300
-                  height: 250
-                  mime_type: "image/png"
+                  - asset_type: "image"
+                    url: "https://cdn.pinnacle-agency.example/trail-pro-300x250.png"
+                    width: 300
+                    height: 250
+                    mime_type: "image/png"
           idempotency_key: "$generate:uuid_v4#creative_lifecycle_sync_multiple_sync_creatives"
           context:
             correlation_id: "creative_lifecycle--sync_creatives"
@@ -347,13 +347,13 @@ phases:
             format_kind: "image"
             assets:
               image:
-                asset_type: "image"
-                url: "https://test-assets.adcontextprotocol.org/acme-outdoor/banner_300x250.jpg"
-                width: 300
-                height: 250
+                - asset_type: "image"
+                  url: "https://test-assets.adcontextprotocol.org/acme-outdoor/banner_300x250.jpg"
+                  width: 300
+                  height: 250
               click_url:
-                asset_type: "url"
-                url: "https://acmeoutdoor.example/trail-pro"
+                - asset_type: "url"
+                  url: "https://acmeoutdoor.example/trail-pro"
 
           context:
             correlation_id: "creative_lifecycle--preview_display"

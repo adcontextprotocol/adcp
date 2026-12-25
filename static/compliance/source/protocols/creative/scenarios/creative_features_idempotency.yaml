@@ -183,8 +183,8 @@ phases:
             format_kind: "display_tag"
             assets:
               tag_url:
-                asset_type: "url"
-                url: "https://creative.pinnacle-agency.example/compliance/clean-tag.html"
+                - asset_type: "url"
+                  url: "https://creative.pinnacle-agency.example/compliance/clean-tag.html"
           feature_ids:
             - "$context.creative_feature_id"
           context:
@@ -241,8 +241,8 @@ phases:
             format_kind: "display_tag"
             assets:
               tag_url:
-                asset_type: "url"
-                url: "https://creative.pinnacle-agency.example/compliance/clean-tag.html"
+                - asset_type: "url"
+                  url: "https://creative.pinnacle-agency.example/compliance/clean-tag.html"
           feature_ids:
             - "$context.creative_feature_id"
           context:
@@ -307,8 +307,8 @@ phases:
             format_kind: "display_tag"
             assets:
               tag_url:
-                asset_type: "url"
-                url: "https://creative.pinnacle-agency.example/compliance/changed-tag.html"
+                - asset_type: "url"
+                  url: "https://creative.pinnacle-agency.example/compliance/changed-tag.html"
           feature_ids:
             - "$context.creative_feature_id"
           context:
@@ -341,8 +341,8 @@ phases:
             format_kind: "display_tag"
             assets:
               tag_url:
-                asset_type: "url"
-                url: "https://creative.pinnacle-agency.example/compliance/clean-tag.html"
+                - asset_type: "url"
+                  url: "https://creative.pinnacle-agency.example/compliance/clean-tag.html"
           feature_ids:
             - "$context.creative_feature_id"
           context:
@@ -375,8 +375,8 @@ phases:
             format_kind: "display_tag"
             assets:
               tag_url:
-                asset_type: "url"
-                url: "https://creative.pinnacle-agency.example/compliance/clean-tag.html"
+                - asset_type: "url"
+                  url: "https://creative.pinnacle-agency.example/compliance/clean-tag.html"
           feature_ids:
             - "$context.creative_feature_id"
             - "compliance_secondary_feature"
@@ -416,8 +416,8 @@ phases:
             format_kind: "display_tag"
             assets:
               tag_url:
-                asset_type: "url"
-                url: "https://creative.pinnacle-agency.example/compliance/concurrent-tag.html"
+                - asset_type: "url"
+                  url: "https://creative.pinnacle-agency.example/compliance/concurrent-tag.html"
           feature_ids:
             - "$context.creative_feature_id"
           context:
@@ -495,8 +495,8 @@ phases:
             format_kind: "display_tag"
             assets:
               tag_url:
-                asset_type: "url"
-                url: "https://creative.pinnacle-agency.example/compliance/async-tag.html"
+                - asset_type: "url"
+                  url: "https://creative.pinnacle-agency.example/compliance/async-tag.html"
           feature_ids:
             - "$context.creative_feature_id"
           context:
@@ -544,8 +544,8 @@ phases:
             format_kind: "display_tag"
             assets:
               tag_url:
-                asset_type: "url"
-                url: "https://creative.pinnacle-agency.example/compliance/async-tag.html"
+                - asset_type: "url"
+                  url: "https://creative.pinnacle-agency.example/compliance/async-tag.html"
           feature_ids:
             - "$context.creative_feature_id"
           context:

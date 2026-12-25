@@ -131,7 +131,7 @@ checks:
       validation:
         storyboard: media_buy_seller
         steps: [get_products_brief, get_products_brief_buyer_selected_timezone]
-    schema_sites:
+    removed_schema_sites:
       - "core/product.json#/properties/format_ids"
 
   - id: major_versions_removed_in_4_0
@@ -147,7 +147,7 @@ checks:
       validation:
         storyboard: version_negotiation
         steps: [get_capabilities_with_version]
-    schema_sites:
+    removed_schema_sites:
       - "protocol/get-adcp-capabilities-response.json#/properties/adcp/properties/major_versions"
 
   - id: adcp_version_echo_required_in_4_0
@@ -418,7 +418,7 @@ schema_removals_not_checked:
     reason: >-
       Buyer-sent fields. Sellers keep accepting them through 3.x, and a seller
       run cannot observe whether a buyer still sends them.
-    sites:
+    removed_sites:
       - "brand/acquire-rights-request.json#/properties/campaign/properties/format_ids"
       - "core/creative-filters.json#/properties/format_ids"
       - "core/product-filters.json#/properties/format_ids"
@@ -431,11 +431,14 @@ schema_removals_not_checked:
     reason: >-
       Seller-emitted projections of the product's canonical declaration.
       format_ids_removed_in_4_0 grades the authoring change on the product;
-      these projections are not graded separately yet.
+      these projections are not graded separately yet. AAO serves the
+      registry change feed without version negotiation, so the registry-event
+      site waits for the same decision as that feed's pass value (#9463).
     sites:
+      - "core/registry-event.json#/$defs/agentProfilePayload/properties/format_ids"
+    removed_sites:
       - "core/package.json#/properties/format_ids"
       - "core/placement.json#/properties/format_ids"
-      - "core/registry-event.json#/$defs/agentProfilePayload/properties/format_ids"
       - "media-buy/acceptance-policy-requirement.json#/oneOf/13/properties/format_ids"
       - "media-buy/get-media-buys-response.json#/properties/media_buys/items/properties/packages/items/properties/format_ids"
       - "trusted-match/available-package.json#/properties/format_ids"
@@ -446,14 +449,18 @@ schema_removals_not_checked:
       Creative-agent surface deprecated in 3.1. The response fields are
       observable on list_creative_formats but not graded yet; the request
       fields are buyer-sent.
+      The two list_creative_formats account sites stay until #8757 retires
+      the task: the universal pagination-integrity-creative-formats
+      storyboard scopes its seeded formats by account.
     sites:
+      - "creative/list-creative-formats-request.json#/properties/account"
+      - "media-buy/list-creative-formats-request.json#/properties/account"
+    removed_sites:
       - "core/format.json#/properties/input_format_ids"
       - "core/format.json#/properties/output_format_ids"
       - "core/format.json#/properties/pricing_options"
       - "core/format.json#/properties/canonical_parameters"
       - "creative/list-creative-formats-request.json#/properties/include_pricing"
-      - "creative/list-creative-formats-request.json#/properties/account"
-      - "media-buy/list-creative-formats-request.json#/properties/account"
 
   - change: "Legacy Bearer and HMAC webhook authentication"
     issue: 4205
@@ -473,19 +480,23 @@ schema_removals_not_checked:
     reason: >-
       Request envelopes are buyer-sent. supported_majors appears only on a
       VERSION_UNSUPPORTED error, which the suite does not provoke yet.
-      Trusted Match requests are outside seller runs.
+      Trusted Match requests are outside seller runs. adcp_major_version
+      stays until the SDKs stop sending it on 4.x requests: @adcp/sdk adds it
+      to every request, and the request schemas that redeclare it are closed
+      (#9463).
     sites:
       - "core/version-envelope.json#/properties/adcp_major_version"
-      - "error-details/version-unsupported.json#/properties/supported_majors"
       - "trusted-match/context-match-request.json#/properties/adcp_major_version"
       - "trusted-match/identity-match-request.json#/properties/adcp_major_version"
+    removed_sites:
+      - "error-details/version-unsupported.json#/properties/supported_majors"
 
   - change: "Flat valid_actions vocabulary, replaced by available_actions"
     issue: 8378
     reason: >-
       Seller-emitted and observable on create, update, and get_media_buys
       responses, but not graded yet.
-    sites:
+    removed_sites:
       - "media-buy/create-media-buy-response.json#/oneOf/0/properties/valid_actions"
       - "media-buy/get-media-buys-response.json#/properties/media_buys/items/properties/valid_actions"
       - "media-buy/update-media-buy-response.json#/oneOf/0/properties/valid_actions"
@@ -495,7 +506,7 @@ schema_removals_not_checked:
     reason: >-
       Seller-emitted legacy rollups that 4.0 buyers stop reading. Observable on
       get_media_buy_delivery but not graded yet.
-    sites:
+    removed_sites:
       - "media-buy/get-media-buy-delivery-response.json#/properties/currency"
       - "media-buy/get-media-buy-delivery-response.json#/properties/aggregated_totals"
       - "media-buy/media-buy-delivery-webhook-result.json#/properties/currency"
@@ -511,13 +522,13 @@ schema_removals_not_checked:
   - change: "plan_id on create_media_buy"
     issue: 8381
     reason: "Buyer-sent field, replaced by governance_context on the envelope."
-    sites:
+    removed_sites:
       - "media-buy/create-media-buy-request.json#/properties/plan_id"
 
   - change: "get_signals top-level max_results"
     issue: 8382
     reason: "Buyer-sent field, replaced by pagination.max_results."
-    sites:
+    removed_sites:
       - "signals/get-signals-request.json#/properties/max_results"
 
   - change: "get_creative_delivery pagination.total"
@@ -525,7 +536,7 @@ schema_removals_not_checked:
     reason: >-
       3.x already requires total_count alongside it, so dropping the alias
       needs no agent change.
-    sites:
+    removed_sites:
       - "creative/get-creative-delivery-response.json#/properties/pagination/properties/total"
 
   - change: "property_list_changed signature marker"
@@ -533,13 +544,13 @@ schema_removals_not_checked:
     reason: >-
       3.x requires the literal rfc9421 marker and receivers already ignore it,
       so dropping the field needs no agent change.
-    sites:
+    removed_sites:
       - "property/property-list-changed-webhook.json#/properties/signature"
 
   - change: "Single-token tmpx on identity_match responses"
     issue: 8385
     reason: "Trusted Match router output, outside seller runs. Replaced by tmpx_providers."
-    sites:
+    removed_sites:
       - "trusted-match/identity-match-response.json#/properties/tmpx"
 
   - change: "3.1 compatibility projections for older buyers"
@@ -547,7 +558,7 @@ schema_removals_not_checked:
     reason: >-
       Projections a 3.2 seller emits only for 3.1 peers (a native 3.2 seller
       must not emit purchase_continuation). Not graded.
-    sites:
+    removed_sites:
       - "core/media-buy-legacy-terms-ref.json#"
       - "media-buy/request-proposals-response.json#/properties/purchase_continuation"
 
@@ -556,7 +567,7 @@ schema_removals_not_checked:
     reason: >-
       Product support is seller-emitted and observable on get_products, but
       not graded yet. Requirements are buyer-sent.
-    sites:
+    removed_sites:
       - "core/targeting-overlay-support.json#/properties/demographics/anyOf/0"
       - "core/targeting-overlay-requirements.json#/properties/demographics/anyOf/0"
 
@@ -568,7 +579,7 @@ schema_removals_not_checked:
       brand.json#/definitions/color_value/oneOf/0 is marked x-removed-in
       "5.0.0", not 4.0, because brand.json is read without version
       negotiation, so it is outside this 4.0 registry by design.
-    sites:
+    removed_sites:
       - "brand/get-brand-identity-response.json#/oneOf/0/properties/colors/properties/primary/oneOf/0"
       - "brand/get-brand-identity-response.json#/oneOf/0/properties/colors/properties/secondary/oneOf/0"
       - "brand/get-brand-identity-response.json#/oneOf/0/properties/colors/properties/accent/oneOf/0"
@@ -580,7 +591,7 @@ schema_removals_not_checked:
     reason: >-
       Both forms are valid through 3.x, and the suite does not provoke a
       REQUOTE_REQUIRED error yet.
-    sites:
+    removed_sites:
       - "error-details/requote-required.json#/properties/envelope_field/oneOf/0"
 
   - change: "Single-value creative asset maps, where a one-item array says the same"
@@ -588,9 +599,15 @@ schema_removals_not_checked:
     reason: >-
       Both forms are valid through 3.x, so a 3.x run cannot grade which one a
       party sends. Creative asset maps are buyer-sent; the list_creatives
-      response site is not graded yet.
+      response site is not graded yet. The sync_creatives creative site
+      (core/creative-asset.json, also inline package creatives) stays until
+      the SDK sends arrays: the @adcp/sdk storyboard runner builds single
+      asset objects for $build_assets_from_format, its default sync_creatives
+      request and its conformance seeder, so removing it first would reject
+      the runner's own requests (#9463).
     sites:
       - "core/creative-asset.json#/properties/assets/patternProperties/^/oneOf/0"
+    removed_sites:
       - "core/creative-assets.json#/patternProperties/^/anyOf/0"
       - "core/creative-manifest.json#/properties/assets/patternProperties/^/oneOf/0"
       - "creative/list-creatives-response.json#/properties/creatives/items/properties/assets/patternProperties/^/oneOf/0"
@@ -603,7 +620,7 @@ schema_removals_not_checked:
       Both forms are valid through 3.x, so a 3.x run cannot grade which one a
       party sends. Status filters are buyer-sent; audience characteristic
       values in product responses are not graded yet.
-    sites:
+    removed_sites:
       - "media-buy/get-media-buy-delivery-request.json#/properties/status_filter/oneOf/0"
       - "media-buy/get-media-buys-request.json#/properties/status_filter/oneOf/0"
       - "core/audience-characteristic.json#/properties/value/oneOf/0"
@@ -616,9 +633,13 @@ schema_removals_not_checked:
     reason: >-
       3.3 adds passed beside pass, so both are accepted through 3.x. Senders
       keep pass for 3.2 counterparties, so a 3.x run cannot grade its use.
+      The registry change feed is not version-negotiated and AAO still
+      emits pass on it, so the registry-event site stays until that feed
+      can send passed (#9463).
     sites:
-      - "content-standards/get-media-buy-artifacts-response.json#/oneOf/0/properties/artifacts/items/properties/local_verdict/enumMetadata/pass"
       - "core/registry-event.json#/$defs/compliancePayload/properties/tracks/additionalProperties/enumMetadata/pass"
+    removed_sites:
+      - "content-standards/get-media-buy-artifacts-response.json#/oneOf/0/properties/artifacts/items/properties/local_verdict/enumMetadata/pass"
       - "enums/binary-verdict.json#/enumMetadata/pass"
 
   - change: "The signal match_keys value name, replaced by full_name in 3.3"
@@ -626,7 +647,7 @@ schema_removals_not_checked:
     reason: >-
       3.3 adds full_name beside name, so both are accepted through 3.x. Senders
       keep name for 3.2 counterparties, so a 3.x run cannot grade its use.
-    sites:
+    removed_sites:
       - "core/signal-definition-enrichment.json#/properties/onboarder/properties/match_keys/items/enumMetadata/name"
       - "core/signal-definition.json#/properties/onboarder/properties/match_keys/items/enumMetadata/name"
 
@@ -635,5 +656,5 @@ schema_removals_not_checked:
     reason: >-
       3.3 adds all beside global, so both are accepted through 3.x. Senders
       keep global for 3.2 counterparties, so a 3.x run cannot grade its use.
-    sites:
+    removed_sites:
       - "error-details/rate-limited.json#/properties/scope/enumMetadata/global"

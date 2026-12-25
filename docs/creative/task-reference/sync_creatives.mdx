@@ -39,13 +39,13 @@ const result = await testAgent.syncCreatives({
       name: "Summer Sale 30s",
       format_kind: "video_hosted",
       assets: {
-        video: {
+        video: [{
           asset_type: "video",
           url: "https://cdn.example.com/summer-sale-30s.mp4",
           width: 1920,
           height: 1080,
           duration_ms: 30000,
-        },
+        }],
       },
     },
   ],
@@ -95,13 +95,13 @@ async def main():
             'name': 'Summer Sale 30s',
             'format_kind': 'video_hosted',
             'assets': {
-                'video': {
+                'video': [{
                     'asset_type': 'video',
                     'url': 'https://cdn.example.com/summer-sale-30s.mp4',
                     'width': 1920,
                     'height': 1080,
                     'duration_ms': 30000
-                }
+                }]
             }
         }]
     )
@@ -593,17 +593,17 @@ localized library creative here, then assign it by `creative_id`.
       "name": "Summer image — localized",
       "format_kind": "image",
       "assets": {
-        "image": {
+        "image": [{
           "asset_type": "image",
           "url": "https://cdn.nova.example/summer-en.jpg",
           "width": 1080,
           "height": 1080
-        },
-        "headline": {
+        }],
+        "headline": [{
           "asset_type": "text",
           "content": "Summer starts here",
           "language": "en-US"
-        }
+        }]
       },
       "localization": {
         "source": {
@@ -615,17 +615,17 @@ localized library creative here, then assign it by `creative_id`.
             "locale_variant_id": "loc_es_mx",
             "locale": "es-MX",
             "assets": {
-              "image": {
+              "image": [{
                 "asset_type": "image",
                 "url": "https://cdn.nova.example/summer-es-mx.jpg",
                 "width": 1080,
                 "height": 1080
-              },
-              "headline": {
+              }],
+              "headline": [{
                 "asset_type": "text",
                 "content": "El verano empieza aquí",
                 "language": "es-MX"
-              }
+              }]
             }
           }
         ],
@@ -718,16 +718,16 @@ When a buyer keeps a produced build leaf, the canonical promotion is to use the 
       "name": "Summer card - studio take",
       "format_kind": "image",
       "assets": {
-        "headline_0_text": {
+        "headline_0_text": [{
           "asset_type": "text",
           "content": "Summer Sale - 50% Off"
-        },
-        "image_0_url": {
+        }],
+        "image_0_url": [{
           "asset_type": "image",
           "url": "https://cdn.example.com/beach-hero.jpg",
           "width": 300,
           "height": 250
-        }
+        }]
       }
     }
   ]
@@ -743,19 +743,19 @@ Assets are keyed by role name. Each role contains the asset details:
 ```json test=false
 {
   "assets": {
-    "video": {
+    "video": [{
       "asset_type": "video",
       "url": "https://cdn.example.com/video.mp4",
       "width": 1920,
       "height": 1080,
       "duration_ms": 30000
-    },
-    "thumbnail": {
+    }],
+    "thumbnail": [{
       "asset_type": "image",
       "url": "https://cdn.example.com/thumb.jpg",
       "width": 300,
       "height": 250
-    }
+    }]
   }
 }
 ```
@@ -840,12 +840,12 @@ const result = await testAgent.syncCreatives({
       name: "Summer Sale Banner 300x250",
       format_kind: "image",
       assets: {
-        image: {
+        image: [{
           asset_type: "image",
           url: "https://cdn.example.com/banner-300x250.jpg",
           width: 300,
           height: 250,
-        },
+        }],
       },
     },
     {
@@ -853,13 +853,13 @@ const result = await testAgent.syncCreatives({
       name: "Product Demo 15s",
       format_kind: "video_hosted",
       assets: {
-        video: {
+        video: [{
           asset_type: "video",
           url: "https://cdn.example.com/demo-15s.mp4",
           width: 1920,
           height: 1080,
           duration_ms: 15000,
-        },
+        }],
       },
     },
     {
@@ -867,12 +867,12 @@ const result = await testAgent.syncCreatives({
       name: "Summer Sale Banner 728x90",
       format_kind: "image",
       assets: {
-        image: {
+        image: [{
           asset_type: "image",
           url: "https://cdn.example.com/banner-728x90.jpg",
           width: 728,
           height: 90,
-        },
+        }],
       },
     },
   ],
@@ -915,12 +915,12 @@ async def main():
                 'name': 'Summer Sale Banner 300x250',
                 'format_kind': 'image',
                 'assets': {
-                    'image': {
+                    'image': [{
                         'asset_type': 'image',
                         'url': 'https://cdn.example.com/banner-300x250.jpg',
                         'width': 300,
                         'height': 250
-                    }
+                    }]
                 }
             },
             {
@@ -928,13 +928,13 @@ async def main():
                 'name': 'Product Demo 15s',
                 'format_kind': 'video_hosted',
                 'assets': {
-                    'video': {
+                    'video': [{
                         'asset_type': 'video',
                         'url': 'https://cdn.example.com/demo-15s.mp4',
                         'width': 1920,
                         'height': 1080,
                         'duration_ms': 15000
-                    }
+                    }]
                 }
             },
             {
@@ -942,12 +942,12 @@ async def main():
                 'name': 'Summer Sale Banner 728x90',
                 'format_kind': 'image',
                 'assets': {
-                    'image': {
+                    'image': [{
                         'asset_type': 'image',
                         'url': 'https://cdn.example.com/banner-728x90.jpg',
                         'width': 728,
                         'height': 90
-                    }
+                    }]
                 }
             }
         ]
@@ -990,10 +990,10 @@ const result = await testAgent.syncCreatives({
       name: "AI-Generated Summer Banner",
       format_kind: "image",
       assets: {
-        prompt: {
+        prompt: [{
           asset_type: "text",
           content: "Create a summer banner for outdoor enthusiasts. Headline: Summer gear built for every trail. CTA: Shop the collection.",
-        },
+        }],
       },
     },
   ],
@@ -1035,10 +1035,10 @@ async def main():
             'name': 'AI-Generated Summer Banner',
             'format_kind': 'image',
             'assets': {
-                'prompt': {
+                'prompt': [{
                     'asset_type': 'text',
                     'content': 'Create a summer banner for outdoor enthusiasts. Headline: Summer gear built for every trail. CTA: Shop the collection.'
-                }
+                }]
             }
         }]
     )
@@ -1079,13 +1079,13 @@ const result = await testAgent.syncCreatives({
       name: "Test Creative",
       format_kind: "video_hosted",
       assets: {
-        video: {
+        video: [{
           asset_type: "video",
           url: "https://cdn.example.com/test-video.mp4",
           width: 1920,
           height: 1080,
           duration_ms: 30000,
-        },
+        }],
       },
     },
   ],
@@ -1133,13 +1133,13 @@ async def main():
             'name': 'Test Creative',
             'format_kind': 'video_hosted',
             'assets': {
-                'video': {
+                'video': [{
                     'asset_type': 'video',
                     'url': 'https://cdn.example.com/test-video.mp4',
                     'width': 1920,
                     'height': 1080,
                     'duration_ms': 30000
-                }
+                }]
             }
         }]
     )
@@ -1185,13 +1185,13 @@ const result = await testAgent.syncCreatives({
       name: "Summer Sale 30s - Updated",
       format_kind: "video_hosted",
       assets: {
-        video: {
+        video: [{
           asset_type: "video",
           url: "https://cdn.example.com/updated-video.mp4",
           width: 1920,
           height: 1080,
           duration_ms: 30000,
-        },
+        }],
       },
     },
     {
@@ -1199,12 +1199,12 @@ const result = await testAgent.syncCreatives({
       name: "Summer Sale Banner - Updated",
       format_kind: "image",
       assets: {
-        image: {
+        image: [{
           asset_type: "image",
           url: "https://cdn.example.com/updated-banner.jpg",
           width: 300,
           height: 250,
-        },
+        }],
       },
     },
   ],
@@ -1248,13 +1248,13 @@ async def main():
                 'name': 'Summer Sale 30s - Updated',
                 'format_kind': 'video_hosted',
                 'assets': {
-                    'video': {
+                    'video': [{
                         'asset_type': 'video',
                         'url': 'https://cdn.example.com/updated-video.mp4',
                         'width': 1920,
                         'height': 1080,
                         'duration_ms': 30000
-                    }
+                    }]
                 }
             },
             {
@@ -1262,12 +1262,12 @@ async def main():
                 'name': 'Summer Sale Banner - Updated',
                 'format_kind': 'image',
                 'assets': {
-                    'image': {
+                    'image': [{
                         'asset_type': 'image',
                         'url': 'https://cdn.example.com/updated-banner.jpg',
                         'width': 300,
                         'height': 250
-                    }
+                    }]
                 }
             }
         ]

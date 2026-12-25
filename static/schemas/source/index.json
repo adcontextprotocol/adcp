@@ -2108,10 +2108,6 @@
           "$ref": "/schemas/media-buy/product-purchase-input.json",
           "description": "Request-only canonical direct product selection with targeting inheritance and null-clear semantics"
         },
-        "compatibility-purchase-coordinator-input": {
-          "$ref": "/schemas/media-buy/legacy-purchase-continuation-input.json",
-          "description": "SDK-local fail-closed input for redeeming a deprecated products-only compatibility continuation"
-        },
         "commercial-terms": {
           "$ref": "/schemas/media-buy/commercial-terms.json",
           "description": "Typed immutable commercial envelope shared by direct purchases and proposals"

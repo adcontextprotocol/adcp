@@ -95,9 +95,10 @@ test('x-deprecated-enum-values only lists values the enum still accepts', () => 
   assert.deepEqual(offenders, []);
 });
 
-test('rate-limited scope accepts all and the deprecated global', async () => {
+test('rate-limited scope accepts all, and 4.0 rejects the removed global', async () => {
   const validate = await compile(readSchema('error-details/rate-limited.json'));
-  for (const scope of ['account', 'tool', 'global', 'all']) {
+  for (const scope of ['account', 'tool', 'all']) {
     assert.equal(validate({ limit: 10, remaining: 0, window_seconds: 60, scope }), true, scope);
   }
+  assert.equal(validate({ limit: 10, remaining: 0, window_seconds: 60, scope: 'global' }), false);
 });

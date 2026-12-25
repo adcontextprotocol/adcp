@@ -32,11 +32,8 @@ const BASE_PRODUCT = {
     { publisher_domain: "social.example", selection_type: "all" },
   ],
   delivery_type: "non_guaranteed",
-  format_ids: [
-    {
-      agent_url: "https://creative.adcontextprotocol.org",
-      id: "display_300x250",
-    },
+  format_options: [
+    { format_kind: "image", params: { width: 300, height: 250 } },
   ],
   pricing_options: [
     {

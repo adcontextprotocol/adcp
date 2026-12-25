@@ -53,23 +53,10 @@
       "description": "Cursor pagination. With reporting_revision_id, pages immutable authoritative rows while all revision metadata repeats on every page."
     },
     "status_filter": {
-      "oneOf": [
-        {
-          "$ref": "/schemas/enums/media-buy-status.json",
-          "deprecated": true,
-          "x-deprecated-in": "3.3.0",
-          "x-removed-in": "4.0.0",
-          "description": "Deprecated in 3.3, removed in 4.0. The single-value form: send a one-item array instead."
-        },
-        {
-          "type": "array",
-          "items": {
-            "$ref": "/schemas/enums/media-buy-status.json"
-          },
-          "minItems": 1
-        }
-      ],
-      "description": "Filter by status. Can be a single status or array of statuses"
+      "type": "array",
+      "items": { "$ref": "/schemas/enums/media-buy-status.json" },
+      "minItems": 1,
+      "description": "Filter by status, as an array of statuses. 4.0 removes the single-status form (#8477)."
     },
     "start_date": {
       "type": "string",
