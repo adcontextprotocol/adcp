@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/core/creative-review-sla.json",
   "title": "Creative Review SLA",
-  "description": "Time from seller receipt of a creative review submission to an approved or rejected decision for a format the product accepts. Ingestion, processing, pending_review, and suspended are not terminal decisions. Applies to each accepted review submission independently. Idempotent replay does not restart the clock; changed content requiring review starts a new clock. An absent object, or an absent completion_max, means no review commitment. Elapsed time includes non-working time (P1D = PT24H). Business time uses the referenced calendar's working periods and business_day_minutes for P1D. Compare clocks using deadlines for the same receipt time. Only creative review carries a business clock; other SLA windows are elapsed time.",
+  "description": "Time from seller receipt of a creative review submission to an approved or rejected decision for a format the product accepts. Ingestion, processing, pending_review, and suspended are not terminal decisions. Applies to each accepted review submission independently. Idempotent replay does not restart the clock; changed content requiring review starts a new clock. Absence means no review commitment. Elapsed time includes non-working time (P1D = PT24H). Business time uses the referenced calendar's working periods and business_day_minutes for P1D. Compare clocks using deadlines for the same receipt time. Only creative review carries a business clock; other SLA windows are elapsed time.",
   "x-added-in": "3.3.0",
   "type": "object",
   "properties": {
@@ -26,14 +26,6 @@
       "pattern": "^P(?!$)(\\d+Y)?(\\d+M)?(\\d+D)?(T(\\d+H)?(\\d+M)?(\\d+S)?)?$",
       "examples": ["PT5M", "PT4H"]
     },
-    "typical_duration": {
-      "type": "string",
-      "maxLength": 255,
-      "x-added-in": "4.0.0",
-      "description": "ISO 8601 duration from seller receipt to a decision that most submissions take, as the seller or its platform publishes it. Informational and never a commitment: a buyer MUST NOT treat a decision that takes longer as a breach. Measured on the same clock as the rest of this object. MAY appear without completion_max. SHOULD NOT exceed completion_max. A 3.x schema rejects a review SLA without completion_max, so a seller serving a 3.x caller omits review_sla unless completion_max is present.",
-      "pattern": "^P(?!$)(\\d+Y)?(\\d+M)?(\\d+D)?(T(\\d+H)?(\\d+M)?(\\d+S)?)?$",
-      "examples": ["PT24H", "P1D"]
-    },
     "completion_max": {
       "type": "string",
       "maxLength": 255,
@@ -42,17 +34,13 @@
       "examples": ["PT24H", "P1D", "P2D"]
     }
   },
-  "anyOf": [
-    { "required": ["completion_max"] },
-    { "required": ["typical_duration"] }
-  ],
+  "required": ["completion_max"],
   "allOf": [
     {
       "if": { "properties": { "clock": { "const": "business" } }, "required": ["clock"] },
       "then": {
         "required": ["business_calendar_id"],
         "properties": {
-          "typical_duration": { "pattern": "^P(?!$)(?:[0-9]+D)?(?:T(?=[0-9])(?:[0-9]+H)?(?:[0-9]+M)?(?:[0-9]+S)?)?$" },
           "response_max": { "pattern": "^P(?!$)(?:[0-9]+D)?(?:T(?=[0-9])(?:[0-9]+H)?(?:[0-9]+M)?(?:[0-9]+S)?)?$" },
           "completion_max": { "pattern": "^P(?!$)(?:[0-9]+D)?(?:T(?=[0-9])(?:[0-9]+H)?(?:[0-9]+M)?(?:[0-9]+S)?)?$" }
         }

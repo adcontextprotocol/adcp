@@ -6,7 +6,6 @@
   "x-adcp-validation": {
     "verifier_constraints": {
       "change_term_link": "When change_term_id is present, it resolves to exactly one accepted_proposal.commercial_terms.change_terms[].term_id whose action, service_mode, and processing_sla agree with this projection.",
-      "legacy_alias_agreement": "When change_term_id and deprecated terms_ref are both present and terms_ref is being used as the proposal-term link, their values are identical. A 3.1 terms_ref with no accepted change term remains an opaque legacy commercial pointer and MUST NOT be reinterpreted as authority.",
       "applicable_package_scope": "Every applicable_package_ids value identifies a package of this media buy."
     }
   },
@@ -32,13 +31,18 @@
     "review_sla": {
       "$ref": "/schemas/core/creative-review-sla.json",
       "x-added-in": "3.3.0",
-      "description": "Product review SLA resolved for applicable packages: a commitment (completion_max) and/or a typical time. Separate from the SLA for applying the creative mutation; not a negotiated change term."
+      "description": "Product review commitment resolved for applicable packages. Separate from the SLA for applying the creative mutation; not a negotiated change term."
+    },
+    "typical_review_duration": {
+      "type": "string",
+      "maxLength": 255,
+      "x-added-in": "4.0.0",
+      "pattern": "^P(?!$)(\\d+Y)?(\\d+M)?(\\d+D)?(T(\\d+H)?(\\d+M)?(\\d+S)?)?$",
+      "examples": ["PT24H", "P1D"],
+      "description": "ISO 8601 duration, in elapsed time, from seller receipt of a creative review submission to the approved or rejected decision that most submissions get, as the seller or its platform publishes it. Informational and never a commitment: a buyer MUST NOT treat a decision that takes longer as a breach. SHOULD NOT exceed review_sla.completion_max when both are present."
     },
     "change_term_id": {
       "$ref": "/schemas/core/media-buy-change-term-id.json"
-    },
-    "terms_ref": {
-      "$ref": "/schemas/core/media-buy-legacy-terms-ref.json"
     },
     "applicable_package_ids": {
       "type": "array",
@@ -54,7 +58,7 @@
       "if": { "properties": { "action": { "type": "string", "const": "update_creative_start_policy" } }, "required": ["action"] },
       "then": {
         "required": ["task", "applicable_package_ids"],
-        "properties": { "task": { "type": "string", "const": "control_media_buy" }, "change_term_id": false, "terms_ref": false }
+        "properties": { "task": { "type": "string", "const": "control_media_buy" }, "change_term_id": false }
       }
     },
     {
@@ -63,10 +67,10 @@
     },
     {
       "if": { "properties": { "action": { "const": "report_media_buy_issue" } }, "required": ["action"] },
-      "then": { "required": ["task"], "properties": { "sla": { "$ref": "/schemas/core/escalation-sla.json" }, "mode": { "const": "seller_managed" }, "task": { "const": "report_media_buy_issue" }, "change_term_id": false, "terms_ref": false } }
+      "then": { "required": ["task"], "properties": { "sla": { "$ref": "/schemas/core/escalation-sla.json" }, "mode": { "const": "seller_managed" }, "task": { "const": "report_media_buy_issue" }, "change_term_id": false } }
     },
     {
-      "if": { "required": ["review_sla"] },
+      "if": { "anyOf": [{ "required": ["review_sla"] }, { "required": ["typical_review_duration"] }] },
       "then": { "properties": { "action": { "enum": ["sync_creatives", "replace_creative", "update_creative_assignments"] } } }
     }
   ],

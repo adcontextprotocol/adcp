@@ -477,13 +477,13 @@
           "name": "Brand Hero Video 30s",
           "format_kind": "video_hosted",
           "assets": {
-            "video": {
+            "video": [{
               "asset_type": "video",
               "url": "https://cdn.example.com/hero-video.mp4",
               "width": 1920,
               "height": 1080,
               "duration_ms": 30000
-            }
+            }]
           },
           "tags": [
             "q1_2026",
@@ -513,15 +513,15 @@
           "name": "Holiday Campaign Hero",
           "format_kind": "image",
           "assets": {
-            "product_catalog": {
+            "product_catalog": [{
               "asset_type": "catalog",
               "type": "product",
               "catalog_id": "winter-products"
-            },
-            "generation_prompt": {
+            }],
+            "generation_prompt": [{
               "asset_type": "text",
               "content": "Create a warm, festive holiday campaign featuring winter products"
-            }
+            }]
           },
           "tags": [
             "holiday",
@@ -545,13 +545,13 @@
           "name": "Brand Hero Video 30s - Updated",
           "format_kind": "video_hosted",
           "assets": {
-            "video": {
+            "video": [{
               "asset_type": "video",
               "url": "https://cdn.example.com/updated-hero.mp4",
               "width": 1920,
               "height": 1080,
               "duration_ms": 30000
-            }
+            }]
           }
         },
         {
@@ -559,12 +559,12 @@
           "name": "Display Banner 300x250 - Updated",
           "format_kind": "image",
           "assets": {
-            "image": {
+            "image": [{
               "asset_type": "image",
               "url": "https://cdn.example.com/updated-banner.png",
               "width": 300,
               "height": 250
-            }
+            }]
           }
         }
       ]

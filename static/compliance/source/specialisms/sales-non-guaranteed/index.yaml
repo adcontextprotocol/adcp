@@ -376,7 +376,7 @@ phases:
             when the seller does not require creative assignment
           - confirmed_at: timestamp
           - packages: confirmed line items with bid prices acknowledged
-          - valid_actions: include the actions available in the current lifecycle state
+          - available_actions: include the actions available in the current lifecycle state
 
           Bids below floor_price should be rejected with a clear error when the
           pricing option declares a floor_price.
@@ -467,7 +467,7 @@ phases:
           - status: pending_creatives while waiting for library creatives, or active
             when creative assignment is not required
           - packages: line items with current delivery and pacing fields
-          - valid_actions: actions valid for the reported lifecycle state
+          - available_actions: actions valid for the reported lifecycle state
 
         sample_request:
           account:

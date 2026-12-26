@@ -237,7 +237,7 @@ curl -X POST https://test-agent.adcontextprotocol.org/sales/mcp \
   }'
 ```
 
-The `media_buys[0].status` field is one of `pending_creatives`, `pending_start`, `active`, `paused`, `completed`, `rejected`, or `canceled`. The `available_actions` array tells you what the buyer can do next; each entry carries the `action` and the `mode` the seller honors it in. (The flat `valid_actions` array is deprecated and removed in 4.0.)
+The `media_buys[0].status` field is one of `pending_creatives`, `pending_start`, `active`, `paused`, `completed`, `rejected`, or `canceled`. The `available_actions` array tells you what the buyer can do next; each entry carries the `action` and the `mode` the seller honors it in. (4.0 removes the flat `valid_actions` array that 3.x returned beside it.)
 
 ## Async polling
 

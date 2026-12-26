@@ -127,6 +127,8 @@ test('creative review requires a completion commitment and is available through 
   accepts(validatePolicy, { ...policy, review_sla: { completion_max: 'PT4H' } });
   rejects(validatePolicy, { ...policy, review_sla: { response_max: 'PT5M' } });
   rejects(validatePolicy, { ...policy, review_sla: { clock: 'business', completion_max: 'P1D' } });
+  accepts(validatePolicy, { ...policy, review_sla: undefined, typical_review_duration: 'PT24H' });
+  rejects(validatePolicy, { ...policy, typical_review_duration: 'P' });
   const validateProduct = await compile('core/canonical-product.json');
   accepts(validateProduct, { product_id: 'streamhaus_display', name: 'Display', creative_policy: policy });
   const validateFields = await compile('media-buy/product-fields.json');
@@ -139,11 +141,14 @@ test('creative review is distinct from action ingestion and restricted to review
     const validate = await compile(name);
     rejects(validate, { action: 'replace_creative', modes: ['seller_managed'], review_sla: business });
     rejects(validate, { action: 'pause', modes: ['seller_managed'], review_sla: business });
+    rejects(validate, { action: 'replace_creative', modes: ['seller_managed'], typical_review_duration: 'P1D' });
   }
   for (const name of ['core/media-buy-available-action.json', 'core/canonical-media-buy-action.json']) {
     const validate = await compile(name);
     accepts(validate, { action: 'replace_creative', task: 'sync_creatives', mode: 'seller_managed', sla: { completion_max: 'PT5M' }, review_sla: business, applicable_package_ids: ['package_video'] });
     rejects(validate, { action: 'pause', task: 'control_media_buy', mode: 'self_serve', review_sla: business });
+    accepts(validate, { action: 'replace_creative', task: 'sync_creatives', mode: 'seller_managed', typical_review_duration: 'PT24H' });
+    rejects(validate, { action: 'pause', task: 'control_media_buy', mode: 'self_serve', typical_review_duration: 'PT24H' });
   }
 });
 
@@ -196,7 +201,6 @@ test('report actions resolve through product and buy projections with elapsed cr
     rejects(validate, { ...value, task: 'control_media_buy' });
     rejects(validate, { ...value, mode: 'self_serve' });
     rejects(validate, { ...value, change_term_id: 'report_right' });
-    rejects(validate, { ...value, terms_ref: 'commercial_terms' });
     const withoutTask = { ...value };
     delete withoutTask.task;
     rejects(validate, withoutTask);
@@ -302,7 +306,7 @@ test('report and polling responses separate stored snapshots from task errors', 
 
 test('capability declarations publish calendars without implying a product timing promise', async () => {
   const validate = await compile('protocol/get-adcp-capabilities-response.json');
-  const value = { status: 'completed', adcp_version: '3.3', adcp: { major_versions: [3], supported_versions: ['3.3'], idempotency: { supported: true, replay_ttl_seconds: 86400 } }, supported_protocols: ['media_buy'], business_calendars: [calendar], media_buy: { issue_reporting: true } };
+  const value = { status: 'completed', adcp_version: '3.3', adcp: { supported_versions: ['3.3'], idempotency: { supported: true, replay_ttl_seconds: 86400 } }, supported_protocols: ['media_buy'], business_calendars: [calendar], media_buy: { issue_reporting: true } };
   accepts(validate, value);
   rejects(validate, { ...value, business_calendars: [] });
   rejects(validate, { ...value, business_calendars: [{ ...calendar, timezone: 'inventory_local' }] });

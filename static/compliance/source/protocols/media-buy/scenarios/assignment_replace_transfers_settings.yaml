@@ -142,27 +142,27 @@ phases:
               format_kind: "image"
               assets:
                 image:
-                  asset_type: "image"
-                  url: "https://cdn.pinnacle-agency.example/replace-hero-v1.png"
-                  width: 300
-                  height: 250
+                  - asset_type: "image"
+                    url: "https://cdn.pinnacle-agency.example/replace-hero-v1.png"
+                    width: 300
+                    height: 250
                 click_url:
-                  asset_type: "url"
-                  url_type: "clickthrough"
-                  url: "https://acmeoutdoor.example/v1"
+                  - asset_type: "url"
+                    url_type: "clickthrough"
+                    url: "https://acmeoutdoor.example/v1"
             - creative_id: "replace_hero_v2"
               name: "Replace hero v2"
               format_kind: "image"
               assets:
                 image:
-                  asset_type: "image"
-                  url: "https://cdn.pinnacle-agency.example/replace-hero-v2.png"
-                  width: 300
-                  height: 250
+                  - asset_type: "image"
+                    url: "https://cdn.pinnacle-agency.example/replace-hero-v2.png"
+                    width: 300
+                    height: 250
                 click_url:
-                  asset_type: "url"
-                  url_type: "clickthrough"
-                  url: "https://acmeoutdoor.example/v2"
+                  - asset_type: "url"
+                    url_type: "clickthrough"
+                    url: "https://acmeoutdoor.example/v2"
           assignment_operations:
             - operation: "assign"
               creative_id: "replace_hero_v1"
@@ -231,14 +231,14 @@ phases:
               format_kind: "image"
               assets:
                 image:
-                  asset_type: "image"
-                  url: "https://cdn.pinnacle-agency.example/replace-hero-v2.png"
-                  width: 300
-                  height: 250
+                  - asset_type: "image"
+                    url: "https://cdn.pinnacle-agency.example/replace-hero-v2.png"
+                    width: 300
+                    height: 250
                 click_url:
-                  asset_type: "url"
-                  url_type: "clickthrough"
-                  url: "https://acmeoutdoor.example/v2"
+                  - asset_type: "url"
+                    url_type: "clickthrough"
+                    url: "https://acmeoutdoor.example/v2"
           assignment_operations:
             - operation: "replace"
               creative_id: "replace_hero_v2"

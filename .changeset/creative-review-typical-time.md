@@ -1,7 +1,5 @@
 ---
-"adcontextprotocol": major
+"adcontextprotocol": minor
 ---
 
-Add a non-binding `typical_duration` duration to `creative-review-sla`, so a seller can state a usual review time without committing to a bound. `completion_max` is no longer required when `typical_duration` is present. Closes #9424.
-
-Breaking: `completion_max` is no longer required on `review_sla`; an object may carry only `typical_duration`. Readers MUST handle a missing `completion_max`.
+Add optional, non-binding `typical_review_duration` beside `review_sla` on a product's creative policy and a buy's available actions, so a seller can state a usual creative review time without committing to a bound. `review_sla` is unchanged. Closes #9424.

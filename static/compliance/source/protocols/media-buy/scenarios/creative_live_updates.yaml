@@ -152,52 +152,52 @@ phases:
               format_kind: "image"
               assets: &meta_assets
                 image:
-                  asset_type: "image"
-                  url: "https://cdn.pinnacle-agency.example/live-meta-v1.png"
-                  width: 300
-                  height: 250
+                  - asset_type: "image"
+                    url: "https://cdn.pinnacle-agency.example/live-meta-v1.png"
+                    width: 300
+                    height: 250
                 click_url:
-                  asset_type: "url"
-                  url_type: "clickthrough"
-                  url: "https://acmeoutdoor.example/live"
+                  - asset_type: "url"
+                    url_type: "clickthrough"
+                    url: "https://acmeoutdoor.example/live"
                 impression_tracker:
-                  asset_type: "url"
-                  url_type: "tracker_pixel"
-                  url: "https://measure.pinnacle-agency.example/live/i1"
+                  - asset_type: "url"
+                    url_type: "tracker_pixel"
+                    url: "https://measure.pinnacle-agency.example/live/i1"
             - creative_id: "live_tracker_banner"
               name: "Live tracker banner"
               format_kind: "image"
               assets:
                 image:
-                  asset_type: "image"
-                  url: "https://cdn.pinnacle-agency.example/live-tracker-v1.png"
-                  width: 300
-                  height: 250
+                  - asset_type: "image"
+                    url: "https://cdn.pinnacle-agency.example/live-tracker-v1.png"
+                    width: 300
+                    height: 250
                 click_url:
-                  asset_type: "url"
-                  url_type: "clickthrough"
-                  url: "https://acmeoutdoor.example/live"
+                  - asset_type: "url"
+                    url_type: "clickthrough"
+                    url: "https://acmeoutdoor.example/live"
                 impression_tracker:
-                  asset_type: "url"
-                  url_type: "tracker_pixel"
-                  url: "https://measure.pinnacle-agency.example/live/i1"
+                  - asset_type: "url"
+                    url_type: "tracker_pixel"
+                    url: "https://measure.pinnacle-agency.example/live/i1"
             - creative_id: "live_staged_banner"
               name: "Live staged banner"
               format_kind: "image"
               assets:
                 image:
-                  asset_type: "image"
-                  url: "https://cdn.pinnacle-agency.example/live-staged-v1.png"
-                  width: 300
-                  height: 250
+                  - asset_type: "image"
+                    url: "https://cdn.pinnacle-agency.example/live-staged-v1.png"
+                    width: 300
+                    height: 250
                 click_url:
-                  asset_type: "url"
-                  url_type: "clickthrough"
-                  url: "https://acmeoutdoor.example/live"
+                  - asset_type: "url"
+                    url_type: "clickthrough"
+                    url: "https://acmeoutdoor.example/live"
                 impression_tracker:
-                  asset_type: "url"
-                  url_type: "tracker_pixel"
-                  url: "https://measure.pinnacle-agency.example/live/i1"
+                  - asset_type: "url"
+                    url_type: "tracker_pixel"
+                    url: "https://measure.pinnacle-agency.example/live/i1"
           idempotency_key: "$generate:uuid_v4#creative_live_updates_initial_sync"
           context:
             correlation_id: "creative_live_updates--initial_sync"
@@ -324,18 +324,18 @@ phases:
               format_kind: "image"
               assets:
                 image:
-                  asset_type: "image"
-                  url: "https://cdn.pinnacle-agency.example/live-tracker-v1.png"
-                  width: 300
-                  height: 250
+                  - asset_type: "image"
+                    url: "https://cdn.pinnacle-agency.example/live-tracker-v1.png"
+                    width: 300
+                    height: 250
                 click_url:
-                  asset_type: "url"
-                  url_type: "clickthrough"
-                  url: "https://acmeoutdoor.example/live"
+                  - asset_type: "url"
+                    url_type: "clickthrough"
+                    url: "https://acmeoutdoor.example/live"
                 impression_tracker:
-                  asset_type: "url"
-                  url_type: "tracker_pixel"
-                  url: "https://measure.pinnacle-agency.example/live/i2"
+                  - asset_type: "url"
+                    url_type: "tracker_pixel"
+                    url: "https://measure.pinnacle-agency.example/live/i2"
           idempotency_key: "$generate:uuid_v4#creative_live_updates_tracker"
           context:
             correlation_id: "creative_live_updates--tracker"
@@ -374,7 +374,7 @@ phases:
           - check: response_schema
             description: "Response matches list-creatives-response.json"
           - check: field_value
-            path: "creatives[0].assets.impression_tracker.url"
+            path: "creatives[0].assets.impression_tracker[0].url"
             value: "https://measure.pinnacle-agency.example/live/i2"
             description: "The changed tracker serves immediately"
           - check: field_value
@@ -404,18 +404,18 @@ phases:
               format_kind: "image"
               assets:
                 image:
-                  asset_type: "image"
-                  url: "https://cdn.pinnacle-agency.example/live-staged-v2.png"
-                  width: 300
-                  height: 250
+                  - asset_type: "image"
+                    url: "https://cdn.pinnacle-agency.example/live-staged-v2.png"
+                    width: 300
+                    height: 250
                 click_url:
-                  asset_type: "url"
-                  url_type: "clickthrough"
-                  url: "https://acmeoutdoor.example/live"
+                  - asset_type: "url"
+                    url_type: "clickthrough"
+                    url: "https://acmeoutdoor.example/live"
                 impression_tracker:
-                  asset_type: "url"
-                  url_type: "tracker_pixel"
-                  url: "https://measure.pinnacle-agency.example/live/i1"
+                  - asset_type: "url"
+                    url_type: "tracker_pixel"
+                    url: "https://measure.pinnacle-agency.example/live/i1"
           idempotency_key: "$generate:uuid_v4#creative_live_updates_stage_v2"
           context:
             correlation_id: "creative_live_updates--stage_v2"
@@ -463,7 +463,7 @@ phases:
             value: "approved"
             description: "The serving version stays approved"
           - check: field_value
-            path: "creatives[0].assets.image.url"
+            path: "creatives[0].assets.image[0].url"
             value: "https://cdn.pinnacle-agency.example/live-staged-v1.png"
             description: "The approved prior version is the only one that serves"
           - check: field_value
@@ -505,7 +505,7 @@ phases:
           - check: response_schema
             description: "Response matches list-creatives-response.json"
           - check: field_value
-            path: "creatives[0].assets.image.url"
+            path: "creatives[0].assets.image[0].url"
             value: "https://cdn.pinnacle-agency.example/live-staged-v2.png"
             description: "Promotion makes the staged content the serving version"
           - check: field_absent
@@ -528,18 +528,18 @@ phases:
               format_kind: "image"
               assets:
                 image:
-                  asset_type: "image"
-                  url: "https://cdn.pinnacle-agency.example/live-staged-v3.png"
-                  width: 300
-                  height: 250
+                  - asset_type: "image"
+                    url: "https://cdn.pinnacle-agency.example/live-staged-v3.png"
+                    width: 300
+                    height: 250
                 click_url:
-                  asset_type: "url"
-                  url_type: "clickthrough"
-                  url: "https://acmeoutdoor.example/live"
+                  - asset_type: "url"
+                    url_type: "clickthrough"
+                    url: "https://acmeoutdoor.example/live"
                 impression_tracker:
-                  asset_type: "url"
-                  url_type: "tracker_pixel"
-                  url: "https://measure.pinnacle-agency.example/live/i1"
+                  - asset_type: "url"
+                    url_type: "tracker_pixel"
+                    url: "https://measure.pinnacle-agency.example/live/i1"
           idempotency_key: "$generate:uuid_v4#creative_live_updates_stage_v3"
           context:
             correlation_id: "creative_live_updates--stage_v3"
@@ -592,7 +592,7 @@ phases:
             value: "approved"
             description: "Under keeps_prior the creative stays approved"
           - check: field_value
-            path: "creatives[0].assets.image.url"
+            path: "creatives[0].assets.image[0].url"
             value: "https://cdn.pinnacle-agency.example/live-staged-v2.png"
             description: "The prior version keeps serving"
           - check: field_value
@@ -619,18 +619,18 @@ phases:
               format_kind: "image"
               assets:
                 image:
-                  asset_type: "image"
-                  url: "https://cdn.pinnacle-agency.example/live-staged-v2.png"
-                  width: 300
-                  height: 250
+                  - asset_type: "image"
+                    url: "https://cdn.pinnacle-agency.example/live-staged-v2.png"
+                    width: 300
+                    height: 250
                 click_url:
-                  asset_type: "url"
-                  url_type: "clickthrough"
-                  url: "https://acmeoutdoor.example/live"
+                  - asset_type: "url"
+                    url_type: "clickthrough"
+                    url: "https://acmeoutdoor.example/live"
                 impression_tracker:
-                  asset_type: "url"
-                  url_type: "tracker_pixel"
-                  url: "https://measure.pinnacle-agency.example/live/i1"
+                  - asset_type: "url"
+                    url_type: "tracker_pixel"
+                    url: "https://measure.pinnacle-agency.example/live/i1"
           idempotency_key: "$generate:uuid_v4#creative_live_updates_withdraw"
           context:
             correlation_id: "creative_live_updates--withdraw"

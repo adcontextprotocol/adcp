@@ -618,7 +618,7 @@ phases:
           - status: pending_creatives (awaiting spot files) or active
           - packages: line items with confirmed budget, CPM rate, and flight dates
           - measurement_terms: confirmed billing vendor and guarantee window (c7)
-          - valid_actions: sync_creatives as the next step
+          - available_actions: sync_creatives as the next step
 
           If traffic-manager review is needed, return a completed A2A task envelope
           whose artifact DataPart contains:
@@ -714,11 +714,11 @@ phases:
           - media_buy_id: matches what was returned from create_media_buy
           - status: pending_creatives, pending_start, active, paused, completed
           - packages: line items with scheduling confirmation
-          - valid_actions: what operations are available in this state
+          - available_actions: what operations are available in this state
 
           If pending_creatives:
           - Include message explaining that broadcast spot files are needed
-          - valid_actions should include sync_creatives
+          - available_actions should include sync_creatives
 
         sample_request:
           account:
@@ -801,13 +801,13 @@ phases:
                   value: "NOVA0042000H"
               assets:
                 video_file:
-                  asset_type: "video"
-                  url: "https://cdn.pinnacle-agency.example/nova-volta-30s.mp4"
-                  width: 1920
-                  height: 1080
-                  duration_ms: 30000
-                  container_format: "mp4"
-                  video_codec: "h264"
+                  - asset_type: "video"
+                    url: "https://cdn.pinnacle-agency.example/nova-volta-30s.mp4"
+                    width: 1920
+                    height: 1080
+                    duration_ms: 30000
+                    container_format: "mp4"
+                    video_codec: "h264"
             - creative_id: "volta_ev_launch_15s"
               name: "Nova Volta EV Launch - :15"
               format_kind: "video_hosted"
@@ -816,13 +816,13 @@ phases:
                   value: "NOVA0042001H"
               assets:
                 video_file:
-                  asset_type: "video"
-                  url: "https://cdn.pinnacle-agency.example/nova-volta-15s.mp4"
-                  width: 1920
-                  height: 1080
-                  duration_ms: 15000
-                  container_format: "mp4"
-                  video_codec: "h264"
+                  - asset_type: "video"
+                    url: "https://cdn.pinnacle-agency.example/nova-volta-15s.mp4"
+                    width: 1920
+                    height: 1080
+                    duration_ms: 15000
+                    container_format: "mp4"
+                    video_codec: "h264"
 
           assignment_operations:
             - operation: "assign"

@@ -27,6 +27,7 @@
       "reporting_capabilities",
       "measurement_terms",
       "performance_standards",
+      "cancellation_policy",
       "catalog_types",
       "signal_targeting_allowed",
       "signal_targeting_rules",
@@ -48,7 +49,9 @@
       "execution_requirements",
       "expires_at",
       "allowed_actions",
-      "creative_policy"
+      "creative_policy",
+      "product_card",
+      "product_card_detailed"
     ]
   }
 }
