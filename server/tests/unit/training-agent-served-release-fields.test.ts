@@ -25,9 +25,9 @@ describe('served-release field gate (#8487)', () => {
       { properties?: Record<string, unknown>; additionalProperties?: unknown } | undefined;
     expect(threeTwo?.additionalProperties).toBe(true);
     for (const field of withheld) expect(threeTwo?.properties, field).not.toHaveProperty(field);
-    // 3.3 still excludes the product cards that 4.0 adds to the compact product (#9563).
+    // 3.3 still excludes what 4.0 adds to the compact product (#9563, #9736).
     expect(propertiesAddedAfterRelease('core/canonical-product.json', '3.3-beta.1'))
-      .toEqual(new Set(['product_card', 'product_card_detailed']));
+      .toEqual(new Set(['cancellation_policy', 'product_card', 'product_card_detailed']));
     expect(propertiesAddedAfterRelease('core/canonical-product.json', '4.0-beta.0')).toEqual(new Set());
   });
 
@@ -38,6 +38,16 @@ describe('served-release field gate (#8487)', () => {
     const product = { product_id: 'p1', name: 'Premium video', product_card: card, product_card_detailed: card };
     expect(fieldsAddedAfterRelease(product, 'core/canonical-product.json', '3.3'))
       .toEqual(['/product_card', '/product_card_detailed']);
+    expect(omitFieldsAddedAfterRelease(product, 'core/canonical-product.json', '3.3'))
+      .toEqual({ product_id: 'p1', name: 'Premium video' });
+    expect(omitFieldsAddedAfterRelease(product, 'core/canonical-product.json', '4.0')).toBe(product);
+  });
+
+  it('withholds the 4.0 cancellation policy from a 3.3 compact product and purchase (#9736)', () => {
+    expect(propertiesAddedAfterRelease('media-buy/product-purchase.json', '3.3')).toEqual(new Set(['cancellation_policy']));
+    expect(propertiesAddedAfterRelease('core/cancellation-policy.json', '3.3')).toEqual(new Set(['max_share', 'canceled_amount', 'dated_shares']));
+    const policy = { notice_period: { interval: 14, unit: 'days' }, cancellation_fee: { type: 'none' } };
+    const product = { product_id: 'p1', name: 'Premium video', cancellation_policy: policy };
     expect(omitFieldsAddedAfterRelease(product, 'core/canonical-product.json', '3.3'))
       .toEqual({ product_id: 'p1', name: 'Premium video' });
     expect(omitFieldsAddedAfterRelease(product, 'core/canonical-product.json', '4.0')).toBe(product);
