@@ -12,6 +12,8 @@
     "fired_at": { "$ref": "/schemas/core/timestamp.json" },
     "subscriber_id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[A-Za-z0-9_.:-]{1,64}$" },
     "account_id": { "type": "string", "maxLength": 255, "minLength": 1, "x-entity": "account" },
+    "delivery_config_id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[A-Za-z0-9_.:-]{1,64}$", "x-entity": "reporting_delivery_config" },
+    "feed_purpose": { "type": "string", "enum": ["pacing", "analytics", "billing"] },
     "change_kind": { "type": "string", "enum": ["revision_published", "adjustment_published"] },
     "reporting_revision_id": { "type": "string", "minLength": 1, "maxLength": 255, "pattern": "^[A-Za-z0-9_.:-]{1,255}$", "x-entity": "reporting_revision" },
     "supersedes_reporting_revision_id": { "type": "string", "minLength": 1, "maxLength": 255, "pattern": "^[A-Za-z0-9_.:-]{1,255}$", "x-entity": "reporting_revision" },
@@ -35,8 +37,23 @@
     }
   ],
   "x-adcp-validation": {
-    "logical_record": "One destination-independent revision or adjustment produces one logical account event even when it fans out through multiple obligations or delivery configurations. Receivers use changes_after to resolve the affected obligations and deduplicate by the immutable record identity.",
-    "empty_first_snapshot": "The seller SHOULD NOT fire this event for a revision that meets all three conditions: (a) no earlier revision of the logical slice was ever committed; (b) its finality is snapshot; and (c) row_count is 0. Firstness comes from the slice's commit history, not from whether supersedes_reporting_revision_id is present: a predecessor may have aged out of retention, and a later revision still fires when that field is absent. Control totals do not determine whether a revision is empty. The seller still commits the obligation and the revision for that period, and get_reporting_status with changes_after still returns it; receivers learn about empty periods by reading, not from this event. Every other revision fires: a revision with rows, any later snapshot revision, and every official revision, including a zero-row official revision. Every adjustment fires."
+    "logical_record": "One destination-independent revision or adjustment produces one logical account event even when it fans out through multiple obligations or delivery configurations. Apply reporting_filter to the feeds affected by that record. Omit delivery_config_id or feed_purpose when the matching feeds do not share that field's value. Receivers use changes_after to resolve the affected obligations and deduplicate by the immutable record identity.",
+    "empty_first_snapshot": "The seller SHOULD NOT fire this event for a revision that meets all three conditions: (a) no earlier revision of the logical slice was ever committed; (b) its finality is snapshot; and (c) row_count is 0. Firstness comes from the slice's commit history, not from whether supersedes_reporting_revision_id is present: a predecessor may have aged out of retention, and a later revision still fires when that field is absent. Control totals do not determine whether a revision is empty. The seller still commits the obligation and the revision for that period, and get_reporting_status with changes_after still returns it; receivers learn about empty periods by reading, not from this event. For matching subscriptions, every other revision fires: a revision with rows, any later snapshot revision, and every official revision, including a zero-row official revision. Every adjustment fires for matching subscriptions."
   },
-  "additionalProperties": true
+  "additionalProperties": true,
+  "examples": [
+    {
+      "idempotency_key": "whk_20260828_revision_0001",
+      "notification_id": "ledger_rrv_20260827_b",
+      "notification_type": "reporting.ledger_changed",
+      "fired_at": "2026-08-28T04:00:02Z",
+      "subscriber_id": "daily-analytics",
+      "account_id": "acc_123",
+      "delivery_config_id": "analytics-daily",
+      "feed_purpose": "analytics",
+      "change_kind": "revision_published",
+      "reporting_revision_id": "rrv_20260827_b",
+      "finality": "snapshot"
+    }
+  ]
 }
