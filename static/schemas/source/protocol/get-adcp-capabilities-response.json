@@ -1752,6 +1752,15 @@
           "description": "Whether this seller accepts product discovery without caller credentials. This applies to list_products and to get_products in brief or wholesale mode; it does not apply to proposal refinement or finalization, purchasing, account-scoped reads, or mutations. true means an anonymous discovery request can produce a successful response, but the response may be a public subset and may differ from results for an authenticated principal or selected account. false means these discovery calls require an authenticated principal. Absence means unspecified legacy behavior, so callers probe and handle AUTH_MISSING. A valid authenticated request is never rejected merely because credentials were supplied. true is inconsistent with account.required_for_products=true because an anonymous caller cannot select protected account context.",
           "x-added-in": "3.2.0"
         },
+        "proposal_request_constraints": {
+          "type": "array",
+          "x-added-in": "4.0.0",
+          "description": "Keys of request_proposals.constraints the seller enforces on the first request. Absent means none: buyers MUST NOT send the constraints object.",
+          "items": { "type": "string", "const": "total_budget" },
+          "minItems": 1,
+          "maxItems": 1,
+          "uniqueItems": true
+        },
         "acceptance_policy_discovery": {
           "type": "object",
           "description": "Registry-backed seller acceptance-policy discovery. Presence means the seller publishes a versioned catalog; it does not claim that the seller evaluates acceptance_context during discovery. Discovery is advisory, exact task responses remain authoritative, and absent capability means support is unknown rather than unrestricted acceptance.",

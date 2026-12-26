@@ -697,6 +697,10 @@ See [Accounts and Agents](/docs/building/by-layer/L2/accounts-and-agents#what-se
 
 Media-buy protocol capabilities. Only present if `media_buy` is in `supported_protocols`. Sellers declaring `media_buy` should also include `account` (with `supported_billing`) and `media_buy.portfolio` — buyers need both to establish billing and understand inventory coverage. Compliance testing validates their presence.
 
+#### proposal_request_constraints
+
+`media_buy.proposal_request_constraints` lists the [`request_proposals`](/docs/media-buy/task-reference/request_proposals#budget-limit-on-the-first-request) `constraints` keys the seller enforces on the first request. Absent means none, and buyers do not send `constraints`.
+
 #### anonymous_discovery
 
 `media_buy.anonymous_discovery` declares whether the seller accepts product-discovery calls without caller credentials. It covers [`list_products`](/docs/media-buy/task-reference/list_products) and [`get_products`](/docs/media-buy/task-reference/get_products) in `brief` or `wholesale` mode. It does not cover proposal refinement or finalization, purchasing, account-scoped reads, or mutations; those operations follow their normative authentication requirements.

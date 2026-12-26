@@ -156,7 +156,9 @@ describe('product discovery MCP schema parity', () => {
     // Core gender adds its shared predicate and overlay support; merged
     // discovery measures 165,140 bytes / 161.27 KiB, bounded at the next KiB
     // without relaxing standalone-schema parity.
-    expect(totalBytes).toBeLessThanOrEqual(162 * 1024);
+    // request_proposals.constraints adds the bounded total_budget object to the
+    // request tool: 166,554 bytes / 162.65 KiB measured, bounded at 163 KiB.
+    expect(totalBytes).toBeLessThanOrEqual(163 * 1024);
 
     const list = tools.find(tool => tool.name === 'list_products')!.inputSchema as JsonSchema;
     const criteria = resolveLocalRef(list, list.properties.criteria);

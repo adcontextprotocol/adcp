@@ -10,6 +10,20 @@
   "properties": {
     "outcome": { "type": "string", "enum": ["proposed", "rejected"] },
     "reason": { "type": "string", "minLength": 1 },
+    "reason_code": {
+      "type": "string",
+      "const": "constraint_unsatisfiable",
+      "x-added-in": "4.0.0",
+      "description": "Present on a rejected outcome when a request constraint could not be satisfied."
+    },
+    "unsatisfied_constraints": {
+      "type": "array",
+      "x-added-in": "4.0.0",
+      "description": "Keys of the request constraints object that no viable proposal satisfies. Present on a rejected outcome with reason_code constraint_unsatisfiable.",
+      "items": { "type": "string", "minLength": 1 },
+      "minItems": 1,
+      "uniqueItems": true
+    },
     "suggestions": {
       "type": "array",
       "items": { "type": "string", "minLength": 1 },
@@ -73,7 +87,8 @@
     "ext": { "$ref": "/schemas/core/ext.json" }
   },
   "dependencies": {
-    "collections": ["products"]
+    "collections": ["products"],
+    "unsatisfied_constraints": ["reason_code"]
   },
   "anyOf": [
     {
@@ -85,6 +100,8 @@
       "not": {
         "anyOf": [
           { "required": ["reason"] },
+          { "required": ["reason_code"] },
+          { "required": ["unsatisfied_constraints"] },
           { "required": ["suggestions"] },
           { "required": ["task_id"] }
         ]
