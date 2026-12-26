@@ -22,8 +22,16 @@
     "audience_name": {
       "type": "string",
       "description": "Human-readable audience segment name."
+    },
+    "signal_ref": {
+      "$ref": "/schemas/core/signal-ref.json",
+      "x-added-in": "4.0.0",
+      "description": "The signal this row forecasts, as targeting referenced it. Sellers SHOULD include it on rows with audience_source signal. Only with audience_source signal."
     }
   },
   "required": ["kind", "audience_id", "audience_source"],
+  "dependencies": {
+    "signal_ref": { "properties": { "audience_source": { "const": "signal" } } }
+  },
   "additionalProperties": false
 }

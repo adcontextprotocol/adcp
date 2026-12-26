@@ -641,6 +641,14 @@ asyncio.run(main())
 
 </CodeGroup>
 
+### Provisioning on a seller's own agent
+
+A platform may call an agent on behalf of that agent's own customer, for example when a marketplace creates advertiser accounts in a publisher's ad server with the publisher's credential. The agent is the seller on that call and the publisher is the caller.
+
+- `billing: "agent"` makes the caller the invoiced party: the ad server invoices the publisher whose credential the platform uses, under their existing agreement. It is the same for every advertiser, and does not describe how the advertiser pays the publisher.
+- `brand` and `operator` name the advertiser and its agency, but neither is a party to the ad server's invoicing.
+- If the ad server rejects `agent` with [`BILLING_NOT_PERMITTED_FOR_AGENT`](/docs/building/verification/compliance-catalog#error-code-billing-not-permitted-for-agent) and `suggested_billing: "operator"`, the caller SHOULD report the refusal instead of retrying with the suggested value: `operator` would ask the ad server to invoice a party that has no agreement with it.
+
 ### Handling rejection
 
 When a seller declines a request, the account entry has `status: "rejected"`:
@@ -720,7 +728,7 @@ asyncio.run(main())
 | [`ACCOUNT_IDENTITY_CONFLICT`](/docs/building/verification/compliance-catalog#error-code-account-identity-conflict) | **Deprecated in 3.3.** A deprecated `operator_identity` change targets another account's natural key | Choose a different operator identity or retain the current identity; do not retry the same desired identity unchanged |
 | [`UNSUPPORTED_FEATURE`](/docs/building/verification/compliance-catalog#error-code-unsupported-feature) | Seller does not support changing the requested attribute, or does not advertise the deprecated `operator_identity` change | Leave the attribute unchanged, or open a separate account with the attribute you need |
 | [`BILLING_NOT_SUPPORTED`](/docs/building/verification/compliance-catalog#error-code-billing-not-supported) | Seller-wide capability gate (`supported_billing` does not include the value) or per-account-relationship gate; see [Billing and Account Setup](/docs/building/by-layer/L3/error-handling#billing-and-account-setup) | Check [`get_adcp_capabilities`](/docs/protocol/get_adcp_capabilities) for `supported_billing`, adjust or omit `billing`; inspect `error.details.scope` to disambiguate capability vs account scope |
-| [`BILLING_NOT_PERMITTED_FOR_AGENT`](/docs/building/verification/compliance-catalog#error-code-billing-not-permitted-for-agent) | Seller-wide capability accepts the value, but the calling buyer agent's commercial relationship does not (e.g., passthrough-only — no payments relationship); see [Buyer-agent identity](/docs/building/by-layer/L2/accounts-and-agents#buyer-agent-identity) | Retry with `error.details.suggested_billing` (typically `operator`) when present; when absent, surface to a human — the agent cannot extend its own commercial relationship |
+| [`BILLING_NOT_PERMITTED_FOR_AGENT`](/docs/building/verification/compliance-catalog#error-code-billing-not-permitted-for-agent) | Seller-wide capability accepts the value, but the calling buyer agent's commercial relationship does not (e.g., passthrough-only — no payments relationship); see [Buyer-agent identity](/docs/building/by-layer/L2/accounts-and-agents#buyer-agent-identity) | Retry with `error.details.suggested_billing` (typically `operator`) when present; when absent, surface to a human — the agent cannot extend its own commercial relationship. Except when provisioning on a seller's own agent; see [Provisioning on a seller's own agent](#provisioning-on-a-sellers-own-agent) |
 | [`PAYMENT_TERMS_NOT_SUPPORTED`](/docs/building/verification/compliance-catalog#error-code-payment-terms-not-supported) | Seller does not accept the requested payment terms | Omit `payment_terms` to accept the seller's default, or negotiate offline |
 | [`ACCOUNT_PAYMENT_REQUIRED`](/docs/building/verification/compliance-catalog#error-code-account-payment-required) | Account has an outstanding balance requiring payment | Resolve outstanding balance or route to another account |
 | [`ACCOUNT_SUSPENDED`](/docs/building/verification/compliance-catalog#error-code-account-suspended) | Account is suspended | Contact seller to resolve |
