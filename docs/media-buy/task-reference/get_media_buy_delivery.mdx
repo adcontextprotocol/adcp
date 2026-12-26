@@ -1067,7 +1067,10 @@ The `audience_source` field indicates where the audience segment originated:
 | `third_party` | External data provider segments | No — informational |
 | `lookalike` | Platform-generated expansion from a seed | No — informational |
 | `retargeting` | Prior engagement via seller's pixel/tag | No — informational |
+| `signal` | A signal from [`get_signals`](/docs/signals/tasks/get_signals) | Yes — use `signal_targeting_groups` |
 | `unknown` | Unclassified or unrecognized audience source | No — informational |
+
+A `signal` row SHOULD carry `signal_ref`, the same reference targeting used, so the buyer can match the row to its targeting; `audience_id` stays a required, seller-defined string. A package whose delivery can't be split between the signals it targets reports no signal rows, never one row per signal that each repeats the package's delivery. Breakdown rows are never summed past what was delivered.
 
 ## Best Practices
 

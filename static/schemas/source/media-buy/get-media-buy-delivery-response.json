@@ -489,7 +489,7 @@
                     },
                     "by_audience": {
                       "type": "array",
-                      "description": "Delivery by audience segment within this package. Available when the buyer requests audience breakdown via reporting_dimensions and the seller supports it. Only 'synced' audiences are directly targetable via the targeting overlay; other sources are informational.",
+                      "description": "Delivery by audience segment within this package. Available when the buyer requests audience breakdown via reporting_dimensions and the seller supports it. 'synced' audiences (through the targeting overlay) and 'signal' rows (through signal_targeting_groups) are directly targetable; other sources are informational. A package whose delivery cannot be split between the signals it targets reports no signal rows; a seller MUST NOT report one row per signal that each repeats the package's delivery.",
                       "items": {
                         "allOf": [
                           {
@@ -505,7 +505,12 @@
                               },
                               "audience_source": {
                                 "$ref": "/schemas/enums/audience-source.json",
-                                "description": "Origin of the audience segment (synced, platform, third_party, lookalike, retargeting, unknown)"
+                                "description": "Origin of the audience segment (synced, platform, third_party, lookalike, retargeting, signal, unknown)"
+                              },
+                              "signal_ref": {
+                                "$ref": "/schemas/core/signal-ref.json",
+                                "x-added-in": "4.0.0",
+                                "description": "The signal this row reports, as targeting referenced it. Sellers SHOULD include it on every row with audience_source signal, because it is how a buyer matches the row to its targeting. Only with audience_source signal. Readers match rows to targeting by this reference."
                               },
                               "audience_name": {
                                 "type": "string",
@@ -516,7 +521,10 @@
                               "audience_id",
                               "audience_source",
                               "spend"
-                            ]
+                            ],
+                            "dependencies": {
+                              "signal_ref": { "properties": { "audience_source": { "const": "signal" } } }
+                            }
                           }
                         ]
                       }
