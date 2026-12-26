@@ -290,6 +290,7 @@ Account active immediately:
 ```json
 {
   "accounts": [{
+    "account_id": "acc_nova_spark_pinnacle",
     "brand": { "domain": "nova-brands.com", "brand_id": "spark" },
     "operator": "pinnacle-media.com",
     "action": "created",
@@ -301,6 +302,19 @@ Account active immediately:
 ```
 
 **Key point:** The agent receives a single consolidated invoice. Per-brand accounts give reporting granularity but billing is centralized.
+
+#### Minimum agent-billed seller without `sync_accounts`
+
+A seller that only invoices buyer agents can skip `sync_accounts` and open each account on its first provisioning task. This is lazy provisioning, and it is correct only when every account setting resolves without buyer input. The smallest conformant setup:
+
+1. **Declare capabilities that leave nothing to choose.** In [`get_adcp_capabilities`](/docs/protocol/get_adcp_capabilities#account), leave `require_operator_auth` absent or `false`, and set `supported_billing: ["agent"]`: one value, so billing is unambiguous. Set `supported_account_currency_modes: ["per_media_buy"]`, because a `fixed`-only seller needs the buyer to send `currency` when the account opens. Set `timezone` to `seller_fixed` with a `fixed_timezone`, or to `account_fixed` with `seller_assigned`; `buyer_selected` needs `sync_accounts`.
+2. **Onboard each agent offline as agent-billable.** Record the contract, billing entity, payment terms, and credit limit in your onboarding system, and map each credential to that agent ([Onboard the agent](#1-onboard-the-agent), [Identify the caller](#2-identify-the-caller-on-each-request)). New accounts take their terms from that record. An agent without an agent-billing relationship has no billing that resolves, so don't provision for it.
+3. **Expose `list_accounts`.** It is required in this mode. It returns each account's `account_id` with its `brand`, `operator`, and attributes, so a buyer that lost state can recover the IDs. Replaying a provisioning task can't do that.
+4. **Never provision on discovery.** `get_products`, `list_products`, `request_proposals`, and other discovery or negotiation tasks never open an account. For a natural key you haven't provisioned, return `ACCOUNT_NOT_FOUND`, or answer for the account you would create ([Account references before provisioning](/docs/accounts/overview#account-references-before-provisioning)).
+5. **Open the account on the first provisioning task.** When `create_media_buy` or another provisioning task arrives with `account: { brand, operator }`, open the account with `billing: "agent"` and the onboarding terms. Return it in the response's `account` field, which carries its `account_id`.
+6. **Keep resolving the same account.** Accept `account_id` on every account-scoped task. During 3.x, keep accepting the natural key too, which resolves to the account you opened. A later provisioning task with the same natural key uses that account; it never opens a second one.
+
+If any setting needs buyer input, such as a choice of billing party, a buyer-selected timezone, a fixed account currency, payment terms, sandbox setup, or notifications, lazy provisioning isn't conformant. Expose `sync_accounts` instead. The normative sources are the `require_operator_auth` and `supported_billing` descriptions in [`get-adcp-capabilities-response.json`](https://adcontextprotocol.org/schemas/v3/protocol/get-adcp-capabilities-response.json), and [Required tasks: any agent accepting accounts](/docs/protocol/required-tasks#any-agent-accepting-accounts).
 
 ## Authorized operators
 
