@@ -927,6 +927,12 @@
                             "description": "Daily fraction of conversions from first-time brand buyers (0 = none, 1 = all)",
                             "minimum": 0,
                             "maximum": 1
+                          },
+                          "grps": {
+                            "type": "number",
+                            "x-added-in": "4.0.0",
+                            "description": "Gross Rating Points this package delivered on this day, against the package's priced demographic. Uses the measurement_window of the enclosing by_package row, and that row's is_final covers it: daily points on a provisional row MAY change when a later report supersedes it. Daily points for one package and demographic add up to the row's grps for the same window when every day of the period is reported; they are not additive across packages that price different demographics. Sellers MUST omit the field, never send 0, when the package is not rated or daily points are not yet available.",
+                            "minimum": 0
                           }
                         },
                         "required": [
