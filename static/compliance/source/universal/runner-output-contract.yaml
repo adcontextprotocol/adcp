@@ -77,6 +77,7 @@ authored_check_kinds:
   - owed_periods_match
   - instant_offset_within
   - request_field_present
+  - request_any_field_present
   - request_field_in
   - request_field_format
   - request_field_value
