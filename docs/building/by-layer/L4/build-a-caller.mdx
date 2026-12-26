@@ -133,7 +133,7 @@ const buy = await client.createMediaBuy({
 Two things worth knowing on the first call:
 
 - **Generate a fresh `idempotency_key` per logical operation.** Same key on retry → server replays the same response. Fresh key after a failure creates duplicate buys. See the [Idempotency rules](/docs/protocol/calling-an-agent#idempotency-replay-vs-new-operation).
-- **`account` is a discriminated `oneOf`.** Pick one variant (`{account_id}` from `sync_accounts` / `list_accounts`, or `{brand, operator}` as the natural key — `brand.domain` is the buyer's brand domain, `operator` is the registrable domain of the buyer-side organization operating for the brand, or the brand's own domain when it buys directly) and send only its required fields. Merging them fails both. See [`account` is `oneOf`](/docs/protocol/calling-an-agent#account-is-oneof--pick-exactly-one-variant).
+- **`account` is a discriminated `oneOf`.** Pick one variant (`{account_id}` from `sync_accounts` / `list_accounts`, or `{brand, operator}` as the natural key — `brand.domain` is the buyer's brand domain, `operator` is the registrable domain of the buyer-side organization operating for the brand, or the brand's own domain when it buys directly) and send only its required fields. Merging them fails both. See [`account` is `oneOf`](/docs/protocol/calling-an-agent#account-is-oneof-—-pick-exactly-one-variant).
 
 ## Handle the three response shapes
 
@@ -180,7 +180,7 @@ switch (recovery) {
 }
 ```
 
-`issues[]` is the actionable part: each entry has a JSON Pointer (`pointer`), an Ajv keyword (`required`, `oneOf`, `enum`, etc.), and — for `oneOf` failures — a `variants[]` array listing each variant's required fields. See the [Error recovery section](/docs/protocol/calling-an-agent#error-recovery--read-issues) for the full envelope and recovery semantics.
+`issues[]` is the actionable part: each entry has a JSON Pointer (`pointer`), an Ajv keyword (`required`, `oneOf`, `enum`, etc.), and — for `oneOf` failures — a `variants[]` array listing each variant's required fields. See the [Error recovery section](/docs/protocol/calling-an-agent#error-recovery-—-read-issues) for the full envelope and recovery semantics.
 
 ## Receive webhooks
 

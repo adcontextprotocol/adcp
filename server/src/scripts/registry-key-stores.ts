@@ -197,6 +197,7 @@ export const MERGE_POLICIES: Readonly<Record<string, MergePolicy>> = {
       created_at: { kind: 'min' },
       updated_at: { kind: 'max' },
       token_expires_at: { kind: 'max' },
+      renewed_at: { kind: 'max' },
     },
     rationale:
       'An active badge outranks a degraded one and a degraded one outranks a '

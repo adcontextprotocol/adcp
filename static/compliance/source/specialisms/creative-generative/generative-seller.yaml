@@ -400,48 +400,48 @@ phases:
               format_kind: "image"
               assets:
                 brief:
-                  asset_type: "brief"
-                  name: "Acme Outdoor Summer Sale Q2"
-                  objective: "conversion"
-                  tone: "Bold, adventurous, urgent"
-                  audience: "Active adults 25-54, outdoor enthusiasts"
-                  territory: "Summer gear clearance"
-                  messaging:
-                    headline: "Summer Sale — 40% Off All Gear"
-                    tagline: "Gear up for less"
-                    cta: "Shop Now"
-                    key_messages:
-                      - "40% off all trail running and hiking gear"
-                      - "Free shipping on orders over $75"
-                  compliance:
-                    required_disclosures:
-                      - text: "Sale ends June 30, 2026. Exclusions apply."
-                        position: "footer"
-                        jurisdictions: ["US"]
-                    prohibited_claims:
-                      - "Best price guaranteed"
+                  - asset_type: "brief"
+                    name: "Acme Outdoor Summer Sale Q2"
+                    objective: "conversion"
+                    tone: "Bold, adventurous, urgent"
+                    audience: "Active adults 25-54, outdoor enthusiasts"
+                    territory: "Summer gear clearance"
+                    messaging:
+                      headline: "Summer Sale — 40% Off All Gear"
+                      tagline: "Gear up for less"
+                      cta: "Shop Now"
+                      key_messages:
+                        - "40% off all trail running and hiking gear"
+                        - "Free shipping on orders over $75"
+                    compliance:
+                      required_disclosures:
+                        - text: "Sale ends June 30, 2026. Exclusions apply."
+                          position: "footer"
+                          jurisdictions: ["US"]
+                      prohibited_claims:
+                        - "Best price guaranteed"
             - creative_id: "gen_video_summer_sale"
               name: "Summer Sale - Generated Video 30s"
               format_kind: "video_hosted"
               assets:
                 brief:
-                  asset_type: "brief"
-                  name: "Acme Outdoor Summer Sale Q2 - Video"
-                  objective: "awareness"
-                  tone: "Cinematic, energetic"
-                  audience: "Active adults 25-54"
-                  territory: "Summer adventure"
-                  messaging:
-                    headline: "Your Next Adventure Starts Here"
-                    tagline: "Acme Outdoor — Gear up for less"
-                    cta: "Shop the Sale"
-                    key_messages:
-                      - "40% off all gear this summer"
-                  compliance:
-                    required_disclosures:
-                      - text: "Sale ends June 30, 2026. Exclusions apply."
-                        position: "audio"
-                        jurisdictions: ["US"]
+                  - asset_type: "brief"
+                    name: "Acme Outdoor Summer Sale Q2 - Video"
+                    objective: "awareness"
+                    tone: "Cinematic, energetic"
+                    audience: "Active adults 25-54"
+                    territory: "Summer adventure"
+                    messaging:
+                      headline: "Your Next Adventure Starts Here"
+                      tagline: "Acme Outdoor — Gear up for less"
+                      cta: "Shop the Sale"
+                      key_messages:
+                        - "40% off all gear this summer"
+                    compliance:
+                      required_disclosures:
+                        - text: "Sale ends June 30, 2026. Exclusions apply."
+                          position: "audio"
+                          jurisdictions: ["US"]
           assignments:
             - creative_id: "gen_display_summer_sale"
               package_id: "$context.package_1_id"
@@ -496,11 +496,11 @@ phases:
               format_kind: "image"
               assets:
                 image:
-                  asset_type: "image"
-                  url: "https://cdn.pinnacle-agency.example/trail-pro-300x250.png"
-                  format: "png"
-                  width: 300
-                  height: 250
+                  - asset_type: "image"
+                    url: "https://cdn.pinnacle-agency.example/trail-pro-300x250.png"
+                    format: "png"
+                    width: 300
+                    height: 250
 
           idempotency_key: "$generate:uuid_v4#creative_generative_seller_creative_brief_sync_sync_creatives_standard"
           context:
@@ -548,13 +548,13 @@ phases:
               format_kind: "image"
               assets:
                 brief:
-                  asset_type: "brief"
-                  name: "Test brief"
-                  objective: "awareness"
-                  tone: "Neutral"
-                  messaging:
-                    headline: "Test"
-                    cta: "Click"
+                  - asset_type: "brief"
+                    name: "Test brief"
+                    objective: "awareness"
+                    tone: "Neutral"
+                    messaging:
+                      headline: "Test"
+                      cta: "Click"
 
           idempotency_key: "$generate:uuid_v4#creative_generative_seller_creative_brief_sync_sync_creatives_invalid_brand"
           context:
@@ -617,25 +617,25 @@ phases:
               format_kind: "image"
               assets:
                 brief:
-                  asset_type: "brief"
-                  name: "Acme Outdoor Summer Sale Q2"
-                  objective: "conversion"
-                  tone: "Bold, adventurous, urgent"
-                  messaging:
-                    headline: "Summer Sale — 40% Off All Gear"
-                    cta: "Shop Now"
+                  - asset_type: "brief"
+                    name: "Acme Outdoor Summer Sale Q2"
+                    objective: "conversion"
+                    tone: "Bold, adventurous, urgent"
+                    messaging:
+                      headline: "Summer Sale — 40% Off All Gear"
+                      cta: "Shop Now"
             - creative_id: "gen_video_summer_sale"
               name: "Summer Sale - Generated Video 30s"
               format_kind: "video_hosted"
               assets:
                 brief:
-                  asset_type: "brief"
-                  name: "Acme Outdoor Summer Sale Q2 - Video"
-                  objective: "awareness"
-                  tone: "Cinematic, energetic"
-                  messaging:
-                    headline: "Your Next Adventure Starts Here"
-                    cta: "Shop the Sale"
+                  - asset_type: "brief"
+                    name: "Acme Outdoor Summer Sale Q2 - Video"
+                    objective: "awareness"
+                    tone: "Cinematic, energetic"
+                    messaging:
+                      headline: "Your Next Adventure Starts Here"
+                      cta: "Shop the Sale"
 
           idempotency_key: "$generate:uuid_v4#creative_generative_seller_creative_generation_lifecycle_check_creative_status"
           context:

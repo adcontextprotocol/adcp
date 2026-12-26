@@ -115,10 +115,10 @@ phases:
               format_kind: "image"
               assets: &refusal_assets
                 image:
-                  asset_type: "image"
-                  url: "https://cdn.pinnacle-agency.example/live-refusal-v1.png"
-                  width: 300
-                  height: 250
+                  - asset_type: "image"
+                    url: "https://cdn.pinnacle-agency.example/live-refusal-v1.png"
+                    width: 300
+                    height: 250
           idempotency_key: "$generate:uuid_v4#creative_live_update_refusal_initial_sync"
           context:
             correlation_id: "creative_live_update_refusal--initial_sync"

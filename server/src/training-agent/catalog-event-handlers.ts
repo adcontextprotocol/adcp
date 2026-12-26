@@ -9,6 +9,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { TRAINING_AGENT_CURRENT_ADCP_VERSION, type TrainingContext, type ToolArgs } from './types.js';
 import { omitFieldsAddedAfterRelease } from './served-release-fields.js';
 import { getSession, sessionKeyFromArgs, findMediaBuyAcrossSessions } from './state.js';
+import { MAX_EVENT_SOURCES_PER_SESSION, sessionLimitError, sessionMap } from './session-maps.js';
 
 // ── Types ────────────────────────────────────────────────────────
 
@@ -134,12 +135,7 @@ function getCatalogMap(sessionKey: string): Map<string, CatalogState> {
 }
 
 function getEventSourceMap(sessionKey: string): Map<string, EventSourceState> {
-  let map = eventSourceStore.get(sessionKey);
-  if (!map) {
-    map = new Map();
-    eventSourceStore.set(sessionKey, map);
-  }
-  return map;
+  return sessionMap(eventSourceStore, sessionKey);
 }
 
 /** Look up an event source across every session. Some tools (log_event,
@@ -802,6 +798,14 @@ async function syncEventSources(args: ToolArgs, ctx: TrainingContext) {
     }
 
     const existing = sources.get(input.event_source_id);
+    if (!existing && sources.size >= MAX_EVENT_SOURCES_PER_SESSION) {
+      results.push({
+        event_source_id: input.event_source_id,
+        action: 'failed',
+        errors: [sessionLimitError('Event source', MAX_EVENT_SOURCES_PER_SESSION)],
+      });
+      continue;
+    }
     const platformId = `es_${randomUUID().slice(0, 8)}`;
 
     const state: EventSourceState = {

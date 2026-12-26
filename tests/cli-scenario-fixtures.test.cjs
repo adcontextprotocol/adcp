@@ -68,10 +68,10 @@ for (const name of ['provenance_enforcement', 'provenance_audit_observation', 'p
             if (asset.required)
               assert.ok(creative.assets?.[asset.asset_id], `${step.id} omits required ${asset.asset_id}`);
           }
-          for (const [id, asset] of Object.entries(creative.assets ?? {})) {
+          for (const [id, slot] of Object.entries(creative.assets ?? {})) {
             const declaration = (format.assets ?? []).find(item => item.asset_id === id);
             assert.ok(declaration, `${step.id} submits undeclared asset ${id}`);
-            assert.equal(asset.asset_type, declaration.asset_type, `${step.id}/${id} asset type differs`);
+            for (const asset of [slot].flat()) assert.equal(asset.asset_type, declaration.asset_type, `${step.id}/${id} asset type differs`);
           }
           assert.ok(
             storyboard.fixtures.products.some(product =>
@@ -81,14 +81,15 @@ for (const name of ['provenance_enforcement', 'provenance_audit_observation', 'p
           );
         } else {
           canonicalProbes += 1;
-          assert.equal(creative.assets?.image?.asset_type, 'image', `${step.id} must submit the declared image asset`);
+          const image = [creative.assets?.image].flat()[0];
+          assert.equal(image?.asset_type, 'image', `${step.id} must submit the declared image asset`);
           // Dimensions come from the declaration, so fixture and probe drift together.
           const option = storyboard.fixtures.products
             .flatMap(product => product.format_options ?? [])
             .find(candidate => candidate.format_kind === creative.format_kind);
           assert.ok(option, `${step.id} is outside product formats`);
-          assert.equal(creative.assets.image.width, option.params.width, `${step.id} image width differs from the declaration`);
-          assert.equal(creative.assets.image.height, option.params.height, `${step.id} image height differs from the declaration`);
+          assert.equal(image.width, option.params.width, `${step.id} image width differs from the declaration`);
+          assert.equal(image.height, option.params.height, `${step.id} image height differs from the declaration`);
         }
       }
     }

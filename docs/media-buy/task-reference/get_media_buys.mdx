@@ -14,7 +14,7 @@ Retrieve the current operational state of media buys: configuration, creative ap
 
 Sales agents MUST return every media buy owned by the authenticated account, regardless of how the buy was created — via AdCP [`create_media_buy`](/docs/media-buy/task-reference/create_media_buy), via the seller's own APIs, via manual trafficking, via legacy or third-party systems. Scope is **account ownership**, not creation surface. A `media_buy_id` returned here identifies any order in the seller's ad server accessible to the authenticated caller.
 
-Any media buy returned by `get_media_buys` MUST be reachable by every task in its `valid_actions`. Sales agents MUST NOT mark a buy read-only, hide it, or refuse updates on the basis that it was not originally created via AdCP. When an action is unavailable for business reasons (contractual obligations, platform constraints, policy), the seller MUST omit only that action from `valid_actions` — never the whole set, and never merely because the buy was created outside AdCP. A seller that returns non-AdCP buys with a systematically empty `valid_actions` is non-conformant; that pattern is indistinguishable from hiding the buy.
+Any media buy returned by `get_media_buys` MUST be reachable by every task in its `available_actions`. Sales agents MUST NOT mark a buy read-only, hide it, or refuse updates on the basis that it was not originally created via AdCP. When an action is unavailable for business reasons (contractual obligations, platform constraints, policy), the seller MUST omit only that action from `available_actions` — never the whole set, and never merely because the buy was created outside AdCP. A seller that returns non-AdCP buys with a systematically empty `available_actions` is non-conformant; that pattern is indistinguishable from hiding the buy.
 
 Sellers that need to partition inventory away from a caller MUST do so at the **account boundary**, not within-account. See [Account Ownership vs. Creation Surface](/docs/media-buy/specification#account-ownership-vs-creation-surface).
 
@@ -27,7 +27,7 @@ Sellers that need to partition inventory away from a caller MUST do so at the **
 |-----------|------|----------|-------------|
 | `account` | [account-ref](/docs/building/by-layer/L2/accounts-and-agents#account-references) | No | Account reference. Pass `{ "account_id": "..." }` or `{ "brand": {...}, "operator": "..." }` if the seller supports implicit resolution. When omitted, returns data across all accessible accounts. |
 | `media_buy_ids` | string[] | No* | Array of media buy IDs to retrieve |
-| `status_filter` | string \| string[] | No | Status filter: `"pending_creatives"`, `"pending_start"`, `"active"`, `"paused"`, `"completed"`, `"rejected"`, `"canceled"`. Defaults to `["active"]` only when both `media_buy_ids` and `predecessor_media_buy_id` are omitted. |
+| `status_filter` | string[] | No | Status filter: `"pending_creatives"`, `"pending_start"`, `"active"`, `"paused"`, `"completed"`, `"rejected"`, `"canceled"`. Defaults to `["active"]` only when both `media_buy_ids` and `predecessor_media_buy_id` are omitted. |
 | `predecessor_media_buy_id` | string | No | Experimental (`media_buy.lineage`). Return only the direct successors of this buy (buys created with this `predecessor_media_buy_id`). Composes with the other filters using AND logic and, like `media_buy_ids`, suppresses the implicit `["active"]` status default. An unknown or inaccessible ID returns an empty page. See [Media Buy Lineage](/docs/media-buy/specification#media-buy-lineage). |
 | `indicator_types` | string[] | No | Return buys with at least one requested current indicator on the buy, a package, or a package–creative assignment. Buyers MUST request only advertised types; sellers MAY reject unsupported filtering with [`UNSUPPORTED_FEATURE`](/docs/building/verification/compliance-catalog#error-code-unsupported-feature). |
 | `include_snapshot` | boolean | No | When true, include near-real-time delivery snapshots for each package. Defaults to `false`. |
@@ -98,8 +98,7 @@ Returns an array of media buys with current status, creative approval state, and
 | `completed_at` | Optional (3.3). ISO 8601 timestamp when the seller moved the buy to `completed`; present when `status` is `completed`. Sellers advertising `media_buy.reporting_subscriptions` populate it for every completed buy, because a buy that completes before `end_time` stops being owed [subscription reporting](/docs/media-buy/task-reference/get_reporting_status#which-periods-are-owed) there. |
 | `flight_history` | Optional (3.3, experimental). Retroactive flight edits, oldest first: each entry has `recorded_at` and the `start_time` and `stop_time` in force before an edit whose before or after value was earlier than `recorded_at`. Sellers advertising `media_buy.reporting_subscriptions` list every such edit recorded within `status_retention_days`, so a buyer can recompute [which periods were owed](/docs/media-buy/task-reference/get_reporting_status#which-periods-are-owed). At most 64 entries are kept: a buyer's retroactive edit beyond that is refused with [`INVALID_STATE`](/docs/building/verification/compliance-catalog#error-code-invalid-state), and a change the seller can't refuse, such as one from a connected platform, applies only from when the seller records it. |
 | `revision` | Current revision number. Advances on every committed change to the state this read reports, whatever its origin. Pass in [`control_media_buy`](/docs/media-buy/task-reference/control_media_buy) or the 3.x `update_media_buy` facade for optimistic concurrency. |
-| `valid_actions` | Actions the buyer can perform in the current state (e.g., `["pause", "cancel", "update_budget"]`). See [valid actions mapping](#valid-actions-mapping). |
-| `available_actions` | Canonical routed actions for compact-lifecycle buys. Package-scoped actions may carry `applicable_package_ids`; omission means all relevant packages. Required whenever `accepted_proposal` is present. |
+| `available_actions` | Canonical routed actions for compact-lifecycle buys. Package-scoped actions may carry `applicable_package_ids`; omission means all relevant packages. Required whenever `accepted_proposal` is present. See [available actions mapping](#available-actions-mapping). 4.0 removes the flat `valid_actions` array ([#8378](https://github.com/adcontextprotocol/adcp/issues/8378)). |
 | `indicators` | Current buy-level seller indicators. `budget_constrained`, `flight_extension_opportunity`, and `scale_budget_opportunity` are valid here. Sibling evaluation fields define exact type coverage and freshness. |
 | `history` | Revision history entries, most recent first. Only present when `include_history > 0`. Append-only — entries are never modified or deleted. |
 | `webhook_activity` | Recent delivery, health, `indicators.changed`, and `creative.assignment_changed` attempts relevant to this buy. Only present when requested and supported. |
@@ -228,7 +227,6 @@ been deleted. `ext.streamhaus.ad_set_id` here is a seller-defined extension:
 | `bidding` | Package-authored bidding override. `{automatic: true}` explicitly overrides media-buy controls; omission inherits media-buy `bidding`. |
 | `bid_price` | Deprecated legacy bid representation; 3.2 sellers should normalize and echo `bidding`. |
 | `optimization_goals` | Current package objective functions, separate from currency-bearing `bidding` policy. |
-| `format_ids` | Legacy named-format IDs supplied on `create_media_buy`, echoed whenever the original request included them, including dual-emission cases where another selector won precedence. |
 | `format_option_refs` | Structured 3.1+ format option references supplied on `create_media_buy`, echoed whenever the original request included them. |
 | `format_kind` | Direct canonical selector supplied on `create_media_buy`, echoed whenever the original request included it, including informational-echo cases where another selector won precedence. |
 | `params` | Parameters for the direct canonical selector in `format_kind`, echoed whenever the original request included them; requires `format_kind`. |
@@ -505,11 +503,11 @@ asyncio.run(main())
 
 </CodeGroup>
 
-## Valid Actions Mapping
+## Available Actions Mapping
 
-The `valid_actions` array tells agents what operations are permitted on a media buy in its current state. Sellers SHOULD include this field. Expected values by status:
+The `available_actions` array tells agents what operations are permitted on a media buy in its current state. Sellers SHOULD include this field. Expected `action` values by status:
 
-| Status | Expected `valid_actions` |
+| Status | Expected `available_actions[].action` values |
 |--------|------------------------|
 | `pending_creatives` | `pause`, `cancel`, [`sync_creatives`](/docs/creative/task-reference/sync_creatives) |
 | `pending_start` | `pause`, `cancel`, `sync_creatives` |
@@ -521,9 +519,9 @@ The `valid_actions` array tells agents what operations are permitted on a media 
 
 Sellers MAY omit actions based on business rules (e.g., omit `cancel` when the media buy has contractual obligations that prevent cancellation).
 
-The mapping is by `status` alone. A provisional buy (`confirmed_at: null`) reports `pending_creatives` or `pending_start` and uses those rows; it does not get a separate row. A seller that does not accept buyer `pause` or `resume` on a buy it is still reviewing SHOULD omit them from `valid_actions`. See [provisional buys](/docs/media-buy/specification#provisional-buys-seller-review-hold).
+The mapping is by `status` alone. A provisional buy (`confirmed_at: null`) reports `pending_creatives` or `pending_start` and uses those rows; it does not get a separate row. A seller that does not accept buyer `pause` or `resume` on a buy it is still reviewing SHOULD omit them from `available_actions`. See [provisional buys](/docs/media-buy/specification#provisional-buys-seller-review-hold).
 
-For creative changes, `sync_creatives` in `valid_actions` is a legacy creative-change action label, not proof that the `sync_creatives` task exists. Use the creative path the seller advertises: `sync_creatives` and `creative_assignments` for sellers with `creative.has_creative_library: true`, or `packages[].creatives` on [`update_media_buy`](/docs/media-buy/task-reference/update_media_buy) for inline-only sellers.
+For creative changes, `sync_creatives` in `available_actions` is a legacy creative-change action label, not proof that the `sync_creatives` task exists. Use the creative path the seller advertises: `sync_creatives` and `creative_assignments` for sellers with `creative.has_creative_library: true`, or `packages[].creatives` on [`update_media_buy`](/docs/media-buy/task-reference/update_media_buy) for inline-only sellers.
 
 ## Common Scenarios
 

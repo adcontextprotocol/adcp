@@ -63,13 +63,6 @@
       "maxLength": 255,
       "pattern": "^[A-Za-z0-9_.:-]{16,255}$"
     },
-    "plan_id": {
-      "type": "string",
-      "description": "DEPRECATED on seller-facing requests. New buyers send the approved governance_context on the protocol envelope; the seller forwards that opaque context and does not need the plan identifier. If both are present, the governance agent MUST reject a mismatch. Removed in 4.0.",
-      "deprecated": true,
-      "x-removed-in": "4.0.0",
-      "x-entity": "governance_plan"
-    },
     "account": {
       "$ref": "/schemas/core/account-ref.json",
       "description": "Account to bill for this media buy. Pass the seller-assigned account_id from sync_accounts or list_accounts. During 3.x, a natural key (brand, operator, optional sandbox) that matches exactly one account also resolves."
