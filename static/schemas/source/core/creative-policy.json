@@ -10,6 +10,14 @@
       "x-added-in": "3.3.0",
       "description": "Product-scoped time to an approved or rejected decision for accepted formats. Separate from the sync_creatives action SLA, which covers ingestion. Current buy actions resolve review_sla for applicable packages; absence means no review commitment."
     },
+    "typical_review_duration": {
+      "type": "string",
+      "maxLength": 255,
+      "x-added-in": "4.0.0",
+      "pattern": "^P(?!$)(\\d+Y)?(\\d+M)?(\\d+D)?(T(\\d+H)?(\\d+M)?(\\d+S)?)?$",
+      "examples": ["PT24H", "P1D"],
+      "description": "ISO 8601 duration, in elapsed time, from seller receipt of a creative review submission to the approved or rejected decision that most submissions get, as the seller or its platform publishes it. Informational and never a commitment: a buyer MUST NOT treat a decision that takes longer as a breach. SHOULD NOT exceed review_sla.completion_max when both are present."
+    },
     "co_branding": {
       "$ref": "/schemas/enums/co-branding-requirement.json",
       "description": "Co-branding requirement"

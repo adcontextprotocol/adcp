@@ -25,5 +25,5 @@
     }
   ],
   "additionalProperties": true,
-  "not": { "required": ["review_sla"] }
+  "not": { "anyOf": [{ "required": ["review_sla"] }, { "required": ["typical_review_duration"] }] }
 }

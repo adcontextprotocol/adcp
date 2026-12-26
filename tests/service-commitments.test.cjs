@@ -127,6 +127,8 @@ test('creative review requires a completion commitment and is available through 
   accepts(validatePolicy, { ...policy, review_sla: { completion_max: 'PT4H' } });
   rejects(validatePolicy, { ...policy, review_sla: { response_max: 'PT5M' } });
   rejects(validatePolicy, { ...policy, review_sla: { clock: 'business', completion_max: 'P1D' } });
+  accepts(validatePolicy, { ...policy, review_sla: undefined, typical_review_duration: 'PT24H' });
+  rejects(validatePolicy, { ...policy, typical_review_duration: 'P' });
   const validateProduct = await compile('core/canonical-product.json');
   accepts(validateProduct, { product_id: 'streamhaus_display', name: 'Display', creative_policy: policy });
   const validateFields = await compile('media-buy/product-fields.json');
@@ -139,11 +141,14 @@ test('creative review is distinct from action ingestion and restricted to review
     const validate = await compile(name);
     rejects(validate, { action: 'replace_creative', modes: ['seller_managed'], review_sla: business });
     rejects(validate, { action: 'pause', modes: ['seller_managed'], review_sla: business });
+    rejects(validate, { action: 'replace_creative', modes: ['seller_managed'], typical_review_duration: 'P1D' });
   }
   for (const name of ['core/media-buy-available-action.json', 'core/canonical-media-buy-action.json']) {
     const validate = await compile(name);
     accepts(validate, { action: 'replace_creative', task: 'sync_creatives', mode: 'seller_managed', sla: { completion_max: 'PT5M' }, review_sla: business, applicable_package_ids: ['package_video'] });
     rejects(validate, { action: 'pause', task: 'control_media_buy', mode: 'self_serve', review_sla: business });
+    accepts(validate, { action: 'replace_creative', task: 'sync_creatives', mode: 'seller_managed', typical_review_duration: 'PT24H' });
+    rejects(validate, { action: 'pause', task: 'control_media_buy', mode: 'self_serve', typical_review_duration: 'PT24H' });
   }
 });
 
