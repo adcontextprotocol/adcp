@@ -1301,6 +1301,13 @@ export const TOOL_SETS: Record<string, ToolSet> = {
     tools: [...COMMITTEE_LEADERSHIP_DOMAIN_TOOL_SETS.committee_co_leaders],
   },
 
+  // Read-only and separate from co-leader changes: rows are member-written text.
+  chapter_roster: {
+    name: "chapter_roster",
+    description: "List the members of a regional chapter led by the current member (private conversations only)",
+    tools: ["list_chapter_members", "list_working_groups"],
+  },
+
   committee_event_planning: {
     name: "committee_event_planning",
     description: "Create or update an event for a committee led by the current member",
@@ -1625,6 +1632,9 @@ export function getToolsForSets(
       }
     }
   }
+
+  // A chapter roster posted in a public channel is visible to everyone there.
+  if (isPublicChannel) tools.delete("list_chapter_members");
 
   return Array.from(tools);
 }

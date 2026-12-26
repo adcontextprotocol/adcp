@@ -13,8 +13,8 @@
     "enforcement": "Inventory generation fails when any profile exceeds the maximum without matching a documented exception category.",
     "profile_annotation": "Profiles above the maximum carry target_exception_category; its absence means the profile is at or below the maximum.",
     "summary": {
-      "measured_profile_count": 869,
-      "within_target_profile_count": 721,
+      "measured_profile_count": 882,
+      "within_target_profile_count": 734,
       "documented_exception_profile_count": 138,
       "measurement_only_profile_count": 10,
       "unclassified_over_target_profile_count": 0
@@ -70,36 +70,36 @@
     "server/src/addie/tool-wire-shape.ts": "4c5bcb95c32164b153c0f9d36648ea9f885e1df05e9796fdd71684c56162a81e",
     "server/src/addie/prompt-assembly.ts": "6c002ae5a52cdd26e13f424f6e00757dff163b3b273a1b4ab069fdb86f4f375f",
     "server/src/addie/register-baseline-tools.ts": "52893917fa19fa8904e1667857a7c4bfc2dc90bd3341e60d1ff45a40400d17aa",
-    "server/src/addie/bolt-app.ts": "7e55c61bf16a3d3941a16618287e34bfc7a612fe5ab591b0118f1a58f94942fd",
+    "server/src/addie/bolt-app.ts": "2793eff817279331d9e0a760d0f46b96c11bdff59ea1a951785095d78e108af9",
     "server/src/routes/addie-chat.ts": "4657351904fce70a030dba7c7065642e36d439ca10eb645611bed6b5b0a783d3",
     "server/src/routes/tavus.ts": "6d2e742a15576d7aa28cf0a611d4424784c3c72527bb06e877653b85627e373c",
     "server/src/addie/email-conversation-handler.ts": "b1148a8ee4c4b6cadf59510fd3da768bf8ccfc40754ec9e6b6cfdb2a9235daa2",
     "server/src/mcp/chat-tool.ts": "93a8abe2da65b66578fce29c60ebfec73c8ee38cd7e2d0bfbfd4a80ab5321e87",
     "server/src/addie/jobs/shadow-replay-cohort.ts": "316d0764cd65e4c631d6efef7d090fd46a6a8fff22d4c917a40b44a7a69eee1f",
-    "server/src/addie/tool-sets.ts": "3190d9805a22cd2e85ccd2631e264ada8c6d30debe30969c8f5df25dc18f9789"
+    "server/src/addie/tool-sets.ts": "b93c50e7ab7c4abb6a783c1acf7d8388caf9ec4c42b9a358aa150854b2bbcc17"
   },
   "routed": {
-    "tool_set_count": 69,
+    "tool_set_count": 70,
     "compatibility_tool_set_count": 19,
-    "unique_tool_count": 223,
+    "unique_tool_count": 224,
     "always_available_tool_count": 6,
     "always_available_admin_tool_count": 2,
     "missing_runtime_definition_count": 0,
     "missing_runtime_definitions": []
   },
   "runtime": {
-    "unique_tool_count": 222,
+    "unique_tool_count": 223,
     "not_declared_to_router_count": 0,
     "not_declared_to_router": [],
     "not_declared_to_router_scope": "Modern routed Slack Bolt profiles only"
   },
   "prompt": {
     "rules_bytes": 158430,
-    "tool_reference_bytes": 40541,
-    "complete_offline_tool_reference_bytes": 42589,
+    "tool_reference_bytes": 40587,
+    "complete_offline_tool_reference_bytes": 42656,
     "response_style_bytes": 9513,
-    "system_prompt_bytes": 208498,
-    "system_prompt_sha256": "8cca79fb3294acd2b5d274d1c425651fa6cd2dcebb8d8e1ffb99f2e2a2fdaaa9"
+    "system_prompt_bytes": 208544,
+    "system_prompt_sha256": "d7a0fed1efa6c7a5b988e35664a91551839464ce5a43198cad69bd7f23dc2be9"
   },
   "catalog": {
     "missing_runtime_tool_count": 0,
@@ -2984,6 +2984,48 @@
       ],
       "ordered_tool_names_sha256": "1c5d33e6479dc6e858cbaca65f2e0ac8fdef46462cfd59b9b9a1b6a958fd4c63",
       "wire_schema_sha256": "58e40b48515898908d27f3e8149b5b9ef0d9bc456a2e302a9aef9cc4249c690e"
+    },
+    {
+      "id": "slack_bolt:admin_dm:routed:chapter_roster",
+      "runtime": "slack_bolt",
+      "audience": "admin_dm",
+      "route": "chapter_roster",
+      "selected_tool_sets": [
+        "chapter_roster"
+      ],
+      "conditional_maximums": [
+        "router_selected_up_to_two_bounded_domains",
+        "google_docs_configured",
+        "conformance_socket_enabled",
+        "all_role_permissions",
+        "nonstreaming_web_search"
+      ],
+      "custom_tool_count": 9,
+      "maximum_provider_tool_count": 1,
+      "maximum_provider_tool_names": [
+        "web_search"
+      ],
+      "maximum_provider_tool_wire_bytes": 52,
+      "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
+      "wire_schema_bytes": 9699,
+      "tool_reference_bytes": 4832,
+      "tool_reference_sha256": "79951057c3924b7eb05eec8863b2a5c1933f92fd682105e35a78e6e68e13ec07",
+      "overridden_tool_count": 0,
+      "conflicting_override_count": 0,
+      "conflicting_override_names": [],
+      "ordered_tool_names": [
+        "list_working_groups",
+        "get_account_link",
+        "set_outreach_preference",
+        "escalate_to_admin",
+        "get_escalation_status",
+        "capture_learning",
+        "list_escalations",
+        "resolve_escalation",
+        "list_chapter_members"
+      ],
+      "ordered_tool_names_sha256": "ccccce8ed6971a09862a1b9c8e91c546771d3ec255128d0dd160e18b618f7047",
+      "wire_schema_sha256": "09deefb8c81278bad4978d4545cd090be8425d6afa7f1ca27c370211e8eccecb"
     },
     {
       "id": "slack_bolt:admin_dm:routed:collaboration",
@@ -5904,6 +5946,7 @@
         "meeting_series_topics",
         "meeting_full_administration",
         "committee_co_leaders",
+        "chapter_roster",
         "committee_event_planning",
         "committee_event_registrations",
         "committee_full_leadership",
@@ -5936,16 +5979,16 @@
         "all_role_permissions",
         "nonstreaming_web_search"
       ],
-      "custom_tool_count": 222,
+      "custom_tool_count": 223,
       "maximum_provider_tool_count": 1,
       "maximum_provider_tool_names": [
         "web_search"
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 176866,
-      "tool_reference_bytes": 40379,
-      "tool_reference_sha256": "e29d9ad879206c971e260e8e9b2d5d622e22a6912c64b971d63b695a847a4c89",
+      "wire_schema_bytes": 177331,
+      "tool_reference_bytes": 40425,
+      "tool_reference_sha256": "c76d5f94be4a9ef04ff222a80dc71c83cf94b3d2ddd49cec665a0a1206ea626b",
       "overridden_tool_count": 11,
       "conflicting_override_count": 0,
       "conflicting_override_names": [],
@@ -6150,6 +6193,7 @@
         "add_committee_co_leader",
         "remove_committee_co_leader",
         "list_committee_co_leaders",
+        "list_chapter_members",
         "validate_adagents",
         "resolve_property",
         "save_property",
@@ -6173,8 +6217,8 @@
         "get_build_phase_instructions",
         "save_learner_feedback"
       ],
-      "ordered_tool_names_sha256": "ffd97c28755c02acca5bd0e8b405d6cc8d6543c91e5d002bf5725aab1deb7c86",
-      "wire_schema_sha256": "da906c4b3e4e4a4108233c35fa127fdbaa468d1e6202b916d6efa041800850d4",
+      "ordered_tool_names_sha256": "9f4b89845861f4b69febf72172955b56c6e6041d43f647009bb75b58f4eaa787",
+      "wire_schema_sha256": "3baaa958ef7093af660a686cfa59796cefda7dd5a5c590d9e2fc8261476d7164",
       "target_exception_category": "synthetic_all_sets_maximum"
     },
     {
@@ -6414,6 +6458,48 @@
       ],
       "ordered_tool_names_sha256": "1c5d33e6479dc6e858cbaca65f2e0ac8fdef46462cfd59b9b9a1b6a958fd4c63",
       "wire_schema_sha256": "58e40b48515898908d27f3e8149b5b9ef0d9bc456a2e302a9aef9cc4249c690e"
+    },
+    {
+      "id": "slack_bolt:admin_working_group:chapter_roster",
+      "runtime": "slack_bolt",
+      "audience": "admin_working_group",
+      "route": "chapter_roster",
+      "selected_tool_sets": [
+        "chapter_roster"
+      ],
+      "conditional_maximums": [
+        "google_docs_configured",
+        "conformance_socket_enabled",
+        "event_and_meeting_permissions",
+        "member_content_permissions",
+        "nonstreaming_web_search"
+      ],
+      "custom_tool_count": 9,
+      "maximum_provider_tool_count": 1,
+      "maximum_provider_tool_names": [
+        "web_search"
+      ],
+      "maximum_provider_tool_wire_bytes": 52,
+      "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
+      "wire_schema_bytes": 9699,
+      "tool_reference_bytes": 4832,
+      "tool_reference_sha256": "79951057c3924b7eb05eec8863b2a5c1933f92fd682105e35a78e6e68e13ec07",
+      "overridden_tool_count": 0,
+      "conflicting_override_count": 0,
+      "conflicting_override_names": [],
+      "ordered_tool_names": [
+        "list_working_groups",
+        "get_account_link",
+        "set_outreach_preference",
+        "escalate_to_admin",
+        "get_escalation_status",
+        "capture_learning",
+        "list_escalations",
+        "resolve_escalation",
+        "list_chapter_members"
+      ],
+      "ordered_tool_names_sha256": "ccccce8ed6971a09862a1b9c8e91c546771d3ec255128d0dd160e18b618f7047",
+      "wire_schema_sha256": "09deefb8c81278bad4978d4545cd090be8425d6afa7f1ca27c370211e8eccecb"
     },
     {
       "id": "slack_bolt:admin_working_group:collaboration",
@@ -9104,6 +9190,46 @@
       ],
       "ordered_tool_names_sha256": "cf9fc5e1f9fa1da6e4fab7287829c6367f01894d0fe2e1dad8c4ccc244ce8048",
       "wire_schema_sha256": "8082725b3570063223db9c483d4e4e092876bfb3e19ea38446fc764ac26d37d3"
+    },
+    {
+      "id": "slack_bolt:member_dm:routed:chapter_roster",
+      "runtime": "slack_bolt",
+      "audience": "member_dm",
+      "route": "chapter_roster",
+      "selected_tool_sets": [
+        "chapter_roster"
+      ],
+      "conditional_maximums": [
+        "router_selected_up_to_two_bounded_domains",
+        "google_docs_configured",
+        "conformance_socket_enabled",
+        "all_role_permissions",
+        "nonstreaming_web_search"
+      ],
+      "custom_tool_count": 7,
+      "maximum_provider_tool_count": 1,
+      "maximum_provider_tool_names": [
+        "web_search"
+      ],
+      "maximum_provider_tool_wire_bytes": 52,
+      "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
+      "wire_schema_bytes": 7406,
+      "tool_reference_bytes": 4764,
+      "tool_reference_sha256": "a47644409e78f7cbecfbd7b38f10ad88b815cc8407e2ecde871ad37fb78eed0c",
+      "overridden_tool_count": 0,
+      "conflicting_override_count": 0,
+      "conflicting_override_names": [],
+      "ordered_tool_names": [
+        "list_working_groups",
+        "get_account_link",
+        "set_outreach_preference",
+        "escalate_to_admin",
+        "get_escalation_status",
+        "capture_learning",
+        "list_chapter_members"
+      ],
+      "ordered_tool_names_sha256": "6e9adc2e1520eada784cba748e70046c471d3c648c95dd3d906074dfd9c393a7",
+      "wire_schema_sha256": "956e81be0d7f3d65af1bce38693b083d3e2b831e0935273e4b9b8d456a026ceb"
     },
     {
       "id": "slack_bolt:member_dm:routed:collaboration",
@@ -11867,6 +11993,7 @@
         "meeting_series_topics",
         "meeting_full_administration",
         "committee_co_leaders",
+        "chapter_roster",
         "committee_event_planning",
         "committee_event_registrations",
         "committee_full_leadership",
@@ -11899,16 +12026,16 @@
         "all_role_permissions",
         "nonstreaming_web_search"
       ],
-      "custom_tool_count": 222,
+      "custom_tool_count": 223,
       "maximum_provider_tool_count": 1,
       "maximum_provider_tool_names": [
         "web_search"
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 176866,
-      "tool_reference_bytes": 40379,
-      "tool_reference_sha256": "e29d9ad879206c971e260e8e9b2d5d622e22a6912c64b971d63b695a847a4c89",
+      "wire_schema_bytes": 177331,
+      "tool_reference_bytes": 40425,
+      "tool_reference_sha256": "c76d5f94be4a9ef04ff222a80dc71c83cf94b3d2ddd49cec665a0a1206ea626b",
       "overridden_tool_count": 11,
       "conflicting_override_count": 0,
       "conflicting_override_names": [],
@@ -12113,6 +12240,7 @@
         "add_committee_co_leader",
         "remove_committee_co_leader",
         "list_committee_co_leaders",
+        "list_chapter_members",
         "validate_adagents",
         "resolve_property",
         "save_property",
@@ -12136,8 +12264,8 @@
         "get_build_phase_instructions",
         "save_learner_feedback"
       ],
-      "ordered_tool_names_sha256": "ffd97c28755c02acca5bd0e8b405d6cc8d6543c91e5d002bf5725aab1deb7c86",
-      "wire_schema_sha256": "da906c4b3e4e4a4108233c35fa127fdbaa468d1e6202b916d6efa041800850d4",
+      "ordered_tool_names_sha256": "9f4b89845861f4b69febf72172955b56c6e6041d43f647009bb75b58f4eaa787",
+      "wire_schema_sha256": "3baaa958ef7093af660a686cfa59796cefda7dd5a5c590d9e2fc8261476d7164",
       "target_exception_category": "synthetic_all_sets_maximum"
     },
     {
@@ -12377,6 +12505,48 @@
       ],
       "ordered_tool_names_sha256": "1c5d33e6479dc6e858cbaca65f2e0ac8fdef46462cfd59b9b9a1b6a958fd4c63",
       "wire_schema_sha256": "58e40b48515898908d27f3e8149b5b9ef0d9bc456a2e302a9aef9cc4249c690e"
+    },
+    {
+      "id": "slack_bolt:private_channel_admin:chapter_roster",
+      "runtime": "slack_bolt",
+      "audience": "private_channel_admin",
+      "route": "chapter_roster",
+      "selected_tool_sets": [
+        "chapter_roster"
+      ],
+      "conditional_maximums": [
+        "google_docs_configured",
+        "conformance_socket_enabled",
+        "event_and_meeting_permissions",
+        "member_content_permissions",
+        "nonstreaming_web_search"
+      ],
+      "custom_tool_count": 9,
+      "maximum_provider_tool_count": 1,
+      "maximum_provider_tool_names": [
+        "web_search"
+      ],
+      "maximum_provider_tool_wire_bytes": 52,
+      "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
+      "wire_schema_bytes": 9699,
+      "tool_reference_bytes": 4832,
+      "tool_reference_sha256": "79951057c3924b7eb05eec8863b2a5c1933f92fd682105e35a78e6e68e13ec07",
+      "overridden_tool_count": 0,
+      "conflicting_override_count": 0,
+      "conflicting_override_names": [],
+      "ordered_tool_names": [
+        "list_working_groups",
+        "get_account_link",
+        "set_outreach_preference",
+        "escalate_to_admin",
+        "get_escalation_status",
+        "capture_learning",
+        "list_escalations",
+        "resolve_escalation",
+        "list_chapter_members"
+      ],
+      "ordered_tool_names_sha256": "ccccce8ed6971a09862a1b9c8e91c546771d3ec255128d0dd160e18b618f7047",
+      "wire_schema_sha256": "09deefb8c81278bad4978d4545cd090be8425d6afa7f1ca27c370211e8eccecb"
     },
     {
       "id": "slack_bolt:private_channel_admin:collaboration",
@@ -14493,6 +14663,7 @@
         "meeting_series_topics",
         "meeting_full_administration",
         "committee_co_leaders",
+        "chapter_roster",
         "committee_event_planning",
         "committee_event_registrations",
         "committee_full_leadership",
@@ -14508,16 +14679,16 @@
         "all_role_permissions",
         "nonstreaming_web_search"
       ],
-      "custom_tool_count": 156,
+      "custom_tool_count": 157,
       "maximum_provider_tool_count": 1,
       "maximum_provider_tool_names": [
         "web_search"
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 134426,
-      "tool_reference_bytes": 35731,
-      "tool_reference_sha256": "86f1bdcae1b000fdd32f5bbcf1d21c55c5edaee1cf9ff9483f7e65641e4d68c7",
+      "wire_schema_bytes": 134891,
+      "tool_reference_bytes": 35777,
+      "tool_reference_sha256": "3c8b1684ea650fe2a123b4ed1491cca1ad6a1987775f569a1358c1d97a763552",
       "overridden_tool_count": 11,
       "conflicting_override_count": 0,
       "conflicting_override_names": [],
@@ -14656,6 +14827,7 @@
         "add_committee_co_leader",
         "remove_committee_co_leader",
         "list_committee_co_leaders",
+        "list_chapter_members",
         "validate_adagents",
         "resolve_property",
         "save_property",
@@ -14679,8 +14851,8 @@
         "get_build_phase_instructions",
         "save_learner_feedback"
       ],
-      "ordered_tool_names_sha256": "9052b3eed416dc212756329cd4b31b2b0a90da22fc8eb6d93b45923df728e62a",
-      "wire_schema_sha256": "f1eb78393b130feb444ccfacd88e051d357db0ab239893707bfabcb826abcef2",
+      "ordered_tool_names_sha256": "728f06de2c31264a99558e26fbc1079558e8e10c2cc228b739840a02e05fe366",
+      "wire_schema_sha256": "10d2ebd20dfaffaab5dee6bc8feff181801ba33cce2adfef96f07b1c5e78cedf",
       "target_exception_category": "synthetic_all_sets_maximum"
     },
     {
@@ -14910,6 +15082,46 @@
       ],
       "ordered_tool_names_sha256": "cf9fc5e1f9fa1da6e4fab7287829c6367f01894d0fe2e1dad8c4ccc244ce8048",
       "wire_schema_sha256": "8082725b3570063223db9c483d4e4e092876bfb3e19ea38446fc764ac26d37d3"
+    },
+    {
+      "id": "slack_bolt:private_channel_member:chapter_roster",
+      "runtime": "slack_bolt",
+      "audience": "private_channel_member",
+      "route": "chapter_roster",
+      "selected_tool_sets": [
+        "chapter_roster"
+      ],
+      "conditional_maximums": [
+        "google_docs_configured",
+        "conformance_socket_enabled",
+        "event_and_meeting_permissions",
+        "member_content_permissions",
+        "nonstreaming_web_search"
+      ],
+      "custom_tool_count": 7,
+      "maximum_provider_tool_count": 1,
+      "maximum_provider_tool_names": [
+        "web_search"
+      ],
+      "maximum_provider_tool_wire_bytes": 52,
+      "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
+      "wire_schema_bytes": 7406,
+      "tool_reference_bytes": 4764,
+      "tool_reference_sha256": "a47644409e78f7cbecfbd7b38f10ad88b815cc8407e2ecde871ad37fb78eed0c",
+      "overridden_tool_count": 0,
+      "conflicting_override_count": 0,
+      "conflicting_override_names": [],
+      "ordered_tool_names": [
+        "list_working_groups",
+        "get_account_link",
+        "set_outreach_preference",
+        "escalate_to_admin",
+        "get_escalation_status",
+        "capture_learning",
+        "list_chapter_members"
+      ],
+      "ordered_tool_names_sha256": "6e9adc2e1520eada784cba748e70046c471d3c648c95dd3d906074dfd9c393a7",
+      "wire_schema_sha256": "956e81be0d7f3d65af1bce38693b083d3e2b831e0935273e4b9b8d456a026ceb"
     },
     {
       "id": "slack_bolt:private_channel_member:collaboration",
@@ -18067,6 +18279,48 @@
       "wire_schema_sha256": "58e40b48515898908d27f3e8149b5b9ef0d9bc456a2e302a9aef9cc4249c690e"
     },
     {
+      "id": "slack_bolt:private_mention_admin:routed:chapter_roster",
+      "runtime": "slack_bolt",
+      "audience": "private_mention_admin",
+      "route": "chapter_roster",
+      "selected_tool_sets": [
+        "chapter_roster"
+      ],
+      "conditional_maximums": [
+        "router_selected_up_to_two_bounded_domains",
+        "google_docs_configured",
+        "conformance_socket_enabled",
+        "all_role_permissions",
+        "nonstreaming_web_search"
+      ],
+      "custom_tool_count": 9,
+      "maximum_provider_tool_count": 1,
+      "maximum_provider_tool_names": [
+        "web_search"
+      ],
+      "maximum_provider_tool_wire_bytes": 52,
+      "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
+      "wire_schema_bytes": 9699,
+      "tool_reference_bytes": 4832,
+      "tool_reference_sha256": "79951057c3924b7eb05eec8863b2a5c1933f92fd682105e35a78e6e68e13ec07",
+      "overridden_tool_count": 0,
+      "conflicting_override_count": 0,
+      "conflicting_override_names": [],
+      "ordered_tool_names": [
+        "list_working_groups",
+        "get_account_link",
+        "set_outreach_preference",
+        "escalate_to_admin",
+        "get_escalation_status",
+        "capture_learning",
+        "list_escalations",
+        "resolve_escalation",
+        "list_chapter_members"
+      ],
+      "ordered_tool_names_sha256": "ccccce8ed6971a09862a1b9c8e91c546771d3ec255128d0dd160e18b618f7047",
+      "wire_schema_sha256": "09deefb8c81278bad4978d4545cd090be8425d6afa7f1ca27c370211e8eccecb"
+    },
+    {
       "id": "slack_bolt:private_mention_admin:routed:collaboration",
       "runtime": "slack_bolt",
       "audience": "private_mention_admin",
@@ -20546,6 +20800,46 @@
       ],
       "ordered_tool_names_sha256": "cf9fc5e1f9fa1da6e4fab7287829c6367f01894d0fe2e1dad8c4ccc244ce8048",
       "wire_schema_sha256": "8082725b3570063223db9c483d4e4e092876bfb3e19ea38446fc764ac26d37d3"
+    },
+    {
+      "id": "slack_bolt:private_mention_member:routed:chapter_roster",
+      "runtime": "slack_bolt",
+      "audience": "private_mention_member",
+      "route": "chapter_roster",
+      "selected_tool_sets": [
+        "chapter_roster"
+      ],
+      "conditional_maximums": [
+        "router_selected_up_to_two_bounded_domains",
+        "google_docs_configured",
+        "conformance_socket_enabled",
+        "all_role_permissions",
+        "nonstreaming_web_search"
+      ],
+      "custom_tool_count": 7,
+      "maximum_provider_tool_count": 1,
+      "maximum_provider_tool_names": [
+        "web_search"
+      ],
+      "maximum_provider_tool_wire_bytes": 52,
+      "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
+      "wire_schema_bytes": 7406,
+      "tool_reference_bytes": 4764,
+      "tool_reference_sha256": "a47644409e78f7cbecfbd7b38f10ad88b815cc8407e2ecde871ad37fb78eed0c",
+      "overridden_tool_count": 0,
+      "conflicting_override_count": 0,
+      "conflicting_override_names": [],
+      "ordered_tool_names": [
+        "list_working_groups",
+        "get_account_link",
+        "set_outreach_preference",
+        "escalate_to_admin",
+        "get_escalation_status",
+        "capture_learning",
+        "list_chapter_members"
+      ],
+      "ordered_tool_names_sha256": "6e9adc2e1520eada784cba748e70046c471d3c648c95dd3d906074dfd9c393a7",
+      "wire_schema_sha256": "956e81be0d7f3d65af1bce38693b083d3e2b831e0935273e4b9b8d456a026ceb"
     },
     {
       "id": "slack_bolt:private_mention_member:routed:collaboration",
@@ -23216,6 +23510,7 @@
         "meeting_series_topics",
         "meeting_full_administration",
         "committee_co_leaders",
+        "chapter_roster",
         "committee_event_planning",
         "committee_event_registrations",
         "committee_full_leadership",
@@ -23694,6 +23989,44 @@
       ],
       "ordered_tool_names_sha256": "76d0045ed7ed72a0d064b425d402583e71d874e94a76722044d0fa92b4ce9b24",
       "wire_schema_sha256": "0d64480e94f0c14585ef9c8eea21d0b47becd9e8079e9533a5a47014b2ee4b64"
+    },
+    {
+      "id": "slack_bolt:public_channel_admin:chapter_roster",
+      "runtime": "slack_bolt",
+      "audience": "public_channel_admin",
+      "route": "chapter_roster",
+      "selected_tool_sets": [
+        "chapter_roster"
+      ],
+      "conditional_maximums": [
+        "google_docs_configured",
+        "conformance_socket_enabled",
+        "event_and_meeting_permissions",
+        "member_content_permissions",
+        "nonstreaming_web_search"
+      ],
+      "custom_tool_count": 5,
+      "maximum_provider_tool_count": 1,
+      "maximum_provider_tool_names": [
+        "web_search"
+      ],
+      "maximum_provider_tool_wire_bytes": 52,
+      "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
+      "wire_schema_bytes": 6468,
+      "tool_reference_bytes": 4724,
+      "tool_reference_sha256": "3cc6fee951b2758b77058c96fe929ccc55c6803978f15c5866a01e7f28c69a34",
+      "overridden_tool_count": 0,
+      "conflicting_override_count": 0,
+      "conflicting_override_names": [],
+      "ordered_tool_names": [
+        "list_working_groups",
+        "set_outreach_preference",
+        "escalate_to_admin",
+        "get_escalation_status",
+        "capture_learning"
+      ],
+      "ordered_tool_names_sha256": "06652f4f528f05d864325c23625d8778ec6f139b9927156b364325a95e61b484",
+      "wire_schema_sha256": "4d332d1fab1e6579c6c2483c31193c7b13e276ae88a88747f83d46ba16d5847b"
     },
     {
       "id": "slack_bolt:public_channel_admin:collaboration",
@@ -25682,6 +26015,7 @@
         "meeting_series_topics",
         "meeting_full_administration",
         "committee_co_leaders",
+        "chapter_roster",
         "committee_event_planning",
         "committee_event_registrations",
         "committee_full_leadership",
@@ -26089,6 +26423,44 @@
       ],
       "ordered_tool_names_sha256": "76d0045ed7ed72a0d064b425d402583e71d874e94a76722044d0fa92b4ce9b24",
       "wire_schema_sha256": "0d64480e94f0c14585ef9c8eea21d0b47becd9e8079e9533a5a47014b2ee4b64"
+    },
+    {
+      "id": "slack_bolt:public_channel_member:chapter_roster",
+      "runtime": "slack_bolt",
+      "audience": "public_channel_member",
+      "route": "chapter_roster",
+      "selected_tool_sets": [
+        "chapter_roster"
+      ],
+      "conditional_maximums": [
+        "google_docs_configured",
+        "conformance_socket_enabled",
+        "event_and_meeting_permissions",
+        "member_content_permissions",
+        "nonstreaming_web_search"
+      ],
+      "custom_tool_count": 5,
+      "maximum_provider_tool_count": 1,
+      "maximum_provider_tool_names": [
+        "web_search"
+      ],
+      "maximum_provider_tool_wire_bytes": 52,
+      "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
+      "wire_schema_bytes": 6468,
+      "tool_reference_bytes": 4724,
+      "tool_reference_sha256": "3cc6fee951b2758b77058c96fe929ccc55c6803978f15c5866a01e7f28c69a34",
+      "overridden_tool_count": 0,
+      "conflicting_override_count": 0,
+      "conflicting_override_names": [],
+      "ordered_tool_names": [
+        "list_working_groups",
+        "set_outreach_preference",
+        "escalate_to_admin",
+        "get_escalation_status",
+        "capture_learning"
+      ],
+      "ordered_tool_names_sha256": "06652f4f528f05d864325c23625d8778ec6f139b9927156b364325a95e61b484",
+      "wire_schema_sha256": "4d332d1fab1e6579c6c2483c31193c7b13e276ae88a88747f83d46ba16d5847b"
     },
     {
       "id": "slack_bolt:public_channel_member:collaboration",
@@ -28734,6 +29106,38 @@
       "wire_schema_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     {
+      "id": "slack_bolt:public_mention_admin:routed:chapter_roster",
+      "runtime": "slack_bolt",
+      "audience": "public_mention_admin",
+      "route": "chapter_roster",
+      "selected_tool_sets": [
+        "chapter_roster"
+      ],
+      "conditional_maximums": [
+        "router_selected_up_to_two_bounded_domains",
+        "google_docs_configured",
+        "conformance_socket_enabled",
+        "all_role_permissions",
+        "nonstreaming_web_search"
+      ],
+      "custom_tool_count": 0,
+      "maximum_provider_tool_count": 1,
+      "maximum_provider_tool_names": [
+        "web_search"
+      ],
+      "maximum_provider_tool_wire_bytes": 52,
+      "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
+      "wire_schema_bytes": 2,
+      "tool_reference_bytes": 4572,
+      "tool_reference_sha256": "aa22810349a7b62797d7651ad3c6186c70cbbc8113c36ec437600441e063ebc1",
+      "overridden_tool_count": 0,
+      "conflicting_override_count": 0,
+      "conflicting_override_names": [],
+      "ordered_tool_names": [],
+      "ordered_tool_names_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "wire_schema_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
       "id": "slack_bolt:public_mention_admin:routed:collaboration",
       "runtime": "slack_bolt",
       "audience": "public_mention_admin",
@@ -30553,6 +30957,38 @@
       "wire_schema_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     {
+      "id": "slack_bolt:public_mention_member:routed:chapter_roster",
+      "runtime": "slack_bolt",
+      "audience": "public_mention_member",
+      "route": "chapter_roster",
+      "selected_tool_sets": [
+        "chapter_roster"
+      ],
+      "conditional_maximums": [
+        "router_selected_up_to_two_bounded_domains",
+        "google_docs_configured",
+        "conformance_socket_enabled",
+        "all_role_permissions",
+        "nonstreaming_web_search"
+      ],
+      "custom_tool_count": 0,
+      "maximum_provider_tool_count": 1,
+      "maximum_provider_tool_names": [
+        "web_search"
+      ],
+      "maximum_provider_tool_wire_bytes": 52,
+      "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
+      "wire_schema_bytes": 2,
+      "tool_reference_bytes": 4572,
+      "tool_reference_sha256": "aa22810349a7b62797d7651ad3c6186c70cbbc8113c36ec437600441e063ebc1",
+      "overridden_tool_count": 0,
+      "conflicting_override_count": 0,
+      "conflicting_override_names": [],
+      "ordered_tool_names": [],
+      "ordered_tool_names_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "wire_schema_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
       "id": "slack_bolt:public_mention_member:routed:collaboration",
       "runtime": "slack_bolt",
       "audience": "public_mention_member",
@@ -31777,6 +32213,7 @@
         "meeting_series_topics",
         "meeting_full_administration",
         "committee_co_leaders",
+        "chapter_roster",
         "committee_event_planning",
         "committee_event_registrations",
         "committee_full_leadership",
@@ -31808,16 +32245,16 @@
         "google_docs_configured",
         "nonstreaming_web_search"
       ],
-      "custom_tool_count": 222,
+      "custom_tool_count": 223,
       "maximum_provider_tool_count": 1,
       "maximum_provider_tool_names": [
         "web_search"
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 176866,
-      "tool_reference_bytes": 40379,
-      "tool_reference_sha256": "e29d9ad879206c971e260e8e9b2d5d622e22a6912c64b971d63b695a847a4c89",
+      "wire_schema_bytes": 177331,
+      "tool_reference_bytes": 40425,
+      "tool_reference_sha256": "c76d5f94be4a9ef04ff222a80dc71c83cf94b3d2ddd49cec665a0a1206ea626b",
       "overridden_tool_count": 11,
       "conflicting_override_count": 0,
       "conflicting_override_names": [],
@@ -32022,6 +32459,7 @@
         "add_committee_co_leader",
         "remove_committee_co_leader",
         "list_committee_co_leaders",
+        "list_chapter_members",
         "validate_adagents",
         "resolve_property",
         "save_property",
@@ -32045,8 +32483,8 @@
         "get_build_phase_instructions",
         "save_learner_feedback"
       ],
-      "ordered_tool_names_sha256": "ffd97c28755c02acca5bd0e8b405d6cc8d6543c91e5d002bf5725aab1deb7c86",
-      "wire_schema_sha256": "da906c4b3e4e4a4108233c35fa127fdbaa468d1e6202b916d6efa041800850d4",
+      "ordered_tool_names_sha256": "9f4b89845861f4b69febf72172955b56c6e6041d43f647009bb75b58f4eaa787",
+      "wire_schema_sha256": "3baaa958ef7093af660a686cfa59796cefda7dd5a5c590d9e2fc8261476d7164",
       "target_exception_category": "synthetic_all_sets_maximum"
     },
     {
@@ -32100,6 +32538,7 @@
         "meeting_series_topics",
         "meeting_full_administration",
         "committee_co_leaders",
+        "chapter_roster",
         "committee_event_planning",
         "committee_event_registrations",
         "committee_full_leadership",
@@ -32132,16 +32571,16 @@
         "google_docs_configured",
         "nonstreaming_web_search"
       ],
-      "custom_tool_count": 222,
+      "custom_tool_count": 223,
       "maximum_provider_tool_count": 1,
       "maximum_provider_tool_names": [
         "web_search"
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 176866,
-      "tool_reference_bytes": 40379,
-      "tool_reference_sha256": "e29d9ad879206c971e260e8e9b2d5d622e22a6912c64b971d63b695a847a4c89",
+      "wire_schema_bytes": 177331,
+      "tool_reference_bytes": 40425,
+      "tool_reference_sha256": "c76d5f94be4a9ef04ff222a80dc71c83cf94b3d2ddd49cec665a0a1206ea626b",
       "overridden_tool_count": 11,
       "conflicting_override_count": 0,
       "conflicting_override_names": [],
@@ -32346,6 +32785,7 @@
         "add_committee_co_leader",
         "remove_committee_co_leader",
         "list_committee_co_leaders",
+        "list_chapter_members",
         "validate_adagents",
         "resolve_property",
         "save_property",
@@ -32369,8 +32809,8 @@
         "get_build_phase_instructions",
         "save_learner_feedback"
       ],
-      "ordered_tool_names_sha256": "ffd97c28755c02acca5bd0e8b405d6cc8d6543c91e5d002bf5725aab1deb7c86",
-      "wire_schema_sha256": "da906c4b3e4e4a4108233c35fa127fdbaa468d1e6202b916d6efa041800850d4",
+      "ordered_tool_names_sha256": "9f4b89845861f4b69febf72172955b56c6e6041d43f647009bb75b58f4eaa787",
+      "wire_schema_sha256": "3baaa958ef7093af660a686cfa59796cefda7dd5a5c590d9e2fc8261476d7164",
       "target_exception_category": "synthetic_all_sets_maximum"
     },
     {
@@ -32424,6 +32864,7 @@
         "meeting_series_topics",
         "meeting_full_administration",
         "committee_co_leaders",
+        "chapter_roster",
         "committee_event_planning",
         "committee_event_registrations",
         "committee_full_leadership",
@@ -32456,16 +32897,16 @@
         "google_docs_configured",
         "nonstreaming_web_search"
       ],
-      "custom_tool_count": 222,
+      "custom_tool_count": 223,
       "maximum_provider_tool_count": 1,
       "maximum_provider_tool_names": [
         "web_search"
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 176866,
-      "tool_reference_bytes": 40506,
-      "tool_reference_sha256": "a5dd0947915ea29698a6e99c6b81c40506eb9e7663c531176e47521bd149a659",
+      "wire_schema_bytes": 177331,
+      "tool_reference_bytes": 40552,
+      "tool_reference_sha256": "dbb9eb7e841b68551fd9e7415e4fbe5838edbde2123a6952422f2db70f59f108",
       "overridden_tool_count": 11,
       "conflicting_override_count": 0,
       "conflicting_override_names": [],
@@ -32670,6 +33111,7 @@
         "add_committee_co_leader",
         "remove_committee_co_leader",
         "list_committee_co_leaders",
+        "list_chapter_members",
         "validate_adagents",
         "resolve_property",
         "save_property",
@@ -32693,8 +33135,8 @@
         "get_build_phase_instructions",
         "save_learner_feedback"
       ],
-      "ordered_tool_names_sha256": "ffd97c28755c02acca5bd0e8b405d6cc8d6543c91e5d002bf5725aab1deb7c86",
-      "wire_schema_sha256": "da906c4b3e4e4a4108233c35fa127fdbaa468d1e6202b916d6efa041800850d4",
+      "ordered_tool_names_sha256": "9f4b89845861f4b69febf72172955b56c6e6041d43f647009bb75b58f4eaa787",
+      "wire_schema_sha256": "3baaa958ef7093af660a686cfa59796cefda7dd5a5c590d9e2fc8261476d7164",
       "target_exception_category": "synthetic_all_sets_maximum"
     },
     {
@@ -32748,6 +33190,7 @@
         "meeting_series_topics",
         "meeting_full_administration",
         "committee_co_leaders",
+        "chapter_roster",
         "committee_event_planning",
         "committee_event_registrations",
         "committee_full_leadership",
@@ -32779,16 +33222,16 @@
         "google_docs_configured",
         "nonstreaming_web_search"
       ],
-      "custom_tool_count": 222,
+      "custom_tool_count": 223,
       "maximum_provider_tool_count": 1,
       "maximum_provider_tool_names": [
         "web_search"
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 176866,
-      "tool_reference_bytes": 40379,
-      "tool_reference_sha256": "e29d9ad879206c971e260e8e9b2d5d622e22a6912c64b971d63b695a847a4c89",
+      "wire_schema_bytes": 177331,
+      "tool_reference_bytes": 40425,
+      "tool_reference_sha256": "c76d5f94be4a9ef04ff222a80dc71c83cf94b3d2ddd49cec665a0a1206ea626b",
       "overridden_tool_count": 11,
       "conflicting_override_count": 0,
       "conflicting_override_names": [],
@@ -32993,6 +33436,7 @@
         "add_committee_co_leader",
         "remove_committee_co_leader",
         "list_committee_co_leaders",
+        "list_chapter_members",
         "validate_adagents",
         "resolve_property",
         "save_property",
@@ -33016,8 +33460,8 @@
         "get_build_phase_instructions",
         "save_learner_feedback"
       ],
-      "ordered_tool_names_sha256": "ffd97c28755c02acca5bd0e8b405d6cc8d6543c91e5d002bf5725aab1deb7c86",
-      "wire_schema_sha256": "da906c4b3e4e4a4108233c35fa127fdbaa468d1e6202b916d6efa041800850d4",
+      "ordered_tool_names_sha256": "9f4b89845861f4b69febf72172955b56c6e6041d43f647009bb75b58f4eaa787",
+      "wire_schema_sha256": "3baaa958ef7093af660a686cfa59796cefda7dd5a5c590d9e2fc8261476d7164",
       "target_exception_category": "synthetic_all_sets_maximum"
     },
     {
@@ -33071,6 +33515,7 @@
         "meeting_series_topics",
         "meeting_full_administration",
         "committee_co_leaders",
+        "chapter_roster",
         "committee_event_planning",
         "committee_event_registrations",
         "committee_full_leadership",
@@ -33104,16 +33549,16 @@
         "google_docs_configured",
         "nonstreaming_web_search"
       ],
-      "custom_tool_count": 222,
+      "custom_tool_count": 223,
       "maximum_provider_tool_count": 1,
       "maximum_provider_tool_names": [
         "web_search"
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 176866,
-      "tool_reference_bytes": 40541,
-      "tool_reference_sha256": "8fe3961f518611ffdaa6232f859ecce925d5c025720ac62b0d1d6e2dbcef7e0c",
+      "wire_schema_bytes": 177331,
+      "tool_reference_bytes": 40587,
+      "tool_reference_sha256": "45477acf185e99448fc7dfad41504593b6fea1371de0ccd8559b80352978ec89",
       "overridden_tool_count": 11,
       "conflicting_override_count": 0,
       "conflicting_override_names": [],
@@ -33318,6 +33763,7 @@
         "add_committee_co_leader",
         "remove_committee_co_leader",
         "list_committee_co_leaders",
+        "list_chapter_members",
         "validate_adagents",
         "resolve_property",
         "save_property",
@@ -33341,8 +33787,8 @@
         "get_build_phase_instructions",
         "save_learner_feedback"
       ],
-      "ordered_tool_names_sha256": "ffd97c28755c02acca5bd0e8b405d6cc8d6543c91e5d002bf5725aab1deb7c86",
-      "wire_schema_sha256": "da906c4b3e4e4a4108233c35fa127fdbaa468d1e6202b916d6efa041800850d4",
+      "ordered_tool_names_sha256": "9f4b89845861f4b69febf72172955b56c6e6041d43f647009bb75b58f4eaa787",
+      "wire_schema_sha256": "3baaa958ef7093af660a686cfa59796cefda7dd5a5c590d9e2fc8261476d7164",
       "target_exception_category": "synthetic_all_sets_maximum"
     },
     {
@@ -35690,6 +36136,44 @@
       ],
       "ordered_tool_names_sha256": "ee3db406e4008c85d2f335b2fe7059e760da0e713c7eb8ac0b1637d5aafee9bf",
       "wire_schema_sha256": "b338655616c017f0e3472a1c8f97f09fd4b0c71f4273448cd95ae818998652ae"
+    },
+    {
+      "id": "web_chat:authenticated_admin:routed:chapter_roster",
+      "runtime": "web_chat",
+      "audience": "authenticated_admin",
+      "selected_tool_sets": [
+        "chapter_roster"
+      ],
+      "conditional_maximums": [
+        "router_selected_bounded_domain",
+        "nonstreaming_web_search"
+      ],
+      "custom_tool_count": 9,
+      "maximum_provider_tool_count": 1,
+      "maximum_provider_tool_names": [
+        "web_search"
+      ],
+      "maximum_provider_tool_wire_bytes": 52,
+      "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
+      "wire_schema_bytes": 9699,
+      "tool_reference_bytes": 4832,
+      "tool_reference_sha256": "79951057c3924b7eb05eec8863b2a5c1933f92fd682105e35a78e6e68e13ec07",
+      "overridden_tool_count": 0,
+      "conflicting_override_count": 0,
+      "conflicting_override_names": [],
+      "ordered_tool_names": [
+        "list_working_groups",
+        "get_account_link",
+        "set_outreach_preference",
+        "escalate_to_admin",
+        "get_escalation_status",
+        "capture_learning",
+        "list_escalations",
+        "resolve_escalation",
+        "list_chapter_members"
+      ],
+      "ordered_tool_names_sha256": "ccccce8ed6971a09862a1b9c8e91c546771d3ec255128d0dd160e18b618f7047",
+      "wire_schema_sha256": "09deefb8c81278bad4978d4545cd090be8425d6afa7f1ca27c370211e8eccecb"
     },
     {
       "id": "web_chat:authenticated_admin:routed:collaboration",
@@ -38166,6 +38650,42 @@
       "wire_schema_sha256": "8082725b3570063223db9c483d4e4e092876bfb3e19ea38446fc764ac26d37d3"
     },
     {
+      "id": "web_chat:authenticated_member:routed:chapter_roster",
+      "runtime": "web_chat",
+      "audience": "authenticated_member",
+      "selected_tool_sets": [
+        "chapter_roster"
+      ],
+      "conditional_maximums": [
+        "router_selected_bounded_domain",
+        "nonstreaming_web_search"
+      ],
+      "custom_tool_count": 7,
+      "maximum_provider_tool_count": 1,
+      "maximum_provider_tool_names": [
+        "web_search"
+      ],
+      "maximum_provider_tool_wire_bytes": 52,
+      "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
+      "wire_schema_bytes": 7406,
+      "tool_reference_bytes": 4764,
+      "tool_reference_sha256": "a47644409e78f7cbecfbd7b38f10ad88b815cc8407e2ecde871ad37fb78eed0c",
+      "overridden_tool_count": 0,
+      "conflicting_override_count": 0,
+      "conflicting_override_names": [],
+      "ordered_tool_names": [
+        "list_working_groups",
+        "get_account_link",
+        "set_outreach_preference",
+        "escalate_to_admin",
+        "get_escalation_status",
+        "capture_learning",
+        "list_chapter_members"
+      ],
+      "ordered_tool_names_sha256": "6e9adc2e1520eada784cba748e70046c471d3c648c95dd3d906074dfd9c393a7",
+      "wire_schema_sha256": "956e81be0d7f3d65af1bce38693b083d3e2b831e0935273e4b9b8d456a026ceb"
+    },
+    {
       "id": "web_chat:authenticated_member:routed:collaboration",
       "runtime": "web_chat",
       "audience": "authenticated_member",
@@ -39591,16 +40111,16 @@
       "web_authenticated_admin_tools": 235
     },
     "deltas": {
-      "routed_unique_tools": 23,
-      "runtime_unique_tools": -30,
+      "routed_unique_tools": 24,
+      "runtime_unique_tools": -29,
       "runtime_tools_not_declared_to_router": -18,
       "routed_tools_missing_runtime_definition": -1,
       "maximum_conflicting_tool_overrides": 0,
       "runtime_tools_missing_prompt_catalog": -8,
       "prompt_catalog_tools_missing_runtime": -2,
       "always_available_tools": -13,
-      "tool_reference_bytes": -3252,
-      "system_prompt_bytes": 6467,
+      "tool_reference_bytes": -3206,
+      "system_prompt_bytes": 6513,
       "maximum_slack_member_tools": -114,
       "maximum_slack_admin_tools": -181,
       "maximum_slack_public_tools": -3,
@@ -39613,22 +40133,22 @@
   },
   "budgets": {
     "maximums": {
-      "routed_unique_tools": 223,
-      "runtime_unique_tools": 222,
+      "routed_unique_tools": 224,
+      "runtime_unique_tools": 223,
       "runtime_tools_not_declared_to_router": 18,
       "routed_tools_missing_runtime_definition": 0,
       "maximum_conflicting_tool_overrides": 0,
       "runtime_tools_missing_prompt_catalog": 0,
       "prompt_catalog_tools_missing_runtime": 0,
       "always_available_tools": 6,
-      "tool_reference_bytes": 40541,
-      "system_prompt_bytes": 208498,
+      "tool_reference_bytes": 40587,
+      "system_prompt_bytes": 208544,
       "maximum_slack_member_tools": 33,
       "maximum_slack_admin_tools": 35,
-      "maximum_slack_public_tools": 205,
+      "maximum_slack_public_tools": 206,
       "maximum_slack_member_schema_bytes": 34223,
       "maximum_slack_admin_schema_bytes": 36516,
-      "maximum_slack_public_schema_bytes": 164304,
+      "maximum_slack_public_schema_bytes": 164541,
       "web_anonymous_tools": 13,
       "web_authenticated_admin_tools": 35
     },
@@ -39658,8 +40178,8 @@
         "maximum_provider_tool_wire_bytes": 52
       },
       "slack_bolt:admin_working_group": {
-        "custom_tool_count": 222,
-        "wire_schema_bytes": 176977,
+        "custom_tool_count": 223,
+        "wire_schema_bytes": 177331,
         "maximum_provider_tool_count": 1,
         "maximum_provider_tool_wire_bytes": 52
       },
@@ -39670,14 +40190,14 @@
         "maximum_provider_tool_wire_bytes": 52
       },
       "slack_bolt:private_channel_admin": {
-        "custom_tool_count": 222,
-        "wire_schema_bytes": 176977,
+        "custom_tool_count": 223,
+        "wire_schema_bytes": 177331,
         "maximum_provider_tool_count": 1,
         "maximum_provider_tool_wire_bytes": 52
       },
       "slack_bolt:private_channel_member": {
-        "custom_tool_count": 156,
-        "wire_schema_bytes": 134537,
+        "custom_tool_count": 157,
+        "wire_schema_bytes": 134891,
         "maximum_provider_tool_count": 1,
         "maximum_provider_tool_wire_bytes": 52
       },
@@ -39694,14 +40214,14 @@
         "maximum_provider_tool_wire_bytes": 52
       },
       "slack_bolt:public_channel_admin": {
-        "custom_tool_count": 205,
-        "wire_schema_bytes": 164304,
+        "custom_tool_count": 206,
+        "wire_schema_bytes": 164541,
         "maximum_provider_tool_count": 1,
         "maximum_provider_tool_wire_bytes": 52
       },
       "slack_bolt:public_channel_member": {
-        "custom_tool_count": 151,
-        "wire_schema_bytes": 131264,
+        "custom_tool_count": 152,
+        "wire_schema_bytes": 131501,
         "maximum_provider_tool_count": 1,
         "maximum_provider_tool_wire_bytes": 52
       },
@@ -39718,8 +40238,8 @@
         "maximum_provider_tool_wire_bytes": 52
       },
       "slack_bolt:system_channel_admin": {
-        "custom_tool_count": 222,
-        "wire_schema_bytes": 176977,
+        "custom_tool_count": 223,
+        "wire_schema_bytes": 177331,
         "maximum_provider_tool_count": 1,
         "maximum_provider_tool_wire_bytes": 52
       },
@@ -39790,12 +40310,12 @@
         "maximum_provider_tool_wire_bytes": 52
       }
     },
-    "profile_ids_sha256": "5c4b3378b3d01fbcf75aeb0a40a6b83f460060fbc3e7ec37dc8444647d804faa",
-    "profile_contract_sha256": "6357d12fd6fa5a46c37a09fcf56ab0c764e568a12ee3cd7ba53e3c6748c3e1d3",
+    "profile_ids_sha256": "cdb2d845ba16b036d10b25e5bb3f6aec299a2049135b6b2300b55370dff05c62",
+    "profile_contract_sha256": "4b6deb16b8ea3900f93d1695c85a3782a60197105a3a68ed37acc3e2fda04780",
     "status": "within_budget"
   },
   "profile_contract": {
-    "profile_ids_sha256": "5c4b3378b3d01fbcf75aeb0a40a6b83f460060fbc3e7ec37dc8444647d804faa",
-    "profile_contract_sha256": "6357d12fd6fa5a46c37a09fcf56ab0c764e568a12ee3cd7ba53e3c6748c3e1d3"
+    "profile_ids_sha256": "cdb2d845ba16b036d10b25e5bb3f6aec299a2049135b6b2300b55370dff05c62",
+    "profile_contract_sha256": "4b6deb16b8ea3900f93d1695c85a3782a60197105a3a68ed37acc3e2fda04780"
   }
 }

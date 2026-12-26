@@ -748,6 +748,7 @@ ${isAAOAdmin ? `- Invite someone to an event, create/update events, manage regis
 - A request that genuinely needs analytics/review plus follow-up work may select both bounded domains; do not select the hidden legacy alias.
 - Escalations and pending requests → ["admin_escalations"]. This includes follow-ups referring to an earlier escalation by number, such as "sort out 583". Select this explicit domain even though escalation tools are also available alongside other valid admin routes; an empty tool-set selection triggers the read-only fallback.` : ''}
 - Listing, adding, or removing co-leaders for your own committee (non-admin) → ["committee_co_leaders"]
+- Listing the members of a chapter you lead (non-admin) → ["chapter_roster"]
 - Creating or updating an event for your own committee (non-admin) → ["committee_event_planning"]
 - Managing event registrations, checking attendance status, or inviting people to your own committee event (non-admin) → ["committee_event_registrations"]
 - One explicit request spanning co-leaders, event planning, and registration/invitation management → ["committee_full_leadership"]
