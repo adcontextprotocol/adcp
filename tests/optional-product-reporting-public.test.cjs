@@ -13,6 +13,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { inspect } = require('node:util');
+const { isListedMode } = require('@adcp/sdk');
 const { loadStoryboardFile, prepareStoryboardFixtures, runStoryboard: runRawStoryboard } = require('@adcp/sdk/testing');
 const { runCatalogReportingStoryboard: runStoryboard, runCatalogReportingStoryboardStep: runStoryboardStep, withReportingInvocationGrant, withHostedReportingBudget, HOSTED_REPORTING_RESPONSE_BYTES } = require('../server/src/compliance/catalog-reporting-runner.ts');
 
@@ -105,7 +106,8 @@ async function execute(kind, { adversarialAccount = false, broken, configureBran
           data = { success: true };
         }
       } else if (name === 'get_products') {
-        assert.equal(request.buying_mode, 'listed');
+        // The runner sends the listed mode under the name its release uses (#9543).
+        assert.ok(isListedMode(request.buying_mode), request.buying_mode);
         assert.deepEqual(request.account, expectedAccount, 'discovery uses the same sandbox account as purchase');
         data = { status: 'completed', products: discoveryFailure ? [{ product_id: 'malformed-private-fixture' }] : [offer], cache_scope: 'account', listing_version: 'v1' };
       } else if (name === 'create_media_buy') {

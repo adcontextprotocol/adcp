@@ -13,6 +13,7 @@ const test = require('node:test');
 const Ajv = require('ajv');
 const addFormats = require('ajv-formats');
 const YAML = require('yaml');
+const { renameListingVocabulary } = require('@adcp/sdk');
 const { loadStoryboardFile, runStoryboard } = require('@adcp/sdk/testing');
 
 const root = path.join(__dirname, '..');
@@ -314,7 +315,9 @@ test('every graded request is a valid released 3.1 request and a valid current r
     // operator_unit postdates 3.1; the rest of the request is what an
     // unchanged 3.1 buyer sends.
     const { operator_unit: _unit, ...account31 } = request.account;
-    assert.equal(legacy({ ...request, account: account31 }), true, `${name}: ${JSON.stringify(legacy.errors)}`);
+    // 3.1 knows the listed mode as `wholesale` (#9543).
+    const request31 = renameListingVocabulary({ ...request, account: account31 }, 'legacy');
+    assert.equal(legacy(request31), true, `${name}: ${JSON.stringify(legacy.errors)}`);
     assert.equal(current(request), true, `${name}: ${JSON.stringify(current.errors)}`);
   }
 });

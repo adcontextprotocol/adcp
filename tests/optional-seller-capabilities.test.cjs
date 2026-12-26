@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
+const { isListedMode } = require('@adcp/sdk');
 const { parseStoryboard, runStoryboard } = require('@adcp/sdk/testing');
 
 const SCENARIOS = path.join(__dirname, '../static/compliance/source/protocols/media-buy/scenarios');
@@ -81,7 +82,8 @@ async function prepare(scope, { supported = false, modes = ['brief', 'listed'], 
       async executeTask(task, request) {
         calls.push({ task, request: structuredClone(request) });
         if (task === 'get_products') {
-          assert.equal(request.buying_mode, 'listed');
+          // The runner sends the listed mode under the name its release uses (#9543).
+          assert.ok(isListedMode(request.buying_mode), request.buying_mode);
           assert.equal(request.filters, undefined, 'support is discovered before requiring a metric filter');
           assert.deepEqual(request.account, storyboard.context.account, 'the native catalog uses the isolated seeded account');
           return { success: true, data: {

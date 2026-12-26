@@ -57,7 +57,7 @@ test('coverage rejects malformed identifiers and ambiguous proximity methods', a
 test('the original released 3.1 country/metro request remains valid', async () => {
   const releaseRoot = path.join(root, 'dist/schemas/3.1.19');
   const validate = await compile('media-buy/get-products-request', releaseRoot);
-  assert.equal(validate({ buying_mode: 'listed', filters: {
+  assert.equal(validate({ buying_mode: 'wholesale', filters: {
     countries: ['US'], metros: [{ system: 'nielsen_dma', code: '501' }],
   } }), true, JSON.stringify(validate.errors));
 });

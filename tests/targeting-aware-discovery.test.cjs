@@ -1254,14 +1254,14 @@ test("targeting-aware storyboard grades filters and configured targeting end to 
   );
   assert.ok(filterStoryboard.fixtures.products.every(product => product.delivery_type === "non_guaranteed"),
     "delivery filtering must not require a guaranteed fixture on an auction-only seller");
-  for (const mode of ["brief", "listed"]) {
+  for (const mode of ["brief", "wholesale"]) {
     const id = `get_filtered_${mode}_guaranteed_products`;
     assert.equal(filterStep(id).sample_request.filters.delivery_type, "guaranteed");
     assert.equal(hasFilterCheck(id, "all_fields_in_context_array", "products[*].delivery_type"), true,
       "the delivery negative probe checks every returned product while allowing valid empty results");
   }
 
-  for (const mode of ["brief", "listed"]) {
+  for (const mode of ["brief", "wholesale"]) {
     const id = `get_filtered_${mode}_products`;
     assert.equal(
       hasFilterCheck(id, "field_excludes", "products[*].product_id", "filter_behavior_negative_channel"),

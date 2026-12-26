@@ -9,6 +9,7 @@ const path = require('node:path');
 const YAML = require('yaml');
 const http = require('node:http');
 const { z } = require('zod');
+const { isListedMode } = require('@adcp/sdk');
 const { McpServer } = require('@modelcontextprotocol/sdk/server/mcp.js');
 const { StreamableHTTPServerTransport } = require('@modelcontextprotocol/sdk/server/streamableHttp.js');
 
@@ -1142,7 +1143,8 @@ test('product filters always test brief and independently test each advertised o
       assert.ok(!steps.brief_filters.skipped, 'universal brief coverage must execute');
 
       for (const mode of ['listed', 'refine']) {
-        const step = steps[`${mode}_filters`];
+        // The phase id kept its name when 4.0 renamed the mode (#9543).
+        const step = steps[mode === 'listed' ? 'wholesale_filters' : `${mode}_filters`];
         if (buyingModes?.includes(mode)) {
           assert.equal(step.passed, true);
           assert.ok(!step.skipped, `${mode} coverage must execute when advertised`);
@@ -1242,7 +1244,8 @@ test('advanced delivery reporting dispatches wholesale discovery only to opted-i
       assert.equal(result.overall_passed, true, JSON.stringify(result));
       if (buyingModes?.includes('listed')) {
         assert.equal(requests.length, 1, name);
-        assert.equal(requests[0].buying_mode, 'listed', name);
+        // The runner sends the listed mode under the name its release uses (#9543).
+        assert.ok(isListedMode(requests[0].buying_mode), `${name}: ${requests[0].buying_mode}`);
         assert.equal(result.failed_count, 0, name);
         assert.equal(result.passed_count, 0, 'a valid catalog no-match is not a feature pass');
         assert.equal(result.skipped_count, 1, name);

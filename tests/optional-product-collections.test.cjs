@@ -11,6 +11,7 @@ require("tsx/cjs");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
+const { isListedMode } = require("@adcp/sdk");
 const {
   loadStoryboardFile,
   prepareStoryboardFixtures,
@@ -240,7 +241,8 @@ async function execute(
           ? { success: true, scenarios: ["seed_account"] }
           : { success: true };
     } else if (task === "get_products") {
-      assert.equal(request.buying_mode, "listed");
+      // The runner sends the listed mode under the name its release uses (#9543).
+      assert.ok(isListedMode(request.buying_mode), request.buying_mode);
       assert.deepEqual(request.account, doc.context.sandbox_account);
       if (fault === "transport")
         throw new Error("Controlled catalog transport failure");
