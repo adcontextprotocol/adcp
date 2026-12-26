@@ -603,14 +603,14 @@ phases:
                   format_kind: "$context.canonical_format_kind"
                   assets:
                     image:
-                      asset_type: "image"
-                      url: "https://test-assets.adcontextprotocol.org/acme-outdoor/hero-master.jpg"
-                      width: 300
-                      height: 250
-                      mime_type: "image/jpeg"
+                      - asset_type: "image"
+                        url: "https://test-assets.adcontextprotocol.org/acme-outdoor/hero-master.jpg"
+                        width: 300
+                        height: 250
+                        mime_type: "image/jpeg"
                     click_url:
-                      asset_type: "url"
-                      url: "https://acmeoutdoor.example/q3"
+                      - asset_type: "url"
+                        url: "https://acmeoutdoor.example/q3"
           context:
             correlation_id: "inline_creatives_without_sync--create_unnamed_option"
         context_outputs:
@@ -665,14 +665,14 @@ phases:
                   format_kind: "$context.canonical_format_kind"
                   assets:
                     image:
-                      asset_type: "image"
-                      url: "https://test-assets.adcontextprotocol.org/acme-outdoor/hero-alt.jpg"
-                      width: 300
-                      height: 250
-                      mime_type: "image/jpeg"
+                      - asset_type: "image"
+                        url: "https://test-assets.adcontextprotocol.org/acme-outdoor/hero-alt.jpg"
+                        width: 300
+                        height: 250
+                        mime_type: "image/jpeg"
                     click_url:
-                      asset_type: "url"
-                      url: "https://acmeoutdoor.example/q3-refresh"
+                      - asset_type: "url"
+                        url: "https://acmeoutdoor.example/q3-refresh"
           idempotency_key: "$generate:uuid_v4#inline_creatives_without_sync_update_unnamed_option"
           context:
             correlation_id: "inline_creatives_without_sync--update_unnamed_option"
@@ -816,14 +816,14 @@ phases:
                   format_option_ref: "$context.canonical_declaration"
                   assets:
                     image:
-                      asset_type: "image"
-                      url: "https://test-assets.adcontextprotocol.org/acme-outdoor/hero-master.jpg"
-                      width: 300
-                      height: 250
-                      mime_type: "image/jpeg"
+                      - asset_type: "image"
+                        url: "https://test-assets.adcontextprotocol.org/acme-outdoor/hero-master.jpg"
+                        width: 300
+                        height: 250
+                        mime_type: "image/jpeg"
                     click_url:
-                      asset_type: "url"
-                      url: "https://acmeoutdoor.example/q3"
+                      - asset_type: "url"
+                        url: "https://acmeoutdoor.example/q3"
           context:
             correlation_id: "inline_creatives_without_sync--create_product_scoped"
         context_inputs:
@@ -886,14 +886,14 @@ phases:
                   format_option_ref: "$context.canonical_declaration"
                   assets:
                     image:
-                      asset_type: "image"
-                      url: "https://test-assets.adcontextprotocol.org/acme-outdoor/hero-alt.jpg"
-                      width: 300
-                      height: 250
-                      mime_type: "image/jpeg"
+                      - asset_type: "image"
+                        url: "https://test-assets.adcontextprotocol.org/acme-outdoor/hero-alt.jpg"
+                        width: 300
+                        height: 250
+                        mime_type: "image/jpeg"
                     click_url:
-                      asset_type: "url"
-                      url: "https://acmeoutdoor.example/q3-refresh"
+                      - asset_type: "url"
+                        url: "https://acmeoutdoor.example/q3-refresh"
           idempotency_key: "$generate:uuid_v4#inline_creatives_without_sync_update_product_scoped"
           context:
             correlation_id: "inline_creatives_without_sync--update_product_scoped"
@@ -1043,14 +1043,14 @@ phases:
                   format_option_ref: "$context.canonical_declaration"
                   assets:
                     image:
-                      asset_type: "image"
-                      url: "https://test-assets.adcontextprotocol.org/acme-outdoor/hero-master.jpg"
-                      width: 300
-                      height: 250
-                      mime_type: "image/jpeg"
+                      - asset_type: "image"
+                        url: "https://test-assets.adcontextprotocol.org/acme-outdoor/hero-master.jpg"
+                        width: 300
+                        height: 250
+                        mime_type: "image/jpeg"
                     click_url:
-                      asset_type: "url"
-                      url: "https://acmeoutdoor.example/q3"
+                      - asset_type: "url"
+                        url: "https://acmeoutdoor.example/q3"
           context:
             correlation_id: "inline_creatives_without_sync--create_publisher_scoped"
         context_inputs:
@@ -1113,14 +1113,14 @@ phases:
                   format_option_ref: "$context.canonical_declaration"
                   assets:
                     image:
-                      asset_type: "image"
-                      url: "https://test-assets.adcontextprotocol.org/acme-outdoor/hero-alt.jpg"
-                      width: 300
-                      height: 250
-                      mime_type: "image/jpeg"
+                      - asset_type: "image"
+                        url: "https://test-assets.adcontextprotocol.org/acme-outdoor/hero-alt.jpg"
+                        width: 300
+                        height: 250
+                        mime_type: "image/jpeg"
                     click_url:
-                      asset_type: "url"
-                      url: "https://acmeoutdoor.example/q3-refresh"
+                      - asset_type: "url"
+                        url: "https://acmeoutdoor.example/q3-refresh"
           idempotency_key: "$generate:uuid_v4#inline_creatives_without_sync_update_publisher_scoped"
           context:
             correlation_id: "inline_creatives_without_sync--update_publisher_scoped"

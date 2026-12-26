@@ -62,7 +62,7 @@ phases:
         stateful: false
         expected: |
           Return your agent's full capability declaration:
-          - adcp.major_versions: which protocol versions you support (e.g., [3])
+          - adcp.supported_versions: which protocol releases you speak (e.g., ["4.0"])
           - supported_protocols: which domains are available (media_buy, creative, governance, signals, sponsored_intelligence)
           - media_buy: pricing models, delivery types, targeting, reporting features
           - creative: library support, generation, transformation capabilities
@@ -77,8 +77,8 @@ phases:
           - check: response_schema
             description: "Response matches get-adcp-capabilities-response.json schema"
           - check: field_present
-            path: "adcp.major_versions"
-            description: "Agent declares supported protocol versions"
+            path: "adcp.supported_versions"
+            description: "Agent declares the protocol releases it speaks"
           - check: field_present
             path: "supported_protocols"
             description: "Agent declares which protocol domains it supports"

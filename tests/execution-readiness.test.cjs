@@ -33,7 +33,7 @@ const CATALOG = { kind: "catalog", catalog_types: ["app"] };
 const CONNECTION = {
   kind: "downstream_connection",
   connection: {
-    connection_type: "publisher_identity",
+    connection_type: "advertiser_identity",
     scope: "identity",
     required_for: ["create_media_buy"],
   },
@@ -100,7 +100,7 @@ const connection = (status, extra = {}) => ({
     unknown: "unknown",
   }[status],
   connection_state: {
-    connection_type: "publisher_identity",
+    connection_type: "advertiser_identity",
     provider: "social.example",
     scope: "identity",
     status,
@@ -318,7 +318,7 @@ test("downstream_connection readiness derives from connection_state and has no c
     [
       {
         ...connected,
-        connection_state: { connection_type: "publisher_identity" },
+        connection_state: { connection_type: "advertiser_identity" },
       },
       "connection_state needs a status",
     ],

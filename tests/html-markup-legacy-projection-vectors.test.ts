@@ -17,7 +17,8 @@ type CatalogEntry = {
 type SelectionVector = {
   id: string;
   product_legacy_formats: string[];
-  creative: { format_kind: string; assets: Record<string, Asset> };
+  // 4.0 carries each canonical slot as an array (#8477).
+  creative: { format_kind: string; assets: Record<string, Asset[]> };
   expected:
     | { status: 'selected'; format_id: string; legacy_assets: Record<string, Asset> }
     | { status: 'unavailable' | 'ambiguous'; reason?: string };
@@ -85,7 +86,7 @@ function select(vector: SelectionVector): SelectionVector['expected'] {
     const slots = (params.slots as Slot[] | undefined) ?? [];
     const required = slots.filter(slot => slot.required);
     const accepted = (params.supported_delivery_types as string[] | undefined) ?? ['tag_url'];
-    const assets = required.map(slot => vector.creative.assets[slot.asset_group_id]);
+    const assets = required.map(slot => vector.creative.assets[slot.asset_group_id]?.[0]);
     if (assets.some(asset => !asset || asset.asset_type !== 'display_tag'
       || !accepted.includes(String(asset.delivery_type)))) {
       failures.push('delivery_type_not_supported');
@@ -110,7 +111,7 @@ function select(vector: SelectionVector): SelectionVector['expected'] {
   }
   const [{ formatId, slots }] = matches;
   const legacyAssets = Object.fromEntries(slots.map(slot => {
-    const asset = vector.creative.assets[slot.asset_group_id]!;
+    const asset = vector.creative.assets[slot.asset_group_id]![0];
     return [slot.asset_group_id, { asset_type: 'html', content: asset.markup }];
   }));
   return { status: 'selected', format_id: formatId, legacy_assets: legacyAssets };
@@ -150,7 +151,7 @@ describe('HTML-markup legacy format projection vectors', () => {
   for (const vector of fixture.legacy_selection_vectors) {
     it(`legacy selection: ${vector.id}`, () => {
       const validateAsset = schema('/schemas/core/assets/asset-union.json');
-      for (const asset of Object.values(vector.creative.assets)) {
+      for (const asset of Object.values(vector.creative.assets).flat()) {
         expect(validateAsset(asset), JSON.stringify(validateAsset.errors)).toBe(true);
       }
       expect(select(vector)).toEqual(vector.expected);

@@ -104,15 +104,17 @@ test('rendered display sizes survive library manifests and sync without a produc
   const validateSync = ajv.getSchema('/schemas/creative/sync-creatives-request.json');
   for (const asset of sizedDisplayAssets) {
     // HTML can occupy a seller-declared slot; its size rules also apply in arrays.
-    for (const slot of [{ ...asset, width: 300, height: 250 }, [{ ...asset, sizes: [{ width: 300, height: 250 }] }]]) {
+    for (const slot of [[{ ...asset, width: 300, height: 250 }], [{ ...asset, sizes: [{ width: 300, height: 250 }] }]]) {
       assert.equal(validateAssets({ supplied_asset: slot }), true, JSON.stringify(validateAssets.errors));
     }
+    assert.equal(validateAssets({ supplied_asset: { ...asset, width: 300, height: 250 } }), false,
+      '4.0 removes the single-object slot value (#8477)');
     const slotName = asset.asset_type === 'zip' ? 'html5_bundle' : 'serving_tag';
     const format = asset.asset_type === 'html'
       ? { format_id: { agent_url: 'https://creative.acme.example', id: 'inline_html' } }
       : { format_kind: asset.asset_type === 'zip' ? 'html5' : 'display_tag' };
     for (const dimensions of [{}, { width: 300, height: 250 }, { sizes: [{ width: 300, height: 250 }] }]) {
-      const manifest = { ...format, assets: { [slotName]: { ...asset, ...dimensions } } };
+      const manifest = { ...format, assets: { [slotName]: [{ ...asset, ...dimensions }] } };
       const creative = { creative_id: 'acme-banner', name: 'Acme banner', ...manifest };
       const request = {
         account: { account_id: 'acc_acme' }, idempotency_key: 'sized-display-sync', creatives: [creative]
@@ -121,8 +123,8 @@ test('rendered display sizes survive library manifests and sync without a produc
       assert.equal(validateCreative(creative), true, JSON.stringify(validateCreative.errors));
       assert.equal(validateSync(request), true, JSON.stringify(validateSync.errors));
 
-      manifest.assets[slotName].width = 300;
-      delete manifest.assets[slotName].height;
+      manifest.assets[slotName][0].width = 300;
+      delete manifest.assets[slotName][0].height;
       assert.equal(validateManifest(manifest), false, 'manifests must enforce complete dimension pairs');
       assert.equal(validateCreative(creative), false, 'library creatives must enforce complete dimension pairs');
       assert.equal(validateSync(request), false, 'sync must enforce complete dimension pairs');
@@ -280,12 +282,12 @@ test('VAST technical acceptance is explicit, rendition-scoped, and byte-exact', 
   const canonicalVastManifest = {
     format_kind: 'video_vast',
     assets: {
-      vast_tag: {
+      vast_tag: [{
         asset_type: 'vast',
         delivery_type: 'url',
         url: 'https://ads.acme-example.com/vast',
         vast_version: '4.2'
-      }
+      }]
     }
   };
   assert.equal(validateManifest(canonicalVastManifest), true, JSON.stringify(validateManifest.errors));
@@ -295,16 +297,19 @@ test('VAST technical acceptance is explicit, rendition-scoped, and byte-exact', 
   assert.equal(validateManifest(customSlotVastManifest), true,
     'canonical VAST exact-version validation follows the asset type, not a default slot name');
   const arraySlotVastManifest = structuredClone(canonicalVastManifest);
-  arraySlotVastManifest.assets.vast_pool = [arraySlotVastManifest.assets.vast_tag];
+  arraySlotVastManifest.assets.vast_pool = [
+    ...arraySlotVastManifest.assets.vast_tag,
+    { ...arraySlotVastManifest.assets.vast_tag[0], url: 'https://ads.acme-example.com/vast-alt' }
+  ];
   delete arraySlotVastManifest.assets.vast_tag;
   assert.equal(validateManifest(arraySlotVastManifest), true,
     'canonical VAST exact-version validation supports multi-asset slots');
   const missingExactVersion = structuredClone(canonicalVastManifest);
-  delete missingExactVersion.assets.vast_tag.vast_version;
+  delete missingExactVersion.assets.vast_tag[0].vast_version;
   assert.equal(validateManifest(missingExactVersion), true,
     'ordinary canonical VAST manifests retain additive 3.x compatibility when version is omitted');
   const customSlotWithoutVersion = structuredClone(customSlotVastManifest);
-  delete customSlotWithoutVersion.assets.vast_xml.vast_version;
+  delete customSlotWithoutVersion.assets.vast_xml[0].vast_version;
   assert.equal(validateManifest(customSlotWithoutVersion), true,
     'ordinary custom-slot VAST manifests retain additive compatibility');
   const arraySlotWithoutVersion = structuredClone(arraySlotVastManifest);
@@ -314,7 +319,7 @@ test('VAST technical acceptance is explicit, rendition-scoped, and byte-exact', 
   const extensionSlotWithoutVersion = structuredClone(canonicalVastManifest);
   extensionSlotWithoutVersion.assets['VAST-TAG'] = extensionSlotWithoutVersion.assets.vast_tag;
   delete extensionSlotWithoutVersion.assets.vast_tag;
-  delete extensionSlotWithoutVersion.assets['VAST-TAG'].vast_version;
+  delete extensionSlotWithoutVersion.assets['VAST-TAG'][0].vast_version;
   assert.equal(validateManifest(extensionSlotWithoutVersion), true,
     'ordinary extension-slot VAST manifests retain additive compatibility');
   assert.equal(validateManifest({
@@ -330,7 +335,7 @@ test('VAST technical acceptance is explicit, rendition-scoped, and byte-exact', 
   };
   assert.equal(validateCreativeAsset(canonicalVastCreative), true, JSON.stringify(validateCreativeAsset.errors));
   const syncCreativeWithoutVersion = structuredClone(canonicalVastCreative);
-  delete syncCreativeWithoutVersion.assets.vast_tag.vast_version;
+  delete syncCreativeWithoutVersion.assets.vast_tag[0].vast_version;
   assert.equal(validateCreativeAsset(syncCreativeWithoutVersion), true,
     'ordinary sync_creatives VAST payloads retain additive 3.x compatibility');
   assert.equal(validateCreativeAsset({
@@ -648,7 +653,7 @@ test('creative representation resolution vectors retain the complete revision an
         rejections.push({ representation_id: variant.representation_id, code: 'incompatible_format_kind' });
         continue;
       }
-      const firstAsset = Object.values(variant.assets)[0];
+      const firstAsset = Object.values(variant.assets).flat()[0];
       if (variant.format_kind === 'display_tag' &&
           !vector.target.supported_delivery_types.includes(firstAsset.delivery_type)) {
         rejections.push({ representation_id: variant.representation_id, code: 'unsupported_delivery_type' });
@@ -667,8 +672,8 @@ test('creative representation resolution vectors retain the complete revision an
     const selected = vector.strategy === 'highest_compatible_vast'
       ? compatible.reduce((best, candidate) => {
           if (!best) return candidate;
-          const bestVersion = Number(Object.values(best.assets)[0].vast_version);
-          const candidateVersion = Number(Object.values(candidate.assets)[0].vast_version);
+          const bestVersion = Number(Object.values(best.assets).flat()[0].vast_version);
+          const candidateVersion = Number(Object.values(candidate.assets).flat()[0].vast_version);
           return candidateVersion > bestVersion ? candidate : best;
         }, undefined)
       : compatible[0];
@@ -719,7 +724,7 @@ test('creative representation resolution vectors retain the complete revision an
 
   const validateVariant = ajv.getSchema('/schemas/core/creative-representation.json');
   const vastWithoutVersion = structuredClone(fixture.vectors[1].representation_set.representations[0]);
-  delete vastWithoutVersion.assets.vast_tag.vast_version;
+  delete vastWithoutVersion.assets.vast_tag[0].vast_version;
   assert.equal(validateVariant(vastWithoutVersion), false, 'late-bound VAST variants require exact asset versions');
   const deprecatedNamedFormat = structuredClone(fixture.vectors[0].representation_set.representations[0]);
   delete deprecatedNamedFormat.format_kind;
@@ -925,7 +930,7 @@ test('creative representation resolution vectors retain the complete revision an
   assert.equal(selectedOutputDigestFor(metadataOnlyUpdate), selectedOutputDigest,
     'library metadata and routing changes do not alter selected-output identity');
   const changedExecution = structuredClone(syncCreative);
-  changedExecution.assets.serving_tag.clickthrough_url = 'https://click.acme-example.com/changed';
+  changedExecution.assets.serving_tag[0].clickthrough_url = 'https://click.acme-example.com/changed';
   assert.notEqual(selectedOutputDigestFor(changedExecution), selectedOutputDigest,
     'changed delivery bytes alter selected-output identity and trigger review');
 

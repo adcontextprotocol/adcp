@@ -1,4 +1,17 @@
 {
   "$comment": "Per-storyboard exceptions for lint-storyboard-context-output-paths.cjs. Each entry MUST carry a `reason` explaining why the lint can't statically verify the path against the response schema. Re-review during spec changes — if the polymorphism the lint can't follow gets first-class schema treatment, remove the entry.",
-  "allowlist": []
+  "allowlist": [
+    {
+      "file": "static/compliance/source/protocols/media-buy/scenarios/inline_creatives_without_sync.yaml",
+      "step": "get_products_legacy_format",
+      "path": "products[0].format_ids[0]",
+      "reason": "4.0 removes the product's format_ids (#7629). This optional legacy-creative lane still reads the 3.x projection that a seller serving both lines keeps emitting, and stands down when it is absent."
+    },
+    {
+      "file": "static/compliance/source/protocols/media-buy/scenarios/inline_creatives_without_sync.yaml",
+      "step": "get_products_legacy_format",
+      "path": "products[0].format_ids[0].id",
+      "reason": "4.0 removes the product's format_ids (#7629). This optional legacy-creative lane still reads the 3.x projection that a seller serving both lines keeps emitting, and stands down when it is absent."
+    }
+  ]
 }

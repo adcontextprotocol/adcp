@@ -67,11 +67,11 @@ The buyer agent evaluates each package against the context. Package B is homepag
       "creative_manifest": {
         "format_kind": "sponsored_placement",
         "assets": {
-          "source_catalog": {
+          "source_catalog": [{
             "asset_type": "catalog",
             "type": "product",
             "catalog_id": "bluebottle-products"
-          }
+          }]
         }
       },
       "creative_data": {
@@ -85,9 +85,9 @@ The buyer agent evaluates each package against the context. Package B is homepag
       "creative_manifest": {
         "format_kind": "native_in_feed",
         "assets": {
-          "title": { "asset_type": "text", "content": "Free shipping on iced beverages" },
-          "body_text": { "asset_type": "text", "content": "Summer promotion — order any iced beverage and get free delivery." },
-          "landing_page_url": { "asset_type": "url", "url": "https://shop.example.com/promo/summer-iced" }
+          "title": [{ "asset_type": "text", "content": "Free shipping on iced beverages" }],
+          "body_text": [{ "asset_type": "text", "content": "Summer promotion — order any iced beverage and get free delivery." }],
+          "landing_page_url": [{ "asset_type": "url", "url": "https://shop.example.com/promo/summer-iced" }]
         }
       }
     }
@@ -151,7 +151,13 @@ Note what is absent: no URL, no search query, no content signals, no topic IDs. 
   "request_id": "id-9b2c",
   "eligible_package_ids": ["pkg-A", "pkg-B"],
   "serve_window_sec": 60,
-  "tmpx": "k1.dG1weC1leGFtcGxlLWVuY3J5cHRlZC10b2tlbi4uLg"
+  "tmpx_providers": {
+    "acme_identity": {
+      "chunks": [
+        { "slot_id": "primary", "value": "k1.dG1weC1leGFtcGxlLWVuY3J5cHRlZC10b2tlbi4uLg" }
+      ]
+    }
+  }
 }
 ```
 

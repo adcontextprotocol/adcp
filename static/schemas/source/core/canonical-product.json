@@ -76,6 +76,12 @@
       "minItems": 1,
       "description": "Default performance thresholds and measurement vendors inherited by a direct purchase."
     },
+    "cancellation_policy": {
+      "allOf": [{ "$ref": "/schemas/core/cancellation-policy.json" }],
+      "not": { "anyOf": [{ "required": ["dated_shares"] }, { "required": ["canceled_amount"] }] },
+      "x-added-in": "4.0.0",
+      "description": "Default cancellation terms inherited by a direct purchase unless a negotiated proposal replaces them. When absent, the seller declares no cancellation terms, which does not mean cancelling is free. It carries no dated_shares or canceled_amount, which depend on the purchase. Omitted for callers below 4.0."
+    },
     "catalog_types": { "type": "array", "items": { "$ref": "/schemas/enums/catalog-type.json" }, "minItems": 1, "uniqueItems": true },
     "signal_targeting_allowed": { "type": "boolean" },
     "signal_targeting_rules": { "$ref": "/schemas/core/signal-targeting-rules.json" },
@@ -255,7 +261,6 @@
   "not": {
     "anyOf": [
       { "required": ["audience_activation"] },
-      { "required": ["cancellation_policy"] },
       { "required": ["conversion_tracking"] },
       { "required": ["data_provider_signals"] },
       { "required": ["delivery_measurement"] },

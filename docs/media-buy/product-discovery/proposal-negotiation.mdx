@@ -23,7 +23,7 @@ flowchart LR
 
 Every transition creates a new `proposal_id`; the source snapshot remains unchanged. Every successor returned by [`refine_proposals`](/docs/media-buy/task-reference/refine_proposals) carries `parent_proposal_id` equal to the source ID. A buyer can therefore reconstruct negotiation and amendment history by walking the parent chain.
 
-`draft` terms are indicative and do not reserve inventory. `finalize` copies an unchanged draft into a `committed` snapshot and creates a hold until `expires_at`. [`accept_proposal`](/docs/media-buy/task-reference/accept_proposal) consumes that hold and creates, updates, or cancels the MediaBuy according to `proposal_kind`.
+`draft` terms are indicative and do not reserve inventory. `finalize` copies an unchanged draft into a `committed` snapshot and creates a hold until `expires_at`. [`accept_proposal`](/docs/media-buy/task-reference/accept_proposal) consumes that hold and creates, updates, or cancels the MediaBuy according to `proposal_kind`. From 4.0, [`decline_proposals`](/docs/media-buy/task-reference/decline_proposals) on a committed proposal releases the hold instead.
 
 In traditional media terms, this lifecycle is the two-phase avails check. A draft is a **soft avail**: the seller answers from models or cached inventory state, forecasts carry `valid_until` freshness bounds, and nothing is reserved — another buyer can take the inventory before this one commits. `finalize` is where the **firm avail** runs: the seller hits its inventory system, re-prices if needed, and either takes the hold or fails the finalize. Draft numbers are therefore non-binding, and a finalize returning different pricing or forecast values than its source draft showed is correct behavior, not an error. Buyers that need certainty across a slow approval chain hold inventory by finalizing early — not by polling discovery for fresher snapshots. Whether that hold will outlast the approval chain is the seller's policy; a seller that declares the experimental [`hold_policy`](/docs/media-buy/task-reference/refine_proposals#hold-policy-experimental) on products and drafts states the minimum hold a successful finalize will get, and whether finalize holds at all, before the buyer commits to finalizing.
 
@@ -334,6 +334,8 @@ For every returned proposal:
 
 `terms_digest` covers the entire `commercial_terms` value: every member at every depth, including `ext` and members you don't recognize. Several schemas inside `commercial_terms` are open, so the terms can carry members your release does not define. Accepting the terms binds you to every member, so a buyer that cannot interpret every member MUST NOT accept them. Decline the proposal with [`decline_proposals`](/docs/media-buy/task-reference/decline_proposals) reason `unrecognized_terms` instead. A member whose schema defines it as opaque, such as `context`, is interpreted by that definition. The same rule binds every party: a seller rejects a request carrying terms it cannot interpret with error code [`UNRECOGNIZED_TERMS`](/docs/building/verification/compliance-catalog#error-code-unrecognized-terms) (see [`buy_products`](/docs/media-buy/task-reference/buy_products)), and a governance agent denies the check (see [`check_governance`](/docs/governance/campaign/tasks/check_governance)).
 
+**A typed member governs free text (added in 4.0).** Where free text in `commercial_terms` conflicts with a typed member of the signed terms, the typed member governs. Free text never grants authority, adds an action, or overrides a typed member. Free text means a prose string, such as `commission_basis_description` on a revenue-share pricing option, the `label` on a `geo_proximity` entry, or `cancellation_terms.reason`; identifiers and codes are not free text. The rule binds every reader of signed terms, whether or not anyone files a breach finding. It is the rule AdCP already states for two descriptions: `change_terms[].description` is a display-only summary that cannot grant authority, add an action, or override typed fields, and an [acceptance-policy](/docs/media-buy/media-buys/policy-compliance#acceptance-policy-discovery) rule's `description` must not be used to override typed fields. Prose outside `commercial_terms` follows step 7 above.
+
 Digest uniqueness alone is not enough for alternatives. Verify that `commercial_terms` are distinct after canonicalization; a seller cannot create fake diversity by changing only IDs, names, descriptions, or digest strings.
 
 ### 4. Retry safely
@@ -458,6 +460,60 @@ When cancellation requires agreement, fork the accepted snapshot with `change_ki
 
 Both successors must be finalized and accepted. Direct [`control_media_buy`](/docs/media-buy/task-reference/control_media_buy) cancellation is reserved for rights already granted by the accepted terms. When Sam stops pursuing a draft instead, [`decline_proposals`](/docs/media-buy/task-reference/decline_proposals) records terminal feedback; it does not mutate the proposal into another state.
 
+#### Cancellation terms
+
+From 4.0, a purchase in `commercial_terms` can carry a `cancellation_policy`. It tells the buyer, before it commits, what cancelling would cost. Three members deal with cancellation, and each answers a different question:
+
+| Member | Question it answers |
+|---|---|
+| `change_terms[]` with `action: "cancel"` | May the buyer cancel without a new agreement, and how early must it ask? |
+| `purchases[].cancellation_policy` | What does the buyer owe if it gives too little notice, and how much of the commitment may it cancel? |
+| `cancellation_terms` | What did the parties agree for one cancellation, once somebody asked for it? |
+
+A policy prices and bounds a cancellation. It doesn't grant the right to cancel.
+
+**Notice and fee.** `constraints.minimum_notice` on the change term is the earliest a cancellation may take effect. A buyer that is allowed to cancel but gives less than the policy's `notice_period` owes the `cancellation_fee`. A buyer that gives enough notice owes no fee.
+
+**How much may be cancelled (`max_share`, `dated_shares`).** `max_share` is the largest share of the purchase's commitment that the buyer may cancel. `0` means non-cancellable. `dated_shares[]` adds a limit for each dated window, as quarterly options on an upfront commitment do. Both limits hold, so list a firm window with `0`: a part of the flight that no window covers has only `max_share`. `dated_shares` requires `max_share`.
+
+Under this policy, a $4M purchase has a firm first quarter, can lose up to a quarter of Q2 and up to half of Q3 and Q4, and can never lose more than 30% in all:
+
+```json
+{
+  "$schema": "/schemas/core/cancellation-policy.json",
+  "notice_period": { "interval": 60, "unit": "days" },
+  "cancellation_fee": { "type": "percent_remaining", "rate": 0.5 },
+  "max_share": 0.3,
+  "dated_shares": [
+    { "window": { "start": "2027-01-01T00:00:00Z", "end": "2027-03-31T23:59:59Z" }, "amount": 800000, "max_share": 0 },
+    { "window": { "start": "2027-04-01T00:00:00Z", "end": "2027-06-30T23:59:59Z" }, "amount": 900000, "max_share": 0.25 },
+    { "window": { "start": "2027-07-01T00:00:00Z", "end": "2027-09-30T23:59:59Z" }, "amount": 1000000, "max_share": 0.5 },
+    { "window": { "start": "2027-10-01T00:00:00Z", "end": "2027-12-31T23:59:59Z" }, "amount": 1300000, "max_share": 0.5 }
+  ]
+}
+```
+
+- **Shares count from the original commitment.** `amount` is what was committed to a window before any cancellation, and the overall share counts from `budget` plus `canceled_amount`. An earlier cancellation uses up the limit and doesn't shrink what it's a share of.
+- **The terms record what's been cancelled.** A cancellation ends in new accepted terms with a lower `budget`. Those terms add the cancelled sum to the policy's `canceled_amount` and to the window's, so the signed terms show what's left. After the buyer cancels $500,000 of Q3 here, `budget` is 3500000, both `canceled_amount` values are 500000, Q3's `amount` is still 1000000, and nothing more of Q3 may be cancelled.
+- **Only the buyer's cancellations count.** If the seller withdraws part of a window, such as a program it pulls from the schedule, that doesn't use up the buyer's option. The new terms lower `budget` and the window's `amount`, and leave `canceled_amount` alone.
+- **Notice counts back from the window.** Cancelling a window that hasn't started takes effect at `window.start`.
+- **A partial cancellation pays a partial fee.** A `percent_remaining` rate applies to the undelivered budget being cancelled. Cancelling $500,000 of Q3 with a week's notice costs $250,000, although $2.3M is still undelivered. With `full_commitment`, the part being cancelled is still owed in full. That is how to write an option that is free until its notice date and firm after it.
+- **Above a limit there is no right.** The seller refuses with [`NOT_CANCELLABLE`](/docs/building/verification/compliance-catalog#error-code-not-cancellable) when nothing may be cancelled, and with [`REQUOTE_REQUIRED`](/docs/building/verification/compliance-catalog#error-code-requote-required) when less would be within the limits. The buyer can still ask for more, and the seller can agree, through `refine_proposals`.
+
+No task cancels part of a purchase directly yet: `canceled: true` ends the whole buy or package. To cancel a share, ask for it with `refine_proposals`.
+
+**Where the policy comes from.** A direct purchase inherits the product's policy as published. A proposal can carry a negotiated one, and only a purchase can carry `dated_shares` and `canceled_amount`, because they depend on its budget. Either way the accepted snapshot keeps the resolved policy, `terms_digest` covers it, and a later change to the product doesn't alter it.
+
+**When it's absent.** An accepted purchase with no `cancellation_policy` means the seller declared no cancellation terms. It doesn't mean that cancelling is free. A seller that charges nothing says so with `cancellation_fee.type: "none"`.
+
+**OpenProposal.** `max_share` and `dated_shares[]` have the meaning of the same members in [OpenProposal 1.0 § 5.5.7](https://github.com/IABTechLab/OpenProposal/blob/v1.0/spec/openproposal-3.0.md#557-cancellation_policy). Three differences matter in a translation:
+
+- In OpenProposal, a line item with no cancellation option gives no right to cancel. Carry it as `max_share: 0`, not as an absent policy.
+- An AdCP window also states its `amount` and what's been cancelled of it, and its `end` is included. An OpenProposal window excludes its `end`.
+- OpenProposal's stepped `fees[]` have no AdCP equivalent: a policy has one fee.
+
+A seller sends these members only to a caller served 4.0 or later. A 3.x compact product refuses `cancellation_policy`, and the 3.x purchase terms are closed.
+
 ## Seller offers
 
 Experimental in AdCP 3.3 (`media_buy.seller_offers` in `experimental_features`). Until now only the buyer could start a change to a signed buy. A seller can also send an **offer** against an accepted media buy: a firm, committed proposal the buyer can accept, decline, revise, or ignore. A creator cannot publish on the agreed date, an episode is cancelled, linear inventory was preempted, or the buy is forecast to under-deliver. **Silence is never acceptance, and no consent is inferred.**
@@ -576,7 +632,7 @@ Change terms attach to the media buy/account. Exercising one still requires the 
 
 At execution, the seller evaluates the currently accepted terms revision, not a caller-supplied or cached earlier proposal. Replayed, superseded, expired, or amended-away rights do not authorize a change. `conditions[]` are opaque identifiers and `description` is display text; neither is interpreted as an instruction or authority grant. Resolving a change term's `terms_ref` uses the normal authenticated contract-document path without forwarding ambient credentials, and the resolved document may explain but never expand the typed action, mode, statuses, constraints, or SLA.
 
-The current MediaBuy action uses `change_term_id` to name the governing `term_id`. The `terms_ref` property on `available_actions[]` shipped in 3.1 with deliberately opaque semantics; it remains readable through 3.x and is removed in 4.0. A 3.2 compatibility projection may echo the change-term ID there for an older consumer, but a buyer must not reinterpret an arbitrary 3.1 value as a proposal-term identity. When both link fields are present as aliases, they must agree.
+The current MediaBuy action uses `change_term_id` to name the governing `term_id`. 4.0 removes the 3.1 `terms_ref` alias on `available_actions[]` ([#8386](https://github.com/adcontextprotocol/adcp/issues/8386)). A 3.x seller may still send it, with deliberately opaque semantics, and a buyer must not reinterpret it as a proposal-term identity.
 
 ### Stage immutable successors
 

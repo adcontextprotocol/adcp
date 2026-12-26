@@ -43,7 +43,7 @@ test('seller policy decline vocabulary includes the Phase 1 reasons', async () =
   assert.match(errorCodes.enumDescriptions.ACTION_NOT_ALLOWED, /decline_reason/);
 });
 
-test('REQUOTE_REQUIRED details accept typed policy context and legacy envelope-field form', async () => {
+test('REQUOTE_REQUIRED details accept typed policy context, and 4.0 rejects the single-string envelope field', async () => {
   const validate = await compile('/schemas/error-details/requote-required.json');
   const details = {
     envelope_field: ['packages[0].budget', 'end_time'],
@@ -52,7 +52,8 @@ test('REQUOTE_REQUIRED details accept typed policy context and legacy envelope-f
   };
 
   assert.equal(validate(details), true, JSON.stringify(validate.errors));
-  assert.equal(validate({ envelope_field: 'total_budget.amount' }), true, JSON.stringify(validate.errors));
+  assert.equal(validate({ envelope_field: ['total_budget.amount'] }), true, JSON.stringify(validate.errors));
+  assert.equal(validate({ envelope_field: 'total_budget.amount' }), false);
   assert.equal(validate({ ...details, decline_reason: 'internal_threshold_42' }), false);
   assert.equal(validate({ ...details, envelope_field: [] }), false);
 });

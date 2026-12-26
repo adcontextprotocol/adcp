@@ -725,7 +725,7 @@ The `media_buy_deliveries` array may contain 1 to N media buys per webhook. Buye
 }
 ```
 
-This legacy/external mixed-currency example intentionally omits response-wide and row-level `currency`, row-level monetary totals, and `daily_breakdown`; no single code could denominate both packages. Window totals follow the same rule. Buyers process package monetary values independently. The response-wide `currency` and cross-buy `aggregated_totals` are deprecated in 3.2 and removed in 4.0. Buyers calculate an aggregate only after verifying compatible currencies, qualifiers, measurement windows, finality, and deduplication semantics; AdCP does not perform currency conversion.
+This legacy/external mixed-currency example intentionally omits row-level `currency`, row-level monetary totals, and `daily_breakdown`; no single code could denominate both packages. Window totals follow the same rule. Buyers process package monetary values independently. 4.0 removes the response-wide `currency` and the cross-buy `aggregated_totals` that 3.x carried. Buyers calculate an aggregate only after verifying compatible currencies, qualifiers, measurement windows, finality, and deduplication semantics; AdCP does not perform currency conversion.
 
 #### Partial Failure Handling
 
@@ -1478,7 +1478,7 @@ Spot metrics are optional because airing evidence and audience measurement matur
 
 #### Rows without impressions
 
-From AdCP 3.3, `impressions` is optional on `daily_breakdown` rows and on every dimensional breakdown row (`by_format`, `by_device_type`, `by_device_platform`, `by_audience`, `by_demographic`, and the placement, property, collection, installment, geo, creative, keyword, and catalog-item rows). `by_spot` rows already treated `impressions` as optional. Identity keys and `spend` stay required. `aggregated_totals` still requires `impressions`.
+From AdCP 3.3, `impressions` is optional on `daily_breakdown` rows and on every dimensional breakdown row (`by_format`, `by_device_type`, `by_device_platform`, `by_audience`, `by_demographic`, and the placement, property, collection, installment, geo, creative, keyword, and catalog-item rows). `by_spot` rows already treated `impressions` as optional. Identity keys and `spend` stay required.
 
 - Absent `impressions` means the seller did not measure impressions for that row. It does not mean zero; an explicit `0` is a measured zero.
 - Receivers MUST NOT treat absence as zero, and MUST NOT derive impression-denominated values for the row (`cpm`, `ctr`, `completion_rate`, `viewable_rate`, and similar). Senders MUST omit impression-denominated rates on such a row.

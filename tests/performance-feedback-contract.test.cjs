@@ -241,7 +241,6 @@ describe("compact performance feedback and measurement-agent discovery", () => {
     const base = {
       status: "completed",
       adcp: {
-        major_versions: [3],
         supported_versions: ["3.2"],
         idempotency: { supported: true, replay_ttl_seconds: 86400 },
       },

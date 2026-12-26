@@ -1,0 +1,15 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://adcontextprotocol.org/schemas/4.0.0-beta.1/enums/binary-verdict.json",
+  "title": "Binary Verdict",
+  "description": "Strictly two-outcome evaluation result used for overall record-level verdicts in content standards tasks. For per-feature breakdowns that include warning and unevaluated states, see feature-check-status. 4.0 removes `pass`, the 3.x spelling of `passed` (#8791).",
+  "type": "string",
+  "enum": [
+    "fail",
+    "passed"
+  ],
+  "enumDescriptions": {
+    "fail": "The evaluated record failed one or more content standard checks",
+    "passed": "The evaluated record meets all applicable content standards."
+  }
+}

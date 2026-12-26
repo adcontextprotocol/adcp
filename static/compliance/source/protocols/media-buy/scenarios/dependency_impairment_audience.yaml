@@ -62,8 +62,9 @@ fixtures:
     - product_id: "audience_impairment_display"
       delivery_type: "non_guaranteed"
       channels: ["display"]
-      format_ids:
-        - id: "display_300x250"
+      format_options:
+        - format_kind: image
+          params: {width: 300, height: 250}
   pricing_options:
     - product_id: "audience_impairment_display"
       pricing_option_id: "audience_impairment_cpm"
