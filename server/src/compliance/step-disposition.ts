@@ -41,6 +41,13 @@ const SETUP_GAPS = new Set([
   'missing_test_controller', 'fixture_unavailable', 'unsatisfied_contract',
   'rate_abuse_opt_out', 'live_side_effect_opt_in_required',
   'operator_skip', 'controller_seeding_failed',
+  // The run carried no credential and the agent refused the call (HTTP
+  // 401/403 or AUTH_REQUIRED / AUTH_MISSING / AUTH_INVALID; adcp-client#4067).
+  // We could not grade it, so it is missing coverage, never an agent failure
+  // and never not_applicable. The track projection carries only this detailed
+  // reason; the canonical requirement_unmet / credentials skip on storyboard
+  // results is already a setup gap below.
+  'needs_credentials',
   // Deliberate deviation: the SDK canonicalizes this to not_applicable for a
   // wire-shape reason and weighs it through signingCoverage instead. No vector
   // reached the agent's verifier, so it is missing coverage, never a pass
@@ -98,6 +105,11 @@ export function seedsUndeclaredSurface(phaseSteps: readonly GradedStep[], agent:
   });
 }
 
+/** Whether the agent's declared tools include comply_test_controller; false when unknown. */
+function advertisesController(agent: DeclaredAgentSurface | undefined): boolean {
+  return Array.isArray(agent?.tools) && agent.tools.includes('comply_test_controller');
+}
+
 /** The runner phase holding `step`, or just `step` when the run does not contain it. */
 function phaseStepsOf(run: ControllerSeedingRun, scenario: string, step: GradedStep): readonly GradedStep[] {
   for (const track of run.tracks ?? []) {
@@ -137,6 +149,13 @@ export function classifyComplianceStep(step: GradedStep, scenario = '', run?: Co
   }
   const reason = step.skip?.reason ?? step.skip_reason;
   if (reason === 'missing_tool') {
+    // A controller step skipped because the missing tool is the controller,
+    // which production deployments MUST NOT expose (adcp#9499). Without
+    // requires_tool the runner reports that as missing_tool, not
+    // missing_test_controller. When the agent advertises the controller, the
+    // missing tool is another one (a requires_tool such as sync_creatives), so
+    // the skip keeps its usual grading.
+    if (step.task === 'comply_test_controller' && !advertisesController(run?.agent_profile)) return 'setup_gap';
     // rc.33 omits step_id in the synthetic projection. If a producer supplies
     // an identity, require it to agree with the reserved gate phase.
     const syntheticGate = scenario.endsWith('/missing_tool') &&

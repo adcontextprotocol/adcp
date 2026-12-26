@@ -88,14 +88,14 @@
       "creative": {
         "format_kind": "display_tag",
         "assets": {
-          "html_creative": {
+          "html_creative": [{
             "asset_type": "display_tag",
             "delivery_type": "inline_markup",
             "markup_type": "standard",
             "markup": "<ins class=\"dcmads\" style=\"display:inline-block;width:300px;height:250px\" data-dcm-placement=\"N0000.0000ACME/B0000000.000000000\" data-dcm-rendering-mode=\"script\"><script src=\"https://ads.acme.example/dcmads.js\"></script></ins>",
             "width": 300,
             "height": 250
-          }
+          }]
         }
       },
       "expected": {
@@ -117,12 +117,12 @@
       "creative": {
         "format_kind": "display_tag",
         "assets": {
-          "html_creative": {
+          "html_creative": [{
             "asset_type": "display_tag",
             "delivery_type": "inline_markup",
             "markup_type": "standard",
             "markup": "<ins class=\"dcmads\" style=\"display:inline-block;width:300px;height:250px\" data-dcm-placement=\"N0000.0000ACME/B0000000.000000000\" data-dcm-rendering-mode=\"script\"><script src=\"https://ads.acme.example/dcmads.js\"></script></ins>"
-          }
+          }]
         }
       },
       "expected": {
@@ -145,12 +145,12 @@
       "creative": {
         "format_kind": "display_tag",
         "assets": {
-          "html_creative": {
+          "html_creative": [{
             "asset_type": "display_tag",
             "delivery_type": "inline_markup",
             "markup_type": "standard",
             "markup": "<ins class=\"dcmads\" style=\"display:inline-block;width:300px;height:250px\" data-dcm-placement=\"N0000.0000ACME/B0000000.000000000\" data-dcm-rendering-mode=\"script\"><script src=\"https://ads.acme.example/dcmads.js\"></script></ins>"
-          }
+          }]
         }
       },
       "expected": {
@@ -167,14 +167,14 @@
       "creative": {
         "format_kind": "display_tag",
         "assets": {
-          "html_creative": {
+          "html_creative": [{
             "asset_type": "display_tag",
             "delivery_type": "inline_markup",
             "markup_type": "standard",
             "markup": "<ins class=\"dcmads\" style=\"display:inline-block;width:300px;height:250px\" data-dcm-placement=\"N0000.0000ACME/B0000000.000000000\" data-dcm-rendering-mode=\"script\"><script src=\"https://ads.acme.example/dcmads.js\"></script></ins>",
             "width": 728,
             "height": 90
-          }
+          }]
         }
       },
       "expected": {
@@ -192,12 +192,12 @@
       "creative": {
         "format_kind": "html5",
         "assets": {
-          "html5_bundle": {
+          "html5_bundle": [{
             "asset_type": "zip",
             "url": "https://cdn.acme.example/spring-300x250.zip",
             "width": 300,
             "height": 250
-          }
+          }]
         }
       },
       "expected": {
@@ -214,13 +214,13 @@
       "creative": {
         "format_kind": "display_tag",
         "assets": {
-          "html_creative": {
+          "html_creative": [{
             "asset_type": "display_tag",
             "delivery_type": "tag_url",
             "url": "https://ads.acme.example/render?sz=300x250",
             "width": 300,
             "height": 250
-          }
+          }]
         }
       },
       "expected": {

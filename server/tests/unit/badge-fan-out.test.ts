@@ -7,8 +7,20 @@ vi.mock('../../src/db/client.js', () => ({
 }));
 
 import { query } from '../../src/db/client.js';
-import { runBadgeFanOut } from '../../src/services/badge-issuance.js';
+import {
+  BADGE_DEGRADED_GRACE_HOURS,
+  BADGE_NOT_GRADED_DEGRADED_REASON,
+  BADGE_NOT_GRADED_REVOCATION_REASON,
+  BADGE_NOT_RENEWED_REASON,
+  BADGE_RENEWAL_WINDOW_DAYS,
+  expireStaleBadges,
+  runBadgeFanOut,
+} from '../../src/services/badge-issuance.js';
 import { SUPPORTED_BADGE_VERSIONS } from '../../src/services/adcp-taxonomy.js';
+import {
+  BADGE_WITHHELD_NEEDS_CREDENTIALS_MESSAGE,
+  NEEDS_CREDENTIALS_HEADLINE,
+} from '../../src/compliance/auth-refusal.js';
 import type {
   AgentVerificationBadge,
   BadgeRole,
@@ -35,11 +47,18 @@ function badge(role: BadgeRole, status: AgentVerificationBadge['status'] = 'acti
     revocation_reason: null,
     created_at: new Date(),
     updated_at: new Date(),
+    grading_profile: 'legacy',
+    grading_policy_version: null,
+    grading_source_run_id: null,
+    grading_assessment_id: null,
+    grading_profile_revision: '0',
+    degraded_at: status === 'degraded' ? new Date() : null,
+    renewed_at: new Date(),
   };
 }
 
-function status(id: string, s: StoryboardStatus) {
-  return { storyboard_id: id, status: s, last_tested_at: new Date(), last_passed_at: s === 'passing' ? new Date() : null, last_failed_at: s === 'passing' ? null : new Date(), steps_passed: s === 'passing' ? 5 : 0, steps_total: 5, triggered_by: 'owner_test' };
+function status(id: string, s: StoryboardStatus, runId?: string) {
+  return { storyboard_id: id, status: s, last_tested_at: new Date(), last_passed_at: s === 'passing' ? new Date() : null, last_failed_at: s === 'passing' ? null : new Date(), steps_passed: s === 'passing' ? 5 : 0, steps_total: 5, triggered_by: 'owner_test', ...(runId ? { run_id: runId } : {}) };
 }
 
 function makeDb(opts: {
@@ -47,6 +66,8 @@ function makeDb(opts: {
   latestStatuses?: ReturnType<typeof status>[];
   optedOut?: boolean;
   requalificationRequired?: boolean;
+  /** Stored runs the fan-out may look up by id, for their notices. */
+  runs?: Array<{ id: string; notices_json: unknown[] }>;
 }): ComplianceDatabase {
   const upserts: any[] = [];
   const degrades: any[] = [];
@@ -63,6 +84,8 @@ function makeDb(opts: {
     ),
     getBadgesForAgent: vi.fn().mockResolvedValue(opts.existingBadges ?? []),
     getStoryboardStatuses: vi.fn().mockResolvedValue(opts.latestStatuses ?? []),
+    getComplianceRunNotices: vi.fn().mockImplementation((ids: readonly string[]) =>
+      Promise.resolve((opts.runs ?? []).filter(run => ids.includes(run.id)))),
     upsertBadge: vi.fn().mockImplementation((b: any) => { upserts.push(b); return Promise.resolve({ ...badge(b.role), ...b }); }),
     degradeBadge: vi.fn().mockImplementation((...args: any[]) => { degrades.push(args); return Promise.resolve(true); }),
     revokeBadge: vi.fn().mockImplementation((...args: any[]) => { revokes.push(args); return Promise.resolve(true); }),
@@ -538,4 +561,396 @@ describe('runBadgeFanOut', () => {
       expect(db.completeBadgeRequalification).not.toHaveBeenCalled();
     },
   );
+});
+
+/**
+ * Badge policy (adcp#9701): a run that skipped any step for lack of a
+ * credential is graded and published, but never awards, renews or upgrades a
+ * badge. Every badge path hands runBadgeFanOut the stored run it draws on.
+ */
+describe('runBadgeFanOut for a run that skipped steps for lack of a credential', () => {
+  beforeEach(() => queryMock.mockReset());
+
+  const member = () => queryMock.mockResolvedValueOnce(
+    { rows: [{ workos_organization_id: 'org_member' }], rowCount: 1, command: 'SELECT', oid: 0, fields: [] } as never,
+  );
+  /** The stored mixed run: graded passing, with the hosted badge-withheld notice. */
+  const mixedRun = {
+    id: 'mixed-anonymous-run',
+    notices_json: [{ severity: 'warning', code: 'needs_credentials', message: BADGE_WITHHELD_NEEDS_CREDENTIALS_MESSAGE }],
+  };
+  /** The same run as an older row would hold it: only the SDK's own notice. */
+  const sdkNoticeRun = {
+    id: 'mixed-anonymous-run',
+    notices_json: [{ severity: 'info', code: 'needs_credentials', message: 'Some calls were not graded.' }],
+  };
+  const fanOut = (db: ComplianceDatabase, sourceRun: { id: string; notices_json: unknown[] } | null) => runBadgeFanOut({
+    complianceDb: db,
+    agentUrl: 'https://example.com/mcp',
+    declaredSpecialisms: ['sales-broadcast-tv'],
+    runId: sourceRun?.id ?? 'credentialed-run',
+    adcpVersions: ['3.0'],
+    sourceRun: sourceRun as never,
+  });
+
+  it.each([
+    ['the hosted badge-withheld notice', mixedRun],
+    ["the SDK's needs_credentials notice", sdkNoticeRun],
+  ])('awards no badge on a passing mixed run carrying %s', async (_label, run) => {
+    member();
+    const db = makeDb({ latestStatuses: [status('sales_broadcast_tv', 'passing')] });
+
+    const result = await fanOut(db, run);
+
+    expect(db.upsertBadge).not.toHaveBeenCalled();
+    expect(result.issued).toEqual([]);
+    expect(result.withheld).toEqual([{ role: 'media-buy', adcp_version: '3.0' }]);
+  });
+
+  it('does not renew an existing active badge: no re-signed token, no new evidence, no degrade', async () => {
+    member();
+    const db = makeDb({
+      existingBadges: [badge('media-buy', 'active', '3.0')],
+      latestStatuses: [status('sales_broadcast_tv', 'passing')],
+    });
+
+    const result = await fanOut(db, mixedRun);
+
+    expect(db.upsertBadge).not.toHaveBeenCalled();
+    expect(db.degradeBadge).not.toHaveBeenCalled();
+    expect(db.revokeBadge).not.toHaveBeenCalled();
+    expect(result.unchanged).toEqual([{ role: 'media-buy', adcp_version: '3.0' }]);
+    expect(result.withheld).toEqual([{ role: 'media-buy', adcp_version: '3.0' }]);
+  });
+
+  it('does not restore a degraded badge, and does not revoke it either', async () => {
+    member();
+    const db = makeDb({
+      existingBadges: [badge('media-buy', 'degraded', '3.0')],
+      latestStatuses: [status('sales_broadcast_tv', 'passing')],
+    });
+
+    await fanOut(db, mixedRun);
+
+    expect(db.upsertBadge).not.toHaveBeenCalled();
+    expect(db.revokeBadge).not.toHaveBeenCalled();
+  });
+
+  it('still degrades a badge whose storyboards fail on the same run', async () => {
+    member();
+    const db = makeDb({
+      existingBadges: [badge('media-buy', 'active', '3.0')],
+      latestStatuses: [status('sales_broadcast_tv', 'failing')],
+    });
+
+    const result = await fanOut(db, mixedRun);
+
+    expect(db.upsertBadge).not.toHaveBeenCalled();
+    expect(db.degradeBadge).toHaveBeenCalledOnce();
+    expect(result.degraded).toEqual([{ role: 'media-buy', adcp_version: '3.0' }]);
+  });
+
+  it('keeps the requalification gate closed', async () => {
+    member();
+    const db = makeDb({ requalificationRequired: true, latestStatuses: [status('sales_broadcast_tv', 'passing')] });
+
+    await fanOut(db, mixedRun);
+
+    expect(db.upsertBadge).not.toHaveBeenCalled();
+    expect(db.completeBadgeRequalification).not.toHaveBeenCalled();
+  });
+
+  it('awards the badge on a fully served run: the gate does not over-fire', async () => {
+    member();
+    const db = makeDb({ latestStatuses: [status('sales_broadcast_tv', 'passing')] });
+
+    const result = await fanOut(db, { id: 'served-anonymous-run', notices_json: [{ severity: 'info', code: 'deprecated_field', message: 'x' }] });
+
+    expect(db.upsertBadge).toHaveBeenCalledOnce();
+    expect(result.issued).toEqual([{ role: 'media-buy', specialisms: ['sales-broadcast-tv'], adcp_version: '3.0' }]);
+    expect(result.withheld).toBeUndefined();
+  });
+
+  it('renews an existing badge on a credentialed run', async () => {
+    member();
+    const db = makeDb({
+      existingBadges: [badge('media-buy', 'active', '3.0')],
+      latestStatuses: [status('sales_broadcast_tv', 'passing')],
+    });
+
+    const result = await fanOut(db, { id: 'credentialed-run', notices_json: [] });
+
+    expect(db.upsertBadge).toHaveBeenCalledOnce();
+    expect(result.unchanged).toEqual([{ role: 'media-buy', adcp_version: '3.0' }]);
+    expect(result.withheld).toBeUndefined();
+  });
+
+  it('reads the not-graded headline notice as withheld too (defence in depth; such runs never fan out)', async () => {
+    member();
+    const db = makeDb({ latestStatuses: [status('sales_broadcast_tv', 'passing')] });
+
+    await fanOut(db, {
+      id: 'not-graded-run',
+      notices_json: [{ severity: 'warning', code: 'needs_credentials', message: NEEDS_CREDENTIALS_HEADLINE }],
+    });
+
+    expect(db.upsertBadge).not.toHaveBeenCalled();
+  });
+});
+
+describe('runBadgeFanOut over evidence combined from several runs (no run id)', () => {
+  beforeEach(() => queryMock.mockReset());
+
+  const member = () => queryMock.mockResolvedValueOnce(
+    { rows: [{ workos_organization_id: 'org_member' }], rowCount: 1, command: 'SELECT', oid: 0, fields: [] } as never,
+  );
+  /** An earlier full run that skipped steps for lack of a credential. */
+  const withheldRun = {
+    id: '00000000-0000-4000-8000-000000000001',
+    notices_json: [{ severity: 'warning', code: 'needs_credentials', message: BADGE_WITHHELD_NEEDS_CREDENTIALS_MESSAGE }],
+  };
+  /** A later clean run filtered to some tracks. */
+  const cleanFilteredRun = { id: '00000000-0000-4000-8000-000000000002', notices_json: [] };
+  const anotherCleanRun = { id: '00000000-0000-4000-8000-000000000003', notices_json: [] };
+  const fanOut = (db: ComplianceDatabase) => runBadgeFanOut({
+    complianceDb: db,
+    agentUrl: 'https://example.com/mcp',
+    declaredSpecialisms: ['sales-broadcast-tv', 'creative-ad-server'],
+    runId: null,
+    adcpVersions: ['3.0'],
+    sourceRun: cleanFilteredRun as never,
+  });
+
+  it('does not award a role whose evidence comes from an earlier withheld run, but awards one evidenced only by clean runs', async () => {
+    member();
+    const db = makeDb({
+      latestStatuses: [
+        // media-buy's storyboard was last graded by the withheld run.
+        status('sales_broadcast_tv', 'passing', withheldRun.id),
+        // creative's storyboard was re-graded by the clean filtered run.
+        status('creative_ad_server', 'passing', cleanFilteredRun.id),
+      ],
+      runs: [withheldRun, cleanFilteredRun],
+    });
+
+    const result = await fanOut(db);
+
+    // Looked up by run id alone: a run stored under an older spelling of the
+    // agent's URL still counts.
+    expect(db.getComplianceRunNotices).toHaveBeenCalledWith(
+      expect.arrayContaining([withheldRun.id, cleanFilteredRun.id]),
+    );
+    expect(result.issued).toEqual([
+      { role: 'creative', specialisms: ['creative-ad-server'], adcp_version: '3.0' },
+    ]);
+    expect(result.withheld).toEqual([{ role: 'media-buy', adcp_version: '3.0' }]);
+    expect((db as any)._upserts.map((b: any) => b.role)).toEqual(['creative']);
+  });
+
+  it('neither renews nor restores an existing badge of a role partly evidenced by a withheld run', async () => {
+    member();
+    const db = makeDb({
+      existingBadges: [badge('media-buy', 'active', '3.0'), badge('creative', 'degraded', '3.0')],
+      latestStatuses: [
+        status('sales_broadcast_tv', 'passing', cleanFilteredRun.id),
+        status('creative_ad_server', 'passing', withheldRun.id),
+      ],
+      runs: [withheldRun, cleanFilteredRun],
+    });
+
+    const result = await fanOut(db);
+
+    expect((db as any)._upserts.map((b: any) => b.role)).toEqual(['media-buy']);
+    expect(db.revokeBadge).not.toHaveBeenCalled();
+    expect(db.degradeBadge).not.toHaveBeenCalled();
+    expect(result.withheld).toEqual([{ role: 'creative', adcp_version: '3.0' }]);
+  });
+
+  it('awards every role when all contributing runs are clean', async () => {
+    member();
+    const db = makeDb({
+      latestStatuses: [
+        status('sales_broadcast_tv', 'passing', anotherCleanRun.id),
+        status('creative_ad_server', 'passing', cleanFilteredRun.id),
+      ],
+      runs: [anotherCleanRun, cleanFilteredRun],
+    });
+
+    const result = await fanOut(db);
+
+    expect(result.issued.map(b => b.role).sort()).toEqual(['creative', 'media-buy']);
+    expect(result.withheld).toBeUndefined();
+  });
+
+  it('still degrades a failing role whatever run its evidence came from', async () => {
+    member();
+    const db = makeDb({
+      existingBadges: [badge('media-buy', 'active', '3.0')],
+      latestStatuses: [status('sales_broadcast_tv', 'failing', withheldRun.id)],
+      runs: [withheldRun],
+    });
+
+    const result = await fanOut(db);
+
+    expect(db.upsertBadge).not.toHaveBeenCalled();
+    expect(result.degraded).toEqual([{ role: 'media-buy', adcp_version: '3.0' }]);
+  });
+
+  it('does not look up other runs when a run id scopes the evidence to one run', async () => {
+    member();
+    const db = makeDb({
+      latestStatuses: [status('sales_broadcast_tv', 'passing', cleanFilteredRun.id)],
+      runs: [cleanFilteredRun],
+    });
+
+    await runBadgeFanOut({
+      complianceDb: db,
+      agentUrl: 'https://example.com/mcp',
+      declaredSpecialisms: ['sales-broadcast-tv'],
+      runId: cleanFilteredRun.id,
+      adcpVersions: ['3.0'],
+      sourceRun: cleanFilteredRun as never,
+    });
+
+    expect(db.getComplianceRunNotices).not.toHaveBeenCalled();
+    expect(db.upsertBadge).toHaveBeenCalledOnce();
+  });
+});
+
+describe('runBadgeFanOut renewal time', () => {
+  beforeEach(() => queryMock.mockReset());
+
+  it('stamps a renewal with the source run\'s test time, not the write time', async () => {
+    queryMock.mockResolvedValueOnce(
+      { rows: [{ workos_organization_id: 'org_member' }], rowCount: 1, command: 'SELECT', oid: 0, fields: [] } as never,
+    );
+    const db = makeDb({
+      existingBadges: [badge('media-buy', 'active', '3.0')],
+      latestStatuses: [status('sales_broadcast_tv', 'passing')],
+    });
+    const testedAt = new Date('2026-12-01T00:00:00.000Z');
+
+    await runBadgeFanOut({
+      complianceDb: db,
+      agentUrl: 'https://example.com/mcp',
+      declaredSpecialisms: ['sales-broadcast-tv'],
+      runId: 'source-run',
+      adcpVersions: ['3.0'],
+      sourceRun: { id: 'source-run', notices_json: [], tested_at: testedAt } as never,
+    });
+
+    expect((db as any)._upserts).toEqual([expect.objectContaining({ evidence_at: testedAt })]);
+  });
+});
+
+describe('expireStaleBadges', () => {
+  function sweepDb(opts: {
+    agents: string[];
+    expired?: Record<string, {
+      degraded: Array<{ role: BadgeRole; adcp_version: string }>;
+      revoked: Array<{ role: BadgeRole; adcp_version: string; reason: string }>;
+    } | Error>;
+  }) {
+    return {
+      listAgentsWithStaleBadges: vi.fn().mockResolvedValue(opts.agents),
+      expireStaleBadges: vi.fn().mockImplementation((agentUrl: string) => {
+        const outcome = opts.expired?.[agentUrl] ?? { degraded: [], revoked: [] };
+        return outcome instanceof Error ? Promise.reject(outcome) : Promise.resolve(outcome);
+      }),
+    } as unknown as ComplianceDatabase;
+  }
+
+  it('uses the 30-day renewal window and 48-hour degraded grace, and reports only what changed', async () => {
+    const db = sweepDb({
+      agents: ['https://a.example/mcp', 'https://b.example/mcp'],
+      expired: {
+        'https://a.example/mcp': {
+          degraded: [{ role: 'media-buy', adcp_version: '3.0' }],
+          revoked: [{ role: 'creative', adcp_version: '3.1', reason: BADGE_NOT_RENEWED_REASON }],
+        },
+      },
+    });
+
+    const result = await expireStaleBadges({ complianceDb: db });
+
+    expect(db.listAgentsWithStaleBadges).toHaveBeenCalledWith({
+      renewalWindowDays: BADGE_RENEWAL_WINDOW_DAYS,
+      degradedGraceHours: BADGE_DEGRADED_GRACE_HOURS,
+      limit: 200,
+    });
+    expect(BADGE_RENEWAL_WINDOW_DAYS).toBe(30);
+    expect(BADGE_DEGRADED_GRACE_HOURS).toBe(48);
+    expect(db.expireStaleBadges).toHaveBeenCalledWith('https://a.example/mcp', {
+      renewalWindowDays: 30,
+      degradedGraceHours: 48,
+      revocationReason: BADGE_NOT_RENEWED_REASON,
+      notGradedRevocationReason: BADGE_NOT_GRADED_REVOCATION_REASON,
+    });
+    expect(result).toEqual({
+      agents: 2,
+      failed: 0,
+      changes: [{
+        agentUrl: 'https://a.example/mcp',
+        degraded: [{ role: 'media-buy', adcp_version: '3.0' }],
+        revoked: [{ role: 'creative', adcp_version: '3.1', reason: BADGE_NOT_RENEWED_REASON }],
+      }],
+    });
+    expect(BADGE_NOT_RENEWED_REASON).toBe(
+      'Badge not renewed in 30 days: run a check with a saved credential to renew it',
+    );
+  });
+
+  it('reports each revocation with the reason the database recorded for it', async () => {
+    // A badge a not-graded run degraded is revoked by the same sweep once its
+    // 48-hour grace ends, with its own reason, beside one no run renewed.
+    const db = sweepDb({
+      agents: ['https://a.example/mcp'],
+      expired: {
+        'https://a.example/mcp': {
+          degraded: [],
+          revoked: [
+            { role: 'media-buy', adcp_version: '3.1', reason: BADGE_NOT_GRADED_REVOCATION_REASON },
+            { role: 'creative', adcp_version: '3.0', reason: BADGE_NOT_RENEWED_REASON },
+          ],
+        },
+      },
+    });
+
+    const result = await expireStaleBadges({ complianceDb: db });
+
+    expect(result.changes).toEqual([{
+      agentUrl: 'https://a.example/mcp',
+      degraded: [],
+      revoked: [
+        { role: 'media-buy', adcp_version: '3.1', reason: BADGE_NOT_GRADED_REVOCATION_REASON },
+        { role: 'creative', adcp_version: '3.0', reason: BADGE_NOT_RENEWED_REASON },
+      ],
+    }]);
+  });
+
+  it('words the not-graded grace like a failing run, with the credential guidance', () => {
+    expect(BADGE_NOT_GRADED_DEGRADED_REASON).toBe(
+      'Not graded: the agent refused calls made without signing in. To keep the badge, save a credential '
+        + 'for this agent, or allow anonymous calls on sandbox accounts, so a passing check can restore it',
+    );
+    expect(BADGE_NOT_GRADED_REVOCATION_REASON).toBe(
+      'Not graded for 48+ hours: the agent refused calls made without signing in. Save a credential for '
+        + 'this agent, or allow anonymous calls on sandbox accounts, to earn it again',
+    );
+  });
+
+  it("keeps sweeping after one agent's expiry fails", async () => {
+    const db = sweepDb({
+      agents: ['https://broken.example/mcp', 'https://ok.example/mcp'],
+      expired: {
+        'https://broken.example/mcp': new Error('deadlock detected'),
+        'https://ok.example/mcp': { degraded: [{ role: 'signals', adcp_version: '3.0' }], revoked: [] },
+      },
+    });
+
+    const result = await expireStaleBadges({ complianceDb: db });
+
+    expect(result.failed).toBe(1);
+    expect(result.changes.map(change => change.agentUrl)).toEqual(['https://ok.example/mcp']);
+  });
 });

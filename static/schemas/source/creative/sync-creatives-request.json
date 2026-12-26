@@ -208,7 +208,7 @@
           },
           "weight": {
             "type": "number",
-            "description": "Relative delivery weight (0-100). When multiple creatives are assigned to the same package, weights determine impression distribution proportionally. When omitted, the creative receives equal rotation with other unweighted creatives. A weight of 0 means the creative is assigned but paused (receives no delivery).",
+            "description": "Relative delivery weight (0-100). When multiple creatives are assigned to the same package, weights determine impression distribution proportionally. When omitted, the creative receives equal rotation with other unweighted creatives. A weight of 0 means the creative is assigned but paused (receives no delivery). The percentage convention on creative-assignment.json weight applies to the package's resulting set of assignments, not to one call.",
             "minimum": 0,
             "maximum": 100
           },
@@ -286,7 +286,7 @@
                 "description": "Override the creative's click-through destination for this creative on this package only, without changing the library creative. The override applies to every click-through destination for this assignment, including per-state destinations; partial application MUST be rejected. AdCP macros follow the same rules as the creative's own click-through without declarations, retaining existing 3.x compatibility behavior. Declarations on the original creative assets do not transfer to this URL. Requires creative.supports_assignment_landing_page: true; buyers MUST NOT send this field otherwise and sellers without the capability MUST reject it with UNSUPPORTED_FEATURE. The seller MUST serve the override or reject the assignment through existing assignment errors, including when an embedded HTML, JavaScript, or VAST click cannot be overridden. Creative approval remains valid; destination review applies to the assignment. Omission on an additive upsert preserves an existing override. To restore inheritance, atomically unassign then assign without this field; null is not accepted.",
                 "x-added-in": "3.3.0"
               },
-              "weight": { "type": "number", "minimum": 0, "maximum": 100, "description": "Delivery weight. Omission on an additive upsert preserves the existing assignment's weight." },
+              "weight": { "type": "number", "minimum": 0, "maximum": 100, "description": "Relative delivery weight. Omission on an additive upsert preserves the existing assignment's weight. The percentage convention on creative-assignment.json weight applies to the package's resulting set of assignments, not to one call." },
               "placement_ids": {
                 "type": "array",
                 "items": { "type": "string", "minLength": 1 },
@@ -341,7 +341,7 @@
               "creative_id": { "type": "string", "minLength": 1, "description": "Replacement creative ID.", "x-entity": "creative" },
               "replaces_creative_id": { "type": "string", "minLength": 1, "description": "Currently assigned creative ID to remove atomically. Its authored assignment settings transfer to creative_id.", "x-entity": "creative" },
               "package_id": { "type": "string", "minLength": 1, "x-entity": "package" },
-              "weight": { "type": "number", "minimum": 0, "maximum": 100, "description": "Delivery weight for the replacement. Omitted: the replaced assignment's weight transfers." },
+              "weight": { "type": "number", "minimum": 0, "maximum": 100, "description": "Delivery weight for the replacement. Omitted: the replaced assignment's weight transfers. The percentage convention on creative-assignment.json weight applies to the package's resulting set of assignments, not to one call." },
               "placement_ids": {
                 "type": "array",
                 "description": "Placement routing for the replacement. Supplied: replaces the transferred routing entirely, including any placement_refs. Omitted: the replaced assignment's placement_ids and placement_refs transfer.",
@@ -478,13 +478,13 @@
           "name": "Brand Hero Video 30s",
           "format_kind": "video_hosted",
           "assets": {
-            "video": {
+            "video": [{
               "asset_type": "video",
               "url": "https://cdn.example.com/hero-video.mp4",
               "width": 1920,
               "height": 1080,
               "duration_ms": 30000
-            }
+            }]
           },
           "tags": [
             "q1_2026",
@@ -514,15 +514,15 @@
           "name": "Holiday Campaign Hero",
           "format_kind": "image",
           "assets": {
-            "product_catalog": {
+            "product_catalog": [{
               "asset_type": "catalog",
               "type": "product",
               "catalog_id": "winter-products"
-            },
-            "generation_prompt": {
+            }],
+            "generation_prompt": [{
               "asset_type": "text",
               "content": "Create a warm, festive holiday campaign featuring winter products"
-            }
+            }]
           },
           "tags": [
             "holiday",
@@ -546,13 +546,13 @@
           "name": "Brand Hero Video 30s - Updated",
           "format_kind": "video_hosted",
           "assets": {
-            "video": {
+            "video": [{
               "asset_type": "video",
               "url": "https://cdn.example.com/updated-hero.mp4",
               "width": 1920,
               "height": 1080,
               "duration_ms": 30000
-            }
+            }]
           }
         },
         {
@@ -560,12 +560,12 @@
           "name": "Display Banner 300x250 - Updated",
           "format_kind": "image",
           "assets": {
-            "image": {
+            "image": [{
               "asset_type": "image",
               "url": "https://cdn.example.com/updated-banner.png",
               "width": 300,
               "height": 250
-            }
+            }]
           }
         }
       ]

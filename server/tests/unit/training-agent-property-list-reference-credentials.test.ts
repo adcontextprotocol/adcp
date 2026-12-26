@@ -266,7 +266,7 @@ describe('property list reference credentials', () => {
     ] as const) {
       const refused = await callTool(token, name, args);
       expect(refused.status, name).toBe(403);
-      expect(refused.json, name).toMatchObject({ error: 'insufficient_scope' });
+      expect(refused.json, name).toMatchObject({ jsonrpc: '2.0', id: rpcId, error: { code: -32001 } });
       expect(refused.headers.get('www-authenticate'), name).toContain('insufficient_scope');
     }
     const batch = await fetch(governanceMcp(), {
@@ -288,6 +288,36 @@ describe('property list reference credentials', () => {
     expect((owner.structured.list as { name: string }).name).toBe('Shared reference list');
     expect(owner.structured.identifiers).toEqual(SHARED_IDENTIFIERS);
     expect(owner.structured.pagination).toBeUndefined();
+  });
+
+  it('keeps the grant when the request also names another account', async () => {
+    const { listId, token } = await createList('Shared reference list', SHARED_IDENTIFIERS);
+    const read = await callTool(token, 'get_property_list', { account: OTHER_ACCOUNT, list_id: listId });
+    expect(read.error, JSON.stringify(read.json)).toBeUndefined();
+    expect(read.structured.identifiers).toEqual(SHARED_IDENTIFIERS);
+  });
+
+  it('resolves on the root governance route', async () => {
+    const { listId, token } = await createList('Shared reference list', SHARED_IDENTIFIERS);
+    const read = await callTool(token, 'get_property_list', { list_id: listId }, `${base}/`);
+    expect(read.error, JSON.stringify(read.json)).toBeUndefined();
+    expect(read.structured.identifiers).toEqual(SHARED_IDENTIFIERS);
+  });
+
+  it('admits tools/list and refuses other MCP methods', async () => {
+    const { token } = await createList('Shared reference list', SHARED_IDENTIFIERS);
+    expect((await rpc(governanceMcp(), token, { method: 'tools/list' })).status).toBe(200);
+    for (const method of ['resources/list', 'tasks/get']) {
+      expect((await rpc(governanceMcp(), token, { method })).status, method).toBe(403);
+    }
+  });
+
+  it('looks the token up once per request', async () => {
+    const { listId, token } = await createList('Shared reference list', SHARED_IDENTIFIERS);
+    const get = vi.spyOn(store, 'get');
+    await callTool(token, 'get_property_list', { list_id: listId });
+    expect(get.mock.calls.filter(([collection]) => collection === INDEX_COLLECTION)).toHaveLength(1);
+    get.mockRestore();
   });
 
   it('authenticates only on the governance tenant', async () => {

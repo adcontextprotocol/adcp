@@ -16,7 +16,7 @@
           "anyOf": [
             { "required": ["media_buy_ids"] }, { "required": ["start_date"] }, { "required": ["end_date"] },
             { "required": ["status_filter"] }, { "required": ["requested_metrics"] }, { "required": ["reporting_dimensions"] },
-            { "required": ["attribution_window"] }, { "required": ["include_package_daily_breakdown"] }, { "required": ["time_granularity"] }, { "required": ["include_window_breakdown"] }
+            { "required": ["attribution_window"] }, { "required": ["include_package_daily_breakdown"] }, { "required": ["include_daily_breakdown"] }, { "required": ["time_granularity"] }, { "required": ["include_window_breakdown"] }
           ]
         }
       }
@@ -53,23 +53,10 @@
       "description": "Cursor pagination. With reporting_revision_id, pages immutable authoritative rows while all revision metadata repeats on every page."
     },
     "status_filter": {
-      "oneOf": [
-        {
-          "$ref": "/schemas/enums/media-buy-status.json",
-          "deprecated": true,
-          "x-deprecated-in": "3.3.0",
-          "x-removed-in": "4.0.0",
-          "description": "Deprecated in 3.3, removed in 4.0. The single-value form: send a one-item array instead."
-        },
-        {
-          "type": "array",
-          "items": {
-            "$ref": "/schemas/enums/media-buy-status.json"
-          },
-          "minItems": 1
-        }
-      ],
-      "description": "Filter by status. Can be a single status or array of statuses"
+      "type": "array",
+      "items": { "$ref": "/schemas/enums/media-buy-status.json" },
+      "minItems": 1,
+      "description": "Filter by status, as an array of statuses. 4.0 removes the single-status form (#8477)."
     },
     "start_date": {
       "type": "string",
@@ -85,6 +72,12 @@
       "type": "boolean",
       "default": false,
       "description": "When true, include daily_breakdown arrays within each package in by_package. Useful for per-package pacing analysis and line-item monitoring. Omit or set false to reduce response size — package daily data can be large for multi-package buys over long flights."
+    },
+    "include_daily_breakdown": {
+      "type": "boolean",
+      "default": false,
+      "x-added-in": "4.0.0",
+      "description": "When true, the seller MUST return media_buy_deliveries[].daily_breakdown over the requested range, under that field's existing rules: it is omitted for mixed-currency buys and for buys whose packages span more than one reporting timezone. When false or omitted, the seller MAY leave daily_breakdown out."
     },
     "requested_metrics": {
       "type": "array",

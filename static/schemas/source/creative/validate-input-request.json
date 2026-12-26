@@ -85,13 +85,13 @@
       "manifest": {
         "format_kind": "video_hosted",
         "assets": {
-          "video_main": {
+          "video_main": [{
             "asset_type": "video",
             "url": "https://cdn.acme.example/spring-30s.mp4",
             "duration_ms": 30000,
             "width": 1080,
             "height": 1920
-          }
+          }]
         },
         "brand": { "domain": "acme.example" }
       },

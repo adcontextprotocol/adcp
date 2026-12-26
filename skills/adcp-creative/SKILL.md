@@ -101,16 +101,16 @@ Generate a creative from scratch or transform an existing creative to a differen
   "creative_manifest": {
     "format_kind": "image",
     "assets": {
-      "image_main": {
+      "image_main": [{
         "asset_type": "image",
         "url": "https://cdn.mybrand.com/leaderboard.png",
         "width": 728,
         "height": 90
-      },
-      "landing_page_url": {
+      }],
+      "landing_page_url": [{
         "asset_type": "url",
         "url": "https://mybrand.com/spring-sale"
-      }
+      }]
     }
   },
   "target_capability_id": "banner_resize_300x250",
@@ -139,12 +139,12 @@ Generate visual previews of creative manifests.
   "creative_manifest": {
     "format_kind": "image",
     "assets": {
-      "image_main": {
+      "image_main": [{
         "asset_type": "image",
         "url": "https://cdn.example.com/banner.png",
         "width": 300,
         "height": 250
-      }
+      }]
     }
   }
 }
@@ -237,20 +237,20 @@ Manifests pair format specifications with actual assets:
 {
   "format_kind": "image",
   "assets": {
-    "banner_image": {
+    "banner_image": [{
       "asset_type": "image",
       "url": "https://cdn.example.com/banner.png",
       "width": 300,
       "height": 250
-    },
-    "headline": {
+    }],
+    "headline": [{
       "asset_type": "text",
       "content": "Shop Now"
-    },
-    "clickthrough_url": {
+    }],
+    "clickthrough_url": [{
       "asset_type": "url",
       "url": "https://brand.com/sale"
-    }
+    }]
   }
 }
 ```

@@ -259,7 +259,6 @@ capability and explicit `status: "open"`.
 | `pricing_option_id` | string | Yes | Pricing option ID from product's `pricing_options` array |
 | `format_option_refs` | FormatOptionRef[] | No | Canonical 3.2 selector into the product's `format_options[]`: publisher-scoped or product-scoped. New buyers use it as their only selector route. |
 | `format_kind` | CanonicalFormatKind | No | Direct canonical selector. Pair with enough `params` to satisfy the product declaration and omit `format_option_refs`. |
-| `format_ids` | FormatID[] | Deprecated | Named-format compatibility selector accepted from older 3.x peers. New buyers MUST NOT emit it. Receivers normalize it and equivalence-check it against every co-present canonical route. |
 | `params` | object | No | Parameters for the direct canonical selector in `format_kind`. Follows the selected canonical's parameter vocabulary. Requires `format_kind`; `params` alone is schema-invalid. For fixed-size image selectors, `width` and `height` must co-occur. A broad selector such as `{format_kind: "image"}` does not satisfy a product whose `format_options[]` fixes both dimensions; sellers reject under-specified direct selectors with [`UNSUPPORTED_FEATURE`](/docs/building/verification/compliance-catalog#error-code-unsupported-feature). |
 | `budget` | number | Conditional | Hard lifetime package spend cap in the media-buy currency. Required in fixed mode. Optional in seller-optimized mode; it remains a ceiling, not a current or reserved allocation, and requires `media_buy.features.seller_optimized_package_budgets`. |
 | `min_spend_target` | number | No | Soft lifetime package spend target in the media-buy currency for seller-optimized allocation. Requires `media_buy.features.seller_optimized_min_spend_targets`. The seller should attempt to reach it, but it is not a billing or delivery guarantee. |
@@ -353,6 +352,10 @@ Each scope is partitioned into `fixed` and `seller_optimized` profiles so suppor
 During 3.2, sellers accept either canonical `bidding` or one legacy representation on an effective package, never both. Mixed input is rejected with [`AMBIGUOUS_BIDDING_POLICY`](/docs/building/verification/compliance-catalog#error-code-ambiguous-bidding-policy). Legacy normalization is deterministic: `bid_price` plus pricing-option `max_bid: true` becomes `bidding.max_bid`; other `bid_price` becomes `bidding.bid_amount`; goal `target.cost_per` becomes `bidding.cost_per` with `strength: "target"`; and goal `target.per_ad_spend` becomes `bidding.roas` with `strength: "target"`.
 
 A provider portfolio bidding strategy illustrates the current abstraction boundary. This contract represents the numeric policy but does not model a provider portfolio resource or shared identity above a media buy. A seller may create and own a single-buy provider strategy to honor a portfolio-only ceiling. Selecting an existing strategy, sharing learning across media buys, or updating several buys atomically requires a future provider-neutral bidding-policy resource/reference; provider identity may be returned under `ext` until then.
+
+### Send rotation weights as percentages
+
+`creative_assignments[].weight` is relative, so `[1, 1]` and `[50, 50]` mean the same. When a weighted package ends up with two or more assignments and every one of them carries an explicit `weight`, buyers SHOULD send integers that sum to 100, because broadcast traffic systems take rotation as percentages. The total is judged on the package's resulting set of assignments, including weights set through `sync_creatives` across several calls. An omitted `weight` means an equal share, so no total applies when only some assignments are weighted. Sellers SHOULD normalize relative weights to their system's percentages rather than reject them.
 
 ## Response
 
@@ -831,12 +834,12 @@ const result = await testAgent.createMediaBuy({
       format_kind: 'image',
       format_option_ref: { scope: 'product', format_option_id: 'display_300x250_image' },
       assets: {
-        image: {
+        image: [{
           asset_type: 'image',
           url: 'https://cdn.example.com/hero-banner.jpg',
           width: 300,
           height: 250
-        }
+        }]
       }
     }]
   }],
@@ -884,12 +887,12 @@ async def create_with_creatives():
                 'name': 'Hero Video',
                 'format_kind': 'image',
                 'assets': {
-                    'image_main': {
+                    'image_main': [{
                         'asset_type': 'image',
                         'url': 'https://cdn.example.com/hero-banner.jpg',
                         'width': 300,
                         'height': 250
-                    }
+                    }]
                 }
             }]
         }],
@@ -1216,28 +1219,26 @@ Each package SHOULD specify the formats it will use via `format_option_refs[]` o
 - Validate that the product supports the requested formats
 - Track which assets are missing
 
-New 3.2 buyers author one canonical route: `format_option_refs[]`, or direct
-`format_kind` with optional `params`. They MUST NOT combine those routes and
-MUST NOT newly emit deprecated `format_ids[]`. Omitting all selectors defaults
-to all product options; legacy-only `format_ids[]` remains valid throughout the
-3.x compatibility window.
+Buyers author one canonical route: `format_option_refs[]`, or direct
+`format_kind` with optional `params`. They MUST NOT combine those routes.
+Omitting all selectors defaults to all product options. 4.0 removes
+`format_ids[]`, the 3.x named-format selector
+([#7629](https://github.com/adcontextprotocol/adcp/issues/7629)); a seller that
+also serves 3.x callers keeps accepting it from them as their release
+specifies.
 
-Receivers also accept multi-route requests from older 3.x peers, but precedence
-is applied only after resolution and equivalence checking. The seller first
-resolves every present route independently through the canonical mapping path.
-An unresolved option reference or unprojectable legacy ID returns
+Receivers also accept requests that carry both routes, but precedence is
+applied only after resolution and equivalence checking. The seller first
+resolves each present route independently. An unresolved option reference
+returns
 [`UNSUPPORTED_FEATURE`](/docs/building/verification/compliance-catalog#error-code-unsupported-feature)
-before equivalence is evaluated. Once all routes resolve, the seller derives
+before equivalence is evaluated. Once both routes resolve, the seller derives
 the product `format_options[]` entries selected by each route using directional
-product satisfaction and requires those sets to match. Legacy parameter
-compatibility follows the asymmetric [v2 narrows v1](/docs/creative/canonical-formats#narrows-formal-definition-normative)
-relation rather than raw object equality. Equivalent routes use
-`format_option_refs[]` as authoritative, then direct `format_kind`/`params`,
-then `format_ids[]`. Any disagreement is rejected with
-[`CONFLICTING_SELECTORS`](/docs/building/verification/compliance-catalog#error-code-conflicting-selectors);
-a canonical selector never silently hides a conflicting legacy projection. For
-fixed-size images, width and height travel together and both dimensions must
-match in any permitted dual projection.
+product satisfaction and requires those sets to match. Equivalent routes use
+`format_option_refs[]` as authoritative, then direct `format_kind`/`params`.
+Any disagreement is rejected with
+[`CONFLICTING_SELECTORS`](/docs/building/verification/compliance-catalog#error-code-conflicting-selectors).
+For fixed-size images, width and height travel together.
 
 Before purchase, buyers SHOULD also inspect the selected declaration's optional
 `locale_policy.accepted_language_ranges`. These seller ranges use RFC 4647
@@ -1245,8 +1246,7 @@ Basic Filtering and let the buyer determine whether a planned or existing
 creative has at least one eligible materialized locale variant. A constrained
 option is canonical-only and must use a format-options-aware canonical path:
 `format_option_refs` when published or needed for disambiguation, otherwise
-direct `format_kind` with satisfying `params`. Legacy `format_ids` cannot
-preserve the policy. Media buys may be created
+direct `format_kind` with satisfying `params`. Media buys may be created
 before creatives exist, so discovery prevents incompatible planning while hard
 enforcement occurs when a creative is assigned. When one assignment can serve
 across several placements, the creative must satisfy each effective placement

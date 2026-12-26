@@ -9,7 +9,7 @@ testable: true
 
 Creative objects and assignments are deliberately absent. Use the creative lifecycle after the MediaBuy has been created. If the buyer needs different commercial terms, request or refine a proposal instead.
 
-Per-purchase flight dates, `measurement_terms`, and `performance_standards` may be omitted to inherit the published offer. The accepted snapshot resolves and preserves those terms. If this purchase ends a tracked planning cycle, `opportunity` closes it with `accepted_with_seller`.
+Per-purchase flight dates, `measurement_terms`, and `performance_standards` may be omitted to inherit the published offer. The purchase also inherits the product's `cancellation_policy` (added in 4.0), which the request can't change: see [Cancellation terms](/docs/media-buy/product-discovery/proposal-negotiation#cancellation-terms). The accepted snapshot resolves and preserves those terms. If this purchase ends a tracked planning cycle, `opportunity` closes it with `accepted_with_seller`.
 
 **Request schema:** [`/schemas/v3/media-buy/buy-products-request.json`](https://adcontextprotocol.org/schemas/v3/media-buy/buy-products-request.json)
 
@@ -77,6 +77,16 @@ A completed purchase MAY include `warnings[]` for non-blocking observations at c
 A submitted arm MAY carry `expected_confirmation_at` (added in 3.3) when confirmation depends on a scheduled event such as a booking round or manual review window; buyers SHOULD schedule a status check for that time instead of polling tightly. It is an estimate, not a commitment. See [Expected confirmation time](/docs/media-buy/task-reference/create_media_buy#expected-confirmation-time).
 
 The accepted snapshot records the published terms the buyer purchased. It does not imply that every direct product is non-guaranteed: discovery mode, buyer composition, and delivery guarantee are independent dimensions.
+
+## All or nothing
+
+Added in 4.0. A `buy_products` request books every entry in `purchases[]` or none of them. A seller that will not book one entry as requested MUST NOT book the others. It refuses the whole request, or returns `input-required` before commitment. After a refusal, the request MUST NOT leave the buyer with a MediaBuy, a charge, delivery, or any other change, such as a closed `opportunity`. In a completed response, `accepted_proposal.commercial_terms.purchases[]` MUST have the same length and order as the request's `purchases[]`, with the same `product_id` at each position.
+
+The rule applies until the seller commits the buy, which is when `confirmed_at` is set. A request that the seller answers with `submitted` ends with everything booked, or fails with nothing booked. A completed response with `confirmed_at: null` is not a commitment: the seller later confirms the whole buy or rejects the whole buy. A buy with status `rejected` stays readable, and does not count as a MediaBuy that the refusal left behind.
+
+A seller that booked one part and undid it before refusing may release the retry key, but the error never carries `mutation_outcome: "not_applied"`. While an undo is not confirmed, the seller keeps the key and returns `mutation_outcome: "unknown"`. See [Mutation outcome](/docs/building/by-layer/L3/error-handling#mutation-outcome) for the three cases, and [Booking one request in several systems](/docs/media-buy/media-buys/lifecycle#booking-one-request-in-several-systems) for guidance on how a seller meets the rule.
+
+Earlier releases describe `buy_products` as atomic but state no rule, so a 3.x seller may book some purchases of a request and refuse the others. A buyer talking to a 3.x seller compares each completed response with its request.
 
 ## Version check
 

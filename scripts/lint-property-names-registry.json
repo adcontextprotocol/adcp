@@ -66,12 +66,26 @@
     { "canonical": "source", "variants": ["src"], "concept": "origin of a value; `source` is used 97 times and `src` once" }
   ],
   "exemptions": [
+    {
+      "rule": "singular-array",
+      "match": "brand/get-brand-identity-response.json#/oneOf/0/properties/colors/properties/",
+      "rationale": "Each key names a palette role, and its value lists every hex color in that role. 4.0 removes the single-string form (#8477), so the role keeps its singular name and holds an array."
+    },
+    { "rule": "one-type", "match": "name:accent", "rationale": "A get_brand_identity color role is an array of hex colors in 4.0 (#8477), while brand.json and brand_kit_override keep one string per role until 5.0." },
+    { "rule": "one-type", "match": "name:background", "rationale": "A get_brand_identity color role is an array of hex colors in 4.0 (#8477), while brand.json keeps one string per role until 5.0." },
+    { "rule": "one-type", "match": "name:secondary", "rationale": "A get_brand_identity color role is an array of hex colors in 4.0 (#8477), while brand_kit_override keeps one string per role." },
+    { "rule": "one-type", "match": "name:text", "rationale": "A get_brand_identity color role is an array of hex colors in 4.0 (#8477); every other `text` is a string." },
     { "rule": "suffix-type", "match": "protocol/get-adcp-capabilities-response.json#/properties/media_buy/properties/execution/properties/package_flight_dates", "rationale": "A capability flag named for the package date fields it governs (#9540), not a list of dates." },
     { "rule": "casing", "match": "core/postal-area-support.json#/properties/NL", "rationale": "An ISO 3166-1 alpha-2 country key, like the US and GB keys beside it." },
     {
       "rule": "*",
       "match": "a2ui/",
       "rationale": "These schemas mirror the external A2UI component specification. Its property names and types are A2UI's, not AdCP's."
+    },
+    {
+      "rule": "singular-array",
+      "match": "error-details/requote-required.json#/properties/envelope_field",
+      "rationale": "`envelope_field` names the detail, and its value lists every request field path that left the accepted envelope. 4.0 removes the single-string form (#8477)."
     },
     {
       "rule": "casing",
@@ -87,6 +101,16 @@
       "rule": "casing",
       "match": "core/truncation-sentinel.json#/properties/_truncation",
       "rationale": "The leading underscore marks a control key that can't collide with the payload field it replaces."
+    },
+    {
+      "rule": "singular-array",
+      "match": "media-buy/get-media-buys-request.json#/properties/status_filter",
+      "rationale": "`status_filter` names the filter, and its value lists every status it matches. 4.0 removes the single-status form (#8477)."
+    },
+    {
+      "rule": "singular-array",
+      "match": "media-buy/get-media-buy-delivery-request.json#/properties/status_filter",
+      "rationale": "`status_filter` names the filter, and its value lists every status it matches. 4.0 removes the single-status form (#8477)."
     }
   ],
   "massNouns": ["data", "metadata", "media", "status", "criteria", "analytics", "semantics", "news", "series", "notes", "instructions", "terms"],

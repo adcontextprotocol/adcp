@@ -4,7 +4,7 @@
  */
 
 import { ComplianceDatabase, DEFAULT_BADGE_ADCP_VERSION, type BadgeRole, type StoryboardStatus, type StoryboardStatusEntry } from '../db/compliance-db.js';
-import { deriveVerificationStatus } from '../addie/services/compliance-testing.js';
+import { deriveVerificationStatus, storyboardIdForSpecialism } from '../addie/services/compliance-testing.js';
 import { signVerificationToken, isTokenSigningEnabled } from './verification-token.js';
 import { advertisesStableBadgeLine, isVerificationMode, SUPPORTED_BADGE_VERSIONS, type VerificationMode } from './adcp-taxonomy.js';
 import { getStoryboardIdsForVersion } from './storyboards.js';
@@ -15,6 +15,7 @@ import { notifySystemError } from '../addie/error-notifier.js';
 import { logger as baseLogger } from '../logger.js';
 import { getEffectiveGradingDecision } from '../db/verification-profile-db.js';
 import { isComplianceRefreshAccessFailure } from './compliance-refresh-authorization.js';
+import { badgeWithheldReasonForRun } from '../compliance/auth-refusal.js';
 
 const logger = baseLogger.child({ module: 'badge-issuance' });
 
@@ -26,7 +27,70 @@ export interface BadgeIssuanceResult {
   revoked: Array<{ role: BadgeRole; reason: string; adcp_version: string }>;
   degraded: Array<{ role: BadgeRole; adcp_version: string }>;
   unchanged: Array<{ role: BadgeRole; adcp_version: string }>;
+  /**
+   * Roles this run verified but could not award, renew or upgrade because it
+   * skipped steps for lack of a credential. An existing badge among them is
+   * also reported as unchanged.
+   */
+  withheld?: Array<{ role: BadgeRole; adcp_version: string }>;
 }
+
+/**
+ * The stored run a badge fan-out draws its evidence from: its notices decide
+ * withholding, and its tested_at is when a renewal's evidence was produced.
+ */
+export type BadgeSourceRun =
+  | (NonNullable<Parameters<typeof badgeWithheldReasonForRun>[0]> & { tested_at?: Date | string | null })
+  | null
+  | undefined;
+
+/**
+ * A badge degrades once it has gone this long without a renewing run: the
+ * lifetime of the verification token a renewal signs (verification-token.ts).
+ */
+export const BADGE_RENEWAL_WINDOW_DAYS = 30;
+
+/** How long a badge stays degraded, still shown, before it is revoked. */
+export const BADGE_DEGRADED_GRACE_HOURS = 48;
+
+/**
+ * A heartbeat grades one AdCP line per run, so a badge held on another line is
+ * re-graded on that line once it has gone this many days without a renewal,
+ * or without a complete authoritative run on that line. That leaves nine days
+ * before the renewal window closes: at the default 12-hour cadence, room for
+ * three attempts BADGE_LINE_REGRADE_RETRY_HOURS apart; even on the slowest
+ * cadence an owner can choose (168 hours), at least one.
+ */
+export const BADGE_LINE_REGRADE_AFTER_DAYS = 21;
+
+/**
+ * A line any run tried within this many hours, whatever the outcome, is not
+ * re-graded again yet. A line that keeps failing, timing out or withholding is
+ * tried a few times before its badge lapses, not on every heartbeat, and the
+ * agent's own line keeps most of its runs.
+ */
+export const BADGE_LINE_REGRADE_RETRY_HOURS = 72;
+
+/** Revocation reason for a badge no run renewed within the renewal window. */
+export const BADGE_NOT_RENEWED_REASON =
+  `Badge not renewed in ${BADGE_RENEWAL_WINDOW_DAYS} days: run a check with a saved credential to renew it`;
+
+/**
+ * Why a run published as not graded (the agent refused every call made
+ * without signing in) degraded a badge. Owners hear it with the grace, so it
+ * says what keeps the badge.
+ */
+export const BADGE_NOT_GRADED_DEGRADED_REASON =
+  'Not graded: the agent refused calls made without signing in. To keep the badge, save a credential ' +
+  'for this agent, or allow anonymous calls on sandbox accounts, so a passing check can restore it';
+
+/**
+ * Revocation reason for a badge a not-graded run degraded when no passing
+ * credentialed run restored it within the degraded grace.
+ */
+export const BADGE_NOT_GRADED_REVOCATION_REASON =
+  `Not graded for ${BADGE_DEGRADED_GRACE_HOURS}+ hours: the agent refused calls made without signing in. ` +
+  'Save a credential for this agent, or allow anonymous calls on sandbox accounts, to earn it again';
 
 function advertisesPublicBadgeVersion(
   supportedVersions: readonly string[] | undefined,
@@ -102,6 +166,15 @@ export async function revokeUnsupportedPublicBadges(params: {
  * @param storyboardStatuses - Latest storyboard results from the compliance run
  * @param overallPassing - Whether the overall compliance run was passing
  * @param membershipOrgId - The org that owns the agent (for membership gating)
+ * @param withholdIssuance - The run skipped steps for lack of a credential
+ *   (badgeWithheldReasonForRun): a role it verifies is neither issued, renewed
+ *   (no re-signed token), nor restored from degraded. Degradation and
+ *   revocation of roles it does not verify are unaffected.
+ * @param withheldStoryboardIds - Storyboards whose latest result came from a
+ *   withheld run, when the statuses combine several runs: a role whose
+ *   evidence includes any of them is withheld the same way.
+ * @param evidenceAt - When the source run was tested; a renewal stamps
+ *   renewed_at with it rather than with the write time.
  */
 export async function processAgentBadges(
   complianceDb: ComplianceDatabase,
@@ -115,6 +188,9 @@ export async function processAgentBadges(
   requalificationAttempt = false,
   sourceRunId?: string | null,
   onlyRoles?: ReadonlySet<BadgeRole>,
+  withholdIssuance = false,
+  withheldStoryboardIds?: ReadonlySet<string>,
+  evidenceAt?: Date | null,
 ): Promise<BadgeIssuanceResult> {
   const result: BadgeIssuanceResult = { issued: [], revoked: [], degraded: [], unchanged: [] };
 
@@ -217,7 +293,24 @@ export async function processAgentBadges(
       policyVersion: grading.assessment?.policy_version ?? null,
     };
 
-    if (gradingPasses) {
+    const roleWithheld = withholdIssuance || (withheldStoryboardIds !== undefined
+      && withheldStoryboardIds.size > 0
+      && roleResult.specialisms.some(specialism => {
+        const storyboardId = storyboardIdForSpecialism(specialism);
+        return storyboardId !== undefined && withheldStoryboardIds.has(storyboardId);
+      }));
+
+    if (gradingPasses && roleWithheld) {
+      // The run left calls untested because the agent refused them without a
+      // credential. It cannot award, renew or upgrade the badge; an existing
+      // one keeps its current status, token and evidence.
+      (result.withheld ??= []).push({ role: roleResult.role, adcp_version: adcpVersion });
+      if (existing) result.unchanged.push({ role: roleResult.role, adcp_version: adcpVersion });
+      logger.info(
+        { agentUrl, role: roleResult.role, adcpVersion, existingStatus: existing?.status ?? null },
+        'Badge withheld: the run skipped steps for lack of a credential',
+      );
+    } else if (gradingPasses) {
       // Spec-only issuance for now. The 'live' axis lights up later when the
       // canonical-campaign runner ships; an existing 'live' mode on a badge
       // is preserved (we only add 'spec' here, never remove 'live').
@@ -261,6 +354,7 @@ export async function processAgentBadges(
         grading_source_run_id: grading.assessment?.source_run_id ?? sourceRunId ?? null,
         grading_assessment_id: grading.assessment?.id ?? null,
         grading_profile_revision: grading.revision,
+        evidence_at: evidenceAt ?? null,
       });
 
       if (!persistedBadge) {
@@ -305,7 +399,7 @@ export async function processAgentBadges(
           : existing.degraded_at ?? existing.updated_at;
         const hoursSinceDegraded = (Date.now() - degradedAt.getTime()) / (1000 * 60 * 60);
 
-        if (hoursSinceDegraded >= 48) {
+        if (hoursSinceDegraded >= BADGE_DEGRADED_GRACE_HOURS) {
           const reason = [
             roleResult.failing.length > 0 ? `Failing specialisms: ${roleResult.failing.join(', ')}` : undefined,
             roleResult.untested.length > 0 ? `Untested specialisms: ${roleResult.untested.join(', ')}` : undefined,
@@ -403,8 +497,26 @@ export async function runBadgeFanOut(params: {
   throwOnFailure?: boolean;
   /** Restrict reconciliation to exact roles (used by profile selection). */
   roles?: readonly BadgeRole[];
+  /**
+   * The stored run this fan-out's evidence comes from. Every caller passes
+   * it: a run that skipped any step for lack of a credential
+   * (badgeWithheldReasonForRun) may still degrade or revoke badges, but it
+   * never awards, renews or upgrades one. Without `runId` the evidence spans
+   * earlier runs too, and each of those is checked the same way per role.
+   */
+  sourceRun?: BadgeSourceRun;
 }): Promise<BadgeIssuanceResult> {
   const { complianceDb, agentUrl, declaredSpecialisms, runId, supportedVersions } = params;
+  const badgeWithheldReason = badgeWithheldReasonForRun(params.sourceRun);
+  const withholdIssuance = badgeWithheldReason !== undefined;
+  const sourceTestedAt = params.sourceRun?.tested_at ? new Date(params.sourceRun.tested_at) : null;
+  const evidenceAt = sourceTestedAt && !Number.isNaN(sourceTestedAt.getTime()) ? sourceTestedAt : null;
+  if (withholdIssuance) {
+    logger.info(
+      { agentUrl, runId, reason: badgeWithheldReason },
+      'Badge issuance withheld for this run: it skipped steps for lack of a credential',
+    );
+  }
   const adcpVersions = (params.adcpVersions === undefined ? [DEFAULT_BADGE_ADCP_VERSION] : params.adcpVersions)
     .filter((version): version is string => typeof version === 'string' && version.length > 0);
   const aggregate: BadgeIssuanceResult = { issued: [], revoked: [], degraded: [], unchanged: [] };
@@ -500,6 +612,35 @@ export async function runBadgeFanOut(params: {
   const latestStatuses = runId
     ? await complianceDb.getStoryboardStatuses(agentUrl, { runId })
     : await complianceDb.getStoryboardStatuses(agentUrl);
+  // Without a run id the statuses combine every run's latest row per
+  // storyboard, so the source run's notices do not cover them all. A role is
+  // withheld when any storyboard in its evidence came from a run that skipped
+  // steps for lack of a credential. A run since pruned by retention has no
+  // notices left to read and withholds nothing.
+  let withheldStoryboardIds: Set<string> | undefined;
+  if (!runId) {
+    const contributingRunIds = [...new Set(
+      latestStatuses.map(s => s.run_id).filter((id): id is string => typeof id === 'string' && id.length > 0),
+    )];
+    if (contributingRunIds.length > 0) {
+      const contributingRuns = await complianceDb.getComplianceRunNotices(contributingRunIds);
+      const withheldRunIds = new Set(
+        contributingRuns.filter(run => badgeWithheldReasonForRun(run) !== undefined).map(run => run.id),
+      );
+      withheldStoryboardIds = new Set(
+        latestStatuses
+          .filter(s => typeof s.run_id === 'string' && withheldRunIds.has(s.run_id))
+          .map(s => s.storyboard_id),
+      );
+      if (withheldStoryboardIds.size > 0) {
+        logger.info(
+          { agentUrl, withheldRunIds: [...withheldRunIds], storyboards: [...withheldStoryboardIds] },
+          'Badge issuance withheld for roles whose evidence comes from a run that skipped steps for lack of a credential',
+        );
+      }
+    }
+  }
+
   const storyboardStatuses: StoryboardStatusEntry[] = latestStatuses.map(s => ({
     storyboard_id: s.storyboard_id,
     status: s.status as StoryboardStatus,
@@ -526,6 +667,9 @@ export async function runBadgeFanOut(params: {
       requalificationGeneration !== undefined,
       runId,
       onlyRoles,
+      withholdIssuance,
+      withheldStoryboardIds,
+      evidenceAt,
     );
     return result;
   }
@@ -600,12 +744,16 @@ export async function runBadgeFanOut(params: {
         requalificationGeneration !== undefined,
         runId,
         onlyRoles,
+        withholdIssuance,
+        withheldStoryboardIds,
+        evidenceAt,
       );
 
       for (const issued of versionResult.issued) aggregate.issued.push(issued);
       for (const revoked of versionResult.revoked) aggregate.revoked.push(revoked);
       for (const degraded of versionResult.degraded) aggregate.degraded.push(degraded);
       for (const unchanged of versionResult.unchanged) aggregate.unchanged.push(unchanged);
+      if (versionResult.withheld?.length) (aggregate.withheld ??= []).push(...versionResult.withheld);
     } catch (versionError) {
       if (isComplianceRefreshAccessFailure(versionError)) throw versionError;
       processingFailed = true;
@@ -632,4 +780,72 @@ export async function runBadgeFanOut(params: {
   }
 
   return aggregate;
+}
+
+export interface StaleBadgeSweepResult {
+  agents: number;
+  /** Per agent, the badges this sweep degraded and revoked. */
+  changes: Array<{
+    agentUrl: string;
+    degraded: Array<{ role: BadgeRole; adcp_version: string }>;
+    revoked: Array<{ role: BadgeRole; adcp_version: string; reason: string }>;
+  }>;
+  failed: number;
+}
+
+/**
+ * Degrade every badge that has gone BADGE_RENEWAL_WINDOW_DAYS without a
+ * renewing run, and revoke one that has also been degraded for
+ * BADGE_DEGRADED_GRACE_HOURS. A run that withholds, times out, is audit-only
+ * or grades another AdCP line never renews a badge, so without this a badge
+ * could stay active indefinitely while its signed token, which lives just as
+ * long, had long expired. A later renewing run restores a degraded badge
+ * through upsertBadge, and re-issues a revoked one, as before.
+ *
+ * The same sweep ends the grace a run published as not graded starts
+ * (ComplianceDatabase.publishNotGraded degrades every active badge): a badge
+ * degraded for BADGE_DEGRADED_GRACE_HOURS while the card is still not graded
+ * is revoked with BADGE_NOT_GRADED_REVOCATION_REASON, however recently it
+ * was renewed. No later run would revoke it: a not-graded run never reaches
+ * the badge fan-out, and a graded run replaces the card.
+ *
+ * Idempotent and safe beside concurrent runs: each agent's badges are expired
+ * under the shared per-agent badge lock with every predicate re-checked
+ * there, and only rows a call actually changed are reported. One agent's
+ * failure does not stop the sweep.
+ */
+export async function expireStaleBadges(params: {
+  complianceDb: ComplianceDatabase;
+  limit?: number;
+}): Promise<StaleBadgeSweepResult> {
+  const { complianceDb } = params;
+  const window = {
+    renewalWindowDays: BADGE_RENEWAL_WINDOW_DAYS,
+    degradedGraceHours: BADGE_DEGRADED_GRACE_HOURS,
+  };
+  const agentUrls = await complianceDb.listAgentsWithStaleBadges({ ...window, limit: params.limit ?? 200 });
+  const result: StaleBadgeSweepResult = { agents: agentUrls.length, changes: [], failed: 0 };
+  for (const agentUrl of agentUrls) {
+    try {
+      const expired = await complianceDb.expireStaleBadges(agentUrl, {
+        ...window,
+        revocationReason: BADGE_NOT_RENEWED_REASON,
+        notGradedRevocationReason: BADGE_NOT_GRADED_REVOCATION_REASON,
+      });
+      if (expired.degraded.length === 0 && expired.revoked.length === 0) continue;
+      result.changes.push({
+        agentUrl,
+        degraded: expired.degraded.map(({ role, adcp_version }) => ({ role, adcp_version })),
+        revoked: expired.revoked.map(({ role, adcp_version, reason }) => ({ role, adcp_version, reason })),
+      });
+      logger.info(
+        { agentUrl, degraded: expired.degraded, revoked: expired.revoked },
+        'Expired badges no run renewed or graded within the grace',
+      );
+    } catch (error) {
+      result.failed += 1;
+      logger.error({ error, agentUrl }, 'Stale badge expiry failed for one agent; continuing');
+    }
+  }
+  return result;
 }

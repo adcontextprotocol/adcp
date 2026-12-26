@@ -5,7 +5,10 @@
  * Lives here (and is tested here) because the matrix is non-obvious:
  * `!hasAuth` short-circuits even a stale-passing cached status (rotated
  * creds), opted-out is terminal, and `passing && declared === 0` is the
- * silent failure mode that earned its own branch.
+ * silent failure mode that earned its own branch. A graded run that skipped
+ * steps for lack of a credential withholds the badge whatever it graded, so
+ * that reason comes first: the passing/failing copy would promise a badge
+ * the run cannot award.
  *
  * The dashboard JS duplicates this exact ordering when it picks the
  * literal copy to render — keep this function and that branch in sync.
@@ -21,6 +24,7 @@ export type ComplianceCardStatus =
   | undefined;
 
 export type VerificationHintKey =
+  | 'badge_withheld_needs_credentials'
   | 'no_auth'
   | 'opted_out'
   | 'passing_no_specialisms'
@@ -42,6 +46,8 @@ export interface PickHintInput {
   hasAuth: boolean;
   badgeCount: number;
   storyboardBlockingReason?: StoryboardBlockingReason;
+  /** The latest run carries a `needs_credentials` notice (badgeWithheldReasonForRun). */
+  badgeWithheldNeedsCredentials?: boolean;
 }
 
 /**
@@ -63,6 +69,14 @@ export function pickStoryboardBlockingReason(
 
 export function pickVerificationHint(input: PickHintInput): VerificationHintKey | null {
   if (input.badgeCount > 0) return null;
+
+  if (
+    input.badgeWithheldNeedsCredentials
+    && input.status !== 'opted_out'
+    && input.status !== 'unknown'
+  ) {
+    return 'badge_withheld_needs_credentials';
+  }
 
   if (!input.hasAuth) return 'no_auth';
 
