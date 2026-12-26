@@ -178,7 +178,7 @@ test('the capability gate: buyers send it only to sellers listing the feature, w
   const capabilities = await compile('protocol/get-adcp-capabilities-response.json');
   assert.equal(capabilities({
     status: 'completed',
-    adcp: { major_versions: [3], idempotency: { supported: false } },
+    adcp: { supported_versions: ['4.0'], idempotency: { supported: false } },
     supported_protocols: ['media_buy'],
     experimental_features: [FEATURE]
   }), true, JSON.stringify(capabilities.errors));

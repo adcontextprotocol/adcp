@@ -142,10 +142,10 @@ phases:
                 format_kind: "image"
                 assets:
                   image:
-                    asset_type: "image"
-                    url: "https://test-assets.adcontextprotocol.org/acme-outdoor/trail-pro-300x250.png"
-                    width: 300
-                    height: 250
+                    - asset_type: "image"
+                      url: "https://test-assets.adcontextprotocol.org/acme-outdoor/trail-pro-300x250.png"
+                      width: 300
+                      height: 250
         validations:
           - check: response_schema
             description: "Response matches comply-test-controller-response.json"

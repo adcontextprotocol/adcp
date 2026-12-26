@@ -172,7 +172,7 @@ A [`sync_plans`](/docs/governance/campaign/tasks/sync_plans) that would change a
 - It applies whether the stored `true` was set by the caller or derived from the plan's policies.
 - A re-sync that keeps the flag `true` or raises it needs no `human_override`, and neither does a sync of a plan whose stored state does not require human review.
 
-`human_override` carries a non-empty `reason` and an `approver`, both required, and an optional `approved_at` timestamp. A governance agent MAY apply stricter checks, such as a minimum `reason` length, a freshness window on `approved_at`, or requiring `approver` to be an email address or an identity it can authenticate. It rejects a `human_override` that fails them with the same `VALIDATION_ERROR`. `human_override` never permits `false` while a triggering policy or policy category is present; that rejection is unchanged.
+`human_override` carries a non-empty `reason` and an `approver`, both required, and an optional `approved_at` timestamp. It is the buyer's record of a human decision, not an authorization: the governance agent records what the buyer states, and the protocol does not authenticate the approver or the decision. Verifying them is a policy of the governance agent, as for other [human controls](/docs/reference/known-limitations). A governance agent MAY apply stricter checks, such as a minimum `reason` length, a freshness window on `approved_at`, or requiring `approver` to be an email address or an identity it can authenticate. It rejects a `human_override` that fails them with the same `VALIDATION_ERROR`. `human_override` never permits `false` while a triggering policy or policy category is present; that rejection is unchanged.
 
 The governance agent stores `human_override` with the plan and keeps it when a later re-sync omits it. The [`plan_hash`](#canonicalization) preimage is still the plan as supplied, so a re-sync that omits `human_override` changes `plan_hash` and invalidates the plan's outstanding `governance_context` tokens. That fails safe, but a buyer SHOULD resend the same `human_override` on later re-syncs while the flag stays lowered.
 
@@ -410,7 +410,7 @@ Governance thresholds (`reallocation_threshold`, `human_review_required` trigger
 Governance agents MUST aggregate committed spend across all of the following when evaluating any threshold:
 
 - All plans attributable to the same `(owner_principal, seller_agent)` tuple — fragmentation across plans owned by the same principal does not reset the aggregate. `owner_principal` is a defined term, not a wire field: the authenticated buyer principal that synchronized the plan (see [Delegations](#delegations)). Delegated sub-agents share the delegating buyer's aggregate: the `owner_principal` element of the key is the delegating principal, not the sub-agent's `agent_url`. A delegation does NOT mint a fresh per-agent aggregation window, because otherwise the delegation surface itself reopens the fragmentation hole (\$999,900 split across 100 sub-agents, each getting their own \$9,999 budget).
-- Every [spend-commit task](#spend-commit-tasks) — fragmentation across task surfaces does not reset the aggregate. The spend-commit task inventory is the single authoritative list; new spend-commit tasks added there join the aggregate automatically, without a separate edit in this section.
+- Every [spend-commit task](#spend-commit-invocation) — fragmentation across task surfaces does not reset the aggregate. The spend-commit task inventory is the single authoritative list; new spend-commit tasks added there join the aggregate automatically, without a separate edit in this section.
 - The trailing window declared via the `governance.aggregation_window_days` capability (see [get_adcp_capabilities](#governance-aggregation-capability) below). The window slides with wall-clock time, not plan boundaries.
 
 **Evaluation-time semantics (testable).** At the moment of a spend-commit, the governance agent computes
@@ -462,7 +462,7 @@ The schema and hosting mechanism for brand compliance configuration are under de
 A brand's compliance configuration contains two kinds of policies:
 
 - **Registry policies**: References to standardized policies in the [AdCP policy registry](/docs/governance/policy-registry), identified by ID. Each reference MAY include configuration parameters that customize the policy for the brand.
-- **Custom policies**: Brand-specific rules expressed as natural language strings, evaluated by the governance agent using the same approach as [prompt-based policies](/docs/governance/overview#prompt-based-policies).
+- **Custom policies**: Brand-specific rules expressed as natural language strings, evaluated by the governance agent using the same approach as [prompt-based policies](/docs/governance/overview).
 
 The policy team selects registry policies that apply to the brand, configures parameters where needed, and adds any custom policies specific to the brand. The buying team never interacts with this configuration -- they create campaign plans that reference the brand, and the governance agent resolves applicable policies automatically.
 

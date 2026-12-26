@@ -39,6 +39,8 @@ const db = vi.hoisted(() => ({
   getDocumentById: vi.fn(),
   getDocumentAssets: vi.fn(),
   getMembershipsByWorkingGroup: vi.fn(),
+  countActiveMembers: vi.fn(),
+  getPublicMemberProfilesByWorkingGroup: vi.fn(),
   isFamilyMember: vi.fn(),
   listSubgroups: vi.fn(),
   countFamilyMembers: vi.fn(),
@@ -180,6 +182,8 @@ describe('private working-group document reads', () => {
     });
     db.getDocumentById.mockResolvedValue({ id: ids.document, working_group_id: privateGroup.id });
     db.getDocumentAssets.mockResolvedValue([{ id: ids.asset, filename: 'figure.png' }]);
+    db.countActiveMembers.mockResolvedValue(0);
+    db.getPublicMemberProfilesByWorkingGroup.mockResolvedValue([]);
   });
 
   it.each([

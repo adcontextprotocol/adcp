@@ -52,7 +52,7 @@ In raw runner output, a check observed by a validation appears as a `validation_
 
 4.0 removes the exact plural `format_ids` fields. `format_options[]` becomes the only way a product declares the creative formats it accepts, so a 4.0 buyer sees no formats on a product that carries `format_ids` alone.
 
-**Fix:** author canonical `format_options[]` on every product. You can keep projecting `format_ids` for older 3.x buyers until 4.0. See [Canonical formats migration](/docs/creative/canonical-formats-migration).
+**Fix:** author canonical `format_options[]` on every product. The 4.0 product schema requires it. You can keep projecting `format_ids` for 3.x buyers. See [Canonical formats migration](/docs/creative/canonical-formats-migration).
 
 The check inspects every product in the `media_buy_seller` brief response, which returns up to five products. It uses the `all_fields_present` check kind; a runner that does not implement it reports the check as not observable.
 
@@ -63,7 +63,7 @@ The check inspects every product in the `media_buy_seller` brief response, which
 
 **Detects:** `get_adcp_capabilities` declares `adcp.major_versions` without `adcp.supported_versions`.
 
-4.0 removes `adcp.major_versions` and the request field `adcp_major_version`. A 4.0 buyer reads `adcp.supported_versions` only.
+4.0 removes `adcp.major_versions` and makes `adcp.supported_versions` required, so a 4.0 capabilities document without it is invalid. A 4.0 buyer reads `adcp.supported_versions` only. The request field `adcp_major_version` is removed later, once the SDKs stop sending it on 4.x requests.
 
 **Fix:** list every release you speak in `adcp.supported_versions`, as release-precision strings such as `"3.2"`. Keep emitting `adcp.major_versions` through 3.x. See [Versioning](/docs/reference/versioning).
 
@@ -317,17 +317,119 @@ A check is added once its 4.0 change is decided. These changes are still proposa
 - `duration_ms` required on hosted video assets ([#5668](https://github.com/adcontextprotocol/adcp/issues/5668))
 - the `account_id` from `sync_accounts` as the only account reference after provisioning ([#7850](https://github.com/adcontextprotocol/adcp/issues/7850))
 - nested `status` renamed to `media_buy_status` ([#4905](https://github.com/adcontextprotocol/adcp/issues/4905))
+- the downstream connection type `publisher_identity` renamed to `advertiser_identity` (`core/downstream-connection-requirement.json` `connection_type`), with no 3.x alias, because "publisher" elsewhere in AdCP means the seller's media owner and this value names the advertiser's identity the ads run as ([#7783](https://github.com/adcontextprotocol/adcp/issues/7783)). A 3.x agent sends and expects `publisher_identity` with the same meaning; decided, with no check yet
+- in signed `commercial_terms`, a typed member governs conflicting free text, and free text never grants authority, adds an action, or overrides a typed member; 3.x states this only for `change_terms[].description` and acceptance-policy rule descriptions ([Verify terms independently](/docs/media-buy/product-discovery/proposal-negotiation#3-verify-terms-independently), [#9444](https://github.com/adcontextprotocol/adcp/issues/9444)); decided, with no check yet
+- compact products and the purchases in accepted `commercial_terms` can carry `cancellation_policy`, and a policy can limit how much of the commitment may be cancelled (`max_share`, `dated_shares`). A 3.x compact product refuses the field and 3.x purchase terms are closed, so a seller omits these fields for a 3.x caller ([Cancellation terms](/docs/media-buy/product-discovery/proposal-negotiation#cancellation-terms), [#9736](https://github.com/adcontextprotocol/adcp/issues/9736)); decided, with no check yet
+- a present `media_buy.buying_modes` is the full list of accepted modes: a buyer can no longer assume briefs are accepted when it is present without `brief`, and a seller that answers briefs must list it. 3.x treats `brief` as implicit ([Protocol capabilities](/docs/protocol/get_adcp_capabilities), [#8776](https://github.com/adcontextprotocol/adcp/issues/8776)); decided, with no check yet
 - at least one `by_package` row on each `get_media_buy_delivery` media buy (`minItems: 1`) ([#8973](https://github.com/adcontextprotocol/adcp/issues/8973))
+- `buy_products` and `accept_proposal` book everything or nothing: a seller that refuses one purchase books none, a refused acceptance leaves the proposal and any running buy as they were, and a same-key resend after an undo uses a new downstream key for the undone call, where 3.x describes both tasks as atomic but states no rule ([`buy_products`](/docs/media-buy/task-reference/buy_products#all-or-nothing), [`accept_proposal`](/docs/media-buy/task-reference/accept_proposal#all-or-nothing), [#9743](https://github.com/adcontextprotocol/adcp/issues/9743)); decided, with no check yet
 - `get_adcp_capabilities` served without credentials, a SHOULD in 3.3 that becomes a MUST in 4.0 ([Authentication](/docs/building/by-layer/L2/authentication)); decided, with no check yet
 - every timestamp in UTC with a `Z` offset (`core/timestamp.json`), a SHOULD in 3.3 that becomes a MUST in 4.0: a numeric offset such as `-04:00` or `+00:00` is rejected ([Timestamp format](/docs/building/by-layer/L1/security#timestamp-format), [#9122](https://github.com/adcontextprotocol/adcp/pull/9122)); decided, with no check yet
+- declining a committed proposal releases its inventory hold: a ranked hold behind it moves up and the hold stops counting toward concurrent-hold limits when the seller returns `declined`, where 3.x says nothing and a seller may keep the hold until `expires_at` ([`decline_proposals`](/docs/media-buy/task-reference/decline_proposals), [#9412](https://github.com/adcontextprotocol/adcp/issues/9412)); decided, with no check yet ([#9760](https://github.com/adcontextprotocol/adcp/issues/9760))
 
-The schemas also mark 48 deprecated fields with `x-removed-in: "4.0.0"`, plus the single-value union branches described below. The registry lists each one, either under the check that covers it or in `schema_removals_not_checked` with the reason no check covers it yet. Most uncovered fields are sent by buyers, so a seller run can't observe them. A few are seller-emitted and checkable but not graded yet: flat `valid_actions`, response-wide delivery `currency` and `aggregated_totals`, `inline_creative_management`, boolean `demographics` in product support, the format-level build and pricing surface that `list_transformers` replaces, and the single-value form of `get_brand_identity` colors, `envelope_field` on `REQUOTE_REQUIRED`, `list_creatives` assets, and audience characteristic `value` in product responses.
+The 3.x schemas mark every field that 4.0 removes with `x-removed-in: "4.0.0"`, including the deprecated enum values and single-value union branches described below. The registry lists each one, either under the check that covers it or in `schema_removals_not_checked` with the reason no check covers it yet. Most uncovered fields are sent by buyers, so a seller run can't observe them. A few are seller-emitted and checkable but not graded yet: flat `valid_actions`, response-wide delivery `currency` and `aggregated_totals`, `inline_creative_management`, boolean `demographics` in product support, and the single-value form of `get_brand_identity` colors, `envelope_field` on `REQUOTE_REQUIRED`, `list_creatives` assets, and audience characteristic `value` in product responses.
 
 Deprecated enum values carry the same marker on a per-value `enumMetadata` entry. 4.0 removes the values that collide with SDK reserved words or the enum member protocol ([#8791](https://github.com/adcontextprotocol/adcp/issues/8791)), each replaced in 3.3: `pass` by `passed`, `global` by `all`, and the signal `match_keys` value `name` by `full_name`. Send the replacement only when the release served is 3.3 or later; a 3.2 receiver treats it as an unknown value. A published file, such as `adagents.json`, keeps the original through 3.x.
 
 A deprecated union branch carries the marker too. 4.0 removes the single-value form of 16 scalar-or-list unions ([#8477](https://github.com/adcontextprotocol/adcp/issues/8477)), such as a single `status_filter` value or a single asset in a creative asset map: send a one-item array. Every release that has one of these positions accepts the array, except that the creative asset maps (`core/creative-manifest.json`, `core/creative-asset.json` and `list_creatives` assets) accept it only from 3.1, so a 3.0 peer gets the single value. The `brand.json` color values keep their single-value form until 5.0, because `brand.json` is read without version negotiation; they are marked `x-removed-in: "5.0.0"`, so this 4.0 registry does not list them.
 
 The full list of planned 4.0 work is the [4.0 milestone](https://github.com/adcontextprotocol/adcp/milestone/5).
+
+## Removed in 4.0
+
+These schema nodes were marked `x-removed-in: "4.0.0"` in 3.x and are gone from the 4.0 schemas. A 4.0 schema rejects each one where the containing object is closed, and a 4.0 receiver ignores it where the object is open. A 3.x peer still sends and reads them, so an agent that serves both lines keeps emitting them only to callers on a 3.x release. The registry keeps each removed node in `removed_schema_sites` or `removed_sites`, checked against the [`4.0.0-beta.0`](https://github.com/adcontextprotocol/adcp/tree/main/dist/schemas/4.0.0-beta.0) schemas that still carry it.
+
+### Media buy
+
+| Removed | Use instead | Issue |
+|---|---|---|
+| Flat `valid_actions` on `create_media_buy`, `update_media_buy` and `get_media_buys` responses | `available_actions[]`, whose `action` takes every `valid_actions` value | [#8378](https://github.com/adcontextprotocol/adcp/issues/8378) |
+| Response-wide `currency` and the cross-buy `aggregated_totals` on `get_media_buy_delivery`, and `currency` on the delivery webhook result | Per-buy `media_buy_deliveries[].currency` (package `currency` otherwise); buyers aggregate compatible rows themselves | [#8379](https://github.com/adcontextprotocol/adcp/issues/8379) |
+| `plan_id` on the seller-facing `create_media_buy` request | `governance_context` on the protocol envelope | [#8381](https://github.com/adcontextprotocol/adcp/issues/8381) |
+| Boolean `demographics` in product overlay support and in overlay requirements | The object form, such as `{ "age": true }` | [#8778](https://github.com/adcontextprotocol/adcp/issues/8778) |
+| The single-status form of `status_filter` on `get_media_buys` and `get_media_buy_delivery`, and the single scalar form of an audience characteristic `value` | A one-item array | [#8477](https://github.com/adcontextprotocol/adcp/issues/8477) |
+
+A 3.x peer may still send or return each of these. A 4.0 receiver ignores `valid_actions`, the response-wide `currency`, `aggregated_totals` and `plan_id`, because their objects are open, and rejects boolean `demographics`, a single-string `status_filter`, or a scalar characteristic `value`.
+
+### Media buy: 3.1 projections
+
+| Removed | Use instead | Issue |
+|---|---|---|
+| `core/media-buy-legacy-terms-ref.json`, the 3.1 `terms_ref` on `available_actions[]` entries | `change_term_id`, which names the accepted `commercial_terms.change_terms[].term_id` | [#8386](https://github.com/adcontextprotocol/adcp/issues/8386) |
+| `purchase_continuation` on `request_proposals` responses, with the projection-only `products_available` outcome that carried it and the SDK-local coordinator input that redeemed it (`media-buy/legacy-purchase-continuation-input.json`) | A seller-authored proposal (`outcome: "proposed"`), or `list_products` and `buy_products` | [#8386](https://github.com/adcontextprotocol/adcp/issues/8386) |
+
+A 3.x peer may still send or read these. An available action is an open object, so a 4.0 receiver ignores a `terms_ref` from a 3.x seller; it isn't a change-term identity. Native sellers never emitted `purchase_continuation`: only a 3.x SDK's compatibility coordinator returned it to its own caller, and a 4.0 `request_proposals` response rejects `outcome: "products_available"`. Product `allowed_actions[].terms_ref` and change-term `terms_ref` are document references, not this alias, and stay.
+
+### Creative and formats
+
+| Removed | Use instead | Issue |
+|---|---|---|
+| `input_format_ids`, `output_format_ids` and `pricing_options` on `core/format.json` | `list_transformers` (with `include_pricing` and `account`), where each transformer declares its own inputs, outputs and pricing | [#8377](https://github.com/adcontextprotocol/adcp/issues/8377) |
+| `canonical_parameters` on `core/format.json`, with the rule that required `canonical` beside it | `v1_format_ref` on the v2 `ProductFormatDeclaration` | [#8377](https://github.com/adcontextprotocol/adcp/issues/8377) |
+| `include_pricing` on the creative-agent `list_creative_formats` request, with the rule that it requires `account` | `list_transformers` with `include_pricing` and `account` | [#8377](https://github.com/adcontextprotocol/adcp/issues/8377) |
+| `pagination.total` on `get_creative_delivery` | `pagination.total_count`, which 3.x already required beside it | [#8383](https://github.com/adcontextprotocol/adcp/issues/8383) |
+
+Every object that held these is open, so a 4.0 receiver ignores them when a 3.x peer still sends them.
+
+### Creative asset maps
+
+| Removed | Use instead | Issue |
+|---|---|---|
+| The single-object value of a creative asset slot: `assets` on a creative manifest (`core/creative-manifest.json`) and on a `list_creatives` row (`creative/list-creatives-response.json`), and each `component_assets` entry (`core/creative-assets.json`) | A one-item array, such as `"image": [{ "asset_type": "image", ... }]` | [#8477](https://github.com/adcontextprotocol/adcp/issues/8477) |
+| The single-object value of a locale-variant asset slot: `target_variants[].assets` (`core/creative-localization.json`) and the resolved assets in localization readback (`core/creative-localization-readback.json`) | A one-item array | [#8477](https://github.com/adcontextprotocol/adcp/issues/8477) |
+
+3.1 and later accept both forms and 3.0 accepts only the single object, so a 3.x peer may still send one. A 4.0 receiver that validates rejects it, and a 4.0 sender writes every slot as an array, a one-item array for a single-valued slot. The `list_creatives` `asset_types` filter now matches the items of each slot array, since 3.x matched only single-object values. An agent that serves both lines accepts both forms from any caller and sends arrays to callers on 4.x; the training agent does both.
+
+The `assets` of a `sync_creatives` creative and of an inline package creative (`core/creative-asset.json`) still accept the single object in 4.0. The `@adcp/sdk` storyboard runner builds single asset objects for `$build_assets_from_format` and for its default `sync_creatives` request, so that form goes once the SDK sends arrays. Send arrays there too.
+
+### Signals and Trusted Match
+
+| Removed | Use instead | Issue |
+|---|---|---|
+| `get_signals` top-level `max_results` (`signals/get-signals-request.json`) | `pagination.max_results` | [#8382](https://github.com/adcontextprotocol/adcp/issues/8382) |
+| The signal `onboarder.match_keys` value `name` (`core/signal-definition.json`, `core/signal-definition-enrichment.json`) | `full_name` | [#8791](https://github.com/adcontextprotocol/adcp/issues/8791) |
+| Single-token `tmpx` on the router-to-publisher Identity Match response (`trusted-match/identity-match-response.json`) | `tmpx_providers` | [#8385](https://github.com/adcontextprotocol/adcp/issues/8385) |
+
+A 3.x buyer may still send top-level `max_results`. The 4.0 schema no longer defines it, so page size comes from `pagination.max_results` (default 50). A 4.0 receiver rejects `name` in `match_keys`. A 3.x router may still populate `tmpx` beside `tmpx_providers`, and a 4.0 publisher ignores it.
+
+### Format IDs
+
+| Removed | Use instead | Issue |
+|---|---|---|
+| `format_ids` on a product (`core/product.json`), with the deprecated branch that let a product carry `format_ids` alone | `format_options[]`, now required on every product | [#7629](https://github.com/adcontextprotocol/adcp/issues/7629) |
+| `format_ids` on a product placement (`core/placement.json`) and on a Trusted Match available package (`trusted-match/available-package.json`) | `format_options[]` | [#7629](https://github.com/adcontextprotocol/adcp/issues/7629) |
+| `format_ids` on a `create_media_buy` package (`media-buy/package-request.json`), and its echo on a package (`core/package.json`) and on a `get_media_buys` package | `format_option_refs`, or `format_kind` with `params` | [#7629](https://github.com/adcontextprotocol/adcp/issues/7629) |
+| The `format_ids` filter on `get_products` (`core/product-filters.json`), `list_creatives` (`core/creative-filters.json`) and the `acquire_rights` `campaign` | `format_kinds`, and `format_option_refs` where the filter has it | [#7629](https://github.com/adcontextprotocol/adcp/issues/7629) |
+| `format_ids` on both `list_creative_formats` requests | Canonical format discovery: the product's `format_options` and the creative agent's `creative.supported_formats` | [#7629](https://github.com/adcontextprotocol/adcp/issues/7629) |
+| `format_ids` on a `format_restriction` acceptance-policy requirement (`media-buy/acceptance-policy-requirement.json`) | Name the format options in `description` | [#7629](https://github.com/adcontextprotocol/adcp/issues/7629) |
+
+Every object that held `format_ids` is open, so a 4.0 receiver ignores it when a 3.x peer still sends it. The one new failure is a product without `format_options`, which the 4.0 product schema rejects; the [`format_ids_removed_in_4_0`](#format_ids_removed_in_4_0) check grades it. An agent that serves both lines keeps accepting `format_ids` from 3.x callers and may keep projecting it for them; the training agent does both. The agent-profile `format_ids` on the AAO registry change feed (`core/registry-event.json`) stays for now, because that feed is not version-negotiated.
+
+### Governance, property lists and brand
+
+| Removed | Use instead | Issue |
+|---|---|---|
+| The body-level `signature` marker on property-list change webhooks (`property/property-list-changed-webhook.json`), required in 3.x | The RFC 9421 `Signature`, `Signature-Input` and `Content-Digest` headers, already required | [#8384](https://github.com/adcontextprotocol/adcp/issues/8384) |
+| The verdict `pass` in `enums/binary-verdict.json` and `get_media_buy_artifacts` `local_verdict` | `passed` | [#8791](https://github.com/adcontextprotocol/adcp/issues/8791) |
+| The single-string form of each `get_brand_identity` `colors` role (`brand/get-brand-identity-response.json`) | A one-item array | [#8477](https://github.com/adcontextprotocol/adcp/issues/8477) |
+| Inline `service_account.credentials` on secured asset access (`content-standards/artifact.json`), deprecated in 3.2 without an `x-removed-in` marker. The `service_account` method stays open. | Workload identity, `bearer_token` or `signed_url` | [#5699](https://github.com/adcontextprotocol/adcp/issues/5699) |
+
+A 3.x peer may still send each of these. A 4.0 receiver ignores a property-list `signature` and treats a stray `service_account.credentials` as an undeclared property it never activates, and rejects `pass` or a single-string color. `brand.json` colors keep their single-string form until 5.0, and the registry change feed's compliance-track `pass` (`core/registry-event.json`) stays until that feed can send `passed`.
+
+### Webhook authentication and signing
+
+None yet.
+
+### Errors, version negotiation and the envelope
+
+| Removed | Use instead | Issue |
+|---|---|---|
+| `adcp.major_versions` on `get_adcp_capabilities` (`protocol/get-adcp-capabilities-response.json`), required in 3.x. `adcp.supported_versions` is now required in its place. | `adcp.supported_versions`, release-precision strings such as `"4.0"` | [#3572](https://github.com/adcontextprotocol/adcp/issues/3572), [#9462](https://github.com/adcontextprotocol/adcp/issues/9462) |
+| `supported_majors` on `VERSION_UNSUPPORTED` details (`error-details/version-unsupported.json`) | `supported_versions` | [#3572](https://github.com/adcontextprotocol/adcp/issues/3572) |
+| The single-string form of `envelope_field` on `REQUOTE_REQUIRED` details (`error-details/requote-required.json`) | A one-item array | [#8477](https://github.com/adcontextprotocol/adcp/issues/8477) |
+| The `RATE_LIMITED` scope `global` (`error-details/rate-limited.json`) | `all` | [#8791](https://github.com/adcontextprotocol/adcp/issues/8791) |
+
+A 3.x peer may still send each of these. The capabilities `adcp` object and the error details are open, so a 4.0 receiver ignores `major_versions` and `supported_majors`, and rejects a single-string `envelope_field` or the scope `global`. The request field `adcp_major_version` (`core/version-envelope.json` and the two Trusted Match match requests) stays for now: `@adcp/sdk` sends it on every request, and the request schemas that redeclare it are closed, so removing it first would reject every SDK request.
 
 ## Adding a check
 
@@ -337,6 +439,8 @@ Every 4.0 issue that removes or tightens something an agent relies on declares a
 2. Adds the entry to `universal/v4-compatibility.yaml`, with the removed schema nodes in `schema_sites`.
 3. Adds a section here with an `<a id>` anchor that matches the check id.
 
+When 4.0 removes a marked node from the source schemas, the same PR moves its site from `schema_sites` to `removed_schema_sites`, or from `sites` to `removed_sites`, and lists the node under [Removed in 4.0](#removed-in-40) with its replacement.
+
 A schema node that 4.0 removes is marked `"deprecated": true` and `"x-removed-in": "4.0.0"`, and the registry lists it once: in a check's `schema_sites`, or in `schema_removals_not_checked` with its 4.0 tracking issue and a reason. Marking a node therefore forces the decision of whether a 3.x agent can be checked for it, and gives every removal a tracking issue.
 
-`scripts/lint-v4-compatibility-registry.cjs` fails the compliance build when the registry, the storyboards, the notice codes, the schema markers, and this page disagree.
+`scripts/lint-v4-compatibility-registry.cjs` fails the compliance build when the registry, the storyboards, the notice codes, the schema markers, and this page disagree, or when a site listed as removed is still marked in the source schemas or is not marked in the removal baseline.

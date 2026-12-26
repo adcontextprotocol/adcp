@@ -60,7 +60,7 @@ describe('portable demographic targeting', () => {
     const validate = await compile('/schemas/protocol/get-adcp-capabilities-response.json');
     const capability = {
       status: 'completed',
-      adcp: { major_versions: [3], idempotency: { supported: true, replay_ttl_seconds: 86400 } },
+      adcp: { supported_versions: ['4.0'], idempotency: { supported: true, replay_ttl_seconds: 86400 } },
       supported_protocols: ['media_buy'],
     };
     assert.equal(validate(capability), true, JSON.stringify(validate.errors));

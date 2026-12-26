@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/core/downstream-connection-requirement.json",
   "title": "Downstream Connection Requirement",
-  "description": "A seller/platform-side connection or grant required by a product, format, or request. This is not the AdCP caller credential: the AdCP request is still authenticated once, and the seller uses these stored downstream connections to call a platform or service on the buyer's behalf. Use this shape for platforms that require more than one downstream grant, such as an advertiser account connection plus a publisher identity or post authorization for published-post references.",
+  "description": "A seller/platform-side connection or grant required by a product, format, or request. This is not the AdCP caller credential: the AdCP request is still authenticated once, and the seller uses these stored downstream connections to call a platform or service on the buyer's behalf. Use this shape for platforms that require more than one downstream grant, such as an advertiser account connection plus an advertiser identity or post authorization for published-post references.",
   "type": "object",
   "properties": {
     "provider": {
@@ -11,8 +11,8 @@
     },
     "connection_type": {
       "type": "string",
-      "enum": ["advertiser_account", "publisher_identity", "post_authorization"],
-      "description": "Kind of downstream connection required. `advertiser_account` is the platform account used to buy/manage ads. `publisher_identity` is the creator, page, channel, organization, or profile that owns source posts. `post_authorization` is a post-scoped grant when the platform authorizes individual posts instead of, or in addition to, the owning identity."
+      "enum": ["advertiser_account", "advertiser_identity", "post_authorization"],
+      "description": "Kind of downstream connection required. `advertiser_account` is the platform account used to buy/manage ads. `advertiser_identity` is the identity the ads run as: the creator, page, channel, organization, or profile, usually the one that owns the source posts. `post_authorization` is a post-scoped grant when the platform authorizes individual posts instead of, or in addition to, the owning identity."
     },
     "required_for": {
       "type": "array",
@@ -115,7 +115,7 @@
     },
     {
       "provider": "social.example",
-      "connection_type": "publisher_identity",
+      "connection_type": "advertiser_identity",
       "required_for": ["list_creatives", "sync_creatives", "create_media_buy"],
       "scope": "identity",
       "status": "missing",

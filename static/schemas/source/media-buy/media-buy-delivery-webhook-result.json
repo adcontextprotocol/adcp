@@ -2,12 +2,11 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/media-buy/media-buy-delivery-webhook-result.json",
   "title": "Media Buy Delivery Webhook Result",
-  "description": "Payload-only delivery report result carried under core/mcp-webhook-payload.json result for task_type media_buy_delivery. This is not a top-level webhook POST body and does not include protocol envelope fields such as task_id or status. `aggregated_totals` is API-only (`get_media_buy_delivery`) and MUST NOT appear in this payload; see webhooks.mdx.",
+  "description": "Payload-only delivery report result carried under core/mcp-webhook-payload.json result for task_type media_buy_delivery. This is not a top-level webhook POST body and does not include protocol envelope fields such as task_id or status. 4.0 removes the response-wide `currency` that 3.x carried here, and the 3.x `aggregated_totals` rollup never belonged in this payload (#8379).",
   "x-adcp-validation": {
     "verifier_constraints": {
       "row_currency_consistency": "When media_buy_deliveries[].currency is present, every present by_package[].currency MUST equal it",
-      "legacy_currency_consistency": "When deprecated response-wide currency is present, every present media-buy and package currency MUST equal it",
-      "package_currency_presence": "When a package has spend or another currency-denominated monetary value and both the media-buy row currency and deprecated response-wide currency are absent, that package MUST include currency",
+      "package_currency_presence": "When a package has spend or another currency-denominated monetary value and the media-buy row currency is absent, that package MUST include currency",
       "mixed_currency_row": "When packages in a legacy or externally created media buy use different currencies, the row currency and all monetary or money-derived values in row totals MUST be omitted",
       "multi_qualifier_totals": "When the buy's packages report a metric_id under more than one qualifier set (in by_package[].metric_values or a package's flat carrier), that metric's flat carrier (the whole nested object) MUST be omitted from row totals; the identity key is (scope, metric_id, qualifier)"
     }
@@ -68,13 +67,6 @@
         "end"
       ],
       "additionalProperties": true
-    },
-    "currency": {
-      "type": "string",
-      "description": "Deprecated in AdCP 3.2 and removed in AdCP 4.0. Optional legacy report-wide ISO 4217 currency code. It may be used only when every monetary value in the report has that denomination. A report can contain media buys with different currencies, so buyers MUST NOT interpret this field as an aggregation currency or evidence of currency conversion. Prefer media_buy_deliveries[].currency when present and package-level currency otherwise.",
-      "deprecated": true,
-      "x-removed-in": "4.0.0",
-      "pattern": "^[A-Z]{3}$"
     },
     "attribution_window": {
       "$ref": "/schemas/core/attribution-window.json",
@@ -183,7 +175,7 @@
                     },
                     "currency": {
                       "type": "string",
-                      "description": "ISO 4217 currency code for this package's spend and currency-denominated pricing rate. The rate for revenue_share is a dimensionless commission fraction, but attributed monetary values still use this currency. When the enclosing media_buy_deliveries[].currency is present, this value MUST equal it. For AdCP-authored buys both values MUST equal the media-buy currency. A different package currency is permitted only for a legacy or externally created mixed-currency buy whose row currency and row-level monetary totals are omitted. When both row and deprecated response-wide currency are absent, a package with monetary values MUST include this field. AdCP does not perform currency conversion.",
+                      "description": "ISO 4217 currency code for this package's spend and currency-denominated pricing rate. The rate for revenue_share is a dimensionless commission fraction, but attributed monetary values still use this currency. When the enclosing media_buy_deliveries[].currency is present, this value MUST equal it. For AdCP-authored buys both values MUST equal the media-buy currency. A different package currency is permitted only for a legacy or externally created mixed-currency buy whose row currency and row-level monetary totals are omitted. When the row currency is absent, a package with monetary values MUST include this field. AdCP does not perform currency conversion.",
                       "pattern": "^[A-Z]{3}$"
                     },
                     "delivery_status": {
