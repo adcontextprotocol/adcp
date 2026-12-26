@@ -12,10 +12,6 @@ const SCHEMA_BASE_DIR = path.join(__dirname, '../static/schemas/source');
 const DIGEST_A = `sha256:${'1'.repeat(64)}`;
 const DIGEST_B = `sha256:${'2'.repeat(64)}`;
 
-function schemaPathFromId(schemaId) {
-  return path.join(SCHEMA_BASE_DIR, schemaId.replace('/schemas/', ''));
-}
-
 async function loadExternalSchema(uri) {
   if (!uri.startsWith('/schemas/')) throw new Error(`Cannot load external schema: ${uri}`);
   return readBuiltSchema(uri);
@@ -289,7 +285,7 @@ test('creative and legacy projection surfaces reject seller tracker authority', 
   const validateCapabilities = await compile('/schemas/protocol/get-adcp-capabilities-response.json');
   assert.equal(validateCapabilities({
     status: 'completed',
-    adcp: { major_versions: [3], idempotency: { supported: false } },
+    adcp: { supported_versions: ['4.0'], idempotency: { supported: false } },
     supported_protocols: ['creative'],
     creative: {
       supported_formats: [{
@@ -308,13 +304,10 @@ test('creative and legacy projection surfaces reject seller tracker authority', 
     output_capability_ids: ['homepage_image_builder']
   }), false, 'transformer input_formats leaked seller production authority');
 
-  const validateLegacyFormat = await compile('/schemas/core/format.json');
-  assert.equal(validateLegacyFormat({
-    format_id: { agent_url: 'https://creative.example/mcp', id: 'homepage_image' },
-    name: 'Homepage image',
-    canonical: { kind: 'image' },
-    canonical_parameters: contractDeclaration
-  }), false, 'deprecated canonical_parameters leaked seller production authority');
+  // 4.0 removes canonical_parameters (#8377), so a legacy format has no
+  // declared path that could carry seller production authority.
+  const legacyFormat = JSON.parse(fs.readFileSync(path.join(SCHEMA_BASE_DIR, 'core/format.json'), 'utf8'));
+  assert.equal(legacyFormat.properties.canonical_parameters, undefined);
 });
 
 test('package snapshot is registered and all package projections reference it', () => {

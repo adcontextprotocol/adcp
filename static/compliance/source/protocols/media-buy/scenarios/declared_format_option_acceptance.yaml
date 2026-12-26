@@ -126,26 +126,26 @@ phases:
                 format_option_id: "declared_native_card_336x280"
               assets:
                 title:
-                  asset_type: "text"
-                  content: "Trail Pro 3000: built for the summit, tested at altitude, trusted on every trail you climb"
+                  - asset_type: "text"
+                    content: "Trail Pro 3000: built for the summit, tested at altitude, trusted on every trail you climb"
                 body_text:
-                  asset_type: "text"
-                  content: "Tested at altitude and trusted by expedition teams."
+                  - asset_type: "text"
+                    content: "Tested at altitude and trusted by expedition teams."
                 main_image:
-                  asset_type: "image"
-                  url: "https://test-assets.adcontextprotocol.org/acme-outdoor/hero-336x280.jpg"
-                  width: 336
-                  height: 280
-                  mime_type: "image/jpeg"
+                  - asset_type: "image"
+                    url: "https://test-assets.adcontextprotocol.org/acme-outdoor/hero-336x280.jpg"
+                    width: 336
+                    height: 280
+                    mime_type: "image/jpeg"
                 cta:
-                  asset_type: "text"
-                  content: "Shop the summit sale"
+                  - asset_type: "text"
+                    content: "Shop the summit sale"
                 advertiser_name:
-                  asset_type: "text"
-                  content: "Acme Outdoor"
+                  - asset_type: "text"
+                    content: "Acme Outdoor"
                 landing_page_url:
-                  asset_type: "url"
-                  url: "https://acmeoutdoor.example/trail-pro-3000"
+                  - asset_type: "url"
+                    url: "https://acmeoutdoor.example/trail-pro-3000"
           idempotency_key: "$generate:uuid_v4#media_buy_seller_declared_format_option_acceptance_sync_conforming_creative"
           context:
             correlation_id: "media_buy_seller_declared_format_option_acceptance--sync_conforming_creative"

@@ -16,6 +16,7 @@
 import { Router } from 'express';
 import { trainingGcsReportingRouter } from './gcs-reporting-routes.js';
 import { mountCreativeFeaturesVerifier } from './creative-features-verifier.js';
+import { TRAINING_AGENT_HOSTNAMES } from './config.js';
 import type { Request, Response, NextFunction } from 'express';
 import rateLimit from 'express-rate-limit';
 import { WorkOS } from '@workos-inc/node';
@@ -33,6 +34,7 @@ import {
 } from '@adcp/sdk/server';
 import { createLogger } from '../logger.js';
 import { mountTenantRoutes } from './tenants/router.js';
+import { INVENTORY_TENANT_IDS } from './tenants/inventory.js';
 import { mountCreative33Sandbox } from './creative33/router.js';
 import { toolsForTenant } from './tenants/tool-catalog.js';
 import { createTrainingAgentServer } from './task-handlers.js';
@@ -61,6 +63,7 @@ import {
 } from './request-signing.js';
 import { isWorkOSApiKeyFormat } from '../middleware/api-key-format.js';
 import { buildGovernanceAgentCredentialAuthenticator } from './governance-agent-credentials.js';
+import { buildPropertyListReferenceAuthenticator } from './property-list-reference-credentials.js';
 import { createTrainingBuyerOAuthMiddleware, trainingBuyerOAuthConfig, trainingBuyerMetadata, trainingBuyerDocumentation, TRAINING_BUYER_METADATA_PATH } from './buyer-oauth.js';
 import { requestPinsPreview } from './candidate-version.js';
 import { collectionAuthorizationSelectors, declaredCollections } from './collections/card-catalog.js';
@@ -257,12 +260,18 @@ function buildRequireToken(authenticator: Authenticator | null) {
 
 const requireTokenDefault = buildRequireToken(defaultAuthenticator);
 // Governance tenant routes additionally accept minted sandbox
-// governance-agent credentials, checked first so a valid one never reaches
-// the WorkOS verifier (an invalid one falls through and fails that chain's
-// key-format checks). They authenticate on no other route.
+// governance-agent credentials and property list reference credentials (the
+// `auth_token` create_property_list issues), checked first so a valid one
+// never reaches the WorkOS verifier (an invalid one falls through and fails
+// that chain's key-format checks). They authenticate on no other route, and
+// the tenant router limits each to its own surface.
 const requireTokenGovernance = buildRequireToken(
   defaultAuthenticator
-    ? anyOf(buildGovernanceAgentCredentialAuthenticator(), defaultAuthenticator)
+    ? anyOf(
+      buildGovernanceAgentCredentialAuthenticator(),
+      buildPropertyListReferenceAuthenticator(),
+      defaultAuthenticator,
+    )
     : null,
 );
 const requireTokenStrict = buildRequireToken(strictAuthenticator);
@@ -275,6 +284,34 @@ function getBaseUrl(req: Request): string {
   const proto = req.headers['x-forwarded-proto'] || req.protocol || 'http';
   const host = req.headers['x-forwarded-host'] || req.headers.host || 'localhost';
   return `${proto}://${host}`;
+}
+
+/**
+ * Public URL of this router mount for the request: origin plus mount path,
+ * with no trailing slash. The discovery documents (`adagents.json`,
+ * `brand.json`) build every agent URL from it, so each one is served by the
+ * host and mount that served the document.
+ *
+ * One app serves the training agent at two places: at the root of a training
+ * agent hostname (`test-agent.adcontextprotocol.org/sales/mcp`, host-based
+ * dispatch in http.ts) and under `/api/training-agent` on every host
+ * (`agenticadvertising.org/api/training-agent/sales/mcp`). `BASE_URL` names
+ * only the apex, so pairing it with the root mount produced URLs that were
+ * never served (`agenticadvertising.org/sales/mcp`).
+ *
+ * - A training agent hostname is taken from the request. It is checked
+ *   against an allowlist (`TRAINING_AGENT_HOSTNAMES`), the same check http.ts
+ *   dispatches on, so a spoofed Host or X-Forwarded-Host is never echoed.
+ * - Any other host gets `BASE_URL` (the request's own origin in local dev,
+ *   where it is unset), with the mount path the request came through.
+ */
+function getAgentBaseUrl(req: Request): string {
+  const mountPath = req.baseUrl.replace(/\/+$/, '');
+  const hostname = req.hostname?.toLowerCase();
+  if (hostname && TRAINING_AGENT_HOSTNAMES.has(hostname)) {
+    return `https://${hostname}${mountPath}`;
+  }
+  return `${getBaseUrl(req)}${mountPath}`;
 }
 
 const TENANT_IDS = ['signals', 'sales', 'governance', 'creative', 'creative-builder', 'brand', 'si'] as const;
@@ -375,7 +412,13 @@ export function createTrainingAgentRouter(options: {
   // Per-tenant MCP routes — each tenant gets POST /<tenant>/mcp with bearer
   // auth + rate limiting. The tenant registry handles dispatch via
   // resolveByRequest(host, pathname).
-  mountTenantRoutes(router, TENANT_IDS, {
+  // The inventory tenants (#9025) are mounted beside the others but stay out
+  // of TENANT_IDS, so the host's brand.json and adagents.json listings and
+  // the legacy /mcp-strict routes are unchanged.
+  mountTenantRoutes(router, [
+    ...TENANT_IDS,
+    ...(options.storyboardCompat?.version === '3.0' ? [] : INVENTORY_TENANT_IDS),
+  ], {
     ...(!options.disableRateLimit && { rateLimit: mcpRateLimiter }),
     requireAuth: requireTokenDefault,
     requireSalesAuth,
@@ -684,8 +727,7 @@ export function createTrainingAgentRouter(options: {
   // multi-tier fixtures (Sportshaus / StreamHaus / Northwind from the
   // verification walkthrough) come in a follow-up PR.
   router.get('/.well-known/brand.json', (req: Request, res: Response) => {
-    const baseUrl = getBaseUrl(req);
-    const agentBase = `${baseUrl}${req.baseUrl}`;
+    const agentBase = getAgentBaseUrl(req);
     const jwksUri = `${agentBase}/.well-known/jwks.json`;
     const agents = TENANT_IDS.map(tenantId => ({
       type: TENANT_BRAND_AGENT_TYPE[tenantId],
@@ -695,7 +737,7 @@ export function createTrainingAgentRouter(options: {
       description: TENANT_BRAND_AGENT_DESCRIPTION[tenantId],
     }));
 
-    // Vary on the forwarding headers `getBaseUrl(req)` reads — a shared cache
+    // Vary on the forwarding headers `getAgentBaseUrl(req)` reads — a shared cache
     // that keyed only on path would otherwise serve a poisoned host back to
     // every subsequent caller (every agents[].url, jwks_uri, brands[0].url is
     // derived from these headers). Same defense applies to `adagents.json`
@@ -792,9 +834,11 @@ export function createTrainingAgentRouter(options: {
   //     signals agent's `signal_tags` entry references.
   const SIGNAL_TAG_VALUES = ['automotive', 'geo', 'retail', 'demographic', 'identity', 'contextual', 'first_party'];
   router.get('/.well-known/adagents.json', (req: Request, res: Response) => {
-    const baseUrl = getBaseUrl(req);
-    const agentUrl = `${baseUrl}${req.baseUrl}`;
+    const agentUrl = getAgentBaseUrl(req);
 
+    // Every agent URL below is derived from the serving host (see
+    // getAgentBaseUrl), so caches must key on it as brand.json's do.
+    res.setHeader('Vary', 'X-Forwarded-Host, X-Forwarded-Proto, Host');
     res.json({
       $schema: '/schemas/adagents.json',
       contact: {

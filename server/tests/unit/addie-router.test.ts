@@ -20,7 +20,6 @@ import { ModelConfig } from '../../src/config/models.js';
 import { trackApiCall } from '../../src/addie/services/api-tracker.js';
 import {
   getToolSetDescriptionsForRouter,
-  TOOL_SETS,
   getToolsForSets,
   getValidToolSetNames,
 } from '../../src/addie/tool-sets.js';
@@ -138,6 +137,22 @@ describe('Addie router prompt policy', () => {
     expect(adminPrompt).not.toContain('→ ["billing"]');
     expect(memberPrompt).toContain('Exact bare acknowledgments');
     expect(memberPrompt).toContain('whether Addie exists as an MCP tool');
+  });
+
+  it('routes repository, pipeline, and named-person questions to lookup domains, never []', () => {
+    // 2026-12-03 incident: a question about which repo builds a Prebid docs
+    // page and who a named contributor is had no routing guideline, and the
+    // knowledge set description did not mention repositories.
+    const prompt = buildRoutingPrompt({
+      message: 'Which repo controls https://main.d1tyvbf1at6iao.amplifyapp.com/ and who is Nick Kua?',
+      source: 'channel',
+      isThread: true,
+    });
+    expect(prompt).toContain('which repository or pipeline builds, hosts, or deploys a page or URL');
+    expect(prompt).toContain('(including Prebid and the Prebid Sales Agent) → ["knowledge"]');
+    expect(prompt).toContain('Who a specific named person is, or their employer or role → ["community_discussions"]');
+    expect(prompt).toContain('Addie has no general people directory');
+    expect(prompt).toMatch(/knowledge[^\n]*GitHub repositories \(AdCP, Prebid docs and source, Prebid Sales Agent, IAB\)/);
   });
 
   it('keeps direct mentions inside Addie\'s domain boundary', () => {
@@ -1212,6 +1227,41 @@ describe.skipIf(!liveTestsEnabled)(
   // Each test documents: who said it, what channel, what happened in prod,
   // and what SHOULD happen.
   // ============================================================================
+
+  describe('prod: source-bound questions in an active thread', () => {
+    // Patrick McCann (Prebid maintainer), 2026-12-03, a channel thread Addie
+    // was already in. Prod: no lookup tool ran and Addie invented a build
+    // pipeline, a submodule, and an employer. Should: route to a lookup
+    // domain. An ignore is tolerated (the active-thread handler now applies a
+    // read-only fallback), but a tool-less respond is not.
+    async function routeActiveThread(message: string): Promise<ExecutionPlan> {
+      return liveRouter.route({
+        message,
+        source: 'channel',
+        isThread: true,
+        isAAOAdmin: false,
+        memberContext: { is_member: true } as RoutingContext['memberContext'],
+        channelName: 'salesagent',
+        threadMessages: ['Addie: The Prebid Sales Agent docs live in the prebid/salesagent repository.'],
+      });
+    }
+
+    it('routes "which repo controls this page" to knowledge', async () => {
+      const plan = await routeActiveThread(
+        'The Prebid sales agent doc (https://docs.prebid.org/agents/salesagent.html) links a testing dashboard at https://main.d1tyvbf1at6iao.amplifyapp.com/ that is stale. Which repo controls that page and how do I update it?'
+      );
+      if (plan.action === 'respond') {
+        expect(plan.tool_sets).toContain('knowledge');
+      }
+    }, 15000);
+
+    it('never routes "who is Nick Kua" to a tool-less response', async () => {
+      const plan = await routeActiveThread('Who is Nick Kua? Where else should I look?');
+      if (plan.action === 'respond') {
+        expect(plan.tool_sets.length).toBeGreaterThan(0);
+      }
+    }, 15000);
+  });
 
   describe('prod: channel messages Addie should IGNORE', () => {
     // Noga Rosenthal — #general — legal question from outside counsel

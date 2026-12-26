@@ -31,6 +31,7 @@ import { initializeDatabase, closeDatabase } from '../../src/db/client.js';
 import { ComplianceDatabase } from '../../src/db/compliance-db.js';
 import { complianceResultToDbInput, type ComplianceResult } from '../../src/addie/services/compliance-testing.js';
 import { runMigrations } from '../../src/db/migrate.js';
+import { NEEDS_CREDENTIALS_HEADLINE } from '../../src/compliance/auth-refusal.js';
 
 const SDK_PACKAGE_VERSION = (
   JSON.parse(readFileSync(new URL('../../../package.json', import.meta.url), 'utf8')) as {
@@ -50,6 +51,23 @@ const STATIC_ADMIN_USER_ID = 'admin_api_key';
 const OWNER_ORG_ID = `org_verdict_owner_${RUN_SUFFIX}`;
 const CROSS_ORG_ID = `org_verdict_cross_${RUN_SUFFIX}`;
 const AGENT_URL = `https://verdict-source-${RUN_SUFFIX}.example.com/mcp`;
+const DEBUG_VERDICT_EXPLANATION = {
+  reason: 'controller_prerequisite_unmet',
+  detail: 'Required steps did not run because comply_test_controller or its seeding was unavailable: seed skipped (missing_test_controller).',
+  contributing: [
+    {
+      kind: 'step',
+      id: 'seed',
+      reason: 'controller_prerequisite_unmet',
+      status: 'skipped',
+      phase_id: 'lifecycle',
+      pass_index: null,
+      skip_reason: 'missing_test_controller',
+      requirement: null,
+      message: 'Not testable: requires comply_test_controller',
+    },
+  ],
+};
 const DEBUG_SKIPPED_STEP = {
   step_id: 'debug_followup',
   title: 'Debug follow-up',
@@ -241,11 +259,11 @@ describe('GET /api/registry/agents/:encodedUrl/compliance — owner-scope gate (
          agent_url, storyboard_id, status, last_tested_at, run_id,
          steps_passed, steps_total, failure_count, skipped_count,
          first_failed_step_id, first_failed_step_title, first_failed_step_task, first_failure_message,
-         skipped_steps_jsonb, triggered_by
+         skipped_steps_jsonb, verdict_explanation_jsonb, triggered_by
        ) VALUES (
          $1, 'debug_storyboard', 'failing', NOW(), $2, 1, 2, 1, 1,
          'debug_step', 'Debug step', 'get_products', 'debug failure',
-         $3::jsonb, 'owner_test'
+         $3::jsonb, $4::jsonb, 'owner_test'
        )
        ON CONFLICT (agent_url, storyboard_id) DO UPDATE
          SET status = EXCLUDED.status,
@@ -260,8 +278,9 @@ describe('GET /api/registry/agents/:encodedUrl/compliance — owner-scope gate (
              first_failed_step_task = EXCLUDED.first_failed_step_task,
              first_failure_message = EXCLUDED.first_failure_message,
              skipped_steps_jsonb = EXCLUDED.skipped_steps_jsonb,
+             verdict_explanation_jsonb = EXCLUDED.verdict_explanation_jsonb,
              triggered_by = EXCLUDED.triggered_by`,
-      [AGENT_URL, complianceRunId, JSON.stringify([DEBUG_SKIPPED_STEP])],
+      [AGENT_URL, complianceRunId, JSON.stringify([DEBUG_SKIPPED_STEP]), JSON.stringify(DEBUG_VERDICT_EXPLANATION)],
     );
     await pool.query(
       `INSERT INTO agent_compliance_step_diagnostics (
@@ -390,6 +409,9 @@ describe('GET /api/registry/agents/:encodedUrl/compliance — owner-scope gate (
         // callers still see the denormalized first-failure fields above.
         first_failure_validations: [],
         skipped_steps: options.includeDiagnostics ? [DEBUG_SKIPPED_STEP] : [],
+        // Owner-only, like the other diagnostics: the public view keeps
+        // "details are available to the owner or operator" (adcp#8576).
+        verdict_explanation: options.includeDiagnostics ? DEBUG_VERDICT_EXPLANATION : null,
       }),
     ]);
     expect(body.storyboards_passing).toBe(0);
@@ -688,6 +710,37 @@ describe('GET /api/registry/agents/:encodedUrl/compliance — owner-scope gate (
     }
   });
 
+  it('tells the public an agent is not graded because it needs credentials, without older track details', async () => {
+    await pool.query(
+      `UPDATE agent_compliance_runs SET tracks_json = $2::jsonb WHERE id = $1`,
+      [complianceRunId, JSON.stringify([{ track: 'media_buy', status: 'fail', scenario_count: 2, passed_count: 0,
+        duration_ms: 1, has_coverage_gap_skip: true }])],
+    );
+    await pool.query(
+      `UPDATE agent_compliance_status SET status = 'unknown', headline = $2, tracks_summary_json = '{}'::jsonb
+       WHERE agent_url = $1`,
+      [AGENT_URL, NEEDS_CREDENTIALS_HEADLINE],
+    );
+    try {
+      currentUserId = null;
+      const res = await request(app).get(endpoint);
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({
+        status: 'unknown',
+        headline: NEEDS_CREDENTIALS_HEADLINE,
+        tracks: {},
+        track_details: [],
+        coverage_incomplete: false,
+      });
+    } finally {
+      await pool.query(`UPDATE agent_compliance_runs SET tracks_json = '[]'::jsonb WHERE id = $1`, [complianceRunId]);
+      await pool.query(
+        "UPDATE agent_compliance_status SET status = 'passing', headline = 'all clear' WHERE agent_url = $1",
+        [AGENT_URL],
+      );
+    }
+  });
+
   it('owner caller: verdict_source + membership tier populated', async () => {
     currentUserId = OWNER_USER_ID;
     const res = await request(app).get(endpoint);
@@ -822,6 +875,7 @@ describe('GET /api/registry/agents/:encodedUrl/compliance — owner-scope gate (
         first_failed_step_task: 'get_products',
         first_failure_message: 'debug failure',
         skipped_steps: [DEBUG_SKIPPED_STEP],
+        verdict_explanation: DEBUG_VERDICT_EXPLANATION,
       }),
     ]));
   });
@@ -843,6 +897,7 @@ describe('GET /api/registry/agents/:encodedUrl/compliance — owner-scope gate (
         first_failed_step_task: null,
         first_failure_message: null,
         skipped_steps: [],
+        verdict_explanation: null,
       }),
     ]));
   });

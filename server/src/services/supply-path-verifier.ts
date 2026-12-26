@@ -11,13 +11,10 @@ import {
 import type { AdAgentsJson, AuthorizedAgent } from '@adcp/sdk';
 import type { SupplyPathInput, SupplyPathLegs, SupplyPathManifest, SupplyPathVerdict } from './supply-path-contract.js';
 import { agentIdentity, domain, record, records, strings } from './supply-path-input.js';
+import { isPropertyType } from './property-types.js';
 
 export const SUPPLY_PATH_STATES = ['unverified', 'owner_attested', 'host_delegated', 'verified_owner_sold'] as const;
 
-const PROPERTY_TYPES = new Set([
-  'website', 'mobile_app', 'ctv_app', 'desktop_app', 'dooh', 'podcast', 'radio',
-  'linear_tv', 'streaming_audio', 'ai_assistant',
-]);
 const PROPERTY_IDENTIFIER_TYPES = new Set([
   'domain', 'subdomain', 'network_id', 'ios_bundle', 'android_package',
   'apple_app_store_id', 'google_play_id', 'roku_store_id', 'fire_tv_asin',
@@ -80,7 +77,7 @@ function hasPropertyAuthorizationEnvelope(entry: Record<string, unknown>): boole
   const optionalUniqueList = (value: unknown, valid: (item: unknown) => boolean): boolean =>
     value === undefined || (Array.isArray(value) && value.every(valid) && new Set(value).size === value.length);
   const validInlineProperty = (value: unknown): boolean => {
-    if (!record(value) || typeof value.property_type !== 'string' || !PROPERTY_TYPES.has(value.property_type) ||
+    if (!record(value) || !isPropertyType(value.property_type) ||
       typeof value.name !== 'string' ||
       !Array.isArray(value.identifiers) || value.identifiers.length === 0) return false;
     if (value.property_id !== undefined && !propertyToken(value.property_id)) return false;
@@ -286,6 +283,10 @@ export function verifySupplyPath(input: SupplyPathInput): SupplyPathVerdict {
   }
   const owner = domain(input.ownerDomain);
   const host = domain(input.hostDomain);
+  // Exact canonical-URL agent matching, NOT the 3.3 origin-only rule the
+  // validator and registry use: supply-path semantics version 1 keeps exact
+  // matching until 4.0 (https://github.com/adcontextprotocol/adcp/issues/8943).
+  // See agentIdentity in supply-path-input.ts.
   const agent = agentIdentity(input.agentUrl);
   const ownerManifest = record(input.ownerManifest) ? input.ownerManifest : null;
   const hostManifest = record(input.hostManifest) ? input.hostManifest : null;

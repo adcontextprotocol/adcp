@@ -1,5 +1,5 @@
 id: error_compliance
-version: "1.0.1"
+version: "1.0.2"
 title: "Error handling and compliance"
 category: error_compliance
 summary: "Validates that agents return properly structured AdCP errors with correct codes, recovery hints, and transport bindings."
@@ -380,60 +380,16 @@ phases:
   - id: version_negotiation
     title: "Protocol version validation"
     narrative: |
-      Every AdCP request may carry adcp_major_version. Sellers validate against their
-      declared supported_major_versions (from get_adcp_capabilities) and return
-      VERSION_UNSUPPORTED when the buyer asks for a version the seller does not speak.
-      When omitted, the seller assumes its highest supported version — so version
-      validation only fires when the buyer explicitly declares an unsupported number.
+      Every AdCP request carries a release-precision `adcp_version` (for example
+      "4.0"). Sellers validate it against the releases they advertise in
+      `adcp.supported_versions` (from get_adcp_capabilities) and return
+      VERSION_UNSUPPORTED, with `error.data.supported_versions[]`, when the buyer
+      pins a release the seller does not speak. AdCP 4.0 removes the
+      major-precision `adcp_major_version` field, so this bundle negotiates through
+      `adcp_version` only. Acceptance of a supported release is exercised by every
+      other step, which the runner sends with the negotiated `adcp_version`.
 
     steps:
-      - id: unsupported_major_version
-        title: "Reject unsupported adcp_major_version"
-        narrative: |
-          Send a get_products request asserting a future major version the seller cannot
-          support. The seller must reject with VERSION_UNSUPPORTED and indicate which
-          versions are supported so the buyer can retry.
-        task: get_products
-        schema_ref: "media-buy/get-products-request.json"
-        response_schema_ref: "media-buy/get-products-response.json"
-        doc_ref: "/media-buy/task-reference/get_products"
-        comply_scenario: error_handling
-        expect_error: true
-        negative_path: payload_well_formed
-        stateful: false
-        expected: |
-          Reject with:
-          - code: VERSION_UNSUPPORTED
-          - recovery: correctable
-          - message referencing the buyer's requested version and the seller's supported set
-
-        sample_request:
-          idempotency_key: "$generate:uuid_v4#error_compliance_version_negotiation_unsupported_major_version"
-          adcp_major_version: 99
-          buying_mode: "brief"
-          brief: "Version negotiation probe"
-          account:
-            brand:
-              domain: "acmeoutdoor.example"
-            operator: "pinnacle-agency.example"
-            operator_unit:
-              id: "compliance-error_compliance-efd88869"
-            sandbox: true
-
-          context:
-            correlation_id: "error_compliance--unsupported_major_version"
-        validations:
-          - check: error_code
-            value: "VERSION_UNSUPPORTED"
-            description: "Error code is VERSION_UNSUPPORTED"
-          - check: field_present
-            path: "context"
-            description: "Response echoes back the context object even on errors"
-          - check: field_value
-            path: "context.correlation_id"
-            value: "error_compliance--unsupported_major_version"
-            description: "Context correlation_id returned unchanged"
-
       - id: unsupported_release_version
         title: "Reject unsupported adcp_version (release-precision)"
         narrative: |
@@ -442,14 +398,11 @@ phases:
           `error.data.supported_versions[]` so the buyer can retry against a known
           release.
 
-          This step is the release-precision sibling of `unsupported_major_version`
-          above. With 3.1 promoting `adcp_version` (release-precision, e.g. "3.1")
-          to the primary wire field, the error-path probe must also exercise the
-          release-precision shape — otherwise a seller could implement
-          integer-only VERSION_UNSUPPORTED validation and pass all storyboards
-          while shipping a broken mixed-version buyer experience. Released 3.1
-          compliance bundles retain the historical advisory; this 3.2 source
-          bundle requires the rejection path.
+          `adcp_version` is the only version declaration in AdCP 4.0, so this
+          step is the bundle's version-rejection probe. The 4.x bundle no longer
+          sends `adcp_major_version`, which 4.0 removes: a 4.x seller correctly
+          rejects a major-precision field next to its release pin. Released 3.x
+          compliance bundles keep their `adcp_major_version` probes.
         task: get_products
         schema_ref: "media-buy/get-products-request.json"
         response_schema_ref: "media-buy/get-products-response.json"
@@ -489,47 +442,6 @@ phases:
           - check: field_value
             path: "context.correlation_id"
             value: "error_compliance--unsupported_release_version"
-            description: "Context correlation_id returned unchanged"
-
-      - id: supported_major_version
-        title: "Accept supported adcp_major_version"
-        narrative: |
-          Send a get_products request with the current major version (3). The seller
-          must accept the request normally — version negotiation only rejects mismatched
-          versions, not explicit declarations of a supported one.
-        task: get_products
-        schema_ref: "media-buy/get-products-request.json"
-        response_schema_ref: "media-buy/get-products-response.json"
-        doc_ref: "/media-buy/task-reference/get_products"
-        comply_scenario: full_sales_flow
-        stateful: false
-        expected: |
-          Return products normally — adcp_major_version: 3 is a supported version.
-
-        sample_request:
-          idempotency_key: "$generate:uuid_v4#error_compliance_version_negotiation_supported_major_version"
-          adcp_major_version: 3
-          buying_mode: "brief"
-          brief: "Display advertising for outdoor lifestyle campaign"
-          account:
-            brand:
-              domain: "acmeoutdoor.example"
-            operator: "pinnacle-agency.example"
-            operator_unit:
-              id: "compliance-error_compliance-efd88869"
-            sandbox: true
-
-          context:
-            correlation_id: "error_compliance--supported_major_version"
-        validations:
-          - check: response_schema
-            description: "Response matches get-products-response.json schema"
-          - check: field_present
-            path: "context"
-            description: "Response echoes back the context object"
-          - check: field_value
-            path: "context.correlation_id"
-            value: "error_compliance--supported_major_version"
             description: "Context correlation_id returned unchanged"
 
   - id: error_transport

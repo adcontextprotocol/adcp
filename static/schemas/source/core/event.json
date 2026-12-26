@@ -16,8 +16,7 @@
       "description": "Standard event type"
     },
     "event_time": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "ISO 8601 timestamp when the event occurred"
     },
     "user_match": {

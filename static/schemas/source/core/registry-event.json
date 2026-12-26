@@ -72,8 +72,7 @@
       "description": "Internal producer label for audit and debugging, such as pipeline:crawler or trigger:caa_emit_event. Consumers MUST treat this as informational and not as an authorization principal."
     },
     "created_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "ISO 8601 timestamp when the registry emitted the event. Advisory only; consumers MUST order and cursor by event_id."
     }
   },
@@ -151,7 +150,7 @@
           "required": ["property_rid"],
           "properties": {
             "property_rid": { "type": "string", "format": "uuid" },
-            "last_resolved_at": { "type": "string", "format": "date-time" },
+            "last_resolved_at": { "$ref": "/schemas/core/timestamp.json" },
             "reason": { "type": "string" }
           },
           "additionalProperties": true
@@ -171,7 +170,7 @@
               "type": "object",
               "required": ["property_rid"],
               "properties": {
-                "reactivated_at": { "type": "string", "format": "date-time" }
+                "reactivated_at": { "$ref": "/schemas/core/timestamp.json" }
               }
             }
           ]
@@ -626,7 +625,7 @@
         "property_count": { "type": "integer", "minimum": 0 },
         "publisher_count": { "type": "integer", "minimum": 0 },
         "has_tmp": { "type": "boolean" },
-        "updated_at": { "type": "string", "format": "date-time" }
+        "updated_at": { "$ref": "/schemas/core/timestamp.json" }
       },
       "additionalProperties": true
     },
@@ -708,8 +707,8 @@
           "uniqueItems": true
         },
         "collections": {
-          "type": "array",
-          "description": "Collection constraints from authorized_agents[*].collections. When set, the event does NOT authorize the property unqualified — consumers building a local authorization index MUST scope the grant to these selectors and fail closed when a query carries no collection scope. A selector without collection_ids is a bulk grant for all collections declared at that publisher_domain.",
+          "type": ["array", "null"],
+          "description": "Collection constraints from authorized_agents[*].collections. `null` when the adagents.json entry declares no collections (an unconstrained grant); a non-null value always holds at least one selector. absent on events that carry no authorization row: the crawler's per-domain `authorization.granted` and `authorization.revoked` events, and events for authorizations added by a registry override. When set, the event does NOT authorize the property unqualified — consumers building a local authorization index MUST scope the grant to these selectors and fail closed when a query carries no collection scope. A selector without collection_ids is a bulk grant for all collections declared at that publisher_domain.",
           "items": { "$ref": "/schemas/core/collection-selector.json" },
           "minItems": 1
         },
@@ -720,22 +719,23 @@
         },
         "exclusive": { "type": "boolean" },
         "signing_keys": {
-          "type": "array",
+          "type": ["array", "null"],
           "items": { "$ref": "/schemas/core/agent-signing-key.json" },
           "minItems": 1,
-          "description": "Publisher-attested signing keys copied from adagents.json when the registry has them. Advisory in feed events; verifiers MUST re-fetch the authoritative publisher artifact before treating keys as a trust anchor."
+          "description": "Publisher-attested signing keys copied from adagents.json when the registry has them. `null` when the publisher's adagents.json entry declares no keys; absent on events that carry no authorization row: the crawler's per-domain `authorization.granted` and `authorization.revoked` events, and events for authorizations added by a registry override. Advisory in feed events; verifiers MUST re-fetch the authoritative publisher artifact before treating keys as a trust anchor."
         },
-        "effective_from": { "type": "string", "format": "date-time" },
-        "effective_until": { "type": "string", "format": "date-time" },
+        "effective_from": { "$ref": "/schemas/core/timestamp.json" },
+        "effective_until": { "$ref": "/schemas/core/timestamp.json" },
         "evidence": {
           "type": "string",
-          "enum": ["adagents_json", "agent_claim", "community", "override"]
+          "enum": ["adagents_json", "agent_claim", "community", "override", "adagents_authoritative"],
+          "description": "Source of the authorization. `adagents_authoritative` is manager-asserted: it comes from a managing entity's adagents.json fanned out to the domains it manages, without the publisher's own file confirming it. It is lower trust than `adagents_json`; consumers SHOULD filter by evidence when bilateral verification matters."
         },
         "disputed": { "type": "boolean" },
         "created_by": { "type": ["string", "null"] },
-        "expires_at": { "type": ["string", "null"], "format": "date-time" },
-        "created_at": { "type": ["string", "null"], "format": "date-time" },
-        "updated_at": { "type": ["string", "null"], "format": "date-time" },
+        "expires_at": { "anyOf": [{ "$ref": "/schemas/core/timestamp.json" }, { "type": "null" }] },
+        "created_at": { "anyOf": [{ "$ref": "/schemas/core/timestamp.json" }, { "type": "null" }] },
+        "updated_at": { "anyOf": [{ "$ref": "/schemas/core/timestamp.json" }, { "type": "null" }] },
         "override_applied": { "type": "boolean" },
         "override_reason": { "type": ["string", "null"] }
       },
@@ -758,10 +758,20 @@
         "headline": { "type": ["string", "null"] },
         "tracks": {
           "type": "object",
-          "description": "Map of compliance track id to track status.",
+          "description": "Map of compliance track id to track status. `passed` replaces `pass`, which is deprecated in 3.3 and removed in 4.0; consumers treat the two as the same status.",
           "additionalProperties": {
             "type": "string",
-            "enum": ["pass", "fail", "partial", "skip", "silent", "warning", "unknown", "skipped"]
+            "x-deprecated-enum-values": ["pass"],
+            "x-deprecated-enum-values-doc": "Deprecated in 3.3 and removed in 4.0 (#8791): `pass` is a Python keyword, so generated SDKs must rename it. Use `passed`. Receivers accept both values through 3.x. Send the replacement only when the release served is 3.3 or later; a 3.2 receiver treats it as an unknown value. A published file, such as `adagents.json`, keeps the original through 3.x.",
+            "enum": ["pass", "fail", "partial", "skip", "silent", "warning", "unknown", "skipped", "passed"],
+            "enumMetadata": {
+              "pass": {
+                "deprecated": true,
+                "x-deprecated-in": "3.3.0",
+                "x-removed-in": "4.0.0",
+                "x-superseded-by": "passed"
+              }
+            }
           }
         },
         "storyboards_passing": { "type": "integer", "minimum": 0 },

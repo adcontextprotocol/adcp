@@ -60,12 +60,22 @@ SI tasks work over both MCP and A2A protocols:
 
 ### A2A Transport
 
+The task travels as a data part of an A2A message, with `skill` naming the task and `input` carrying its arguments (see the [A2A guide](/docs/building/by-layer/L0/a2a-guide)):
+
 ```json
 {
-  "task": "si_initiate_session",
-  "payload": {
-    "intent": "User wants to fly to Boston next Tuesday morning",
-    "identity": { /* ... */ }
+  "message": {
+    "messageId": "msg-si-initiate-001",
+    "role": "ROLE_USER",
+    "parts": [{
+      "data": {
+        "skill": "si_initiate_session",
+        "input": {
+          "intent": "User wants to fly to Boston next Tuesday morning",
+          "identity": { /* ... */ }
+        }
+      }
+    }]
   }
 }
 ```

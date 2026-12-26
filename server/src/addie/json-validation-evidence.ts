@@ -25,6 +25,15 @@ export function jsonValidationReceipt(execution: Pick<ToolExecution, 'tool_name'
   return { valid: Boolean(success), schemaUrl: (success ?? failure)![1]!, candidateKey: candidateKey(json) };
 }
 
+/** Context-free screen: could this prose be read as a JSON/schema validation claim? */
+export function mayClaimJsonValidation(text: string): boolean {
+  // Split exactly as enforceJsonValidationClaims does: its clause test is
+  // position-dependent, so a multi-sentence chunk must be judged per piece.
+  return text.split(/(?<=[.!?])\s+|\n+/).some((part) => claimsValidation(
+    part.replace(/`\{[^`\n]*\}`/g, '').replace(/[`*_]/g, ''), true,
+  ));
+}
+
 function claimsValidation(text: string, validationContext: boolean): boolean {
   const plain = text.replace(/[*_`]/g, '').replace(/[’‘]/g, "'")
     .replace(/^\s*(?:#{1,6}|>|[-+]|\d+[.)])\s+/, '');
@@ -50,7 +59,11 @@ function claimsValidation(text: string, validationContext: boolean): boolean {
  * same-turn successful evidence, and any schema/version named in the claim
  * must match that evidence. Code and payload strings are never claim prose.
  */
-export function enforceJsonValidationClaims(text: string, executions: readonly ToolExecution[]): {
+export function enforceJsonValidationClaims(
+  text: string,
+  executions: readonly ToolExecution[],
+  options: { assumeValidationContext?: boolean } = {},
+): {
   text: string; reason: string | null;
 } {
   const receipts = executions.map(jsonValidationReceipt).filter(receipt => receipt?.valid === true);
@@ -73,7 +86,8 @@ export function enforceJsonValidationClaims(text: string, executions: readonly T
     }
   }
   const matching = candidates.map(candidate => receipts.filter(receipt => receipt!.candidateKey === candidateKey(candidate)));
-  const validationContext = candidates.length > 0 || executions.some(execution => execution.tool_name === 'validate_json');
+  const validationContext = options.assumeValidationContext === true
+    || candidates.length > 0 || executions.some(execution => execution.tool_name === 'validate_json');
   let replaced = false;
   let rendered = false;
   for (let i = 0; i < parts.length; i += 2) {

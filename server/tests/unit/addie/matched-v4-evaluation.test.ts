@@ -1400,6 +1400,46 @@ describe("matched-v4 sealed private authority", () => {
     );
     expect(cell).not.toHaveProperty("totalEstimatedCostUsd");
   });
+  it.each([
+    ["before", "2026-11-30T23:59:00.000Z"],
+    ["after", "2026-12-15T12:00:00.000Z"],
+  ])(
+    "prices GPT-5.6 Sol in the artifact at the rate the ledger used %s 1 Dec 2026",
+    async (_side, instant) => {
+      vi.setSystemTime(new Date(instant));
+      responseFixture();
+      const report = await runAuthorizedAddieMatchedV4Execution({
+        anthropicApiKey: "fixture-anthropic",
+        openaiApiKey: "fixture-openai",
+        googleApiKey: "fixture-google",
+        stage: "screening",
+      });
+      const solCells = report.stages[0]!.cells.filter(
+        (cell) => cell.model === "gpt-5.6-sol",
+      );
+      expect(solCells.length).toBeGreaterThan(0);
+      const terminalByAttempt = new Map(
+        testRuntime.terminalRecords.map((record) => [record.attemptId, record]),
+      );
+      for (const cell of solCells) {
+        const ledger = testRuntime.intents
+          .filter((intent) => intent.assignmentId.startsWith(`${cell.id}:`))
+          .map(
+            (intent) =>
+              terminalByAttempt.get(intent.attemptId)!
+                .estimatedCostMicrodollars!,
+          );
+        expect(ledger.length).toBeGreaterThan(0);
+        const ledgerMicros = ledger.reduce((sum, micros) => sum + micros, 0);
+        expect(ledgerMicros).toBeGreaterThan(0);
+        // The ledger rounds each dispatch to whole microdollars; the artifact
+        // keeps fractional USD. They agree only when both used one profile.
+        expect(
+          Math.abs(cell.estimatedCostUsd * 1_000_000 - ledgerMicros),
+        ).toBeLessThanOrEqual(ledger.length);
+      }
+    },
+  );
   it("uses the reviewed Gemini alias predicate and preserves the opaque continuation object", async () => {
     const accepted = await authority("google_dated_alias");
     expect((await accepted.execute("screening")).status).toBe("completed");

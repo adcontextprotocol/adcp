@@ -549,11 +549,25 @@ The request includes a structured \`filters\` object.
       expect(result.match(/version "3\.2/g)).toHaveLength(1);
     });
 
-    it('points a no-version search for a 3.2-only task at the 3.2 line', async () => {
+    it('answers a no-version search for a task newer than 3.1 from the stable default', async () => {
       const search = createKnowledgeToolHandlers({ disableSearchTelemetry: true }).get('search_docs')!;
       const result = await search({ query: 'get_reporting_status' });
-      // Before GA this is a directed "matches exist" hint; after GA the stable
-      // default answers directly. Either way the 3.2 pages are reachable.
+      // get_reporting_status first shipped in 3.2. Before 3.2 GA this was a
+      // directed "matches exist" hint; every stable default since then
+      // documents the task, so the default line answers directly.
+      expect(result).toContain(`doc:${defaultVersion()}:media-buy/task-reference/get_reporting_status`);
+      expect(result).not.toContain('No other supported protocol version matches');
+    });
+
+    it('points a no-version search for a 3.2-only name at the 3.2 line', async () => {
+      const search = createKnowledgeToolHandlers({ disableSearchTelemetry: true }).get('search_docs')!;
+      // The 3.2 gender-targeting capability documents supports_clearing; the
+      // 3.3 docs and schemas do not, so the stable default has no match and the
+      // caller is directed to the 3.2 line instead of told nothing exists.
+      const result = await search({ query: 'supports_clearing' });
+      expect(result).toContain(`No documentation found in AdCP ${resolveDocsVersion()!.displayName}`);
+      expect(result).toContain('Matches exist in other protocol versions:');
+      expect(result).toContain(`version "${line32()}"`);
       expect(result).toMatch(/(?:doc|schema):3\.2[^:]*:/);
       expect(result).not.toContain('No other supported protocol version matches');
     });

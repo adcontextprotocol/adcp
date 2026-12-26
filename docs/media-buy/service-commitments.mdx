@@ -38,7 +38,7 @@ working day on the calendar below:
 {/* Using latest because this SLA schema is unreleased. Update after release. */}
 ```json
 {
-  "$schema": "https://adcontextprotocol.org/schemas/latest/core/creative-review-sla.json",
+  "$schema": "https://adcontextprotocol.org/schemas/v3/core/creative-review-sla.json",
   "clock": "business",
   "business_calendar_id": "review_team_2027_q1",
   "completion_max": "P1D"
@@ -83,7 +83,7 @@ non-working dates, a coverage interval, and working minutes per business day:
 {/* Using latest because this calendar schema is unreleased. Update after release. */}
 ```json
 {
-  "$schema": "https://adcontextprotocol.org/schemas/latest/core/business-calendar.json",
+  "$schema": "https://adcontextprotocol.org/schemas/v3/core/business-calendar.json",
   "calendar_id": "review_team_2027_q1",
   "timezone": "UTC",
   "valid_from": "2027-01-01",
@@ -163,7 +163,7 @@ For a **critical** report, `sla.response_max` is the maximum elapsed time from
 seller receipt until a **person acknowledges responsibility**. An automated
 receipt does not stop this clock. For example, `response_max: "PT15M"` promises
 human acknowledgement within fifteen minutes, including nights and holidays.
-The [escalation SLA schema](https://adcontextprotocol.org/schemas/latest/core/escalation-sla.json)
+The [escalation SLA schema](https://adcontextprotocol.org/schemas/v3/core/escalation-sla.json)
 uses the existing SLA window with elapsed time only;
 `completion_max` is not part of the escalation commitment. Support without an
 SLA makes no timing promise. Warnings use the same lifecycle without the critical

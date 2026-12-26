@@ -1305,6 +1305,7 @@
     let currentOrgId = null;
     let currentOrgName = null;
     let currentOrgRole = null; // 'admin' | 'owner' | 'member' — gates domain-claim UI
+    let currentOrgIsPersonal = false; // individual account: no company-only sections
     const LISTING_MANAGER_ROLES = ['owner', 'admin'];
 
     // Fetch with a timeout to prevent hanging on slow API responses
@@ -1324,9 +1325,9 @@
     // With no ?org=, open a company workspace the user owns or administers first.
     // /api/me order is no preference (WorkOS lists newest first): a member who
     // added an individual plan beside their own company workspace would otherwise
-    // land on the personal workspace and be sent away (#8926). Everyone else keeps
-    // the first org, so a plain member of an employer still reaches their own
-    // personal listing on /account.
+    // land on the personal workspace listing instead of the company one (#8926).
+    // Everyone else keeps the first org, so a plain member of an employer still
+    // reaches their own personal listing.
     function pickDefaultListingOrgId(organizations) {
       if (!Array.isArray(organizations) || organizations.length === 0) return null;
       const managedCompanyOrg = organizations.find(
@@ -1450,10 +1451,14 @@
         // Determine is_personal from /api/me org data (already fetched, no extra call)
         const currentOrgInfo = meData?.organizations?.find(o => o.id === currentOrgId);
         const isPersonal = currentOrgInfo?.is_personal || false;
+        currentOrgIsPersonal = isPersonal;
         currentOrgRole = currentOrgInfo?.role || null;
 
-        // Individual accounts use the community profile as their single profile
-        if (isPersonal) {
+        // An individual account's owner edits its member directory listing here,
+        // the same listing Addie's update_company_listing writes; the server
+        // still requires an active membership of this workspace to save. Anyone
+        // else on a personal workspace goes to the account profile instead.
+        if (isPersonal && !LISTING_MANAGER_ROLES.includes(currentOrgRole)) {
           document.getElementById('loading').style.display = 'none';
           showError('This page is for organization profiles. Opening your account profile instead.');
           // /account picks the newest membership without ?org=, which can hide
@@ -1778,6 +1783,12 @@
       const addCard = document.getElementById('linked-domains-add');
       const manageDomainsLink = document.getElementById('manage-domains-link');
       const isAdmin = currentOrgRole === 'owner' || currentOrgRole === 'admin';
+      // Linked domains drive company auto-membership; an individual account
+      // has none to manage, like the brand identity section hidden for it.
+      if (currentOrgIsPersonal) {
+        if (section) section.style.display = 'none';
+        return;
+      }
       if (manageDomainsLink && currentOrgId) {
         manageDomainsLink.href = '/team?org=' + encodeURIComponent(currentOrgId);
         if (!manageDomainsLink.dataset.portalBound) {

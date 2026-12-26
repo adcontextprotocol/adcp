@@ -49,13 +49,11 @@
           "description": "Maximum extension, shortening, or shift in the direction named by the action."
         },
         "earliest_result": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "Earliest resulting start or end timestamp accepted for this action."
         },
         "latest_result": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "Latest resulting start or end timestamp accepted for this action."
         },
         "minimum_notice": {
@@ -111,12 +109,10 @@
           "description": "Minimum elapsed notice before pause, resume, cancellation, or another operational action may take effect."
         },
         "earliest_effective_at": {
-          "type": "string",
-          "format": "date-time"
+          "$ref": "/schemas/core/timestamp.json"
         },
         "latest_effective_at": {
-          "type": "string",
-          "format": "date-time"
+          "$ref": "/schemas/core/timestamp.json"
         }
       },
       "required": ["kind"],

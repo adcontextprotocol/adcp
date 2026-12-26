@@ -16,6 +16,7 @@ import { randomUUID } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import YAML from 'yaml';
 import { TRAINING_AGENT_PREVIEW_ADCP_VERSION } from '../candidate-version.js';
+import { TRAINING_AGENT_RETAINED_PREVIEW_ADCP_VERSION } from '../types.js';
 
 process.env.PUBLIC_TEST_AGENT_TOKEN = 'test-token';
 
@@ -24,12 +25,24 @@ const TENANTS = ['sales', 'signals', 'governance', 'creative', 'creative-builder
 const ROUTES = [...TENANTS, 'legacy'] as const;
 type Route = typeof ROUTES[number];
 
-/** Served releases each request is pinned to: the default, 3.1, and the opt-in preview. */
-const VERSIONS: ReadonlyArray<string | undefined> = [
+/**
+ * Served releases each request is pinned to: the default, 3.1, the current 3.3
+ * line, the retained 3.3-rc.3 exact pin (the last hosted preview), and a
+ * hosted preview when one is configured (none after 3.3 GA).
+ */
+const VERSIONS: ReadonlyArray<string | undefined> = [...new Set<string | undefined>([
   undefined,
   '3.1',
+  '3.3',
+  TRAINING_AGENT_RETAINED_PREVIEW_ADCP_VERSION,
   ...(TRAINING_AGENT_PREVIEW_ADCP_VERSION ? [TRAINING_AGENT_PREVIEW_ADCP_VERSION] : []),
-];
+])];
+
+/** Exact prerelease pins the legacy monolith does not serve. */
+const NOT_ON_LEGACY: ReadonlySet<string | undefined> = new Set([
+  TRAINING_AGENT_RETAINED_PREVIEW_ADCP_VERSION,
+  TRAINING_AGENT_PREVIEW_ADCP_VERSION,
+]);
 
 /** Opaque caller context: nested members out of key order, an array, every JSON type. */
 const CONTEXT = {
@@ -43,41 +56,6 @@ const CONTEXT = {
   text: 'é ✓ "quoted"',
 } as const;
 const CONTEXT_JSON = JSON.stringify(CONTEXT);
-
-/**
- * Tools whose MCP input schema rejects a request with no required fields
- * before AdCP code runs (`-32602`, no structuredContent, no context). The SDK
- * registers these from `customTools` and its own zod schemas; framework tools
- * validate at the AdCP layer instead. Tracked in adcontextprotocol/adcp-client#3666.
- * When the SDK fix lands these tools start echoing and the test below fails:
- * delete the entry.
- */
-const SDK_INPUT_SCHEMA_CONTEXT_GAP: Readonly<Record<Route, readonly string[]>> = {
-  sales: [
-    'build_creative', 'comply_test_controller', 'get_reporting_status', 'list_account_changes',
-    'preview_creative', 'report_usage', 'sync_agent_notification_configs', 'sync_catalogs',
-    'sync_governance', 'sync_principal', 'sync_reporting_receipts', 'sync_reporting_status',
-    'tasks_get', 'validate_input',
-  ],
-  signals: ['comply_test_controller', 'sync_governance', 'tasks_get'],
-  governance: ['comply_test_controller', 'report_plan_adjustment', 'tasks_get'],
-  creative: ['comply_test_controller', 'report_usage', 'sync_governance', 'tasks_get', 'validate_input'],
-  'creative-builder': ['comply_test_controller', 'sync_governance', 'tasks_get', 'validate_input'],
-  brand: [
-    'comply_test_controller', 'search_brands', 'sync_governance', 'tasks_get',
-    'verify_brand_claim', 'verify_brand_claims',
-  ],
-  si: ['sync_catalogs', 'tasks_get'],
-  legacy: [],
-};
-
-/**
- * The SDK's `tasks_get` input schema does not declare `context`, so MCP input
- * parsing strips it and even a valid request gets no echo (adcp-client#3666).
- * The legacy monolith registers its own `tasks_get`. When the SDK fix lands
- * the test below fails: delete this entry.
- */
-const SDK_STRIPS_CONTEXT: ReadonlySet<string> = new Set(['tasks_get']);
 
 /** Storyboard sample requests tried per tool before the schema-derived fallback. */
 const MAX_SAMPLES_PER_TOOL = 2;
@@ -161,11 +139,6 @@ function expectContextEchoed(response: RpcResponse, label: string): void {
 function reachedAdcpLayer(response: RpcResponse): boolean {
   const structured = response.result?.structuredContent;
   return structured !== undefined && structured !== null && typeof structured === 'object';
-}
-
-function isSdkInputSchemaRejection(response: RpcResponse): boolean {
-  const text = response.result?.content?.[0]?.text ?? '';
-  return response.result?.isError === true && !reachedAdcpLayer(response) && text.includes('-32602');
 }
 
 // ── Valid requests for the handler path ─────────────────────────────
@@ -297,13 +270,6 @@ describe('training agent context echo', () => {
           const response = await callTool(routeUrl(route), tool.name, { ...request, context: CONTEXT });
           if (!reachedAdcpLayer(response)) continue;
           reached += 1;
-          if (route !== 'legacy' && SDK_STRIPS_CONTEXT.has(tool.name)) {
-            expect(
-              echoedContexts(response).structured,
-              `${route} ${tool.name} now echoes context; adcp-client#3666 is fixed here — remove it from SDK_STRIPS_CONTEXT.`,
-            ).toBeUndefined();
-            continue;
-          }
           expectContextEchoed(response, `${route} ${tool.name}`);
         }
         if (reached === 0) unreached.push(tool.name);
@@ -315,32 +281,21 @@ describe('training agent context echo', () => {
 
     it.each(VERSIONS)('echoes context on the error path at release %s', async version => {
       const tools = await toolsFor(route);
-      const gap = new Set(SDK_INPUT_SCHEMA_CONTEXT_GAP[route]);
-      const stillBroken: string[] = [];
       for (const tool of tools) {
         const response = await callTool(routeUrl(route), tool.name, {
           context: CONTEXT,
           ...(version !== undefined && { adcp_version: version }),
         });
-        if (gap.has(tool.name)) {
-          expect(
-            isSdkInputSchemaRejection(response),
-            `${route} ${tool.name} now answers at the AdCP layer; if it echoes context, adcp-client#3666 is fixed here — remove it from SDK_INPUT_SCHEMA_CONTEXT_GAP. ${JSON.stringify(response).slice(0, 400)}`,
-          ).toBe(true);
-          stillBroken.push(tool.name);
-          continue;
-        }
         expectContextEchoed(response, `${route} ${tool.name} @ ${version ?? 'default'}`);
       }
-      // Every gap entry names a tool this route registers.
-      expect(stillBroken.sort()).toEqual([...gap].sort());
     }, 120_000);
   });
 
   describe.each(['sales', 'legacy'] as const)('sync_accounts and get_media_buys on the %s route (adcp#8834)', route => {
-    // The legacy monolith does not serve the opt-in preview.
+    // The legacy monolith does not serve the opt-in preview or the retained
+    // 3.3-rc.3 checkpoint that preview left behind.
     const versions = route === 'legacy'
-      ? VERSIONS.filter(version => version !== TRAINING_AGENT_PREVIEW_ADCP_VERSION)
+      ? VERSIONS.filter(version => !NOT_ON_LEGACY.has(version))
       : VERSIONS;
     it.each(versions)('echo each call\'s own context at release %s', async version => {
       const url = routeUrl(route);

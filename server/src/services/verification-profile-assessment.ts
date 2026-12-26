@@ -6,8 +6,7 @@ import type {
 } from '../db/compliance-db.js';
 import { deriveVerificationStatus } from '../addie/services/compliance-testing.js';
 import {
-  agentAdvertisesBadgeEligibleHostedComplianceTarget,
-  badgeEligibleVersionsForHostedComplianceTarget,
+  badgeEligibleVersionsForGradedTarget,
   hostedComplianceTarget,
 } from './hosted-compliance-version.js';
 import { undeclaredSurfaceMissingToolStoryboards } from './verification-profile-tool-obligations.js';
@@ -35,23 +34,23 @@ export interface VerificationProfileRoleAssessmentInput {
 function badgeEligibleRelease(input: {
   result: ComplianceResult;
   requestedComplianceTarget?: string | null;
+  adcp3_0OnlyGrade?: boolean;
 }): string | null {
   const requestedTarget = input.requestedComplianceTarget?.trim();
   if (!requestedTarget) return null;
 
   try {
     const target = hostedComplianceTarget(requestedTarget);
-    const [release] = badgeEligibleVersionsForHostedComplianceTarget(target);
+    const [release] = badgeEligibleVersionsForGradedTarget(
+      target,
+      input.result.agent_profile?.adcp_supported_versions,
+      { adcp3_0Only: input.adcp3_0OnlyGrade },
+    );
     if (!release) return null;
 
     const observedRelease = input.result.adcp_version
       ?.match(/^([1-9][0-9]*\.[0-9]+)(?:\.[0-9]+)?$/)?.[1];
-    if (observedRelease !== release) return null;
-
-    return agentAdvertisesBadgeEligibleHostedComplianceTarget(
-      input.result.agent_profile?.adcp_supported_versions,
-      target,
-    ) ? release : null;
+    return observedRelease === release ? release : null;
   } catch {
     return null;
   }
@@ -79,11 +78,18 @@ export function deriveVerificationProfileRoleAssessments(input: {
   lifecycleStage: LifecycleStage;
   requestedComplianceTarget?: string | null;
   storyboardStatuses: StoryboardStatusEntry[];
+  /**
+   * The run is a trusted 3.0-only grade (see `isTrustedAdcp3_0OnlyGrade`):
+   * a 3.0 run from an agent that lists no supported versions may then
+   * produce 3.0 evidence, as it may update the 3.0 badge.
+   */
+  adcp3_0OnlyGrade?: boolean;
 }): VerificationProfileRoleAssessmentInput[] {
   // Public profile selection follows the same eligibility contract as badge
   // issuance: only a stable supported line explicitly requested for the run
-  // and advertised by the agent may produce enforceable evidence. Exact
-  // bundle and prerelease diagnostic targets remain audit-only.
+  // and advertised by the agent (or, for 3.0, a trusted 3.0-only grade) may
+  // produce enforceable evidence. Exact bundle and prerelease diagnostic
+  // targets remain audit-only.
   const release = badgeEligibleRelease(input);
   if (!release) return [];
 

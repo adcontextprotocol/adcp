@@ -20,6 +20,7 @@ import { resolvePrimaryOrganization } from '../db/users-db.js';
 import { getBrandPrimaryDomain } from './brand-domain-resolver.js';
 import { validateFetchUrl, safeFetch, sanitizeUrl } from '../utils/url-security.js';
 import { ModelConfig, forcedToolChoice } from '../config/models.js';
+import { PROPERTY_TYPES, isPropertyType, type PropertyType } from './property-types.js';
 
 const logger = createLogger('brand-property-parse');
 
@@ -27,20 +28,12 @@ export const MAX_PROPERTIES = 500;
 export const MAX_PARSE_INPUT_CHARS = 50_000;
 export const MAX_PARSE_FETCH_BYTES = 1_000_000; // 1MB streaming cap
 
-export const VALID_PROPERTY_TYPES = [
-  'website',
-  'mobile_app',
-  'ctv_app',
-  'desktop_app',
-  'dooh',
-  'podcast',
-  'radio',
-  'streaming_audio',
-] as const;
+/** The property-type schema enum (see ./property-types.ts). */
+export const VALID_PROPERTY_TYPES = PROPERTY_TYPES;
 
 export const VALID_RELATIONSHIPS = ['owned', 'direct', 'delegated', 'ad_network'] as const;
 
-export type PropertyType = (typeof VALID_PROPERTY_TYPES)[number];
+export type { PropertyType };
 export type Relationship = (typeof VALID_RELATIONSHIPS)[number];
 
 export interface ParsedProperty {
@@ -134,19 +127,17 @@ export function filterPropertyCandidates(
   candidates: Array<{ identifier?: unknown; type?: unknown }>,
   relationship: Relationship,
 ): ParsedProperty[] {
-  const allowedTypes = new Set<string>(VALID_PROPERTY_TYPES);
   const out: ParsedProperty[] = [];
   for (const p of candidates) {
     if (
       typeof p.identifier === 'string' &&
       p.identifier.trim().length > 0 &&
       p.identifier.length <= 253 && // DNS max length
-      typeof p.type === 'string' &&
-      allowedTypes.has(p.type)
+      isPropertyType(p.type)
     ) {
       out.push({
         identifier: p.identifier.toLowerCase().trim(),
-        type: p.type as PropertyType,
+        type: p.type,
         relationship,
       });
     }
@@ -393,8 +384,6 @@ export async function mergeBrandProperties(args: {
   let updated = 0;
   let skipped = 0;
   const errors: Array<{ row: number; error: string }> = [];
-  const allowedTypes = new Set<string>(VALID_PROPERTY_TYPES);
-
   for (let i = 0; i < properties.length; i++) {
     const p = properties[i];
     if (!p.identifier || typeof p.identifier !== 'string') {
@@ -402,7 +391,7 @@ export async function mergeBrandProperties(args: {
       skipped++;
       continue;
     }
-    if (p.type && (typeof p.type !== 'string' || !allowedTypes.has(p.type))) {
+    if (p.type && !isPropertyType(p.type)) {
       errors.push({ row: i, error: `invalid type: ${String(p.type)}` });
       skipped++;
       continue;

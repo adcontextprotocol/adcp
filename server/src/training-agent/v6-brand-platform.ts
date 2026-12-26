@@ -25,6 +25,7 @@ import {
 import { syncAccountsUpsert } from './v6-account-helpers.js';
 import { trainingBuyerAgentRegistry } from './buyer-agent-registry.js';
 import type { ToolArgs, TrainingContext } from './types.js';
+import { TRAINING_AGENT_CROSS_MAJOR_CANDIDATE_CAPABILITIES } from './types.js';
 import { projectTaskOutcomeForRelease } from './served-outcome-status.js';
 
 interface TrainingBrandMeta {
@@ -129,12 +130,14 @@ export class TrainingBrandPlatform
 
   get capabilities() {
     return {
+    ...TRAINING_AGENT_CROSS_MAJOR_CANDIDATE_CAPABILITIES,
     specialisms: ['brand-rights'] as const,
     creative_agents: [],
     channels: [] as const,
     pricingModels: ['cpm', 'cpa'] as const,
     requireOperatorAuth: this.storyboardCompat?.version === '3.0' ? true : false,
     supportedBillings: ['agent', 'operator'] as const,
+    account: { sandbox: true },
     // brand-rights claims require capabilities.brand block per
     // RequiredCapabilitiesFor<S>. Empty inner object opts in;
     // BrandRightsPlatform impl below auto-derives `brand.rights: true`.

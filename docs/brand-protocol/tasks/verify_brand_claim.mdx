@@ -81,6 +81,8 @@ Queue position, internal ticket state, and team routing are never exposed.
 
 The `details` field on the response varies by `claim_type`. Below: the request payload and the typed `details` fields each claim type returns.
 
+The response examples in this section are abbreviated to the unsigned task body. Every success response also carries the required `signed_response` envelope ([`response-payload-jws-envelope.json`](https://adcontextprotocol.org/schemas/v3/core/response-payload-jws-envelope.json)), described under [Trust model](#trust-model).
+
 ### `claim_type: "subsidiary"`
 
 House-side: a consumer detects `converse.com` claiming `house_domain: nikeinc.com`. Asks Nike's agent:

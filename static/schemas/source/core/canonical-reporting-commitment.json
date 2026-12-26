@@ -13,7 +13,7 @@
         "scope": { "type": "string", "const": "standard" },
         "metric_id": { "$ref": "/schemas/enums/available-metric.json" },
         "qualifier": { "$ref": "/schemas/core/canonical-metric-qualifier.json" },
-        "effective_at": { "type": "string", "format": "date-time" }
+        "effective_at": { "$ref": "/schemas/core/timestamp.json" }
       },
       "required": ["scope", "metric_id"],
       "additionalProperties": false
@@ -24,7 +24,7 @@
         "vendor": { "$ref": "/schemas/core/brand-key.json" },
         "metric_id": { "$ref": "/schemas/core/vendor-metric-id.json" },
         "qualifier": { "$ref": "/schemas/core/canonical-metric-qualifier.json" },
-        "effective_at": { "type": "string", "format": "date-time" }
+        "effective_at": { "$ref": "/schemas/core/timestamp.json" }
       },
       "required": ["scope", "vendor", "metric_id"],
       "additionalProperties": false

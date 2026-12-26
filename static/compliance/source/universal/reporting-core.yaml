@@ -758,7 +758,7 @@ phases:
           include_package_daily_breakdown: false
         validations:
           - check: error_code
-            value: "VALIDATION_ERROR"
+            allowed_values: ["INVALID_REQUEST", "VALIDATION_ERROR"]
             description: "Exact revision selection excludes every delivery filter"
 
       - id: exact_nonempty_reject_rc0

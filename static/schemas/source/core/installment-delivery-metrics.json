@@ -14,8 +14,7 @@
           "description": "Current human-readable installment name. Convenience metadata only; installment_ref is stable identity."
         },
         "scheduled_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "Convenience echo of the installment's scheduled publication or air time. A postponed installment keeps its installment_ref and gets a new scheduled_at."
         },
         "installment_status": {

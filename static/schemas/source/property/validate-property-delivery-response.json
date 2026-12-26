@@ -159,13 +159,11 @@
       }
     },
     "validated_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "Timestamp when validation was performed"
     },
     "list_resolved_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "Timestamp of the property list resolution used for validation"
     },
     "context": {

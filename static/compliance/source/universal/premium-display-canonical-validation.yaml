@@ -683,7 +683,7 @@ phases:
                 - { asset_type: "image", url: "https://cdn.acme.example/expanded-mobile.png", state_id: "expanded", breakpoint_id: "mobile", width: 320, height: 210 }
                 - { asset_type: "image", url: "https://cdn.acme.example/collapsed-desktop.png", state_id: "collapsed", breakpoint_id: "desktop", width: 640, height: 70 }
                 - { asset_type: "image", url: "https://cdn.acme.example/collapsed-mobile.png", state_id: "collapsed", breakpoint_id: "mobile", width: 320, height: 70 }
-              landing_page_url: { asset_type: "url", url: "https://acmeoutdoor.example/launch" }
+              landing_page_url: [{ asset_type: "url", url: "https://acmeoutdoor.example/launch" }]
           targets:
             - { kind: "product", id: "premium_seller_rendered_stateful_display" }
         validations:
@@ -713,7 +713,7 @@ phases:
                 - { asset_type: "image", url: "https://cdn.acme.example/expanded-desktop.png", state_id: "expanded", breakpoint_id: "desktop", width: 641, height: 210 }
                 - { asset_type: "image", url: "https://cdn.acme.example/expanded-mobile.png", state_id: "expanded", breakpoint_id: "mobile", width: 320, height: 210 }
                 - { asset_type: "image", url: "https://cdn.acme.example/collapsed-desktop.png", state_id: "collapsed", breakpoint_id: "desktop", width: 640, height: 70 }
-              landing_page_url: { asset_type: "url", url: "https://acmeoutdoor.example/launch" }
+              landing_page_url: [{ asset_type: "url", url: "https://acmeoutdoor.example/launch" }]
           targets:
             - { kind: "product", id: "premium_seller_rendered_stateful_display" }
         validations:
@@ -746,11 +746,11 @@ phases:
           manifest:
             format_kind: "seller_rendered_stateful_display"
             assets:
-              logo: { asset_type: "image", url: "https://cdn.acme.example/logo.png", width: 200, height: 200 }
-              headline: { asset_type: "text", content: "Gear up for the trail" }
-              cta: { asset_type: "text", content: "Shop now" }
-              imagery: { asset_type: "image", url: "https://cdn.acme.example/hero.png", width: 640, height: 210 }
-              landing_page_url: { asset_type: "url", url: "https://acmeoutdoor.example/launch" }
+              logo: [{ asset_type: "image", url: "https://cdn.acme.example/logo.png", width: 200, height: 200 }]
+              headline: [{ asset_type: "text", content: "Gear up for the trail" }]
+              cta: [{ asset_type: "text", content: "Shop now" }]
+              imagery: [{ asset_type: "image", url: "https://cdn.acme.example/hero.png", width: 640, height: 210 }]
+              landing_page_url: [{ asset_type: "url", url: "https://acmeoutdoor.example/launch" }]
           targets:
             - { kind: "product", id: "premium_components_mode_display" }
         validations:
@@ -776,8 +776,8 @@ phases:
           manifest:
             format_kind: "seller_rendered_stateful_display"
             assets:
-              logo: { asset_type: "image", url: "https://cdn.acme.example/logo.png", width: 200, height: 200 }
-              landing_page_url: { asset_type: "url", url: "https://acmeoutdoor.example/launch" }
+              logo: [{ asset_type: "image", url: "https://cdn.acme.example/logo.png", width: 200, height: 200 }]
+              landing_page_url: [{ asset_type: "url", url: "https://acmeoutdoor.example/launch" }]
               state_canvases:
                 - { asset_type: "image", url: "https://cdn.acme.example/expanded-desktop.png", state_id: "expanded", breakpoint_id: "desktop", width: 640, height: 210 }
           targets:
@@ -805,9 +805,9 @@ phases:
           manifest:
             format_kind: "seller_rendered_stateful_display"
             assets:
-              layered_source: { asset_type: "zip", url: "https://cdn.acme.example/leaderboard-source.zip" }
-              font_files: { asset_type: "zip", url: "https://cdn.acme.example/licensed-fonts.zip" }
-              landing_page_url: { asset_type: "url", url: "https://acmeoutdoor.example/launch" }
+              layered_source: [{ asset_type: "zip", url: "https://cdn.acme.example/leaderboard-source.zip" }]
+              font_files: [{ asset_type: "zip", url: "https://cdn.acme.example/licensed-fonts.zip" }]
+              landing_page_url: [{ asset_type: "url", url: "https://acmeoutdoor.example/launch" }]
           targets:
             - { kind: "product", id: "premium_layered_source_display" }
         validations:
@@ -835,7 +835,7 @@ phases:
             assets:
               state_canvases:
                 - { asset_type: "image", url: "https://cdn.acme.example/reveal-mobile.png", state_id: "only_state", breakpoint_id: "mobile", width: 375, height: 600 }
-              landing_page_url: { asset_type: "url", url: "https://acmeoutdoor.example/launch" }
+              landing_page_url: [{ asset_type: "url", url: "https://acmeoutdoor.example/launch" }]
           targets:
             - { kind: "product", id: "premium_bad_fluid_rendered_canvases" }
         validations:
@@ -870,8 +870,8 @@ phases:
           manifest:
             format_kind: "seller_rendered_stateful_display"
             assets:
-              video_main: { asset_type: "video", url: "https://cdn.acme.example/topscroll.mp4", width: 1080, height: 1920, duration_ms: 6000 }
-              landing_page_url: { asset_type: "url", url: "https://acmeoutdoor.example/launch" }
+              video_main: [{ asset_type: "video", url: "https://cdn.acme.example/topscroll.mp4", width: 1080, height: 1920, duration_ms: 6000 }]
+              landing_page_url: [{ asset_type: "url", url: "https://acmeoutdoor.example/launch" }]
           targets:
             - { kind: "product", id: "premium_single_state_reveal" }
         validations:
@@ -897,8 +897,8 @@ phases:
           manifest:
             format_kind: "seller_rendered_stateful_display"
             assets:
-              imagery: { asset_type: "image", url: "https://cdn.acme.example/only-state.png", width: 640, height: 210 }
-              landing_page_url: { asset_type: "url", url: "https://acmeoutdoor.example/launch" }
+              imagery: [{ asset_type: "image", url: "https://cdn.acme.example/only-state.png", width: 640, height: 210 }]
+              landing_page_url: [{ asset_type: "url", url: "https://acmeoutdoor.example/launch" }]
           targets:
             - { kind: "product", id: "premium_bad_single_state_with_transitions" }
         validations:
@@ -924,9 +924,9 @@ phases:
           manifest:
             format_kind: "seller_rendered_stateful_display"
             assets:
-              imagery: { asset_type: "image", url: "https://cdn.acme.example/expanded.png", width: 640, height: 210 }
-              logo: { asset_type: "image", url: "https://cdn.acme.example/logo.png", width: 200, height: 200 }
-              landing_page_url: { asset_type: "url", url: "https://acmeoutdoor.example/launch" }
+              imagery: [{ asset_type: "image", url: "https://cdn.acme.example/expanded.png", width: 640, height: 210 }]
+              logo: [{ asset_type: "image", url: "https://cdn.acme.example/logo.png", width: 200, height: 200 }]
+              landing_page_url: [{ asset_type: "url", url: "https://acmeoutdoor.example/launch" }]
           targets:
             - { kind: "product", id: "premium_bad_timer_cycle" }
         validations:
@@ -952,8 +952,8 @@ phases:
           manifest:
             format_kind: "seller_rendered_stateful_display"
             assets:
-              imagery: { asset_type: "image", url: "https://cdn.acme.example/overlay.png", width: 640, height: 480 }
-              landing_page_url: { asset_type: "url", url: "https://acmeoutdoor.example/launch" }
+              imagery: [{ asset_type: "image", url: "https://cdn.acme.example/overlay.png", width: 640, height: 480 }]
+              landing_page_url: [{ asset_type: "url", url: "https://acmeoutdoor.example/launch" }]
           targets:
             - { kind: "product", id: "premium_bad_undismissable_overlay" }
         validations:
@@ -979,8 +979,8 @@ phases:
           manifest:
             format_kind: "seller_rendered_stateful_display"
             assets:
-              imagery: { asset_type: "image", url: "https://cdn.acme.example/base.png", width: 300, height: 250 }
-              landing_page_url: { asset_type: "url", url: "https://acmeoutdoor.example/launch" }
+              imagery: [{ asset_type: "image", url: "https://cdn.acme.example/base.png", width: 300, height: 250 }]
+              landing_page_url: [{ asset_type: "url", url: "https://acmeoutdoor.example/launch" }]
           targets:
             - { kind: "product", id: "premium_lean_policy_warning" }
         validations:
@@ -1011,8 +1011,8 @@ phases:
           manifest:
             format_kind: "seller_rendered_stateful_display"
             assets:
-              landing_page_url: { asset_type: "url", url: "https://acmeoutdoor.example/launch" }
-              custom_script: { asset_type: "javascript", content: "document.write('unbounded');" }
+              landing_page_url: [{ asset_type: "url", url: "https://acmeoutdoor.example/launch" }]
+              custom_script: [{ asset_type: "javascript", content: "document.write('unbounded');" }]
           targets:
             - { kind: "product", id: "premium_bad_javascript_slot_override" }
         validations:
@@ -1038,8 +1038,8 @@ phases:
           manifest:
             format_kind: "seller_rendered_stateful_display"
             assets:
-              imagery: { asset_type: "image", url: "https://cdn.acme.example/non-clickable.png", width: 300, height: 250 }
-              landing_page_url: { asset_type: "url", url: "https://acmeoutdoor.example/launch" }
+              imagery: [{ asset_type: "image", url: "https://cdn.acme.example/non-clickable.png", width: 300, height: 250 }]
+              landing_page_url: [{ asset_type: "url", url: "https://acmeoutdoor.example/launch" }]
           targets:
             - { kind: "product", id: "premium_clickthrough_none" }
         validations:
@@ -1068,12 +1068,12 @@ phases:
           manifest:
             format_kind: "coordinated_placements"
             assets:
-              cta: { asset_type: "text", content: "Explore" }
+              cta: [{ asset_type: "text", content: "Explore" }]
             component_assets:
               masthead:
-                image_main: { asset_type: "image", url: "https://cdn.acme.example/masthead.png", width: 970, height: 250 }
+                image_main: [{ asset_type: "image", url: "https://cdn.acme.example/masthead.png", width: 970, height: 250 }]
               skin:
-                image_main: { asset_type: "image", url: "https://cdn.acme.example/skin.png", width: 2560, height: 1440 }
+                image_main: [{ asset_type: "image", url: "https://cdn.acme.example/skin.png", width: 2560, height: 1440 }]
           targets:
             - { kind: "product", id: "premium_coordinated_placements" }
         validations:
@@ -1098,10 +1098,10 @@ phases:
           manifest:
             format_kind: "coordinated_placements"
             assets:
-              cta: { asset_type: "text", content: "Explore" }
+              cta: [{ asset_type: "text", content: "Explore" }]
             component_assets:
               masthead:
-                image_main: { asset_type: "image", url: "https://cdn.acme.example/masthead.png", width: 970, height: 250 }
+                image_main: [{ asset_type: "image", url: "https://cdn.acme.example/masthead.png", width: 970, height: 250 }]
           targets:
             - { kind: "product", id: "premium_coordinated_placements" }
         validations:
@@ -1150,7 +1150,7 @@ phases:
             assets: {}
             component_assets:
               skin:
-                image_main: { asset_type: "image", url: "https://cdn.acme.example/skin.png", width: 2560, height: 1440 }
+                image_main: [{ asset_type: "image", url: "https://cdn.acme.example/skin.png", width: 2560, height: 1440 }]
           targets:
             - { kind: "product", id: "premium_coordinated_placements_bad_consumer" }
         validations:
@@ -1177,7 +1177,7 @@ phases:
             assets: {}
             component_assets:
               skin:
-                image_main: { asset_type: "image", url: "https://cdn.acme.example/skin.png", width: 2560, height: 1440 }
+                image_main: [{ asset_type: "image", url: "https://cdn.acme.example/skin.png", width: 2560, height: 1440 }]
           targets:
             - { kind: "product", id: "premium_coordinated_placements_bad_shared_type" }
         validations:
@@ -1204,7 +1204,7 @@ phases:
             assets: {}
             component_assets:
               skin:
-                image_main: { asset_type: "image", url: "https://cdn.acme.example/skin.png", width: 2560, height: 1440 }
+                image_main: [{ asset_type: "image", url: "https://cdn.acme.example/skin.png", width: 2560, height: 1440 }]
           targets:
             - { kind: "product", id: "premium_coordinated_placements_bad_canvas" }
         validations:
@@ -1238,16 +1238,16 @@ phases:
           manifest:
             format_kind: "coordinated_placements"
             assets:
-              cta: { asset_type: "text", content: "Explore" }
+              cta: [{ asset_type: "text", content: "Explore" }]
             component_assets:
               skin:
-                image_main: { asset_type: "image", url: "https://cdn.acme.example/skin.png", width: 1280, height: 1440 }
+                image_main: [{ asset_type: "image", url: "https://cdn.acme.example/skin.png", width: 1280, height: 1440 }]
               leaderboard:
-                image_main: { asset_type: "image", url: "https://cdn.acme.example/leaderboard.png", width: 970, height: 250 }
+                image_main: [{ asset_type: "image", url: "https://cdn.acme.example/leaderboard.png", width: 970, height: 250 }]
               message_a:
-                image_main: { asset_type: "image", url: "https://cdn.acme.example/message-a.png", width: 300, height: 250 }
+                image_main: [{ asset_type: "image", url: "https://cdn.acme.example/message-a.png", width: 300, height: 250 }]
               message_b:
-                image_main: { asset_type: "image", url: "https://cdn.acme.example/message-b.png", width: 300, height: 250 }
+                image_main: [{ asset_type: "image", url: "https://cdn.acme.example/message-b.png", width: 300, height: 250 }]
           targets:
             - { kind: "product", id: "premium_coordinated_sequenced_takeover" }
         validations:
@@ -1275,7 +1275,7 @@ phases:
             assets: {}
             component_assets:
               skin:
-                image_main: { asset_type: "image", url: "https://cdn.acme.example/skin.png", width: 1280, height: 1440 }
+                image_main: [{ asset_type: "image", url: "https://cdn.acme.example/skin.png", width: 1280, height: 1440 }]
           targets:
             - { kind: "product", id: "premium_coordinated_sequence_gap" }
         validations:

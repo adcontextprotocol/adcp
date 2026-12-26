@@ -8,13 +8,13 @@
   "type": "object",
   "properties": {
     "published_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "x-added-in": "3.3.0",
       "description": "When the installment was first published."
     },
     "posts": {
       "type": "array",
+      "maxItems": 100,
       "minItems": 1,
       "x-added-in": "3.3.0",
       "items": { "$ref": "/schemas/core/assets/published-post-asset.json" },

@@ -105,7 +105,7 @@ Snapshots change stored state only when strictly newer. Equal-timestamp conflict
 - Values use OR logic and combine with other filters using AND.
 - `list_creatives.assignment_projection: matching` returns only nested assignments matching `filters.indicator_types`; `assignment_limit` bounds rows per creative at 200.
 - `returned_assignment_count`, `matching_assignment_count`, and `assignments_truncated` make nested completeness explicit. Truncated results are discovery-only; `get_media_buys` is the complete repair path.
-- Creative field projections preserve the released required envelope: `creative_id`, `name`, `status`, `created_date`, `updated_date`, and exactly one format identity. `fields` limits only optional payload.
+- Creative field projections preserve the released required envelope: `creative_id`, `name`, `status`, `created_at`, `updated_at`, and exactly one format identity. `fields` limits only optional payload.
 
 ## Webhook contract
 

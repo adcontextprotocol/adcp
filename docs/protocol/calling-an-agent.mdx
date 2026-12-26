@@ -16,7 +16,7 @@ The agent-facing version of this content lives at [`skills/call-adcp-agent/SKILL
 Walk these in order on first contact with any new agent:
 
 1. **Agent card** (A2A) or **`tools/list`** (MCP): returns the tools selected for this endpoint or session. An AdCP 3.2 MCP server includes each selected tool's self-contained `inputSchema`; it does not load the complete AdCP catalog or its response schemas into model context. Treat the live names as the authority for what can be called.
-2. **[`get_adcp_capabilities`](/docs/protocol/get_adcp_capabilities)**: returns supported protocols, AdCP major versions, and feature flags. Tells you *which* tools this agent supports, not how to call them. See [`get_adcp_capabilities`](/docs/protocol/get_adcp_capabilities).
+2. **[`get_adcp_capabilities`](/docs/protocol/get_adcp_capabilities)**: returns supported protocols, supported AdCP releases (`adcp.supported_versions`), and feature flags. Tells you *which* tools this agent supports, not how to call them. See [`get_adcp_capabilities`](/docs/protocol/get_adcp_capabilities).
 3. **[`sync_principal`](/docs/protocol/sync_principal)** *(when advertised)*: declares this authenticated caller's durable connection resources, such as agent-level webhooks and reusable reporting destinations. This is caller state, not capability discovery and not advertiser-account authorization.
 4. **`get_schema(tool_name)`** *(when the agent exposes it — pending standardization, see [#3057](https://github.com/adcontextprotocol/adcp/issues/3057))*: returns the JSON Schema for a specific tool's request/response.
 5. **Bundled schemas** (offline, authoritative): every published AdCP version ships JSON Schemas for every tool, signed via Sigstore. The path differs by SDK — the spec repo source uses `dist/schemas/<version>/bundled/`, `@adcp/sdk` puts them at `schemas/cache/<version>/bundled/` after `npm run sync-schemas`, Python and Go SDKs use their own conventions. Don't hardcode a path; let the SDK's loader find them. Once located, each schema lives at `<protocol>/<tool>-{request,response}.json`.
@@ -71,13 +71,13 @@ A mutating tool can return one of three shapes:
 
 ```json
 // Success (sync): the work is done
-{ "media_buy_id": "mb_123", "packages": [...], "confirmed_at": "..." }
+{ "status": "completed", "media_buy_id": "mb_123", "packages": [...], "confirmed_at": "..." }
 
 // Submitted (async): the work is queued
 { "status": "submitted", "task_id": "tk_abc", "message": "Awaiting IO signature" }
 
 // Error: don't retry without fixing
-{ "errors": [{ "code": "PRODUCT_NOT_FOUND", "message": "..." }] }
+{ "status": "failed", "errors": [{ "code": "PRODUCT_NOT_FOUND", "message": "..." }] }
 ```
 
 AdCP task state is an **application-layer** contract. MCP and A2A may wrap, stream, or transport an AdCP response, but their native task mechanisms do not replace the AdCP `task_id`, status values, webhook payloads, or polling/reconciliation surfaces. A transport task can complete after delivering an AdCP response whose payload still says `status: 'submitted'`.
@@ -104,6 +104,8 @@ Pass `include_result: true` when polling so the seller includes the completion p
   "task_type": "create_media_buy",
   "protocol": "media-buy",
   "status": "completed",
+  "created_at": "2025-01-22T10:00:00Z",
+  "updated_at": "2025-01-22T10:30:00Z",
   "completed_at": "2025-01-22T10:30:00Z",
   "result": {
     "media_buy_id": "mb_12345",
@@ -122,8 +124,9 @@ Every validation failure produces an envelope shaped like:
 {
   "adcp_error": {
     "code": "VALIDATION_ERROR",
+    "message": "Request failed schema validation",
     "recovery": "correctable",
-    "field": "/first/offending/pointer",
+    "field": "account",
     "issues": [
       {
         "pointer": "/account",

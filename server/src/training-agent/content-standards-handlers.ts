@@ -7,7 +7,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import type { TrainingContext, ToolArgs, ContentStandardsState } from './types.js';
+import { servesReleaseBefore, TRAINING_AGENT_CURRENT_ADCP_VERSION, type TrainingContext, type ToolArgs, type ContentStandardsState } from './types.js';
 import { getSession, sessionKeyFromArgs, MAX_CONTENT_STANDARDS_PER_SESSION } from './state.js';
 import { encodeOffsetCursor, decodeOffsetCursor } from './pagination.js';
 
@@ -194,7 +194,14 @@ export async function handleCreateContentStandards(
   const session = await getSession(sessionKeyFromArgs(args, ctx.mode, ctx.userId, ctx.moduleId));
 
   if (session.contentStandards.size >= MAX_CONTENT_STANDARDS_PER_SESSION) {
-    return { errors: [{ code: 'LIMIT_EXCEEDED', message: `Session limit reached (max ${MAX_CONTENT_STANDARDS_PER_SESSION} content standards).` }] };
+    return {
+      errors: [{
+        code: 'INVALID_STATE',
+        message: `Content standards limit reached: this account holds ${session.contentStandards.size} content standards configurations (max ${MAX_CONTENT_STANDARDS_PER_SESSION}). Update an existing configuration with update_content_standards instead of creating a new one.`,
+        recovery: 'correctable',
+        details: { limit: MAX_CONTENT_STANDARDS_PER_SESSION, current: session.contentStandards.size },
+      }],
+    };
   }
 
   const now = new Date().toISOString();
@@ -341,6 +348,15 @@ export async function handleUpdateContentStandards(
   };
 }
 
+/**
+ * The passing verdict at the served release. 4.0 removes `pass`, the 3.x
+ * spelling of `passed` (#8791); a 3.x caller keeps `pass`, which every 3.x
+ * release accepts.
+ */
+export function passingVerdict(servedAdcpVersion: string | undefined): 'pass' | 'passed' {
+  return servesReleaseBefore(servedAdcpVersion ?? TRAINING_AGENT_CURRENT_ADCP_VERSION, 4, 0) ? 'pass' : 'passed';
+}
+
 export async function handleCalibrateContent(
   args: ToolArgs,
   ctx: TrainingContext,
@@ -396,7 +412,7 @@ export async function handleCalibrateContent(
   }
 
   return {
-    verdict: 'pass',
+    verdict: passingVerdict(ctx.servedAdcpVersion),
     confidence: 0.95,
     explanation: 'Sandbox calibration — content evaluated against policy and passes all checks.',
     features: [
@@ -437,9 +453,10 @@ export async function handleValidateContentDelivery(
 
   const records = req.records || [];
 
+  const verdict = passingVerdict(ctx.servedAdcpVersion);
   const results = records.map(record => ({
     record_id: record.record_id,
-    verdict: 'pass' as const,
+    verdict,
     features: [
       {
         feature_id: 'brand_safety',

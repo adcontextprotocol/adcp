@@ -34,7 +34,7 @@ sample_request:
   # ...
 ```
 
-For `sync_plans`, identity lives inside each plan entry. The `sync-plans-request` schema defines `brand` on each plan item and forbids `account` there — do not use the wrapper form inside `plans[]`:
+For `sync_plans`, identity lives inside each plan entry. The `sync-plans-request` schema requires `brand` on each plan item and defines no `account` field there — do not use the wrapper form inside `plans[]`:
 
 ```yaml
 sample_request:

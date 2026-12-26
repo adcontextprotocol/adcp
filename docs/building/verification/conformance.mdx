@@ -59,6 +59,12 @@ seller's `product_id`. Product pricing options bind as the scoped pair
 substituted only into request fields carrying the corresponding `x-entity`
 annotation.
 
+The sweep uses [`get_products`](/docs/media-buy/task-reference/get_products) in wholesale mode. A runner at AdCP 3.2 or later
+may sweep with [`list_products`](/docs/media-buy/task-reference/list_products) instead, but only when the agent does not
+advertise `get_products`: it omits `criteria` and `fields`, asks for 100
+products per page, and follows `next_cursor` to the last page. Validation,
+selection, and failure rules are the same for both sweeps.
+
 The grading boundary is important:
 
 - No qualifying entity after every declared strategy is

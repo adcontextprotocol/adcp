@@ -2,10 +2,21 @@ import { getClient, query, queryWithTimeout } from './client.js';
 import type { PoolClient } from 'pg';
 import { canonicalizePublisherDomain } from '../services/publisher-domain.js';
 import {
-  isSpecExactAgentMatch,
+  agentUrlAuthorizedBy,
+  authorizationLookupKeys,
+  registryAgentUrlKeySpellings,
   registryAgentUrlLookupKey,
   REGISTRY_AGENT_URL_WILDCARD,
 } from './registry-agent-url-key.js';
+
+/** Every stored spelling of each URL's registry key, deduplicated. */
+function agentUrlKeySpellings(urls: Iterable<string>): string[] {
+  const out = new Set<string>();
+  for (const url of urls) {
+    for (const spelling of registryAgentUrlKeySpellings(url)) out.add(spelling);
+  }
+  return [...out];
+}
 
 /**
  * Discovered agent from adagents.json or list_authorized_properties
@@ -241,31 +252,38 @@ export class FederatedIndexDatabase {
   }
 
   /**
-   * The raw `agent_url` values stored under this agent's identity key that
-   * are SPEC-EXACTLY the same agent (#7829 semantics, trailing slash
-   * significant).
+   * The identity keys and raw `agent_url` values of every authorization row
+   * that AUTHORIZES `agentUrl` under the adagents.json matching rule
+   * (`agentUrlAuthorizedBy`, #7829 / #8943): rows declared with the agent's
+   * own canonical URL, and rows declared with its bare origin.
    *
    * The key folds a trailing slash so one agent has one row (#7830). The
    * directory must not: if a publisher authorized `https://a.example/mcp/`,
-   * a listing for `https://a.example/mcp` must not report it. So every
-   * per-agent authorization read looks rows up by key — which is what the
-   * indexes are on — and then restricts to these raw values.
+   * a listing for `https://a.example/mcp` must not report it. An origin-only
+   * entry, on the other hand, lives under the ORIGIN's key and authorizes
+   * every path at that origin, so a listing for `https://a.example/mcp` must
+   * report a publisher that authorized `https://a.example`. So every
+   * per-agent authorization read looks rows up by `keys` — which is what the
+   * indexes are on — and then restricts to `urls`, the raw values the rule
+   * accepts. That is the same rule `AgentValidator` applies to the live
+   * manifest, so the two cannot disagree.
    *
-   * Cheap: the key lookup is indexed and a single agent has a handful of
-   * distinct raw spellings, so this is one small indexed read regardless of
-   * registry size. Returns `[]` when nothing matches, which makes every
-   * caller's `= ANY($n)` correctly match nothing.
+   * Cheap: the key lookup is indexed (at most two keys) and a single agent
+   * has a handful of distinct raw spellings, so this is one small indexed
+   * read regardless of registry size. `urls` is `[]` when nothing matches,
+   * which makes every caller's `= ANY($n)` correctly match nothing.
    */
-  private async specExactAgentUrls(agentUrl: string): Promise<string[]> {
-    const key = registryAgentUrlLookupKey(agentUrl);
+  private async authorizingAgentUrls(agentUrl: string): Promise<{ keys: string[]; urls: string[] }> {
+    const keys = authorizationLookupKeys(agentUrl);
     const result = await query<{ agent_url: string }>(
       `SELECT DISTINCT agent_url FROM v_effective_agent_authorizations
-        WHERE agent_url_canonical = $1`,
-      [key],
+        WHERE agent_url_canonical = ANY($1::text[])`,
+      [keys],
     );
-    return result.rows
+    const urls = result.rows
       .map(row => row.agent_url)
-      .filter(rowUrl => isSpecExactAgentMatch(rowUrl, agentUrl));
+      .filter(rowUrl => agentUrlAuthorizedBy(rowUrl, agentUrl));
+    return { keys, urls };
   }
 
   /**
@@ -273,14 +291,14 @@ export class FederatedIndexDatabase {
    *
    * UNION over legacy + catalog (publisher-wide rows). See
    * getAgentsForDomain for evidence→source mapping and dual-read
-   * rationale. The catalog arm is keyed on the registry key the app
-   * computed ($2) — spec canonicalization needs IDN, dot-segment and
-   * percent-encoding handling that SQL cannot do (#7830). The legacy arm is
-   * keyed on the raw input to preserve historical behavior on non-canonical
-   * legacy data.
+   * rationale. The catalog arm is keyed on the registry keys the app
+   * computed ($2: the agent's key and its origin's key) — spec
+   * canonicalization needs IDN, dot-segment and percent-encoding handling
+   * that SQL cannot do (#7830). The legacy arm is keyed on the raw input to
+   * preserve historical behavior on non-canonical legacy data.
    */
   async getDomainsForAgent(agentUrl: string): Promise<AgentPublisherAuthorization[]> {
-    const specExact = await this.specExactAgentUrls(agentUrl);
+    const authorizing = await this.authorizingAgentUrls(agentUrl);
     const result = await query<AgentPublisherAuthorization>(
       `WITH unioned AS (
          SELECT agent_url, publisher_domain, authorized_for, property_ids,
@@ -304,7 +322,7 @@ export class FederatedIndexDatabase {
            v.updated_at AS last_validated,
            1 AS src_priority
            FROM v_effective_agent_authorizations v
-          WHERE v.agent_url_canonical = $2
+          WHERE v.agent_url_canonical = ANY($2::text[])
             AND v.agent_url = ANY($3::text[])
             AND v.property_rid IS NULL
             AND v.property_id_slug IS NULL
@@ -316,7 +334,7 @@ export class FederatedIndexDatabase {
           ORDER BY agent_url, publisher_domain, source, src_priority
        )
        SELECT * FROM deduped ORDER BY source, publisher_domain`,
-      [agentUrl, registryAgentUrlLookupKey(agentUrl), specExact]
+      [agentUrl, authorizing.keys, authorizing.urls]
     );
     return result.rows;
   }
@@ -355,10 +373,10 @@ export class FederatedIndexDatabase {
     // UNION ALL with explicit src_priority (legacy=0 wins on collision) +
     // DISTINCT ON ordered by (publisher_domain, src_priority,
     // authz_last_validated DESC) so the surviving row is deterministic and
-    // freshest. The catalog arm matches on the registry key the app computed
-    // ($7); the legacy arm stays keyed on the raw input.
-    const agentKey = registryAgentUrlLookupKey(agentUrl);
-    const specExact = await this.specExactAgentUrls(agentUrl);
+    // freshest. The catalog arm matches on the registry keys the app computed
+    // ($7: the agent's key and its origin's key); the legacy arm stays keyed
+    // on the raw input.
+    const authorizing = await this.authorizingAgentUrls(agentUrl);
     const result = await query<AgentPublisherDetailRow>(
       `WITH authz_unioned AS (
          SELECT publisher_domain, source, last_validated AS authz_last_validated, 0 AS src_priority
@@ -377,7 +395,7 @@ export class FederatedIndexDatabase {
            v.updated_at AS authz_last_validated,
            1 AS src_priority
            FROM v_effective_agent_authorizations v
-          WHERE v.agent_url_canonical = $7
+          WHERE v.agent_url_canonical = ANY($7::text[])
             AND v.agent_url = ANY($8::text[])
             AND v.property_rid IS NULL
             AND v.property_id_slug IS NULL
@@ -447,25 +465,53 @@ export class FederatedIndexDatabase {
          -- dp.property_id IS NOT NULL so this count is symmetric with the
          -- property_ids ARRAY_AGG below (MUST len(property_ids) ==
          -- properties_authorized per spec).
+         --
+         -- Two arms, like the publisher list above: the legacy table, matched
+         -- on the caller's URL or any authorizing spelling ($8, which carries
+         -- an origin-only entry for the caller's origin — #8943), and the
+         -- catalog's per-property rows under the same keys and spellings.
          COALESCE((
-           SELECT COUNT(DISTINCT dp.property_id)::int
-             FROM agent_property_authorizations apa
-             JOIN discovered_properties dp ON dp.id = apa.property_id
-            WHERE apa.agent_url = $1
-              AND dp.publisher_domain = e.publisher_domain
-              AND dp.property_id IS NOT NULL
+           SELECT COUNT(DISTINCT ap.property_id)::int FROM (
+             SELECT dp.property_id
+               FROM agent_property_authorizations apa
+               JOIN discovered_properties dp ON dp.id = apa.property_id
+              WHERE (apa.agent_url = $1 OR apa.agent_url = ANY($8::text[]))
+                AND dp.publisher_domain = e.publisher_domain
+                AND dp.property_id IS NOT NULL
+             UNION
+             SELECT cp.property_id
+               FROM v_effective_agent_authorizations v
+               JOIN catalog_properties cp ON cp.property_rid = v.property_rid
+              WHERE v.agent_url_canonical = ANY($7::text[])
+                AND v.agent_url = ANY($8::text[])
+                AND v.property_rid IS NOT NULL
+                AND cp.property_id IS NOT NULL
+                AND regexp_replace(cp.created_by, '^[^:]+:', '') = e.publisher_domain
+           ) ap
          ), 0) AS properties_authorized,
          -- property_ids: resolved property_id strings, present only when
          -- ?include=properties was requested ($6=true). CASE WHEN short-circuits
          -- the subquery when false, so there is no cost on default calls.
          -- Only properties with a non-null property_id are included.
+         -- Same two arms as properties_authorized, so the two stay equal.
          CASE WHEN $6::boolean THEN (
-           SELECT ARRAY_AGG(DISTINCT dp.property_id ORDER BY dp.property_id)
-             FROM agent_property_authorizations apa
-             JOIN discovered_properties dp ON dp.id = apa.property_id
-            WHERE apa.agent_url = $1
-              AND dp.publisher_domain = e.publisher_domain
-              AND dp.property_id IS NOT NULL
+           SELECT ARRAY_AGG(DISTINCT ap.property_id ORDER BY ap.property_id) FROM (
+             SELECT dp.property_id
+               FROM agent_property_authorizations apa
+               JOIN discovered_properties dp ON dp.id = apa.property_id
+              WHERE (apa.agent_url = $1 OR apa.agent_url = ANY($8::text[]))
+                AND dp.publisher_domain = e.publisher_domain
+                AND dp.property_id IS NOT NULL
+             UNION
+             SELECT cp.property_id
+               FROM v_effective_agent_authorizations v
+               JOIN catalog_properties cp ON cp.property_rid = v.property_rid
+              WHERE v.agent_url_canonical = ANY($7::text[])
+                AND v.agent_url = ANY($8::text[])
+                AND v.property_rid IS NOT NULL
+                AND cp.property_id IS NOT NULL
+                AND regexp_replace(cp.created_by, '^[^:]+:', '') = e.publisher_domain
+           ) ap
          ) ELSE NULL END AS property_ids,
          CASE WHEN e.is_revoked THEN 'revoked' ELSE 'authorized' END AS status
        FROM enriched e
@@ -474,10 +520,10 @@ export class FederatedIndexDatabase {
          AND ($4::boolean OR NOT e.is_revoked)
        ORDER BY e.publisher_domain
        LIMIT $5`,
-      [agentUrl, cursor, since, includeRevoked, limit, includePropertyIds, agentKey, specExact],
+      [agentUrl, cursor, since, includeRevoked, limit, includePropertyIds, authorizing.keys, authorizing.urls],
     );
     const pinned = await this.signingKeysPinnedByPublisher(
-      agentKey,
+      agentUrl,
       result.rows.map(row => row.publisher_domain),
     );
     return result.rows.map(row => ({
@@ -487,24 +533,51 @@ export class FederatedIndexDatabase {
   }
 
   /**
-   * Which of `publisherDomains` pin at least one signing key for the agent
-   * keyed as `agentKey`, read from each publisher's cached manifest.
+   * Which of `publisherDomains` pin signing keys for the agent at
+   * `agentUrl`, read from each publisher's cached manifest.
    *
-   * Split out of getPublishersForAgentDetail because matching a manifest
-   * entry to an agent is registry-key equality, and the key is only
-   * computable in the app (#7830). Bounded by the caller's page size.
+   * A publisher pins the agent only when EVERY entry that authorizes it pins
+   * at least one key (#9016). Under 3.3 an origin-only entry and the agent's
+   * full URL can both authorize it; if either has no `signing_keys` the
+   * agent may sign with any key for that publisher, so it is unpinned.
+   * Entries outside their effective window are skipped.
+   *
+   * This is a SCOPE-AGNOSTIC SUMMARY. The directory row has no message, so it
+   * cannot apply country, property or placement scope; a verifier computes
+   * the pin per message from the entries that authorize that message's
+   * scope, and can enforce a pin where this flag reads false (an unpinned
+   * entry for another country, say).
+   *
+   * Only entries that AUTHORIZE the agent under the adagents.json rule count
+   * (`agentUrlAuthorizedBy`: its canonical URL, or an origin-only entry for
+   * its origin — #8943). Not registry-key equality: the key folds a trailing
+   * slash, so keys pinned on a `/mcp/` entry would be reported for an agent
+   * at `/mcp` that the entry does not authorize, and an unpinned `/mcp/`
+   * entry would unpin it. Split out of getPublishersForAgentDetail because
+   * the comparison is only computable in the app (#7830). Bounded by the
+   * caller's page size.
    */
   private async signingKeysPinnedByPublisher(
-    agentKey: string,
+    agentUrl: string,
     publisherDomains: string[],
   ): Promise<Set<string>> {
     const pinned = new Set<string>();
     if (publisherDomains.length === 0) return pinned;
-    const result = await query<{ publisher_domain: string; agent_url: string; has_keys: boolean }>(
+    const result = await query<{
+      publisher_domain: string;
+      agent_url: string;
+      has_keys: boolean;
+      effective_from: string | null;
+      effective_until: string | null;
+    }>(
       `SELECT pub.domain AS publisher_domain,
               agent->>'url' AS agent_url,
-              (jsonb_typeof(agent->'signing_keys') = 'array'
-               AND jsonb_array_length(agent->'signing_keys') > 0) AS has_keys
+              agent->>'effective_from' AS effective_from,
+              agent->>'effective_until' AS effective_until,
+              -- COALESCE: an entry with no signing_keys member yields NULL
+              -- from jsonb_typeof, and NULL must read as unpinned.
+              COALESCE(jsonb_typeof(agent->'signing_keys') = 'array'
+                       AND jsonb_array_length(agent->'signing_keys') > 0, false) AS has_keys
          FROM publishers pub
         CROSS JOIN LATERAL jsonb_array_elements(
           CASE WHEN jsonb_typeof(pub.adagents_json->'authorized_agents') = 'array'
@@ -515,10 +588,22 @@ export class FederatedIndexDatabase {
           AND jsonb_typeof(agent->'url') = 'string'`,
       [publisherDomains],
     );
+    // `has_keys` is `entryPinsSigningKeys` (services/matched-signing-keys.ts)
+    // in SQL, so the JWKs themselves never leave the database. A publisher is
+    // pinned when at least one entry authorizes the agent and every one of
+    // them pins (`everyMatchingEntryPins`); false as soon as one is unpinned.
+    const everyEntryPins = new Map<string, boolean>();
+    const now = Date.now();
     for (const row of result.rows) {
-      if (!row.has_keys) continue;
-      if (registryAgentUrlLookupKey(row.agent_url) !== agentKey) continue;
-      pinned.add(row.publisher_domain);
+      if (!agentUrlAuthorizedBy(row.agent_url, agentUrl)) continue;
+      // An entry outside its effective window authorizes nothing, so it
+      // neither pins nor unpins (the validator's matchesTimeWindow rule).
+      if (!withinEffectiveWindow(row.effective_from, row.effective_until, now)) continue;
+      const pinsSoFar = everyEntryPins.get(row.publisher_domain) ?? true;
+      everyEntryPins.set(row.publisher_domain, pinsSoFar && row.has_keys === true);
+    }
+    for (const [publisherDomain, allPin] of everyEntryPins) {
+      if (allPin) pinned.add(publisherDomain);
     }
     return pinned;
   }
@@ -542,35 +627,39 @@ export class FederatedIndexDatabase {
 
     for (let i = 0; i < agentUrls.length; i += BATCH_SIZE) {
       const batch = agentUrls.slice(i, i + BATCH_SIZE);
-      // Registry key per input, computed in the app — SQL cannot reproduce
-      // the spec canonicalization (#7830). The legacy arm is still keyed on
-      // the raw input to preserve historical behavior on non-canonical
-      // legacy data, and gets its dedup key from the same app-side mapping
-      // ($1/$3 unnest side by side) rather than re-deriving it in SQL.
-      const batchKeys = batch.map(registryAgentUrlLookupKey);
-      // Spec-exact raw spellings across the whole batch: the catalog arm is
-      // restricted to them so the directory cannot report an authorization
-      // the #7829 validator would deny.
-      const specExact = (await Promise.all(batch.map(url => this.specExactAgentUrls(url)))).flat();
-      const canonicalToInput = new Map<string, string>();
-      // First-wins: if multiple inputs share a key, the first one in the
-      // batch is the lookup key. Callers don't pass duplicates today.
-      batch.forEach((u, idx) => {
-        const key = batchKeys[idx];
-        if (!canonicalToInput.has(key)) canonicalToInput.set(key, u);
+      // The authorizing raw spellings per input (#7829 / #8943): the catalog
+      // arm is restricted to them so the directory cannot report an
+      // authorization the validator would deny. Every row is attributed to
+      // the INPUT it answers, by the input's position in the batch — not by
+      // the row's own key, because an origin-only row is keyed by the ORIGIN
+      // yet authorizes every input at that origin, and not by the input's
+      // key, which two different spellings in one batch can share. The legacy
+      // arm stays keyed on the raw input to preserve historical behavior on
+      // non-canonical legacy data.
+      const authorizing = await Promise.all(batch.map(url => this.authorizingAgentUrls(url)));
+      const catalogKeys = [...new Set(authorizing.flatMap(a => a.keys))];
+      const matchInputIdx: number[] = [];
+      const matchAgentUrls: string[] = [];
+      authorizing.forEach((a, idx) => {
+        for (const url of a.urls) {
+          matchInputIdx.push(idx);
+          matchAgentUrls.push(url);
+        }
       });
-      const canonical = Array.from(canonicalToInput.keys());
-      // Both arms emit a `dedup_canonical` column (the registry key of
-      // their agent_url). DISTINCT ON dedup_canonical collapses cases
-      // where the same agent has both a legacy row and a catalog row.
-      // src_priority=0 means legacy wins on collision.
-      const result = await query<AgentPublisherAuthorization & { dedup_canonical: string }>(
+      // Both arms emit `input_idx`, the 0-based batch position of the input
+      // the row answers. DISTINCT ON input_idx collapses cases where the
+      // same agent has both a legacy row and a catalog row. src_priority=0
+      // means legacy wins on collision.
+      const result = await query<AgentPublisherAuthorization & { input_idx: number }>(
         `WITH inputs AS (
-           SELECT raw_url, registry_key FROM unnest($1::text[], $3::text[])
-             AS t(raw_url, registry_key)
+           SELECT raw_url, (ord - 1)::int AS input_idx
+             FROM unnest($1::text[]) WITH ORDINALITY AS t(raw_url, ord)
+         ), matches AS (
+           SELECT input_idx, agent_url FROM unnest($3::int[], $4::text[])
+             AS m(input_idx, agent_url)
          ), unioned AS (
            SELECT
-             i.registry_key AS dedup_canonical,
+             i.input_idx,
              apa.agent_url, apa.publisher_domain, apa.authorized_for,
              apa.property_ids, apa.source, apa.discovered_at, apa.last_validated,
              0 AS src_priority
@@ -578,7 +667,7 @@ export class FederatedIndexDatabase {
              JOIN inputs i ON i.raw_url = apa.agent_url
            UNION ALL
            SELECT
-             v.agent_url_canonical AS dedup_canonical,
+             m.input_idx,
              v.agent_url,
              v.publisher_domain,
              v.authorized_for,
@@ -594,27 +683,25 @@ export class FederatedIndexDatabase {
              v.updated_at AS last_validated,
              1 AS src_priority
              FROM v_effective_agent_authorizations v
-            WHERE v.agent_url_canonical = ANY($2)
-              AND v.agent_url = ANY($4::text[])
+             JOIN matches m ON m.agent_url = v.agent_url
+            WHERE v.agent_url_canonical = ANY($2::text[])
               AND v.property_rid IS NULL
               AND v.property_id_slug IS NULL
          )
-         SELECT DISTINCT ON (dedup_canonical)
-                dedup_canonical,
+         SELECT DISTINCT ON (input_idx)
+                input_idx,
                 agent_url, publisher_domain, authorized_for, property_ids,
                 source, discovered_at, last_validated
            FROM unioned
-          ORDER BY dedup_canonical, src_priority, source, publisher_domain`,
-        [batch, canonical, batchKeys, specExact]
+          ORDER BY input_idx, src_priority, source, publisher_domain`,
+        [batch, catalogKeys, matchInputIdx, matchAgentUrls]
       );
       for (const row of result.rows) {
-        // Re-key the result to the input verbatim the caller asked
-        // about (so map.get(input) works regardless of casing/slash
-        // differences between input and stored value).
-        const key = canonicalToInput.get(row.dedup_canonical) ?? row.agent_url;
-        const { dedup_canonical, ...auth } = row as AgentPublisherAuthorization & { dedup_canonical: string };
-        void dedup_canonical;
-        map.set(key, auth);
+        // Key the result by the input verbatim the caller asked about (so
+        // map.get(input) works regardless of casing/slash differences
+        // between input and stored value).
+        const { input_idx, ...auth } = row;
+        map.set(batch[input_idx], auth);
       }
     }
     return map;
@@ -776,11 +863,21 @@ export class FederatedIndexDatabase {
    * `currentAgentUrls` is the manifest's agent URL list in any form; both
    * sides are reduced to the registry key here before comparison, so a
    * historical non-canonical row still matches.
+   *
+   * In the same transaction, an agent whose authorization was just removed
+   * is also pruned from `discovered_agents` once no publisher authorizes it
+   * any more (see `pruneOrphanedAdagentsAgents`). Without that, an agent
+   * dropped from every manifest stays in `listAllProbeableAgents` and is
+   * probed hourly forever: its `discovered_agents` row has no `expires_at`,
+   * so `deleteExpired` never removes it.
+   *
+   * Returns the number of authorization rows removed and the
+   * `discovered_agents` URLs pruned.
    */
   async reconcileAdagentsAuthorizations(
     publisherDomain: string,
     currentAgentUrls: string[],
-  ): Promise<void> {
+  ): Promise<{ authorizationsRemoved: number; agentsPruned: string[] }> {
     // Both sides are keyed in the app: SQL cannot reproduce the spec
     // canonicalization (#7830), and keying only one side would silently
     // delete every adagents_json row for the publisher.
@@ -817,22 +914,228 @@ export class FederatedIndexDatabase {
       const stale = [...new Set(stored.rows
         .map(row => row.agent_url)
         .filter(agentUrl => !keep.has(registryAgentUrlLookupKey(agentUrl))))];
+      let authorizationsRemoved = 0;
+      let agentsPruned: string[] = [];
       if (stale.length > 0) {
-        await client.query(
+        const removed = await client.query(
           `DELETE FROM agent_publisher_authorizations
             WHERE publisher_domain = $1
               AND source = 'adagents_json'
               AND agent_url = ANY($2::text[])`,
           [publisherDomain, stale],
         );
+        authorizationsRemoved = removed.rowCount ?? 0;
+        agentsPruned = await this.pruneOrphanedAdagentsAgents(client, stale);
       }
       await client.query('COMMIT');
+      return { authorizationsRemoved, agentsPruned };
     } catch (error) {
       await client.query('ROLLBACK');
       throw error;
     } finally {
       client.release();
     }
+  }
+
+  /**
+   * The reconcile prune (`pruneOrphanedAdagentsAgents`), in its own
+   * transaction, for a caller that has already deleted a publisher's
+   * `adagents_json` authorizations outside a reconcile: the cache clear after
+   * consecutive missing re-validation checks, which deletes them in the same
+   * transaction as the cached manifest. Returns the URLs pruned.
+   */
+  async pruneAgentsAfterAuthorizationRemoval(removedAgentUrls: string[]): Promise<string[]> {
+    if (removedAgentUrls.length === 0) return [];
+    const client = await getClient();
+    try {
+      await client.query('BEGIN');
+      const agentsPruned = await this.pruneOrphanedAdagentsAgents(client, removedAgentUrls);
+      await client.query('COMMIT');
+      return agentsPruned;
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  /**
+   * Delete the `discovered_agents` rows for agents whose `adagents_json`
+   * authorization was just removed, when nothing else keeps them.
+   * Runs inside `reconcileAdagentsAuthorizations`' transaction.
+   *
+   * The candidates are the `adagents_json` rows whose registry key is the
+   * key of one of `removedAgentUrls`, so only agents this reconcile just
+   * de-authorized are considered. They are locked first: a concurrent crawl
+   * that re-adds the agent through `upsertAgent` then waits for this
+   * transaction and re-inserts the row afterwards, instead of being deleted
+   * out from under. `pruneUnauthorizedDiscoveredAgents` decides which of
+   * them go.
+   */
+  private async pruneOrphanedAdagentsAgents(
+    client: PoolClient,
+    removedAgentUrls: string[],
+  ): Promise<string[]> {
+    const removedKeys = new Set(removedAgentUrls.map(url => registryAgentUrlLookupKey(url)));
+    const discovered = await client.query<{ agent_url: string }>(
+      `SELECT agent_url
+         FROM discovered_agents
+        WHERE source_type = 'adagents_json'
+          AND agent_url = ANY($1::text[])
+        FOR UPDATE`,
+      [agentUrlKeySpellings([...removedAgentUrls, ...removedKeys])],
+    );
+    const candidates = discovered.rows
+      .map(row => row.agent_url)
+      .filter(agentUrl => removedKeys.has(registryAgentUrlLookupKey(agentUrl)));
+    return this.pruneUnauthorizedDiscoveredAgents(client, candidates);
+  }
+
+  /**
+   * Periodic sweep for `adagents_json` agents no publisher authorizes any
+   * more, independent of any one reconcile.
+   *
+   * The reconcile prune only sees agents a crawl de-authorizes. An agent
+   * whose authorization went before that prune existed, or whose dropping
+   * publisher is never crawled again, keeps a `discovered_agents` row that
+   * no reconcile will revisit, and the crawler keeps probing it hourly. This
+   * sweep applies the same rule (`pruneUnauthorizedDiscoveredAgents`) to
+   * every such row.
+   *
+   * Grace period: a row is only a candidate when both `discovered_at` and
+   * `last_validated` are older than `gracePeriodHours`. A crawl records an
+   * agent with `upsertAgent` (insert sets `discovered_at`, update sets
+   * `last_validated`) before it writes the authorization, so a crawl that
+   * is midway through re-adding the agent always falls inside the window.
+   * Candidate rows are taken `FOR UPDATE SKIP LOCKED`, so the sweep never
+   * waits on, or deletes from under, a crawl holding the row.
+   *
+   * At most `limit` rows are examined per run, oldest first. SQL excludes
+   * rows that are authorized or registered under exactly their own
+   * spelling, so the batch is made of real candidates; a row kept only
+   * because another spelling of its key is authorized or registered is
+   * re-examined on each run.
+   */
+  async sweepOrphanedAdagentsAgents(
+    options: { gracePeriodHours?: number; limit?: number } = {},
+  ): Promise<{ examined: number; agentsPruned: string[] }> {
+    const gracePeriodHours = options.gracePeriodHours ?? 24;
+    const limit = options.limit ?? 200;
+    const client = await getClient();
+    try {
+      await client.query('BEGIN');
+      const candidates = await client.query<{ agent_url: string }>(
+        `SELECT d.agent_url
+           FROM discovered_agents d
+          WHERE d.source_type = 'adagents_json'
+            AND d.discovered_at < NOW() - make_interval(hours => $1)
+            AND (d.last_validated IS NULL OR d.last_validated < NOW() - make_interval(hours => $1))
+            AND NOT EXISTS (
+              SELECT 1 FROM agent_publisher_authorizations a
+               WHERE a.agent_url = d.agent_url
+                 AND a.source IN ('adagents_json', 'aao_hosted')
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM member_profiles mp
+               WHERE mp.agents @> jsonb_build_array(jsonb_build_object('url', d.agent_url))
+            )
+          ORDER BY d.discovered_at, d.agent_url
+          LIMIT $2
+          FOR UPDATE OF d SKIP LOCKED`,
+        [gracePeriodHours, limit],
+      );
+      const examined = candidates.rows.map(row => row.agent_url);
+      const agentsPruned = await this.pruneUnauthorizedDiscoveredAgents(client, examined);
+      await client.query('COMMIT');
+      return { examined: examined.length, agentsPruned };
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  /**
+   * Of `candidates` (raw `discovered_agents.agent_url` values with
+   * `source_type = 'adagents_json'`, already locked by the caller), delete
+   * the ones nothing keeps, and return them. A candidate is kept when:
+   *   - some publisher still has an `adagents_json` or `aao_hosted`
+   *     authorization for its registry key. `agent_claim` rows do not
+   *     count: they are unverified, and an agent known only from them is
+   *     not probed; or
+   *   - it is registered on any member profile, whatever its visibility.
+   *     A registered agent is enrolled independently of any manifest.
+   * Rows of any other `source_type` are never deleted.
+   *
+   * URLs are matched by registry key in the app. SQL only narrows by the
+   * key's stored spellings (`registryAgentUrlKeySpellings`), so a row held
+   * under a spelling outside that set is missed. For the still-authorized
+   * and registered checks that would mean a wrong prune, but the next crawl
+   * of the publisher that still lists the agent re-creates the row.
+   *
+   * Also removes the agent's `agent_health_snapshot` and
+   * `agent_capabilities_snapshot` rows. Those are caches the probe of this
+   * agent wrote; nothing references them by foreign key, and every reader
+   * looks them up by a listed agent's URL, so once the agent stops being
+   * probed they are dead weight. `agent_registry_metadata` is deliberately
+   * left alone: it holds operator settings (monitoring pause, compliance
+   * opt-out, lifecycle stage) that must survive the agent dropping out of
+   * the index and coming back.
+   */
+  private async pruneUnauthorizedDiscoveredAgents(
+    client: PoolClient,
+    candidates: string[],
+  ): Promise<string[]> {
+    if (candidates.length === 0) return [];
+
+    const candidateSpellings = agentUrlKeySpellings(candidates);
+    const keep = new Set<string>();
+    const stillAuthorized = await client.query<{ agent_url: string }>(
+      `SELECT DISTINCT agent_url
+         FROM agent_publisher_authorizations
+        WHERE source IN ('adagents_json', 'aao_hosted')
+          AND agent_url = ANY($1::text[])`,
+      [candidateSpellings],
+    );
+    for (const row of stillAuthorized.rows) keep.add(registryAgentUrlLookupKey(row.agent_url));
+    const registered = await client.query<{ url: string }>(
+      `SELECT DISTINCT agent->>'url' AS url
+         FROM member_profiles mp
+         CROSS JOIN LATERAL jsonb_array_elements(
+           CASE WHEN jsonb_typeof(mp.agents) = 'array' THEN mp.agents ELSE '[]'::jsonb END
+         ) agent
+        WHERE agent->>'url' = ANY($1::text[])`,
+      [candidateSpellings],
+    );
+    for (const row of registered.rows) keep.add(registryAgentUrlLookupKey(row.url));
+
+    const orphaned = candidates.filter(agentUrl => !keep.has(registryAgentUrlLookupKey(agentUrl)));
+    if (orphaned.length === 0) return [];
+
+    await client.query(
+      `DELETE FROM discovered_agents
+        WHERE source_type = 'adagents_json'
+          AND agent_url = ANY($1::text[])`,
+      [orphaned],
+    );
+    // The probe writes snapshots under the registry key
+    // (`listAllProbeableAgents`); include the raw spelling for rows written
+    // before the key existed.
+    const snapshotUrls = [...new Set([
+      ...orphaned,
+      ...orphaned.map(agentUrl => registryAgentUrlLookupKey(agentUrl)),
+    ])];
+    await client.query(
+      `DELETE FROM agent_health_snapshot WHERE agent_url = ANY($1::text[])`,
+      [snapshotUrls],
+    );
+    await client.query(
+      `DELETE FROM agent_capabilities_snapshot WHERE agent_url = ANY($1::text[])`,
+      [snapshotUrls],
+    );
+    return orphaned;
   }
 
   /**
@@ -1078,7 +1381,7 @@ export class FederatedIndexDatabase {
    * pattern as `getPropertiesForDomain` (PR 4a).
    */
   async getPropertiesForAgent(agentUrl: string): Promise<DiscoveredProperty[]> {
-    const specExact = await this.specExactAgentUrls(agentUrl);
+    const authorizing = await this.authorizingAgentUrls(agentUrl);
     const result = await query<DiscoveredProperty>(
       `WITH unioned AS (
          SELECT p.id, p.property_id, p.publisher_domain, p.property_type, p.name,
@@ -1118,7 +1421,7 @@ export class FederatedIndexDatabase {
                  THEN pub.adagents_json->'properties'
                  ELSE '[]'::jsonb END
           ) AS prop
-          WHERE v.agent_url_canonical = $2
+          WHERE v.agent_url_canonical = ANY($2::text[])
             AND v.agent_url = ANY($3::text[])
             AND v.property_rid IS NOT NULL
             -- Slug-match catalog row to manifest entry. Slugless catalog
@@ -1150,7 +1453,7 @@ export class FederatedIndexDatabase {
           ORDER BY publisher_domain, name, property_type, src_priority
        )
        SELECT * FROM deduped ORDER BY publisher_domain, property_type, name`,
-      [agentUrl, registryAgentUrlLookupKey(agentUrl), specExact]
+      [agentUrl, authorizing.keys, authorizing.urls]
     );
     return result.rows.map(row => this.deserializeProperty(row));
   }
@@ -1169,7 +1472,7 @@ export class FederatedIndexDatabase {
     publisherDomain: string,
   ): Promise<DiscoveredProperty[]> {
     const canonicalDomain = canonicalizePublisherDomain(publisherDomain);
-    const specExact = await this.specExactAgentUrls(agentUrl);
+    const authorizing = await this.authorizingAgentUrls(agentUrl);
     const result = await queryWithTimeout<DiscoveredProperty>(
       `WITH unioned AS (
          SELECT p.id, p.property_id, p.publisher_domain, p.property_type, p.name,
@@ -1211,7 +1514,7 @@ export class FederatedIndexDatabase {
                  THEN pub.adagents_json->'properties'
                  ELSE '[]'::jsonb END
           ) AS prop
-          WHERE v.agent_url_canonical = $3
+          WHERE v.agent_url_canonical = ANY($3::text[])
             AND v.agent_url = ANY($4::text[])
             AND v.publisher_domain = $2
             AND v.property_rid IS NOT NULL
@@ -1238,7 +1541,7 @@ export class FederatedIndexDatabase {
           ORDER BY publisher_domain, name, property_type, src_priority
        )
        SELECT * FROM deduped ORDER BY publisher_domain, property_type, name`,
-      [agentUrl, canonicalDomain, registryAgentUrlLookupKey(agentUrl), specExact],
+      [agentUrl, canonicalDomain, authorizing.keys, authorizing.urls],
       5_000,
     );
     return result.rows.map(row => this.deserializeProperty(row));
@@ -1351,7 +1654,7 @@ export class FederatedIndexDatabase {
    * catalog row surfaces once).
    */
   async getPublisherDomainsForAgent(agentUrl: string): Promise<string[]> {
-    const specExact = await this.specExactAgentUrls(agentUrl);
+    const authorizing = await this.authorizingAgentUrls(agentUrl);
     const result = await query<{ publisher_domain: string }>(
       `SELECT DISTINCT publisher_domain FROM (
          SELECT p.publisher_domain
@@ -1361,12 +1664,12 @@ export class FederatedIndexDatabase {
          UNION
          SELECT v.publisher_domain
            FROM v_effective_agent_authorizations v
-          WHERE v.agent_url_canonical = $2
+          WHERE v.agent_url_canonical = ANY($2::text[])
             AND v.agent_url = ANY($3::text[])
             AND v.property_rid IS NOT NULL
        ) sub
        ORDER BY publisher_domain`,
-      [agentUrl, registryAgentUrlLookupKey(agentUrl), specExact]
+      [agentUrl, authorizing.keys, authorizing.urls]
     );
     return result.rows.map(r => r.publisher_domain);
   }
@@ -1667,7 +1970,7 @@ export class FederatedIndexDatabase {
     publisherDomain: string
   ): Promise<'adagents_json' | 'agent_claim' | 'none'> {
     const canonicalDomain = canonicalizePublisherDomain(publisherDomain);
-    const specExact = await this.specExactAgentUrls(agentUrl);
+    const authorizing = await this.authorizingAgentUrls(agentUrl);
     const authResult = await query<{ source: string }>(
       `WITH unioned AS (
          SELECT source, 0 AS src_priority
@@ -1684,7 +1987,7 @@ export class FederatedIndexDatabase {
            END AS source,
            1 AS src_priority
            FROM v_effective_agent_authorizations v
-          WHERE v.agent_url_canonical = $3
+          WHERE v.agent_url_canonical = ANY($3::text[])
             AND v.agent_url = ANY($4::text[])
             AND v.publisher_domain = $2
             AND v.property_rid IS NULL
@@ -1694,7 +1997,7 @@ export class FederatedIndexDatabase {
         ORDER BY src_priority,
                  CASE source WHEN 'adagents_json' THEN 0 ELSE 1 END
         LIMIT 1`,
-      [agentUrl, canonicalDomain, registryAgentUrlLookupKey(agentUrl), specExact]
+      [agentUrl, canonicalDomain, authorizing.keys, authorizing.urls]
     );
 
     if (authResult.rows.length === 0) return 'none';
@@ -1827,7 +2130,7 @@ export class FederatedIndexDatabase {
     property_id?: string;
     publisher_domain?: string;
   }> {
-    const specExact = await this.specExactAgentUrls(agentUrl);
+    const authorizing = await this.authorizingAgentUrls(agentUrl);
     const result = await query<{
       id: string;
       publisher_domain: string;
@@ -1847,7 +2150,7 @@ export class FederatedIndexDatabase {
            JOIN v_effective_agent_authorizations v ON v.property_rid = cp.property_rid
           WHERE ci.identifier_type = $3
             AND ci.identifier_value = LOWER($4)
-            AND v.agent_url_canonical = $5
+            AND v.agent_url_canonical = ANY($5::text[])
             AND v.agent_url = ANY($6::text[])
             AND v.property_rid IS NOT NULL
        )
@@ -1857,8 +2160,8 @@ export class FederatedIndexDatabase {
         JSON.stringify([{ type: identifierType, value: identifierValue }]),
         identifierType,
         identifierValue,
-        registryAgentUrlLookupKey(agentUrl),
-        specExact,
+        authorizing.keys,
+        authorizing.urls,
       ]
     );
 
@@ -1963,4 +2266,21 @@ export class FederatedIndexDatabase {
       properties_by_type: propsByType,
     };
   }
+}
+
+/**
+ * Whether an `authorized_agents[]` entry's `effective_from` /
+ * `effective_until` window contains `now`, as `AgentValidator` reads it: no
+ * window always applies, and an unparseable bound never does.
+ */
+function withinEffectiveWindow(from: string | null, until: string | null, now: number): boolean {
+  if (from) {
+    const start = Date.parse(from);
+    if (Number.isNaN(start) || now < start) return false;
+  }
+  if (until) {
+    const end = Date.parse(until);
+    if (Number.isNaN(end) || now > end) return false;
+  }
+  return true;
 }

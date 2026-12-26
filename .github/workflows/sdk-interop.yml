@@ -23,9 +23,9 @@ on:
   workflow_dispatch:
     inputs:
       ts_sdk:
-        description: '@adcp/sdk: npm spec (default @adcp/sdk@beta) or git:<ref>'
+        description: '@adcp/sdk: npm spec (default @adcp/sdk@latest) or git:<ref>'
         required: false
-        default: '@adcp/sdk@beta'
+        default: '@adcp/sdk@latest'
       py_sdk:
         description: 'adcp: pip spec (default adcp>=10.0.0b0) or git:<ref>'
         required: false
@@ -54,7 +54,7 @@ concurrency:
 
 env:
   ADCP_INTEROP_ENV: ${{ github.workspace }}/.interop-env
-  TS_SDK: ${{ github.event.inputs.ts_sdk || '@adcp/sdk@beta' }}
+  TS_SDK: ${{ github.event.inputs.ts_sdk || '@adcp/sdk@latest' }}
   PY_SDK: ${{ github.event.inputs.py_sdk || 'adcp>=10.0.0b0' }}
 
 jobs:

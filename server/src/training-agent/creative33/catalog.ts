@@ -3,6 +3,11 @@ import { createHash } from 'node:crypto';
 import { getAgentUrl } from '../config.js';
 
 export const CREATIVE33_WIRE_VERSION = '3.3-beta.1';
+/**
+ * Committed dist/schemas tree the sandbox validates against
+ * (creative33/schema.ts). A runtime anchor: scripts/prune-runtime-artifacts.cjs
+ * imports this constant and keeps the tree in the Fly image.
+ */
 export const CREATIVE33_SCHEMA_VERSION = '3.3.0-beta.1';
 export const CREATIVE33_ROUTE = '/beta/3.3/creative';
 export const CREATIVE33_SIZES = [{ width: 300, height: 250 }, { width: 728, height: 90 }];

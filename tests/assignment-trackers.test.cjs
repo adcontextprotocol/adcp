@@ -36,9 +36,9 @@ const cases = [
     schema: 'creative/list-creatives-response.json', write: false,
     data: { status: 'completed', query_summary: { total_matching: 1, returned: 1 }, pagination: { has_more: false },
       creatives: [{ creative_id: 'hero', name: 'Hero', format_kind: 'image', status: 'approved',
-        created_date: '2026-10-15T12:00:00Z', updated_date: '2026-10-15T12:00:00Z',
+        created_at: '2026-10-15T12:00:00Z', updated_at: '2026-10-15T12:00:00Z',
         assignments: { assignment_count: 1, returned_assignment_count: 1, assignments_truncated: false,
-          assigned_packages: [{ package_id: 'pkg_display', assigned_date: '2026-10-15T12:00:00Z' }] } }] },
+          assigned_packages: [{ package_id: 'pkg_display', assigned_at: '2026-10-15T12:00:00Z' }] } }] },
     row: data => data.creatives[0].assignments.assigned_packages[0]
   },
   {

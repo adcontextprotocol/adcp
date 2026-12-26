@@ -3,6 +3,33 @@ import { readFileSync } from 'node:fs';
 import { complianceResultToDbInput, type ComplianceResult } from '../../src/addie/services/compliance-testing.js';
 import { classifyComplianceStep } from '../../src/compliance/step-disposition.js';
 
+// Copied from @adcp/sdk DETAILED_SKIP_TO_CANONICAL (17.0.0-beta.21). It is not
+// a public export and private SDK reach-ins are not allowed
+// (scripts/lint-sdk-shims.cjs), so add new SDK reasons here when the pin moves.
+const DETAILED_SKIP_TO_CANONICAL: Record<string, string> = {
+  probe_skipped: 'not_applicable',
+  not_in_only_vectors: 'not_applicable',
+  grader_skipped: 'not_applicable',
+  capability_profile_mismatch: 'not_applicable',
+  transport_ungradable: 'not_applicable',
+  signing_transport_unavailable: 'not_applicable',
+  mcp_mode_flattens_url_edges: 'not_applicable',
+  oauth_not_advertised: 'not_applicable',
+  rate_limit_not_triggered: 'not_applicable',
+  force_scenario_unsupported: 'not_applicable',
+  fixture_seed_unsupported: 'not_applicable',
+  fixture_unsatisfied: 'fixture_unsatisfied',
+  session_probe_ungradable: 'not_applicable',
+  capability_unsupported: 'not_applicable',
+  capability_prerequisite_unavailable: 'not_applicable',
+  sandbox_unsupported: 'not_applicable',
+  rate_abuse_opt_out: 'unsatisfied_contract',
+  missing_test_kit_contract: 'unsatisfied_contract',
+  live_side_effect_opt_in_required: 'unsatisfied_contract',
+  operator_skip: 'unsatisfied_contract',
+  controller_seeding_failed: 'prerequisite_failed',
+};
+
 const SDK_PACKAGE_VERSION = (
   JSON.parse(readFileSync(new URL('../../../package.json', import.meta.url), 'utf8')) as {
     dependencies: Record<string, string>;
@@ -68,6 +95,7 @@ describe('hosted compliance publication policy', () => {
     'capability_profile_mismatch', 'mcp_mode_flattens_url_edges', 'oauth_not_advertised',
     'rate_limit_not_triggered', 'force_scenario_unsupported', 'fixture_seed_unsupported',
     'fixture_unsatisfied', 'capability_unsupported', 'capability_prerequisite_unavailable',
+    'sandbox_unsupported',
   ])('never grades %s as an agent failure, independently of diagnostic text', skip_reason => {
     const input = complianceResultToDbInput(result([{ passed: false, skipped: true, skip_reason, error: 'failure' }]), agentUrl, 'production');
     expect(input.storyboard_statuses?.[0]).toMatchObject({ status: 'untested', steps_total: 0 });
@@ -140,6 +168,26 @@ describe('hosted compliance publication policy', () => {
       .toBe('not_applicable');
   });
 
+  it('classifies every detailed SDK skip reason without a canonical skip.reason', () => {
+    // The SDK projection keeps only the detailed reason, so a reason missing
+    // from the hosted lists silently grades as a failed step (#8830).
+    // Graded in classifyRunStep from the pinned storyboard's requires_contract.
+    const handledWithStoryboardMetadata = new Set(['missing_test_kit_contract']);
+    // Unverified signing is a coverage gap, never a pass (adcp-client#2954).
+    const deliberateSetupGaps = new Set(['signing_transport_unavailable']);
+
+    const entries = Object.entries(DETAILED_SKIP_TO_CANONICAL)
+      .filter(([detailed]) => !handledWithStoryboardMetadata.has(detailed));
+    expect(entries.length).toBeGreaterThan(0);
+    for (const [detailed, canonical] of entries) {
+      const disposition = classifyComplianceStep({ passed: true, skipped: true, skip_reason: detailed });
+      expect({ detailed, disposition }).not.toEqual({ detailed, disposition: 'failed' });
+      if (canonical !== 'not_applicable') continue;
+      const expected = deliberateSetupGaps.has(detailed) ? 'setup_gap' : 'not_applicable';
+      expect({ detailed, disposition }).toEqual({ detailed, disposition: expected });
+    }
+  });
+
   it('retains genuine dependency failures after a passed producer and unrelated neutral skip', () => {
     const input = complianceResultToDbInput(result([
       { passed: true, task: 'get_products' },
@@ -155,6 +203,19 @@ describe('hosted compliance publication policy', () => {
     expect(classifyComplianceStep({ skipped: true, skip_reason: 'controller_seeding_failed' })).toBe('setup_gap');
     expect(classifyComplianceStep({ passed: false, task: 'comply_test_controller' }, 'first/check')).toBe('failed');
     expect(classifyComplianceStep({ skipped: true, skip_reason: 'requirement_unmet', requirement: 'request_signer' })).toBe('setup_gap');
+  });
+
+  it('neutralizes a controller seed skipped because the agent declares no sandbox accounts', () => {
+    const seed = { passed: false, skipped: true, task: 'comply_test_controller', skip_reason: 'sandbox_unsupported' };
+    expect(classifyComplianceStep(seed, 'first/__controller_seeding__')).toBe('not_applicable');
+    expect(classifyComplianceStep({ ...seed, skip_reason: undefined, skip: { reason: 'sandbox_unsupported' } } as never,
+      'first/__controller_seeding__')).toBe('not_applicable');
+    // Other seeding skips stay setup gaps.
+    expect(classifyComplianceStep({ ...seed, skip_reason: 'controller_seeding_failed' }, 'first/__controller_seeding__')).toBe('setup_gap');
+    const run = result([seed]);
+    run.tracks[0].scenarios[0].scenario = 'first/__controller_seeding__' as never;
+    const input = complianceResultToDbInput(run, agentUrl, 'production');
+    expect(input.tracks_json?.[0]).toMatchObject({ has_coverage_gap_skip: false });
   });
 
   it('does not promote a skipped dependency track beside a healthy track', () => {

@@ -21,8 +21,7 @@
           "description": "Complete desired operator identity submitted by the buyer."
         },
         "requested_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "When the seller recorded the request."
         }
       },
@@ -47,8 +46,7 @@
           "description": "Complete desired operator identity submitted by the buyer."
         },
         "requested_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "When the seller recorded the request."
         },
         "reason": {

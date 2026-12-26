@@ -34,8 +34,12 @@ narrative: |
   and never changes an account's account_id for the life of the account. The
   natural key keeps working throughout 3.x.
 
-  The buyer provisions a fresh natural key, qualified by a per-run
-  operator_unit so no earlier run or fixture can have created it. It captures
+  The buyer provisions a fresh natural key under an operator used by no other
+  storyboard, qualified by a per-run operator_unit so no earlier run or
+  fixture can have created it. The dedicated operator also keeps this
+  scenario's account out of later storyboards that address the shared
+  acmeoutdoor.example + pinnacle-agency.example key without an operator_unit,
+  so it cannot make those references ACCOUNT_AMBIGUOUS. It captures
   the returned account_id and checks that the id and the natural key
   resolve the same account on list_accounts. An account-scoped task that names
   the account only by account_id must succeed instead of returning
@@ -109,7 +113,7 @@ phases:
           accounts:
             - brand:
                 domain: "acmeoutdoor.example"
-              operator: "pinnacle-agency.example"
+              operator: "pinnacle-stable-account.example"
               operator_unit:
                 id: "$context.stable_account_operator_unit_id"
                 name: "Stable account_id test"
@@ -161,7 +165,7 @@ phases:
             description: "The account_id resolves the provisioned brand"
           - check: field_value
             path: "accounts[0].operator"
-            value: "pinnacle-agency.example"
+            value: "pinnacle-stable-account.example"
             description: "The account_id resolves the provisioned operator"
           - check: field_equals_context
             path: "accounts[0].operator_unit.id"
@@ -179,7 +183,7 @@ phases:
           account:
             brand:
               domain: "acmeoutdoor.example"
-            operator: "pinnacle-agency.example"
+            operator: "pinnacle-stable-account.example"
             operator_unit:
               id: "$context.stable_account_operator_unit_id"
             sandbox: true
@@ -241,7 +245,7 @@ phases:
           accounts:
             - brand:
                 domain: "acmeoutdoor.example"
-              operator: "pinnacle-agency.example"
+              operator: "pinnacle-stable-account.example"
               operator_unit:
                 id: "$context.stable_account_operator_unit_id"
                 name: "Stable account_id test"

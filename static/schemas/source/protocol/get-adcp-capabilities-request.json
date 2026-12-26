@@ -13,7 +13,7 @@
   "properties": {
     "protocols": {
       "type": "array",
-      "description": "Specific protocols to query capabilities for. If omitted, returns capabilities for all supported protocols.",
+      "description": "Specific protocols to query capabilities for. Values match `supported_protocols` on the response. If omitted, returns capabilities for all supported protocols.",
       "items": {
         "type": "string",
         "enum": [
@@ -21,7 +21,9 @@
           "signals",
           "governance",
           "sponsored_intelligence",
-          "creative"
+          "creative",
+          "brand",
+          "measurement"
         ]
       },
       "minItems": 1

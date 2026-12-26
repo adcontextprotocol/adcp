@@ -28,8 +28,7 @@
       "description": "What the bounds count. Absent means individuals, unless the field that carries the object states another default (collection-distribution followers counts accounts), so existing sizes keep their meaning. A seller that matches to households or devices, as many CTV and streaming platforms do, says so here rather than reporting those counts as people. Buyers MUST NOT compare or rank two sizes whose units differ. custom is excluded because it is not comparable across parties."
     },
     "as_of": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "ISO 8601 timestamp of when the seller or its platform computed this size. Omitted when the seller does not know. Sizes drift as membership and matching change, so buyers comparing two reads should compare as_of first."
     }
   },

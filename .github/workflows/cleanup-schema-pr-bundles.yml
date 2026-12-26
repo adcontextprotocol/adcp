@@ -136,7 +136,10 @@ jobs:
                 --endpoint-url "${endpoint}" \
                 --region auto \
                 --no-cli-pager > "${result}"
-              python3 -c 'import json, sys; errors=json.load(open(sys.argv[1])).get("Errors", []); errors and sys.exit(f"R2 deletion errors: {errors}")' "${result}"
+              # The payload sets "Quiet": true, so a delete where every key
+              # succeeds returns no body at all. Only a non-empty result can
+              # carry "Errors"; an empty one means the whole batch was deleted.
+              python3 -c 'import json, sys; text=open(sys.argv[1]).read().strip(); errors=json.loads(text).get("Errors", []) if text else []; errors and sys.exit(f"R2 deletion errors: {errors}")' "${result}"
             done
             echo "Deleted ${stale_count} schema PR bundle object(s) older than ${RETENTION_DAYS} days."
           fi

@@ -255,6 +255,24 @@ export function formatSlackMessage(record: ConversationInsightsRecord) {
     }
   }
 
+  const certificationWrites = Object.entries(stats.certification_writes ?? {})
+    .filter(([, toolStats]) => toolStats.calls > 0);
+  if (certificationWrites.length > 0) {
+    // Gate rejections are a normal teaching outcome (the learner has not met a
+    // requirement yet). Unsaved writes and unknown outcomes are the signal:
+    // the learner's progress was not recorded.
+    sections.push('\n*Certification writes* (calls · saved · gate rejections · unsaved · unknown outcome)');
+    for (const [name, toolStats] of certificationWrites) {
+      const evidence = toolStats.unsaved_writes + toolStats.unknown_outcomes > 0
+        ? formatEvidenceLinks(toolStats.thread_ids)
+        : '';
+      sections.push(
+        `• *${name}*: ${toolStats.calls} · ${toolStats.saved} · ${toolStats.gate_rejections}`
+        + ` · ${toolStats.unsaved_writes} · ${toolStats.unknown_outcomes}${evidence}`,
+      );
+    }
+  }
+
   if (stats.escalation_count > 0) {
     const escalationBreakdown = Object.entries(stats.escalation_by_category)
       .map(([category, count]) => `${category}: ${count}`)

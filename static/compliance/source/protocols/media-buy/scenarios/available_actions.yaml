@@ -251,11 +251,11 @@ phases:
                 format_option_id: "$context.available_actions_format_option_id"
               assets:
                 image:
-                  asset_type: "image"
-                  url: "https://cdn.pinnacle-agency.example/available-actions-display.png"
-                  width: 300
-                  height: 250
-                  mime_type: "image/png"
+                  - asset_type: "image"
+                    url: "https://cdn.pinnacle-agency.example/available-actions-display.png"
+                    width: 300
+                    height: 250
+                    mime_type: "image/png"
           idempotency_key: "$generate:uuid_v4#available_actions_sync_creative"
           context:
             correlation_id: "available_actions--sync_creative"
@@ -336,7 +336,6 @@ phases:
             value:
               action: "extend_flight"
               mode: "requires_approval"
-              terms_ref: "terms://available-actions/extension"
             description: "Created buy carries the approval-routed flight extension action"
           - check: field_contains
             path: "available_actions[*]"
@@ -344,9 +343,6 @@ phases:
               action: "cancel"
               mode: "requires_approval"
             description: "Created buy carries the approval-routed cancellation action"
-          - check: field_present
-            path: "valid_actions"
-            description: "Legacy valid_actions may still be present during the 3.x deprecation window"
 
   - id: read_persisted_buy_actions
     title: "Read persisted buy actions"

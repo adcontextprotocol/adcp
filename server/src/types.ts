@@ -71,6 +71,12 @@ export type ProbeErrorKind =
   | 'auth_required'
   | 'wrong_path'
   | 'unreachable'
+  /**
+   * The agent was reached but failed with a retryable transport error
+   * (connection reset or refused, timeout, HTTP 429/502/503/504) on every
+   * attempt. Says nothing about whether the registered URL is right.
+   */
+  | 'transient'
   | 'unknown';
 
 export interface AgentHealth {
@@ -321,6 +327,13 @@ export interface AuthorizationResult {
     placement_tags?: string[];
     effective_from?: string;
     effective_until?: string;
+    /**
+     * The keys the agent may sign with for this publisher, across EVERY
+     * entry that authorizes it for the requested scope (#9016): the union of
+     * their pins, or absent when any of them has no `signing_keys`, which
+     * means no restriction. The other fields above describe the first such
+     * entry in document order.
+     */
     signing_keys?: AgentSigningKey[];
   };
 }
@@ -1064,6 +1077,28 @@ export interface WorkingGroupMembership {
   updated_at: Date;
 }
 
+/**
+ * Membership entry shown to callers who are neither a site admin nor a leader
+ * of the group. Only members with a public community profile (users.is_public)
+ * appear, with the same name and organization the public people directory
+ * shows for them.
+ */
+export interface PublicWorkingGroupMember {
+  user_name: string;
+  user_org_name: string | null;
+  user_slug: string | null;
+}
+
+/**
+ * Leader entry shown to callers who are neither a site admin nor a leader of
+ * the group: display name and organization, without account identifiers.
+ */
+export interface PublicWorkingGroupLeader {
+  name: string | null;
+  org_name: string | null;
+  created_at: Date;
+}
+
 export interface CreateWorkingGroupInput {
   name: string;
   slug: string;
@@ -1230,6 +1265,7 @@ export interface AgentCompliance {
     passed_count: number;
     duration_ms: number;
     has_coverage_gap_skip?: boolean;
+    has_runner_gap_skip?: boolean;
     skipped_by_reason?: Record<string, number>;
   }>;
   coverage_incomplete?: boolean;

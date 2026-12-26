@@ -14,13 +14,11 @@
       "description": "Category of the event"
     },
     "starts": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "When the event starts (ISO 8601)"
     },
     "ends": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "When the event ends (ISO 8601). Omit for single-day events."
     }
   },

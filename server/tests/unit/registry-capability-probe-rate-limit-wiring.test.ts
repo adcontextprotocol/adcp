@@ -20,6 +20,7 @@ vi.mock('../../src/middleware/rate-limit.js', () => ({
   bulkResolveRateLimiter: limiterMocks.pass,
   brandBulkDomainRateLimiter: limiterMocks.pass,
   brandCreationRateLimiter: limiterMocks.pass,
+  brandRefreshRateLimiter: limiterMocks.pass,
   capabilityProbeRateLimiter: limiterMocks.capabilityProbe,
   storyboardEvalRateLimiter: limiterMocks.storyboardEval,
   storyboardStepRateLimiter: limiterMocks.storyboardStep,

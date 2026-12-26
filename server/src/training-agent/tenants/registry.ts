@@ -50,6 +50,7 @@ import { buildCreativeTenantConfig } from './creative.js';
 import { buildCreativeBuilderTenantConfig } from './creative-builder.js';
 import { buildBrandTenantConfig } from './brand.js';
 import { buildSiTenantConfig } from './si.js';
+import { INVENTORY_TENANT_IDS, buildInventoryTenantConfig } from './inventory.js';
 import { createLogger } from '../../logger.js';
 import { TRAINING_AGENT_CURRENT_ADCP_VERSION, type TrainingContext } from '../types.js';
 import { TRAINING_AGENT_CANDIDATE_ADCP_VERSION, TRAINING_AGENT_HOSTED_PREVIEW } from '../candidate-version.js';
@@ -213,13 +214,18 @@ function buildDefaultServerOptions(
       ? '3.3'
       : storyboardCompat?.version === '3.0'
         ? '3.0'
-        : preview
+        : preview && TRAINING_AGENT_HOSTED_PREVIEW
           ? TRAINING_AGENT_HOSTED_PREVIEW.wireVersion
           : TRAINING_AGENT_CANDIDATE_ADCP_VERSION ?? TRAINING_AGENT_CURRENT_ADCP_VERSION,
     ...(!identity33 && !preview && TRAINING_AGENT_CANDIDATE_ADCP_VERSION && storyboardCompat?.version !== '3.0' && {
       defaultAdcpVersion: TRAINING_AGENT_CURRENT_ADCP_VERSION,
     }),
     ...(identity33 && { identity33 }),
+    // @adcp/sdk 17.1.0 serves a `3.3-rc.3` pin as 3.3 by default. The
+    // training agent keeps its own policy for that pin: the routes that list
+    // the retained preview serve it from its own bundle, and the other tenant
+    // registries refuse it (served-release-shape.test.ts).
+    wireVersionAliases: false,
     idempotency: withSellerManagedIdempotencyReplay(getSdkIdempotencyStore(), taskRegistry),
     webhooks: getWebhookSigningMaterial(),
     // Preserve terminal inline callbacks when supported by the SDK; actual
@@ -239,6 +245,14 @@ function buildDefaultServerOptions(
     responseEnhancer: releaseLineEchoEnhancer,
     validation: storyboardCompat?.version === '3.0'
       ? { requests: 'off', responses: 'off' }
+      // @adcp/sdk 17.0.0's identity33 validator compiles the 3.3.0 GA tool
+      // schemas without the documents their absolute `$ref`s name
+      // (core/version-envelope.json), so every 3.3 call on this route throws
+      // "can't resolve reference" instead of validating. 17.0.0-beta.40, on
+      // the 3.3.0-rc.3 bundle, did not. Validation stays on for every other
+      // registry; restore it here once the SDK resolves those refs.
+      : identity33
+        ? { requests: 'off', responses: 'off' }
       // SDK 14 surfaces several useful legacy-response diagnostics, but a
       // global strict gate would reject otherwise compatible non-compact
       // tenant flows. Roll those findings down in warning mode while the new
@@ -329,6 +343,10 @@ export function createRegistryHolder(options: {
           { id: 'creative-builder', taskRegistry: pickTaskRegistry('creative-builder'), cfg: buildCreativeBuilderTenantConfig(hostBase, options) },
           { id: 'brand', taskRegistry: pickTaskRegistry('brand'), cfg: buildBrandTenantConfig(hostBase, options) },
           { id: 'si', taskRegistry: pickTaskRegistry('si'), cfg: buildSiTenantConfig(hostBase, options) },
+          // Inventory tenants serve only the current wire, never the 3.0 compat route.
+          ...(options.storyboardCompat?.version === '3.0' ? [] : INVENTORY_TENANT_IDS.map(id => (
+            { id, taskRegistry: pickTaskRegistry(id), cfg: buildInventoryTenantConfig(id, hostBase, options), optional: true }
+          ))),
         ].filter(({ id }) => !options.tenantIds || options.tenantIds.includes(id));
         const tConfigs = Date.now();
         // awaitFirstValidation:true blocks until the no-op validator
@@ -336,7 +354,7 @@ export function createRegistryHolder(options: {
         // would race the background validation and see 'pending' (refused
         // traffic) for the first ~10ms.
         await Promise.all(
-          configs.map(async ({ id, taskRegistry, cfg }) => {
+          configs.map(async ({ id, taskRegistry, cfg, ...entry }) => {
             const start = Date.now();
             try {
               await reg.register(cfg.tenantId, {
@@ -358,6 +376,9 @@ export function createRegistryHolder(options: {
                 },
                 'Tenant register failed',
               );
+              // An inventory tenant (#9025) that fails to register stays
+              // down without taking the other tenants with it.
+              if ('optional' in entry && entry.optional) return;
               throw err;
             }
           }),

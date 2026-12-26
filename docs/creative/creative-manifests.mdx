@@ -15,17 +15,17 @@ A creative manifest supplies concrete assets that satisfy a canonical format dec
 {
   "format_kind": "image",
   "assets": {
-    "image_main": {
+    "image_main": [{
       "asset_type": "image",
       "url": "https://cdn.acmeoutdoor.example/trail-pro-300x250.png",
       "width": 300,
       "height": 250,
       "alt_text": "Trail Pro hiking boot on a mountain path"
-    },
-    "landing_page_url": {
+    }],
+    "landing_page_url": [{
       "asset_type": "url",
       "url": "https://acmeoutdoor.example/trail-pro"
-    }
+    }]
   }
 }
 ```
@@ -52,13 +52,13 @@ Publisher option:
     "format_option_id": "vertical_video"
   },
   "assets": {
-    "video_main": {
+    "video_main": [{
       "asset_type": "video",
       "url": "https://cdn.acmeoutdoor.example/vertical-launch.mp4",
       "width": 1080,
       "height": 1920,
       "duration_ms": 30000
-    }
+    }]
   }
 }
 ```
@@ -73,12 +73,12 @@ Product-local option:
     "format_option_id": "homepage_image_300x250"
   },
   "assets": {
-    "image_main": {
+    "image_main": [{
       "asset_type": "image",
       "url": "https://cdn.acmeoutdoor.example/homepage.png",
       "width": 300,
       "height": 250
-    }
+    }]
   }
 }
 ```
@@ -100,7 +100,7 @@ A product-scoped reference resolves only with the enclosing product/package cont
 {
   "creative_manifest": {
     "format_kind": "video_hosted",
-    "assets": { "video_main": { "asset_type": "video", "url": "https://cdn.acmeoutdoor.example/launch.mp4" } }
+    "assets": { "video_main": [{ "asset_type": "video", "url": "https://cdn.acmeoutdoor.example/launch.mp4" }] }
   }
 }
 ```
@@ -111,7 +111,7 @@ This keeps manifests portable across compatible sellers and prevents a productio
 
 Validate a manifest against the selected product or publisher declaration:
 
-1. Resolve `format_option_ref` when present; otherwise select the unambiguous compatible `format_kind` declaration.
+1. Resolve `format_option_ref` when present. When it is absent, the target product's `format_options` must contain exactly one declaration with the manifest's `format_kind`; validate against that declaration. When two or more declarations share that `format_kind`, reject the manifest for the missing `format_option_ref`, even if its assets satisfy only one of them.
 2. Confirm all required slots are present.
 3. Validate each asset against its declared type and technical constraints.
 4. Check fixed dimensions, durations, codecs, file-size limits, and required disclosures.

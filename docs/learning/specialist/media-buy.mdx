@@ -50,7 +50,7 @@ See the [Compliance Catalog](/docs/building/verification/compliance-catalog) for
   generations, derive expected periods independently, distinguish obligation
   creation at `period.end` from report lateness at `expected_at`, and use
   `get_reporting_status` rather than doorbells as the authoritative repair path
-- Use `get_media_buys` to check status, `valid_actions`, and creative approvals before acting
+- Use `get_media_buys` to check status, `available_actions`, and creative approvals before acting
 - Interpret seller indicators as current relationship-scoped state: explain why creative fatigue belongs to one package–creative assignment, why the same creative may be fatigued on one seller but not another, and why provider methodology belongs in `ext`
 - Handle pricing negotiation, budget allocation, and multi-agent orchestration
 - Use refinement and package requests for complex buying scenarios
@@ -277,7 +277,7 @@ For the indicator exercise, Addie supplies this compact creative-library fixture
       {
         "media_buy_id": "mb_a",
         "package_id": "pkg_social",
-        "assigned_date": "2026-08-01T00:00:00Z",
+        "assigned_at": "2026-08-01T00:00:00Z",
         "approval_status": "approved",
         "indicator_types_evaluated": [
           "creative_fatigue",
@@ -302,7 +302,7 @@ For the indicator exercise, Addie supplies this compact creative-library fixture
       {
         "media_buy_id": "mb_b",
         "package_id": "pkg_social",
-        "assigned_date": "2026-08-01T00:00:00Z",
+        "assigned_at": "2026-08-01T00:00:00Z",
         "approval_status": "approved",
         "indicator_types_evaluated": ["creative_fatigue"],
         "indicators_as_of": "2026-08-04T12:00:00Z",
@@ -311,7 +311,7 @@ For the indicator exercise, Addie supplies this compact creative-library fixture
       {
         "media_buy_id": "mb_c",
         "package_id": "pkg_social",
-        "assigned_date": "2026-08-01T00:00:00Z",
+        "assigned_at": "2026-08-01T00:00:00Z",
         "approval_status": "pending_review"
       }
     ]
