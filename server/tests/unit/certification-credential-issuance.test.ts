@@ -53,6 +53,7 @@ const awardedRow = {
   certifier_issuance_key: null,
   certifier_issuance_state: 'not_started' as const,
   certifier_delivery_state: 'not_started' as const,
+  track_names: null as string | null,
 };
 
 function setDbRow(row = awardedRow) {
@@ -112,6 +113,16 @@ describe('certification credential issuance', () => {
     expect(mocks.query.mock.calls.some(([sql]) => sql.includes('pg_try_advisory_lock'))).toBe(true);
     expect(mocks.query.mock.calls.some(([sql]) => sql.includes('certifier_credential_id IS NULL'))).toBe(true);
     expect(mocks.end).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends the completed track names as a custom attribute', async () => {
+    setDbRow({ ...awardedRow, track_names: 'Publisher / Seller' });
+
+    await ensureCertifierCredential({ userId: 'user_learner', credentialId: 'practitioner' });
+
+    expect(mocks.createDraft).toHaveBeenCalledWith(expect.objectContaining({
+      customAttributes: { track_name: 'Publisher / Seller' },
+    }));
   });
 
   it('gates issuance when no real first name can be resolved', async () => {
