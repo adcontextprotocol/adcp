@@ -13,6 +13,11 @@ const CERTIFIER_API_TOKEN = process.env.CERTIFIER_API_TOKEN;
 const CERTIFIER_API_URL = 'https://api.certifier.io/v1';
 const CERTIFIER_VERSION = '2022-10-26';
 const CERTIFIER_TIMEOUT_MS = 15_000;
+// Certifier caps search pages at 100 records.
+const CERTIFIER_SEARCH_PAGE_SIZE = 100;
+// One learner has a handful of credentials; more pages than this means the
+// filter was not applied, and a partial scan must not be read as "no draft".
+const CERTIFIER_SEARCH_MAX_PAGES = 5;
 const DEFINITIVE_PRE_DISPATCH_ERROR_CODES = new Set([
   'ECONNREFUSED',
   'ENOTFOUND',
@@ -181,6 +186,43 @@ export async function getCredential(credentialId: string): Promise<CertifierCred
   const client = getClient();
   const response = await client.get<CertifierCredential>(`/credentials/${credentialId}`);
   return response.data;
+}
+
+interface CertifierSearchPage {
+  data?: unknown;
+  pagination?: { next?: string | null } | null;
+}
+
+/**
+ * Find every credential addressed to a recipient email, across all groups.
+ *
+ * Recovery uses this to settle a draft-creation call whose outcome is unknown:
+ * the caller filters by group locally, so a provider-side filter mismatch can
+ * only widen the result set, never hide a draft and cause a second creation.
+ * An unexpected response shape throws instead of reading as "no match".
+ */
+export async function searchCredentialsByRecipientEmail(email: string): Promise<CertifierCredential[]> {
+  const client = getClient();
+  const found: CertifierCredential[] = [];
+  let cursor: string | null = null;
+
+  for (let page = 0; page < CERTIFIER_SEARCH_MAX_PAGES; page++) {
+    const body: Record<string, unknown> = {
+      filter: { recipient: { email: { equals: email } } },
+      limit: CERTIFIER_SEARCH_PAGE_SIZE,
+    };
+    if (cursor) body.cursor = cursor;
+
+    const response = await client.post<CertifierSearchPage>('/credentials/search', body);
+    if (!Array.isArray(response.data?.data)) {
+      throw new Error('Certifier credential search returned an unexpected response shape');
+    }
+    found.push(...(response.data.data as CertifierCredential[]));
+    cursor = response.data.pagination?.next ?? null;
+    if (!cursor) return found;
+  }
+
+  throw new Error('Certifier credential search exceeded the page bound; refusing a partial match');
 }
 
 export interface UpdateCredentialOptions {

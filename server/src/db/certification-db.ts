@@ -160,6 +160,7 @@ export interface UserCredential {
   certifier_credential_id: string | null;
   certifier_public_id: string | null;
   certifier_badge_url: string | null;
+  certifier_issuance_state: string;
 }
 
 export type { S2CanonicalFormatsDeltaStatus };
@@ -1308,6 +1309,58 @@ export async function hasEligibleMissingCredentialForModule(
     if (eligible) return true;
   }
   return false;
+}
+
+export interface CertifierIssuanceRecoveryCandidate {
+  id: string;
+  workos_user_id: string;
+  credential_id: string;
+  tier: number;
+  name: string;
+  email: string;
+  certifier_issuance_state: string;
+}
+
+/**
+ * Awarded credentials whose Certifier issuance stopped part-way: a draft
+ * creation that never settled (crash or ambiguous failure), a draft that was
+ * never issued, or an issued credential still missing its badge image.
+ * Unsettled claims are only returned once older than `staleSeconds`, so a
+ * call still in flight is never raced.
+ */
+export async function getCertifierIssuanceRecoveryCandidates(
+  staleSeconds: number,
+  limit: number,
+): Promise<CertifierIssuanceRecoveryCandidate[]> {
+  const result = await query<CertifierIssuanceRecoveryCandidate>(
+    `SELECT uc.id, uc.workos_user_id, uc.credential_id, cc.tier, uc.certifier_issuance_state,
+            COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''), u.email) AS name,
+            u.email
+       FROM user_credentials uc
+       JOIN certification_credentials cc ON cc.id = uc.credential_id
+       JOIN users u ON u.workos_user_id = uc.workos_user_id
+      WHERE cc.certifier_group_id IS NOT NULL
+        AND (
+          (uc.certifier_issuance_state IN ('creating', 'reconcile_required')
+            AND (uc.certifier_issuance_claimed_at IS NULL
+              OR uc.certifier_issuance_claimed_at < NOW() - make_interval(secs => $1)))
+          -- Later states need the external ID; a row that lost it is a manual
+          -- repair and would only fail (and burn a batch slot) every run.
+          OR (uc.certifier_issuance_state IN ('draft_created', 'issuing')
+            AND uc.certifier_credential_id IS NOT NULL
+            AND (uc.certifier_issuance_claimed_at IS NULL
+              OR uc.certifier_issuance_claimed_at < NOW() - make_interval(secs => $1)))
+          OR (uc.certifier_issuance_state = 'issued'
+            AND uc.certifier_credential_id IS NOT NULL
+            AND uc.certifier_badge_url IS NULL)
+        )
+      -- Random order keeps rows that fail on every run (for example a group
+      -- with no badge design) from starving the rest of a bounded batch.
+      ORDER BY random()
+      LIMIT $2`,
+    [staleSeconds, limit],
+  );
+  return result.rows;
 }
 
 // =====================================================

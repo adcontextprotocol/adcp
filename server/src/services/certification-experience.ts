@@ -204,7 +204,9 @@ export async function getCertificationModuleExperience(
       credentialRow.certifier_group_id === null
       || Boolean(credentialRow.certifier_credential_id && credentialRow.certifier_public_id)
     );
-    const processing = ['creating', 'draft_created', 'issuing'].includes(
+    // `reconcile_required` is settled by the certification-recovery job, so
+    // the learner sees it as in progress rather than as a support case.
+    const processing = ['creating', 'draft_created', 'issuing', 'reconcile_required'].includes(
       credentialRow.certifier_issuance_state ?? '',
     );
     credentialState = issued ? 'issued' : processing ? 'processing' : 'action_required';
