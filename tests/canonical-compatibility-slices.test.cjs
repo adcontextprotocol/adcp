@@ -49,7 +49,7 @@ async function runSlice(name, { shapes = ['image'], named = true, differentCusto
       const page = paginate ? catalog.slice(offset, offset + 1) : catalog;
       const hasMore = paginate && offset + 1 < catalog.length;
       return { success: true, data: {
-        status: 'completed', products: page, cache_scope: 'account', wholesale_feed_version: 'native-formats-v1',
+        status: 'completed', products: page, cache_scope: 'account', listing_version: 'native-formats-v1',
         ...(paginate ? { pagination: { has_more: hasMore, ...(hasMore ? { cursor: String(offset + 1) } : {}) } } : {}),
         ...(page.some(product => product.product_id === 'canonical_formats_divergent_display') ? {
           errors: [{ code: 'FORMAT_DECLARATION_DIVERGENT', source: 'producer', message: 'The seeded format projections diverge' }],
@@ -78,7 +78,7 @@ async function runSlice(name, { shapes = ['image'], named = true, differentCusto
   const result = await runStoryboard('https://seller.example/mcp', storyboard, {
     protocol: 'mcp', agentTools: tools,
     _profile: { tools, raw_capabilities: {
-      supported_protocols: ['media_buy'], media_buy: { buying_modes: ['brief', 'wholesale'] },
+      supported_protocols: ['media_buy'], media_buy: { buying_modes: ['brief', 'listed'] },
       compliance_testing: { scenarios: ['seed_account', 'seed_product'] },
     } },
     _controllerCapabilities: { detected: true, scenarios: ['seed_account', 'seed_product'] },
@@ -198,7 +198,7 @@ async function runManifestRouting({ inlineCreatives = true, infersFromAssetFit =
       if (task === 'get_products') {
         return { success: true, data: {
           status: 'completed', products: [...products.values()], cache_scope: 'account',
-          wholesale_feed_version: 'manifest-routing-v1', context: request.context,
+          listing_version: 'manifest-routing-v1', context: request.context,
         } };
       }
       if (task === 'comply_test_controller') {
@@ -226,7 +226,7 @@ async function runManifestRouting({ inlineCreatives = true, infersFromAssetFit =
     protocol: 'mcp', agentTools: tools,
     _profile: { tools, raw_capabilities: {
       supported_protocols: ['media_buy'],
-      media_buy: { buying_modes: ['wholesale'], features: { inline_creative_management: inlineCreatives } },
+      media_buy: { buying_modes: ['listed'], features: { inline_creative_management: inlineCreatives } },
       compliance_testing: { scenarios: ['seed_account', 'seed_product'] },
     } },
     _controllerCapabilities: { detected: true, scenarios: ['seed_account', 'seed_product'] },

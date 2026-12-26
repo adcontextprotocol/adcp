@@ -121,7 +121,7 @@ for (const name of metricAndFormatScenarios) {
         phases: [{ id: 'pricing_setup', title: 'Pricing setup', steps }],
       }, {
         _profile: { tools, raw_capabilities: {
-          media_buy: { buying_modes: ['wholesale'], features: { committed_metrics_supported: true } },
+          media_buy: { buying_modes: ['listed'], features: { committed_metrics_supported: true } },
           compliance_testing: { scenarios: ['seed_product', 'seed_pricing_option'] },
         } },
         agentTools: tools,
@@ -201,7 +201,7 @@ for (const defect of [null, 'wrong_product', 'split_format', 'broken_projection'
     }, {
       agentTools: tools,
       _profile: { tools, raw_capabilities: {
-        media_buy: { buying_modes: ['wholesale'] }, compliance_testing: { scenarios: ['seed_product'] },
+        media_buy: { buying_modes: ['listed'] }, compliance_testing: { scenarios: ['seed_product'] },
       } },
       _client: {
         resetContext() {},

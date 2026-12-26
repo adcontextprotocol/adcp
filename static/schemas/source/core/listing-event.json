@@ -1,8 +1,8 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "/schemas/core/wholesale-feed-event.json",
-  "title": "Wholesale Feed Event",
-  "description": "A single change event emitted by an AdCP agent's wholesale product feed, wholesale signals feed, or (experimental, media_buy.collection_catalog) collection card catalog, and delivered inside wholesale-feed-webhook payloads. Events are denormalized so consumers can update local state without polling list_products / get_signals / list_collections. This is distinct from buyer-provided feeds managed by sync_catalogs. The discriminator is event_type; each branch defines the payload shape.",
+  "$id": "/schemas/core/listing-event.json",
+  "title": "Listing Event",
+  "description": "A single change event emitted by an AdCP agent's product listing, signals listing, or (experimental, media_buy.collection_catalog) collection card catalog, and delivered inside listing-webhook payloads. Events are denormalized so consumers can update local state without polling list_products / get_signals / list_collections. This is distinct from buyer-provided feeds managed by sync_catalogs. The discriminator is event_type; each branch defines the payload shape.",
   "type": "object",
   "discriminator": {
     "propertyName": "event_type"
@@ -19,7 +19,7 @@
     "event_id": {
       "type": "string",
       "format": "uuid",
-      "description": "Stable logical event identifier for this wholesale feed change. MUST equal the enclosing webhook notification_id. UUID v7 is RECOMMENDED so receivers can detect obvious out-of-order delivery; missed or distrusted pushes are repaired through list_products / get_signals / list_collections."
+      "description": "Stable logical event identifier for this listing change. MUST equal the enclosing webhook notification_id. UUID v7 is RECOMMENDED so receivers can detect obvious out-of-order delivery; missed or distrusted pushes are repaired through list_products / get_signals / list_collections."
     },
     "event_type": {
       "type": "string",
@@ -32,7 +32,7 @@
         "signal.updated",
         "signal.priced",
         "signal.removed",
-        "wholesale_feed.bulk_change",
+        "listing.bulk_change",
         "collection_card.updated",
         "collection_card.removed",
         "collection_catalog.bulk_change"
@@ -47,11 +47,11 @@
         "collection",
         "feed"
       ],
-      "description": "Entity class. 'product' for product.* events, 'signal' for signal.* events, 'collection' for collection_card.* events, 'feed' for wholesale_feed.bulk_change and collection_catalog.bulk_change."
+      "description": "Entity class. 'product' for product.* events, 'signal' for signal.* events, 'collection' for collection_card.* events, 'feed' for listing.bulk_change and collection_catalog.bulk_change."
     },
     "entity_id": {
       "type": "string",
-      "description": "Entity identifier. For product.* events, the product_id. For signal.* events, the signal_agent_segment_id. For collection_card.* events, an opaque seller-defined card id: receivers key the card mirror on the payload's (publisher_domain, collection_id), never on entity_id. For wholesale_feed.bulk_change and collection_catalog.bulk_change, an agent-defined operation id."
+      "description": "Entity identifier. For product.* events, the product_id. For signal.* events, the signal_agent_segment_id. For collection_card.* events, an opaque seller-defined card id: receivers key the card mirror on the payload's (publisher_domain, collection_id), never on entity_id. For listing.bulk_change and collection_catalog.bulk_change, an agent-defined operation id."
     },
     "created_at": {
       "$ref": "/schemas/core/timestamp.json",
@@ -64,7 +64,7 @@
   },
   "oneOf": [
     {
-      "description": "product.created — a new product was added to the agent's wholesale product feed.",
+      "description": "product.created — a new product was added to the agent's product listing.",
       "properties": {
         "event_type": {
           "const": "product.created"
@@ -190,7 +190,7 @@
             },
             "effective_at": {
               "$ref": "/schemas/core/timestamp.json",
-              "description": "When the price change takes effect. A value in the future is a pre-announcement: consumers MAY warm caches but MUST NOT bind decisions until the effective time has passed. See specs/wholesale-feed-webhooks.md §`effective_at` and pre-announce."
+              "description": "When the price change takes effect. A value in the future is a pre-announcement: consumers MAY warm caches but MUST NOT bind decisions until the effective time has passed. See specs/listing-webhooks.md §`effective_at` and pre-announce."
             },
             "retracts_event_id": {
               "type": "string",
@@ -247,7 +247,7 @@
       ]
     },
     {
-      "description": "signal.created — a new signal was added to the agent's wholesale signals feed.",
+      "description": "signal.created — a new signal was added to the agent's signals listing.",
       "properties": {
         "event_type": {
           "const": "signal.created"
@@ -369,7 +369,7 @@
             },
             "effective_at": {
               "$ref": "/schemas/core/timestamp.json",
-              "description": "When the price change takes effect. A value in the future is a pre-announcement: consumers MAY warm caches but MUST NOT bind decisions until the effective time has passed. See specs/wholesale-feed-webhooks.md §`effective_at` and pre-announce."
+              "description": "When the price change takes effect. A value in the future is a pre-announcement: consumers MAY warm caches but MUST NOT bind decisions until the effective time has passed. See specs/listing-webhooks.md §`effective_at` and pre-announce."
             },
             "retracts_event_id": {
               "type": "string",
@@ -424,10 +424,10 @@
       ]
     },
     {
-      "description": "wholesale_feed.bulk_change — fast-forward event emitted when a single operation affects many entities in one feed. Consumers SHOULD repair products through list_products and signals through get_signals.",
+      "description": "listing.bulk_change — fast-forward event emitted when a single operation affects many entities in one feed. Consumers SHOULD repair products through list_products and signals through get_signals.",
       "properties": {
         "event_type": {
-          "const": "wholesale_feed.bulk_change"
+          "const": "listing.bulk_change"
         },
         "entity_type": {
           "const": "feed"
@@ -453,7 +453,7 @@
             "recommendation": {
               "type": "string",
               "enum": [
-                "wholesale_resync"
+                "listing_resync"
               ],
               "description": "Advisory recommendation. Consumers SHOULD repair by re-reading the affected feed named by affected_entity_type; the recommendation is not a synchronized trigger. Modeled as a single-value enum (not a boolean) so future minor versions can extend the recommendation vocabulary without a breaking shape change. Consumers MUST be prepared to ignore unknown recommendation values."
             },
@@ -466,7 +466,7 @@
                 "product",
                 "signal"
               ],
-              "description": "Which wholesale feed this bulk operation touched. A bulk operation that changes both products and signals MUST emit one webhook per feed so each envelope carries the correct post-change wholesale_feed_version."
+              "description": "Which listing this bulk operation touched. A bulk operation that changes both products and signals MUST emit one webhook per feed so each envelope carries the correct post-change listing_version."
             }
           },
           "additionalProperties": true
@@ -553,7 +553,7 @@
       ]
     },
     {
-      "description": "collection_catalog.bulk_change — experimental (media_buy.collection_catalog). Fast-forward event when one operation touches more collection cards than per-card events can usefully carry (the wholesale feed threshold: more than 5% of the catalog or more than 100 cards, whichever is smaller), such as a scheduled follower-count sweep. Carries no cards. Consumers drop their stored collections_version and replace the mirror from a complete unfiltered list_collections read.",
+      "description": "collection_catalog.bulk_change — experimental (media_buy.collection_catalog). Fast-forward event when one operation touches more collection cards than per-card events can usefully carry (the listing threshold: more than 5% of the catalog or more than 100 cards, whichever is smaller), such as a scheduled follower-count sweep. Carries no cards. Consumers drop their stored collections_version and replace the mirror from a complete unfiltered list_collections read.",
       "x-status": "experimental",
       "x-added-in": "3.3.0",
       "properties": {
@@ -583,9 +583,9 @@
             "recommendation": {
               "type": "string",
               "enum": [
-                "wholesale_resync"
+                "listing_resync"
               ],
-              "description": "Advisory recommendation, the same vocabulary as wholesale_feed.bulk_change: replace the card mirror from a complete unfiltered list_collections read. Consumers MUST be prepared to ignore unknown recommendation values."
+              "description": "Advisory recommendation, the same vocabulary as listing.bulk_change: replace the card mirror from a complete unfiltered list_collections read. Consumers MUST be prepared to ignore unknown recommendation values."
             },
             "applies_to": {
               "$ref": "#/$defs/appliesTo"
@@ -610,7 +610,7 @@
     "appliesTo": {
       "type": "object",
       "title": "Cache layer scope",
-      "description": "Declares which cache layer this event invalidates. See specs/wholesale-feed-webhooks.md §Cache layering and event scoping.",
+      "description": "Declares which cache layer this event invalidates. See specs/listing-webhooks.md §Cache layering and event scoping.",
       "discriminator": {
         "propertyName": "scope"
       },
@@ -662,7 +662,7 @@
     },
     "signal": {
       "type": "object",
-      "title": "Wholesale signal object",
+      "title": "Listed signal object",
       "description": "One signal entry using the same wire shape as an item in get_signals.signals[].",
       "allOf": [
         {
@@ -672,7 +672,7 @@
       "properties": {
         "signal_ref": {
           "$ref": "/schemas/core/signal-ref.json",
-          "description": "Canonical signal reference for this wholesale signal. New events SHOULD use signal_ref."
+          "description": "Canonical signal reference for this listed signal. New events SHOULD use signal_ref."
         },
         "signal_id": {
           "$ref": "/schemas/core/signal-id.json",

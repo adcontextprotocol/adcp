@@ -31,7 +31,7 @@ const FILES = [
 ];
 
 function io({
-  modes = ["brief", "wholesale"],
+  modes = ["brief", "listed"],
   controller = true,
   withProfile = true,
   fault,
@@ -145,7 +145,7 @@ function io({
           status: "completed",
           products: [],
           cache_scope: "account",
-          wholesale_feed_version: "v1",
+          listing_version: "v1",
         };
       else throw new Error(`Unexpected excluded-scope dispatch: ${name}`);
       result = { content: [{ type: "text", text: JSON.stringify(data) }] };

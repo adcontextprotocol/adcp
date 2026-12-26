@@ -3522,7 +3522,7 @@ async function runTests() {
   log('AdCP 3.2 split product-discovery request contracts:', 'info');
   await testSchemaValidation(
     '/schemas/media-buy/get-products-request.json',
-    { buying_mode: 'wholesale' },
+    { buying_mode: 'listed' },
     'Legacy get_products remains valid without an idempotency key throughout 3.x'
   );
   await testSchemaValidation(
@@ -5710,7 +5710,7 @@ async function runTests() {
     '/schemas/media-buy/get-products-request.json',
     {
       idempotency_key: '550e8400-e29b-41d4-a716-446655440005',
-      buying_mode: 'wholesale',
+      buying_mode: 'listed',
       filters: {
         signal_targeting: [
           {
@@ -5754,7 +5754,7 @@ async function runTests() {
     'Legacy get_products finalization remains valid without an idempotency key throughout 3.x'
   );
   await testSchemaValidation(
-    '/schemas/core/wholesale-feed-event.json',
+    '/schemas/core/listing-event.json',
     {
       event_id: '018f4f28-6b5d-7f50-9d57-111111111111',
       event_type: 'signal.created',
@@ -5774,7 +5774,7 @@ async function runTests() {
     'Wholesale signal event accepts deprecated signal_id, optional legacy coverage_percentage, relaxed data_provider/pricing_options, and coverage_forecast'
   );
   await testSchemaValidation(
-    '/schemas/core/wholesale-feed-event.json',
+    '/schemas/core/listing-event.json',
     {
       event_id: '018f1f5d-7b6a-7cc2-8a1f-1234567890ab',
       event_type: 'product.updated',
@@ -5791,7 +5791,7 @@ async function runTests() {
     'Wholesale product event updates a list_products canonical mirror without legacy Product'
   );
   await testSchemaValidation(
-    '/schemas/core/wholesale-feed-webhook.json',
+    '/schemas/core/listing-webhook.json',
     {
       idempotency_key: 'canonical-product-webhook-0001',
       notification_id: '018f1f5d-7b6a-7cc2-8a1f-1234567890ab',
@@ -5799,7 +5799,7 @@ async function runTests() {
       fired_at: '2027-06-01T12:00:01Z',
       subscriber_id: 'canonical-product-mirror',
       account_id: 'account-1',
-      wholesale_feed_version: 'feed-version-2',
+      listing_version: 'feed-version-2',
       product_payload_view: 'canonical',
       cache_scope: 'public',
       event: {
@@ -5818,7 +5818,7 @@ async function runTests() {
     'Wholesale product webhook requires and echoes the canonical product view'
   );
   await testSchemaRejection(
-    '/schemas/core/wholesale-feed-webhook.json',
+    '/schemas/core/listing-webhook.json',
     {
       idempotency_key: 'signal-webhook-view-0001',
       notification_id: '018f4f28-6b5d-7f50-9d57-111111111111',
@@ -5826,7 +5826,7 @@ async function runTests() {
       fired_at: '2027-06-01T12:00:01Z',
       subscriber_id: 'signal-mirror',
       account_id: 'account-1',
-      wholesale_feed_version: 'signal-version-2',
+      listing_version: 'signal-version-2',
       product_payload_view: 'canonical',
       cache_scope: 'public',
       event: {

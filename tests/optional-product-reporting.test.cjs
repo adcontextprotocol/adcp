@@ -4,6 +4,7 @@ require('./helpers/ajv-maglev-guard.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
+const { isListedMode } = require('@adcp/sdk');
 const { loadStoryboardFile } = require('@adcp/sdk/testing');
 const { runCatalogReportingStoryboard: runStoryboard, runCatalogReportingStoryboardStep: runStoryboardStep } = require('../server/src/compliance/catalog-reporting-runner.ts');
 const { classifyComplianceStep } = require('../server/src/compliance/step-disposition.ts');
@@ -55,7 +56,8 @@ async function execute(kind, {
         return simulateFailure ? { success: false, error: 'Advertised simulation failed' } : response({ success: true });
       }
       if (task === 'get_products') {
-        assert.equal(request.buying_mode, 'wholesale');
+        // The runner sends the listed mode under the name its release uses (#9543).
+        assert.ok(isListedMode(request.buying_mode), request.buying_mode);
         if (!allowBaselineSeeds) assert.equal(request.account.sandbox, true);
         if (discoveryFailure === 'transport') throw new Error('Discovery transport failed');
         if (discoveryFailure === 'protocol') return { success: false, error: 'Rejected wholesale read' };
@@ -65,7 +67,7 @@ async function execute(kind, {
         const products = pages ? pages[index] : catalog;
         const metrics = request.filters?.required_metrics ?? [];
         return response({ products: products.filter(entry => metrics.every(metric => entry.reporting_capabilities.available_metrics.includes(metric))),
-          cache_scope: 'account', wholesale_feed_version: 'seller-version', context: request.context,
+          cache_scope: 'account', listing_version: 'seller-version', context: request.context,
           ...(pages && { pagination: { has_more: index < pages.length - 1, ...(index < pages.length - 1 && { cursor: String(index + 1) }) } }),
           ...(discoveryFailure === 'pagination' && { pagination: { has_more: true } }),
         });
@@ -125,7 +127,7 @@ async function execute(kind, {
   };
   const capabilities = {
     status: 'completed', adcp: { major_versions: [3], supported_versions: ['3.2'], idempotency: { supported: false } },
-    supported_protocols: ['media_buy'], media_buy: { buying_modes: ['brief', 'wholesale'] },
+    supported_protocols: ['media_buy'], media_buy: { buying_modes: ['brief', 'listed'] },
     compliance_testing: { scenarios: ['seed_account', 'seed_product', 'seed_pricing_option', 'simulate_delivery'] },
   };
   const trustedFetchFn = async (input, init = {}) => {
@@ -216,7 +218,7 @@ for (const kind of ['format', 'time']) {
         const attempt = productRecord.strategies_attempted.find(attempt => attempt.strategy === 'discover');
         assert.equal(attempt.disposition, 'failed');
         if (discoveryFailure !== 'pagination') {
-          assert.equal(attempt.response.request.buying_mode, 'wholesale');
+          assert.ok(isListedMode(attempt.response.request.buying_mode), attempt.response.request.buying_mode);
           assert.deepEqual(attempt.response.request.account, calls.find(call => call.task === 'get_products').request.account);
         }
         // SDK 16.5+ native producer evidence: the attempt detail and the

@@ -103,7 +103,7 @@ function failures(result) {
 }
 
 test('auction-only sellers seed no guaranteed products and pass every advertised buying mode', async t => {
-  for (const buyingModes of [undefined, ['brief'], ['brief', 'wholesale'], ['brief', 'refine'], ['brief', 'wholesale', 'refine']]) {
+  for (const buyingModes of [undefined, ['brief'], ['brief', 'listed'], ['brief', 'refine'], ['brief', 'listed', 'refine']]) {
     await t.test(buyingModes?.join(', ') ?? 'default brief', async () => {
       const { result, seeds, requests, responses } = await runFilters({ buyingModes });
       assert.equal(result.overall_passed, true, JSON.stringify(failures(result)));
@@ -113,7 +113,7 @@ test('auction-only sellers seed no guaranteed products and pass every advertised
       assert.ok(productSeeds.every(seed => seed.params.fixture.delivery_type === 'non_guaranteed'));
       assert.equal(seeds.filter(seed => seed.scenario === 'seed_pricing_option').length, 2);
       const negativeIndices = requests.flatMap((request, i) => request.buying_mode !== 'refine' && request.filters.delivery_type === 'guaranteed' ? [i] : []);
-      assert.equal(negativeIndices.length, buyingModes?.includes('wholesale') ? 2 : 1);
+      assert.equal(negativeIndices.length, buyingModes?.includes('listed') ? 2 : 1);
       for (const i of negativeIndices) assert.deepEqual(responses[i].products, []);
       const refine = requests.find(request => request.buying_mode === 'refine');
       if (refine) assert.equal(refine.refine[0].product_id, 'filter_behavior_matching_olv');
@@ -123,7 +123,7 @@ test('auction-only sellers seed no guaranteed products and pass every advertised
 
 test('native guaranteed products satisfy negative-delivery probes without being seeded', async () => {
   const { result, seeds, requests, responses } = await runFilters({
-    buyingModes: ['brief', 'wholesale', 'refine'], nativeGuaranteed: true,
+    buyingModes: ['brief', 'listed', 'refine'], nativeGuaranteed: true,
   });
   assert.equal(result.overall_passed, true, JSON.stringify(failures(result)));
   assert.ok(seeds.every(seed => seed.params.product_id !== 'native-guaranteed-olv'));
@@ -135,21 +135,21 @@ test('native guaranteed products satisfy negative-delivery probes without being 
 });
 
 test('additional matching inventory and catalog order do not imply a filter failure', async () => {
-  const { result, responses } = await runFilters({ buyingModes: ['brief', 'wholesale', 'refine'], extraMatching: true });
+  const { result, responses } = await runFilters({ buyingModes: ['brief', 'listed', 'refine'], extraMatching: true });
   assert.equal(result.overall_passed, true, JSON.stringify(failures(result)));
   assert.equal(responses[0].products.length, 2);
 });
 
 test('the display negative control is rejected even after additional matching inventory', async () => {
-  const { result } = await runFilters({ buyingModes: ['brief', 'wholesale'], extraMatching: true, ignoreChannels: true });
+  const { result } = await runFilters({ buyingModes: ['brief', 'listed'], extraMatching: true, ignoreChannels: true });
   assert.equal(result.overall_passed, false);
   assert.ok(failures(result).some(step => step.validations.some(check => check.check === 'field_excludes' && !check.passed)));
 });
 
 test('ignoring delivery in brief or wholesale leaks an actual auction fixture and fails', async t => {
-  for (const ignoreDeliveryIn of ['brief', 'wholesale']) {
+  for (const ignoreDeliveryIn of ['brief', 'listed']) {
     await t.test(ignoreDeliveryIn, async () => {
-      const { result, requests, responses } = await runFilters({ buyingModes: ['brief', 'wholesale', 'refine'], ignoreDeliveryIn });
+      const { result, requests, responses } = await runFilters({ buyingModes: ['brief', 'listed', 'refine'], ignoreDeliveryIn });
       assert.equal(result.overall_passed, false);
       const failed = failures(result);
       assert.ok(failed.some(step => step.validations.some(validation => validation.check === 'all_fields_in_context_array' && !validation.passed)));

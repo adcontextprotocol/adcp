@@ -147,7 +147,7 @@ phases:
         doc_ref: "/media-buy/task-reference/get_products"
         stateful: false
         sample_request:
-          buying_mode: "wholesale"
+          buying_mode: "listed"
           filters:
             pricing_currencies: ["USD"]
             audience_activation_methods:
@@ -184,7 +184,7 @@ phases:
         doc_ref: "/media-buy/task-reference/get_products"
         stateful: false
         sample_request:
-          buying_mode: "wholesale"
+          buying_mode: "listed"
           filters:
             pricing_currencies: ["USD"]
             audience_activation_methods:
@@ -213,7 +213,7 @@ phases:
         doc_ref: "/media-buy/task-reference/get_products"
         stateful: false
         sample_request:
-          buying_mode: "wholesale"
+          buying_mode: "listed"
           filters:
             pricing_currencies: ["USD"]
             audience_activation_methods:
@@ -247,7 +247,7 @@ phases:
         doc_ref: "/media-buy/task-reference/get_products"
         stateful: false
         sample_request:
-          buying_mode: "wholesale"
+          buying_mode: "listed"
           filters:
             pricing_currencies: ["USD"]
             audience_activation_methods:

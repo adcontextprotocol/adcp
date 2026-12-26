@@ -161,7 +161,7 @@ the public probe. Initial minimized feed/status drafts with incorrect tool
 profile/raw output key were setup errors; corrected probes exercise actual wire
 behavior. These historical diagnostics are not final qualification counts.
 
-Only native wholesale sandbox, non-guaranteed fixed-price CPM support is tested.
+Only native listed sandbox, non-guaranteed fixed-price CPM support is tested.
 Guaranteed, auction-priced, brief-only and seeded-only support is not tested.
 Bare `comply()` and the scheduled heartbeat lack this caller's selector/budget
 projection ([SDK #3382](https://github.com/adcontextprotocol/adcp-client/issues/3382));

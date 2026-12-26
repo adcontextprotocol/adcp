@@ -137,7 +137,7 @@ function referencedKeys(account) {
   if (matchingContracts.length === 0) return [];
 
   // The SDK's effective sandbox is task-dependent: ordinary account-scoped
-  // requests inherit the sandbox run option, while wholesale/raw requests keep
+  // requests inherit the sandbox run option, while listed/raw requests keep
   // AccountRef's omitted=false semantics. Both variants are part of these test
   // kit contracts, so seeding both is deterministic and covers the wire shape.
   const sandboxes = typeof account.sandbox === 'boolean'

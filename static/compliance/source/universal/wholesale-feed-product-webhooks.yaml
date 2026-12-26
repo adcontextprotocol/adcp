@@ -1,20 +1,20 @@
 id: wholesale_feed_product_webhooks
 version: "1.0.0"
-title: "Wholesale product feed webhook registration"
+title: "Product listing webhook registration"
 category: account_lifecycle
-summary: "Validates account-level notification_configs[] registration for agents that advertise product wholesale feed webhook events."
+summary: "Validates account-level notification_configs[] registration for agents that advertise product listing webhook events."
 track: media_buy
 introduced_in: "3.1"
 
 requires_capability:
-  path: wholesale_feed_webhooks.event_types
+  path: listing_webhooks.event_types
   contains: "product.priced"
 
 required_tools:
   - sync_accounts
 
 narrative: |
-  Agents that advertise product wholesale feed webhook events must accept those
+  Agents that advertise product listing webhook events must accept those
   account-level event types through `sync_accounts.accounts[].notification_configs[]`.
   Delivery semantics are covered by webhook-emission; this storyboard checks the
   durable registration surface.
@@ -22,7 +22,7 @@ narrative: |
 agent:
   interaction_model: media_buy_seller
   capabilities:
-    - wholesale_feed_webhooks
+    - listing_webhooks
 
 caller:
   role: buyer_agent
@@ -31,7 +31,7 @@ caller:
 prerequisites:
   description: |
     The agent advertises `product.priced` in
-    `wholesale_feed_webhooks.event_types`.
+    `listing_webhooks.event_types`.
   test_kit: "test-kits/acme-outdoor.yaml"
 
 phases:

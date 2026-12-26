@@ -7,6 +7,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import express from 'express';
 import http from 'node:http';
 import { createHash } from 'node:crypto';
+import { renameListingVocabulary } from '@adcp/sdk';
 import { TRAINING_AGENT_CURRENT_ADCP_VERSION, TRAINING_AGENT_SUPPORTED_RELEASE_VERSIONS, type TrainingContext } from '../types.js';
 import { fieldsAddedAfterRelease } from '../served-release-fields.js';
 import { validateSourceSchema } from '../source-schema.js';
@@ -2405,9 +2406,10 @@ describe('tenant routing smoke', () => {
         .toEqual(body.result?.structuredContent?.adcp?.supported_versions);
       expect(unpinned.result?.structuredContent?.media_buy?.vendor_metric_optimization)
         .toHaveProperty('supported_metrics');
+      // Served on 3.x, so it carries the `wholesale` names the 4.0 source schema renamed (#9543).
       const validation = validateSourceSchema(
         'protocol/get-adcp-capabilities-response.json',
-        body.result?.structuredContent,
+        renameListingVocabulary(body.result?.structuredContent, 'listed'),
       );
       expect(validation.valid, JSON.stringify(validation.errors)).toBe(true);
       expect(body.result?.content?.[0]?.text).toBe('Capabilities retrieved successfully.');

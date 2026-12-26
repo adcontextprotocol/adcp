@@ -120,7 +120,7 @@ product_page_collection_synthesized_check_kinds:
 
 product_page_collection_output:
   description: |
-    An opt-in collected wholesale get_products step records a complete logical
+    An opt-in collected listed get_products step records a complete logical
     catalog separately from its physical transport exchanges. A logical aggregate
     MUST NOT be presented as a response the seller sent in one exchange.
   fields:

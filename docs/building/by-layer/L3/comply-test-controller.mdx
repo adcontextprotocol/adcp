@@ -821,7 +821,7 @@ legacy major-only envelope can send `adcp_major_version: 3` when the seller
 resolves that request to 3.2. The controller call and matching `get_products`
 call MUST negotiate the same served release.
 `force_get_signals_arm` applies only to [`get_signals`](/docs/signals/tasks/get_signals) with
-`discovery_mode: "brief"` (or omitted, where brief is the default). Wholesale
+`discovery_mode: "brief"` (or omitted, where brief is the default). Listed
 feed reads are synchronous feed access and MUST NOT consume these directives or
 return the Submitted arm solely because a directive exists.
 
@@ -918,7 +918,7 @@ directive carries `forced.arm: "completed"`.
 authenticated sandbox account (account + principal pair) and consumed by the
 next matching discovery call from that same account. The seller MUST NOT match a
 product directive against `get_signals`, a signal directive against
-`get_products`, a brief/refine directive against wholesale mode, or any
+`get_products`, a brief/refine directive against listed mode, or any
 directive against a different account or principal. A second directive for the
 same operation and principal before consumption overwrites the prior directive.
 The directive is consumed exactly once. Product and signal discovery calls are

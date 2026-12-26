@@ -11,7 +11,7 @@ requires_all_capabilities:
   - path: media_buy.features.committed_metrics_supported
     equals: true
   - path: media_buy.buying_modes
-    contains: wholesale
+    contains: listed
   - path: compliance_testing.scenarios
     contains: seed_product
   - path: compliance_testing.scenarios
@@ -63,7 +63,7 @@ caller:
 
 prerequisites:
   description: |
-    The seller supports wholesale discovery and committed metric snapshots. A
+    The seller supports listed discovery and committed metric snapshots. A
     fully paginated, schema-valid catalog must contain a native non-guaranteed
     display product declaring attentionvendor.example's attention_units and
     post_flight_brand_lift metrics, plus the live and post_flight measurement

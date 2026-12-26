@@ -347,7 +347,7 @@ test('synchronous completion branch family requires wholesale product discovery'
   for (const phaseId of phaseIds) {
     assert.deepEqual(
       storyboard.phases.find(phase => phase.id === phaseId).requires_capability,
-      { path: 'media_buy.buying_modes', contains: 'wholesale' },
+      { path: 'media_buy.buying_modes', contains: 'listed' },
       phaseId
     );
   }

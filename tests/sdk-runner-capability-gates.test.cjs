@@ -9,6 +9,8 @@ const path = require('node:path');
 const YAML = require('yaml');
 const http = require('node:http');
 const { z } = require('zod');
+const { isListedMode } = require('@adcp/sdk');
+const { sourceRelease } = require('./helpers/source-release.cjs');
 const { McpServer } = require('@modelcontextprotocol/sdk/server/mcp.js');
 const { StreamableHTTPServerTransport } = require('@modelcontextprotocol/sdk/server/streamableHttp.js');
 
@@ -1092,7 +1094,7 @@ async function runProductFilterBehavior(buyingModes, brokenMode) {
           throw new Error(`Unsupported buying mode: ${request.buying_mode}`);
         }
         const matchingProduct = {
-          product_id: request.buying_mode === 'wholesale'
+          product_id: request.buying_mode === 'listed'
             ? 'filter_behavior_matching_olv'
             : 'product-returned-by-brief',
           channels: ['olv'],
@@ -1122,16 +1124,16 @@ test('product filters always test brief and independently test each advertised o
   for (const buyingModes of [
     undefined,
     ['brief'],
-    ['brief', 'wholesale'],
+    ['brief', 'listed'],
     ['brief', 'refine'],
-    ['brief', 'wholesale', 'refine'],
-    ['wholesale'],
+    ['brief', 'listed', 'refine'],
+    ['listed'],
     ['refine'],
   ]) {
     await t.test(buyingModes?.join(', ') ?? 'buying_modes absent (defaults to brief)', async () => {
       const { result, requests, steps } = await runProductFilterBehavior(buyingModes);
       const expectedModes = ['brief', 'brief',
-        ...(buyingModes?.includes('wholesale') ? ['wholesale', 'wholesale'] : []),
+        ...(buyingModes?.includes('listed') ? ['listed', 'listed'] : []),
         ...(buyingModes?.includes('refine') ? ['refine'] : [])];
       assert.deepEqual(requests.map(request => request.buying_mode), expectedModes);
       assert.equal(result.overall_passed, true);
@@ -1141,8 +1143,9 @@ test('product filters always test brief and independently test each advertised o
       assert.equal(steps.brief_filters.passed, true);
       assert.ok(!steps.brief_filters.skipped, 'universal brief coverage must execute');
 
-      for (const mode of ['wholesale', 'refine']) {
-        const step = steps[`${mode}_filters`];
+      for (const mode of ['listed', 'refine']) {
+        // The phase id kept its name when 4.0 renamed the mode (#9543).
+        const step = steps[mode === 'listed' ? 'wholesale_filters' : `${mode}_filters`];
         if (buyingModes?.includes(mode)) {
           assert.equal(step.passed, true);
           assert.ok(!step.skipped, `${mode} coverage must execute when advertised`);
@@ -1160,7 +1163,7 @@ test('product filters always test brief and independently test each advertised o
 });
 
 test('advertised refine still fails when the seller ignores replacement filters', async t => {
-  for (const buyingModes of [['brief', 'refine'], ['brief', 'wholesale', 'refine']]) {
+  for (const buyingModes of [['brief', 'refine'], ['brief', 'listed', 'refine']]) {
     await t.test(buyingModes.join(', '), async () => {
       const { result, requests, steps } = await runProductFilterBehavior(buyingModes, 'refine');
       assert.equal(result.overall_passed, false);
@@ -1174,8 +1177,8 @@ test('advertised refine still fails when the seller ignores replacement filters'
 });
 
 test('a wholesale filter failure does not suppress supported refine coverage', async () => {
-  const { result, requests, steps } = await runProductFilterBehavior(['brief', 'wholesale', 'refine'], 'wholesale');
-  assert.deepEqual(requests.map(request => request.buying_mode), ['brief', 'brief', 'wholesale', 'refine']);
+  const { result, requests, steps } = await runProductFilterBehavior(['brief', 'listed', 'refine'], 'listed');
+  assert.deepEqual(requests.map(request => request.buying_mode), ['brief', 'brief', 'listed', 'refine']);
   assert.equal(result.overall_passed, false);
   assert.equal(result.failed_count, 1);
   assert.equal(steps.wholesale_filters.passed, false);
@@ -1185,16 +1188,16 @@ test('a wholesale filter failure does not suppress supported refine coverage', a
 });
 
 test('a brief filter failure blocks dependent refine but leaves wholesale coverage independent', async t => {
-  for (const buyingModes of [undefined, ['brief', 'refine'], ['brief', 'wholesale', 'refine']]) {
+  for (const buyingModes of [undefined, ['brief', 'refine'], ['brief', 'listed', 'refine']]) {
     await t.test(buyingModes?.join(', ') ?? 'buying_modes absent', async () => {
       const { result, requests, steps } = await runProductFilterBehavior(buyingModes, 'brief');
       assert.equal(result.overall_passed, false);
       assert.equal(steps.brief_filters.passed, false);
       assert.deepEqual(requests.map(request => request.buying_mode),
-        buyingModes?.includes('wholesale') ? ['brief', 'wholesale', 'wholesale'] : ['brief']);
+        buyingModes?.includes('listed') ? ['brief', 'listed', 'listed'] : ['brief']);
       assert.equal(steps.refine_filters.skip_reason,
         buyingModes?.includes('refine') ? 'prerequisite_failed' : 'not_applicable');
-      if (buyingModes?.includes('wholesale')) {
+      if (buyingModes?.includes('listed')) {
         assert.equal(steps.wholesale_filters.passed, true);
         assert.ok(!steps.wholesale_filters.skipped);
       }
@@ -1215,7 +1218,7 @@ test('advanced delivery reporting dispatches wholesale discovery only to opted-i
     };
     const tools = ['get_adcp_capabilities', ...storyboard.required_tools, 'comply_test_controller'];
 
-    for (const buyingModes of [undefined, ['brief'], ['brief', 'wholesale']]) {
+    for (const buyingModes of [undefined, ['brief'], ['brief', 'listed']]) {
       const requests = [];
       const result = await runStoryboard('https://agent.example/mcp', executable, {
         _profile: {
@@ -1230,19 +1233,20 @@ test('advanced delivery reporting dispatches wholesale discovery only to opted-i
           resetContext() {},
           async executeTask(task, request) {
             assert.equal(task, 'get_products', name);
-            assert.ok(buyingModes?.includes('wholesale'), 'an unadvertised wholesale read must never dispatch');
+            assert.ok(buyingModes?.includes('listed'), 'an unadvertised wholesale read must never dispatch');
             requests.push(request);
             return { success: true, status: 'completed', data: {
-              products: [], cache_scope: 'account', wholesale_feed_version: 'gate-test',
+              products: [], cache_scope: 'account', listing_version: 'gate-test',
             } };
           },
         },
       });
 
       assert.equal(result.overall_passed, true, JSON.stringify(result));
-      if (buyingModes?.includes('wholesale')) {
+      if (buyingModes?.includes('listed')) {
         assert.equal(requests.length, 1, name);
-        assert.equal(requests[0].buying_mode, 'wholesale', name);
+        // The runner sends the listed mode under the name its release uses (#9543).
+        assert.ok(isListedMode(requests[0].buying_mode), `${name}: ${requests[0].buying_mode}`);
         assert.equal(result.failed_count, 0, name);
         assert.equal(result.passed_count, 0, 'a valid catalog no-match is not a feature pass');
         assert.equal(result.skipped_count, 1, name);
@@ -1915,13 +1919,13 @@ for (const [name, claimed, unrelated] of universalProtocolCases) {
   });
 }
 
-// Both storyboards read the wholesale product feed and the wholesale signals
+// Both storyboards read the product listing and the listed signals
 // feed. Every signals agent supports brief discovery, so a brief-only
 // declaration must not select them; neither must a declaration that opts into
-// only one of the two wholesale feeds.
+// only one of the two listings.
 const WHOLESALE_SIGNAL_TARGETING_GATES = [
-  { path: 'media_buy.buying_modes', contains: 'wholesale' },
-  { path: 'signals.discovery_modes', contains: 'wholesale' },
+  { path: 'media_buy.buying_modes', contains: 'listed' },
+  { path: 'signals.discovery_modes', contains: 'listed' },
 ];
 
 test('wholesale signal-targeting storyboards require both wholesale feeds', async () => {
@@ -1933,8 +1937,8 @@ test('wholesale signal-targeting storyboards require both wholesale feeds', asyn
     const tools = ['get_adcp_capabilities', ...storyboard.required_tools, 'comply_test_controller'];
     const outOfScope = [
       { media_buy: { buying_modes: ['brief'] }, signals: { discovery_modes: ['brief'] } },
-      { media_buy: { buying_modes: ['brief', 'wholesale'] }, signals: { discovery_modes: ['brief'] } },
-      { media_buy: { buying_modes: ['brief'] }, signals: { discovery_modes: ['brief', 'wholesale'] } },
+      { media_buy: { buying_modes: ['brief', 'listed'] }, signals: { discovery_modes: ['brief'] } },
+      { media_buy: { buying_modes: ['brief'] }, signals: { discovery_modes: ['brief', 'listed'] } },
       { media_buy: {}, signals: {} },
     ];
     for (const capabilities of outOfScope) {
@@ -1965,8 +1969,8 @@ test('wholesale signal-targeting storyboards require both wholesale feeds', asyn
         _profile: {
           tools,
           raw_capabilities: {
-            media_buy: { buying_modes: ['brief', 'wholesale'] },
-            signals: { discovery_modes: ['brief', 'wholesale'] },
+            media_buy: { buying_modes: ['brief', 'listed'] },
+            signals: { discovery_modes: ['brief', 'listed'] },
           },
         },
         agentTools: tools,
@@ -1991,8 +1995,8 @@ test('product signal targeting never sends an unresolved product_id to its rejec
     _profile: {
       tools,
       raw_capabilities: {
-        media_buy: { buying_modes: ['brief', 'wholesale'] },
-        signals: { discovery_modes: ['brief', 'wholesale'] },
+        media_buy: { buying_modes: ['brief', 'listed'] },
+        signals: { discovery_modes: ['brief', 'listed'] },
       },
     },
     agentTools: tools,
@@ -2028,11 +2032,12 @@ test('product signal targeting never sends an unresolved product_id to its rejec
   assert.equal(probe.skip_reason, 'prerequisite_failed');
 });
 
-async function runWithStubbedSeller(storyboard, rawCapabilities, respond) {
+async function runWithStubbedSeller(storyboard, rawCapabilities, respond, options = {}) {
   const executable = { ...storyboard, requires: undefined, prerequisites: undefined, fixtures: undefined };
   const tools = ['get_adcp_capabilities', ...(storyboard.required_tools ?? [])];
   const dispatched = [];
   const result = await runStoryboard('https://agent.example/mcp', executable, {
+    ...options,
     _profile: { tools, raw_capabilities: rawCapabilities },
     agentTools: tools,
     _client: {
@@ -2050,7 +2055,7 @@ test('product_coverage_filters skips its wholesale get_products phase for brief-
   const storyboard = loadMediaBuyStoryboard('product_coverage_filters');
   const legacy = storyboard.phases.find(phase => phase.id === 'legacy_coverage');
   const compact = storyboard.phases.find(phase => phase.id === 'compact_coverage');
-  assert.deepEqual(legacy.requires_capability, { path: 'media_buy.buying_modes', contains: 'wholesale' });
+  assert.deepEqual(legacy.requires_capability, { path: 'media_buy.buying_modes', contains: 'listed' });
   assert.deepEqual(compact.depends_on, []);
 
   const { result, dispatched } = await runWithStubbedSeller(
@@ -2069,12 +2074,12 @@ test('product_coverage_filters skips its wholesale get_products phase for brief-
 
 test('metric_container_subsumption is not applicable to brief-only sellers', async () => {
   const storyboard = loadMediaBuyStoryboard('metric_container_subsumption');
-  assert.deepEqual(storyboard.requires_capability, { path: 'media_buy.buying_modes', contains: 'wholesale' });
-  // Every product read is a wholesale enumeration, and the buy is made from
-  // the product it returns, so no phase can run without wholesale.
+  assert.deepEqual(storyboard.requires_capability, { path: 'media_buy.buying_modes', contains: 'listed' });
+  // Every product read is a listing enumeration, and the buy is made from
+  // the product it returns, so no phase can run without listed.
   const productReads = storyboard.phases.flatMap(phase => phase.steps).filter(step => step.task === 'get_products');
   assert.equal(productReads.length, 2);
-  for (const step of productReads) assert.equal(step.sample_request.buying_mode, 'wholesale', step.id);
+  for (const step of productReads) assert.equal(step.sample_request.buying_mode, 'listed', step.id);
 
   const fail = () => ({ success: false, status: 'failed', error: 'stub' });
   // buying_modes defaults to ["brief"] when undeclared.
@@ -2086,13 +2091,13 @@ test('metric_container_subsumption is not applicable to brief-only sellers', asy
     assert.equal(result.phases[0].steps[0].skip_reason, 'capability_unsupported');
   }
 
-  const wholesale = await runWithStubbedSeller(storyboard, { media_buy: { buying_modes: ['brief', 'wholesale'] } }, fail);
-  assert.ok(wholesale.dispatched.some(call => call.task === 'get_products' && call.request.buying_mode === 'wholesale'));
+  const wholesale = await runWithStubbedSeller(storyboard, { media_buy: { buying_modes: ['brief', 'listed'] } }, fail);
+  assert.ok(wholesale.dispatched.some(call => call.task === 'get_products' && call.request.buying_mode === 'listed'));
 });
 
 function portfolioCapabilities(buyingModes) {
   return {
-    adcp: { major_versions: [3], idempotency: { supported: false } },
+    adcp: { supported_versions: [sourceRelease().wireVersion], idempotency: { supported: false } },
     supported_protocols: ['media_buy'],
     media_buy: {
       buying_modes: buyingModes,
@@ -2105,23 +2110,24 @@ async function runPortfolioRoutingScope(capabilities) {
   // parseStoryboard maps context_outputs `name` to the context key that skip_if reads.
   const source = path.join(mediaBuyScenariosPath, 'portfolio_routing_scope.yaml');
   const storyboard = parseStoryboard(fs.readFileSync(source, 'utf8'));
+  const { schemaRoot, version } = sourceRelease();
   return runWithStubbedSeller(storyboard, capabilities, (task, request) => {
     if (task === 'get_adcp_capabilities') {
       return { success: true, status: 'completed', data: { ...capabilities, context: request.context } };
     }
     return { success: true, status: 'completed', data: { products: [], context: request.context } };
-  });
+  }, { _serverAdcpVersion: version, schemaRoot });
 }
 
 test('portfolio_routing_scope reads declared channels in wholesale mode for wholesale sellers', async () => {
-  const { dispatched } = await runPortfolioRoutingScope(portfolioCapabilities(['brief', 'wholesale']));
+  const { dispatched } = await runPortfolioRoutingScope(portfolioCapabilities(['brief', 'listed']));
   const reads = dispatched.filter(call => call.task === 'get_products');
   assert.equal(reads.length, 1);
-  assert.equal(reads[0].request.buying_mode, 'wholesale');
+  assert.equal(reads[0].request.buying_mode, 'listed');
 });
 
 test('portfolio_routing_scope skips the product read when no channel scope is declared', async () => {
-  const capabilities = portfolioCapabilities(['brief', 'wholesale']);
+  const capabilities = portfolioCapabilities(['brief', 'listed']);
   delete capabilities.media_buy.portfolio.primary_channels;
   const { dispatched, result } = await runPortfolioRoutingScope(capabilities);
   assert.deepEqual(dispatched.filter(call => call.task === 'get_products'), []);

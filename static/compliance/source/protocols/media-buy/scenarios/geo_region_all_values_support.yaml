@@ -116,7 +116,7 @@ phases:
         doc_ref: "/media-buy/task-reference/get_products"
         stateful: true
         sample_request:
-          buying_mode: "wholesale"
+          buying_mode: "listed"
           filters:
             channels: ["display"]
             is_fixed_price: false

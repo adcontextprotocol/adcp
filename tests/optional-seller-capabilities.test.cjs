@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
+const { isListedMode } = require('@adcp/sdk');
 const { parseStoryboard, runStoryboard } = require('@adcp/sdk/testing');
 
 const SCENARIOS = path.join(__dirname, '../static/compliance/source/protocols/media-buy/scenarios');
@@ -46,7 +47,7 @@ function nativeProduct(scope, supported) {
   return product;
 }
 
-async function prepare(scope, { supported = false, modes = ['brief', 'wholesale'], committedMetricsSupported = true, seedScenarios = ['seed_account', 'seed_product', 'seed_pricing_option'], emptyVendorMetrics = false, differentVendor = false, differentBrandId = false, missingFutureWindow = false, legacyOnly = false, structuredAccountReference = false, malformed = false, paginate = false, seedFailure = false } = {}) {
+async function prepare(scope, { supported = false, modes = ['brief', 'listed'], committedMetricsSupported = true, seedScenarios = ['seed_account', 'seed_product', 'seed_pricing_option'], emptyVendorMetrics = false, differentVendor = false, differentBrandId = false, missingFutureWindow = false, legacyOnly = false, structuredAccountReference = false, malformed = false, paginate = false, seedFailure = false } = {}) {
   const storyboard = parseStoryboard(fs.readFileSync(path.join(SCENARIOS, `${scope}.yaml`), 'utf8'));
   // Keep source applicability, full pre-flight fixture resolution, and real
   // controller steps. Reporting and creative lifecycle checks run separately.
@@ -81,14 +82,15 @@ async function prepare(scope, { supported = false, modes = ['brief', 'wholesale'
       async executeTask(task, request) {
         calls.push({ task, request: structuredClone(request) });
         if (task === 'get_products') {
-          assert.equal(request.buying_mode, 'wholesale');
+          // The runner sends the listed mode under the name its release uses (#9543).
+          assert.ok(isListedMode(request.buying_mode), request.buying_mode);
           assert.equal(request.filters, undefined, 'support is discovered before requiring a metric filter');
           assert.deepEqual(request.account, storyboard.context.account, 'the native catalog uses the isolated seeded account');
           return { success: true, data: {
             status: 'completed',
             products: paginate && !request.pagination?.cursor ? [] : [product],
             cache_scope: 'account',
-            wholesale_feed_version: 'native-catalog-v1',
+            listing_version: 'native-catalog-v1',
             ...(paginate && !request.pagination?.cursor ? { pagination: { has_more: true, cursor: 'native-page-2' } } : {}),
             context: request.context,
           } };
@@ -238,7 +240,7 @@ for (const scope of ['measurement_accountability', 'vendor_metric_accountability
         protocol: 'mcp',
         agentTools: TOOLS,
         _profile: { tools: TOOLS, raw_capabilities: {
-          media_buy: { buying_modes: ['brief', 'wholesale'], features: { committed_metrics_supported: true } },
+          media_buy: { buying_modes: ['brief', 'listed'], features: { committed_metrics_supported: true } },
           compliance_testing: { scenarios: ['seed_account', 'seed_product', 'seed_pricing_option'] },
         } },
         _client: {

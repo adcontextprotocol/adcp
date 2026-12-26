@@ -65,6 +65,18 @@ export const PREVIEW_SCHEMA_BUNDLE: string | undefined = TRAINING_AGENT_SERVES_H
   ? TRAINING_AGENT_HOSTED_PREVIEW?.bundle
   : undefined;
 
+/**
+ * The tree a candidate process serves. The storyboard runner names it in
+ * ADCP_SCHEMA_ROOT; without one, the built source tree. Between releases the
+ * source tree still carries the last published version, so registering it
+ * unconditionally would replace a published bundle the process was asked to
+ * serve, and with it the names @adcp/sdk reads from the schemas (#9543).
+ */
+function candidateSchemaRoot(): string {
+  const named = process.env.ADCP_SCHEMA_ROOT;
+  return named ? path.resolve(named) : resolveRetainedSchemaRoot(undefined, undefined, CANDIDATE_SCHEMA_TREE);
+}
+
 let registration: Promise<void> | undefined;
 
 export function resolveRetainedSchemaRoot(
@@ -106,9 +118,9 @@ export function ensureTrainingAgentSchemaBundle(): Promise<void> {
       registerExternalSchemaRoot(version, resolveRetainedSchemaRoot(undefined, undefined, bundle));
     }
     if (CANDIDATE_SCHEMA_BUNDLE) {
-      const root = resolveRetainedSchemaRoot(undefined, undefined, CANDIDATE_SCHEMA_TREE);
-      // Only the tree built for this candidate: never shadow a retained
-      // checkpoint with a source tree of another release.
+      const root = candidateSchemaRoot();
+      // Only a tree for this candidate: never shadow a retained checkpoint
+      // with a source tree of another release.
       const built = JSON.parse(readFileSync(path.join(root, 'index.json'), 'utf8')) as { adcp_version?: unknown };
       if (built.adcp_version !== CANDIDATE_SCHEMA_BUNDLE) return;
       registerExternalSchemaRoot(CANDIDATE_SCHEMA_BUNDLE, root);

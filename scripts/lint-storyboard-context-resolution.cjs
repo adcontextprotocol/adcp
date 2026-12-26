@@ -288,7 +288,7 @@ function capturedKeys(step) {
  * defined and `allowed_values` when it is an array, and mirrors `buildFilter`
  * (@adcp/sdk/dist/lib/testing/storyboard/webhook-assertions.js, reached from
  * `executeWebhookAssertionStep`), which substitutes a webhook step's `filter`
- * wholesale. All three resolve against the context as it stood before the
+ * listed. All three resolve against the context as it stood before the
  * step, so the caller must invoke this *before* folding in the step's own
  * captures.
  *

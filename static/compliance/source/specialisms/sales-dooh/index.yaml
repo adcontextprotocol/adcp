@@ -336,7 +336,7 @@ phases:
   - id: product_discovery
     title: "Discover venue and screen inventory"
     narrative: |
-      The buyer checks each advertised discovery surface. Wholesale listing is
+      The buyer checks each advertised discovery surface. The listing is
       optional; brief discovery through get_products is equally sufficient.
       At least one discovery must succeed, and a broken advertised surface
       remains a failure. Exact fixture assertions apply to the filtered list

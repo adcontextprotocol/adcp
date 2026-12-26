@@ -1278,7 +1278,7 @@ phases:
         doc_ref: "/media-buy/task-reference/get_products"
         stateful: false
         sample_request:
-          buying_mode: "wholesale"
+          buying_mode: "listed"
           account:
             brand:
               domain: "acmeoutdoor.example"
@@ -1316,7 +1316,7 @@ phases:
         doc_ref: "/media-buy/task-reference/get_products"
         stateful: true
         sample_request:
-          buying_mode: "wholesale"
+          buying_mode: "listed"
           account:
             brand:
               domain: "acmeoutdoor.example"

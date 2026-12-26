@@ -66,6 +66,7 @@ import { sellerOptimizedDeclarationForVersion, sellerOptimizedFeatureFlags } fro
 import { supportsAccountChangeFeed, supportsAccountSurfaces33, TRAINING_AGENT_REGISTERS_ACCOUNT_SURFACES_33, supportsBiddingPolicyCapability, TRAINING_BIDDING_POLICY_CAPABILITY, supportsGetProductsRejected, supportsReliableReporting, supportsReportingStatus, supportsSalesFixedRate, supportsSellerGovernanceDiscovery, TRAINING_AGENT_CURRENT_ADCP_VERSION, TRAINING_AGENT_DEFAULT_ADCP_VERSION, TRAINING_AGENT_INVENTORY_SUPPORTED_RELEASE_VERSIONS, TRAINING_AGENT_STABLE_REGISTRY_VERSIONS, TRAINING_AGENT_SUPPORTED_RELEASE_VERSIONS, type TrainingContext } from '../types.js';
 import { TRAINING_AGENT_URL, getAgentUrl, getIdentityBaseUrl } from '../config.js';
 import { complianceScenariosForServedVersion } from '../compliance-scenarios.js';
+import { handlerListingNames, listingNamesForRelease } from '../served-listing-names.js';
 import { omitFieldsAddedAfterRelease, servedLifecycleTools, servedReleaseEnum } from '../served-release-fields.js';
 import { toolsForTenant } from './tool-catalog.js';
 import { runWithReleaseLineEcho } from './release-line-echo.js';
@@ -1071,10 +1072,10 @@ async function tryHandleLocalComplyScenario(
               : []),
           ],
         }
-      : await handleComplyTestController(handlerArgs, {
+      : listingNamesForRelease(await handleComplyTestController(handlerListingNames(handlerArgs), {
           ...localContext,
           servedAdcpVersion: versionResolution.servedVersion,
-        });
+        }), versionResolution.servedVersion);
     await flushDirtySessions();
     return body as Record<string, unknown>;
   }));
@@ -1363,7 +1364,10 @@ function projectTenantCapabilities(
         };
       };
     };
-    const structured = parsed.result?.structuredContent;
+    // The SDK already spells the listing names for the served release. The
+    // projections below read and write the 3.x names; the last step spells
+    // the result for the served release again.
+    const structured = handlerListingNames(parsed.result?.structuredContent);
     if (!structured || typeof structured !== 'object') return body;
     // Dedicated profile routes default unpinned capability discovery to their
     // exact beta contract. Pinned requests use the normal resolver, so a
@@ -1793,11 +1797,11 @@ function projectTenantCapabilities(
     // (3.3 account.stable_account_id, governance.supports_budget_periods,
     // the property-breakdown feature flags, ...), whichever projection above
     // or SDK derivation contributed them.
-    parsed.result!.structuredContent = omitFieldsAddedAfterRelease(
+    parsed.result!.structuredContent = listingNamesForRelease(omitFieldsAddedAfterRelease(
       structured,
       'protocol/get-adcp-capabilities-response.json',
       storyboardCompat?.version === '3.0' ? '3.0' : servedVersion,
-    );
+    ), servedVersion);
     const firstText = parsed.result?.content?.[0];
     if (firstText?.type === 'text') {
       firstText.text = 'Capabilities retrieved successfully.';

@@ -19,6 +19,7 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import {
   buildGovernanceExecutionRequest,
   canonicalize,
+  isListedMode,
   normalizeGovernanceVerdict,
   PostgresTaskStore,
   ProtocolClient,
@@ -117,6 +118,7 @@ import type {
   LegacySyncCreativesRequest as SyncCreativesRequest,
   LegacyListCreativesRequest as ListCreativesRequest,
   GetSignalsRequest,
+  ListingDiscoveryMode,
   ActivateSignalRequest,
   GetCreativeDeliveryRequest,
   LegacyBuildCreativeResponse as BuildCreativeResponse,
@@ -133,6 +135,7 @@ import { getGovernanceSigningPublicJwk } from './governance-signing.js';
 import { getCanonicalBase, getTrainingGovernanceIssuer } from './canonical-base.js';
 import { validateProtocolSchema } from '../services/protocol-schema-validator.js';
 import { projectTaskOutcomeForRelease } from './served-outcome-status.js';
+import { handlerListingNames, listingName, listingNamesForRelease } from './served-listing-names.js';
 import { ASSIGNMENT_FIELDS_RENAMED_IN_4_0, CREATIVE_FIELDS_RENAMED_IN_4_0, fieldNameIn4_0, renameKeys, servesNamesBefore4_0 } from './served-field-renames.js';
 import { assetMapsForServedRelease, manifestPathAsSent, servesArrayAssetSlots, slotAssets, withArrayAssetSlots } from './served-asset-maps.js';
 import { getPromotedFormatShapes } from '../services/format-shape-promotion-registry.js';
@@ -12062,22 +12065,26 @@ async function handleGetProductsUnlocked(
     }
   }
   if (discoveryDaypartErrors.length > 0) return { errors: discoveryDaypartErrors };
-  if (buyingMode !== 'wholesale' && (req as WholesaleFeedRequest).if_wholesale_feed_version !== undefined) {
+  const readsListing = isListedMode(buyingMode);
+  // Errors name the mode and the token as the caller's release spells them.
+  const listedModeName = listingName('wholesale', ctx.servedAdcpVersion);
+  const ifFeedVersionName = listingName('if_wholesale_feed_version', ctx.servedAdcpVersion);
+  if (!readsListing && (req as WholesaleFeedRequest).if_wholesale_feed_version !== undefined) {
     return {
       errors: [{
         code: 'INVALID_REQUEST',
-        message: 'if_wholesale_feed_version is only valid with buying_mode "wholesale".',
-        field: 'if_wholesale_feed_version',
+        message: `${ifFeedVersionName} is only valid with buying_mode "${listedModeName}".`,
+        field: ifFeedVersionName,
         recovery: 'correctable',
       }] as TaskError[],
     };
   }
   if ((req as WholesaleFeedRequest).if_pricing_version !== undefined) {
-    if (buyingMode !== 'wholesale') {
+    if (!readsListing) {
       return {
         errors: [{
           code: 'INVALID_REQUEST',
-          message: 'if_pricing_version is only valid with buying_mode "wholesale".',
+          message: `if_pricing_version is only valid with buying_mode "${listedModeName}".`,
           field: 'if_pricing_version',
           recovery: 'correctable',
         }] as TaskError[],
@@ -12087,7 +12094,7 @@ async function handleGetProductsUnlocked(
       return {
         errors: [{
           code: 'INVALID_REQUEST',
-          message: 'if_pricing_version requires if_wholesale_feed_version.',
+          message: `if_pricing_version requires ${ifFeedVersionName}.`,
           field: 'if_pricing_version',
           recovery: 'correctable',
         }] as TaskError[],
@@ -12103,7 +12110,7 @@ async function handleGetProductsUnlocked(
       .filter(proposal => proposalLifecycle(proposal).proposal_status === 'committed')
       .map(proposal => [proposal.proposal_id, proposal]),
   );
-  const wholesaleMeta = buyingMode === 'wholesale'
+  const wholesaleMeta = readsListing
     ? productWholesaleFeedMeta(req as WholesaleFeedRequest, session, ctx)
     : undefined;
   const contextEcho = req.context ? { context: req.context } : {};
@@ -12175,7 +12182,7 @@ async function handleGetProductsUnlocked(
       }
     }
   }
-  if (buyingMode !== 'wholesale') overlayNegotiatedPricingOptions(session, productMap);
+  if (!readsListing) overlayNegotiatedPricingOptions(session, productMap);
   products = Array.from(productMap.values());
   let registryProducts = [...products];
   const requestedProductIds = Array.isArray((req as unknown as Record<string, unknown>).product_ids)
@@ -13625,7 +13632,7 @@ async function handleGetProductsUnlocked(
       });
     }
   }
-  const persistedProposals = buyingMode === 'wholesale'
+  const persistedProposals = readsListing
     ? []
     : immutableRefine
       ? [...new Map([...priorProposals, ...proposals].map(proposal => [proposal.proposal_id, proposal])).values()]
@@ -13732,7 +13739,7 @@ async function handleGetProductsUnlocked(
       pricing_version: wholesaleMeta.pricing_version,
     }),
     ...(pagination && { pagination }),
-    ...(buyingMode !== 'wholesale' && proposals.length > 0 && { proposals }),
+    ...(!readsListing && proposals.length > 0 && { proposals }),
     ...(refinementApplied.length > 0 && { refinement_applied: refinementApplied }),
     ...contextEcho,
     ...((canonicalFormatAdvisories.length > 0 || staleDirective) && {
@@ -22070,39 +22077,43 @@ export async function handleGetSignals(args: ToolArgs, ctx: TrainingContext) {
   }
   const req = args as unknown as GetSignalsRequest & ToolArgs & {
     brief?: string;
-    discovery_mode?: 'brief' | 'wholesale';
+    discovery_mode?: ListingDiscoveryMode;
     if_wholesale_feed_version?: string;
     if_pricing_version?: string;
     pagination?: { max_results?: number; cursor?: string };
   };
+  const readsListing = isListedMode(req.discovery_mode);
+  // Errors name the mode and the token as the caller's release spells them.
+  const listedModeName = listingName('wholesale', ctx.servedAdcpVersion);
+  const ifFeedVersionName = listingName('if_wholesale_feed_version', ctx.servedAdcpVersion);
   // Accept both signal_spec (protocol) and brief (SDK test tool)
   const rawSpec = req.signal_spec || req.brief;
   const hasWholesaleRunnerFallbackSpec =
-    req.discovery_mode === 'wholesale'
+    readsListing
     && req.signal_spec === SDK_STORYBOARD_FALLBACK_SIGNAL_SPEC
     && req.brief === undefined;
-  const signalSpec = req.discovery_mode === 'wholesale'
+  const signalSpec = readsListing
     ? undefined
     : typeof rawSpec === 'string'
       ? rawSpec
       : undefined;
   const signalRefs = (req as GetSignalsRequest & { signal_refs?: Array<Record<string, unknown>> }).signal_refs;
-  if (req.discovery_mode !== 'wholesale' && req.if_wholesale_feed_version !== undefined) {
+  if (!readsListing && req.if_wholesale_feed_version !== undefined) {
     return {
       errors: [{
         code: 'INVALID_REQUEST',
-        message: 'if_wholesale_feed_version is only valid with discovery_mode "wholesale".',
-        field: 'if_wholesale_feed_version',
+        message: `${ifFeedVersionName} is only valid with discovery_mode "${listedModeName}".`,
+        field: ifFeedVersionName,
         recovery: 'correctable',
       }] as TaskError[],
     };
   }
   if (req.if_pricing_version !== undefined) {
-    if (req.discovery_mode !== 'wholesale') {
+    if (!readsListing) {
       return {
         errors: [{
           code: 'INVALID_REQUEST',
-          message: 'if_pricing_version is only valid with discovery_mode "wholesale".',
+          message: `if_pricing_version is only valid with discovery_mode "${listedModeName}".`,
           field: 'if_pricing_version',
           recovery: 'correctable',
         }] as TaskError[],
@@ -22112,7 +22123,7 @@ export async function handleGetSignals(args: ToolArgs, ctx: TrainingContext) {
       return {
         errors: [{
           code: 'INVALID_REQUEST',
-          message: 'if_pricing_version requires if_wholesale_feed_version.',
+          message: `if_pricing_version requires ${ifFeedVersionName}.`,
           field: 'if_pricing_version',
           recovery: 'correctable',
         }] as TaskError[],
@@ -22120,7 +22131,7 @@ export async function handleGetSignals(args: ToolArgs, ctx: TrainingContext) {
     }
   }
   if (
-    req.discovery_mode === 'wholesale'
+    readsListing
     && (
 	      (req.signal_spec !== undefined && !hasWholesaleRunnerFallbackSpec)
 	      || req.brief !== undefined
@@ -22138,7 +22149,7 @@ export async function handleGetSignals(args: ToolArgs, ctx: TrainingContext) {
     return {
       errors: [{
         code: 'INVALID_REQUEST',
-        message: 'signal_spec, brief, signal_refs, and signal_ids must not be provided when discovery_mode is "wholesale".',
+        message: `signal_spec, brief, signal_refs, and signal_ids must not be provided when discovery_mode is "${listedModeName}".`,
         field,
         recovery: 'correctable',
       }] as TaskError[],
@@ -22170,7 +22181,7 @@ export async function handleGetSignals(args: ToolArgs, ctx: TrainingContext) {
   }
   const session = await getSession(sessionKeyFromArgs(req, ctx.mode, ctx.userId, ctx.moduleId));
   const forcedSignalsArm = session.complyExtensions.forcedGetSignalsArm;
-  if (req.discovery_mode !== 'wholesale' && forcedSignalsArm?.arm === 'submitted') {
+  if (!readsListing && forcedSignalsArm?.arm === 'submitted') {
     session.complyExtensions.forcedGetSignalsArm = undefined;
     return {
       status: 'submitted',
@@ -22178,7 +22189,7 @@ export async function handleGetSignals(args: ToolArgs, ctx: TrainingContext) {
       ...(forcedSignalsArm.message && { message: forcedSignalsArm.message }),
     };
   }
-  const wholesaleMeta = req.discovery_mode === 'wholesale'
+  const wholesaleMeta = readsListing
     ? signalWholesaleFeedMeta(req as WholesaleFeedRequest)
     : undefined;
 
@@ -26147,7 +26158,7 @@ async function executeTrainingAgentToolInContext(
   // never passed into domain handlers, and echoed from the current attempt.
   // Keeping it out of the cached inner response prevents a replay from
   // returning the original caller's correlation data.
-  const rawArgs = args as unknown as Record<string, unknown>;
+  const rawArgs = handlerListingNames(args as unknown as Record<string, unknown>);
   const { context: callerContext, ...initialHandlerArgs } = rawArgs;
   const versionResolution = resolveServedAdcpVersionForTool(toolName, initialHandlerArgs, signingCompatibleReleaseVersions(ctx));
   if (!versionResolution.ok) {
@@ -26255,7 +26266,10 @@ async function executeTrainingAgentToolInContext(
       return {
         success: true,
         data: {
-          ...projectTaskOutcomeForRelease(toolName, replayed, versionResolution.servedVersion),
+          ...listingNamesForRelease(
+            projectTaskOutcomeForRelease(toolName, replayed, versionResolution.servedVersion),
+            versionResolution.servedVersion,
+          ),
           adcp_version: versionResolution.servedVersion,
           replayed: true,
           ...(callerContext !== undefined && { context: callerContext }),
@@ -26291,7 +26305,10 @@ async function executeTrainingAgentToolInContext(
       versionResolution.servedVersion,
     );
     const response = addServedAdcpVersion(
-      projectTaskOutcomeForRelease(toolName, projectedResponse, versionResolution.servedVersion),
+      listingNamesForRelease(
+        projectTaskOutcomeForRelease(toolName, projectedResponse, versionResolution.servedVersion),
+        versionResolution.servedVersion,
+      ),
       versionResolution.servedVersion,
       callerContext,
     ) as Record<string, unknown>;
@@ -26384,7 +26401,7 @@ export function createTrainingAgentServer(ctx: TrainingContext): Server {
 
     // Extract and strip context before passing args to handlers (AdCP requirement:
     // echo caller's context object back unchanged in every response).
-    const rawArgs = (args as Record<string, unknown> | undefined) ?? {};
+    const rawArgs = handlerListingNames((args as Record<string, unknown> | undefined) ?? {});
     const { context: callerContext, ...initialHandlerArgs } = rawArgs;
     const routeSupportedVersions = signingCompatibleReleaseVersions(ctx);
     const versionResolution = resolveServedAdcpVersionForTool(name, initialHandlerArgs, routeSupportedVersions);
@@ -26636,12 +26653,12 @@ export function createTrainingAgentServer(ctx: TrainingContext): Server {
         // before the envelope-fold landed, or handlers that emitted bodies
         // without status). Per #4878, every per-task response schema now
         // requires envelope `status`.
-        const replayBody = projectTaskOutcomeForRelease(name, projectProductDiscoveryResult(
+        const replayBody = listingNamesForRelease(projectTaskOutcomeForRelease(name, projectProductDiscoveryResult(
           name,
           outcome.response as Record<string, unknown>,
           initialHandlerArgs,
           servedAdcpVersion,
-        ), servedAdcpVersion);
+        ), servedAdcpVersion), servedAdcpVersion);
         const body: Record<string, unknown> = { ...replayBody, replayed: true };
         if (!isTaskRequest && body.status === undefined) body.status = 'completed';
         body.adcp_version = servedAdcpVersion;
@@ -26841,11 +26858,11 @@ export function createTrainingAgentServer(ctx: TrainingContext): Server {
         // `completed` on synchronous success — handlers that emit a different
         // TaskStatus (e.g., `submitted` for async-task envelopes) set it on
         // `inner` and we honor that value.
-        const outwardInner = projectTaskOutcomeForRelease(
+        const outwardInner = listingNamesForRelease(projectTaskOutcomeForRelease(
           name,
           projectProductDiscoveryResult(name, inner, initialHandlerArgs, servedAdcpVersion),
           servedAdcpVersion,
-        );
+        ), servedAdcpVersion);
         const response: Record<string, unknown> = { ...outwardInner };
         if (response.status === undefined) response.status = 'completed';
         response.adcp_version = servedAdcpVersion;
@@ -26930,12 +26947,12 @@ export function createTrainingAgentServer(ctx: TrainingContext): Server {
         || toolResult!.isError
         || handlerThrew
       ) return;
-      const webhookResponse = projectProductDiscoveryResult(
+      const webhookResponse = listingNamesForRelease(projectProductDiscoveryResult(
         name,
         cachableResponse,
         initialHandlerArgs,
         servedAdcpVersion,
-      );
+      ), servedAdcpVersion);
       maybeEmitCompletionWebhook({
         toolName: name,
         args: initialHandlerArgs,

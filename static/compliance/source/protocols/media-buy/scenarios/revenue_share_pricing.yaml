@@ -161,7 +161,7 @@ phases:
           The option exposes its event source, rate, currency, and commission basis.
         sample_request:
           idempotency_key: "$generate:uuid_v4#revenue_share_pricing_discovery_get_revenue_share_products"
-          buying_mode: "wholesale"
+          buying_mode: "listed"
           account:
             brand:
               domain: "acmeoutdoor.example"

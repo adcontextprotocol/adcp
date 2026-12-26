@@ -70,7 +70,7 @@ descriptor. It MUST NOT fabricate one from an AdCP polling `task_id`.
 | `sync_catalogs` | Large feeds or feeds requiring content policy review |
 | `activate_signal` | Platform deployment pipelines |
 
-These operations integrate with external systems or require human approval. Wholesale feed reads are the exception: `get_products buying_mode: "wholesale"` and `get_signals discovery_mode: "wholesale"` stay synchronous repair/reconciliation reads and report partial completion with `incomplete[]`, not `submitted`.
+These operations integrate with external systems or require human approval. Listing reads are the exception: `get_products buying_mode: "listed"` and `get_signals discovery_mode: "listed"` stay synchronous repair/reconciliation reads and report partial completion with `incomplete[]`, not `submitted`.
 
 ## Timeout Configuration
 

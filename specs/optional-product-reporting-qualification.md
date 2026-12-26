@@ -8,12 +8,12 @@ refusal semantics are introduced.
 
 ## Applicability and commercial identity
 
-Both scopes fully paginate schema-valid wholesale discovery and resolve a
+Both scopes fully paginate schema-valid listed discovery and resolve a
 seller-owned sandbox product with a scoped fixed-CPM price. An earlier unusable
 product cannot hide a qualifying later product. A completed no-match is an
 explicit `fixture_unsatisfied` coverage gap projected `not_applicable`; fixture discovery,
 schema, protocol and pagination errors retain failed evidence. Neither seeding
-nor the wholesale/controller/tool gates establish native optional support.
+nor the listed/controller/tool gates establish native optional support.
 
 Repository full and standalone callers use `prepareStoryboardFixtures` once,
 capture the SAME selected price with `snapshot: selected_entity`, and reuse its
@@ -133,7 +133,7 @@ Executable regressions run the ACTUAL revised YAMLs, production caller adapter,
 public SDK MCP transport and hosted classifier. They cover no support,
 independently supported paths, later catalog pages, advertised-but-broken fields,
 metric narrowing, legal reporting variations, minimum absent/0/5000, sandbox
-identity, refusal before seller contact and wholesale/controller gates. Raw
+identity, refusal before seller contact and listed/controller gates. Raw
 counterexamples for the disclosed maturity and bare-SDK branding gaps remain
 explicit observations, not repaired-behavior passes.
 

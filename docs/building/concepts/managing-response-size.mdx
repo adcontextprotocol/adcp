@@ -6,7 +6,7 @@ description: "How to keep AdCP responses lean with proposal planning, product fi
 ---
 
 When a buyer agent calls an AdCP seller, the response can range from a few
-seller-planned proposals to a wholesale mirror containing detailed product,
+seller-planned proposals to a listing mirror containing detailed product,
 signal, and placement metadata. This page covers the controls that keep those
 responses right-sized—and the client-side projection that matters most.
 
@@ -96,7 +96,7 @@ typed `refine_proposals` requests to narrow the plan without retransmitting the
 full source response.
 
 Use `list_products` instead when the buyer wants published offers or maintains
-a wholesale mirror. A mirror is a feed-synchronization topology, not a cheaper
+a listing mirror. A mirror is a feed-synchronization topology, not a cheaper
 proposal mode.
 
 ## `fields` selector for lightweight discovery
@@ -177,11 +177,11 @@ A token-efficient AdCP integration follows this pattern:
 2. **Use typed `refine_proposals`.** Carry proposal IDs and changes, not the full prior response, into the next turn.
 3. **Store raw responses client-side.** Don't feed full product objects into the model context. Extract what matters, summarize the rest.
 4. **Read truncation flags before paginating delivery.** If `by_geo_truncated: false`, you already have everything — no need for follow-up calls.
-5. **Treat wholesale as synchronization.** Bootstrap with `list_products`, apply product webhooks, and use versioned reads for repair.
+5. **Treat listed as synchronization.** Bootstrap with `list_products`, apply product webhooks, and use versioned reads for repair.
 
 <CardGroup cols={2}>
   <Card title="Discovery and planning" icon="magnifying-glass" href="/docs/media-buy/product-discovery/">
-    Choose published offers, wholesale mirroring, or seller-planned proposals.
+    Choose published offers, listed mirroring, or seller-planned proposals.
   </Card>
   <Card title="list_products reference" icon="list" href="/docs/media-buy/task-reference/list_products">
     Field selection, cursor pagination, feed versions, and mirror repair.

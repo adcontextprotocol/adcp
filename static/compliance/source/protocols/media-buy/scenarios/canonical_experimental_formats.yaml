@@ -10,7 +10,7 @@ requires:
   - collect_product_pages_runner
 requires_all_capabilities:
   - path: media_buy.buying_modes
-    contains: wholesale
+    contains: listed
   - path: compliance_testing.scenarios
     contains: seed_product
 required_tools:
@@ -28,7 +28,7 @@ caller:
   role: buyer_agent
   example: Compliance test harness
 prerequisites:
-  description: Wholesale discovery must expose native experimental canonical image formats support. The controller seeds the matching fixture only after that support is established.
+  description: Listed discovery must expose native experimental canonical image formats support. The controller seeds the matching fixture only after that support is established.
   test_kit: test-kits/acme-outdoor.yaml
   controller_seeding: true
 context:
@@ -98,7 +98,7 @@ phases:
             product_id: canonical_formats_experimental_display
             fixture:
               name: Canonical Formats Experimental Display
-              description: Seeded wholesale product for experimental canonical declaration visibility.
+              description: Seeded listed product for experimental canonical declaration visibility.
               publisher_properties:
                 - publisher_domain: outdoormagazine.example
                   selection_type: all
@@ -161,7 +161,7 @@ phases:
         stateful: true
         expected: Return the seeded experimental image declaration on its own product, independent of catalog order and named-format support.
         sample_request:
-          buying_mode: wholesale
+          buying_mode: listed
           filters:
             channels:
               - display

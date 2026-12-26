@@ -296,6 +296,10 @@ describe('call_adcp_task tool reference', () => {
     expect(validateGetProductsParams({ idempotency_key: key, buying_mode: 'brief' })).toContain('brief is required');
     expect(validateGetProductsParams({ idempotency_key: key, buying_mode: 'brief', brief: 'Launch plan' })).toBeNull();
     expect(validateGetProductsParams({ idempotency_key: key, buying_mode: 'wholesale', brief: 'not allowed' })).toContain('not allowed');
+    // Either release's name for the listed mode (#9543); the SDK sends the seller's.
+    expect(validateGetProductsParams({ idempotency_key: key, buying_mode: 'wholesale' })).toBeNull();
+    expect(validateGetProductsParams({ idempotency_key: key, buying_mode: 'listed' })).toBeNull();
+    expect(validateGetProductsParams({ idempotency_key: key, buying_mode: 'bulk' })).toContain('buying_mode is required');
     expect(validateGetProductsParams({ idempotency_key: key, buying_mode: 'refine', refine: [{ scope: 'product', product_id: 'p1', action: 'include' }] })).toBeNull();
   });
 });

@@ -4,7 +4,7 @@ description: "AdCP product refinement — iterate on discovered products and pro
 "og:title": "AdCP — Refinement"
 ---
 
-Refinement turns product discovery into a conversation. After an initial `brief` or `wholesale` discovery, use `buying_mode: "refine"` to iterate on specific products and proposals — adjusting the selection, requesting changes, and exploring alternatives — before committing to a [`create_media_buy`](/docs/media-buy/task-reference/create_media_buy).
+Refinement turns product discovery into a conversation. After an initial `brief` or `listed` discovery, use `buying_mode: "refine"` to iterate on specific products and proposals — adjusting the selection, requesting changes, and exploring alternatives — before committing to a [`create_media_buy`](/docs/media-buy/task-reference/create_media_buy).
 
 ## The refinement lifecycle
 
@@ -14,7 +14,7 @@ A typical media buying workflow follows this pattern:
 discover → refine → refine → ... → buy
 ```
 
-1. **Discover** — Call `get_products` with `buying_mode: "brief"` or `"wholesale"` to find matching inventory. The seller returns products (and optionally proposals).
+1. **Discover** — Call `get_products` with `buying_mode: "brief"` or `"listed"` to find matching inventory. The seller returns products (and optionally proposals).
 
 2. **Refine** — Call `get_products` with `buying_mode: "refine"` and a `refine` array of change requests. Each entry declares a scope and what the buyer is asking for. The seller returns updated products with revised pricing and configurations.
 
@@ -296,7 +296,7 @@ Key points:
 - **Signal interest via a request-level ask.** Include `{ "scope": "request", "ask": "suggest how to combine these products" }` to indicate you'd welcome a proposal.
 - **Unsolicited proposals can be refined or ignored.** If a seller returns a proposal you didn't request, you can refine it in a follow-up call, or simply ignore it and build packages manually via `create_media_buy`.
 
-Publishers typically omit proposals in `wholesale` mode, where the buyer is directing targeting and allocation themselves.
+Publishers typically omit proposals in `listed` mode, where the buyer is directing targeting and allocation themselves.
 
 ## Statelessness
 
@@ -336,11 +336,11 @@ Client implementations should validate refinement requests against the [request 
 | Error Code | When | Resolution |
 |------------|------|------------|
 | `PRODUCT_NOT_FOUND` | One or more referenced product IDs are unknown, tombstones were evicted, or IDs belong to another account/lineage | Remove invalid IDs and retry, or re-discover with a `brief` request |
-| `PRODUCT_EXPIRED` | One or more caller-authorized configured product IDs are still recognized and passed `expires_at` | Re-discover with a new `brief` or `wholesale` request; inaccessible IDs and IDs whose tombstones are no longer retained return `PRODUCT_NOT_FOUND` |
-| `PROPOSAL_EXPIRED` | A referenced proposal ID has passed its `expires_at` | Re-discover with a new `brief` or `wholesale` request |
-| `PROPOSAL_NOT_FOUND` | The referenced `proposal_id` is unknown to the seller (never issued, wrong tenant, or evicted from cache) | Re-issue `get_products` in `brief` or `wholesale` mode to obtain a fresh draft; finalize that recognized proposal before creating the media buy |
+| `PRODUCT_EXPIRED` | One or more caller-authorized configured product IDs are still recognized and passed `expires_at` | Re-discover with a new `brief` or `listed` request; inaccessible IDs and IDs whose tombstones are no longer retained return `PRODUCT_NOT_FOUND` |
+| `PROPOSAL_EXPIRED` | A referenced proposal ID has passed its `expires_at` | Re-discover with a new `brief` or `listed` request |
+| `PROPOSAL_NOT_FOUND` | The referenced `proposal_id` is unknown to the seller (never issued, wrong tenant, or evicted from cache) | Re-issue `get_products` in `brief` or `listed` mode to obtain a fresh draft; finalize that recognized proposal before creating the media buy |
 | `MULTI_FINALIZE_UNSUPPORTED` | `refine[]` carried multiple `action: 'finalize'` entries but the seller cannot guarantee atomic multi-proposal commit | Sequence single-proposal finalize calls (one finalize per `get_products` call) |
-| `INVALID_REQUEST` | `refine` provided in `brief` or `wholesale` mode, empty `refine` array, or missing required fields | Check `buying_mode` and required fields |
+| `INVALID_REQUEST` | `refine` provided in `brief` or `listed` mode, empty `refine` array, or missing required fields | Check `buying_mode` and required fields |
 
 ### Troubleshooting: "must have required property 'product_id'" on `refine[]`
 
@@ -366,7 +366,7 @@ The [Media Buy Specification](/docs/media-buy/specification#get_products) define
 
 **Orchestrators:**
 - MUST include `refine` when `buying_mode` is `"refine"`
-- MUST NOT include `refine` when `buying_mode` is `"brief"` or `"wholesale"`
+- MUST NOT include `refine` when `buying_mode` is `"brief"` or `"listed"`
 - MUST provide `scope` and `product_id` for each product entry, and `scope` and `proposal_id` for each proposal entry
 - MAY omit `action` on product and proposal entries — sellers treat missing `action` as `"include"`
 - MUST NOT include multiple entries for the same product ID or proposal ID in a single `refine` array

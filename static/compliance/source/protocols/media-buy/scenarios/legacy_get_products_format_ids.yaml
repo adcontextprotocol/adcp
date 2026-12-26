@@ -19,7 +19,7 @@ requires:
 
 requires_capability:
   path: media_buy.buying_modes
-  contains: wholesale
+  contains: listed
 
 introduced_in: "3.2"
 required_tools: [get_products, comply_test_controller]
@@ -137,7 +137,7 @@ phases:
           Return only format_ids_z_matching. Its declaring agent, slug, and
           dimensions all equal the requested format ID.
         sample_request: &format_ids_request
-          buying_mode: wholesale
+          buying_mode: listed
           pagination: {max_results: 2}
           account:
             brand: {domain: acmeoutdoor.example}

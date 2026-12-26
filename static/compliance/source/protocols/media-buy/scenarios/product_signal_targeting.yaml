@@ -1,18 +1,18 @@
 id: media_buy_seller/product_signal_targeting
 version: "1.0.0"
-title: "Seller exposes wholesale signal options and honors package-level signal_targeting_groups"
+title: "Seller exposes listed signal options and honors package-level signal_targeting_groups"
 category: media_buy_seller
-summary: "Verifies that a seller with wholesale products and wholesale get_signals can expose signal targeting eligibility, accept package-level signal_targeting_groups with pricing, reject unknown signals, and echo the applied grouped expression on readback."
+summary: "Verifies that a seller with listed products and listed get_signals can expose signal targeting eligibility, accept package-level signal_targeting_groups with pricing, reject unknown signals, and echo the applied grouped expression on readback."
 track: media_buy
 requires:
   - controller
 
 # Gate: this scenario is for sellers that expose the selectable signal menu
-# through the wholesale signals feed. Product-specific inline menus are covered
+# through the signals listing. Product-specific inline menus are covered
 # by schema and product-discovery checks; this storyboard exercises the
-# cross-surface wholesale composition path, so it reads both wholesale feeds
-# (get_products buying_mode: wholesale and get_signals discovery_mode:
-# wholesale). Sellers that do not declare wholesale for either feed MAY reject
+# cross-surface listed composition path, so it reads both listings
+# (get_products buying_mode: listed and get_signals discovery_mode:
+# listed). Sellers that do not declare listed for either feed MAY reject
 # those calls, so both declarations are required. `present: true` is not
 # enough: every signals agent supports brief discovery, so a brief-only
 # declaration would select this storyboard.
@@ -22,9 +22,9 @@ requires:
 # graded on the discovered product below rather than used as a gate.
 requires_all_capabilities:
   - path: media_buy.buying_modes
-    contains: wholesale
+    contains: listed
   - path: signals.discovery_modes
-    contains: wholesale
+    contains: listed
 
 required_tools:
   - get_products
@@ -42,13 +42,13 @@ narrative: |
     1. get_products declares whether the selected product has a package-level
        signal targeting surface through signal_targeting_allowed and optional
        signal_targeting_rules.
-    2. get_signals returns the selectable wholesale signal feed when the
-       wholesale product omits inline signal_targeting_options.
+    2. get_signals returns the selectable signals listing when the
+       listed product omits inline signal_targeting_options.
     3. create_media_buy binds the selected signals to the package through
        targeting_overlay.signal_targeting_groups, including the selected
        signal pricing_option_id when the signal has incremental pricing.
 
-  This scenario verifies the wholesale path: the seller returns a product with
+  This scenario verifies the listed path: the seller returns a product with
   signal_targeting_allowed: true, returns targetable signals from get_signals,
   accepts a buy with a grouped signal expression, rejects an unknown signal_ref,
   and echoes the applied signal_targeting_groups on get_media_buys so the buyer
@@ -63,7 +63,7 @@ agent:
   examples:
     - "Programmatic sellers exposing audience and key-value targeting as seller-offered signals"
     - "Retail media networks that let buyers apply shopper intent signals to a product"
-    - "Audio or video sellers that expose a wholesale signal feed for package composition"
+    - "Audio or video sellers that expose a signals listing for package composition"
 
 caller:
   role: buyer_agent
@@ -72,7 +72,7 @@ caller:
 prerequisites:
   description: |
     The seller must implement comply_test_controller seeding for products and
-    pricing, and must expose a get_signals wholesale feed with at least two
+    pricing, and must expose a get_signals listing with at least two
     selectable signals. The seeded product intentionally omits inline
     signal_targeting_options, so the buyer uses get_signals as the selectable
     signal menu.
@@ -116,15 +116,15 @@ fixtures:
 
 phases:
   - id: discover_wholesale_product
-    title: "Discover a wholesale product that allows signal targeting"
+    title: "Discover a listed product that allows signal targeting"
     narrative: |
-      The buyer starts from wholesale product discovery. The product does not
+      The buyer starts from listed product discovery. The product does not
       need to duplicate the full signal menu inline; signal_targeting_allowed
       tells the buyer that package-level signal_targeting_groups are valid and
       signal_targeting_rules tells the buyer how to compose them.
     steps:
       - id: get_products_wholesale
-        title: "Enumerate wholesale products"
+        title: "Enumerate listed products"
         task: get_products
         schema_ref: "media-buy/get-products-request.json"
         response_schema_ref: "media-buy/get-products-response.json"
@@ -136,7 +136,7 @@ phases:
           because this scenario uses get_signals as the selectable signal feed.
         sample_request:
           idempotency_key: "$generate:uuid_v4#media_buy_seller_product_signal_targeting_discover_wholesale_product_get_products_wholesale"
-          buying_mode: "wholesale"
+          buying_mode: "listed"
           filters:
             channels: ["display"]
             is_fixed_price: false
@@ -179,12 +179,12 @@ phases:
     title: "Read the selectable signal feed"
     narrative: |
       Because the product did not inline a signal menu, the buyer calls
-      get_signals in wholesale mode. The returned signal_ref is the buy-time
+      get_signals in listed mode. The returned signal_ref is the buy-time
       identity, and pricing_options supplies the pricing_option_id used in
       package signal targeting groups.
     steps:
       - id: get_signals_wholesale
-        title: "Enumerate wholesale signals"
+        title: "Enumerate listed signals"
         task: get_signals
         schema_ref: "signals/get-signals-request.json"
         response_schema_ref: "signals/get-signals-response.json"
@@ -195,7 +195,7 @@ phases:
           signal_agent_segment_id, value_type, and pricing_options. The buyer
           will include the first signal and exclude the second.
         sample_request:
-          discovery_mode: "wholesale"
+          discovery_mode: "listed"
           account:
             brand:
               domain: "acmeoutdoor.example"
