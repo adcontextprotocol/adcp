@@ -12,9 +12,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import express from 'express';
 import http from 'node:http';
 
-process.env.PUBLIC_TEST_AGENT_TOKEN = 'inventory-latency-test-public-token';
-
 import { stopSessionCleanup } from '../../src/training-agent/state.js';
+import { createTrainingAgentRouter } from '../../src/training-agent/index.js';
+import { listenOnLoopback } from '../../src/testing/loopback-server.js';
 import { setSandboxWallClockForTesting } from '../../src/training-agent/account-sandbox.js';
 import { ADSERVER_SEASON, InventorySimulation } from '../../src/training-agent/inventory-sim/engine/index.js';
 
@@ -66,15 +66,12 @@ describe.skipIf(process.env.INVENTORY_LATENCY !== '1')('inventory get_products l
   };
 
   beforeAll(async () => {
-    const { createTrainingAgentRouter } = await import('../../src/training-agent/index.js');
     const app = express();
     app.use(express.json({ limit: '5mb' }));
     app.use('/api/training-agent', createTrainingAgentRouter({ disableRateLimit: true }));
     server = http.createServer(app);
-    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
-    const address = server.address();
-    if (!address || typeof address === 'string') throw new Error('Missing test server address');
-    baseUrl = `http://127.0.0.1:${address.port}/api/training-agent`;
+    const { origin } = await listenOnLoopback(server);
+    baseUrl = `${origin}/api/training-agent`;
     const offset = nowMs - Date.now();
     setSandboxWallClockForTesting(() => Date.now() + offset);
   }, 90_000);

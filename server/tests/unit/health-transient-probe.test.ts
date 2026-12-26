@@ -82,6 +82,7 @@ vi.mock('../../src/utils/url-security.js', async importOriginal => {
 });
 
 import { HealthChecker, settleTransientHealth, TRANSIENT_ONLINE_GRACE_MS } from '../../src/health.js';
+import { listenOnLoopback } from '../../src/testing/loopback-server.js';
 
 let mcpServer: Server;
 let notMcpServer: Server;
@@ -110,12 +111,9 @@ beforeAll(async () => {
     res.writeHead(401, { 'www-authenticate': 'Bearer realm="health-test"', 'content-type': 'text/plain' });
     res.end('unauthorized');
   });
-  await new Promise<void>(resolve => mcpServer.listen(0, '127.0.0.1', resolve));
-  await new Promise<void>(resolve => notMcpServer.listen(0, '127.0.0.1', resolve));
-  await new Promise<void>(resolve => authServer.listen(0, '127.0.0.1', resolve));
-  mcpUrl = `http://127.0.0.1:${(mcpServer.address() as { port: number }).port}/mcp`;
-  notMcpUrl = `http://127.0.0.1:${(notMcpServer.address() as { port: number }).port}/mcp`;
-  authUrl = `http://127.0.0.1:${(authServer.address() as { port: number }).port}/mcp`;
+  mcpUrl = `${(await listenOnLoopback(mcpServer)).origin}/mcp`;
+  notMcpUrl = `${(await listenOnLoopback(notMcpServer)).origin}/mcp`;
+  authUrl = `${(await listenOnLoopback(authServer)).origin}/mcp`;
 });
 
 afterAll(async () => {

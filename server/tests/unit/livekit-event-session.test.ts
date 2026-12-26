@@ -229,13 +229,13 @@ function resetTurnMocks() {
 }
 
 describe('LiveKit guest (event) sessions', () => {
-  const originalEnv = { ...process.env };
-
+  // vi.stubEnv, not direct writes: unstubEnvs undoes the stubs before the
+  // next test and the next file in this worker (server/vitest.projects.ts).
   beforeEach(() => {
     vi.clearAllMocks();
-    process.env.ADDIE_RESPONSE_PROVIDER = 'sonnet';
-    process.env.TAVUS_LLM_SECRET = TAVUS_SECRET;
-    process.env.LIVEKIT_LLM_SECRET = LIVEKIT_SECRET;
+    vi.stubEnv('ADDIE_RESPONSE_PROVIDER', 'sonnet');
+    vi.stubEnv('TAVUS_LLM_SECRET', TAVUS_SECRET);
+    vi.stubEnv('LIVEKIT_LLM_SECRET', LIVEKIT_SECRET);
     threads.clear();
     dispatched = [];
     api = fakeApi() as typeof api;
@@ -312,7 +312,6 @@ describe('LiveKit guest (event) sessions', () => {
   });
 
   afterAll(() => {
-    process.env = originalEnv;
     stopAuthTimers();
   });
 

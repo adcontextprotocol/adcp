@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { afterEach, beforeAll, describe, it, expect, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, it, expect, vi } from 'vitest';
 import YAML from 'yaml';
 import {
   createGitLedger,
@@ -12,6 +12,7 @@ import {
   recordSignatureWithRetry,
 } from '../scripts/ipr/check-and-record.mjs';
 import { SIGNATURES_PATH, parseSignatures, writeSignatures } from '../scripts/ipr/signatures.mjs';
+import gitObjectFixture from './helpers/git-object-fixture.cjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const eventRepo = { owner: 'adcontextprotocol', repo: 'adcp' };
@@ -158,26 +159,17 @@ describe('handleIssueComment (signature-write path)', () => {
 // are per repo, so two signature writes can reach the shared ledger at the same
 // time. These tests use real git against a local bare remote.
 //
-// Each test here drives real git against a file:// remote: a bare init, three
-// clones, then the fetch/commit/push retry loop -- roughly 30 git processes,
-// several of which start upload-pack/receive-pack children. Process creation
-// costs ~100 ms per git.exe on Windows, so one test takes ~5 s on an idle
-// machine and can pass the 10 s default under a loaded parallel run.
-describe('recording a signature when another repo pushed first', { timeout: 30_000 }, () => {
+// Process creation costs ~100 ms per git.exe on Windows, so the shared setup
+// (a bare init, a seed clone, a push, two shallow clones, each starting
+// upload-pack/receive-pack children) and each test's fetch/commit/push retry
+// loop can pass the 10 s default under a loaded parallel run. Both get the
+// 30 s budget main gives this git work.
+const GIT_BUDGET_MS = 30_000;
+describe('recording a signature when another repo pushed first', { timeout: GIT_BUDGET_MS }, () => {
   const tmpRoots = [];
 
-  beforeAll(() => {
-    // Inside a git hook, GIT_DIR and friends would point every git call
-    // (including the script's) at the enclosing repository.
-    for (const key of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_OBJECT_DIRECTORY']) {
-      delete process.env[key];
-    }
-  });
-
-  afterEach(() => {
-    vi.restoreAllMocks();
-    for (const dir of tmpRoots.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
-  });
+  let restoreEnv = () => {};
+  let template;
 
   const g = (cwd, ...args) =>
     execFileSync('git', ['-c', 'user.name=seed', '-c', 'user.email=seed@example.com', ...args], {
@@ -188,22 +180,56 @@ describe('recording a signature when another repo pushed first', { timeout: 30_0
 
   const seedSignature = { name: 'seed', id: 1, created_at: '2026-01-01T00:00:00Z', method: 'pr_comment' };
 
-  // A bare "origin" seeded with one signature, plus two shallow clones taken at
-  // the same commit, the way two workflow runs check out main.
-  function setupRemote() {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ipr-ledger-'));
-    tmpRoots.push(root);
-    g(root, 'init', '-q', '--bare', '-b', 'main', 'origin.git');
+  beforeAll(() => {
+    // Every git call here, the script's included, inherits process.env. Inside
+    // a git hook, GIT_DIR and friends would point it at the enclosing
+    // repository, and caller global/system config (hooks path, signing) would
+    // run on every call. Use the fixture environment: no GIT_* variables, no
+    // global or system config. The script sets its own commit identity, so the
+    // fixture identity is left out.
+    restoreEnv = gitObjectFixture.isolateGitEnv({ identity: false });
+
+    // A bare "origin" seeded with one signature, plus two shallow clones taken
+    // at the same commit, the way two workflow runs check out main. Built once;
+    // setupRemote() copies it for each test.
+    template = fs.mkdtempSync(path.join(os.tmpdir(), 'ipr-ledger-template-'));
+    g(template, 'init', '-q', '--bare', '-b', 'main', 'origin.git');
     // pathToFileURL gives file:///C:/... on Windows; `file://${path}` would be file://C:...
-    const remote = pathToFileURL(path.join(root, 'origin.git')).href;
-    const seed = path.join(root, 'seed');
-    g(root, 'clone', '-q', remote, 'seed');
+    const remote = pathToFileURL(path.join(template, 'origin.git')).href;
+    const seed = path.join(template, 'seed');
+    g(template, 'clone', '-q', remote, 'seed');
     writeSignatures({ signedContributors: [seedSignature] }, seed);
     g(seed, 'add', '.');
     g(seed, 'commit', '-q', '-m', 'seed ledger');
     g(seed, 'push', '-q', 'origin', 'HEAD:refs/heads/main');
-    g(root, 'clone', '-q', '--depth=1', remote, 'run-a');
-    g(root, 'clone', '-q', '--depth=1', remote, 'run-b');
+    g(template, 'clone', '-q', '--depth=1', remote, 'run-a');
+    g(template, 'clone', '-q', '--depth=1', remote, 'run-b');
+    fs.rmSync(seed, { recursive: true, force: true });
+  }, GIT_BUDGET_MS);
+
+  afterAll(() => {
+    restoreEnv();
+    if (template) fs.rmSync(template, { recursive: true, force: true });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    for (const dir of tmpRoots.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  // A private copy of the template. Each clone's origin URL names the bare
+  // repository by absolute path, so it is pointed at the copy's own origin.
+  function setupRemote() {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ipr-ledger-'));
+    tmpRoots.push(root);
+    fs.cpSync(template, root, { recursive: true });
+    for (const clone of ['run-a', 'run-b']) {
+      const config = path.join(root, clone, '.git', 'config');
+      const text = fs.readFileSync(config, 'utf8');
+      const from = pathToFileURL(path.join(template, 'origin.git')).href;
+      if (!text.includes(from)) throw new Error(`${config} does not name ${from}`);
+      fs.writeFileSync(config, text.replaceAll(from, pathToFileURL(path.join(root, 'origin.git')).href));
+    }
     return {
       root,
       runA: path.join(root, 'run-a'),
@@ -235,6 +261,34 @@ describe('recording a signature when another repo pushed first', { timeout: 30_0
       },
     };
   }
+
+  // The script's git inherits process.env (scripts/ipr/check-and-record.mjs
+  // git()). These real-git tests must see only the fixture repository's own
+  // configuration, the way CI does: no caller global/system config, hooks
+  // path, identity or GIT_* routing, which would also make each git call fork
+  // the caller's hook shims.
+  it('runs the script-style git against repo-local configuration only', () => {
+    const env = setupRemote();
+    const listed = execFileSync('git', ['config', '--list', '--show-origin'], {
+      cwd: env.runA,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      encoding: 'utf8',
+    });
+    const fixtureRoot = fs.realpathSync(env.runA);
+    const outsideFixture = listed
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => line.split('\t', 1)[0])
+      .filter((origin) => {
+        if (!origin.startsWith('file:')) return true;
+        const file = path.resolve(env.runA, origin.slice('file:'.length));
+        const real = fs.existsSync(file) ? fs.realpathSync(file) : file;
+        return !(real === fixtureRoot || real.startsWith(`${fixtureRoot}${path.sep}`));
+      });
+    expect([...new Set(outsideFixture)], 'git config origins outside the fixture repository').toEqual([]);
+    const gitEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => key.startsWith('GIT_')));
+    expect(gitEnv).toEqual({ GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: gitObjectFixture.NO_CONFIG_FILE, GIT_TERMINAL_PROMPT: '0' });
+  });
 
   it('re-applies the signature on the new head instead of rebasing a conflicting append', async () => {
     const env = setupRemote();

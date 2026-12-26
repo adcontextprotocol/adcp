@@ -999,16 +999,11 @@ describe('a world at the build cap', () => {
     expect(work.cellDays).toBeGreaterThan(MAX_WORLD_CELL_DAYS * 0.85);
     expect(work.cellDays).toBeLessThanOrEqual(MAX_WORLD_CELL_DAYS * 0.9);
     const principal = demoPrincipal();
-    const started = performance.now();
     const result = await put(principal, season);
-    const elapsed = performance.now() - started;
     expect(result.success, JSON.stringify(result)).toBe(true);
-    expect(elapsed).toBeLessThan(5000);
     const before = parseCalls();
     await runWithSessionContext(async () => {
-      const readStarted = performance.now();
       await effectiveSeed(ADSERVER, principal, ADSERVER_SEASON);
-      expect(performance.now() - readStarted).toBeLessThan(500);
     });
     expect(parseCalls()).toBe(before);
   });

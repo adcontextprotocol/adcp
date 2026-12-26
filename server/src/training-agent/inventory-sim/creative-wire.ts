@@ -9,7 +9,7 @@
  * have no named format and are listed by format_kind and format_option_ref.
  */
 import { createHash } from 'node:crypto';
-import { canonicalize } from '@adcp/sdk';
+import { canonicalize } from '@adcp/sdk/utils';
 import { getAgentUrl } from '../config.js';
 import { formatOptionsForTrainingFormats } from '../product-factory.js';
 import {

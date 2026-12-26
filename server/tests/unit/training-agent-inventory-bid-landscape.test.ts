@@ -8,7 +8,7 @@
  */
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import express from 'express';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -19,16 +19,22 @@ const FIXTURE = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   '../fixtures/inventory-sim/landscape-season.yaml',
 );
-const ENV_VAR = 'TRAINING_AGENT_INVENTORY_ADSERVER_SEASON_FILE';
-const previousSeasonFile = process.env[ENV_VAR];
-process.env[ENV_VAR] = FIXTURE;
-process.env.PUBLIC_TEST_AGENT_TOKEN = 'inventory-bid-landscape-test-public-token';
+// tenants/inventory.ts reads the season-file env var once, at import, so it
+// is stubbed before the imports (`vi.hoisted`), which also runs this file on a
+// fresh module graph (the `unit-fresh` project, server/vitest.projects.ts).
+vi.hoisted(() => {
+  vi.stubEnv(
+    'TRAINING_AGENT_INVENTORY_ADSERVER_SEASON_FILE',
+    new URL('../fixtures/inventory-sim/landscape-season.yaml', import.meta.url).pathname,
+  );
+});
 
 import { stopSessionCleanup } from '../../src/training-agent/state.js';
 import { setSandboxWallClockForTesting } from '../../src/training-agent/account-sandbox.js';
 import { setWorldBuildClockForTesting } from '../../src/training-agent/inventory-sim/sandbox-world.js';
 import { parseSeasonSeed, readSeasonFile, seasonFingerprint } from '../../src/training-agent/inventory-sim/season-file.js';
 import { TRAINING_FORMAT_LABELS } from '../../src/training-agent/product-factory.js';
+import { listenOnLoopback } from '../../src/testing/loopback-server.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WALL_CLOCK = '2026-11-20T09:00:00Z';
@@ -110,17 +116,13 @@ describe('clearing_price_shift and the bid landscape on the inventory tenants', 
     app.use(express.json({ limit: '5mb' }));
     app.use('/api/training-agent', createTrainingAgentRouter({ disableRateLimit: true }));
     server = http.createServer(app);
-    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
-    const address = server.address();
-    if (!address || typeof address === 'string') throw new Error('Missing test server address');
-    baseUrl = `http://127.0.0.1:${address.port}/api/training-agent`;
+    const { origin } = await listenOnLoopback(server);
+    baseUrl = `${origin}/api/training-agent`;
     const offset = Date.parse(WALL_CLOCK) - Date.now();
     setSandboxWallClockForTesting(() => Date.now() + offset);
   }, 90_000);
 
   afterAll(async () => {
-    if (previousSeasonFile === undefined) delete process.env[ENV_VAR];
-    else process.env[ENV_VAR] = previousSeasonFile;
     setSandboxWallClockForTesting();
     stopSessionCleanup();
     if (!server) return;

@@ -27,7 +27,7 @@ import {
 } from '../../newsletters/the-prompt/edition-rules.js';
 import { getPendingSuggestions } from '../../db/newsletter-suggestions-db.js';
 import { generateDateFlavor } from '../../newsletters/cover.js';
-import DOMPurify from 'isomorphic-dompurify';
+import { getDOMPurify } from '../../utils/deferred-modules.js';
 import type { Event } from '../../types.js';
 
 const logger = createLogger('digest-builder');
@@ -74,7 +74,7 @@ export function computeDigestWindows(lastEditionBuiltAt: Date | null, now: Date 
 /** Plain-text recap excerpt, cut once on a word boundary. */
 export function eventRecapExcerpt(recapHtml: string | null | undefined): string {
   if (!recapHtml) return '';
-  const text = collapseWhitespace(DOMPurify.sanitize(recapHtml, { ALLOWED_TAGS: [] }));
+  const text = collapseWhitespace(getDOMPurify().sanitize(recapHtml, { ALLOWED_TAGS: [] }));
   return truncateAtWord(text, EVENT_RECAP_EXCERPT_MAX);
 }
 

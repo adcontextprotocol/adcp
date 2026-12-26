@@ -19,8 +19,6 @@ import express from 'express';
 import type { Express, NextFunction, Request, Response } from 'express';
 import request from 'supertest';
 
-process.env.PUBLIC_TEST_AGENT_TOKEN = 'discovery-urls-test-public-token';
-
 import { TRAINING_AGENT_HOSTNAME, TRAINING_AGENT_HOSTNAMES } from '../../src/training-agent/config.js';
 import { stopSessionCleanup } from '../../src/training-agent/state.js';
 
