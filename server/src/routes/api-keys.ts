@@ -25,6 +25,7 @@ import {
 } from "../db/user-authorization-snapshot-db.js";
 import { resolveUserRole } from "../utils/resolve-user-role.js";
 import { redactSupportSecrets } from "../services/support-redaction.js";
+import { API_KEYS_MANAGE_SCOPE } from "../auth/workos-role-contract.js";
 
 const logger = createLogger("api-keys-routes");
 
@@ -316,7 +317,7 @@ function describeWidgetTokenGrant(token: string): { tokenRole?: string; tokenGra
       .filter((entry): entry is string => typeof entry === "string");
     return {
       tokenRole: boundedText(payload.role, 100),
-      tokenGrantsApiKeyManagement: claims.length > 0 ? granted.includes("widgets:api-keys:manage") : undefined,
+      tokenGrantsApiKeyManagement: claims.length > 0 ? granted.includes(API_KEYS_MANAGE_SCOPE) : undefined,
     };
   } catch {
     return {};
@@ -352,7 +353,7 @@ async function mutateWorkOSApiKey(
     ({ token } = await workos.widgets.createToken({
       userId: authorization.actor.authWorkosUserId,
       organizationId: authorization.organizationId,
-      scopes: ["widgets:api-keys:manage"],
+      scopes: [API_KEYS_MANAGE_SCOPE],
     }));
     if (!token || typeof token !== "string") throw new Error("Missing widget token");
   } catch (error) {

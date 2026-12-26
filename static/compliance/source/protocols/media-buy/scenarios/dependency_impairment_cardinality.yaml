@@ -280,11 +280,11 @@ phases:
                 format_option_id: "$context.format_option_id"
               assets:
                 image:
-                  asset_type: "image"
-                  url: "https://cdn.pinnacle-agency.example/acme-card-a.png"
-                  width: 300
-                  height: 250
-                  mime_type: "image/png"
+                  - asset_type: "image"
+                    url: "https://cdn.pinnacle-agency.example/acme-card-a.png"
+                    width: 300
+                    height: 250
+                    mime_type: "image/png"
             - creative_id: "acme_card_banner_b"
               name: "Acme Outdoor cardinality B"
               format_kind: "$context.format_kind"
@@ -293,11 +293,11 @@ phases:
                 format_option_id: "$context.format_option_id"
               assets:
                 image:
-                  asset_type: "image"
-                  url: "https://cdn.pinnacle-agency.example/acme-card-b.png"
-                  width: 300
-                  height: 250
-                  mime_type: "image/png"
+                  - asset_type: "image"
+                    url: "https://cdn.pinnacle-agency.example/acme-card-b.png"
+                    width: 300
+                    height: 250
+                    mime_type: "image/png"
           idempotency_key: "$generate:uuid_v4#dependency_impairment_cardinality_sync_creatives"
           context:
             correlation_id: "dependency_impairment_cardinality--sync_creatives"
@@ -760,11 +760,11 @@ phases:
                 format_option_id: "$context.format_option_id"
               assets:
                 image:
-                  asset_type: "image"
-                  url: "https://cdn.pinnacle-agency.example/acme-card-c.png"
-                  width: 300
-                  height: 250
-                  mime_type: "image/png"
+                  - asset_type: "image"
+                    url: "https://cdn.pinnacle-agency.example/acme-card-c.png"
+                    width: 300
+                    height: 250
+                    mime_type: "image/png"
           idempotency_key: "$generate:uuid_v4#dependency_impairment_cardinality_sync_c"
           context:
             correlation_id: "dependency_impairment_cardinality--sync_replacement_c"
@@ -926,11 +926,11 @@ phases:
                 format_option_id: "$context.format_option_id"
               assets:
                 image:
-                  asset_type: "image"
-                  url: "https://cdn.pinnacle-agency.example/acme-card-d.png"
-                  width: 300
-                  height: 250
-                  mime_type: "image/png"
+                  - asset_type: "image"
+                    url: "https://cdn.pinnacle-agency.example/acme-card-d.png"
+                    width: 300
+                    height: 250
+                    mime_type: "image/png"
           idempotency_key: "$generate:uuid_v4#dependency_impairment_cardinality_sync_d"
           context:
             correlation_id: "dependency_impairment_cardinality--sync_replacement_d"

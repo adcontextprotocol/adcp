@@ -376,8 +376,8 @@ phases:
             description: "A negotiated action does not authorize parameters outside its typed bound"
           - check: field_value
             path: "errors[0].details.envelope_field"
-            value: "total_budget.amount"
-            description: "The rejection identifies the parameter that left the accepted envelope"
+            allowed_values: [["total_budget.amount"], "total_budget.amount"]
+            description: "The rejection identifies the parameter that left the accepted envelope (a one-item array from 4.0; a 3.x release served may send the string)"
           - check: field_value
             path: "errors[0].details.change_term_id"
             value: "right_decrease_paused"

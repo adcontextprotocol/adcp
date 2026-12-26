@@ -45,6 +45,7 @@ export async function runVerificationProfileProjectionJob(options: { limit?: num
         supportedVersions,
         roles: [job.role],
         throwOnFailure: true,
+        sourceRun: source,
       });
       await completeGradingProfileProjectionJob({
         agentUrl: job.agent_url,

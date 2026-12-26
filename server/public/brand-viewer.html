@@ -1545,6 +1545,26 @@
           </div>
         </div>
 
+        <div id="brand-refs-section" class="viewer-section hidden">
+          <div class="section-heading">
+            <span class="section-icon">&#128279;</span>
+            Referenced brands
+          </div>
+          <div class="card" style="padding:0;overflow-x:auto;">
+            <table class="properties-table" id="brand-refs-table"></table>
+          </div>
+        </div>
+
+        <div id="trademarks-section" class="viewer-section hidden">
+          <div class="section-heading">
+            <span class="section-icon">&#8482;</span>
+            Trademarks
+          </div>
+          <div class="card" style="padding:0;overflow-x:auto;">
+            <table class="properties-table" id="trademarks-table"></table>
+          </div>
+        </div>
+
         <!-- Agents this brand operates -->
         <div id="agents-operated-section" class="viewer-section">
           <div class="section-heading">
@@ -2741,6 +2761,9 @@
         // Render raw JSON
         document.getElementById('raw-json').textContent = JSON.stringify(data, null, 2);
 
+        renderBrandRefs(data.brand_refs);
+        renderTrademarks(data.trademarks);
+
         const brands = data.brands || [];
         if (brands.length === 0) {
           // Brand agent or simple format — show what we have
@@ -2814,6 +2837,8 @@
         renderTypography(brand.fonts);
         renderBrandInfo(brand);
         renderProperties(brand.properties);
+        // Brand Canonical Documents may carry marks at the top level; resolution is a union.
+        renderTrademarks([...(brandData.trademarks || []), ...(brand.trademarks || [])]);
         renderCollections(brand.collections);
       }
 
@@ -3194,6 +3219,37 @@
                 </tr>`;
             }).join('')}
           </tbody>`;
+      }
+
+      function renderTable(sectionId, tableId, headers, rows) {
+        const section = document.getElementById(sectionId);
+        section.classList.toggle('hidden', rows.length === 0);
+        document.getElementById(tableId).innerHTML = rows.length === 0 ? '' : `
+          <thead><tr>${headers.map(h => `<th>${h}</th>`).join('')}</tr></thead>
+          <tbody>${rows.map(cells => `<tr>${cells.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody>`;
+      }
+
+      // House-side claims only: whether each brand points back is not checked here.
+      function renderBrandRefs(refs) {
+        renderTable('brand-refs-section', 'brand-refs-table', ['Brand', 'Domain', 'Managed by', 'Effective'],
+          (refs || []).map(ref => [
+            escapeHtml(ref.brand_id || ''),
+            `<a href="/brand/view/${encodeURIComponent(ref.domain || '')}">${escapeHtml(ref.domain || '')}</a>`,
+            escapeHtml(ref.managed_by || ''),
+            escapeHtml(ref.effective_at || ''),
+          ]));
+      }
+
+      function renderTrademarks(trademarks) {
+        renderTable('trademarks-section', 'trademarks-table', ['Mark', 'Registration', 'Status', 'License', 'Countries', 'Nice classes'],
+          (trademarks || []).map(tm => [
+            escapeHtml(tm.mark || ''),
+            escapeHtml([tm.registry, tm.number].filter(Boolean).join(' ')),
+            escapeHtml(tm.status || ''),
+            escapeHtml([tm.license_type, tm.licensor_domain].filter(Boolean).join(' from ').replace(/_/g, ' ')),
+            escapeHtml((tm.countries || []).join(', ')),
+            escapeHtml((tm.nice_classes || []).join(', ')),
+          ]));
       }
 
       async function loadAgents(domain) {

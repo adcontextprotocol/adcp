@@ -65,8 +65,9 @@ fixtures:
       delivery_type: non_guaranteed
       channels:
         - display
-      format_ids:
-        - id: display_300x250
+      format_options:
+        - format_kind: image
+          params: {width: 300, height: 250}
       overlay_support:
         geo_countries: true
         demographics:
@@ -93,8 +94,9 @@ fixtures:
       delivery_type: non_guaranteed
       channels:
         - display
-      format_ids:
-        - id: display_300x250
+      format_options:
+        - format_kind: image
+          params: {width: 300, height: 250}
       overlay_support:
         demographics:
           gender: true
@@ -110,8 +112,9 @@ fixtures:
       delivery_type: non_guaranteed
       channels:
         - display
-      format_ids:
-        - id: display_300x250
+      format_options:
+        - format_kind: image
+          params: {width: 300, height: 250}
       overlay_support:
         demographics:
           age: true

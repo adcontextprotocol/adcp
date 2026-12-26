@@ -59,7 +59,7 @@ a `REVISION_UNREADABLE` issue for each affected obligation.
 |-----------|------|----------|-------------|
 | `account` | [account-ref](/docs/building/by-layer/L2/accounts-and-agents#account-references) | No | Account reference. Pass `{ "account_id": "..." }` or `{ "brand": {...}, "operator": "..." }` if the seller supports implicit resolution. Only returns media buys belonging to this account. When omitted, returns data across all accessible accounts. |
 | `media_buy_ids` | string[] | No* | Array of media buy IDs to retrieve |
-| `status_filter` | string \| string[] | No | Status filter: `"pending_creatives"`, `"pending_start"`, `"active"`, `"paused"`, `"completed"`. Defaults to `["active"]` when omitted. |
+| `status_filter` | string[] | No | Status filter: `"pending_creatives"`, `"pending_start"`, `"active"`, `"paused"`, `"completed"`. Defaults to `["active"]` when omitted. |
 | `start_date` | string | No | Report start date (YYYY-MM-DD), inclusive, as a calendar date in the product's reporting timezone (`reporting_capabilities.timezone`). Omit for campaign lifetime data. Only accepted when product supports `date_range`. |
 | `end_date` | string | No | Report end date (YYYY-MM-DD), **exclusive**, in the same reporting timezone as `start_date`. Omit for campaign lifetime data. Only accepted when product supports `date_range`. |
 | `reporting_dimensions` | object | No | Request dimensional breakdowns within `by_package`. Include a key as an empty object (e.g., `"device_type": {}`) to activate with defaults. Keys: `geo`, `device_type`, `device_platform`, `format`, `audience`, `demographic`, `placement`, `property`, `collection`, `installment`, `collection_property`, `installment_property`, `placement_property`, `spot`, `creative`, `keyword`, `catalog_item`. Most accept optional `limit`, `sort_by`, and `sort_direction`. `format` groups rows by canonical `format_kind`, not duration or other format-option parameters. Demographic also accepts canonical `age_ranges`, each of which must match the product's independent demographic reporting capability exactly. `spot` accepts only `limit`, returns rows ascending by `aired_at` (or `scheduled_at` when there is none), and defaults to the complete log for the reporting period. Geo requires `geo_level`; include `system` for metro/postal levels. `creative`, `keyword`, and `catalog_item` are returned automatically when the seller supports them, even when omitted from this object — including one of their keys is optional and upgrades that breakdown to a negotiated contract (`limit`, `sort_by`, `sort_direction`, and a binding truncation/sort-echo disclosure) without changing the automatic default. Unsupported dimensions are silently omitted. When a requested dimension is supported, the seller returns its array (possibly empty) and truncation flag. Metric-sorted dimensions also return applied-sort echoes; demographic and property-grain arrays also return suppression flags. Spot has no sort echoes. Unsupported requested demographic ranges return [`UNSUPPORTED_FEATURE`](/docs/building/verification/compliance-catalog#error-code-unsupported-feature); malformed requests return a validation error. |
@@ -131,9 +131,7 @@ Returns delivery data as per-media-buy rows:
 | Field | Description |
 |-------|-------------|
 | `reporting_period` | Half-open report period: `start`/`end` instants on reporting-timezone day boundaries, plus `timezone`, the reporting timezone applied (sellers SHOULD return it; exact-revision reads carry the revision's `source_timezone` instead) |
-| `currency` | **Deprecated in 3.2; removed in 4.0.** Optional legacy response-wide currency for reports whose monetary values all share one denomination. Do not treat it as an aggregation currency. Prefer row or package currency. |
 | `attribution_window` | Attribution methodology: `post_click` and `post_view` (duration objects), and `model` (last_touch, first_touch, linear, time_decay, data_driven) |
-| `aggregated_totals` | **Deprecated in 3.2; removed in 4.0.** Legacy cross-buy aggregate. When present, the deprecated response-wide `currency` is required and denominates its spend. Optional `reach_aggregation` distinguishes cross-buy deduplicated reach from a sum of constituent reach values. Sellers should omit this aggregate and buyers should calculate only aggregates whose row currencies and metric semantics are compatible. |
 | `media_buy_deliveries` | Array of delivery data per media buy |
 
 ### Media Buy Delivery Object
@@ -179,7 +177,7 @@ See [Billing authority](/docs/media-buy/advanced-topics/billing-authority) for t
 
 ### Currency and cross-buy aggregation
 
-The response-wide `currency` and `aggregated_totals` fields are deprecated in AdCP 3.2 and removed in 4.0. When legacy `aggregated_totals` is present, the response-wide currency is required solely to denominate its spend. One response can contain media buys in different currencies, and AdCP does not define exchange rates, conversion timestamps, or an FX authority. The response-wide currency therefore MUST NOT otherwise be interpreted as an aggregation currency or as evidence that the seller converted package spend.
+4.0 removes the response-wide `currency` and the cross-buy `aggregated_totals` rollup, which 3.2 deprecated ([#8379](https://github.com/adcontextprotocol/adcp/issues/8379)). One response can contain media buys in different currencies, and AdCP does not define exchange rates, conversion timestamps, or an FX authority. Sellers report totals per media buy, and a buyer that needs a cross-buy total computes it as described below.
 
 Sellers SHOULD populate `media_buy_deliveries[].currency` whenever a row has one denomination. It denominates that row's monetary `totals` and every package monetary value. For an AdCP-authored buy, every `by_package[].currency` MUST equal the row currency and the media-buy currency. For a legacy or externally created mixed-currency buy, sellers omit row currency, `daily_breakdown`, and all monetary or money-derived values from row and window totals. They report those values only on package rows (including window package rows) with each package's own currency.
 
@@ -194,8 +192,6 @@ if (!delivery.currency) {
 ```
 
 Buyers that need cross-buy totals calculate them from `media_buy_deliveries[]`. They MUST first verify that currencies, metric qualifiers, measurement windows, finality, and deduplication semantics are compatible. Counts such as impressions are not automatically safe to add merely because they are non-monetary; reach may be deduplicated differently, and rates require their component-weighted calculation rather than summing or averaging row values.
-
-For the deprecated `aggregated_totals.reach` field, sellers producing AdCP 3.2 payloads SHOULD include `reach_aggregation` whenever aggregate reach is present. `reach_aggregation: "deduplicated"` means the seller deduplicated uniques across every included media buy. `reach_aggregation: "sum_of_constituent_reach"` means the seller added the independently unique reach values from each buy, so the same reach unit may be counted more than once. Sellers MUST omit aggregate `frequency` for `sum_of_constituent_reach`. Legacy payloads without `reach_aggregation` remain valid, but their aggregation semantics are unknown; consumers MUST NOT use that reach as a frequency denominator.
 
 ## Common Scenarios
 
@@ -276,7 +272,7 @@ import { GetMediaBuyDeliveryResponseSchema } from '@adcp/sdk';
 
 // Get all active media buys from context
 const result = await testAgent.getMediaBuyDelivery({
-  status_filter: 'active',
+  status_filter: ['active'],
   start_date: '2024-02-01',
   end_date: '2024-02-07'
 });
@@ -311,7 +307,7 @@ async def main():
     # Get all active media buys from context
     result = await test_agent.get_media_buy_delivery(
         GetMediaBuyDeliveryRequest(
-            status_filter='active',
+            status_filter=['active'],
             start_date='2024-02-01',
             end_date='2024-02-07'
         )
@@ -577,7 +573,7 @@ import { GetMediaBuyDeliveryResponseSchema } from '@adcp/sdk';
 // Get delivery for a specific advertiser account
 const result = await testAgent.getMediaBuyDelivery({
   account: { account_id: 'acc_acme_pinnacle' },
-  status_filter: 'active',
+  status_filter: ['active'],
   start_date: '2024-02-01',
   end_date: '2024-02-07'
 });
@@ -609,7 +605,7 @@ async def main():
     result = await test_agent.get_media_buy_delivery(
         GetMediaBuyDeliveryRequest(
             account={'account_id': 'acc_acme_pinnacle'},
-            status_filter='active',
+            status_filter=['active'],
             start_date='2024-02-01',
             end_date='2024-02-07'
         )

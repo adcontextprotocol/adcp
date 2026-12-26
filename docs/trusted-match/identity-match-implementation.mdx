@@ -27,7 +27,7 @@ The split is deliberate: counting impressions, evaluating windows, and deciding 
 1. Identity Match query
    publisher → router → Identity Match service
    Identity Match looks up cap state for each (identity, package) pair
-   returns eligible_package_ids + tmpx (HPKE-encrypted resolved identities)
+   returns eligible_package_ids + tmpx_providers (HPKE-encrypted resolved identities)
 
 2. Ad serves; creative tracking URL fires pixel with {TMPX}
    publisher's player/page → impression tracker

@@ -190,29 +190,18 @@
     "audience_exclude": { "$ref": "#/definitions/required" },
     "signal_targeting_groups": { "$ref": "#/definitions/required" },
     "demographics": {
-      "anyOf": [
-        {
+      "type": "object",
+      "properties": {
+        "age": { "$ref": "#/definitions/required" },
+        "gender": {
           "$ref": "#/definitions/required",
-          "deprecated": true,
-          "x-deprecated-in": "3.3.0",
-          "x-removed-in": "4.0.0",
-          "description": "Deprecated in 3.3. The 3.2 shorthand for { age: true }. Senders MUST send the object; receivers MUST accept true."
-        },
-        {
-          "type": "object",
-          "properties": {
-            "age": { "$ref": "#/definitions/required" },
-            "gender": {
-              "$ref": "#/definitions/required",
-              "x-status": "experimental",
-              "x-added-in": "3.3.0",
-              "description": "Experimental in AdCP 3.3 (media_buy.gender_targeting). Only product support with gender: true satisfies it."
-            }
-          },
-          "anyOf": [{ "required": ["age"] }, { "required": ["gender"] }],
-          "additionalProperties": true
+          "x-status": "experimental",
+          "x-added-in": "3.3.0",
+          "description": "Experimental in AdCP 3.3 (media_buy.gender_targeting). Only product support with gender: true satisfies it."
         }
-      ]
+      },
+      "anyOf": [{ "required": ["age"] }, { "required": ["gender"] }],
+      "additionalProperties": true
     },
     "frequency_cap": { "$ref": "#/definitions/required" },
     "frequency_cap_support": {

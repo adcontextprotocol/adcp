@@ -437,6 +437,12 @@ pricing dimension.
   8. Compare the entire flow with the Lab 1 stateless transformation agent (no account,
      no pricing, no persistence)
 
+**Out-of-band billing:** the lab also covers an agent with
+`bills_through_adcp` false or absent: no `pricing_options`, no
+`pricing_option_id`, and `report_usage` returning `accepted: 0` with
+`BILLING_OUT_OF_BAND`. The learner routes and reconciles it without treating
+the missing pricing as a validation error.
+
 **Signals/creative pricing contrast:**
 
 Include a brief conceptual section in the pricing lab:
@@ -454,7 +460,7 @@ Include a brief conceptual section in the pricing lab:
 | Interaction models | 20% | Correctly identifies and works with all three creative agent types |
 | Cross-platform | 25% | Adapts creatives across channels and formats |
 | Compliance | 25% | Configures disclosures, provenance, and regulatory requirements |
-| Pricing and accounts | 15% | Understands rate cards, reads pricing from `list_creatives`, interprets build costs, closes the `report_usage` loop |
+| Pricing and accounts | 15% | Understands rate cards, reads pricing from `list_creatives`, interprets build costs, closes the `report_usage` loop; handles the absence of pricing as a legitimate billing model |
 | Analytical skill | 15% | Interprets creative feature evaluation and delivery results |
 
 ### S3: Signals and audiences (`docs/learning/specialist/signals.mdx`)
