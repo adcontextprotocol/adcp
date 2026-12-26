@@ -39,7 +39,8 @@ On a media buy, select a seller- or source-native result through [`targeting_ove
 caller cannot assume a 3.1+ signals surface or listed support, clients
 should first call [`get_adcp_capabilities`](/docs/protocol/get_adcp_capabilities)
 and confirm that `signals.discovery_modes` includes `"listed"` before
-issuing a listed request. If the field is absent or lists only `"brief"`,
+issuing a listed request. Releases before 4.0.0-beta.2 name the mode
+`"wholesale"` ([4.0 renames](/docs/reference/migration/v4-compatibility#wholesale-becomes-listed)). If the field is absent or lists only `"brief"`,
 treat the agent as brief-only and use `signal_spec`, `signal_refs`, or
 deprecated `signal_ids`.
 </Note>

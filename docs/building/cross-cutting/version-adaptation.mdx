@@ -66,7 +66,7 @@ AdCP 3.2's compact lifecycle replaces the broad `get_products`, `create_media_bu
 
 | Current SDK method | Legacy peer tool | Fallback mode | Required behavior |
 |---|---|---|---|
-| `listProducts` | `get_products` listed | `orchestrated` | Translate only the representable criteria subset. A normal compact result requires a real seller-issued feed version and cache scope; exact `product_ids` require paging one stable feed until every ID is found or the feed is exhausted. 3.0 and 2.5 cannot supply the ordinary fenced result. |
+| `listProducts` | `get_products` wholesale (`listed` from 4.0) | `orchestrated` | Translate only the representable criteria subset. A normal compact result requires a real seller-issued feed version and cache scope; exact `product_ids` require paging one stable feed until every ID is found or the feed is exhausted. 3.0 and 2.5 cannot supply the ordinary fenced result. |
 | `requestProposals` | `get_products` brief | `orchestrated` | Project genuine proposals only when every canonical commercial term is present. A products-only legacy result has no 4.0 `request_proposals` outcome; never fabricate a proposal or digest. |
 | `refineProposals` | `get_products` refine or proposal finalize | `orchestrated` | Translate only dimensions the legacy peer represents exactly. Mint and durably map immutable successors; finalize batches require the same all-or-none hold boundary. |
 | `declineProposals` | none | `none` | Throw a typed capability error before sending a call; never silently discard terminal feedback |

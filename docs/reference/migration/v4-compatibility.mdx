@@ -319,6 +319,7 @@ A check is added once its 4.0 change is decided. These changes are still proposa
 - nested `status` renamed to `media_buy_status` ([#4905](https://github.com/adcontextprotocol/adcp/issues/4905))
 - the downstream connection type `publisher_identity` renamed to `advertiser_identity` (`core/downstream-connection-requirement.json` `connection_type`), with no 3.x alias, because "publisher" elsewhere in AdCP means the seller's media owner and this value names the advertiser's identity the ads run as ([#7783](https://github.com/adcontextprotocol/adcp/issues/7783)). A 3.x agent sends and expects `publisher_identity` with the same meaning; decided, with no check yet
 - in signed `commercial_terms`, a typed member governs conflicting free text, and free text never grants authority, adds an action, or overrides a typed member; 3.x states this only for `change_terms[].description` and acceptance-policy rule descriptions ([Verify terms independently](/docs/media-buy/product-discovery/proposal-negotiation#3-verify-terms-independently), [#9444](https://github.com/adcontextprotocol/adcp/issues/9444)); decided, with no check yet
+- the `wholesale` buying and discovery mode renamed to `listed`, and its feed fields to `listing_*` ([#9543](https://github.com/adcontextprotocol/adcp/issues/9543)); decided, with no check yet. See [`wholesale` becomes `listed`](#wholesale-becomes-listed)
 - at least one `by_package` row on each `get_media_buy_delivery` media buy (`minItems: 1`) ([#8973](https://github.com/adcontextprotocol/adcp/issues/8973))
 - `buy_products` and `accept_proposal` book everything or nothing: a seller that refuses one purchase books none, a refused acceptance leaves the proposal and any running buy as they were, and a same-key resend after an undo uses a new downstream key for the undone call, where 3.x describes both tasks as atomic but states no rule ([`buy_products`](/docs/media-buy/task-reference/buy_products#all-or-nothing), [`accept_proposal`](/docs/media-buy/task-reference/accept_proposal#all-or-nothing), [#9743](https://github.com/adcontextprotocol/adcp/issues/9743)); decided, with no check yet
 - `get_adcp_capabilities` served without credentials, a SHOULD in 3.3 that becomes a MUST in 4.0 ([Authentication](/docs/building/by-layer/L2/authentication)); decided, with no check yet
@@ -428,6 +429,29 @@ None yet.
 | The `RATE_LIMITED` scope `global` (`error-details/rate-limited.json`) | `all` | [#8791](https://github.com/adcontextprotocol/adcp/issues/8791) |
 
 A 3.x peer may still send each of these. The capabilities `adcp` object and the error details are open, so a 4.0 receiver ignores `major_versions` and `supported_majors`, and rejects a single-string `envelope_field` or the scope `global`. The request field `adcp_major_version` (`core/version-envelope.json` and the two Trusted Match match requests) stays for now: `@adcp/sdk` sends it on every request, and the request schemas that redeclare it are closed, so removing it first would reject every SDK request.
+
+## Renamed in 4.0
+
+### `wholesale` becomes `listed`
+
+From 4.0.0-beta.2, the mode that reads a seller's full product or signals listing is `listed`, and its version and webhook fields say `listing` ([#9543](https://github.com/adcontextprotocol/adcp/issues/9543)). "Wholesale" names a trade price everywhere else, and the mode promises nothing about price. Only the names change: the rules and shapes are the same.
+
+| 3.x, 4.0.0-beta.0 and 4.0.0-beta.1 | 4.0.0-beta.2 and later |
+|---|---|
+| `buying_mode` and `media_buy.buying_modes[]`: `wholesale` | `listed` |
+| `discovery_mode` and `signals.discovery_modes[]`: `wholesale` | `listed` |
+| `wholesale_feed_version`, `if_wholesale_feed_version`, `previous_wholesale_feed_version` | `listing_version`, `if_listing_version`, `previous_listing_version` |
+| `wholesale_feed_versioning`, `wholesale_feed_webhooks` (`get_adcp_capabilities`) | `listing_versioning`, `listing_webhooks` |
+| `wholesale_feed.bulk_change` (notification type) | `listing.bulk_change` |
+| `wholesale_feed` (`incomplete[].scope`) | `listing` |
+| `wholesale_resync` (`recommendation` in feed events) | `listing_resync` |
+| `core/wholesale-feed-event.json`, `core/wholesale-feed-webhook.json` | `core/listing-event.json`, `core/listing-webhook.json` |
+
+There is no alias on either side: a 3.x schema does not define the `listed` names, and a 4.0 schema does not define the `wholesale` ones. An agent that serves both lines uses the names of the release it serves on each request, and sends each webhook in the names of the release that served its registration.
+
+4.0.0-beta.0 and 4.0.0-beta.1 were published with the old names, and published bundles never change. A peer pinned to either one still sends and expects `wholesale` and `wholesale_feed_*`.
+
+The pricing sense of "wholesale" is not renamed, and neither are the compliance storyboard ids that carry it, such as `wholesale_feed_products`.
 
 ## Adding a check
 

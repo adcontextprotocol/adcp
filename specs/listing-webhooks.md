@@ -51,7 +51,7 @@ The collection card events (experimental, [`list_collections`](../docs/media-buy
 
 ## Webhook Payload
 
-The canonical payload schema is [`core/listing-webhook.json`](https://adcontextprotocol.org/schemas/v3/core/listing-webhook.json). The payload wraps one [`core/listing-event.json`](https://adcontextprotocol.org/schemas/v3/core/listing-event.json) object.
+The canonical payload schema is [`core/listing-webhook.json`](https://adcontextprotocol.org/schemas/latest/core/listing-webhook.json). The payload wraps one [`core/listing-event.json`](https://adcontextprotocol.org/schemas/latest/core/listing-event.json) object.
 
 Example `product.priced` fire:
 
