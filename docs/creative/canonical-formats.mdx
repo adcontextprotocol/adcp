@@ -363,6 +363,8 @@ Canonical product declarations publish their complete asset-slot contract in `fo
 
 **Decision rule.** Would a buyer composing a creative manifest list **different assets** in this case vs the canonical's default? If yes, declare that different contract in `params.slots`. If no, use the canonical slots and narrow their applicable parameters. A slot type must be materializable as an asset of that type: use `card` for carousel cards and `video_brief` for a structured video brief, rather than an untyped `object`.
 
+A text slot may state two lengths. `max_chars` is the hard limit the seller accepts. `recommended_chars` is the shorter length past which the seller may truncate the value in some placements: it is advisory, a longer value up to `max_chars` is still accepted, and it is never a validation failure.
+
 A video-from-brief declaration replaces the uploaded-video slot with a typed production input starting in AdCP 3.3:
 
 ```json
