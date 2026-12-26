@@ -10,6 +10,7 @@ const YAML = require('yaml');
 const http = require('node:http');
 const { z } = require('zod');
 const { isListedMode } = require('@adcp/sdk');
+const { sourceRelease } = require('./helpers/source-release.cjs');
 const { McpServer } = require('@modelcontextprotocol/sdk/server/mcp.js');
 const { StreamableHTTPServerTransport } = require('@modelcontextprotocol/sdk/server/streamableHttp.js');
 
@@ -2031,11 +2032,12 @@ test('product signal targeting never sends an unresolved product_id to its rejec
   assert.equal(probe.skip_reason, 'prerequisite_failed');
 });
 
-async function runWithStubbedSeller(storyboard, rawCapabilities, respond) {
+async function runWithStubbedSeller(storyboard, rawCapabilities, respond, options = {}) {
   const executable = { ...storyboard, requires: undefined, prerequisites: undefined, fixtures: undefined };
   const tools = ['get_adcp_capabilities', ...(storyboard.required_tools ?? [])];
   const dispatched = [];
   const result = await runStoryboard('https://agent.example/mcp', executable, {
+    ...options,
     _profile: { tools, raw_capabilities: rawCapabilities },
     agentTools: tools,
     _client: {
@@ -2095,7 +2097,7 @@ test('metric_container_subsumption is not applicable to brief-only sellers', asy
 
 function portfolioCapabilities(buyingModes) {
   return {
-    adcp: { major_versions: [3], idempotency: { supported: false } },
+    adcp: { supported_versions: [sourceRelease().wireVersion], idempotency: { supported: false } },
     supported_protocols: ['media_buy'],
     media_buy: {
       buying_modes: buyingModes,
@@ -2108,12 +2110,13 @@ async function runPortfolioRoutingScope(capabilities) {
   // parseStoryboard maps context_outputs `name` to the context key that skip_if reads.
   const source = path.join(mediaBuyScenariosPath, 'portfolio_routing_scope.yaml');
   const storyboard = parseStoryboard(fs.readFileSync(source, 'utf8'));
+  const { schemaRoot, version } = sourceRelease();
   return runWithStubbedSeller(storyboard, capabilities, (task, request) => {
     if (task === 'get_adcp_capabilities') {
       return { success: true, status: 'completed', data: { ...capabilities, context: request.context } };
     }
     return { success: true, status: 'completed', data: { products: [], context: request.context } };
-  });
+  }, { _serverAdcpVersion: version, schemaRoot });
 }
 
 test('portfolio_routing_scope reads declared channels in wholesale mode for wholesale sellers', async () => {

@@ -11,7 +11,9 @@ require("tsx/cjs");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
-const { isListedMode } = require("@adcp/sdk");
+const { sourceRelease } = require("./helpers/source-release.cjs");
+// The stub seller speaks the release these storyboards ship in (#9543).
+const SOURCE_RELEASE = sourceRelease();
 const {
   loadStoryboardFile,
   prepareStoryboardFixtures,
@@ -171,8 +173,7 @@ async function execute(
   const caps = {
     status: "completed",
     adcp: {
-      major_versions: [3],
-      supported_versions: ["3.2"],
+      supported_versions: ["3.3", SOURCE_RELEASE.wireVersion],
       idempotency: { supported: false },
     },
     supported_protocols: ["media_buy"],
@@ -241,8 +242,7 @@ async function execute(
           ? { success: true, scenarios: ["seed_account"] }
           : { success: true };
     } else if (task === "get_products") {
-      // The runner sends the listed mode under the name its release uses (#9543).
-      assert.ok(isListedMode(request.buying_mode), request.buying_mode);
+      assert.equal(request.buying_mode, "listed");
       assert.deepEqual(request.account, doc.context.sandbox_account);
       if (fault === "transport")
         throw new Error("Controlled catalog transport failure");
@@ -418,7 +418,9 @@ async function execute(
     });
   };
   let options = {
-    adcpVersion: "3.2.5",
+    adcpVersion: SOURCE_RELEASE.version,
+    wireAdcpVersion: SOURCE_RELEASE.wireVersion,
+    schemaRoot: SOURCE_RELEASE.schemaRoot,
     timeout_ms: 3000,
     ...(noProfile
       ? {}

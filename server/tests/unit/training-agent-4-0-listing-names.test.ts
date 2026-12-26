@@ -38,8 +38,6 @@ import { clearSessions, runWithSessionContext } from '../../src/training-agent/s
 import type { ToolArgs, TrainingContext } from '../../src/training-agent/types.js';
 import {
   LISTED_NAMES,
-  NEEDS_SDK_BETA_6,
-  SDK_NAMES_EVERY_4X_LISTED,
   WHOLESALE_NAMES,
   type ListingNames,
 } from '../helpers/listing-names-agent.js';
@@ -78,7 +76,7 @@ describe('names per release', () => {
     }
   });
 
-  it.skipIf(SDK_NAMES_EVERY_4X_LISTED)(`keeps the 3.x names for 4.0.0-beta.0 and beta.1 (${NEEDS_SDK_BETA_6})`, () => {
+  it('keeps the 3.x names for 4.0.0-beta.0 and beta.1', () => {
     for (const release of WHOLESALE_4X) {
       const payload = response(WHOLESALE_NAMES);
       expect(listingNamesForRelease(payload, release), release).toBe(payload);
@@ -167,7 +165,7 @@ describe('listing webhooks', () => {
     expect(JSON.stringify([challenge, bulk, card])).not.toMatch(LISTED_NAMES.foreign);
   });
 
-  it.skipIf(SDK_NAMES_EVERY_4X_LISTED)(`uses the 3.x names for a subscriber registered at 4.0-beta.1 (${NEEDS_SDK_BETA_6})`, async () => {
+  it('uses the 3.x names for a subscriber registered at 4.0-beta.1', async () => {
     const { challenge, bulk, card } = await deliver('4.0-beta.1');
     expect(challenge).toContain('wholesale_feed.bulk_change');
     expect(JSON.stringify([challenge, bulk, card])).not.toMatch(WHOLESALE_NAMES.foreign);

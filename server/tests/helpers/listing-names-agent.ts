@@ -1,6 +1,5 @@
 import express from 'express';
 import http from 'node:http';
-import { createRequire } from 'node:module';
 import { randomUUID } from 'node:crypto';
 import { expect } from 'vitest';
 import { registerExternalSchemaRoot, unregisterExternalSchemaRoot } from '@adcp/sdk/testing';
@@ -9,17 +8,6 @@ import { registerExternalSchemaRoot, unregisterExternalSchemaRoot } from '@adcp/
  * Shared checks for the 4.0 listing rename (#9543): one running training
  * agent, called at one release over its MCP routes.
  */
-
-/**
- * 4.0.0-beta.0 and beta.1 were published with the `wholesale` names. @adcp/sdk
- * 18.0.0-beta.5 speaks the `listed` names to every 4.x peer. 18.0.0-beta.6
- * takes the names from the schemas in use (ADCP_SCHEMA_ROOT), and without a
- * schema root starts the `listed` names at 4.0.0-beta.2. The tests that expect
- * `wholesale` from a 4.x release run from beta.6 on.
- */
-export const SDK_VERSION = (createRequire(import.meta.url)('@adcp/sdk/package.json') as { version: string }).version;
-export const SDK_NAMES_EVERY_4X_LISTED = SDK_VERSION === '18.0.0-beta.5';
-export const NEEDS_SDK_BETA_6 = 'needs @adcp/sdk 18.0.0-beta.6: beta.5 speaks the listed names to every 4.x release';
 
 export interface ListingNames {
   mode: string;

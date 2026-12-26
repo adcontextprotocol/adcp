@@ -13,7 +13,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { inspect } = require('node:util');
-const { isListedMode } = require('@adcp/sdk');
+const { sourceRelease } = require('./helpers/source-release.cjs');
 const { loadStoryboardFile, prepareStoryboardFixtures, runStoryboard: runRawStoryboard } = require('@adcp/sdk/testing');
 const { runCatalogReportingStoryboard: runStoryboard, runCatalogReportingStoryboardStep: runStoryboardStep, withReportingInvocationGrant, withHostedReportingBudget, HOSTED_REPORTING_RESPONSE_BYTES } = require('../server/src/compliance/catalog-reporting-runner.ts');
 
@@ -22,9 +22,12 @@ const FILES = { format: 'advanced_delivery_reporting.yaml', time: 'time_based_de
 const ENDPOINT = 'https://reporting-security-probe.example/mcp';
 const TOOLS = ['get_adcp_capabilities', 'get_products', 'create_media_buy', 'get_media_buy_delivery', 'comply_test_controller'];
 const SCENARIOS = ['seed_account', 'simulate_delivery'];
+// The stub seller speaks the release these storyboards ship in (#9543).
+const SOURCE_RELEASE = sourceRelease();
 const CAPS = {
+  adcp_version: SOURCE_RELEASE.wireVersion,
   status: 'completed',
-  adcp: { major_versions: [3], supported_versions: ['3.2'], idempotency: { supported: false } },
+  adcp: { supported_versions: ['3.3', SOURCE_RELEASE.wireVersion], idempotency: { supported: false } },
   supported_protocols: ['media_buy'],
   media_buy: { buying_modes: ['brief', 'listed'] },
   compliance_testing: { scenarios: SCENARIOS },
@@ -106,8 +109,7 @@ async function execute(kind, { adversarialAccount = false, broken, configureBran
           data = { success: true };
         }
       } else if (name === 'get_products') {
-        // The runner sends the listed mode under the name its release uses (#9543).
-        assert.ok(isListedMode(request.buying_mode), request.buying_mode);
+        assert.equal(request.buying_mode, 'listed');
         assert.deepEqual(request.account, expectedAccount, 'discovery uses the same sandbox account as purchase');
         data = { status: 'completed', products: discoveryFailure ? [{ product_id: 'malformed-private-fixture' }] : [offer], cache_scope: 'account', listing_version: 'v1' };
       } else if (name === 'create_media_buy') {
@@ -157,7 +159,7 @@ async function execute(kind, { adversarialAccount = false, broken, configureBran
   };
 
   let options = {
-    adcpVersion: '3.2.5', timeout_ms: 3000,
+    adcpVersion: SOURCE_RELEASE.version, wireAdcpVersion: SOURCE_RELEASE.wireVersion, schemaRoot: SOURCE_RELEASE.schemaRoot, timeout_ms: 3000,
     ...(configureBrand && { brand: structuredClone(doc.context.sandbox_brand) }),
     profile: { tools: TOOLS, raw_capabilities: CAPS, supported_protocols: ['media_buy'] },
     transport: { trustedFetchFn },

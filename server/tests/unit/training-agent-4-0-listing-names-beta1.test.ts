@@ -17,14 +17,12 @@ import {
   expectListingReads,
   expectSubscriptionNames,
   WHOLESALE_NAMES,
-  NEEDS_SDK_BETA_6,
-  SDK_NAMES_EVERY_4X_LISTED,
   registerSchemaTree,
   startListingAgent,
   type ListingAgent,
 } from '../helpers/listing-names-agent.js';
 
-describe.skipIf(SDK_NAMES_EVERY_4X_LISTED)(`a caller on the published 4.0.0-beta.1 bundle (${NEEDS_SDK_BETA_6})`, () => {
+describe('a caller on the published 4.0.0-beta.1 bundle', () => {
   let agent: ListingAgent;
   let unregister: () => void;
 
