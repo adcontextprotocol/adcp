@@ -813,6 +813,14 @@
           "$ref": "/schemas/core/calendar-date.json",
           "description": "Calendar date in YYYY-MM-DD form, without a timezone."
         },
+        "time-of-day": {
+          "$ref": "/schemas/core/time-of-day.json",
+          "description": "Clock time of day in HH:MM form, 00:00 to 23:59, without a date or timezone."
+        },
+        "time-of-day-end": {
+          "$ref": "/schemas/core/time-of-day-end.json",
+          "description": "Exclusive end of a business-calendar working period: HH:MM from 00:00 to 23:59, or 24:00 for midnight at the end of the day."
+        },
         "pricing-option": {
           "$ref": "/schemas/core/pricing-option.json",
           "description": "A pricing model option offered by a publisher for a product"
