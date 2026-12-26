@@ -79,7 +79,11 @@
       "items": {
         "type": "object",
         "properties": {
-          "scope": { "type": "string", "enum": ["products", "pricing", "forecast", "wholesale_feed"] },
+          "scope": {
+            "type": "string",
+            "enum": ["products", "pricing", "forecast", "wholesale_feed", "signals"],
+            "description": "'signals' (from 4.0): products are returned, but their included_signals or signal_targeting_options may be missing signals because the seller could not read all of its signal sources. Applies to the whole response; get_signals reports its own completeness."
+          },
           "description": { "type": "string", "minLength": 1 },
           "estimated_wait": { "$ref": "/schemas/core/duration.json" }
         },
