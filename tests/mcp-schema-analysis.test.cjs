@@ -73,7 +73,7 @@ test("input-field weight report attributes the largest transitive schema graphs"
   // proposal budget constraint from one more input (+1 instance).
   assert.equal(report.definition_instances, 749);
   assert.equal(report.unique_definitions, 199);
-  assert.equal(report.repeated_definitions, 140);
+  assert.equal(report.repeated_definitions, 141);
   assert.ok(report.repeated_definition_bytes > 180_000);
 
   assert.deepEqual(
