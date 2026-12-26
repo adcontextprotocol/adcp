@@ -152,7 +152,6 @@ function hasMonetaryValue(metrics) {
 
 function deliveryCurrencyErrors(report) {
   const errors = [];
-  const legacyCurrency = report.currency;
   for (const row of report.media_buy_deliveries || []) {
     const packageRows = [
       ...(row.by_package || []),
@@ -164,7 +163,7 @@ function deliveryCurrencyErrors(report) {
       if (knownCurrencies.some((currency) => currency !== row.currency)) {
         errors.push(`${row.media_buy_id}: package currency differs from row currency`);
       }
-    } else if (!legacyCurrency) {
+    } else {
       if (hasMonetaryValue(row.totals)) {
         errors.push(`${row.media_buy_id}: monetary row total has no row currency`);
       }
@@ -178,17 +177,11 @@ function deliveryCurrencyErrors(report) {
       }
     }
 
-    if (!row.currency && !legacyCurrency) {
+    if (!row.currency) {
       for (const pkg of packageRows) {
         if (hasMonetaryValue(pkg) && !pkg.currency) {
           errors.push(`${row.media_buy_id}: monetary package value has no currency`);
         }
-      }
-    }
-    if (legacyCurrency) {
-      const declaredCurrencies = [row.currency, ...knownCurrencies].filter(Boolean);
-      if (declaredCurrencies.some((currency) => currency !== legacyCurrency)) {
-        errors.push(`${row.media_buy_id}: declared currency differs from legacy response currency`);
       }
     }
   }
@@ -1779,20 +1772,17 @@ async function runTests() {
     'Delivery response with aggregate metrics (allOf composition)'
   );
 
+  // 4.0 removes the response-wide currency (#8379): a 3.x root-only currency no
+  // longer denominates a row, so the row's monetary total has no currency.
   const legacyRootCurrencyResponse = JSON.parse(JSON.stringify(deliveryResponseWithBreakdowns));
   legacyRootCurrencyResponse.currency = 'USD';
   delete legacyRootCurrencyResponse.media_buy_deliveries[0].currency;
-  await testSchemaValidation(
-    '/schemas/media-buy/get-media-buy-delivery-response.json',
-    legacyRootCurrencyResponse,
-    'Delivery response preserves legacy root-only currency compatibility'
-  );
   totalTests++;
-  if (deliveryCurrencyErrors(legacyRootCurrencyResponse).length === 0) {
-    log('  ✓ Runtime currency verifier accepts a uniform legacy root-only currency response', 'success');
+  if (deliveryCurrencyErrors(legacyRootCurrencyResponse).length > 0) {
+    log('  ✓ Runtime currency verifier rejects a 3.x root-only currency response', 'success');
     passedTests++;
   } else {
-    log(`  ✗ Runtime currency verifier rejected a valid legacy response: ${deliveryCurrencyErrors(legacyRootCurrencyResponse).join('; ')}`, 'error');
+    log('  ✗ Runtime currency verifier accepted a 3.x root-only currency response', 'error');
     failedTests++;
   }
 
@@ -1835,14 +1825,11 @@ async function runTests() {
   mixedWithRowSpend.media_buy_deliveries[0].totals.spend = 2950;
   const mixedWithoutPackageCurrency = JSON.parse(JSON.stringify(mixedCurrencyExternalResponse));
   delete mixedWithoutPackageCurrency.media_buy_deliveries[0].by_package[0].currency;
-  const conflictingLegacyCurrency = JSON.parse(JSON.stringify(mixedCurrencyExternalResponse));
-  conflictingLegacyCurrency.currency = 'USD';
 
   for (const [description, invalidReport] of [
     ['unequal row/package currencies', inconsistentCurrencyResponse],
     ['mixed-currency row with an undenominated row total', mixedWithRowSpend],
-    ['monetary package without row, response, or package currency', mixedWithoutPackageCurrency],
-    ['legacy response currency that conflicts with a package currency', conflictingLegacyCurrency]
+    ['monetary package without row or package currency', mixedWithoutPackageCurrency]
   ]) {
     totalTests++;
     if (deliveryCurrencyErrors(invalidReport).length > 0) {
@@ -1862,76 +1849,12 @@ async function runTests() {
     'Delivery response requires spend when row currency is present'
   );
   delete emptySingleCurrencyTotals.media_buy_deliveries[0].currency;
-  emptySingleCurrencyTotals.currency = 'USD';
   emptySingleCurrencyTotals.media_buy_deliveries[0].status = 'reporting_delayed';
   emptySingleCurrencyTotals.media_buy_deliveries[0].by_package = [];
   await testSchemaValidation(
     '/schemas/media-buy/get-media-buy-delivery-response.json',
     emptySingleCurrencyTotals,
-    'Delivery response permits a delayed non-monetary row with legacy response currency'
-  );
-
-  const ambiguousAggregatedTotals = JSON.parse(JSON.stringify(deliveryResponseWithBreakdowns));
-  ambiguousAggregatedTotals.aggregated_totals = {
-    impressions: 1000000,
-    spend: 25000,
-    media_buy_count: 1
-  };
-  await testSchemaRejection(
-    '/schemas/media-buy/get-media-buy-delivery-response.json',
-    ambiguousAggregatedTotals,
-    'Delivery response rejects aggregated totals without legacy response currency'
-  );
-  ambiguousAggregatedTotals.currency = 'USD';
-  await testSchemaValidation(
-    '/schemas/media-buy/get-media-buy-delivery-response.json',
-    ambiguousAggregatedTotals,
-    'Delivery response requires legacy response currency to denominate aggregated totals'
-  );
-
-  const deduplicatedReachTotals = JSON.parse(JSON.stringify(ambiguousAggregatedTotals));
-  Object.assign(deduplicatedReachTotals.aggregated_totals, {
-    reach: 800000,
-    reach_unit: 'individuals',
-    reach_aggregation: 'deduplicated',
-    frequency: 1.25
-  });
-  await testSchemaValidation(
-    '/schemas/media-buy/get-media-buy-delivery-response.json',
-    deduplicatedReachTotals,
-    'Delivery response permits frequency with explicitly deduplicated aggregate reach'
-  );
-
-  const summedReachTotals = JSON.parse(JSON.stringify(ambiguousAggregatedTotals));
-  Object.assign(summedReachTotals.aggregated_totals, {
-    reach: 850000,
-    reach_unit: 'individuals',
-    reach_aggregation: 'sum_of_constituent_reach'
-  });
-  await testSchemaValidation(
-    '/schemas/media-buy/get-media-buy-delivery-response.json',
-    summedReachTotals,
-    'Delivery response permits summed constituent reach when aggregate frequency is omitted'
-  );
-
-  const invalidSummedReachFrequency = JSON.parse(JSON.stringify(summedReachTotals));
-  invalidSummedReachFrequency.aggregated_totals.frequency = 1.18;
-  await testSchemaRejection(
-    '/schemas/media-buy/get-media-buy-delivery-response.json',
-    invalidSummedReachFrequency,
-    'Delivery response rejects aggregate frequency derived from summed constituent reach'
-  );
-
-  const legacyReachTotals = JSON.parse(JSON.stringify(ambiguousAggregatedTotals));
-  Object.assign(legacyReachTotals.aggregated_totals, {
-    reach: 800000,
-    reach_unit: 'individuals',
-    frequency: 1.25
-  });
-  await testSchemaValidation(
-    '/schemas/media-buy/get-media-buy-delivery-response.json',
-    legacyReachTotals,
-    'Delivery response preserves legacy aggregate reach and frequency without a discriminator'
+    'Delivery response permits a delayed non-monetary row without a currency'
   );
 
   await testSchemaValidation(
@@ -1939,10 +1862,9 @@ async function runTests() {
     {
       notification_type: 'delayed',
       reporting_period: emptySingleCurrencyTotals.reporting_period,
-      currency: 'USD',
       media_buy_deliveries: emptySingleCurrencyTotals.media_buy_deliveries
     },
-    'Delivery webhook permits a delayed non-monetary row with legacy response currency'
+    'Delivery webhook permits a delayed non-monetary row without a currency'
   );
 
   const unqualifiedMetricValueResponse = JSON.parse(JSON.stringify(deliveryResponseWithBreakdowns));
@@ -1997,7 +1919,8 @@ async function runTests() {
 
   const capabilitiesBase = {
     status: 'completed',
-    adcp: { major_versions: [3] },
+    // 3.1, below the 3.2 signing-posture rule, as the 3.x major_versions-only base was.
+    adcp: { supported_versions: ['3.1'] },
     supported_protocols: ['media_buy'],
     account: {
       supported_billing: ['operator', 'agent'],
@@ -3373,6 +3296,9 @@ async function runTests() {
   log('');
 
   log('product signal targeting invariants:', 'info');
+  // 4.0 removes the product's format_ids (#7629); legacyFormatIds stays only to
+  // prove the canonical product cards reject it.
+  const legacyFormatIds = [{ agent_url: 'https://creative.example.com', id: 'video_30s' }];
   const productBase = {
     product_id: 'signal_targeting_product',
     name: 'Signal Targeting Product',
@@ -3380,7 +3306,7 @@ async function runTests() {
     publisher_properties: [
       { publisher_domain: 'example.com', selection_type: 'all' }
     ],
-    format_ids: [{ agent_url: 'https://creative.example.com', id: 'video_30s' }],
+    format_options: [{ format_kind: 'video_hosted', params: { duration_ms_exact: 30000 } }],
     delivery_type: 'guaranteed',
     delivery_measurement: { provider: 'Test' },
     pricing_options: [{ pricing_option_id: 'cpm', pricing_model: 'cpm', rate: 10, currency: 'USD', is_fixed: true }],
@@ -3394,7 +3320,6 @@ async function runTests() {
     }
   };
   const canonicalProductBase = structuredClone(productBase);
-  delete canonicalProductBase.format_ids;
   delete canonicalProductBase.delivery_measurement;
   canonicalProductBase.pricing_options = [{ pricing_option_id: 'cpm', pricing_model: 'cpm', fixed_price: 10, currency: 'USD' }];
   canonicalProductBase.format_options = [{
@@ -5334,7 +5259,7 @@ async function runTests() {
   const splitCapabilityBase = {
     status: 'completed',
     adcp: {
-      major_versions: [3],
+      supported_versions: ['4.0'],
       idempotency: { supported: true, replay_ttl_seconds: 86400 }
     },
     supported_protocols: ['media_buy']
@@ -5428,12 +5353,12 @@ async function runTests() {
   );
   await testSchemaRejection(
     '/schemas/core/canonical-product.json',
-    productBase,
+    (({ format_options: _canonical, ...legacyOnly }) => ({ ...legacyOnly, format_ids: legacyFormatIds }))(productBase),
     'split product tools reject legacy-only product format IDs'
   );
   await testSchemaRejection(
     '/schemas/core/canonical-product.json',
-    { ...canonicalProductBase, format_ids: productBase.format_ids },
+    { ...canonicalProductBase, format_ids: legacyFormatIds },
     'split product tools reject dual-emitted legacy product format IDs'
   );
   await testSchemaRejection(
@@ -5442,7 +5367,7 @@ async function runTests() {
       ...canonicalProductBase,
       format_options: [{
         ...canonicalProductBase.format_options[0],
-        v1_format_ref: productBase.format_ids
+        v1_format_ref: legacyFormatIds
       }]
     },
     'split product tools reject legacy named-format links inside canonical options'
@@ -5456,7 +5381,7 @@ async function runTests() {
         placement_id: 'homepage',
         name: 'Homepage',
         mode: 'targetable',
-        format_ids: productBase.format_ids
+        format_ids: legacyFormatIds
       }]
     },
     'split product tools reject legacy placement format IDs'
@@ -5472,7 +5397,7 @@ async function runTests() {
         mode: 'targetable',
         format_options: [{
           ...canonicalProductBase.format_options[0],
-          v1_format_ref: productBase.format_ids
+          v1_format_ref: legacyFormatIds
         }]
       }]
     },
@@ -5525,31 +5450,9 @@ async function runTests() {
   await testSchemaRejection(
     '/schemas/media-buy/request-proposals-response.json',
     { status: 'completed', products: [] },
-    'request_proposals products-only compatibility requires an explicit outcome and continuation'
+    'request_proposals requires an explicit outcome'
   );
-  await testSchemaValidation(
-    '/schemas/media-buy/request-proposals-response.json',
-    {
-      status: 'completed',
-      outcome: 'products_available',
-      products: [{ ...canonicalProductBase, product_id: 'brief-composed-video' }],
-      incomplete: [{
-        scope: 'proposals',
-        description: 'The established seller returned products but did not construct a proposal.'
-      }],
-      purchase_continuation: {
-        kind: 'legacy_create',
-        continuation_token: 'products-only-composed-token-01',
-        continuation_expires_at: '2027-01-01T00:05:00Z',
-        product_ids: ['brief-composed-video'],
-        source_adcp_version: '3.1',
-        losses: ['feed_version_not_atomic', 'pricing_version_not_atomic'],
-        requires_explicit_acceptance: true
-      }
-    },
-    'request_proposals preserves a products-only established result without fabricating proposal terms'
-  );
-  await testSchemaValidation(
+  await testSchemaRejection(
     '/schemas/media-buy/request-proposals-response.json',
     {
       status: 'completed',
@@ -5563,62 +5466,7 @@ async function runTests() {
         pricing_version: 'account-pricing-v9'
       }
     },
-    'request_proposals can direct an adapter to obtain a real account-scoped listing fence'
-  );
-  await testSchemaRejection(
-    '/schemas/media-buy/request-proposals-response.json',
-    {
-      status: 'completed',
-      outcome: 'products_available',
-      products: [{ ...canonicalProductBase, product_id: 'brief-composed-video' }],
-      incomplete: [{
-        scope: 'pricing',
-        description: 'The established seller did not return complete pricing.'
-      }],
-      purchase_continuation: {
-        kind: 'listed_purchase',
-        product_ids: ['brief-composed-video'],
-        cache_scope: 'account',
-        feed_version: 'account-feed-v17',
-        pricing_version: 'account-pricing-v9'
-      }
-    },
-    'listed purchase cannot claim an atomic fence when pricing is incomplete'
-  );
-  await testSchemaRejection(
-    '/schemas/media-buy/request-proposals-response.json',
-    {
-      status: 'completed',
-      outcome: 'products_available',
-      products: [{ ...canonicalProductBase, product_id: 'brief-composed-video' }],
-      proposals: [{ proposal_id: 'synthetic-proposal' }],
-      purchase_continuation: {
-        kind: 'legacy_create',
-        continuation_token: 'products-only-composed-token-01',
-        continuation_expires_at: '2027-01-01T00:05:00Z',
-        product_ids: ['brief-composed-video'],
-        losses: ['feed_version_not_atomic', 'pricing_version_not_atomic'],
-        requires_explicit_acceptance: true
-      }
-    },
-    'products_available cannot carry a synthetic proposal or terms digest'
-  );
-  await testSchemaRejection(
-    '/schemas/media-buy/request-proposals-response.json',
-    {
-      status: 'completed',
-      outcome: 'products_available',
-      products: [{ ...canonicalProductBase, product_id: 'brief-composed-video' }],
-      purchase_continuation: {
-        kind: 'legacy_create',
-        continuation_token: 'products-only-composed-token-01',
-        continuation_expires_at: '2027-01-01T00:05:00Z',
-        product_ids: ['brief-composed-video'],
-        losses: ['feed_version_not_atomic'],
-        requires_explicit_acceptance: true
-      }
-    },
-    'legacy products-only continuation names every lost fence and fails closed'
+    '4.0 removes the 3.x projection-only products_available outcome and its purchase_continuation (#8386)'
   );
   await testSchemaRejection(
     '/schemas/media-buy/request-proposals-response.json',
@@ -6529,7 +6377,7 @@ async function runTests() {
       publisher_properties: [
         { publisher_domain: 'example.com', selection_type: 'all' }
       ],
-      format_ids: [{ agent_url: 'https://creative.example.com', id: 'video_30s' }],
+      format_options: [{ format_kind: 'video_hosted', params: { duration_ms_exact: 30000 } }],
       delivery_type: 'guaranteed',
       delivery_measurement: { provider: 'Test' },
       pricing_options: [{ pricing_option_id: 'cpm', pricing_model: 'cpm', rate: 10, currency: 'USD', is_fixed: true }],
@@ -6553,7 +6401,7 @@ async function runTests() {
       publisher_properties: [
         { publisher_domains: ['example.com', 'other.example'], selection_type: 'by_tag', property_tags: ['t'] }
       ],
-      format_ids: [{ agent_url: 'https://creative.example.com', id: 'video_30s' }],
+      format_options: [{ format_kind: 'video_hosted', params: { duration_ms_exact: 30000 } }],
       delivery_type: 'guaranteed',
       delivery_measurement: { provider: 'Test' },
       pricing_options: [{ pricing_option_id: 'cpm', pricing_model: 'cpm', rate: 10, currency: 'USD', is_fixed: true }],
@@ -6577,7 +6425,7 @@ async function runTests() {
       publisher_properties: [
         { publisher_domains: ['example.com'], selection_type: 'all' }
       ],
-      format_ids: [{ agent_url: 'https://creative.example.com', id: 'video_30s' }],
+      format_options: [{ format_kind: 'video_hosted', params: { duration_ms_exact: 30000 } }],
       delivery_type: 'guaranteed',
       delivery_measurement: { provider: 'Test' },
       pricing_options: [{ pricing_option_id: 'cpm', pricing_model: 'cpm', rate: 10, currency: 'USD', is_fixed: true }],
@@ -7051,7 +6899,7 @@ async function runTests() {
     {
       status: 'completed',
       adcp: {
-        major_versions: [3],
+        supported_versions: ['4.0'],
         idempotency: { supported: false }
       },
       supported_protocols: ['media_buy'],
@@ -7071,7 +6919,7 @@ async function runTests() {
     {
       status: 'completed',
       adcp: {
-        major_versions: [3],
+        supported_versions: ['4.0'],
         idempotency: { supported: false }
       },
       supported_protocols: ['media_buy'],
@@ -7091,7 +6939,7 @@ async function runTests() {
     {
       status: 'completed',
       adcp: {
-        major_versions: [3],
+        supported_versions: ['4.0'],
         idempotency: { supported: false }
       },
       supported_protocols: ['media_buy'],
@@ -7110,7 +6958,7 @@ async function runTests() {
     {
       status: 'completed',
       adcp: {
-        major_versions: [3],
+        supported_versions: ['4.0'],
         idempotency: { supported: false }
       },
       supported_protocols: ['media_buy'],
@@ -7199,7 +7047,7 @@ async function runTests() {
                   selection_type: 'all'
                 }
               ],
-              format_ids: [{ agent_url: 'https://creative.example.com', id: 'video_30s' }],
+              format_options: [{ format_kind: 'video_hosted', params: { duration_ms_exact: 30000 } }],
               delivery_type: 'guaranteed',
               delivery_measurement: {
                 provider: 'Google Ad Manager'
@@ -7241,17 +7089,17 @@ async function runTests() {
     name: 'Summer image — localized',
     format_kind: 'image',
     assets: {
-      image: {
+      image: [{
         asset_type: 'image',
         url: 'https://cdn.nova.example/summer-en.jpg',
         width: 1080,
         height: 1080
-      },
-      headline: {
+      }],
+      headline: [{
         asset_type: 'text',
         content: 'Summer starts here',
         language: 'en-US'
-      }
+      }]
     },
     localization: {
       source: { locale_variant_id: 'loc_en_us', locale: 'en-US' },
@@ -7260,11 +7108,11 @@ async function runTests() {
           locale_variant_id: 'loc_es_es',
           locale: 'es-ES',
           assets: {
-            headline: {
+            headline: [{
               asset_type: 'text',
               content: 'El verano empieza aquí',
               language: 'es-ES'
-            }
+            }]
           }
         }
       ],
@@ -7293,11 +7141,11 @@ async function runTests() {
     name: 'Québec image — French',
     assets: {
       ...structuredClone(localizedCreative.assets),
-      headline: {
+      headline: [{
         asset_type: 'text',
         content: 'L’été commence ici',
         language: 'fr-CA'
-      }
+      }]
     },
     localization: {
       source: { locale_variant_id: 'loc_fr_ca', locale: 'fr-CA' },
@@ -7488,7 +7336,7 @@ async function runTests() {
   );
 
   const mismatchedTargetAssetLanguage = structuredClone(localizedCreative);
-  mismatchedTargetAssetLanguage.localization.target_variants[0].assets.headline.language = 'es-MX';
+  mismatchedTargetAssetLanguage.localization.target_variants[0].assets.headline[0].language = 'es-MX';
   await testSchemaValidation(
     '/schemas/creative/sync-creatives-request.json',
     localizedSyncRequest(mismatchedTargetAssetLanguage),
@@ -7499,12 +7347,12 @@ async function runTests() {
       mismatchedTargetAssetLanguage.localization,
       mismatchedTargetAssetLanguage.assets
     ),
-    'asset headline language must equal enclosing variant locale',
+    'asset headline[0] language must equal enclosing variant locale',
     'Localization verifier rejects asset language that contradicts its variant locale'
   );
 
   const nonProfileSourceAssetLanguage = structuredClone(localizedCreative);
-  nonProfileSourceAssetLanguage.assets.headline.language = 'en_US';
+  nonProfileSourceAssetLanguage.assets.headline[0].language = 'en_US';
   await testSchemaValidation(
     '/schemas/creative/sync-creatives-request.json',
     localizedSyncRequest(nonProfileSourceAssetLanguage),
@@ -7515,7 +7363,7 @@ async function runTests() {
       nonProfileSourceAssetLanguage.localization,
       nonProfileSourceAssetLanguage.assets
     ),
-    'asset headline language must use the AdCP canonical wire profile',
+    'asset headline[0] language must use the AdCP canonical wire profile',
     'Localized source verifier rejects a legacy underscore asset language key'
   );
 
@@ -7597,10 +7445,10 @@ async function runTests() {
             locale: 'es-ES',
             translation_mode: 'provider_generated',
             assets: {
-              headline: {
+              headline: [{
                 asset_type: 'text',
                 content: 'Ambiguous supplied copy'
-              }
+              }]
             }
           }
         ],
@@ -7651,11 +7499,11 @@ async function runTests() {
         role: 'target',
         assets: {
           ...localizedCreative.assets,
-          headline: {
+          headline: [{
             asset_type: 'text',
             content: 'El verano empieza aquí',
             language: 'es-ES'
-          }
+          }]
         }
       }
     ]
@@ -7805,13 +7653,13 @@ async function runTests() {
   );
 
   const mismatchedReadbackAssetLanguage = structuredClone(localizationReadback);
-  mismatchedReadbackAssetLanguage.variants[1].assets.headline.language = 'es-MX';
+  mismatchedReadbackAssetLanguage.variants[1].assets.headline[0].language = 'es-MX';
   testSemanticValidation(
     validateLocalizationReadbackSemantics(
       mismatchedReadbackAssetLanguage,
       localizedCreative.assets
     ),
-    'asset headline language must equal enclosing variant locale',
+    'asset headline[0] language must equal enclosing variant locale',
     'Localization readback verifier rejects contradictory asset language metadata'
   );
 
@@ -7852,7 +7700,7 @@ async function runTests() {
   );
 
   const driftedSourceAssets = structuredClone(localizationReadback);
-  driftedSourceAssets.variants[0].assets.headline.content = 'Drifted source';
+  driftedSourceAssets.variants[0].assets.headline[0].content = 'Drifted source';
   testSemanticValidation(
     validateLocalizationReadbackSemantics(driftedSourceAssets, localizedCreative.assets),
     'source localization assets must equal enclosing creative assets',
@@ -8124,7 +7972,7 @@ async function runTests() {
   );
 
   const changedLocalizedSource = structuredClone(unchangedLocalizedSource);
-  changedLocalizedSource.assets.headline.content = 'A changed source headline';
+  changedLocalizedSource.assets.headline[0].content = 'A changed source headline';
   testSemanticValidation(
     validateLocalizedSourceUpsert(localizationReadback, changedLocalizedSource),
     'localization omission requires top-level assets to equal prior localized source assets',
@@ -8153,7 +8001,7 @@ async function runTests() {
     adcp_version: '3.1',
     status: 'completed',
     adcp: {
-      major_versions: [3],
+      supported_versions: ['3.1'],
       idempotency: { supported: true, replay_ttl_seconds: 86400 }
     },
     supported_protocols: ['creative'],

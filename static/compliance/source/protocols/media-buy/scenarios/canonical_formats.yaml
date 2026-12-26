@@ -1285,12 +1285,12 @@ phases:
                     format_option_id: canonical_formats_repeated_image_mrec
                   assets:
                     image_main:
-                      asset_type: image
-                      url: https://test-assets.adcontextprotocol.org/acme-outdoor/hero-300x250.jpg
-                      width: 300
-                      height: 250
-                      format: jpg
-                      file_size_bytes: 48000
+                      - asset_type: image
+                        url: https://test-assets.adcontextprotocol.org/acme-outdoor/hero-300x250.jpg
+                        width: 300
+                        height: 250
+                        format: jpg
+                        file_size_bytes: 48000
               context:
                 buyer_ref: canonical_formats_repeated_kind_ref_positive
           context:
@@ -1340,12 +1340,12 @@ phases:
                   format_kind: image
                   assets:
                     image_main:
-                      asset_type: image
-                      url: https://test-assets.adcontextprotocol.org/acme-outdoor/hero-300x250.jpg
-                      width: 300
-                      height: 250
-                      format: jpg
-                      file_size_bytes: 48000
+                      - asset_type: image
+                        url: https://test-assets.adcontextprotocol.org/acme-outdoor/hero-300x250.jpg
+                        width: 300
+                        height: 250
+                        format: jpg
+                        file_size_bytes: 48000
               context:
                 buyer_ref: canonical_formats_repeated_kind_ref_negative
           context:

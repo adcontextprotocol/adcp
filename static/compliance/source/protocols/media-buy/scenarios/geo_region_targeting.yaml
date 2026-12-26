@@ -76,8 +76,9 @@ fixtures:
     - product_id: "geo_region_display_fr"
       delivery_type: "non_guaranteed"
       channels: ["display"]
-      format_ids:
-        - id: "display_300x250"
+      format_options:
+        - format_kind: image
+          params: {width: 300, height: 250}
       overlay_support:
         geo_regions:
           countries:
@@ -121,8 +122,9 @@ fixtures:
     - product_id: "geo_region_display_ca"
       delivery_type: "non_guaranteed"
       channels: ["display"]
-      format_ids:
-        - id: "display_300x250"
+      format_options:
+        - format_kind: image
+          params: {width: 300, height: 250}
       overlay_support:
         geo_regions:
           countries:

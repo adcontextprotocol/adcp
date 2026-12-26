@@ -65,8 +65,9 @@ fixtures:
       description: "Performance placements priced on settled attributed purchase value."
       delivery_type: "non_guaranteed"
       channels: ["affiliate"]
-      format_ids:
-        - id: "display_300x250"
+      format_options:
+        - format_kind: image
+          params: {width: 300, height: 250}
       reporting_capabilities:
         available_metrics:
           - conversions

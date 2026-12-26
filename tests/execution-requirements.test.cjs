@@ -32,11 +32,8 @@ const BASE_PRODUCT = {
     { publisher_domain: "social.example", selection_type: "all" },
   ],
   delivery_type: "non_guaranteed",
-  format_ids: [
-    {
-      agent_url: "https://creative.adcontextprotocol.org",
-      id: "display_300x250",
-    },
+  format_options: [
+    { format_kind: "image", params: { width: 300, height: 250 } },
   ],
   pricing_options: [
     {
@@ -62,7 +59,7 @@ const APP_INSTALL_REQUIREMENTS = [
   {
     kind: "downstream_connection",
     connection: {
-      connection_type: "publisher_identity",
+      connection_type: "advertiser_identity",
       scope: "identity",
       required_for: ["create_media_buy"],
     },
@@ -231,7 +228,7 @@ test("connection requirements stay account-independent", async () => {
   );
   const base = {
     kind: "downstream_connection",
-    connection: { connection_type: "publisher_identity" },
+    connection: { connection_type: "advertiser_identity" },
   };
   assert.equal(validate(base), true, validationMessage(validate));
   assert.equal(

@@ -121,7 +121,7 @@
     },
     "pagination": {
       "type": "object",
-      "description": "Pagination information. Present when the request included pagination parameters. **Note:** `get_creative_delivery` uses page-based pagination (`limit`/`offset`) for historical reasons, distinct from the cursor-based [`PaginationResponse`](/schemas/v3/core/pagination-response.json) used by `list_*` tools. Field naming aligned with `PaginationResponse.total_count` in 3.1; the legacy `total` field is retained as a deprecated alias until 4.0. Sellers MUST populate both fields identically; buyers SHOULD prefer `total_count` (the canonical name) and ignore `total` if both are present.",
+      "description": "Pagination information. Present when the request included pagination parameters. **Note:** `get_creative_delivery` uses page-based pagination (`limit`/`offset`) for historical reasons, distinct from the cursor-based [`PaginationResponse`](/schemas/v3/core/pagination-response.json) used by `list_*` tools. Field naming aligned with `PaginationResponse.total_count`. 4.0 removes the 3.x `total` alias (#8383).",
       "properties": {
         "limit": {
           "type": "integer",
@@ -139,15 +139,8 @@
         },
         "total_count": {
           "type": "integer",
-          "description": "Total number of creatives matching the request filters. Canonical field name (matches `PaginationResponse.total_count`). Sellers SHOULD populate this and the deprecated `total` field identically until 4.0; buyers SHOULD prefer this field.",
+          "description": "Total number of creatives matching the request filters. Canonical field name (matches `PaginationResponse.total_count`).",
           "minimum": 0
-        },
-        "total": {
-          "type": "integer",
-          "description": "**Deprecated** — use `total_count` instead. Retained as a legacy alias for 3.x backward compatibility; removed in AdCP 4.0. Sellers populating this field MUST also populate `total_count` with the same value.",
-          "minimum": 0,
-          "deprecated": true,
-          "x-removed-in": "4.0.0"
         }
       },
       "required": [

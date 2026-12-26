@@ -73,8 +73,9 @@ fixtures:
     - product_id: "demographic_continuous_display"
       delivery_type: "non_guaranteed"
       channels: ["display"]
-      format_ids:
-        - id: "display_300x250"
+      format_options:
+        - format_kind: image
+          params: {width: 300, height: 250}
       demographic_targeting:
         age:
           execution_modes: ["continuous_bounds"]
@@ -86,8 +87,9 @@ fixtures:
     - product_id: "demographic_bucket_video"
       delivery_type: "non_guaranteed"
       channels: ["olv"]
-      format_ids:
-        - id: "video_30s"
+      format_options:
+        - format_kind: video_hosted
+          params: {duration_ms_exact: 30000}
       demographic_targeting:
         age:
           execution_modes: ["enumerated_intervals"]
@@ -102,8 +104,9 @@ fixtures:
     - product_id: "demographic_signal_audio"
       delivery_type: "non_guaranteed"
       channels: ["streaming_audio"]
-      format_ids:
-        - id: "audio_30s"
+      format_options:
+        - format_kind: audio_hosted
+          params: {duration_ms_exact: 30000}
       demographic_targeting:
         age:
           execution_modes: ["signals"]

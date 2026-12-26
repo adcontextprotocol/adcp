@@ -388,10 +388,10 @@ For catalog-driven creatives, reference a synced catalog:
   "creative_id": "product-carousel",
   "format_kind": "sponsored_placement",
   "assets": {
-    "source_catalog": {
+    "source_catalog": [{
       "asset_type": "catalog",
       "catalog_id": "product-feed"
-    }
+    }]
   }
 }
 ```
@@ -518,7 +518,7 @@ assert(response.message.includes("policy"));
 3. Verify the sales agent URL appears in `authorized_agents`
 4. Reject products from unauthorized agents
 
-See [Authorization Validation](/docs/governance/property/adagents#buyer-agent-validation) for complete requirements.
+See [Authorization Validation](/docs/governance/property/adagents#fetching-and-validating) for complete requirements.
 
 ## Terminology
 

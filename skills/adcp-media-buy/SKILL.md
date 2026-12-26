@@ -436,7 +436,7 @@ Query the creative library with filtering.
 
 ### get_media_buys
 
-Retrieve media buy state: status, valid_actions, creative approvals, pending formats, and optional delivery snapshots or revision history.
+Retrieve media buy state: status, available_actions, creative approvals, pending formats, and optional delivery snapshots or revision history.
 
 **Request:**
 
@@ -452,13 +452,13 @@ Retrieve media buy state: status, valid_actions, creative approvals, pending for
 
 - `media_buy_ids` (array, optional): Specific media buy IDs to retrieve
 - `account` (object, optional): Filter to a specific account
-- `status_filter` (string or array, optional): Filter by status — `pending_creatives`, `pending_start`, `active`, `paused`, `completed`, `rejected`, `canceled`. Defaults to `["active"]` when no IDs provided.
+- `status_filter` (array, optional): Filter by status — `pending_creatives`, `pending_start`, `active`, `paused`, `completed`, `rejected`, `canceled`. Defaults to `["active"]` when no IDs provided.
 - `include_snapshot` (boolean, optional): Include near-real-time delivery snapshots per package
 - `include_history` (integer, optional): Include the last N revision history entries per media buy
 
 **Response contains:**
 
-- `media_buys`: Array with `media_buy_id`, `status`, `valid_actions`, `packages`, creative approval state
+- `media_buys`: Array with `media_buy_id`, `status`, `available_actions`, `packages`, creative approval state
 - Optional `snapshot` per package (impressions, spend, pacing)
 - Optional `history` entries (revision, timestamp, actor, action, summary)
 
@@ -556,7 +556,6 @@ Retrieve performance metrics for a campaign.
 
 - `reporting_period`: The period the data covers
 - `media_buy_deliveries`: One entry per buy, with `status`, `totals` (impressions, spend, clicks, etc.), and `by_package` rows
-- `aggregated_totals`: Totals across the returned buys
 
 ---
 

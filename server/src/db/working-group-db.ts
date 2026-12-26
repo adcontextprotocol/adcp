@@ -11,6 +11,7 @@ import type {
   WorkingGroup,
   WorkingGroupLeader,
   WorkingGroupMembership,
+  PublicWorkingGroupMember,
   CreateWorkingGroupInput,
   UpdateWorkingGroupInput,
   WorkingGroupWithMemberCount,
@@ -1196,6 +1197,46 @@ export class WorkingGroupDatabase {
        LEFT JOIN organizations org ON om.workos_organization_id = org.workos_organization_id
        WHERE wgm.working_group_id = $1 AND wgm.status = 'active'
        ORDER BY user_name, user_email`,
+      [workingGroupId]
+    );
+    return result.rows;
+  }
+
+  /**
+   * Count active members of a working group.
+   */
+  async countActiveMembers(workingGroupId: string): Promise<number> {
+    const result = await query<{ count: string }>(
+      `SELECT COUNT(*)::text AS count
+         FROM working_group_memberships
+        WHERE working_group_id = $1 AND status = 'active'`,
+      [workingGroupId]
+    );
+    return parseInt(result.rows[0]?.count || '0', 10);
+  }
+
+  /**
+   * Active members of a working group who have opted into a public community
+   * profile (users.is_public), projected to what the public people directory
+   * already shows for them: first and last name, a non-personal primary
+   * organization name, and the profile slug. Members without a public profile,
+   * or without a first or last name on it, are omitted; no email, account, or
+   * organization identifiers are selected.
+   */
+  async getPublicMemberProfilesByWorkingGroup(workingGroupId: string): Promise<PublicWorkingGroupMember[]> {
+    const result = await query<PublicWorkingGroupMember>(
+      `SELECT
+         TRIM(CONCAT(u.first_name, ' ', u.last_name)) AS user_name,
+         CASE WHEN o.is_personal THEN NULL ELSE o.name END AS user_org_name,
+         u.slug AS user_slug
+       FROM working_group_memberships wgm
+       JOIN users u ON u.workos_user_id = wgm.workos_user_id
+       LEFT JOIN organizations o ON o.workos_organization_id = u.primary_organization_id
+       WHERE wgm.working_group_id = $1
+         AND wgm.status = 'active'
+         AND u.is_public = true
+         AND NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), '') IS NOT NULL
+       ORDER BY user_name`,
       [workingGroupId]
     );
     return result.rows;

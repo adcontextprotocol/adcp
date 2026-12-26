@@ -385,6 +385,12 @@ interface VerificationChangeInput {
   // messages.
   issued: Array<{ role: string; specialisms: string[]; adcp_version?: string }>;
   revoked: Array<{ role: string; reason: string; adcp_version?: string }>;
+  /**
+   * Badges that entered their degraded grace period, with why. Only the
+   * owners hear about these, so they can act before revocation; the shared
+   * channel and the change feed announce issuance and revocation only.
+   */
+  degraded?: Array<{ role: string; reason: string; adcp_version?: string; graceHours: number }>;
   actor?: string;
   /** False when the caller persisted feed events transactionally. */
   emitFeedEvents?: boolean;
@@ -487,6 +493,18 @@ export async function notifyVerificationChange(input: VerificationChangeInput): 
           title: `Your agent ${name} lost its AAO Verified ${label(badge.role, 'unknown role')}${versionTag} badge.`,
           // `reason` is free text about the agent's declared capabilities.
           body: badge.reason ? `Reason: ${detail(badge.reason)}` : undefined,
+          url: agentPageUrl,
+        });
+      }
+      for (const badge of input.degraded ?? []) {
+        const versionTag = badgeQualifier(badge.adcp_version);
+        await notifyUser({
+          recipientUserId: userId,
+          type: 'verification_degraded',
+          referenceId: agentUrl,
+          referenceType: 'agent',
+          title: `Your agent ${name}'s AAO Verified ${label(badge.role, 'unknown role')}${versionTag} badge will be revoked in ${badge.graceHours} hours.`,
+          body: `Reason: ${detail(badge.reason)}`,
           url: agentPageUrl,
         });
       }

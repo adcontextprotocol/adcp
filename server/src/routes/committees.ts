@@ -49,9 +49,35 @@ import {
   deleteCommitteeDocument as deleteCommitteeDocumentService,
   WorkingGroupContentError,
 } from "../services/working-group-content-service.js";
-import type { WorkingGroup } from "../types.js";
+import type {
+  WorkingGroup,
+  WorkingGroupLeader,
+  WorkingGroupMembership,
+  PublicWorkingGroupLeader,
+  PublicWorkingGroupMember,
+} from "../types.js";
 
 const logger = createLogger("committee-routes");
+
+/**
+ * Leader entries for callers who are neither a site admin nor a leader of the
+ * group: name and organization only. Account identifiers (WorkOS or Slack user
+ * IDs) are dropped, and a display name that is really an email address or the
+ * raw account ID (the lookup's last-resort fallbacks) is withheld.
+ */
+function toPublicLeaders(leaders: WorkingGroupLeader[] | undefined): PublicWorkingGroupLeader[] {
+  return (leaders ?? []).map(leader => {
+    const name = leader.name?.trim() || null;
+    const nameIsIdentifier = !!name && (
+      name.includes('@') || name === leader.user_id || name === leader.canonical_user_id
+    );
+    return {
+      name: nameIsIdentifier ? null : name,
+      org_name: leader.org_name ?? null,
+      created_at: leader.created_at,
+    };
+  });
+}
 
 // File upload config for working group documents (PDF/PPTX only, 50MB limit)
 const documentUpload = multer({
@@ -927,7 +953,13 @@ export function createCommitteeRouters(): {
         });
       }
 
-      res.json({ working_groups: groups });
+      // Public listing: leaders are shown by name and organization only.
+      res.json({
+        working_groups: groups.map(group => ({
+          ...group,
+          leaders: toPublicLeaders(group.leaders),
+        })),
+      });
     } catch (error) {
       logger.error({ err: error }, 'List working groups error');
       res.status(500).json({
@@ -1018,7 +1050,31 @@ export function createCommitteeRouters(): {
         ? user?.authWorkosUserId ?? user?.id
         : user?.id;
 
-      const memberships = await workingGroupDb.getMembershipsByWorkingGroup(group.id);
+      // Full membership detail (emails, account and organization IDs, who
+      // added each member, event interest) is for site admins and leaders of
+      // this group. Everyone else, including ordinary members and leaders of
+      // other groups, gets the member count plus name and organization for
+      // members who have opted into a public community profile.
+      const isAAOAdmin = user?.id ? await isAuthenticatedUserAAOAdmin(user) : false;
+      const isGroupLeader = membershipUserId
+        ? await workingGroupDb.isLeader(group.id, membershipUserId)
+        : false;
+      const canViewMembershipDetail = isAAOAdmin || isGroupLeader;
+
+      let memberCount: number;
+      let memberships: WorkingGroupMembership[] | PublicWorkingGroupMember[];
+      if (canViewMembershipDetail) {
+        const fullMemberships = await workingGroupDb.getMembershipsByWorkingGroup(group.id);
+        memberCount = fullMemberships.length;
+        memberships = fullMemberships;
+      } else {
+        const [count, publicMembers] = await Promise.all([
+          workingGroupDb.countActiveMembers(group.id),
+          workingGroupDb.getPublicMemberProfilesByWorkingGroup(group.id),
+        ]);
+        memberCount = count;
+        memberships = publicMembers;
+      }
 
       let isMember = false;
       let isFamilyMember = false;
@@ -1036,7 +1092,6 @@ export function createCommitteeRouters(): {
       // Private subgroups show up only for people who are direct members of
       // that subgroup, or for AAO admins. Parent membership alone does not
       // unlock private subgroup visibility.
-      const isAAOAdmin = user?.id ? await isAuthenticatedUserAAOAdmin(user) : false;
       const allSubgroups = await workingGroupDb.listSubgroups(group.id);
       const visibleSubgroups: typeof allSubgroups = [];
       for (const sg of allSubgroups) {
@@ -1075,7 +1130,8 @@ export function createCommitteeRouters(): {
       res.json({
         working_group: {
           ...group,
-          member_count: memberships.length,
+          leaders: canViewMembershipDetail ? group.leaders : toPublicLeaders(group.leaders),
+          member_count: memberCount,
           memberships,
           parent: parent ? { id: parent.id, slug: parent.slug, name: parent.name } : null,
           subgroups: subgroupSummaries,
@@ -1083,6 +1139,7 @@ export function createCommitteeRouters(): {
         },
         is_member: isMember,
         is_family_member: isFamilyMember,
+        is_leader: isGroupLeader,
       });
     } catch (error) {
       if (respondToAdminAuthorizationError(error, res)) return;

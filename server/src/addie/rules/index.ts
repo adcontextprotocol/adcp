@@ -47,6 +47,7 @@ export const BEHAVIOR_SECTION_TOOL_SETS: Readonly<Record<string, readonly string
   'Spec Exploration Follow-Up': ['knowledge', 'schema_reference'],
   'Slack Invite Domain Restrictions': GLOBAL_BEHAVIOR_SECTION,
   'Email Verification and Notification Failures': GLOBAL_BEHAVIOR_SECTION,
+  'Logo and Brand Colour Changes': ['member_company_profile', 'member_profile'],
   'Post-Exploration Channel Summary': ['knowledge', 'community_group_discovery', 'community_group_full_participation', 'meeting_attendance', 'meeting_full_administration'],
   'Individual Practitioner Suitability': [
     'certification_overview',
