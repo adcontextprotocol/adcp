@@ -9,7 +9,7 @@ testable: true
 
 Creative objects and assignments are deliberately absent. Use the creative lifecycle after the MediaBuy has been created. If the buyer needs different commercial terms, request or refine a proposal instead.
 
-Per-purchase flight dates, `measurement_terms`, and `performance_standards` may be omitted to inherit the published offer. The accepted snapshot resolves and preserves those terms. If this purchase ends a tracked planning cycle, `opportunity` closes it with `accepted_with_seller`.
+Per-purchase flight dates, `measurement_terms`, and `performance_standards` may be omitted to inherit the published offer. The purchase also inherits the product's `cancellation_policy` (added in 4.0), which the request can't change: see [Cancellation terms](/docs/media-buy/product-discovery/proposal-negotiation#cancellation-terms). The accepted snapshot resolves and preserves those terms. If this purchase ends a tracked planning cycle, `opportunity` closes it with `accepted_with_seller`.
 
 **Request schema:** [`/schemas/v3/media-buy/buy-products-request.json`](https://adcontextprotocol.org/schemas/v3/media-buy/buy-products-request.json)
 
