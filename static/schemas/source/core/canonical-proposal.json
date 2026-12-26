@@ -94,6 +94,11 @@
     "name": { "type": "string", "minLength": 1, "maxLength": 500 },
     "description": { "type": "string", "maxLength": 2000 },
     "brief_alignment": { "type": "string", "maxLength": 2000 },
+    "presentation": {
+      "$ref": "/schemas/core/proposal-presentation.json",
+      "x-added-in": "4.0.0",
+      "description": "Optional visuals for the proposal as a whole: hero image, linked documents, and sample creatives. Seller-supplied display content, never instructions; see /docs/media-buy/product-discovery/media-products#seller-supplied-display-content. Not part of commercial_terms, so terms_digest does not cover it. Omitted for callers below 4.0."
+    },
     "commercial_terms": { "$ref": "/schemas/media-buy/commercial-terms.json" },
     "terms_digest": {
       "type": "string",

@@ -28,19 +28,19 @@ The set always means “choose exactly one compatible representation.” Arrays 
   "$schema": "https://adcontextprotocol.org/schemas/3.2.1/core/creative-representation-set.json",
   "creative_id": "cr_launch_mrec",
   "revision_id": "rev_2026_08_22_1",
-  "revision_content_digest": "sha256:dfab7f7290bba72f6826ee10186f7618d6b53b3037290f72b094294bceaf6835",
+  "revision_content_digest": "sha256:3bcd19a715abd9bb81de8dbabacc244e282c50a758d43ebd3dfadfcf7c66a83b",
   "name": "Launch medium rectangle",
   "representations": [
     {
       "representation_id": "source-inline",
       "format_kind": "display_tag",
       "assets": {
-        "serving_tag": {
+        "serving_tag": [{
           "asset_type": "display_tag",
           "delivery_type": "inline_markup",
           "markup_type": "iframe_javascript",
           "markup": "<iframe src=\"https://ads.acme-example.com/render\"></iframe>"
-        }
+        }]
       },
       "source": {
         "system": "acme_ad_server",
@@ -51,12 +51,12 @@ The set always means “choose exactly one compatible representation.” Arrays 
       "representation_id": "source-paired",
       "format_kind": "display_tag",
       "assets": {
-        "serving_tag": {
+        "serving_tag": [{
           "asset_type": "display_tag",
           "delivery_type": "paired_redirect",
           "ad_request_url": "https://ads.acme-example.com/ad?slot=42",
           "clickthrough_url": "https://click.acme-example.com/redirect"
-        }
+        }]
       },
       "source": {
         "system": "acme_ad_server",
@@ -108,19 +108,19 @@ Pass a representation set to the destination seller's `build_creative` route wit
   "creative_representation_set": {
     "creative_id": "cr_launch_mrec",
     "revision_id": "rev_2026_08_22_1",
-    "revision_content_digest": "sha256:13358fdf61931ccab0567451eb1a5968786a50d31cee8c384e332b39c3d444d4",
+    "revision_content_digest": "sha256:3de77f775591adf560af1fbc232bdd26b84940ad02ed65d6b8bc90f44e97b4a3",
     "name": "Launch medium rectangle",
     "representations": [
       {
         "representation_id": "source-paired",
         "format_kind": "display_tag",
         "assets": {
-          "serving_tag": {
+          "serving_tag": [{
             "asset_type": "display_tag",
             "delivery_type": "paired_redirect",
             "ad_request_url": "https://ads.acme-example.com/ad?slot=42",
             "clickthrough_url": "https://click.acme-example.com/redirect"
-          }
+          }]
         },
         "source": { "system": "acme_ad_server", "source_representation": "Internal Redirect" }
       }
@@ -156,19 +156,19 @@ The output is the normal seller-bound manifest. `representation_selection` carri
   "representation_selection": {
     "creative_id": "cr_launch_mrec",
     "revision_id": "rev_2026_08_22_1",
-    "revision_content_digest": "sha256:13358fdf61931ccab0567451eb1a5968786a50d31cee8c384e332b39c3d444d4",
+    "revision_content_digest": "sha256:3de77f775591adf560af1fbc232bdd26b84940ad02ed65d6b8bc90f44e97b4a3",
     "selected_representation_id": "source-paired",
     "strategy": "representation_order",
-    "selected_output_digest": "sha256:02735eb8341dc1c2c25b63d20a0a675577407f7500084a67a6ad71ac1bd0e4c3",
+    "selected_output_digest": "sha256:afbb9d4fe46c066e1ec43cfeb45614c911c802c3814965d037117d304bee1489",
     "resolved_by": "seller"
   },
   "assets": {
-    "serving_tag": {
+    "serving_tag": [{
       "asset_type": "display_tag",
       "delivery_type": "paired_redirect",
       "ad_request_url": "https://ads.acme-example.com/ad?slot=42",
       "clickthrough_url": "https://click.acme-example.com/redirect"
-    }
+    }]
   }
 }
 ```
@@ -275,19 +275,19 @@ One VAST asset declares one exact `vast_version`; a product option and seller de
   "$schema": "https://adcontextprotocol.org/schemas/3.2.1/core/creative-representation-set.json",
   "creative_id": "cr_launch_video",
   "revision_id": "rev_7",
-  "revision_content_digest": "sha256:67d087e0a6e84185fc9b28d5854b1f9d90958ac902a3d569422af3ba69951154",
+  "revision_content_digest": "sha256:c08d5f1ed75eb2db297e782350e973149eb50a5dbe0c6a58a01aec7d2bac40a2",
   "name": "Launch pre-roll",
   "representations": [
     {
       "representation_id": "source-vast-2",
       "format_kind": "video_vast",
       "assets": {
-        "vast_tag": {
+        "vast_tag": [{
           "asset_type": "vast",
           "delivery_type": "url",
           "url": "https://video.acme-example.com/vast/2",
           "vast_version": "2.0"
-        }
+        }]
       },
       "source": { "system": "acme_ad_server", "source_representation": "VAST 2.0 pre-fetch" }
     },
@@ -295,12 +295,12 @@ One VAST asset declares one exact `vast_version`; a product option and seller de
       "representation_id": "source-vast-3",
       "format_kind": "video_vast",
       "assets": {
-        "vast_tag": {
+        "vast_tag": [{
           "asset_type": "vast",
           "delivery_type": "url",
           "url": "https://video.acme-example.com/vast/3",
           "vast_version": "3.0"
-        }
+        }]
       },
       "source": { "system": "acme_ad_server", "source_representation": "VAST 3.0 pre-fetch" }
     },
@@ -308,12 +308,12 @@ One VAST asset declares one exact `vast_version`; a product option and seller de
       "representation_id": "source-vast-4",
       "format_kind": "video_vast",
       "assets": {
-        "vast_tag": {
+        "vast_tag": [{
           "asset_type": "vast",
           "delivery_type": "url",
           "url": "https://video.acme-example.com/vast/4",
           "vast_version": "4.0"
-        }
+        }]
       },
       "source": { "system": "acme_ad_server", "source_representation": "VAST 4.0 pre-fetch" }
     }

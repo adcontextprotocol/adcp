@@ -92,6 +92,7 @@ describe('ComplianceDatabase badge opt-out policy', () => {
         null,
         null,
         '0',
+        null, // evidence_at: renewed as of now
       ],
     );
     expect(client.release).toHaveBeenCalledOnce();

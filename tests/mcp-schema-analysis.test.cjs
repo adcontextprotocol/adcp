@@ -71,8 +71,8 @@ test("input-field weight report attributes the largest transitive schema graphs"
   // every input that carries a brand reference (+7 instances, +1 unique, +1 repeated).
   // request_proposals constraints.total_budget (#9231) reaches the shared
   // proposal budget constraint from one more input (+1 instance).
-  assert.equal(report.definition_instances, 747);
-  assert.equal(report.unique_definitions, 198);
+  assert.equal(report.definition_instances, 749);
+  assert.equal(report.unique_definitions, 199);
   assert.equal(report.repeated_definitions, 140);
   assert.ok(report.repeated_definition_bytes > 180_000);
 
@@ -200,7 +200,7 @@ test("shared dictionary resolves every experimental tool schema when explicitly 
 
   assert.equal(view.dictionary.$id, DICTIONARY_ID);
   // Must match the intentionally pinned unique-definition inventory above.
-  assert.equal(Object.keys(view.dictionary.$defs).length, 198);
+  assert.equal(Object.keys(view.dictionary.$defs).length, 199);
   for (const tool of Object.values(view.tools)) {
     assert.equal(tool.inputSchema.$defs, undefined);
     assert.match(

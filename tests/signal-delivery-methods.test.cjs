@@ -112,7 +112,7 @@ describe('signal delivery methods (experimental)', () => {
   it('requires the experimental feature flag when delivery_methods is declared', () => {
     const caps = {
       status: 'completed',
-      adcp: { major_versions: [3], idempotency: { supported: false } },
+      adcp: { supported_versions: ['4.0'], idempotency: { supported: false } },
       supported_protocols: ['signals'],
       signals: { delivery_methods: [{ pattern: 'sync_audiences' }] },
     };

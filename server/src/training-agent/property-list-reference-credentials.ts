@@ -16,12 +16,16 @@
  *   or list. The holder learns nothing about the issuer from it.
  * - The governance tenant finds the list through an index in the session
  *   store (state.ts), keyed by SHA-256 of the token, so every machine can
- *   resolve it and the raw token is never stored outside its list.
+ *   resolve it.
  * - The list stores only the token's SHA-256 (`authTokenHash`); the raw
  *   token is returned once, by create_property_list. A token is valid only
  *   while its hash equals the one stored on that list (constant-time
  *   compare). Deleting the list or clearing its session revokes it, and an
  *   orphaned index row resolves nothing.
+ * - One exception to hash-only storage: create_property_list is idempotent,
+ *   so the replay store (idempotency.ts) keeps its full response, raw token
+ *   included, for REPLAY_TTL_SECONDS. A replay has to return `auth_token`,
+ *   which the response schema requires.
  * - A reference read returns the list without the owner's `account`, `brand`
  *   or `webhook_url` (property-handlers.ts).
  * - It authenticates only on the governance tenant (index.ts), and the tenant
@@ -110,13 +114,19 @@ function referencePrincipal(token: string): string {
   return `${PROPERTY_LIST_REFERENCE_PRINCIPAL_TAG}${propertyListReferenceTokenHash(token).slice(0, 32)}`;
 }
 
+// The authenticator's verified grant, so the router does not load the owner's
+// session a second time for the same request.
+const verifiedGrants = new WeakMap<object, PropertyListReferenceGrant>();
+
 /** Authenticator for the governance tenant's routes only. */
 export function buildPropertyListReferenceAuthenticator(): Authenticator {
   return async (req): Promise<AuthPrincipal | null> => {
     const token = bearerToken(req as unknown as Request);
     if (!token?.startsWith(PROPERTY_LIST_REFERENCE_TOKEN_TAG)) return null;
     const grant = await resolvePropertyListReferenceToken(token);
-    return grant ? { principal: referencePrincipal(token) } : null;
+    if (!grant) return null;
+    verifiedGrants.set(req, grant);
+    return { principal: referencePrincipal(token) };
   };
 }
 
@@ -124,9 +134,9 @@ export function isPropertyListReferencePrincipal(principal: string | undefined):
   return typeof principal === 'string' && principal.startsWith(PROPERTY_LIST_REFERENCE_PRINCIPAL_TAG);
 }
 
-/** Re-resolve the grant on a request already authenticated as a reference principal. */
-export function propertyListReferenceFromRequest(req: Request): Promise<PropertyListReferenceGrant | null> {
-  return resolvePropertyListReferenceToken(bearerToken(req));
+/** The grant of a request already authenticated as a reference principal. */
+export async function propertyListReferenceFromRequest(req: Request): Promise<PropertyListReferenceGrant | null> {
+  return verifiedGrants.get(req) ?? resolvePropertyListReferenceToken(bearerToken(req));
 }
 
 /** Shape the router stamps on `req.auth.extra` for a verified token. */

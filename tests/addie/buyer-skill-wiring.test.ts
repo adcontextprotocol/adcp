@@ -118,7 +118,7 @@ describe('call_adcp_task tool description', () => {
     // list lives in the search preamble.
     const desc = callTool!.description;
     expect(desc).toMatch(/idempotency_key/);
-    expect(desc).toMatch(/double-book/);
+    expect(desc).toMatch(/only once the original did not apply/);
     expect(desc).toMatch(/issues\[\]\.variants\[\]/);
     expect(desc).toMatch(/ask_about_adcp_task/);
   });

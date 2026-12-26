@@ -3,7 +3,8 @@
 // #8791 step 1: enum values that collide with SDK reserved words or with the
 // enum member protocol (`pass`, `global`, `name`) gain a replacement in
 // 3.3. Both values are accepted through 3.x; the old one is deprecated and
-// removed in 4.0.
+// removed in 4.0. Once 4.0 removes an original (#9463), only the replacement
+// remains and the original leaves every deprecation list.
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -50,12 +51,16 @@ async function compile(schema) {
   return ajv.compileAsync(schema);
 }
 
-test('each replaced value is accepted beside its deprecated original', () => {
+test('each replaced value is accepted beside its deprecated original, until 4.0 removes the original', () => {
   for (const [file, pointer, oldValue, newValue] of REPLACEMENTS) {
     const node = at(readSchema(file), pointer);
     const site = `${file}#${pointer}`;
-    assert.ok(node.enum.includes(oldValue), `${site} still accepts ${oldValue}`);
     assert.ok(node.enum.includes(newValue), `${site} accepts ${newValue}`);
+    if (!node.enum.includes(oldValue)) {
+      assert.ok(!(node['x-deprecated-enum-values'] || []).includes(oldValue), `${site} no longer lists ${oldValue}`);
+      assert.equal((node.enumMetadata || {})[oldValue], undefined, `${site} enumMetadata.${oldValue} is gone`);
+      continue;
+    }
     assert.ok(node['x-deprecated-enum-values'].includes(oldValue), `${site} lists ${oldValue} as deprecated`);
     assert.ok(!node['x-deprecated-enum-values'].includes(newValue), `${site} does not deprecate ${newValue}`);
     assert.deepEqual(
@@ -90,9 +95,10 @@ test('x-deprecated-enum-values only lists values the enum still accepts', () => 
   assert.deepEqual(offenders, []);
 });
 
-test('rate-limited scope accepts all and the deprecated global', async () => {
+test('rate-limited scope accepts all, and 4.0 rejects the removed global', async () => {
   const validate = await compile(readSchema('error-details/rate-limited.json'));
-  for (const scope of ['account', 'tool', 'global', 'all']) {
+  for (const scope of ['account', 'tool', 'all']) {
     assert.equal(validate({ limit: 10, remaining: 0, window_seconds: 60, scope }), true, scope);
   }
+  assert.equal(validate({ limit: 10, remaining: 0, window_seconds: 60, scope: 'global' }), false);
 });

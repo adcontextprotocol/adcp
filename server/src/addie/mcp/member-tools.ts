@@ -5044,9 +5044,13 @@ export function createMemberToolHandlers(
                     complianceDb,
                     agentUrl: resolved.resolvedUrl,
                     declaredSpecialisms,
-                    runId: tracks ? null : run.id,
+                    // This branch only runs unfiltered (`!tracks` above): a
+                    // track-filtered owner_test never writes canonical state or
+                    // touches badges, so the run id always scopes the evidence.
+                    runId: run.id,
                     adcpVersions: badgeEligibleAdcpVersions,
                     supportedVersions: result.agent_profile?.adcp_supported_versions ?? runTargetSelection.supportedVersions,
+                    sourceRun: run,
                   });
                 } catch (badgeError) {
                   logger.warn({ badgeError, agentUrl: resolved.resolvedUrl }, 'Badge fan-out failed after owner_test run');

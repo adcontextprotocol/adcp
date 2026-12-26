@@ -164,18 +164,15 @@
   "definitions": {
     "resolvedAssets": {
       "type": "object",
-      "description": "Complete resolved assets for this locale, keyed by creative slot.",
+      "description": "Complete resolved assets for this locale, keyed by creative slot, each an array of assets (a one-item array for a single-valued slot). 4.0 removes the single-object slot value (#8477).",
       "minProperties": 1,
       "patternProperties": {
         "^[a-z0-9_]+$": {
-          "anyOf": [
-            { "$ref": "/schemas/core/localized-creative-asset.json", "deprecated": true, "x-deprecated-in": "3.3.0", "x-removed-in": "4.0.0", "description": "Deprecated in 3.3, removed in 4.0. The single-value form: send a one-item array instead." },
-            {
-              "type": "array",
-              "items": { "$ref": "/schemas/core/localized-creative-asset.json" },
-              "minItems": 1
-            }
-          ]
+          "type": "array",
+          "items": {
+            "$ref": "/schemas/core/localized-creative-asset.json"
+          },
+          "minItems": 1
         }
       },
       "additionalProperties": false

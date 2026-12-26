@@ -28,12 +28,6 @@
     "available_metrics": ["impressions", "clicks", "spend"],
     "date_range_support": "date_range"
   },
-  "format_ids": [
-    {
-      "agent_url": "https://creative.adcontextprotocol.org",
-      "id": "display_300x250_image_1x_2x"
-    }
-  ],
   "format_options": [
     {
       "format_kind": "image",

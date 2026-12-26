@@ -512,7 +512,7 @@ phases:
           - packages: line items with pricing
           - confirmed_at: seller commitment timestamp, or null only for a provisional buy that already exists and is retrievable
           - revision: optimistic concurrency token
-          - valid_actions: what the buyer can do next
+          - available_actions: what the buyer can do next
 
           Asynchronous (working):
           - percentage: 0-100 completion
@@ -596,11 +596,11 @@ phases:
           - media_buy_id: matches what was returned from create_media_buy
           - status: pending_creatives, pending_start, active, paused, completed, rejected, canceled
           - packages: line items with current delivery status
-          - valid_actions: what operations are available in this state
+          - available_actions: what operations are available in this state
 
           If pending_creatives:
           - Include message explaining what creatives are needed
-          - valid_actions should include sync_creatives
+          - available_actions should include sync_creatives
 
         sample_request:
           account:

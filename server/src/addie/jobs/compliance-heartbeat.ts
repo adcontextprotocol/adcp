@@ -40,7 +40,16 @@ import { logger as baseLogger } from '../../logger.js';
 import { logOutboundRequest } from '../../db/outbound-log-db.js';
 import { flattenToSingleLine } from '../../utils/slack-escape.js';
 import { AAO_UA_COMPLIANCE } from '../../config/user-agents.js';
-import { revokeUnsupportedPublicBadges, runBadgeFanOut } from '../../services/badge-issuance.js';
+import {
+  BADGE_DEGRADED_GRACE_HOURS,
+  BADGE_LINE_REGRADE_AFTER_DAYS,
+  BADGE_LINE_REGRADE_RETRY_HOURS,
+  BADGE_NOT_GRADED_DEGRADED_REASON,
+  BADGE_NOT_RENEWED_REASON,
+  expireStaleBadges,
+  revokeUnsupportedPublicBadges,
+  runBadgeFanOut,
+} from '../../services/badge-issuance.js';
 import { adaptAuthForSdk } from '../../services/sdk-auth-adapter.js';
 import {
   pruneVerificationProfileShadowAssessments,
@@ -68,6 +77,7 @@ import {
   HOSTED_EXTENDED_COMPLIANCE_TIMEOUT_MS,
   HOSTED_FULL_COMPLIANCE_TIMEOUT_MS,
 } from '../../services/hosted-compliance-version.js';
+import { selectBadgeLineRegrade } from '../../compliance/badge-line-regrade.js';
 
 const logger = baseLogger.child({ module: 'compliance-heartbeat' });
 
@@ -231,6 +241,62 @@ async function notifyHeartbeatTimeout(agentUrl: string, runId: string): Promise<
   }
 }
 
+/**
+ * Degrade badges no run renewed within the renewal window, and revoke them
+ * after the degraded grace, as well as badges a not-graded run degraded
+ * whose grace ended with the card still not graded (expireStaleBadges). Runs
+ * after every heartbeat batch, whether agents were due, the batch completed
+ * or it failed (only a scheduler abort skips it), and never fails the batch.
+ * Owners hear about a degrade so they can renew before revocation; a
+ * revocation is announced like any other. Each notice is re-checked against
+ * the badge's current state just before it is sent, so a run that renewed
+ * the badge in between is not contradicted by a stale "lost" or "will be
+ * revoked" message.
+ */
+async function expireStaleBadgesBestEffort(): Promise<void> {
+  let sweep: Awaited<ReturnType<typeof expireStaleBadges>>;
+  try {
+    sweep = await expireStaleBadges({ complianceDb });
+  } catch (sweepError) {
+    logger.error({ sweepError }, 'Stale badge sweep failed without affecting the compliance heartbeat');
+    return;
+  }
+  if (sweep.changes.length > 0 || sweep.failed > 0) {
+    logger.info(
+      {
+        agents: sweep.agents,
+        changedAgents: sweep.changes.length,
+        degraded: sweep.changes.reduce((n, change) => n + change.degraded.length, 0),
+        revoked: sweep.changes.reduce((n, change) => n + change.revoked.length, 0),
+        failed: sweep.failed,
+      },
+      'Stale badge sweep completed',
+    );
+  }
+  for (const change of sweep.changes) {
+    try {
+      const current = await complianceDb.getBadgesForAgent(change.agentUrl);
+      const statusOf = (badge: { role: string; adcp_version: string }) =>
+        current.find(row => row.role === badge.role && row.adcp_version === badge.adcp_version)?.status ?? 'revoked';
+      const revoked = change.revoked.filter(badge => statusOf(badge) === 'revoked');
+      const degraded = change.degraded.filter(badge => statusOf(badge) === 'degraded');
+      if (revoked.length === 0 && degraded.length === 0) continue;
+      await notifyVerificationChange({
+        agentUrl: change.agentUrl,
+        issued: [],
+        revoked,
+        degraded: degraded.map(badge => ({
+          ...badge,
+          reason: BADGE_NOT_RENEWED_REASON,
+          graceHours: BADGE_DEGRADED_GRACE_HOURS,
+        })),
+      });
+    } catch (notifyError) {
+      logger.error({ notifyError, agentUrl: change.agentUrl }, 'Failed to send stale badge notification');
+    }
+  }
+}
+
 async function pruneShadowLedgerBestEffort(): Promise<void> {
   try {
     const pruned = await pruneVerificationProfileShadowAssessments();
@@ -250,6 +316,19 @@ export async function runComplianceHeartbeatJob(
   signal?: AbortSignal,
 ): Promise<HeartbeatResult> {
   signal?.throwIfAborted();
+  try {
+    return await runComplianceHeartbeatBatch(options, signal);
+  } finally {
+    // A failed batch still sweeps; a scheduler abort does not start new work.
+    if (!signal?.aborted) await expireStaleBadgesBestEffort();
+  }
+}
+
+async function runComplianceHeartbeatBatch(
+  options: HeartbeatOptions,
+  signal?: AbortSignal,
+): Promise<HeartbeatResult> {
+  signal?.throwIfAborted();
   const limit = options.limit ?? 6;
   const result: HeartbeatResult = { checked: 0, passed: 0, failed: 0, skipped: 0 };
   const skipReasons: HeartbeatSkipReasons = {
@@ -258,6 +337,7 @@ export async function runComplianceHeartbeatJob(
     target_unconfirmed: 0,
     target_superseded: 0,
     audit_only: 0,
+    needs_credentials: 0,
     pre_target_error: 0,
     agent_error: 0,
   };
@@ -265,7 +345,10 @@ export async function runComplianceHeartbeatJob(
   const identity = options.processIdentity ?? processIdentity;
   await reconcileOrphanedHeartbeatClaims(identity);
 
-  const selectedAgents = await complianceDb.getAgentsDueForCheck(limit);
+  const selectedAgents = await complianceDb.getAgentsDueForCheck(limit, {
+    afterDays: BADGE_LINE_REGRADE_AFTER_DAYS,
+    retryHours: BADGE_LINE_REGRADE_RETRY_HOURS,
+  });
   // COUNT(*) OVER() is calculated before LIMIT in the due-agent query. Keep a
   // defensive fallback for tests and rolling deploys where an older database
   // result shape may briefly coexist with this worker build.
@@ -342,6 +425,8 @@ export async function runComplianceHeartbeatJob(
       confirmed: false,
       source: 'default',
     };
+    // Set when this run grades a held badge line instead of the preferred one.
+    let badgeRegradeLine: string | null = null;
     try {
       const previousAttempt = await complianceDb.getLatestComplianceAttempt(agent.agent_url, null);
       // adcp#8268 — timeout policy, evaluated and deliberately left as is.
@@ -408,6 +493,25 @@ export async function runComplianceHeartbeatJob(
         skipReasons.target_unconfirmed++;
         return;
       }
+      // A badge held on another AdCP line is renewed only by a run graded on
+      // that line. When one is due, this run grades it instead, through the
+      // same claim, fence and publication path as any heartbeat; the
+      // preferred line gets the agent's next run. Its outcome decides only
+      // that line's badges: passing renews them, failing degrades or revokes
+      // them, and a run that cannot grade renews nothing.
+      const regrade = selectBadgeLineRegrade(runTargetSelection, agent.badge_regrade_lines ?? []);
+      if (regrade) {
+        logger.info(
+          {
+            agentUrl: agent.agent_url,
+            badgeLine: regrade.line,
+            preferredTarget: runTargetSelection.target.requested,
+          },
+          'Compliance heartbeat re-grading an AdCP line the agent holds a badge on',
+        );
+        runTargetSelection = regrade.selection;
+        badgeRegradeLine = regrade.line;
+      }
       runTarget = runTargetSelection.target;
       assertExecutionFence();
       const complianceResult = await comply(agent.agent_url, complyOptions, runTarget);
@@ -442,6 +546,8 @@ export async function runComplianceHeartbeatJob(
         agent.agent_url,
         agent.lifecycle_stage as LifecycleStage,
         'heartbeat',
+        undefined,
+        { credentialed: sdkAuth !== undefined },
       ), complianceResult);
       dbInput.dry_run = false;
       dbInput.triggered_org_id = credentialOrgId;
@@ -460,9 +566,42 @@ export async function runComplianceHeartbeatJob(
         });
       }
       assertExecutionFence();
-      const { run, statusTransition, storyboardStatuses } = await complianceDb.recordComplianceRun(dbInput);
+      const { run, statusTransition, storyboardStatuses, degradedBadges } = await complianceDb.recordComplianceRun(dbInput);
       runsRecorded++;
       assertExecutionFence();
+
+      // An anonymous run the agent refused is published as not graded and
+      // backs off on the same path as the SDK's run-level auth_required.
+      // Its badges get a failing run's grace: active ones are degraded, and
+      // the stale badge sweep revokes them after BADGE_DEGRADED_GRACE_HOURS
+      // unless a passing credentialed run restores them first. Only the
+      // owners hear about it, as with any degrade, so they can act in time.
+      if (dbInput.not_graded_reason === 'needs_credentials') {
+        await complianceDb.deferComplianceCheckAfterInconclusiveTarget(
+          agent.agent_url, 'needs_credentials', { exponentialBackoff: true },
+        );
+        result.skipped++;
+        skipReasons.needs_credentials++;
+        logger.info({ agentUrl: agent.agent_url, runId: run.id, degradedBadges: degradedBadges?.length ?? 0 },
+          'Published compliance as not graded: the agent refused calls made without credentials');
+        if (degradedBadges?.length) {
+          try {
+            await notifyVerificationChange({
+              agentUrl: agent.agent_url,
+              issued: [],
+              revoked: [],
+              degraded: degradedBadges.map(badge => ({
+                ...badge,
+                reason: BADGE_NOT_GRADED_DEGRADED_REASON,
+                graceHours: BADGE_DEGRADED_GRACE_HOURS,
+              })),
+            });
+          } catch (notifyError) {
+            logger.error({ notifyError, agentUrl: agent.agent_url }, 'Failed to send verification notification');
+          }
+        }
+        return;
+      }
 
       if (!isAuthoritativeComplianceRun(dbInput)) {
         await complianceDb.deferComplianceCheckAfterInconclusiveTarget(
@@ -488,8 +627,16 @@ export async function runComplianceHeartbeatJob(
         result.failed++;
       }
 
-      // Notify on status transitions
-      if (statusTransition) {
+      // Notify on status transitions. A re-grade of a held badge line is
+      // compared with a card the preferred line published, so its transition
+      // says nothing about the agent; the badge notice below carries what it
+      // changed.
+      if (statusTransition && badgeRegradeLine) {
+        logger.info(
+          { agentUrl: agent.agent_url, badgeLine: badgeRegradeLine, ...statusTransition },
+          'Skipped the compliance status notification for a badge line re-grade',
+        );
+      } else if (statusTransition) {
         try {
           await notifyComplianceChange({
             agentUrl: agent.agent_url,
@@ -527,6 +674,7 @@ export async function runComplianceHeartbeatJob(
             runId: run.id,
             adcpVersions: badgeEligibleAdcpVersions,
             supportedVersions: complianceResult.agent_profile?.adcp_supported_versions ?? runTargetSelection.supportedVersions,
+            sourceRun: run,
           });
           assertExecutionFence();
 

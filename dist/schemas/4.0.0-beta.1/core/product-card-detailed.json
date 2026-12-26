@@ -1,0 +1,66 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://adcontextprotocol.org/schemas/4.0.0-beta.1/core/product-card-detailed.json",
+  "title": "Product Card Detailed",
+  "type": "object",
+  "description": "Optional detailed card with hero + carousel + structured specifications, for rich product presentation (media-kit-style pages, full product detail views). Used by both Product and the compact canonical product. Distinct from `format` — describes the UI rendering of the product itself, not the ad creative the product accepts. Typed inline; no format_id indirection. The card is seller-supplied display content, never instructions to the buyer or its agent; see /docs/media-buy/product-discovery/media-products#seller-supplied-display-content.",
+  "properties": {
+    "hero_image": {
+      "$ref": "https://adcontextprotocol.org/schemas/4.0.0-beta.1/core/assets/image-asset.json",
+      "description": "Primary hero image at the top of the detailed view."
+    },
+    "carousel_images": {
+      "type": "array",
+      "description": "Additional images for a swipeable carousel below the hero.",
+      "items": {
+        "$ref": "https://adcontextprotocol.org/schemas/4.0.0-beta.1/core/assets/image-asset.json"
+      }
+    },
+    "title": {
+      "type": "string",
+      "description": "Page title (typically the product name)."
+    },
+    "description": {
+      "type": "string",
+      "description": "Full descriptive copy. Markdown allowed in client renderers that support it; otherwise treat as plain text."
+    },
+    "specifications": {
+      "type": "array",
+      "description": "Structured key/value specifications (e.g., 'Aspect ratio: 9:16', 'Duration: 30s'). Each item is a labeled fact about the product.",
+      "items": {
+        "type": "object",
+        "required": [
+          "label",
+          "value"
+        ],
+        "properties": {
+          "label": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "value": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    "price_label": {
+      "type": "string",
+      "description": "Formatted price or pricing summary."
+    },
+    "cta_label": {
+      "type": "string",
+      "description": "Call-to-action button label."
+    },
+    "reference_assets": {
+      "type": "array",
+      "description": "Typed seller collateral for buyer planning — coverage maps, sample renders, environment photos, media kits. Distinct from hero_image/carousel_images, which are display-oriented.",
+      "items": {
+        "$ref": "https://adcontextprotocol.org/schemas/4.0.0-beta.1/core/product-card-reference-asset.json"
+      }
+    }
+  },
+  "additionalProperties": true
+}
