@@ -25,9 +25,9 @@ describe('served-release field gate (#8487)', () => {
       { properties?: Record<string, unknown>; additionalProperties?: unknown } | undefined;
     expect(threeTwo?.additionalProperties).toBe(true);
     for (const field of withheld) expect(threeTwo?.properties, field).not.toHaveProperty(field);
-    // 3.3 still excludes what 4.0 adds to the compact product (#9563, #9736).
+    // 3.3 still excludes what 4.0 adds to the compact product (#9563, #9736, #8686).
     expect(propertiesAddedAfterRelease('core/canonical-product.json', '3.3-beta.1'))
-      .toEqual(new Set(['cancellation_policy', 'product_card', 'product_card_detailed']));
+      .toEqual(new Set(['cancellation_policy', 'product_card', 'product_card_detailed', 'simulated', 'simulated_disclosure']));
     expect(propertiesAddedAfterRelease('core/canonical-product.json', '4.0-beta.0')).toEqual(new Set());
   });
 

@@ -160,6 +160,18 @@
     "acceptance_policy_profile_ids": {
       "$ref": "/schemas/core/acceptance-policy-profile-ids.json"
     },
+    "simulated": {
+      "type": "boolean",
+      "x-added-in": "4.0.0",
+      "description": "When true, this product's data is simulated or synthetic. Buyers MUST NOT use it for commercial decisions, and SHOULD keep the flag on any copy they store or forward. Absent means not declared as simulated."
+    },
+    "simulated_disclosure": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000,
+      "x-added-in": "4.0.0",
+      "description": "Human-readable disclosure to show wherever the simulated product is shown. Present only with simulated true."
+    },
     "product_card": {
       "$ref": "/schemas/core/product-card.json",
       "x-added-in": "4.0.0",
@@ -175,7 +187,8 @@
   "required": ["product_id", "name"],
   "dependencies": {
     "targeting_resolution": ["expires_at"],
-    "installments": ["collections"]
+    "installments": ["collections"],
+    "simulated_disclosure": {"required": ["simulated"], "properties": {"simulated": {"const": true}}}
   },
   "allOf": [
     {
