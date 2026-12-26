@@ -22,5 +22,27 @@
     "ext": { "$ref": "/schemas/core/ext.json" }
   },
   "required": ["points", "method", "currency"],
+  "if": {
+    "properties": {
+      "points": {
+        "contains": {
+          "properties": {
+            "metrics": {
+              "anyOf": [
+                { "required": ["reach"] },
+                { "required": ["audience_size"] },
+                { "required": ["frequency"] }
+              ]
+            }
+          },
+          "required": ["metrics"]
+        }
+      }
+    },
+    "required": ["points"]
+  },
+  "then": {
+    "required": ["reach_unit"]
+  },
   "additionalProperties": true
 }

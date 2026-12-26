@@ -1329,6 +1329,7 @@ Key characteristics:
     ],
     "method": "modeled",
     "currency": "USD",
+    "reach_unit": "individuals",
     "valid_until": "2025-04-15T00:00:00Z"
   }
 }
@@ -1496,7 +1497,7 @@ Forecasts can appear at two levels:
 
 Allocation-level forecasts may not sum to the proposal-level forecast due to audience overlap and frequency capping. When both are present, the proposal-level forecast is authoritative for total delivery estimation.
 
-For cross-channel planning, forecasts declare a `reach_unit` (individuals, households, devices, accounts, cookies) so buyers can compare reach across publishers. GRP-based forecasts (linear TV, radio) use `demographic_system` and `demographic` to specify the target demo, following the same pattern as CPP pricing.
+A forecast MUST declare a `reach_unit` (individuals, households, devices, accounts, cookies, custom) when any of its points carries `reach`, `audience_size` or `frequency`, so buyers know what was counted and can compare forecasts across publishers. GRP-based forecasts (linear TV, radio) use `demographic_system` and `demographic` to specify the target demo, following the same pattern as CPP pricing.
 
 When a forecast is based on third-party measurement, the `measurement_source` field declares which provider's data was used to produce the numbers. This is distinct from `demographic_system`, which specifies demographic notation — `measurement_source` identifies whose data produced the forecast numbers. A forecast can use Nielsen demographic codes (`demographic_system: "nielsen"`) while the impression numbers come from VideoAmp (`measurement_source: "videoamp"`).
 
@@ -1567,7 +1568,8 @@ For guaranteed and direct-sold inventory, the forecast is an availability check 
   ],
   "forecast_range_unit": "availability",
   "method": "guaranteed",
-  "currency": "USD"
+  "currency": "USD",
+  "reach_unit": "individuals"
 }
 ```
 

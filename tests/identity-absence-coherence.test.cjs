@@ -176,8 +176,8 @@ test("identity-absence delivery invariant keeps frequency-only rows unit-bearing
   );
   assert.equal(
     validate({ frequency: 2.5 }),
-    true,
-    "stable delivery metrics retain the existing frequency-only wire shape"
+    false,
+    "4.0 delivery metrics require reach_unit on a frequency-only row"
   );
   assert.match(constraint.frequency_requires_reach_unit, /frequency-only row/);
   assert.match(constraint.frequency_requires_reach_unit, /package row/i);

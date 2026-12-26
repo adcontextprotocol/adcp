@@ -24,9 +24,9 @@
     "coverage_rate"
   ],
   "enumDescriptions": {
-    "audience_size": "Estimated addressable audience size",
+    "audience_size": "Estimated addressable audience size, counted in the reach_unit declared on DeliveryForecast",
     "reach": "Estimated unique reach. The reach_unit field on DeliveryForecast specifies the measurement unit (individuals, households, devices, etc.).",
-    "frequency": "Estimated average frequency per individual",
+    "frequency": "Estimated average frequency per reach unit. The reach_unit field on DeliveryForecast specifies the unit.",
     "impressions": "Estimated ad-server or first-party delivery count. When measured_impressions is also present, impressions represents the seller's own delivery count while measured_impressions represents the third-party currency count — both may appear on the same forecast point as complementary layers.",
     "clicks": "Estimated clicks",
     "spend": "Estimated spend in the forecast currency",
