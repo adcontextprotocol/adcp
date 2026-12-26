@@ -1,0 +1,17 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://adcontextprotocol.org/schemas/4.0.0-beta.2/core/creative-assets.json",
+  "title": "Creative Assets",
+  "description": "Map of canonical asset-group or legacy asset identifiers to supplied creative assets. Each value is a non-empty array of discriminated assets, a one-item array for a single-valued slot. 4.0 removes the single-object value (#8477).",
+  "type": "object",
+  "patternProperties": {
+    "^": {
+      "type": "array",
+      "items": {
+        "$ref": "https://adcontextprotocol.org/schemas/4.0.0-beta.2/core/assets/asset-union.json"
+      },
+      "minItems": 1
+    }
+  },
+  "additionalProperties": true
+}

@@ -28,6 +28,14 @@
   },
   "versions": [
     {
+      "version": "4.0.0-beta.2",
+      "stability": "beta",
+      "prerelease": true,
+      "deprecated": false,
+      "path": "/schemas/4.0.0-beta.2/",
+      "index": "/schemas/4.0.0-beta.2/index.json"
+    },
+    {
       "version": "4.0.0-beta.1",
       "stability": "beta",
       "prerelease": true,

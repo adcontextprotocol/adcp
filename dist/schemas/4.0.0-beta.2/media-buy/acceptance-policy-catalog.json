@@ -1,0 +1,64 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://adcontextprotocol.org/schemas/4.0.0-beta.2/media-buy/acceptance-policy-catalog.json",
+  "title": "Acceptance Policy Catalog",
+  "description": "Seller-hosted catalog referenced from capabilities. Profiles compose restrictively: every referenced profile applies and the most restrictive matching disposition wins (prohibited over conditional over allowed).",
+  "type": "object",
+  "properties": {
+    "catalog_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "generated_at": {
+      "$ref": "https://adcontextprotocol.org/schemas/4.0.0-beta.2/core/timestamp.json"
+    },
+    "profiles": {
+      "type": "array",
+      "items": {
+        "$ref": "https://adcontextprotocol.org/schemas/4.0.0-beta.2/media-buy/acceptance-policy-profile.json"
+      },
+      "minItems": 1
+    },
+    "registry_profiles": {
+      "type": "array",
+      "items": {
+        "$ref": "https://adcontextprotocol.org/schemas/4.0.0-beta.2/media-buy/acceptance-policy-profile-ref.json"
+      },
+      "minItems": 1,
+      "description": "Exact reusable profiles adopted from the shared policy registry. Resolution failure is unknown, never allowed. A seller adds a distinct local profile to narrow a registry profile."
+    },
+    "ext": {
+      "$ref": "https://adcontextprotocol.org/schemas/4.0.0-beta.2/core/ext.json"
+    }
+  },
+  "required": [
+    "catalog_version"
+  ],
+  "anyOf": [
+    {
+      "required": [
+        "profiles"
+      ]
+    },
+    {
+      "required": [
+        "registry_profiles"
+      ]
+    }
+  ],
+  "x-adcp-validation": {
+    "unique_items": [
+      {
+        "arrays": [
+          "profiles",
+          "registry_profiles"
+        ],
+        "key": [
+          "profile_id"
+        ],
+        "description": "A profile_id MUST occur at most once across both local and registry profile lists."
+      }
+    ]
+  },
+  "additionalProperties": true
+}

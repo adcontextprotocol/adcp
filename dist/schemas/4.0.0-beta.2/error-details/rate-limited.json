@@ -1,0 +1,36 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://adcontextprotocol.org/schemas/4.0.0-beta.2/error-details/rate-limited.json",
+  "title": "Rate Limited Details",
+  "description": "Recommended details shape for RATE_LIMITED errors. Provides rate limit window information so agents can plan request pacing.",
+  "type": "object",
+  "properties": {
+    "limit": {
+      "type": "number",
+      "description": "Maximum requests allowed in the window"
+    },
+    "remaining": {
+      "type": "number",
+      "description": "Requests remaining in the current window"
+    },
+    "window_seconds": {
+      "type": "number",
+      "description": "Duration of the rate-limit window in seconds"
+    },
+    "scope": {
+      "type": "string",
+      "enum": [
+        "account",
+        "tool",
+        "all"
+      ],
+      "enumDescriptions": {
+        "account": "The limit applies to the calling account.",
+        "tool": "The limit applies to the tool that was called.",
+        "all": "The limit applies to all traffic the agent receives, from every caller, account and tool. Not the same as `agent` in `enums/error-scope.json`, which means the calling buyer agent."
+      },
+      "description": "What the limit applies to. 4.0 removes `global`, the 3.x spelling of `all` (#8791)."
+    }
+  },
+  "additionalProperties": true
+}
