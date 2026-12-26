@@ -17,7 +17,7 @@ import { clearSessions } from '../../src/training-agent/state.js';
 import { MUTATING_TOOLS, clearIdempotencyCache } from '../../src/training-agent/idempotency.js';
 import { clearAccountStore } from '../../src/training-agent/account-handlers.js';
 import type { TrainingContext } from '../../src/training-agent/types.js';
-import { trackerAllocationProblem } from '../../src/training-agent/assignment-operations.js';
+import { planAssignmentOperations, trackerAllocationProblem } from '../../src/training-agent/assignment-operations.js';
 import { fieldsAddedAfterRelease } from '../../src/training-agent/served-release-fields.js';
 
 const CTX: TrainingContext = { mode: 'open' };
@@ -297,6 +297,29 @@ describe('sync_creatives assignment_operations', () => {
     });
     const after = (await call(server, 'get_media_buys', { account: ACCOUNT, media_buy_ids: [mediaBuyId] })).media_buys[0].revision;
     expect(after).toBe(before + 1);
+  });
+
+  it.each([
+    ['placement_ids', { placement_ids: ['sidebar'] }, { placement_ids: ['sidebar'] }],
+    ['only weight', { weight: 40 }, { weight: 40, placement_refs: [{ placement_id: 'homepage' }] }],
+  ])('assign on an existing assignment with %s keeps placement_refs only when routing is not replaced', async (_name, settings, expected) => {
+    const row = { creative_id: 'hero_v1', placement_refs: [{ placement_id: 'homepage' }] };
+    const pkg = { packageId: 'pkg-1', creativeAssignments: ['hero_v1'], creativeAssignmentDetails: [row] };
+    const session = { mediaBuys: new Map([['mb-1', { mediaBuyId: 'mb-1', status: 'active', packages: [pkg] }]]) };
+    const plan = await planAssignmentOperations(
+      session as any,
+      [{ operation: 'assign', creative_id: 'hero_v1', package_id: 'pkg-1', ...settings }],
+      {
+        acceptedOperations: ['assign'],
+        supportsTrackers: true,
+        supportsLandingPage: true,
+        requestCreativeIds: new Set(['hero_v1']),
+        creativeStatus: () => 'approved',
+        validateForPackage: async () => undefined,
+      },
+    );
+    if ('errors' in plan) throw new Error(JSON.stringify(plan.errors));
+    expect(plan.changedBuys.get('mb-1')!.packages[0].creativeAssignmentDetails).toEqual([{ creative_id: 'hero_v1', ...expected }]);
   });
 
   it('mints package IDs unique across buys, so a package_id names one package', async () => {

@@ -214,7 +214,7 @@
           },
           "placement_ids": {
             "type": "array",
-            "description": "Restrict this creative to specific placements within the package. When omitted, the creative is eligible for all placements.",
+            "description": "Restrict this creative to specific placements within the package. When omitted on a new assignment, the creative is eligible for all placements. To change the routing of an existing assignment, use an assignment_operations assign.",
             "items": {
               "type": "string"
             },
@@ -286,12 +286,13 @@
                 "description": "Override the creative's click-through destination for this creative on this package only, without changing the library creative. The override applies to every click-through destination for this assignment, including per-state destinations; partial application MUST be rejected. AdCP macros follow the same rules as the creative's own click-through without declarations, retaining existing 3.x compatibility behavior. Declarations on the original creative assets do not transfer to this URL. Requires creative.supports_assignment_landing_page: true; buyers MUST NOT send this field otherwise and sellers without the capability MUST reject it with UNSUPPORTED_FEATURE. The seller MUST serve the override or reject the assignment through existing assignment errors, including when an embedded HTML, JavaScript, or VAST click cannot be overridden. Creative approval remains valid; destination review applies to the assignment. Omission on an additive upsert preserves an existing override. To restore inheritance, atomically unassign then assign without this field; null is not accepted.",
                 "x-added-in": "3.3.0"
               },
-              "weight": { "type": "number", "minimum": 0, "maximum": 100, "description": "Relative delivery weight. The percentage convention on creative-assignment.json weight applies to the package's resulting set of assignments, not to one call." },
+              "weight": { "type": "number", "minimum": 0, "maximum": 100, "description": "Relative delivery weight. Omission on an additive upsert preserves the existing assignment's weight. The percentage convention on creative-assignment.json weight applies to the package's resulting set of assignments, not to one call." },
               "placement_ids": {
                 "type": "array",
                 "items": { "type": "string", "minLength": 1 },
                 "minItems": 1,
-                "uniqueItems": true
+                "uniqueItems": true,
+                "description": "Placement routing by legacy id. Omission on an additive upsert preserves existing routing, placement_refs included. A supplied list replaces that routing entirely."
               },
               "installment_refs": {
                 "x-status": "experimental",
