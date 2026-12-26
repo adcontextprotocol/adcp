@@ -1,5 +1,29 @@
 # Changelog
 
+## 4.0.0-beta.2
+
+### Minor Changes
+
+- 14dbab9: State that `assignment_operations` `assign` preserves omitted weight and placement routing, and that a supplied `placement_ids` replaces routing, `placement_refs` included. The training agent now does the latter. Refs #9224.
+- ef3378e: Add `signal` to `audience_source` and an optional `signal_ref` on `by_audience` rows, so a package can report delivery by the seller signal it targeted. Closes #9269.
+- 5f52c2f: Add `prohibited_terms` to the `get_brand_identity` `fields` enum and response, so a creative agent can read the brand-wide list through the task. Closes #8650.
+- e857f47: Compact products and accepted purchases can state cancellation terms (#9736). `core/canonical-product.json` and `media-buy/product-purchase.json` gain an optional `cancellation_policy`, and `list_products` `fields` can request it. A direct purchase inherits the product's policy, a proposal can carry a negotiated one, and the accepted snapshot keeps the resolved policy under `terms_digest`. An accepted purchase with no policy means the seller declared no terms, not that cancelling is free.
+  
+  `core/cancellation-policy.json` gains optional `max_share`, the largest share of the commitment that may be cancelled (`0` is non-cancellable), and `dated_shares[]`, a share of the amount committed to each dated window of an accepted purchase, following OpenProposal 1.0. Both limits hold, and `dated_shares` requires `max_share`. `canceled_amount` records what the buyer has already cancelled, in total and for each window, so new terms after a cancellation still show what is left. A `percent_remaining` rate applies to the undelivered budget being cancelled. `percent_remaining` now has one definition, a percentage of the remaining committed spend; the enum text said "uncommitted".
+  
+  All of it is omitted for callers below 4.0. A new vector set, `test-vectors/cancellation-policy`, covers inheritance, a product that changes after acceptance, an absent policy, shares and fees.
+- b14518d: Add optional `grps` to `by_package[].daily_breakdown` items on `get_media_buy_delivery`, so a buyer can pace a cost-per-point package day by day. Closes #9045.
+- 8744f79: Add `include_daily_breakdown` to the `get_media_buy_delivery` request, so a buyer can ask for the media-buy-level `daily_breakdown`, as `include_package_daily_breakdown` already does for packages. Closes #9229.
+- 78946bb: Add an optional `reason` code to `missing_metrics` entries, so a platform window limit reads differently from a seller gap. Closes #9275.
+- 3e1b3b4: Add `creative_policy.required_industry_identifiers` so a product can say a creative must carry an industry identifier such as Ad-ID or ISCI. Closes #9656.
+- b5e0b74: Say that buyers SHOULD send integer rotation weights summing to 100 when every one of two or more assignments in a weighted package is weighted, and that sellers SHOULD normalize relative weights rather than reject them. Closes #9657.
+
+### Patch Changes
+
+- 0111e6f: Document what `billing: agent` means when a platform provisions accounts on a seller's own agent for that agent's customer. Closes #8390.
+- 0c2ac06: `compact_direct_buy_lifecycle` (1.3.0) grades how a seller answers a retried `control_media_buy`. A retry carries the `revision` its first attempt moved, so a seller that compares `revision` before it looks up `idempotency_key` returns `CONFLICT` for a change it already committed, and a buyer that re-reads and retries with a fresh key can apply that change again. The new phase sends a later control, resends the first one unchanged and requires the stored response, then requires `CONFLICT` for the same stale `revision` under a fresh key. The `control_media_buy` page states the order; the replay and `CONFLICT` rules are unchanged.
+- 86dd529: Document `click_id_type: "si_offering_token"` so a brand can report an event that follows a Sponsored Intelligence offering. Refs #9027.
+
 ## 4.0.0-beta.1
 
 ### Major Changes
