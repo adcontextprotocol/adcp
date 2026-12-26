@@ -838,10 +838,14 @@ test('creative-library storyboards fail closed before tool execution', async () 
       gates: [
         { path: 'media_buy.creative_approval_mode', equals: 'auto_approve' },
         { path: 'creative.has_creative_library', equals: true },
+        { path: 'media_buy.accepts_create_without_creatives', equals: true },
       ],
       capabilities: {
         creative: { has_creative_library: true },
-        media_buy: { creative_approval_mode: 'auto_approve' },
+        media_buy: {
+          creative_approval_mode: 'auto_approve',
+          accepts_create_without_creatives: true,
+        },
       },
       otherGateFailure: {
         creative: { has_creative_library: true },
