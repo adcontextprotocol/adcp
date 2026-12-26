@@ -40,6 +40,7 @@ import { toolsForTenant } from './tenants/tool-catalog.js';
 import { createTrainingAgentServer } from './task-handlers.js';
 import { runWithSessionContext, flushDirtySessions, startSessionCleanup } from './state.js';
 import type { TrainingContext } from './types.js';
+import { getAuthorizedSellerUrl } from './config.js';
 import { PUBLISHERS } from './publishers.js';
 import { SIGNAL_PROVIDERS } from './signal-providers.js';
 import { getPublicJwks } from './webhooks.js';
@@ -847,7 +848,7 @@ export function createTrainingAgentRouter(options: {
       },
       authorized_agents: [
         {
-          url: `${agentUrl}/sales/mcp`,
+          url: getAuthorizedSellerUrl('sales'),
           authorized_for: 'AdCP training — sales (programmatic + guaranteed)',
           authorization_type: 'inline_properties',
           properties: PUBLISHERS.flatMap(pub =>
@@ -865,7 +866,7 @@ export function createTrainingAgentRouter(options: {
         // copies of these collections (include_collections, list_collections)
         // are verified against this file (#8181).
         {
-          url: `${agentUrl}/sales/mcp`,
+          url: getAuthorizedSellerUrl('sales'),
           authorized_for: 'AdCP training — sales (collections: shows, podcasts, creator channels)',
           authorization_type: 'inline_properties',
           properties: PUBLISHERS
@@ -880,7 +881,7 @@ export function createTrainingAgentRouter(options: {
           collections: collectionAuthorizationSelectors(),
         },
         {
-          url: `${agentUrl}/signals/mcp`,
+          url: getAuthorizedSellerUrl('signals'),
           authorized_for: 'AdCP training — signals (marketplace + owned)',
           authorization_type: 'signal_tags',
           signal_tags: SIGNAL_TAG_VALUES,
@@ -918,7 +919,9 @@ export function createTrainingAgentRouter(options: {
       // discriminator (governance, creative, creative-builder, brand).
       _training_agent_tenants: TENANT_IDS.map(tenantId => ({
         tenant_id: tenantId,
-        url: `${agentUrl}/${tenantId}/mcp`,
+        url: tenantId === 'sales' || tenantId === 'signals'
+          ? getAuthorizedSellerUrl(tenantId)
+          : `${agentUrl}/${tenantId}/mcp`,
         specialisms: TENANT_SPECIALISMS[tenantId],
         tools: toolsForTenant(tenantId, { storyboardCompat: options.storyboardCompat }),
       })),

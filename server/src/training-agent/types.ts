@@ -1427,8 +1427,10 @@ export interface GovernanceCheckState {
   planId: string;
   /** Authenticated owner component of the canonical (owner, plan_id) identity. */
   planOwnerAgentUrl?: string;
-  /** Opaque JWS sub claim; never a plan identifier. */
+  /** Internal action identifier, also the JWS subject from AdCP 3.2 onward. */
   governanceBindingId?: string;
+  /** AdCP 3.0/3.1 use the plan ID as subject and omit critical action extensions. */
+  planSubject?: boolean;
   governanceContext?: string;
   consultationContext?: string;
   consultationAttempts?: number;

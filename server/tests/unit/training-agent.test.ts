@@ -223,6 +223,10 @@ function withTestProtocolDefaults(toolName: string, args: Record<string, unknown
       payload,
     };
   }
+  // The fixture supplies target_agent and exercises action-bound tokens.
+  if (toolName === 'check_governance' && args.adcp_version === undefined && args.adcp_major_version === undefined) {
+    normalizedArgs = { ...normalizedArgs, adcp_version: CURRENT_ADCP_VERSION };
+  }
   if (toolName === 'validate_input' && args.adcp_version === undefined) {
     return { ...normalizedArgs, adcp_version: CURRENT_ADCP_VERSION };
   }
@@ -17224,7 +17228,7 @@ describe('activate_signal handler', () => {
       },
     });
 
-    expect(check.status).toBe('approved');
+    expect(check.verdict).toBe('approved');
     expect(check.governance_context).toBeDefined();
 
     const { result } = await simulateCallTool(server, 'activate_signal', {
@@ -17320,7 +17324,7 @@ describe('activate_signal handler', () => {
         tool: 'activate_signal',
         payload: activation(idempotencyKey),
       });
-      expect(result.status).toBe('approved');
+      expect(result.verdict).toBe('approved');
       return result.governance_context as string;
     }
 
@@ -17393,7 +17397,7 @@ describe('activate_signal handler', () => {
         tool: 'create_media_buy',
         payload: createArgs,
       });
-      expect(approval.status).toBe('approved');
+      expect(approval.verdict).toBe('approved');
 
       const networkCall = vi.spyOn(ProtocolClient, 'callTool');
       try {
@@ -18670,7 +18674,7 @@ describe('governance tools share session via account.brand.domain', () => {
       caller: 'https://buyer.example',
     });
 
-    expect(result.status).toBe('approved');
+    expect(result.verdict).toBe('approved');
     expect(result.findings).toBeUndefined();
   });
 });
@@ -18709,7 +18713,7 @@ describe('check_governance seller compliance', () => {
       payload: { target_seller: 'https://seller-a.example', total_budget: 1 },
     });
 
-    expect(result.status).toBe('approved');
+    expect(result.verdict).toBe('approved');
   });
 
   it('denies caller not in approved_sellers list', async () => {
@@ -18726,7 +18730,7 @@ describe('check_governance seller compliance', () => {
       payload: { target_seller: 'https://unauthorized.example', total_budget: 1 },
     });
 
-    expect(result.status).toBe('denied');
+    expect(result.verdict).toBe('denied');
     const findings = result.findings as Array<Record<string, unknown>>;
     expect(findings.some(f => f.category_id === 'seller_compliance')).toBe(true);
   });
@@ -18745,7 +18749,7 @@ describe('check_governance seller compliance', () => {
       payload: { target_seller: 'https://any-seller.example', total_budget: 1 },
     });
 
-    expect(result.status).toBe('denied');
+    expect(result.verdict).toBe('denied');
   });
 
   it('skips seller check when approved_sellers is omitted (undefined)', async () => {
@@ -18760,7 +18764,7 @@ describe('check_governance seller compliance', () => {
       caller: 'https://buyer.example',
     });
 
-    expect(result.status).toBe('approved');
+    expect(result.verdict).toBe('approved');
     const categories = result.categories_evaluated as string[];
     expect(categories).not.toContain('seller_compliance');
   });
@@ -18777,7 +18781,7 @@ describe('check_governance seller compliance', () => {
       caller: 'https://buyer.example',
     });
 
-    expect(result.status).toBe('approved');
+    expect(result.verdict).toBe('approved');
     const categories = result.categories_evaluated as string[];
     expect(categories).not.toContain('seller_compliance');
   });
@@ -18942,7 +18946,7 @@ describe('check_governance delegation enforcement', () => {
       },
     });
 
-    expect(result.status).toBe('approved');
+    expect(result.verdict).toBe('approved');
     expect(result.governance_context).toBeDefined();
   });
 
@@ -18960,7 +18964,7 @@ describe('check_governance delegation enforcement', () => {
       },
     });
 
-    expect(result.status).toBe('denied');
+    expect(result.verdict).toBe('denied');
     const findings = result.findings as Array<Record<string, unknown>>;
     expect(findings.some(f =>
       f.category_id === 'delegation_authority' &&
@@ -18983,7 +18987,7 @@ describe('check_governance delegation enforcement', () => {
       },
     });
 
-    expect(result.status).toBe('denied');
+    expect(result.verdict).toBe('denied');
     const findings = result.findings as Array<Record<string, unknown>>;
     expect(findings.some(f =>
       f.category_id === 'delegation_authority' &&
@@ -19005,7 +19009,7 @@ describe('check_governance delegation enforcement', () => {
       },
     });
 
-    expect(result.status).toBe('approved');
+    expect(result.verdict).toBe('approved');
   });
 
   it('issues governance_context and accepts it on subsequent calls', async () => {
@@ -19024,7 +19028,7 @@ describe('check_governance delegation enforcement', () => {
       },
     });
 
-    expect(check1.status).toBe('approved');
+    expect(check1.verdict).toBe('approved');
     expect(check1.governance_context).toBeDefined();
     expect(typeof check1.governance_context).toBe('string');
 
@@ -19042,7 +19046,7 @@ describe('check_governance delegation enforcement', () => {
       },
     });
 
-    expect(check2.status).toBe('approved');
+    expect(check2.verdict).toBe('approved');
     expect(check2.governance_context).toBeDefined();
 
     // Report outcome with governance_context
@@ -23051,7 +23055,7 @@ describe('governance purchase_type and allocations', () => {
       payload: { budget: 20000 },
     });
 
-    expect(result.status).toBe('approved');
+    expect(result.verdict).toBe('approved');
   });
 
   it('denies rights_license exceeding allocation amount', async () => {
@@ -23068,7 +23072,7 @@ describe('governance purchase_type and allocations', () => {
       payload: { budget: 35000 },
     });
 
-    expect(result.status).toBe('denied');
+    expect(result.verdict).toBe('denied');
     const findings = result.findings as Array<Record<string, unknown>>;
     expect(findings.some(f => (f.explanation as string).includes('rights_license'))).toBe(true);
   });
@@ -23088,7 +23092,7 @@ describe('governance purchase_type and allocations', () => {
       payload: { budget: 35000 },
     });
 
-    expect(result.status).toBe('denied');
+    expect(result.verdict).toBe('denied');
   });
 
   it('tracks committedByType across outcomes', async () => {
@@ -23124,7 +23128,7 @@ describe('governance purchase_type and allocations', () => {
       payload: { budget: 10000 },
     });
 
-    expect(result.status).toBe('denied');
+    expect(result.verdict).toBe('denied');
 
     // But media_buy allocation ($150K) is unaffected
     const { result: mbResult } = await simulateCallTool(server, 'check_governance', {
@@ -23136,7 +23140,7 @@ describe('governance purchase_type and allocations', () => {
       payload: { total_budget: 100000 },
     });
 
-    expect(mbResult.status).toBe('approved');
+    expect(mbResult.verdict).toBe('approved');
   });
 
   it('rejects invalid purchase_type', async () => {
@@ -23204,7 +23208,7 @@ describe('governance rights payload extraction', () => {
       },
     });
 
-    expect(result.status).toBe('denied');
+    expect(result.verdict).toBe('denied');
     const findings = result.findings as Array<Record<string, unknown>>;
     expect(findings.some(f => f.category_id === 'geo_compliance')).toBe(true);
   });
@@ -23225,7 +23229,7 @@ describe('governance rights payload extraction', () => {
       },
     });
 
-    expect(result.status).toBe('approved');
+    expect(result.verdict).toBe('approved');
   });
 
   it('extracts flight from campaign.start_date/end_date', async () => {
@@ -23244,7 +23248,7 @@ describe('governance rights payload extraction', () => {
       },
     });
 
-    expect(result.status).toBe('denied');
+    expect(result.verdict).toBe('denied');
     const findings = result.findings as Array<Record<string, unknown>>;
     expect(findings.some(f => f.category_id === 'flight_compliance')).toBe(true);
   });
@@ -23376,7 +23380,7 @@ describe('governance audit logs by governance_context', () => {
       payload: { budget: 10000 },
     });
 
-    expect(result.status).toBe('approved');
+    expect(result.verdict).toBe('approved');
 
     // The inference is observable on the audit entry (canonical schema field).
     const { result: logs } = await simulateCallTool(server, 'get_plan_audit_logs', {
@@ -23425,7 +23429,7 @@ describe('governance creative_services purchase type', () => {
       tool: 'build_creative',
       payload: { budget: 5000 },
     });
-    expect(check.status).toBe('approved');
+    expect(check.verdict).toBe('approved');
     const ctx = check.governance_context as string;
     expect(ctx).toBeDefined();
 
@@ -23449,7 +23453,7 @@ describe('governance creative_services purchase type', () => {
       tool: 'build_creative',
       payload: { budget: 6000 },
     });
-    expect(denied.status).toBe('denied');
+    expect(denied.verdict).toBe('denied');
 
     // Audit logs show governed action with seller_reference
     const { result: logs } = await simulateCallTool(server, 'get_plan_audit_logs', {
@@ -23698,7 +23702,7 @@ describe('storyboard governance sample_requests accepted by training agent', () 
       proposal: cancellation,
     });
     expect(cancellationCheck.isError).toBeFalsy();
-    expect(cancellationCheck.result.status).toBe('approved');
+    expect(cancellationCheck.result.verdict).toBe('approved');
   });
 
   it('inspects proposal terms and enforces accept_proposal execution binding', async () => {
@@ -23721,7 +23725,7 @@ describe('storyboard governance sample_requests accepted by training agent', () 
       proposal: outsideFlight,
       proposed_commitment: { amount: 0, currency: 'USD' },
     });
-    expect(denied.result.status).toBe('denied');
+    expect(denied.result.verdict).toBe('denied');
     expect(denied.result.findings).toEqual(expect.arrayContaining([
       expect.objectContaining({ category_id: 'flight_compliance', severity: 'critical' }),
     ]));
@@ -23742,7 +23746,7 @@ describe('storyboard governance sample_requests accepted by training agent', () 
       proposal,
       proposed_commitment: { amount: 0, currency: 'USD' },
     });
-    expect(approved.result.status).toBe('approved');
+    expect(approved.result.verdict).toBe('approved');
 
     const missingExecutionCommitment = await simulateCallTool(server, 'check_governance', {
       caller,
@@ -23772,7 +23776,7 @@ describe('storyboard governance sample_requests accepted by training agent', () 
         currency: 'USD',
       },
     });
-    expect(wrongProposalBinding.result.status).toBe('denied');
+    expect(wrongProposalBinding.result.verdict).toBe('denied');
     expect(wrongProposalBinding.result.findings).toEqual(expect.arrayContaining([
       expect.objectContaining({ category_id: 'proposal_binding', severity: 'critical' }),
     ]));
@@ -23799,7 +23803,7 @@ describe('storyboard governance sample_requests accepted by training agent', () 
     });
 
     expect(isError).toBeFalsy();
-    expect(result.status).toBe('approved');
+    expect(result.verdict).toBe('approved');
     expect(result.governance_context).toBeDefined();
   });
 
@@ -23854,7 +23858,7 @@ describe('storyboard governance sample_requests accepted by training agent', () 
       },
     });
 
-    expect(check.status).toBe('approved');
+    expect(check.verdict).toBe('approved');
     const ctx = check.governance_context as string;
 
     // report_plan_outcome (creative_template pattern)
@@ -23888,7 +23892,7 @@ describe('storyboard governance sample_requests accepted by training agent', () 
       },
     });
 
-    expect(check.status).toBe('approved');
+    expect(check.verdict).toBe('approved');
     const ctx = check.governance_context as string;
 
     const { result: outcome } = await simulateCallTool(server, 'report_plan_outcome', {
@@ -23920,7 +23924,7 @@ describe('storyboard governance sample_requests accepted by training agent', () 
       },
     });
 
-    expect(check.status).toBe('approved');
+    expect(check.verdict).toBe('approved');
     const ctx = check.governance_context as string;
 
     const { result: outcome } = await simulateCallTool(server, 'report_plan_outcome', {
@@ -23982,7 +23986,7 @@ describe('storyboard governance sample_requests accepted by training agent', () 
     });
 
     expect(isError).toBeFalsy();
-    expect(result.status).toBe('approved');
+    expect(result.verdict).toBe('approved');
   });
 
   it('governance_spend_authority/denied: buy exceeding media_buy allocation is denied', async () => {
@@ -24020,7 +24024,7 @@ describe('storyboard governance sample_requests accepted by training agent', () 
     });
 
     expect(isError).toBeFalsy();
-    expect(result.status).toBe('denied');
+    expect(result.verdict).toBe('denied');
   });
 
   it('create_media_buy returns GOVERNANCE_DENIED when buy exceeds plan budget', async () => {
@@ -24089,7 +24093,7 @@ describe('storyboard governance sample_requests accepted by training agent', () 
         packages: [{ product_id: 'test', budget: 50000 }],
       },
     });
-    expect(checkResult.status).toBe('denied');
+    expect(checkResult.verdict).toBe('denied');
     expect(checkResult.governance_context).toBeUndefined();
 
     // Attempt create_media_buy with the denied governance_context
@@ -24148,7 +24152,7 @@ describe('storyboard governance sample_requests accepted by training agent', () 
         }],
       },
     });
-    expect(checkResult.status).toBe('approved');
+    expect(checkResult.verdict).toBe('approved');
 
     // create_media_buy with approved governance_context
     const { result, isError } = await simulateCallTool(server, 'create_media_buy', {
@@ -24876,7 +24880,7 @@ describe('AdCP protocol compliance', () => {
       tool: 'create_media_buy',
       payload: { type: 'media_buy', account, total_budget: 50000 },
     });
-    expect(checkResponse.result.status).toBe('denied');
+    expect(checkResponse.result.verdict).toBe('denied');
     expect(checkResponse.result.governance_context).toBeUndefined();
 
     const productsResponse = await simulateCallTool(server, 'get_products', {
@@ -25338,7 +25342,7 @@ describe('human_review_required auto-flip and enforcement', () => {
       tool: 'create_media_buy',
       payload: { type: 'media_buy', account, total_budget: 20 },
     });
-    expect(check.status).toBe('denied');
+    expect(check.verdict).toBe('denied');
     const findings = check.findings as Array<{ category_id: string; severity: string }>;
     expect(findings.find(f => f.category_id === 'human_review')?.severity).toBe('critical');
   });
@@ -25361,7 +25365,7 @@ describe('human_review_required auto-flip and enforcement', () => {
       tool: 'create_media_buy',
       payload,
     });
-    expect(denied.status).toBe('denied');
+    expect(denied.verdict).toBe('denied');
 
     const { result: approved } = await simulateCallTool(server, 'check_governance', {
       account,
@@ -25377,7 +25381,7 @@ describe('human_review_required auto-flip and enforcement', () => {
       },
       payload,
     });
-    expect(approved.status).toBe('approved');
+    expect(approved.verdict).toBe('approved');
 
     const token = approved.governance_context as string;
     const claims = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString()) as { plan_hash: string };
@@ -25442,7 +25446,7 @@ describe('human_review_required auto-flip and enforcement', () => {
       tool: 'create_media_buy',
       payload: { type: 'media_buy', account, total_budget: 20 },
     });
-    expect(result.status).toBe('denied');
+    expect(result.verdict).toBe('denied');
     const findings = result.findings as Array<{ category_id: string; severity: string; explanation: string }>;
     const humanReview = findings.find(f => f.category_id === 'human_review');
     expect(humanReview?.severity).toBe('critical');
@@ -25466,7 +25470,7 @@ describe('human_review_required auto-flip and enforcement', () => {
       tool: 'create_media_buy',
       payload: { type: 'media_buy', account, total_budget: 50000 },
     });
-    expect(result.status).toBe('denied');
+    expect(result.verdict).toBe('denied');
     const findings = result.findings as Array<{ category_id: string; severity: string; explanation: string }>;
     const humanReview = findings.find(f => f.category_id === 'human_review');
     expect(humanReview?.severity).toBe('critical');
@@ -25494,7 +25498,7 @@ describe('human_review_required auto-flip and enforcement', () => {
       payload,
     });
 
-    expect(denied.status).toBe('denied');
+    expect(denied.verdict).toBe('denied');
     expect(denied.check_id).toBeDefined();
     expect(denied.governance_context).toBeUndefined();
 
@@ -25513,7 +25517,7 @@ describe('human_review_required auto-flip and enforcement', () => {
       payload,
     });
 
-    expect(approved.status).toBe('approved');
+    expect(approved.verdict).toBe('approved');
     expect(approved.governance_context).toBeDefined();
     const findings = (approved.findings ?? []) as Array<{ category_id: string }>;
     expect(findings.every(f => f.category_id !== 'human_review')).toBe(true);
@@ -25538,7 +25542,7 @@ describe('human_review_required auto-flip and enforcement', () => {
       tool: 'create_media_buy',
       payload: { type: 'media_buy', account, total_budget: 100 },
     });
-    expect(result.status).toBe('denied');
+    expect(result.verdict).toBe('denied');
     const findings = result.findings as Array<{ category_id: string; severity: string }>;
     expect(findings.some(f => f.category_id === 'data_subject_contestation' && f.severity === 'critical')).toBe(true);
   });
@@ -25565,7 +25569,7 @@ describe('human_review_required auto-flip and enforcement', () => {
     });
     // Without human_review_required, mode=audit would return approved.
     // With it, mode override is disabled and the critical human_review finding denies the check.
-    expect(result.status).toBe('denied');
+    expect(result.verdict).toBe('denied');
     const findings = result.findings as Array<{ category_id: string; severity: string }>;
     expect(findings.some(f => f.category_id === 'human_review' && f.severity === 'critical')).toBe(true);
   });
