@@ -761,7 +761,7 @@
                     },
                     "pacing_index": {
                       "type": "number",
-                      "description": "Current delivery pace relative to expected (1.0 = on track, <1.0 = behind, >1.0 = ahead). Absent when pacing cannot be determined.",
+                      "description": "The package's delivery from its start to snapshot.as_of, divided by the delivery its current budget, goal and flight would have expected by then under its pacing mode (1.0 = on track, <1.0 = behind, >1.0 = ahead). Independent of reporting_period. Absent when expected delivery is zero or the seller cannot determine it.",
                       "minimum": 0
                     },
                     "delivery_status": {

@@ -161,8 +161,13 @@
           },
           "pacing_index": {
             "type": "number",
-            "description": "Aggregate media-buy delivery pace relative to the media-buy pacing plan (1.0 = on track, <1.0 = behind, >1.0 = ahead). This is the authoritative pacing signal for seller-optimized buys; package pacing indexes are subordinate diagnostics.",
+            "description": "The media buy's delivery from its start to pacing_as_of, divided by the delivery its current budget, goal and flight would have expected by then under its pacing mode (1.0 = on track, <1.0 = behind, >1.0 = ahead). Independent of reporting_period. Absent when expected delivery is zero or the seller cannot determine it. This is the authoritative pacing signal for seller-optimized buys; package pacing indexes are subordinate diagnostics.",
             "minimum": 0
+          },
+          "pacing_as_of": {
+            "$ref": "/schemas/core/timestamp.json",
+            "x-added-in": "4.0.0",
+            "description": "Time of the latest delivery pacing_index was computed from."
           },
           "totals": {
             "allOf": [
@@ -201,8 +206,13 @@
                     },
                     "pacing_index": {
                       "type": "number",
-                      "description": "Package delivery pace relative to its package-level pacing plan (1.0 = on track, <1.0 = behind, >1.0 = ahead). In seller-optimized mode this is a subordinate diagnostic and may be absent when no package pacing preference exists.",
+                      "description": "The package's delivery from its start to pacing_as_of, divided by the delivery its current budget, goal and flight would have expected by then under its pacing mode (1.0 = on track, <1.0 = behind, >1.0 = ahead). Independent of reporting_period. Absent when expected delivery is zero or the seller cannot determine it. In seller-optimized mode this is a subordinate diagnostic and may be absent when no package pacing preference exists.",
                       "minimum": 0
+                    },
+                    "pacing_as_of": {
+                      "$ref": "/schemas/core/timestamp.json",
+                      "x-added-in": "4.0.0",
+                      "description": "Time of the latest delivery pacing_index was computed from."
                     },
                     "projection": {
                       "$ref": "/schemas/core/delivery-projection.json",

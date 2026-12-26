@@ -320,7 +320,7 @@ History entries are **append-only** — sellers MUST NOT modify or delete previo
 | `spend` | Total spend since package start |
 | `currency` | Optional snapshot currency override for `spend` |
 | `clicks` | Total clicks since package start (when available) |
-| `pacing_index` | Delivery pace (1.0 = on track, \<1.0 = behind, \>1.0 = ahead) |
+| `pacing_index` | Delivery pace (1.0 = on track, \<1.0 = behind, \>1.0 = ahead), from the package's start to `snapshot.as_of` against what its current budget, goal and flight expected by then |
 | `delivery_status` | `delivering`, `not_delivering`, `completed`, `budget_exhausted`, `flight_ended`, `goal_met` |
 | `ext` | Optional extension object for seller-specific operational fields |
 
