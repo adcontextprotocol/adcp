@@ -37,22 +37,16 @@ function gradeSnapshot({ product_at_acceptance, negotiated_policy, commercial_te
  * `cancellation.window` names the dated window it applies to; without it, the
  * cancellation applies to a part of the flight that no window covers.
  */
-function gradeCancellation({ purchase, already_cancelled = {}, cancellation }) {
+function gradeCancellation({ purchase, cancellation }) {
   const policy = purchase.cancellation_policy;
   if (!policy) return { outcome: 'no_declared_terms' };
 
   const { amount, requested_at, window } = cancellation;
   const dated = window && (policy.dated_shares ?? []).find((entry) => isDeepStrictEqual(entry.window, window));
-  const limits = [
-    { cap: purchase.budget * (policy.max_share ?? 1), used: already_cancelled.total ?? 0 },
-  ];
-  if (dated) {
-    limits.push({
-      cap: dated.amount * dated.max_share,
-      used: already_cancelled.in_window ?? 0,
-    });
-  }
-  const available = Math.max(0, Math.min(...limits.map(({ cap, used }) => cap - used)));
+  const canceled = policy.canceled_amount ?? 0;
+  const limits = [(purchase.budget + canceled) * (policy.max_share ?? 1) - canceled];
+  if (dated) limits.push(dated.amount * dated.max_share - (dated.canceled_amount ?? 0));
+  const available = Math.max(0, Math.min(...limits));
   if (amount > available + TOLERANCE) {
     return { outcome: 'refused', error_code: available > TOLERANCE ? 'REQUOTE_REQUIRED' : 'NOT_CANCELLABLE' };
   }
@@ -71,7 +65,7 @@ function gradeCancellation({ purchase, already_cancelled = {}, cancellation }) {
 }
 
 /** Rules a purchase's dated windows break that the schema cannot state. */
-function gradePurchase({ budget, start_time, end_time, cancellation_policy: { dated_shares = [] } }) {
+function gradePurchase({ budget, start_time, end_time, cancellation_policy: { dated_shares = [], canceled_amount = 0 } }) {
   const violations = [];
   const windows = dated_shares
     .map(({ window }) => [instant(window.start), instant(window.end)])
@@ -81,8 +75,11 @@ function gradePurchase({ budget, start_time, end_time, cancellation_policy: { da
   if (windows.some(([start, end]) => start < instant(start_time) || end > instant(end_time))) {
     violations.push('window_outside_flight');
   }
-  const committed = dated_shares.reduce((sum, { amount }) => sum + amount, 0);
-  if (dated_shares.length > 0 && !(committed <= budget + TOLERANCE)) violations.push('amounts_exceed_budget');
+  const sum = (key) => dated_shares.reduce((total, entry) => total + (entry[key] ?? 0), 0);
+  if (dated_shares.length > 0 && !(sum('amount') <= budget + canceled_amount + TOLERANCE)) {
+    violations.push('amounts_exceed_commitment');
+  }
+  if (sum('canceled_amount') > canceled_amount + TOLERANCE) violations.push('window_cancellations_exceed_total');
   return violations.sort();
 }
 

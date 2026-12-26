@@ -8,7 +8,8 @@
     "spec": "docs/media-buy/product-discovery/proposal-negotiation.mdx#cancellation-terms",
     "verifier_constraints": {
       "dated_share_windows": "Windows do not overlap, and each lies inside the purchase's flight.",
-      "dated_share_amounts": "The purchase carries a budget, and the amounts add up to no more than it."
+      "dated_share_amounts": "The purchase carries a budget, and the amounts add up to no more than budget plus canceled_amount.",
+      "canceled_amounts": "The windows' canceled_amount values add up to no more than the policy's own canceled_amount."
     }
   },
   "properties": {
@@ -23,7 +24,7 @@
         "type": {
           "type": "string",
           "enum": ["percent_remaining", "full_commitment", "fixed_fee", "none"],
-          "description": "Fee calculation method. 'percent_remaining': percentage of remaining committed spend, which is the booked budget not yet delivered. 'full_commitment': buyer owes the full committed budget regardless of delivery. 'fixed_fee': flat monetary amount. 'none': no financial fee (cancellation with notice is free)."
+          "description": "Fee calculation method. 'percent_remaining': percentage of remaining committed spend, which is the booked budget not yet delivered. 'full_commitment': buyer owes the full committed budget regardless of delivery; when only part is cancelled, that part is still owed in full. 'fixed_fee': flat monetary amount. 'none': no financial fee (cancellation with notice is free)."
         },
         "rate": {
           "type": "number",
@@ -63,7 +64,13 @@
       "minimum": 0,
       "maximum": 1,
       "x-added-in": "4.0.0",
-      "description": "The largest share of the purchase's commitment, as accepted, that may be cancelled, as a fraction, counting every cancellation of it. 0 means non-cancellable. When absent, the policy sets no limit on the share. Omitted for callers below 4.0."
+      "description": "The largest share of the purchase's commitment that the buyer may cancel, as a fraction. The commitment is budget plus canceled_amount, so earlier cancellations count toward the limit. 0 means non-cancellable. When absent, the policy sets no limit on the share. Omitted for callers below 4.0."
+    },
+    "canceled_amount": {
+      "type": "number",
+      "minimum": 0,
+      "x-added-in": "4.0.0",
+      "description": "What the buyer has already cancelled of this purchase under this policy, in its pricing currency. The purchase's budget no longer includes it. Absent means nothing. A product does not carry it."
     },
     "dated_shares": {
       "type": "array",
@@ -80,13 +87,18 @@
           "amount": {
             "type": "number",
             "minimum": 0,
-            "description": "The budget committed to this window as accepted, in the purchase's pricing currency. max_share is a share of this amount, and earlier cancellations do not reduce it."
+            "description": "The budget committed to this window before any cancellation by the buyer, in the purchase's pricing currency. max_share is a share of this amount."
           },
           "max_share": {
             "type": "number",
             "minimum": 0,
             "maximum": 1,
-            "description": "The largest share of amount that may be cancelled, as a fraction, counting every cancellation in this window. 0 means the window is firm."
+            "description": "The largest share of amount that the buyer may cancel, as a fraction. 0 means the window is firm."
+          },
+          "canceled_amount": {
+            "type": "number",
+            "minimum": 0,
+            "description": "What the buyer has already cancelled of amount. It counts toward max_share. Absent means nothing."
           }
         },
         "required": ["window", "amount", "max_share"],

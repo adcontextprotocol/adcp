@@ -159,7 +159,7 @@
     },
     "cancellation_policy": {
       "allOf": [{ "$ref": "/schemas/core/cancellation-policy.json" }],
-      "not": { "required": ["dated_shares"] },
+      "not": { "anyOf": [{ "required": ["dated_shares"] }, { "required": ["canceled_amount"] }] },
       "description": "Cancellation terms for this product. Declares the minimum notice period required before cancellation takes effect, any penalties for insufficient notice, and how much of the commitment may be cancelled. Relevant for guaranteed delivery products. Buyers accept these terms by creating a media buy against the product."
     },
     "hold_policy": {

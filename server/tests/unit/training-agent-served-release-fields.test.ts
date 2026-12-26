@@ -45,7 +45,7 @@ describe('served-release field gate (#8487)', () => {
 
   it('withholds the 4.0 cancellation policy from a 3.3 compact product and purchase (#9736)', () => {
     expect(propertiesAddedAfterRelease('media-buy/product-purchase.json', '3.3')).toEqual(new Set(['cancellation_policy']));
-    expect(propertiesAddedAfterRelease('core/cancellation-policy.json', '3.3')).toEqual(new Set(['max_share', 'dated_shares']));
+    expect(propertiesAddedAfterRelease('core/cancellation-policy.json', '3.3')).toEqual(new Set(['max_share', 'canceled_amount', 'dated_shares']));
     const policy = { notice_period: { interval: 14, unit: 'days' }, cancellation_fee: { type: 'none' } };
     const product = { product_id: 'p1', name: 'Premium video', cancellation_policy: policy };
     expect(omitFieldsAddedAfterRelease(product, 'core/canonical-product.json', '3.3'))

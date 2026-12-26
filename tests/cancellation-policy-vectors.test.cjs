@@ -101,13 +101,14 @@ describe('schema', () => {
     assert.equal(valid({ ...policy, dated_shares }), false);
   });
 
-  it('keeps dated_shares off the compact product, whose budget is not known', () => {
+  it('keeps dated_shares and canceled_amount off the compact product, whose budget is not known', () => {
     const dated = { ...policy, max_share: 0.5, dated_shares: [{ window, amount: 1000000, max_share: 0.25 }] };
     const product = (cancellation_policy) => check('/schemas/core/canonical-product.json', {
       product_id: 'homepage_takeover', name: 'Homepage takeover', cancellation_policy,
     }).valid;
     assert.equal(product({ ...policy, max_share: 0.5 }), true);
     assert.equal(product(dated), false);
+    assert.equal(product({ ...policy, max_share: 0.5, canceled_amount: 0 }), false);
   });
 
   it('keeps notice_period and cancellation_fee required beside the shares', () => {

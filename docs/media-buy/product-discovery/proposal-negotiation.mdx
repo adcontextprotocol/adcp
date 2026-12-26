@@ -474,7 +474,7 @@ A policy prices and bounds a cancellation. It doesn't grant the right to cancel.
 
 **Notice and fee.** `constraints.minimum_notice` on the change term is the earliest a cancellation may take effect. A buyer that is allowed to cancel but gives less than the policy's `notice_period` owes the `cancellation_fee`. A buyer that gives enough notice owes no fee.
 
-**How much may be cancelled (`max_share`, `dated_shares`).** `max_share` is the largest share of the purchase's commitment that may be cancelled, counting every cancellation of it. `0` means non-cancellable. `dated_shares[]` adds a limit for each dated window, as quarterly options on an upfront commitment do. Both limits hold, so list a firm window with `0`: a part of the flight that no window covers has only `max_share`. `dated_shares` requires `max_share`.
+**How much may be cancelled (`max_share`, `dated_shares`).** `max_share` is the largest share of the purchase's commitment that the buyer may cancel. `0` means non-cancellable. `dated_shares[]` adds a limit for each dated window, as quarterly options on an upfront commitment do. Both limits hold, so list a firm window with `0`: a part of the flight that no window covers has only `max_share`. `dated_shares` requires `max_share`.
 
 Under this policy, a $4M purchase has a firm first quarter, can lose up to a quarter of Q2 and up to half of Q3 and Q4, and can never lose more than 30% in all:
 
@@ -493,21 +493,23 @@ Under this policy, a $4M purchase has a firm first quarter, can lose up to a qua
 }
 ```
 
-- **Shares count from the commitment as accepted.** Each window states the `amount` committed to it, and an earlier cancellation doesn't reduce it. After a buyer cancels $500,000 of Q3 here, nothing more of Q3 may be cancelled.
+- **Shares count from the original commitment.** `amount` is what was committed to a window before any cancellation, and the overall share counts from `budget` plus `canceled_amount`. An earlier cancellation uses up the limit and doesn't shrink what it's a share of.
+- **The terms record what's been cancelled.** A cancellation ends in new accepted terms with a lower `budget`. Those terms add the cancelled sum to the policy's `canceled_amount` and to the window's, so the signed terms show what's left. After the buyer cancels $500,000 of Q3 here, `budget` is 3500000, both `canceled_amount` values are 500000, Q3's `amount` is still 1000000, and nothing more of Q3 may be cancelled.
+- **Only the buyer's cancellations count.** If the seller withdraws part of a window, such as a program it pulls from the schedule, that doesn't use up the buyer's option. The new terms lower `budget` and the window's `amount`, and leave `canceled_amount` alone.
 - **Notice counts back from the window.** Cancelling a window that hasn't started takes effect at `window.start`.
-- **A partial cancellation pays a partial fee.** A `percent_remaining` rate applies to the undelivered budget being cancelled. Cancelling $500,000 of Q3 with a week's notice costs $250,000, although $2.3M is still undelivered.
-- **Above a limit there is no right.** The seller refuses with [`NOT_CANCELLABLE`](/docs/building/verification/compliance-catalog#error-code-not-cancellable) when nothing may be cancelled, and with [`REQUOTE_REQUIRED`](/docs/building/verification/compliance-catalog#error-code-requote-required) when less would be within the limits.
+- **A partial cancellation pays a partial fee.** A `percent_remaining` rate applies to the undelivered budget being cancelled. Cancelling $500,000 of Q3 with a week's notice costs $250,000, although $2.3M is still undelivered. With `full_commitment`, the part being cancelled is still owed in full. That is how to write an option that is free until its notice date and firm after it.
+- **Above a limit there is no right.** The seller refuses with [`NOT_CANCELLABLE`](/docs/building/verification/compliance-catalog#error-code-not-cancellable) when nothing may be cancelled, and with [`REQUOTE_REQUIRED`](/docs/building/verification/compliance-catalog#error-code-requote-required) when less would be within the limits. The buyer can still ask for more, and the seller can agree, through `refine_proposals`.
 
-No task cancels part of a purchase directly yet: `canceled: true` ends the whole buy or package. To cancel a share, ask for it with `refine_proposals`, and the accepted policy bounds the answer.
+No task cancels part of a purchase directly yet: `canceled: true` ends the whole buy or package. To cancel a share, ask for it with `refine_proposals`.
 
-**Where the policy comes from.** A direct purchase inherits the product's policy as published. A proposal can carry a negotiated one, and only a purchase can carry `dated_shares`, because the amounts depend on its budget. Either way the accepted snapshot keeps the resolved policy, `terms_digest` covers it, and a later change to the product doesn't alter it.
+**Where the policy comes from.** A direct purchase inherits the product's policy as published. A proposal can carry a negotiated one, and only a purchase can carry `dated_shares` and `canceled_amount`, because they depend on its budget. Either way the accepted snapshot keeps the resolved policy, `terms_digest` covers it, and a later change to the product doesn't alter it.
 
 **When it's absent.** An accepted purchase with no `cancellation_policy` means the seller declared no cancellation terms. It doesn't mean that cancelling is free. A seller that charges nothing says so with `cancellation_fee.type: "none"`.
 
 **OpenProposal.** `max_share` and `dated_shares[]` have the meaning of the same members in [OpenProposal 1.0 § 5.5.7](https://github.com/IABTechLab/OpenProposal/blob/v1.0/spec/openproposal-3.0.md#557-cancellation_policy). Three differences matter in a translation:
 
 - In OpenProposal, a line item with no cancellation option gives no right to cancel. Carry it as `max_share: 0`, not as an absent policy.
-- An AdCP window also states its `amount`, and its `end` is included. An OpenProposal window excludes its `end`.
+- An AdCP window also states its `amount` and what's been cancelled of it, and its `end` is included. An OpenProposal window excludes its `end`.
 - OpenProposal's stepped `fees[]` have no AdCP equivalent: a policy has one fee.
 
 A seller sends these members only to a caller served 4.0 or later. A 3.x compact product refuses `cancellation_policy`, and the 3.x purchase terms are closed.
