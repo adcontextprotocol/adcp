@@ -1849,7 +1849,7 @@
         },
         "audience-source": {
           "$ref": "/schemas/enums/audience-source.json",
-          "description": "Origin of an audience segment in delivery reporting (synced, platform, third_party, lookalike, retargeting, unknown)"
+          "description": "Origin of an audience segment in delivery reporting (synced, platform, third_party, lookalike, retargeting, signal, unknown)"
         },
         "wcag-level": {
           "$ref": "/schemas/enums/wcag-level.json",

@@ -550,6 +550,7 @@ Retrieve performance metrics for a campaign.
 - `start_date` (string, optional): Inclusive first day, `YYYY-MM-DD`, in the products' reporting timezone
 - `end_date` (string, optional): Exclusive end day, `YYYY-MM-DD`; omit both dates for lifetime data. Dates are accepted only when the product's `reporting_capabilities.date_range_support` is `date_range`
 - `include_package_daily_breakdown` (boolean, optional): Adds `daily_breakdown` to each package row
+- `include_daily_breakdown` (boolean, optional): Asks for the buy-level `daily_breakdown`; omitted for mixed-currency or multi-timezone buys
 - `time_granularity` (string, optional): Per-window slices; send only a value the seller lists in `reporting_capabilities.windowed_pull_granularities`
 
 **Response contains:**

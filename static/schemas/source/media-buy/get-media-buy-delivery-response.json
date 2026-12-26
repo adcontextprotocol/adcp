@@ -489,7 +489,7 @@
                     },
                     "by_audience": {
                       "type": "array",
-                      "description": "Delivery by audience segment within this package. Available when the buyer requests audience breakdown via reporting_dimensions and the seller supports it. Only 'synced' audiences are directly targetable via the targeting overlay; other sources are informational.",
+                      "description": "Delivery by audience segment within this package. Available when the buyer requests audience breakdown via reporting_dimensions and the seller supports it. 'synced' audiences (through the targeting overlay) and 'signal' rows (through signal_targeting_groups) are directly targetable; other sources are informational. A package whose delivery cannot be split between the signals it targets reports no signal rows; a seller MUST NOT report one row per signal that each repeats the package's delivery.",
                       "items": {
                         "allOf": [
                           {
@@ -505,7 +505,12 @@
                               },
                               "audience_source": {
                                 "$ref": "/schemas/enums/audience-source.json",
-                                "description": "Origin of the audience segment (synced, platform, third_party, lookalike, retargeting, unknown)"
+                                "description": "Origin of the audience segment (synced, platform, third_party, lookalike, retargeting, signal, unknown)"
+                              },
+                              "signal_ref": {
+                                "$ref": "/schemas/core/signal-ref.json",
+                                "x-added-in": "4.0.0",
+                                "description": "The signal this row reports, as targeting referenced it. Sellers SHOULD include it on every row with audience_source signal, because it is how a buyer matches the row to its targeting. Only with audience_source signal. Readers match rows to targeting by this reference."
                               },
                               "audience_name": {
                                 "type": "string",
@@ -516,7 +521,10 @@
                               "audience_id",
                               "audience_source",
                               "spend"
-                            ]
+                            ],
+                            "dependencies": {
+                              "signal_ref": { "properties": { "audience_source": { "const": "signal" } } }
+                            }
                           }
                         ]
                       }
@@ -927,6 +935,12 @@
                             "description": "Daily fraction of conversions from first-time brand buyers (0 = none, 1 = all)",
                             "minimum": 0,
                             "maximum": 1
+                          },
+                          "grps": {
+                            "type": "number",
+                            "x-added-in": "4.0.0",
+                            "description": "Gross Rating Points this package delivered on this day, against the package's priced demographic. Uses the measurement_window of the enclosing by_package row, and that row's is_final covers it: daily points on a provisional row MAY change when a later report supersedes it. Daily points for one package and demographic add up to the row's grps for the same window when every day of the period is reported; they are not additive across packages that price different demographics. Sellers MUST omit the field, never send 0, when the package is not rated or daily points are not yet available.",
+                            "minimum": 0
                           }
                         },
                         "required": [
@@ -1018,7 +1032,7 @@
           },
           "daily_breakdown": {
             "type": "array",
-            "description": "Day-by-day delivery for a media-buy row with one currency. Sellers MUST omit this aggregate breakdown for a legacy or externally created mixed-currency buy because these rows have no package currency field. Sellers MUST also omit this aggregate breakdown when the media buy's packages span more than one reporting timezone; package-level daily_breakdown remains, each in its own product's reporting timezone. A row may omit impressions from AdCP 3.3 (see core/delivery-metrics.json impressions): absence means not measured, not zero.",
+            "description": "Day-by-day delivery for a media-buy row with one currency. Sellers MUST omit this aggregate breakdown for a legacy or externally created mixed-currency buy because these rows have no package currency field. Sellers MUST also omit this aggregate breakdown when the media buy's packages span more than one reporting timezone; package-level daily_breakdown remains, each in its own product's reporting timezone. Returned when include_daily_breakdown is true, subject to those omissions; otherwise the seller MAY leave it out. A row may omit impressions from AdCP 3.3 (see core/delivery-metrics.json impressions): absence means not measured, not zero.",
             "items": {
               "type": "object",
               "properties": {

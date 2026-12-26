@@ -323,8 +323,6 @@
     {"rule":"same-schema-two-paths","site":"core/compact-task-submitted.json#"},
     {"rule":"same-schema-two-paths","site":"core/context.json#"},
     {"rule":"same-schema-two-paths","site":"core/ext.json#"},
-    {"rule":"same-schema-two-paths","site":"core/missing-metric.json#"},
-    {"rule":"same-schema-two-paths","site":"core/performance-feedback-metric.json#"},
     {"rule":"same-schema-two-paths","site":"core/reporting-file-object-ref.json#"},
     {"rule":"same-schema-two-paths","site":"core/reporting-native-version-ref.json#"},
     {"rule":"same-schema-two-paths","site":"core/tasks-get-request.json#"},

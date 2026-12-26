@@ -353,6 +353,10 @@ During 3.2, sellers accept either canonical `bidding` or one legacy representati
 
 A provider portfolio bidding strategy illustrates the current abstraction boundary. This contract represents the numeric policy but does not model a provider portfolio resource or shared identity above a media buy. A seller may create and own a single-buy provider strategy to honor a portfolio-only ceiling. Selecting an existing strategy, sharing learning across media buys, or updating several buys atomically requires a future provider-neutral bidding-policy resource/reference; provider identity may be returned under `ext` until then.
 
+### Send rotation weights as percentages
+
+`creative_assignments[].weight` is relative, so `[1, 1]` and `[50, 50]` mean the same. When a weighted package ends up with two or more assignments and every one of them carries an explicit `weight`, buyers SHOULD send integers that sum to 100, because broadcast traffic systems take rotation as percentages. The total is judged on the package's resulting set of assignments, including weights set through `sync_creatives` across several calls. An omitted `weight` means an equal share, so no total applies when only some assignments are weighted. Sellers SHOULD normalize relative weights to their system's percentages rather than reject them.
+
 ## Response
 
 ### Success Response

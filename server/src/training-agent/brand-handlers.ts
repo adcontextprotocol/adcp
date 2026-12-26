@@ -632,7 +632,7 @@ const CREATOR_BRAND_MAP = new Map<string, AnyBrand>(
 
 // Fields that are always returned (public, not selectable)
 const PUBLIC_FIELDS = ['description', 'industries', 'keller_type', 'logos', 'tagline'] as const;
-const AUTHORIZED_FIELDS = ['colors', 'fonts', 'visual_guidelines', 'tone', 'voice_synthesis', 'assets', 'rights'] as const;
+const AUTHORIZED_FIELDS = ['colors', 'fonts', 'visual_guidelines', 'tone', 'voice_synthesis', 'assets', 'rights', 'prohibited_terms'] as const;
 const ALL_FIELDS = [...PUBLIC_FIELDS, ...AUTHORIZED_FIELDS] as const;
 
 // ── Tool definitions ──────────────────────────────────────────────
@@ -674,7 +674,7 @@ export const BRAND_TOOLS = [
       type: 'object' as const,
       properties: {
         brand_id: { type: 'string', description: 'Brand identifier (e.g., daan_janssen, sofia_reyes)' },
-        fields: { type: 'array', items: { type: 'string' }, description: 'Sections to include: description, industries, keller_type, logos, colors, fonts, visual_guidelines, tone, tagline, voice_synthesis, assets, rights. Omit for all.' },
+        fields: { type: 'array', items: { type: 'string' }, description: 'Sections to include: description, industries, keller_type, logos, colors, fonts, visual_guidelines, tone, tagline, voice_synthesis, assets, rights, prohibited_terms. Omit for all.' },
         use_case: { type: 'string', description: 'Intended use case: endorsement, voice_synthesis, likeness, creative_production, media_planning' },
         authorized: { type: 'boolean', description: 'Simulate authorized caller (linked via sync_accounts). Default false.' },
       },

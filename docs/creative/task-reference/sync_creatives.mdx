@@ -264,6 +264,10 @@ This request assigns one existing creative to two packages with different measur
 }
 ```
 
+### What an `assign` keeps
+
+`assign` on an existing assignment is an additive upsert. Omitted `weight`, `placement_ids`, `trackers` and `landing_page_url` keep their current values, and omitted `placement_ids` keeps placement routing set through `placement_refs` too. A supplied `placement_ids` replaces the routing entirely, `placement_refs` included. `assign` cannot author `placement_refs`; use [`update_media_buy`](/docs/media-buy/task-reference/update_media_buy) for that.
+
 ### Replacing a creative on a package
 
 A `replace` operation swaps the creative on one package in a single atomic step: `replaces_creative_id` stops serving there and `creative_id` takes its place. The seller traffics the replacement as a new serving object, so it is reviewed for that package like any new assignment. Send it only to a seller that lists `replace` in [`creative.assignment_operations`](#which-operations-a-seller-accepts).

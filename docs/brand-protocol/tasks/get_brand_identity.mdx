@@ -29,7 +29,7 @@ Account linking is a one-time setup: a buyer agent calls [`sync_accounts`](/docs
 | Level | What you get |
 |-------|-------------|
 | **Public** (no linked account) | House, names, description, industries, keller_type, basic logos, tagline, collections |
-| **Authorized** (linked via `sync_accounts`) | Everything above, plus: high-res assets, voice synthesis, tone guidelines, content restrictions, rights availability |
+| **Authorized** (linked via `sync_accounts`) | Everything above, plus: high-res assets, voice synthesis, tone guidelines, content restrictions, prohibited terms, rights availability |
 
 If a request includes `fields` that require authorization the caller does not have, those fields are silently omitted. The response includes `available_fields` listing what sections exist but were not returned, so the caller knows what they would gain by linking their account.
 
@@ -162,7 +162,7 @@ If a request includes `fields` that require authorization the caller does not ha
 | `fields` | string[] | No | Optional sections to include (e.g., `logos`, `colors`, `fonts`, `visual_guidelines`, `tone`). Omit for all authorized sections. Core fields (`brand_id`, `house`, `names`) are always returned and do not need to be requested. |
 | `use_case` | string | No | Intended use case (e.g., "endorsement", "voice_synthesis", "likeness"). Agent tailors content within the returned sections — a "likeness" use case returns action photos, a "voice_synthesis" use case returns voice configs. Does not override `fields`. |
 
-Valid `fields` values: `description`, `industries`, `keller_type`, `logos`, `colors`, `fonts`, `visual_guidelines`, `tone`, `tagline`, `voice_synthesis`, `assets`, `rights`, `collections` (experimental)
+Valid `fields` values: `description`, `industries`, `keller_type`, `logos`, `colors`, `fonts`, `visual_guidelines`, `tone`, `tagline`, `voice_synthesis`, `assets`, `rights`, `collections` (experimental), `prohibited_terms`
 
 Recommended `use_case` values:
 
@@ -194,6 +194,7 @@ The response mirrors the brand.json brand definition, extended with dynamic data
 | `visual_guidelines` | object | No | Photography, graphic style, colorways, type scale, motion rules, restrictions |
 | `tone` | object | No | Brand voice and messaging guidelines. Sub-fields: `voice` (personality adjectives), `attributes` (prompt guidance traits), `dos` (approved approaches), `donts` (prohibited topics) |
 | `tagline` | string | No | Brand tagline or slogan |
+| `prohibited_terms` | string[] | No | Words or phrases the brand never uses in copy, as published in brand.json `prohibited_terms`. Requires authorization. |
 | `voice_synthesis` | object | No | TTS voice synthesis configuration (`provider`, `voice_id`, `settings`, optional `rights_offering_id`). The offering ID is advisory provenance from [`get_rights`](/docs/brand-protocol/tasks/get_rights), not a buyer-specific grant; resolve it through [`acquire_rights`](/docs/brand-protocol/tasks/acquire_rights) before synthesis. |
 | `assets` | object[] | No | Available brand assets — matches brand.json asset shape (`asset_id`, `asset_type`, `url`, `tags`) |
 | `rights` | object | No | Rights availability summary (for pricing, use `get_rights`) |
