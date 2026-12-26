@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import Ajv, { type ErrorObject, type ValidateFunction } from 'ajv';
 import addFormats from 'ajv-formats';
-import { canonicalize } from '@adcp/sdk';
+import { canonicalize, renameListingVocabulary } from '@adcp/sdk';
 
 type JsonSchema = Record<string, unknown>;
 
@@ -387,7 +387,8 @@ export function validateProductDiscoverySourceInput(
   args: Record<string, unknown>,
 ): { message: string; field?: string } | undefined {
   const validator = sourceValidator(`media-buy/${fileName}.json`);
-  if (!validator(args)) {
+  // The source schemas are 4.0's; callers pass either release's listing names.
+  if (!validator(renameListingVocabulary(args, 'listed'))) {
     const error = validator.errors?.[0];
     const field = error && errorField(error);
     return {

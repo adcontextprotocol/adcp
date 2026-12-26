@@ -28,6 +28,7 @@ import {
   normalizeControllerAccountRef,
   syntheticAccountIdFromRef,
 } from '../account-scope.js';
+import { handlerListingNames } from '../served-listing-names.js';
 import type { ToolArgs, TrainingContext } from '../types.js';
 import {
   taskRegistryNamespaceForTenant,
@@ -205,7 +206,7 @@ async function dispatchV5(
           fixture: { ...parsedFixture, ...rawFixture },
         }
       : params;
-  const args = { ...cleanInput, scenario, params: forwardedParams } as ToolArgs;
+  const args = handlerListingNames({ ...cleanInput, scenario, params: forwardedParams } as ToolArgs);
   return await handleComplyTestController(args, {
     mode: 'open',
     principal,

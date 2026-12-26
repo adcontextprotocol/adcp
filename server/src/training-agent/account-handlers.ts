@@ -38,6 +38,7 @@ import {
   normalizeAccountWebhookUrl,
   proveAccountWebhookControl,
 } from './webhook-challenge.js';
+import { listingNamesForRelease } from './served-listing-names.js';
 import { emitAccountNotificationWebhook } from './webhooks.js';
 import { isCollectionCardEventType, supportsCollections33 } from './collections/card-catalog.js';
 import { clearSharedAccountResources } from './shared-account-resources.js';
@@ -263,6 +264,9 @@ export interface NotificationConfigState {
     credentials?: string;
   };
   active: boolean;
+  /** Release the registering request was served at. Its webhooks use that
+   * release's names (versioning.mdx, "Server shapes to the served release"). */
+  servedAdcpVersion?: string;
 }
 
 interface SyncGovernanceInput extends ToolArgs {
@@ -1052,6 +1056,7 @@ async function normalizeNotificationConfigs(
           }
         : undefined,
       active: config.active !== false,
+      ...(options.servedAdcpVersion && { servedAdcpVersion: options.servedAdcpVersion }),
     };
 
     if (normalizedConfig.active && !options.dryRun) {
@@ -1077,7 +1082,10 @@ async function normalizeNotificationConfigs(
       if (!canReuseProof) {
         const remainingMs = options.proofDeadlineMs - Date.now();
         const proof = remainingMs > 0
-          ? await proveAccountWebhookControl(challengeConfig, { timeoutMs: remainingMs })
+          ? await proveAccountWebhookControl({
+              ...challengeConfig,
+              eventTypes: listingNamesForRelease(challengeConfig.eventTypes, options.servedAdcpVersion),
+            }, { timeoutMs: remainingMs })
           : { ok: false as const };
         if (!proof.ok) {
           return {
@@ -1103,6 +1111,7 @@ export interface AccountNotificationSubscriber {
   url: string;
   eventTypes: string[];
   authentication?: NotificationConfigState['authentication'];
+  servedAdcpVersion?: string;
 }
 
 export function getAccountNotificationSubscribers(
@@ -1152,6 +1161,7 @@ export function getAccountNotificationSubscribers(
           url: config.url,
           eventTypes: [...config.eventTypes],
           authentication: config.authentication,
+          ...(config.servedAdcpVersion && { servedAdcpVersion: config.servedAdcpVersion }),
         });
       }
     }
@@ -1185,6 +1195,7 @@ export function getPrincipalNotificationSubscribers(
           url: config.url,
           eventTypes: [...config.eventTypes],
           authentication: config.authentication,
+          ...(config.servedAdcpVersion && { servedAdcpVersion: config.servedAdcpVersion }),
         });
       }
     }
@@ -1219,6 +1230,7 @@ export function getAccountChangeSubscribersAcrossPrincipals(
           url: config.url,
           eventTypes: [...config.eventTypes],
           authentication: config.authentication,
+          ...(config.servedAdcpVersion && { servedAdcpVersion: config.servedAdcpVersion }),
         });
       }
     }
