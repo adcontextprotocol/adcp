@@ -252,7 +252,11 @@ Verification is continuously re-evaluated, not a one-time certificate.
 - **Issued** — qualifying evidence and all non-evidence eligibility checks pass.
 - **Active** — the selected profile continues to pass on current evidence.
 - **Degraded** — a qualifying regression starts the existing 48-hour grace
-  period; the registry exposes the state and deadline.
+  period; the registry exposes the state and deadline. A check that cannot
+  grade the agent at all, because it refused every call made without signing
+  in, starts the same grace for every badge the agent holds. Save a credential
+  for the agent, or allow anonymous calls on sandbox accounts, so a passing
+  check restores the badges before the grace ends.
 - **Revoked** — the badge no longer qualifies after the applicable grace or an
   immediate-revocation event.
 - **Recovered** — later passing evidence can restore or issue the badge.

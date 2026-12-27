@@ -178,9 +178,9 @@ phases:
               format_kind: "display_tag"
               assets:
                 tag_url:
-                  asset_type: "url"
-                  url_type: "tracker_script"
-                  url: "https://adcontextprotocol.org/test-assets/acme-outdoor/policy-backed-auto-redirect-http.js"
+                  - asset_type: "url"
+                    url_type: "tracker_script"
+                    url: "https://adcontextprotocol.org/test-assets/acme-outdoor/policy-backed-auto-redirect-http.js"
           idempotency_key: "$generate:uuid_v4#creative_policy_backed_rejections_dual_violation"
           context:
             correlation_id: "creative_policy_backed_rejections--dual_violation"

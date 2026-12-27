@@ -117,9 +117,13 @@ function collectInlineVastAssets(
 ): Array<{ groupId: string; asset: VastAssetRecord }> {
   if (!isRecord(assets)) return [];
   const found: Array<{ groupId: string; asset: VastAssetRecord }> = [];
-  for (const [groupId, value] of Object.entries(assets)) {
-    if (!isRecord(value) || value.asset_type !== 'vast') continue;
-    found.push({ groupId, asset: value });
+  for (const [slotId, slot] of Object.entries(assets)) {
+    // A slot holds one asset or an array of them (the only form in 4.0, #8477).
+    const values = Array.isArray(slot) ? slot : [slot];
+    for (const [index, value] of values.entries()) {
+      if (!isRecord(value) || value.asset_type !== 'vast') continue;
+      found.push({ groupId: Array.isArray(slot) ? `${slotId}[${index}]` : slotId, asset: value });
+    }
   }
   return found;
 }

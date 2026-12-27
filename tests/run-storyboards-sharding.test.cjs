@@ -314,7 +314,7 @@ test('current /sales runs fixed orchestrators with isolated children behind one 
   assert.match(queueRunner, /'npx', \['tsx', 'server\/tests\/manual\/run-storyboards\.ts'\]/);
   assert.doesNotMatch(queueRunner, /(?:import|require)\s*\(?['"][^'"]*@adcp\/sdk/);
   assert.match(workflow, /wholesale_feed_products_scope_isolation/);
-  assert.match(workflow, /media_buy_seller\/compact_direct_buy_lifecycle:9:0/);
+  assert.match(workflow, /media_buy_seller\/compact_direct_buy_lifecycle:13:0/);
 });
 
 test('the inventory tenants run two isolated orchestrators each behind one aggregate required check', () => {

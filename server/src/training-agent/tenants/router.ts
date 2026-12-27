@@ -512,7 +512,11 @@ function tenantMcpHandler(
         const description = 'A property list reference credential may only call get_property_list for its own list.';
         setCORSHeaders(res);
         res.setHeader('WWW-Authenticate', `Bearer error="insufficient_scope", error_description="${description}"`);
-        res.status(403).json({ error: 'insufficient_scope', error_description: description });
+        res.status(403).json({
+          jsonrpc: '2.0',
+          id: (req.body as { id?: unknown } | undefined)?.id ?? null,
+          error: { code: -32001, message: description },
+        });
         return;
       }
       propertyListReference = { session_key: grant.sessionKey, list_id: grant.listId };

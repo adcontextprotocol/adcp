@@ -41,6 +41,12 @@
  *   schema_site_invalid     a listed site does not resolve to a schema node
  *                           marked `x-removed-in: "4.0.0"`.
  *   schema_site_duplicate   a site is listed more than once.
+ *   removed_site_invalid    a site listed as removed does not resolve to a
+ *                           node marked `x-removed-in: "4.0.0"` in the
+ *                           released removal baseline
+ *                           (`dist/schemas/<removal_baseline>/`).
+ *   removed_site_present    a site listed as removed is still marked
+ *                           `x-removed-in: "4.0.0"` in the source schemas.
  *   stray_migration_anchor  the migration guide has a check-shaped anchor
  *                           (`*_in_4_0`) that is not a registry id.
  */
@@ -57,6 +63,7 @@ const REGISTRY_REL = 'universal/v4-compatibility.yaml';
 const CONTRACT_REL = 'universal/runner-output-contract.yaml';
 const STORYBOARD_DIRS = ['universal', 'protocols', 'specialisms'];
 const SCHEMA_REL = 'static/schemas/source';
+const BASELINE_REL = 'dist/schemas';
 const REMOVAL_VERSION = '4.0.0';
 
 const ID_PATTERN = /^[a-z][a-z0-9_]*$/;
@@ -114,6 +121,12 @@ function checkShape(entry, index, errors) {
   if (entry.schema_sites !== undefined && (!Array.isArray(entry.schema_sites) || !entry.schema_sites.every(nonEmptyString))) {
     fail('schema_sites must be a list of schema sites');
   }
+  if (
+    entry.removed_schema_sites !== undefined &&
+    (!Array.isArray(entry.removed_schema_sites) || !entry.removed_schema_sites.every(nonEmptyString))
+  ) {
+    fail('removed_schema_sites must be a list of schema sites');
+  }
   const observed = entry.observed_by;
   const kinds = observed && typeof observed === 'object' ? Object.keys(observed) : [];
   if (kinds.length !== 1 || !['validation', 'notice', 'none'].includes(kinds[0])) {
@@ -152,6 +165,32 @@ function escapePointerSegment(segment) {
   return segment.replaceAll('~', '~0').replaceAll('/', '~1');
 }
 
+function unescapePointerSegment(segment) {
+  return segment.replaceAll('~1', '/').replaceAll('~0', '~');
+}
+
+// The node a `<file>#<JSON Pointer>` site names under `schemaDir`, or undefined.
+function resolveSite(schemaDir, site) {
+  const hash = site.indexOf('#');
+  if (hash <= 0) return undefined;
+  const file = path.join(schemaDir, site.slice(0, hash));
+  if (!fs.existsSync(file)) return undefined;
+  let node;
+  try {
+    node = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {
+    return undefined;
+  }
+  const pointer = site.slice(hash + 1);
+  if (pointer === '') return node;
+  if (!pointer.startsWith('/')) return undefined;
+  for (const segment of pointer.slice(1).split('/').map(unescapePointerSegment)) {
+    if (!node || typeof node !== 'object' || !Object.prototype.hasOwnProperty.call(node, segment)) return undefined;
+    node = node[segment];
+  }
+  return node;
+}
+
 // Every schema node marked for removal in 4.0, as `<file>#<JSON Pointer>`.
 function findRemovalSites(schemaDir) {
   const sites = new Set();
@@ -174,10 +213,16 @@ function findRemovalSites(schemaDir) {
   return sites;
 }
 
-function checkSchemaSites(registry, schemaDir, errors) {
+// A site is pending while its node is still in the source schemas, and
+// removed once 4.0 has dropped it. A removed site stays in the registry so a
+// report can still tell a 3.x agent what 4.0 removed; it must resolve to a
+// marked node in the released removal baseline instead of in source.
+function checkSchemaSites(registry, schemaDir, baselineDir, errors) {
   const listed = [];
+  const removed = [];
   for (const entry of registry.checks) {
     for (const site of entry.schema_sites || []) listed.push({ site, owner: `check ${entry.id}` });
+    for (const site of entry.removed_schema_sites || []) removed.push({ site, owner: `check ${entry.id}` });
   }
   const groups = registry.schema_removals_not_checked || [];
   if (!Array.isArray(groups)) {
@@ -191,11 +236,21 @@ function checkSchemaSites(registry, schemaDir, errors) {
     if (!group || !Number.isInteger(group.issue) || group.issue <= 0) {
       errors.push(`registry_shape: ${where}: issue must be the removal's 4.0 tracking issue number`);
     }
-    if (!group || !Array.isArray(group.sites) || group.sites.length === 0 || !group.sites.every(nonEmptyString)) {
-      errors.push(`registry_shape: ${where}: sites must be a non-empty list`);
+    const sites = group && group.sites !== undefined ? group.sites : [];
+    const removedSites = group && group.removed_sites !== undefined ? group.removed_sites : [];
+    if (
+      !group ||
+      !Array.isArray(sites) ||
+      !Array.isArray(removedSites) ||
+      sites.length + removedSites.length === 0 ||
+      !sites.every(nonEmptyString) ||
+      !removedSites.every(nonEmptyString)
+    ) {
+      errors.push(`registry_shape: ${where}: sites and removed_sites must be lists, and at least one must be non-empty`);
       return;
     }
-    for (const site of group.sites) listed.push({ site, owner: where });
+    for (const site of sites) listed.push({ site, owner: where });
+    for (const site of removedSites) removed.push({ site, owner: where });
   });
 
   const marked = findRemovalSites(schemaDir);
@@ -205,6 +260,25 @@ function checkSchemaSites(registry, schemaDir, errors) {
     seen.add(site);
     if (!marked.has(site)) {
       errors.push(`schema_site_invalid: ${owner} lists ${site}, which is not a schema node marked x-removed-in "${REMOVAL_VERSION}"`);
+    }
+  }
+  if (removed.length > 0 && !baselineDir) {
+    errors.push('registry_shape: removal_baseline must name a released bundle under dist/schemas/ once any site is removed');
+  } else if (removed.length > 0 && !fs.existsSync(baselineDir)) {
+    errors.push(`registry_shape: removal_baseline bundle ${baselineDir} does not exist`);
+  } else {
+    for (const { site, owner } of removed) {
+      if (seen.has(site)) errors.push(`schema_site_duplicate: ${site} is listed more than once`);
+      seen.add(site);
+      const node = resolveSite(baselineDir, site);
+      if (!node || typeof node !== 'object' || node['x-removed-in'] !== REMOVAL_VERSION) {
+        errors.push(
+          `removed_site_invalid: ${owner} lists ${site} as removed, which is not a node marked x-removed-in "${REMOVAL_VERSION}" in the removal baseline`,
+        );
+      }
+      if (marked.has(site)) {
+        errors.push(`removed_site_present: ${owner} lists ${site} as removed, but the source schemas still mark it for removal`);
+      }
     }
   }
   for (const site of marked) {
@@ -226,7 +300,12 @@ function migrationAnchors(content) {
  * Run the lint. Returns an array of error strings (empty = clean).
  * Pass `{ sourceDir, repoRoot }` to override default paths (used by tests).
  */
-function lint({ sourceDir = DEFAULT_SOURCE_DIR, repoRoot = REPO_ROOT, schemaDir = path.join(repoRoot, SCHEMA_REL) } = {}) {
+function lint({
+  sourceDir = DEFAULT_SOURCE_DIR,
+  repoRoot = REPO_ROOT,
+  schemaDir = path.join(repoRoot, SCHEMA_REL),
+  baselineDir,
+} = {}) {
   const errors = [];
   const registryPath = path.join(sourceDir, REGISTRY_REL);
   if (!fs.existsSync(registryPath)) return [`registry_shape: ${REGISTRY_REL} is missing`];
@@ -313,7 +392,13 @@ function lint({ sourceDir = DEFAULT_SOURCE_DIR, repoRoot = REPO_ROOT, schemaDir 
     }
   }
 
-  checkSchemaSites(registry, schemaDir, errors);
+  if (registry.removal_baseline !== undefined && !nonEmptyString(registry.removal_baseline)) {
+    errors.push('registry_shape: removal_baseline must be a released version string');
+  }
+  const baseline =
+    baselineDir ||
+    (nonEmptyString(registry.removal_baseline) ? path.join(repoRoot, BASELINE_REL, registry.removal_baseline) : undefined);
+  checkSchemaSites(registry, schemaDir, baseline, errors);
 
   // Migration guide anchors.
   const guideRel = registry.migration_guide;
@@ -344,4 +429,4 @@ if (require.main === module) {
   console.log('✓ v4 compatibility registry lint: registry, storyboards, notices, and migration guide agree');
 }
 
-module.exports = { lint, loadStoryboards, migrationAnchors, findRemovalSites };
+module.exports = { lint, loadStoryboards, migrationAnchors, findRemovalSites, resolveSite };
