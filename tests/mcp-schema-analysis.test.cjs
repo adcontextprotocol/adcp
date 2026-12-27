@@ -95,9 +95,12 @@ test("input-field weight report attributes the largest transitive schema graphs"
   // (#9621) and the named font schemas it references (+35 instances, +5
   // unique, +5 repeated) and enums/nl-postal-system.json (#9592; +6, +1, +1):
   // 1,381, 349 and 243.
-  assert.equal(report.definition_instances, 1381);
-  assert.equal(report.unique_definitions, 349);
-  assert.equal(report.repeated_definitions, 243);
+  // Merged with #8536 after main's 8dbbcecadc: the cancellation policy on
+  // compact products and accepted purchases (#9796) is reached from two inputs
+  // (+2 instances, +1 unique, +1 repeated): 1,383, 350 and 244.
+  assert.equal(report.definition_instances, 1383);
+  assert.equal(report.unique_definitions, 350);
+  assert.equal(report.repeated_definitions, 244);
   assert.ok(report.repeated_definition_bytes > 180_000);
 
   assert.deepEqual(
@@ -224,7 +227,7 @@ test("shared dictionary resolves every experimental tool schema when explicitly 
 
   assert.equal(view.dictionary.$id, DICTIONARY_ID);
   // Must match the intentionally pinned unique-definition inventory above.
-  assert.equal(Object.keys(view.dictionary.$defs).length, 349);
+  assert.equal(Object.keys(view.dictionary.$defs).length, 350);
   for (const tool of Object.values(view.tools)) {
     assert.equal(tool.inputSchema.$defs, undefined);
     assert.match(

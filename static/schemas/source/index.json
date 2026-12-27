@@ -4,7 +4,7 @@
   "title": "AdCP Schema Registry",
   "version": "1.0.0",
   "description": "Registry of all AdCP JSON schemas for validation and discovery",
-  "adcp_version": "4.0.0-beta.0",
+  "adcp_version": "4.0.0-beta.1",
   "versioning": {
     "note": "AdCP uses path-based versioning. The schema URL path (/schemas/) indicates the version. Individual request/response schemas do NOT include adcp_version fields. Compatibility follows semantic versioning rules."
   },
@@ -1791,10 +1791,6 @@
         "products-pricing-version": {
           "$ref": "/schemas/core/products-pricing-version.json",
           "description": "Account-scoped pricing fence issued by list_products."
-        },
-        "purchase-continuation-token": {
-          "$ref": "/schemas/core/purchase-continuation-token.json",
-          "description": "Opaque, short-lived coordinator token from products_available.purchase_continuation."
         },
         "geo-place-system-version": {
           "$ref": "/schemas/core/geo-place-system-version.json",
@@ -3645,7 +3641,7 @@
         },
         "audience-source": {
           "$ref": "/schemas/enums/audience-source.json",
-          "description": "Origin of an audience segment in delivery reporting (synced, platform, third_party, lookalike, retargeting, unknown)"
+          "description": "Origin of an audience segment in delivery reporting (synced, platform, third_party, lookalike, retargeting, signal, unknown)"
         },
         "wcag-level": {
           "$ref": "/schemas/enums/wcag-level.json",
@@ -4191,10 +4187,6 @@
           "$ref": "/schemas/enums/buying-mode.json",
           "description": "Buyer intent for a product discovery request: brief, wholesale, or refine."
         },
-        "purchase-continuation-loss": {
-          "$ref": "/schemas/enums/purchase-continuation-loss.json",
-          "description": "Guarantee that a legacy purchase continuation gives up."
-        },
         "signal-discovery-mode": {
           "$ref": "/schemas/enums/signal-discovery-mode.json",
           "description": "Caller intent for a signals discovery request: brief or wholesale."
@@ -4471,10 +4463,6 @@
         "product-purchase-input": {
           "$ref": "/schemas/media-buy/product-purchase-input.json",
           "description": "Request-only canonical direct product selection with targeting inheritance and null-clear semantics"
-        },
-        "compatibility-purchase-coordinator-input": {
-          "$ref": "/schemas/media-buy/legacy-purchase-continuation-input.json",
-          "description": "SDK-local fail-closed input for redeeming a deprecated products-only compatibility continuation"
         },
         "commercial-terms": {
           "$ref": "/schemas/media-buy/commercial-terms.json",
@@ -5574,5 +5562,5 @@
       "code": "// Use everit-org/json-schema or similar library"
     }
   ],
-  "published_version": "4.0.0-beta.0"
+  "published_version": "4.0.0-beta.1"
 }

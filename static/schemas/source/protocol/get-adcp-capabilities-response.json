@@ -892,21 +892,9 @@
       "type": "object",
       "description": "Core AdCP protocol information",
       "properties": {
-        "major_versions": {
-          "type": "array",
-          "deprecated": true,
-          "x-removed-in": "4.0.0",
-          "description": "DEPRECATED in favor of `supported_versions` (release-precision strings). Servers MUST continue to emit this field through 3.x for backwards compatibility. Removed in 4.0. Original semantics: AdCP major versions supported by this seller. Major versions indicate breaking changes.",
-          "items": {
-            "type": "integer",
-            "minimum": 1
-          },
-          "minItems": 1,
-          "x-max-items-4.0": 8
-        },
         "supported_versions": {
           "type": "array",
-          "description": "Release-precision (VERSION.RELEASE) AdCP versions this seller speaks. Authoritative for buyer-side release pinning — buyers SHOULD declare `adcp_version` (release-precision string) on each request. Sellers downshift to the highest supported release ≤ the buyer's pin within the same major; cross-major mismatch returns VERSION_UNSUPPORTED. Pre-release tags (e.g. `\"3.1-beta\"`) hang off release.",
+          "description": "Release-precision (VERSION.RELEASE) AdCP versions this seller speaks. Authoritative for buyer-side release pinning — buyers SHOULD declare `adcp_version` (release-precision string) on each request. Sellers downshift to the highest supported release ≤ the buyer's pin within the same major; cross-major mismatch returns VERSION_UNSUPPORTED. Pre-release tags (e.g. `\"3.1-beta\"`) hang off release. Required: 4.0 removes the major-precision `major_versions` list it replaces (#3572, #9462).",
           "items": {
             "$ref": "/schemas/core/adcp-release-version.json",
             "x-max-length-4.0": 32
@@ -1444,7 +1432,7 @@
           "description": "Portable-attestation trust and delivery capabilities for this evaluator. Present only when the agent accepts AttestationReference inputs on one or more domain task surfaces. This block is an allowlist: presenters cannot expand accepted issuers, resolver endpoints, verifier agents, claim types, or proof formats by supplying values in a request."
         }
       },
-      "required": ["major_versions", "idempotency"]
+      "required": ["supported_versions", "idempotency"]
     },
     "supported_protocols": {
       "type": "array",
@@ -1464,6 +1452,12 @@
           "type": "boolean",
           "description": "Whether the seller requires operator-level credentials. This declares who must authenticate; it does not by itself declare whether OAuth is used, whether list_accounts is exposed, or which sync_accounts modes are supported. When true, operators authenticate independently with the seller and account-scoped calls use seller/storefront-assigned account_id values because the seller or upstream platform owns the canonical account namespace. If a credential may access more than one account, the seller MUST expose list_accounts and buyers MUST resolve an explicit account_id before the first account-scoped request. If a credential is bound to exactly one account, the seller SHOULD expose list_accounts returning that singleton; a seller MAY omit list_accounts only when it provides the same explicit account_id through another declared path or out-of-band onboarding. When false (default, buyer-declared accounts), the seller trusts the agent's identity claims; the buyer opens accounts with brand + operator and the account attributes, and account-scoped calls use the returned account_id. operator_unit.id is owned by the operator and is distinct from the seller's account_id. The seller normally provisions through sync_accounts, but MAY lazily provision on the first provisioning task (one that commits spend or creates account-owned resources, such as create_media_buy) when billing and other required settings are unambiguous from capabilities or onboarding defaults. Discovery and negotiation tasks MUST NOT provision; on them, a natural key that is not yet provisioned returns ACCOUNT_NOT_FOUND unless a lazy-provisioning seller answers for the account it would create. See /docs/accounts/overview#account-references-before-provisioning. A lazy-provisioning seller MUST keep accepting the natural key and MUST expose list_accounts for recovery; if buyer input is needed before use, the seller MUST expose sync_accounts.",
           "default": false
+        },
+        "retains_bank_details": {
+          "type": "boolean",
+          "default": true,
+          "x-added-in": "4.0.0",
+          "description": "Whether the seller retains the bank details on any BusinessEntity the buyer sends. A seller that does not retain them MUST declare false, accepts the field, and MUST NOT persist, log or forward it. Buyers SHOULD omit bank when false. Absent means true."
         },
         "authorization_endpoint": {
           "type": "string",
@@ -1769,6 +1763,11 @@
           "x-added-in": "3.3.0",
           "description": "Supports report_media_buy_issue and get_media_buy_issue, including durable human acknowledgement and resolution polling. Products advertise the report_media_buy_issue action and any critical-report SLA through allowed_actions; each buy resolves current support and commitment in available_actions. Absence or false means unsupported. Reporting is separate from controls and does not pause delivery."
         },
+        "accepts_create_without_creatives": {
+          "type": "boolean",
+          "x-added-in": "4.0.0",
+          "description": "Whether create_media_buy is accepted when no package carries creatives. true: the buy is accepted and reports pending_creatives until a creative is assigned. false: the seller requires at least one creative at create and returns UNSUPPORTED_FEATURE otherwise. Absent means not declared; buyers MUST NOT read absence as false, and send creatives at create or handle the error."
+        },
         "anonymous_discovery": {
           "type": "boolean",
           "description": "Whether this seller accepts product discovery without caller credentials. This applies to list_products and to get_products in brief or wholesale mode; it does not apply to proposal refinement or finalization, purchasing, account-scoped reads, or mutations. true means an anonymous discovery request can produce a successful response, but the response may be a public subset and may differ from results for an authenticated principal or selected account. false means these discovery calls require an authenticated principal. Absence means unspecified legacy behavior, so callers probe and handle AUTH_MISSING. A valid authenticated request is never rejected merely because credentials were supplied. true is inconsistent with account.required_for_products=true because an anonymous caller cannot select protected account context.",
@@ -1819,7 +1818,7 @@
         },
         "buying_modes": {
           "type": "array",
-          "description": "Buying modes this seller supports on get_products. 'brief' (semantic discovery driven by the brief) is universally supported and implicit. 'wholesale' (raw wholesale product feed enumeration — caller omits brief and the seller returns the full priced product feed, paginated) is opt-in and SHOULD be declared explicitly so buyers can probe before issuing wholesale calls. 'refine' lets buyers iterate on prior products/proposals and is also the vehicle for finalizing draft proposals when the seller returns them. Sellers MAY declare ['brief', 'wholesale'] to signal wholesale support; absent declaration is treated as ['brief'] for wholesale-feed probing purposes and sellers MAY return INVALID_REQUEST for wholesale calls they do not support. Symmetric with signals.discovery_modes.",
+          "description": "Buying modes this seller supports on get_products. When present, this lists every mode the seller accepts; when absent, it is treated as ['brief']. A seller that declares it without 'brief' answers a get_products request that carries a brief with UNSUPPORTED_FEATURE (recovery: correctable). If it also does not list request_proposals in media_buy.lifecycle_tools, it does not declare supports_proposals: true. Buyers read this before sending a brief. 'brief' is semantic discovery driven by the brief. 'wholesale' (raw wholesale product feed enumeration — caller omits brief and the seller returns the full priced product feed, paginated) is opt-in and SHOULD be declared explicitly so buyers can probe before issuing wholesale calls. 'refine' lets buyers iterate on prior products/proposals and is also the vehicle for finalizing draft proposals when the seller returns them. Sellers MAY declare ['brief', 'wholesale'] to signal wholesale support; absent declaration is treated as ['brief'] for wholesale-feed probing purposes and sellers MAY return INVALID_REQUEST for wholesale calls they do not support. Symmetric with signals.discovery_modes.",
           "items": {
             "$ref": "/schemas/enums/buying-mode.json"
           },

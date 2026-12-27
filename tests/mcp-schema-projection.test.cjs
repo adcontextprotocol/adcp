@@ -162,7 +162,9 @@ const ACTIVE_SURFACE_VERSION = semver.prerelease(PACKAGE_VERSION)
 // product_ids_exclude, per-package flight dates), it measures 581,957 bytes
 // (568.32 KiB); bound it at 569 KiB. Merged with #8536 after main's
 // 145de80ba4 (brand_kit_override.fonts, #9621; Dutch postal systems, #9592),
-// it measures 602,208 bytes (588.09 KiB); bound it at 589 KiB.
+// it measures 602,208 bytes (588.09 KiB); bound it at 589 KiB. Merged with
+// #8536 after main's 8dbbcecadc, it measures 602,577 bytes (588.45 KiB),
+// within the bound.
 const MODEL_CONTEXT_BUDGET_KIB = {
   'media-buy': 589,
   // The further repeated scalar concepts of #8525 bring it to 434,267 bytes /
@@ -294,8 +296,11 @@ const MODEL_CONTEXT_BUDGET_KIB = {
 // measures 1_460_608 bytes; bound at 1_461_000. Merged with #8536 after
 // main's 145de80ba4 (Dutch postal systems, #9592; the read-only
 // macro_resolution_capabilities text, #9619; brand_kit_override.fonts,
-// #9621), it measures 1_466_661 bytes; bound at 1_467_000.
-const PARITY_COMPILE_LIMIT = 1_467_000;
+// #9621), it measures 1_466_661 bytes; bound at 1_467_000. Merged with #8536
+// after main's 8dbbcecadc (main's additions net of its 4.0 removals, #9463,
+// and #8536's 15-significant-digit rule on core/money.json's amount), it
+// measures 1_471_614 bytes; bound at 1_472_000.
+const PARITY_COMPILE_LIMIT = 1_472_000;
 
 function readJson(filename) {
   return JSON.parse(fs.readFileSync(filename, 'utf8'));

@@ -28,9 +28,12 @@ async function compile(schema) {
 // Finds the oneOf branch whose `scope` discriminator is pinned to `scopeConst`
 // (e.g. "standard" or "vendor") — the shared shape for every hand-maintained
 // copy of the (scope, metric_id, qualifier) row. `schema` holds the oneOf,
-// directly or through a reference to the shared metric identity.
+// directly or through a reference to the shared metric identity, which an
+// `allOf` member may compose beside the schema's own properties.
 function findScopeBranch(schema, scopeConst) {
-  const oneOf = resolveSchema(schema).oneOf;
+  const resolved = resolveSchema(schema);
+  const oneOf = resolved.oneOf
+    ?? (resolved.allOf ?? []).map((member) => resolveSchema(member).oneOf).find(Array.isArray);
   assert.ok(Array.isArray(oneOf), `no scope oneOf for scope=${scopeConst}`);
   const branch = oneOf.find(
     (entry) => entry.properties && entry.properties.scope && entry.properties.scope.const === scopeConst

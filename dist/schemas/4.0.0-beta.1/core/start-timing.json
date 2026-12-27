@@ -1,0 +1,17 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://adcontextprotocol.org/schemas/4.0.0-beta.1/core/start-timing.json",
+  "title": "Start Timing",
+  "description": "Campaign start timing: 'asap' or a UTC timestamp",
+  "oneOf": [
+    {
+      "type": "string",
+      "const": "asap",
+      "description": "Start campaign as soon as possible"
+    },
+    {
+      "$ref": "https://adcontextprotocol.org/schemas/4.0.0-beta.1/core/timestamp.json",
+      "description": "Scheduled start instant, a UTC timestamp."
+    }
+  ]
+}
