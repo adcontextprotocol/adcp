@@ -1,0 +1,5578 @@
+title: 'Task responses declare one body per status and the build generates each <tool>-response.json as a status union composing the protocol envelope once; the differences are structural (bodies moved into $defs and status branches, envelope rules at the union root), and no corpus instance changes verdict'
+changes:
+  - location: core/version-envelope.json#
+    keyword: (root)
+    old:
+      present: true
+    direction: both
+    side: response
+  - location: account/list-account-changes-response.json#
+    keyword: (root)
+    old:
+      present: true
+    direction: both
+    side: response
+  - location: account/request-account-response.json#
+    keyword: (root)
+    old:
+      present: true
+    direction: both
+    side: response
+  - location: brand/creative-approval-response.json#/oneOf/0
+    keyword: properties
+    old:
+      type:
+        - object
+    direction: both
+    side: response
+  - location: brand/creative-approval-response.json#/oneOf/1
+    keyword: properties
+    old:
+      type:
+        - object
+    direction: both
+    side: response
+  - location: brand/creative-approval-response.json#/oneOf/2
+    keyword: properties
+    old:
+      type:
+        - object
+    direction: both
+    side: response
+  - location: brand/creative-approval-response.json#/oneOf/3
+    keyword: properties
+    old:
+      type:
+        - object
+    direction: both
+    side: response
+  - location: signals/get-signals-completed.json#/else
+    keyword: required
+    new:
+      - cache_scope
+      - signals
+    direction: both
+    side: both
+  - location: signals/get-signals-completed.json#/else
+    keyword: else
+    old:
+      if:
+        properties:
+          status:
+            const: completed
+      then:
+        required:
+          - cache_scope
+          - signals
+    direction: both
+    side: both
+  - location: signals/get-signals-completed.json#/else
+    keyword: if
+    old:
+      required:
+        - status
+      properties:
+        status:
+          const: failed
+    direction: both
+    side: both
+  - location: signals/get-signals-completed.json#/else
+    keyword: then
+    old:
+      required:
+        - errors
+    direction: both
+    side: both
+  - location: media-buy/create-media-buy-completed.json#/oneOf/0
+    keyword: properties
+    old:
+      type:
+        - object
+    direction: both
+    side: both
+  - location: media-buy/get-products-completed.json#
+    keyword: else
+    new:
+      required:
+        - cache_scope
+        - products
+    direction: both
+    side: both
+  - location: media-buy/get-products-completed.json#
+    keyword: if
+    new:
+      required:
+        - unchanged
+      properties:
+        unchanged:
+          const: true
+    direction: both
+    side: both
+  - location: core/version-envelope.json#
+    keyword: not
+    old:
+      anyOf:
+        - required:
+            - response_status
+        - required:
+            - task_status
+    direction: both
+    side: both
+  - location: core/version-envelope.json#
+    keyword: properties
+    old:
+      maxLength: 2000
+      minLength: 1
+      type:
+        - string
+    direction: both
+    side: both
+  - location: core/version-envelope.json#
+    keyword: properties
+    old:
+      maxItems: 20
+      type:
+        - array
+      items:
+        maxLength: 1000
+        minLength: 1
+        type:
+          - string
+    direction: both
+    side: both
+  - location: media-buy/get-products-completed.json#
+    keyword: then
+    new:
+      required:
+        - cache_scope
+        - wholesale_feed_version
+      not:
+        required:
+          - products
+    direction: both
+    side: both
+  - location: core/protocol-envelope.json#
+    keyword: if
+    old:
+      required:
+        - status
+      properties:
+        status:
+          enum:
+            - completed
+            - failed
+    direction: both
+    side: both
+  - location: core/protocol-envelope.json#
+    keyword: not
+    new:
+      anyOf:
+        - required:
+            - response_status
+        - required:
+            - task_status
+    direction: both
+    side: both
+  - location: core/protocol-envelope.json#
+    keyword: then
+    old:
+      not:
+        anyOf:
+          - required:
+              - reason
+          - required:
+              - suggestions
+    direction: both
+    side: both
+  - location: media-buy/get-products-completed.json#
+    keyword: if
+    old:
+      required:
+        - status
+      properties:
+        status:
+          const: rejected
+    direction: both
+    side: both
+  - location: media-buy/get-products-completed.json#
+    keyword: not
+    new:
+      anyOf:
+        - required:
+            - reason
+        - required:
+            - suggestions
+    direction: both
+    side: both
+  - location: media-buy/get-products-completed.json#
+    keyword: then
+    old:
+      allOf:
+        - not:
+            anyOf:
+              - $at: core/protocol-envelope.json#/not/anyOf/0
+              - $at: core/protocol-envelope.json#/not/anyOf/1
+        - not:
+            anyOf:
+              - $at: media-buy/get-products-rejected.json#/not/anyOf/0
+              - $at: media-buy/get-products-rejected.json#/not/anyOf/1
+              - $at: media-buy/get-products-rejected.json#/not/anyOf/10
+              - $at: media-buy/get-products-rejected.json#/not/anyOf/11
+              - $at: media-buy/get-products-rejected.json#/not/anyOf/2
+              - $at: media-buy/get-products-rejected.json#/not/anyOf/3
+              - $at: media-buy/get-products-rejected.json#/not/anyOf/4
+              - $at: media-buy/get-products-rejected.json#/not/anyOf/5
+              - $at: media-buy/get-products-rejected.json#/not/anyOf/6
+              - $at: media-buy/get-products-rejected.json#/not/anyOf/7
+              - $at: media-buy/get-products-rejected.json#/not/anyOf/8
+              - $at: media-buy/get-products-rejected.json#/not/anyOf/9
+        - required:
+            - reason
+            - status
+          type:
+            - object
+          properties:
+            adcp_error:
+              required:
+                - code
+                - message
+              type:
+                - object
+              dependencies:
+                buyer_reason:
+                  - recovery
+              properties:
+                buyer_reason:
+                  $at: core/error.json#/properties/buyer_reason
+                code:
+                  $at: core/error.json#/properties/code
+                details:
+                  $at: core/error.json#/properties/details
+                field:
+                  $at: core/error.json#/properties/field
+                issues:
+                  $at: core/error.json#/properties/issues
+                message:
+                  $at: core/error.json#/properties/message
+                mutation_outcome:
+                  $at: core/error.json#/properties/mutation_outcome
+                recovery:
+                  $at: core/error.json#/properties/recovery
+                retry_after:
+                  $at: core/error.json#/properties/retry_after
+                sdk_id:
+                  $at: core/error.json#/properties/sdk_id
+                source:
+                  $at: core/error.json#/properties/source
+                suggestion:
+                  $at: core/error.json#/properties/suggestion
+            adcp_major_version:
+              maximum: 99
+              minimum: 1
+              type:
+                - integer
+            adcp_version:
+              pattern: ^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[a-zA-Z0-9](?:[a-zA-Z0-9.-]*[a-zA-Z0-9])?)?$
+              type:
+                - string
+            context:
+              type:
+                - object
+            context_id:
+              type:
+                - string
+            ext:
+              type:
+                - object
+            governance_context:
+              maxLength: 4096
+              minLength: 1
+              pattern: ^[\x20-\x7E]+$
+              type:
+                - string
+            message:
+              maxLength: 2000
+              type:
+                - string
+            payload:
+              type:
+                - object
+            push_notification_config:
+              required:
+                - url
+              type:
+                - object
+              not:
+                $at: core/push-notification-config.json#/not
+              properties:
+                authentication:
+                  $at: core/push-notification-config.json#/properties/authentication
+                operation_id:
+                  $at: core/push-notification-config.json#/properties/operation_id
+                signing_profile:
+                  $at: enums/webhook-signing-profile.json#
+                token:
+                  $at: core/push-notification-config.json#/properties/token
+                url:
+                  $at: core/push-notification-config.json#/properties/url
+            reason:
+              maxLength: 2000
+              minLength: 1
+              type:
+                - string
+            replayed:
+              type:
+                - boolean
+            status:
+              const: rejected
+              enum:
+                - auth-required
+                - canceled
+                - completed
+                - failed
+                - input-required
+                - rejected
+                - submitted
+                - unknown
+                - working
+            suggestions:
+              maxItems: 20
+              minItems: 1
+              type:
+                - array
+              items:
+                $at: media-buy/get-products-rejected.json#/properties/suggestions/items
+            task_id:
+              minLength: 1
+              type:
+                - string
+            timestamp:
+              format: date-time
+              pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+              type:
+                - string
+    direction: both
+    side: both
+  - location: compliance/task-completion-data.json#/anyOf/0
+    keyword: allOf
+    old:
+      else:
+        else:
+          else:
+            $at: media-buy/get-products-response.json#/else/else/else
+          if:
+            $at: media-buy/get-products-response.json#/else/else/if
+          then:
+            $at: media-buy/get-products-response.json#/else/else/then
+        if:
+          required:
+            - status
+          properties:
+            status:
+              $at: media-buy/get-products-response.json#/else/if/properties/status
+        then:
+          allOf:
+            - $at: core/protocol-envelope.json#
+            - $at: core/version-envelope.json#
+            - $at: media-buy/get-products-rejected.json#
+      if:
+        required:
+          - unchanged
+        properties:
+          unchanged:
+            const: true
+      then:
+        required:
+          - cache_scope
+          - wholesale_feed_version
+        not:
+          required:
+            - products
+    direction: both
+    side: request
+  - location: core/protocol-envelope.json#
+    keyword: required
+    old:
+      - status
+    new:
+      - results
+      - status
+    direction: both
+    side: response
+  - location: core/version-envelope.json#
+    keyword: anyOf
+    old:
+      - required:
+          - results
+        not:
+          required:
+            - task_id
+        properties:
+          status:
+            const: completed
+      - required:
+          - status
+          - task_id
+        type:
+          - object
+        not:
+          anyOf:
+            - required:
+                - response_status
+            - required:
+                - task_status
+        properties:
+          adcp_error:
+            required:
+              - code
+              - message
+            type:
+              - object
+            dependencies:
+              buyer_reason:
+                - recovery
+            properties:
+              buyer_reason:
+                required:
+                  - code
+                  - message
+                type:
+                  - object
+                properties:
+                  code:
+                    $at: core/error.json#/properties/buyer_reason/properties/code
+                  message:
+                    $at: core/error.json#/properties/buyer_reason/properties/message
+              code:
+                maxLength: 64
+                minLength: 1
+                type:
+                  - string
+              details:
+                type:
+                  - object
+              field:
+                type:
+                  - string
+              issues:
+                type:
+                  - array
+                items:
+                  $at: core/error.json#/properties/issues/items
+              message:
+                type:
+                  - string
+              mutation_outcome:
+                maxLength: 32
+                minLength: 1
+                type:
+                  - string
+              recovery:
+                enum:
+                  - correctable
+                  - terminal
+                  - transient
+              retry_after:
+                maximum: 3600
+                minimum: 1
+                type:
+                  - number
+              sdk_id:
+                type:
+                  - string
+              source:
+                enum:
+                  - producer
+                  - sdk
+              suggestion:
+                type:
+                  - string
+          adcp_major_version:
+            maximum: 99
+            minimum: 1
+            type:
+              - integer
+          adcp_version:
+            pattern: ^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[a-zA-Z0-9](?:[a-zA-Z0-9.-]*[a-zA-Z0-9])?)?$
+            type:
+              - string
+          context:
+            type:
+              - object
+          context_id:
+            type:
+              - string
+          errors:
+            type:
+              - array
+            items:
+              required:
+                - code
+                - message
+              type:
+                - object
+              dependencies:
+                buyer_reason:
+                  - recovery
+              properties:
+                buyer_reason:
+                  $at: core/error.json#/properties/buyer_reason
+                code:
+                  $at: core/error.json#/properties/code
+                details:
+                  $at: core/error.json#/properties/details
+                field:
+                  $at: core/error.json#/properties/field
+                issues:
+                  $at: core/error.json#/properties/issues
+                message:
+                  $at: core/error.json#/properties/message
+                mutation_outcome:
+                  $at: core/error.json#/properties/mutation_outcome
+                recovery:
+                  $at: core/error.json#/properties/recovery
+                retry_after:
+                  $at: core/error.json#/properties/retry_after
+                sdk_id:
+                  $at: core/error.json#/properties/sdk_id
+                source:
+                  $at: core/error.json#/properties/source
+                suggestion:
+                  $at: core/error.json#/properties/suggestion
+          ext:
+            type:
+              - object
+          governance_context:
+            maxLength: 4096
+            minLength: 1
+            pattern: ^[\x20-\x7E]+$
+            type:
+              - string
+          message:
+            maxLength: 2000
+            type:
+              - string
+          payload:
+            type:
+              - object
+          push_notification_config:
+            required:
+              - url
+            type:
+              - object
+            not:
+              required:
+                - authentication
+                - signing_profile
+            properties:
+              authentication:
+                required:
+                  - credentials
+                  - schemes
+                type:
+                  - object
+                properties:
+                  credentials:
+                    $at: core/push-notification-config.json#/properties/authentication/properties/credentials
+                  schemes:
+                    $at: core/push-notification-config.json#/properties/authentication/properties/schemes
+              operation_id:
+                maxLength: 255
+                minLength: 1
+                pattern: ^[A-Za-z0-9_.:-]{1,255}$
+                type:
+                  - string
+              signing_profile:
+                enum:
+                  - adcp/webhook-signing/v1
+                  - web-bot-auth
+              token:
+                maxLength: 4096
+                minLength: 16
+                type:
+                  - string
+              url:
+                format: uri
+                type:
+                  - string
+          replayed:
+            type:
+              - boolean
+          status:
+            const: submitted
+            enum:
+              - auth-required
+              - canceled
+              - completed
+              - failed
+              - input-required
+              - rejected
+              - submitted
+              - unknown
+              - working
+          task_id:
+            minLength: 1
+            type:
+              - string
+          timestamp:
+            format: date-time
+            pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+            type:
+              - string
+    direction: both
+    side: response
+  - location: media-buy/create-media-buy-failed.json#/not
+    keyword: anyOf
+    old:
+      required:
+        - status
+      properties:
+        status:
+          const: submitted
+    direction: tighten
+    side: response
+  - location: media-buy/create-media-buy-failed.json#
+    keyword: properties
+    old:
+      type:
+        - object
+    direction: both
+    side: response
+  - location: core/version-envelope.json#
+    keyword: anyOf
+    old:
+      required:
+        - status
+        - task_id
+      type:
+        - object
+      properties:
+        context:
+          type:
+            - object
+        errors:
+          type:
+            - array
+          items:
+            required:
+              - code
+              - message
+            type:
+              - object
+            dependencies:
+              buyer_reason:
+                - recovery
+            properties:
+              buyer_reason:
+                $at: core/error.json#/properties/buyer_reason
+              code:
+                $at: core/error.json#/properties/code
+              details:
+                $at: core/error.json#/properties/details
+              field:
+                $at: core/error.json#/properties/field
+              issues:
+                $at: core/error.json#/properties/issues
+              message:
+                $at: core/error.json#/properties/message
+              mutation_outcome:
+                $at: core/error.json#/properties/mutation_outcome
+              recovery:
+                $at: core/error.json#/properties/recovery
+              retry_after:
+                $at: core/error.json#/properties/retry_after
+              sdk_id:
+                $at: core/error.json#/properties/sdk_id
+              source:
+                $at: core/error.json#/properties/source
+              suggestion:
+                $at: core/error.json#/properties/suggestion
+        expected_confirmation_at:
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+          type:
+            - string
+        ext:
+          type:
+            - object
+        status:
+          const: submitted
+        task_id:
+          minLength: 1
+          type:
+            - string
+    direction: both
+    side: response
+  - location: media-buy/update-media-buy-completed.json#/oneOf/0
+    keyword: properties
+    old:
+      type:
+        - object
+    direction: both
+    side: response
+  - location: media-buy/update-media-buy-failed.json#/not
+    keyword: anyOf
+    old:
+      required:
+        - status
+      properties:
+        status:
+          const: submitted
+    direction: tighten
+    side: response
+  - location: media-buy/update-media-buy-failed.json#
+    keyword: properties
+    old:
+      type:
+        - object
+    direction: both
+    side: response
+  - location: core/version-envelope.json#
+    keyword: anyOf
+    old:
+      required:
+        - status
+        - task_id
+      type:
+        - object
+      properties:
+        context:
+          type:
+            - object
+        errors:
+          type:
+            - array
+          items:
+            required:
+              - code
+              - message
+            type:
+              - object
+            dependencies:
+              buyer_reason:
+                - recovery
+            properties:
+              buyer_reason:
+                $at: core/error.json#/properties/buyer_reason
+              code:
+                $at: core/error.json#/properties/code
+              details:
+                $at: core/error.json#/properties/details
+              field:
+                $at: core/error.json#/properties/field
+              issues:
+                $at: core/error.json#/properties/issues
+              message:
+                $at: core/error.json#/properties/message
+              mutation_outcome:
+                $at: core/error.json#/properties/mutation_outcome
+              recovery:
+                $at: core/error.json#/properties/recovery
+              retry_after:
+                $at: core/error.json#/properties/retry_after
+              sdk_id:
+                $at: core/error.json#/properties/sdk_id
+              source:
+                $at: core/error.json#/properties/source
+              suggestion:
+                $at: core/error.json#/properties/suggestion
+        ext:
+          type:
+            - object
+        status:
+          const: submitted
+        task_id:
+          minLength: 1
+          type:
+            - string
+    direction: both
+    side: response
+  - location: media-buy/build-creative-completed.json#/oneOf/2
+    keyword: properties
+    old:
+      type:
+        - object
+    direction: both
+    side: response
+  - location: media-buy/build-creative-completed.json#/oneOf/0
+    keyword: properties
+    old:
+      type:
+        - object
+    direction: both
+    side: response
+  - location: media-buy/build-creative-completed.json#/oneOf/1
+    keyword: properties
+    old:
+      type:
+        - object
+    direction: both
+    side: response
+  - location: media-buy/build-creative-completed.json#/oneOf/3
+    keyword: properties
+    old:
+      type:
+        - object
+    direction: both
+    side: response
+  - location: media-buy/build-creative-failed.json#/not
+    keyword: anyOf
+    old:
+      required:
+        - status
+      properties:
+        status:
+          const: submitted
+    direction: tighten
+    side: response
+  - location: media-buy/build-creative-failed.json#
+    keyword: properties
+    old:
+      type:
+        - object
+    direction: both
+    side: response
+  - location: media-buy/build-creative-completed.json#
+    keyword: oneOf
+    old:
+      required:
+        - status
+        - task_id
+      type:
+        - object
+      properties:
+        context:
+          type:
+            - object
+        errors:
+          type:
+            - array
+          items:
+            required:
+              - code
+              - message
+            type:
+              - object
+            dependencies:
+              buyer_reason:
+                - recovery
+            properties:
+              buyer_reason:
+                $at: core/error.json#/properties/buyer_reason
+              code:
+                $at: core/error.json#/properties/code
+              details:
+                $at: core/error.json#/properties/details
+              field:
+                $at: core/error.json#/properties/field
+              issues:
+                $at: core/error.json#/properties/issues
+              message:
+                $at: core/error.json#/properties/message
+              mutation_outcome:
+                $at: core/error.json#/properties/mutation_outcome
+              recovery:
+                $at: core/error.json#/properties/recovery
+              retry_after:
+                $at: core/error.json#/properties/retry_after
+              sdk_id:
+                $at: core/error.json#/properties/sdk_id
+              source:
+                $at: core/error.json#/properties/source
+              suggestion:
+                $at: core/error.json#/properties/suggestion
+        ext:
+          type:
+            - object
+        status:
+          const: submitted
+        task_id:
+          minLength: 1
+          type:
+            - string
+    direction: both
+    side: response
+  - location: creative/get-creative-features-terminal-success.json#/not
+    keyword: required
+    new:
+      - errors
+    direction: both
+    side: response
+  - location: creative/get-creative-features-terminal-success.json#/not
+    keyword: anyOf
+    old:
+      - required:
+          - errors
+      - required:
+          - status
+        properties:
+          status:
+            const: submitted
+    direction: both
+    side: response
+  - location: creative/get-creative-features-terminal-success.json#
+    keyword: properties
+    old:
+      type:
+        - object
+    direction: both
+    side: response
+  - location: creative/get-creative-features-failed.json#/not
+    keyword: required
+    new:
+      - results
+    direction: both
+    side: response
+  - location: creative/get-creative-features-failed.json#/not
+    keyword: anyOf
+    old:
+      - required:
+          - results
+      - required:
+          - status
+        properties:
+          status:
+            const: submitted
+    direction: both
+    side: response
+  - location: creative/get-creative-features-failed.json#
+    keyword: properties
+    old:
+      type:
+        - object
+    direction: both
+    side: response
+  - location: core/version-envelope.json#
+    keyword: anyOf
+    old:
+      required:
+        - status
+        - task_id
+      type:
+        - object
+      not:
+        anyOf:
+          - required:
+              - consumption
+          - required:
+              - currency
+          - required:
+              - detail_url
+          - required:
+              - errors
+          - required:
+              - pricing_option_id
+          - required:
+              - results
+          - required:
+              - vendor_cost
+      properties:
+        context:
+          type:
+            - object
+        evaluation_id:
+          minLength: 1
+          type:
+            - string
+        ext:
+          type:
+            - object
+        status:
+          const: submitted
+        task_id:
+          minLength: 1
+          type:
+            - string
+    direction: both
+    side: response
+  - location: creative/sync-creatives-completed.json#/oneOf/0/not
+    keyword: anyOf
+    old:
+      required:
+        - task_id
+    direction: tighten
+    side: response
+  - location: creative/sync-creatives-completed.json#/oneOf/0/not
+    keyword: anyOf
+    old:
+      required:
+        - status
+      properties:
+        status:
+          const: submitted
+    direction: tighten
+    side: response
+  - location: creative/sync-creatives-completed.json#/oneOf/0
+    keyword: properties
+    old:
+      type:
+        - object
+    direction: both
+    side: response
+  - location: creative/sync-creatives-failed.json#/not
+    keyword: anyOf
+    old:
+      required:
+        - task_id
+    direction: tighten
+    side: response
+  - location: creative/sync-creatives-failed.json#/not
+    keyword: anyOf
+    old:
+      required:
+        - status
+      properties:
+        status:
+          const: submitted
+    direction: tighten
+    side: response
+  - location: creative/sync-creatives-failed.json#
+    keyword: properties
+    old:
+      type:
+        - object
+    direction: both
+    side: response
+  - location: media-buy/sync-catalogs-completed.json#/oneOf/0
+    keyword: properties
+    old:
+      type:
+        - object
+    direction: both
+    side: response
+  - location: media-buy/sync-catalogs-completed.json#/oneOf/0
+    keyword: properties
+    old:
+      const: completed
+    direction: both
+    side: response
+  - location: media-buy/sync-catalogs-failed.json#/not
+    keyword: anyOf
+    old:
+      required:
+        - status
+      properties:
+        status:
+          const: submitted
+    direction: tighten
+    side: response
+  - location: media-buy/sync-catalogs-failed.json#
+    keyword: properties
+    old:
+      type:
+        - object
+    direction: both
+    side: response
+  - location: core/async-response-data.json#/anyOf/0
+    keyword: allOf
+    old:
+      else:
+        else:
+          else:
+            $at: media-buy/get-products-response.json#/else/else/else
+          if:
+            $at: media-buy/get-products-response.json#/else/else/if
+          then:
+            $at: media-buy/get-products-response.json#/else/else/then
+        if:
+          required:
+            - status
+          properties:
+            status:
+              $at: media-buy/get-products-response.json#/else/if/properties/status
+        then:
+          allOf:
+            - $at: core/protocol-envelope.json#
+            - $at: core/version-envelope.json#
+            - $at: media-buy/get-products-rejected.json#
+      if:
+        required:
+          - unchanged
+        properties:
+          unchanged:
+            const: true
+      then:
+        required:
+          - cache_scope
+          - wholesale_feed_version
+        not:
+          required:
+            - products
+    direction: both
+    side: response
+  - location: media-buy/get-products-rejected.json#
+    keyword: properties
+    new:
+      type:
+        - boolean
+    direction: both
+    side: response
+  - location: media-buy/get-products-rejected.json#
+    keyword: properties
+    new:
+      type:
+        - object
+      patternProperties:
+        ^https?://[^@]+@sha256:[a-f0-9]{64}$:
+          required:
+            - extends
+            - fields
+          type:
+            - object
+          properties:
+            description:
+              type:
+                - string
+            extends:
+              type:
+                - string
+            fields:
+              type:
+                - object
+            version:
+              type:
+                - string
+    direction: both
+    side: response
+  - location: enums/task-status.json#
+    keyword: const
+    old: rejected
+    direction: loosen
+    side: response
+  - location: media-buy/get-products-rejected.json#
+    keyword: properties
+    new:
+      required:
+        - brief_targeting
+      type:
+        - object
+      properties:
+        brief_targeting:
+          allOf:
+            - if:
+                $at: core/targeting-unknown-age-eligibility-constraint.json#/if
+              then:
+                $at: core/targeting-unknown-age-eligibility-constraint.json#/then
+            - if:
+                $at: core/targeting-verified-age-basis-constraint.json#/if
+              then:
+                $at: core/targeting-verified-age-basis-constraint.json#/then
+            - type:
+                - object
+              not:
+                $at: core/targeting.json#/not
+              properties:
+                age_restriction:
+                  $at: core/targeting.json#/properties/age_restriction
+                audience_exclude:
+                  $at: core/targeting.json#/properties/audience_exclude
+                audience_include:
+                  $at: core/targeting.json#/properties/audience_include
+                axe_exclude_segment:
+                  $at: core/targeting.json#/properties/axe_exclude_segment
+                axe_include_segment:
+                  $at: core/targeting.json#/properties/axe_include_segment
+                browser:
+                  $at: core/targeting.json#/properties/browser
+                browser_exclude:
+                  $at: core/targeting.json#/properties/browser_exclude
+                collection_list:
+                  $at: core/collection-list-ref.json#
+                collection_list_exclude:
+                  $at: core/collection-list-ref.json#
+                collection_lists:
+                  $at: core/targeting.json#/properties/collection_lists
+                collection_lists_exclude:
+                  $at: core/targeting.json#/properties/collection_lists_exclude
+                collection_selection:
+                  $at: core/collection-selection.json#
+                daypart_targets:
+                  $at: core/targeting.json#/properties/daypart_targets
+                demographics:
+                  $at: core/demographic-targeting-intent.json#
+                device_platform:
+                  $at: core/targeting.json#/properties/device_platform
+                device_platform_exclude:
+                  $at: core/targeting.json#/properties/device_platform_exclude
+                device_type:
+                  $at: core/targeting.json#/properties/device_type
+                device_type_exclude:
+                  $at: core/targeting.json#/properties/device_type_exclude
+                frequency_cap:
+                  $at: core/frequency-cap.json#
+                geo_countries:
+                  $at: core/targeting.json#/properties/geo_countries
+                geo_countries_exclude:
+                  $at: core/targeting.json#/properties/geo_countries_exclude
+                geo_metros:
+                  $at: core/targeting.json#/properties/geo_metros
+                geo_metros_exclude:
+                  $at: core/targeting.json#/properties/geo_metros_exclude
+                geo_places:
+                  $at: core/targeting.json#/properties/geo_places
+                geo_places_exclude:
+                  $at: core/targeting.json#/properties/geo_places_exclude
+                geo_postal_areas:
+                  $at: core/targeting.json#/properties/geo_postal_areas
+                geo_postal_areas_exclude:
+                  $at: core/targeting.json#/properties/geo_postal_areas_exclude
+                geo_proximity:
+                  $at: core/targeting.json#/properties/geo_proximity
+                geo_regions:
+                  $at: core/targeting.json#/properties/geo_regions
+                geo_regions_exclude:
+                  $at: core/targeting.json#/properties/geo_regions_exclude
+                geo_value_labels:
+                  $at: core/targeting.json#/properties/geo_value_labels
+                keyword_targets:
+                  $at: core/targeting.json#/properties/keyword_targets
+                language:
+                  $at: core/targeting.json#/properties/language
+                negative_keywords:
+                  $at: core/targeting.json#/properties/negative_keywords
+                placement_selection:
+                  $at: core/placement-selection.json#
+                property_list:
+                  $at: core/property-list-ref.json#
+                property_list_exclude:
+                  $at: core/property-list-ref.json#
+                signal_targeting:
+                  $at: core/targeting.json#/properties/signal_targeting
+                signal_targeting_groups:
+                  $at: core/package-signal-targeting-groups.json#
+                store_catchments:
+                  $at: core/targeting.json#/properties/store_catchments
+        ext:
+          type:
+            - object
+    direction: both
+    side: response
+  - location: media-buy/get-products-rejected.json#/not
+    keyword: anyOf
+    old:
+      required:
+        - adcp_error
+    direction: tighten
+    side: response
+  - location: media-buy/request-proposals-completed.json#/anyOf/0/not
+    keyword: anyOf
+    old:
+      required:
+        - task_id
+    direction: tighten
+    side: response
+  - location: media-buy/request-proposals-completed.json#/anyOf/0
+    keyword: properties
+    old:
+      const: completed
+    direction: both
+    side: response
+  - location: media-buy/request-proposals-completed.json#/anyOf/1/not
+    keyword: anyOf
+    old:
+      required:
+        - task_id
+    direction: tighten
+    side: response
+  - location: media-buy/request-proposals-completed.json#/anyOf/1
+    keyword: properties
+    old:
+      const: completed
+    direction: both
+    side: response
+  - location: media-buy/request-proposals-completed.json#
+    keyword: anyOf
+    old:
+      required:
+        - status
+        - task_id
+      type:
+        - object
+      not:
+        anyOf:
+          - required:
+              - response_status
+          - required:
+              - task_status
+      properties:
+        adcp_error:
+          required:
+            - code
+            - message
+          type:
+            - object
+          dependencies:
+            buyer_reason:
+              - recovery
+          properties:
+            buyer_reason:
+              required:
+                - code
+                - message
+              type:
+                - object
+              properties:
+                code:
+                  $at: core/error.json#/properties/buyer_reason/properties/code
+                message:
+                  $at: core/error.json#/properties/buyer_reason/properties/message
+            code:
+              maxLength: 64
+              minLength: 1
+              type:
+                - string
+            details:
+              type:
+                - object
+            field:
+              type:
+                - string
+            issues:
+              type:
+                - array
+              items:
+                $at: core/error.json#/properties/issues/items
+            message:
+              type:
+                - string
+            mutation_outcome:
+              maxLength: 32
+              minLength: 1
+              type:
+                - string
+            recovery:
+              enum:
+                - correctable
+                - terminal
+                - transient
+            retry_after:
+              maximum: 3600
+              minimum: 1
+              type:
+                - number
+            sdk_id:
+              type:
+                - string
+            source:
+              enum:
+                - producer
+                - sdk
+            suggestion:
+              type:
+                - string
+        adcp_major_version:
+          maximum: 99
+          minimum: 1
+          type:
+            - integer
+        adcp_version:
+          pattern: ^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[a-zA-Z0-9](?:[a-zA-Z0-9.-]*[a-zA-Z0-9])?)?$
+          type:
+            - string
+        context:
+          type:
+            - object
+        context_id:
+          type:
+            - string
+        errors:
+          type:
+            - array
+          items:
+            required:
+              - code
+              - message
+            type:
+              - object
+            dependencies:
+              buyer_reason:
+                - recovery
+            properties:
+              buyer_reason:
+                $at: core/error.json#/properties/buyer_reason
+              code:
+                $at: core/error.json#/properties/code
+              details:
+                $at: core/error.json#/properties/details
+              field:
+                $at: core/error.json#/properties/field
+              issues:
+                $at: core/error.json#/properties/issues
+              message:
+                $at: core/error.json#/properties/message
+              mutation_outcome:
+                $at: core/error.json#/properties/mutation_outcome
+              recovery:
+                $at: core/error.json#/properties/recovery
+              retry_after:
+                $at: core/error.json#/properties/retry_after
+              sdk_id:
+                $at: core/error.json#/properties/sdk_id
+              source:
+                $at: core/error.json#/properties/source
+              suggestion:
+                $at: core/error.json#/properties/suggestion
+        ext:
+          type:
+            - object
+        governance_context:
+          maxLength: 4096
+          minLength: 1
+          pattern: ^[\x20-\x7E]+$
+          type:
+            - string
+        message:
+          maxLength: 2000
+          type:
+            - string
+        payload:
+          type:
+            - object
+        push_notification_config:
+          required:
+            - url
+          type:
+            - object
+          not:
+            required:
+              - authentication
+              - signing_profile
+          properties:
+            authentication:
+              required:
+                - credentials
+                - schemes
+              type:
+                - object
+              properties:
+                credentials:
+                  $at: core/push-notification-config.json#/properties/authentication/properties/credentials
+                schemes:
+                  $at: core/push-notification-config.json#/properties/authentication/properties/schemes
+            operation_id:
+              maxLength: 255
+              minLength: 1
+              pattern: ^[A-Za-z0-9_.:-]{1,255}$
+              type:
+                - string
+            signing_profile:
+              enum:
+                - adcp/webhook-signing/v1
+                - web-bot-auth
+            token:
+              maxLength: 4096
+              minLength: 16
+              type:
+                - string
+            url:
+              format: uri
+              type:
+                - string
+        replayed:
+          type:
+            - boolean
+        status:
+          const: submitted
+          enum:
+            - auth-required
+            - canceled
+            - completed
+            - failed
+            - input-required
+            - rejected
+            - submitted
+            - unknown
+            - working
+        task_id:
+          minLength: 1
+          type:
+            - string
+        timestamp:
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+          type:
+            - string
+    direction: both
+    side: response
+  - location: core/protocol-envelope.json#
+    keyword: required
+    old:
+      - status
+    new:
+      - status
+      - task_id
+    direction: both
+    side: response
+  - location: core/version-envelope.json#
+    keyword: anyOf
+    old:
+      - required:
+          - products
+          - results
+        not:
+          anyOf:
+            - required:
+                - expected_confirmation_at
+            - required:
+                - task_id
+        properties:
+          status:
+            const: completed
+      - required:
+          - status
+          - task_id
+        type:
+          - object
+        not:
+          anyOf:
+            - required:
+                - response_status
+            - required:
+                - task_status
+        properties:
+          adcp_error:
+            required:
+              - code
+              - message
+            type:
+              - object
+            dependencies:
+              buyer_reason:
+                - recovery
+            properties:
+              buyer_reason:
+                required:
+                  - code
+                  - message
+                type:
+                  - object
+                properties:
+                  code:
+                    $at: core/error.json#/properties/buyer_reason/properties/code
+                  message:
+                    $at: core/error.json#/properties/buyer_reason/properties/message
+              code:
+                maxLength: 64
+                minLength: 1
+                type:
+                  - string
+              details:
+                type:
+                  - object
+              field:
+                type:
+                  - string
+              issues:
+                type:
+                  - array
+                items:
+                  $at: core/error.json#/properties/issues/items
+              message:
+                type:
+                  - string
+              mutation_outcome:
+                maxLength: 32
+                minLength: 1
+                type:
+                  - string
+              recovery:
+                enum:
+                  - correctable
+                  - terminal
+                  - transient
+              retry_after:
+                maximum: 3600
+                minimum: 1
+                type:
+                  - number
+              sdk_id:
+                type:
+                  - string
+              source:
+                enum:
+                  - producer
+                  - sdk
+              suggestion:
+                type:
+                  - string
+          adcp_major_version:
+            maximum: 99
+            minimum: 1
+            type:
+              - integer
+          adcp_version:
+            pattern: ^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[a-zA-Z0-9](?:[a-zA-Z0-9.-]*[a-zA-Z0-9])?)?$
+            type:
+              - string
+          context:
+            type:
+              - object
+          context_id:
+            type:
+              - string
+          errors:
+            type:
+              - array
+            items:
+              required:
+                - code
+                - message
+              type:
+                - object
+              dependencies:
+                buyer_reason:
+                  - recovery
+              properties:
+                buyer_reason:
+                  $at: core/error.json#/properties/buyer_reason
+                code:
+                  $at: core/error.json#/properties/code
+                details:
+                  $at: core/error.json#/properties/details
+                field:
+                  $at: core/error.json#/properties/field
+                issues:
+                  $at: core/error.json#/properties/issues
+                message:
+                  $at: core/error.json#/properties/message
+                mutation_outcome:
+                  $at: core/error.json#/properties/mutation_outcome
+                recovery:
+                  $at: core/error.json#/properties/recovery
+                retry_after:
+                  $at: core/error.json#/properties/retry_after
+                sdk_id:
+                  $at: core/error.json#/properties/sdk_id
+                source:
+                  $at: core/error.json#/properties/source
+                suggestion:
+                  $at: core/error.json#/properties/suggestion
+          ext:
+            type:
+              - object
+          governance_context:
+            maxLength: 4096
+            minLength: 1
+            pattern: ^[\x20-\x7E]+$
+            type:
+              - string
+          message:
+            maxLength: 2000
+            type:
+              - string
+          payload:
+            type:
+              - object
+          push_notification_config:
+            required:
+              - url
+            type:
+              - object
+            not:
+              required:
+                - authentication
+                - signing_profile
+            properties:
+              authentication:
+                required:
+                  - credentials
+                  - schemes
+                type:
+                  - object
+                properties:
+                  credentials:
+                    $at: core/push-notification-config.json#/properties/authentication/properties/credentials
+                  schemes:
+                    $at: core/push-notification-config.json#/properties/authentication/properties/schemes
+              operation_id:
+                maxLength: 255
+                minLength: 1
+                pattern: ^[A-Za-z0-9_.:-]{1,255}$
+                type:
+                  - string
+              signing_profile:
+                enum:
+                  - adcp/webhook-signing/v1
+                  - web-bot-auth
+              token:
+                maxLength: 4096
+                minLength: 16
+                type:
+                  - string
+              url:
+                format: uri
+                type:
+                  - string
+          replayed:
+            type:
+              - boolean
+          status:
+            const: submitted
+            enum:
+              - auth-required
+              - canceled
+              - completed
+              - failed
+              - input-required
+              - rejected
+              - submitted
+              - unknown
+              - working
+          task_id:
+            minLength: 1
+            type:
+              - string
+          timestamp:
+            format: date-time
+            pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+            type:
+              - string
+    direction: both
+    side: response
+  - location: core/version-envelope.json#
+    keyword: properties
+    old:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: both
+    side: response
+  - location: media-buy/request-proposals-async-response-submitted.json#
+    keyword: properties
+    new:
+      minItems: 1
+      type:
+        - array
+      items:
+        required:
+          - description
+          - scope
+        type:
+          - object
+        properties:
+          description:
+            minLength: 1
+            type:
+              - string
+          estimated_wait:
+            required:
+              - interval
+              - unit
+            type:
+              - object
+            properties:
+              interval:
+                $at: core/duration.json#/properties/interval
+              unit:
+                $at: core/duration.json#/properties/unit
+          scope:
+            enum:
+              - forecast
+              - pricing
+              - products
+              - proposals
+              - wholesale_feed
+    direction: both
+    side: response
+  - location: media-buy/request-proposals-async-response-submitted.json#
+    keyword: properties
+    new:
+      required:
+        - accepted
+        - updated_at
+      type:
+        - object
+      if:
+        required:
+          - accepted
+        properties:
+          accepted:
+            const: true
+      properties:
+        accepted:
+          type:
+            - boolean
+        created_count:
+          minimum: 0
+          type:
+            - integer
+        max_count:
+          maximum: 50
+          minimum: 1
+          type:
+            - integer
+        min_interval:
+          required:
+            - interval
+            - unit
+          type:
+            - object
+          not:
+            required:
+              - unit
+            properties:
+              unit:
+                $at: core/later-proposals-state.json#/properties/min_interval/allOf/1/not/properties/unit
+          properties:
+            interval:
+              minimum: 1
+              type:
+                - integer
+            unit:
+              enum:
+                - campaign
+                - days
+                - hours
+                - minutes
+                - seconds
+        updated_at:
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+          type:
+            - string
+        window_ends_at:
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+          type:
+            - string
+      then:
+        required:
+          - max_count
+          - min_interval
+          - window_ends_at
+    direction: both
+    side: response
+  - location: media-buy/request-proposals-async-response-submitted.json#
+    keyword: properties
+    new:
+      enum:
+        - proposed
+        - rejected
+    direction: both
+    side: response
+  - location: media-buy/request-proposals-products.json#
+    keyword: minItems
+    new: 1
+    direction: tighten
+    side: response
+  - location: media-buy/request-proposals-async-response-submitted.json#
+    keyword: properties
+    new:
+      minItems: 1
+      type:
+        - array
+      items:
+        allOf:
+          - else:
+              $at: core/canonical-proposal.json#/allOf/9/else
+            if:
+              $at: core/canonical-proposal.json#/allOf/9/if
+            then:
+              $at: core/canonical-proposal.json#/allOf/9/then
+          - if:
+              $at: core/canonical-proposal.json#/allOf/0/if
+            then:
+              $at: core/canonical-proposal.json#/allOf/0/then
+          - if:
+              $at: core/canonical-proposal.json#/allOf/1/if
+            then:
+              $at: core/canonical-proposal.json#/allOf/1/then
+          - if:
+              $at: core/canonical-proposal.json#/allOf/10/if
+            then:
+              $at: core/canonical-proposal.json#/allOf/10/then
+          - if:
+              $at: core/canonical-proposal.json#/allOf/2/if
+            then:
+              $at: core/canonical-proposal.json#/allOf/2/then
+          - if:
+              $at: core/canonical-proposal.json#/allOf/3/if
+            then:
+              $at: core/canonical-proposal.json#/allOf/3/then
+          - if:
+              $at: core/canonical-proposal.json#/allOf/4/if
+            then:
+              $at: core/canonical-proposal.json#/allOf/4/then
+          - if:
+              $at: core/canonical-proposal.json#/allOf/5/if
+            then:
+              $at: core/canonical-proposal.json#/allOf/5/then
+          - if:
+              $at: core/canonical-proposal.json#/allOf/6/if
+            then:
+              $at: core/canonical-proposal.json#/allOf/6/then
+          - if:
+              $at: core/canonical-proposal.json#/allOf/7/if
+            then:
+              $at: core/canonical-proposal.json#/allOf/7/then
+          - if:
+              $at: core/canonical-proposal.json#/allOf/8/if
+            then:
+              $at: core/canonical-proposal.json#/allOf/8/then
+          - required:
+              - commercial_terms
+              - expires_at
+              - name
+              - proposal_id
+              - proposal_kind
+              - proposal_status
+              - terms_digest
+            type:
+              - object
+            properties:
+              accepted_at:
+                $at: core/timestamp.json#
+              base_media_buy_revision:
+                $at: core/canonical-proposal.json#/properties/base_media_buy_revision
+              brief_alignment:
+                $at: core/canonical-proposal.json#/properties/brief_alignment
+              commercial_terms:
+                $at: media-buy/commercial-terms.json#
+              description:
+                $at: core/canonical-proposal.json#/properties/description
+              expires_at:
+                $at: core/timestamp.json#
+              forecast:
+                $at: core/canonical-delivery-forecast.json#
+              hold_placed_at:
+                $at: core/timestamp.json#
+              hold_policy:
+                $at: core/canonical-proposal.json#
+              hold_rank:
+                $at: core/canonical-proposal.json#/properties/hold_rank
+              holds:
+                $at: core/canonical-proposal.json#/properties/holds
+              insertion_order:
+                $at: core/insertion-order.json#
+              media_buy_id:
+                $at: core/canonical-proposal.json#/properties/media_buy_id
+              name:
+                $at: core/canonical-proposal.json#/properties/name
+              opportunity_id:
+                $at: core/canonical-proposal.json#/properties/opportunity_id
+              parent_proposal_id:
+                $at: core/canonical-proposal.json#/properties/parent_proposal_id
+              presentation:
+                $at: core/proposal-presentation.json#
+              proposal_id:
+                $at: core/canonical-proposal.json#/properties/proposal_id
+              proposal_initiator:
+                $at: enums/proposal-initiator.json#
+              proposal_kind:
+                $at: core/canonical-proposal.json#/properties/proposal_kind
+              proposal_status:
+                $at: enums/proposal-status.json#
+              terms_digest:
+                $at: core/canonical-proposal.json#/properties/terms_digest
+              total_budget_guidance:
+                $at: core/canonical-proposal.json#/properties/total_budget_guidance
+    direction: both
+    side: response
+  - location: media-buy/request-proposals-async-response-submitted.json#
+    keyword: properties
+    new:
+      minLength: 1
+      type:
+        - string
+    direction: both
+    side: response
+  - location: core/version-envelope.json#
+    keyword: properties
+    old:
+      minItems: 1
+      type:
+        - array
+      if:
+        contains:
+          required:
+            - outcome
+          properties:
+            outcome:
+              $at: media-buy/refine-proposals-response.json#/properties/results/allOf/0/if/contains/properties/outcome
+      items:
+        allOf:
+          - if:
+              $at: media-buy/refine-proposals-response.json#/properties/results/items/allOf/0/if
+            then:
+              $at: media-buy/refine-proposals-response.json#/properties/results/items/allOf/0/then
+          - required:
+              - outcome
+              - source_proposal_id
+            type:
+              - object
+            oneOf:
+              - $at: media-buy/refine-proposals-response.json#/properties/results/items/oneOf/0
+              - $at: media-buy/refine-proposals-response.json#/properties/results/items/oneOf/1
+              - $at: media-buy/refine-proposals-response.json#/properties/results/items/oneOf/2
+              - $at: media-buy/refine-proposals-response.json#/properties/results/items/oneOf/3
+            properties:
+              outcome:
+                $at: media-buy/refine-proposals-response.json#/properties/results/items/properties/outcome
+              proposal:
+                $at: media-buy/refine-proposals-response.json#/properties/results/items/properties/proposal
+              proposals:
+                $at: media-buy/refine-proposals-response.json#/properties/results/items/properties/proposals
+              reason:
+                $at: media-buy/refine-proposals-response.json#/properties/results/items/properties/reason
+              reason_code:
+                $at: enums/proposal-refinement-reason.json#
+              source_proposal_id:
+                $at: media-buy/refine-proposals-response.json#/properties/results/items/properties/source_proposal_id
+              suggestions:
+                $at: media-buy/refine-proposals-response.json#/properties/results/items/properties/suggestions
+              targeting_resolution:
+                $at: media-buy/get-products-targeting-resolution.json#
+              unsatisfied_constraints:
+                $at: media-buy/refine-proposals-response.json#/properties/results/items/properties/unsatisfied_constraints
+              unsatisfied_installment_changes:
+                $at: >-
+                  media-buy/refine-proposals-response.json#/properties/results/items/properties/unsatisfied_installment_changes
+              unsatisfied_product_changes:
+                $at: core/product-change-map.json#
+      then:
+        items:
+          required:
+            - outcome
+          properties:
+            outcome:
+              $at: media-buy/refine-proposals-response.json#/properties/results/allOf/0/then/items/properties/outcome
+    direction: both
+    side: response
+  - location: core/task-submitted.json#/properties/status
+    keyword: const
+    new: submitted
+    direction: tighten
+    side: response
+  - location: media-buy/request-proposals-async-response-submitted.json#
+    keyword: properties
+    new:
+      minItems: 1
+      type:
+        - array
+      items:
+        minLength: 1
+        type:
+          - string
+    direction: both
+    side: response
+  - location: media-buy/request-proposals-async-response-submitted.json#
+    keyword: properties
+    new:
+      required:
+        - brief_targeting
+      type:
+        - object
+      properties:
+        brief_targeting:
+          allOf:
+            - if:
+                $at: core/targeting-unknown-age-eligibility-constraint.json#/if
+              then:
+                $at: core/targeting-unknown-age-eligibility-constraint.json#/then
+            - if:
+                $at: core/targeting-verified-age-basis-constraint.json#/if
+              then:
+                $at: core/targeting-verified-age-basis-constraint.json#/then
+            - type:
+                - object
+              not:
+                $at: core/targeting.json#/not
+              properties:
+                age_restriction:
+                  $at: core/targeting.json#/properties/age_restriction
+                audience_exclude:
+                  $at: core/targeting.json#/properties/audience_exclude
+                audience_include:
+                  $at: core/targeting.json#/properties/audience_include
+                axe_exclude_segment:
+                  $at: core/targeting.json#/properties/axe_exclude_segment
+                axe_include_segment:
+                  $at: core/targeting.json#/properties/axe_include_segment
+                browser:
+                  $at: core/targeting.json#/properties/browser
+                browser_exclude:
+                  $at: core/targeting.json#/properties/browser_exclude
+                collection_list:
+                  $at: core/collection-list-ref.json#
+                collection_list_exclude:
+                  $at: core/collection-list-ref.json#
+                collection_lists:
+                  $at: core/targeting.json#/properties/collection_lists
+                collection_lists_exclude:
+                  $at: core/targeting.json#/properties/collection_lists_exclude
+                collection_selection:
+                  $at: core/collection-selection.json#
+                daypart_targets:
+                  $at: core/targeting.json#/properties/daypart_targets
+                demographics:
+                  $at: core/demographic-targeting-intent.json#
+                device_platform:
+                  $at: core/targeting.json#/properties/device_platform
+                device_platform_exclude:
+                  $at: core/targeting.json#/properties/device_platform_exclude
+                device_type:
+                  $at: core/targeting.json#/properties/device_type
+                device_type_exclude:
+                  $at: core/targeting.json#/properties/device_type_exclude
+                frequency_cap:
+                  $at: core/frequency-cap.json#
+                geo_countries:
+                  $at: core/targeting.json#/properties/geo_countries
+                geo_countries_exclude:
+                  $at: core/targeting.json#/properties/geo_countries_exclude
+                geo_metros:
+                  $at: core/targeting.json#/properties/geo_metros
+                geo_metros_exclude:
+                  $at: core/targeting.json#/properties/geo_metros_exclude
+                geo_places:
+                  $at: core/targeting.json#/properties/geo_places
+                geo_places_exclude:
+                  $at: core/targeting.json#/properties/geo_places_exclude
+                geo_postal_areas:
+                  $at: core/targeting.json#/properties/geo_postal_areas
+                geo_postal_areas_exclude:
+                  $at: core/targeting.json#/properties/geo_postal_areas_exclude
+                geo_proximity:
+                  $at: core/targeting.json#/properties/geo_proximity
+                geo_regions:
+                  $at: core/targeting.json#/properties/geo_regions
+                geo_regions_exclude:
+                  $at: core/targeting.json#/properties/geo_regions_exclude
+                geo_value_labels:
+                  $at: core/targeting.json#/properties/geo_value_labels
+                keyword_targets:
+                  $at: core/targeting.json#/properties/keyword_targets
+                language:
+                  $at: core/targeting.json#/properties/language
+                negative_keywords:
+                  $at: core/targeting.json#/properties/negative_keywords
+                placement_selection:
+                  $at: core/placement-selection.json#
+                property_list:
+                  $at: core/property-list-ref.json#
+                property_list_exclude:
+                  $at: core/property-list-ref.json#
+                signal_targeting:
+                  $at: core/targeting.json#/properties/signal_targeting
+                signal_targeting_groups:
+                  $at: core/package-signal-targeting-groups.json#
+                store_catchments:
+                  $at: core/targeting.json#/properties/store_catchments
+        ext:
+          type:
+            - object
+    direction: both
+    side: response
+  - location: media-buy/request-proposals-async-response-submitted.json#/not/anyOf/2
+    keyword: required
+    old:
+      - proposals
+    new:
+      - unchanged
+    direction: both
+    side: response
+  - location: media-buy/request-proposals-async-response-submitted.json#/not
+    keyword: anyOf
+    new:
+      required:
+        - wholesale_feed_version
+    direction: loosen
+    side: response
+  - location: media-buy/request-proposals-async-response-submitted.json#/not
+    keyword: anyOf
+    new:
+      required:
+        - feed_version
+    direction: loosen
+    side: response
+  - location: media-buy/request-proposals-async-response-submitted.json#/not
+    keyword: anyOf
+    new:
+      required:
+        - pricing_version
+    direction: loosen
+    side: response
+  - location: core/protocol-envelope.json#
+    keyword: required
+    old:
+      - status
+    new:
+      - products
+      - results
+      - status
+    direction: both
+    side: response
+  - location: media-buy/refine-proposals-completed.json#
+    keyword: dependencies
+    new:
+      collections:
+        - products
+    direction: both
+    side: response
+  - location: media-buy/refine-proposals-completed.json#
+    keyword: properties
+    new:
+      minItems: 1
+      type:
+        - array
+      items:
+        required:
+          - collection_id
+          - name
+          - publisher_domain
+        type:
+          - object
+        properties:
+          cadence:
+            enum:
+              - daily
+              - event
+              - irregular
+              - monthly
+              - seasonal
+              - weekly
+          collection_id:
+            type:
+              - string
+          content_rating:
+            required:
+              - rating
+              - system
+            type:
+              - object
+            properties:
+              rating:
+                $at: core/content-rating.json#/properties/rating
+              system:
+                $at: enums/content-rating-system.json#
+          deadline_policy:
+            minProperties: 1
+            type:
+              - object
+            properties:
+              booking_lead_days:
+                $at: core/deadline-policy.json#/properties/booking_lead_days
+              business_days_only:
+                $at: core/deadline-policy.json#/properties/business_days_only
+              cancellation_lead_days:
+                $at: core/deadline-policy.json#/properties/cancellation_lead_days
+              material_stages:
+                $at: core/deadline-policy.json#/properties/material_stages
+          description:
+            type:
+              - string
+          distribution:
+            type:
+              - array
+            items:
+              $at: core/collection-distribution.json#
+          ext:
+            type:
+              - object
+          genre:
+            type:
+              - array
+            items:
+              $at: core/collection.json#/properties/genre/items
+          genre_taxonomy:
+            type:
+              - string
+          images:
+            maxItems: 10
+            minItems: 1
+            type:
+              - array
+            items:
+              $at: core/assets/image-asset.json#
+          kind:
+            enum:
+              - channel
+              - event_series
+              - publication
+              - rotation
+              - series
+          language:
+            type:
+              - string
+          limited_series:
+            required:
+              - total_installments
+            type:
+              - object
+            properties:
+              ends:
+                $at: core/timestamp.json#
+              starts:
+                $at: core/timestamp.json#
+              total_installments:
+                $at: core/limited-series.json#/properties/total_installments
+          name:
+            type:
+              - string
+          production_quality:
+            enum:
+              - professional
+              - prosumer
+              - ugc
+          publisher_domain:
+            pattern: ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$
+            type:
+              - string
+          related_collections:
+            type:
+              - array
+            items:
+              $at: core/collection.json#/properties/related_collections/items
+          sample_content:
+            maxItems: 10
+            minItems: 1
+            type:
+              - array
+            items:
+              $at: core/assets/published-post-asset.json#
+          season:
+            type:
+              - string
+          special:
+            required:
+              - name
+            type:
+              - object
+            properties:
+              category:
+                $at: enums/special-category.json#
+              ends:
+                $at: core/timestamp.json#
+              name:
+                $at: core/special.json#/properties/name
+              starts:
+                $at: core/timestamp.json#
+          status:
+            enum:
+              - active
+              - ended
+              - hiatus
+              - upcoming
+          talent:
+            type:
+              - array
+            items:
+              $at: core/talent.json#
+          url:
+            format: uri
+            pattern: ^https://
+            type:
+              - string
+    direction: both
+    side: response
+  - location: media-buy/refine-proposals-completed.json#
+    keyword: properties
+    new:
+      type:
+        - array
+      items:
+        required:
+          - code
+          - message
+        type:
+          - object
+        dependencies:
+          buyer_reason:
+            - recovery
+        properties:
+          buyer_reason:
+            required:
+              - code
+              - message
+            type:
+              - object
+            properties:
+              code:
+                $at: core/error.json#/properties/buyer_reason/properties/code
+              message:
+                $at: core/error.json#/properties/buyer_reason/properties/message
+          code:
+            maxLength: 64
+            minLength: 1
+            type:
+              - string
+          details:
+            type:
+              - object
+          field:
+            type:
+              - string
+          issues:
+            type:
+              - array
+            items:
+              $at: core/error.json#/properties/issues/items
+          message:
+            type:
+              - string
+          mutation_outcome:
+            maxLength: 32
+            minLength: 1
+            type:
+              - string
+          recovery:
+            enum:
+              - correctable
+              - terminal
+              - transient
+          retry_after:
+            maximum: 3600
+            minimum: 1
+            type:
+              - number
+          sdk_id:
+            type:
+              - string
+          source:
+            enum:
+              - producer
+              - sdk
+          suggestion:
+            type:
+              - string
+    direction: both
+    side: response
+  - location: media-buy/refine-proposals-completed.json#
+    keyword: properties
+    new:
+      type:
+        - object
+    direction: both
+    side: response
+  - location: media-buy/refine-proposals-completed.json#
+    keyword: properties
+    new:
+      type:
+        - array
+      items:
+        allOf:
+          - required:
+              - name
+              - product_id
+            type:
+              - object
+            dependencies:
+              installments:
+                - collections
+              simulated_disclosure:
+                $at: core/canonical-product.json#/dependencies/simulated_disclosure
+              targeting_resolution:
+                - expires_at
+            not:
+              $at: core/canonical-product.json#/not
+            properties:
+              acceptance_policy_profile_ids:
+                $at: core/acceptance-policy-profile-ids.json#
+              allowed_actions:
+                $at: core/canonical-product.json#/properties/allowed_actions
+              audience_evidence:
+                $at: core/canonical-product.json#/properties/audience_evidence
+              audience_evidence_selections:
+                $at: core/canonical-product.json#/properties/audience_evidence_selections
+              audio_distribution_types:
+                $at: core/canonical-product.json#/properties/audio_distribution_types
+              brief_relevance:
+                $at: core/canonical-product.json#/properties/brief_relevance
+              cancellation_policy:
+                $at: core/cancellation-policy.json#
+              catalog_match:
+                $at: core/canonical-product.json#/properties/catalog_match
+              catalog_types:
+                $at: core/canonical-product.json#/properties/catalog_types
+              channels:
+                $at: core/canonical-product.json#/properties/channels
+              collection_targeting_allowed:
+                $at: core/canonical-product.json#/properties/collection_targeting_allowed
+              collections:
+                $at: core/canonical-product.json#/properties/collections
+              creative_policy:
+                $at: core/creative-policy.json#
+              delivery_type:
+                $at: enums/delivery-type.json#
+              demographic_targeting:
+                $at: core/demographic-targeting-capability.json#
+              description:
+                $at: core/canonical-product.json#/properties/description
+              dooh_inventory_summary:
+                $at: core/dooh-inventory-summary.json#
+              exclusivity:
+                $at: enums/exclusivity.json#
+              execution_requirements:
+                $at: core/canonical-product.json#/properties/execution_requirements
+              expires_at:
+                $at: core/timestamp.json#
+              ext:
+                $at: core/ext.json#
+              forecast:
+                $at: core/canonical-delivery-forecast.json#
+              format_options:
+                $at: core/canonical-product.json#/properties/format_options
+              hold_policy:
+                $at: core/canonical-product.json#
+              identity:
+                $at: core/product-identity.json#/allOf/0
+              installments:
+                $at: core/canonical-product.json#/properties/installments
+              list_applications:
+                $at: core/canonical-product.json#/properties/list_applications
+              max_optimization_goals:
+                $at: core/canonical-product.json#/properties/max_optimization_goals
+              measurement_terms:
+                $at: core/canonical-measurement-terms.json#
+              media_buy_support:
+                $at: core/media-buy-support.json#
+              name:
+                $at: core/canonical-product.json#/properties/name
+              overlay_support:
+                $at: core/targeting-overlay-support.json#
+              performance_standards:
+                $at: core/canonical-product.json#/properties/performance_standards
+              placements:
+                $at: core/canonical-product.json#/properties/placements
+              pricing_options:
+                $at: core/canonical-product.json#/properties/pricing_options
+              product_card:
+                $at: core/product-card.json#
+              product_card_detailed:
+                $at: core/product-card-detailed.json#
+              product_id:
+                $at: core/canonical-product.json#/properties/product_id
+              publisher_properties:
+                $at: core/canonical-product.json#/properties/publisher_properties
+              reporting_capabilities:
+                $at: core/canonical-reporting-capabilities.json#
+              signal_targeting_allowed:
+                $at: core/canonical-product.json#/properties/signal_targeting_allowed
+              signal_targeting_rules:
+                $at: core/signal-targeting-rules.json#
+              simulated:
+                $at: core/canonical-product.json#/properties/simulated
+              simulated_disclosure:
+                $at: core/canonical-product.json#/properties/simulated_disclosure
+              social_placement_surfaces:
+                $at: core/canonical-product.json#/properties/social_placement_surfaces
+              sponsored_placement_types:
+                $at: core/canonical-product.json#/properties/sponsored_placement_types
+              targeting_resolution:
+                $at: core/product-targeting-resolution.json#
+              video_placement_types:
+                $at: core/canonical-product.json#/properties/video_placement_types
+          - if:
+              $at: core/canonical-product.json#/allOf/0/if
+            then:
+              $at: core/canonical-product.json#/allOf/0/then
+          - if:
+              $at: core/canonical-product.json#/allOf/1/if
+            then:
+              $at: core/canonical-product.json#/allOf/1/then
+          - if:
+              $at: core/canonical-product.json#/allOf/2/if
+            then:
+              $at: core/canonical-product.json#/allOf/2/then
+    direction: both
+    side: response
+  - location: media-buy/refine-proposals-completed.json#
+    keyword: properties
+    new:
+      minItems: 1
+      type:
+        - array
+      if:
+        contains:
+          required:
+            - outcome
+          properties:
+            outcome:
+              $at: media-buy/refine-proposals-results.json#/allOf/0/if/contains/properties/outcome
+      items:
+        allOf:
+          - if:
+              $at: media-buy/refine-proposals-results.json#/items/allOf/0/if
+            then:
+              $at: media-buy/refine-proposals-results.json#/items/allOf/0/then
+          - required:
+              - outcome
+              - source_proposal_id
+            type:
+              - object
+            oneOf:
+              - $at: media-buy/refine-proposals-results.json#/items/oneOf/0
+              - $at: media-buy/refine-proposals-results.json#/items/oneOf/1
+              - $at: media-buy/refine-proposals-results.json#/items/oneOf/2
+              - $at: media-buy/refine-proposals-results.json#/items/oneOf/3
+            properties:
+              outcome:
+                $at: media-buy/refine-proposals-results.json#/items/properties/outcome
+              proposal:
+                $at: media-buy/refine-proposals-results.json#/items/properties/proposal
+              proposals:
+                $at: media-buy/refine-proposals-results.json#/items/properties/proposals
+              reason:
+                $at: media-buy/refine-proposals-results.json#/items/properties/reason
+              reason_code:
+                $at: enums/proposal-refinement-reason.json#
+              source_proposal_id:
+                $at: media-buy/refine-proposals-results.json#/items/properties/source_proposal_id
+              suggestions:
+                $at: media-buy/refine-proposals-results.json#/items/properties/suggestions
+              targeting_resolution:
+                $at: media-buy/get-products-targeting-resolution.json#
+              unsatisfied_constraints:
+                $at: media-buy/refine-proposals-results.json#/items/properties/unsatisfied_constraints
+              unsatisfied_installment_changes:
+                $at: media-buy/refine-proposals-results.json#/items/properties/unsatisfied_installment_changes
+              unsatisfied_product_changes:
+                $at: core/product-change-map.json#
+      then:
+        items:
+          required:
+            - outcome
+          properties:
+            outcome:
+              $at: media-buy/refine-proposals-results.json#/allOf/0/then/items/properties/outcome
+    direction: both
+    side: response
+  - location: core/protocol-envelope.json#
+    keyword: type
+    old:
+      - object
+    direction: both
+    side: response
+  - location: core/protocol-envelope.json#
+    keyword: oneOf
+    old:
+      - required:
+          - accepted_proposal
+          - available_actions
+          - media_buy_id
+          - purchase_bindings
+          - revision
+          - status
+        type:
+          - object
+        not:
+          required:
+            - errors
+        properties:
+          accepted_proposal:
+            allOf:
+              - else:
+                  $at: core/canonical-proposal.json#/allOf/9/else
+                if:
+                  $at: core/canonical-proposal.json#/allOf/9/if
+                then:
+                  $at: core/canonical-proposal.json#/allOf/9/then
+              - if:
+                  $at: core/canonical-proposal.json#/allOf/0/if
+                then:
+                  $at: core/canonical-proposal.json#/allOf/0/then
+              - if:
+                  $at: core/canonical-proposal.json#/allOf/1/if
+                then:
+                  $at: core/canonical-proposal.json#/allOf/1/then
+              - if:
+                  $at: core/canonical-proposal.json#/allOf/10/if
+                then:
+                  $at: core/canonical-proposal.json#/allOf/10/then
+              - if:
+                  $at: core/canonical-proposal.json#/allOf/2/if
+                then:
+                  $at: core/canonical-proposal.json#/allOf/2/then
+              - if:
+                  $at: core/canonical-proposal.json#/allOf/3/if
+                then:
+                  $at: core/canonical-proposal.json#/allOf/3/then
+              - if:
+                  $at: core/canonical-proposal.json#/allOf/4/if
+                then:
+                  $at: core/canonical-proposal.json#/allOf/4/then
+              - if:
+                  $at: core/canonical-proposal.json#/allOf/5/if
+                then:
+                  $at: core/canonical-proposal.json#/allOf/5/then
+              - if:
+                  $at: core/canonical-proposal.json#/allOf/6/if
+                then:
+                  $at: core/canonical-proposal.json#/allOf/6/then
+              - if:
+                  $at: core/canonical-proposal.json#/allOf/7/if
+                then:
+                  $at: core/canonical-proposal.json#/allOf/7/then
+              - if:
+                  $at: core/canonical-proposal.json#/allOf/8/if
+                then:
+                  $at: core/canonical-proposal.json#/allOf/8/then
+              - required:
+                  - accepted_at
+                  - commercial_terms
+                  - media_buy_id
+                  - name
+                  - proposal_id
+                  - proposal_kind
+                  - proposal_status
+                  - terms_digest
+                type:
+                  - object
+                properties:
+                  accepted_at:
+                    $at: core/timestamp.json#
+                  base_media_buy_revision:
+                    $at: core/canonical-proposal.json#/properties/base_media_buy_revision
+                  brief_alignment:
+                    $at: core/canonical-proposal.json#/properties/brief_alignment
+                  commercial_terms:
+                    $at: media-buy/commercial-terms.json#
+                  description:
+                    $at: core/canonical-proposal.json#/properties/description
+                  expires_at:
+                    $at: core/timestamp.json#
+                  forecast:
+                    $at: core/canonical-delivery-forecast.json#
+                  hold_placed_at:
+                    $at: core/timestamp.json#
+                  hold_policy:
+                    $at: core/canonical-proposal.json#
+                  hold_rank:
+                    $at: core/canonical-proposal.json#/properties/hold_rank
+                  holds:
+                    $at: core/canonical-proposal.json#/properties/holds
+                  insertion_order:
+                    $at: core/insertion-order.json#
+                  media_buy_id:
+                    $at: core/canonical-proposal.json#/properties/media_buy_id
+                  name:
+                    $at: core/canonical-proposal.json#/properties/name
+                  opportunity_id:
+                    $at: core/canonical-proposal.json#/properties/opportunity_id
+                  parent_proposal_id:
+                    $at: core/canonical-proposal.json#/properties/parent_proposal_id
+                  presentation:
+                    $at: core/proposal-presentation.json#
+                  proposal_id:
+                    $at: core/canonical-proposal.json#/properties/proposal_id
+                  proposal_initiator:
+                    $at: enums/proposal-initiator.json#
+                  proposal_kind:
+                    $at: core/canonical-proposal.json#/properties/proposal_kind
+                  proposal_status:
+                    $at: enums/proposal-status.json#
+                  terms_digest:
+                    $at: core/canonical-proposal.json#/properties/terms_digest
+                  total_budget_guidance:
+                    $at: core/canonical-proposal.json#/properties/total_budget_guidance
+          available_actions:
+            type:
+              - array
+            uniqueItems: true
+            items:
+              type:
+                - object
+              oneOf:
+                - $at: core/canonical-media-buy-action-fields.json#/allOf/0
+                - $at: core/canonical-media-buy-action-fields.json#/allOf/0
+                - $at: core/canonical-media-buy-action-fields.json#/allOf/0
+                - $at: core/canonical-media-buy-action.json#/oneOf/1
+          confirmed_at:
+            anyOf:
+              - format: date-time
+                pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+                type:
+                  - string
+              - type:
+                  - 'null'
+          context:
+            type:
+              - object
+          ext:
+            type:
+              - object
+          media_buy_id:
+            minLength: 1
+            type:
+              - string
+          media_buy_status:
+            enum:
+              - active
+              - canceled
+              - completed
+              - paused
+              - pending_creatives
+              - pending_start
+              - rejected
+          name:
+            maxLength: 255
+            minLength: 1
+            pattern: \S
+            type:
+              - string
+          purchase_bindings:
+            minItems: 1
+            type:
+              - array
+            uniqueItems: true
+            items:
+              required:
+                - package_id
+                - product_id
+                - purchase_index
+              type:
+                - object
+              properties:
+                package_id:
+                  $at: >-
+                    media-buy/media-buy-commitment-response.json#/oneOf/0/properties/purchase_bindings/items/properties/package_id
+                product_id:
+                  $at: >-
+                    media-buy/media-buy-commitment-response.json#/oneOf/0/properties/purchase_bindings/items/properties/product_id
+                purchase_index:
+                  $at: >-
+                    media-buy/media-buy-commitment-response.json#/oneOf/0/properties/purchase_bindings/items/properties/purchase_index
+          revision:
+            minimum: 1
+            type:
+              - integer
+          status:
+            const: completed
+          warnings:
+            minItems: 1
+            type:
+              - array
+            items:
+              allOf:
+                - $at: core/warning.json#/allOf/0
+                - $at: core/warning.json#/allOf/0
+                - $at: core/warning.json#/allOf/1
+      - required:
+          - errors
+          - status
+        type:
+          - object
+        not:
+          anyOf:
+            - required:
+                - media_buy_id
+            - required:
+                - warnings
+        properties:
+          context:
+            type:
+              - object
+          errors:
+            minItems: 1
+            type:
+              - array
+            items:
+              required:
+                - code
+                - message
+              type:
+                - object
+              dependencies:
+                buyer_reason:
+                  - recovery
+              properties:
+                buyer_reason:
+                  $at: core/error.json#/properties/buyer_reason
+                code:
+                  $at: core/error.json#/properties/code
+                details:
+                  $at: core/error.json#/properties/details
+                field:
+                  $at: core/error.json#/properties/field
+                issues:
+                  $at: core/error.json#/properties/issues
+                message:
+                  $at: core/error.json#/properties/message
+                mutation_outcome:
+                  $at: core/error.json#/properties/mutation_outcome
+                recovery:
+                  $at: core/error.json#/properties/recovery
+                retry_after:
+                  $at: core/error.json#/properties/retry_after
+                sdk_id:
+                  $at: core/error.json#/properties/sdk_id
+                source:
+                  $at: core/error.json#/properties/source
+                suggestion:
+                  $at: core/error.json#/properties/suggestion
+          ext:
+            type:
+              - object
+          status:
+            const: failed
+      - required:
+          - status
+          - task_id
+        type:
+          - object
+        properties:
+          context:
+            type:
+              - object
+          errors:
+            type:
+              - array
+            items:
+              required:
+                - code
+                - message
+              type:
+                - object
+              dependencies:
+                buyer_reason:
+                  - recovery
+              properties:
+                buyer_reason:
+                  $at: core/error.json#/properties/buyer_reason
+                code:
+                  $at: core/error.json#/properties/code
+                details:
+                  $at: core/error.json#/properties/details
+                field:
+                  $at: core/error.json#/properties/field
+                issues:
+                  $at: core/error.json#/properties/issues
+                message:
+                  $at: core/error.json#/properties/message
+                mutation_outcome:
+                  $at: core/error.json#/properties/mutation_outcome
+                recovery:
+                  $at: core/error.json#/properties/recovery
+                retry_after:
+                  $at: core/error.json#/properties/retry_after
+                sdk_id:
+                  $at: core/error.json#/properties/sdk_id
+                source:
+                  $at: core/error.json#/properties/source
+                suggestion:
+                  $at: core/error.json#/properties/suggestion
+          expected_confirmation_at:
+            format: date-time
+            pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+            type:
+              - string
+          ext:
+            type:
+              - object
+          status:
+            const: submitted
+          task_id:
+            minLength: 1
+            type:
+              - string
+    direction: both
+    side: response
+  - location: core/async-response-data.json#/anyOf/7
+    keyword: allOf
+    new:
+      not:
+        anyOf:
+          - required:
+              - expected_confirmation_at
+          - required:
+              - pagination
+          - required:
+              - proposals
+          - required:
+              - refinement_applied
+    direction: both
+    side: response
+  - location: media-buy/refine-proposals-async-response-submitted.json#
+    keyword: dependencies
+    new:
+      collections:
+        - products
+    direction: both
+    side: response
+  - location: media-buy/refine-proposals-async-response-submitted.json#
+    keyword: properties
+    new:
+      minItems: 1
+      type:
+        - array
+      items:
+        required:
+          - collection_id
+          - name
+          - publisher_domain
+        type:
+          - object
+        properties:
+          cadence:
+            enum:
+              - daily
+              - event
+              - irregular
+              - monthly
+              - seasonal
+              - weekly
+          collection_id:
+            type:
+              - string
+          content_rating:
+            required:
+              - rating
+              - system
+            type:
+              - object
+            properties:
+              rating:
+                $at: core/content-rating.json#/properties/rating
+              system:
+                $at: enums/content-rating-system.json#
+          deadline_policy:
+            minProperties: 1
+            type:
+              - object
+            properties:
+              booking_lead_days:
+                $at: core/deadline-policy.json#/properties/booking_lead_days
+              business_days_only:
+                $at: core/deadline-policy.json#/properties/business_days_only
+              cancellation_lead_days:
+                $at: core/deadline-policy.json#/properties/cancellation_lead_days
+              material_stages:
+                $at: core/deadline-policy.json#/properties/material_stages
+          description:
+            type:
+              - string
+          distribution:
+            type:
+              - array
+            items:
+              $at: core/collection-distribution.json#
+          ext:
+            type:
+              - object
+          genre:
+            type:
+              - array
+            items:
+              $at: core/collection.json#/properties/genre/items
+          genre_taxonomy:
+            type:
+              - string
+          images:
+            maxItems: 10
+            minItems: 1
+            type:
+              - array
+            items:
+              $at: core/assets/image-asset.json#
+          kind:
+            enum:
+              - channel
+              - event_series
+              - publication
+              - rotation
+              - series
+          language:
+            type:
+              - string
+          limited_series:
+            required:
+              - total_installments
+            type:
+              - object
+            properties:
+              ends:
+                $at: core/timestamp.json#
+              starts:
+                $at: core/timestamp.json#
+              total_installments:
+                $at: core/limited-series.json#/properties/total_installments
+          name:
+            type:
+              - string
+          production_quality:
+            enum:
+              - professional
+              - prosumer
+              - ugc
+          publisher_domain:
+            pattern: ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$
+            type:
+              - string
+          related_collections:
+            type:
+              - array
+            items:
+              $at: core/collection.json#/properties/related_collections/items
+          sample_content:
+            maxItems: 10
+            minItems: 1
+            type:
+              - array
+            items:
+              $at: core/assets/published-post-asset.json#
+          season:
+            type:
+              - string
+          special:
+            required:
+              - name
+            type:
+              - object
+            properties:
+              category:
+                $at: enums/special-category.json#
+              ends:
+                $at: core/timestamp.json#
+              name:
+                $at: core/special.json#/properties/name
+              starts:
+                $at: core/timestamp.json#
+          status:
+            enum:
+              - active
+              - ended
+              - hiatus
+              - upcoming
+          talent:
+            type:
+              - array
+            items:
+              $at: core/talent.json#
+          url:
+            format: uri
+            pattern: ^https://
+            type:
+              - string
+    direction: both
+    side: response
+  - location: core/compact-task-submitted.json#
+    keyword: properties
+    new:
+      type:
+        - array
+      items:
+        required:
+          - code
+          - message
+        type:
+          - object
+        dependencies:
+          buyer_reason:
+            - recovery
+        properties:
+          buyer_reason:
+            required:
+              - code
+              - message
+            type:
+              - object
+            properties:
+              code:
+                $at: core/error.json#/properties/buyer_reason/properties/code
+              message:
+                $at: core/error.json#/properties/buyer_reason/properties/message
+          code:
+            maxLength: 64
+            minLength: 1
+            type:
+              - string
+          details:
+            type:
+              - object
+          field:
+            type:
+              - string
+          issues:
+            type:
+              - array
+            items:
+              $at: core/error.json#/properties/issues/items
+          message:
+            type:
+              - string
+          mutation_outcome:
+            maxLength: 32
+            minLength: 1
+            type:
+              - string
+          recovery:
+            enum:
+              - correctable
+              - terminal
+              - transient
+          retry_after:
+            maximum: 3600
+            minimum: 1
+            type:
+              - number
+          sdk_id:
+            type:
+              - string
+          source:
+            enum:
+              - producer
+              - sdk
+          suggestion:
+            type:
+              - string
+    direction: both
+    side: response
+  - location: media-buy/refine-proposals-async-response-submitted.json#
+    keyword: properties
+    new:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: both
+    side: response
+  - location: core/compact-task-submitted.json#
+    keyword: properties
+    new:
+      type:
+        - object
+    direction: both
+    side: response
+  - location: media-buy/refine-proposals-async-response-submitted.json#
+    keyword: properties
+    new:
+      type:
+        - array
+      items:
+        allOf:
+          - required:
+              - name
+              - product_id
+            type:
+              - object
+            dependencies:
+              installments:
+                - collections
+              simulated_disclosure:
+                $at: core/canonical-product.json#/dependencies/simulated_disclosure
+              targeting_resolution:
+                - expires_at
+            not:
+              $at: core/canonical-product.json#/not
+            properties:
+              acceptance_policy_profile_ids:
+                $at: core/acceptance-policy-profile-ids.json#
+              allowed_actions:
+                $at: core/canonical-product.json#/properties/allowed_actions
+              audience_evidence:
+                $at: core/canonical-product.json#/properties/audience_evidence
+              audience_evidence_selections:
+                $at: core/canonical-product.json#/properties/audience_evidence_selections
+              audio_distribution_types:
+                $at: core/canonical-product.json#/properties/audio_distribution_types
+              brief_relevance:
+                $at: core/canonical-product.json#/properties/brief_relevance
+              cancellation_policy:
+                $at: core/cancellation-policy.json#
+              catalog_match:
+                $at: core/canonical-product.json#/properties/catalog_match
+              catalog_types:
+                $at: core/canonical-product.json#/properties/catalog_types
+              channels:
+                $at: core/canonical-product.json#/properties/channels
+              collection_targeting_allowed:
+                $at: core/canonical-product.json#/properties/collection_targeting_allowed
+              collections:
+                $at: core/canonical-product.json#/properties/collections
+              creative_policy:
+                $at: core/creative-policy.json#
+              delivery_type:
+                $at: enums/delivery-type.json#
+              demographic_targeting:
+                $at: core/demographic-targeting-capability.json#
+              description:
+                $at: core/canonical-product.json#/properties/description
+              dooh_inventory_summary:
+                $at: core/dooh-inventory-summary.json#
+              exclusivity:
+                $at: enums/exclusivity.json#
+              execution_requirements:
+                $at: core/canonical-product.json#/properties/execution_requirements
+              expires_at:
+                $at: core/timestamp.json#
+              ext:
+                $at: core/ext.json#
+              forecast:
+                $at: core/canonical-delivery-forecast.json#
+              format_options:
+                $at: core/canonical-product.json#/properties/format_options
+              hold_policy:
+                $at: core/canonical-product.json#
+              identity:
+                $at: core/product-identity.json#/allOf/0
+              installments:
+                $at: core/canonical-product.json#/properties/installments
+              list_applications:
+                $at: core/canonical-product.json#/properties/list_applications
+              max_optimization_goals:
+                $at: core/canonical-product.json#/properties/max_optimization_goals
+              measurement_terms:
+                $at: core/canonical-measurement-terms.json#
+              media_buy_support:
+                $at: core/media-buy-support.json#
+              name:
+                $at: core/canonical-product.json#/properties/name
+              overlay_support:
+                $at: core/targeting-overlay-support.json#
+              performance_standards:
+                $at: core/canonical-product.json#/properties/performance_standards
+              placements:
+                $at: core/canonical-product.json#/properties/placements
+              pricing_options:
+                $at: core/canonical-product.json#/properties/pricing_options
+              product_card:
+                $at: core/product-card.json#
+              product_card_detailed:
+                $at: core/product-card-detailed.json#
+              product_id:
+                $at: core/canonical-product.json#/properties/product_id
+              publisher_properties:
+                $at: core/canonical-product.json#/properties/publisher_properties
+              reporting_capabilities:
+                $at: core/canonical-reporting-capabilities.json#
+              signal_targeting_allowed:
+                $at: core/canonical-product.json#/properties/signal_targeting_allowed
+              signal_targeting_rules:
+                $at: core/signal-targeting-rules.json#
+              simulated:
+                $at: core/canonical-product.json#/properties/simulated
+              simulated_disclosure:
+                $at: core/canonical-product.json#/properties/simulated_disclosure
+              social_placement_surfaces:
+                $at: core/canonical-product.json#/properties/social_placement_surfaces
+              sponsored_placement_types:
+                $at: core/canonical-product.json#/properties/sponsored_placement_types
+              targeting_resolution:
+                $at: core/product-targeting-resolution.json#
+              video_placement_types:
+                $at: core/canonical-product.json#/properties/video_placement_types
+          - if:
+              $at: core/canonical-product.json#/allOf/0/if
+            then:
+              $at: core/canonical-product.json#/allOf/0/then
+          - if:
+              $at: core/canonical-product.json#/allOf/1/if
+            then:
+              $at: core/canonical-product.json#/allOf/1/then
+          - if:
+              $at: core/canonical-product.json#/allOf/2/if
+            then:
+              $at: core/canonical-product.json#/allOf/2/then
+    direction: both
+    side: response
+  - location: media-buy/refine-proposals-async-response-submitted.json#
+    keyword: properties
+    new:
+      minItems: 1
+      type:
+        - array
+      if:
+        contains:
+          required:
+            - outcome
+          properties:
+            outcome:
+              $at: media-buy/refine-proposals-results.json#/allOf/0/if/contains/properties/outcome
+      items:
+        allOf:
+          - if:
+              $at: media-buy/refine-proposals-results.json#/items/allOf/0/if
+            then:
+              $at: media-buy/refine-proposals-results.json#/items/allOf/0/then
+          - required:
+              - outcome
+              - source_proposal_id
+            type:
+              - object
+            oneOf:
+              - $at: media-buy/refine-proposals-results.json#/items/oneOf/0
+              - $at: media-buy/refine-proposals-results.json#/items/oneOf/1
+              - $at: media-buy/refine-proposals-results.json#/items/oneOf/2
+              - $at: media-buy/refine-proposals-results.json#/items/oneOf/3
+            properties:
+              outcome:
+                $at: media-buy/refine-proposals-results.json#/items/properties/outcome
+              proposal:
+                $at: media-buy/refine-proposals-results.json#/items/properties/proposal
+              proposals:
+                $at: media-buy/refine-proposals-results.json#/items/properties/proposals
+              reason:
+                $at: media-buy/refine-proposals-results.json#/items/properties/reason
+              reason_code:
+                $at: enums/proposal-refinement-reason.json#
+              source_proposal_id:
+                $at: media-buy/refine-proposals-results.json#/items/properties/source_proposal_id
+              suggestions:
+                $at: media-buy/refine-proposals-results.json#/items/properties/suggestions
+              targeting_resolution:
+                $at: media-buy/get-products-targeting-resolution.json#
+              unsatisfied_constraints:
+                $at: media-buy/refine-proposals-results.json#/items/properties/unsatisfied_constraints
+              unsatisfied_installment_changes:
+                $at: media-buy/refine-proposals-results.json#/items/properties/unsatisfied_installment_changes
+              unsatisfied_product_changes:
+                $at: core/product-change-map.json#
+      then:
+        items:
+          required:
+            - outcome
+          properties:
+            outcome:
+              $at: media-buy/refine-proposals-results.json#/allOf/0/then/items/properties/outcome
+    direction: both
+    side: response
+  - location: core/protocol-envelope.json#
+    keyword: oneOf
+    old:
+      - required:
+          - media_buy_id
+          - revision
+          - status
+        type:
+          - object
+        not:
+          required:
+            - errors
+        properties:
+          affected_package_ids:
+            type:
+              - array
+            uniqueItems: true
+            items:
+              minLength: 1
+              type:
+                - string
+          available_actions:
+            type:
+              - array
+            uniqueItems: true
+            items:
+              type:
+                - object
+              oneOf:
+                - $at: core/canonical-media-buy-action-fields.json#/allOf/0
+                - $at: core/canonical-media-buy-action-fields.json#/allOf/0
+                - $at: core/canonical-media-buy-action-fields.json#/allOf/0
+                - $at: core/canonical-media-buy-action.json#/oneOf/1
+          context:
+            type:
+              - object
+          effective_at:
+            anyOf:
+              - format: date-time
+                pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+                type:
+                  - string
+              - type:
+                  - 'null'
+          ext:
+            type:
+              - object
+          media_buy_id:
+            minLength: 1
+            type:
+              - string
+          media_buy_status:
+            enum:
+              - active
+              - canceled
+              - completed
+              - paused
+              - pending_creatives
+              - pending_start
+              - rejected
+          revision:
+            minimum: 1
+            type:
+              - integer
+          status:
+            const: completed
+          warnings:
+            minItems: 1
+            type:
+              - array
+            items:
+              allOf:
+                - $at: core/warning.json#/allOf/0
+                - $at: core/warning.json#/allOf/0
+                - $at: core/warning.json#/allOf/1
+      - required:
+          - errors
+          - status
+        type:
+          - object
+        not:
+          anyOf:
+            - required:
+                - media_buy_id
+            - required:
+                - warnings
+        properties:
+          context:
+            type:
+              - object
+          errors:
+            minItems: 1
+            type:
+              - array
+            items:
+              required:
+                - code
+                - message
+              type:
+                - object
+              dependencies:
+                buyer_reason:
+                  - recovery
+              properties:
+                buyer_reason:
+                  $at: core/error.json#/properties/buyer_reason
+                code:
+                  $at: core/error.json#/properties/code
+                details:
+                  $at: core/error.json#/properties/details
+                field:
+                  $at: core/error.json#/properties/field
+                issues:
+                  $at: core/error.json#/properties/issues
+                message:
+                  $at: core/error.json#/properties/message
+                mutation_outcome:
+                  $at: core/error.json#/properties/mutation_outcome
+                recovery:
+                  $at: core/error.json#/properties/recovery
+                retry_after:
+                  $at: core/error.json#/properties/retry_after
+                sdk_id:
+                  $at: core/error.json#/properties/sdk_id
+                source:
+                  $at: core/error.json#/properties/source
+                suggestion:
+                  $at: core/error.json#/properties/suggestion
+          ext:
+            type:
+              - object
+          status:
+            const: failed
+      - required:
+          - status
+          - task_id
+        type:
+          - object
+        properties:
+          context:
+            type:
+              - object
+          errors:
+            type:
+              - array
+            items:
+              required:
+                - code
+                - message
+              type:
+                - object
+              dependencies:
+                buyer_reason:
+                  - recovery
+              properties:
+                buyer_reason:
+                  $at: core/error.json#/properties/buyer_reason
+                code:
+                  $at: core/error.json#/properties/code
+                details:
+                  $at: core/error.json#/properties/details
+                field:
+                  $at: core/error.json#/properties/field
+                issues:
+                  $at: core/error.json#/properties/issues
+                message:
+                  $at: core/error.json#/properties/message
+                mutation_outcome:
+                  $at: core/error.json#/properties/mutation_outcome
+                recovery:
+                  $at: core/error.json#/properties/recovery
+                retry_after:
+                  $at: core/error.json#/properties/retry_after
+                sdk_id:
+                  $at: core/error.json#/properties/sdk_id
+                source:
+                  $at: core/error.json#/properties/source
+                suggestion:
+                  $at: core/error.json#/properties/suggestion
+          ext:
+            type:
+              - object
+          status:
+            const: submitted
+          task_id:
+            minLength: 1
+            type:
+              - string
+    direction: both
+    side: response
+  - location: core/async-response-data.json#/anyOf/8
+    keyword: allOf
+    new:
+      not:
+        anyOf:
+          - required:
+              - pagination
+          - required:
+              - proposals
+          - required:
+              - refinement_applied
+    direction: both
+    side: response
+  - location: core/protocol-envelope.json#
+    keyword: required
+    old:
+      - status
+    new:
+      - accepted_proposal
+      - available_actions
+      - media_buy_id
+      - purchase_bindings
+      - revision
+      - status
+    direction: both
+    side: response
+  - location: media-buy/media-buy-commitment-completed.json#
+    keyword: properties
+    new:
+      allOf:
+        - else:
+            properties:
+              holds:
+                $at: core/canonical-proposal.json#/allOf/9/else/properties/holds
+          if:
+            required:
+              - hold_rank
+          then:
+            properties:
+              holds:
+                $at: core/canonical-proposal.json#/allOf/9/then/properties/holds
+        - if:
+            required:
+              - hold_policy
+              - proposal_status
+            properties:
+              hold_policy:
+                $at: core/canonical-proposal.json#/allOf/4/if/properties/hold_policy
+              proposal_status:
+                $at: core/canonical-proposal.json#/allOf/4/if/properties/proposal_status
+          then:
+            required:
+              - hold_placed_at
+        - if:
+            required:
+              - hold_policy
+              - proposal_status
+            properties:
+              hold_policy:
+                $at: core/canonical-proposal.json#/allOf/6/if/properties/hold_policy
+              proposal_status:
+                $at: core/canonical-proposal.json#/allOf/6/if/properties/proposal_status
+          then:
+            required:
+              - hold_rank
+        - if:
+            required:
+              - proposal_initiator
+            properties:
+              proposal_initiator:
+                $at: core/canonical-proposal.json#/allOf/0/if/properties/proposal_initiator
+          then:
+            not:
+              $at: core/canonical-proposal.json#/allOf/0/then/not
+            properties:
+              proposal_id:
+                $at: core/canonical-proposal.json#/allOf/0/then/properties/proposal_id
+              proposal_kind:
+                $at: core/canonical-proposal.json#/allOf/0/then/properties/proposal_kind
+              proposal_status:
+                $at: core/canonical-proposal.json#/allOf/0/then/properties/proposal_status
+        - if:
+            required:
+              - proposal_kind
+            properties:
+              proposal_kind:
+                $at: core/canonical-proposal.json#/allOf/1/if/properties/proposal_kind
+          then:
+            required:
+              - base_media_buy_revision
+              - media_buy_id
+              - parent_proposal_id
+        - if:
+            required:
+              - proposal_kind
+            properties:
+              proposal_kind:
+                $at: core/canonical-proposal.json#/allOf/10/if/properties/proposal_kind
+          then:
+            properties:
+              commercial_terms:
+                $at: core/canonical-proposal.json#/allOf/10/then/properties/commercial_terms
+        - if:
+            required:
+              - proposal_status
+            properties:
+              proposal_status:
+                $at: core/canonical-proposal.json#/allOf/2/if/properties/proposal_status
+          then:
+            required:
+              - accepted_at
+              - media_buy_id
+        - if:
+            required:
+              - proposal_status
+            properties:
+              proposal_status:
+                $at: core/canonical-proposal.json#/allOf/3/if/properties/proposal_status
+          then:
+            required:
+              - expires_at
+        - if:
+            required:
+              - hold_placed_at
+          then:
+            required:
+              - hold_policy
+            properties:
+              hold_policy:
+                $at: core/canonical-proposal.json#/allOf/5/then/properties/hold_policy
+              proposal_status:
+                $at: core/canonical-proposal.json#/allOf/5/then/properties/proposal_status
+        - if:
+            required:
+              - hold_rank
+          then:
+            required:
+              - hold_policy
+            properties:
+              hold_policy:
+                $at: core/canonical-proposal.json#/allOf/7/then/properties/hold_policy
+              proposal_status:
+                $at: core/canonical-proposal.json#/allOf/7/then/properties/proposal_status
+        - if:
+            required:
+              - holds
+          then:
+            required:
+              - hold_policy
+            properties:
+              hold_policy:
+                $at: core/canonical-proposal.json#/allOf/8/then/properties/hold_policy
+              proposal_status:
+                $at: core/canonical-proposal.json#/allOf/8/then/properties/proposal_status
+        - required:
+            - accepted_at
+            - commercial_terms
+            - media_buy_id
+            - name
+            - proposal_id
+            - proposal_kind
+            - proposal_status
+            - terms_digest
+          type:
+            - object
+          properties:
+            accepted_at:
+              format: date-time
+              pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+              type:
+                - string
+            base_media_buy_revision:
+              minimum: 1
+              type:
+                - integer
+            brief_alignment:
+              maxLength: 2000
+              type:
+                - string
+            commercial_terms:
+              required:
+                - brand
+                - end_time
+                - purchases
+                - start_time
+              type:
+                - object
+              additionalProperties: false
+              properties:
+                advertiser_industry:
+                  $at: enums/advertiser-industry.json#
+                agency_estimate_number:
+                  $at: media-buy/commercial-terms.json#/properties/agency_estimate_number
+                bidding:
+                  $at: core/bidding-policy.json#/allOf/0
+                brand:
+                  $at: core/brand-key.json#
+                budget_allocation:
+                  $at: core/canonical-budget-allocation.json#
+                budget_cap_timezone:
+                  $at: media-buy/commercial-terms.json#/properties/budget_cap_timezone
+                cancellation_terms:
+                  $at: media-buy/commercial-terms.json#/properties/cancellation_terms
+                change_terms:
+                  $at: media-buy/commercial-terms.json#/properties/change_terms
+                daily_budget_cap:
+                  $at: media-buy/commercial-terms.json#/properties/daily_budget_cap
+                end_time:
+                  $at: core/timestamp.json#
+                frequency_cap:
+                  $at: core/frequency-cap.json#
+                invoice_recipient:
+                  $at: core/business-entity.json#
+                pacing:
+                  $at: enums/pacing.json#
+                purchase_order_ref:
+                  $at: media-buy/commercial-terms.json#/properties/purchase_order_ref
+                purchases:
+                  $at: media-buy/commercial-terms.json#/properties/purchases
+                reporting_commitments:
+                  $at: media-buy/commercial-terms.json#/properties/reporting_commitments
+                source_feed_version:
+                  $at: media-buy/commercial-terms.json#/properties/source_feed_version
+                source_pricing_version:
+                  $at: media-buy/commercial-terms.json#/properties/source_pricing_version
+                start_time:
+                  $at: core/start-timing.json#
+                total_budget:
+                  $at: media-buy/commercial-terms.json#/properties/total_budget
+            description:
+              maxLength: 2000
+              type:
+                - string
+            expires_at:
+              format: date-time
+              pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+              type:
+                - string
+            forecast:
+              required:
+                - currency
+                - method
+                - points
+              type:
+                - object
+              properties:
+                currency:
+                  $at: core/canonical-delivery-forecast.json#/properties/currency
+                demographic:
+                  $at: core/canonical-delivery-forecast.json#/properties/demographic
+                demographic_system:
+                  $at: enums/demographic-system.json#
+                ext:
+                  $at: core/ext.json#
+                forecast_range_unit:
+                  $at: enums/forecast-range-unit.json#
+                generated_at:
+                  $at: core/timestamp.json#
+                measurement_source:
+                  $at: core/canonical-delivery-forecast.json#/properties/measurement_source
+                method:
+                  $at: enums/forecast-method.json#
+                points:
+                  $at: core/canonical-delivery-forecast.json#/properties/points
+                reach_unit:
+                  $at: enums/reach-unit.json#
+                valid_until:
+                  $at: core/timestamp.json#
+            hold_placed_at:
+              format: date-time
+              pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+              type:
+                - string
+            hold_policy:
+              allOf:
+                - $at: core/hold-policy.json#/allOf/0
+                - $at: core/hold-policy.json#/allOf/0
+                - $at: core/hold-policy.json#/allOf/1
+            hold_rank:
+              minimum: 1
+              type:
+                - integer
+            holds:
+              maxItems: 100
+              minItems: 1
+              type:
+                - array
+              items:
+                $at: core/canonical-proposal.json#/properties/holds/items
+            insertion_order:
+              required:
+                - io_id
+                - requires_signature
+              type:
+                - object
+              properties:
+                io_id:
+                  $at: core/insertion-order.json#/properties/io_id
+                requires_signature:
+                  $at: core/insertion-order.json#/properties/requires_signature
+                signing_url:
+                  $at: core/insertion-order.json#/properties/signing_url
+                terms:
+                  $at: core/insertion-order.json#/properties/terms
+                terms_url:
+                  $at: core/insertion-order.json#/properties/terms_url
+            media_buy_id:
+              minLength: 1
+              type:
+                - string
+            name:
+              maxLength: 500
+              minLength: 1
+              type:
+                - string
+            opportunity_id:
+              maxLength: 255
+              minLength: 1
+              pattern: ^[A-Za-z0-9_.:-]{1,255}$
+              type:
+                - string
+            parent_proposal_id:
+              maxLength: 255
+              minLength: 1
+              type:
+                - string
+            presentation:
+              type:
+                - object
+              properties:
+                documents:
+                  $at: core/proposal-presentation.json#/properties/documents
+                hero_image:
+                  $at: core/assets/image-asset.json#
+                sample_creatives:
+                  $at: core/proposal-presentation.json#/properties/sample_creatives
+            proposal_id:
+              maxLength: 255
+              minLength: 1
+              type:
+                - string
+            proposal_initiator:
+              enum:
+                - buyer
+                - seller
+            proposal_kind:
+              enum:
+                - media_buy_cancellation
+                - media_buy_update
+                - new_media_buy
+            proposal_status:
+              const: accepted
+              enum:
+                - accepted
+                - committed
+                - draft
+            terms_digest:
+              pattern: ^sha256:[A-Za-z0-9_-]{43}$
+              type:
+                - string
+            total_budget_guidance:
+              required:
+                - currency
+              type:
+                - object
+              anyOf:
+                - $at: core/canonical-proposal.json#/properties/total_budget_guidance/anyOf/0
+                - $at: core/canonical-proposal.json#/properties/total_budget_guidance/anyOf/1
+                - $at: core/canonical-proposal.json#/properties/total_budget_guidance/anyOf/2
+              properties:
+                currency:
+                  $at: core/canonical-proposal.json#/properties/total_budget_guidance/properties/currency
+                max:
+                  $at: core/canonical-proposal.json#/properties/total_budget_guidance/properties/max
+                min:
+                  $at: core/canonical-proposal.json#/properties/total_budget_guidance/properties/min
+                recommended:
+                  $at: core/canonical-proposal.json#/properties/total_budget_guidance/properties/recommended
+    direction: both
+    side: response
+  - location: media-buy/media-buy-commitment-completed.json#
+    keyword: properties
+    new:
+      type:
+        - array
+      uniqueItems: true
+      items:
+        type:
+          - object
+        oneOf:
+          - allOf:
+              - $at: core/canonical-media-buy-action-fields.json#/allOf/0
+              - $at: core/canonical-media-buy-action-fields.json#/allOf/0
+              - $at: core/canonical-media-buy-action.json#/oneOf/1/allOf/1
+          - required:
+              - action
+              - mode
+              - task
+            type:
+              - object
+            if:
+              $at: core/canonical-media-buy-action-fields.json#/allOf/0/if
+            properties:
+              action:
+                $at: core/canonical-media-buy-action-fields.json#/properties/action
+              applicable_package_ids:
+                $at: core/canonical-media-buy-action-fields.json#/properties/applicable_package_ids
+              change_term_id:
+                $at: core/canonical-media-buy-action-fields.json#
+              mode:
+                $at: enums/canonical-media-buy-action-mode.json#
+              review_sla:
+                $at: core/creative-review-sla.json#/allOf/0
+              sla:
+                $at: core/canonical-media-buy-action-fields.json#
+              task:
+                $at: core/canonical-media-buy-action-fields.json#/properties/task
+              typical_review_duration:
+                $at: core/canonical-media-buy-action-fields.json#/properties/typical_review_duration
+            then:
+              $at: core/canonical-media-buy-action-fields.json#/allOf/0/then
+          - required:
+              - action
+              - mode
+              - task
+            type:
+              - object
+            if:
+              $at: core/canonical-media-buy-action-fields.json#/allOf/0/if
+            properties:
+              action:
+                $at: core/canonical-media-buy-action-fields.json#/properties/action
+              applicable_package_ids:
+                $at: core/canonical-media-buy-action-fields.json#/properties/applicable_package_ids
+              change_term_id:
+                $at: core/media-buy-change-term-id.json#
+              mode:
+                $at: enums/canonical-media-buy-action-mode.json#
+              review_sla:
+                $at: core/creative-review-sla.json#/allOf/0
+              sla:
+                $at: core/sla-window.json#
+              task:
+                $at: core/canonical-media-buy-action-fields.json#/properties/task
+              typical_review_duration:
+                $at: core/canonical-media-buy-action-fields.json#/properties/typical_review_duration
+            then:
+              $at: core/canonical-media-buy-action-fields.json#/allOf/0/then
+          - required:
+              - action
+              - mode
+              - task
+            type:
+              - object
+            if:
+              $at: core/canonical-media-buy-action-fields.json#/allOf/0/if
+            properties:
+              action:
+                $at: core/canonical-media-buy-action-fields.json#/properties/action
+              applicable_package_ids:
+                $at: core/canonical-media-buy-action-fields.json#/properties/applicable_package_ids
+              change_term_id:
+                $at: core/media-buy-change-term-id.json#
+              mode:
+                $at: enums/canonical-media-buy-action-mode.json#
+              review_sla:
+                $at: core/creative-review-sla.json#/allOf/0
+              sla:
+                $at: core/sla-window.json#
+              task:
+                $at: core/canonical-media-buy-action-fields.json#/properties/task
+              typical_review_duration:
+                $at: core/canonical-media-buy-action-fields.json#/properties/typical_review_duration
+            then:
+              $at: core/canonical-media-buy-action-fields.json#/allOf/0/then
+    direction: both
+    side: response
+  - location: media-buy/media-buy-commitment-completed.json#
+    keyword: properties
+    new:
+      anyOf:
+        - format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+          type:
+            - string
+        - type:
+            - 'null'
+    direction: both
+    side: response
+  - location: media-buy/media-buy-commitment-completed.json#
+    keyword: properties
+    new:
+      type:
+        - object
+    direction: both
+    side: response
+  - location: media-buy/media-buy-commitment-completed.json#
+    keyword: properties
+    new:
+      minLength: 1
+      type:
+        - string
+    direction: both
+    side: response
+  - location: media-buy/media-buy-commitment-completed.json#
+    keyword: properties
+    new:
+      enum:
+        - active
+        - canceled
+        - completed
+        - paused
+        - pending_creatives
+        - pending_start
+        - rejected
+    direction: both
+    side: response
+  - location: media-buy/media-buy-commitment-completed.json#
+    keyword: properties
+    new:
+      maxLength: 255
+      minLength: 1
+      pattern: \S
+      type:
+        - string
+    direction: both
+    side: response
+  - location: media-buy/media-buy-commitment-completed.json#
+    keyword: properties
+    new:
+      minItems: 1
+      type:
+        - array
+      uniqueItems: true
+      items:
+        required:
+          - package_id
+          - product_id
+          - purchase_index
+        type:
+          - object
+        properties:
+          package_id:
+            minLength: 1
+            type:
+              - string
+          product_id:
+            minLength: 1
+            type:
+              - string
+          purchase_index:
+            minimum: 0
+            type:
+              - integer
+    direction: both
+    side: response
+  - location: media-buy/media-buy-commitment-completed.json#
+    keyword: properties
+    new:
+      minimum: 1
+      type:
+        - integer
+    direction: both
+    side: response
+  - location: media-buy/media-buy-commitment-completed.json#
+    keyword: properties
+    new:
+      minItems: 1
+      type:
+        - array
+      items:
+        allOf:
+          - if:
+              $at: core/warning.json#/allOf/0/if
+            then:
+              $at: core/warning.json#/allOf/0/then
+          - if:
+              $at: core/warning.json#/allOf/1/if
+            then:
+              $at: core/warning.json#/allOf/1/then
+          - required:
+              - affected_resource
+              - code
+              - message
+            type:
+              - object
+            properties:
+              affected_resource:
+                $at: core/warning.json#
+              code:
+                $at: core/warning.json#
+              details:
+                $at: core/warning.json#/properties/details
+              ext:
+                $at: core/ext.json#
+              message:
+                $at: core/warning.json#/properties/message
+    direction: both
+    side: response
+  - location: core/protocol-envelope.json#
+    keyword: oneOf
+    old:
+      - required:
+          - previews
+          - response_type
+        type:
+          - object
+        not:
+          required:
+            - status
+          properties:
+            status:
+              const: submitted
+        properties:
+          context:
+            type:
+              - object
+          expires_at:
+            format: date-time
+            pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+            type:
+              - string
+          ext:
+            type:
+              - object
+          interactive_url:
+            format: uri
+            type:
+              - string
+          previews:
+            minItems: 1
+            type:
+              - array
+            items:
+              required:
+                - input
+                - preview_id
+                - renders
+              type:
+                - object
+              properties:
+                input:
+                  $at: creative/preview-creative-response.json#/oneOf/0/properties/previews/items/properties/input
+                preview_id:
+                  $at: creative/preview-creative-response.json#/oneOf/0/properties/previews/items/properties/preview_id
+                renders:
+                  $at: creative/preview-creative-response.json#/oneOf/0/properties/previews/items/properties/renders
+          quality_used:
+            enum:
+              - draft
+              - production
+          response_type:
+            const: single
+      - required:
+          - response_type
+          - results
+        type:
+          - object
+        not:
+          required:
+            - status
+          properties:
+            status:
+              const: submitted
+        properties:
+          context:
+            type:
+              - object
+          ext:
+            type:
+              - object
+          response_type:
+            const: batch
+          results:
+            minItems: 1
+            type:
+              - array
+            items:
+              required:
+                - creative_id
+                - success
+              type:
+                - object
+              oneOf:
+                - $at: creative/preview-creative-response.json#/oneOf/1/properties/results/items/oneOf/0
+                - $at: creative/preview-creative-response.json#/oneOf/1/properties/results/items/oneOf/1
+              properties:
+                creative_id:
+                  $at: creative/preview-creative-response.json#/oneOf/1/properties/results/items/properties/creative_id
+                errors:
+                  $at: creative/preview-creative-response.json#/oneOf/1/properties/results/items/properties/errors
+                quality_used:
+                  $at: enums/creative-quality.json#
+                response:
+                  $at: creative/preview-creative-response.json#/oneOf/1/properties/results/items/properties/response
+                success:
+                  $at: creative/preview-creative-response.json#/oneOf/1/properties/results/items/properties/success
+      - required:
+          - previews
+          - response_type
+          - variant_id
+        type:
+          - object
+        not:
+          required:
+            - status
+          properties:
+            status:
+              const: submitted
+        properties:
+          context:
+            type:
+              - object
+          creative_id:
+            type:
+              - string
+          expires_at:
+            format: date-time
+            pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+            type:
+              - string
+          ext:
+            type:
+              - object
+          manifest:
+            allOf:
+              - else:
+                  $at: core/creative-manifest.json#/allOf/0/else
+                if:
+                  $at: core/creative-manifest.json#/allOf/0/if
+                then:
+                  $at: core/creative-manifest.json#/allOf/0/then
+              - if:
+                  $at: core/creative-manifest.json#/allOf/1/if
+                then:
+                  $at: core/creative-manifest.json#/allOf/1/then
+              - required:
+                  - assets
+                type:
+                  - object
+                oneOf:
+                  - $at: core/creative-manifest.json#/oneOf/0
+                  - $at: core/creative-manifest.json#/oneOf/1
+                not:
+                  $at: core/creative-manifest.json#/not
+                properties:
+                  assets:
+                    $at: core/creative-manifest.json#/properties/assets
+                  brand:
+                    $at: core/brand-ref.json#
+                  component_assets:
+                    $at: core/creative-manifest.json#/properties/component_assets
+                  ext:
+                    $at: core/ext.json#
+                  format_id:
+                    $at: core/format-id.json#
+                  format_kind:
+                    $at: core/canonical-format-kind.json#
+                  format_option_ref:
+                    $at: core/format-option-ref.json#
+                  industry_identifiers:
+                    $at: core/creative-manifest.json#/properties/industry_identifiers
+                  provenance:
+                    $at: core/provenance.json#
+                  representation_selection:
+                    $at: core/representation-selection.json#
+                  rights:
+                    $at: core/creative-manifest.json#/properties/rights
+          previews:
+            minItems: 1
+            type:
+              - array
+            items:
+              required:
+                - preview_id
+                - renders
+              type:
+                - object
+              properties:
+                preview_id:
+                  $at: creative/preview-creative-response.json#/oneOf/2/properties/previews/items/properties/preview_id
+                renders:
+                  $at: creative/preview-creative-response.json#/oneOf/2/properties/previews/items/properties/renders
+          response_type:
+            const: variant
+          variant_id:
+            type:
+              - string
+      - required:
+          - response_type
+          - status
+          - task_id
+        type:
+          - object
+        properties:
+          context:
+            type:
+              - object
+          ext:
+            type:
+              - object
+          response_type:
+            const: submitted
+          status:
+            const: submitted
+          task_id:
+            minLength: 1
+            type:
+              - string
+    direction: both
+    side: response
+  - location: core/protocol-envelope.json#
+    keyword: properties
+    old: {}
+    direction: both
+    side: response
+  - location: core/async-response-data.json#/anyOf/10
+    keyword: allOf
+    new:
+      not:
+        required:
+          - errors
+    direction: both
+    side: response
+  - location: core/async-response-data.json#
+    keyword: anyOf
+    new:
+      allOf:
+        - not:
+            anyOf:
+              - $at: core/protocol-envelope.json#/not/anyOf/0
+              - $at: core/protocol-envelope.json#/not/anyOf/1
+        - not:
+            required:
+              - errors
+        - required:
+            - media_buy_id
+            - revision
+            - status
+          type:
+            - object
+          properties:
+            adcp_error:
+              required:
+                - code
+                - message
+              type:
+                - object
+              dependencies:
+                buyer_reason:
+                  - recovery
+              properties:
+                buyer_reason:
+                  $at: core/error.json#/properties/buyer_reason
+                code:
+                  $at: core/error.json#/properties/code
+                details:
+                  $at: core/error.json#/properties/details
+                field:
+                  $at: core/error.json#/properties/field
+                issues:
+                  $at: core/error.json#/properties/issues
+                message:
+                  $at: core/error.json#/properties/message
+                mutation_outcome:
+                  $at: core/error.json#/properties/mutation_outcome
+                recovery:
+                  $at: core/error.json#/properties/recovery
+                retry_after:
+                  $at: core/error.json#/properties/retry_after
+                sdk_id:
+                  $at: core/error.json#/properties/sdk_id
+                source:
+                  $at: core/error.json#/properties/source
+                suggestion:
+                  $at: core/error.json#/properties/suggestion
+            adcp_major_version:
+              maximum: 99
+              minimum: 1
+              type:
+                - integer
+            adcp_version:
+              pattern: ^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[a-zA-Z0-9](?:[a-zA-Z0-9.-]*[a-zA-Z0-9])?)?$
+              type:
+                - string
+            affected_package_ids:
+              type:
+                - array
+              uniqueItems: true
+              items:
+                $at: media-buy/control-media-buy-completed.json#/properties/affected_package_ids/items
+            available_actions:
+              type:
+                - array
+              uniqueItems: true
+              items:
+                $at: core/canonical-media-buy-action.json#
+            context:
+              type:
+                - object
+            context_id:
+              type:
+                - string
+            effective_at:
+              anyOf:
+                - $at: core/timestamp.json#
+                - $at: media-buy/control-media-buy-completed.json#/properties/effective_at/anyOf/1
+            ext:
+              type:
+                - object
+            governance_context:
+              maxLength: 4096
+              minLength: 1
+              pattern: ^[\x20-\x7E]+$
+              type:
+                - string
+            media_buy_id:
+              minLength: 1
+              type:
+                - string
+            media_buy_status:
+              enum:
+                - active
+                - canceled
+                - completed
+                - paused
+                - pending_creatives
+                - pending_start
+                - rejected
+            message:
+              maxLength: 2000
+              type:
+                - string
+            payload:
+              type:
+                - object
+            push_notification_config:
+              required:
+                - url
+              type:
+                - object
+              not:
+                $at: core/push-notification-config.json#/not
+              properties:
+                authentication:
+                  $at: core/push-notification-config.json#/properties/authentication
+                operation_id:
+                  $at: core/push-notification-config.json#/properties/operation_id
+                signing_profile:
+                  $at: enums/webhook-signing-profile.json#
+                token:
+                  $at: core/push-notification-config.json#/properties/token
+                url:
+                  $at: core/push-notification-config.json#/properties/url
+            replayed:
+              type:
+                - boolean
+            revision:
+              minimum: 1
+              type:
+                - integer
+            status:
+              enum:
+                - auth-required
+                - canceled
+                - completed
+                - failed
+                - input-required
+                - rejected
+                - submitted
+                - unknown
+                - working
+            task_id:
+              minLength: 1
+              type:
+                - string
+            timestamp:
+              format: date-time
+              pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+              type:
+                - string
+            warnings:
+              minItems: 1
+              type:
+                - array
+              items:
+                $at: media-buy/control-media-buy-completed.json#/properties/warnings/items
+    direction: loosen
+    side: response
+  - location: core/async-response-data.json#
+    keyword: anyOf
+    new:
+      allOf:
+        - required:
+            - status
+          type:
+            - object
+          not:
+            anyOf:
+              - $at: core/protocol-envelope.json#/not/anyOf/0
+              - $at: core/protocol-envelope.json#/not/anyOf/1
+          properties:
+            adcp_error:
+              required:
+                - code
+                - message
+              type:
+                - object
+              dependencies:
+                buyer_reason:
+                  - recovery
+              properties:
+                buyer_reason:
+                  $at: core/error.json#/properties/buyer_reason
+                code:
+                  $at: core/error.json#/properties/code
+                details:
+                  $at: core/error.json#/properties/details
+                field:
+                  $at: core/error.json#/properties/field
+                issues:
+                  $at: core/error.json#/properties/issues
+                message:
+                  $at: core/error.json#/properties/message
+                mutation_outcome:
+                  $at: core/error.json#/properties/mutation_outcome
+                recovery:
+                  $at: core/error.json#/properties/recovery
+                retry_after:
+                  $at: core/error.json#/properties/retry_after
+                sdk_id:
+                  $at: core/error.json#/properties/sdk_id
+                source:
+                  $at: core/error.json#/properties/source
+                suggestion:
+                  $at: core/error.json#/properties/suggestion
+            adcp_major_version:
+              maximum: 99
+              minimum: 1
+              type:
+                - integer
+            adcp_version:
+              pattern: ^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[a-zA-Z0-9](?:[a-zA-Z0-9.-]*[a-zA-Z0-9])?)?$
+              type:
+                - string
+            context:
+              type:
+                - object
+            context_id:
+              type:
+                - string
+            governance_context:
+              maxLength: 4096
+              minLength: 1
+              pattern: ^[\x20-\x7E]+$
+              type:
+                - string
+            message:
+              maxLength: 2000
+              type:
+                - string
+            payload:
+              type:
+                - object
+            push_notification_config:
+              required:
+                - url
+              type:
+                - object
+              not:
+                $at: core/push-notification-config.json#/not
+              properties:
+                authentication:
+                  $at: core/push-notification-config.json#/properties/authentication
+                operation_id:
+                  $at: core/push-notification-config.json#/properties/operation_id
+                signing_profile:
+                  $at: enums/webhook-signing-profile.json#
+                token:
+                  $at: core/push-notification-config.json#/properties/token
+                url:
+                  $at: core/push-notification-config.json#/properties/url
+            replayed:
+              type:
+                - boolean
+            status:
+              enum:
+                - auth-required
+                - canceled
+                - completed
+                - failed
+                - input-required
+                - rejected
+                - submitted
+                - unknown
+                - working
+            task_id:
+              minLength: 1
+              type:
+                - string
+            timestamp:
+              format: date-time
+              pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+              type:
+                - string
+        - oneOf:
+            - required:
+                - previews
+                - response_type
+                - variant_id
+              type:
+                - object
+              properties:
+                creative_id:
+                  $at: creative/preview-creative-completed.json#/oneOf/2/properties/creative_id
+                expires_at:
+                  $at: core/timestamp.json#
+                ext:
+                  $at: core/ext.json#
+                manifest:
+                  $at: creative/preview-creative-completed.json#/oneOf/2/properties/manifest
+                previews:
+                  $at: creative/preview-creative-completed.json#/oneOf/2/properties/previews
+                response_type:
+                  $at: creative/preview-creative-completed.json#/oneOf/2/properties/response_type
+                variant_id:
+                  $at: creative/preview-creative-completed.json#/oneOf/2/properties/variant_id
+            - required:
+                - previews
+                - response_type
+              type:
+                - object
+              properties:
+                expires_at:
+                  $at: core/timestamp.json#
+                ext:
+                  $at: core/ext.json#
+                interactive_url:
+                  $at: creative/preview-creative-completed.json#/oneOf/0/properties/interactive_url
+                previews:
+                  $at: creative/preview-creative-completed.json#/oneOf/0/properties/previews
+                quality_used:
+                  $at: enums/creative-quality.json#
+                response_type:
+                  $at: creative/preview-creative-completed.json#/oneOf/0/properties/response_type
+            - required:
+                - response_type
+                - results
+              type:
+                - object
+              properties:
+                ext:
+                  $at: core/ext.json#
+                response_type:
+                  $at: creative/preview-creative-completed.json#/oneOf/1/properties/response_type
+                results:
+                  $at: creative/preview-creative-completed.json#/oneOf/1/properties/results
+    direction: loosen
+    side: response
+  - location: creative/preview-creative-response.json#
+    keyword: (root)
+    old:
+      present: true
+    direction: both
+    side: response
+  - location: governance/check-governance-response.json#
+    keyword: (root)
+    old:
+      present: true
+    direction: both
+    side: response
+  - location: media-buy/media-buy-commitment-async-response-submitted.json#
+    keyword: properties
+    new:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: both
+    side: response
+  - location: media-buy/accept-proposal-response.json#
+    keyword: (root)
+    old:
+      present: true
+    direction: both
+    side: response
+  - location: media-buy/buy-products-response.json#
+    keyword: (root)
+    old:
+      present: true
+    direction: both
+    side: response
+  - location: media-buy/control-media-buy-response.json#
+    keyword: (root)
+    old:
+      present: true
+    direction: both
+    side: response
+  - location: media-buy/decline-proposals-async-response-submitted.json#
+    keyword: properties
+    new:
+      type:
+        - array
+      items:
+        required:
+          - outcome
+          - proposal_id
+        type:
+          - object
+        oneOf:
+          - required:
+              - outcome
+            not:
+              $at: media-buy/decline-proposals-results.json#/items/oneOf/0/not
+            properties:
+              outcome:
+                $at: media-buy/decline-proposals-results.json#/items/oneOf/0/properties/outcome
+          - required:
+              - outcome
+              - reason
+            properties:
+              outcome:
+                $at: media-buy/decline-proposals-results.json#/items/oneOf/1/properties/outcome
+        properties:
+          outcome:
+            enum:
+              - declined
+              - unable
+          proposal_id:
+            minLength: 1
+            type:
+              - string
+          reason:
+            minLength: 1
+            type:
+              - string
+    direction: both
+    side: response
+  - location: media-buy/get-media-buy-issue-response.json#
+    keyword: (root)
+    old:
+      present: true
+    direction: both
+    side: response
+  - location: media-buy/get-products-rejected.json#
+    keyword: required
+    old:
+      - reason
+      - status
+    new:
+      - reason
+    direction: both
+    side: none
+  - location: media-buy/get-products-rejected.json#
+    keyword: not
+    new:
+      anyOf:
+        - required:
+            - cache_scope
+        - required:
+            - errors
+        - required:
+            - filter_diagnostics
+        - required:
+            - incomplete
+        - required:
+            - pagination
+        - required:
+            - pricing_version
+        - required:
+            - products
+        - required:
+            - proposals
+        - required:
+            - refinement_applied
+        - required:
+            - unchanged
+        - required:
+            - wholesale_feed_version
+    direction: both
+    side: none
+  - location: media-buy/get-products-rejected.json#
+    keyword: properties
+    old:
+      required:
+        - code
+        - message
+      type:
+        - object
+      dependencies:
+        buyer_reason:
+          - recovery
+      properties:
+        buyer_reason:
+          required:
+            - code
+            - message
+          type:
+            - object
+          properties:
+            code:
+              maxLength: 64
+              minLength: 1
+              type:
+                - string
+            message:
+              minLength: 1
+              type:
+                - string
+        code:
+          maxLength: 64
+          minLength: 1
+          type:
+            - string
+        details:
+          type:
+            - object
+        field:
+          type:
+            - string
+        issues:
+          type:
+            - array
+          items:
+            required:
+              - keyword
+              - message
+              - pointer
+            type:
+              - object
+            properties:
+              discriminator:
+                $at: core/error.json#/properties/issues/items/properties/discriminator
+              keyword:
+                $at: core/error.json#/properties/issues/items/properties/keyword
+              message:
+                $at: core/error.json#/properties/issues/items/properties/message
+              pointer:
+                $at: core/error.json#/properties/issues/items/properties/pointer
+              schemaPath:
+                $at: core/error.json#/properties/issues/items/properties/schemaPath
+              schema_id:
+                $at: core/error.json#/properties/issues/items/properties/schema_id
+        message:
+          type:
+            - string
+        mutation_outcome:
+          maxLength: 32
+          minLength: 1
+          type:
+            - string
+        recovery:
+          enum:
+            - correctable
+            - terminal
+            - transient
+        retry_after:
+          maximum: 3600
+          minimum: 1
+          type:
+            - number
+        sdk_id:
+          type:
+            - string
+        source:
+          enum:
+            - producer
+            - sdk
+        suggestion:
+          type:
+            - string
+    direction: both
+    side: none
+  - location: media-buy/get-products-rejected.json#
+    keyword: properties
+    old:
+      maximum: 99
+      minimum: 1
+      type:
+        - integer
+    direction: both
+    side: none
+  - location: media-buy/get-products-rejected.json#
+    keyword: properties
+    old:
+      pattern: ^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[a-zA-Z0-9](?:[a-zA-Z0-9.-]*[a-zA-Z0-9])?)?$
+      type:
+        - string
+    direction: both
+    side: none
+  - location: media-buy/get-products-rejected.json#
+    keyword: properties
+    old:
+      type:
+        - object
+    direction: both
+    side: none
+  - location: media-buy/get-products-rejected.json#
+    keyword: properties
+    old:
+      type:
+        - string
+    direction: both
+    side: none
+  - location: media-buy/get-products-rejected.json#
+    keyword: properties
+    old:
+      maxLength: 4096
+      minLength: 1
+      pattern: ^[\x20-\x7E]+$
+      type:
+        - string
+    direction: both
+    side: none
+  - location: media-buy/get-products-rejected.json#
+    keyword: properties
+    old:
+      maxLength: 2000
+      type:
+        - string
+    direction: both
+    side: none
+  - location: media-buy/get-products-rejected.json#
+    keyword: properties
+    old:
+      required:
+        - url
+      type:
+        - object
+      not:
+        required:
+          - authentication
+          - signing_profile
+      properties:
+        authentication:
+          required:
+            - credentials
+            - schemes
+          type:
+            - object
+          properties:
+            credentials:
+              minLength: 32
+              type:
+                - string
+            schemes:
+              maxItems: 1
+              minItems: 1
+              type:
+                - array
+              items:
+                $at: enums/auth-scheme.json#
+        operation_id:
+          maxLength: 255
+          minLength: 1
+          pattern: ^[A-Za-z0-9_.:-]{1,255}$
+          type:
+            - string
+        signing_profile:
+          enum:
+            - adcp/webhook-signing/v1
+            - web-bot-auth
+        token:
+          maxLength: 4096
+          minLength: 16
+          type:
+            - string
+        url:
+          format: uri
+          type:
+            - string
+    direction: both
+    side: none
+  - location: media-buy/get-products-rejected.json#
+    keyword: properties
+    old:
+      type:
+        - boolean
+    direction: both
+    side: none
+  - location: media-buy/get-products-rejected.json#
+    keyword: properties
+    old:
+      const: rejected
+      enum:
+        - auth-required
+        - canceled
+        - completed
+        - failed
+        - input-required
+        - rejected
+        - submitted
+        - unknown
+        - working
+    direction: both
+    side: none
+  - location: media-buy/get-products-rejected.json#
+    keyword: properties
+    old:
+      minLength: 1
+      type:
+        - string
+    direction: both
+    side: none
+  - location: media-buy/get-products-rejected.json#
+    keyword: properties
+    old:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: both
+    side: none
+  - location: media-buy/get-products-rejected.json#
+    keyword: allOf
+    old:
+      not:
+        anyOf:
+          - required:
+              - response_status
+          - required:
+              - task_status
+    direction: both
+    side: none
+  - location: media-buy/get-products-rejected.json#
+    keyword: allOf
+    old:
+      not:
+        anyOf:
+          - required:
+              - adcp_error
+          - required:
+              - cache_scope
+          - required:
+              - errors
+          - required:
+              - filter_diagnostics
+          - required:
+              - incomplete
+          - required:
+              - pagination
+          - required:
+              - pricing_version
+          - required:
+              - products
+          - required:
+              - proposals
+          - required:
+              - refinement_applied
+          - required:
+              - unchanged
+          - required:
+              - wholesale_feed_version
+    direction: both
+    side: none
+  - location: media-buy/get-products-response.json#
+    keyword: (root)
+    old:
+      present: true
+    direction: both
+    side: response
+  - location: media-buy/get-reporting-status-response.json#
+    keyword: (root)
+    old:
+      present: true
+    direction: both
+    side: response
+  - location: media-buy/list-collections-response.json#
+    keyword: (root)
+    old:
+      present: true
+    direction: both
+    side: response
+  - location: media-buy/list-products-response.json#
+    keyword: (root)
+    old:
+      present: true
+    direction: both
+    side: response
+  - location: media-buy/media-buy-commitment-response.json#
+    keyword: (root)
+    old:
+      present: true
+    direction: both
+    side: response
+  - location: media-buy/refine-proposals-async-response-submitted.json#
+    keyword: allOf
+    new:
+      not:
+        anyOf:
+          - required:
+              - response_status
+          - required:
+              - task_status
+    direction: both
+    side: response
+  - location: media-buy/refine-proposals-async-response-submitted.json#
+    keyword: allOf
+    new:
+      not:
+        anyOf:
+          - required:
+              - pagination
+          - required:
+              - proposals
+          - required:
+              - refinement_applied
+    direction: both
+    side: response
+  - location: media-buy/refine-proposals-response.json#
+    keyword: (root)
+    old:
+      present: true
+    direction: both
+    side: response
+  - location: media-buy/report-media-buy-issue-response.json#
+    keyword: (root)
+    old:
+      present: true
+    direction: both
+    side: response
+  - location: media-buy/request-proposals-async-response-submitted.json#
+    keyword: dependencies
+    new:
+      collections:
+        - products
+    direction: both
+    side: response
+  - location: media-buy/request-proposals-async-response-submitted.json#
+    keyword: properties
+    new:
+      minItems: 1
+      type:
+        - array
+      items:
+        required:
+          - collection_id
+          - name
+          - publisher_domain
+        type:
+          - object
+        properties:
+          cadence:
+            enum:
+              - daily
+              - event
+              - irregular
+              - monthly
+              - seasonal
+              - weekly
+          collection_id:
+            type:
+              - string
+          content_rating:
+            required:
+              - rating
+              - system
+            type:
+              - object
+            properties:
+              rating:
+                $at: core/content-rating.json#/properties/rating
+              system:
+                $at: enums/content-rating-system.json#
+          deadline_policy:
+            minProperties: 1
+            type:
+              - object
+            properties:
+              booking_lead_days:
+                $at: core/deadline-policy.json#/properties/booking_lead_days
+              business_days_only:
+                $at: core/deadline-policy.json#/properties/business_days_only
+              cancellation_lead_days:
+                $at: core/deadline-policy.json#/properties/cancellation_lead_days
+              material_stages:
+                $at: core/deadline-policy.json#/properties/material_stages
+          description:
+            type:
+              - string
+          distribution:
+            type:
+              - array
+            items:
+              $at: core/collection-distribution.json#
+          ext:
+            type:
+              - object
+          genre:
+            type:
+              - array
+            items:
+              $at: core/collection.json#/properties/genre/items
+          genre_taxonomy:
+            type:
+              - string
+          images:
+            maxItems: 10
+            minItems: 1
+            type:
+              - array
+            items:
+              $at: core/assets/image-asset.json#
+          kind:
+            enum:
+              - channel
+              - event_series
+              - publication
+              - rotation
+              - series
+          language:
+            type:
+              - string
+          limited_series:
+            required:
+              - total_installments
+            type:
+              - object
+            properties:
+              ends:
+                $at: core/timestamp.json#
+              starts:
+                $at: core/timestamp.json#
+              total_installments:
+                $at: core/limited-series.json#/properties/total_installments
+          name:
+            type:
+              - string
+          production_quality:
+            enum:
+              - professional
+              - prosumer
+              - ugc
+          publisher_domain:
+            pattern: ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$
+            type:
+              - string
+          related_collections:
+            type:
+              - array
+            items:
+              $at: core/collection.json#/properties/related_collections/items
+          sample_content:
+            maxItems: 10
+            minItems: 1
+            type:
+              - array
+            items:
+              $at: core/assets/published-post-asset.json#
+          season:
+            type:
+              - string
+          special:
+            required:
+              - name
+            type:
+              - object
+            properties:
+              category:
+                $at: enums/special-category.json#
+              ends:
+                $at: core/timestamp.json#
+              name:
+                $at: core/special.json#/properties/name
+              starts:
+                $at: core/timestamp.json#
+          status:
+            enum:
+              - active
+              - ended
+              - hiatus
+              - upcoming
+          talent:
+            type:
+              - array
+            items:
+              $at: core/talent.json#
+          url:
+            format: uri
+            pattern: ^https://
+            type:
+              - string
+    direction: both
+    side: response
+  - location: media-buy/request-proposals-async-response-submitted.json#
+    keyword: properties
+    new:
+      minItems: 1
+      type:
+        - array
+      items:
+        allOf:
+          - required:
+              - name
+              - product_id
+            type:
+              - object
+            dependencies:
+              installments:
+                - collections
+              simulated_disclosure:
+                $at: core/canonical-product.json#/dependencies/simulated_disclosure
+              targeting_resolution:
+                - expires_at
+            not:
+              $at: core/canonical-product.json#/not
+            properties:
+              acceptance_policy_profile_ids:
+                $at: core/acceptance-policy-profile-ids.json#
+              allowed_actions:
+                $at: core/canonical-product.json#/properties/allowed_actions
+              audience_evidence:
+                $at: core/canonical-product.json#/properties/audience_evidence
+              audience_evidence_selections:
+                $at: core/canonical-product.json#/properties/audience_evidence_selections
+              audio_distribution_types:
+                $at: core/canonical-product.json#/properties/audio_distribution_types
+              brief_relevance:
+                $at: core/canonical-product.json#/properties/brief_relevance
+              cancellation_policy:
+                $at: core/cancellation-policy.json#
+              catalog_match:
+                $at: core/canonical-product.json#/properties/catalog_match
+              catalog_types:
+                $at: core/canonical-product.json#/properties/catalog_types
+              channels:
+                $at: core/canonical-product.json#/properties/channels
+              collection_targeting_allowed:
+                $at: core/canonical-product.json#/properties/collection_targeting_allowed
+              collections:
+                $at: core/canonical-product.json#/properties/collections
+              creative_policy:
+                $at: core/creative-policy.json#
+              delivery_type:
+                $at: enums/delivery-type.json#
+              demographic_targeting:
+                $at: core/demographic-targeting-capability.json#
+              description:
+                $at: core/canonical-product.json#/properties/description
+              dooh_inventory_summary:
+                $at: core/dooh-inventory-summary.json#
+              exclusivity:
+                $at: enums/exclusivity.json#
+              execution_requirements:
+                $at: core/canonical-product.json#/properties/execution_requirements
+              expires_at:
+                $at: core/timestamp.json#
+              ext:
+                $at: core/ext.json#
+              forecast:
+                $at: core/canonical-delivery-forecast.json#
+              format_options:
+                $at: core/canonical-product.json#/properties/format_options
+              hold_policy:
+                $at: core/canonical-product.json#
+              identity:
+                $at: core/product-identity.json#/allOf/0
+              installments:
+                $at: core/canonical-product.json#/properties/installments
+              list_applications:
+                $at: core/canonical-product.json#/properties/list_applications
+              max_optimization_goals:
+                $at: core/canonical-product.json#/properties/max_optimization_goals
+              measurement_terms:
+                $at: core/canonical-measurement-terms.json#
+              media_buy_support:
+                $at: core/media-buy-support.json#
+              name:
+                $at: core/canonical-product.json#/properties/name
+              overlay_support:
+                $at: core/targeting-overlay-support.json#
+              performance_standards:
+                $at: core/canonical-product.json#/properties/performance_standards
+              placements:
+                $at: core/canonical-product.json#/properties/placements
+              pricing_options:
+                $at: core/canonical-product.json#/properties/pricing_options
+              product_card:
+                $at: core/product-card.json#
+              product_card_detailed:
+                $at: core/product-card-detailed.json#
+              product_id:
+                $at: core/canonical-product.json#/properties/product_id
+              publisher_properties:
+                $at: core/canonical-product.json#/properties/publisher_properties
+              reporting_capabilities:
+                $at: core/canonical-reporting-capabilities.json#
+              signal_targeting_allowed:
+                $at: core/canonical-product.json#/properties/signal_targeting_allowed
+              signal_targeting_rules:
+                $at: core/signal-targeting-rules.json#
+              simulated:
+                $at: core/canonical-product.json#/properties/simulated
+              simulated_disclosure:
+                $at: core/canonical-product.json#/properties/simulated_disclosure
+              social_placement_surfaces:
+                $at: core/canonical-product.json#/properties/social_placement_surfaces
+              sponsored_placement_types:
+                $at: core/canonical-product.json#/properties/sponsored_placement_types
+              targeting_resolution:
+                $at: core/product-targeting-resolution.json#
+              video_placement_types:
+                $at: core/canonical-product.json#/properties/video_placement_types
+          - if:
+              $at: core/canonical-product.json#/allOf/0/if
+            then:
+              $at: core/canonical-product.json#/allOf/0/then
+          - if:
+              $at: core/canonical-product.json#/allOf/1/if
+            then:
+              $at: core/canonical-product.json#/allOf/1/then
+          - if:
+              $at: core/canonical-product.json#/allOf/2/if
+            then:
+              $at: core/canonical-product.json#/allOf/2/then
+    direction: both
+    side: response
+  - location: media-buy/request-proposals-async-response-submitted.json#
+    keyword: allOf
+    new:
+      not:
+        anyOf:
+          - required:
+              - response_status
+          - required:
+              - task_status
+    direction: both
+    side: response
+  - location: media-buy/request-proposals-async-response-submitted.json#
+    keyword: allOf
+    new:
+      not:
+        anyOf:
+          - required:
+              - feed_version
+          - required:
+              - pagination
+          - required:
+              - pricing_version
+          - required:
+              - refinement_applied
+          - required:
+              - unchanged
+          - required:
+              - wholesale_feed_version
+    direction: both
+    side: response
+  - location: media-buy/request-proposals-response.json#
+    keyword: (root)
+    old:
+      present: true
+    direction: both
+    side: response
+  - location: protocol/get-adcp-capabilities-response.json#
+    keyword: (root)
+    old:
+      present: true
+    direction: both
+    side: response
