@@ -4001,7 +4001,7 @@
     },
     {
       "file": "brand/get-brand-identity-response.json",
-      "pointer": "/oneOf/0/properties/colors/properties/accent/oneOf/1",
+      "pointer": "/oneOf/0/properties/colors/properties/accent",
       "bound": "maxItems",
       "value": 16,
       "release": "3.3.0",
@@ -4013,7 +4013,7 @@
     },
     {
       "file": "brand/get-brand-identity-response.json",
-      "pointer": "/oneOf/0/properties/colors/properties/background/oneOf/1",
+      "pointer": "/oneOf/0/properties/colors/properties/background",
       "bound": "maxItems",
       "value": 16,
       "release": "3.3.0",
@@ -4025,7 +4025,7 @@
     },
     {
       "file": "brand/get-brand-identity-response.json",
-      "pointer": "/oneOf/0/properties/colors/properties/primary/oneOf/1",
+      "pointer": "/oneOf/0/properties/colors/properties/primary",
       "bound": "maxItems",
       "value": 16,
       "release": "3.3.0",
@@ -4037,7 +4037,7 @@
     },
     {
       "file": "brand/get-brand-identity-response.json",
-      "pointer": "/oneOf/0/properties/colors/properties/secondary/oneOf/1",
+      "pointer": "/oneOf/0/properties/colors/properties/secondary",
       "bound": "maxItems",
       "value": 16,
       "release": "3.3.0",
@@ -4049,7 +4049,7 @@
     },
     {
       "file": "brand/get-brand-identity-response.json",
-      "pointer": "/oneOf/0/properties/colors/properties/text/oneOf/1",
+      "pointer": "/oneOf/0/properties/colors/properties/text",
       "bound": "maxItems",
       "value": 16,
       "release": "3.3.0",
