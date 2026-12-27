@@ -185,9 +185,14 @@ const ACTIVE_SURFACE_VERSION = semver.prerelease(PACKAGE_VERSION)
 // 608,015 bytes (593.76 KiB); bound it at 594 KiB. Merged with #9180 after
 // main's 145de80ba4 (brand_kit_override.fonts, #9621, its font role named
 // core/brand-kit-font-role.json here; Dutch postal systems, #9592): 631,131
-// bytes (616.34 KiB); bound it at 617 KiB.
+// bytes (616.34 KiB); bound it at 617 KiB. Merged with #9180 after main's
+// 8dbbcecadc (main's additions net of its 4.0 removals, #9463, which take
+// main's context from 499,254 to 499,625 bytes; core/hex-color-list.json, the
+// array-only color role list that get_brand_identity takes in 4.0 while
+// brand_kit_override keeps core/color-value.json): 632,784 bytes (617.95 KiB);
+// bound it at 618 KiB.
 const MODEL_CONTEXT_BUDGET_KIB = {
-  'media-buy': 617,
+  'media-buy': 618,
   // The further repeated scalar concepts of #8525 bring it to 434,267 bytes /
   // 424.09 KiB, repeated enums to 436,047 bytes / 425.83 KiB, and every remaining
   // repeat to 446,778 bytes / 436.31 KiB, and pointing every site at one
@@ -345,8 +350,11 @@ const MODEL_CONTEXT_BUDGET_KIB = {
 // after main's 5f4f195655: 1_493_792 bytes; bound at 1_494_000. Merged with
 // #9202 after main's 145de80ba4 (Dutch postal systems, #9592; the read-only
 // macro_resolution_capabilities text, #9619; brand_kit_override.fonts,
-// #9621): 1_500_776 bytes; bound at 1_501_000.
-const PARITY_COMPILE_LIMIT = 1_501_000;
+// #9621): 1_500_776 bytes; bound at 1_501_000. Merged with #9202 after main's
+// 8dbbcecadc (main's additions net of its 4.0 removals, #9463; #8536's
+// 15-significant-digit rule on core/money.json's amount;
+// core/hex-color-list.json): 1_506_856 bytes; bound at 1_507_000.
+const PARITY_COMPILE_LIMIT = 1_507_000;
 
 function readJson(filename) {
   return JSON.parse(fs.readFileSync(filename, 'utf8'));
@@ -1510,8 +1518,12 @@ test('generated MCP projection covers every tool within AdCP safety bounds', () 
   // of this series to 26,317,378 bytes (25.10 MiB), so the cap moves to 26 MiB.
   // Pointing the remaining object copies at their definitions, through the
   // content standards fields, brings it to 27,268,533 bytes (26.01 MiB), so
-  // the cap moves to 27 MiB.
-  assert.ok(totalBytes < 27 * 1024 * 1024, `projection is unexpectedly large: ${totalBytes} bytes`);
+  // the cap moves to 27 MiB. Merged with #9180 after main's 8dbbcecadc, whose
+  // additions net of its 4.0 removals (#9463) take main's projection from
+  // 24,565,955 to 24,752,397 bytes, and with core/hex-color-list.json, the
+  // array-only color role list that get_brand_identity takes in 4.0, it
+  // measures 28,425,379 bytes (27.11 MiB), so the cap moves to 28 MiB.
+  assert.ok(totalBytes < 28 * 1024 * 1024, `projection is unexpectedly large: ${totalBytes} bytes`);
 
   const draft07 = createValidator(AjvDraft07);
   const draft2020 = createValidator(Ajv2020);

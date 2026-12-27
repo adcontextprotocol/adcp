@@ -79,10 +79,10 @@ function validProduct(overrides = {}) {
         property_ids: ['daily_pulse']
       }
     ],
-    format_ids: [
+    format_options: [
       {
-        agent_url: 'https://creative.adcontextprotocol.org',
-        id: 'display_728x90'
+        format_kind: 'image',
+        params: { width: 728, height: 90 }
       }
     ],
     placements: [

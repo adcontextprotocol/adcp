@@ -487,7 +487,7 @@ test("compact direct-buy lifecycle threads versioned offers through control read
   const readback = byTask("get_media_buys");
   const phasesById = new Map(storyboard.phases.map((phase) => [phase.id, phase]));
 
-  assert.equal(storyboard.version, "1.2.0");
+  assert.equal(storyboard.version, "1.3.0");
   // 3.3 (adcp#8933): a compact seller with a creative library lists assign.
   const declared = phasesById.get("assignment_operations_declared");
   assert.deepEqual(declared.depends_on, []);
@@ -589,7 +589,7 @@ test("compact direct-buy lifecycle threads versioned offers through control read
   assert.equal(control.sample_request.media_buy_id, "$context.direct_media_buy_id");
   assert.equal(control.sample_request.revision, "$context.direct_buy_revision");
   assert.equal(control.sample_request.daily_budget_cap, 100);
-  assert.match(control.sample_request.idempotency_key, /^\$generate:uuid_v4#/);
+  assert.equal(control.sample_request.idempotency_key, "$context.first_control_key");
   assert.equal(
     validation(control, "field_equals_context", "media_buy_status")?.context_key,
     "direct_buy_status"
@@ -658,6 +658,22 @@ test("compact direct-buy lifecycle threads versioned offers through control read
     )?.context_key,
     "direct_accepted_terms_digest"
   );
+});
+
+test("compact direct-buy lifecycle retries the first control after a later one", () => {
+  const byId = new Map(steps(readStoryboard("compact_direct_buy_lifecycle")).map((step) => [step.id, step]));
+  const first = byId.get("cap_compact_direct_buy_daily_budget");
+  const later = byId.get("lower_cap_again");
+  const retry = byId.get("retry_first_control");
+  const stale = byId.get("reject_stale_revision");
+
+  assert.equal(later.sample_request.revision, "$context.controlled_revision");
+  assert.deepEqual(retry.sample_request, first.sample_request);
+  assert.equal(validation(retry, "field_value", "replayed")?.value, true);
+  assert.equal(validation(retry, "field_equals_context", "revision")?.context_key, "controlled_revision");
+  assert.equal(stale.sample_request.revision, first.sample_request.revision);
+  assert.notEqual(stale.sample_request.idempotency_key, first.sample_request.idempotency_key);
+  assert.equal(stale.validations.find((check) => check.check === "error_code")?.value, "CONFLICT");
 });
 
 test("compact direct-buy controller docs publish the pricing and snapshot contract", () => {

@@ -15,17 +15,17 @@ A creative manifest supplies concrete assets that satisfy a canonical format dec
 {
   "format_kind": "image",
   "assets": {
-    "image_main": {
+    "image_main": [{
       "asset_type": "image",
       "url": "https://cdn.acmeoutdoor.example/trail-pro-300x250.png",
       "width": 300,
       "height": 250,
       "alt_text": "Trail Pro hiking boot on a mountain path"
-    },
-    "landing_page_url": {
+    }],
+    "landing_page_url": [{
       "asset_type": "url",
       "url": "https://acmeoutdoor.example/trail-pro"
-    }
+    }]
   }
 }
 ```
@@ -52,13 +52,13 @@ Publisher option:
     "format_option_id": "vertical_video"
   },
   "assets": {
-    "video_main": {
+    "video_main": [{
       "asset_type": "video",
       "url": "https://cdn.acmeoutdoor.example/vertical-launch.mp4",
       "width": 1080,
       "height": 1920,
       "duration_ms": 30000
-    }
+    }]
   }
 }
 ```
@@ -73,12 +73,12 @@ Product-local option:
     "format_option_id": "homepage_image_300x250"
   },
   "assets": {
-    "image_main": {
+    "image_main": [{
       "asset_type": "image",
       "url": "https://cdn.acmeoutdoor.example/homepage.png",
       "width": 300,
       "height": 250
-    }
+    }]
   }
 }
 ```
@@ -100,7 +100,7 @@ A product-scoped reference resolves only with the enclosing product/package cont
 {
   "creative_manifest": {
     "format_kind": "video_hosted",
-    "assets": { "video_main": { "asset_type": "video", "url": "https://cdn.acmeoutdoor.example/launch.mp4" } }
+    "assets": { "video_main": [{ "asset_type": "video", "url": "https://cdn.acmeoutdoor.example/launch.mp4" }] }
   }
 }
 ```

@@ -56,9 +56,12 @@ classification would expose private thresholds or enforcement controls.
 
 ### Compact operations form a saga
 
-Each compact mutation is atomic by itself, but a workflow containing more than
-one mutation is not atomic as a group. In particular, purchase followed by
-creative sync has this boundary:
+Each compact mutation is atomic by itself. From 4.0, `buy_products` and
+`accept_proposal` book everything the request asks for or nothing, under the
+rules on their task pages: see [`buy_products`](/docs/media-buy/task-reference/buy_products#all-or-nothing)
+and [`accept_proposal`](/docs/media-buy/task-reference/accept_proposal#all-or-nothing).
+A workflow containing more than one mutation is not atomic as a group. In
+particular, purchase followed by creative sync has this boundary:
 
 1. `buy_products` or `accept_proposal` commits the MediaBuy and returns
    `purchase_bindings[]` with seller-assigned package IDs.
@@ -91,6 +94,40 @@ terms; an exact set is lossless only when it is already captured by the
 proposal being accepted. The MediaBuy `name` is not lossy: both compact
 commitment requests accept the buyer's display label and return the persisted
 value outside the accepted commercial terms.
+
+### Booking one request in several systems
+
+This section is guidance, not a rule. The rule is the result the buyer sees,
+stated on the [`buy_products`](/docs/media-buy/task-reference/buy_products#all-or-nothing)
+and [`accept_proposal`](/docs/media-buy/task-reference/accept_proposal#all-or-nothing)
+pages. A seller that books one request in more than one system, such as two ad
+servers or several modules behind one agent, can get there this way:
+
+- Check every purchase before the first booking. Book last a part that cannot
+  be cancelled.
+- If a later part is refused, undo the earlier ones before you answer. Use
+  `submitted` when that takes time.
+- If a system refuses to cancel, that booking is the seller's own. For an
+  amendment, the seller carries the difference, and the buyer's running lines
+  continue under the old terms.
+- Restore the holds that the booking used. A seller that cannot rely on this in
+  one of its systems sets `hold_policy.available: false` for those products, or
+  offers separate proposals.
+- If a hold is lost in spite of this, or comes back behind another buyer's
+  hold, the seller has broken its commitment. It tells the buyer in the
+  refusal, so that the buyer can ask for a new proposal.
+
+Whether the retry key is released after an undo, and what the error carries,
+is in [Mutation outcome](/docs/building/by-layer/L3/error-handling#mutation-outcome).
+Which downstream key a resend uses for a call the seller undid is in rule 10 of
+[Request Safety → Idempotency](/docs/building/by-layer/L1/security#idempotency).
+
+The rule leaves three things as they are. A seller can still return
+`warnings[]` on a success. A platform can still stop one package in review
+after the seller commits the buy; the spec has no field for that yet
+([#8861](https://github.com/adcontextprotocol/adcp/issues/8861)). A creative
+that fails after the purchase does not undo the purchase, as the saga above
+describes.
 
 ## State machine
 
@@ -321,7 +358,7 @@ When a media buy reaches `rejected`, `canceled`, or `completed`, creative assign
 | `status` | Operational state | `pending_creatives`, `pending_start`, `active`, `paused`, `completed`, `rejected`, `canceled` |
 | `health` | Dependency state | `ok`, `impaired` |
 
-The two are orthogonal. A buy can be `paused`-and-impaired, `pending_creatives`-and-impaired, or `active`-and-impaired. Health does not change `status`; `valid_actions` is unaffected.
+The two are orthogonal. A buy can be `paused`-and-impaired, `pending_creatives`-and-impaired, or `active`-and-impaired. Health does not change `status`; `available_actions` is unaffected.
 
 ### When `health` is `impaired`
 

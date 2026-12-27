@@ -102,15 +102,6 @@
           ],
           "description": "Accepted media-buy-authored bidding policy with goal binding and monetary denomination preserved. Packages that inherit it omit package.bidding; explicit package policies, including `{automatic:true}`, remain at package scope."
         },
-        "valid_actions": {
-          "type": "array",
-          "deprecated": true,
-          "x-removed-in": "4.0.0",
-          "description": "Flat-vocabulary actions the buyer can perform on this media buy after creation. Saves a round-trip to get_media_buys. Deprecated in favor of `available_actions[]`, which carries mode, optional SLA, and in 3.2 an optional change_term_id. Sellers SHOULD populate both during the 3.x deprecation window; consumers MUST prefer `available_actions[]` when both are present. Removed in 4.0.",
-          "items": {
-            "$ref": "/schemas/enums/media-buy-valid-action.json"
-          }
-        },
         "available_actions": {
           "type": "array",
           "description": "Structured per-buy resolution of actions available immediately after creation. Authoritative — see `get-media-buys-response.json` for full semantics.",

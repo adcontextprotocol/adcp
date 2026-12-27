@@ -68,7 +68,7 @@
           },
           "assets": {
             "$ref": "/schemas/core/localized-creative-assets.json",
-            "description": "Materialized locale-specific asset overrides keyed by the same slot IDs as the source creative. Missing slots inherit source assets."
+            "description": "Materialized locale-specific asset overrides keyed by the same slot IDs as the source creative, each an array of assets (a one-item array for a single-valued slot). Missing slots inherit source assets. 4.0 removes the single-object slot value (#8477)."
           }
         },
         "required": ["locale_variant_id", "locale", "assets"],
