@@ -37,6 +37,10 @@ vi.mock('../../../src/addie/mcp/admin-tools.js', () => ({
   isSlackUserAAOAdmin: mocks.isAdmin,
   isAuthenticatedUserAAOAdmin: mocks.isAdmin,
 }));
+vi.mock('../../../src/addie/admin-status-lookup.js', async (importOriginal) => ({
+  ...await importOriginal<object>(),
+  isAuthenticatedUserAAOAdmin: mocks.isAdmin,
+}));
 
 import { createCollaborationToolHandlers } from '../../../src/addie/mcp/collaboration-tools.js';
 import { createMemberToolHandlers } from '../../../src/addie/mcp/member-tools.js';
@@ -92,6 +96,32 @@ describe('get_working_group member list', () => {
     mocks.isLeader.mockResolvedValue(leader);
     const text = await listMembers();
     expect(text).toContain('Quinn Quiet (Quiet Org) — quinn@fixture.test');
+  });
+
+  describe('on the web', () => {
+    // The context holds the canonical person; the principal holds the credential that signed in.
+    const listOnWeb = async (principal?: any) => String(await createMemberToolHandlers(context, undefined, undefined, undefined, principal)
+      .get('get_working_group')!({ slug: 'fixture', include_members: true }));
+
+    beforeEach(() => {
+      mocks.isLeader.mockImplementation(async (_group: string, userId: string) => userId === 'user_asker');
+    });
+
+    it.each([
+      ['a linked credential of a leader', { id: 'user_asker', authWorkosUserId: 'user_linked' }],
+      ['a different credential', { id: 'user_other' }],
+      ['no credential', undefined],
+    ])('does not take leadership from the context for %s', async (_who, principal) => {
+      const text = await listOnWeb(principal);
+      expect(text).toContain('Pat Public (Public Org)');
+      expect(text).not.toContain('Quinn');
+      expect(text).not.toContain('@');
+      expect(mocks.getMembershipsByWorkingGroup).not.toHaveBeenCalled();
+    });
+
+    it('gives a leader signed in with their own credential the full list', async () => {
+      expect(await listOnWeb({ id: 'user_asker' })).toContain('Quinn Quiet (Quiet Org) — quinn@fixture.test');
+    });
   });
 
   it('refuses the list of a private group', async () => {

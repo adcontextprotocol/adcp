@@ -2658,9 +2658,12 @@ export function createMemberToolHandlers(
 
       // Same rule as the group page: full details for site admins and leaders
       // of this group, public profiles for everyone else who is signed in.
+      // Leadership is checked for the authenticated credential, never for a
+      // person the context was filled in with.
       const memberUserId = memberContext?.workos_user?.workos_user_id;
+      const leaderCredentialId = contentAdminPrincipal?.authWorkosUserId ?? contentAdminPrincipal?.id;
       const canViewDetail = isAdmin
-        || (memberUserId ? await workingGroupDb.isLeader(group.id, memberUserId) : false);
+        || (leaderCredentialId ? await workingGroupDb.isLeader(group.id, leaderCredentialId) : false);
 
       if (group.is_private && !canViewDetail) {
         response += `_Member list is only available to admins and group leaders for private groups._\n`;
