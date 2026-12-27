@@ -802,3 +802,48 @@ it.each(['list_products', 'list_creative_formats', 'sync_catalogs'])(
     expect(result).toMatchObject({ status: 'error', telemetry: { error_code: 'INVALID_REQUEST', error_category: 'protocol' } });
   },
 );
+
+describe('idempotency advice after a rejected mutation', () => {
+  const rejected = async (mutationOutcome?: string) => {
+    executeRemoteTask.mockReset();
+    executeRemoteTask.mockResolvedValue({
+      success: false,
+      status: 'failed',
+      error: 'rejected',
+      adcpError: { code: 'VALIDATION_ERROR', recovery: 'correctable', mutation_outcome: mutationOutcome },
+    });
+    return modelContext(await createAdcpToolHandlers(null).get('call_adcp_task')?.({
+      agent_url: 'https://seller.example/mcp',
+      task: 'create_media_buy',
+      params: {
+        idempotency_key: 'same-logical-operation-key',
+        account: { account_id: 'acc_1' },
+        brand: { domain: 'acme.example' },
+        proposal_id: 'prop_1',
+        total_budget: { amount: 1000, currency: 'USD' },
+        start_time: 'asap',
+        end_time: '2030-01-01T00:00:00Z',
+      },
+    }));
+  };
+
+  it('asks for a fresh key when the seller confirms nothing was applied', async () => {
+    const advice = await rejected('not_applied');
+    expect(advice).toContain('send it with a fresh idempotency_key');
+    expect(advice).not.toContain('Keep the same idempotency_key');
+  });
+
+  it.each(['unknown', 'applied', undefined])('keeps the key and reconciles when mutation_outcome is %s', async outcome => {
+    const advice = await rejected(outcome);
+    expect(advice).toContain('Keep the same idempotency_key and do not change the request');
+    expect(advice).toContain('read current state first');
+  });
+
+  it('applies the same rule to errors returned in a response payload', () => {
+    const advice = (outcomes: string[]) => modelContext(adcpTaskResponse('create_media_buy', {
+      errors: outcomes.map(mutation_outcome => ({ code: 'VALIDATION_ERROR', mutation_outcome })),
+    }));
+    expect(advice(['not_applied'])).toContain('send it with a fresh idempotency_key');
+    expect(advice(['not_applied', 'unknown'])).toContain('Keep the same idempotency_key');
+  });
+});

@@ -298,20 +298,20 @@ test('coordinated placement manifests namespace component assets', () => {
     assets: {},
     component_assets: {
       masthead: {
-        image_main: {
+        image_main: [{
           asset_type: 'image',
           url: 'https://cdn.streamhaus.example/masthead.png',
           width: 970,
           height: 250,
-        },
+        }],
       },
       skin: {
-        image_main: {
+        image_main: [{
           asset_type: 'image',
           url: 'https://cdn.streamhaus.example/skin.png',
           width: 2560,
           height: 1440,
-        },
+        }],
       },
     },
   }), true, JSON.stringify(validateManifest.errors));

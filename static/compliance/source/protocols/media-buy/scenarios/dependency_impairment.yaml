@@ -297,11 +297,11 @@ phases:
                 format_option_id: "$context.format_option_id"
               assets:
                 image:
-                  asset_type: "image"
-                  url: "https://cdn.pinnacle-agency.example/acme-dep-banner.png"
-                  width: 300
-                  height: 250
-                  mime_type: "image/png"
+                  - asset_type: "image"
+                    url: "https://cdn.pinnacle-agency.example/acme-dep-banner.png"
+                    width: 300
+                    height: 250
+                    mime_type: "image/png"
           idempotency_key: "$generate:uuid_v4#dependency_impairment_sync_creative"
           context:
             correlation_id: "dependency_impairment--sync_creative"
@@ -646,11 +646,11 @@ phases:
                 format_option_id: "$context.format_option_id"
               assets:
                 image:
-                  asset_type: "image"
-                  url: "https://cdn.pinnacle-agency.example/acme-dep-banner-replacement.png"
-                  width: 300
-                  height: 250
-                  mime_type: "image/png"
+                  - asset_type: "image"
+                    url: "https://cdn.pinnacle-agency.example/acme-dep-banner-replacement.png"
+                    width: 300
+                    height: 250
+                    mime_type: "image/png"
           idempotency_key: "$generate:uuid_v4#dependency_impairment_sync_replacement"
           context:
             correlation_id: "dependency_impairment--sync_replacement_creative"

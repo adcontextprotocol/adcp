@@ -6,6 +6,8 @@ import * as databaseClient from '../../src/db/client.js';
 import { closeDatabase, initializeDatabase } from '../../src/db/client.js';
 import { runMigrations } from '../../src/db/migrate.js';
 import { ComplianceDatabase, type RecordComplianceRunInput } from '../../src/db/compliance-db.js';
+import { BADGE_WITHHELD_NEEDS_CREDENTIALS_MESSAGE, NEEDS_CREDENTIALS_HEADLINE } from '../../src/compliance/auth-refusal.js';
+import { runBadgeFanOut } from '../../src/services/badge-issuance.js';
 import {
   claimHeartbeatAgents,
   createHeartbeatProcessIdentity,
@@ -172,6 +174,185 @@ describe.skipIf(!process.env.DATABASE_URL)('compliance publication transaction',
     expect((await db.getComplianceHistory(agentUrl)).map(run => run.id)).toEqual([complete.run.id]);
     expect(await db.getLatestObservations(agentUrl)).toEqual(input.observations_json);
     expect(await db.getLatestDeclaredSpecialisms(agentUrl)).toEqual(input.agent_profile_json.specialisms);
+  });
+
+  it('publishes an anonymous refused run as not graded, with no failure or storyboard verdict, and degrades its badge', async () => {
+    const url = `https://${randomUUID()}.example.test/mcp`;
+    const tables = ['agent_compliance_step_diagnostics', 'agent_storyboard_status', 'agent_verification_badges',
+      'agent_compliance_status', 'agent_compliance_runs', 'agent_registry_metadata'];
+    try {
+      await db.upsertRegistryMetadata(url, { lifecycle_stage: 'production' });
+      const graded = await db.recordComplianceRun({
+        ...input, agent_url: url, overall_status: 'failing', headline: '2 partial, 3 failing',
+        storyboard_statuses: [{ storyboard_id: 'first', status: 'failing', steps_passed: 0, steps_total: 1 }],
+      });
+      await db.upsertBadge({ agent_url: url, role: 'signals', adcp_version: '3.1', verified_specialisms: ['signals-audience-activation'] });
+      const before = await db.getComplianceStatus(url);
+      const scheduleBefore = (await pool.query(
+        'SELECT next_compliance_check_at, compliance_inconclusive_streak FROM agent_registry_metadata WHERE agent_url = $1', [url],
+      )).rows[0];
+      expect(before).toMatchObject({ status: 'failing', last_run_id: graded.run.id });
+
+      // A dry run never publishes, even when it could not be graded.
+      const dry = await db.recordComplianceRun({
+        ...input, agent_url: url, overall_status: 'failing', headline: NEEDS_CREDENTIALS_HEADLINE,
+        is_authoritative: false, not_graded_reason: 'needs_credentials', dry_run: true,
+      });
+      expect(dry.degradedBadges).toBeUndefined();
+      expect((await db.getComplianceStatus(url))?.status).toBe('failing');
+
+      const notGraded = await db.recordComplianceRun({
+        ...input, agent_url: url, overall_status: 'failing', headline: NEEDS_CREDENTIALS_HEADLINE,
+        is_authoritative: false, not_graded_reason: 'needs_credentials',
+        notices_json: [{ severity: 'warning', code: 'needs_credentials', message: NEEDS_CREDENTIALS_HEADLINE }],
+        storyboard_statuses: [{ storyboard_id: 'first', status: 'failing', steps_passed: 0, steps_total: 1 }],
+        step_diagnostics: [{ storyboard_id: 'first', phase_id: 'buy', step_id: 'get_products', task: 'get_products',
+          step_passed: false, error_text: 'Error POSTing to endpoint: {"error":"signed_out"}' }],
+      });
+      expect(notGraded.run).toMatchObject({ is_authoritative: false, completeness: 'complete', dry_run: false });
+      expect(notGraded.statusTransition).toBeNull();
+      expect(notGraded.degradedBadges).toEqual([{ role: 'signals', adcp_version: '3.1' }]);
+
+      const after = await db.getComplianceStatus(url);
+      expect(after).toMatchObject({
+        status: 'unknown', previous_status: 'failing', headline: NEEDS_CREDENTIALS_HEADLINE,
+        streak_days: 0, tracks_summary_json: {},
+      });
+      // Not a failure: the failure timestamp still belongs to the graded run.
+      expect(after?.last_failed_at?.toISOString()).toBe(before?.last_failed_at?.toISOString());
+      // Not revoked: the badge enters a failing run's 48-hour grace, still
+      // shown, with its signed token cleared as any degrade clears it.
+      expect(await db.getBadgesForAgent(url)).toEqual([
+        expect.objectContaining({ role: 'signals', adcp_version: '3.1', status: 'degraded' }),
+      ]);
+      const degradedRow = (await pool.query(
+        `SELECT status, degraded_at, revoked_at, revocation_reason, verification_token
+         FROM agent_verification_badges WHERE agent_url = $1`, [url],
+      )).rows;
+      expect(degradedRow).toEqual([{
+        status: 'degraded', degraded_at: expect.any(Date), revoked_at: null,
+        revocation_reason: null, verification_token: null,
+      }]);
+      expect(await db.getStoryboardStatuses(url)).toEqual([]);
+      // Owner evidence is kept; the public history and the schedule are untouched.
+      expect((await db.getStepDiagnostics(url, { runId: notGraded.run.id }))[0].error_text).toContain('signed_out');
+      expect((await db.getComplianceHistory(url)).map(run => run.id)).toEqual([graded.run.id]);
+      expect((await pool.query(
+        'SELECT next_compliance_check_at, compliance_inconclusive_streak FROM agent_registry_metadata WHERE agent_url = $1', [url],
+      )).rows[0]).toEqual(scheduleBefore);
+
+      // The next graded run replaces the card as usual.
+      await db.recordComplianceRun({ ...input, agent_url: url });
+      expect((await db.getComplianceStatus(url))?.status).toBe('passing');
+    } finally {
+      for (const table of tables) {
+        // Table names are fixed test constants, never request data.
+        await pool.query(`DELETE FROM ${table} WHERE agent_url = $1`, [url]);
+      }
+    }
+  });
+
+  // adcp#9701 badge policy: a graded run that skipped any step for lack of a
+  // credential publishes its grade but never awards or renews a badge; a
+  // not-graded run degrades it with a failing run's 48-hour grace, and a
+  // passing credentialed run inside the grace restores it.
+  it('withholds badge award and renewal on a credential-skipped run, end to end', async () => {
+    const url = `https://${randomUUID()}.example.test/mcp`;
+    const orgId = `org_badge_withheld_${randomUUID()}`;
+    const tables = ['agent_compliance_step_diagnostics', 'agent_storyboard_status', 'agent_verification_badges',
+      'agent_compliance_status', 'agent_compliance_runs', 'agent_registry_metadata'];
+    const profile = { specialisms: ['sales-broadcast-tv'], adcp_supported_versions: ['3.1'] };
+    const graded: RecordComplianceRunInput = {
+      ...input, agent_url: url, agent_profile_json: profile, notices_json: [],
+      storyboard_statuses: [{ storyboard_id: 'sales_broadcast_tv', status: 'passing', steps_passed: 3, steps_total: 3 }],
+    };
+    const mixed: RecordComplianceRunInput = {
+      ...graded,
+      headline: '1 passing; 1 step(s) not graded (needs credentials)',
+      notices_json: [{ severity: 'warning', code: 'needs_credentials', message: BADGE_WITHHELD_NEEDS_CREDENTIALS_MESSAGE }],
+    };
+    const fanOut = (run: Awaited<ReturnType<ComplianceDatabase['recordComplianceRun']>>['run']) => runBadgeFanOut({
+      complianceDb: db, agentUrl: url, declaredSpecialisms: profile.specialisms, runId: run.id,
+      adcpVersions: ['3.1'], supportedVersions: profile.adcp_supported_versions, sourceRun: run,
+    });
+    const badgeRow = async () => (await pool.query(
+      'SELECT role, status, grading_source_run_id FROM agent_verification_badges WHERE agent_url = $1', [url],
+    )).rows;
+    try {
+      await pool.query(
+        `INSERT INTO organizations (workos_organization_id, name, membership_tier, subscription_status)
+         VALUES ($1, 'Badge withheld test', 'company_standard', 'active')`,
+        [orgId],
+      );
+      await pool.query(
+        `INSERT INTO member_profiles (workos_organization_id, display_name, slug, agents) VALUES ($1, $2, $3, $4::jsonb)`,
+        [orgId, 'Badge withheld test', `badge-withheld-${randomUUID()}`, JSON.stringify([{ url }])],
+      );
+      await db.upsertRegistryMetadata(url, { lifecycle_stage: 'production' });
+
+      // 1. A passing mixed anonymous run is graded and published, but awards nothing.
+      const firstMixed = await db.recordComplianceRun(mixed);
+      expect(firstMixed.run.is_authoritative).toBe(true);
+      expect(await db.getComplianceStatus(url)).toMatchObject({ status: 'passing', last_run_id: firstMixed.run.id });
+      const withheld = await fanOut(firstMixed.run);
+      expect(withheld.issued).toEqual([]);
+      expect(withheld.withheld).toEqual([{ role: 'media-buy', adcp_version: '3.1' }]);
+      expect(await badgeRow()).toEqual([]);
+      // The owner's card carries the reason.
+      expect(await db.getLatestNotices(url, firstMixed.run.id)).toContainEqual(
+        expect.objectContaining({ code: 'needs_credentials', message: BADGE_WITHHELD_NEEDS_CREDENTIALS_MESSAGE }),
+      );
+
+      // 2. The same evidence from a credentialed run earns the badge.
+      const credentialed = await db.recordComplianceRun(graded);
+      expect((await fanOut(credentialed.run)).issued).toEqual([
+        { role: 'media-buy', specialisms: ['sales-broadcast-tv'], adcp_version: '3.1' },
+      ]);
+      expect(await badgeRow()).toEqual([{ role: 'media-buy', status: 'active', grading_source_run_id: credentialed.run.id }]);
+
+      // 3. A later mixed run does not renew it: the badge keeps the credentialed run's evidence.
+      const laterMixed = await db.recordComplianceRun(mixed);
+      const notRenewed = await fanOut(laterMixed.run);
+      expect(notRenewed.unchanged).toEqual([{ role: 'media-buy', adcp_version: '3.1' }]);
+      expect(await badgeRow()).toEqual([{ role: 'media-buy', status: 'active', grading_source_run_id: credentialed.run.id }]);
+
+      // 4. A not-graded run degrades it, keeping the credentialed evidence:
+      //    the same 48-hour grace as a failing run, not an immediate revoke.
+      const notGradedInput: RecordComplianceRunInput = {
+        ...mixed, headline: NEEDS_CREDENTIALS_HEADLINE, is_authoritative: false, not_graded_reason: 'needs_credentials',
+        notices_json: [{ severity: 'warning', code: 'needs_credentials', message: NEEDS_CREDENTIALS_HEADLINE }],
+      };
+      const notGraded = await db.recordComplianceRun(notGradedInput);
+      expect(notGraded.degradedBadges).toEqual([{ role: 'media-buy', adcp_version: '3.1' }]);
+      expect(await badgeRow()).toEqual([{ role: 'media-buy', status: 'degraded', grading_source_run_id: credentialed.run.id }]);
+
+      // 5. A later mixed run cannot restore it: it withholds and leaves the
+      //    badge degraded.
+      const mixedAfterNotGraded = await db.recordComplianceRun(mixed);
+      expect((await fanOut(mixedAfterNotGraded.run)).withheld).toEqual([{ role: 'media-buy', adcp_version: '3.1' }]);
+      expect(await badgeRow()).toEqual([{ role: 'media-buy', status: 'degraded', grading_source_run_id: credentialed.run.id }]);
+
+      // 6. A passing credentialed run inside the grace restores it through
+      //    the ordinary fan-out: nothing about the not-graded state blocks it.
+      await pool.query(
+        `UPDATE agent_verification_badges SET degraded_at = NOW() - INTERVAL '30 hours' WHERE agent_url = $1`, [url],
+      );
+      const restoring = await db.recordComplianceRun(graded);
+      const restored = await fanOut(restoring.run);
+      expect(restored.unchanged).toEqual([{ role: 'media-buy', adcp_version: '3.1' }]);
+      expect(restored.withheld).toBeUndefined();
+      expect(await badgeRow()).toEqual([{ role: 'media-buy', status: 'active', grading_source_run_id: restoring.run.id }]);
+      expect((await pool.query(
+        'SELECT degraded_at FROM agent_verification_badges WHERE agent_url = $1', [url],
+      )).rows).toEqual([{ degraded_at: null }]);
+    } finally {
+      for (const table of tables) {
+        // Table names are fixed test constants, never request data.
+        await pool.query(`DELETE FROM ${table} WHERE agent_url = $1`, [url]);
+      }
+      await pool.query('DELETE FROM member_profiles WHERE workos_organization_id = $1', [orgId]);
+      await pool.query('DELETE FROM organizations WHERE workos_organization_id = $1', [orgId]);
+    }
   });
 
   it('keeps scheduler locks and deferrals out of the authoritative timestamp', async () => {

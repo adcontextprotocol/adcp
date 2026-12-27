@@ -313,12 +313,12 @@ const NEGATIVE_CASES = {
       doc: {
         format_kind: 'audio_vast',
         assets: {
-          vast_tag: {
+          vast_tag: [{
             asset_type: 'vast',
             delivery_type: 'url',
             url: 'https://vast.example/audio.xml',
             vast_version: '4.3',
-          },
+          }],
         },
       },
     },
@@ -328,11 +328,11 @@ const NEGATIVE_CASES = {
       doc: {
         format_kind: 'audio_vast',
         assets: {
-          vast_tag: {
+          vast_tag: [{
             asset_type: 'vast',
             delivery_type: 'url',
             url: 'https://vast.example/audio.xml',
-          },
+          }],
         },
       },
     },
@@ -346,12 +346,12 @@ const NEGATIVE_CASES = {
         format_kind: 'audio_vast',
         source: { system: 'buyer-library', source_representation: 'VAST 4.3 audio' },
         assets: {
-          vast_tag: {
+          vast_tag: [{
             asset_type: 'vast',
             delivery_type: 'url',
             url: 'https://vast.example/audio.xml',
             vast_version: '4.3',
-          },
+          }],
         },
       },
     },
@@ -363,11 +363,11 @@ const NEGATIVE_CASES = {
         format_kind: 'audio_vast',
         source: { system: 'buyer-library', source_representation: 'Unversioned audio' },
         assets: {
-          vast_tag: {
+          vast_tag: [{
             asset_type: 'vast',
             delivery_type: 'url',
             url: 'https://vast.example/audio.xml',
-          },
+          }],
         },
       },
     },

@@ -26,29 +26,14 @@
           "assets": {
             "patternProperties": {
               ".*": {
-                "allOf": [
-                  {
-                    "if": {
-                      "type": "object",
-                      "properties": { "asset_type": { "const": "vast" } },
-                      "required": ["asset_type"]
-                    },
-                    "then": { "required": ["vast_version"] }
+                "items": {
+                  "if": {
+                    "type": "object",
+                    "properties": { "asset_type": { "const": "vast" } },
+                    "required": ["asset_type"]
                   },
-                  {
-                    "if": { "type": "array" },
-                    "then": {
-                      "items": {
-                        "if": {
-                          "type": "object",
-                          "properties": { "asset_type": { "const": "vast" } },
-                          "required": ["asset_type"]
-                        },
-                        "then": { "required": ["vast_version"] }
-                      }
-                    }
-                  }
-                ]
+                  "then": { "required": ["vast_version"] }
+                }
               }
             }
           }

@@ -558,7 +558,7 @@ phases:
           - confirmed_at: timestamp
           - governance_context: echoed back confirming governance was validated
           - packages: confirmed line items
-          - valid_actions: creative sync, get_delivery, etc.
+          - available_actions: creative sync, get_delivery, etc.
 
         sample_request:
           account:
