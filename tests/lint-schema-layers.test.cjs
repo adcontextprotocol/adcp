@@ -227,4 +227,22 @@ test('the baseline records findings by schema pair, fails on stale entries, and 
   });
   assert.equal(grew.status, 1, grew.output);
   assert.match(grew.output, /baseline grew: \[up-edge\] core\/leak\.json → c\/c1\.json is not in the baseline at base/);
+
+  // A move renames an entry: core/leak.json moves to core/leak-moved.json and leaves an alias. The
+  // renamed entry replaces the old one, so the baseline didn't grow.
+  const movedEntry = { rule: 'up-edge', site: 'core/leak-moved.json → c/c1.json' };
+  const renamed = runCase({ ...CLEAN, 'core/leak-moved.json': leak['core/leak.json'], 'core/leak.json': ALIAS('core/leak-moved.json') }, {
+    entries: [movedEntry],
+    args: ['--baseline-ref', 'base'],
+    setup: ({ dir, baseline }) => {
+      const body = fs.readFileSync(baseline, 'utf8');
+      fs.writeFileSync(baseline, JSON.stringify({ $comment: 'fixture', entries: [entry] }));
+      git(dir, 'init', '-q');
+      git(dir, 'add', 'baseline.json');
+      git(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '--no-gpg-sign', '-m', 'base');
+      git(dir, 'tag', 'base');
+      fs.writeFileSync(baseline, body);
+    },
+  });
+  assert.equal(renamed.status, 0, renamed.output);
 });

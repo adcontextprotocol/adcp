@@ -619,11 +619,25 @@ function readBaselineAtRef(ref, baselinePath) {
 
 /**
  * Entries of the current baseline that the previous one lacks. Both are
- * baseline file values ({ entries: [{ rule, site }] }).
+ * baseline file values ({ entries: [{ rule, site }] }). `aliasTargetOf` maps
+ * an alias file in the current tree to the file it references: a previous
+ * entry that names a file since moved counts under the file's new path, so a
+ * move that renames an entry doesn't read as growth.
  */
-function baselineGrowth(current, previous) {
-  const key = (entry) => `${entry.rule} ${entry.site}`;
-  const before = new Set((previous && Array.isArray(previous.entries) ? previous.entries : []).map(key));
+function baselineGrowth(current, previous, aliasTargetOf = () => null) {
+  const moved = (schema) => {
+    const seen = new Set();
+    let file = fileOf(schema);
+    const rest = schema.slice(file.length);
+    while (aliasTargetOf(file) && !seen.has(file)) {
+      seen.add(file);
+      file = aliasTargetOf(file);
+    }
+    return file + rest;
+  };
+  const key = (entry, map = (schema) => schema) =>
+    `${entry.rule} ${String(entry.site).split(' → ').map(map).join(' → ')}`;
+  const before = new Set((previous && Array.isArray(previous.entries) ? previous.entries : []).map((entry) => key(entry, moved)));
   return (current && Array.isArray(current.entries) ? current.entries : []).filter((entry) => !before.has(key(entry)));
 }
 
@@ -697,7 +711,7 @@ function main() {
           const previous = readBaselineAtRef(baselineRef, baselinePath);
           const current = readJson(baselinePath, 'baseline').value;
           if (previous) {
-            for (const entry of baselineGrowth(current, previous)) {
+            for (const entry of baselineGrowth(current, previous, result.model.aliasTargetOf || (() => null))) {
               errors.push(`baseline grew: [${entry.rule}] ${entry.site} is not in the baseline at ${baselineRef}`);
             }
           }
