@@ -506,7 +506,7 @@ An accepted proposal is the immutable commercial envelope attached to its MediaB
 }
 ```
 
-Use `change_kind: "cancellation"` when cancelling the whole buy requires counterparty agreement. To cancel one package, or a share of a purchase, use `change_kind: "amendment"`. The returned draft has `proposal_kind: "media_buy_cancellation"`, identifies the MediaBuy and base revision, and must be finalized before it can be applied through [`accept_proposal`](/docs/media-buy/task-reference/accept_proposal).
+Use `change_kind: "cancellation"` when cancelling the whole buy requires counterparty agreement. The returned draft has `proposal_kind: "media_buy_cancellation"`, identifies the MediaBuy and base revision, and must be finalized before it can be applied through [`accept_proposal`](/docs/media-buy/task-reference/accept_proposal). To cancel one package, or a share of a purchase, use `change_kind: "amendment"`.
 
 **Revising a seller offer.** Experimental in AdCP 3.3. A committed proposal with `proposal_initiator: "seller"` (see [Seller offers](/docs/media-buy/product-discovery/proposal-negotiation#seller-offers)) is a valid `revise` source. The draft is buyer-initiated, keeps the offer's `proposal_kind` (amendment or cancellation), `media_buy_id` and `base_media_buy_revision`, and sets `parent_proposal_id` to the offer. `change_kind` is not required because the kind is inherited. Revising does not extend the offer's `expires_at`; the buyer finalizes and accepts the draft under the usual hold rules.
 
