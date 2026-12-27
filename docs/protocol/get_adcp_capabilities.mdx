@@ -702,6 +702,10 @@ Media-buy protocol capabilities. Only present if `media_buy` is in `supported_pr
 
 `media_buy.buying_modes` lists the [`get_products`](/docs/media-buy/task-reference/get_products) modes a seller accepts: `brief`, `wholesale`, `refine`. When the field is absent it means `["brief"]`. When it is present it is the full list: a seller that leaves out `brief` does not answer briefs, and returns `UNSUPPORTED_FEATURE` for a `get_products` request that carries one. If it also does not list `request_proposals` in `media_buy.lifecycle_tools`, it does not declare `supports_proposals: true`. Buyers read the field before sending a brief.
 
+#### accepts_create_without_creatives
+
+`media_buy.accepts_create_without_creatives` says whether [`create_media_buy`](/docs/media-buy/task-reference/create_media_buy) is accepted when no package carries creatives. With `true`, the buy is accepted and reports `pending_creatives` until a creative is assigned, so a buyer can book while a creative is still in review. With `false`, the seller requires at least one creative at create and returns [`UNSUPPORTED_FEATURE`](/docs/building/verification/compliance-catalog#error-code-unsupported-feature) otherwise. Absence means not declared; buyers MUST NOT read it as `false`. When the flag is absent, send creatives at create or be ready to handle the error.
+
 #### anonymous_discovery
 
 `media_buy.anonymous_discovery` declares whether the seller accepts product-discovery calls without caller credentials. It covers [`list_products`](/docs/media-buy/task-reference/list_products) and [`get_products`](/docs/media-buy/task-reference/get_products) in `brief` or `wholesale` mode. It does not cover proposal refinement or finalization, purchasing, account-scoped reads, or mutations; those operations follow their normative authentication requirements.
