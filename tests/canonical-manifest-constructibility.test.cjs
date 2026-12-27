@@ -31,7 +31,7 @@ function assertSlots(option, assets) {
   const slots = option.params.slots ?? canonical.properties.slots?.default ?? [];
   const params = option.params;
   if (option.params.backup_image_required) {
-    assert.equal(assets.backup_image?.asset_type, 'image', 'required backup must be supplied');
+    assert.equal(assets.backup_image?.[0]?.asset_type, 'image', 'required backup must be supplied');
   }
   for (const slot of slots) {
     const supplied = assets[slot.asset_group_id];
@@ -40,7 +40,8 @@ function assertSlots(option, assets) {
       continue;
     }
     const items = Array.isArray(supplied) ? supplied : [supplied];
-    if (slot.max > 1 || slot.min > 1) assert.ok(Array.isArray(supplied), `${slot.asset_group_id} requires an array`);
+    // 4.0 carries every slot as an array (#8477).
+    assert.ok(Array.isArray(supplied), `${slot.asset_group_id} requires an array`);
     assert.ok(items.length >= Math.max(slot.min ?? 1, params[`${slot.asset_group_id}_min`] ?? 0), `${slot.asset_group_id}: too few values`);
     assert.ok(items.length <= Math.min(slot.max ?? Infinity, params[`${slot.asset_group_id}_max`] ?? Infinity), `${slot.asset_group_id}: too many values`);
     for (const asset of items) {
@@ -116,10 +117,13 @@ for (const row of vectors.cases) {
 }
 
 test('all supported slot names validate asset shapes, including arrays and noncanonical names', () => {
+  // 4.0 removes the single-object slot value (#8477). sync_creatives creative
+  // assets (creative-asset.json) keep it until the SDK runner sends arrays.
+  const syncCreative = assets => ajv.getSchema('/schemas/core/creative-asset.json')({ creative_id: 'acme-banner', name: 'Acme', format_kind: 'html5', assets });
   const validators = [
     ajv.getSchema('/schemas/core/creative-assets.json'),
     assets => validateManifest({ format_kind: 'html5', assets }),
-    assets => ajv.getSchema('/schemas/core/creative-asset.json')({ creative_id: 'acme-banner', name: 'Acme', format_kind: 'html5', assets }),
+    syncCreative,
     assets => ajv.getSchema('/schemas/creative/list-creatives-response.json')({
       status: 'completed',
       query_summary: { total_matching: 1, returned: 1 },
@@ -131,7 +135,7 @@ test('all supported slot names validate asset shapes, including arrays and nonca
   for (const name of ['html5_bundle', 'Hero-Asset', 'hero.asset', 'Hero Asset', '画像', '', '\n']) {
     for (const validate of validators) {
       const valid = { asset_type: 'zip', url: 'https://cdn.acme.example/banner.zip', width: 300, height: 250 };
-      assert.equal(validate({ [name]: valid }), true, name);
+      assert.equal(validate({ [name]: valid }), validate === syncCreative, name);
       assert.equal(validate({ [name]: [valid] }), true, name);
       for (const invalid of [null, 5, {}, [], { asset_type: 'zip' }, { ...valid, height: undefined }]) {
         assert.equal(validate({ [name]: invalid }), false, `${JSON.stringify(name)}: ${JSON.stringify(invalid)}`);
@@ -143,10 +147,9 @@ test('all supported slot names validate asset shapes, including arrays and nonca
 
 test('video briefs retain structured validation inside manifests and repeatable slots', () => {
   const valid = { asset_type: 'video_brief', segments: [{ order: 1, duration_ms: 15000, prompt: 'Acme on a forest trail.' }] };
-  for (const asset of [valid, [valid]]) {
-    assert.equal(validateManifest({ format_kind: 'video_hosted', assets: { video_brief: asset } }), true, JSON.stringify(validateManifest.errors));
-  }
+  assert.equal(validateManifest({ format_kind: 'video_hosted', assets: { video_brief: [valid] } }), true, JSON.stringify(validateManifest.errors));
+  assert.equal(validateManifest({ format_kind: 'video_hosted', assets: { video_brief: valid } }), false, '4.0 removes the single-object slot value');
   for (const invalid of [{ asset_type: 'video_brief' }, { asset_type: 'video_brief', segments: [] }, { ...valid, segments: [{ order: 1, duration_ms: 0 }] }]) {
-    assert.equal(validateManifest({ format_kind: 'video_hosted', assets: { video_brief: invalid } }), false);
+    assert.equal(validateManifest({ format_kind: 'video_hosted', assets: { video_brief: [invalid] } }), false);
   }
 });

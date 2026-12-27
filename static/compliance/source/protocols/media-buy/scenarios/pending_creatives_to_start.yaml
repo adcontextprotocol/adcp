@@ -123,7 +123,7 @@ phases:
     title: "Create media buy without creative_assignments"
     narrative: |
       The buyer intentionally omits creative_assignments. The seller must accept the
-      buy, persist it, and return media_buy_status: pending_creatives with valid_actions
+      buy, persist it, and return media_buy_status: pending_creatives with available_actions
       including sync_creatives.
 
     steps:
@@ -140,7 +140,7 @@ phases:
           - media_buy_id assigned
           - media_buy_status: pending_creatives
           - status: completed (task envelope)
-          - valid_actions including sync_creatives
+          - available_actions including sync_creatives
 
         sample_request:
           brand:
@@ -231,11 +231,11 @@ phases:
               format_kind: "$context.format_kind"
               assets:
                 image:
-                  asset_type: "image"
-                  url: "https://creative.acmeoutdoor.example/q3/display-300x250.jpg"
-                  width: 300
-                  height: 250
-                  mime_type: "image/jpeg"
+                  - asset_type: "image"
+                    url: "https://creative.acmeoutdoor.example/q3/display-300x250.jpg"
+                    width: 300
+                    height: 250
+                    mime_type: "image/jpeg"
 
           idempotency_key: "$generate:uuid_v4#media_buy_seller_pending_creatives_to_start_supply_creatives_sync_creative"
           context:
@@ -314,7 +314,7 @@ phases:
         comply_scenario: media_buy_lifecycle
         stateful: true
         expected: |
-          The media buy's persisted status is pending_start (or active). valid_actions
+          The media buy's persisted status is pending_start (or active). available_actions
           no longer includes sync_creatives as a required next step.
         sample_request:
           account:

@@ -62,6 +62,7 @@ import {
   loadComplianceIndex,
   badgeEligibleVersionsForTargetSelection,
   hasTrustworthyComplianceTarget,
+  recordAdcp3_0OnlyGradeProvenance,
   selectComplianceTargetForAgent,
   selectComplianceTargetForAgentSelection,
   hostedCapabilityDiscoveryOptions,
@@ -5007,12 +5008,14 @@ export function createMemberToolHandlers(
                 agent_quality_evaluation_id: evaluationLease.evaluation.id,
                 agent_quality_evaluation_lease_token: evaluationLease.evaluation.lease_token,
               };
+              const adcp3_0OnlyGrade = recordAdcp3_0OnlyGradeProvenance(dbInput, runTargetSelection, result.agent_profile);
               if (isAuthoritativeComplianceRun(dbInput)) {
                 dbInput.grading_profile_assessments = deriveVerificationProfileRoleAssessments({
                   result,
                   lifecycleStage: metadata?.lifecycle_stage ?? 'production',
                   requestedComplianceTarget: dbInput.requested_compliance_target,
                   storyboardStatuses: dbInput.storyboard_statuses ?? [],
+                  adcp3_0OnlyGrade,
                 });
               }
               canonicalPublicationAttempted = true;
@@ -5041,9 +5044,13 @@ export function createMemberToolHandlers(
                     complianceDb,
                     agentUrl: resolved.resolvedUrl,
                     declaredSpecialisms,
-                    runId: tracks ? null : run.id,
+                    // This branch only runs unfiltered (`!tracks` above): a
+                    // track-filtered owner_test never writes canonical state or
+                    // touches badges, so the run id always scopes the evidence.
+                    runId: run.id,
                     adcpVersions: badgeEligibleAdcpVersions,
                     supportedVersions: result.agent_profile?.adcp_supported_versions ?? runTargetSelection.supportedVersions,
+                    sourceRun: run,
                   });
                 } catch (badgeError) {
                   logger.warn({ badgeError, agentUrl: resolved.resolvedUrl }, 'Badge fan-out failed after owner_test run');

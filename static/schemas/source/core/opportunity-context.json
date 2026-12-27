@@ -45,9 +45,10 @@
         "not_pursued",
         "budget_changed",
         "timing_changed",
+        "response_deadline_passed",
         "other"
       ],
-      "description": "Why the opportunity closed. Required when status is closed."
+      "description": "Why the opportunity closed. Required when status is closed. response_deadline_passed (added in 4.0) means the buyer closed the opportunity for this seller because no answer arrived by response_deadline. Earlier releases reject this value, so send it only to a seller that negotiates a release defining it."
     },
     "close_detail": {
       "type": "string",

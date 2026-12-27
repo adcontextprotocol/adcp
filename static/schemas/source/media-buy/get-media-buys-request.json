@@ -34,23 +34,10 @@
       "description": "Return only the direct successors of this buy: media buys created with this `predecessor_media_buy_id`. Composes with other filters (AND) and, like `media_buy_ids`, suppresses the implicit `[\"active\"]` status default. An unknown or inaccessible ID returns an empty page, not an error. Experimental in AdCP 3.3 (`media_buy.lineage`): send it only to sellers that list that feature id."
     },
     "status_filter": {
-      "oneOf": [
-        {
-          "$ref": "/schemas/enums/media-buy-status.json",
-          "deprecated": true,
-          "x-deprecated-in": "3.3.0",
-          "x-removed-in": "4.0.0",
-          "description": "Deprecated in 3.3, removed in 4.0. The single-value form: send a one-item array instead."
-        },
-        {
-          "type": "array",
-          "items": {
-            "$ref": "/schemas/enums/media-buy-status.json"
-          },
-          "minItems": 1
-        }
-      ],
-      "description": "Filter by status. Can be a single status or array of statuses. Defaults to [\"active\"] when both media_buy_ids and predecessor_media_buy_id are omitted. When either is provided, no implicit status filter is applied."
+      "type": "array",
+      "items": { "$ref": "/schemas/enums/media-buy-status.json" },
+      "minItems": 1,
+      "description": "Filter by status, as an array of statuses. 4.0 removes the single-status form (#8477). Defaults to [\"active\"] when both media_buy_ids and predecessor_media_buy_id are omitted. When either is provided, no implicit status filter is applied."
     },
     "indicator_types": {
       "type": "array",

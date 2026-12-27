@@ -68,10 +68,10 @@ for (const name of ['provenance_enforcement', 'provenance_audit_observation', 'p
             if (asset.required)
               assert.ok(creative.assets?.[asset.asset_id], `${step.id} omits required ${asset.asset_id}`);
           }
-          for (const [id, asset] of Object.entries(creative.assets ?? {})) {
+          for (const [id, slot] of Object.entries(creative.assets ?? {})) {
             const declaration = (format.assets ?? []).find(item => item.asset_id === id);
             assert.ok(declaration, `${step.id} submits undeclared asset ${id}`);
-            assert.equal(asset.asset_type, declaration.asset_type, `${step.id}/${id} asset type differs`);
+            for (const asset of [slot].flat()) assert.equal(asset.asset_type, declaration.asset_type, `${step.id}/${id} asset type differs`);
           }
           assert.ok(
             storyboard.fixtures.products.some(product =>
@@ -81,14 +81,15 @@ for (const name of ['provenance_enforcement', 'provenance_audit_observation', 'p
           );
         } else {
           canonicalProbes += 1;
-          assert.equal(creative.assets?.image?.asset_type, 'image', `${step.id} must submit the declared image asset`);
+          const image = [creative.assets?.image].flat()[0];
+          assert.equal(image?.asset_type, 'image', `${step.id} must submit the declared image asset`);
           // Dimensions come from the declaration, so fixture and probe drift together.
           const option = storyboard.fixtures.products
             .flatMap(product => product.format_options ?? [])
             .find(candidate => candidate.format_kind === creative.format_kind);
           assert.ok(option, `${step.id} is outside product formats`);
-          assert.equal(creative.assets.image.width, option.params.width, `${step.id} image width differs from the declaration`);
-          assert.equal(creative.assets.image.height, option.params.height, `${step.id} image height differs from the declaration`);
+          assert.equal(image.width, option.params.width, `${step.id} image width differs from the declaration`);
+          assert.equal(image.height, option.params.height, `${step.id} image height differs from the declaration`);
         }
       }
     }
@@ -1137,3 +1138,117 @@ test('deterministic_testing filters the effective account ID when buyer provisio
     assert.equal(call.response.success, true);
   }
 });
+
+// Automatic seed_product / seed_pricing_option writes need one fixture owner. The
+// runner infers it from the authored steps, but a storyboard that names two account
+// identities (a second buyer, several provisioned accounts, or a deliberately wrong
+// brand) gives it two candidates, and it refuses to seed: every phase is skipped with
+// controller_seeding_failed (#9582). The training-agent run supplies the test-kit
+// brand, which rewrites both identities to one and hides the refusal, so these tests
+// run the installed SDK runner without a run-scoped brand, as `adcp storyboard run`
+// does by default.
+const COMPLIANCE_SOURCE = path.join(__dirname, '../static/compliance/source');
+const SEED_SCENARIOS = ['seed_account', 'seed_product', 'seed_pricing_option', 'seed_creative', 'seed_plan', 'seed_media_buy'];
+
+function controllerSeededStoryboardFiles(dir, out = []) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) controllerSeededStoryboardFiles(full, out);
+    else if (entry.name.endsWith('.yaml')) {
+      const raw = YAML.parse(fs.readFileSync(full, 'utf8'));
+      if (
+        raw?.id &&
+        Array.isArray(raw.phases) &&
+        raw.prerequisites?.controller_seeding === true &&
+        (raw.fixtures?.products?.length || raw.fixtures?.pricing_options?.length)
+      ) {
+        out.push(full);
+      }
+    }
+  }
+  return out;
+}
+
+// Run a storyboard against a stub seller that accepts every call. Capability gates
+// and validations are removed so the run always reaches controller seeding; only the
+// seed calls the runner builds are under test.
+async function runSeedingWithoutRunBrand(file) {
+  const storyboard = loadStoryboardFile(file);
+  delete storyboard.requires_capability;
+  delete storyboard.requires_all_capabilities;
+  delete storyboard.requires_any_capability;
+  const tools = new Set(['comply_test_controller', 'get_adcp_capabilities', ...(storyboard.required_tools ?? [])]);
+  for (const phase of storyboard.phases) {
+    for (const step of phase.steps) {
+      step.validations = [];
+      if (step.task) tools.add(step.task);
+    }
+  }
+  const seeds = [];
+  const client = {
+    executeTask: async (task, request) => {
+      if (task === 'comply_test_controller' && String(request.scenario).startsWith('seed_')) {
+        seeds.push(structuredClone(request));
+      }
+      return { success: true, status: 'completed', data: { context: request.context, success: true, scenarios: SEED_SCENARIOS } };
+    },
+  };
+  const result = await runStoryboard('https://seller.example/mcp', storyboard, {
+    protocol: 'mcp',
+    agentTools: [...tools],
+    _client: client,
+    _profile: { name: 'stub seller', tools: [...tools] },
+  });
+  return { storyboard, result, seeds };
+}
+
+test('every controller-seeded storyboard names a single fixture owner', async () => {
+  const files = controllerSeededStoryboardFiles(COMPLIANCE_SOURCE);
+  assert.ok(files.length > 100, `expected the full controller-seeded corpus, found ${files.length}`);
+  const refused = [];
+  for (const file of files) {
+    const { storyboard, result } = await runSeedingWithoutRunBrand(file);
+    const errors = result.phases
+      .flatMap(phase => phase.steps)
+      .map(step => step.error)
+      .filter(error => typeof error === 'string' && error.includes('Automatic fixture seeding needs'));
+    if (errors.length) refused.push(`${storyboard.id}: ${errors[0]}`);
+  }
+  assert.deepEqual(refused, [], 'declare a top-level context.account naming the fixture owner');
+});
+
+for (const [relative, owner] of [
+  [
+    'specialisms/creative-generative/generative-seller.yaml',
+    { brand: { domain: 'acmeoutdoor.example' }, operator: 'pinnacle-generative-seller.example', sandbox: true },
+  ],
+  [
+    'protocols/media-buy/scenarios/hold_ranking.yaml',
+    {
+      brand: { domain: 'acmeoutdoor.example' },
+      operator: 'pinnacle-agency.example',
+      operator_unit: { id: 'compliance-media_buy_seller_hold_ranking-8d1e2a6b' },
+      sandbox: true,
+    },
+  ],
+  [
+    'protocols/media-buy/scenarios/execution_readiness.yaml',
+    { brand: { domain: 'acmeoutdoor.example' }, operator: 'pinnacle-agency.example', sandbox: true },
+  ],
+]) {
+  test(`${relative} seeds its products and pricing options under its declared owner`, async () => {
+    const { storyboard, result, seeds } = await runSeedingWithoutRunBrand(path.join(COMPLIANCE_SOURCE, relative));
+    const validateAccountRef = ajv.getSchema('/schemas/core/account-ref.json');
+    assert.equal(validateAccountRef(storyboard.context.account), true, ajv.errorsText(validateAccountRef.errors));
+    assert.deepEqual(storyboard.context.account, owner);
+    const steps = result.phases.flatMap(phase => phase.steps);
+    assert.deepEqual(steps.filter(step => step.skip_reason === 'controller_seeding_failed').map(step => step.step_id), []);
+    const scoped = seeds.filter(seed => seed.scenario === 'seed_product' || seed.scenario === 'seed_pricing_option');
+    assert.equal(
+      scoped.length,
+      storyboard.fixtures.products.length + storyboard.fixtures.pricing_options.length,
+      'every product and pricing option is seeded'
+    );
+    for (const seed of scoped) assert.deepEqual(seed.account, owner, `${seed.scenario} ${JSON.stringify(seed.params)}`);
+  });
+}

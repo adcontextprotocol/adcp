@@ -18,11 +18,25 @@ export {
   takeFractionalShare,
   takeFractionalShareOfVoice,
   takeShareOfVoice,
+  weightedShare,
   type BidRequest,
   type CellCounts,
   type FractionalGoalRequest,
   type GoalRequest,
 } from './allocation.js';
+export {
+  GUIDANCE_Z,
+  allocateLandscapeAuction,
+  bidLandscapeProblems,
+  dailyMedian,
+  normalCdf,
+  priceGuidance,
+  seasonHasBidLandscape,
+  winRate,
+  type AuctionDayMarket,
+  type LandscapeAuctionResult,
+  type PriceGuidance,
+} from './bid-landscape.js';
 export {
   SeasonTraffic,
   trafficFor,
@@ -30,6 +44,8 @@ export {
   isInstallmentChannel,
   forecastErrorProblems,
   MAX_REVISION_DRAWS,
+  revisionDraws,
+  publisherCount,
   MAX_SPIKES_PER_PUBLISHER,
   type CellScope,
   type DayTables,
@@ -46,9 +62,10 @@ export {
   type InstallmentStatus,
 } from './simulation.js';
 export { validateWinShareCut } from './win-share-cut.js';
+export { validateClearingPriceShift } from './clearing-price-shift.js';
 export { validateConversionCut } from './conversion-cut.js';
 export { validateReportingGap } from './reporting-gap.js';
-export { simulationTruth, type SimulationTruth, type SimulationTruthOptions, type TruthBooking, type TruthCell } from './truth.js';
+export { simulationTruth, type SimulationTruth, type SimulationTruthOptions, type TruthAuctionDay, type TruthBidLandscape, type TruthBooking, type TruthCell } from './truth.js';
 export { toAdcpForecast, type AdcpDeliveryForecast, type ForecastRange } from './forecast-shape.js';
 export { ENGINE_VERSION } from './version.js';
 export { ADSERVER_SEASON } from './seeds/adserver-season.js';

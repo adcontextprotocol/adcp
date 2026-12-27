@@ -77,6 +77,20 @@ The buyer re-reads the proposal, for example through [`list_proposals`](/docs/me
 
 Other refusals take precedence. Idempotency checks come first: a reused `idempotency_key` with a different payload returns [`IDEMPOTENCY_CONFLICT`](/docs/building/verification/compliance-catalog#error-code-idempotency-conflict). The proposal-state codes come next: [`PROPOSAL_NOT_FOUND`](/docs/building/verification/compliance-catalog#error-code-proposal-not-found), `PROPOSAL_EXPIRED`, [`PROPOSAL_NOT_COMMITTED`](/docs/building/verification/compliance-catalog#error-code-proposal-not-committed), and [`INVALID_STATE`](/docs/building/verification/compliance-catalog#error-code-invalid-state) for a declined or withdrawn proposal. `PROPOSAL_TERMS_CHANGED` applies to a committed proposal, or to one already accepted under a different digest.
 
+### All or nothing
+
+Added in 4.0. Acceptance applies the whole committed proposal or none of it: a seller that will not apply one part MUST NOT apply the others. After a refusal:
+
+- A proposal for a new buy leaves the buyer with no MediaBuy, no charge and no delivery.
+- A proposal that amends or cancels a buy leaves that buy as it was. Its accepted terms and its `revision` do not change because of the refusal, and the seller continues to deliver under those terms.
+- The proposal does not change. An unexpired committed proposal stays `committed` until `expires_at`, with the hold it had. A ranked hold also keeps its position in the queue. The buyer MAY accept it again with a new `idempotency_key`, or decline it.
+
+The rule applies until the seller commits the buy, which is when `confirmed_at` is set. A request that the seller answers with `submitted` ends with everything applied, or fails with nothing applied. A completed response with `confirmed_at: null` is not a commitment: the seller later confirms the whole buy or rejects the whole buy. A buy with status `rejected` stays readable, and does not count as a MediaBuy that the refusal left behind.
+
+To accept again, the buyer uses a new `idempotency_key`, because a request that was answered with `submitted` replays that answer for the old key. A seller that applied one part and undid it before refusing may release the retry key, but the error never carries `mutation_outcome: "not_applied"`. While an undo is not confirmed, the seller keeps the key and returns `mutation_outcome: "unknown"`. See [Mutation outcome](/docs/building/by-layer/L3/error-handling#mutation-outcome) for the three cases, and [Booking one request in several systems](/docs/media-buy/media-buys/lifecycle#booking-one-request-in-several-systems) for guidance on how a seller meets the rule, including a hold it cannot restore.
+
+Earlier releases describe acceptance as atomic but say what a refusal leaves only for a digest mismatch and a terms-only proposal the seller declines, so a 3.x seller may apply part of a proposal.
+
 ### Accepting a seller offer
 
 Experimental in AdCP 3.3. A committed `media_buy_update` or `media_buy_cancellation` proposal with `proposal_initiator: "seller"` is a seller offer against an accepted buy, read through [`list_proposals`](/docs/media-buy/task-reference/list_proposals). Accept it exactly like any committed proposal, with its `proposal_terms_digest`. Acceptance applies the amendment or negotiated cancellation to the buy named by `media_buy_id`. If the buy's `revision` has moved past the offer's `base_media_buy_revision`, the base-revision check fails and nothing is applied; `list_proposals` already reports such an offer `withdrawn`, and accepting a `withdrawn` snapshot returns [`INVALID_STATE`](/docs/building/verification/compliance-catalog#error-code-invalid-state). After `expires_at` the offer's disposition is `expired`, and `accept_proposal` returns [`PROPOSAL_EXPIRED`](/docs/building/verification/compliance-catalog#error-code-proposal-expired); a lapse is not a decline, and the signed terms stand. See [Seller offers](/docs/media-buy/product-discovery/proposal-negotiation#seller-offers).

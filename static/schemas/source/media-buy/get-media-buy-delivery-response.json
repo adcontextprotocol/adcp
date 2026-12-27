@@ -6,8 +6,7 @@
   "x-adcp-validation": {
     "verifier_constraints": {
       "row_currency_consistency": "When media_buy_deliveries[].currency is present, every present by_package[].currency and windows[].by_package[].currency MUST equal it",
-      "legacy_currency_consistency": "When deprecated response-wide currency is present, every present media-buy and package currency MUST equal it",
-      "package_currency_presence": "When a package has spend or another currency-denominated monetary value and both the media-buy row currency and deprecated response-wide currency are absent, that package MUST include currency",
+      "package_currency_presence": "When a package has spend or another currency-denominated monetary value and the media-buy row currency is absent, that package MUST include currency",
       "mixed_currency_row": "When packages in a legacy or externally created media buy use different currencies, the row currency and all monetary or money-derived values at row or window-total grain MUST be omitted; daily_breakdown MUST also be omitted",
       "multi_qualifier_totals": "When the buy's packages report a metric_id under more than one qualifier set (in by_package[].metric_values or a package's flat carrier), that metric's flat carrier (the whole nested object) MUST be omitted from per-buy totals and from totals in every window slice of that buy; the identity key is (scope, metric_id, qualifier)"
     }
@@ -16,18 +15,6 @@
   "allOf": [
     {
       "$ref": "/schemas/core/protocol-envelope.json"
-    },
-    {
-      "if": {
-        "required": [
-          "aggregated_totals"
-        ]
-      },
-      "then": {
-        "required": [
-          "currency"
-        ]
-      }
     },
     {
       "if": {
@@ -116,185 +103,9 @@
     "reporting_revision": { "$ref": "/schemas/core/reporting-revision.json", "description": "Full immutable revision metadata, identical to the get_reporting_status revision record." },
     "reporting_rows": { "type": "array", "items": { "type": "object" }, "description": "One page of authoritative logical rows for an exact reporting_revision_id read. Validate every row against the revision's digest-pinned schema; concatenate pages in cursor order before verifying the binding digest." },
     "pagination": { "$ref": "/schemas/core/pagination-response.json", "description": "Exact revision pages are frozen for the cursor walk. total_count is mandatory for reporting_revision_id and equals reporting_revision.row_count and reporting_revision_binding.row_count; it counts the complete ordered row sequence, not this page." },
-    "currency": {
-      "type": "string",
-      "description": "Deprecated in AdCP 3.2 and removed in AdCP 4.0. Optional legacy response-wide ISO 4217 currency code. It may be used only when every monetary value in the response has that denomination. A delivery response can contain media buys with different currencies, so buyers MUST NOT interpret this field as an aggregation currency or evidence of currency conversion. Prefer media_buy_deliveries[].currency when present and package-level currency otherwise.",
-      "deprecated": true,
-      "x-removed-in": "4.0.0",
-      "pattern": "^[A-Z]{3}$"
-    },
     "attribution_window": {
       "$ref": "/schemas/core/attribution-window.json",
       "description": "Attribution methodology and lookback windows used for conversion metrics in this response. All media buys from a single seller share the same attribution methodology. Enables cross-platform comparison (e.g., Amazon 14-day click vs. Criteo 30-day click)."
-    },
-    "aggregated_totals": {
-      "type": "object",
-      "description": "Deprecated in AdCP 3.2 and removed in AdCP 4.0. Legacy combined metrics across all returned media buys. When this field is present, the deprecated response-wide currency is required and denominates its spend. Cross-buy totals are unsafe when currencies, metric qualifiers, measurement windows, finality, or deduplication semantics differ. Sellers SHOULD omit this field; buyers SHOULD aggregate media_buy_deliveries[] only when the relevant row semantics are compatible.",
-      "deprecated": true,
-      "x-removed-in": "4.0.0",
-      "allOf": [
-        {
-          "if": {
-            "properties": {
-              "reach_aggregation": {
-                "const": "sum_of_constituent_reach"
-              }
-            },
-            "required": [
-              "reach_aggregation"
-            ]
-          },
-          "then": {
-            "not": {
-              "required": [
-                "frequency"
-              ]
-            }
-          }
-        }
-      ],
-      "properties": {
-        "impressions": {
-          "type": "number",
-          "description": "Total impressions delivered across all media buys",
-          "minimum": 0
-        },
-        "spend": {
-          "type": "number",
-          "description": "Total amount spent across all media buys",
-          "minimum": 0
-        },
-        "clicks": {
-          "type": "number",
-          "description": "Total clicks across all media buys (if applicable)",
-          "minimum": 0
-        },
-        "completed_views": {
-          "type": "number",
-          "description": "Total audio/video completions across all media buys (if applicable)",
-          "minimum": 0
-        },
-        "views": {
-          "type": "number",
-          "description": "Total views across all media buys (if applicable)",
-          "minimum": 0
-        },
-        "conversions": {
-          "type": "number",
-          "description": "Total conversions across all media buys (if applicable)",
-          "minimum": 0
-        },
-        "conversion_value": {
-          "type": "number",
-          "description": "Total conversion value across all media buys (if applicable)",
-          "minimum": 0
-        },
-        "commissionable_value": {
-          "type": "number",
-          "description": "Total settled conversion value eligible for revenue-share commission across all media buys (if applicable)",
-          "minimum": 0
-        },
-        "roas": {
-          "type": "number",
-          "description": "Aggregate return on ad spend across all media buys (total conversion_value / total spend)",
-          "minimum": 0
-        },
-        "new_to_brand_rate": {
-          "type": "number",
-          "description": "Fraction of total conversions across all media buys from first-time brand buyers (weighted by conversion volume, not a simple average of per-buy rates)",
-          "minimum": 0,
-          "maximum": 1
-        },
-        "cost_per_acquisition": {
-          "type": "number",
-          "description": "Aggregate cost per conversion across all media buys (total spend / total conversions)",
-          "minimum": 0
-        },
-        "completion_rate": {
-          "type": ["number", "null"],
-          "description": "Aggregate completion rate across all media buys (weighted by impressions, not a simple average of per-buy rates). Null indicates the metric is not applicable to the aggregated buys (e.g. all non-video inventory).",
-          "minimum": 0,
-          "maximum": 1
-        },
-        "reach": {
-          "type": "number",
-          "description": "Reach across all media buys. Only present when all media buys share the same reach_unit. Omitted when reach units are heterogeneous — use per-buy reach values instead. The optional reach_aggregation field declares whether this value is deduplicated across buys or is a sum of constituent reach values.",
-          "minimum": 0
-        },
-        "reach_aggregation": {
-          "allOf": [
-            {
-              "$ref": "/schemas/enums/reach-aggregation.json"
-            }
-          ],
-          "description": "How reach was combined across the media buys in this aggregate. When omitted, legacy reach semantics are unknown and consumers MUST NOT use reach as the denominator for frequency."
-        },
-        "reach_unit": {
-          "allOf": [
-            {
-              "$ref": "/schemas/enums/reach-unit.json"
-            }
-          ],
-          "description": "Unit of measurement for reach. Only present when all aggregated media buys use the same reach_unit."
-        },
-        "frequency": {
-          "type": "number",
-          "description": "Average frequency per reach unit across all media buys (impressions / reach). In new payloads, only present when reach is present and reach_aggregation is deduplicated. MUST be omitted when reach_aggregation is sum_of_constituent_reach. Legacy payloads that omit reach_aggregation remain schema-valid, but consumers MUST NOT treat their reach as a safe frequency denominator.",
-          "minimum": 0
-        },
-        "media_buy_count": {
-          "type": "integer",
-          "description": "Number of media buys included in the response",
-          "minimum": 0
-        },
-        "metric_aggregates": {
-          "type": "array",
-          "description": "Cross-buy delivery aggregates partitioned by qualifier. Row-symmetric with `package.committed_metrics` and `by_package[].missing_metrics` — same atomic unit `(scope, metric_id, qualifier)` — so reconciliation collapses to a row-level join on the tuple. Granularity rule: one row per `(metric_id, full-qualifier-set)`, reported at the finest available granularity; buyers re-aggregate up if they want a coarser view. Used only for metrics with non-empty qualifier sets — unqualified metrics (`impressions`, `spend`, `media_buy_count`, etc.) remain at the top of `aggregated_totals`. **Mutual exclusion MUST**: for any `metric_id` appearing in `metric_aggregates`, the corresponding top-level scalar in `aggregated_totals` MUST be omitted (not zeroed) — avoids duplicate sources of truth. The qualifier vocabulary on this delivery surface is closed today (`additionalProperties: false`, same content as `committed_metrics.qualifier`) but is expected to **diverge from contract qualifier in future minors** as transparency disclosures buyers don't commit to ship delivery-only (e.g., `tracker_firing` pending #3832 resolution). Each row carries a `value` plus inlined per-metric component fields (e.g., `measurable_impressions` and `viewable_impressions` for `viewable_rate`; `spend` and `conversions` for `cost_per_acquisition`). Per-buy `totals` keeps its flat shape and omits the flat carrier of any metric the buy's packages report under more than one qualifier set; only the aggregate spans qualifiers. **Qualifier-set drift across reports**: when a campaign gains a new qualifier mid-flight (e.g., adds `tracker_firing` partitioning in week 2), prior periods' rows remain valid at their original granularity; buyers SHOULD NOT retroactively repartition.",
-          "items": {
-            "$ref": "/schemas/core/delivery-metric-aggregate.json"
-          },
-          "examples": [
-            [
-              {
-                "scope": "standard",
-                "metric_id": "viewable_rate",
-                "qualifier": {
-                  "viewability_standard": "mrc"
-                },
-                "value": 0.7286,
-                "measurable_impressions": 700000,
-                "viewable_impressions": 510000
-              },
-              {
-                "scope": "standard",
-                "metric_id": "viewable_rate",
-                "qualifier": {
-                  "viewability_standard": "groupm"
-                },
-                "value": 0.55,
-                "measurable_impressions": 180000,
-                "viewable_impressions": 99000
-              },
-              {
-                "scope": "vendor",
-                "vendor": {
-                  "domain": "attentionvendor.example"
-                },
-                "metric_id": "attention_units",
-                "qualifier": {},
-                "value": 4.2,
-                "measurable_impressions": 800000
-              }
-            ]
-          ]
-        }
-      },
-      "required": [
-        "impressions",
-        "spend",
-        "media_buy_count"
-      ],
-      "additionalProperties": true
     },
     "media_buy_deliveries": {
       "type": "array",
@@ -678,7 +489,7 @@
                     },
                     "by_audience": {
                       "type": "array",
-                      "description": "Delivery by audience segment within this package. Available when the buyer requests audience breakdown via reporting_dimensions and the seller supports it. Only 'synced' audiences are directly targetable via the targeting overlay; other sources are informational.",
+                      "description": "Delivery by audience segment within this package. Available when the buyer requests audience breakdown via reporting_dimensions and the seller supports it. 'synced' audiences (through the targeting overlay) and 'signal' rows (through signal_targeting_groups) are directly targetable; other sources are informational. A package whose delivery cannot be split between the signals it targets reports no signal rows; a seller MUST NOT report one row per signal that each repeats the package's delivery.",
                       "items": {
                         "allOf": [
                           {
@@ -694,7 +505,12 @@
                               },
                               "audience_source": {
                                 "$ref": "/schemas/enums/audience-source.json",
-                                "description": "Origin of the audience segment (synced, platform, third_party, lookalike, retargeting, unknown)"
+                                "description": "Origin of the audience segment (synced, platform, third_party, lookalike, retargeting, signal, unknown)"
+                              },
+                              "signal_ref": {
+                                "$ref": "/schemas/core/signal-ref.json",
+                                "x-added-in": "4.0.0",
+                                "description": "The signal this row reports, as targeting referenced it. Sellers SHOULD include it on every row with audience_source signal, because it is how a buyer matches the row to its targeting. Only with audience_source signal. Readers match rows to targeting by this reference."
                               },
                               "audience_name": {
                                 "type": "string",
@@ -705,7 +521,10 @@
                               "audience_id",
                               "audience_source",
                               "spend"
-                            ]
+                            ],
+                            "dependencies": {
+                              "signal_ref": { "properties": { "audience_source": { "const": "signal" } } }
+                            }
                           }
                         ]
                       }
@@ -1116,6 +935,12 @@
                             "description": "Daily fraction of conversions from first-time brand buyers (0 = none, 1 = all)",
                             "minimum": 0,
                             "maximum": 1
+                          },
+                          "grps": {
+                            "type": "number",
+                            "x-added-in": "4.0.0",
+                            "description": "Gross Rating Points this package delivered on this day, against the package's priced demographic. Uses the measurement_window of the enclosing by_package row, and that row's is_final covers it: daily points on a provisional row MAY change when a later report supersedes it. Daily points for one package and demographic add up to the row's grps for the same window when every day of the period is reported; they are not additive across packages that price different demographics. Sellers MUST omit the field, never send 0, when the package is not rated or daily points are not yet available.",
+                            "minimum": 0
                           }
                         },
                         "required": [
@@ -1177,7 +1002,7 @@
                           },
                           "currency": {
                             "type": "string",
-                            "description": "ISO 4217 denomination for this package window's monetary values. Required by the runtime currency-coherence rule when neither the parent media-buy row nor deprecated response-wide field supplies a currency and this package window contains monetary values; otherwise it MUST match the row or response currency when present.",
+                            "description": "ISO 4217 denomination for this package window's monetary values. Required by the runtime currency-coherence rule when the parent media-buy row supplies no currency and this package window contains monetary values; otherwise it MUST match the row currency when present.",
                             "pattern": "^[A-Z]{3}$"
                           }
                         },
@@ -1207,7 +1032,7 @@
           },
           "daily_breakdown": {
             "type": "array",
-            "description": "Day-by-day delivery for a media-buy row with one currency. Sellers MUST omit this aggregate breakdown for a legacy or externally created mixed-currency buy because these rows have no package currency field. Sellers MUST also omit this aggregate breakdown when the media buy's packages span more than one reporting timezone; package-level daily_breakdown remains, each in its own product's reporting timezone. A row may omit impressions from AdCP 3.3 (see core/delivery-metrics.json impressions): absence means not measured, not zero.",
+            "description": "Day-by-day delivery for a media-buy row with one currency. Sellers MUST omit this aggregate breakdown for a legacy or externally created mixed-currency buy because these rows have no package currency field. Sellers MUST also omit this aggregate breakdown when the media buy's packages span more than one reporting timezone; package-level daily_breakdown remains, each in its own product's reporting timezone. Returned when include_daily_breakdown is true, subject to those omissions; otherwise the seller MAY leave it out. A row may omit impressions from AdCP 3.3 (see core/delivery-metrics.json impressions): absence means not measured, not zero.",
             "items": {
               "type": "object",
               "properties": {

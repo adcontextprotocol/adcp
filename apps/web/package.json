@@ -63,7 +63,7 @@
   "devEngines": {
     "packageManager": {
       "name": "npm",
-      "version": ">=10.9.4 <12",
+      "version": ">=10.9.4 <13",
       "onFail": "error"
     }
   }

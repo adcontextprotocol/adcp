@@ -302,21 +302,10 @@ describe("metric identity coherence", () => {
     }
   });
 
-  it("validates the shipped metric_aggregates example against its own schema", async () => {
-    const validate = await compile(
-      readSchema("/schemas/core/delivery-metric-aggregate.json")
-    );
+  it("drops the cross-buy metric_aggregates example with aggregated_totals in 4.0 (#8379)", () => {
     const response = readSchema(
       "/schemas/media-buy/get-media-buy-delivery-response.json"
     );
-    const example =
-      response.properties.aggregated_totals.properties.metric_aggregates.examples[0];
-    for (const entry of example) {
-      assert.equal(
-        validate(entry),
-        true,
-        `${JSON.stringify(entry)} -> ${JSON.stringify(validate.errors)}`
-      );
-    }
+    assert.equal(response.properties.aggregated_totals, undefined);
   });
 });

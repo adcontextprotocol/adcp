@@ -68,7 +68,7 @@ See `docs/creative/canonical-formats.mdx` for the full vocabulary, narrowing rul
 Discover this creative agent's canonical operations.
 
 **Request:**
-```json
+```json schema=protocol/get-adcp-capabilities-request.json
 { "protocols": ["creative"] }
 ```
 
@@ -83,7 +83,7 @@ Discover this creative agent's canonical operations.
 Generate a creative from scratch or transform an existing creative to a different format.
 
 **Pure Generation (from brief):**
-```json
+```json schema=media-buy/build-creative-request.json
 {
   "message": "Create a banner promoting our winter sale with a warm, inviting feel",
   "target_capability_id": "winter_banner_300x250",
@@ -95,22 +95,22 @@ Generate a creative from scratch or transform an existing creative to a differen
 ```
 
 **Transformation (resize/reformat):**
-```json
+```json schema=media-buy/build-creative-request.json
 {
   "message": "Adapt this leaderboard to a 300x250 banner",
   "creative_manifest": {
     "format_kind": "image",
     "assets": {
-      "image_main": {
+      "image_main": [{
         "asset_type": "image",
         "url": "https://cdn.mybrand.com/leaderboard.png",
         "width": 728,
         "height": 90
-      },
-      "landing_page_url": {
+      }],
+      "landing_page_url": [{
         "asset_type": "url",
         "url": "https://mybrand.com/spring-sale"
-      }
+      }]
     }
   },
   "target_capability_id": "banner_resize_300x250",
@@ -133,25 +133,25 @@ Generate a creative from scratch or transform an existing creative to a differen
 Generate visual previews of creative manifests.
 
 **Single preview:**
-```json
+```json schema=creative/preview-creative-request.json
 {
   "request_type": "single",
   "creative_manifest": {
     "format_kind": "image",
     "assets": {
-      "image_main": {
+      "image_main": [{
         "asset_type": "image",
         "url": "https://cdn.example.com/banner.png",
         "width": 300,
         "height": 250
-      }
+      }]
     }
   }
 }
 ```
 
 **With device variants:**
-```json
+```json test=false
 {
   "request_type": "single",
   "creative_manifest": { /* includes format_kind, assets */ },
@@ -163,7 +163,7 @@ Generate visual previews of creative manifests.
 ```
 
 **Batch preview (5-10x faster):**
-```json
+```json test=false
 {
   "request_type": "batch",
   "requests": [
@@ -190,7 +190,7 @@ Generate visual previews of creative manifests.
 Retrieve variant-level creative delivery data from a creative agent. Returns what was generated, served, and how each variant performed.
 
 **Request:**
-```json
+```json schema=creative/get-creative-delivery-request.json
 {
   "media_buy_ids": ["mb_abc123"],
   "start_date": "2025-01-01",
@@ -222,7 +222,7 @@ At least one scoping filter (`media_buy_ids` or `creative_ids`) is required.
 ### Capability IDs and canonical manifests
 
 A creative agent's `capability_id` is a local operation selector:
-```json
+```json test=false
 {
   "target_capability_id": "winter_banner_300x250"
 }
@@ -233,24 +233,24 @@ It is never copied into a product or manifest. The resulting manifest is portabl
 ### Creative Manifests
 
 Manifests pair format specifications with actual assets:
-```json
+```json schema=core/creative-manifest.json
 {
   "format_kind": "image",
   "assets": {
-    "banner_image": {
+    "banner_image": [{
       "asset_type": "image",
       "url": "https://cdn.example.com/banner.png",
       "width": 300,
       "height": 250
-    },
-    "headline": {
+    }],
+    "headline": [{
       "asset_type": "text",
       "content": "Shop Now"
-    },
-    "clickthrough_url": {
+    }],
+    "clickthrough_url": [{
       "asset_type": "url",
       "url": "https://brand.com/sale"
-    }
+    }]
   }
 }
 ```
@@ -269,7 +269,7 @@ Common asset types:
 ### Brand identity
 
 For generative creatives, provide brand context by domain:
-```json
+```json test=false
 {
   "brand": {
     "domain": "acmecorp.com"
@@ -295,7 +295,7 @@ Common error patterns:
 - **422 Validation Error**: Manifest doesn't match format requirements
 
 Error responses include:
-```json
+```json test=false
 {
   "error": {
     "code": "FORMAT_NOT_SUPPORTED",

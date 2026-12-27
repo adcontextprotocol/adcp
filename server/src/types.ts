@@ -71,6 +71,12 @@ export type ProbeErrorKind =
   | 'auth_required'
   | 'wrong_path'
   | 'unreachable'
+  /**
+   * The agent was reached but failed with a retryable transport error
+   * (connection reset or refused, timeout, HTTP 429/502/503/504) on every
+   * attempt. Says nothing about whether the registered URL is right.
+   */
+  | 'transient'
   | 'unknown';
 
 export interface AgentHealth {
@@ -1069,6 +1075,28 @@ export interface WorkingGroupMembership {
   interest_source?: EventInterestSource;
   joined_at: Date;
   updated_at: Date;
+}
+
+/**
+ * Membership entry shown to callers who are neither a site admin nor a leader
+ * of the group. Only members with a public community profile (users.is_public)
+ * appear, with the same name and organization the public people directory
+ * shows for them.
+ */
+export interface PublicWorkingGroupMember {
+  user_name: string;
+  user_org_name: string | null;
+  user_slug: string | null;
+}
+
+/**
+ * Leader entry shown to callers who are neither a site admin nor a leader of
+ * the group: display name and organization, without account identifiers.
+ */
+export interface PublicWorkingGroupLeader {
+  name: string | null;
+  org_name: string | null;
+  created_at: Date;
 }
 
 export interface CreateWorkingGroupInput {

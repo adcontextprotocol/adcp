@@ -452,7 +452,8 @@ function requiredSlotIssue(value: unknown, slot: CanonicalSlot): string | undefi
   const slotId = slot.asset_group_id ?? 'unknown';
   const isPool = typeof slot.max === 'number' && slot.max > 1;
   if (isPool && !Array.isArray(value)) return `${slotId} must be an array`;
-  if (!isPool && Array.isArray(value)) return `${slotId} must be a single asset`;
+  // A one-item array is the same single value (3.1+; the only form in 4.0, #8477).
+  if (!isPool && Array.isArray(value) && value.length !== 1) return `${slotId} must be a single asset`;
   const candidates = Array.isArray(value) ? value : [value];
   const minimum = slot.min ?? 1;
   if (candidates.length < minimum) return `${slotId} requires at least ${minimum} asset(s)`;

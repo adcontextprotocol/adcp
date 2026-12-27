@@ -163,6 +163,37 @@ describe('queued refresh authorization inside the crawler', () => {
     expect(mocks.query).not.toHaveBeenCalled();
   });
 
+  it('stores a transient refresh failure with the carry-over and returns the live result (adcp#9583)', async () => {
+    const { crawler, authorization, client, healthChecker } = fixture('sales');
+    const confirmedAt = new Date(Date.now() - 60 * 60 * 1000);
+    healthChecker.checkHealth.mockResolvedValue({
+      online: false,
+      checked_at: new Date().toISOString(),
+      error: 'Agent was temporarily unavailable during the health check: HTTP 503 on 3 attempts.',
+      error_kind: 'transient',
+    } satisfies AgentHealth);
+    mocks.query.mockImplementation(async (sql: string) => (
+      sql.includes('FROM agent_health_snapshot')
+        ? { rows: [{ agent_url: agentUrl, online: true, checked_at: confirmedAt, response_time_ms: 90, tools_count: 4, resources_count: 0 }] }
+        : { rows: [], rowCount: 0 }
+    ));
+    await expect(crawler.refreshSingleAgent(agentUrl, { authorization })).resolves.toMatchObject({
+      online: false,
+      error: expect.stringContaining('HTTP 503'),
+    });
+    const healthWrite = client.query.mock.calls.find(([sql]) => String(sql).includes('INSERT INTO agent_health_snapshot'));
+    expect(healthWrite?.[1]).toEqual([
+      agentUrl,
+      true,
+      90,
+      4,
+      0,
+      expect.stringContaining('showing the last confirmed status'),
+      confirmedAt.toISOString(),
+      '{}',
+    ]);
+  });
+
   it.each(['agent_capabilities_snapshot', 'type_reclassification_log'])('does not swallow a guarded %s write failure', async (table) => {
     const { crawler, authorization, client } = fixture('creative');
     const failure = Object.assign(new Error('Transaction connection terminated'), { code: '08006' });

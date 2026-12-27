@@ -156,6 +156,11 @@
       "variants": 4,
       "note": "shared-required=[type]; 0:req=[type,value_type,value] | 1:req=[type,value_type,values] | 2:req=[type,value_type] | 3:req=[type,description]"
     },
+    "core/brand-ref.json##/$defs/brand_kit_font_role/oneOf": {
+      "kind": "dangerous",
+      "variants": 2,
+      "note": "shared-required=[∅]; 0:string | 1:req=[family]"
+    },
     "core/catchment.json##/oneOf": {
       "kind": "narrowable",
       "variants": 3,
@@ -167,11 +172,6 @@
       "note": "0:[format_id] | 1:[format_kind]"
     },
     "core/creative-asset.json##/properties/assets/patternProperties/^/oneOf": {
-      "kind": "dangerous",
-      "variants": 2,
-      "note": "shared-required=[∅]; 0:nested-union(/schemas/core/assets/asset-union.json) | 1:array"
-    },
-    "core/creative-manifest-base.json##/properties/assets/patternProperties/^/oneOf": {
       "kind": "dangerous",
       "variants": 2,
       "note": "shared-required=[∅]; 0:nested-union(/schemas/core/assets/asset-union.json) | 1:array"
