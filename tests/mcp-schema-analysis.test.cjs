@@ -123,8 +123,12 @@ test("input-field weight report attributes the largest transitive schema graphs"
   // (#9621), its font role, structured font and font files (named documents
   // here) and the named font schemas, and enums/nl-postal-system.json (#9592):
   // +62 instances, +9 unique, +9 repeated: 1,625, 422 and 285.
-  assert.equal(report.definition_instances, 1625);
-  assert.equal(report.unique_definitions, 422);
+  // The performance-feedback assertion's metric references
+  // core/metric-identity.json, which the inputs already reach, instead of
+  // core/performance-feedback-metric.json (-1 instance, -1 unique): 1,624,
+  // 421 and 285.
+  assert.equal(report.definition_instances, 1624);
+  assert.equal(report.unique_definitions, 421);
   assert.equal(report.repeated_definitions, 285);
   assert.ok(report.repeated_definition_bytes > 180_000);
 
@@ -252,7 +256,7 @@ test("shared dictionary resolves every experimental tool schema when explicitly 
 
   assert.equal(view.dictionary.$id, DICTIONARY_ID);
   // Must match the intentionally pinned unique-definition inventory above.
-  assert.equal(Object.keys(view.dictionary.$defs).length, 422);
+  assert.equal(Object.keys(view.dictionary.$defs).length, 421);
   for (const tool of Object.values(view.tools)) {
     assert.equal(tool.inputSchema.$defs, undefined);
     assert.match(
