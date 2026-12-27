@@ -6,7 +6,7 @@
   "type": "object",
   "x-adcp-validation": {
     "verifier_constraints": {
-      "direct_purchase_terms": "On buy_products, supplied start_time, end_time, measurement_terms, and performance_standards MUST exactly match the selected published offer; omission inherits that offer.",
+      "direct_purchase_terms": "On buy_products, supplied start_time, end_time, measurement_terms, and performance_standards MUST exactly match the selected published offer; omission inherits that offer. The accepted purchase always inherits the offer's cancellation_policy.",
       "pricing_identity": {
         "pricing_option_id": "equals_pricing.pricing_option_id_when_pricing_present",
         "on_violation": "reject_before_commitment"

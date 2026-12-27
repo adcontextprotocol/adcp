@@ -14203,6 +14203,11 @@ paths:
                       overall_status:
                         type: string
                         description: Aggregate verdict from the run (passing / failing / partial / unknown). Only present when `ran` is true.
+                      not_graded_reason:
+                        type: string
+                        enum:
+                          - needs_credentials
+                        description: "Present when the run could not grade the agent and published it as not graded (overall_status `unknown`). `needs_credentials`: the agent refused calls made without signing in; save a credential for the agent, or allow anonymous calls on sandbox accounts."
                       storyboards_passing:
                         type: integer
                         description: Number of storyboards passing on this run.

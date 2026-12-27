@@ -421,7 +421,7 @@ describe('sync_principal contract', () => {
     const capabilities = {
       status: 'completed',
       adcp: {
-        major_versions: [3],
+        supported_versions: ['4.0'],
         idempotency: { supported: true, replay_ttl_seconds: 86400 },
         principal: {
           supported: true,
@@ -473,7 +473,7 @@ describe('sync_principal contract', () => {
     const withoutAgentConfiguration = {
       ...capabilities,
       adcp: {
-        major_versions: [3],
+        supported_versions: ['4.0'],
         idempotency: { supported: true, replay_ttl_seconds: 86400 },
         capability_changes: capabilities.adcp.capability_changes,
       },

@@ -982,9 +982,9 @@ async function runTests() {
   await test('Core schemas have appropriate required fields', () => {
     const coreSchemas = schemas.filter(([path]) => path.includes('/core/'));
     const requiredFieldChecks = {
-      // product.json: format_ids OR format_options is required (v1 OR v2 path) — checked separately below
       // creative-asset.json: format_id OR format_kind is required (v1 OR v2 path) — checked separately below
-      'product.json': ['product_id', 'name', 'description', 'delivery_type'],
+      // product.json: 4.0 removes format_ids (#7629), so format_options is required outright
+      'product.json': ['product_id', 'name', 'description', 'format_options', 'delivery_type'],
       'media-buy.json': ['media_buy_id', 'status', 'confirmed_at', 'revision', 'total_budget', 'packages'],
       'package.json': ['package_id'],
       'creative-asset.json': ['creative_id', 'name', 'assets'],
@@ -1005,23 +1005,17 @@ async function runTests() {
       }
     }
 
-    // product.json: assert v1 (format_ids) OR v2 (format_options) is required via anyOf — at-least-one,
-    // BOTH allowed during the migration window (per RFC #3305 amendment #3765). The previous oneOf-with-not
-    // shape required exactly one and forbade dual emission, which broke the seller migration story.
+    // product.json: 4.0 removes format_ids and the named-format anyOf branch (#7629). A leftover
+    // anyOf that still offers a format_ids branch would let a product skip format_options again.
     const productEntry = coreSchemas.find(([p]) => path.basename(p) === 'product.json');
     if (productEntry) {
       const [, productSchema] = productEntry;
-      const anyOf = productSchema.anyOf || [];
-      const hasNamedFormatBranch = anyOf.some((branch) => (branch.required || []).includes('format_ids'));
-      const hasCanonicalFormatBranch = anyOf.some((branch) => (branch.required || []).includes('format_options'));
-      if (!hasNamedFormatBranch || !hasCanonicalFormatBranch) {
-        return `product.json: must have an anyOf with a named-format branch (required: ["format_ids"]) and canonical-format branch (required: ["format_options"]); found named-format=${hasNamedFormatBranch}, canonical-format=${hasCanonicalFormatBranch}`;
+      if (productSchema.properties?.format_ids) {
+        return 'product.json: format_ids is removed in 4.0 (#7629)';
       }
-      // No-not invariant: branches MUST NOT carry `not` clauses excluding the other branch — that would
-      // be the old oneOf behavior. anyOf with no negative constraints lets dual-emission products validate.
-      const hasForbiddenNotClause = anyOf.some((branch) => branch.not && branch.not.required);
-      if (hasForbiddenNotClause) {
-        return `product.json: anyOf branches must not carry 'not: required' clauses — dual emission of format_ids + format_options is legal during migration. See #3765.`;
+      const namedFormatBranch = (productSchema.anyOf || []).some((branch) => (branch.required || []).includes('format_ids'));
+      if (namedFormatBranch) {
+        return 'product.json: the named-format anyOf branch (required: ["format_ids"]) is removed in 4.0 (#7629)';
       }
     }
 
@@ -1526,7 +1520,7 @@ async function runTests() {
     const customScenarioCapabilities = {
       status: 'completed',
       adcp: {
-        major_versions: [3],
+        supported_versions: ['4.0'],
         idempotency: {
           supported: false
         }
@@ -1566,7 +1560,7 @@ async function runTests() {
     const validateCapabilities = await testAjv.compileAsync(capabilitiesSchema);
     const base = {
       status: 'completed',
-      adcp: { major_versions: [3], idempotency: { supported: false } },
+      adcp: { supported_versions: ['4.0'], idempotency: { supported: false } },
       supported_protocols: ['media_buy', 'signals']
     };
 
@@ -1767,7 +1761,7 @@ async function runTests() {
       {
         status: 'completed',
         adcp: {
-          major_versions: [3],
+          supported_versions: ['4.0'],
           idempotency: { supported: false }
         },
         supported_protocols: ['media_buy'],
@@ -1792,7 +1786,7 @@ async function runTests() {
       {
         status: 'completed',
         adcp: {
-          major_versions: [3],
+          supported_versions: ['4.0'],
           idempotency: { supported: false }
         },
         supported_protocols: ['media_buy'],
@@ -1813,7 +1807,7 @@ async function runTests() {
       {
         status: 'completed',
         adcp: {
-          major_versions: [3],
+          supported_versions: ['4.0'],
           idempotency: { supported: false }
         },
         supported_protocols: ['media_buy'],
@@ -1834,7 +1828,7 @@ async function runTests() {
       {
         status: 'completed',
         adcp: {
-          major_versions: [3],
+          supported_versions: ['4.0'],
           idempotency: { supported: false }
         },
         supported_protocols: ['media_buy'],
@@ -1855,7 +1849,7 @@ async function runTests() {
       {
         status: 'completed',
         adcp: {
-          major_versions: [3],
+          supported_versions: ['4.0'],
           idempotency: { supported: false }
         },
         supported_protocols: ['media_buy'],
@@ -1967,7 +1961,7 @@ async function runTests() {
       {
         status: 'completed',
         adcp: {
-          major_versions: [3],
+          supported_versions: ['4.0'],
           idempotency: { supported: false }
         },
         supported_protocols: ['media_buy'],
@@ -1988,7 +1982,7 @@ async function runTests() {
       {
         status: 'completed',
         adcp: {
-          major_versions: [3],
+          supported_versions: ['4.0'],
           idempotency: { supported: false }
         },
         supported_protocols: ['media_buy'],
@@ -2009,7 +2003,7 @@ async function runTests() {
       {
         status: 'completed',
         adcp: {
-          major_versions: [3],
+          supported_versions: ['4.0'],
           idempotency: { supported: false }
         },
         supported_protocols: ['media_buy'],
@@ -2110,7 +2104,7 @@ async function runTests() {
 
     const capabilityBase = {
       status: 'completed',
-      adcp: { major_versions: [3], idempotency: { supported: false } },
+      adcp: { supported_versions: ['4.0'], idempotency: { supported: false } },
       supported_protocols: ['media_buy'],
       media_buy: { execution: { targeting: {} } }
     };
@@ -3011,7 +3005,7 @@ async function runTests() {
     const manifest = {
       format_kind: 'image',
       assets: {
-        image_main: { asset_type: 'image', url: 'https://cdn.acme.example/banner.png', width: 300, height: 250 }
+        image_main: [{ asset_type: 'image', url: 'https://cdn.acme.example/banner.png', width: 300, height: 250 }]
       }
     };
 
@@ -3110,7 +3104,7 @@ async function runTests() {
     const validate = await testAjv.compileAsync(schema);
     const base = {
       status: 'completed',
-      adcp: { major_versions: [3], idempotency: { supported: false } },
+      adcp: { supported_versions: ['4.0'], idempotency: { supported: false } },
       supported_protocols: ['creative']
     };
 

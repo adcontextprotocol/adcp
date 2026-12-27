@@ -45,7 +45,7 @@ const LEGACY_PRODUCT = {
   name: 'Pinnacle Creator upcoming video slot',
   description: 'Integrated sponsorship in the next scheduled video from a Pinnacle Creator channel.',
   publisher_properties: [{ publisher_domain: 'availnet.example', selection_type: 'all' }],
-  format_ids: [{ agent_url: 'https://creatives.adcontextprotocol.org', id: 'video_30s' }],
+  format_options: [{ format_kind: 'video_hosted', params: { duration_ms_exact: 30000 } }],
   delivery_type: 'guaranteed',
   pricing_options: [
     { pricing_option_id: 'flat_usd', pricing_model: 'flat_rate', currency: 'USD', fixed_price: 12000 },

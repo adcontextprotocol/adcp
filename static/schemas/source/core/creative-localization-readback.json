@@ -143,7 +143,7 @@
   "$defs": {
     "resolvedAssets": {
       "$ref": "/schemas/core/localized-creative-assets.json",
-      "description": "Complete resolved assets for this locale, keyed by creative slot."
+      "description": "Complete resolved assets for this locale, keyed by creative slot, each an array of assets (a one-item array for a single-valued slot). 4.0 removes the single-object slot value (#8477)."
     }
   }
 }

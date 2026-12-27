@@ -223,7 +223,9 @@ function audienceEvidence(seed: CreatorSeed): Array<Record<string, unknown>> {
       'gender_female',
       {
         dimension: GENDER_DIMENSION,
-        value: 'female',
+        // A one-item array: 4.0 removes the scalar form (#8477), and the
+        // array form is valid in every 3.x release the agent serves.
+        value: ['female'],
         label: 'Women',
         taxonomy: { system: GENDER_DIMENSION, version: '1', value_id: 'female' },
       },

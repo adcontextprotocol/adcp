@@ -21,7 +21,7 @@ async function compile() {
 
 const base = {
   status: 'completed',
-  adcp: { major_versions: [3], idempotency: { supported: false } },
+  adcp: { supported_versions: ['4.0'], idempotency: { supported: false } },
   supported_protocols: ['media_buy'],
 };
 

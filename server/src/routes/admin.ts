@@ -50,6 +50,7 @@ import { createNewsletterAdminRoutes } from "../newsletters/admin-routes.js";
 // Ensure newsletters register themselves before routes mount
 import "../newsletters/the-build/index.js";
 import "../newsletters/the-prompt/index.js";
+import { API_KEYS_MANAGE_SCOPE, WIDGET_SCOPES } from "../auth/workos-role-contract.js";
 
 const logger = createLogger("admin-routes");
 
@@ -458,25 +459,18 @@ export function createAdminRouter(): { pageRouter: Router; apiRouter: Router } {
           });
         }
 
-        const validScopes = [
-          "widgets:api-keys:manage",
-          "widgets:users-table:manage",
-          "widgets:sso:manage",
-          "widgets:domain-verification:manage",
-        ] as const;
-
-        const requestedScope = scope || "widgets:api-keys:manage";
-        if (!validScopes.includes(requestedScope)) {
+        const requestedScope = scope || API_KEYS_MANAGE_SCOPE;
+        if (!WIDGET_SCOPES.includes(requestedScope)) {
           return res.status(400).json({
             error: "Invalid scope",
-            message: `Valid scopes are: ${validScopes.join(", ")}`,
+            message: `Valid scopes are: ${WIDGET_SCOPES.join(", ")}`,
           });
         }
 
         // API-key Widgets would reopen the mutation path contained by the REST
         // routes. Do not delegate it until membership revocation and key
         // mutation share a provider-enforced authorization fence.
-        if (requestedScope === "widgets:api-keys:manage") {
+        if (requestedScope === API_KEYS_MANAGE_SCOPE) {
           return res.status(503).json({
             error: "API key mutations unavailable",
             message: "API key creation and revocation are disabled until membership changes can be fenced.",

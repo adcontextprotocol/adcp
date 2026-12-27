@@ -6,7 +6,7 @@ description: "Four runtime contract families that ship under the single sponsore
 
 The `sponsored_placement` canonical covers retail-media catalog-driven creative — Amazon SP, Criteo SP, CitrusAd SP, Pinterest Collection, generative-per-SKU. The schema captures the binary axes (`composition_model`, `fanout_mode`, `item_production_model`) but the runtime contract — fan-out semantics, catalog-asset wiring, per-adopter tracking — differs enough between adopter families that a manifest validating against `sponsored_placement` tells the buyer little about whether it will actually serve on a given retail-media network.
 
-This page documents the four contract families, their current experimental readiness, and the adopter-specific quirks that don't live in the schema. The canonical stays `experimental: true` past 3.1 GA until at least two retail-media networks ship `format_schema` evidence (see [`canonical-formats.mdx` §`experimental` — one field, both axes](/docs/creative/canonical-formats#experimental--one-field-both-axes)).
+This page documents the four contract families, their current experimental readiness, and the adopter-specific quirks that don't live in the schema. The canonical stays `experimental: true` past 3.1 GA until at least two retail-media networks ship `format_schema` evidence (see [`canonical-formats.mdx` §`experimental` — one field, both axes](/docs/creative/canonical-formats#experimental-—-one-field-both-axes)).
 
 ## The four contract families
 
@@ -63,7 +63,7 @@ The buyer supplies a brief + catalog reference; the seller's generative pipeline
 | Collection-layout per impression | Ready | Keep experimental until evidence lands | Per-surface conformance evidence |
 | Generative-per-SKU | Vendor-specific only | Keep experimental | Generative-quality evidence; may not promote without per-vendor framing |
 
-`experimental` lives on both the canonical and the product declaration. See [`canonical-formats.mdx` §`experimental` — one field, both axes](/docs/creative/canonical-formats#experimental--one-field-both-axes) for the field-level contract.
+`experimental` lives on both the canonical and the product declaration. See [`canonical-formats.mdx` §`experimental` — one field, both axes](/docs/creative/canonical-formats#experimental-—-one-field-both-axes) for the field-level contract.
 
 ## What this page is not
 

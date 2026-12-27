@@ -1,0 +1,26 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/missing-metric.json",
+  "title": "Missing Metric",
+  "description": "One metric the binding reporting contract declared but that is not populated in a delivery report. Symmetric with `committed_metrics` and discriminated by `scope`.",
+  "allOf": [
+    {
+      "$ref": "/schemas/core/metric-identity.json"
+    }
+  ],
+  "properties": {
+    "reason": {
+      "$ref": "#/$defs/reason",
+      "x-added-in": "4.0.0"
+    }
+  },
+  "$defs": {
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "description": "Why the metric is absent, as an open snake_case code. provider_limitation (as in reporting-coverage limitations): the platform cannot give this metric, for example for the requested window. Readers accept codes they do not recognize. Informative only: it does not change what a missing_metrics entry means for accountability."
+    }
+  }
+}

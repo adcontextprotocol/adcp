@@ -28,9 +28,12 @@ async function compile(schema) {
 // Finds the oneOf branch whose `scope` discriminator is pinned to `scopeConst`
 // (e.g. "standard" or "vendor") — the shared shape for every hand-maintained
 // copy of the (scope, metric_id, qualifier) row. `schema` holds the oneOf,
-// directly or through a reference to the shared metric identity.
+// directly or through a reference to the shared metric identity, which an
+// `allOf` member may compose beside the schema's own properties.
 function findScopeBranch(schema, scopeConst) {
-  const oneOf = resolveSchema(schema).oneOf;
+  const resolved = resolveSchema(schema);
+  const oneOf = resolved.oneOf
+    ?? (resolved.allOf ?? []).map((member) => resolveSchema(member).oneOf).find(Array.isArray);
   assert.ok(Array.isArray(oneOf), `no scope oneOf for scope=${scopeConst}`);
   // A branch may be a reference to a document of its own.
   const branch = oneOf.map((entry) => resolveSchema(entry)).find(
@@ -57,9 +60,12 @@ describe("metric qualifier parity across reporting surfaces", () => {
 
   it("has an identical standard-branch qualifier key set across every hand-maintained copy", () => {
     const committedMetric = readSchema("/schemas/core/committed-metric.json");
-    const metricIdentity = readSchema("/schemas/core/metric-identity.json");
+    const missingMetric = readSchema("/schemas/core/missing-metric.json");
     const deliveryMetricAggregate = readSchema(
       "/schemas/core/delivery-metric-aggregate.json"
+    );
+    const performanceFeedbackMetric = readSchema(
+      "/schemas/core/performance-feedback-metric.json"
     );
     const performanceFeedback = readSchema("/schemas/core/performance-feedback.json");
     const packageRequest = readSchema("/schemas/media-buy/package-request.json");
@@ -71,11 +77,15 @@ describe("metric qualifier parity across reporting surfaces", () => {
       "committed-metric.json (standard)": keySet(
         findScopeBranch(committedMetric, "standard").properties.qualifier
       ),
-      "metric-identity.json (standard)": keySet(
-        findScopeBranch(metricIdentity, "standard").properties.qualifier
+      "missing-metric.json (standard)": keySet(
+        findScopeBranch(missingMetric, "standard").properties.qualifier
       ),
       "delivery-metric-aggregate.json (standard)": keySet(
         findScopeBranch(deliveryMetricAggregate, "standard").properties
+          .qualifier
+      ),
+      "performance-feedback-metric.json (standard)": keySet(
+        findScopeBranch(performanceFeedbackMetric, "standard").properties
           .qualifier
       ),
       // Inline copy nested under properties.metric.oneOf.
@@ -103,8 +113,9 @@ describe("metric qualifier parity across reporting surfaces", () => {
     const vendorQualifiers = [];
     for (const uri of [
       "/schemas/core/committed-metric.json",
-      "/schemas/core/metric-identity.json",
+      "/schemas/core/missing-metric.json",
       "/schemas/core/delivery-metric-aggregate.json",
+      "/schemas/core/performance-feedback-metric.json",
     ]) {
       const schema = readSchema(uri);
       vendorQualifiers.push([
@@ -169,9 +180,12 @@ describe("metric qualifier parity across reporting surfaces", () => {
 
   it("closes every qualifier copy with additionalProperties: false", () => {
     const committedMetric = readSchema("/schemas/core/committed-metric.json");
-    const metricIdentity = readSchema("/schemas/core/metric-identity.json");
+    const missingMetric = readSchema("/schemas/core/missing-metric.json");
     const deliveryMetricAggregate = readSchema(
       "/schemas/core/delivery-metric-aggregate.json"
+    );
+    const performanceFeedbackMetric = readSchema(
+      "/schemas/core/performance-feedback-metric.json"
     );
     const performanceFeedback = readSchema("/schemas/core/performance-feedback.json");
     const packageRequest = readSchema("/schemas/media-buy/package-request.json");
@@ -188,11 +202,11 @@ describe("metric qualifier parity across reporting surfaces", () => {
         committedMetric,
         "vendor"
       ).properties.qualifier,
-      "metric-identity.json (standard)": findScopeBranch(
-        metricIdentity,
+      "missing-metric.json (standard)": findScopeBranch(
+        missingMetric,
         "standard"
       ).properties.qualifier,
-      "metric-identity.json (vendor)": findScopeBranch(metricIdentity, "vendor")
+      "missing-metric.json (vendor)": findScopeBranch(missingMetric, "vendor")
         .properties.qualifier,
       "delivery-metric-aggregate.json (standard)": findScopeBranch(
         deliveryMetricAggregate,
@@ -201,6 +215,10 @@ describe("metric qualifier parity across reporting surfaces", () => {
       "delivery-metric-aggregate.json (vendor)": findScopeBranch(
         deliveryMetricAggregate,
         "vendor"
+      ).properties.qualifier,
+      "performance-feedback-metric.json (standard)": findScopeBranch(
+        performanceFeedbackMetric,
+        "standard"
       ).properties.qualifier,
       "performance-feedback.json (metric, standard)": findScopeBranch(
         performanceFeedback.properties.metric,
