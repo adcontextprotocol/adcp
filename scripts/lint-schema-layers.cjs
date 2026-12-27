@@ -468,7 +468,13 @@ function analyze(tree, model) {
   };
   const errors = [];
   const findings = new Map();
-  const schemaGraph = new Map();
+  // Cycles are found on a finer graph: every top-level definition, listed or not, is its own node,
+  // so a listed definition that uses an unlisted sibling isn't a cycle through its file.
+  const cycleGraph = new Map();
+  const definitionAt = (file, pointer) => {
+    const match = /^\/(?:\$defs|definitions)\/[^/]+/.exec(pointer);
+    return match ? `${file}#${match[0]}` : file;
+  };
   const unitGraph = new Map();
   const unitEdgePairs = new Map();
   const consumers = new Map();
@@ -519,13 +525,17 @@ function analyze(tree, model) {
         }
         ({ target, fragment } = resolved);
       }
+      const fineFrom = definitionAt(file, pointer);
+      const fineTo = definitionAt(target, fragmentPointer(fragment));
+      if (fineFrom !== fineTo) {
+        addEdge(cycleGraph, fineFrom, fineTo);
+        schemaKeys.add(fineFrom);
+        schemaKeys.add(fineTo);
+      }
       const from = schemaAt(file, pointer);
       const to = schemaAt(target, fragmentPointer(fragment));
-      schemaKeys.add(from);
-      schemaKeys.add(to);
       if (from === to) continue;
       if (target !== file) crossFileSites += 1;
-      addEdge(schemaGraph, from, to);
       if (!consumers.has(to)) consumers.set(to, new Set());
       consumers.get(to).add(from);
 
@@ -569,11 +579,15 @@ function analyze(tree, model) {
       }
     }
   }
-  for (const members of stronglyConnected([...schemaKeys].sort(byString), schemaGraph)) {
-    const inside = new Set(members);
-    for (const from of members) {
-      for (const to of schemaGraph.get(from) || []) {
-        if (inside.has(to)) record('schema-cycle', `${from} → ${to}`, { members });
+  const listed = (fine) => schemaAt(fileOf(fine), fine.slice(fileOf(fine).length + 1));
+  for (const fineMembers of stronglyConnected([...schemaKeys].sort(byString), cycleGraph)) {
+    const inside = new Set(fineMembers);
+    const members = [...new Set(fineMembers.map(listed))].sort(byString);
+    for (const fineFrom of fineMembers) {
+      for (const fineTo of cycleGraph.get(fineFrom) || []) {
+        const from = listed(fineFrom);
+        const to = listed(fineTo);
+        if (inside.has(fineTo) && from !== to) record('schema-cycle', `${from} → ${to}`, { members });
       }
     }
   }
@@ -638,7 +652,7 @@ function baselineGrowth(current, previous, aliasTargetOf = () => null) {
   const key = (entry, map = (schema) => schema) =>
     `${entry.rule} ${String(entry.site).split(' → ').map(map).join(' → ')}`;
   const before = new Set((previous && Array.isArray(previous.entries) ? previous.entries : []).map((entry) => key(entry, moved)));
-  return (current && Array.isArray(current.entries) ? current.entries : []).filter((entry) => !before.has(key(entry)));
+  return (current && Array.isArray(current.entries) ? current.entries : []).filter((entry) => !before.has(key(entry, moved)));
 }
 
 function lintSchemaLayers({ schemasDir = DEFAULT_SCHEMAS_DIR, layersPath = DEFAULT_LAYERS_PATH, layersValue } = {}) {

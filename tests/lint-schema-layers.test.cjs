@@ -150,6 +150,16 @@ test('a listed definition is its own schema, for local and cross-file refs', () 
     'core/mixed.json': { $defs: files['core/mixed.json'].$defs },
     'b/user.json': object({ leaf: { $ref: '/schemas/core/mixed.json#/$defs/leaf' } }),
   }, { layers }), ['undeclared-module-dependency b/user.json → core/mixed.json#/$defs/leaf']);
+  // A listed definition that uses an unlisted sibling, used from its file's root, is no cycle.
+  const siblings = {
+    'core/mixed.json': {
+      type: 'object',
+      properties: { leaf: { $ref: '#/$defs/leaf' } },
+      $defs: { leaf: object({ part: { $ref: '#/$defs/part' } }), part: { type: 'string' } },
+    },
+  };
+  const coreLeaf = { ...LAYERS, schemas: { ...LAYERS.schemas, 'core/mixed.json#/$defs/leaf': { layer: 'core' } } };
+  assert.deepEqual(findings(siblings, { layers: coreLeaf }), []);
 });
 
 test('an alias at a moved file\'s old path takes its target\'s layer and module, so every verdict stays', () => {
@@ -245,4 +255,19 @@ test('the baseline records findings by schema pair, fails on stale entries, and 
     },
   });
   assert.equal(renamed.status, 0, renamed.output);
+
+  // The moved file is a ref's target, and its referrer still names the old path: the unchanged entry
+  // isn't growth either.
+  const targetEntry = { rule: 'up-edge', site: 'core/leak.json → c/c1.json' };
+  const movedTarget = runCase({ ...CLEAN, ...leak, 'c/c1-moved.json': CLEAN['c/c1.json'], 'c/c1.json': ALIAS('c/c1-moved.json') }, {
+    entries: [targetEntry],
+    args: ['--baseline-ref', 'base'],
+    setup: ({ dir }) => {
+      git(dir, 'init', '-q');
+      git(dir, 'add', 'baseline.json');
+      git(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '--no-gpg-sign', '-m', 'base');
+      git(dir, 'tag', 'base');
+    },
+  });
+  assert.equal(movedTarget.status, 0, movedTarget.output);
 });
