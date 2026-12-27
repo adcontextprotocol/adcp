@@ -143,11 +143,11 @@ phases:
               format_kind: "image"
               assets:
                 image:
-                  asset_type: "image"
-                  url: "https://test-assets.adcontextprotocol.org/acme-outdoor/trail-pro-300x250.png"
-                  width: 300
-                  height: 250
-                  mime_type: "image/png"
+                  - asset_type: "image"
+                    url: "https://test-assets.adcontextprotocol.org/acme-outdoor/trail-pro-300x250.png"
+                    width: 300
+                    height: 250
+                    mime_type: "image/png"
           idempotency_key: "$generate:uuid_v4#creative_lifecycle_webhooks_sync_creative"
           context:
             correlation_id: "creative_lifecycle_webhooks--sync_creative"

@@ -63,6 +63,14 @@ calendar for pending reviews. Buyers read authoritative decisions through
 `list_creatives` or authenticated review notifications; `sync_creatives` status
 alone cannot authorize spend.
 
+Beside `review_sla`, a product's `creative_policy` and a buy's `available_actions[]`
+entry can carry `typical_review_duration`: how long most submissions take to reach a
+decision, as the seller or its platform publishes it (for example `PT24H`), in
+elapsed time. It is informational and never a commitment: a buyer MUST NOT treat a
+decision that takes longer as a breach. It can appear without `review_sla`, when the
+seller can say what is usual but commits to nothing. When `review_sla.completion_max`
+is also present, `typical_review_duration` SHOULD NOT exceed it.
+
 ## Business-time calendars
 
 Only the creative review SLA carries a clock. Its `clock` defaults to `elapsed`,

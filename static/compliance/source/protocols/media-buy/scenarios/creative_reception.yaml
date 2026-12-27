@@ -147,16 +147,16 @@ phases:
               format_kind: "native_in_feed"
               assets:
                 headline:
-                  asset_type: "text"
-                  content: "Summer Sale — 40% Off All Gear"
+                  - asset_type: "text"
+                    content: "Summer Sale — 40% Off All Gear"
                 image:
-                  asset_type: "image"
-                  url: "https://test-assets.adcontextprotocol.org/acme-outdoor/hero-master.jpg"
-                  width: 1200
-                  height: 628
+                  - asset_type: "image"
+                    url: "https://test-assets.adcontextprotocol.org/acme-outdoor/hero-master.jpg"
+                    width: 1200
+                    height: 628
                 click_url:
-                  asset_type: "url"
-                  url: "https://acmeoutdoor.example/summer-sale"
+                  - asset_type: "url"
+                    url: "https://acmeoutdoor.example/summer-sale"
 
           idempotency_key: "$generate:uuid_v4#media_buy_seller_creative_reception_push_creatives_sync_creatives"
           context:
@@ -217,19 +217,19 @@ phases:
             format_kind: "native_in_feed"
             assets:
               headline:
-                asset_type: "text"
-                content: "Summer Sale — 40% Off"
+                - asset_type: "text"
+                  content: "Summer Sale — 40% Off"
               body:
-                asset_type: "text"
-                content: "Top-rated outdoor gear. This weekend only."
+                - asset_type: "text"
+                  content: "Top-rated outdoor gear. This weekend only."
               image:
-                asset_type: "image"
-                url: "https://test-assets.adcontextprotocol.org/acme-outdoor/hero.jpg"
-                width: 1200
-                height: 628
+                - asset_type: "image"
+                  url: "https://test-assets.adcontextprotocol.org/acme-outdoor/hero.jpg"
+                  width: 1200
+                  height: 628
               click_url:
-                asset_type: "url"
-                url: "https://acmeoutdoor.example/summer-sale"
+                - asset_type: "url"
+                  url: "https://acmeoutdoor.example/summer-sale"
           output_format: "url"
           quality: "draft"
 

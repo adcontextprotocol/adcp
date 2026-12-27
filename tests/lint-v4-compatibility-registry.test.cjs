@@ -56,6 +56,7 @@ function makeFixture({
   canonicalCodes = {},
   anchors = ['widget_ids_removed_in_4_0'],
   notChecked,
+  removalBaseline,
 } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lint-v4-compat-'));
   const sourceDir = path.join(root, 'source');
@@ -68,6 +69,7 @@ function makeFixture({
     yaml.dump({
       id: 'v4_compatibility',
       migration_guide: GUIDE_REL,
+      ...(removalBaseline && { removal_baseline: removalBaseline }),
       checks,
       ...(notChecked && { schema_removals_not_checked: notChecked }),
     }),
@@ -93,9 +95,15 @@ function makeFixture({
 function run(options = {}) {
   const fixture = makeFixture(options);
   const schemaDir = path.join(fixture.root, 'schemas');
-  for (const [rel, doc] of Object.entries(options.schemas || {})) {
-    fs.mkdirSync(path.dirname(path.join(schemaDir, rel)), { recursive: true });
-    fs.writeFileSync(path.join(schemaDir, rel), JSON.stringify(doc));
+  const writeSchemas = (dir, schemas) => {
+    for (const [rel, doc] of Object.entries(schemas || {})) {
+      fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+      fs.writeFileSync(path.join(dir, rel), JSON.stringify(doc));
+    }
+  };
+  writeSchemas(schemaDir, options.schemas);
+  if (options.removalBaseline) {
+    writeSchemas(path.join(fixture.repoRoot, 'dist/schemas', options.removalBaseline), options.baselineSchemas);
   }
   try {
     return lint({ sourceDir: fixture.sourceDir, repoRoot: fixture.repoRoot, schemaDir });
@@ -235,4 +243,78 @@ test('registry_shape: a not-checked group needs a reason and a tracking issue', 
   assertRule(run({ checks, schemas: WIDGET_SCHEMA, notChecked: noReason }), 'registry_shape');
   const noIssue = [{ change: 'Gadget', reason: 'Buyer-sent.', sites: ['core/widget.json#/properties/gadget'] }];
   assertRule(run({ checks, schemas: WIDGET_SCHEMA, notChecked: noIssue }), 'registry_shape');
+});
+
+// After 4.0 drops a node, the source no longer carries it; the released
+// removal baseline still does.
+const WIDGET_SCHEMA_AFTER_REMOVAL = {
+  'core/widget.json': {
+    properties: {
+      gadget: { type: 'string', deprecated: true, 'x-removed-in': '4.0.0' },
+    },
+  },
+};
+
+test('a removed site resolves in the removal baseline and is clean', () => {
+  const checks = [validCheck({ removed_schema_sites: ['core/widget.json#/properties/widget_ids'] })];
+  const notChecked = [{ change: 'Gadget', issue: 2, reason: 'Buyer-sent.', sites: ['core/widget.json#/properties/gadget'] }];
+  const errors = run({
+    checks,
+    notChecked,
+    schemas: WIDGET_SCHEMA_AFTER_REMOVAL,
+    removalBaseline: '9.9.9',
+    baselineSchemas: WIDGET_SCHEMA,
+  });
+  assert.deepEqual(errors, []);
+});
+
+test('a not-checked group may hold only removed sites', () => {
+  const checks = [validCheck({ schema_sites: ['core/widget.json#/properties/widget_ids'] })];
+  const notChecked = [{ change: 'Gadget', issue: 2, reason: 'Buyer-sent.', removed_sites: ['core/widget.json#/properties/gadget'] }];
+  const errors = run({
+    checks,
+    notChecked,
+    schemas: { 'core/widget.json': { properties: { widget_ids: WIDGET_SCHEMA['core/widget.json'].properties.widget_ids } } },
+    removalBaseline: '9.9.9',
+    baselineSchemas: WIDGET_SCHEMA,
+  });
+  assert.deepEqual(errors, []);
+});
+
+test('removed_site_invalid: a removed site the baseline does not mark', () => {
+  const checks = [validCheck({ removed_schema_sites: ['core/widget.json#/properties/nope'] })];
+  const notChecked = [{ change: 'Gadget', issue: 2, reason: 'Buyer-sent.', sites: ['core/widget.json#/properties/gadget'] }];
+  const errors = run({
+    checks,
+    notChecked,
+    schemas: WIDGET_SCHEMA_AFTER_REMOVAL,
+    removalBaseline: '9.9.9',
+    baselineSchemas: WIDGET_SCHEMA,
+  });
+  assertRule(errors, 'removed_site_invalid');
+});
+
+test('removed_site_present: a site listed as removed is still marked in source', () => {
+  const checks = [validCheck({ removed_schema_sites: ['core/widget.json#/properties/widget_ids'] })];
+  const notChecked = [{ change: 'Gadget', issue: 2, reason: 'Buyer-sent.', sites: ['core/widget.json#/properties/gadget'] }];
+  const errors = run({
+    checks,
+    notChecked,
+    schemas: WIDGET_SCHEMA,
+    removalBaseline: '9.9.9',
+    baselineSchemas: WIDGET_SCHEMA,
+  });
+  assertRule(errors, 'removed_site_present');
+});
+
+test('registry_shape: removed sites need a removal baseline', () => {
+  const checks = [validCheck({ removed_schema_sites: ['core/widget.json#/properties/widget_ids'] })];
+  const notChecked = [{ change: 'Gadget', issue: 2, reason: 'Buyer-sent.', sites: ['core/widget.json#/properties/gadget'] }];
+  assertRule(run({ checks, notChecked, schemas: WIDGET_SCHEMA_AFTER_REMOVAL }), 'registry_shape');
+});
+
+test('registry_shape: a not-checked group needs at least one site', () => {
+  const checks = [validCheck({ schema_sites: ['core/widget.json#/properties/widget_ids'] })];
+  const empty = [{ change: 'Gadget', issue: 2, reason: 'Buyer-sent.', sites: [], removed_sites: [] }];
+  assertRule(run({ checks, schemas: WIDGET_SCHEMA, notChecked: empty }), 'registry_shape');
 });

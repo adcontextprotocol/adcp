@@ -144,8 +144,8 @@ const ACTIVE_SURFACE_VERSION = semver.prerelease(PACKAGE_VERSION)
 // reference; the context measures 499,254 bytes / 487.55 KiB (487,104 without
 // fonts), so bound it at 488 KiB.
 // The shared time-of-day types add the core/time-of-day.json definition to the
-// daypart inputs; the context measures 499,839 bytes / 488.12 KiB, so bound it
-// at 489 KiB.
+// daypart inputs; the context measures 500,210 bytes / 488.49 KiB (499,625 on
+// main), so bound it at 489 KiB.
 const MODEL_CONTEXT_BUDGET_KIB = {
   'media-buy': 489,
   creative: 410,

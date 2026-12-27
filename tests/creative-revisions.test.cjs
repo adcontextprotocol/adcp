@@ -128,7 +128,7 @@ test('revision capability requires a creative library', async () => {
   const base = {
     status: 'completed',
     adcp: {
-      major_versions: [3],
+      supported_versions: ['4.0'],
       idempotency: { supported: true, replay_ttl_seconds: 86400 }
     },
     supported_protocols: ['creative'],

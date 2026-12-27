@@ -63,13 +63,15 @@ fixtures:
     - product_id: "filter_behavior_matching_olv"
       delivery_type: "non_guaranteed"
       channels: ["olv"]
-      format_ids:
-        - id: "video_30s"
+      format_options:
+        - format_kind: video_hosted
+          params: {duration_ms_exact: 30000}
     - product_id: "filter_behavior_negative_channel"
       delivery_type: "non_guaranteed"
       channels: ["display"]
-      format_ids:
-        - id: "display_300x250"
+      format_options:
+        - format_kind: image
+          params: {width: 300, height: 250}
   pricing_options:
     - product_id: "filter_behavior_matching_olv"
       pricing_option_id: "filter_behavior_matching_olv_cpm"

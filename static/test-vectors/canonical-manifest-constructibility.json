@@ -40,11 +40,11 @@
       "manifest": {
         "format_kind": "sponsored_placement",
         "assets": {
-          "source_catalog": {
+          "source_catalog": [{
             "asset_type": "catalog",
             "type": "product",
             "catalog_id": "acme-products"
-          }
+          }]
         }
       }
     },
@@ -62,19 +62,19 @@
       "manifest": {
         "format_kind": "display_tag",
         "assets": {
-          "tag_url": {
+          "tag_url": [{
             "asset_type": "url",
             "url": "https://ads.acme.example/render",
             "url_type": "ad_request"
-          },
-          "backup_image": {
+          }],
+          "backup_image": [{
             "asset_type": "image",
             "url": "https://cdn.acme.example/creative.jpg",
             "width": 300,
             "height": 250,
             "file_size_bytes": 1000,
             "format": "jpg"
-          }
+          }]
         }
       }
     },
@@ -144,11 +144,11 @@
               "format": "jpg"
             }
           ],
-          "landing_page_url": {
+          "landing_page_url": [{
             "asset_type": "url",
             "url": "https://acme.example/spring",
             "url_type": "clickthrough"
-          }
+          }]
         }
       }
     },
@@ -194,11 +194,11 @@
               }
             }
           ],
-          "landing_page_url": {
+          "landing_page_url": [{
             "asset_type": "url",
             "url": "https://acme.example/spring",
             "url_type": "clickthrough"
-          }
+          }]
         }
       }
     },
@@ -208,7 +208,7 @@
       "manifest": {
         "format_kind": "video_hosted",
         "assets": {
-          "video_main": {
+          "video_main": [{
             "asset_type": "video",
             "url": "https://cdn.acme.example/creative.mp4",
             "width": 1080,
@@ -218,7 +218,7 @@
             "video_codec": "h264",
             "frame_rate": "30",
             "file_size_bytes": 1000000
-          }
+          }]
         },
         "format_option_ref": {
           "scope": "product",
@@ -232,20 +232,20 @@
       "manifest": {
         "format_kind": "html5",
         "assets": {
-          "html5_bundle": {
+          "html5_bundle": [{
             "asset_type": "zip",
             "url": "https://cdn.acme.example/creative.zip",
             "width": 300,
             "height": 250
-          },
-          "backup_image": {
+          }],
+          "backup_image": [{
             "asset_type": "image",
             "url": "https://cdn.acme.example/creative.jpg",
             "width": 300,
             "height": 250,
             "file_size_bytes": 1000,
             "format": "jpg"
-          }
+          }]
         }
       }
     },
@@ -255,14 +255,14 @@
       "manifest": {
         "format_kind": "image",
         "assets": {
-          "image_main": {
+          "image_main": [{
             "asset_type": "image",
             "url": "https://cdn.acme.example/creative.jpg",
             "width": 300,
             "height": 250,
             "file_size_bytes": 1000,
             "format": "jpg"
-          }
+          }]
         },
         "format_option_ref": {
           "scope": "product",
@@ -276,20 +276,20 @@
       "manifest": {
         "format_kind": "html5",
         "assets": {
-          "html5_bundle": {
+          "html5_bundle": [{
             "asset_type": "zip",
             "url": "https://cdn.acme.example/creative.zip",
             "width": 300,
             "height": 250
-          },
-          "backup_image": {
+          }],
+          "backup_image": [{
             "asset_type": "image",
             "url": "https://cdn.acme.example/creative.jpg",
             "width": 300,
             "height": 250,
             "file_size_bytes": 1000,
             "format": "jpg"
-          }
+          }]
         },
         "format_option_ref": {
           "scope": "product",
@@ -303,11 +303,11 @@
       "manifest": {
         "format_kind": "display_tag",
         "assets": {
-          "tag_url": {
+          "tag_url": [{
             "asset_type": "url",
             "url": "https://ads.acme.example/render",
             "url_type": "ad_request"
-          }
+          }]
         },
         "format_option_ref": {
           "scope": "product",
@@ -326,11 +326,11 @@
       "manifest": {
         "format_kind": "seller_rendered_stateful_display",
         "assets": {
-          "landing_page_url": {
+          "landing_page_url": [{
             "asset_type": "url",
             "url": "https://acme.example/spring",
             "url_type": "clickthrough"
-          },
+          }],
           "state_canvases": [
             {
               "asset_type": "image",
@@ -386,11 +386,11 @@
       "manifest": {
         "format_kind": "seller_rendered_stateful_display",
         "assets": {
-          "landing_page_url": {
+          "landing_page_url": [{
             "asset_type": "url",
             "url": "https://acme.example/spring",
             "url_type": "clickthrough"
-          },
+          }],
           "state_canvases": [
             {
               "asset_type": "image",
@@ -452,11 +452,11 @@
         },
         "component_assets": {
           "leaderboard": {
-            "landing_page_url": {
+            "landing_page_url": [{
               "asset_type": "url",
               "url": "https://acme.example/spring",
               "url_type": "clickthrough"
-            },
+            }],
             "state_canvases": [
               {
                 "asset_type": "image",
@@ -501,14 +501,14 @@
             ]
           },
           "skin": {
-            "image_main": {
+            "image_main": [{
               "asset_type": "image",
               "url": "https://cdn.acme.example/creative.jpg",
               "width": 2560,
               "height": 1440,
               "file_size_bytes": 1000,
               "format": "jpg"
-            }
+            }]
           }
         }
       }
@@ -519,11 +519,11 @@
       "manifest": {
         "format_kind": "seller_rendered_stateful_display",
         "assets": {
-          "landing_page_url": {
+          "landing_page_url": [{
             "asset_type": "url",
             "url": "https://acme.example/spring",
             "url_type": "clickthrough"
-          },
+          }],
           "imagery": [
             {
               "asset_type": "image",
@@ -547,11 +547,11 @@
       "manifest": {
         "format_kind": "seller_rendered_stateful_display",
         "assets": {
-          "landing_page_url": {
+          "landing_page_url": [{
             "asset_type": "url",
             "url": "https://acme.example/spring",
             "url_type": "clickthrough"
-          },
+          }],
           "imagery": [
             {
               "asset_type": "image",
@@ -562,7 +562,7 @@
               "format": "jpg"
             }
           ],
-          "video_main": {
+          "video_main": [{
             "asset_type": "video",
             "url": "https://cdn.acme.example/creative.mp4",
             "width": 1080,
@@ -572,7 +572,7 @@
             "video_codec": "h264",
             "frame_rate": "30",
             "file_size_bytes": 1000000
-          }
+          }]
         },
         "format_option_ref": {
           "scope": "product",
@@ -586,14 +586,14 @@
       "manifest": {
         "format_kind": "image",
         "assets": {
-          "image_main": {
+          "image_main": [{
             "asset_type": "image",
             "url": "https://cdn.acme.example/creative.jpg",
             "width": 300,
             "height": 250,
             "file_size_bytes": 1000,
             "format": "jpg"
-          }
+          }]
         },
         "format_option_ref": {
           "scope": "product",
@@ -613,11 +613,11 @@
         },
         "component_assets": {
           "skin": {
-            "landing_page_url": {
+            "landing_page_url": [{
               "asset_type": "url",
               "url": "https://acme.example/spring",
               "url_type": "clickthrough"
-            },
+            }],
             "imagery": [
               {
                 "asset_type": "image",
@@ -630,11 +630,11 @@
             ]
           },
           "leaderboard": {
-            "landing_page_url": {
+            "landing_page_url": [{
               "asset_type": "url",
               "url": "https://acme.example/spring",
               "url_type": "clickthrough"
-            },
+            }],
             "imagery": [
               {
                 "asset_type": "image",
@@ -645,7 +645,7 @@
                 "format": "jpg"
               }
             ],
-            "video_main": {
+            "video_main": [{
               "asset_type": "video",
               "url": "https://cdn.acme.example/creative.mp4",
               "width": 1080,
@@ -655,7 +655,7 @@
               "video_codec": "h264",
               "frame_rate": "30",
               "file_size_bytes": 1000000
-            }
+            }]
           }
         }
       }
@@ -666,27 +666,27 @@
       "manifest": {
         "format_kind": "native_in_feed",
         "assets": {
-          "title": {
+          "title": [{
             "asset_type": "text",
             "content": "Explore Acme"
-          },
-          "main_image": {
+          }],
+          "main_image": [{
             "asset_type": "image",
             "url": "https://cdn.acme.example/creative.jpg",
             "width": 300,
             "height": 250,
             "file_size_bytes": 1000,
             "format": "jpg"
-          },
-          "advertiser_name": {
+          }],
+          "advertiser_name": [{
             "asset_type": "text",
             "content": "Explore Acme"
-          },
-          "landing_page_url": {
+          }],
+          "landing_page_url": [{
             "asset_type": "url",
             "url": "https://acme.example/spring",
             "url_type": "clickthrough"
-          }
+          }]
         },
         "format_option_ref": {
           "scope": "product",
@@ -700,41 +700,41 @@
       "manifest": {
         "format_kind": "native_in_feed",
         "assets": {
-          "title": {
+          "title": [{
             "asset_type": "text",
             "content": "Explore Acme"
-          },
-          "main_image": {
+          }],
+          "main_image": [{
             "asset_type": "image",
             "url": "https://cdn.acme.example/creative.jpg",
             "width": 300,
             "height": 250,
             "file_size_bytes": 1000,
             "format": "jpg"
-          },
-          "icon": {
+          }],
+          "icon": [{
             "asset_type": "image",
             "url": "https://cdn.acme.example/creative.jpg",
             "width": 300,
             "height": 250,
             "file_size_bytes": 1000,
             "format": "jpg"
-          },
-          "advertiser_name": {
+          }],
+          "advertiser_name": [{
             "asset_type": "text",
             "content": "Explore Acme"
-          },
-          "landing_page_url": {
+          }],
+          "landing_page_url": [{
             "asset_type": "url",
             "url": "https://acme.example/spring",
             "url_type": "clickthrough"
-          },
-          "video": {
+          }],
+          "video": [{
             "asset_type": "vast",
             "delivery_type": "url",
             "url": "https://ads.acme.example/vast",
             "vast_version": "4.2"
-          }
+          }]
         },
         "format_option_ref": {
           "scope": "product",
@@ -748,16 +748,16 @@
       "manifest": {
         "format_kind": "video_vast",
         "assets": {
-          "vast_tag": {
+          "vast_tag": [{
             "asset_type": "vast",
             "delivery_type": "url",
             "url": "https://ads.acme.example/vast",
             "vast_version": "4.2"
-          },
-          "activation_message": {
+          }],
+          "activation_message": [{
             "asset_type": "text",
             "content": "Explore Acme"
-          }
+          }]
         },
         "format_option_ref": {
           "scope": "product",
@@ -771,14 +771,14 @@
       "manifest": {
         "format_kind": "image",
         "assets": {
-          "image_main": {
+          "image_main": [{
             "asset_type": "image",
             "url": "https://cdn.acme.example/creative.jpg",
             "width": 1920,
             "height": 1080,
             "file_size_bytes": 1000,
             "format": "jpg"
-          }
+          }]
         },
         "format_option_ref": {
           "scope": "product",
@@ -792,11 +792,11 @@
       "manifest": {
         "format_kind": "seller_rendered_stateful_display",
         "assets": {
-          "landing_page_url": {
+          "landing_page_url": [{
             "asset_type": "url",
             "url": "https://acme.example/spring",
             "url_type": "clickthrough"
-          },
+          }],
           "state_canvases": [
             {
               "asset_type": "image",
@@ -852,19 +852,19 @@
       "manifest": {
         "format_kind": "seller_rendered_stateful_display",
         "assets": {
-          "landing_page_url": {
+          "landing_page_url": [{
             "asset_type": "url",
             "url": "https://acme.example/spring",
             "url_type": "clickthrough"
-          },
-          "cta": {
+          }],
+          "cta": [{
             "asset_type": "text",
             "content": "Explore Acme"
-          },
-          "headline": {
+          }],
+          "headline": [{
             "asset_type": "text",
             "content": "Explore Acme"
-          },
+          }],
           "imagery": [
             {
               "asset_type": "image",
@@ -875,14 +875,14 @@
               "format": "jpg"
             }
           ],
-          "logo": {
+          "logo": [{
             "asset_type": "image",
             "url": "https://cdn.acme.example/creative.jpg",
             "width": 300,
             "height": 300,
             "file_size_bytes": 1000,
             "format": "jpg"
-          }
+          }]
         },
         "format_option_ref": {
           "scope": "product",
@@ -896,12 +896,12 @@
       "manifest": {
         "format_kind": "seller_rendered_stateful_display",
         "assets": {
-          "landing_page_url": {
+          "landing_page_url": [{
             "asset_type": "url",
             "url": "https://acme.example/spring",
             "url_type": "clickthrough"
-          },
-          "video_main": {
+          }],
+          "video_main": [{
             "asset_type": "video",
             "url": "https://cdn.acme.example/creative.mp4",
             "width": 1080,
@@ -911,7 +911,7 @@
             "video_codec": "h264",
             "frame_rate": "30",
             "file_size_bytes": 1000000
-          }
+          }]
         },
         "format_option_ref": {
           "scope": "product",
@@ -925,12 +925,12 @@
       "manifest": {
         "format_kind": "audio_vast",
         "assets": {
-          "vast_tag": {
+          "vast_tag": [{
             "asset_type": "vast",
             "delivery_type": "url",
             "url": "https://ads.acme.example/vast",
             "vast_version": "4.2"
-          }
+          }]
         },
         "format_option_ref": {
           "scope": "product",
@@ -944,27 +944,27 @@
       "manifest": {
         "format_kind": "native_in_feed",
         "assets": {
-          "title": {
+          "title": [{
             "asset_type": "text",
             "content": "Explore Acme"
-          },
-          "main_image": {
+          }],
+          "main_image": [{
             "asset_type": "image",
             "url": "https://cdn.acme.example/creative.jpg",
             "width": 1200,
             "height": 627,
             "file_size_bytes": 1000,
             "format": "jpg"
-          },
-          "advertiser_name": {
+          }],
+          "advertiser_name": [{
             "asset_type": "text",
             "content": "Explore Acme"
-          },
-          "landing_page_url": {
+          }],
+          "landing_page_url": [{
             "asset_type": "url",
             "url": "https://acme.example/spring",
             "url_type": "clickthrough"
-          }
+          }]
         }
       }
     },
@@ -974,10 +974,10 @@
       "manifest": {
         "format_kind": "audio_hosted",
         "assets": {
-          "script": {
+          "script": [{
             "asset_type": "text",
             "content": "Explore Acme"
-          }
+          }]
         }
       }
     },
@@ -987,12 +987,12 @@
       "manifest": {
         "format_kind": "audio_daast",
         "assets": {
-          "daast_tag": {
+          "daast_tag": [{
             "asset_type": "daast",
             "delivery_type": "url",
             "url": "https://ads.acme.example/daast",
             "daast_version": "1.1"
-          }
+          }]
         }
       }
     },
@@ -1002,7 +1002,7 @@
       "manifest": {
         "format_kind": "video_hosted",
         "assets": {
-          "creative_brief": {
+          "creative_brief": [{
             "asset_type": "brief",
             "name": "Acme trail launch",
             "objective": "awareness",
@@ -1011,7 +1011,7 @@
                 "Explore Acme on the trail"
               ]
             }
-          },
+          }],
           "video_brief": [
             {
               "asset_type": "video_brief",
@@ -1043,12 +1043,12 @@
       "manifest": {
         "format_kind": "video_vast",
         "assets": {
-          "vast_tag": {
+          "vast_tag": [{
             "asset_type": "vast",
             "delivery_type": "url",
             "url": "https://ads.acme.example/vast",
             "vast_version": "4.2"
-          }
+          }]
         }
       }
     }

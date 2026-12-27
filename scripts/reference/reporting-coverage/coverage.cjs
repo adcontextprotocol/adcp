@@ -695,9 +695,12 @@ function expectedSubscriptionPeriods(input) {
           // An outgoing side owes nothing before its own floor, so E never precedes that floor (the reading under
           // which "Nothing is owed twice" holds when two cutovers fall inside one period).
           const handoff = id => Math.max(endOfLastPeriodStartingBefore(previous.offerings.get(id), t, ctx), floors[index - 1].get(id));
-          floor = previous.offerings.has(offeringId)
+          const end = previous.offerings.has(offeringId)
             ? handoff(offeringId)
             : Math.max(...[...previous.offerings.keys()].map(handoff));
+          // A timezone change can leave a gap ending at T. The last outgoing period may have
+          // ended before T, but the incoming side cannot owe a period that started before T.
+          floor = Math.max(t, end);
         }
         floors[index].set(offeringId, floor);
       }
