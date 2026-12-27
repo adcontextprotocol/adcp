@@ -16,6 +16,10 @@ const MIGRATION = readFileSync(
   resolve(__dirname, '../../src/db/migrations/598_owner_selectable_grading_profiles.sql'),
   'utf8',
 );
+const RENEWAL_MIGRATION = readFileSync(
+  resolve(__dirname, '../../src/db/migrations/648_badge_renewed_at.sql'),
+  'utf8',
+);
 
 describe.skipIf(!process.env.DATABASE_URL)('owner-selectable grading profile migration', () => {
   let pool: Pool;
@@ -48,7 +52,8 @@ describe.skipIf(!process.env.DATABASE_URL)('owner-selectable grading profile mig
         tested_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         dry_run BOOLEAN NOT NULL DEFAULT FALSE,
         is_authoritative BOOLEAN NOT NULL DEFAULT TRUE,
-        completeness TEXT NOT NULL DEFAULT 'complete'
+        completeness TEXT NOT NULL DEFAULT 'complete',
+        notices_json JSONB
       );
       CREATE TABLE agent_verification_badges (
         agent_url TEXT NOT NULL, role TEXT NOT NULL, adcp_version TEXT NOT NULL,
@@ -95,6 +100,7 @@ describe.skipIf(!process.env.DATABASE_URL)('owner-selectable grading profile mig
     const run = await client.query<{ id: string }>('INSERT INTO agent_compliance_runs DEFAULT VALUES RETURNING id');
     runId = run.rows[0].id;
     await client.query(MIGRATION);
+    await client.query(RENEWAL_MIGRATION);
     const assessment = await client.query<{ id: string }>(
       `INSERT INTO verification_profile_role_assessments (
          source_run_id, agent_url, role, adcp_version, grading_profile, status,
@@ -216,6 +222,7 @@ describe.skipIf(!process.env.DATABASE_URL)('owner-selectable grading profile mig
   });
 
   it('commits selection, badge projection, audit, idempotent replay, and revision CAS together', async () => {
+    await client.query(`UPDATE agent_verification_badges SET renewed_at = NOW() - INTERVAL '40 days'`);
     const first = await selectGradingProfile({
       agentUrl: 'https://seller.example.test/mcp',
       role: 'media-buy',
@@ -237,6 +244,10 @@ describe.skipIf(!process.env.DATABASE_URL)('owner-selectable grading profile mig
        FROM agent_verification_badges`,
     );
     expect(badge.rows).toEqual([{ grading_profile: 'spec', grading_profile_revision: '1', verification_token: null }]);
+    // A passing regrade from the latest run's fresh assessment renews the badge.
+    expect((await client.query(
+      `SELECT renewed_at > NOW() - INTERVAL '1 minute' AS renewed FROM agent_verification_badges`,
+    )).rows).toEqual([{ renewed: true }]);
     expect((await client.query('SELECT 1 FROM agent_grading_profile_audit')).rowCount).toBe(1);
     expect((await client.query(
       `SELECT status, selection_revision::text, source_run_id, assessment_id
@@ -821,5 +832,81 @@ describe.skipIf(!process.env.DATABASE_URL)('owner-selectable grading profile mig
         [JSON.stringify(original)],
       );
     }
+  });
+
+  // adcp#9701: a source run that skipped any step for lack of a credential
+  // never awards or upgrades a badge, even through an owner's profile selection.
+  it('records a selection from a credential-skipped run without issuing or regrading a badge', async () => {
+    const withheldNotice = JSON.stringify([{
+      severity: 'warning', code: 'needs_credentials',
+      message: "Badge withheld: some steps couldn't be tested without credentials. Save a credential for this agent to earn a badge.",
+    }]);
+    const setUp = async (agentUrl: string, orgId: string, userId: string, existingBadge: boolean) => {
+      await client.query(
+        `INSERT INTO organizations (workos_organization_id, membership_tier, subscription_status)
+         VALUES ($1, 'company_standard', 'active')`,
+        [orgId],
+      );
+      await client.query(
+        'INSERT INTO member_profiles (workos_organization_id, agents) VALUES ($1, $2::jsonb)',
+        [orgId, JSON.stringify([{ url: agentUrl, visibility: 'public' }])],
+      );
+      await client.query(
+        `INSERT INTO organization_memberships (workos_organization_id, workos_user_id, role) VALUES ($1, $2, 'owner')`,
+        [orgId, userId],
+      );
+      if (existingBadge) {
+        await client.query(
+          `INSERT INTO agent_verification_badges (agent_url, role, adcp_version) VALUES ($1, 'media-buy', '3.1')`,
+          [agentUrl],
+        );
+      }
+      const run = await client.query<{ id: string }>(
+        'INSERT INTO agent_compliance_runs (agent_url, notices_json) VALUES ($1, $2::jsonb) RETURNING id',
+        [agentUrl, withheldNotice],
+      );
+      const assessment = await client.query<{ id: string }>(
+        `INSERT INTO verification_profile_role_assessments (
+           source_run_id, agent_url, role, adcp_version, grading_profile, status,
+           selectable, policy_version, compliance_bundle_version, lifecycle_stage,
+           run_complete, evidence, source_tested_at
+         ) VALUES ($1, $2, 'media-buy', '3.1', 'spec', 'passing', TRUE,
+           'verification-profiles-role-v1', '3.1.4', 'production', TRUE,
+           '{"specialisms":["sales-non-guaranteed"]}', NOW()) RETURNING id`,
+        [run.rows[0].id, agentUrl],
+      );
+      return assessment.rows[0].id;
+    };
+    const select = (agentUrl: string, orgId: string, userId: string, assessmentId: string, key: string) =>
+      selectGradingProfile({
+        agentUrl, role: 'media-buy', adcpVersion: '3.1', selectedProfile: 'spec', assessmentId,
+        expectedRevision: 0, acknowledgePublicImpact: false, idempotencyKey: key,
+        requestId: `request-${key}`, actorUserId: userId, actorOrgId: orgId, actorKind: 'organization',
+      });
+
+    // No badge yet: a passing selection would issue one. Withheld: nothing is written.
+    const freshUrl = 'https://withheld-fresh.example.test/mcp';
+    const freshAssessment = await setUp(freshUrl, 'org_withheld_fresh', 'user_withheld_fresh', false);
+    const fresh = await select(freshUrl, 'org_withheld_fresh', 'user_withheld_fresh', freshAssessment,
+      'c1c1c1c1-c1c1-4c1c-8c1c-c1c1c1c1c1c1');
+    expect(fresh).toMatchObject({ selected_profile: 'spec', public_effect: 'unchanged', replayed: false });
+    expect((await client.query('SELECT 1 FROM agent_verification_badges WHERE agent_url = $1', [freshUrl])).rowCount).toBe(0);
+
+    // An active Legacy badge: a passing Spec selection would regrade it. Withheld: it keeps its profile.
+    const badgedUrl = 'https://withheld-badged.example.test/mcp';
+    const badgedAssessment = await setUp(badgedUrl, 'org_withheld_badged', 'user_withheld_badged', true);
+    const badged = await select(badgedUrl, 'org_withheld_badged', 'user_withheld_badged', badgedAssessment,
+      'c2c2c2c2-c2c2-4c2c-8c2c-c2c2c2c2c2c2');
+    expect(badged).toMatchObject({ selected_profile: 'spec', public_effect: 'unchanged' });
+    expect((await client.query(
+      'SELECT status, grading_profile, grading_profile_revision::text FROM agent_verification_badges WHERE agent_url = $1',
+      [badgedUrl],
+    )).rows).toEqual([{ status: 'active', grading_profile: 'legacy', grading_profile_revision: '0' }]);
+    // The audit records what the selection would have done, and what it did.
+    expect((await client.query(
+      `SELECT predicted_public_effect, actual_public_effect FROM agent_grading_profile_audit
+       WHERE agent_url = $1`,
+      [badgedUrl],
+    )).rows).toEqual([{ predicted_public_effect: 'regrade', actual_public_effect: 'unchanged' }]);
   });
 });

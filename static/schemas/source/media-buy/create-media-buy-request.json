@@ -57,13 +57,6 @@
       "$ref": "/schemas/core/idempotency-key.json",
       "description": "Client-generated unique key for this request. If a request with the same idempotency_key and account has already been processed, the seller returns the existing media buy rather than creating a duplicate. MUST be unique per (seller, request) pair to prevent cross-seller correlation. Use a fresh UUID v4 for each request."
     },
-    "plan_id": {
-      "type": "string",
-      "description": "DEPRECATED on seller-facing requests. New buyers send the approved governance_context on the protocol envelope; the seller forwards that opaque context and does not need the plan identifier. If both are present, the governance agent MUST reject a mismatch. Removed in 4.0.",
-      "deprecated": true,
-      "x-removed-in": "4.0.0",
-      "x-entity": "governance_plan"
-    },
     "account": {
       "$ref": "/schemas/core/account-ref.json",
       "description": "Account to bill for this media buy. Pass the seller-assigned account_id from sync_accounts or list_accounts. During 3.x, a natural key (brand, operator, optional sandbox) that matches exactly one account also resolves."

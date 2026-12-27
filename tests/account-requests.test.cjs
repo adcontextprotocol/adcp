@@ -138,7 +138,7 @@ test('a sync_accounts pending row may carry request_id instead of account_id', (
 test('account.requests capability requires the experimental feature id', () => {
   const v = validate('/schemas/protocol/get-adcp-capabilities-response.json');
   const caps = {
-    adcp: { major_versions: [3] },
+    adcp: { supported_versions: ['4.0'] },
     supported_protocols: ['media_buy'],
     account: {
       supported_billing: ['operator'],
