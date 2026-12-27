@@ -140,17 +140,6 @@ const VECTOR_SOURCES = [
         .map((side) => [`replay_vectors/${vector.id}/${side}`, 'media-buy/refine-proposals-response.json', vector[side].response])),
     ],
   },
-  {
-    file: 'static/compliance/source/test-vectors/products-only-brief-compatibility/vectors.json',
-    consumer: 'tests/products-only-brief-compatibility.test.cjs',
-    instances: (v) => [
-      ...(v.cases || []).flatMap((c, i) => [
-        ...(c.legacy_response ? [[`cases/${i}/legacy_response`, 'media-buy/get-products-response.json', c.legacy_response]] : []),
-        ...(c.compact_projection ? [[`cases/${i}/compact_projection`, 'media-buy/request-proposals-response.json', c.compact_projection]] : []),
-      ]),
-      ...(v.listed_purchase_cases || []).map((c, i) => [`listed_purchase_cases/${i}/compact_projection`, 'media-buy/request-proposals-response.json', c.compact_projection]),
-    ],
-  },
   ...['accepted-recorded-response', 'accepted-unchanged-response', 'adjustment-accepted-recorded-response', 'rejected-recorded-response'].map((name) => ({
     file: `static/compliance/source/test-vectors/reporting-reconciliation/receipts/${name}.json`,
     consumer: 'tests/reporting-reconciliation-fixture.test.cjs',

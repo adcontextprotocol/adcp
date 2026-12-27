@@ -1092,7 +1092,9 @@ const TOOL_SURFACE_DIFFERENCES = {
     control_media_buy: ['working', 'input-required'],
     create_media_buy: ['working', 'input-required'],
     decline_proposals: ['working', 'input-required'],
-    get_products: ['working', 'input-required'],
+    // get_products' working and input-required entries left this list with
+    // main's #9776: its deleted products-only vectors (3.x products carrying
+    // format_ids) were the only instances that showed them.
     refine_proposals: ['working', 'input-required'],
     request_proposals: ['working', 'input-required'],
     sync_catalogs: ['working', 'input-required'],
