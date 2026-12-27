@@ -3301,7 +3301,7 @@ export function createMemberToolHandlers(
           if (escalation) {
             return `That domain is currently registered to a different organization, so we can't apply the change directly. I've filed it for the team to review (ticket #${escalation.id}) — they'll resolve it and follow up with you at ${userEmail}.`;
           }
-          return `That domain is currently registered to a different organization, so we can't apply the change directly — and I wasn't able to file a ticket automatically just now. Please email support@agenticadvertising.org so we can resolve it.`;
+          return `That domain is currently registered to a different organization, so we can't apply the change directly — and I wasn't able to file a ticket automatically just now. Please email hello@agenticadvertising.org so we can resolve it.`;
         }
         return err.message;
       }

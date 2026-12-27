@@ -18,7 +18,7 @@ const PASSIVE_ESCALATION = /\b(?:(?:team|admins?) (?:has been|have been|will be|
 const GUARANTEED_NOTIFICATION = /\b(?:I(?:'ll| will)|we(?:'ll| will))\s+(?:make sure|ensure|let)\b/i;
 
 export const UNCONFIRMED_CERTIFICATION = "You're making progress. I haven't confirmed a saved completion for this module or credential yet. We can keep working; completion needs to be recorded before I can confirm it.";
-export const DIRECT_SUPPORT = "I haven't created or escalated a support request. For help, email support@agenticadvertising.org with a brief description of what went wrong. Don't include passwords or sign-in codes.";
+export const DIRECT_SUPPORT = "I haven't created or escalated a support request. For help, email hello@agenticadvertising.org with a brief description of what went wrong. Don't include passwords or sign-in codes.";
 
 /**
  * Context-free screen for prose an outcome check could replace once more of
