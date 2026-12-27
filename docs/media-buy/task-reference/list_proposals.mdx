@@ -76,7 +76,7 @@ To repair after a `proposal.offered` notification, read the proposal named in it
 
 ## Snapshot and disposition
 
-Each `proposal` is the snapshot exactly as the seller issued it, so its `terms_digest` still verifies. Lifecycle state sits beside it in `disposition`, because a snapshot's `proposal_status` (`draft`, `committed`, `accepted`) never changes after issue.
+Each `proposal` is the snapshot exactly as the seller issued it, so its `terms_digest` still verifies. Because the snapshot can't be rewritten, sellers SHOULD write its `commercial_terms` timestamps in UTC with `Z` (see [Write term timestamps in UTC](/docs/media-buy/product-discovery/proposal-negotiation#write-term-timestamps-in-utc)). Lifecycle state sits beside it in `disposition`, because a snapshot's `proposal_status` (`draft`, `committed`, `accepted`) never changes after issue.
 
 | Disposition | Meaning |
 | --- | --- |

@@ -578,6 +578,12 @@ At execution, the seller evaluates the currently accepted terms revision, not a 
 
 The current MediaBuy action uses `change_term_id` to name the governing `term_id`. The `terms_ref` property on `available_actions[]` shipped in 3.1 with deliberately opaque semantics; it remains readable through 3.x and is removed in 4.0. A 3.2 compatibility projection may echo the change-term ID there for an older consumer, but a buyer must not reinterpret an arbitrary 3.1 value as a proposal-term identity. When both link fields are present as aliases, they must agree.
 
+### Write term timestamps in UTC
+
+Sellers SHOULD write every timestamp in `commercial_terms` in UTC with the `Z` designator, such as `2027-03-31T23:59:59Z`. This covers `start_time` when it is a date-time, `end_time`, each purchase's `start_time` and `end_time`, `cancellation_terms.effective_at`, and any other date-time at any depth.
+
+This applies the general [timestamp rule](/docs/building/by-layer/L1/security#timestamp-format) to terms that can't change after issue. `terms_digest` binds the terms as written, and [`list_proposals`](/docs/media-buy/task-reference/list_proposals#snapshot-and-disposition) and [`get_media_buys`](/docs/media-buy/task-reference/get_media_buys) return them unchanged, so converting an offset to `Z` later would change the digest the buyer accepted. AdCP 4.0 accepts only `Z` timestamps ([#9122](https://github.com/adcontextprotocol/adcp/pull/9122)), so terms written in UTC now still validate and verify under 4.0.
+
 ### Stage immutable successors
 
 For revision batches:
@@ -843,6 +849,7 @@ Keep the following boundaries in your adapter:
 - [ ] Preserve task errors separately from `revised` / `partial` / `unable` / `finalized`.
 - [ ] Verify typed constraints, product actions, partial unsatisfied subsets, parent lineage, and JCS digests.
 - [ ] Reuse a key only for the exact same request; use a new key for changed payloads.
+- [ ] Write every `commercial_terms` timestamp in UTC with `Z`.
 - [ ] Stage successors and validate responses before commit.
 - [ ] Create finalize holds atomically and enforce expiry during acceptance.
 - [ ] Fork accepted snapshots for amendments and negotiated cancellation.
