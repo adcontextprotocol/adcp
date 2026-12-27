@@ -117,6 +117,7 @@ import {
   createFeedProposal,
 } from '../../db/industry-feeds-db.js';
 import { MemberDatabase } from '../../db/member-db.js';
+import { WorkingGroupDatabase } from '../../db/working-group-db.js';
 import { ensureMemberProfileExists } from '../../services/member-profile-autopublish.js';
 import { updateBrandIdentity, BrandIdentityError } from '../../services/brand-identity.js';
 import { assertValidBrandDomain, canonicalizeBrandDomain } from '../../services/identifier-normalization.js';
@@ -353,6 +354,7 @@ function formatComplianceTarget(
 }
 
 const memberDb = new MemberDatabase();
+const workingGroupDb = new WorkingGroupDatabase();
 const agentContextDb = new AgentContextDatabase();
 const complianceDb = new ComplianceDatabase();
 const agentQualityEvaluationDb = new AgentQualityEvaluationDatabase();
@@ -1475,13 +1477,13 @@ export const MEMBER_TOOLS: AddieTool[] = [
   {
     name: 'get_working_group',
     description:
-      'Get details about a specific working group including its description, leaders, member count, and recent posts. Use the group slug (URL-friendly name). Pass include_members: true to get the full member list with names, org, and email (admins only for private groups).',
+      'Get details about a specific working group including its description, leaders, member count, and recent posts. Use the group slug (URL-friendly name). Pass include_members: true to list the members this person may see (everyone, for admins and group leaders).',
     usage_hints: 'use for "tell me about X group", "who is in the Kitchen Cabinet", "list members of X committee/council/chapter"',
     input_schema: {
       type: 'object',
       properties: {
         slug: { type: 'string', description: 'Working group slug' },
-        include_members: { type: 'boolean', description: 'Return full member list with name, org, and email (default: false)' },
+        include_members: { type: 'boolean', description: 'List the members this person may see (default: false)' },
       },
       required: ['slug'],
     },
@@ -2622,6 +2624,7 @@ export function createMemberToolHandlers(
     }
 
     const data = result.data as { working_group: {
+      id: string;
       name: string;
       slug: string;
       description: string;
@@ -2653,33 +2656,38 @@ export function createMemberToolHandlers(
         ? await isAuthenticatedUserAAOAdmin(adminPrincipal)
         : slackUserId ? await isSlackUserAAOAdmin(slackUserId) : false;
 
-      if (group.is_private && !isAdmin) {
-        response += `_Member list is only available to admins for private groups._\n`;
-      } else {
-        const pool = getPool();
-        const membersResult = await pool.query<{
-          user_name: string | null;
-          user_email: string | null;
-          user_org_name: string | null;
-        }>(
-          `SELECT wgm.user_name, wgm.user_email, wgm.user_org_name
-           FROM working_group_memberships wgm
-           JOIN working_groups wg ON wg.id = wgm.working_group_id
-           WHERE wg.slug = $1 AND wgm.status = 'active'
-           ORDER BY wgm.user_name ASC`,
-          [slug]
-        );
+      // Same rule as the group page: full details for site admins and leaders
+      // of this group, public profiles for everyone else who is signed in.
+      const memberUserId = memberContext?.workos_user?.workos_user_id;
+      const canViewDetail = isAdmin
+        || (memberUserId ? await workingGroupDb.isLeader(group.id, memberUserId) : false);
 
+      if (group.is_private && !canViewDetail) {
+        response += `_Member list is only available to admins and group leaders for private groups._\n`;
+      } else if (canViewDetail) {
+        const members = await workingGroupDb.getMembershipsByWorkingGroup(group.id);
         response += `### Members\n`;
-        if (membersResult.rows.length === 0) {
+        if (members.length === 0) {
           response += `_No active members._\n`;
-        } else {
-          for (const member of membersResult.rows) {
-            const name = member.user_name || member.user_email || 'Unknown';
-            const org = member.user_org_name ? ` (${member.user_org_name})` : '';
-            const email = member.user_email ? ` — ${member.user_email}` : '';
-            response += `- ${name}${org}${email}\n`;
-          }
+        }
+        for (const member of members) {
+          const name = member.user_name || member.user_email || 'Unknown';
+          const org = member.user_org_name ? ` (${member.user_org_name})` : '';
+          const email = member.user_email ? ` — ${member.user_email}` : '';
+          response += `- ${name}${org}${email}\n`;
+        }
+        response += `\n`;
+      } else if (!memberUserId) {
+        response += `_Members with a public profile are shown only to people with a linked AgenticAdvertising.org account._\n`;
+      } else {
+        const members = await workingGroupDb.getPublicMemberProfilesByWorkingGroup(group.id);
+        response += `### Members with a public profile\n`;
+        for (const member of members) {
+          response += `- ${member.user_name}${member.user_org_name ? ` (${member.user_org_name})` : ''}\n`;
+        }
+        const unlisted = group.member_count - members.length;
+        if (unlisted > 0) {
+          response += `_${unlisted} ${unlisted === 1 ? 'member has' : 'members have'} no public profile. Only site admins and this group's leaders can see the full list._\n`;
         }
         response += `\n`;
       }
