@@ -327,7 +327,7 @@ test('proposal change terms expose seller-managed elapsed-time commitments', asy
   assert.deepEqual(commercialTerms.properties.change_terms['x-adcp-validation'].unique_items, [{ key: ['action'] }]);
 });
 
-test('3.2 action projections use change_term_id while retaining the 3.1 terms_ref alias', async () => {
+test('action projections use change_term_id; 4.0 removes the 3.1 terms_ref alias', async () => {
   const validateLegacyAction = await validator('/schemas/core/media-buy-available-action.json');
   assert.equal(validateLegacyAction({
     action: 'increase_budget',
@@ -338,12 +338,16 @@ test('3.2 action projections use change_term_id while retaining the 3.1 terms_re
     action: 'increase_budget',
     mode: 'requires_approval',
     terms_ref: 'terms://legacy/budget-change',
-  }), true, 'released 3.1 terms_ref values remain schema-compatible');
+  }), true, 'the action object is open, so a 4.0 receiver ignores a 3.x terms_ref');
 
-  const legacyTermsRef = readSchema('/schemas/core/media-buy-legacy-terms-ref.json');
-  assert.equal(legacyTermsRef.deprecated, true);
-  assert.equal(legacyTermsRef['x-deprecated-in'], '3.2.0');
-  assert.equal(legacyTermsRef['x-removed-in'], '4.0.0');
+  for (const uri of ['/schemas/core/media-buy-available-action.json', '/schemas/core/canonical-media-buy-action-fields.json']) {
+    assert.equal(readSchema(uri).properties.terms_ref, undefined, `${uri} no longer declares the 3.1 terms_ref alias`);
+  }
+  assert.equal(
+    fs.existsSync(path.join(schemaRoot, 'core/media-buy-legacy-terms-ref.json')),
+    false,
+    '4.0 removes core/media-buy-legacy-terms-ref.json',
+  );
   const changeTermId = readSchema('/schemas/core/media-buy-change-term-id.json');
   assert.equal(changeTermId['x-entity'], 'media_buy_change_term');
 
@@ -368,7 +372,7 @@ test('3.2 action projections use change_term_id while retaining the 3.1 terms_re
   }), true, JSON.stringify(validateProductAction.errors));
 });
 
-test('action-term links adapt explicitly across released 3.1 and current 3.2 schemas', async () => {
+test('action-term links adapt explicitly across released 3.1 and current schemas', async () => {
   const released31Root = path.join(__dirname, '../dist/schemas/3.1.19');
   const validate31 = await validator('/schemas/core/media-buy-available-action.json', released31Root);
   assert.equal(validate31({
@@ -392,7 +396,7 @@ test('action-term links adapt explicitly across released 3.1 and current 3.2 sch
     action: 'increase_budget',
     mode: 'requires_approval',
     terms_ref: 'terms://legacy/budget-change',
-  }), true, '3.2 continues to parse the released 3.1 representation');
+  }), true, 'the open action object still parses the released 3.1 representation, ignoring terms_ref');
 });
 
 test('failed outcomes preserve structured, attributed seller dispositions in audit', async () => {

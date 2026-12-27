@@ -135,7 +135,7 @@ test('seller-wide match keys require the media_buy.match_keys feature', async ()
   const validate = await compile('/schemas/protocol/get-adcp-capabilities-response.json');
   const capabilities = experimental_features => ({
     status: 'completed',
-    adcp: { major_versions: [3], idempotency: { supported: false } },
+    adcp: { supported_versions: ['4.0'], idempotency: { supported: false } },
     supported_protocols: ['media_buy'],
     ...(experimental_features && { experimental_features }),
     media_buy: { supported_match_keys: [{ ...householdKey, property_types: ['mobile_app', 'ctv_app'] }] },

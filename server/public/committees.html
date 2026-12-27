@@ -723,7 +723,7 @@
               <div class="group-leadership">
                 <div class="group-leadership-title">Leadership</div>
                 ${group.leaders.map(leader => {
-                  const displayName = leader.name || leader.user_id;
+                  const displayName = leader.name || 'Leader';
                   return `
                   <div class="leader-item">
                     <div class="leader-avatar">${getInitials(displayName)}</div>

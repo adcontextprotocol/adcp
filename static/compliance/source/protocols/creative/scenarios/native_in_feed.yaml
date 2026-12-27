@@ -182,50 +182,50 @@ phases:
               format_kind: "native_in_feed"
               assets:
                 title:
-                  asset_type: "text"
-                  content: "Trail Pro 3000 — Built for the Summit"
+                  - asset_type: "text"
+                    content: "Trail Pro 3000 — Built for the Summit"
                 body_text:
-                  asset_type: "text"
-                  content: "Tested at altitude. Trusted by expedition teams. Built for the summit."
+                  - asset_type: "text"
+                    content: "Tested at altitude. Trusted by expedition teams. Built for the summit."
                 main_image:
-                  asset_type: "image"
-                  url: "https://test-assets.adcontextprotocol.org/acme-outdoor/trail-pro-1200x627.jpg"
-                  width: 1200
-                  height: 627
-                  mime_type: "image/jpeg"
+                  - asset_type: "image"
+                    url: "https://test-assets.adcontextprotocol.org/acme-outdoor/trail-pro-1200x627.jpg"
+                    width: 1200
+                    height: 627
+                    mime_type: "image/jpeg"
                 cta:
-                  asset_type: "text"
-                  content: "LEARN_MORE"
+                  - asset_type: "text"
+                    content: "LEARN_MORE"
                 advertiser_name:
-                  asset_type: "text"
-                  content: "Acme Outdoor"
+                  - asset_type: "text"
+                    content: "Acme Outdoor"
                 sponsored_label:
-                  asset_type: "text"
-                  content: "Sponsored"
+                  - asset_type: "text"
+                    content: "Sponsored"
                 landing_page_url:
-                  asset_type: "url"
-                  url: "https://acmeoutdoor.example/trail-pro-3000"
+                  - asset_type: "url"
+                    url: "https://acmeoutdoor.example/trail-pro-3000"
                 display_url:
-                  asset_type: "text"
-                  content: "acmeoutdoor.example"
+                  - asset_type: "text"
+                    content: "acmeoutdoor.example"
                 rating:
-                  asset_type: "text"
-                  content: "4.8"
+                  - asset_type: "text"
+                    content: "4.8"
                 impression_tracker:
-                  asset_type: "pixel_tracker"
-                  event: "impression"
-                  method: "img"
-                  url: "https://measurement.example.com/imp?cb={CACHEBUSTER}&cid={CREATIVE_ID}"
+                  - asset_type: "pixel_tracker"
+                    event: "impression"
+                    method: "img"
+                    url: "https://measurement.example.com/imp?cb={CACHEBUSTER}&cid={CREATIVE_ID}"
                 viewability_tracker:
-                  asset_type: "pixel_tracker"
-                  event: "viewable_mrc_50"
-                  method: "img"
-                  url: "https://measurement.example.com/mrc50?cid={CREATIVE_ID}"
+                  - asset_type: "pixel_tracker"
+                    event: "viewable_mrc_50"
+                    method: "img"
+                    url: "https://measurement.example.com/mrc50?cid={CREATIVE_ID}"
                 click_tracker:
-                  asset_type: "pixel_tracker"
-                  event: "click"
-                  method: "img"
-                  url: "https://measurement.example.com/click?cb={CACHEBUSTER}&cid={CREATIVE_ID}"
+                  - asset_type: "pixel_tracker"
+                    event: "click"
+                    method: "img"
+                    url: "https://measurement.example.com/click?cb={CACHEBUSTER}&cid={CREATIVE_ID}"
           idempotency_key: "$generate:uuid_v4#creative_native_in_feed_sync_native_creative_sync_full_bundle"
           context:
             correlation_id: "creative_native_in_feed--sync_full_bundle"
@@ -292,20 +292,20 @@ phases:
               format_kind: "native_in_feed"
               assets:
                 title:
-                  asset_type: "text"
-                  content: "Trail Pro 3000 — The Ultimate Summit Companion for Serious Mountaineers Who Demand Peak Performance in Every Altitude — Built for the Summit and Beyond by Acme Outdoor"
+                  - asset_type: "text"
+                    content: "Trail Pro 3000 — The Ultimate Summit Companion for Serious Mountaineers Who Demand Peak Performance in Every Altitude — Built for the Summit and Beyond by Acme Outdoor"
                 main_image:
-                  asset_type: "image"
-                  url: "https://test-assets.adcontextprotocol.org/acme-outdoor/trail-pro-1200x627.jpg"
-                  width: 1200
-                  height: 627
-                  mime_type: "image/jpeg"
+                  - asset_type: "image"
+                    url: "https://test-assets.adcontextprotocol.org/acme-outdoor/trail-pro-1200x627.jpg"
+                    width: 1200
+                    height: 627
+                    mime_type: "image/jpeg"
                 advertiser_name:
-                  asset_type: "text"
-                  content: "Acme Outdoor"
+                  - asset_type: "text"
+                    content: "Acme Outdoor"
                 landing_page_url:
-                  asset_type: "url"
-                  url: "https://acmeoutdoor.example/trail-pro-3000"
+                  - asset_type: "url"
+                    url: "https://acmeoutdoor.example/trail-pro-3000"
           idempotency_key: "$generate:uuid_v4#creative_native_in_feed_validation_failures_reject_title_too_long"
           context:
             correlation_id: "creative_native_in_feed--reject_title_long"
@@ -346,20 +346,20 @@ phases:
               format_kind: "native_in_feed"
               assets:
                 title:
-                  asset_type: "text"
-                  content: "Trail Pro 3000 — Built for the Summit"
+                  - asset_type: "text"
+                    content: "Trail Pro 3000 — Built for the Summit"
                 main_image:
-                  asset_type: "image"
-                  url: "https://test-assets.adcontextprotocol.org/acme-outdoor/trail-pro-640x480.jpg"
-                  width: 640
-                  height: 480
-                  mime_type: "image/jpeg"
+                  - asset_type: "image"
+                    url: "https://test-assets.adcontextprotocol.org/acme-outdoor/trail-pro-640x480.jpg"
+                    width: 640
+                    height: 480
+                    mime_type: "image/jpeg"
                 advertiser_name:
-                  asset_type: "text"
-                  content: "Acme Outdoor"
+                  - asset_type: "text"
+                    content: "Acme Outdoor"
                 landing_page_url:
-                  asset_type: "url"
-                  url: "https://acmeoutdoor.example/trail-pro-3000"
+                  - asset_type: "url"
+                    url: "https://acmeoutdoor.example/trail-pro-3000"
           idempotency_key: "$generate:uuid_v4#creative_native_in_feed_validation_failures_reject_image_wrong_size"
           context:
             correlation_id: "creative_native_in_feed--reject_image_size"
@@ -404,23 +404,23 @@ phases:
               format_kind: "native_in_feed"
               assets:
                 title:
-                  asset_type: "text"
-                  content: "Trail Pro 3000 — Built for the Summit"
+                  - asset_type: "text"
+                    content: "Trail Pro 3000 — Built for the Summit"
                 main_image:
-                  asset_type: "image"
-                  url: "https://test-assets.adcontextprotocol.org/acme-outdoor/trail-pro-1200x627.jpg"
-                  width: 1200
-                  height: 627
-                  mime_type: "image/jpeg"
+                  - asset_type: "image"
+                    url: "https://test-assets.adcontextprotocol.org/acme-outdoor/trail-pro-1200x627.jpg"
+                    width: 1200
+                    height: 627
+                    mime_type: "image/jpeg"
                 cta:
-                  asset_type: "text"
-                  content: "EXPLORE_MORE"
+                  - asset_type: "text"
+                    content: "EXPLORE_MORE"
                 advertiser_name:
-                  asset_type: "text"
-                  content: "Acme Outdoor"
+                  - asset_type: "text"
+                    content: "Acme Outdoor"
                 landing_page_url:
-                  asset_type: "url"
-                  url: "https://acmeoutdoor.example/trail-pro-3000"
+                  - asset_type: "url"
+                    url: "https://acmeoutdoor.example/trail-pro-3000"
           idempotency_key: "$generate:uuid_v4#creative_native_in_feed_validation_failures_reject_cta_not_in_enum"
           context:
             correlation_id: "creative_native_in_feed--reject_cta_enum"
@@ -460,25 +460,25 @@ phases:
               format_kind: "native_in_feed"
               assets:
                 title:
-                  asset_type: "text"
-                  content: "Trail Pro 3000 — Built for the Summit"
+                  - asset_type: "text"
+                    content: "Trail Pro 3000 — Built for the Summit"
                 main_image:
-                  asset_type: "image"
-                  url: "https://test-assets.adcontextprotocol.org/acme-outdoor/trail-pro-1200x627.jpg"
-                  width: 1200
-                  height: 627
-                  mime_type: "image/jpeg"
+                  - asset_type: "image"
+                    url: "https://test-assets.adcontextprotocol.org/acme-outdoor/trail-pro-1200x627.jpg"
+                    width: 1200
+                    height: 627
+                    mime_type: "image/jpeg"
                 advertiser_name:
-                  asset_type: "text"
-                  content: "Acme Outdoor"
+                  - asset_type: "text"
+                    content: "Acme Outdoor"
                 landing_page_url:
-                  asset_type: "url"
-                  url: "https://acmeoutdoor.example/trail-pro-3000"
+                  - asset_type: "url"
+                    url: "https://acmeoutdoor.example/trail-pro-3000"
                 impression_tracker:
-                  asset_type: "pixel_tracker"
-                  event: "custom"
-                  method: "img"
-                  url: "https://measurement.example.com/custom?cid={CREATIVE_ID}"
+                  - asset_type: "pixel_tracker"
+                    event: "custom"
+                    method: "img"
+                    url: "https://measurement.example.com/custom?cid={CREATIVE_ID}"
           idempotency_key: "$generate:uuid_v4#creative_native_in_feed_validation_failures_reject_pixel_tracker_custom_missing_name"
           context:
             correlation_id: "creative_native_in_feed--reject_custom_tracker"
@@ -529,26 +529,26 @@ phases:
             format_kind: "native_in_feed"
             assets:
               title:
-                asset_type: "text"
-                content: "Trail Pro 3000 — Built for the Summit"
+                - asset_type: "text"
+                  content: "Trail Pro 3000 — Built for the Summit"
               body_text:
-                asset_type: "text"
-                content: "Tested at altitude. Trusted by expedition teams."
+                - asset_type: "text"
+                  content: "Tested at altitude. Trusted by expedition teams."
               main_image:
-                asset_type: "image"
-                url: "https://test-assets.adcontextprotocol.org/acme-outdoor/trail-pro-1200x627.jpg"
-                width: 1200
-                height: 627
-                mime_type: "image/jpeg"
+                - asset_type: "image"
+                  url: "https://test-assets.adcontextprotocol.org/acme-outdoor/trail-pro-1200x627.jpg"
+                  width: 1200
+                  height: 627
+                  mime_type: "image/jpeg"
               cta:
-                asset_type: "text"
-                content: "LEARN_MORE"
+                - asset_type: "text"
+                  content: "LEARN_MORE"
               advertiser_name:
-                asset_type: "text"
-                content: "Acme Outdoor"
+                - asset_type: "text"
+                  content: "Acme Outdoor"
               landing_page_url:
-                asset_type: "url"
-                url: "https://acmeoutdoor.example/trail-pro-3000"
+                - asset_type: "url"
+                  url: "https://acmeoutdoor.example/trail-pro-3000"
           context:
             correlation_id: "creative_native_in_feed--preview_native"
         validations:

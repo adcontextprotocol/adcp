@@ -55,17 +55,17 @@ The agent returns a portable canonical manifest:
   "creative_manifest": {
     "format_kind": "native_in_feed",
     "assets": {
-      "title": { "asset_type": "text", "content": "Find your next summit" },
-      "main_image": {
+      "title": [{ "asset_type": "text", "content": "Find your next summit" }],
+      "main_image": [{
         "asset_type": "image",
         "url": "https://cdn.acmeoutdoor.example/trail-pro-native.jpg",
         "width": 1200,
         "height": 628
-      },
-      "landing_page_url": {
+      }],
+      "landing_page_url": [{
         "asset_type": "url",
         "url": "https://acmeoutdoor.example/trail-pro"
-      }
+      }]
     }
   }
 }
@@ -83,12 +83,12 @@ Provide an existing canonical manifest plus a target capability:
   "creative_manifest": {
     "format_kind": "image",
     "assets": {
-      "image_main": {
+      "image_main": [{
         "asset_type": "image",
         "url": "https://cdn.acmeoutdoor.example/trail-pro-landscape.jpg",
         "width": 1200,
         "height": 628
-      }
+      }]
     }
   },
   "target_capability_id": "vertical_video_generator",
