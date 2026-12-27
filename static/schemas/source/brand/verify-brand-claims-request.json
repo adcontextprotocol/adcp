@@ -16,13 +16,13 @@
       "minItems": 1,
       "maxItems": 100,
       "items": {
-        "$ref": "#/definitions/claim_entry"
+        "$ref": "#/$defs/claim_entry"
       }
     }
   },
   "required": ["claims"],
   "additionalProperties": true,
-  "definitions": {
+  "$defs": {
     "claim_entry": {
       "type": "object",
       "description": "One verification claim. Shape mirrors the single-target `verify_brand_claim` request body (minus the version envelope, which lives on the batch).",

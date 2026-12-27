@@ -10,7 +10,7 @@
     }
   ],
   "x-status": "experimental",
-  "definitions": {
+  "$defs": {
     "targeting_kvs": {
       "$ref": "/schemas/core/trusted-match-targeting-kvs.json",
       "description": "Provider-local key-value pairs for ad-server targeting. The router preserves each pair unchanged under the emitting provider's registered provider_id."
@@ -48,7 +48,7 @@
           "description": "Contextual segment identifiers."
         },
         "targeting_kvs": {
-          "$ref": "#/definitions/targeting_kvs"
+          "$ref": "#/$defs/targeting_kvs"
         }
       },
       "additionalProperties": true

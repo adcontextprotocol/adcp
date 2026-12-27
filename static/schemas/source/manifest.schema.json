@@ -69,15 +69,15 @@
             "description": "Whether callers must, may, or cannot supply idempotency_key for this tool. Optional keys, when supplied, receive the same replay guarantees as required keys."
           },
           "request_schema": {
-            "$ref": "#/definitions/schema_path"
+            "$ref": "#/$defs/schema_path"
           },
           "response_schema": {
-            "$ref": "#/definitions/schema_path"
+            "$ref": "#/$defs/schema_path"
           },
           "async_response_schemas": {
             "type": "array",
             "description": "Paths to the tool's async response variants (typically -submitted, -working, -input-required). Empty array if the tool has no async surface. Buyer agents MUST handle every entry — a tool with async_response_schemas non-empty can return any of these from a non-final task state.",
-            "items": { "$ref": "#/definitions/schema_path" }
+            "items": { "$ref": "#/$defs/schema_path" }
           },
           "legacy_fallback": {
             "type": "object",
@@ -153,7 +153,7 @@
           "type": "object",
           "description": "Result schemas for retained 3.x task_type values that do not name manifest tools, such as media_buy_delivery.",
           "propertyNames": { "$ref": "/schemas/core/tool-name.json" },
-          "additionalProperties": { "$ref": "#/definitions/schema_path" }
+          "additionalProperties": { "$ref": "#/$defs/schema_path" }
         }
       }
     },
@@ -231,7 +231,7 @@
       }
     }
   },
-  "definitions": {
+  "$defs": {
     "schema_path": {
       "type": "string",
       "pattern": "^[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*\\.json$",

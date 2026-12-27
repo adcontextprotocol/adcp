@@ -4,7 +4,7 @@
   "title": "DAAST Tracker Constraints",
   "description": "Shared DAAST tracker vocabulary and execution-selector constraints. The legacy asset vocabulary retains AdCP's historical close extension, while the closed standards selector matrix excludes it. Progress alone carries offset in selectors.",
   "type": "object",
-  "definitions": {
+  "$defs": {
     "daast_target": {
       "$ref": "/schemas/enums/daast-tracker-target.json",
       "default": "linear"
@@ -15,8 +15,8 @@
   },
   "properties": {
     "daast_event": { "$ref": "/schemas/enums/daast-tracker-event.json" },
-    "target": { "$ref": "#/definitions/daast_target" },
-    "offset": { "$ref": "#/definitions/daast_offset" },
+    "target": { "$ref": "#/$defs/daast_target" },
+    "offset": { "$ref": "#/$defs/daast_offset" },
     "daast_versions": { "$ref": "/schemas/core/daast-versions.json" }
   },
   "allOf": [

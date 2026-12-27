@@ -4,7 +4,7 @@
   "title": "Geographic Place Requirement",
   "description": "Identifier systems and collision-safe country/type pairs the buyer must be allowed to select later. Rejects the seller limits `max_values_per_package` and `max_packages`, which only product support discloses.",
   "type": "object",
-  "definitions": {
+  "$defs": {
     "catalogRequirement": {
       "type": "object",
       "description": "Required country/type pairs and optional exact catalog versions for one identifier system. Country keys prevent a false Cartesian product between countries and place types.",
@@ -28,7 +28,7 @@
     "systems": {
       "type": "object",
       "propertyNames": { "$ref": "/schemas/core/geo-place-system.json" },
-      "additionalProperties": { "$ref": "#/definitions/catalogRequirement" },
+      "additionalProperties": { "$ref": "#/$defs/catalogRequirement" },
       "minProperties": 1
     }
   },

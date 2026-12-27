@@ -5,7 +5,7 @@
   "deprecated": true,
   "x-deprecated-in": "3.3.0",
   "description": "Deprecated in 3.3, planned for removal in 4.0. Non-persisted dry-run result for a requested operator-identity change. Canonical account fields and revision remain unchanged.",
-  "definitions": {
+  "$defs": {
     "impact": {
       "type": "object",
       "properties": {
@@ -46,7 +46,7 @@
       "items": {
         "allOf": [
           {
-            "$ref": "#/definitions/impact"
+            "$ref": "#/$defs/impact"
           },
           {
             "properties": {
@@ -68,7 +68,7 @@
       "type": "array",
       "description": "Account areas evaluated for a blocked change. At least one impact identifies the blocking area.",
       "items": {
-        "$ref": "#/definitions/impact"
+        "$ref": "#/$defs/impact"
       },
       "contains": {
         "type": "object",
@@ -99,7 +99,7 @@
           "$ref": "/schemas/core/operator-identity.json"
         },
         "impacts": {
-          "$ref": "#/definitions/nonblocking_impacts"
+          "$ref": "#/$defs/nonblocking_impacts"
         }
       },
       "required": [
@@ -122,7 +122,7 @@
           "$ref": "/schemas/core/operator-identity.json"
         },
         "impacts": {
-          "$ref": "#/definitions/nonblocking_impacts"
+          "$ref": "#/$defs/nonblocking_impacts"
         }
       },
       "required": [
@@ -145,7 +145,7 @@
           "$ref": "/schemas/core/operator-identity.json"
         },
         "impacts": {
-          "$ref": "#/definitions/blocked_impacts"
+          "$ref": "#/$defs/blocked_impacts"
         },
         "blockers": {
           "type": "array",

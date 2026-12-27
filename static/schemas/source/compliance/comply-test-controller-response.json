@@ -9,7 +9,7 @@
       "$ref": "/schemas/core/protocol-envelope.json"
     }
   ],
-  "definitions": {
+  "$defs": {
     "SetAccountTimezoneResult": {
       "type": "object",
       "x-status": "experimental",
@@ -229,7 +229,7 @@
             "required": ["simulated"]
           },
           "then": {
-            "properties": { "simulated": { "$ref": "#/definitions/SetAccountTimezoneResult" } }
+            "properties": { "simulated": { "$ref": "#/$defs/SetAccountTimezoneResult" } }
           }
         }
       ],

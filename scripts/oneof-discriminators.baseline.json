@@ -31,7 +31,7 @@
       "variants": 2,
       "note": "0:[authoritative_location] | 1:[authorized_agents]"
     },
-    "brand.json##/definitions/brand/properties/tone/oneOf": {
+    "brand.json##/$defs/brand/properties/tone/oneOf": {
       "kind": "dangerous",
       "variants": 2,
       "note": "shared-required=[∅]; 0:string | 1:req=[∅]"
@@ -76,7 +76,7 @@
       "variants": 2,
       "note": "0:[claim_type,verification_status,signed_response] | 1:[errors]"
     },
-    "brand/verify-brand-claims-response.json##/definitions/result_entry/oneOf": {
+    "brand/verify-brand-claims-response.json##/$defs/result_entry/oneOf": {
       "kind": "narrowable",
       "variants": 2,
       "note": "0:[claim_type,status] | 1:[error]"

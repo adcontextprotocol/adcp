@@ -13,7 +13,7 @@
  *
  * Landed in #3512 without the isolated-unit-test treatment given to sibling
  * build-schemas lint/hoist helpers (tests/build-schemas-hoist-marked.test.cjs,
- * tests/build-schemas-hoist-enums.test.cjs, tests/build-schemas-async-response-refs.test.cjs):
+ * tests/build-schemas-hoist-enums.test.cjs):
  * those exercise their function directly against constructed fixtures, so a
  * regression is caught by a fast `node --test` run rather than only surfacing
  * when `npm run build:schemas` happens to walk a schema file with a duplicate

@@ -20,7 +20,7 @@ const schemaRoot = join(process.cwd(), 'static/schemas/source');
 const builtSchemaRoot = join(process.cwd(), 'dist/schemas/latest');
 const BUILT_SCHEMA_ORIGIN = 'https://adcontextprotocol.org/schemas/latest/';
 const BUILT_COPY_DIRECTORIES = new Set(
-  ['bundled', 'mcp', 'core/async-response-refs'].map(directory => join(builtSchemaRoot, directory)),
+  ['bundled', 'mcp'].map(directory => join(builtSchemaRoot, directory)),
 );
 const VERSION_ENVELOPE_DEFINITION_REF = '#/$defs/core~1version-envelope';
 const parsedSchemas = new Map<string, JsonSchema>();
@@ -319,8 +319,8 @@ function builtSchemaFiles(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
     const path = join(directory, entry.name);
     if (entry.isDirectory()) {
-      // The bundled and MCP projections and the async-response-refs copies
-      // reuse the $ids of the schemas they project.
+      // The bundled and MCP projections reuse the $ids of the schemas they
+      // project.
       return BUILT_COPY_DIRECTORIES.has(path) ? [] : builtSchemaFiles(path);
     }
     return entry.name.endsWith('.json') ? [path] : [];

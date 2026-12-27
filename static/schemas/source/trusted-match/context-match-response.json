@@ -10,7 +10,7 @@
     }
   ],
   "x-status": "experimental",
-  "definitions": {
+  "$defs": {
     "targeting_kvs": {
       "$ref": "/schemas/core/trusted-match-targeting-kvs.json",
       "description": "Provider-local key-value pairs for ad-server targeting. The router preserves each pair unchanged and attributes it by provider_id; the publisher maps the tuple (provider_id, key) to a local ad-server destination."
@@ -58,7 +58,7 @@
           "targeting_kvs": {
             "allOf": [
               {
-                "$ref": "#/definitions/targeting_kvs"
+                "$ref": "#/$defs/targeting_kvs"
               }
             ],
             "minItems": 1

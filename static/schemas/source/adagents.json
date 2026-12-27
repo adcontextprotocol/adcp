@@ -4,34 +4,12 @@
   "title": "AdCP Agents Authorization",
   "description": "Declaration of authorized agents for advertising inventory and data signals. Hosted at /.well-known/adagents.json on publisher domains (for properties) or data provider domains (for signals). Can either contain the full structure inline or reference an authoritative URL.",
   "oneOf": [
-    {
-      "type": "object",
-      "description": "URL reference variant - points to the authoritative location of the adagents.json file",
-      "properties": {
-        "$schema": {
-          "type": "string",
-          "maxLength": 2048,
-          "description": "JSON Schema identifier for this adagents.json file"
-        },
-        "authoritative_location": {
-          "$ref": "/schemas/core/https-url.json",
-          "description": "HTTPS URL of the authoritative adagents.json file. When present, this file is a reference and the authoritative location contains the actual agent authorization data. Because one deploy can change authorization across every publisher in the network, validators MUST cap response size, refuse redirects on the fetch, enforce short timeouts, and serve the previously cached file on transient 5xx. Two-tier size cap: pointer files served at `/.well-known/adagents.json` use the general 5 MB SSRF cap; dereferenced authoritative files (this URL's response, after the indirection) use a recommended 20 MB cap because the origin has explicitly opted in to fanning out across a publisher network. See docs/governance/property/managed-networks#security-considerations."
-        },
-        "last_updated": {
-          "$ref": "/schemas/core/timestamp.json",
-          "description": "ISO 8601 timestamp indicating when this reference was last updated"
-        }
-      },
-      "required": [
-        "authoritative_location"
-      ],
-      "additionalProperties": true
-    },
+    { "$ref": "#/$defs/url_reference" },
     {
       "type": "object",
       "description": "Inline structure variant - contains full agent authorization data. A file that is also a valid URL reference variant is the URL reference: validators follow `authoritative_location`.",
       "not": {
-        "$ref": "#/oneOf/0"
+        "$ref": "#/$defs/url_reference"
       },
       "properties": {
         "$schema": {
@@ -1092,5 +1070,30 @@
       ],
       "last_updated": "2025-01-15T10:00:00Z"
     }
-  ]
+  ],
+  "$defs": {
+    "url_reference": {
+      "type": "object",
+      "description": "URL reference variant - points to the authoritative location of the adagents.json file",
+      "properties": {
+        "$schema": {
+          "type": "string",
+          "maxLength": 2048,
+          "description": "JSON Schema identifier for this adagents.json file"
+        },
+        "authoritative_location": {
+          "$ref": "/schemas/core/https-url.json",
+          "description": "HTTPS URL of the authoritative adagents.json file. When present, this file is a reference and the authoritative location contains the actual agent authorization data. Because one deploy can change authorization across every publisher in the network, validators MUST cap response size, refuse redirects on the fetch, enforce short timeouts, and serve the previously cached file on transient 5xx. Two-tier size cap: pointer files served at `/.well-known/adagents.json` use the general 5 MB SSRF cap; dereferenced authoritative files (this URL's response, after the indirection) use a recommended 20 MB cap because the origin has explicitly opted in to fanning out across a publisher network. See docs/governance/property/managed-networks#security-considerations."
+        },
+        "last_updated": {
+          "$ref": "/schemas/core/timestamp.json",
+          "description": "ISO 8601 timestamp indicating when this reference was last updated"
+        }
+      },
+      "required": [
+        "authoritative_location"
+      ],
+      "additionalProperties": true
+    }
+  }
 }

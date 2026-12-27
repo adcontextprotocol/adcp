@@ -1,0 +1,14 @@
+# Delta manifest for the schema-path fixes (format: scripts/schema-equivalence/README.md, "Delta manifest").
+title: >-
+  core/missing-metric.json and core/performance-feedback-metric.json are deleted; their users reference core/metric-identity.json
+changes:
+  - location: core/metric-identity.json#
+    keyword: (root)
+    old:
+      present: true
+    direction: none
+    side: none
+    note: >-
+      Both documents were core/metric-identity.json under another title (allOf of one $ref), the same schema at three
+      paths. media-buy-delivery's missing_metrics items and performance-feedback-assertion's metric now reference
+      core/metric-identity.json, so every payload those fields accept is unchanged. Only the two deleted roots differ.

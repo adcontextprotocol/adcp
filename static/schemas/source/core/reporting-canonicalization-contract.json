@@ -5,7 +5,7 @@
   "x-status": "experimental",
   "description": "Executable, immutable contract for producing the canonical logical-report bytes hashed by reporting-canonical-content-digest.json. The fetched document uses application/vnd.adcp.reporting-canonicalization+json and is verified by SHA-256 before parsing.",
   "type": "object",
-  "definitions": {
+  "$defs": {
     "canonical_utf8_base64": {
       "title": "Canonical Bytes Base64",
       "description": "Base64 encoding of the exact canonical UTF-8 bytes a golden vector expects.",
@@ -50,7 +50,7 @@
             "name": { "$ref": "/schemas/core/golden-vector-name.json" },
             "purpose": { "type": "string", "const": "ordering_encoding" },
             "input_rows": { "type": "array", "maxItems": 10000, "items": { "$ref": "/schemas/core/golden-vector-input-row.json" }, "minItems": 2 },
-            "canonical_utf8_base64": { "$ref": "#/definitions/canonical_utf8_base64", "description": "Base64 of the exact expected canonical UTF-8 bytes." },
+            "canonical_utf8_base64": { "$ref": "#/$defs/canonical_utf8_base64", "description": "Base64 of the exact expected canonical UTF-8 bytes." },
             "sha256": { "$ref": "/schemas/core/sha256-hex-digest.json" }
           },
           "required": ["name", "purpose", "input_rows", "canonical_utf8_base64", "sha256"],
@@ -66,7 +66,7 @@
               "name": { "$ref": "/schemas/core/golden-vector-name.json" },
               "purpose": { "type": "string", "const": "additional" },
               "input_rows": { "type": "array", "maxItems": 10000, "items": { "$ref": "/schemas/core/golden-vector-input-row.json" } },
-              "canonical_utf8_base64": { "$ref": "#/definitions/canonical_utf8_base64", "description": "Base64 of the exact expected canonical UTF-8 bytes." },
+              "canonical_utf8_base64": { "$ref": "#/$defs/canonical_utf8_base64", "description": "Base64 of the exact expected canonical UTF-8 bytes." },
               "sha256": { "$ref": "/schemas/core/sha256-hex-digest.json" }
             },
             "required": ["name", "purpose", "input_rows", "canonical_utf8_base64", "sha256"],

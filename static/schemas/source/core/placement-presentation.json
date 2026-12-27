@@ -14,8 +14,8 @@
       "type": "object",
       "required": ["width", "height"],
       "properties": {
-        "width": { "$ref": "#/definitions/pixel_extent" },
-        "height": { "$ref": "#/definitions/pixel_extent" },
+        "width": { "$ref": "#/$defs/pixel_extent" },
+        "height": { "$ref": "#/$defs/pixel_extent" },
         "background_color": {
           "$ref": "/schemas/core/hex-color.json",
           "default": "#ffffff"
@@ -28,12 +28,12 @@
       "description": "Rectangle into which the selected creative render is fitted and clipped without changing its manifest or renderer.",
       "required": ["x", "y", "width", "height", "fit", "clip"],
       "properties": {
-        "x": { "$ref": "#/definitions/pixel_offset" },
-        "y": { "$ref": "#/definitions/pixel_offset" },
-        "width": { "$ref": "#/definitions/pixel_extent" },
-        "height": { "$ref": "#/definitions/pixel_extent" },
+        "x": { "$ref": "#/$defs/pixel_offset" },
+        "y": { "$ref": "#/$defs/pixel_offset" },
+        "width": { "$ref": "#/$defs/pixel_extent" },
+        "height": { "$ref": "#/$defs/pixel_extent" },
         "fit": {
-          "$ref": "#/definitions/fit",
+          "$ref": "#/$defs/fit",
           "description": "How the creative render is scaled into the slot. contain preserves the whole render, cover fills and crops, and stretch fills without preserving aspect ratio."
         },
         "clip": {
@@ -49,22 +49,22 @@
       "maxItems": 100,
       "items": {
         "oneOf": [
-          { "$ref": "#/definitions/box_decoration" },
-          { "$ref": "#/definitions/text_decoration" },
-          { "$ref": "#/definitions/image_decoration" }
+          { "$ref": "#/$defs/box_decoration" },
+          { "$ref": "#/$defs/text_decoration" },
+          { "$ref": "#/$defs/image_decoration" }
         ]
       }
     }
   },
-  "definitions": {
+  "$defs": {
     "rectangle": {
       "type": "object",
       "required": ["x", "y", "width", "height"],
       "properties": {
-        "x": { "$ref": "#/definitions/pixel_offset" },
-        "y": { "$ref": "#/definitions/pixel_offset" },
-        "width": { "$ref": "#/definitions/pixel_extent" },
-        "height": { "$ref": "#/definitions/pixel_extent" }
+        "x": { "$ref": "#/$defs/pixel_offset" },
+        "y": { "$ref": "#/$defs/pixel_offset" },
+        "width": { "$ref": "#/$defs/pixel_extent" },
+        "height": { "$ref": "#/$defs/pixel_extent" }
       },
       "additionalProperties": false
     },
@@ -73,9 +73,9 @@
       "required": ["kind", "layer", "bounds", "fill_color"],
       "properties": {
         "kind": { "const": "box", "default": "box" },
-        "layer": { "$ref": "#/definitions/layer" },
-        "bounds": { "$ref": "#/definitions/rectangle" },
-        "fill_color": { "$ref": "#/definitions/color" }
+        "layer": { "$ref": "#/$defs/layer" },
+        "bounds": { "$ref": "#/$defs/rectangle" },
+        "fill_color": { "$ref": "#/$defs/color" }
       },
       "additionalProperties": false
     },
@@ -84,10 +84,10 @@
       "required": ["kind", "layer", "bounds", "text", "text_color", "font_size"],
       "properties": {
         "kind": { "const": "text", "default": "text" },
-        "layer": { "$ref": "#/definitions/layer" },
-        "bounds": { "$ref": "#/definitions/rectangle" },
+        "layer": { "$ref": "#/$defs/layer" },
+        "bounds": { "$ref": "#/$defs/rectangle" },
         "text": { "type": "string", "maxLength": 4096 },
-        "text_color": { "$ref": "#/definitions/color" },
+        "text_color": { "$ref": "#/$defs/color" },
         "font_size": { "type": "integer", "minimum": 6, "maximum": 256 }
       },
       "additionalProperties": false
@@ -97,8 +97,8 @@
       "required": ["kind", "layer", "bounds", "image_ref", "fit"],
       "properties": {
         "kind": { "const": "image", "default": "image" },
-        "layer": { "$ref": "#/definitions/layer" },
-        "bounds": { "$ref": "#/definitions/rectangle" },
+        "layer": { "$ref": "#/$defs/layer" },
+        "bounds": { "$ref": "#/$defs/rectangle" },
         "image_ref": {
           "title": "Image Asset Reference",
           "type": "object",
@@ -115,7 +115,7 @@
           },
           "additionalProperties": false
         },
-        "fit": { "$ref": "#/definitions/fit" }
+        "fit": { "$ref": "#/$defs/fit" }
       },
       "additionalProperties": false
     },

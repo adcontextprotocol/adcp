@@ -4,7 +4,7 @@
   "title": "VAST Tracker Constraints",
   "description": "Shared VAST TrackingEvents constraints used by tracker assets and production execution selectors. The target/event matrix is closed, progress alone carries offset, and selector version arrays may contain only versions in which the event exists.",
   "type": "object",
-  "definitions": {
+  "$defs": {
     "vast_target": {
       "$ref": "/schemas/enums/vast-tracker-target.json",
       "default": "linear"
@@ -15,8 +15,8 @@
   },
   "properties": {
     "vast_event": { "$ref": "/schemas/enums/vast-tracker-event.json" },
-    "target": { "$ref": "#/definitions/vast_target" },
-    "offset": { "$ref": "#/definitions/vast_offset" },
+    "target": { "$ref": "#/$defs/vast_target" },
+    "offset": { "$ref": "#/$defs/vast_offset" },
     "vast_versions": { "$ref": "/schemas/core/vast-versions.json" }
   },
   "allOf": [

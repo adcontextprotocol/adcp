@@ -19,14 +19,14 @@
           "description": "Per-claim results, positionally aligned with the request's `claims[]`. Each entry is either a per-claim success (claim_type + status + optional details/context_note) or a per-claim error (error field only).",
           "minItems": 1,
           "items": {
-            "$ref": "#/definitions/result_entry"
+            "$ref": "#/$defs/result_entry"
           }
         },
         "context": {
           "$ref": "/schemas/core/context.json"
         },
         "signed_response": {
-          "$ref": "#/definitions/signed_response",
+          "$ref": "#/$defs/signed_response",
           "description": "Payload-envelope JWS attesting the canonical bulk success response for verify_brand_claims. The signed payload response MUST match the unsigned task-body fields on this response, excluding signed_response and protocol/version envelope fields."
         },
         "ext": {
@@ -71,7 +71,7 @@
     }
   ],
   "properties": {},
-  "definitions": {
+  "$defs": {
     "signed_response": {
       "allOf": [
         {
@@ -88,7 +88,7 @@
                   "const": "verify_brand_claims"
                 },
                 "response": {
-                  "$ref": "#/definitions/signed_success_payload"
+                  "$ref": "#/$defs/signed_success_payload"
                 }
               },
               "required": [
@@ -108,7 +108,7 @@
           "type": "array",
           "minItems": 1,
           "items": {
-            "$ref": "#/definitions/result_entry"
+            "$ref": "#/$defs/result_entry"
           }
         },
         "context": {

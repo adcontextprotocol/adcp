@@ -373,13 +373,6 @@
   "distinct_structures": [
     {
       "types": [
-        "/schemas/core/reporting-file-object-ref.json",
-        "/schemas/core/reporting-native-version-ref.json"
-      ],
-      "reason": "Each is a bounded opaque string, and a receiver processes them differently: a file object reference is a destination-relative object key that providers URI-encode; a native version reference is a provider version token that is never URI-encoded or joined to an object reference."
-    },
-    {
-      "types": [
         "/schemas/collection/list-collection-lists-request.json",
         "/schemas/property/list-property-lists-request.json"
       ],

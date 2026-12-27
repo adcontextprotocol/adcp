@@ -50,7 +50,8 @@ import { INVENTORY_TENANT_IDS } from './inventory.js';
 process.env.PUBLIC_TEST_AGENT_TOKEN = 'test-token';
 
 // The schema trees the build publishes, and the copies inside them that
-// reuse the $ids of the schemas they project.
+// reuse the $ids of the schemas they project (releases before 4.0 also carry
+// core/async-response-refs/).
 const PUBLISHED_SCHEMAS_DIR = path.resolve('dist/schemas');
 const PUBLISHED_COPY_DIRECTORIES = new Set(['bundled', 'mcp', path.join('core', 'async-response-refs')]);
 const publishedValidators = new Map<string, ValidateFunction>();

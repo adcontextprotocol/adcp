@@ -188,6 +188,50 @@ test('a document that restates another inside an envelope fails, and composing i
   }, (result) => assert.equal(result.status, 0, result.stderr));
 });
 
+test('a request that wraps a response body in an envelope is a role variant unless a field drifts', () => {
+  const envelope = { title: 'Version Envelope', type: 'object', properties: { adcp_version: { type: 'string' } } };
+  const response = (standardsId) => ({
+    title: 'Create Thing Response',
+    oneOf: [{ $ref: '#/$defs/success' }, { type: 'object', properties: { errors: { type: 'array' } }, required: ['errors'] }],
+    $defs: {
+      success: {
+        title: 'Create Thing Success',
+        type: 'object',
+        properties: { thing_id: standardsId, context: { type: 'object' } },
+        required: ['thing_id'],
+      },
+    },
+  });
+  const request = {
+    title: 'Get Thing Request',
+    type: 'object',
+    allOf: [{ $ref: '/schemas/core/version-envelope.json' }],
+    properties: { thing_id: { type: 'string' }, context: { type: 'object' } },
+    required: ['thing_id'],
+  };
+  withTree({
+    'core/version-envelope.json': envelope,
+    'a/create-thing-response.json': response({ type: 'string' }),
+    'a/get-thing-request.json': request,
+  }, (result) => assert.equal(result.status, 0, result.stderr));
+  withTree({
+    'core/version-envelope.json': envelope,
+    'a/create-thing-response.json': response({ type: 'string', maxLength: 10 }),
+    'a/get-thing-request.json': request,
+  }, (result) => {
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /restates a\/create-thing-response\.json#\/\$defs\/success inside core\/version-envelope\.json#, with drift/);
+  });
+  withTree({
+    'core/version-envelope.json': envelope,
+    'a/create-thing-response.json': response({ type: 'string' }),
+    'a/get-thing-other.json': request,
+  }, (result) => {
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /restates a\/create-thing-response\.json#\/\$defs\/success inside core\/version-envelope\.json#/);
+  });
+});
+
 test('two refinements of one definition that add the same fields with drift fail', () => {
   const base = { title: 'Paused', type: 'object', properties: { status: { const: 'input-required' } }, required: ['status'] };
   const paused = (reason) => ({

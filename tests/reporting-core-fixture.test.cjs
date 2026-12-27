@@ -208,8 +208,8 @@ describe('reporting.core fixture: a polling-only seller implements Core', () => 
 
   it('gives the managed-delivery pattern a domain-specific codegen name', () => {
     const offering = readSchema('/schemas/core/reporting-delivery-offering.json');
-    assert.equal(offering.properties.method.properties.pattern.$ref, '#/definitions/ReportingDeliveryPattern');
-    assert.equal(offering.definitions.ReportingDeliveryPattern.title, 'Reporting Delivery Pattern');
+    assert.equal(offering.properties.method.properties.pattern.$ref, '#/$defs/ReportingDeliveryPattern');
+    assert.equal(offering.$defs.ReportingDeliveryPattern.title, 'Reporting Delivery Pattern');
   });
 
   it('accepts baseline Core without the opt-in consumer-status extension', () => {

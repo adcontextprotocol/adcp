@@ -4,14 +4,14 @@
   "title": "Targeting Overlay Support",
   "description": "Product-scoped package targeting dimensions that may be supplied or changed after discovery. This is the seller response shape and may disclose seller limits such as max_values_per_package, max_packages, and max_references. Product.overlay_support is the binding selectable-targeting contract: presence means the seller can apply protocol-valid values within the declared systems, countries, values, types, versions, and limits. Inherent product coverage alone does not satisfy a future-support requirement. Support does not guarantee inventory or a value-specific forecast before values are supplied; fixed prices and floors remain binding for supported selections. geo_regions and geo_regions_exclude are independent: structured support either exhaustively declares every value active in the seller's support snapshot for a country or lists the exact finite selectable subset. Buyer minimums use targeting-overlay-requirements.json. A requirement value of true matches true or any valid support object; an object requirement matches true or a containing support object. The daypart_targets boolean is the backward-compatible exception: true promises inventory_local and whole-hour granularity only, and structured support opts into IANA zones and finer time_granularity. Every valid structured support object represents a positive capability; empty, extension-only, and false-only objects are invalid. Unrequested object fields and numeric seller limits do not participate in matching. A product declares at most one of frequency_cap: true and frequency_cap_support. Legacy frequency_cap: true keeps its broad meaning within seller-wide limits, including update support. A constrained or create-only product instead advertises frequency_cap_support, so older buyers safely treat it as unsupported.",
   "type": "object",
-  "definitions": {
+  "$defs": {
     "supported": {
       "$ref": "/schemas/core/targeting-capability-flag.json"
     },
     "countrySupport": {
       "anyOf": [
         {
-          "$ref": "#/definitions/supported"
+          "$ref": "#/$defs/supported"
         },
         {
           "type": "object",
@@ -34,7 +34,7 @@
     "metroSupport": {
       "anyOf": [
         {
-          "$ref": "#/definitions/supported"
+          "$ref": "#/$defs/supported"
         },
         {
           "title": "Geographic Metro Support",
@@ -94,7 +94,7 @@
       "description": "Binding permission to select named-place values later, keyed first by identifier system and then by country to avoid namespace and place-type collisions.",
       "properties": {
         "systems": {
-          "$ref": "#/definitions/placeSystemsSupport"
+          "$ref": "#/$defs/placeSystemsSupport"
         },
         "max_values_per_package": { "type": "integer", "minimum": 1 },
         "max_packages": {
@@ -112,7 +112,7 @@
       "x-added-in": "3.3.0",
       "anyOf": [
         {
-          "$ref": "#/definitions/supported"
+          "$ref": "#/$defs/supported"
         },
         {
           "type": "object",
@@ -134,7 +134,7 @@
     "keywordSupport": {
       "anyOf": [
         {
-          "$ref": "#/definitions/supported"
+          "$ref": "#/$defs/supported"
         },
         {
           "type": "object",
@@ -153,7 +153,7 @@
     },
     "browserSupport": {
       "anyOf": [
-        { "$ref": "#/definitions/supported" },
+        { "$ref": "#/$defs/supported" },
         {
           "type": "object",
           "description": "Canonical browser families that may be selected on packages later. This is executable targeting capability, not a guarantee of inventory for every family.",
@@ -234,51 +234,51 @@
         "$ref": "/schemas/core/geo-place-system.json"
       },
       "additionalProperties": {
-        "$ref": "#/definitions/placeCatalogSupport"
+        "$ref": "#/$defs/placeCatalogSupport"
       },
       "minProperties": 1
     }
   },
   "properties": {
-    "geo_countries": { "$ref": "#/definitions/countrySupport" },
-    "geo_countries_exclude": { "$ref": "#/definitions/countrySupport" },
+    "geo_countries": { "$ref": "#/$defs/countrySupport" },
+    "geo_countries_exclude": { "$ref": "#/$defs/countrySupport" },
     "geo_regions": {
       "anyOf": [
-        { "$ref": "#/definitions/supported" },
+        { "$ref": "#/$defs/supported" },
         { "$ref": "/schemas/core/geo-region-support.json" }
       ]
     },
     "geo_regions_exclude": {
       "anyOf": [
-        { "$ref": "#/definitions/supported" },
+        { "$ref": "#/$defs/supported" },
         { "$ref": "/schemas/core/geo-region-support.json" }
       ]
     },
-    "geo_metros": { "$ref": "#/definitions/metroSupport" },
-    "geo_metros_exclude": { "$ref": "#/definitions/metroSupport" },
-    "geo_places": { "$ref": "#/definitions/placeSupport" },
-    "geo_places_exclude": { "$ref": "#/definitions/placeSupport" },
+    "geo_metros": { "$ref": "#/$defs/metroSupport" },
+    "geo_metros_exclude": { "$ref": "#/$defs/metroSupport" },
+    "geo_places": { "$ref": "#/$defs/placeSupport" },
+    "geo_places_exclude": { "$ref": "#/$defs/placeSupport" },
     "geo_postal_areas": {
       "anyOf": [
-        { "$ref": "#/definitions/supported" },
+        { "$ref": "#/$defs/supported" },
         { "$ref": "/schemas/core/positive-postal-area-support.json" }
       ]
     },
     "geo_postal_areas_exclude": {
       "anyOf": [
-        { "$ref": "#/definitions/supported" },
+        { "$ref": "#/$defs/supported" },
         { "$ref": "/schemas/core/positive-postal-area-support.json" }
       ]
     },
     "geo_proximity": {
       "anyOf": [
-        { "$ref": "#/definitions/supported" },
+        { "$ref": "#/$defs/supported" },
         {
           "type": "object",
           "properties": {
-            "radius": { "$ref": "#/definitions/supported" },
-            "travel_time": { "$ref": "#/definitions/supported" },
-            "geometry": { "$ref": "#/definitions/supported" },
+            "radius": { "$ref": "#/$defs/supported" },
+            "travel_time": { "$ref": "#/$defs/supported" },
+            "geometry": { "$ref": "#/$defs/supported" },
             "transport_modes": {
               "$ref": "/schemas/core/transport-modes.json"
             },
@@ -299,14 +299,14 @@
         }
       ]
     },
-    "daypart_targets": { "$ref": "#/definitions/daypartSupport" },
-    "audience_include": { "$ref": "#/definitions/supported" },
-    "audience_exclude": { "$ref": "#/definitions/supported" },
-    "signal_targeting_groups": { "$ref": "#/definitions/supported" },
+    "daypart_targets": { "$ref": "#/$defs/daypartSupport" },
+    "audience_include": { "$ref": "#/$defs/supported" },
+    "audience_exclude": { "$ref": "#/$defs/supported" },
+    "signal_targeting_groups": { "$ref": "#/$defs/supported" },
     "demographics": {
       "anyOf": [
         {
-          "$ref": "#/definitions/supported",
+          "$ref": "#/$defs/supported",
           "deprecated": true,
           "x-deprecated-in": "3.3.0",
           "x-removed-in": "4.0.0",
@@ -316,9 +316,9 @@
           "title": "Demographic Targeting Support",
           "type": "object",
           "properties": {
-            "age": { "$ref": "#/definitions/supported" },
+            "age": { "$ref": "#/$defs/supported" },
             "gender": {
-              "$ref": "#/definitions/supported",
+              "$ref": "#/$defs/supported",
               "x-status": "experimental",
               "x-added-in": "3.3.0",
               "description": "Experimental in AdCP 3.3 (media_buy.gender_targeting)."
@@ -330,20 +330,20 @@
         }
       ]
     },
-    "frequency_cap": { "$ref": "#/definitions/supported" },
+    "frequency_cap": { "$ref": "#/$defs/supported" },
     "frequency_cap_support": {
       "allOf": [{ "$ref": "/schemas/core/frequency-cap-constraints.json" }],
       "description": "Independently positive constrained package-cap support. Mutually exclusive with legacy frequency_cap: a product declares one form or the other."
     },
-    "property_list": { "$ref": "#/definitions/supported" },
-    "property_list_exclude": { "$ref": "#/definitions/supported" },
-    "collection_list": { "$ref": "#/definitions/supported" },
-    "collection_list_exclude": { "$ref": "#/definitions/supported" },
-    "collection_lists": { "$ref": "#/definitions/collectionListsSupport", "x-added-in": "3.3.0" },
-    "collection_lists_exclude": { "$ref": "#/definitions/collectionListsSupport", "x-added-in": "3.3.0" },
+    "property_list": { "$ref": "#/$defs/supported" },
+    "property_list_exclude": { "$ref": "#/$defs/supported" },
+    "collection_list": { "$ref": "#/$defs/supported" },
+    "collection_list_exclude": { "$ref": "#/$defs/supported" },
+    "collection_lists": { "$ref": "#/$defs/collectionListsSupport", "x-added-in": "3.3.0" },
+    "collection_lists_exclude": { "$ref": "#/$defs/collectionListsSupport", "x-added-in": "3.3.0" },
     "placement_selection": {
       "anyOf": [
-        { "$ref": "#/definitions/supported" },
+        { "$ref": "#/$defs/supported" },
         {
           "title": "Placement Selection Support",
           "type": "object",
@@ -357,17 +357,17 @@
         }
       ]
     },
-    "age_restriction": { "$ref": "#/definitions/supported" },
-    "device_platform": { "$ref": "#/definitions/supported" },
-    "device_platform_exclude": { "$ref": "#/definitions/supported" },
-    "device_type": { "$ref": "#/definitions/supported" },
-    "device_type_exclude": { "$ref": "#/definitions/supported" },
-    "browser": { "$ref": "#/definitions/browserSupport" },
-    "browser_exclude": { "$ref": "#/definitions/browserSupport" },
-    "store_catchments": { "$ref": "#/definitions/supported" },
-    "language": { "$ref": "#/definitions/supported" },
-    "keyword_targets": { "$ref": "#/definitions/keywordSupport" },
-    "negative_keywords": { "$ref": "#/definitions/keywordSupport" },
+    "age_restriction": { "$ref": "#/$defs/supported" },
+    "device_platform": { "$ref": "#/$defs/supported" },
+    "device_platform_exclude": { "$ref": "#/$defs/supported" },
+    "device_type": { "$ref": "#/$defs/supported" },
+    "device_type_exclude": { "$ref": "#/$defs/supported" },
+    "browser": { "$ref": "#/$defs/browserSupport" },
+    "browser_exclude": { "$ref": "#/$defs/browserSupport" },
+    "store_catchments": { "$ref": "#/$defs/supported" },
+    "language": { "$ref": "#/$defs/supported" },
+    "keyword_targets": { "$ref": "#/$defs/keywordSupport" },
+    "negative_keywords": { "$ref": "#/$defs/keywordSupport" },
     "ext": { "$ref": "/schemas/core/ext.json" }
   },
   "minProperties": 1,

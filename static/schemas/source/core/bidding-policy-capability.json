@@ -7,27 +7,27 @@
   "type": "object",
   "properties": {
     "media_buy": {
-      "$ref": "#/definitions/scope_capability",
+      "$ref": "#/$defs/scope_capability",
       "description": "Policies accepted at media-buy scope and inherited by packages that omit a package override."
     },
     "package": {
-      "$ref": "#/definitions/scope_capability",
+      "$ref": "#/$defs/scope_capability",
       "description": "Policies accepted as package-authored policies, including explicit automatic overrides."
     }
   },
   "minProperties": 1,
   "additionalProperties": true,
-  "definitions": {
+  "$defs": {
     "scope_capability": {
       "type": "object",
       "description": "Support at one authored scope, partitioned by the media buy's resulting allocation mode. Omitted contexts are unsupported; claims in one context make no claim about the other. Rejects `modes`, `cost_per_strengths`, `roas_strengths` and `supported_combinations`, which belong to policy_profile one level down.",
       "properties": {
         "fixed": {
-          "$ref": "#/definitions/policy_profile",
+          "$ref": "#/$defs/policy_profile",
           "description": "Policies supported when budget allocation is fixed or omitted."
         },
         "seller_optimized": {
-          "$ref": "#/definitions/policy_profile",
+          "$ref": "#/$defs/policy_profile",
           "description": "Policies supported when budget_allocation.mode is seller_optimized."
         }
       },
@@ -78,8 +78,8 @@
           "description": "Multi-field policies supported in this exact scope and allocation context. Each entry independently qualifies the strengths supported in that combination; standalone strength support does not imply combination support. Absence means no multi-field combination is claimed.",
           "items": {
             "oneOf": [
-              { "$ref": "#/definitions/max_bid_with_cost_per" },
-              { "$ref": "#/definitions/max_bid_with_roas" }
+              { "$ref": "#/$defs/max_bid_with_cost_per" },
+              { "$ref": "#/$defs/max_bid_with_roas" }
             ]
           },
           "minItems": 1,

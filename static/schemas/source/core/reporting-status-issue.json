@@ -5,7 +5,7 @@
   "x-status": "experimental",
   "description": "Structured reporting condition that explains delayed or action_required health without exposing credentials, provider response bodies, or internal stack traces.",
   "type": "object",
-  "definitions": {
+  "$defs": {
     "ReportingStatusSeverity": {
       "title": "Reporting Status Severity",
       "x-adcp-model-context-inline": true,
@@ -38,7 +38,7 @@
       ]
     },
     "severity": {
-      "$ref": "#/definitions/ReportingStatusSeverity"
+      "$ref": "#/$defs/ReportingStatusSeverity"
     },
     "opened_at": {
       "$ref": "/schemas/core/timestamp.json",

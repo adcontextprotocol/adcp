@@ -521,7 +521,7 @@
     },
     {
       "file": "aao/agent-publishers.json",
-      "pointer": "/definitions/PublisherEntry/properties/publisher_domain",
+      "pointer": "/$defs/PublisherEntry/properties/publisher_domain",
       "bound": "maxLength",
       "value": 253,
       "release": "3.3.0",
@@ -569,7 +569,7 @@
     },
     {
       "file": "brand.json",
-      "pointer": "/definitions/domain",
+      "pointer": "/$defs/domain",
       "bound": "maxLength",
       "value": 253,
       "release": "3.3.0",
@@ -1037,7 +1037,7 @@
     },
     {
       "file": "core/response-payload-jws-envelope.json",
-      "pointer": "/definitions/response_payload/properties/brand_domain",
+      "pointer": "/$defs/response_payload/properties/brand_domain",
       "bound": "maxLength",
       "value": 253,
       "release": "3.3.0",
@@ -1670,7 +1670,7 @@
     },
     {
       "file": "brand.json",
-      "pointer": "/definitions/contact/properties/domain",
+      "pointer": "/$defs/contact/properties/domain",
       "bound": "maxLength",
       "value": 253,
       "release": "3.3.0",
@@ -1682,7 +1682,7 @@
     },
     {
       "file": "brand.json",
-      "pointer": "/definitions/contact/properties/email",
+      "pointer": "/$defs/contact/properties/email",
       "bound": "maxLength",
       "value": 254,
       "release": "3.3.0",
@@ -1754,7 +1754,7 @@
     },
     {
       "file": "brand/verify-brand-claims-request.json",
-      "pointer": "/definitions/claim_entry/oneOf/2/properties/claim/properties/property/properties/identifier",
+      "pointer": "/$defs/claim_entry/oneOf/2/properties/claim/properties/property/properties/identifier",
       "bound": "minLength",
       "value": 1,
       "release": "3.3.0",
@@ -2681,7 +2681,7 @@
     },
     {
       "file": "brand.json",
-      "pointer": "/definitions/brand/properties/collections/items/properties/collection_id",
+      "pointer": "/$defs/brand/properties/collections/items/properties/collection_id",
       "bound": "minLength",
       "value": 1,
       "release": "3.3.0",
@@ -2693,7 +2693,7 @@
     },
     {
       "file": "brand.json",
-      "pointer": "/definitions/brand/properties/collections/items/properties/collection_id",
+      "pointer": "/$defs/brand/properties/collections/items/properties/collection_id",
       "bound": "maxLength",
       "value": 255,
       "release": "3.3.0",
@@ -2705,7 +2705,7 @@
     },
     {
       "file": "brand.json",
-      "pointer": "/definitions/brand/properties/contact/properties/email",
+      "pointer": "/$defs/brand/properties/contact/properties/email",
       "bound": "maxLength",
       "value": 254,
       "release": "3.3.0",
@@ -2717,7 +2717,7 @@
     },
     {
       "file": "brand.json",
-      "pointer": "/definitions/brand/properties/voice_synthesis/properties/provider",
+      "pointer": "/$defs/brand/properties/voice_synthesis/properties/provider",
       "bound": "maxLength",
       "value": 128,
       "release": "3.3.0",
@@ -2741,7 +2741,7 @@
     },
     {
       "file": "brand.json",
-      "pointer": "/definitions/brand_agent/properties/id",
+      "pointer": "/$defs/brand_agent/properties/id",
       "bound": "maxLength",
       "value": 100,
       "release": "3.3.0",
@@ -2753,7 +2753,7 @@
     },
     {
       "file": "brand.json",
-      "pointer": "/definitions/rights_agent/properties/id",
+      "pointer": "/$defs/rights_agent/properties/id",
       "bound": "maxLength",
       "value": 100,
       "release": "3.3.0",

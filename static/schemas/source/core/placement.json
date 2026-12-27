@@ -4,7 +4,7 @@
   "title": "Placement",
   "description": "Represents a specific public ad placement within a product's inventory. `kind` identifies the authority: `publisher_ref` resolves the canonical `{publisher_domain, placement_id}` in the publisher's adagents.json; `seller_inline` is defined by the sales agent and is self-contained only when paired with `seller_agent`. Legacy inline placements without seller_agent remain valid but are scoped to the enclosing seller and product. Whether a publisher reference resolved from publisher-hosted adagents.json or a community-maintained fallback is resolver metadata, not placement structure. Placement selection purchases inventory; creative assignments may then route creatives only within the purchased set.",
   "type": "object",
-  "definitions": {
+  "$defs": {
     "ProductDoohScreenResolution": {
       "$ref": "/schemas/core/dooh-screen-resolution.json",
       "title": "Product DOOH Screen Resolution",
@@ -150,7 +150,7 @@
       "uniqueItems": true,
       "minItems": 1
     },
-    "dooh_placement_attributes": { "$ref": "#/definitions/ProductDoohPlacementAttributes" }
+    "dooh_placement_attributes": { "$ref": "#/$defs/ProductDoohPlacementAttributes" }
   },
   "required": ["kind", "placement_id", "mode"],
   "$comment": "The anyOf(name OR publisher_domain) preserves the released compatibility shape. publisher_ref requires publisher_domain below; seller_inline requires name and should add seller_agent for self-contained identity.",

@@ -5,7 +5,7 @@
   "x-status": "experimental",
   "description": "Immutable, inspectable semantic contract for how a reporting feed is produced and finalized. Its exact bytes are pinned by report_definition_sha256.",
   "type": "object",
-  "definitions": {
+  "$defs": {
     "ReportCalendarTimezoneBasis": {
       "title": "Report Calendar Timezone Basis",
       "x-adcp-model-context-inline": true,
@@ -36,7 +36,7 @@
     "calendar": {
       "type": "object",
       "properties": {
-        "timezone_basis": { "$ref": "#/definitions/ReportCalendarTimezoneBasis" },
+        "timezone_basis": { "$ref": "#/$defs/ReportCalendarTimezoneBasis" },
         "timezone": { "$ref": "/schemas/core/iana-timezone.json" }
       },
       "required": ["timezone_basis"],

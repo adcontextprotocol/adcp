@@ -449,10 +449,6 @@
           "$ref": "/schemas/core/placement-evidence.json",
           "description": "Seller-attested evidence artifact proving a physical placement ran (posting photo, tearsheet)"
         },
-        "missing-metric": {
-          "$ref": "/schemas/core/missing-metric.json",
-          "description": "Metric from the binding reporting contract that is absent from a delivery report"
-        },
         "catalog-item-delivery-metrics": {
           "$ref": "/schemas/core/catalog-item-delivery-metrics.json",
           "description": "Delivery metrics row for one catalog item"

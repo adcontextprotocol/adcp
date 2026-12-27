@@ -4,7 +4,7 @@
   "title": "Search Brands Response",
   "description": "Brand stubs matching the search query. Each stub carries the public identity tier — enough to evaluate a brand and follow up with get_brand_identity (for full identity) or get_rights (for pricing). Rich authorized data (voice synthesis, high-res assets, tone guidelines) is not included.",
   "x-status": "experimental",
-  "definitions": {
+  "$defs": {
     "SearchBrandResult": {
       "type": "object",
       "description": "Lightweight brand stub returned by search_brands. Contains the public identity tier sufficient for discovery. Follow up with get_brand_identity for authorized fields.",
@@ -96,7 +96,7 @@
           "maxItems": 1000,
           "description": "Brand stubs matching the query, ranked by relevance",
           "items": {
-            "$ref": "#/definitions/SearchBrandResult"
+            "$ref": "#/$defs/SearchBrandResult"
           }
         },
         "pagination": {

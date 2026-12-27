@@ -29,8 +29,11 @@
  *         `dependencies`, `additionalProperties`, `minProperties`,
  *         `maxProperties`, and combinator members that state only those. A
  *         request and a response variant, or a union branch with its guard,
- *         is parallel. A field written as the other's own field (a `$ref` to
- *         it), nullable or not, is the same field;
+ *         is parallel, including a request that wraps the response's fields in
+ *         an envelope (the request in a `*-request.json` document, the response
+ *         in a `*-response.json` one, each field written the same). A field
+ *         written as the other's own field (a `$ref` to it), nullable or not,
+ *         is the same field;
  *      c. distinct by reference: the same property names, and a property
  *         that names a different definition on each side tells them apart: a
  *         `$ref` to a different named schema (directly, through `allOf`, or as
@@ -440,6 +443,14 @@ function checkTree(documents) {
    * restates y inside that definition unless a field of the body names a
    * different definition. The fix is for x to compose y.
    */
+  /** One site is in a task request document and the other in a task response document. */
+  function isRoleVariantPair(x, y) {
+    const role = (site) => (/-request\.json$/.test(site.file) ? 'request' : /-response\.json$/.test(site.file) ? 'response' : null);
+    const rx = role(x);
+    const ry = role(y);
+    return Boolean(rx && ry && rx !== ry);
+  }
+
   function restatedBody(x, y) {
     if (!isNamed(x) || !isNamed(y) || composes(x).has(y.key) || composes(y).has(x.key)) return null;
     for (const envelope of directBases(x)) {
@@ -470,6 +481,9 @@ function checkTree(documents) {
         if (nx && ny && nx !== ny) return { ok: true };
         diffs.push(`${name}: ${brief(px)} here, ${brief(py)} there`);
       }
+      // A request and a response that state the same fields the same way are
+      // role variants (rule b), whatever envelope the request adds.
+      if (diffs.length === 0 && isRoleVariantPair(x, y)) return { ok: true };
       return {
         ok: false,
         why: `restates ${y.key} inside ${envelope}${diffs.length ? ', with drift' : ''}`,

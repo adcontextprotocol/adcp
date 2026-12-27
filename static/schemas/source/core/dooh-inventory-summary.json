@@ -5,7 +5,7 @@
   "description": "Aggregate geographic footprint for a DOOH/OOH network product, for network/regional products where per-screen location disclosure via placement dooh_placement_attributes.location is not practical. The two are not mutually exclusive: a product may disclose concrete placement locations, an aggregate summary, or both.",
   "x-added-in": "3.3.0",
   "type": "object",
-  "definitions": {
+  "$defs": {
     "DoohVenueCount": {
       "title": "DOOH Venue Count",
       "type": "object",
@@ -116,7 +116,7 @@
       "type": "array",
       "maxItems": 100,
       "description": "Aggregate venue/screen counts broken out by geography and, optionally, venue type.",
-      "items": { "$ref": "#/definitions/DoohVenueCount" },
+      "items": { "$ref": "#/$defs/DoohVenueCount" },
       "minItems": 1
     }
   },

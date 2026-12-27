@@ -26,7 +26,7 @@
       "type": "array",
       "description": "Publishers whose adagents.json authorizes this agent. Empty array is a valid response (the directory has indexed this agent but no current authorizations resolve).",
       "items": {
-        "$ref": "#/definitions/PublisherEntry"
+        "$ref": "#/$defs/PublisherEntry"
       }
     },
     "next_cursor": {
@@ -35,7 +35,7 @@
     }
   },
   "additionalProperties": true,
-  "definitions": {
+  "$defs": {
     "PublisherEntry": {
       "type": "object",
       "required": [

@@ -73,7 +73,7 @@
                 "default": "source"
               },
               "assets": {
-                "$ref": "#/definitions/resolvedAssets"
+                "$ref": "#/$defs/resolvedAssets"
               }
             },
             "required": [
@@ -108,7 +108,7 @@
                 "default": "target"
               },
               "assets": {
-                "$ref": "#/definitions/resolvedAssets"
+                "$ref": "#/$defs/resolvedAssets"
               }
             },
             "required": [
@@ -140,7 +140,7 @@
     "variants"
   ],
   "additionalProperties": true,
-  "definitions": {
+  "$defs": {
     "resolvedAssets": {
       "$ref": "/schemas/core/localized-creative-assets.json",
       "description": "Complete resolved assets for this locale, keyed by creative slot."

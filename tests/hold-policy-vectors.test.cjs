@@ -226,7 +226,7 @@ test('every hold_policy in the vectors is coherent: ordered durations, max_total
 
 test('the duration reader agrees with the schema pattern and treats a day as 24 hours', () => {
   const pattern = new RegExp(
-    JSON.parse(fs.readFileSync(path.join(SCHEMAS, 'core/hold-policy.json'), 'utf8')).definitions.positive_duration.pattern,
+    JSON.parse(fs.readFileSync(path.join(SCHEMAS, 'core/hold-policy.json'), 'utf8')).$defs.positive_duration.pattern,
   );
   for (const value of ['P1D', 'PT24H', 'PT36H', 'P1DT12H', 'PT90M', 'PT45S', 'P2DT3H4M5S']) {
     assert.ok(pattern.test(value), value);

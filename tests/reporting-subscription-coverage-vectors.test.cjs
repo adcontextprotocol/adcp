@@ -214,7 +214,7 @@ test('reason-codes.json is well formed: unique codes, known rules, one owed defa
     assert.ok(reasonCodes.reasons.some(reason => reason.rule === rule), `rule ${rule} has no reason`);
   }
   const wireReasons = JSON.parse(fs.readFileSync(path.join(ROOT, 'static/schemas/source/core/reporting-subscription-coverage.json'), 'utf8'))
-    .definitions.ReportingSubscriptionExclusionReason;
+    .$defs.ReportingSubscriptionExclusionReason;
   const wireReasonValues = resolveScalar(wireReasons).enum;
   assert.deepEqual(sorted(reasonCodes.reasons.filter(r => r.code.startsWith('excluded:')).map(r => r.code.slice('excluded:'.length))), sorted(wireReasonValues));
   const gapReasons = JSON.parse(fs.readFileSync(path.join(ROOT, 'static/schemas/source/core/reporting-subscription-coverage.json'), 'utf8'))

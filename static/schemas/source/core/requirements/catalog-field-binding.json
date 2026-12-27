@@ -3,7 +3,7 @@
   "$id": "/schemas/core/requirements/catalog-field-binding.json",
   "title": "Catalog Field Binding",
   "description": "Maps a format template slot to a catalog item field or typed asset pool. The 'kind' field identifies the binding variant. All bindings are optional — agents can still infer mappings without them.",
-  "definitions": {
+  "$defs": {
     "ScalarBinding": {
       "type": "object",
       "description": "Maps an individual format asset to a catalog item field via dot-notation path.",
@@ -49,8 +49,8 @@
     "propertyName": "kind"
   },
   "oneOf": [
-    { "$ref": "#/definitions/ScalarBinding" },
-    { "$ref": "#/definitions/AssetPoolBinding" },
+    { "$ref": "#/$defs/ScalarBinding" },
+    { "$ref": "#/$defs/AssetPoolBinding" },
     {
       "type": "object",
       "description": "A format repeatable_group where each repetition corresponds to one catalog item. Iterates the group over catalog items in catalog item order.",
@@ -73,8 +73,8 @@
               "propertyName": "kind"
             },
             "oneOf": [
-              { "$ref": "#/definitions/ScalarBinding" },
-              { "$ref": "#/definitions/AssetPoolBinding" }
+              { "$ref": "#/$defs/ScalarBinding" },
+              { "$ref": "#/$defs/AssetPoolBinding" }
             ]
           },
           "minItems": 1

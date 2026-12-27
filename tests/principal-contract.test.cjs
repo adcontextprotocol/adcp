@@ -180,7 +180,7 @@ describe('sync_principal contract', () => {
 
     const syncRule = syncRequest['x-adcp-validation'].signed_agent_identity;
     const getRule = getRequest['x-adcp-validation'].signed_agent_identity;
-    const agentUrlDescription = brand.definitions.brand_agent_entry.properties.url.description;
+    const agentUrlDescription = brand.$defs.brand_agent_entry.properties.url.description;
 
     assert.match(syncRule, /canonical form of the exactly matched agents\[\]\.url/);
     assert.match(syncRule, /Distinct canonical Agent URLs remain distinct principals/);

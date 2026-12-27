@@ -4,7 +4,7 @@
   "title": "Canonical Product Placement",
   "description": "Compact product placement with canonical format narrowing. Publisher references carry their publisher authority. New seller-inline placements SHOULD carry seller_agent as their defining authority; legacy seller-inline placements without it remain valid in product context. Rejects `format_ids`, the legacy placement format list; canonical placements reference format options.",
   "type": "object",
-  "definitions": {
+  "$defs": {
     "CanonicalDoohScreenResolution": {
       "$ref": "/schemas/core/dooh-screen-resolution.json",
       "title": "Canonical DOOH Screen Resolution",
@@ -51,7 +51,7 @@
       "uniqueItems": true,
       "minItems": 1
     },
-    "dooh_placement_attributes": { "$ref": "#/definitions/CanonicalDoohPlacementAttributes" }
+    "dooh_placement_attributes": { "$ref": "#/$defs/CanonicalDoohPlacementAttributes" }
   },
   "required": ["kind", "placement_id", "mode"],
   "oneOf": [

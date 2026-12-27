@@ -1692,14 +1692,14 @@ describe('managed reporting status contract', () => {
     // The measurement period is the shared datetime range, one type for every
     // reporting window, not a helper of its own (#8720).
     assert.equal(reliabilitySchema.properties.measurement_period.$ref, '/schemas/core/datetime-range.json');
-    assert.equal(reliabilitySchema.definitions.ReportingReliabilityMeasurementPeriod, undefined);
+    assert.equal(reliabilitySchema.$defs.ReportingReliabilityMeasurementPeriod, undefined);
 
     const adjustmentReceiptSchema = readSchema('/schemas/core/reporting-adjustment-receipt.json');
     assert.equal(
       adjustmentReceiptSchema.properties.rejection_codes.items.$ref,
-      '#/definitions/ReportingAdjustmentRejectionCode',
+      '#/$defs/ReportingAdjustmentRejectionCode',
     );
-    assert.ok(adjustmentReceiptSchema.definitions.ReportingAdjustmentRejectionCode);
+    assert.ok(adjustmentReceiptSchema.$defs.ReportingAdjustmentRejectionCode);
   });
 
   it('announces ledger changes independently of health and repairs from a checkpoint', () => {

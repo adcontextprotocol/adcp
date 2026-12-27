@@ -4,7 +4,7 @@
   "title": "AgenticAdvertising.org Verification Token Claims",
   "description": "Claims carried by an AgenticAdvertising.org EdDSA verification token. The registry API remains authoritative for real-time badge status. Tokens issued before grading-profile selection may omit grading_profile and are interpreted as Legacy.",
   "type": "object",
-  "definitions": {
+  "$defs": {
     "VerificationTokenMode": {
       "$ref": "/schemas/enums/verification-token-mode.json"
     },
@@ -64,12 +64,12 @@
     },
     "verification_modes": {
       "type": "array",
-      "items": { "$ref": "#/definitions/VerificationTokenMode" },
+      "items": { "$ref": "#/$defs/VerificationTokenMode" },
       "minItems": 1,
       "uniqueItems": true
     },
     "grading_profile": {
-      "$ref": "#/definitions/VerificationTokenGradingProfile",
+      "$ref": "#/$defs/VerificationTokenGradingProfile",
       "description": "Grading policy that produced the badge. Absence on a historical token means Legacy; verification_modes remains an independent evidence axis."
     },
     "first_failing_spec_at": {

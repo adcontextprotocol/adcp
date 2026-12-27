@@ -4,7 +4,7 @@
   "title": "Get AdCP Capabilities Response",
   "description": "Response payload for get_adcp_capabilities task. Protocol-level capability discovery across all AdCP protocols. Each protocol has its own capability section.",
   "type": "object",
-  "definitions": {
+  "$defs": {
     "CapabilityReportingDeliveryMethod": {
       "title": "Capability Reporting Delivery Method",
       "x-adcp-model-context-inline": true,
@@ -1335,7 +1335,7 @@
                       "task": { "type": "string", "const": "create_media_buy", "default": "create_media_buy" },
                       "modes": {
                         "type": "array",
-                        "items": { "$ref": "#/definitions/governance_enforcement_mode" },
+                        "items": { "$ref": "#/$defs/governance_enforcement_mode" },
                         "contains": { "const": "signed_context" },
                         "minItems": 1,
                         "uniqueItems": true
@@ -1349,7 +1349,7 @@
                       "task": { "type": "string", "const": "update_media_buy", "default": "update_media_buy" },
                       "modes": {
                         "type": "array",
-                        "items": { "$ref": "#/definitions/governance_enforcement_mode" },
+                        "items": { "$ref": "#/$defs/governance_enforcement_mode" },
                         "contains": { "const": "signed_context" },
                         "minItems": 1,
                         "uniqueItems": true
@@ -1363,7 +1363,7 @@
                       "task": { "type": "string", "const": "buy_products", "default": "buy_products" },
                       "modes": {
                         "type": "array",
-                        "items": { "$ref": "#/definitions/governance_enforcement_mode" },
+                        "items": { "$ref": "#/$defs/governance_enforcement_mode" },
                         "contains": { "const": "signed_context" },
                         "minItems": 1,
                         "uniqueItems": true
@@ -1377,7 +1377,7 @@
                       "task": { "type": "string", "const": "accept_proposal", "default": "accept_proposal" },
                       "modes": {
                         "type": "array",
-                        "items": { "$ref": "#/definitions/governance_enforcement_mode" },
+                        "items": { "$ref": "#/$defs/governance_enforcement_mode" },
                         "contains": { "const": "signed_context" },
                         "minItems": 1,
                         "uniqueItems": true
@@ -1391,7 +1391,7 @@
                       "task": { "type": "string", "const": "control_media_buy", "default": "control_media_buy" },
                       "modes": {
                         "type": "array",
-                        "items": { "$ref": "#/definitions/governance_enforcement_mode" },
+                        "items": { "$ref": "#/$defs/governance_enforcement_mode" },
                         "contains": { "const": "signed_context" },
                         "minItems": 1,
                         "uniqueItems": true
@@ -1981,7 +1981,7 @@
           "type": "array",
           "description": "How this seller delivers reporting data to buyers. Polling via get_media_buy_delivery is always available as a baseline regardless of this field. This array declares additional push-based delivery methods the seller supports. 'webhook': seller pushes to buyer-provided URL (configured per buy via reporting_webhook). 'offline': seller pushes batch files to a cloud storage bucket (seller-provisioned per account via reporting_bucket on the account object). When absent, only polling is available.",
           "items": {
-            "$ref": "#/definitions/CapabilityReportingDeliveryMethod"
+            "$ref": "#/$defs/CapabilityReportingDeliveryMethod"
           },
           "minItems": 1,
           "uniqueItems": true
@@ -2352,7 +2352,7 @@
                       "description": "Whether at least one seller product supports canonical demographic targeting."
                     },
                     "gender": {
-                      "$ref": "#/definitions/GenderTargetingSupportRollup",
+                      "$ref": "#/$defs/GenderTargetingSupportRollup",
                       "x-status": "experimental",
                       "x-added-in": "3.3.0",
                       "description": "Experimental in AdCP 3.3 (media_buy.gender_targeting). AdCP 3.2 core remains age-only."
@@ -2486,7 +2486,7 @@
           "description": "Seller evaluation policy for portable rights-grant attestations carried on creative rights constraints. Presence requires adcp.attestations and the rights-grant claim URI in accepted_claim_types. The seller remains verifier-of-record and never treats verification_url or a buyer-authored evaluation as authorization.",
           "properties": {
             "requirement": {
-              "$ref": "#/definitions/attestation_requirement",
+              "$ref": "#/$defs/attestation_requirement",
               "description": "required means every applicable rights constraint needs at least one current verified attestation evaluation before the creative is eligible to serve. optional permits independent legacy contractual policy, but unattested constraints remain machine-unverified and verification_url is never a downgrade path."
             }
           },
@@ -2501,7 +2501,7 @@
               "type": "array",
               "description": "PII-derived identifier types accepted for audience matching. Buyers should only send identifiers the seller supports. Required when the seller accepts inline member push, that is when supported_activation_methods is absent or includes the sync_audiences pattern.",
               "items": {
-                "$ref": "#/definitions/hashed_identifier_type"
+                "$ref": "#/$defs/hashed_identifier_type"
               },
               "minItems": 1,
               "x-max-items-4.0": 16
@@ -2674,7 +2674,7 @@
               "type": "array",
               "description": "Hashed PII types accepted for user matching. Buyers must hash before sending (SHA-256, normalized).",
               "items": {
-                "$ref": "#/definitions/hashed_identifier_type"
+                "$ref": "#/$defs/hashed_identifier_type"
               },
               "minItems": 1,
               "x-max-items-4.0": 16
@@ -2780,7 +2780,7 @@
               "uniqueItems": true
             },
             "timezone_basis": {
-              "$ref": "#/definitions/BudgetCappingTimezoneBasis",
+              "$ref": "#/$defs/BudgetCappingTimezoneBasis",
               "description": "Source of the default cap-day boundary. account uses the selected Account.timezone and therefore supports different boundaries for different accounts. fixed uses fixed_timezone for every media buy regardless of account timezone."
             },
             "fixed_timezone": {
@@ -3023,7 +3023,7 @@
               "type": "object",
               "properties": {
                 "requirement": {
-                  "$ref": "#/definitions/attestation_requirement",
+                  "$ref": "#/$defs/attestation_requirement",
               "description": "Whether an activate_signal activation check may omit runtime_attestations. When required, missing evidence fails an activation check. Deactivation and privacy-removal checks never require signal-quality evidence and remain available without it."
                 },
                 "claim_types": {
@@ -3606,7 +3606,7 @@
       ]
     },
     "oauth": {
-      "$ref": "#/definitions/OAuthProtectedResourceCapability",
+      "$ref": "#/$defs/OAuthProtectedResourceCapability",
       "description": "Introduced in AdCP 3.2. OAuth 2.0 protected-resource support for inbound transport authentication. This is a capability claim, not a requirement that every caller use OAuth: `supported: true` means the agent publishes RFC 9728 protected-resource metadata for its advertised endpoint and RFC 8414 metadata for every referenced authorization server, and opts into the universal `oauth_setup` conformance storyboard. Agents that use only static Bearer, Basic, mTLS, or RFC 9421 authentication omit this block or declare `supported: false`. Operator credential acquisition remains separately described by `account.authorization_endpoint` when applicable."
     },
     "request_signing": {

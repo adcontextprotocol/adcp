@@ -559,7 +559,7 @@ async function runTests() {
     enforcementAjv.addSchema(loadSchema(path.join(SCHEMA_BASE_DIR, 'governance/accepted-governance-agents.json')));
     enforcementAjv.addSchema(loadSchema(path.join(SCHEMA_BASE_DIR, 'enums/verification-token-mode.json')));
     // The subschema references the capability document's own definitions.
-    const validateEnforcement = enforcementAjv.compile({ ...enforcementSchema, definitions: capabilities.definitions });
+    const validateEnforcement = enforcementAjv.compile({ ...enforcementSchema, $defs: capabilities.$defs });
     if (!validateEnforcement({ tasks: [{ task: 'create_media_buy', modes: ['signed_context', 'online_execution_check'] }] })) {
       return 'valid media-buy online enforcement claim was rejected';
     }

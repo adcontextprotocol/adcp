@@ -101,8 +101,8 @@ describe("DOOH impression basis schemas", () => {
     const dooh = resolveSchema(readSchema("/schemas/core/delivery-metrics.json").properties.dooh_metrics);
     const venue = dooh.properties.venue_breakdown.items.properties;
     const point = readSchema("/schemas/core/forecast-point.json").properties;
-    const product = resolveSchema(readSchema("/schemas/core/placement.json").definitions.ProductDoohPlacementAttributes).properties;
-    const canonical = resolveSchema(readSchema("/schemas/core/canonical-placement.json").definitions.CanonicalDoohPlacementAttributes).properties;
+    const product = resolveSchema(readSchema("/schemas/core/placement.json").$defs.ProductDoohPlacementAttributes).properties;
+    const canonical = resolveSchema(readSchema("/schemas/core/canonical-placement.json").$defs.CanonicalDoohPlacementAttributes).properties;
     const canonicalPoint = readSchema("/schemas/core/canonical-forecast-point.json").properties;
     const nodes = [
       dooh.properties.impression_basis, dooh.properties.audience_multiplier, dooh.properties.basis_metric,

@@ -103,8 +103,8 @@ const DEFAULT_CORRECTIONS_PATH = path.join(REPO_ROOT, 'scripts', 'lint-additive-
 const BASELINE_REF_ENV = 'ADCP_ADDITIVE_MINOR_BASELINE_REF';
 
 // Derived artifacts in a released tree that have no source counterpart: the
-// bundled and MCP projections, the tool manifest, and the build's copies of
-// async response schemas.
+// bundled and MCP projections, the tool manifest, and the copies of async
+// response schemas that releases before 4.0 carry under core/async-response-refs/.
 const DERIVED_PREFIXES = ['bundled/', 'mcp/', 'manifest.json', 'core/async-response-refs/'];
 
 const VIOLATION_KINDS = [

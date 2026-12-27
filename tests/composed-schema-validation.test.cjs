@@ -8351,7 +8351,7 @@ async function testBundledDeliveryMetricSchemas(bundledDir) {
   try {
     const latestDir = path.join(bundledDir, 'latest');
     const coreSchemas = [
-      ['core/missing-metric.json', 'Missing Metric'],
+      ['core/metric-identity.json', 'Metric Identity'],
       ['core/catalog-item-delivery-metrics.json', 'Catalog Item Delivery Metrics'],
       ['core/creative-delivery-metrics.json', 'Creative Delivery Metrics'],
       ['core/keyword-delivery-metrics.json', 'Keyword Delivery Metrics'],
@@ -8385,7 +8385,7 @@ async function testBundledDeliveryMetricSchemas(bundledDir) {
     const packageItems = deliverySchema.properties.media_buy_deliveries.items.properties.by_package.items;
     const packageBreakdowns = packageItems.allOf[1].properties;
     const bundledTitles = [
-      [packageBreakdowns.missing_metrics.items, 'Missing Metric', 'by_package.missing_metrics.items'],
+      [packageBreakdowns.missing_metrics.items, 'Metric Identity', 'by_package.missing_metrics.items'],
       [packageBreakdowns.by_catalog_item.items, 'Catalog Item Delivery Metrics', 'by_package.by_catalog_item.items'],
       [packageBreakdowns.by_creative.items, 'Creative Delivery Metrics', 'by_package.by_creative.items'],
       [packageBreakdowns.by_keyword.items, 'Keyword Delivery Metrics', 'by_package.by_keyword.items'],

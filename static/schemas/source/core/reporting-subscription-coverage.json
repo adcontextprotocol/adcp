@@ -6,7 +6,7 @@
   "x-added-in": "3.3.0",
   "description": "Exceptions to one principal-level reporting subscription's coverage of one account (experimental, media_buy.reporting_subscriptions), returned in get_reporting_status. Coverage itself is computable by the buyer without asking, by the rule in reporting-subscription.json: each visible confirmed buy and resolved offering is owed the complete periods of that offering's published schedule that start on or after the first boundary at or after the later of the version's accepted_at and the account's authorized_at, that end after the buy's confirmed_at (for a package added later, after that package's added_at), and that overlap the buy's flight. The seller reports only exceptions. Each removes the periods whose start falls in the half-open interval [from, until) of cutover instants; none adds one. Readable only while the caller is authorized for the account; loss of authority is reported in the caller's own get_principal subscription state.",
   "type": "object",
-  "definitions": {
+  "$defs": {
     "ReportingSubscriptionExclusionReason": {
       "title": "Reporting Subscription Exclusion Reason",
       "x-adcp-model-context-inline": true,
@@ -39,7 +39,7 @@
         "properties": {
           "offering_id": { "$ref": "/schemas/core/reporting-delivery-offering-id.json", "description": "The offering whose periods this exception removes, when the account's covered offerings have different period boundaries; from and until are then that offering's cutover instants. Absent: the exception applies to every offering on the account (or buy, with media_buy_id)." },
           "media_buy_id": { "$ref": "/schemas/core/reporting-media-buy-id.json" },
-          "reason": { "$ref": "#/definitions/ReportingSubscriptionExclusionReason" },
+          "reason": { "$ref": "#/$defs/ReportingSubscriptionExclusionReason" },
           "from": { "description": "Cutover instant: periods starting at or after it are removed.", "$ref": "/schemas/core/timestamp.json" },
           "until": { "description": "Cutover instant at which the exception ended; periods starting at or after it are owed again. Absent while still in effect.", "$ref": "/schemas/core/timestamp.json" },
           "package_ids": {

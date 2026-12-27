@@ -33,7 +33,7 @@
       "description": "Expectation represented by performance_index = 1.0. Compact-contract producers MUST populate this field; it remains optional in the schema so existing 3.x request payloads remain valid."
     },
     "metric": {
-      "$ref": "/schemas/core/performance-feedback-metric.json",
+      "$ref": "/schemas/core/metric-identity.json",
       "x-status": "experimental",
       "description": "Metric this assertion describes. Omit only for holistic feedback that is not attributable to one metric."
     },

@@ -4,7 +4,7 @@
   "title": "Placement Definition",
   "description": "Canonical placement definition published in a publisher's adagents.json. Defines stable placement IDs that products can reuse and that authorization rules can reference. When a product reuses a registered placement_id, it is referring to this same semantic placement, not inventing a new one with the same ID.",
   "type": "object",
-  "definitions": {
+  "$defs": {
     "PublisherDoohScreenResolution": {
       "$ref": "/schemas/core/dooh-screen-resolution.json",
       "title": "Publisher DOOH Screen Resolution",
@@ -35,12 +35,12 @@
           "description": "Duration of the full ad loop rotation in seconds and the canonical source for loop duration.",
           "minimum": 1
         },
-        "screen_resolution": { "$ref": "#/definitions/PublisherDoohScreenResolution" },
+        "screen_resolution": { "$ref": "#/$defs/PublisherDoohScreenResolution" },
         "motion": {
           "$ref": "/schemas/enums/dooh-motion-type.json",
           "description": "Physical motion capability of a visual DOOH screen, not an accepted-format declaration. Omit for audio-only placements."
         },
-        "location": { "$ref": "#/definitions/PublisherDoohLocation", "x-added-in": "3.3.0" }
+        "location": { "$ref": "#/$defs/PublisherDoohLocation", "x-added-in": "3.3.0" }
       },
       "x-adcp-validation": {
         "verifier_constraints": {
@@ -199,7 +199,7 @@
       "uniqueItems": true,
       "minItems": 1
     },
-    "dooh_placement_attributes": { "$ref": "#/definitions/PublisherDoohPlacementAttributes" },
+    "dooh_placement_attributes": { "$ref": "#/$defs/PublisherDoohPlacementAttributes" },
     "ext": {
       "$ref": "/schemas/core/ext.json"
     }

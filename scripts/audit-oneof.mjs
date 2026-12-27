@@ -130,13 +130,15 @@ function variantInfo(variant, sourceFile) {
         ref: variant.$ref,
       };
     }
-    return {
+    // A referenced schema's allOf members count as they would inline, so
+    // moving a branch into $defs does not change its classification.
+    return fuseAllOf({
       properties: target.properties || {},
       required: target.required || [],
       refOnly: !target.properties,
       scalar: false,
       ref: variant.$ref,
-    };
+    }, target, resolved.file);
   }
   return fuseAllOf({
     properties: variant.properties || {},

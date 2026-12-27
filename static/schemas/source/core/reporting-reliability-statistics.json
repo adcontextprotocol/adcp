@@ -5,7 +5,7 @@
   "x-status": "experimental",
   "description": "Observed, evidence-scoped reliability for one atomic reporting offering. Counts are supplied with percentiles so buyers can compare a short, consistently met SLA with a long nominal SLA and can see how often official reports require later adjustments.",
   "type": "object",
-  "definitions": {
+  "$defs": {
     "LatencyPercentiles": {
       "type": "object",
       "properties": {
@@ -30,8 +30,8 @@
     "obligations_on_time": { "type": "integer", "minimum": 0, "description": "Obligations whose required revision was published by expected_at. Divide by obligations_due for the on-time rate." },
     "official_revisions_published": { "type": "integer", "minimum": 0, "description": "Denominator for the official-adjustment rate." },
     "official_revisions_adjusted": { "type": "integer", "minimum": 0, "description": "Distinct official revisions receiving at least one adjustment. Divide by official_revisions_published for the adjustment rate." },
-    "publication_latency_seconds": { "$ref": "#/definitions/LatencyPercentiles", "description": "Observed seconds from period.end to publication of the required revision." },
-    "adjustment_latency_seconds": { "$ref": "#/definitions/LatencyPercentiles", "description": "Observed seconds from official finalized_at to the first adjustment, required when official_revisions_adjusted is nonzero." },
+    "publication_latency_seconds": { "$ref": "#/$defs/LatencyPercentiles", "description": "Observed seconds from period.end to publication of the required revision." },
+    "adjustment_latency_seconds": { "$ref": "#/$defs/LatencyPercentiles", "description": "Observed seconds from official finalized_at to the first adjustment, required when official_revisions_adjusted is nonzero." },
     "adjustment_magnitude": {
       "type": "array",
       "description": "Optional absolute adjustment-magnitude percentiles for comparable control totals such as spend.",
@@ -41,8 +41,8 @@
           "control_total_name": { "type": "string", "minLength": 1, "maxLength": 128 },
           "unit": { "$ref": "/schemas/core/control-total-unit.json" },
           "sample_count": { "type": "integer", "minimum": 1 },
-          "p50_absolute_delta": { "$ref": "#/definitions/decimal_string" },
-          "p95_absolute_delta": { "$ref": "#/definitions/decimal_string" }
+          "p50_absolute_delta": { "$ref": "#/$defs/decimal_string" },
+          "p95_absolute_delta": { "$ref": "#/$defs/decimal_string" }
         },
         "required": ["control_total_name", "unit", "sample_count", "p50_absolute_delta", "p95_absolute_delta"],
         "additionalProperties": true

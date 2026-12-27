@@ -3,7 +3,7 @@
   "$id": "/schemas/a2ui/si-catalog.json",
   "title": "SI Component Catalog",
   "description": "A2UI component catalog for Sponsored Intelligence",
-  "definitions": {
+  "$defs": {
     "Text": {
       "type": "object",
       "description": "Text display component",
@@ -199,7 +199,7 @@
           "default": "8px"
         },
         "align": {
-          "$ref": "#/definitions/alignment",
+          "$ref": "#/$defs/alignment",
           "default": "center"
         },
         "justify": {
@@ -226,7 +226,7 @@
           "default": "8px"
         },
         "align": {
-          "$ref": "#/definitions/alignment",
+          "$ref": "#/$defs/alignment",
           "default": "stretch"
         }
       },

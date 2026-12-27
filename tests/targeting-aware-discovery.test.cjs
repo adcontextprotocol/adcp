@@ -865,11 +865,11 @@ test("daypart targeting binds delivery clocks and product-scoped timezone modes"
     ? JSON.parse(fs.readFileSync(path.join(SCHEMA_ROOT, node.$ref.replace(/^\/schemas\//, "")), "utf8"))
     : node);
   assert.equal(
-    named(requirementSchema.definitions.daypartRequirement.anyOf[1].properties.timezone_modes).items.$ref,
+    named(requirementSchema.$defs.daypartRequirement.anyOf[1].properties.timezone_modes).items.$ref,
     "/schemas/enums/daypart-timezone-mode.json"
   );
   assert.equal(
-    named(supportSchema.definitions.daypartSupport.anyOf[1].properties.iana_timezones.anyOf[1]).items.$ref,
+    named(supportSchema.$defs.daypartSupport.anyOf[1].properties.iana_timezones.anyOf[1]).items.$ref,
     "/schemas/core/iana-timezone.json"
   );
   assert.equal(
