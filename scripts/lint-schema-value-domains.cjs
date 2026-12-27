@@ -23,7 +23,7 @@
  *     meaning or no single kernel type, a kernel type that is no schema file,
  *     two concepts that share one kernel type, or a homonym with no reason;
  *   - a kernel type references a domain schema, directly or through other
- *     files (owners come from scripts/schema-ownership.json);
+ *     files (modules come from scripts/schema-layers.json);
  *   - a listed source no longer declares its concept inline (stale), or the
  *     tree declares a concept inline at a site the inventory doesn't list;
  *   - an inline or named schema is a structural twin of a kernel type, or two
@@ -56,17 +56,13 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const {
-  buildOwnership,
-  loadSchemaRegistry,
-  resolveRefTarget,
-  SHARED,
-} = require('./lint-schema-ownership.cjs');
+const { loadSchemaTree } = require('./schema-convention-lint.cjs');
+const { loadLayerModel, resolveRefTarget } = require('./lint-schema-layers.cjs');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 const DEFAULT_SCHEMAS_DIR = path.join(REPO_ROOT, 'static', 'schemas', 'source');
 const DEFAULT_INVENTORY_PATH = path.join(REPO_ROOT, 'scripts', 'schema-value-domains.json');
-const DEFAULT_OWNERSHIP_PATH = path.join(REPO_ROOT, 'scripts', 'schema-ownership.json');
+const DEFAULT_LAYERS_PATH = path.join(REPO_ROOT, 'scripts', 'schema-layers.json');
 const DEFAULT_BASELINE_PATH = path.join(
   REPO_ROOT,
   'scripts',
@@ -308,7 +304,7 @@ function checkInventory(inventory, registry) {
       errors.push(`${label}: kernel_type must be exactly one schema $id, or "${TO_BE_NAMED}"`);
     } else if (isNamed(concept)) {
       const target = schemaPathOf(concept.kernel_type);
-      if (!registry.byKey.has(target)) {
+      if (!registry.byPath.has(target)) {
         errors.push(`${label}: kernel_type ${concept.kernel_type} is no schema file`);
       } else if (kernelOwners.has(target)) {
         errors.push(`${label}: kernel_type ${concept.kernel_type} already represents ${kernelOwners.get(target)}; one type represents one concept`);
@@ -508,13 +504,13 @@ function buildRefIndex(registry, sites) {
   return (file) => refs.get(file) || new Set();
 }
 
-function checkKernelClosure(kernelOwners, refsOf, ownership) {
+function checkKernelClosure(kernelOwners, refsOf, layers) {
   const errors = [];
   for (const [file, concept] of [...kernelOwners].sort(([a], [b]) => byString(a, b))) {
     for (const target of [...closureOf(file, refsOf)].sort(byString)) {
-      const owner = ownership.ownerOf(target);
-      if (owner && owner !== SHARED) {
-        errors.push(`kernel type ${file} (${concept}) references ${target}, a ${owner} schema; a kernel type references only shared schemas`);
+      const module = layers.moduleOf(target);
+      if (module) {
+        errors.push(`kernel type ${file} (${concept}) references ${target}, a ${module} schema; a kernel type references only shared schemas`);
       }
     }
   }
@@ -592,7 +588,7 @@ function checkDistinct(inventory, registry, namedGroups) {
     if (typeof entry.reason !== 'string' || !entry.reason.trim()) {
       errors.push(`${label}: state the reason a receiver treats these schemas differently`);
     }
-    const missing = types.filter((file) => !registry.byKey.has(file));
+    const missing = types.filter((file) => !registry.byPath.has(file));
     if (missing.length > 0) {
       errors.push(`${label}: ${missing.join(', ')} is no schema file`);
       return;
@@ -635,14 +631,14 @@ function validateBaseline(value) {
 function lintSchemaValueDomains({
   schemasDir = DEFAULT_SCHEMAS_DIR,
   inventoryPath = DEFAULT_INVENTORY_PATH,
-  ownershipPath = DEFAULT_OWNERSHIP_PATH,
+  layersPath = DEFAULT_LAYERS_PATH,
   baselinePath = DEFAULT_BASELINE_PATH,
   inventoryValue,
-  ownershipValue,
+  layersValue,
   baselineValue,
 } = {}) {
   const errors = [];
-  const registry = loadSchemaRegistry(schemasDir);
+  const registry = loadSchemaTree(schemasDir);
   errors.push(...registry.parseErrors.map((error) => `schema parse error: ${error}`));
 
   const read = (value, file, label) => {
@@ -652,17 +648,16 @@ function lintSchemaValueDomains({
     return result.value;
   };
   const inventory = read(inventoryValue, inventoryPath, 'value-domain inventory');
-  const ownershipConfig = read(ownershipValue, ownershipPath, 'ownership config');
   const baselineRaw = read(baselineValue, baselinePath, 'baseline');
-  if (inventory === undefined || ownershipConfig === undefined) return { ok: false, errors };
+  if (inventory === undefined) return { ok: false, errors };
 
-  const ownership = buildOwnership(ownershipConfig);
-  errors.push(...ownership.errors);
+  const layers = loadLayerModel(registry, layersPath, layersValue);
+  errors.push(...layers.errors);
   const { errors: inventoryErrors, concepts, kernelOwners } = checkInventory(inventory, registry);
   errors.push(...inventoryErrors);
   const sites = collectSites(registry);
-  if (ownership.errors.length === 0) {
-    errors.push(...checkKernelClosure(kernelOwners, buildRefIndex(registry, sites), ownership));
+  if (layers.errors.length === 0) {
+    errors.push(...checkKernelClosure(kernelOwners, buildRefIndex(registry, sites), layers));
   }
   const sources = checkSources(concepts, sites, registry);
   errors.push(...sources.errors);
@@ -696,7 +691,7 @@ function lintSchemaValueDomains({
 function main() {
   if (process.argv.includes('--update-sources')) {
     const inventory = JSON.parse(fs.readFileSync(DEFAULT_INVENTORY_PATH, 'utf8'));
-    const { sources, unplaced } = detectSources(inventory, loadSchemaRegistry(DEFAULT_SCHEMAS_DIR));
+    const { sources, unplaced } = detectSources(inventory, loadSchemaTree(DEFAULT_SCHEMAS_DIR));
     for (const concept of inventory.concepts) {
       if (sources.has(concept.id)) concept.sources = sources.get(concept.id);
     }

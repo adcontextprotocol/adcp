@@ -102,8 +102,12 @@ jobs:
           ADCP_ADDITIVE_MINOR_BASELINE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
         run: npm run test:additive-minor
 
-      - name: Schema ownership guard (no new cross-domain $refs)
-        run: npm run test:schema-ownership
+      - name: Schema layer guard (no new up-edge, skip-layer, cross-module or cyclic $refs)
+        # On pull requests the baseline may only shrink relative to the
+        # target branch's copy.
+        env:
+          ADCP_SCHEMA_LAYERS_BASELINE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
+        run: npm run test:schema-layers
 
       - name: Schema value-domain guard (no new inline copies of kernel types)
         run: npm run test:schema-value-domains

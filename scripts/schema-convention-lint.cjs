@@ -250,11 +250,12 @@ function readArg(args, name, fallback) {
  *   --update-baseline     rewrite the baseline to the current findings
  *   --all                 print every finding, not only the unrecorded ones
  *
+ * `fixHint` replaces the default advice printed under new findings.
  * `lint({ schemasDir, args })` returns { findings, errors?, report? }: findings
  * are { rule, site, message }; errors fail the run regardless of the baseline;
  * report lines are printed as information.
  */
-function runCli({ name, defaultBaselinePath, baselineComment, lint, argv = process.argv.slice(2) }) {
+function runCli({ name, defaultBaselinePath, baselineComment, fixHint, lint, argv = process.argv.slice(2) }) {
   const started = process.hrtime.bigint();
   const schemasDir = path.resolve(readArg(argv, '--schemas-dir', DEFAULT_SCHEMAS_DIR));
   const baselinePath = path.resolve(readArg(argv, '--baseline', defaultBaselinePath));
@@ -287,7 +288,7 @@ function runCli({ name, defaultBaselinePath, baselineComment, lint, argv = proce
   for (const finding of added) console.error(`  - new [${finding.rule}] ${finding.site}: ${finding.message}`);
   for (const entry of stale) console.error(`  - stale baseline entry, remove it: [${entry.rule}] ${entry.site}`);
   if (added.length) {
-    console.error(`  Fix the new findings. If one is a reviewed exception, record it with --update-baseline.`);
+    console.error(`  ${fixHint || 'Fix the new findings. If one is a reviewed exception, record it with --update-baseline.'}`);
   }
   return 1;
 }

@@ -8,7 +8,7 @@ const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
 
-const { loadSchemaRegistry } = require('../scripts/lint-schema-ownership.cjs');
+const { loadSchemaTree } = require('../scripts/schema-convention-lint.cjs');
 const {
   collectSites,
   detectSources,
@@ -142,14 +142,16 @@ function baseFixture() {
       homonyms: [],
       distinct_structures: [],
     },
-    ownership: {
-      shared: ['core/', 'enums/'],
-      aggregations: [],
-      domains: {
+    layers: {
+      layers: [
+        { name: 'enums', floor: true, paths: ['enums/'] },
+        { name: 'core', paths: ['core/'] },
+        { name: 'domains', paths: ['media-buy/', 'creative/'] },
+      ],
+      modules: {
         media_buy: { paths: ['media-buy/'], may_depend_on: [] },
         creative: { paths: ['creative/'], may_depend_on: [] },
       },
-      files: {},
     },
     baseline: { entries: [] },
   };
@@ -166,7 +168,7 @@ function run(fixture) {
     return lintSchemaValueDomains({
       schemasDir: tmp,
       inventoryValue: fixture.inventory,
-      ownershipValue: fixture.ownership,
+      layersValue: fixture.layers,
       baselineValue: fixture.baseline,
     });
   } finally {
@@ -452,7 +454,7 @@ test('detectSources keeps listed copies, places a new ID by its entity, and repo
       fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(file, JSON.stringify(body));
     }
-    const { sources, unplaced } = detectSources(fixture.inventory, loadSchemaRegistry(tmp));
+    const { sources, unplaced } = detectSources(fixture.inventory, loadSchemaTree(tmp));
     assert.deepEqual(sources.get('record-id'), [
       'creative/creative.json#/properties/creative_id',
       'creative/creative.json#/properties/parent_id',
@@ -505,7 +507,7 @@ test('an exact rule matches only a copy that declares exactly the listed names',
 test('the task-input-required rule does not match the request-proposals response root', () => {
   const inventory = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'scripts', 'schema-value-domains.json'), 'utf8'));
   const { match } = inventory.concepts.find((entry) => entry.id === 'task-input-required');
-  const registry = loadSchemaRegistry(path.join(__dirname, '..', 'static', 'schemas', 'source'));
+  const registry = loadSchemaTree(path.join(__dirname, '..', 'static', 'schemas', 'source'));
   const root = collectSites(registry)
     .find((site) => site.root && site.file === 'media-buy/request-proposals-response.json');
   assert.ok(root, 'expected the request-proposals response schema');
@@ -543,8 +545,8 @@ function fingerprintOf(body, other = {}) {
       fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(file, JSON.stringify(schema));
     }
-    const registry = loadSchemaRegistry(tmp);
-    return fingerprint(registry.byKey.get('media-buy/site.json').schema, 'media-buy/site.json', registry);
+    const registry = loadSchemaTree(tmp);
+    return fingerprint(registry.byPath.get('media-buy/site.json').schema, 'media-buy/site.json', registry);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
