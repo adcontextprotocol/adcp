@@ -209,16 +209,16 @@ phases:
               format_kind: "image"
               assets:
                 headline:
-                  asset_type: "text"
-                  content: "Outdoor gear designed with expert guidance"
+                  - asset_type: "text"
+                    content: "Outdoor gear designed with expert guidance"
                 image:
-                  asset_type: "image"
-                  url: "https://adcontextprotocol.org/test-assets/acme-outdoor/ai-generated-true.jpg"
-                  width: 300
-                  height: 250
+                  - asset_type: "image"
+                    url: "https://adcontextprotocol.org/test-assets/acme-outdoor/ai-generated-true.jpg"
+                    width: 300
+                    height: 250
                 click_url:
-                  asset_type: "url"
-                  url: "https://acmeoutdoor.example/spring"
+                  - asset_type: "url"
+                    url: "https://acmeoutdoor.example/spring"
               provenance:
                 digital_source_type: "composite_with_trained_algorithmic_media"
                 ai_tool:
@@ -240,16 +240,16 @@ phases:
               format_kind: "image"
               assets:
                 headline:
-                  asset_type: "text"
-                  content: "Outdoor gear refined with expert guidance"
+                  - asset_type: "text"
+                    content: "Outdoor gear refined with expert guidance"
                 image:
-                  asset_type: "image"
-                  url: "https://adcontextprotocol.org/test-assets/acme-outdoor/ai-generated-true.jpg"
-                  width: 300
-                  height: 250
+                  - asset_type: "image"
+                    url: "https://adcontextprotocol.org/test-assets/acme-outdoor/ai-generated-true.jpg"
+                    width: 300
+                    height: 250
                 click_url:
-                  asset_type: "url"
-                  url: "https://acmeoutdoor.example/spring"
+                  - asset_type: "url"
+                    url: "https://acmeoutdoor.example/spring"
               provenance:
                 digital_source_type: "composite_with_trained_algorithmic_media"
                 ai_tool:

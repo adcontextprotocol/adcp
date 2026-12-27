@@ -1025,7 +1025,6 @@ test("seller targeting rollups are explicit true-valued routing hints", async ()
     adcp_major_version: 3,
     status: "completed",
     adcp: {
-      major_versions: [3],
       supported_versions: ["3.1", "3.2-beta"],
       idempotency: { supported: false },
     },
@@ -2275,32 +2274,28 @@ test("required overlay requirements exclude seller limit fields", async () => {
   }
 });
 
-test("boolean demographics is the deprecated 3.2 shorthand for { age: true }", async () => {
+test("4.0 removes boolean demographics, the 3.2 shorthand for { age: true } (#8778)", async () => {
   for (const name of ["targeting-overlay-support", "targeting-overlay-requirements"]) {
     const uri = `/schemas/core/${name}.json`;
     const validate = await compile(uri);
-    for (const demographics of [true, { age: true }, { gender: true }, { age: true, gender: true }]) {
+    for (const demographics of [{ age: true }, { gender: true }, { age: true, gender: true }]) {
       assert.equal(
         validate({ demographics }),
         true,
         `${name} accepts demographics ${JSON.stringify(demographics)}: ${errors(validate)}`
       );
     }
-    assert.equal(validate({ demographics: false }), false, `${name} rejects demographics false`);
+    for (const demographics of [true, false]) {
+      assert.equal(validate({ demographics }), false, `${name} rejects demographics ${demographics}`);
+    }
 
     const source = JSON.parse(
       fs.readFileSync(path.join(SCHEMA_ROOT, "core", `${name}.json`), "utf8")
     );
     for (const schema of [source, readBuiltSchema(uri)]) {
-      const [booleanBranch, objectBranch] = schema.properties.demographics.anyOf;
-      assert.equal(booleanBranch.deprecated, true, `${name} marks the boolean branch deprecated`);
-      assert.equal(booleanBranch["x-deprecated-in"], "3.3.0");
-      assert.equal(booleanBranch["x-removed-in"], "4.0.0");
-      assert.match(booleanBranch.description, /^Deprecated in 3\.3\./);
-      assert.match(booleanBranch.description, /The 3\.2 shorthand for \{ age: true \}\./);
-      assert.match(booleanBranch.description, /Senders MUST send the object; receivers MUST accept true\./);
-      assert.equal(objectBranch.type, "object");
-      assert.equal(objectBranch.deprecated, undefined, `${name} keeps the object branch current`);
+      assert.equal(schema.properties.demographics.type, "object");
+      assert.equal(schema.properties.demographics.anyOf.length, 2, `${name} still requires age or gender`);
+      assert.equal(schema.properties.demographics.deprecated, undefined, `${name} keeps the object form current`);
     }
   }
 });
@@ -2563,7 +2558,7 @@ test("targeting resolution requires expiration without tightening legacy custom 
       },
     ],
     channels: ["olv"],
-    format_ids: [{ agent_url: "https://creative.example", id: "video_30s" }],
+    format_options: [{ format_kind: "video_hosted", params: { duration_ms_exact: 30000 } }],
     placements: [
       {
         kind: "publisher_ref",

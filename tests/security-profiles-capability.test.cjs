@@ -25,7 +25,7 @@ function capabilities(extra) {
   const advertises = Array.isArray(extra.security_profiles) && extra.security_profiles.length > 0;
   return {
     status: 'completed',
-    adcp: { major_versions: [3], idempotency: { supported: false } },
+    adcp: { supported_versions: ['4.0'], idempotency: { supported: false } },
     supported_protocols: ['media_buy'],
     ...(advertises ? { experimental_features: ['security.profiles'] } : {}),
     ...extra,

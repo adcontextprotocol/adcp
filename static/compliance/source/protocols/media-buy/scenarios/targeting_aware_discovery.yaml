@@ -114,8 +114,9 @@ fixtures:
             countries: ["US", "CA"]
       delivery_type: "non_guaranteed"
       channels: ["olv"]
-      format_ids:
-        - id: "video_30s"
+      format_options:
+        - format_kind: video_hosted
+          params: {duration_ms_exact: 30000}
       placements:
         - kind: "publisher_ref"
           publisher_domain: "pinnacle-media.example"
@@ -176,8 +177,9 @@ fixtures:
             countries: ["US", "CA"]
       delivery_type: "non_guaranteed"
       channels: ["ctv"]
-      format_ids:
-        - id: "video_30s"
+      format_options:
+        - format_kind: video_hosted
+          params: {duration_ms_exact: 30000}
       placements:
         - kind: "publisher_ref"
           publisher_domain: "pinnacle-media.example"
@@ -199,8 +201,9 @@ fixtures:
       expires_at: "2020-01-01T00:00:00Z"
       delivery_type: "non_guaranteed"
       channels: ["olv"]
-      format_ids:
-        - id: "video_30s"
+      format_options:
+        - format_kind: video_hosted
+          params: {duration_ms_exact: 30000}
       placements:
         - kind: "publisher_ref"
           publisher_domain: "pinnacle-media.example"
