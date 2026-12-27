@@ -59,12 +59,13 @@ function sitesOf(graph, tree) {
   return out.sort((a, b) => label(a.doc, a.ptr).localeCompare(label(b.doc, b.ptr)));
 }
 
-/** The join of two { types, required } contexts. */
+/** The join of two { types, required, minItems } contexts. */
 function joinCtx(a, b) {
   if (!a) return b;
   return {
     types: a.types === null || b.types === null ? null : new Set([...a.types, ...b.types]),
     required: new Set([...a.required].filter(k => b.required.has(k))),
+    minItems: Math.min(a.minItems || 0, b.minItems || 0),
   };
 }
 
@@ -81,12 +82,12 @@ function siteContext(graph, contexts, holders, site) {
     if (!inherited) continue;
     const own = contextOf(graph, [graph.nodes[id]]);
     const types = inherited.types === null ? own.types : own.types === null ? inherited.types : new Set([...own.types].filter(t => inherited.types.has(t)));
-    ctx = joinCtx(ctx, { types, required: new Set([...own.required, ...inherited.required]) });
+    ctx = joinCtx(ctx, { types, required: new Set([...own.required, ...inherited.required]), minItems: Math.max(own.minItems, inherited.minItems || 0) });
   }
   if (ctx) return ctx;
   // No reachable holder: the location's own keywords still hold where Ajv evaluates it.
   const f = facts(graph, graph.locNode.get(site.key));
-  return { types: f.types, required: f.required };
+  return { types: f.types, required: f.required, minItems: f.minItems };
 }
 
 function derefRaw(tree, doc, s, depth = 0) {

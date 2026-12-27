@@ -246,8 +246,9 @@ the node that holds the union.
   Ajv: a keyword for another JSON type passes, `pattern` uses the `u` flag,
   lengths count code points, and `format` uses ajv-formats' full definitions.
   Anything it cannot decide counts as a pass.
-- **Array items.** Both only admit arrays, one needs at least one item, and
-  the tool proves the two `items` schemas disjoint.
+- **Array items.** Both only admit arrays, a branch or the schema object that
+  holds the union needs at least one item (`minItems`), and the tool proves
+  the two `items` schemas disjoint.
 
 The context of a node is what every instance that reaches it satisfies
 (`lib/context.cjs`). It flows from a conjunction to its members, from a schema

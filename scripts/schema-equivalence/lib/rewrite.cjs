@@ -34,7 +34,7 @@ const { computeContexts, graphRootIds } = require('./context.cjs');
 function contextOf(graph, plains, inherited) {
   const own = plainsContext(graph, plains);
   if (!inherited) return own;
-  return { types: intersect(own.types, inherited.types), required: new Set([...own.required, ...inherited.required]) };
+  return { types: intersect(own.types, inherited.types), required: new Set([...own.required, ...inherited.required]), minItems: Math.max(own.minItems, inherited.minItems || 0) };
 }
 
 function pairwiseDisjoint(graph, ids, ctx) {

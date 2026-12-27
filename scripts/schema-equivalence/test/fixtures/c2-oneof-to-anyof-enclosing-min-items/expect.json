@@ -1,0 +1,6 @@
+{
+  "why": "oneOf -> anyOf where the item schemas are disjoint and minItems on the node that holds the union rules out the empty array, the only instance both branches accept.",
+  "exit": 0,
+  "class": 2,
+  "rule": "oneOf-to-anyOf"
+}

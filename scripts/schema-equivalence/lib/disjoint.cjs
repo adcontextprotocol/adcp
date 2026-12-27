@@ -32,7 +32,8 @@
  *                      alternative implies the other branch's `not` operand.
  *   finite-values      one branch allows finitely many values, and the
  *                      evaluator shows that the other branch rejects each.
- *   array-items        arrays only, the instance needs an item, and the
+ *   array-items        arrays only, the instance needs an item (a branch's
+ *                      or the enclosing schema's `minItems`), and the
  *                      prover shows the two item schemas disjoint.
  *
  * `required`, `properties`, `additionalProperties` and the other object
@@ -560,7 +561,7 @@ function proveDisjoint(graph, a, b, ctx = TOP, depth = 0) {
     const vals = [...X.values].map(v => JSON.parse(v));
     if (vals.every(v => evaluate(graph, y, v) === false)) return { rule: 'finite-values', text: `finite values: the other branch rejects each of the ${vals.length} values` };
   }
-  if ([...t].every(x => x === 'array') && Math.max(fa.minItems, fb.minItems) >= 1) {
+  if ([...t].every(x => x === 'array') && Math.max(fa.minItems, fb.minItems, ctx.minItems || 0) >= 1) {
     for (const x of fa.items) {
       for (const y of fb.items) {
         const inner = proveDisjoint(graph, x, y, TOP, depth + 1);
@@ -587,11 +588,11 @@ function disjoint(graph, a, b, ctx) {
 
 /**
  * The context a set of schema objects gives the instance they apply to:
- * { types, required }, with the same type narrowing as `facts`.
+ * { types, required, minItems }, with the same type narrowing as `facts`.
  */
 function contextOf(graph, plains) {
   const f = membersFacts(graph, plains);
-  return { types: f.types, required: f.required };
+  return { types: f.types, required: f.required, minItems: f.minItems };
 }
 
 module.exports = { proveDisjoint, disjoint, facts, membersFacts, contextOf, implies, evaluate, acceptsAll, intersect, typeSet, ALL, TOP };

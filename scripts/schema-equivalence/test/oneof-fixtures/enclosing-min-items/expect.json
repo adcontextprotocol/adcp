@@ -1,0 +1,6 @@
+{
+  "why": "Branches whose item schemas are disjoint, where only the empty array satisfies both and the enclosing schema's minItems rules it out.",
+  "exit": 0,
+  "counts": { "P": 1, "W": 0, "U": 0 },
+  "rules": { "entries.json#/properties/entries/oneOf": ["array-items"] }
+}
