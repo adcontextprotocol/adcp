@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/media-buy/request-proposals-completed.json",
   "title": "Request Proposals - Completed",
-  "description": "One or more immutable draft media-plan proposals and compact canonical products referenced by their purchases. Products always carry product_id and name and never carry legacy named-format identifiers. During the AdCP 3.x compatibility window, an SDK projecting a valid products-only get_products brief result may instead return the deprecated products_available outcome with an explicit purchase continuation. Native 3.2 sellers MUST NOT use that compatibility outcome, and adapters MUST NOT fabricate a proposal, terms digest, or feed version.",
+  "description": "One or more immutable draft media-plan proposals and compact canonical products referenced by their purchases. Products always carry product_id and name and never carry legacy named-format identifiers. Adapters MUST NOT fabricate a proposal, terms digest, or feed version. AdCP 4.0 removes the 3.x projection-only products_available outcome and its purchase_continuation (#8386).",
   "type": "object",
   "properties": {
     "outcome": {
@@ -28,14 +28,6 @@
       "$ref": "/schemas/media-buy/request-proposals-incomplete.json",
       "description": "Usable partial discovery result retained from the established get_products response. Absence means the source response did not declare an incomplete scope; it does not authorize an adapter to infer missing proposal terms."
     },
-    "purchase_continuation": {
-      "$ref": "/schemas/media-buy/request-proposals-purchase-continuation.json",
-      "deprecated": true,
-      "x-deprecated-in": "3.2.0",
-      "x-removed-in": "4.0.0",
-      "x-compatibility-projection-only": true,
-      "description": "Deprecated AdCP 3.x projection instruction for purchasing products returned without a proposal. This is coordinator state, not a claim that the established seller implements a compact task. A native 3.2 seller MUST NOT emit it."
-    },
     "targeting_resolution": {
       "$ref": "/schemas/media-buy/get-products-targeting-resolution.json",
       "description": "Response-level confirmation of structured targeting interpreted from explicit hard requirements in the brief. Sellers MUST emit this when that interpretation materially affects eligibility, pricing, or forecasting; otherwise it remains a best practice. Product-specific changes to explicit criteria.targeting_overlay values remain on Product.targeting_resolution."
@@ -60,49 +52,6 @@
       "not": {
         "anyOf": [
           { "required": ["reason"] },
-          { "required": ["suggestions"] },
-          { "required": ["purchase_continuation"] }
-        ]
-      }
-    },
-    {
-      "properties": {
-        "outcome": { "type": "string", "const": "products_available" }
-      },
-      "required": ["outcome", "products", "purchase_continuation"],
-      "allOf": [
-        {
-          "if": {
-            "properties": {
-              "purchase_continuation": {
-                "properties": { "kind": { "const": "listed_purchase" } },
-                "required": ["kind"]
-              }
-            },
-            "required": ["purchase_continuation"]
-          },
-          "then": {
-            "properties": {
-              "products": { "items": { "required": ["pricing_options"] } }
-            },
-            "not": {
-              "properties": {
-                "incomplete": {
-                  "contains": {
-                    "properties": { "scope": { "enum": ["products", "pricing", "wholesale_feed"] } },
-                    "required": ["scope"]
-                  }
-                }
-              },
-              "required": ["incomplete"]
-            }
-          }
-        }
-      ],
-      "not": {
-        "anyOf": [
-          { "required": ["proposals"] },
-          { "required": ["reason"] },
           { "required": ["suggestions"] }
         ]
       }
@@ -117,8 +66,7 @@
           { "required": ["proposals"] },
           { "required": ["products"] },
           { "required": ["collections"] },
-          { "required": ["incomplete"] },
-          { "required": ["purchase_continuation"] }
+          { "required": ["incomplete"] }
         ]
       }
     }

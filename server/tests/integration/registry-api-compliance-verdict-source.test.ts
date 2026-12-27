@@ -31,6 +31,7 @@ import { initializeDatabase, closeDatabase } from '../../src/db/client.js';
 import { ComplianceDatabase } from '../../src/db/compliance-db.js';
 import { complianceResultToDbInput, type ComplianceResult } from '../../src/addie/services/compliance-testing.js';
 import { runMigrations } from '../../src/db/migrate.js';
+import { NEEDS_CREDENTIALS_HEADLINE } from '../../src/compliance/auth-refusal.js';
 
 const SDK_PACKAGE_VERSION = (
   JSON.parse(readFileSync(new URL('../../../package.json', import.meta.url), 'utf8')) as {
@@ -706,6 +707,37 @@ describe('GET /api/registry/agents/:encodedUrl/compliance — owner-scope gate (
       await pool.query('DELETE FROM agent_compliance_runs WHERE id = $1', [crossRunId]);
       await pool.query("UPDATE agent_compliance_status SET headline = 'all clear' WHERE agent_url = $1", [AGENT_URL]);
       await pool.query('DELETE FROM member_profiles WHERE workos_organization_id = $1', [CROSS_ORG_ID]);
+    }
+  });
+
+  it('tells the public an agent is not graded because it needs credentials, without older track details', async () => {
+    await pool.query(
+      `UPDATE agent_compliance_runs SET tracks_json = $2::jsonb WHERE id = $1`,
+      [complianceRunId, JSON.stringify([{ track: 'media_buy', status: 'fail', scenario_count: 2, passed_count: 0,
+        duration_ms: 1, has_coverage_gap_skip: true }])],
+    );
+    await pool.query(
+      `UPDATE agent_compliance_status SET status = 'unknown', headline = $2, tracks_summary_json = '{}'::jsonb
+       WHERE agent_url = $1`,
+      [AGENT_URL, NEEDS_CREDENTIALS_HEADLINE],
+    );
+    try {
+      currentUserId = null;
+      const res = await request(app).get(endpoint);
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({
+        status: 'unknown',
+        headline: NEEDS_CREDENTIALS_HEADLINE,
+        tracks: {},
+        track_details: [],
+        coverage_incomplete: false,
+      });
+    } finally {
+      await pool.query(`UPDATE agent_compliance_runs SET tracks_json = '[]'::jsonb WHERE id = $1`, [complianceRunId]);
+      await pool.query(
+        "UPDATE agent_compliance_status SET status = 'passing', headline = 'all clear' WHERE agent_url = $1",
+        [AGENT_URL],
+      );
     }
   });
 

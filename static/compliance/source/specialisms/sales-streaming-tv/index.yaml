@@ -310,19 +310,19 @@ phases:
               format_kind: "video_vast"
               assets:
                 vast_tag:
-                  asset_type: "vast"
-                  delivery_type: "url"
-                  url: "https://cdn.pinnacle-agency.example/vast/nova-volta-30s.xml"
-                  vast_version: "4.2"
+                  - asset_type: "vast"
+                    delivery_type: "url"
+                    url: "https://cdn.pinnacle-agency.example/vast/nova-volta-30s.xml"
+                    vast_version: "4.2"
             - creative_id: "volta_ctv_midroll_15s"
               name: "Nova Volta EV — CTV :15 Mid-Roll"
               format_kind: "video_vast"
               assets:
                 vast_tag:
-                  asset_type: "vast"
-                  delivery_type: "url"
-                  url: "https://cdn.pinnacle-agency.example/vast/nova-volta-15s.xml"
-                  vast_version: "4.2"
+                  - asset_type: "vast"
+                    delivery_type: "url"
+                    url: "https://cdn.pinnacle-agency.example/vast/nova-volta-15s.xml"
+                    vast_version: "4.2"
           idempotency_key: "$generate:uuid_v4#sales_streaming_tv_creative_sync_sync_creatives"
           context:
             correlation_id: "sales_streaming_tv--sync_creatives"

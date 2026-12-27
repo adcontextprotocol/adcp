@@ -191,7 +191,7 @@ describe('relationship-scoped indicators', () => {
       status: 'completed',
       supported_protocols: ['media_buy', 'creative'],
       adcp: {
-        major_versions: [3],
+        supported_versions: ['4.0'],
         idempotency: { supported: false }
       },
       account: {
@@ -232,7 +232,7 @@ describe('relationship-scoped indicators', () => {
     const pollOnlyCapabilities = {
       status: 'completed',
       supported_protocols: ['media_buy'],
-      adcp: { major_versions: [3], idempotency: { supported: false } },
+      adcp: { supported_versions: ['4.0'], idempotency: { supported: false } },
       account: {
         supported_billing: ['operator'],
         supported_account_currency_modes: ['fixed', 'per_media_buy']
@@ -245,7 +245,7 @@ describe('relationship-scoped indicators', () => {
       status: 'completed',
       supported_protocols: ['media_buy', 'creative'],
       adcp: {
-        major_versions: [3],
+        supported_versions: ['4.0'],
         idempotency: { supported: false }
       },
       account: {
@@ -282,7 +282,7 @@ describe('relationship-scoped indicators', () => {
     const inlineOnlyCapabilities = {
       status: 'completed',
       supported_protocols: ['media_buy'],
-      adcp: { major_versions: [3], idempotency: { supported: false } },
+      adcp: { supported_versions: ['4.0'], idempotency: { supported: false } },
       account: {
         supported_billing: ['operator'],
         supported_account_currency_modes: ['fixed', 'per_media_buy']

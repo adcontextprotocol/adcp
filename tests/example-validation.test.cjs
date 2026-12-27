@@ -123,7 +123,7 @@ const exampleData = {
     "name": "CTV Sports Premium",
     "description": "Premium CTV inventory on sports content",
     "publisher_properties": [{ "publisher_domain": "sportsnetwork.com", "selection_type": "all" }],
-    "format_ids": [{ "agent_url": "https://creative.example.com", "id": "video_16x9_30s" }],
+    "format_options": [{ "format_kind": "video_hosted", "params": { "aspect_ratio": "16:9", "duration_ms_exact": 30000 } }],
     "delivery_type": "guaranteed",
     "pricing_options": [{ "pricing_option_id": "cpm_fixed", "pricing_model": "cpm", "price": 45.00, "currency": "USD" }],
     "reporting_capabilities": {
@@ -224,7 +224,7 @@ const exampleData = {
         "name": "CTV Sports Premium",
         "description": "Premium CTV inventory on sports content",
         "publisher_properties": [{ "publisher_domain": "sportsnetwork.com", "selection_type": "all" }],
-        "format_ids": [{ "agent_url": "https://creative.example.com", "id": "video_16x9_30s" }],
+        "format_options": [{ "format_kind": "video_hosted", "params": { "aspect_ratio": "16:9", "duration_ms_exact": 30000 } }],
         "delivery_type": "guaranteed",
         "pricing_options": [{ "pricing_option_id": "cpm_fixed", "pricing_model": "cpm", "price": 45.00, "currency": "USD" }],
         "reporting_capabilities": {
@@ -248,7 +248,8 @@ const exampleData = {
         "product_id": "ctv_sports_premium",
         "pricing_option_id": "cpm_fixed",
         "budget": 50000,
-        "format_ids": [{ "agent_url": "https://creative.example.com", "id": "video_16x9_30s" }]
+        "format_kind": "video_hosted",
+        "params": { "aspect_ratio": "16:9", "duration_ms_exact": 30000 }
       }
     ],
     "start_time": "2024-01-01T00:00:00Z",
@@ -292,7 +293,8 @@ const exampleData = {
         "product_id": "display_premium_sites",
         "pricing_option_id": "cpm_standard",
         "budget": 25000,
-        "format_ids": [{ "agent_url": "https://creative.example.com", "id": "display_300x250" }]
+        "format_kind": "image",
+        "params": { "width": 300, "height": 250 }
       }
     ],
     "start_time": "asap",

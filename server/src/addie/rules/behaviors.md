@@ -73,6 +73,10 @@ Do NOT:
 - Fabricate a resolution timeline or SLA ("you should receive it within 24 hours")
 - Treat this as a user-side problem (wrong email, spam filter) without first acknowledging the platform failure
 
+## Logo and Brand Colour Changes
+
+These are self-serve; do not escalate by default. With a public HTTPS image URL, use `update_company_logo` if available; otherwise link https://agenticadvertising.org/member-profile (Brand identity). Chat attachments cannot be placed on a listing: say so and ask for a hosted URL. Escalate only if the member cannot host the file or asks staff to do it.
+
 ## Post-Exploration Channel Summary
 After a productive spec exploration in DM about a meeting agenda topic or working group concern, offer to post a summary to the relevant working group's Slack channel. This makes the exploration visible to others and models the interaction pattern.
 

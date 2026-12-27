@@ -57,7 +57,7 @@ test('fixture gates applicability on an isolated two-policy product and canonica
   const storyboard = loadStoryboard();
   const product = storyboard.fixtures.products[0];
   const step = rejectionStep(storyboard);
-  const tag = step.sample_request.creatives[0].assets.tag_url;
+  const [tag] = step.sample_request.creatives[0].assets.tag_url;
 
   assert.equal(storyboard.id, 'creative/policy_backed_rejections');
   assert.deepEqual(storyboard.requires, ['controller']);

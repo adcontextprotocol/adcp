@@ -146,7 +146,6 @@ test('startup policy routes through canonical control and cannot become a commer
   delete unscoped.applicable_package_ids;
   assert.equal(validateAction(unscoped), false);
   assert.equal(validateAction({ ...action, change_term_id: 'commercial_right' }), false);
-  assert.equal(validateAction({ ...action, terms_ref: 'commercial_right' }), false);
   assert.equal(validateAction({ ...action, task: 'sync_creatives' }), false);
   assert.equal(validateAction({ ...action, task: 'refine_proposals' }), false);
   const validateCompatibilityAction = await ajv.compileAsync(readSchema('core/media-buy-available-action.json'));

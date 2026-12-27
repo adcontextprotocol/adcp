@@ -28,9 +28,6 @@
     "incomplete": {
       "$ref": "/schemas/media-buy/request-proposals-incomplete.json"
     },
-    "purchase_continuation": {
-      "$ref": "/schemas/media-buy/request-proposals-purchase-continuation.json"
-    },
     "targeting_resolution": {
       "$ref": "/schemas/media-buy/get-products-targeting-resolution.json"
     },

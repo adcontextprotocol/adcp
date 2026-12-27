@@ -1,4 +1,6 @@
+import type { PoolClient } from 'pg';
 import type { ComplianceRunProvenance } from '../compliance/run-provenance.js';
+import type { NotGradedReason } from '../compliance/auth-refusal.js';
 import type { V4ReadinessReport } from '../compliance/v4-readiness.js';
 import { isAuthoritativeComplianceRun, type RunCompleteness } from '../compliance/run-publication.js';
 import { query, getClient, getClientWithDeadline, withDatabaseDeadline } from './client.js';
@@ -44,6 +46,7 @@ export type HeartbeatSkipReason =
   | 'target_unconfirmed'
   | 'target_superseded'
   | 'audit_only'
+  | 'needs_credentials'
   | 'pre_target_error'
   | 'agent_error'
   | 'worker_died';
@@ -261,6 +264,12 @@ export interface AgentVerificationBadge {
   grading_assessment_id: string | null;
   grading_profile_revision: string;
   degraded_at: Date | null;
+  /**
+   * Last renewal by a passing run that could award the badge (issue, renew,
+   * restore, or a passing grading projection). The heartbeat's stale-badge
+   * sweep degrades a badge 30 days after it. See migration 648.
+   */
+  renewed_at: Date;
   /** Strict Spec failure episode start; null when no active Spec failure exists. */
   first_failing_spec_at?: Date | null;
 }
@@ -435,6 +444,18 @@ export interface RecordComplianceRunInput {
    * (universal/v4-compatibility.yaml). Never affects 3.x grading.
    */
   v4_readiness_json?: V4ReadinessReport | null;
+  /**
+   * Set when the run could not be graded at all, e.g. an anonymous run the
+   * agent refused (see compliance/auth-refusal.ts). Honoured only on a
+   * non-dry-run, non-authoritative run: the run stays audit evidence, and the
+   * agent's public card is published as not graded (status 'unknown', the
+   * run's headline), its materialized storyboard verdicts are cleared, and
+   * its active badges are degraded, on every AdCP line: the same 48-hour
+   * grace as a failing run, after which the stale badge sweep revokes them
+   * unless a passing credentialed run restores them first. Failure
+   * timestamps, streaks, and the heartbeat schedule are left to the caller.
+   */
+  not_graded_reason?: NotGradedReason | null;
   /**
    * Exact role/version grading evidence precomputed from this same full run.
    * Persisted in the run transaction so a selection can never reference a
@@ -738,8 +759,15 @@ export class ComplianceDatabase {
     statusTransition: { previous: ComplianceStatus; current: ComplianceStatus } | null;
     storyboardStatuses: StoryboardStatusEntry[];
     replayedExisting: boolean;
+    /**
+     * Active badges this run degraded because it was published as not
+     * graded. A badge that was already degraded keeps its original
+     * degraded_at and is not listed.
+     */
+    degradedBadges?: Array<Pick<AgentVerificationBadge, 'role' | 'adcp_version'>>;
   }> {
     const authoritative = isAuthoritativeComplianceRun(input);
+    const publishesNotGraded = !authoritative && input.dry_run === false && Boolean(input.not_graded_reason);
     const fencedEvaluation = Boolean(input.agent_quality_evaluation_id || input.agent_quality_evaluation_lease_token);
     const client = await (fencedEvaluation ? getClientWithDeadline(5_000) : getClient());
     const assertEvaluationLease = async (): Promise<void> => {
@@ -780,7 +808,8 @@ export class ComplianceDatabase {
       // Profile selection and authoritative evidence publication share this
       // lock. A selection can therefore only commit against the latest fully
       // committed run, never race a newer run into place behind its check.
-      if (authoritative) {
+      // A not-graded publication degrades badges, so it takes the lock too.
+      if (authoritative || publishesNotGraded) {
         await client.query(
           'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
           [`verification-badge:${input.agent_url}`],
@@ -964,9 +993,21 @@ export class ComplianceDatabase {
 
       // Publication invariant: audit evidence cannot change the public card,
       // storyboard materialization, scheduling, or transition notifications.
+      // The one exception is a run that could not be graded at all: it
+      // replaces the card with "not graded", so a stale verdict never stands
+      // in for a run that could not test the agent.
       if (!authoritative) {
+        const degradedBadges = publishesNotGraded
+          ? await this.publishNotGraded(client, input)
+          : undefined;
         await commitRun();
-        return { run, statusTransition: null, storyboardStatuses, replayedExisting: false };
+        return {
+          run,
+          statusTransition: null,
+          storyboardStatuses,
+          replayedExisting: false,
+          ...(degradedBadges && { degradedBadges }),
+        };
       }
 
       if (input.grading_profile_assessments?.length) {
@@ -1281,6 +1322,73 @@ export class ComplianceDatabase {
     }
   }
 
+  /**
+   * Publish an agent as not graded inside recordComplianceRun's transaction.
+   *
+   * The card becomes 'unknown' with the run's headline. last_failed_at and
+   * last_passed_at are untouched, so the run starts no failure episode and
+   * fires no regression or recovery notification. Materialized storyboard
+   * verdicts are cleared, so no older verdict can re-earn a badge.
+   *
+   * Badges get the same 48-hour grace as after a failing run. Every active
+   * badge, on every AdCP line (a credential is agent-wide), is degraded as
+   * degradeBadge does it: degraded_at starts now and the signed token is
+   * cleared. A badge that is already degraded keeps its original degraded_at,
+   * so a repeated not-graded run never restarts the clock. Nothing here
+   * renews or restores a badge. A passing credentialed run restores one
+   * through upsertBadge; otherwise expireStaleBadges revokes it once it has
+   * been degraded for the grace while the card is still not graded.
+   */
+  private async publishNotGraded(
+    client: PoolClient,
+    input: RecordComplianceRunInput,
+  ): Promise<Array<Pick<AgentVerificationBadge, 'role' | 'adcp_version'>>> {
+    await client.query(
+      `INSERT INTO agent_compliance_status (
+         agent_url, status, last_checked_at, tracks_summary_json, headline,
+         requested_compliance_target, adcp_version, previous_status, status_changed_at, updated_at
+       ) VALUES ($1, 'unknown', NOW(), '{}'::jsonb, $2, $3, $4, NULL, NOW(), NOW())
+       ON CONFLICT (agent_url) DO UPDATE SET
+         previous_status = agent_compliance_status.status,
+         status = 'unknown',
+         last_checked_at = NOW(),
+         status_changed_at = CASE
+           WHEN agent_compliance_status.status != 'unknown' THEN NOW()
+           ELSE agent_compliance_status.status_changed_at
+         END,
+         streak_days = 0,
+         streak_started_at = NULL,
+         tracks_summary_json = '{}'::jsonb,
+         headline = $2,
+         requested_compliance_target = $3,
+         adcp_version = $4,
+         updated_at = NOW()`,
+      [
+        input.agent_url,
+        input.headline ?? null,
+        input.requested_compliance_target ?? null,
+        input.adcp_version ?? null,
+      ],
+    );
+    await client.query('SAVEPOINT not_graded_storyboards');
+    try {
+      await client.query('DELETE FROM agent_storyboard_status WHERE agent_url = $1', [input.agent_url]);
+      await client.query('RELEASE SAVEPOINT not_graded_storyboards');
+    } catch (sbErr) {
+      await client.query('ROLLBACK TO SAVEPOINT not_graded_storyboards');
+      logger.warn({ err: sbErr, agentUrl: input.agent_url }, 'Storyboard status clear failed (table may not exist yet)');
+    }
+    const degraded = await client.query(
+      `UPDATE agent_verification_badges
+       SET status = 'degraded', degraded_at = COALESCE(degraded_at, NOW()),
+           verification_token = NULL, token_expires_at = NULL, updated_at = NOW()
+       WHERE agent_url = $1 AND status = 'active'
+       RETURNING role, adcp_version`,
+      [input.agent_url],
+    );
+    return degraded.rows as Array<Pick<AgentVerificationBadge, 'role' | 'adcp_version'>>;
+  }
+
   /** Recover immutable evidence after a refresh worker restarts post-persistence. */
   async getRunForRefreshOperation(refreshOperationId: string): Promise<{
     run: ComplianceRun;
@@ -1438,6 +1546,25 @@ export class ComplianceDatabase {
       [agentUrl, runId ?? null],
     );
     return result.rows[0] ?? null;
+  }
+
+  /**
+   * The stored notices of runs, by id, for badge-withholding checks. Run ids
+   * are UUIDs, so this deliberately does not filter on agent_url: the registry
+   * key fold rewrites agent_storyboard_status but not agent_compliance_runs,
+   * so a storyboard row can point at a run stored under an older spelling of
+   * the agent's URL, and missing it would withhold nothing.
+   */
+  async getComplianceRunNotices(
+    runIds: readonly string[],
+  ): Promise<Array<Pick<ComplianceRun, 'id' | 'notices_json'>>> {
+    if (runIds.length === 0) return [];
+    const result = await query<Pick<ComplianceRun, 'id' | 'notices_json'>>(
+      `SELECT id, notices_json FROM agent_compliance_runs
+       WHERE id = ANY($1::uuid[])`,
+      [[...runIds]],
+    );
+    return result.rows;
   }
 
   /** Owner audit lookup. A URL can belong to several organizations. */
@@ -1783,7 +1910,12 @@ export class ComplianceDatabase {
    * Joins current discovered and owner-registered agents with metadata and status.
    * Respects owner-configured check_interval_hours and monitoring_paused.
    */
-  async getAgentsDueForCheck(limit: number = 10): Promise<Array<{
+  async getAgentsDueForCheck(limit: number = 10, badgeLineRegrade?: {
+    /** A held line is due once its oldest badge is this many days unrenewed, or the line this long ungraded. */
+    afterDays: number;
+    /** A line any run tried within this many hours is not due yet. */
+    retryHours: number;
+  }): Promise<Array<{
     agent_url: string;
     lifecycle_stage: LifecycleStage;
     last_checked_at: Date | null;
@@ -1791,6 +1923,12 @@ export class ComplianceDatabase {
     heartbeat_orphan_streak: number;
     /** Total due before LIMIT; repeated on each selected row for one-query telemetry. */
     eligible_backlog: number;
+    /**
+     * AdCP lines this agent holds an active or degraded badge on that are due
+     * for a re-grade, most stale first; empty when none is, or when
+     * `badgeLineRegrade` was not passed.
+     */
+    badge_regrade_lines: string[];
   }>> {
     // Metadata is scheduling/configuration state, not proof that an agent is
     // still registered. Backfills and old discovery probes left metadata-only
@@ -1819,6 +1957,48 @@ export class ComplianceDatabase {
     // requires the cadence and a free lock, so this never overrides backoff.
     // ORDER BY adds `agent_url` as a deterministic tiebreaker so two
     // never-checked agents land in a stable order across heartbeat runs.
+    // Badge lines due for a re-grade, computed for the selected agents only,
+    // and only for a caller that asks. A run grades one AdCP line and renews
+    // only that line's badges, so a badge held on another line needs a run of
+    // its own (BADGE_LINE_REGRADE_AFTER_DAYS). A line is due when its oldest
+    // badge has gone `afterDays` without renewal, or no complete
+    // authoritative run graded the line in `afterDays`, unless any run tried
+    // the line in the last `retryHours`. Lines are matched on the stable
+    // release a run recorded, as the badge grading guard does; prerelease
+    // runs never count.
+    const badgeRegradeLinesSql = badgeLineRegrade ? `COALESCE((
+          SELECT array_agg(held.adcp_version ORDER BY held.oldest_renewal ASC, held.adcp_version DESC)
+          FROM (
+            SELECT b.adcp_version, MIN(b.renewed_at) AS oldest_renewal
+            FROM agent_verification_badges b
+            WHERE b.agent_url = s.agent_url AND b.status IN ('active', 'degraded')
+            GROUP BY b.adcp_version
+          ) held
+          WHERE NOT EXISTS (
+              SELECT 1 FROM agent_registry_metadata gate
+              WHERE gate.agent_url = s.agent_url AND gate.badge_requalification_required = TRUE
+            )
+            AND (
+              held.oldest_renewal < NOW() - make_interval(days => $2::int)
+              OR NOT EXISTS (
+                SELECT 1 FROM agent_compliance_runs graded
+                WHERE graded.agent_url = s.agent_url AND graded.dry_run = FALSE
+                  AND graded.is_authoritative = TRUE AND graded.completeness = 'complete'
+                  AND graded.tested_at >= NOW() - make_interval(days => $2::int)
+                  AND graded.adcp_version ~ '^[1-9][0-9]*\.[0-9]+(\.[0-9]+)?$'
+                  AND split_part(graded.adcp_version, '.', 1) || '.' || split_part(graded.adcp_version, '.', 2)
+                    = held.adcp_version
+              )
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM agent_compliance_runs tried
+              WHERE tried.agent_url = s.agent_url AND tried.dry_run = FALSE
+                AND tried.tested_at >= NOW() - make_interval(hours => $3::int)
+                AND tried.adcp_version ~ '^[1-9][0-9]*\.[0-9]+(\.[0-9]+)?$'
+                AND split_part(tried.adcp_version, '.', 1) || '.' || split_part(tried.adcp_version, '.', 2)
+                  = held.adcp_version
+            )
+        ), ARRAY[]::text[])` : 'ARRAY[]::text[]';
     const result = await query(
       `WITH known_agents AS (
         SELECT agent_url, BOOL_OR(is_member_registered) AS is_member_registered,
@@ -1865,18 +2045,32 @@ export class ComplianceDatabase {
           AND (m.compliance_lock_until IS NULL OR m.compliance_lock_until < NOW())
           AND (ka.is_member_registered OR ka.has_active_badge OR m.requeued_at IS NOT NULL
             OR s.last_checked_at IS NULL OR s.last_checked_at < NOW() - INTERVAL '48 hours')
+      ),
+      selected AS (
+        SELECT
+          agent_url,
+          lifecycle_stage,
+          last_checked_at,
+          heartbeat_orphan_streak,
+          COUNT(*) OVER()::int AS eligible_backlog,
+          ROW_NUMBER() OVER (
+            ORDER BY requeued_at ASC NULLS LAST, is_member_registered DESC, has_active_badge DESC,
+              last_heartbeat_success_at ASC NULLS FIRST, agent_url ASC
+          ) AS due_rank
+        FROM due_agents
+        ORDER BY due_rank
+        LIMIT $1
       )
       SELECT
-        agent_url,
-        lifecycle_stage,
-        last_checked_at,
-        heartbeat_orphan_streak,
-        COUNT(*) OVER()::int AS eligible_backlog
-      FROM due_agents
-      ORDER BY requeued_at ASC NULLS LAST, is_member_registered DESC, has_active_badge DESC,
-        last_heartbeat_success_at ASC NULLS FIRST, agent_url ASC
-      LIMIT $1`,
-      [limit],
+        s.agent_url,
+        s.lifecycle_stage,
+        s.last_checked_at,
+        s.heartbeat_orphan_streak,
+        s.eligible_backlog,
+        ${badgeRegradeLinesSql} AS badge_regrade_lines
+      FROM selected s
+      ORDER BY s.due_rank`,
+      badgeLineRegrade ? [limit, badgeLineRegrade.afterDays, badgeLineRegrade.retryHours] : [limit],
     );
     return result.rows;
   }
@@ -1974,6 +2168,8 @@ export class ComplianceDatabase {
     verdict_explanation: StoryboardVerdictExplanation | null;
     triggered_by: string | null;
     run_org_id: string | null;
+    /** The run that last wrote this storyboard's row; null on rows older than run tracking. */
+    run_id: string | null;
   }>> {
     const diagnosticsSelect = options.includeDiagnostics === false
       ? 'NULL::jsonb AS first_failure_validations_jsonb'
@@ -2010,7 +2206,7 @@ export class ComplianceDatabase {
               -- Cheap denormalized column; owner gating happens in the serializer.
               s.skipped_steps_jsonb AS skipped_steps,
               s.verdict_explanation_jsonb AS verdict_explanation,
-              s.triggered_by, run_owner.triggered_org_id AS run_org_id
+              s.triggered_by, run_owner.triggered_org_id AS run_org_id, s.run_id
        FROM agent_storyboard_status s
        LEFT JOIN agent_compliance_runs run_owner ON run_owner.id = s.run_id
        ${diagnosticsJoin}
@@ -2375,6 +2571,13 @@ export class ComplianceDatabase {
     grading_source_run_id?: string | null;
     grading_assessment_id?: string | null;
     grading_profile_revision?: string;
+    /**
+     * When the evidence behind this renewal was produced (the source run's
+     * tested_at). renewed_at never moves backwards and never past now, so a
+     * retried projection cannot hand out a fresh renewal window for old
+     * evidence. Defaults to now.
+     */
+    evidence_at?: Date | null;
   }): Promise<AgentVerificationBadge | null> {
     const modes = badge.verification_modes ?? ['spec'];
     const client = await getClient();
@@ -2391,10 +2594,10 @@ export class ComplianceDatabase {
         verification_token, token_expires_at, membership_org_id,
         status, verified_at, updated_at, grading_profile,
         grading_policy_version, grading_source_run_id, grading_assessment_id,
-        grading_profile_revision, degraded_at
+        grading_profile_revision, degraded_at, renewed_at
       )
       SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, 'active', NOW(), NOW(),
-             $12, $13, $14, $15, $16, NULL
+             $12, $13, $14, $15, $16, NULL, LEAST(COALESCE($17::timestamptz, NOW()), NOW())
       WHERE NOT EXISTS (
         SELECT 1
         FROM agent_registry_metadata
@@ -2459,6 +2662,10 @@ export class ComplianceDatabase {
         grading_assessment_id = $15,
         grading_profile_revision = $16,
         degraded_at = NULL,
+        renewed_at = GREATEST(
+          agent_verification_badges.renewed_at,
+          LEAST(COALESCE($17::timestamptz, NOW()), NOW())
+        ),
         updated_at = NOW()
         RETURNING *`,
         [
@@ -2478,6 +2685,7 @@ export class ComplianceDatabase {
           badge.grading_source_run_id ?? null,
           badge.grading_assessment_id ?? null,
           badge.grading_profile_revision ?? '0',
+          badge.evidence_at ?? null,
         ],
       );
       // The per-agent lock is shared with setComplianceOptOut. The metadata
@@ -2932,6 +3140,150 @@ export class ComplianceDatabase {
         gradingGuard?.sourceRunId ?? null, gradingGuard?.assessmentId ?? null, gradingGuard?.policyVersion ?? null],
     );
     return (result.rowCount ?? 0) > 0;
+  }
+
+  /**
+   * Agents holding a badge the stale-badge sweep would change: an active badge
+   * not renewed within `renewalWindowDays`, or such a badge already degraded
+   * for at least `degradedGraceHours`, or a badge degraded that long while the
+   * agent's card is published as not graded (status 'unknown', which only
+   * publishNotGraded writes). Opted-out and requalification-gated agents are
+   * left to those flows, which own their badges.
+   */
+  async listAgentsWithStaleBadges(options: {
+    renewalWindowDays: number;
+    degradedGraceHours: number;
+    limit: number;
+  }): Promise<string[]> {
+    const result = await query<{ agent_url: string }>(
+      `SELECT DISTINCT b.agent_url
+       FROM agent_verification_badges b
+       LEFT JOIN agent_registry_metadata m ON m.agent_url = b.agent_url
+       LEFT JOIN agent_compliance_status s ON s.agent_url = b.agent_url
+       WHERE (
+           (b.renewed_at < NOW() - make_interval(days => $1::int)
+             AND (
+               b.status = 'active'
+               OR (b.status = 'degraded'
+                 AND COALESCE(b.degraded_at, b.updated_at) <= NOW() - make_interval(hours => $2::int))
+             ))
+           OR (b.status = 'degraded' AND s.status = 'unknown'
+             AND COALESCE(b.degraded_at, b.updated_at) <= NOW() - make_interval(hours => $2::int))
+         )
+         AND COALESCE(m.compliance_opt_out, FALSE) = FALSE
+         AND COALESCE(m.badge_requalification_required, FALSE) = FALSE
+       ORDER BY b.agent_url
+       LIMIT $3`,
+      [options.renewalWindowDays, options.degradedGraceHours, options.limit],
+    );
+    return result.rows.map(row => row.agent_url);
+  }
+
+  /**
+   * Expire one agent's stale badges: revoke a badge that has gone
+   * `renewalWindowDays` without renewal and has been degraded for at least
+   * `degradedGraceHours`, then degrade an active badge past the same line.
+   *
+   * A badge degraded for `degradedGraceHours` is also revoked, however
+   * recently it was renewed, while the agent's card is published as not
+   * graded: a not-graded run (publishNotGraded) degraded it, or found it
+   * degraded, and no run has graded the agent since. That is the failing
+   * run's 48-hour grace for a run that cannot grade anything, so no later
+   * run would ever revoke it. It takes `notGradedRevocationReason`; a badge
+   * past both lines keeps `revocationReason`.
+   *
+   * Runs under the per-agent badge lock shared with issuance, renewal, opt-out
+   * and profile selection, and re-checks every predicate after acquiring it,
+   * so a renewal that commits first wins and a second sweep finds nothing to
+   * do. Only rows this call changed are returned.
+   *
+   * An agent whose full suite is running right now (a heartbeat or owner
+   * refresh holds its `compliance-agent-execution` session lock) is skipped:
+   * that run's badge fan-out read the badges before this sweep could change
+   * them, and would silently re-issue a badge the sweep had just revoked. The
+   * next sweep after the suite finishes picks the agent up.
+   */
+  async expireStaleBadges(agentUrl: string, options: {
+    renewalWindowDays: number;
+    degradedGraceHours: number;
+    revocationReason: string;
+    notGradedRevocationReason: string;
+  }): Promise<{
+    degraded: Array<Pick<AgentVerificationBadge, 'role' | 'adcp_version'>>;
+    revoked: Array<Pick<AgentVerificationBadge, 'role' | 'adcp_version'> & { reason: string }>;
+  }> {
+    const client = await getClient();
+    try {
+      await client.query('BEGIN');
+      await this.beforeCanonicalWrite?.(client, agentUrl);
+      await client.query(
+        'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
+        [`verification-badge:${agentUrl}`],
+      );
+      const suiteRunning = await client.query<{ running: boolean }>(
+        `SELECT EXISTS (
+           SELECT 1
+           FROM pg_locks l
+           CROSS JOIN (SELECT hashtextextended($1, 0) AS k) h
+           WHERE l.locktype = 'advisory' AND l.granted AND l.objsubid = 1
+             AND l.database = (SELECT oid FROM pg_database WHERE datname = current_database())
+             AND l.classid = ((h.k >> 32) & 4294967295)::oid
+             AND l.objid = (h.k & 4294967295)::oid
+         ) AS running`,
+        [`compliance-agent-execution:${agentUrl}`],
+      );
+      if (suiteRunning.rows[0]?.running) {
+        await client.query('COMMIT');
+        return { degraded: [], revoked: [] };
+      }
+      const monitored = `NOT EXISTS (
+        SELECT 1 FROM agent_registry_metadata m
+        WHERE m.agent_url = $1
+          AND (m.compliance_opt_out = TRUE OR m.badge_requalification_required = TRUE)
+      )`;
+      // Revoke before degrading so a badge this call degrades is never also
+      // revoked by it: its degraded grace starts now.
+      const revoked = await client.query<Pick<AgentVerificationBadge, 'role' | 'adcp_version'> & { reason: string }>(
+        `UPDATE agent_verification_badges
+         SET status = 'revoked', revoked_at = NOW(),
+             revocation_reason = CASE WHEN renewed_at < NOW() - make_interval(days => $2::int)
+               THEN $4 ELSE $5 END,
+             verification_token = NULL, token_expires_at = NULL, updated_at = NOW()
+         WHERE agent_url = $1 AND status = 'degraded'
+           AND COALESCE(degraded_at, updated_at) <= NOW() - make_interval(hours => $3::int)
+           AND (
+             renewed_at < NOW() - make_interval(days => $2::int)
+             OR EXISTS (
+               SELECT 1 FROM agent_compliance_status s
+               WHERE s.agent_url = $1 AND s.status = 'unknown'
+             )
+           )
+           AND ${monitored}
+         RETURNING role, adcp_version, revocation_reason AS reason`,
+        [agentUrl, options.renewalWindowDays, options.degradedGraceHours, options.revocationReason,
+          options.notGradedRevocationReason],
+      );
+      const degraded = await client.query(
+        `UPDATE agent_verification_badges
+         SET status = 'degraded', degraded_at = COALESCE(degraded_at, NOW()),
+             verification_token = NULL, token_expires_at = NULL, updated_at = NOW()
+         WHERE agent_url = $1 AND status = 'active'
+           AND renewed_at < NOW() - make_interval(days => $2::int)
+           AND ${monitored}
+         RETURNING role, adcp_version`,
+        [agentUrl, options.renewalWindowDays],
+      );
+      await client.query('COMMIT');
+      return {
+        degraded: degraded.rows as Array<Pick<AgentVerificationBadge, 'role' | 'adcp_version'>>,
+        revoked: revoked.rows,
+      };
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 
   async bulkGetActiveBadges(agentUrls: string[]): Promise<Map<string, AgentVerificationBadge[]>> {

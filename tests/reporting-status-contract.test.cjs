@@ -1857,7 +1857,6 @@ describe('managed reporting status contract', () => {
       status: 'completed',
       adcp: {
         supported_versions: ['3.2'],
-        major_versions: [3],
         idempotency: { supported: true, replay_ttl_seconds: 86400 },
       },
       supported_protocols: ['media_buy'],

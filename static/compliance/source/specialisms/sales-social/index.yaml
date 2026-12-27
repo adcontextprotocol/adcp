@@ -348,14 +348,14 @@ phases:
               format_kind: "native_in_feed"
               assets:
                 image:
-                  asset_type: "image"
-                  url: "https://cdn.pinnacle-agency.example/trail-pro-native.png"
-                  width: 1200
-                  height: 628
-                  mime_type: "image/png"
+                  - asset_type: "image"
+                    url: "https://cdn.pinnacle-agency.example/trail-pro-native.png"
+                    width: 1200
+                    height: 628
+                    mime_type: "image/png"
                 headline:
-                  asset_type: "text"
-                  content: "Trail Pro 3000 — Built for the Summit"
+                  - asset_type: "text"
+                    content: "Trail Pro 3000 — Built for the Summit"
 
           idempotency_key: "$generate:uuid_v4#sales_social_creative_push_sync_creatives"
           context:
@@ -492,11 +492,11 @@ phases:
               format_kind: "image_carousel"
               assets:
                 impression_pixel:
-                  asset_type: "url"
-                  url: "https://track.acmeoutdoor.example/imp?sku={SKU}&gtin={GTIN}&mb={MEDIA_BUY_ID}"
+                  - asset_type: "url"
+                    url: "https://track.acmeoutdoor.example/imp?sku={SKU}&gtin={GTIN}&mb={MEDIA_BUY_ID}"
                 click_url:
-                  asset_type: "url"
-                  url: "https://track.acmeoutdoor.example/click?sku={SKU}"
+                  - asset_type: "url"
+                    url: "https://track.acmeoutdoor.example/click?sku={SKU}"
 
           idempotency_key: "$generate:uuid_v4#sales_social_catalog_driven_dynamic_ads_sync_dpa_creative"
           context:
@@ -640,15 +640,15 @@ phases:
               format_kind: "image_carousel"
               assets:
                 product_catalog:
-                  asset_type: "catalog"
-                  type: "product"
-                  catalog_id: "sales_social_substitution_probe_v1"
+                  - asset_type: "catalog"
+                    type: "product"
+                    catalog_id: "sales_social_substitution_probe_v1"
                 impression_pixel:
-                  asset_type: "url"
-                  url: "https://track.acmeoutdoor.example/imp?sku={SKU}"
+                  - asset_type: "url"
+                    url: "https://track.acmeoutdoor.example/imp?sku={SKU}"
                 click_url:
-                  asset_type: "url"
-                  url: "https://track.acmeoutdoor.example/click?sku={SKU}"
+                  - asset_type: "url"
+                    url: "https://track.acmeoutdoor.example/click?sku={SKU}"
 
           idempotency_key: "$generate:uuid_v4#sales_social_catalog_substitution_safety_sync_substitution_probe_creative"
           context:
@@ -689,15 +689,15 @@ phases:
             format_kind: "image_carousel"
             assets:
               product_catalog:
-                asset_type: "catalog"
-                type: "product"
-                catalog_id: "sales_social_substitution_probe_v1"
+                - asset_type: "catalog"
+                  type: "product"
+                  catalog_id: "sales_social_substitution_probe_v1"
               impression_pixel:
-                asset_type: "url"
-                url: "https://track.acmeoutdoor.example/imp?sku={SKU}"
+                - asset_type: "url"
+                  url: "https://track.acmeoutdoor.example/imp?sku={SKU}"
               click_url:
-                asset_type: "url"
-                url: "https://track.acmeoutdoor.example/click?sku={SKU}"
+                - asset_type: "url"
+                  url: "https://track.acmeoutdoor.example/click?sku={SKU}"
           account:
             brand:
               domain: "acmeoutdoor.example"

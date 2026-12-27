@@ -1118,7 +1118,7 @@ const SUBMITTED_CONTRADICTIONS = {
   },
   request_proposals: {
     excluded: ['refinement_applied', 'pagination', 'unchanged', 'wholesale_feed_version', 'feed_version', 'pricing_version'],
-    declared: ['outcome', 'reason', 'suggestions', 'proposals', 'products', 'collections', 'incomplete', 'purchase_continuation', 'targeting_resolution', 'later_proposals'],
+    declared: ['outcome', 'reason', 'suggestions', 'proposals', 'products', 'collections', 'incomplete', 'targeting_resolution', 'later_proposals'],
   },
   decline_proposals: { declared: ['results'] },
 };

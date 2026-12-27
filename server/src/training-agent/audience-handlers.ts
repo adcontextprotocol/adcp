@@ -15,6 +15,7 @@ import { randomUUID } from 'node:crypto';
 import { atLeastAdcpVersion, TRAINING_AGENT_CURRENT_ADCP_VERSION, type TrainingContext, type ToolArgs } from './types.js';
 import { omitFieldsAddedAfterRelease } from './served-release-fields.js';
 import { sessionKeyFromArgs } from './state.js';
+import { MAX_AUDIENCES_PER_SESSION, sessionLimitError, sessionMap } from './session-maps.js';
 import { TRAINING_AUDIENCE_ACTIVATION_METHODS } from './product-factory.js';
 
 // ── Types ────────────────────────────────────────────────────────
@@ -100,12 +101,7 @@ interface AudienceState {
 const audienceStore = new Map<string, Map<string, AudienceState>>();
 
 function getAudienceMap(sessionKey: string): Map<string, AudienceState> {
-  let map = audienceStore.get(sessionKey);
-  if (!map) {
-    map = new Map();
-    audienceStore.set(sessionKey, map);
-  }
-  return map;
+  return sessionMap(audienceStore, sessionKey);
 }
 
 /** Look up an audience in the exact authorized account session.
@@ -568,6 +564,15 @@ async function syncAudiences(args: ToolArgs, ctx: TrainingContext) {
           field: 'source',
           message: `External audience sources require AdCP ${EXTERNAL_AUDIENCE_SOURCE_ADCP_VERSION} or later.`,
         }],
+      });
+      continue;
+    }
+
+    if (!existing && audiences.size >= MAX_AUDIENCES_PER_SESSION) {
+      results.push({
+        audience_id: input.audience_id,
+        action: 'failed',
+        errors: [sessionLimitError('Audience', MAX_AUDIENCES_PER_SESSION)],
       });
       continue;
     }
