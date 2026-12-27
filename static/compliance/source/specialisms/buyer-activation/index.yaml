@@ -363,10 +363,10 @@ phases:
               format_kind: "image"
               assets:
                 image:
-                  asset_type: "image"
-                  url: "https://cdn.example.com/banner-300x250.png"
-                  width: 300
-                  height: 250
+                  - asset_type: "image"
+                    url: "https://cdn.example.com/banner-300x250.png"
+                    width: 300
+                    height: 250
           context:
             correlation_id: "buyer_activation--sync_creatives"
         validations:

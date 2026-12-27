@@ -6,19 +6,19 @@
       "representation_set": {
         "creative_id": "cr_display_1",
         "revision_id": "rev_1",
-        "revision_content_digest": "sha256:dfab7f7290bba72f6826ee10186f7618d6b53b3037290f72b094294bceaf6835",
+        "revision_content_digest": "sha256:3bcd19a715abd9bb81de8dbabacc244e282c50a758d43ebd3dfadfcf7c66a83b",
         "name": "Display launch",
         "representations": [
           {
             "representation_id": "source-inline",
             "format_kind": "display_tag",
             "assets": {
-              "serving_tag": {
+              "serving_tag": [{
                 "asset_type": "display_tag",
                 "delivery_type": "inline_markup",
                 "markup_type": "iframe_javascript",
                 "markup": "<iframe src=\"https://ads.acme-example.com/render\"></iframe>"
-              }
+              }]
             },
             "source": { "system": "acme_ad_server", "source_representation": "iframe/JavaScript" }
           },
@@ -26,12 +26,12 @@
             "representation_id": "source-paired",
             "format_kind": "display_tag",
             "assets": {
-              "serving_tag": {
+              "serving_tag": [{
                 "asset_type": "display_tag",
                 "delivery_type": "paired_redirect",
                 "ad_request_url": "https://ads.acme-example.com/ad?slot=42",
                 "clickthrough_url": "https://click.acme-example.com/redirect"
-              }
+              }]
             },
             "source": { "system": "acme_ad_server", "source_representation": "Internal Redirect" }
           }
@@ -61,25 +61,25 @@
       "representation_set": {
         "creative_id": "cr_video_1",
         "revision_id": "rev_1",
-        "revision_content_digest": "sha256:67d087e0a6e84185fc9b28d5854b1f9d90958ac902a3d569422af3ba69951154",
+        "revision_content_digest": "sha256:c08d5f1ed75eb2db297e782350e973149eb50a5dbe0c6a58a01aec7d2bac40a2",
         "name": "Video launch",
         "representations": [
           {
             "representation_id": "source-vast-2",
             "format_kind": "video_vast",
-            "assets": { "vast_tag": { "asset_type": "vast", "delivery_type": "url", "url": "https://video.acme-example.com/vast/2", "vast_version": "2.0" } },
+            "assets": { "vast_tag": [{ "asset_type": "vast", "delivery_type": "url", "url": "https://video.acme-example.com/vast/2", "vast_version": "2.0" }] },
             "source": { "system": "acme_ad_server", "source_representation": "VAST 2.0 pre-fetch" }
           },
           {
             "representation_id": "source-vast-3",
             "format_kind": "video_vast",
-            "assets": { "vast_tag": { "asset_type": "vast", "delivery_type": "url", "url": "https://video.acme-example.com/vast/3", "vast_version": "3.0" } },
+            "assets": { "vast_tag": [{ "asset_type": "vast", "delivery_type": "url", "url": "https://video.acme-example.com/vast/3", "vast_version": "3.0" }] },
             "source": { "system": "acme_ad_server", "source_representation": "VAST 3.0 pre-fetch" }
           },
           {
             "representation_id": "source-vast-4",
             "format_kind": "video_vast",
-            "assets": { "vast_tag": { "asset_type": "vast", "delivery_type": "url", "url": "https://video.acme-example.com/vast/4", "vast_version": "4.0" } },
+            "assets": { "vast_tag": [{ "asset_type": "vast", "delivery_type": "url", "url": "https://video.acme-example.com/vast/4", "vast_version": "4.0" }] },
             "source": { "system": "acme_ad_server", "source_representation": "VAST 4.0 pre-fetch" }
           }
         ]
@@ -105,13 +105,13 @@
       "representation_set": {
         "creative_id": "cr_video_43",
         "revision_id": "rev_1",
-        "revision_content_digest": "sha256:50b8b0eaac4f52d300cb991650742e9349b72aba9edc936386143646dc15fc8d",
+        "revision_content_digest": "sha256:97b546d7b01d79c15fd02f404bcd12b8be9a1e386066c1ea359f07f51cff007f",
         "name": "Video 4.3",
         "representations": [
           {
             "representation_id": "source-vast-43",
             "format_kind": "video_vast",
-            "assets": { "vast_tag": { "asset_type": "vast", "delivery_type": "url", "url": "https://video.acme-example.com/vast/43", "vast_version": "4.3" } },
+            "assets": { "vast_tag": [{ "asset_type": "vast", "delivery_type": "url", "url": "https://video.acme-example.com/vast/43", "vast_version": "4.3" }] },
             "source": { "system": "creative_server", "source_representation": "VAST 4.3" }
           }
         ]
@@ -131,19 +131,19 @@
       "representation_set": {
         "creative_id": "cr_video_tie",
         "revision_id": "rev_1",
-        "revision_content_digest": "sha256:2301a2ad0efbafb7c7ad3123afb8f23627f57e0c2a81cb2f46fe5cd56d774f86",
+        "revision_content_digest": "sha256:3b46cbc4a59c23e43503cda11f688d947c0ddfec13b5e9509bf6b38eadfdbb59",
         "name": "Video tie break",
         "representations": [
           {
             "representation_id": "source-vast-4-primary",
             "format_kind": "video_vast",
             "assets": {
-              "vast_tag": {
+              "vast_tag": [{
                 "asset_type": "vast",
                 "delivery_type": "url",
                 "url": "https://video.acme-example.com/vast/4-primary",
                 "vast_version": "4.0"
-              }
+              }]
             },
             "source": {
               "system": "acme_ad_server",
@@ -154,12 +154,12 @@
             "representation_id": "source-vast-4-secondary",
             "format_kind": "video_vast",
             "assets": {
-              "vast_tag": {
+              "vast_tag": [{
                 "asset_type": "vast",
                 "delivery_type": "url",
                 "url": "https://video.acme-example.com/vast/4-secondary",
                 "vast_version": "4.0"
-              }
+              }]
             },
             "source": {
               "system": "acme_ad_server",
@@ -188,19 +188,19 @@
       "representation_set": {
         "creative_id": "cr_display_unresolved",
         "revision_id": "rev_1",
-        "revision_content_digest": "sha256:dfab7f7290bba72f6826ee10186f7618d6b53b3037290f72b094294bceaf6835",
+        "revision_content_digest": "sha256:3bcd19a715abd9bb81de8dbabacc244e282c50a758d43ebd3dfadfcf7c66a83b",
         "name": "Display launch unresolved",
         "representations": [
           {
             "representation_id": "source-inline",
             "format_kind": "display_tag",
             "assets": {
-              "serving_tag": {
+              "serving_tag": [{
                 "asset_type": "display_tag",
                 "delivery_type": "inline_markup",
                 "markup_type": "iframe_javascript",
                 "markup": "<iframe src=\"https://ads.acme-example.com/render\"></iframe>"
-              }
+              }]
             },
             "source": { "system": "acme_ad_server", "source_representation": "iframe/JavaScript" }
           },
@@ -208,12 +208,12 @@
             "representation_id": "source-paired",
             "format_kind": "display_tag",
             "assets": {
-              "serving_tag": {
+              "serving_tag": [{
                 "asset_type": "display_tag",
                 "delivery_type": "paired_redirect",
                 "ad_request_url": "https://ads.acme-example.com/ad?slot=42",
                 "clickthrough_url": "https://click.acme-example.com/redirect"
-              }
+              }]
             },
             "source": { "system": "acme_ad_server", "source_representation": "Internal Redirect" }
           }

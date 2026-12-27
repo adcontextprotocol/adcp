@@ -69,11 +69,11 @@ fixtures:
           id: "existing_post"
         assets:
           published_post:
-            asset_type: "published_post"
-            post_url: "https://community.example/posts/trail-pro"
+            - asset_type: "published_post"
+              post_url: "https://community.example/posts/trail-pro"
           landing_page_url:
-            asset_type: "url"
-            url: "https://acmeoutdoor.example/trail-pro"
+            - asset_type: "url"
+              url: "https://acmeoutdoor.example/trail-pro"
     - creative_id: "asset_filter_published_canonical"
       name: "Canonical published post"
       status: "approved"
@@ -90,9 +90,9 @@ fixtures:
           format_option_id: "existing_published_post"
         assets:
           published_post:
-            asset_type: "published_post"
-            platform: "community"
-            platform_post_id: "trail-pro-2"
+            - asset_type: "published_post"
+              platform: "community"
+              platform_post_id: "trail-pro-2"
     - creative_id: "asset_filter_image"
       name: "Image-only creative"
       status: "approved"
@@ -105,11 +105,11 @@ fixtures:
           id: "existing_post"
         assets:
           image:
-            asset_type: "image"
-            url: "https://cdn.pinnacle-agency.example/trail-pro-300x250.png"
-            width: 300
-            height: 250
-            mime_type: "image/png"
+            - asset_type: "image"
+              url: "https://cdn.pinnacle-agency.example/trail-pro-300x250.png"
+              width: 300
+              height: 250
+              mime_type: "image/png"
     - creative_id: "asset_filter_zip_bundle"
       name: "HTML5 bundle creative"
       status: "approved"
@@ -122,9 +122,9 @@ fixtures:
           id: "html5_bundle"
         assets:
           bundle:
-            asset_type: "zip"
-            url: "https://cdn.pinnacle-agency.example/trail-pro-html5.zip"
-            mime_type: "application/zip"
+            - asset_type: "zip"
+              url: "https://cdn.pinnacle-agency.example/trail-pro-html5.zip"
+              mime_type: "application/zip"
     - creative_id: "asset_filter_nested_card_image"
       name: "Nested carousel image"
       status: "approved"
@@ -209,11 +209,11 @@ phases:
             value: "existing_published_post"
             description: "Canonical format option reference is preserved"
           - check: field_contains
-            path: "creatives[*].assets.published_post.asset_type"
+            path: "creatives[*].assets.published_post[0].asset_type"
             value: "published_post"
             description: "Returned assets expose the matched published_post discriminator"
           - check: field_contains
-            path: "creatives[*].assets.landing_page_url.asset_type"
+            path: "creatives[*].assets.landing_page_url[0].asset_type"
             value: "url"
             description: "Mixed creative retains its non-matching companion URL asset"
           - check: field_value
@@ -309,7 +309,7 @@ phases:
             value: "asset_filter_zip_bundle"
             description: "The HTML5 bundle creative is returned"
           - check: field_value
-            path: "creatives[0].assets.bundle.asset_type"
+            path: "creatives[0].assets.bundle[0].asset_type"
             value: "zip"
             description: "The returned asset retains the zip discriminator"
           - check: field_value

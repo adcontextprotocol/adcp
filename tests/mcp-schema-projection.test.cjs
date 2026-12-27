@@ -157,9 +157,12 @@ const ACTIVE_SURFACE_VERSION = semver.prerelease(PACKAGE_VERSION)
 // Merged with main at 145de80ba4 (brand_kit_override.fonts, #9621, which
 // reaches 15 media-buy inputs through the brand reference; Dutch postal
 // systems, #9592), it measures 592,743 bytes / 578.85 KiB (574,188 without
-// the fonts); bound it at 579 KiB.
+// the fonts); bound it at 579 KiB. Merged with main at 8dbbcecadc, main's
+// additions net of its 4.0 removals (#9463) take main's context from 499,254
+// to 499,625 bytes and this merge to 593,112 bytes / 579.21 KiB; bound it at
+// 580 KiB.
 const MODEL_CONTEXT_BUDGET_KIB = {
-  'media-buy': 579,
+  'media-buy': 580,
   // The further repeated scalar concepts of #8525 bring it to 434,267 bytes /
   // 424.09 KiB, repeated enums to 436,047 bytes / 425.83 KiB, and every remaining
   // repeat to 446,778 bytes / 436.31 KiB, and pointing every site at one
@@ -284,7 +287,10 @@ const MODEL_CONTEXT_BUDGET_KIB = {
 // 145de80ba4, the Dutch postal systems (#9592) and the read-only
 // macro_resolution_capabilities text (#9619) bring it to 1_435_823 bytes, and
 // brand_kit_override.fonts (#9621) to 1_440_498; bound at 1_441_000.
-const PARITY_COMPILE_LIMIT = 1_441_000;
+// Merged with main at 8dbbcecadc, main's additions net of its 4.0 removals
+// (#9463) take main's controller from 1_361_460 to 1_366_055 bytes and this
+// merge to 1_445_103; bound at 1_446_000.
+const PARITY_COMPILE_LIMIT = 1_446_000;
 
 function readJson(filename) {
   return JSON.parse(fs.readFileSync(filename, 'utf8'));
