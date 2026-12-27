@@ -18,9 +18,8 @@ narrative: |
   Two checks ride on a single get_adcp_capabilities call:
 
   1. **Seller advertises** `adcp.supported_versions` — an array of release-precision
-     strings the seller speaks. Authoritative for buyer-side pinning; the legacy
-     `adcp.major_versions` integer array remains required through 3.x for
-     backwards compatibility.
+     strings the seller speaks. Authoritative for buyer-side pinning; 4.0 removes the
+     legacy `adcp.major_versions` integer array, which 3.x required.
 
   2. **Seller echoes** `adcp_version` at the envelope root — the release the seller
      actually served. Buyers SHOULD validate the response against the echoed
@@ -97,7 +96,7 @@ phases:
             the seller actually served. Required for 3.2 certification. Buyers
             SHOULD validate the response against the echoed release's schema.
 
-          Legacy `adcp.major_versions` (integer array) remains required through 3.x.
+          4.0 removes the legacy `adcp.major_versions` integer array.
 
         sample_request:
           context:
@@ -106,10 +105,6 @@ phases:
         validations:
           - check: response_schema
             description: "Response matches get-adcp-capabilities-response.json schema"
-
-          - check: field_present
-            path: "adcp.major_versions"
-            description: "Legacy major-precision advertisement present (required through 3.x)"
 
           - id: major_versions_removed_in_4_0
             check: field_present

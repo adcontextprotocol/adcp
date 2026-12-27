@@ -21,15 +21,6 @@
     {
       "check": "named-twin",
       "types": [
-        "core/missing-metric.json",
-        "core/performance-feedback-metric.json"
-      ],
-      "verdict": "merge",
-      "reason": "Both identify a metric with the same standard and vendor discriminator. A later change keeps one metric identity type."
-    },
-    {
-      "check": "named-twin",
-      "types": [
         "core/tasks-get-request.json",
         "protocol/get-task-status-request.json"
       ],

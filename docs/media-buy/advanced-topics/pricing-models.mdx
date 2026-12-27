@@ -134,12 +134,14 @@ Guaranteed products can declare a `cancellation_policy` with the minimum notice 
 
 **Cancellation fee types:**
 
-- **`percent_remaining`** — Percentage of remaining committed spend (requires `rate`, e.g., `0.5` for 50%)
-- **`full_commitment`** — Buyer owes the full committed budget regardless of delivery
+- **`percent_remaining`** — Percentage of remaining committed spend, which is the booked budget not yet delivered (requires `rate`, e.g., `0.5` for 50%)
+- **`full_commitment`** — Buyer owes the full committed budget regardless of delivery. When only part is cancelled, that part is still owed in full
 - **`fixed_fee`** — Flat monetary amount (requires `amount` in the buy's currency)
 - **`none`** — No cancellation fee (cancellation with notice is free)
 
-Unlike `measurement_terms`, cancellation policy is not a negotiation surface — the seller declares it and the buyer accepts it by creating a media buy against the product. A guaranteed buy canceled without sufficient notice incurs the declared cancellation fee.
+Unlike `measurement_terms`, cancellation policy is not a negotiation surface on `create_media_buy` — the seller declares it and the buyer accepts it by creating a media buy against the product. A guaranteed buy canceled without sufficient notice incurs the declared cancellation fee.
+
+From 4.0, a policy can also limit how much of the commitment may be cancelled, overall (`max_share`) or in each dated window (`dated_shares`), and the compact lifecycle carries it on the product and in the accepted terms. See [Cancellation terms](/docs/media-buy/product-discovery/proposal-negotiation#cancellation-terms).
 
 ### Best Practices
 

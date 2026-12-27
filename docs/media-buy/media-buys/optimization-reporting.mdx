@@ -9,7 +9,7 @@ Continuous improvement through data-driven monitoring and optimization. AdCP pro
 
 Reporting in AdCP aligns with the [Targeting](/docs/media-buy/advanced-topics/targeting) system used for campaign setup, enabling consistent analysis across the campaign lifecycle. This unified approach means you can report on exactly what you targeted.
 
-Performance data feeds into AdCP's [Accountability & Trust Framework](/docs/media-buy/index.mdx#accountability--trust-framework), enabling publishers to build reputation through consistent delivery and helping buyers make data-driven allocation decisions.
+Performance data feeds into AdCP's [Accountability & Trust Framework](/docs/media-buy/advanced-topics/accountability), enabling publishers to build reputation through consistent delivery and helping buyers make data-driven allocation decisions.
 
 ## Key Optimization Tasks
 
@@ -347,7 +347,7 @@ Publishers declare supported reporting frequencies in the product's `reporting_c
 Metric availability is declared at two levels:
 
 1. **Product level**: `reporting_capabilities.available_metrics` declares what the platform can report
-2. **Format level**: `reported_metrics` on a creative format declares what the format can produce (see [Reported Metrics](/docs/creative/formats#reported-metrics))
+2. **Format level**: `reported_metrics` on a creative format declares what the format can produce (see [Reported Metrics](/docs/creative/formats))
 
 Buyers receive the intersection of both. `spend`, and `impressions` where the seller measured it for the row, are always reported regardless of the intersection. Standard metrics include:
 
@@ -725,7 +725,7 @@ The `media_buy_deliveries` array may contain 1 to N media buys per webhook. Buye
 }
 ```
 
-This legacy/external mixed-currency example intentionally omits response-wide and row-level `currency`, row-level monetary totals, and `daily_breakdown`; no single code could denominate both packages. Window totals follow the same rule. Buyers process package monetary values independently. The response-wide `currency` and cross-buy `aggregated_totals` are deprecated in 3.2 and removed in 4.0. Buyers calculate an aggregate only after verifying compatible currencies, qualifiers, measurement windows, finality, and deduplication semantics; AdCP does not perform currency conversion.
+This legacy/external mixed-currency example intentionally omits row-level `currency`, row-level monetary totals, and `daily_breakdown`; no single code could denominate both packages. Window totals follow the same rule. Buyers process package monetary values independently. 4.0 removes the response-wide `currency` and the cross-buy `aggregated_totals` that 3.x carried. Buyers calculate an aggregate only after verifying compatible currencies, qualifiers, measurement windows, finality, and deduplication semantics; AdCP does not perform currency conversion.
 
 #### Partial Failure Handling
 
@@ -825,6 +825,8 @@ function processAggregatedWebhook(webhook) {
 - Track partial delivery rates in monitoring to detect systemic issues
 
 #### Privacy and Compliance
+
+<a id="pii-scrubbing-for-gdpr-ccpa"></a>
 
 ##### PII Scrubbing for GDPR/CCPA
 
@@ -1476,7 +1478,7 @@ Spot metrics are optional because airing evidence and audience measurement matur
 
 #### Rows without impressions
 
-From AdCP 3.3, `impressions` is optional on `daily_breakdown` rows and on every dimensional breakdown row (`by_format`, `by_device_type`, `by_device_platform`, `by_audience`, `by_demographic`, and the placement, property, collection, installment, geo, creative, keyword, and catalog-item rows). `by_spot` rows already treated `impressions` as optional. Identity keys and `spend` stay required. `aggregated_totals` still requires `impressions`.
+From AdCP 3.3, `impressions` is optional on `daily_breakdown` rows and on every dimensional breakdown row (`by_format`, `by_device_type`, `by_device_platform`, `by_audience`, `by_demographic`, and the placement, property, collection, installment, geo, creative, keyword, and catalog-item rows). `by_spot` rows already treated `impressions` as optional. Identity keys and `spend` stay required.
 
 - Absent `impressions` means the seller did not measure impressions for that row. It does not mean zero; an explicit `0` is a measured zero.
 - Receivers MUST NOT treat absence as zero, and MUST NOT derive impression-denominated values for the row (`cpm`, `ctr`, `completion_rate`, `viewable_rate`, and similar). Senders MUST omit impression-denominated rates on such a row.

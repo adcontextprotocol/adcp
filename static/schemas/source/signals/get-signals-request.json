@@ -137,16 +137,9 @@
       "minItems": 1,
       "uniqueItems": true
     },
-    "max_results": {
-      "type": "integer",
-      "description": "DEPRECATED: Use pagination.max_results instead. When both fields are present, agents MUST honor pagination.max_results. When only this field is present without a pagination envelope, agents SHOULD treat it as the page size subject to a maximum of 100 results. This field will be removed in AdCP 4.0.",
-      "deprecated": true,
-      "x-removed-in": "4.0.0",
-      "minimum": 1
-    },
     "pagination": {
       "$ref": "/schemas/core/pagination-request.json",
-      "description": "Pagination parameters. Use pagination.max_results (max: 100, default: 50) and pagination.cursor for cursor-based page walks. When the deprecated top-level max_results field is also present, pagination.max_results takes precedence."
+      "description": "Pagination parameters. Use pagination.max_results (max: 100, default: 50) and pagination.cursor for cursor-based page walks. The top-level max_results that 3.x accepted is removed in 4.0."
     },
     "push_notification_config": {
       "$ref": "/schemas/core/push-notification-config.json",

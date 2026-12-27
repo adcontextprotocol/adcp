@@ -172,17 +172,19 @@ Use the manifest's `industry_identifiers` list for the traffic or clearance iden
     }
   ],
   "assets": {
-    "video_main": {
-      "asset_type": "video",
-      "url": "https://cdn.novabrands.example/tv/summer-30.mxf",
-      "duration_ms": 30000,
-      "width": 1920,
-      "height": 1080,
-      "container_format": "mxf",
-      "video_codec": "mpeg2",
-      "frame_rate": "29.97",
-      "audio_codec": "pcm"
-    }
+    "video_main": [
+      {
+        "asset_type": "video",
+        "url": "https://cdn.novabrands.example/tv/summer-30.mxf",
+        "duration_ms": 30000,
+        "width": 1920,
+        "height": 1080,
+        "container_format": "mxf",
+        "video_codec": "mpeg2",
+        "frame_rate": "29.97",
+        "audio_codec": "pcm"
+      }
+    ]
   }
 }
 ```

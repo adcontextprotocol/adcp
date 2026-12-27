@@ -203,14 +203,14 @@ Returns **either** `{ media_buy_id, packages: [...], confirmed_at }` (sync) **or
       "format_kind": "video_hosted",
       "format_option_ref": { "scope": "product", "format_option_id": "video_1920x1080_30s" },
       "assets": {
-        "video_main": {
+        "video_main": [{
           "asset_type": "video",
           "url": "https://cdn.acme.example/video-30s.mp4",
           "mime_type": "video/mp4",
           "width": 1920,
           "height": 1080,
           "duration_ms": 30000
-        }
+        }]
       }
     }
   ]

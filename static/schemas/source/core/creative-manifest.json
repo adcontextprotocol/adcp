@@ -24,17 +24,12 @@
     },
     "assets": {
       "type": "object",
-      "description": "Map of slot keys to actual asset content. Legacy named-format path: each key matches an `asset_id` from the format's `assets` array (e.g., 'banner_image', 'clickthrough_url', 'video_file', 'vast_tag'). 3.1+ canonical-format path: each key matches an `asset_group_id` from the format's `slots` declaration drawn from the canonical vocabulary registry (e.g., 'images_landscape', 'video', 'published_post', 'landing_page_url', 'vast_tag', 'script', 'creative_brief'). Either path produces the same envelope shape; only the slot-key vocabulary differs.\n\nEach slot value is **either** a single asset object (most slots — image, video, published_post, vast_tag, landing_page_url, etc.) **or** an array of asset objects (slots with `min`/`max` counts on the format declaration — `cards` on `image_carousel`, `headlines` / `descriptions` / `images_landscape` on `responsive_creative`, etc.). Single-vs-array shape is governed by the format's `slots[].min` and `slots[].max` parameters: when `max > 1` (or when the slot is conceptually a pool), the value MUST be an array; when the slot is single-valued, the value MUST be a single object. Each asset value (single or array element) carries an `asset_type` discriminator (image, video, audio, vast, daast, text, markdown, url, html, css, webhook, javascript, brief, catalog, published_post, zip, card) that selects the matching asset schema. Validators with OpenAPI-style discriminator support use `asset_type` to report errors against only the selected branch instead of all branches.",
+      "description": "Map of slot keys to actual asset content. Legacy named-format path: each key matches an `asset_id` from the format's `assets` array (e.g., 'banner_image', 'clickthrough_url', 'video_file', 'vast_tag'). 3.1+ canonical-format path: each key matches an `asset_group_id` from the format's `slots` declaration drawn from the canonical vocabulary registry (e.g., 'images_landscape', 'video', 'published_post', 'landing_page_url', 'vast_tag', 'script', 'creative_brief'). Either path produces the same envelope shape; only the slot-key vocabulary differs.\n\nEach slot value is an array of asset objects. A single-valued slot (most slots — image, video, published_post, vast_tag, landing_page_url, etc.) carries a one-item array; a slot with `min`/`max` counts on the format declaration (`cards` on `image_carousel`, `headlines` / `descriptions` / `images_landscape` on `responsive_creative`, etc.) carries as many items as its `slots[].min` and `slots[].max` allow. 4.0 removes the single-object slot value (#8477); a 3.x counterparty may still send one. Each asset (array element) carries an `asset_type` discriminator (image, video, audio, vast, daast, text, markdown, url, html, css, webhook, javascript, brief, catalog, published_post, zip, card) that selects the matching asset schema. Validators with OpenAPI-style discriminator support use `asset_type` to report errors against only the selected branch instead of all branches.",
       "patternProperties": {
         "^": {
-          "oneOf": [
-            { "$ref": "/schemas/core/assets/asset-union.json", "deprecated": true, "x-deprecated-in": "3.3.0", "x-removed-in": "4.0.0", "description": "Deprecated in 3.3, removed in 4.0. The single-value form: send a one-item array instead when the release in use with the counterparty is 3.1 or later. 3.0 accepts only the single value." },
-            {
-              "type": "array",
-              "items": { "$ref": "/schemas/core/assets/asset-union.json" },
-              "minItems": 1
-            }
-          ]
+          "type": "array",
+          "items": { "$ref": "/schemas/core/assets/asset-union.json" },
+          "minItems": 1
         }
       },
       "additionalProperties": true
@@ -118,29 +113,14 @@
           "assets": {
             "patternProperties": {
               ".*": {
-                "allOf": [
-                  {
-                    "if": {
-                      "type": "object",
-                      "properties": { "asset_type": { "const": "vast" } },
-                      "required": ["asset_type"]
-                    },
-                    "then": { "required": ["vast_version"] }
+                "items": {
+                  "if": {
+                    "type": "object",
+                    "properties": { "asset_type": { "const": "vast" } },
+                    "required": ["asset_type"]
                   },
-                  {
-                    "if": { "type": "array" },
-                    "then": {
-                      "items": {
-                        "if": {
-                          "type": "object",
-                          "properties": { "asset_type": { "const": "vast" } },
-                          "required": ["asset_type"]
-                        },
-                        "then": { "required": ["vast_version"] }
-                      }
-                    }
-                  }
-                ]
+                  "then": { "required": ["vast_version"] }
+                }
               }
             }
           }
@@ -153,30 +133,34 @@
     {
       "format_kind": "video_hosted",
       "assets": {
-        "video_brief": {
-          "asset_type": "video_brief",
-          "segments": [
-            {
-              "order": 1,
-              "duration_ms": 6000,
-              "prompt": "Show Acme's trail boot crossing a mountain stream."
-            }
-          ]
-        }
+        "video_brief": [
+          {
+            "asset_type": "video_brief",
+            "segments": [
+              {
+                "order": 1,
+                "duration_ms": 6000,
+                "prompt": "Show Acme's trail boot crossing a mountain stream."
+              }
+            ]
+          }
+        ]
       }
     },
     {
       "format_kind": "audio_hosted",
       "assets": {
-        "audio_main": {
-          "asset_type": "audio",
-          "url": "https://cdn.acmeoutdoor.example/trail-pro-30s.mp3",
-          "duration_ms": 30000,
-          "container_format": "mp3",
-          "bitrate_kbps": 192,
-          "loudness_lufs": -16,
-          "true_peak_dbfs": -2
-        }
+        "audio_main": [
+          {
+            "asset_type": "audio",
+            "url": "https://cdn.acmeoutdoor.example/trail-pro-30s.mp3",
+            "duration_ms": 30000,
+            "container_format": "mp3",
+            "bitrate_kbps": 192,
+            "loudness_lufs": -16,
+            "true_peak_dbfs": -2
+          }
+        ]
       }
     },
     {
@@ -186,12 +170,14 @@
         "format_option_id": "streaming_audio_vast_30s"
       },
       "assets": {
-        "vast_tag": {
-          "asset_type": "vast",
-          "delivery_type": "url",
-          "url": "https://ads.acmeaudio.example/vast/audio-30s",
-          "vast_version": "4.3"
-        }
+        "vast_tag": [
+          {
+            "asset_type": "vast",
+            "delivery_type": "url",
+            "url": "https://ads.acmeaudio.example/vast/audio-30s",
+            "vast_version": "4.3"
+          }
+        ]
       }
     },
     {
@@ -207,28 +193,32 @@
         }
       ],
       "assets": {
-        "video_main": {
-          "asset_type": "video",
-          "url": "https://cdn.novabrands.example/tv/summer-30.mxf",
-          "duration_ms": 30000,
-          "width": 1920,
-          "height": 1080,
-          "container_format": "mxf",
-          "video_codec": "mpeg2",
-          "frame_rate": "29.97",
-          "audio_codec": "pcm"
-        }
+        "video_main": [
+          {
+            "asset_type": "video",
+            "url": "https://cdn.novabrands.example/tv/summer-30.mxf",
+            "duration_ms": 30000,
+            "width": 1920,
+            "height": 1080,
+            "container_format": "mxf",
+            "video_codec": "mpeg2",
+            "frame_rate": "29.97",
+            "audio_codec": "pcm"
+          }
+        ]
       }
     },
     {
       "format_kind": "html5",
       "assets": {
-        "html5_bundle": {
-          "asset_type": "zip",
-          "url": "https://cdn.acme.example/creatives/spring-300x250.zip",
-          "width": 300,
-          "height": 250
-        }
+        "html5_bundle": [
+          {
+            "asset_type": "zip",
+            "url": "https://cdn.acme.example/creatives/spring-300x250.zip",
+            "width": 300,
+            "height": 250
+          }
+        ]
       }
     },
     {
@@ -244,18 +234,20 @@
         }
       ],
       "assets": {
-        "audio_main": {
-          "asset_type": "audio",
-          "url": "https://cdn.novamotors.example/radio/summer-30.wav",
-          "duration_ms": 30000,
-          "container_format": "wav",
-          "codec": "pcm",
-          "sampling_rate_hz": 48000,
-          "channels": "stereo",
-          "bitrate_kbps": 1536,
-          "loudness_lufs": -16,
-          "true_peak_dbfs": -2
-        }
+        "audio_main": [
+          {
+            "asset_type": "audio",
+            "url": "https://cdn.novamotors.example/radio/summer-30.wav",
+            "duration_ms": 30000,
+            "container_format": "wav",
+            "codec": "pcm",
+            "sampling_rate_hz": 48000,
+            "channels": "stereo",
+            "bitrate_kbps": 1536,
+            "loudness_lufs": -16,
+            "true_peak_dbfs": -2
+          }
+        ]
       }
     },
     {
@@ -267,35 +259,41 @@
         }
       },
       "assets": {
-        "banner_image": {
-          "asset_type": "image",
-          "url": "https://cdn.novabrands.example.com/hero_ai.jpg",
-          "width": 300,
-          "height": 250,
-          "provenance": {
-            "digital_source_type": "trained_algorithmic_media",
-            "ai_tool": {
-              "name": "DALL-E 3",
-              "version": "3.0",
-              "provider": "OpenAI"
-            },
-            "human_oversight": "selected",
-            "declared_by": {
-              "role": "agency"
-            },
-            "c2pa": {
-              "manifest_url": "https://cdn.novabrands.example.com/c2pa/hero_ai.c2pa"
+        "banner_image": [
+          {
+            "asset_type": "image",
+            "url": "https://cdn.novabrands.example.com/hero_ai.jpg",
+            "width": 300,
+            "height": 250,
+            "provenance": {
+              "digital_source_type": "trained_algorithmic_media",
+              "ai_tool": {
+                "name": "DALL-E 3",
+                "version": "3.0",
+                "provider": "OpenAI"
+              },
+              "human_oversight": "selected",
+              "declared_by": {
+                "role": "agency"
+              },
+              "c2pa": {
+                "manifest_url": "https://cdn.novabrands.example.com/c2pa/hero_ai.c2pa"
+              }
             }
           }
-        },
-        "headline": {
-          "asset_type": "text",
-          "content": "Nutrition dogs love"
-        },
-        "clickthrough_url": {
-          "asset_type": "url",
-          "url": "https://novabrands.example.com/products?campaign={MEDIA_BUY_ID}"
-        }
+        ],
+        "headline": [
+          {
+            "asset_type": "text",
+            "content": "Nutrition dogs love"
+          }
+        ],
+        "clickthrough_url": [
+          {
+            "asset_type": "url",
+            "url": "https://novabrands.example.com/products?campaign={MEDIA_BUY_ID}"
+          }
+        ]
       }
     },
     {
@@ -307,19 +305,21 @@
       "representation_selection": {
         "creative_id": "cr_launch_mrec",
         "revision_id": "rev_2026_08_22_1",
-        "revision_content_digest": "sha256:13358fdf61931ccab0567451eb1a5968786a50d31cee8c384e332b39c3d444d4",
+        "revision_content_digest": "sha256:3de77f775591adf560af1fbc232bdd26b84940ad02ed65d6b8bc90f44e97b4a3",
         "selected_representation_id": "source-paired",
         "strategy": "representation_order",
-        "selected_output_digest": "sha256:02735eb8341dc1c2c25b63d20a0a675577407f7500084a67a6ad71ac1bd0e4c3",
+        "selected_output_digest": "sha256:afbb9d4fe46c066e1ec43cfeb45614c911c802c3814965d037117d304bee1489",
         "resolved_by": "seller"
       },
       "assets": {
-        "serving_tag": {
-          "asset_type": "display_tag",
-          "delivery_type": "paired_redirect",
-          "ad_request_url": "https://ads.acme-example.com/ad?slot=42",
-          "clickthrough_url": "https://click.acme-example.com/redirect"
-        }
+        "serving_tag": [
+          {
+            "asset_type": "display_tag",
+            "delivery_type": "paired_redirect",
+            "ad_request_url": "https://ads.acme-example.com/ad?slot=42",
+            "clickthrough_url": "https://click.acme-example.com/redirect"
+          }
+        ]
       }
     },
     {
@@ -329,11 +329,13 @@
         "format_option_id": "product_carousel"
       },
       "assets": {
-        "source_catalog": {
-          "asset_type": "catalog",
-          "type": "product",
-          "catalog_id": "winter-products"
-        }
+        "source_catalog": [
+          {
+            "asset_type": "catalog",
+            "type": "product",
+            "catalog_id": "winter-products"
+          }
+        ]
       }
     }
   ]

@@ -712,14 +712,18 @@
       "creative_manifest": {
         "format_kind": "image",
         "assets": {
-          "ad_tag": {
-            "asset_type": "javascript",
-            "content": "<script src=\"https://cdn.example.com/frameworks/js/sdk.js\"></script><script>AdSDK.createBanner({clickTag:'https://publisher.example.com/click/abc123',width:300,height:250,id:'ft_88201_{CACHEBUSTER}'});</script>"
-          },
-          "clickthrough_url": {
-            "asset_type": "url",
-            "url": "https://acmecorp.example.com/holiday-sale?campaign={MEDIA_BUY_ID}"
-          }
+          "ad_tag": [
+            {
+              "asset_type": "javascript",
+              "content": "<script src=\"https://cdn.example.com/frameworks/js/sdk.js\"></script><script>AdSDK.createBanner({clickTag:'https://publisher.example.com/click/abc123',width:300,height:250,id:'ft_88201_{CACHEBUSTER}'});</script>"
+            }
+          ],
+          "clickthrough_url": [
+            {
+              "asset_type": "url",
+              "url": "https://acmecorp.example.com/holiday-sale?campaign={MEDIA_BUY_ID}"
+            }
+          ]
         }
       }
     },
@@ -729,25 +733,33 @@
       "creative_manifest": {
         "format_kind": "image",
         "assets": {
-          "offering_catalog": {
-            "asset_type": "catalog",
-            "type": "offering",
-            "catalog_id": "winter-sale"
-          },
-          "banner_image": {
-            "asset_type": "image",
-            "url": "https://cdn.example.com/generated-banner.png",
-            "width": 300,
-            "height": 250
-          },
-          "headline": {
-            "asset_type": "text",
-            "content": "50% Off Winter Sale"
-          },
-          "clickthrough_url": {
-            "asset_type": "url",
-            "url": "https://mybrand.example.com/winter-sale?campaign={MEDIA_BUY_ID}"
-          }
+          "offering_catalog": [
+            {
+              "asset_type": "catalog",
+              "type": "offering",
+              "catalog_id": "winter-sale"
+            }
+          ],
+          "banner_image": [
+            {
+              "asset_type": "image",
+              "url": "https://cdn.example.com/generated-banner.png",
+              "width": 300,
+              "height": 250
+            }
+          ],
+          "headline": [
+            {
+              "asset_type": "text",
+              "content": "50% Off Winter Sale"
+            }
+          ],
+          "clickthrough_url": [
+            {
+              "asset_type": "url",
+              "url": "https://mybrand.example.com/winter-sale?campaign={MEDIA_BUY_ID}"
+            }
+          ]
         }
       }
     },
@@ -788,12 +800,14 @@
       "creative_manifest": {
         "format_kind": "image",
         "assets": {
-          "banner_image": {
-            "asset_type": "image",
-            "url": "https://cdn.novabrands.example/renders/talent-banner.png",
-            "width": 300,
-            "height": 250
-          }
+          "banner_image": [
+            {
+              "asset_type": "image",
+              "url": "https://cdn.novabrands.example/renders/talent-banner.png",
+              "width": 300,
+              "height": 250
+            }
+          ]
         },
         "rights": [
           {
@@ -802,13 +816,8 @@
               "url": "https://rights.novabrands.example/mcp",
               "id": "nova_rights"
             },
-            "uses": [
-              "likeness"
-            ],
-            "excluded_channels": [
-              "ctv",
-              "linear_tv"
-            ]
+            "uses": ["likeness"],
+            "excluded_channels": ["ctv", "linear_tv"]
           }
         ]
       },
@@ -830,21 +839,27 @@
       "creative_manifest": {
         "format_kind": "image",
         "assets": {
-          "offering_catalog": {
-            "asset_type": "catalog",
-            "type": "offering",
-            "catalog_id": "winter-sale"
-          },
-          "banner_image": {
-            "asset_type": "image",
-            "url": "https://cdn.creative-agent.com/generated/banner_12345.png",
-            "width": 300,
-            "height": 250
-          },
-          "clickthrough_url": {
-            "asset_type": "url",
-            "url": "https://mybrand.example.com/winter-sale?campaign={MEDIA_BUY_ID}"
-          }
+          "offering_catalog": [
+            {
+              "asset_type": "catalog",
+              "type": "offering",
+              "catalog_id": "winter-sale"
+            }
+          ],
+          "banner_image": [
+            {
+              "asset_type": "image",
+              "url": "https://cdn.creative-agent.com/generated/banner_12345.png",
+              "width": 300,
+              "height": 250
+            }
+          ],
+          "clickthrough_url": [
+            {
+              "asset_type": "url",
+              "url": "https://mybrand.example.com/winter-sale?campaign={MEDIA_BUY_ID}"
+            }
+          ]
         }
       }
     },
@@ -853,20 +868,26 @@
       "creative_manifest": {
         "format_kind": "image",
         "assets": {
-          "banner_image": {
-            "asset_type": "image",
-            "url": "https://cdn.creative-agent.com/resized/banner_67890.png",
-            "width": 300,
-            "height": 250
-          },
-          "headline": {
-            "asset_type": "text",
-            "content": "Spring Sale - 30% Off"
-          },
-          "clickthrough_url": {
-            "asset_type": "url",
-            "url": "https://mybrand.example.com/spring?campaign={MEDIA_BUY_ID}"
-          }
+          "banner_image": [
+            {
+              "asset_type": "image",
+              "url": "https://cdn.creative-agent.com/resized/banner_67890.png",
+              "width": 300,
+              "height": 250
+            }
+          ],
+          "headline": [
+            {
+              "asset_type": "text",
+              "content": "Spring Sale - 30% Off"
+            }
+          ],
+          "clickthrough_url": [
+            {
+              "asset_type": "url",
+              "url": "https://mybrand.example.com/spring?campaign={MEDIA_BUY_ID}"
+            }
+          ]
         }
       }
     },
@@ -875,20 +896,26 @@
       "creative_manifest": {
         "format_kind": "image",
         "assets": {
-          "banner_image": {
-            "asset_type": "image",
-            "url": "https://cdn.creative-agent.com/mobile/banner_mobile_123.png",
-            "width": 320,
-            "height": 50
-          },
-          "headline": {
-            "asset_type": "text",
-            "content": "New Collection - Shop Now"
-          },
-          "clickthrough_url": {
-            "asset_type": "url",
-            "url": "https://mybrand.example.com/new?campaign={MEDIA_BUY_ID}"
-          }
+          "banner_image": [
+            {
+              "asset_type": "image",
+              "url": "https://cdn.creative-agent.com/mobile/banner_mobile_123.png",
+              "width": 320,
+              "height": 50
+            }
+          ],
+          "headline": [
+            {
+              "asset_type": "text",
+              "content": "New Collection - Shop Now"
+            }
+          ],
+          "clickthrough_url": [
+            {
+              "asset_type": "url",
+              "url": "https://mybrand.example.com/new?campaign={MEDIA_BUY_ID}"
+            }
+          ]
         }
       }
     },
@@ -897,21 +924,27 @@
       "creative_manifest": {
         "format_kind": "image",
         "assets": {
-          "offering_catalog": {
-            "asset_type": "catalog",
-            "type": "offering",
-            "catalog_id": "spring-promo"
-          },
-          "banner_image": {
-            "asset_type": "image",
-            "url": "https://cdn.creative-agent.com/generated/spring_abc123.png",
-            "width": 300,
-            "height": 250
-          },
-          "clickthrough_url": {
-            "asset_type": "url",
-            "url": "https://novabrands.com/spring"
-          }
+          "offering_catalog": [
+            {
+              "asset_type": "catalog",
+              "type": "offering",
+              "catalog_id": "spring-promo"
+            }
+          ],
+          "banner_image": [
+            {
+              "asset_type": "image",
+              "url": "https://cdn.creative-agent.com/generated/spring_abc123.png",
+              "width": 300,
+              "height": 250
+            }
+          ],
+          "clickthrough_url": [
+            {
+              "asset_type": "url",
+              "url": "https://novabrands.com/spring"
+            }
+          ]
         }
       },
       "preview": {
@@ -965,35 +998,45 @@
       "creative_manifest": {
         "format_kind": "sponsored_placement",
         "assets": {
-          "product_catalog": {
-            "asset_type": "catalog",
-            "type": "product",
-            "catalog_id": "spring_sale_2026"
-          },
-          "card_1_image": {
-            "asset_type": "image",
-            "url": "https://cdn.creative-agent.com/draft/card1_abc123.jpg",
-            "width": 400,
-            "height": 400
-          },
-          "card_2_image": {
-            "asset_type": "image",
-            "url": "https://cdn.creative-agent.com/draft/card2_def456.jpg",
-            "width": 400,
-            "height": 400
-          },
-          "card_3_image": {
-            "asset_type": "image",
-            "url": "https://cdn.creative-agent.com/draft/card3_ghi789.jpg",
-            "width": 400,
-            "height": 400
-          },
-          "card_4_image": {
-            "asset_type": "image",
-            "url": "https://cdn.creative-agent.com/draft/card4_jkl012.jpg",
-            "width": 400,
-            "height": 400
-          }
+          "product_catalog": [
+            {
+              "asset_type": "catalog",
+              "type": "product",
+              "catalog_id": "spring_sale_2026"
+            }
+          ],
+          "card_1_image": [
+            {
+              "asset_type": "image",
+              "url": "https://cdn.creative-agent.com/draft/card1_abc123.jpg",
+              "width": 400,
+              "height": 400
+            }
+          ],
+          "card_2_image": [
+            {
+              "asset_type": "image",
+              "url": "https://cdn.creative-agent.com/draft/card2_def456.jpg",
+              "width": 400,
+              "height": 400
+            }
+          ],
+          "card_3_image": [
+            {
+              "asset_type": "image",
+              "url": "https://cdn.creative-agent.com/draft/card3_ghi789.jpg",
+              "width": 400,
+              "height": 400
+            }
+          ],
+          "card_4_image": [
+            {
+              "asset_type": "image",
+              "url": "https://cdn.creative-agent.com/draft/card4_jkl012.jpg",
+              "width": 400,
+              "height": 400
+            }
+          ]
         }
       },
       "expires_at": "2026-03-02T06:00:00Z"

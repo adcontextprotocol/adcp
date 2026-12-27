@@ -295,16 +295,16 @@
       "creative_manifest": {
         "format_kind": "agent_placement",
         "assets": {
-          "brief": {
-            "asset_type": "brief",
-            "name": "Sustainability story",
-            "objective": "awareness",
-            "messaging": {
-              "key_messages": [
-                "Highlight our sustainability story. Match tone to editorial context."
-              ]
+          "brief": [
+            {
+              "asset_type": "brief",
+              "name": "Sustainability story",
+              "objective": "awareness",
+              "messaging": {
+                "key_messages": ["Highlight our sustainability story. Match tone to editorial context."]
+              }
             }
-          }
+          ]
         }
       },
       "inputs": [
@@ -327,16 +327,20 @@
       "creative_manifest": {
         "format_kind": "native_in_feed",
         "assets": {
-          "hero_image": {
-            "asset_type": "image",
-            "url": "https://cdn.example.com/hero.jpg",
-            "width": 1200,
-            "height": 627
-          },
-          "headline": {
-            "asset_type": "text",
-            "content": "Veterinarian Recommended"
-          }
+          "hero_image": [
+            {
+              "asset_type": "image",
+              "url": "https://cdn.example.com/hero.jpg",
+              "width": 1200,
+              "height": 627
+            }
+          ],
+          "headline": [
+            {
+              "asset_type": "text",
+              "content": "Veterinarian Recommended"
+            }
+          ]
         }
       },
       "inputs": [

@@ -222,35 +222,41 @@ A creative where the image is AI-generated but the copy is human-written. The ma
     }
   },
   "assets": {
-    "banner_image": {
-      "asset_type": "image",
-      "url": "https://cdn.novabrands.example.com/hero_ai.jpg",
-      "width": 300,
-      "height": 250,
-      "provenance": {
-        "digital_source_type": "trained_algorithmic_media",
-        "ai_tool": {
-          "name": "DALL-E 3",
-          "version": "3.0",
-          "provider": "OpenAI"
-        },
-        "human_oversight": "selected",
-        "declared_by": {
-          "role": "agency"
-        },
-        "c2pa": {
-          "manifest_url": "https://cdn.novabrands.example.com/c2pa/hero_ai.c2pa"
+    "banner_image": [
+      {
+        "asset_type": "image",
+        "url": "https://cdn.novabrands.example.com/hero_ai.jpg",
+        "width": 300,
+        "height": 250,
+        "provenance": {
+          "digital_source_type": "trained_algorithmic_media",
+          "ai_tool": {
+            "name": "DALL-E 3",
+            "version": "3.0",
+            "provider": "OpenAI"
+          },
+          "human_oversight": "selected",
+          "declared_by": {
+            "role": "agency"
+          },
+          "c2pa": {
+            "manifest_url": "https://cdn.novabrands.example.com/c2pa/hero_ai.c2pa"
+          }
         }
       }
-    },
-    "headline": {
-      "asset_type": "text",
-      "content": "Nutrition dogs love"
-    },
-    "clickthrough_url": {
-      "asset_type": "url",
-      "url": "https://novabrands.example.com/products?campaign={MEDIA_BUY_ID}"
-    }
+    ],
+    "headline": [
+      {
+        "asset_type": "text",
+        "content": "Nutrition dogs love"
+      }
+    ],
+    "clickthrough_url": [
+      {
+        "asset_type": "url",
+        "url": "https://novabrands.example.com/products?campaign={MEDIA_BUY_ID}"
+      }
+    ]
   }
 }
 ```
