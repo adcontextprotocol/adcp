@@ -29,7 +29,8 @@
  *   ref-absolute-url            a $ref is an absolute URL (source refs are /schemas/<path>)
  *   ref-into-other-file         a $ref points inside another file (/schemas/<path>#/...);
  *                               a schema used from another file gets its own path
- *   ref-local-not-defs          a local $ref is not #/$defs/<name>
+ *   ref-local-not-defs          a local $ref is not #/$defs/<name> (a #/definitions/<name> ref
+ *                               is a finding too)
  *   definitions-keyword         a "definitions" block (4.0 uses the "$defs" keyword)
  *
  * id-not-path has no finding on main, so it holds for every schema from now on.
@@ -40,15 +41,21 @@
  * `x-removed-in`. An alias is checked by id-not-path and the $ref rules only, so the old URL
  * keeps resolving without a finding at the old path.
  *
- * Existing findings are in lint-schema-paths-baseline.json. A new finding fails.
+ * Existing findings are in lint-schema-paths-baseline.json. A new finding fails, and so
+ * does a stale entry. With --baseline-ref <ref> (CI passes the pull request's target
+ * branch in ADCP_SCHEMA_PATHS_BASELINE_REF), an entry that the target branch's baseline
+ * lacks fails too, so the baseline only shrinks.
  */
 
 'use strict';
 
 const path = require('node:path');
-const { escapePointerToken, isSchema, loadSchemaTree, runCli, walkSchema } = require('./schema-convention-lint.cjs');
+const { execFileSync } = require('node:child_process');
+const { escapePointerToken, isSchema, loadSchemaTree, readArg, readBaseline, REPO_ROOT, runCli, walkSchema } = require('./schema-convention-lint.cjs');
 
 const DEFAULT_BASELINE_PATH = path.join(__dirname, 'lint-schema-paths-baseline.json');
+const BASELINE_REPO_PATH = 'scripts/lint-schema-paths-baseline.json';
+const BASELINE_REF_ENV = 'ADCP_SCHEMA_PATHS_BASELINE_REF';
 const PROTOCOL_ENUM_PATH = 'enums/adcp-protocol.json';
 
 const KEBAB = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -275,7 +282,7 @@ function collectFindings(registry) {
           add('ref-into-other-file', rel, at, `${ref}: reference the file root; give the target its own file`);
         }
       } else if (ref.startsWith('#')) {
-        if (!/^#\/(\$defs|definitions)\/[^/]+$/.test(ref)) {
+        if (!/^#\/\$defs\/[^/]+$/.test(ref)) {
           add('ref-local-not-defs', rel, at, `${ref}: local refs are #/$defs/<name>`);
         }
       } else {
@@ -313,11 +320,48 @@ function lintSchemaPaths({ schemasDir } = {}) {
 
 module.exports = { DEFAULT_BASELINE_PATH, canonicalSchema, collectFindings, isAlias, lintSchemaPaths, registeredTasks };
 
+/**
+ * The baseline only shrinks: every entry must already be in the previous
+ * baseline, read from a git ref (--baseline-ref, or ADCP_SCHEMA_PATHS_BASELINE_REF
+ * in CI) or from a file (--previous-baseline). Returns the entries that grew it.
+ */
+function grownEntries(argv) {
+  const previousFile = readArg(argv, '--previous-baseline', '');
+  // The environment names the target branch for the repository's own baseline,
+  // not for a --baseline given on the command line.
+  const ref = readArg(argv, '--baseline-ref', argv.includes('--baseline') ? '' : process.env[BASELINE_REF_ENV] || '');
+  let previous;
+  if (previousFile) {
+    previous = readBaseline(path.resolve(previousFile));
+  } else if (ref) {
+    const listed = execFileSync('git', ['ls-tree', '--name-only', ref, '--', BASELINE_REPO_PATH], { cwd: REPO_ROOT, encoding: 'utf8' });
+    if (!listed.trim()) {
+      console.log(`No baseline at ${ref}; skipping the shrink-only check.`);
+      return [];
+    }
+    const text = execFileSync('git', ['show', `${ref}:${BASELINE_REPO_PATH}`], { cwd: REPO_ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+    previous = { entries: JSON.parse(text).entries || [] };
+  } else {
+    return [];
+  }
+  const key = (entry) => `${entry.rule} ${entry.site}`;
+  const before = new Set(previous.entries.map(key));
+  const current = readBaseline(path.resolve(readArg(argv, '--baseline', DEFAULT_BASELINE_PATH)));
+  return current.entries.filter((entry) => !before.has(key(entry)));
+}
+
 if (require.main === module) {
-  process.exitCode = runCli({
+  const argv = process.argv.slice(2);
+  const grown = argv.includes('--update-baseline') ? [] : grownEntries(argv);
+  for (const entry of grown) {
+    console.error(`  - baseline entry not in the previous baseline: [${entry.rule}] ${entry.site}. The baseline only shrinks: fix the finding instead.`);
+  }
+  const status = runCli({
     name: 'schema-path lint',
     defaultBaselinePath: DEFAULT_BASELINE_PATH,
     baselineComment: 'Schemas whose path, name or $ref form breaks the one-path rule (scripts/lint-schema-paths.cjs, #8903). A new finding fails. Fixes that move no file land in 4.0.0; moves land in 4.x with an alias at the old path.',
     lint: lintSchemaPaths,
+    argv,
   });
+  process.exitCode = grown.length ? 1 : status;
 }
