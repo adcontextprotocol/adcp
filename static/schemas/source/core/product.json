@@ -36,19 +36,10 @@
       },
       "uniqueItems": true
     },
-    "format_ids": {
-      "type": "array",
-      "deprecated": true,
-      "x-removed-in": "4.0.0",
-      "description": "Deprecated in AdCP 3.2; removed in AdCP 4.0. Legacy named-format compatibility path. Products MUST carry `format_ids`, `format_options`, or both during the 3.x migration window. New products MUST author canonical `format_options[]`; sellers MAY additionally project those declarations to `format_ids` for legacy buyers. When both fields are present they MUST describe the same underlying formats, and buyers MUST prefer `format_options`. Do not author a new product from `format_ids` alone.",
-      "items": {
-        "$ref": "/schemas/core/format-id.json"
-      }
-    },
     "format_options": {
       "type": "array",
       "minItems": 1,
-      "description": "Canonical format-option path: one or more inline format declarations the product accepts. Each element narrows a canonical format with parameters, slots, platform_extensions, and optional locale_policy. New 3.2 products MUST carry format_options; a seller MAY additionally project the same declarations to deprecated format_ids for older 3.x peers. A declaration carrying locale_policy is canonical-only because legacy format_ids cannot preserve locale eligibility; no product or placement format_id may project to an effective locale-constrained option.\n\nWhen placements are published, product-level format_options are the union of formats deliverable somewhere in the product and the upper bound for every placement. A placement's effective accepted set is the intersection of every applicable layer: (1) the product format_options; (2) the product placement's inline format_options, when present; and (3) for kind publisher_ref, the named publisher's adagents.json catalog narrowing. Resolve layer 3 by locating the matching placements[] entry: use its format_options when present, resolving bare format_option_id references against that same file's top-level formats[]; otherwise use top-level formats[] applicable to the placement's property_ids/property_tags. An omitted optional layer is unconstrained, but an unresolved publisher placement or format-option reference MUST fail closed. A publisher-referenced placement without inline product format_options therefore does NOT inherit the full product union when the publisher catalog supplies narrower placement or property-scoped acceptance.\n\nMatch publisher-declared options by {publisher_domain, format_option_id}, match product-local options by format_option_id when publisher_domain is omitted, and otherwise match declarations with the same format_kind whose narrower parameters satisfy the broader declaration. A product- or placement-level declaration MUST NOT introduce a format outside the product upper bound. Locale policy follows the same intersection. If the product locale policy is absent, a placement may introduce any concrete policy as a narrowing of an unconstrained option; when both are present, every placement range must be contained by a product range under RFC 4647 Basic Filtering. Locale eligibility is checked independently for every placement where an assignment may serve.\n\nFor a product or package containing multiple included placements, a single creative intended for every placement MUST lie in the intersection of every selected placement's effective set. Distinct per-placement creatives MAY use the union, but the selected creative set MUST cover every included placement; uncovered inventory MUST be rejected or refined, never silently omitted. If a product spans multiple publishers but omits placements[], there is no public routing key for per-placement creatives: its format_options MUST therefore be the common intersection accepted across every selected publisher/property scope. A seller that needs a union of publisher-specific formats MUST publish placements[] with publisher-scoped identities and narrowing. Commercial terms such as price, floor, availability, and deal eligibility are product facts, not format parameters.",
+      "description": "Canonical format-option path: one or more inline format declarations the product accepts. Each element narrows a canonical format with parameters, slots, platform_extensions, and optional locale_policy. Required: every product carries format_options. 4.0 removes `format_ids`, the 3.x named-format projection of these declarations (#7629). A declaration carrying locale_policy is canonical-only because a legacy format_id cannot preserve locale eligibility; no format_id (for example a v1_format_ref) may project to an effective locale-constrained option.\n\nWhen placements are published, product-level format_options are the union of formats deliverable somewhere in the product and the upper bound for every placement. A placement's effective accepted set is the intersection of every applicable layer: (1) the product format_options; (2) the product placement's inline format_options, when present; and (3) for kind publisher_ref, the named publisher's adagents.json catalog narrowing. Resolve layer 3 by locating the matching placements[] entry: use its format_options when present, resolving bare format_option_id references against that same file's top-level formats[]; otherwise use top-level formats[] applicable to the placement's property_ids/property_tags. An omitted optional layer is unconstrained, but an unresolved publisher placement or format-option reference MUST fail closed. A publisher-referenced placement without inline product format_options therefore does NOT inherit the full product union when the publisher catalog supplies narrower placement or property-scoped acceptance.\n\nMatch publisher-declared options by {publisher_domain, format_option_id}, match product-local options by format_option_id when publisher_domain is omitted, and otherwise match declarations with the same format_kind whose narrower parameters satisfy the broader declaration. A product- or placement-level declaration MUST NOT introduce a format outside the product upper bound. Locale policy follows the same intersection. If the product locale policy is absent, a placement may introduce any concrete policy as a narrowing of an unconstrained option; when both are present, every placement range must be contained by a product range under RFC 4647 Basic Filtering. Locale eligibility is checked independently for every placement where an assignment may serve.\n\nFor a product or package containing multiple included placements, a single creative intended for every placement MUST lie in the intersection of every selected placement's effective set. Distinct per-placement creatives MAY use the union, but the selected creative set MUST cover every included placement; uncovered inventory MUST be rejected or refined, never silently omitted. If a product spans multiple publishers but omits placements[], there is no public routing key for per-placement creatives: its format_options MUST therefore be the common intersection accepted across every selected publisher/property scope. A seller that needs a union of publisher-specific formats MUST publish placements[] with publisher-scoped identities and narrowing. Commercial terms such as price, floor, availability, and deal eligibility are product facts, not format parameters.",
       "items": {
         "$ref": "/schemas/core/product-format-declaration.json"
       },
@@ -167,8 +158,9 @@
       "minItems": 1
     },
     "cancellation_policy": {
-      "$ref": "/schemas/core/cancellation-policy.json",
-      "description": "Cancellation terms for this product. Declares the minimum notice period required before cancellation takes effect and any penalties for insufficient notice. Relevant for guaranteed delivery products. Buyers accept these terms by creating a media buy against the product."
+      "allOf": [{ "$ref": "/schemas/core/cancellation-policy.json" }],
+      "not": { "anyOf": [{ "required": ["dated_shares"] }, { "required": ["canceled_amount"] }] },
+      "description": "Cancellation terms for this product. Declares the minimum notice period required before cancellation takes effect, any penalties for insufficient notice, and how much of the commitment may be cancelled. Relevant for guaranteed delivery products. Buyers accept these terms by creating a media buy against the product."
     },
     "hold_policy": {
       "$ref": "/schemas/core/hold-policy.json",
@@ -439,87 +431,12 @@
       "description": "Expiration timestamp. Required for request-specific configured products whose targeting resolution, price, forecast, inventory, or terms are time-bound. After this time, a seller that still recognizes the issued configured ID within the authenticated account and referenced discovery/refinement lineage rejects create_media_buy with PRODUCT_EXPIRED and the buyer re-runs get_products. Once the seller no longer retains an expiry tombstone, or whenever the ID belongs to another account or lineage, PRODUCT_NOT_FOUND applies instead; sellers are not required to retain tombstones indefinitely and MUST NOT disclose cross-tenant existence through error choice."
     },
     "product_card": {
-      "type": "object",
-      "description": "Optional standard visual card for displaying this product in user interfaces (catalog browsers, dashboards, agent UIs). Distinct from `format` — product_card describes the UI rendering of the product itself, not the ad creative the product accepts. Typed inline; no format_id indirection. Receivers render the card directly from these fields.",
-      "properties": {
-        "image": {
-          "$ref": "/schemas/core/assets/image-asset.json",
-          "description": "Hero image for the card. Recommended ~300x400 (4:3 portrait) for the standard card layout; receivers may scale."
-        },
-        "title": {
-          "type": "string",
-          "description": "Card title (typically the product name).",
-          "maxLength": 60
-        },
-        "description": {
-          "type": "string",
-          "description": "Short descriptive blurb shown below the title.",
-          "maxLength": 200
-        },
-        "price_label": {
-          "type": "string",
-          "description": "Formatted price or pricing summary (e.g., 'From $5 CPM', 'Auction floor $0.50 CPC'). Free-text — receivers render verbatim.",
-          "maxLength": 30
-        },
-        "cta_label": {
-          "type": "string",
-          "description": "Call-to-action button label (e.g., 'View details', 'Get proposal').",
-          "maxLength": 25
-        }
-      },
-      "additionalProperties": true
+      "$ref": "/schemas/core/product-card.json",
+      "description": "Optional standard visual card for displaying this product in user interfaces. Seller-supplied display content; see core/product-card.json."
     },
     "product_card_detailed": {
-      "type": "object",
-      "description": "Optional detailed card with hero + carousel + structured specifications, for rich product presentation (media-kit-style pages, full product detail views). Distinct from `format` — describes the UI rendering of the product itself, not the ad creative the product accepts. Typed inline; no format_id indirection.",
-      "properties": {
-        "hero_image": {
-          "$ref": "/schemas/core/assets/image-asset.json",
-          "description": "Primary hero image at the top of the detailed view."
-        },
-        "carousel_images": {
-          "type": "array",
-          "description": "Additional images for a swipeable carousel below the hero.",
-          "items": { "$ref": "/schemas/core/assets/image-asset.json" }
-        },
-        "title": {
-          "type": "string",
-          "description": "Page title (typically the product name)."
-        },
-        "description": {
-          "type": "string",
-          "description": "Full descriptive copy. Markdown allowed in client renderers that support it; otherwise treat as plain text."
-        },
-        "specifications": {
-          "type": "array",
-          "description": "Structured key/value specifications (e.g., 'Aspect ratio: 9:16', 'Duration: 30s'). Each item is a labeled fact about the product.",
-          "items": {
-            "type": "object",
-            "required": ["label", "value"],
-            "properties": {
-              "label": { "type": "string", "maxLength": 60 },
-              "value": { "type": "string", "maxLength": 200 }
-            },
-            "additionalProperties": true
-          }
-        },
-        "price_label": {
-          "type": "string",
-          "description": "Formatted price or pricing summary."
-        },
-        "cta_label": {
-          "type": "string",
-          "description": "Call-to-action button label."
-        },
-        "reference_assets": {
-          "type": "array",
-          "description": "Typed seller collateral for buyer planning — coverage maps, sample renders, environment photos, media kits. Distinct from hero_image/carousel_images, which are display-oriented.",
-          "items": {
-            "$ref": "/schemas/core/product-card-reference-asset.json"
-          }
-        }
-      },
-      "additionalProperties": true
+      "$ref": "/schemas/core/product-card-detailed.json",
+      "description": "Optional detailed card for rich product presentation (media-kit-style pages, full product detail views). Seller-supplied display content; see core/product-card-detailed.json."
     },
     "collections": {
       "type": "array",
@@ -707,6 +624,7 @@
     "name",
     "description",
     "publisher_properties",
+    "format_options",
     "delivery_type",
     "pricing_options",
     "reporting_capabilities"
@@ -954,19 +872,6 @@
         },
         "required": ["signal_targeting_allowed"]
       }
-    }
-  ],
-  "anyOf": [
-    {
-      "title": "Named-format product",
-      "deprecated": true,
-      "description": "Deprecated 3.x compatibility branch. Product references one or more named formats by structured format_id ({ agent_url, id }). New 3.2 products use format_options.",
-      "required": ["format_ids"]
-    },
-    {
-      "title": "Canonical-format product",
-      "description": "Product carries one or more inline ProductFormatDeclarations, each narrowing a canonical format. This is the 3.1+ format-option path introduced by RFC #3305. A single-element `format_options` array is the 90% case; multi-element arrays declare that the product accepts any of the listed format options.",
-      "required": ["format_options"]
     }
   ],
   "additionalProperties": true

@@ -158,7 +158,10 @@ export async function planAssignmentOperations(
       if (slotProblem) return { errors: [error('VALIDATION_ERROR', slotProblem, `${at}.trackers`)] };
       if (existing >= 0) {
         const before = JSON.stringify(rows[existing]);
-        rows[existing] = { ...rows[existing], ...settings };
+        const merged = { ...rows[existing], ...settings };
+        // Supplied placement_ids replaces all routing, as on replace.
+        if (op.placement_ids !== undefined) delete merged.placement_refs;
+        rows[existing] = merged;
         if (JSON.stringify(rows[existing]) !== before) changed.add(mb.mediaBuyId);
       } else {
         const problem = await placeable();

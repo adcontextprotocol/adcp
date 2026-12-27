@@ -174,8 +174,8 @@ test("targeting-aware discovery accepts structured region include and exclude su
     delivery_type: "non_guaranteed",
     is_custom: true,
     expires_at: "2026-08-14T12:00:00Z",
-    format_ids: [
-      { agent_url: "https://creative.example", id: "display_300x250" },
+    format_options: [
+      { format_kind: "image", params: { width: 300, height: 250 } },
     ],
     pricing_options: [
       {
@@ -235,7 +235,7 @@ test("seller capabilities retain boolean compatibility and add precise region di
   ]);
   const base = {
     status: "completed",
-    adcp: { major_versions: [3], idempotency: { supported: false } },
+    adcp: { supported_versions: ['4.0'], idempotency: { supported: false } },
     supported_protocols: ["media_buy"],
   };
 

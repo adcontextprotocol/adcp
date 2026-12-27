@@ -35,6 +35,7 @@ The following `specialisms` fall under the `creative` domain. Each has its own c
 - Author against AdCP canonical formats: read `format_options[]`, choose the right `format_kind`, map `asset_source`, and explain how a product narrows the canonical contract
 - Use `preview_creative` in all three request modes — single, batch (5–10× faster for many creatives), and variant (retrieve historical renders from `get_creative_delivery`) — and choose `output_format: "html"` when bypassing the iframe speeds rendering
 - Understand creative agent pricing: the `pricing_options[]` array on discovery responses, how `pricing_option_id` flows through `build_creative` and `report_usage`, and why CPM ad servers show zero `vendor_cost` at build time while transformation agents do not
+- Recognize agents that bill out of band (`bills_through_adcp` false or absent) and treat missing pricing, and a `report_usage` response of `accepted: 0` with `BILLING_OUT_OF_BAND`, as a valid business model rather than a validation failure
 - Reason about tracker-slot presence — a format supports third-party measurement only if its `assets` array declares a tracker slot (e.g., `impression_tracker`). Broadcast formats intentionally omit tracker slots; measurement comes from panel and STB data via `billing_measurement`
 - Attach `industry_identifiers[]` to broadcast manifests with the correct `creative-identifier-type` (`ad_id`, `isci`, `clearcast_clock`, or `idcrea`), and give each cut (`:15` vs `:30`) its own traffic identifier
 - Validate logical image dimensions independently from intrinsic pixels and distinguish accepted `pixel_ratios` from a required rendition set
@@ -173,17 +174,38 @@ See the [Quickstart](/docs/quickstart) for a walkthrough of your first call.
    - `build_creative` with `account` — examine `pricing_option_id`, `vendor_cost`, and `consumption` (expect non-zero `vendor_cost` at build time, unlike the CPM ad server)
    - Compare: ad server discovers pricing on `list_creatives`, transformation agent discovers pricing on `list_transformers`. Ad server has zero build cost (CPM accrues at serve time), transformation agent has non-zero build cost (per-unit pricing)
 
+6. **Out-of-band billing** — Work through an ad server that bills under a flat license, so none of the pricing fields above appear:
+   - `get_adcp_capabilities` — `creative.bills_through_adcp` is `false`
+   - `list_creatives` returns no `pricing_options`, and `build_creative` returns no `pricing_option_id`
+   - If `report_usage` is sent anyway, the agent accepts nothing:
+
+     ```json
+     {
+       "accepted": 0,
+       "errors": [
+         {
+           "code": "BILLING_OUT_OF_BAND",
+           "message": "This account is billed under a flat license; usage is not billed through AdCP.",
+           "field": "usage[0]"
+         }
+       ]
+     }
+     ```
+
+   - Explain how you route this agent: skip pricing fields, do not retry, flag the account, and reconcile against the ad server's own billing export
+   - Explain why the absence of pricing is not a schema error
+
 <Note>
 **Vendor pricing is consistent across protocols**
 
-All vendor services use the same pattern: `pricing_options[]` on discovery responses, `pricing_option_id` in `report_usage`. Signals, content standards, creative agents, and property list agents all follow this.
+Vendor services that bill through AdCP use the same pattern: `pricing_options[]` on discovery responses, `pricing_option_id` in `report_usage`. Signals, content standards, creative agents, and property list agents all follow this.
 
 Vendors often offer multiple pricing options per creative — volume/commitment tiers (lower CPM at higher spend), context-specific rates (premium vs. standard placements), or different pricing models for different product lines (CPM for rich media, per-unit for social variants). The buyer selects the appropriate `pricing_option_id` and passes it in `report_usage`.
 </Note>
 
 ### Canonical formats
 
-6. **Canonical-formats authoring** — Using the validated reference fixtures in `static/examples/products/canonical/`: the multi-format display fixture (`nytimes_homepage_mrec.json`) and the generative video fixture (`veo_generative_video_15s.json`):
+7. **Canonical-formats authoring** — Using the validated reference fixtures in `static/examples/products/canonical/`: the multi-format display fixture (`nytimes_homepage_mrec.json`) and the generative video fixture (`veo_generative_video_15s.json`):
    - Read each product's `format_options[]` and identify every available `format_kind`
    - Select `format_option_id` when the product publishes one, and explain why a single-option product may not expose a separate selector
    - Explain why a creative-agent `capability_id` is not a substitute for a media-buy product's `format_option_id`
@@ -193,14 +215,14 @@ Vendors often offer multiple pricing options per creative — volume/commitment 
 
 ### Cross-platform skills
 
-7. **Format discovery** — Query sandbox agents for supported formats, compare requirements across publishers
-8. **Cross-platform adaptation** — Adapt one concept across display, video, and native formats using `build_creative` with `target_capability_ids`
-9. **Compliance** — Configure provenance metadata and disclosure requirements for AI-generated creatives
-10. **Preview modes** — Run `preview_creative` as `request_type: "single"`, then `"batch"` (submit 5 creatives in one call and measure the speedup), then `"variant"` against a prior `get_creative_delivery` result. Compare `output_format: "url"` vs `"html"` for rendering latency.
-11. **Tracker-slot audit** — For each sandbox format, inspect the `assets` array and determine whether it supports third-party measurement. Explain why assigning a DoubleVerify pixel to a broadcast spot won't work, and which `billing_measurement` vendor would instead.
-12. **Broadcast identifiers** — Build a broadcast manifest with distinct `industry_identifiers[]` for `:15` and `:30` cuts of the same spot. Verify the `creative-identifier-type` values and explain why each cut needs its own traffic identifier.
-13. **Pixel density and rendition coverage** — Validate the canonical image reference vectors at 1x and 2x. Show that a 600×500 asset can satisfy a logical 300×250 slot at 2x without creating a new logical placement; trigger `pixel_ratio_ambiguous` on an ambiguous undeclared density; then satisfy `required_pixel_ratios: [1, 2]` with exactly one valid rendition at each required density. Explain why accepted densities do not require every density unless `required_pixel_ratios` says so.
-14. **VAST, accessibility, and provenance** — Read `creative_specs.vast_validation` before syncing one structurally valid but document-invalid VAST asset and predict whether the seller may return `VAST_PARSE_FAILED`. For a format with `accessibility.requires_accessible_assets: true`, submit the applicable alt text, captions, or transcript and interpret a structured accessibility violation. Finally submit synthetic creative metadata that declares `synthetic_depiction` and provenance evidence; distinguish a declaration from an independent verifier result and do not treat unverified metadata as an attestation.
+8. **Format discovery** — Query sandbox agents for supported formats, compare requirements across publishers
+9. **Cross-platform adaptation** — Adapt one concept across display, video, and native formats using `build_creative` with `target_capability_ids`
+10. **Compliance** — Configure provenance metadata and disclosure requirements for AI-generated creatives
+11. **Preview modes** — Run `preview_creative` as `request_type: "single"`, then `"batch"` (submit 5 creatives in one call and measure the speedup), then `"variant"` against a prior `get_creative_delivery` result. Compare `output_format: "url"` vs `"html"` for rendering latency.
+12. **Tracker-slot audit** — For each sandbox format, inspect the `assets` array and determine whether it supports third-party measurement. Explain why assigning a DoubleVerify pixel to a broadcast spot won't work, and which `billing_measurement` vendor would instead.
+13. **Broadcast identifiers** — Build a broadcast manifest with distinct `industry_identifiers[]` for `:15` and `:30` cuts of the same spot. Verify the `creative-identifier-type` values and explain why each cut needs its own traffic identifier.
+14. **Pixel density and rendition coverage** — Validate the canonical image reference vectors at 1x and 2x. Show that a 600×500 asset can satisfy a logical 300×250 slot at 2x without creating a new logical placement; trigger `pixel_ratio_ambiguous` on an ambiguous undeclared density; then satisfy `required_pixel_ratios: [1, 2]` with exactly one valid rendition at each required density. Explain why accepted densities do not require every density unless `required_pixel_ratios` says so.
+15. **VAST, accessibility, and provenance** — Read `creative_specs.vast_validation` before syncing one structurally valid but document-invalid VAST asset and predict whether the seller may return `VAST_PARSE_FAILED`. For a format with `accessibility.requires_accessible_assets: true`, submit the applicable alt text, captions, or transcript and interpret a structured accessibility violation. Finally submit synthetic creative metadata that declares `synthetic_depiction` and provenance evidence; distinguish a declaration from an independent verifier result and do not treat unverified metadata as an attestation.
 
 ## Assessment
 
@@ -210,7 +232,7 @@ Vendors often offer multiple pricing options per creative — volume/commitment 
 | Cross-platform adaptation | 15% | Adapts creatives across display, video, native, preview, measurement, broadcast, and density-aware rendition workflows |
 | Canonical formats | 10% | Reads `format_options[]`, selects `format_kind` and `format_option_id`, explains single-option, multi-option, and `v1_format_ref[]` fan-out cardinality, maps `asset_source` values to buyer-provided, agent-synthesized, seller-rendered, seller-designed, and publisher-hosted workflows, and explains canonical-first/product-second validation order |
 | Compliance | 25% | Applies advertised VAST validation, configures accessibility and disclosures, and distinguishes provenance declarations from verified evidence |
-| Pricing and accounts | 15% | Understands rate cards, reads pricing from `list_creatives` and `list_transformers`, interprets build costs, closes the `report_usage` loop |
+| Pricing and accounts | 15% | Understands rate cards, reads pricing from `list_creatives` and `list_transformers`, interprets build costs, closes the `report_usage` loop, and handles an out-of-band biller without treating missing pricing as an error |
 | Analytical skill | 15% | Interprets creative feature evaluation and delivery results |
 
 Passing threshold: 70%.

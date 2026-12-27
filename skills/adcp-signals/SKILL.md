@@ -49,7 +49,7 @@ Discover signals based on natural language description, with deployment status a
     "max_cpm": 5.0,
     "catalog_types": ["marketplace"]
   },
-  "max_results": 5
+  "pagination": { "max_results": 5 }
 }
 ```
 
@@ -58,7 +58,7 @@ Discover signals based on natural language description, with deployment status a
 - `destinations` (array, optional): Filter signals to those activatable on specific agents/platforms. When omitted, returns all signals available on the current agent. Each item: `type`, `platform`/`agent_url`, optional `account`.
 - `countries` (array, optional): ISO 3166-1 alpha-2 country codes where signals will be used
 - `filters` (object, optional): Filter by `catalog_types`, `data_providers`, `max_cpm`, `min_coverage_percentage`
-- `max_results` (number, optional): Limit number of results
+- `pagination` (object, optional): `max_results` (max 100, default 50) sets the page size and `cursor` continues a walk. 4.0 removes the top-level `max_results`.
 
 **Deployment types:**
 ```json test=false
