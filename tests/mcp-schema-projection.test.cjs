@@ -289,7 +289,8 @@ const MODEL_CONTEXT_BUDGET_KIB = {
 // brand_kit_override.fonts (#9621) to 1_440_498; bound at 1_441_000.
 // Merged with main at 8dbbcecadc, main's additions net of its 4.0 removals
 // (#9463) take main's controller from 1_361_460 to 1_366_055 bytes and this
-// merge to 1_445_103; bound at 1_446_000.
+// merge to 1_445_103; bound at 1_446_000. The 15-significant-digit rule on
+// core/money.json's amount (#8471) brings it to 1_445_491, within the bound.
 const PARITY_COMPILE_LIMIT = 1_446_000;
 
 function readJson(filename) {
