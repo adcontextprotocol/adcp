@@ -1334,6 +1334,10 @@ test('generated MCP projection covers every tool within AdCP safety bounds', () 
   // additions, such as brand_kit_override fonts (#9604), take main to
   // 24,565,955 bytes; with no projection carrying x-entity, x-concept or the
   // build's x-generated record, 25,109,873 bytes, under the 24 MiB cap.
+  // No projection carries `examples`, x-entity or x-concept: agents validate
+  // against the projection, and those annotations add only bytes. Main at
+  // 8dbbcecadc measures 24,752,397 bytes; with this branch's status unions
+  // and none of those annotations projected, 24,846,053.
   assert.ok(totalBytes < 24 * 1024 * 1024, `projection is unexpectedly large: ${totalBytes} bytes`);
 
   const draft07 = createValidator(AjvDraft07);
@@ -2035,27 +2039,33 @@ test('generated role profiles are host-compatible discovery catalogs with bounde
   assert.ok(!creativeTools.has('list_products'));
 });
 
-test('no projection carries the annotations the schema lints read', () => {
+test('no projection carries examples or the annotations the schema lints read', () => {
+  // The published schemas keep their examples; only the projection drops them.
+  assert.ok(readJson(path.join(LATEST_DIR, 'account', 'sync-accounts-request.json')).examples?.length > 0);
+  const MAP_KEYWORDS = new Set(['properties', 'patternProperties', '$defs', 'definitions', 'dependentSchemas']);
   const found = [];
   (function visitDir(dir) {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) visitDir(full);
       else if (entry.name.endsWith('.json')) {
-        (function visit(node, pointer) {
+        (function visit(node, pointer, parentKey) {
           if (Array.isArray(node)) { node.forEach((child, i) => visit(child, `${pointer}/${i}`)); return; }
           if (!node || typeof node !== 'object') return;
-          for (const key of ['x-concept', 'x-entity']) {
-            if (key in node) found.push(`${path.relative(PROJECTION_DIR, full)}#${pointer} ${key}`);
+          // A key of a properties-like map names a member, not an annotation.
+          if (!MAP_KEYWORDS.has(parentKey)) {
+            for (const key of ['examples', 'x-concept', 'x-entity']) {
+              if (key in node) found.push(`${path.relative(PROJECTION_DIR, full)}#${pointer} ${key}`);
+            }
           }
           for (const [key, child] of Object.entries(node)) {
-            if (key !== 'const' && key !== 'default' && key !== 'enum' && key !== 'examples') visit(child, `${pointer}/${key}`);
+            if (key !== 'const' && key !== 'default' && key !== 'enum' && key !== 'examples') visit(child, `${pointer}/${key}`, key);
           }
         })(readJson(full), '');
       }
     }
   })(PROJECTION_DIR);
-  assert.deepEqual(found.slice(0, 5), [], `${found.length} projected nodes carry x-concept or x-entity`);
+  assert.deepEqual(found.slice(0, 5), [], `${found.length} projected nodes carry examples, x-concept or x-entity`);
 });
 
 test('no projection carries the schema build\'s record of a generated task response', () => {
