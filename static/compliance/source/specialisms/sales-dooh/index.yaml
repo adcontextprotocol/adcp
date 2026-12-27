@@ -632,11 +632,11 @@ phases:
               format_option_id: "$context.__adcp_fixture_dooh_format_option_id"
             assets:
               image_main:
-                asset_type: "image"
-                url: "https://test-assets.adcontextprotocol.org/acme-outdoor/hero-1080x1920.jpg"
-                width: 1080
-                height: 1920
-                mime_type: "image/jpeg"
+                - asset_type: "image"
+                  url: "https://test-assets.adcontextprotocol.org/acme-outdoor/hero-1080x1920.jpg"
+                  width: 1080
+                  height: 1920
+                  mime_type: "image/jpeg"
           targets:
             - kind: "product"
               id: "$context.__adcp_fixture_dooh_product_id"
@@ -687,11 +687,11 @@ phases:
               format_kind: "image"
               assets:
                 image_main:
-                  asset_type: "image"
-                  url: "https://test-assets.adcontextprotocol.org/acme-outdoor/hero-1080x1920.jpg"
-                  width: 1080
-                  height: 1920
-                  mime_type: "image/jpeg"
+                  - asset_type: "image"
+                    url: "https://test-assets.adcontextprotocol.org/acme-outdoor/hero-1080x1920.jpg"
+                    width: 1080
+                    height: 1920
+                    mime_type: "image/jpeg"
           idempotency_key: "$generate:uuid_v4#sales_dooh_creative_sync_sync_creatives"
           context:
             correlation_id: "sales_dooh--sync_creatives"

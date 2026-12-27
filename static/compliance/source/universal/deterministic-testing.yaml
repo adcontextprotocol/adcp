@@ -875,11 +875,11 @@ phases:
               format_kind: 'image'
               assets:
                 image:
-                  asset_type: 'image'
-                  url: 'https://via.placeholder.com/300x250'
-                  width: 300
-                  height: 250
-                  mime_type: 'image/png'
+                  - asset_type: 'image'
+                    url: 'https://via.placeholder.com/300x250'
+                    width: 300
+                    height: 250
+                    mime_type: 'image/png'
 
           idempotency_key: "$generate:uuid_v4#deterministic_testing_deterministic_creative_sync_creative_for_state"
           context:
@@ -1064,10 +1064,10 @@ phases:
               format_kind: "image"
               assets:
                 image:
-                  asset_type: "image"
-                  url: "https://test-assets.adcontextprotocol.org/acme-outdoor/banner_300x250.jpg"
-                  width: 300
-                  height: 250
+                  - asset_type: "image"
+                    url: "https://test-assets.adcontextprotocol.org/acme-outdoor/banner_300x250.jpg"
+                    width: 300
+                    height: 250
           idempotency_key: "$generate:uuid_v4#deterministic_testing_sync_fresh_creative_for_rejection"
           context:
             correlation_id: "deterministic_testing--sync_fresh_creative_for_rejection"

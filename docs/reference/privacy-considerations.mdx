@@ -61,7 +61,7 @@ Where two facts combined would create a privacy harm (e.g., identity + context a
 
 ### Transport
 
-All AdCP traffic is over HTTPS (see [Security — Identity](/docs/building/concepts/security-model#layer-1-identity--who-is-actually-calling)). Signed requests (RFC 9421) are normative in 3.1. Transport security is a baseline assumption; the protocol builds on top of it.
+All AdCP traffic is over HTTPS (see [Security — Identity](/docs/building/concepts/security-model#layer-1-identity-—-who-is-actually-calling)). Signed requests (RFC 9421) are normative in 3.1. Transport security is a baseline assumption; the protocol builds on top of it.
 
 ### Residency
 
@@ -69,7 +69,7 @@ Residency is not carried in the protocol. An agent's residency posture is a conf
 
 ### Retention
 
-The protocol describes cache retention for idempotency (see [Layer 3: Idempotency](/docs/building/concepts/security-model#layer-3-idempotency--at-most-once-execution)) and audit-log retention for governance (see [Layer 5: Auditability](/docs/building/concepts/security-model#layer-5-auditability--the-trail-survives-the-transaction)). Retention of other data — creative assets, campaign state, LLM prompts, conversation logs — is the operator's responsibility.
+The protocol describes cache retention for idempotency (see [Layer 3: Idempotency](/docs/building/concepts/security-model#layer-3-idempotency-—-at-most-once-execution)) and audit-log retention for governance (see [Layer 5: Auditability](/docs/building/concepts/security-model#layer-5-auditability-—-the-trail-survives-the-transaction)). Retention of other data — creative assets, campaign state, LLM prompts, conversation logs — is the operator's responsibility.
 
 ### Processor / controller roles
 
@@ -108,7 +108,7 @@ AdCP does not publish a Privacy Impact Assessment template. A PIA is a deployer 
 What AdCP provides instead is the set of protocol-level inputs a DPO needs to describe the AdCP portion of their processing. When assembling a PIA for a deployment that uses AdCP, the relevant inputs are:
 
 - **What each protocol carries and prohibits** — the [Privacy posture by domain](#privacy-posture-by-domain) summary above, plus the deep references linked from each domain.
-- **Controller / processor allocation** — the [Processor / controller roles](#processor--controller-roles) section above. Operators still MUST document their role per data flow and carry a DPA with each counterparty.
+- **Controller / processor allocation** — the [Processor / controller roles](#processor-/-controller-roles) section above. Operators still MUST document their role per data flow and carry a DPA with each counterparty.
 - **Structural separation (TMP only)** — [TMP Privacy Architecture](/docs/trusted-match/privacy-architecture), including TEE attestation when deployed.
 - **Threat model and operational controls** — the [Security Model](/docs/building/concepts/security-model), including the [data handling and subprocessors checklist](/docs/building/concepts/security-model#data-handling-and-subprocessors).
 - **LLM-provider subprocessor considerations** — the [Subprocessors and LLM providers](#subprocessors-and-llm-providers) section above, which covers both confidentiality (retention, training) and integrity (prompt injection).

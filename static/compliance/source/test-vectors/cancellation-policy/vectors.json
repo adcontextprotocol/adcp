@@ -1,0 +1,1659 @@
+{
+  "contract_version": "4.0",
+  "feature": "cancellation_policy",
+  "description": "Reference verdicts for cancellation_policy on compact products and accepted purchases (docs/media-buy/product-discovery/proposal-negotiation.mdx#cancellation-terms). snapshot_vectors check that an accepted snapshot keeps the resolved policy under terms_digest. cancellation_vectors check how much may be cancelled and what is owed. purchase_vectors check the rules on dated windows that the schema cannot state.",
+  "conventions": {
+    "resolved_policy": "The accepted purchase carries negotiated_policy when the vector has one, and otherwise the policy on product_at_acceptance. product_now is the product after a later change and never affects the accepted purchase.",
+    "amount": "cancellation.amount is the part of the undelivered budget the buyer cancels, in the purchase pricing currency.",
+    "notice": "A day is exactly 86400 seconds. Notice runs from requested_at to when the cancellation takes effect: window.start for a dated window that has not started, and effective_at otherwise.",
+    "outcome": "allowed carries the fee owed. refused carries the error code: NOT_CANCELLABLE when nothing may be cancelled, REQUOTE_REQUIRED when a smaller cancellation would be within the limits. no_declared_terms means the accepted purchase has no policy: neither a fee nor a free cancellation may be inferred.",
+    "shares": "The overall max_share is a share of budget plus canceled_amount. A dated max_share is a share of that entry's amount. canceled_amount counts toward the limit it sits beside and records only the buyer's cancellations.",
+    "fee": "A percent_remaining rate applies to cancellation.amount, the undelivered budget being cancelled. A full_commitment fee is cancellation.amount itself."
+  },
+  "violation_codes": {
+    "policy_missing_from_snapshot": "The accepted offer declared a policy, and the accepted purchase omits it.",
+    "policy_not_offered": "The accepted purchase carries a policy that the accepted offer did not declare.",
+    "policy_differs_from_accepted": "The accepted purchase carries a different policy from the one accepted.",
+    "terms_digest_mismatch": "terms_digest does not match commercial_terms as received.",
+    "window_ends_before_start": "A dated window does not end after it starts.",
+    "windows_overlap": "Two dated windows overlap.",
+    "window_outside_flight": "A dated window starts before the flight or ends after it.",
+    "amounts_exceed_commitment": "The amounts committed to the dated windows add up to more than budget plus canceled_amount.",
+    "window_cancellations_exceed_total": "The windows record more cancelled than the policy does."
+  },
+  "snapshot_vectors": [
+    {
+      "id": "direct-inherits-product",
+      "name": "A direct purchase inherits the product policy",
+      "product_at_acceptance": {
+        "product_id": "homepage_takeover",
+        "name": "Homepage takeover",
+        "cancellation_policy": {
+          "notice_period": {
+            "interval": 14,
+            "unit": "days"
+          },
+          "cancellation_fee": {
+            "type": "percent_remaining",
+            "rate": 0.5
+          }
+        }
+      },
+      "commercial_terms": {
+        "brand": {
+          "domain": "acmeoutdoor.example"
+        },
+        "purchases": [
+          {
+            "product_id": "homepage_takeover",
+            "pricing_option_id": "cpm_fixed",
+            "pricing": {
+              "pricing_option_id": "cpm_fixed",
+              "pricing_model": "cpm",
+              "currency": "USD",
+              "fixed_price": 20
+            },
+            "budget": 40000,
+            "start_time": "2027-01-01T00:00:00Z",
+            "end_time": "2027-02-10T00:00:00Z",
+            "cancellation_policy": {
+              "notice_period": {
+                "interval": 14,
+                "unit": "days"
+              },
+              "cancellation_fee": {
+                "type": "percent_remaining",
+                "rate": 0.5
+              }
+            }
+          }
+        ],
+        "start_time": "2027-01-01T00:00:00Z",
+        "end_time": "2027-02-10T00:00:00Z"
+      },
+      "terms_digest": "sha256:cugc6cTAlAWVRdIobJ6HrNGe7xLaefE8V20d4T7Laeg",
+      "expected": {
+        "violations": []
+      }
+    },
+    {
+      "id": "direct-drops-policy",
+      "name": "A direct purchase that drops the product policy",
+      "product_at_acceptance": {
+        "product_id": "homepage_takeover",
+        "name": "Homepage takeover",
+        "cancellation_policy": {
+          "notice_period": {
+            "interval": 14,
+            "unit": "days"
+          },
+          "cancellation_fee": {
+            "type": "percent_remaining",
+            "rate": 0.5
+          }
+        }
+      },
+      "commercial_terms": {
+        "brand": {
+          "domain": "acmeoutdoor.example"
+        },
+        "purchases": [
+          {
+            "product_id": "homepage_takeover",
+            "pricing_option_id": "cpm_fixed",
+            "pricing": {
+              "pricing_option_id": "cpm_fixed",
+              "pricing_model": "cpm",
+              "currency": "USD",
+              "fixed_price": 20
+            },
+            "budget": 40000,
+            "start_time": "2027-01-01T00:00:00Z",
+            "end_time": "2027-02-10T00:00:00Z"
+          }
+        ],
+        "start_time": "2027-01-01T00:00:00Z",
+        "end_time": "2027-02-10T00:00:00Z"
+      },
+      "terms_digest": "sha256:7P_StsAd5JlvKtOlUa76sUW554xjh1gLOKxUxumFedI",
+      "expected": {
+        "violations": [
+          "policy_missing_from_snapshot"
+        ]
+      }
+    },
+    {
+      "id": "product-changed-after-acceptance",
+      "name": "The product changes after acceptance, and the accepted purchase keeps the policy it was accepted with",
+      "product_at_acceptance": {
+        "product_id": "homepage_takeover",
+        "name": "Homepage takeover",
+        "cancellation_policy": {
+          "notice_period": {
+            "interval": 14,
+            "unit": "days"
+          },
+          "cancellation_fee": {
+            "type": "percent_remaining",
+            "rate": 0.5
+          }
+        }
+      },
+      "product_now": {
+        "product_id": "homepage_takeover",
+        "name": "Homepage takeover",
+        "cancellation_policy": {
+          "notice_period": {
+            "interval": 60,
+            "unit": "days"
+          },
+          "cancellation_fee": {
+            "type": "full_commitment"
+          }
+        }
+      },
+      "commercial_terms": {
+        "brand": {
+          "domain": "acmeoutdoor.example"
+        },
+        "purchases": [
+          {
+            "product_id": "homepage_takeover",
+            "pricing_option_id": "cpm_fixed",
+            "pricing": {
+              "pricing_option_id": "cpm_fixed",
+              "pricing_model": "cpm",
+              "currency": "USD",
+              "fixed_price": 20
+            },
+            "budget": 40000,
+            "start_time": "2027-01-01T00:00:00Z",
+            "end_time": "2027-02-10T00:00:00Z",
+            "cancellation_policy": {
+              "notice_period": {
+                "interval": 14,
+                "unit": "days"
+              },
+              "cancellation_fee": {
+                "type": "percent_remaining",
+                "rate": 0.5
+              }
+            }
+          }
+        ],
+        "start_time": "2027-01-01T00:00:00Z",
+        "end_time": "2027-02-10T00:00:00Z"
+      },
+      "terms_digest": "sha256:cugc6cTAlAWVRdIobJ6HrNGe7xLaefE8V20d4T7Laeg",
+      "expected": {
+        "violations": []
+      }
+    },
+    {
+      "id": "snapshot-follows-changed-product",
+      "name": "The accepted purchase follows a later product change under the digest first accepted",
+      "product_at_acceptance": {
+        "product_id": "homepage_takeover",
+        "name": "Homepage takeover",
+        "cancellation_policy": {
+          "notice_period": {
+            "interval": 14,
+            "unit": "days"
+          },
+          "cancellation_fee": {
+            "type": "percent_remaining",
+            "rate": 0.5
+          }
+        }
+      },
+      "product_now": {
+        "product_id": "homepage_takeover",
+        "name": "Homepage takeover",
+        "cancellation_policy": {
+          "notice_period": {
+            "interval": 60,
+            "unit": "days"
+          },
+          "cancellation_fee": {
+            "type": "full_commitment"
+          }
+        }
+      },
+      "commercial_terms": {
+        "brand": {
+          "domain": "acmeoutdoor.example"
+        },
+        "purchases": [
+          {
+            "product_id": "homepage_takeover",
+            "pricing_option_id": "cpm_fixed",
+            "pricing": {
+              "pricing_option_id": "cpm_fixed",
+              "pricing_model": "cpm",
+              "currency": "USD",
+              "fixed_price": 20
+            },
+            "budget": 40000,
+            "start_time": "2027-01-01T00:00:00Z",
+            "end_time": "2027-02-10T00:00:00Z",
+            "cancellation_policy": {
+              "notice_period": {
+                "interval": 60,
+                "unit": "days"
+              },
+              "cancellation_fee": {
+                "type": "full_commitment"
+              }
+            }
+          }
+        ],
+        "start_time": "2027-01-01T00:00:00Z",
+        "end_time": "2027-02-10T00:00:00Z"
+      },
+      "terms_digest": "sha256:cugc6cTAlAWVRdIobJ6HrNGe7xLaefE8V20d4T7Laeg",
+      "expected": {
+        "violations": [
+          "policy_differs_from_accepted",
+          "terms_digest_mismatch"
+        ]
+      }
+    },
+    {
+      "id": "proposal-negotiated-policy",
+      "name": "An accepted proposal keeps the negotiated policy and not the product default",
+      "product_at_acceptance": {
+        "product_id": "homepage_takeover",
+        "name": "Homepage takeover",
+        "cancellation_policy": {
+          "notice_period": {
+            "interval": 60,
+            "unit": "days"
+          },
+          "cancellation_fee": {
+            "type": "full_commitment"
+          }
+        }
+      },
+      "negotiated_policy": {
+        "notice_period": {
+          "interval": 14,
+          "unit": "days"
+        },
+        "cancellation_fee": {
+          "type": "percent_remaining",
+          "rate": 0.5
+        }
+      },
+      "commercial_terms": {
+        "brand": {
+          "domain": "acmeoutdoor.example"
+        },
+        "purchases": [
+          {
+            "product_id": "homepage_takeover",
+            "pricing_option_id": "cpm_fixed",
+            "pricing": {
+              "pricing_option_id": "cpm_fixed",
+              "pricing_model": "cpm",
+              "currency": "USD",
+              "fixed_price": 20
+            },
+            "budget": 40000,
+            "start_time": "2027-01-01T00:00:00Z",
+            "end_time": "2027-02-10T00:00:00Z",
+            "cancellation_policy": {
+              "notice_period": {
+                "interval": 14,
+                "unit": "days"
+              },
+              "cancellation_fee": {
+                "type": "percent_remaining",
+                "rate": 0.5
+              }
+            }
+          }
+        ],
+        "start_time": "2027-01-01T00:00:00Z",
+        "end_time": "2027-02-10T00:00:00Z"
+      },
+      "terms_digest": "sha256:cugc6cTAlAWVRdIobJ6HrNGe7xLaefE8V20d4T7Laeg",
+      "expected": {
+        "violations": []
+      }
+    },
+    {
+      "id": "absent-policy",
+      "name": "The product declares no policy, and neither does the accepted purchase",
+      "product_at_acceptance": {
+        "product_id": "homepage_takeover",
+        "name": "Homepage takeover"
+      },
+      "commercial_terms": {
+        "brand": {
+          "domain": "acmeoutdoor.example"
+        },
+        "purchases": [
+          {
+            "product_id": "homepage_takeover",
+            "pricing_option_id": "cpm_fixed",
+            "pricing": {
+              "pricing_option_id": "cpm_fixed",
+              "pricing_model": "cpm",
+              "currency": "USD",
+              "fixed_price": 20
+            },
+            "budget": 40000,
+            "start_time": "2027-01-01T00:00:00Z",
+            "end_time": "2027-02-10T00:00:00Z"
+          }
+        ],
+        "start_time": "2027-01-01T00:00:00Z",
+        "end_time": "2027-02-10T00:00:00Z"
+      },
+      "terms_digest": "sha256:7P_StsAd5JlvKtOlUa76sUW554xjh1gLOKxUxumFedI",
+      "expected": {
+        "violations": []
+      }
+    },
+    {
+      "id": "absent-policy-invented",
+      "name": "The product declares no policy, and the seller adds one to the accepted purchase",
+      "product_at_acceptance": {
+        "product_id": "homepage_takeover",
+        "name": "Homepage takeover"
+      },
+      "commercial_terms": {
+        "brand": {
+          "domain": "acmeoutdoor.example"
+        },
+        "purchases": [
+          {
+            "product_id": "homepage_takeover",
+            "pricing_option_id": "cpm_fixed",
+            "pricing": {
+              "pricing_option_id": "cpm_fixed",
+              "pricing_model": "cpm",
+              "currency": "USD",
+              "fixed_price": 20
+            },
+            "budget": 40000,
+            "start_time": "2027-01-01T00:00:00Z",
+            "end_time": "2027-02-10T00:00:00Z",
+            "cancellation_policy": {
+              "notice_period": {
+                "interval": 60,
+                "unit": "days"
+              },
+              "cancellation_fee": {
+                "type": "full_commitment"
+              }
+            }
+          }
+        ],
+        "start_time": "2027-01-01T00:00:00Z",
+        "end_time": "2027-02-10T00:00:00Z"
+      },
+      "terms_digest": "sha256:x59rWfkIO-pyWJwyQXFI6zL1N_LDPkTO4bgNOpaltbI",
+      "expected": {
+        "violations": [
+          "policy_not_offered"
+        ]
+      }
+    }
+  ],
+  "cancellation_vectors": [
+    {
+      "id": "enough-notice",
+      "name": "Exactly the notice period owes no fee",
+      "purchase": {
+        "product_id": "homepage_takeover",
+        "pricing_option_id": "cpm_fixed",
+        "pricing": {
+          "pricing_option_id": "cpm_fixed",
+          "pricing_model": "cpm",
+          "currency": "USD",
+          "fixed_price": 20
+        },
+        "budget": 40000,
+        "start_time": "2027-01-01T00:00:00Z",
+        "end_time": "2027-02-10T00:00:00Z",
+        "cancellation_policy": {
+          "notice_period": {
+            "interval": 14,
+            "unit": "days"
+          },
+          "cancellation_fee": {
+            "type": "percent_remaining",
+            "rate": 0.5
+          }
+        }
+      },
+      "cancellation": {
+        "amount": 10000,
+        "requested_at": "2027-01-10T00:00:00Z",
+        "effective_at": "2027-01-24T00:00:00Z"
+      },
+      "expected": {
+        "outcome": "allowed",
+        "fee": 0
+      }
+    },
+    {
+      "id": "short-notice",
+      "name": "Less than the notice period owes the declared share of the part cancelled",
+      "purchase": {
+        "product_id": "homepage_takeover",
+        "pricing_option_id": "cpm_fixed",
+        "pricing": {
+          "pricing_option_id": "cpm_fixed",
+          "pricing_model": "cpm",
+          "currency": "USD",
+          "fixed_price": 20
+        },
+        "budget": 40000,
+        "start_time": "2027-01-01T00:00:00Z",
+        "end_time": "2027-02-10T00:00:00Z",
+        "cancellation_policy": {
+          "notice_period": {
+            "interval": 14,
+            "unit": "days"
+          },
+          "cancellation_fee": {
+            "type": "percent_remaining",
+            "rate": 0.5
+          }
+        }
+      },
+      "cancellation": {
+        "amount": 10000,
+        "requested_at": "2027-01-10T00:00:01Z",
+        "effective_at": "2027-01-24T00:00:00Z"
+      },
+      "expected": {
+        "outcome": "allowed",
+        "fee": 5000
+      }
+    },
+    {
+      "id": "declared-free",
+      "name": "A seller that charges nothing says so",
+      "purchase": {
+        "product_id": "homepage_takeover",
+        "pricing_option_id": "cpm_fixed",
+        "pricing": {
+          "pricing_option_id": "cpm_fixed",
+          "pricing_model": "cpm",
+          "currency": "USD",
+          "fixed_price": 20
+        },
+        "budget": 40000,
+        "start_time": "2027-01-01T00:00:00Z",
+        "end_time": "2027-02-10T00:00:00Z",
+        "cancellation_policy": {
+          "notice_period": {
+            "interval": 14,
+            "unit": "days"
+          },
+          "cancellation_fee": {
+            "type": "none"
+          }
+        }
+      },
+      "cancellation": {
+        "amount": 10000,
+        "requested_at": "2027-01-10T00:00:00Z",
+        "effective_at": "2027-01-11T00:00:00Z"
+      },
+      "expected": {
+        "outcome": "allowed",
+        "fee": 0
+      }
+    },
+    {
+      "id": "absent-policy",
+      "name": "An absent policy is not a free cancellation",
+      "purchase": {
+        "product_id": "homepage_takeover",
+        "pricing_option_id": "cpm_fixed",
+        "pricing": {
+          "pricing_option_id": "cpm_fixed",
+          "pricing_model": "cpm",
+          "currency": "USD",
+          "fixed_price": 20
+        },
+        "budget": 40000,
+        "start_time": "2027-01-01T00:00:00Z",
+        "end_time": "2027-02-10T00:00:00Z"
+      },
+      "cancellation": {
+        "amount": 10000,
+        "requested_at": "2027-01-10T00:00:00Z",
+        "effective_at": "2027-01-11T00:00:00Z"
+      },
+      "expected": {
+        "outcome": "no_declared_terms"
+      }
+    },
+    {
+      "id": "non-cancellable",
+      "name": "max_share 0 is non-cancellable however much notice is given",
+      "purchase": {
+        "product_id": "homepage_takeover",
+        "pricing_option_id": "cpm_fixed",
+        "pricing": {
+          "pricing_option_id": "cpm_fixed",
+          "pricing_model": "cpm",
+          "currency": "USD",
+          "fixed_price": 20
+        },
+        "budget": 40000,
+        "start_time": "2027-01-01T00:00:00Z",
+        "end_time": "2027-02-10T00:00:00Z",
+        "cancellation_policy": {
+          "notice_period": {
+            "interval": 14,
+            "unit": "days"
+          },
+          "cancellation_fee": {
+            "type": "percent_remaining",
+            "rate": 0.5
+          },
+          "max_share": 0
+        }
+      },
+      "cancellation": {
+        "amount": 1,
+        "requested_at": "2026-06-01T00:00:00Z",
+        "effective_at": "2027-01-24T00:00:00Z"
+      },
+      "expected": {
+        "outcome": "refused",
+        "error_code": "NOT_CANCELLABLE"
+      }
+    },
+    {
+      "id": "firm-quarter",
+      "name": "A window with share 0 is firm while others are not",
+      "purchase": {
+        "budget": 4000000,
+        "start_time": "2027-01-01T00:00:00Z",
+        "end_time": "2027-12-31T23:59:59Z",
+        "cancellation_policy": {
+          "notice_period": {
+            "interval": 60,
+            "unit": "days"
+          },
+          "cancellation_fee": {
+            "type": "percent_remaining",
+            "rate": 0.5
+          },
+          "max_share": 0.3,
+          "dated_shares": [
+            {
+              "window": {
+                "start": "2027-01-01T00:00:00Z",
+                "end": "2027-03-31T23:59:59Z"
+              },
+              "amount": 800000,
+              "max_share": 0
+            },
+            {
+              "window": {
+                "start": "2027-04-01T00:00:00Z",
+                "end": "2027-06-30T23:59:59Z"
+              },
+              "amount": 900000,
+              "max_share": 0.25
+            },
+            {
+              "window": {
+                "start": "2027-07-01T00:00:00Z",
+                "end": "2027-09-30T23:59:59Z"
+              },
+              "amount": 1000000,
+              "max_share": 0.5
+            },
+            {
+              "window": {
+                "start": "2027-10-01T00:00:00Z",
+                "end": "2027-12-31T23:59:59Z"
+              },
+              "amount": 1300000,
+              "max_share": 0.5
+            }
+          ]
+        }
+      },
+      "cancellation": {
+        "window": {
+          "start": "2027-01-01T00:00:00Z",
+          "end": "2027-03-31T23:59:59Z"
+        },
+        "amount": 1,
+        "requested_at": "2026-06-01T00:00:00Z",
+        "effective_at": "2027-01-01T00:00:00Z"
+      },
+      "expected": {
+        "outcome": "refused",
+        "error_code": "NOT_CANCELLABLE"
+      }
+    },
+    {
+      "id": "quarter-at-limit",
+      "name": "Half of the amount committed to Q3, with exactly 60 days before the window starts",
+      "purchase": {
+        "budget": 4000000,
+        "start_time": "2027-01-01T00:00:00Z",
+        "end_time": "2027-12-31T23:59:59Z",
+        "cancellation_policy": {
+          "notice_period": {
+            "interval": 60,
+            "unit": "days"
+          },
+          "cancellation_fee": {
+            "type": "percent_remaining",
+            "rate": 0.5
+          },
+          "max_share": 0.3,
+          "dated_shares": [
+            {
+              "window": {
+                "start": "2027-01-01T00:00:00Z",
+                "end": "2027-03-31T23:59:59Z"
+              },
+              "amount": 800000,
+              "max_share": 0
+            },
+            {
+              "window": {
+                "start": "2027-04-01T00:00:00Z",
+                "end": "2027-06-30T23:59:59Z"
+              },
+              "amount": 900000,
+              "max_share": 0.25
+            },
+            {
+              "window": {
+                "start": "2027-07-01T00:00:00Z",
+                "end": "2027-09-30T23:59:59Z"
+              },
+              "amount": 1000000,
+              "max_share": 0.5
+            },
+            {
+              "window": {
+                "start": "2027-10-01T00:00:00Z",
+                "end": "2027-12-31T23:59:59Z"
+              },
+              "amount": 1300000,
+              "max_share": 0.5
+            }
+          ]
+        }
+      },
+      "cancellation": {
+        "window": {
+          "start": "2027-07-01T00:00:00Z",
+          "end": "2027-09-30T23:59:59Z"
+        },
+        "amount": 500000,
+        "requested_at": "2027-05-02T00:00:00Z",
+        "effective_at": "2027-07-01T00:00:00Z"
+      },
+      "expected": {
+        "outcome": "allowed",
+        "fee": 0
+      }
+    },
+    {
+      "id": "quarter-short-notice",
+      "name": "The rate applies to the part being cancelled, not to the 2.3M still undelivered",
+      "purchase": {
+        "budget": 4000000,
+        "start_time": "2027-01-01T00:00:00Z",
+        "end_time": "2027-12-31T23:59:59Z",
+        "cancellation_policy": {
+          "notice_period": {
+            "interval": 60,
+            "unit": "days"
+          },
+          "cancellation_fee": {
+            "type": "percent_remaining",
+            "rate": 0.5
+          },
+          "max_share": 0.3,
+          "dated_shares": [
+            {
+              "window": {
+                "start": "2027-01-01T00:00:00Z",
+                "end": "2027-03-31T23:59:59Z"
+              },
+              "amount": 800000,
+              "max_share": 0
+            },
+            {
+              "window": {
+                "start": "2027-04-01T00:00:00Z",
+                "end": "2027-06-30T23:59:59Z"
+              },
+              "amount": 900000,
+              "max_share": 0.25
+            },
+            {
+              "window": {
+                "start": "2027-07-01T00:00:00Z",
+                "end": "2027-09-30T23:59:59Z"
+              },
+              "amount": 1000000,
+              "max_share": 0.5
+            },
+            {
+              "window": {
+                "start": "2027-10-01T00:00:00Z",
+                "end": "2027-12-31T23:59:59Z"
+              },
+              "amount": 1300000,
+              "max_share": 0.5
+            }
+          ]
+        }
+      },
+      "cancellation": {
+        "window": {
+          "start": "2027-07-01T00:00:00Z",
+          "end": "2027-09-30T23:59:59Z"
+        },
+        "amount": 500000,
+        "requested_at": "2027-06-24T00:00:00Z",
+        "effective_at": "2027-07-01T00:00:00Z"
+      },
+      "expected": {
+        "outcome": "allowed",
+        "fee": 250000
+      }
+    },
+    {
+      "id": "quarter-over-limit",
+      "name": "More than the share of a window",
+      "purchase": {
+        "budget": 4000000,
+        "start_time": "2027-01-01T00:00:00Z",
+        "end_time": "2027-12-31T23:59:59Z",
+        "cancellation_policy": {
+          "notice_period": {
+            "interval": 60,
+            "unit": "days"
+          },
+          "cancellation_fee": {
+            "type": "percent_remaining",
+            "rate": 0.5
+          },
+          "max_share": 0.3,
+          "dated_shares": [
+            {
+              "window": {
+                "start": "2027-01-01T00:00:00Z",
+                "end": "2027-03-31T23:59:59Z"
+              },
+              "amount": 800000,
+              "max_share": 0
+            },
+            {
+              "window": {
+                "start": "2027-04-01T00:00:00Z",
+                "end": "2027-06-30T23:59:59Z"
+              },
+              "amount": 900000,
+              "max_share": 0.25
+            },
+            {
+              "window": {
+                "start": "2027-07-01T00:00:00Z",
+                "end": "2027-09-30T23:59:59Z"
+              },
+              "amount": 1000000,
+              "max_share": 0.5
+            },
+            {
+              "window": {
+                "start": "2027-10-01T00:00:00Z",
+                "end": "2027-12-31T23:59:59Z"
+              },
+              "amount": 1300000,
+              "max_share": 0.5
+            }
+          ]
+        }
+      },
+      "cancellation": {
+        "window": {
+          "start": "2027-04-01T00:00:00Z",
+          "end": "2027-06-30T23:59:59Z"
+        },
+        "amount": 225001,
+        "requested_at": "2027-01-31T00:00:00Z",
+        "effective_at": "2027-04-01T00:00:00Z"
+      },
+      "expected": {
+        "outcome": "refused",
+        "error_code": "REQUOTE_REQUIRED"
+      }
+    },
+    {
+      "id": "option-used-up",
+      "name": "Half of Q3 is already cancelled, and amount is unchanged, so the option is used up",
+      "purchase": {
+        "budget": 3500000,
+        "start_time": "2027-01-01T00:00:00Z",
+        "end_time": "2027-12-31T23:59:59Z",
+        "cancellation_policy": {
+          "notice_period": {
+            "interval": 60,
+            "unit": "days"
+          },
+          "cancellation_fee": {
+            "type": "percent_remaining",
+            "rate": 0.5
+          },
+          "max_share": 0.3,
+          "dated_shares": [
+            {
+              "window": {
+                "start": "2027-01-01T00:00:00Z",
+                "end": "2027-03-31T23:59:59Z"
+              },
+              "amount": 800000,
+              "max_share": 0
+            },
+            {
+              "window": {
+                "start": "2027-04-01T00:00:00Z",
+                "end": "2027-06-30T23:59:59Z"
+              },
+              "amount": 900000,
+              "max_share": 0.25
+            },
+            {
+              "window": {
+                "start": "2027-07-01T00:00:00Z",
+                "end": "2027-09-30T23:59:59Z"
+              },
+              "amount": 1000000,
+              "max_share": 0.5,
+              "canceled_amount": 500000
+            },
+            {
+              "window": {
+                "start": "2027-10-01T00:00:00Z",
+                "end": "2027-12-31T23:59:59Z"
+              },
+              "amount": 1300000,
+              "max_share": 0.5
+            }
+          ],
+          "canceled_amount": 500000
+        }
+      },
+      "cancellation": {
+        "window": {
+          "start": "2027-07-01T00:00:00Z",
+          "end": "2027-09-30T23:59:59Z"
+        },
+        "amount": 250000,
+        "requested_at": "2027-05-02T00:00:00Z",
+        "effective_at": "2027-07-01T00:00:00Z"
+      },
+      "expected": {
+        "outcome": "refused",
+        "error_code": "NOT_CANCELLABLE"
+      }
+    },
+    {
+      "id": "option-half-used",
+      "name": "A quarter of Q3 is already cancelled, so the other quarter is left",
+      "purchase": {
+        "budget": 3750000,
+        "start_time": "2027-01-01T00:00:00Z",
+        "end_time": "2027-12-31T23:59:59Z",
+        "cancellation_policy": {
+          "notice_period": {
+            "interval": 60,
+            "unit": "days"
+          },
+          "cancellation_fee": {
+            "type": "percent_remaining",
+            "rate": 0.5
+          },
+          "max_share": 0.3,
+          "dated_shares": [
+            {
+              "window": {
+                "start": "2027-01-01T00:00:00Z",
+                "end": "2027-03-31T23:59:59Z"
+              },
+              "amount": 800000,
+              "max_share": 0
+            },
+            {
+              "window": {
+                "start": "2027-04-01T00:00:00Z",
+                "end": "2027-06-30T23:59:59Z"
+              },
+              "amount": 900000,
+              "max_share": 0.25
+            },
+            {
+              "window": {
+                "start": "2027-07-01T00:00:00Z",
+                "end": "2027-09-30T23:59:59Z"
+              },
+              "amount": 1000000,
+              "max_share": 0.5,
+              "canceled_amount": 250000
+            },
+            {
+              "window": {
+                "start": "2027-10-01T00:00:00Z",
+                "end": "2027-12-31T23:59:59Z"
+              },
+              "amount": 1300000,
+              "max_share": 0.5
+            }
+          ],
+          "canceled_amount": 250000
+        }
+      },
+      "cancellation": {
+        "window": {
+          "start": "2027-07-01T00:00:00Z",
+          "end": "2027-09-30T23:59:59Z"
+        },
+        "amount": 250000,
+        "requested_at": "2027-05-02T00:00:00Z",
+        "effective_at": "2027-07-01T00:00:00Z"
+      },
+      "expected": {
+        "outcome": "allowed",
+        "fee": 0
+      }
+    },
+    {
+      "id": "option-half-used-over-limit",
+      "name": "One more than what is left of the option",
+      "purchase": {
+        "budget": 3750000,
+        "start_time": "2027-01-01T00:00:00Z",
+        "end_time": "2027-12-31T23:59:59Z",
+        "cancellation_policy": {
+          "notice_period": {
+            "interval": 60,
+            "unit": "days"
+          },
+          "cancellation_fee": {
+            "type": "percent_remaining",
+            "rate": 0.5
+          },
+          "max_share": 0.3,
+          "dated_shares": [
+            {
+              "window": {
+                "start": "2027-01-01T00:00:00Z",
+                "end": "2027-03-31T23:59:59Z"
+              },
+              "amount": 800000,
+              "max_share": 0
+            },
+            {
+              "window": {
+                "start": "2027-04-01T00:00:00Z",
+                "end": "2027-06-30T23:59:59Z"
+              },
+              "amount": 900000,
+              "max_share": 0.25
+            },
+            {
+              "window": {
+                "start": "2027-07-01T00:00:00Z",
+                "end": "2027-09-30T23:59:59Z"
+              },
+              "amount": 1000000,
+              "max_share": 0.5,
+              "canceled_amount": 250000
+            },
+            {
+              "window": {
+                "start": "2027-10-01T00:00:00Z",
+                "end": "2027-12-31T23:59:59Z"
+              },
+              "amount": 1300000,
+              "max_share": 0.5
+            }
+          ],
+          "canceled_amount": 250000
+        }
+      },
+      "cancellation": {
+        "window": {
+          "start": "2027-07-01T00:00:00Z",
+          "end": "2027-09-30T23:59:59Z"
+        },
+        "amount": 250001,
+        "requested_at": "2027-05-02T00:00:00Z",
+        "effective_at": "2027-07-01T00:00:00Z"
+      },
+      "expected": {
+        "outcome": "refused",
+        "error_code": "REQUOTE_REQUIRED"
+      }
+    },
+    {
+      "id": "overall-limit-binds",
+      "name": "The overall share still binds in a window that has share left",
+      "purchase": {
+        "budget": 3500000,
+        "start_time": "2027-01-01T00:00:00Z",
+        "end_time": "2027-12-31T23:59:59Z",
+        "cancellation_policy": {
+          "notice_period": {
+            "interval": 60,
+            "unit": "days"
+          },
+          "cancellation_fee": {
+            "type": "percent_remaining",
+            "rate": 0.5
+          },
+          "max_share": 0.2,
+          "dated_shares": [
+            {
+              "window": {
+                "start": "2027-01-01T00:00:00Z",
+                "end": "2027-03-31T23:59:59Z"
+              },
+              "amount": 800000,
+              "max_share": 0
+            },
+            {
+              "window": {
+                "start": "2027-04-01T00:00:00Z",
+                "end": "2027-06-30T23:59:59Z"
+              },
+              "amount": 900000,
+              "max_share": 0.25
+            },
+            {
+              "window": {
+                "start": "2027-07-01T00:00:00Z",
+                "end": "2027-09-30T23:59:59Z"
+              },
+              "amount": 1000000,
+              "max_share": 0.5,
+              "canceled_amount": 500000
+            },
+            {
+              "window": {
+                "start": "2027-10-01T00:00:00Z",
+                "end": "2027-12-31T23:59:59Z"
+              },
+              "amount": 1300000,
+              "max_share": 0.5
+            }
+          ],
+          "canceled_amount": 500000
+        }
+      },
+      "cancellation": {
+        "window": {
+          "start": "2027-10-01T00:00:00Z",
+          "end": "2027-12-31T23:59:59Z"
+        },
+        "amount": 350000,
+        "requested_at": "2027-07-01T00:00:00Z",
+        "effective_at": "2027-10-01T00:00:00Z"
+      },
+      "expected": {
+        "outcome": "refused",
+        "error_code": "REQUOTE_REQUIRED"
+      }
+    },
+    {
+      "id": "free-before-notice-date",
+      "name": "An option that is free until its notice date: exactly 60 days before the window",
+      "purchase": {
+        "budget": 4000000,
+        "start_time": "2027-01-01T00:00:00Z",
+        "end_time": "2027-12-31T23:59:59Z",
+        "cancellation_policy": {
+          "notice_period": {
+            "interval": 60,
+            "unit": "days"
+          },
+          "cancellation_fee": {
+            "type": "full_commitment"
+          },
+          "max_share": 0.3,
+          "dated_shares": [
+            {
+              "window": {
+                "start": "2027-01-01T00:00:00Z",
+                "end": "2027-03-31T23:59:59Z"
+              },
+              "amount": 800000,
+              "max_share": 0
+            },
+            {
+              "window": {
+                "start": "2027-04-01T00:00:00Z",
+                "end": "2027-06-30T23:59:59Z"
+              },
+              "amount": 900000,
+              "max_share": 0.25
+            },
+            {
+              "window": {
+                "start": "2027-07-01T00:00:00Z",
+                "end": "2027-09-30T23:59:59Z"
+              },
+              "amount": 1000000,
+              "max_share": 0.5
+            },
+            {
+              "window": {
+                "start": "2027-10-01T00:00:00Z",
+                "end": "2027-12-31T23:59:59Z"
+              },
+              "amount": 1300000,
+              "max_share": 0.5
+            }
+          ]
+        }
+      },
+      "cancellation": {
+        "window": {
+          "start": "2027-07-01T00:00:00Z",
+          "end": "2027-09-30T23:59:59Z"
+        },
+        "amount": 500000,
+        "requested_at": "2027-05-02T00:00:00Z",
+        "effective_at": "2027-07-01T00:00:00Z"
+      },
+      "expected": {
+        "outcome": "allowed",
+        "fee": 0
+      }
+    },
+    {
+      "id": "firm-after-notice-date",
+      "name": "The same option one second late: the part being cancelled is still owed in full",
+      "purchase": {
+        "budget": 4000000,
+        "start_time": "2027-01-01T00:00:00Z",
+        "end_time": "2027-12-31T23:59:59Z",
+        "cancellation_policy": {
+          "notice_period": {
+            "interval": 60,
+            "unit": "days"
+          },
+          "cancellation_fee": {
+            "type": "full_commitment"
+          },
+          "max_share": 0.3,
+          "dated_shares": [
+            {
+              "window": {
+                "start": "2027-01-01T00:00:00Z",
+                "end": "2027-03-31T23:59:59Z"
+              },
+              "amount": 800000,
+              "max_share": 0
+            },
+            {
+              "window": {
+                "start": "2027-04-01T00:00:00Z",
+                "end": "2027-06-30T23:59:59Z"
+              },
+              "amount": 900000,
+              "max_share": 0.25
+            },
+            {
+              "window": {
+                "start": "2027-07-01T00:00:00Z",
+                "end": "2027-09-30T23:59:59Z"
+              },
+              "amount": 1000000,
+              "max_share": 0.5
+            },
+            {
+              "window": {
+                "start": "2027-10-01T00:00:00Z",
+                "end": "2027-12-31T23:59:59Z"
+              },
+              "amount": 1300000,
+              "max_share": 0.5
+            }
+          ]
+        }
+      },
+      "cancellation": {
+        "window": {
+          "start": "2027-07-01T00:00:00Z",
+          "end": "2027-09-30T23:59:59Z"
+        },
+        "amount": 500000,
+        "requested_at": "2027-05-02T00:00:01Z",
+        "effective_at": "2027-07-01T00:00:00Z"
+      },
+      "expected": {
+        "outcome": "allowed",
+        "fee": 500000
+      }
+    }
+  ],
+  "purchase_vectors": [
+    {
+      "id": "four-quarters",
+      "name": "Four quarters that cover the flight and add up to the budget",
+      "purchase": {
+        "budget": 4000000,
+        "start_time": "2027-01-01T00:00:00Z",
+        "end_time": "2027-12-31T23:59:59Z",
+        "cancellation_policy": {
+          "notice_period": {
+            "interval": 60,
+            "unit": "days"
+          },
+          "cancellation_fee": {
+            "type": "percent_remaining",
+            "rate": 0.5
+          },
+          "max_share": 0.3,
+          "dated_shares": [
+            {
+              "window": {
+                "start": "2027-01-01T00:00:00Z",
+                "end": "2027-03-31T23:59:59Z"
+              },
+              "amount": 800000,
+              "max_share": 0
+            },
+            {
+              "window": {
+                "start": "2027-04-01T00:00:00Z",
+                "end": "2027-06-30T23:59:59Z"
+              },
+              "amount": 900000,
+              "max_share": 0.25
+            },
+            {
+              "window": {
+                "start": "2027-07-01T00:00:00Z",
+                "end": "2027-09-30T23:59:59Z"
+              },
+              "amount": 1000000,
+              "max_share": 0.5
+            },
+            {
+              "window": {
+                "start": "2027-10-01T00:00:00Z",
+                "end": "2027-12-31T23:59:59Z"
+              },
+              "amount": 1300000,
+              "max_share": 0.5
+            }
+          ]
+        }
+      },
+      "expected": {
+        "violations": []
+      }
+    },
+    {
+      "id": "overlapping-windows",
+      "name": "Two windows overlap",
+      "purchase": {
+        "budget": 4000000,
+        "start_time": "2027-01-01T00:00:00Z",
+        "end_time": "2027-12-31T23:59:59Z",
+        "cancellation_policy": {
+          "notice_period": {
+            "interval": 60,
+            "unit": "days"
+          },
+          "cancellation_fee": {
+            "type": "percent_remaining",
+            "rate": 0.5
+          },
+          "max_share": 0.3,
+          "dated_shares": [
+            {
+              "window": {
+                "start": "2027-01-01T00:00:00Z",
+                "end": "2027-03-31T23:59:59Z"
+              },
+              "amount": 800000,
+              "max_share": 0
+            },
+            {
+              "window": {
+                "start": "2027-03-01T00:00:00Z",
+                "end": "2027-06-30T23:59:59Z"
+              },
+              "amount": 900000,
+              "max_share": 0.25
+            }
+          ]
+        }
+      },
+      "expected": {
+        "violations": [
+          "windows_overlap"
+        ]
+      }
+    },
+    {
+      "id": "empty-window",
+      "name": "A window ends when it starts",
+      "purchase": {
+        "budget": 4000000,
+        "start_time": "2027-01-01T00:00:00Z",
+        "end_time": "2027-12-31T23:59:59Z",
+        "cancellation_policy": {
+          "notice_period": {
+            "interval": 60,
+            "unit": "days"
+          },
+          "cancellation_fee": {
+            "type": "percent_remaining",
+            "rate": 0.5
+          },
+          "max_share": 0.3,
+          "dated_shares": [
+            {
+              "window": {
+                "start": "2027-01-01T00:00:00Z",
+                "end": "2027-01-01T00:00:00Z"
+              },
+              "amount": 800000,
+              "max_share": 0
+            }
+          ]
+        }
+      },
+      "expected": {
+        "violations": [
+          "window_ends_before_start"
+        ]
+      }
+    },
+    {
+      "id": "window-after-flight",
+      "name": "A window ends after the flight",
+      "purchase": {
+        "budget": 4000000,
+        "start_time": "2027-01-01T00:00:00Z",
+        "end_time": "2027-12-31T23:59:59Z",
+        "cancellation_policy": {
+          "notice_period": {
+            "interval": 60,
+            "unit": "days"
+          },
+          "cancellation_fee": {
+            "type": "percent_remaining",
+            "rate": 0.5
+          },
+          "max_share": 0.3,
+          "dated_shares": [
+            {
+              "window": {
+                "start": "2027-10-01T00:00:00Z",
+                "end": "2028-01-31T23:59:59Z"
+              },
+              "amount": 1300000,
+              "max_share": 0.5
+            }
+          ]
+        }
+      },
+      "expected": {
+        "violations": [
+          "window_outside_flight"
+        ]
+      }
+    },
+    {
+      "id": "after-a-cancellation",
+      "name": "New terms after the buyer cancels half of Q3: a lower budget, the cancelled sum recorded, and amount unchanged",
+      "purchase": {
+        "budget": 3500000,
+        "start_time": "2027-01-01T00:00:00Z",
+        "end_time": "2027-12-31T23:59:59Z",
+        "cancellation_policy": {
+          "notice_period": {
+            "interval": 60,
+            "unit": "days"
+          },
+          "cancellation_fee": {
+            "type": "percent_remaining",
+            "rate": 0.5
+          },
+          "max_share": 0.3,
+          "dated_shares": [
+            {
+              "window": {
+                "start": "2027-01-01T00:00:00Z",
+                "end": "2027-03-31T23:59:59Z"
+              },
+              "amount": 800000,
+              "max_share": 0
+            },
+            {
+              "window": {
+                "start": "2027-04-01T00:00:00Z",
+                "end": "2027-06-30T23:59:59Z"
+              },
+              "amount": 900000,
+              "max_share": 0.25
+            },
+            {
+              "window": {
+                "start": "2027-07-01T00:00:00Z",
+                "end": "2027-09-30T23:59:59Z"
+              },
+              "amount": 1000000,
+              "max_share": 0.5,
+              "canceled_amount": 500000
+            },
+            {
+              "window": {
+                "start": "2027-10-01T00:00:00Z",
+                "end": "2027-12-31T23:59:59Z"
+              },
+              "amount": 1300000,
+              "max_share": 0.5
+            }
+          ],
+          "canceled_amount": 500000
+        }
+      },
+      "expected": {
+        "violations": []
+      }
+    },
+    {
+      "id": "after-a-seller-withdrawal",
+      "name": "New terms after the seller withdraws part of Q3: a lower budget and amount, and nothing recorded as cancelled",
+      "purchase": {
+        "budget": 3700000,
+        "start_time": "2027-01-01T00:00:00Z",
+        "end_time": "2027-12-31T23:59:59Z",
+        "cancellation_policy": {
+          "notice_period": {
+            "interval": 60,
+            "unit": "days"
+          },
+          "cancellation_fee": {
+            "type": "percent_remaining",
+            "rate": 0.5
+          },
+          "max_share": 0.3,
+          "dated_shares": [
+            {
+              "window": {
+                "start": "2027-01-01T00:00:00Z",
+                "end": "2027-03-31T23:59:59Z"
+              },
+              "amount": 800000,
+              "max_share": 0
+            },
+            {
+              "window": {
+                "start": "2027-04-01T00:00:00Z",
+                "end": "2027-06-30T23:59:59Z"
+              },
+              "amount": 900000,
+              "max_share": 0.25
+            },
+            {
+              "window": {
+                "start": "2027-07-01T00:00:00Z",
+                "end": "2027-09-30T23:59:59Z"
+              },
+              "amount": 700000,
+              "max_share": 0.5
+            },
+            {
+              "window": {
+                "start": "2027-10-01T00:00:00Z",
+                "end": "2027-12-31T23:59:59Z"
+              },
+              "amount": 1300000,
+              "max_share": 0.5
+            }
+          ]
+        }
+      },
+      "expected": {
+        "violations": []
+      }
+    },
+    {
+      "id": "cancellation-not-recorded",
+      "name": "A lower budget with no record of the cancellation",
+      "purchase": {
+        "budget": 3500000,
+        "start_time": "2027-01-01T00:00:00Z",
+        "end_time": "2027-12-31T23:59:59Z",
+        "cancellation_policy": {
+          "notice_period": {
+            "interval": 60,
+            "unit": "days"
+          },
+          "cancellation_fee": {
+            "type": "percent_remaining",
+            "rate": 0.5
+          },
+          "max_share": 0.3,
+          "dated_shares": [
+            {
+              "window": {
+                "start": "2027-01-01T00:00:00Z",
+                "end": "2027-03-31T23:59:59Z"
+              },
+              "amount": 800000,
+              "max_share": 0
+            },
+            {
+              "window": {
+                "start": "2027-04-01T00:00:00Z",
+                "end": "2027-06-30T23:59:59Z"
+              },
+              "amount": 900000,
+              "max_share": 0.25
+            },
+            {
+              "window": {
+                "start": "2027-07-01T00:00:00Z",
+                "end": "2027-09-30T23:59:59Z"
+              },
+              "amount": 1000000,
+              "max_share": 0.5
+            },
+            {
+              "window": {
+                "start": "2027-10-01T00:00:00Z",
+                "end": "2027-12-31T23:59:59Z"
+              },
+              "amount": 1300000,
+              "max_share": 0.5
+            }
+          ]
+        }
+      },
+      "expected": {
+        "violations": [
+          "amounts_exceed_commitment"
+        ]
+      }
+    },
+    {
+      "id": "window-cancellations-exceed-total",
+      "name": "A window records more than the policy's own total",
+      "purchase": {
+        "budget": 3600000,
+        "start_time": "2027-01-01T00:00:00Z",
+        "end_time": "2027-12-31T23:59:59Z",
+        "cancellation_policy": {
+          "notice_period": {
+            "interval": 60,
+            "unit": "days"
+          },
+          "cancellation_fee": {
+            "type": "percent_remaining",
+            "rate": 0.5
+          },
+          "max_share": 0.3,
+          "dated_shares": [
+            {
+              "window": {
+                "start": "2027-01-01T00:00:00Z",
+                "end": "2027-03-31T23:59:59Z"
+              },
+              "amount": 800000,
+              "max_share": 0
+            },
+            {
+              "window": {
+                "start": "2027-04-01T00:00:00Z",
+                "end": "2027-06-30T23:59:59Z"
+              },
+              "amount": 900000,
+              "max_share": 0.25
+            },
+            {
+              "window": {
+                "start": "2027-07-01T00:00:00Z",
+                "end": "2027-09-30T23:59:59Z"
+              },
+              "amount": 1000000,
+              "max_share": 0.5,
+              "canceled_amount": 500000
+            },
+            {
+              "window": {
+                "start": "2027-10-01T00:00:00Z",
+                "end": "2027-12-31T23:59:59Z"
+              },
+              "amount": 1300000,
+              "max_share": 0.5
+            }
+          ],
+          "canceled_amount": 400000
+        }
+      },
+      "expected": {
+        "violations": [
+          "window_cancellations_exceed_total"
+        ]
+      }
+    }
+  ]
+}

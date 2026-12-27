@@ -204,6 +204,8 @@ describe('request-only targeting null-clear semantics', () => {
     // Purchase rights (#8090) are seller-authored. A published offer carries no
     // rights, so a buyer has no typed way to request or counter them.
     'rights',
+    // A direct purchase inherits the product's policy and cannot change it (#9736).
+    'cancellation_policy',
   ]);
 
   test('codegen-safe product purchase input copies remain in strict-schema parity', () => {

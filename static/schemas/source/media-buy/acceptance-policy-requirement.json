@@ -139,16 +139,6 @@
     {
       "properties": {
         "kind": { "type": "string", "const": "format_restriction" },
-        "format_ids": {
-          "type": "array",
-          "items": { "type": "string", "minLength": 1 },
-          "minItems": 1,
-          "uniqueItems": true,
-          "deprecated": true,
-          "x-deprecated-in": "3.2.0",
-          "x-removed-in": "4.0.0",
-          "description": "Deprecated in AdCP 3.2 and removed in AdCP 4.0. This named-format restriction is retained for 3.x compatibility; new policies identify canonical format options in description or an extension until a registry-stable format-option identity is standardized."
-        },
         "description": { "type": "string", "minLength": 1 }
       },
       "required": ["kind"],
