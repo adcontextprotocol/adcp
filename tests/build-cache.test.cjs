@@ -11,7 +11,8 @@
  *
  * The real builds run in a temporary copy of the repository's build inputs
  * (scripts, static/{schemas,compliance}/source, the md/mdx docs, package*.json,
- * the dist/schemas release listing) with node_modules symlinked to the real
+ * the dist/schemas release listing, and the removal-baseline files the v4
+ * registry lint reads) with node_modules symlinked to the real
  * one, so nothing here touches the working tree that other tests read. Each
  * target is built for real once and every case reuses that build; only the
  * rebuild and failure cases at the end run the build again.
@@ -84,6 +85,26 @@ const posix = (p) => p.split(path.sep).join('/');
 const abs = (rel) => path.join(root, rel);
 const isDocsText = (name) => /\.mdx?$/.test(name);
 
+// The v4 compatibility registry names a released bundle, its removal
+// baseline, and lists removed sites in it; the compliance build's registry
+// lint resolves each one in that release. Released trees are immutable, so the
+// release name (in the registry, a compliance input) covers their content.
+const V4_REGISTRY = 'static/compliance/source/universal/v4-compatibility.yaml';
+
+/** The removal baseline release and the files of it the registry's removed sites name. */
+function removalBaseline() {
+  const { loadYamlFile } = require(path.join(REPO_ROOT, 'scripts', 'compliance-yaml.cjs'));
+  const registry = loadYamlFile(path.join(REPO_ROOT, V4_REGISTRY));
+  if (typeof registry?.removal_baseline !== 'string') return { release: null, files: [] };
+  const sites = [
+    ...(registry.checks || []).flatMap((entry) => entry.removed_schema_sites || []),
+    ...(registry.schema_removals_not_checked || []).flatMap((group) => group.removed_sites || []),
+  ];
+  const files = [...new Set(sites.map((site) => site.slice(0, site.indexOf('#'))).filter(Boolean))].sort();
+  return { release: registry.removal_baseline, files };
+}
+const REMOVAL_BASELINE = removalBaseline();
+
 /** Environment for every CLI run: no cache switches, lock hand-offs, tracing or test-runner state. */
 function cleanEnv(extra = {}) {
   const env = {};
@@ -118,6 +139,11 @@ function mirrorReleaseListing() {
     if (!release) continue;
     fs.mkdirSync(path.dirname(abs(`dist/schemas/${release}/${rel}`)), { recursive: true });
     fs.writeFileSync(abs(`dist/schemas/${release}/${rel}`), '');
+  }
+  for (const rel of REMOVAL_BASELINE.files) {
+    const file = `dist/schemas/${REMOVAL_BASELINE.release}/${rel}`;
+    fs.mkdirSync(path.dirname(abs(file)), { recursive: true });
+    fs.copyFileSync(path.join(REPO_ROOT, file), abs(file));
   }
 }
 
@@ -338,8 +364,10 @@ const INPUTS = {
     if (under(rel, 'static/schemas/source') || under(rel, 'static/compliance/source')) return true;
     if (under(rel, 'docs')) return LISTING_OPS.has(op) || isDocsText(rel);
     // Released schema paths decide v3 vs latest symbol links: listing only.
-    // The digest covers the release directory names; the trees below them
-    // are immutable release artifacts.
+    // The registry lint reads its removal baseline release. The digest covers
+    // the release directory names; the trees below them are immutable
+    // release artifacts.
+    if (REMOVAL_BASELINE.release && under(rel, `dist/schemas/${REMOVAL_BASELINE.release}`)) return true;
     return LISTING_OPS.has(op) && under(rel, 'dist/schemas');
   },
 };

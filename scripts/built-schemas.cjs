@@ -51,7 +51,8 @@ const FORCE_ENV = 'ADCP_BUILD_CACHE';
 // not in them. The Node version and SOURCE_DATE_EPOCH change the output.
 const COMMON_FILES = ['package.json', 'package-lock.json', 'node_modules/.package-lock.json', 'scripts/built-schemas.cjs'];
 // Release directories under dist/schemas. Their names feed the tracked
-// discovery files, and the symbol linker checks which release ships a schema.
+// discovery files, the symbol linker checks which release ships a schema, and
+// the v4 registry lint reads the removal baseline release the registry names.
 // Released trees are immutable (scripts/check-immutable-release-artifacts.cjs),
 // so the names are the whole input.
 const RELEASE_LISTING = { dir: 'dist/schemas', filter: (entry) => entry.isDirectory() && /^\d+\.\d+\.\d+/.test(entry.name) };
