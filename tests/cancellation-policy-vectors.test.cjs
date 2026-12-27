@@ -34,6 +34,7 @@ before(async () => {
     '/schemas/core/cancellation-policy.json',
     '/schemas/core/canonical-product.json',
     '/schemas/media-buy/commercial-terms.json',
+    '/schemas/media-buy/product-fields.json',
   ]) {
     validators[uri] = await ajv.compileAsync({ $ref: uri });
   }
@@ -116,7 +117,9 @@ describe('schema', () => {
   });
 
   it('lets list_products request the policy', () => {
-    assert.ok(readSchema('/schemas/media-buy/product-fields.json').items.enum.includes('cancellation_policy'));
+    const fields = (value) => check('/schemas/media-buy/product-fields.json', value);
+    assert.ok(fields(['cancellation_policy']).valid, fields(['cancellation_policy']).errors);
+    assert.ok(!fields(['cancellation_policies']).valid);
   });
 
   it('gives percent_remaining one definition', () => {
