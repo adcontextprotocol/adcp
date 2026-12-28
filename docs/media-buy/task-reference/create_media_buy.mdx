@@ -1487,6 +1487,10 @@ Invalid canonical format-option example:
 
 Package `start_time` and `end_time` are optional for sellers. A seller that declares [`media_buy.execution.package_flight_dates: false`](/docs/protocol/get_adcp_capabilities#package_flight_dates) refuses them with [`UNSUPPORTED_FEATURE`](/docs/building/verification/compliance-catalog#error-code-unsupported-feature) and a `field` such as `packages[0].end_time`; set the flight on the media buy and omit package dates.
 
+### Package count validation
+
+A seller that declares [`media_buy.execution.max_packages_per_buy`](/docs/protocol/get_adcp_capabilities#max_packages_per_buy) refuses a request carrying more packages than that limit with [`UNSUPPORTED_FEATURE`](/docs/building/verification/compliance-catalog#error-code-unsupported-feature) and `field: "packages"`. Absence means no limit. Read the capability first to plan one media buy per product for such a seller, rather than split a request that will be refused.
+
 For new media buys, the top-level `start_time` MUST be either `"asap"` or a
 date-time that is not in the past. A past concrete `start_time` MUST return an
 [`INVALID_REQUEST`](/docs/building/verification/compliance-catalog#error-code-invalid-request) error.
