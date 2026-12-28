@@ -9,6 +9,7 @@ const YAML = require('yaml');
 const Ajv = require('ajv').default;
 const addFormats = require('ajv-formats').default;
 const { loadStoryboardFile, runStoryboard } = require('@adcp/sdk/testing');
+const { compileReleasedSchema } = require('./helpers/released-3x-schemas.cjs');
 
 const SCENARIOS = path.join(__dirname, '../static/compliance/source/protocols/media-buy/scenarios');
 const ajv = new Ajv({ strict: false, allErrors: true });
@@ -984,7 +985,11 @@ async function runDeterministicAccountIsolation({ removeResourceScope = false, r
     executeTask: async (task, request) => {
       const call = { task, request: structuredClone(request) };
       calls.push(call);
-      const validateRequest = ajv.getSchema(`/schemas/${schemas[task]}-request.json`);
+      // create_media_buy is a 3.x task, so its contract is the released 3.x schema.
+      const validator = async suffix => task === 'create_media_buy'
+        ? compileReleasedSchema(`/schemas/${schemas[task]}-${suffix}.json`)
+        : ajv.getSchema(`/schemas/${schemas[task]}-${suffix}.json`);
+      const validateRequest = await validator('request');
       assert.ok(validateRequest, `missing ${task} request validator`);
       assert.equal(validateRequest(request), true, ajv.errorsText(validateRequest.errors));
       let data;
@@ -1041,7 +1046,7 @@ async function runDeterministicAccountIsolation({ removeResourceScope = false, r
       }
       data.context = request.context;
       data.status = success ? 'completed' : 'failed';
-      const validateResponse = ajv.getSchema(`/schemas/${schemas[task]}-response.json`);
+      const validateResponse = await validator('response');
       assert.ok(validateResponse, `missing ${task} response validator`);
       assert.equal(validateResponse(data), true, ajv.errorsText(validateResponse.errors));
       call.response = structuredClone(data);

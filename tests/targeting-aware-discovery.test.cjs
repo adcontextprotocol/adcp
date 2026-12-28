@@ -9,6 +9,7 @@ const YAML = require("yaml");
 
 const SCHEMA_ROOT = path.join(__dirname, "..", "static", "schemas", "source");
 const { ensureBuiltSchemas, readBuiltSchema } = require("../scripts/built-schemas.cjs");
+const { compileReleasedSchema, readReleasedSchema } = require("./helpers/released-3x-schemas.cjs");
 
 ensureBuiltSchemas();
 
@@ -50,7 +51,7 @@ function errors(validate) {
 }
 
 test("get_products accepts real targeting and future overlay support", async () => {
-  const validate = await compile(
+  const validate = await compileReleasedSchema(
     "/schemas/media-buy/get-products-request.json"
   );
   const payload = {
@@ -301,10 +302,10 @@ test("frequency cap detail preserves the legacy boolean and separates aggregate 
 test("frequency cap scope is determined by request location", async () => {
   const [validateGetProducts, validateBuy, validateControl, validateUpdate,
     validateMediaBuyCap, validateRefinement, validateAvailableAction] = await Promise.all([
-    compile("/schemas/media-buy/get-products-request.json"),
+    compileReleasedSchema("/schemas/media-buy/get-products-request.json"),
     compile("/schemas/media-buy/buy-products-request.json"),
     compile("/schemas/media-buy/control-media-buy-request.json"),
-    compile("/schemas/media-buy/update-media-buy-request.json"),
+    compileReleasedSchema("/schemas/media-buy/update-media-buy-request.json"),
     compile("/schemas/core/media-buy-frequency-cap.json"),
     compile("/schemas/media-buy/proposal-refinement.json"),
     compile("/schemas/core/media-buy-available-action.json"),
@@ -499,17 +500,14 @@ test("frequency cap scope is determined by request location", async () => {
     "ACTION_NOT_ALLOWED can identify structured-only media-buy actions"
   );
 
-  const proposal = JSON.parse(
-    fs.readFileSync(path.join(SCHEMA_ROOT, "core", "proposal.json"), "utf8")
-  );
+  // The facade proposal and update_media_buy are 3.x only.
+  const proposal = readReleasedSchema("/schemas/core/proposal.json");
   assert.equal(
     proposal.properties.frequency_cap.$ref,
-    "/schemas/core/media-buy-frequency-cap.json",
+    "https://adcontextprotocol.org/schemas/3.3.7/core/media-buy-frequency-cap.json",
     "legacy proposals expose the authoritative aggregate cap before execution"
   );
-  const updateSchema = JSON.parse(
-    fs.readFileSync(path.join(SCHEMA_ROOT, "media-buy", "update-media-buy-request.json"), "utf8")
-  );
+  const updateSchema = readReleasedSchema("/schemas/media-buy/update-media-buy-request.json");
   assert.match(updateSchema.properties.new_packages.description, /root frequency_cap/);
   assert.match(updateSchema.properties.new_packages.description, /rejects atomically/);
 });
@@ -1073,12 +1071,8 @@ test("3.2 targeting discovery is release-gated without a redundant feature flag"
   const releasedProduct = JSON.parse(
     fs.readFileSync(path.join(released31Root, "core", "product.json"), "utf8")
   );
-  const latestRequest = JSON.parse(
-    fs.readFileSync(
-      path.join(SCHEMA_ROOT, "media-buy", "get-products-request.json"),
-      "utf8"
-    )
-  );
+  // get_products is 3.x only; its targeting fields are read from the last 3.x release.
+  const latestRequest = readReleasedSchema("/schemas/media-buy/get-products-request.json");
   const latestProduct = JSON.parse(
     fs.readFileSync(path.join(SCHEMA_ROOT, "core", "product.json"), "utf8")
   );
@@ -1125,7 +1119,7 @@ test("3.2 targeting discovery is release-gated without a redundant feature flag"
 });
 
 test("product filters are valid in brief, wholesale, and refine modes", async () => {
-  const validate = await compile(
+  const validate = await compileReleasedSchema(
     "/schemas/media-buy/get-products-request.json"
   );
   const filters = { channels: ["olv"], delivery_type: "non_guaranteed" };
@@ -1145,14 +1139,8 @@ test("product filters are valid in brief, wholesale, and refine modes", async ()
 });
 
 test("wholesale cache scope includes targeting-aware discovery inputs everywhere", () => {
-  const requestSchema = fs.readFileSync(
-    path.join(SCHEMA_ROOT, "media-buy", "get-products-request.json"),
-    "utf8"
-  );
-  const responseSchema = fs.readFileSync(
-    path.join(SCHEMA_ROOT, "media-buy", "get-products-response.json"),
-    "utf8"
-  );
+  const requestSchema = JSON.stringify(readReleasedSchema("/schemas/media-buy/get-products-request.json"));
+  const responseSchema = JSON.stringify(readReleasedSchema("/schemas/media-buy/get-products-response.json"));
   const taskReference = fs.readFileSync(
     path.join(
       __dirname,
@@ -2420,7 +2408,7 @@ test("canonical products carry targeting resolution and reporting offerings with
 test("named-place targeting supports known-now and declared-later discovery", async () => {
   const [validateRequest, validateRequirements, validateSupport] =
     await Promise.all([
-      compile("/schemas/media-buy/get-products-request.json"),
+      compileReleasedSchema("/schemas/media-buy/get-products-request.json"),
       compile("/schemas/core/targeting-overlay-requirements.json"),
       compile("/schemas/core/targeting-overlay-support.json"),
     ]);

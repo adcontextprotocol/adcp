@@ -14,7 +14,7 @@
   },
   "x-operation-family": "control_media_buy",
   "x-added-in": "3.2.0",
-  "x-legacy-fallback": { "tool": "update_media_buy", "mode": "orchestrated" },
+  "x-legacy-fallback": { "mode": "none" },
   "properties": {
     "adcp_version": {
       "$ref": "/schemas/core/version-envelope.json#/properties/adcp_version"

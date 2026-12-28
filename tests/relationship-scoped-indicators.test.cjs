@@ -51,8 +51,6 @@ describe('relationship-scoped indicators', () => {
   let validateCapabilities;
   let validateListRequest;
   let validateGetRequest;
-  let validateCreateResponse;
-  let validateUpdateResponse;
   let validateCommitmentResponse;
   let validateControlResponse;
   let validateSyncResponse;
@@ -69,8 +67,6 @@ describe('relationship-scoped indicators', () => {
       validateCapabilities,
       validateListRequest,
       validateGetRequest,
-      validateCreateResponse,
-      validateUpdateResponse,
       validateCommitmentResponse,
       validateControlResponse,
       validateSyncResponse,
@@ -85,8 +81,6 @@ describe('relationship-scoped indicators', () => {
       compile('protocol/get-adcp-capabilities-response.json'),
       compile('creative/list-creatives-request.json'),
       compile('media-buy/get-media-buys-request.json'),
-      compile('media-buy/create-media-buy-response.json'),
-      compile('media-buy/update-media-buy-response.json'),
       compile('media-buy/media-buy-commitment-response.json'),
       compile('media-buy/control-media-buy-response.json'),
       compile('creative/sync-creatives-response.json'),
@@ -855,29 +849,6 @@ describe('relationship-scoped indicators', () => {
       details: { requested_impressions: 80000, forecast_impressions: 11428 }
     };
 
-    assertValid(validateCreateResponse, {
-      status: 'completed',
-      media_buy_id: 'mb_1',
-      media_buy_status: 'pending_start',
-      confirmed_at: '2026-08-04T12:00:00Z',
-      revision: 1,
-      packages: [{ package_id: 'pkg_1' }],
-      warnings: [warning]
-    });
-    assertValid(validateUpdateResponse, {
-      status: 'completed',
-      media_buy_id: 'mb_1',
-      revision: 2,
-      warnings: [{
-        code: 'flight_change_creates_pacing_risk',
-        message: 'The shortened flight creates under-delivery risk.',
-        affected_resource: {
-          resource_type: 'package',
-          media_buy_id: 'mb_1',
-          package_id: 'pkg_1'
-        }
-      }]
-    });
     const commitment = {
       status: 'completed',
       media_buy_id: 'mb_1',
@@ -955,25 +926,19 @@ describe('relationship-scoped indicators', () => {
       status: 'failed',
       errors: [{ code: 'INVALID_REQUEST', message: 'failed' }]
     };
-    assertValid(validateCreateResponse, terminalError);
-    assertValid(validateUpdateResponse, terminalError);
     assertValid(validateSyncResponse, terminalError);
-    assert.equal(validateCreateResponse({ ...terminalError, warnings: [warning] }), false);
-    assert.equal(validateUpdateResponse({ ...terminalError, warnings: [warning] }), false);
     assert.equal(validateCommitmentResponse({ ...terminalError, warnings: [warning] }), false);
     assert.equal(validateControlResponse({ ...terminalError, warnings: [warning] }), false);
     assert.equal(validateSyncResponse({ ...terminalError, warnings: [warning] }), false);
 
     const submitted = { status: 'submitted', task_id: 'task_123' };
-    assertValid(validateCreateResponse, submitted);
-    assertValid(validateUpdateResponse, submitted);
+    assertValid(validateCommitmentResponse, submitted);
+    assertValid(validateControlResponse, submitted);
     assertValid(validateSyncResponse, submitted);
     // #8856 (DR-0036 correction): the published *-async-response-submitted.json
     // files accept warnings on the submitted envelope, so the aligned inline
     // submitted branches accept them too. Warnings stay excluded from the
     // error arms above and from sync_creatives' success arm.
-    assertValid(validateCreateResponse, { ...submitted, warnings: [warning] });
-    assertValid(validateUpdateResponse, { ...submitted, warnings: [warning] });
     assertValid(validateCommitmentResponse, { ...submitted, warnings: [warning] });
     assertValid(validateControlResponse, { ...submitted, warnings: [warning] });
     assertValid(validateSyncResponse, { ...submitted, warnings: [warning] });

@@ -29,6 +29,7 @@ import {
   getSdkIdempotencyStore,
   clearIdempotencyCache,
 } from '../../src/training-agent/idempotency.js';
+import { RETIRED_IN_4_0_BUNDLE } from '../../src/training-agent/source-schema.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -63,6 +64,14 @@ describe('idempotency facade', () => {
         }
       };
       walk(schemasDir);
+      // 4.0 removed these two tasks, but 3.x callers are still served them, so
+      // their last released request schemas count too.
+      const released = path.resolve(__dirname, '../../../dist/schemas', RETIRED_IN_4_0_BUNDLE, 'media-buy');
+      for (const task of ['create_media_buy', 'update_media_buy']) {
+        const file = path.join(released, `${task.replaceAll('_', '-')}-request.json`);
+        const schema = JSON.parse(fs.readFileSync(file, 'utf8')) as { required?: string[] };
+        if (schema.required?.includes('idempotency_key')) derived.add(task);
+      }
 
       const actual = new Set(MUTATING_TOOLS);
       const missing = [...derived].filter((t) => !actual.has(t)).sort();

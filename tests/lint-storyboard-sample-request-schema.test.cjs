@@ -7,6 +7,7 @@
 
 'use strict';
 
+const { readReleasedSchema } = require('./helpers/released-3x-schemas.cjs');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 
@@ -151,12 +152,8 @@ test('create_media_buy sample requests avoid concrete 2026 flight dates', () => 
 // strips any request field that is neither an AdCP envelope field nor declared
 // by that schema, and reports it as an input_schema_field_stripped notice.
 test('universal list_creative_formats sample requests only send fields a media-buy agent declares', () => {
-  const mediaBuySchema = JSON.parse(
-    fs.readFileSync(
-      path.resolve(STORYBOARD_DIR, '..', '..', 'schemas', 'source', 'media-buy', 'list-creative-formats-request.json'),
-      'utf8',
-    ),
-  );
+  // list_creative_formats is 3.x only, so read its last released request.
+  const mediaBuySchema = readReleasedSchema('/schemas/media-buy/list-creative-formats-request.json');
   const declared = new Set([...Object.keys(mediaBuySchema.properties), ...ADCP_ENVELOPE_FIELDS]);
   const violations = [];
   for (const file of storyboardFiles(path.join(STORYBOARD_DIR, 'universal'))) {
@@ -621,7 +618,7 @@ test("whole collection witness substitutions satisfy minItems and composed requi
 // / `synthesizeObject` / `firstObjectBranch`.
 test('dynamic currency filters receive non-empty schema-valid array placeholders', () => {
   const Ajv = require('ajv');
-  const filterSchema = JSON.parse(fs.readFileSync(path.join(__dirname, '../static/schemas/source/core/product-filters.json'), 'utf8'));
+  const filterSchema = JSON.parse(fs.readFileSync(path.join(__dirname, '../static/schemas/source/core/product-offer-filters.json'), 'utf8'));
   const currencies = filterSchema.properties.pricing_currencies;
   const validate = new Ajv({ strict: false }).compile(currencies);
   for (const value of ['$context.accepted_pricing_currencies', ['$context.pricing_currency']]) {
@@ -633,7 +630,7 @@ test('dynamic currency filters receive non-empty schema-valid array placeholders
 
 test('literal malformed currency filters remain invalid after substitution normalization', () => {
   const Ajv = require('ajv');
-  const filterSchema = JSON.parse(fs.readFileSync(path.join(__dirname, '../static/schemas/source/core/product-filters.json'), 'utf8'));
+  const filterSchema = JSON.parse(fs.readFileSync(path.join(__dirname, '../static/schemas/source/core/product-offer-filters.json'), 'utf8'));
   const currencies = filterSchema.properties.pricing_currencies;
   const validate = new Ajv({ strict: false }).compile(currencies);
   assert.equal(validate(normalizeSubstitutions(['not-a-currency'], currencies)), false);

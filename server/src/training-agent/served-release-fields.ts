@@ -400,3 +400,20 @@ export function toolAddedAfterRelease(toolName: string, servedVersion: string): 
   if (!first || !served) return false;
   return addedAfter(first, served);
 }
+
+/** The compatibility tasks AdCP 4.0 removes (adcp#8757). Every 3.x release keeps them. */
+const TOOLS_REMOVED_IN_4_0: ReadonlySet<string> = new Set([
+  'get_products',
+  'create_media_buy',
+  'update_media_buy',
+  'list_creative_formats',
+]);
+
+/**
+ * Whether the release `servedVersion` is on no longer has `toolName`, so the
+ * agent neither advertises nor serves it there.
+ */
+export function toolRemovedFromRelease(toolName: string, servedVersion: string): boolean {
+  const served = releaseLine(servedVersion);
+  return served !== undefined && served[0] >= 4 && TOOLS_REMOVED_IN_4_0.has(toolName);
+}

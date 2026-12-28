@@ -137,19 +137,19 @@ describe('audience evidence vectors', () => {
   let validateFilters;
   let validateProduct;
   let validatePackage;
-  let validatePackageRequest;
+  let validatePurchase;
   let validatePin;
   let validateCapabilities;
 
   before(async () => {
     canonicalize = (await import('canonicalize')).default;
-    [validateEvidence, validateRequirements, validateFilters, validateProduct, validatePackage, validatePackageRequest, validatePin, validateCapabilities] = await Promise.all([
+    [validateEvidence, validateRequirements, validateFilters, validateProduct, validatePackage, validatePurchase, validatePin, validateCapabilities] = await Promise.all([
       compile('/schemas/core/audience-evidence.json'),
       compile('/schemas/core/audience-evidence-requirements.json'),
-      compile('/schemas/core/product-filters.json'),
+      compile('/schemas/core/product-offer-filters.json'),
       compile('/schemas/core/product.json'),
       compile('/schemas/core/package.json'),
-      compile('/schemas/media-buy/package-request.json'),
+      compile('/schemas/media-buy/product-purchase-input.json'),
       compile('/schemas/core/audience-evidence-pin.json'),
       compile('/schemas/protocol/get-adcp-capabilities-response.json'),
     ]);
@@ -280,7 +280,7 @@ describe('audience evidence vectors', () => {
   });
 
   it('accepts package requirements and exact pins and requires matching package readback', () => {
-    assert.equal(validatePackageRequest(fixture.package_request), true, JSON.stringify(validatePackageRequest.errors));
+    assert.equal(validatePurchase(fixture.package_request), true, JSON.stringify(validatePurchase.errors));
     const pin = fixture.package_request.audience_evidence_pins[0];
     assert.equal(validatePin(pin), true, JSON.stringify(validatePin.errors));
     assert.equal(pinMatchesEvidence(pin, fixture.evidence), true);

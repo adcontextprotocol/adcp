@@ -122,11 +122,6 @@ async function runTests() {
       description: 'Response example'
     },
     {
-      data: { "format_id": {"agent_url": "https://creatives.adcontextprotocol.org", "id": "video_standard_30s"}, "name": "Standard Video - 30 seconds", "type": "video" },
-      schema: '/schemas/core/format.json',
-      description: 'Format example'
-    },
-    {
       data: { 
         "type": "incremental_sales_lift",
         "attribution": "deterministic_purchase", 
@@ -392,22 +387,6 @@ async function runTests() {
       fixture.description
     );
   }
-
-  // Test request/response examples
-  await validateExample(
-    {
-      "idempotency_key": "550e8400-e29b-41d4-a716-446655440001",
-      "buying_mode": "brief",
-      "account": { "brand": { "domain": "nikeinc.com", "brand_id": "nike" }, "operator": "nikeinc.com" },
-      "brand": {
-        "domain": "nikeinc.com",
-        "brand_id": "nike"
-      },
-      "brief": "Premium video inventory"
-    },
-    '/schemas/media-buy/get-products-request.json',
-    'get_products request'
-  );
 
   await validateExample(
     {
@@ -921,25 +900,6 @@ async function runTests() {
     'Provenance with declared_at and render_guidance'
   );
 
-  // Format with disclosure_capabilities
-  await validateExample(
-    {
-      "format_id": {
-        "agent_url": "https://creative.adcontextprotocol.org",
-        "id": "video_15s_hosted"
-      },
-      "name": "Hosted Video 15s",
-      "supported_disclosure_positions": ["overlay", "footer", "subtitle"],
-      "disclosure_capabilities": [
-        { "position": "overlay", "persistence": ["continuous", "initial"] },
-        { "position": "footer", "persistence": ["continuous"] },
-        { "position": "subtitle", "persistence": ["continuous", "initial"] }
-      ]
-    },
-    '/schemas/core/format.json',
-    'Format with disclosure_capabilities'
-  );
-
   // Creative brief with disclosure persistence
   await validateExample(
     {
@@ -958,25 +918,6 @@ async function runTests() {
     },
     '/schemas/core/creative-brief.json',
     'Creative brief with disclosure persistence'
-  );
-
-  // list_creative_formats request with disclosure filters
-  await validateExample(
-    {
-      "disclosure_positions": ["overlay"],
-      "disclosure_persistence": ["continuous"]
-    },
-    '/schemas/creative/list-creative-formats-request.json',
-    'list_creative_formats request with disclosure filters (creative domain)'
-  );
-
-  await validateExample(
-    {
-      "disclosure_positions": ["overlay", "subtitle"],
-      "disclosure_persistence": ["continuous", "initial"]
-    },
-    '/schemas/media-buy/list-creative-formats-request.json',
-    'list_creative_formats request with disclosure filters (media-buy domain)'
   );
 
   // TMP examples from walkthrough docs
@@ -1515,47 +1456,6 @@ async function runTests() {
     '/schemas/trusted-match/identity-match-response.json',
     'TMP router→publisher response rejects legacy `tmpx_macros`',
     [/not|must NOT|anyOf/i]
-  );
-
-  // get_products refine[] — migration regressions for the `id` → `product_id`/`proposal_id` rename (adcp#2775).
-  // These fixtures exercise exactly the payload shape a pre-rename orchestrator would send today, so the test
-  // proves the schema rejects it with a migration-diagnosable error.
-  await expectInvalid(
-    {
-      "idempotency_key": "550e8400-e29b-41d4-a716-446655440002",
-      "buying_mode": "refine",
-      "refine": [{ "scope": "product", "id": "prod_video_premium", "action": "include" }]
-    },
-    '/schemas/media-buy/get-products-request.json',
-    'refine[] product with old `id` field is rejected and error flags the missing product_id',
-    // Open by default (DR-0036): the unknown `id` key is no longer named; the missing `product_id` is.
-    ['product_id', /must have required property 'product_id'/]
-  );
-
-  await expectInvalid(
-    {
-      "idempotency_key": "550e8400-e29b-41d4-a716-446655440003",
-      "buying_mode": "refine",
-      "refine": [{ "scope": "proposal", "id": "prop_balanced_v1", "action": "finalize" }]
-    },
-    '/schemas/media-buy/get-products-request.json',
-    'refine[] proposal with old `id` field is rejected and error flags the missing proposal_id',
-    // Open by default (DR-0036): the unknown `id` key is no longer named; the missing `proposal_id` is.
-    ['proposal_id', /must have required property 'proposal_id'/]
-  );
-
-  // Happy path — optional `action` defaults to include server-side; schema must accept the minimal shape.
-  await validateExample(
-    {
-      "idempotency_key": "550e8400-e29b-41d4-a716-446655440004",
-      "buying_mode": "refine",
-      "refine": [
-        { "scope": "product",  "product_id":  "prod_video_premium" },
-        { "scope": "proposal", "proposal_id": "prop_balanced_v1", "ask": "shift 20% to video" }
-      ]
-    },
-    '/schemas/media-buy/get-products-request.json',
-    'refine[] with new prefixed ids and omitted action (defaults to include)'
   );
 
   // Measurement capability block — locks the discovery shape down

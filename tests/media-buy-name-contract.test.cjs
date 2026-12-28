@@ -30,16 +30,6 @@ const surfaces = [
     obligation: /MUST include the persisted name/,
   },
   {
-    label: "create request",
-    field: load("media-buy/create-media-buy-request.json").properties.name,
-    obligation: /MUST persist it and echo it unchanged/,
-  },
-  {
-    label: "update request",
-    field: load("media-buy/update-media-buy-request.json").properties.name,
-    obligation: /SHOULD echo the prior unchanged value/,
-  },
-  {
     label: "buy_products request",
     field: load("media-buy/buy-products-request.json").properties.name,
     obligation: /MUST persist it and echo it unchanged/,
@@ -48,22 +38,6 @@ const surfaces = [
     label: "accept_proposal request",
     field: load("media-buy/accept-proposal-request.json").properties.name,
     obligation: /MUST persist it and echo it unchanged/,
-  },
-  {
-    label: "create success",
-    field: successProperties(
-      "media-buy/create-media-buy-response.json",
-      "CreateMediaBuySuccess"
-    ).name,
-    obligation: /MUST echo it unchanged/,
-  },
-  {
-    label: "update success",
-    field: successProperties(
-      "media-buy/update-media-buy-response.json",
-      "UpdateMediaBuySuccess"
-    ).name,
-    obligation: /MUST return the stored value/,
   },
   {
     label: "compact commitment success",

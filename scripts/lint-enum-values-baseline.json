@@ -51,7 +51,6 @@
     {"rule":"reserved-word","site":"manifest.schema.json#/properties/error_code_policy/properties/default_unknown_recovery/enum (transient)"},
     {"rule":"reserved-word","site":"manifest.schema.json#/properties/error_codes/additionalProperties/properties/recovery/enum (transient)"},
     {"rule":"reserved-word","site":"media-buy/get-media-buy-delivery-response.json#/properties/notification_type/enum (final)"},
-    {"rule":"reserved-word","site":"media-buy/get-products-response.json#/properties/cache_scope/enum (public)"},
     {"rule":"reserved-word","site":"media-buy/list-collections-response.json#/properties/cache_scope/enum (public)"},
     {"rule":"reserved-word","site":"media-buy/list-products-response.json#/properties/cache_scope/enum (public)"},
     {"rule":"reserved-word","site":"media-buy/media-buy-delivery-webhook-result.json#/properties/notification_type/enum (final)"},

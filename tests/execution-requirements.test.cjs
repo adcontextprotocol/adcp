@@ -61,7 +61,7 @@ const APP_INSTALL_REQUIREMENTS = [
     connection: {
       connection_type: "advertiser_identity",
       scope: "identity",
-      required_for: ["create_media_buy"],
+      required_for: ["buy_products"],
     },
   },
 ];
@@ -274,15 +274,23 @@ test("connection requirements stay account-independent", async () => {
       connection: { ...base.connection, required_for: ["list_creatives"] },
     }),
     false,
-    "an execution requirement connection must be required for create_media_buy",
+    "an execution requirement connection must be required for a purchase task",
   );
   assert.equal(
     validate({
       ...base,
       connection: {
         ...base.connection,
-        required_for: ["create_media_buy", "sync_creatives"],
+        required_for: ["buy_products", "sync_creatives"],
       },
+    }),
+    true,
+    validationMessage(validate),
+  );
+  assert.equal(
+    validate({
+      ...base,
+      connection: { ...base.connection, required_for: ["accept_proposal"] },
     }),
     true,
     validationMessage(validate),

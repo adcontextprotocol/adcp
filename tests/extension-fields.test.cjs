@@ -390,7 +390,7 @@ async function runTests() {
 
   // Test 3B: Request extensions
   await test('Request schema has ext field', async () => {
-    const schemaPath = path.join(SCHEMA_BASE_DIR, 'media-buy/create-media-buy-request.json');
+    const schemaPath = path.join(SCHEMA_BASE_DIR, 'media-buy/buy-products-request.json');
     const schema = JSON.parse(fs.readFileSync(schemaPath, 'utf8'));
 
     validateExtField(schema.properties.ext, '/schemas/core/ext.json');
@@ -398,12 +398,13 @@ async function runTests() {
   });
 
   await test('Request validates with extension field', async () => {
-    const validate = await loadAndCompileSchema(path.join(SCHEMA_BASE_DIR, 'media-buy/create-media-buy-request.json'));
+    const validate = await loadAndCompileSchema(path.join(SCHEMA_BASE_DIR, 'media-buy/buy-products-request.json'));
 
     const request = {
       idempotency_key: '550e8400-e29b-41d4-a716-446655440000',
       account: { account_id: 'acc_test_001' },
-      packages: [{ product_id: 'prod_1', budget: 1000, pricing_option_id: 'cpm_fixed' }],
+      feed_version: 'feed_1',
+      purchases: [{ product_id: 'prod_1', pricing_option_id: 'cpm_fixed', budget: 1000 }],
       brand: {
         domain: 'acmecorp.com'
       },
@@ -428,7 +429,7 @@ async function runTests() {
   // For better TypeScript/Zod codegen, ext is inside each oneOf variant (not at root level).
   // This produces clean discriminated union types instead of intersection types.
   await test('Response schema has ext field in oneOf variants', async () => {
-    const schemaPath = path.join(SCHEMA_BASE_DIR, 'media-buy/create-media-buy-response.json');
+    const schemaPath = path.join(SCHEMA_BASE_DIR, 'media-buy/media-buy-commitment-response.json');
     const schema = JSON.parse(fs.readFileSync(schemaPath, 'utf8'));
 
     // Check that ext is NOT at root level
@@ -457,7 +458,7 @@ async function runTests() {
 
   // Test 4: Context field validation
   await test('Request schema has context field', async () => {
-    const schemaPath = path.join(SCHEMA_BASE_DIR, 'media-buy/create-media-buy-request.json');
+    const schemaPath = path.join(SCHEMA_BASE_DIR, 'media-buy/buy-products-request.json');
     const schema = JSON.parse(fs.readFileSync(schemaPath, 'utf8'));
 
     validateExtField(schema.properties.context, '/schemas/core/context.json');
@@ -465,20 +466,18 @@ async function runTests() {
   });
 
   await test('Response schema has context field', async () => {
-    const schemaPath = path.join(SCHEMA_BASE_DIR, 'media-buy/create-media-buy-response.json');
+    const schemaPath = path.join(SCHEMA_BASE_DIR, 'media-buy/media-buy-commitment-response.json');
     const schema = JSON.parse(fs.readFileSync(schemaPath, 'utf8'));
 
     // Context is in oneOf branches, not at top level
-    const successBranch = schema.oneOf[0];
-    const errorBranch = schema.oneOf[1];
-
-    validateExtField(successBranch.properties.context, '/schemas/core/context.json');
-    validateExtField(errorBranch.properties.context, '/schemas/core/context.json');
+    for (const branch of schema.oneOf) {
+      validateExtField(branch.properties.context, '/schemas/core/context.json');
+    }
     return true;
   });
 
   await test('Context field is optional on requests', async () => {
-    const schemaPath = path.join(SCHEMA_BASE_DIR, 'media-buy/create-media-buy-request.json');
+    const schemaPath = path.join(SCHEMA_BASE_DIR, 'media-buy/buy-products-request.json');
     const schema = JSON.parse(fs.readFileSync(schemaPath, 'utf8'));
 
     if (schema.required && schema.required.includes('context')) {
@@ -488,12 +487,13 @@ async function runTests() {
   });
 
   await test('Request validates with context field', async () => {
-    const validate = await loadAndCompileSchema(path.join(SCHEMA_BASE_DIR, 'media-buy/create-media-buy-request.json'));
+    const validate = await loadAndCompileSchema(path.join(SCHEMA_BASE_DIR, 'media-buy/buy-products-request.json'));
 
     const request = {
       idempotency_key: '550e8400-e29b-41d4-a716-446655440000',
       account: { account_id: 'acc_test_001' },
-      packages: [{ product_id: 'prod_1', budget: 1000, pricing_option_id: 'cpm_fixed' }],
+      feed_version: 'feed_1',
+      purchases: [{ product_id: 'prod_1', pricing_option_id: 'cpm_fixed', budget: 1000 }],
       brand: {
         domain: 'acmecorp.com'
       },
@@ -518,12 +518,13 @@ async function runTests() {
   });
 
   await test('Context accepts various JSON types', async () => {
-    const validate = await loadAndCompileSchema(path.join(SCHEMA_BASE_DIR, 'media-buy/create-media-buy-request.json'));
+    const validate = await loadAndCompileSchema(path.join(SCHEMA_BASE_DIR, 'media-buy/buy-products-request.json'));
 
     const request = {
       idempotency_key: '550e8400-e29b-41d4-a716-446655440000',
       account: { account_id: 'acc_test_001' },
-      packages: [{ product_id: 'prod_1', budget: 1000, pricing_option_id: 'cpm_fixed' }],
+      feed_version: 'feed_1',
+      purchases: [{ product_id: 'prod_1', pricing_option_id: 'cpm_fixed', budget: 1000 }],
       brand: {
         domain: 'acmecorp.com'
       },
@@ -547,12 +548,13 @@ async function runTests() {
   });
 
   await test('Request validates without context field', async () => {
-    const validate = await loadAndCompileSchema(path.join(SCHEMA_BASE_DIR, 'media-buy/create-media-buy-request.json'));
+    const validate = await loadAndCompileSchema(path.join(SCHEMA_BASE_DIR, 'media-buy/buy-products-request.json'));
 
     const request = {
       idempotency_key: '550e8400-e29b-41d4-a716-446655440000',
       account: { account_id: 'acc_test_001' },
-      packages: [{ product_id: 'prod_1', budget: 1000, pricing_option_id: 'cpm_fixed' }],
+      feed_version: 'feed_1',
+      purchases: [{ product_id: 'prod_1', pricing_option_id: 'cpm_fixed', budget: 1000 }],
       brand: {
         domain: 'acmecorp.com'
       },

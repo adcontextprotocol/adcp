@@ -36,6 +36,7 @@ const assert = require('node:assert/strict');
 const YAML = require('yaml');
 const Ajv = require('ajv').default;
 const addFormats = require('ajv-formats').default;
+const { compileReleasedSchema } = require('./helpers/released-3x-schemas.cjs');
 
 const SCHEMAS_DIR = path.join(__dirname, '..', 'static', 'schemas', 'source');
 const STORYBOARD_ROOT = path.join(__dirname, '..', 'static', 'compliance', 'source');
@@ -58,9 +59,11 @@ const SEED_KINDS = {
     schema: '/schemas/core/account.json',
     ids: ['account_id'],
   },
+  // Seeds the 3.x list_creative_formats projection, whose format object 4.0
+  // removed (#8757): graded against the last 3.x release.
   creative_formats: {
     scenario: 'seed_creative_format',
-    schema: '/schemas/core/format.json',
+    releasedSchema: '/schemas/core/format.json',
     ids: ['format_id'],
   },
   creatives: {
@@ -197,8 +200,7 @@ function seededObjects(doc) {
   return out;
 }
 
-function discriminatorErrors(ajv, kind, object) {
-  const validate = ajv.getSchema(SEED_KINDS[kind].schema);
+function discriminatorErrors(ajv, kind, object, validate = ajv.getSchema(SEED_KINDS[kind].schema)) {
   assert.ok(validate, `${SEED_KINDS[kind].schema} is not loaded`);
   if (validate(object)) return [];
   return validate.errors
@@ -212,14 +214,18 @@ function discriminatorErrors(ajv, kind, object) {
 
 const ajv = buildAjv();
 
-test('every seeded storyboard fixture resolves its discriminated unions', () => {
+test('every seeded storyboard fixture resolves its discriminated unions', async () => {
+  const released = {};
+  for (const [kind, def] of Object.entries(SEED_KINDS)) {
+    if (def.releasedSchema) released[kind] = await compileReleasedSchema(def.releasedSchema);
+  }
   const failures = [];
   let checked = 0;
   for (const file of yamlFiles(STORYBOARD_ROOT)) {
     const doc = YAML.parse(fs.readFileSync(file, 'utf8'));
     for (const { where, kind, object } of seededObjects(doc)) {
       checked += 1;
-      for (const error of discriminatorErrors(ajv, kind, object)) {
+      for (const error of discriminatorErrors(ajv, kind, object, released[kind])) {
         failures.push(`${path.relative(STORYBOARD_ROOT, file)} ${where}: ${error}`);
       }
     }

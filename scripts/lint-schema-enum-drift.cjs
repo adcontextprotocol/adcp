@@ -66,8 +66,6 @@ const ALLOWED = new Set([
   'core/signal-definition-enrichment.json|*',
   // Manifest protocol includes internal sub-protocols; idempotency_requirement distinct concept
   'manifest.schema.json|*',
-  // Overlay uses fraction for relative positioning — distinct from dimension-unit dp
-  'core/overlay.json|*',
   // Property feature type: quantitative is the established term (not numeric)
   'property/property-feature-definition.json|*',
   // Package-level indicators intentionally exclude assignment-only types

@@ -59,7 +59,6 @@ describe("metric qualifier parity across reporting surfaces", () => {
       "/schemas/core/performance-feedback-metric.json"
     );
     const performanceFeedback = readSchema("/schemas/core/performance-feedback.json");
-    const packageRequest = readSchema("/schemas/media-buy/package-request.json");
     const canonicalMetricQualifier = readSchema(
       "/schemas/core/canonical-metric-qualifier.json"
     );
@@ -83,14 +82,6 @@ describe("metric qualifier parity across reporting surfaces", () => {
       "performance-feedback.json (metric, standard)": keySet(
         findScopeBranch(performanceFeedback.properties.metric.oneOf, "standard")
           .properties.qualifier
-      ),
-      // package-request.json's committed_metrics array items carry their own
-      // inline (scope, metric_id, qualifier) oneOf under properties.committed_metrics.items.
-      "package-request.json (committed_metrics, standard)": keySet(
-        findScopeBranch(
-          packageRequest.properties.committed_metrics.items.oneOf,
-          "standard"
-        ).properties.qualifier
       ),
       "canonical-metric-qualifier.json": keySet(canonicalMetricQualifier),
     };
@@ -119,14 +110,6 @@ describe("metric qualifier parity across reporting surfaces", () => {
       findScopeBranch(
         readSchema("/schemas/core/performance-feedback.json").properties.metric
           .oneOf,
-        "vendor"
-      ).properties.qualifier,
-    ]);
-    vendorQualifiers.push([
-      "package-request.json (committed_metrics, vendor)",
-      findScopeBranch(
-        readSchema("/schemas/media-buy/package-request.json").properties
-          .committed_metrics.items.oneOf,
         "vendor"
       ).properties.qualifier,
     ]);
@@ -179,7 +162,6 @@ describe("metric qualifier parity across reporting surfaces", () => {
       "/schemas/core/performance-feedback-metric.json"
     );
     const performanceFeedback = readSchema("/schemas/core/performance-feedback.json");
-    const packageRequest = readSchema("/schemas/media-buy/package-request.json");
     const canonicalMetricQualifier = readSchema(
       "/schemas/core/canonical-metric-qualifier.json"
     );
@@ -213,10 +195,6 @@ describe("metric qualifier parity across reporting surfaces", () => {
       ).properties.qualifier,
       "performance-feedback.json (metric, standard)": findScopeBranch(
         performanceFeedback.properties.metric.oneOf,
-        "standard"
-      ).properties.qualifier,
-      "package-request.json (committed_metrics, standard)": findScopeBranch(
-        packageRequest.properties.committed_metrics.items.oneOf,
         "standard"
       ).properties.qualifier,
       "canonical-metric-qualifier.json": canonicalMetricQualifier,

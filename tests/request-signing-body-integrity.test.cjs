@@ -9,6 +9,7 @@ const {
   evaluateBodyIntegrity,
   usesUniversalBodyIntegrity,
 } = require('./helpers/reference-request-signing-body-integrity.cjs');
+const { compileReleasedSchema } = require('./helpers/released-3x-schemas.cjs');
 
 const fixturePath = path.join(
   __dirname,
@@ -138,9 +139,11 @@ describe('AdCP 3.2 request-signing body-integrity policy', () => {
   // validates the request before or after the signature (adcp#7567).
   it('uses operation-valid bodies in every routed signing vector', async () => {
     const baseDir = path.dirname(fixturePath);
+    // create_media_buy and update_media_buy exist only in 3.x, so their
+    // "current" body is validated against the last released 3.x bundle.
     const schemas = {
       create_media_buy: {
-        current: await compileRequestSchema('/schemas/media-buy/create-media-buy-request.json'),
+        current: await compileReleasedSchema('/schemas/media-buy/create-media-buy-request.json'),
         legacy: await compileLegacyRequestSchema('/schemas/3.1.1/media-buy/create-media-buy-request.json'),
       },
       sync_creatives: {
@@ -148,7 +151,7 @@ describe('AdCP 3.2 request-signing body-integrity policy', () => {
         legacy: await compileLegacyRequestSchema('/schemas/3.1.1/creative/sync-creatives-request.json'),
       },
       update_media_buy: {
-        current: await compileRequestSchema('/schemas/media-buy/update-media-buy-request.json'),
+        current: await compileReleasedSchema('/schemas/media-buy/update-media-buy-request.json'),
         legacy: await compileLegacyRequestSchema('/schemas/3.1.1/media-buy/update-media-buy-request.json'),
       },
     };

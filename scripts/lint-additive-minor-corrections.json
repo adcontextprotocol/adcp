@@ -276,28 +276,6 @@
       "reason": "Applies the required name the published text sets. The response composes the protocol envelope, which already required status on every task response envelope in 3.2.7."
     },
     {
-      "file": "media-buy/create-media-buy-async-response-input-required.json",
-      "pointer": "",
-      "required": "status",
-      "release": "3.3.0",
-      "source": {
-        "path": "dist/schemas/3.2.7/core/protocol-envelope.json",
-        "quote": "The `status` field is REQUIRED on every task response envelope"
-      },
-      "reason": "Applies the required name the published text sets. The response composes the protocol envelope, which already required status on every task response envelope in 3.2.7."
-    },
-    {
-      "file": "media-buy/create-media-buy-async-response-working.json",
-      "pointer": "",
-      "required": "status",
-      "release": "3.3.0",
-      "source": {
-        "path": "dist/schemas/3.2.7/core/protocol-envelope.json",
-        "quote": "The `status` field is REQUIRED on every task response envelope"
-      },
-      "reason": "Applies the required name the published text sets. The response composes the protocol envelope, which already required status on every task response envelope in 3.2.7."
-    },
-    {
       "file": "media-buy/decline-proposals-async-response-input-required.json",
       "pointer": "",
       "required": "status",
@@ -321,28 +299,6 @@
     },
     {
       "file": "media-buy/decline-proposals-response.json",
-      "pointer": "",
-      "required": "status",
-      "release": "3.3.0",
-      "source": {
-        "path": "dist/schemas/3.2.7/core/protocol-envelope.json",
-        "quote": "The `status` field is REQUIRED on every task response envelope"
-      },
-      "reason": "Applies the required name the published text sets. The response composes the protocol envelope, which already required status on every task response envelope in 3.2.7."
-    },
-    {
-      "file": "media-buy/get-products-async-response-input-required.json",
-      "pointer": "",
-      "required": "status",
-      "release": "3.3.0",
-      "source": {
-        "path": "dist/schemas/3.2.7/core/protocol-envelope.json",
-        "quote": "The `status` field is REQUIRED on every task response envelope"
-      },
-      "reason": "Applies the required name the published text sets. The response composes the protocol envelope, which already required status on every task response envelope in 3.2.7."
-    },
-    {
-      "file": "media-buy/get-products-async-response-working.json",
       "pointer": "",
       "required": "status",
       "release": "3.3.0",
@@ -453,28 +409,6 @@
     },
     {
       "file": "media-buy/sync-catalogs-async-response-working.json",
-      "pointer": "",
-      "required": "status",
-      "release": "3.3.0",
-      "source": {
-        "path": "dist/schemas/3.2.7/core/protocol-envelope.json",
-        "quote": "The `status` field is REQUIRED on every task response envelope"
-      },
-      "reason": "Applies the required name the published text sets. The response composes the protocol envelope, which already required status on every task response envelope in 3.2.7."
-    },
-    {
-      "file": "media-buy/update-media-buy-async-response-input-required.json",
-      "pointer": "",
-      "required": "status",
-      "release": "3.3.0",
-      "source": {
-        "path": "dist/schemas/3.2.7/core/protocol-envelope.json",
-        "quote": "The `status` field is REQUIRED on every task response envelope"
-      },
-      "reason": "Applies the required name the published text sets. The response composes the protocol envelope, which already required status on every task response envelope in 3.2.7."
-    },
-    {
-      "file": "media-buy/update-media-buy-async-response-working.json",
       "pointer": "",
       "required": "status",
       "release": "3.3.0",

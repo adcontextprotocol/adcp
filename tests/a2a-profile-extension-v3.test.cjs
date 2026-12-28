@@ -4,6 +4,7 @@ const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const Ajv = require('ajv');
 const addFormats = require('ajv-formats');
+const { compileReleasedSchema } = require('./helpers/released-3x-schemas.cjs');
 
 const vectorsPath = path.join(__dirname, '..', 'static', 'test-vectors', 'a2a-profile-extension-v3.json');
 const vectors = JSON.parse(fs.readFileSync(vectorsPath, 'utf8'));
@@ -160,11 +161,13 @@ describe('AdCP A2A Profile Extension v3 vectors', () => {
       if (vector.valid) {
         const invocation = vector.message.parts.find(part => isObject(part.data)).data;
         const schemaBySkill = {
-          get_products: '/schemas/media-buy/get-products-request.json',
           get_task_status: '/schemas/protocol/get-task-status-request.json',
         };
-        if (schemaBySkill[invocation.skill]) {
-          const validate = await compile(schemaBySkill[invocation.skill]);
+        // The vectors use get_products, a 3.x task: its schema is the released one.
+        const validate = invocation.skill === 'get_products'
+          ? await compileReleasedSchema('/schemas/media-buy/get-products-request.json')
+          : schemaBySkill[invocation.skill] && await compile(schemaBySkill[invocation.skill]);
+        if (validate) {
           assert.equal(validate(invocation.input), true, JSON.stringify(validate.errors));
         }
       }
@@ -176,7 +179,8 @@ describe('AdCP A2A Profile Extension v3 vectors', () => {
       const error = validateResponse(vector);
       assert.equal(error, vector.valid ? null : vector.expected_error);
       if (vector.valid && vector.handler_return === 'get_task_status') {
-        const validate = await compile('/schemas/protocol/get-task-status-response.json');
+        // The polled task is a 3.x create_media_buy, which 4.0 schemas cannot describe.
+        const validate = await compileReleasedSchema('/schemas/protocol/get-task-status-response.json');
         const data = lastDataPart(vector.response.task).data;
         assert.equal(validate(data), true, JSON.stringify(validate.errors));
         const terminalSchemaByTaskType = {
@@ -184,7 +188,7 @@ describe('AdCP A2A Profile Extension v3 vectors', () => {
         };
         const resultSchema = terminalSchemaByTaskType[data.task_type];
         assert.ok(resultSchema, `no terminal schema mapping for ${data.task_type}`);
-        const validateResult = await compile(resultSchema);
+        const validateResult = await compileReleasedSchema(resultSchema);
         assert.equal(validateResult(data.result), true, JSON.stringify(validateResult.errors));
       }
     });

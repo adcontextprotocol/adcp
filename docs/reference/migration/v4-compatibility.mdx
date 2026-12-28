@@ -40,6 +40,7 @@ In raw runner output, a check observed by a validation appears as a `validation_
 | [`purchase_target_audiences_required_in_4_0`](#purchase_target_audiences_required_in_4_0) | [#8125](https://github.com/adcontextprotocol/adcp/issues/8125) | Sellers | Not observable in 3.x |
 | [`seller_held_change_terms_required_in_4_0`](#seller_held_change_terms_required_in_4_0) | [#8087](https://github.com/adcontextprotocol/adcp/issues/8087) | Sellers | Not observable in 3.x |
 | [`canonical_counting_mechanisms_required_in_4_0`](#canonical_counting_mechanisms_required_in_4_0) | [#6878](https://github.com/adcontextprotocol/adcp/issues/6878) | Sellers | Not observable in 3.x |
+| [`compatibility_tasks_removed_in_4_0`](#compatibility_tasks_removed_in_4_0) | [#8757](https://github.com/adcontextprotocol/adcp/issues/8757) | Sellers, creative agents | Notice on `capability_discovery` |
 
 ## Checks
 
@@ -155,6 +156,19 @@ From 3.3 every array, string, and keyed map in the capabilities response has a l
 No storyboard step inspects every annotated field, so the suite reports this check as not observable.
 
 **4.0 follow-up:** the structural bounds are the protocol's limit on the capabilities document. `MAX_CAPABILITIES_BYTES` (64 KiB) stays only as a receiver backstop against runaway or hostile documents, and 4.0 does not lean on it. With the current bounds, the largest schema-valid document is 87 MiB. The way to lower that ceiling is to tighten the nested object lists that multiply it before the annotations become keywords: the brand reference (`brand_kit_override`, `provenance`), the creative format declaration (`macro_resolution_capabilities`), the attestation issuer entry, the audience activation method, and the geographic place system.
+
+<a id="compatibility_tasks_removed_in_4_0"></a>
+### Agents serve the 4.0 tasks
+
+**Check id:** `compatibility_tasks_removed_in_4_0` · **Change:** removal
+
+**Detects:** an agent lists `get_products`, `create_media_buy`, `update_media_buy` or `list_creative_formats` on a 4.x request, or offers one of them to 3.x callers without its 4.0 replacement.
+
+4.0 removes these four tasks. A 4.0 buyer calls only their replacements, so it can't buy from an agent that serves only the old tasks.
+
+**Fix:** serve the replacement tasks in [Compatibility tasks](#compatibility-tasks). Keep the old tasks for 3.x callers only.
+
+The runner reports this check as a notice on `capability_discovery`. No released runner emits the notice yet, so a run without it is not evidence of a pass.
 
 ## Planned for 4.0: withdrawn from 3.3
 
@@ -337,7 +351,32 @@ The full list of planned 4.0 work is the [4.0 milestone](https://github.com/adco
 
 ## Removed in 4.0
 
-These schema nodes were marked `x-removed-in: "4.0.0"` in 3.x and are gone from the 4.0 schemas. A 4.0 schema rejects each one where the containing object is closed, and a 4.0 receiver ignores it where the object is open. A 3.x peer still sends and reads them, so an agent that serves both lines keeps emitting them only to callers on a 3.x release. The registry keeps each removed node in `removed_schema_sites` or `removed_sites`, checked against the [`4.0.0-beta.0`](https://github.com/adcontextprotocol/adcp/tree/main/dist/schemas/4.0.0-beta.0) schemas that still carry it.
+Apart from the compatibility tasks, these schema nodes were marked `x-removed-in: "4.0.0"` in 3.x and are gone from the 4.0 schemas. A 4.0 schema rejects each one where the containing object is closed, and a 4.0 receiver ignores it where the object is open. A 3.x peer still sends and reads them, so an agent that serves both lines keeps emitting them only to callers on a 3.x release. The registry keeps each removed node in `removed_schema_sites` or `removed_sites`, checked against the [`4.0.0-beta.0`](https://github.com/adcontextprotocol/adcp/tree/main/dist/schemas/4.0.0-beta.0) schemas that still carry it.
+
+### Compatibility tasks
+
+4.0 removes four tasks, with their request, response and async-response schemas ([#8757](https://github.com/adcontextprotocol/adcp/issues/8757)). A 3.x peer still calls and serves them. An agent that serves both lines keeps them for callers on a 3.x release, and neither lists nor serves them on a 4.x request.
+
+| 3.x call | 4.0 equivalent |
+|---|---|
+| `get_products` with `buying_mode: "wholesale"` | [`list_products`](/docs/media-buy/task-reference/list_products) |
+| `get_products` with `buying_mode: "brief"` | [`request_proposals`](/docs/media-buy/task-reference/request_proposals) |
+| `get_products` with `buying_mode: "refine"`, including `action: "finalize"` | [`refine_proposals`](/docs/media-buy/task-reference/refine_proposals), or [`decline_proposals`](/docs/media-buy/task-reference/decline_proposals) to turn a proposal down |
+| `create_media_buy` with `packages[]` | [`buy_products`](/docs/media-buy/task-reference/buy_products) |
+| `create_media_buy` with `proposal_id` | [`accept_proposal`](/docs/media-buy/task-reference/accept_proposal) |
+| `update_media_buy` for budget, pacing, bidding, targeting, pause or cancel | [`control_media_buy`](/docs/media-buy/task-reference/control_media_buy) |
+| `update_media_buy` for a change to commercial terms | [`refine_proposals`](/docs/media-buy/task-reference/refine_proposals), then [`accept_proposal`](/docs/media-buy/task-reference/accept_proposal) |
+| Creatives sent inline or assigned in `create_media_buy` or `update_media_buy` | [`sync_creatives`](/docs/creative/task-reference/sync_creatives) |
+| Reading a buy back from a `create_media_buy` or `update_media_buy` response | [`get_media_buys`](/docs/media-buy/task-reference/get_media_buys) |
+| `list_creative_formats` on a seller | Each product's `format_options[]` from [`list_products`](/docs/media-buy/task-reference/list_products) or [`request_proposals`](/docs/media-buy/task-reference/request_proposals) |
+| `list_creative_formats` on a creative agent | `creative.supported_formats[]` on [`get_adcp_capabilities`](/docs/protocol/get_adcp_capabilities) |
+
+The replacements don't cover everything the old tasks did. Open items are tracked in [#9459](https://github.com/adcontextprotocol/adcp/issues/9459).
+
+The removal takes these fields with it. They existed only on the old tasks' schemas or were marked there:
+
+- The `list_creative_formats` request fields, including `account` on both requests.
+- `artifact_webhook` on `create_media_buy`. No 4.0 task carries it.
 
 ### Media buy
 
@@ -418,7 +457,9 @@ A 3.x peer may still send each of these. A 4.0 receiver ignores a property-list 
 
 ### Webhook authentication and signing
 
-None yet.
+| Removed | Use instead | Issue |
+|---|---|---|
+| `artifact_webhook.authentication` on the `create_media_buy` request, removed with the task | Nothing: 4.0 has no `artifact_webhook` field | [#4205](https://github.com/adcontextprotocol/adcp/issues/4205) |
 
 ### Errors, version negotiation and the envelope
 

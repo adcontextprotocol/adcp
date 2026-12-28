@@ -1651,6 +1651,22 @@ notice:
         Agent advertises `webhook_signing.legacy_hmac_fallback: true`.
         The HMAC fallback path is deprecated and removed in AdCP 4.0;
         receivers SHOULD migrate to RFC 9421 signatures only.
+    compatibility_tasks_removed_in_4_0:
+      severity: deprecation
+      effective_version: "4.0"
+      spec_source: universal/v4-compatibility.yaml
+      message_template: |
+        Agent offers {tasks}, which AdCP 4.0 removes
+        (adcontextprotocol/adcp#8757). Serve the replacement tasks and stop
+        listing these on 4.x requests; keep them for 3.x callers.
+      notes: |
+        Emitted when the agent's `tools/list` for a 4.x release includes
+        `get_products`, `create_media_buy`, `update_media_buy` or
+        `list_creative_formats`, or when a 3.x agent lists one of them without
+        its replacement: `list_products` for `get_products`, `buy_products`
+        for `create_media_buy`, `control_media_buy` for `update_media_buy`,
+        and `creative.supported_formats` or product `format_options` for
+        `list_creative_formats`.
     input_schema_field_stripped:
       severity: info
       message_template: |

@@ -87,7 +87,7 @@
     {
       "if": {
         "properties": {
-          "tool": { "enum": ["update_media_buy", "buy_products", "accept_proposal", "control_media_buy", "acquire_rights", "update_rights", "activate_signal", "build_creative"] }
+          "tool": { "enum": ["buy_products", "accept_proposal", "control_media_buy", "acquire_rights", "update_rights", "activate_signal", "build_creative"] }
         },
         "required": ["tool", "payload"]
       },
@@ -260,7 +260,7 @@
     },
     "proposed_commitment": {
       "type": "object",
-      "description": "Task-neutral monetary amount the intent would authorize. For update_media_buy and control_media_buy this is the buyer-computed positive incremental commitment, not the post-update total. For accept_proposal it is derived from the supplied proposal commercial_terms; for buy_products it is derived from the purchase payload. Amount 0 explicitly represents a verified no-cost action. The governance agent persists this value as authoritative check state.",
+      "description": "Task-neutral monetary amount the intent would authorize. For control_media_buy this is the buyer-computed positive incremental commitment, not the post-update total. For accept_proposal it is derived from the supplied proposal commercial_terms; for buy_products it is derived from the purchase payload. Amount 0 explicitly represents a verified no-cost action. The governance agent persists this value as authoritative check state.",
       "properties": {
         "amount": { "type": "number", "minimum": 0 },
         "currency": { "type": "string", "pattern": "^[A-Z]{3}$" }
@@ -281,7 +281,7 @@
     "tool": {
       "type": "string",
       "maxLength": 500,
-      "description": "The AdCP tool being checked (e.g., 'create_media_buy', 'acquire_rights', 'activate_signal'). Present on intent checks (orchestrator). The governance agent uses the presence of tool+payload to identify an intent check."
+      "description": "The AdCP tool being checked (e.g., 'buy_products', 'acquire_rights', 'activate_signal'). Present on intent checks (orchestrator). The governance agent uses the presence of tool+payload to identify an intent check."
     },
     "payload": {
       "type": "object",

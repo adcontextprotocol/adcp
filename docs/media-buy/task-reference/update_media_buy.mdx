@@ -9,6 +9,8 @@ testable: true
 Modify an existing media buy using PATCH semantics. Supports campaign-level and package-level updates.
 
 <Warning>
+**AdCP 3.x only.** AdCP 4.0 removes `update_media_buy`; see [4.0 equivalents](/docs/reference/migration/v4-compatibility#compatibility-tasks).
+
 `update_media_buy` is the AdCP 3.x compatibility facade as of 3.2. New integrations use [`control_media_buy`](/docs/media-buy/task-reference/control_media_buy) for operational controls and [`refine_proposals`](/docs/media-buy/task-reference/refine_proposals) for commercial amendments or negotiated cancellation. Existing payloads remain supported throughout 3.x.
 </Warning>
 
@@ -108,8 +110,8 @@ Buyer SDKs MUST branch on `mode` to decide whether to expect a synchronous respo
 
 **PATCH Semantics**: Only specified fields are updated; omitted fields remain unchanged.
 
-**Request Schema**: [`/schemas/v3/media-buy/update-media-buy-request.json`](https://adcontextprotocol.org/schemas/v3/media-buy/update-media-buy-request.json)
-**Response Schema**: [`/schemas/v3/media-buy/update-media-buy-response.json`](https://adcontextprotocol.org/schemas/v3/media-buy/update-media-buy-response.json)
+**Request Schema**: [`/schemas/v3.3/media-buy/update-media-buy-request.json`](https://adcontextprotocol.org/schemas/v3.3/media-buy/update-media-buy-request.json)
+**Response Schema**: [`/schemas/v3.3/media-buy/update-media-buy-response.json`](https://adcontextprotocol.org/schemas/v3.3/media-buy/update-media-buy-response.json)
 
 ## Quick Start
 
@@ -980,7 +982,7 @@ Updates may be asynchronous, especially with seller approval.
 }
 ```
 
-**Asynchronous (processing)**, an interim progress payload ([`update-media-buy-async-response-working.json`](https://adcontextprotocol.org/schemas/v3/media-buy/update-media-buy-async-response-working.json)) rather than an arm of the final response:
+**Asynchronous (processing)**, an interim progress payload ([`update-media-buy-async-response-working.json`](https://adcontextprotocol.org/schemas/v3.3/media-buy/update-media-buy-async-response-working.json)) rather than an arm of the final response:
 ```json
 {
   "status": "working",

@@ -9,6 +9,8 @@ testable: true
 Create a media buy from selected packages or execute a proposal. Handles validation, approval if needed, and campaign creation.
 
 <Warning>
+**AdCP 3.x only.** AdCP 4.0 removes `create_media_buy`; see [4.0 equivalents](/docs/reference/migration/v4-compatibility#compatibility-tasks).
+
 `create_media_buy` is the AdCP 3.x compatibility facade as of 3.2. New integrations use [`buy_products`](/docs/media-buy/task-reference/buy_products) for direct purchases or [`accept_proposal`](/docs/media-buy/task-reference/accept_proposal) for proposal execution. Existing payloads remain supported throughout 3.x.
 </Warning>
 
@@ -61,8 +63,8 @@ not silently drop or approximate them.
 
 **Response Time**: Instant to days (returns `completed`, `working` < 120s, or `submitted` for hours/days)
 
-**Request Schema**: [`/schemas/v3/media-buy/create-media-buy-request.json`](https://adcontextprotocol.org/schemas/v3/media-buy/create-media-buy-request.json)
-**Response Schema**: [`/schemas/v3/media-buy/create-media-buy-response.json`](https://adcontextprotocol.org/schemas/v3/media-buy/create-media-buy-response.json)
+**Request Schema**: [`/schemas/v3.3/media-buy/create-media-buy-request.json`](https://adcontextprotocol.org/schemas/v3.3/media-buy/create-media-buy-request.json)
+**Response Schema**: [`/schemas/v3.3/media-buy/create-media-buy-response.json`](https://adcontextprotocol.org/schemas/v3.3/media-buy/create-media-buy-response.json)
 
 ## Quick Start
 

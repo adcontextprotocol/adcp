@@ -37,6 +37,7 @@ const { execFileSync, execSync } = require('child_process');
 const SOURCE_DIR = path.join(__dirname, '../static/compliance/source');
 const DIST_DIR = path.join(__dirname, '../dist/compliance');
 const PACKAGE_JSON = path.join(__dirname, '../package.json');
+const { RETIRED_IDEMPOTENT_TASKS } = require('./retired-4-0-tasks.cjs');
 const SPECIALISM_ENUM = path.join(__dirname, '../static/schemas/source/enums/specialism.json');
 const PROTOCOL_ENUM = path.join(__dirname, '../static/schemas/source/enums/adcp-protocol.json');
 const SCHEMAS_DIR = path.join(__dirname, '../static/schemas/source');
@@ -259,6 +260,10 @@ function loadMutatingSchemaRefs(schemasDir) {
     }
   }
   walk(schemasDir);
+  for (const [task, ref] of Object.entries(RETIRED_IDEMPOTENT_TASKS)) {
+    refs.add(ref);
+    tools.add(task);
+  }
   return { refs, tools };
 }
 
@@ -306,7 +311,8 @@ function lintStoryboardIdempotency(sourceDir, schemasDir) {
   }
 
   function lintFile(p) {
-    const rel = path.relative(sourceDir, p);
+    // The allowlists above are keyed with forward slashes, on Windows too.
+    const rel = path.relative(sourceDir, p).split(path.sep).join('/');
     // Not storyboards: test-kit fixtures and the schema doc itself.
     if (rel.startsWith('test-kits/')) return;
     if (rel.endsWith('storyboard-schema.yaml')) return;

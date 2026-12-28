@@ -1,14 +1,11 @@
 /**
- * Contract test for the fields withdrawn from the deprecated get_products
+ * Contract test for the fields 3.3 withdrew from the deprecated get_products
  * facade and the price_adjustments table withdrawn to 4.0 (adcp#8501).
  *
- * get_products is deprecated for new integrations in 3.2, so 3.3 does not grow
- * it. The experimental refine[].package, include_collections / collections,
- * include_execution_readiness / execution_readiness, filters.target_audiences
- * and refinement_applied resolution fields leave its schemas; the readiness
- * flag and map live on list_products, and collections stay on list_products,
- * request_proposals and refine_proposals. The experimental price_adjustments
- * table leaves every pricing option. sync_creatives assignments[] rows lose
+ * 4.0 removes get_products itself. The readiness flag and map live on
+ * list_products, and collections stay on list_products, request_proposals and
+ * refine_proposals. The experimental price_adjustments table leaves every
+ * pricing option. sync_creatives assignments[] rows lose
  * trackers and landing_page_url; assignment_operations assign keeps both. This
  * test fails if any withdrawn field returns, and checks the 4.0 registry says
  * where the designs went.
@@ -20,8 +17,6 @@ const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 const yaml = require('js-yaml');
-const Ajv = require('ajv');
-const addFormats = require('ajv-formats');
 
 const ROOT = path.join(__dirname, '..');
 const SCHEMAS = path.join(ROOT, 'static/schemas/source');
@@ -34,61 +29,7 @@ const registryChecks = () => {
   return list;
 };
 
-const ajv = new Ajv({
-  allErrors: true, strict: false, discriminator: true,
-  loadSchema: async (uri) => readSchema(uri.replace('/schemas/', '')),
-});
-addFormats(ajv);
-
 const PRICING_OPTIONS = ['cpm', 'vcpm', 'cpc', 'cpcv', 'cpv', 'cpp', 'flat-rate'];
-
-test('get_products request no longer declares the withdrawn fields', () => {
-  const request = readSchema('media-buy/get-products-request.json');
-  assert.equal(request.properties.include_collections, undefined);
-  assert.equal(request.properties.include_execution_readiness, undefined);
-
-  const refine = request.properties.refine.items;
-  const scopes = refine.oneOf.map((arm) => arm.properties.scope.const);
-  assert.deepEqual(scopes, ['request', 'product', 'proposal'], 'refine[].package is withdrawn');
-  assert.equal(JSON.stringify(refine).includes('package-forecast-input'), false);
-
-  const filters = readSchema('core/product-filters.json');
-  assert.equal(filters.properties.target_audiences, undefined);
-  assert.equal(filters.dependencies?.target_audiences, undefined);
-});
-
-test('refine[].package is rejected by name on every scope', async () => {
-  const validate = await ajv.compileAsync(readSchema('media-buy/get-products-request.json'));
-  const base = {
-    buying_mode: 'refine',
-    refine: [{ scope: 'product', product_id: 'prod_display', ask: 'more reach' }],
-  };
-  assert.equal(validate(base), true, JSON.stringify(validate.errors));
-  assert.equal(validate({ ...base, refine: [{ ...base.refine[0], package: {} }] }), false,
-    'a product-scoped entry rejects package');
-
-  for (const arm of readSchema('media-buy/get-products-request.json').properties.refine.items.oneOf) {
-    const names = (arm.not?.anyOf ?? [arm.not]).flatMap((branch) => branch?.required ?? []);
-    assert.ok(names.includes('package'), `${arm.properties.scope.const} scope rejects package by name`);
-  }
-});
-
-test('get_products response and rejection no longer declare the withdrawn fields', () => {
-  const response = readSchema('media-buy/get-products-response.json');
-  assert.equal(response.properties.collections, undefined);
-  assert.equal(response.properties.execution_readiness, undefined);
-  assert.equal(response.dependencies?.collections, undefined);
-  assert.equal(response.dependencies?.execution_readiness, undefined);
-
-  for (const arm of response.properties.refinement_applied.items.oneOf) {
-    for (const field of ['result_product_id', 'resolved_start_time', 'resolved_end_time']) {
-      assert.equal(arm.properties[field], undefined, `refinement_applied ${field}`);
-    }
-  }
-
-  const rejected = readSchema('media-buy/get-products-rejected.json');
-  assert.equal(rejected.properties.collections, undefined);
-});
 
 test('the withdrawn files are deleted', () => {
   for (const file of [

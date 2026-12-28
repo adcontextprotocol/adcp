@@ -118,9 +118,9 @@ test('task_completion prefix validates against the terminal artifact schema', ()
         id: 'p',
         steps: [
           {
-            id: 'create_media_buy',
-            task: 'create_media_buy',
-            response_schema_ref: 'media-buy/create-media-buy-response.json',
+            id: 'buy_products',
+            task: 'buy_products',
+            response_schema_ref: 'media-buy/media-buy-commitment-response.json',
             context_outputs: [{ name: 'media_buy_id', path: 'task_completion.media_buy_id' }],
           },
         ],

@@ -312,15 +312,6 @@
           "$ref": "/schemas/core/spot-reporting-capability.json",
           "description": "Spot-level as-run reporting support and available spot-grain metrics"
         },
-        "format": {
-          "$ref": "/schemas/core/format.json",
-          "description": "Deprecated 3.x named-format compatibility definition; use ProductFormatDeclaration canonical contracts for new integrations.",
-          "deprecated": true
-        },
-        "overlay": {
-          "$ref": "/schemas/core/overlay.json",
-          "description": "A publisher-controlled element that renders on top of buyer creative content within an ad placement"
-        },
         "outcome-measurement": {
           "$ref": "/schemas/core/outcome-measurement.json",
           "description": "Business outcome measurement capabilities included with a product"
@@ -561,10 +552,6 @@
           "$ref": "/schemas/core/registry-feed-response.json",
           "description": "Response wrapper for GET /api/registry/feed"
         },
-        "proposal": {
-          "$ref": "/schemas/core/proposal.json",
-          "description": "A proposed media plan with budget allocations across products - actionable via create_media_buy"
-        },
         "budget-allocation": {
           "$ref": "/schemas/core/budget-allocation.json",
           "description": "Fixed or seller-optimized allocation of a media-buy total budget across packages"
@@ -580,10 +567,6 @@
         "insertion-order": {
           "$ref": "/schemas/core/insertion-order.json",
           "description": "A formal insertion order attached to a committed proposal for agreement signing"
-        },
-        "product-allocation": {
-          "$ref": "/schemas/core/product-allocation.json",
-          "description": "A budget allocation for a specific product within a proposal"
         },
         "delivery-projection": {
           "$ref": "/schemas/core/delivery-projection.json",
@@ -748,10 +731,6 @@
         "product-execution-requirement": {
           "$ref": "/schemas/core/product-execution-requirement.json",
           "description": "Experimental account resource (event source, catalog, or downstream connection) a product needs before a package on it can be created."
-        },
-        "canonical-projection-slot-override": {
-          "$ref": "/schemas/core/canonical-projection-slot-override.json",
-          "description": "Slot override used when projecting a legacy named format to a canonical format declaration"
         },
         "platform-extension-ref": {
           "$ref": "/schemas/core/platform-extension-ref.json",
@@ -1036,10 +1015,6 @@
         "publisher-property-selector": {
           "$ref": "/schemas/core/publisher-property-selector.json",
           "description": "Selects properties from a publisher's adagents.json - supports three patterns: all properties, specific IDs, or by tags"
-        },
-        "product-filters": {
-          "$ref": "/schemas/core/product-filters.json",
-          "description": "Structured filters for product discovery"
         },
         "budget-range": {
           "$ref": "/schemas/core/budget-range.json",
@@ -1662,10 +1637,6 @@
           "$ref": "/schemas/enums/match-key-use.json",
           "description": "Purpose a match key supports (audience_include, audience_exclude, frequency_cap, identity_match, conversion_attribution)"
         },
-        "creative-agent-capability": {
-          "$ref": "/schemas/enums/creative-agent-capability.json",
-          "description": "Capabilities supported by creative agents (validation, assembly, generation, preview, delivery)"
-        },
         "adcp-protocol": {
           "$ref": "/schemas/enums/adcp-protocol.json",
           "description": "AdCP protocol domains (media-buy, signals, governance, creative, brand)"
@@ -1850,10 +1821,6 @@
         "audience-source": {
           "$ref": "/schemas/enums/audience-source.json",
           "description": "Origin of an audience segment in delivery reporting (synced, platform, third_party, lookalike, retargeting, signal, unknown)"
-        },
-        "wcag-level": {
-          "$ref": "/schemas/enums/wcag-level.json",
-          "description": "Web Content Accessibility Guidelines conformance level (A, AA, AAA)"
         },
         "catalog-type": {
           "$ref": "/schemas/enums/catalog-type.json",
@@ -2119,33 +2086,9 @@
         "media-buy-commitment-response": {
           "$ref": "/schemas/media-buy/media-buy-commitment-response.json",
           "description": "Compact shared result for direct purchase and proposal acceptance"
-        },
-        "get-products-rejected": {
-          "$ref": "/schemas/media-buy/get-products-rejected.json",
-          "description": "Terminal business rejection arm for a well-formed get_products brief or refinement"
-        },
-        "package-request": {
-          "$ref": "/schemas/media-buy/package-request.json",
-          "description": "Package configuration for media buy creation - used within create_media_buy request"
-        },
-        "package-update": {
-          "$ref": "/schemas/media-buy/package-update.json",
-          "description": "Package update configuration for update_media_buy - identifies package and specifies fields to modify"
         }
       },
       "tasks": {
-        "get-products": {
-          "request": {
-            "$ref": "/schemas/media-buy/get-products-request.json",
-            "deprecated": true,
-            "description": "AdCP 3.x compatibility request. New 3.2 callers use list_products, request_proposals, refine_proposals, or decline_proposals."
-          },
-          "response": {
-            "$ref": "/schemas/media-buy/get-products-response.json",
-            "deprecated": true,
-            "description": "AdCP 3.x compatibility response for get_products"
-          }
-        },
         "list-products": {
           "request": {
             "$ref": "/schemas/media-buy/list-products-request.json",
@@ -2234,42 +2177,6 @@
           "response": {
             "$ref": "/schemas/media-buy/control-media-buy-response.json",
             "description": "Compact operational-control result"
-          }
-        },
-        "list-creative-formats": {
-          "request": {
-            "$ref": "/schemas/media-buy/list-creative-formats-request.json",
-            "deprecated": true,
-            "description": "Deprecated 3.x compatibility request. Sales agents publish canonical sellable formats through get_products Product.format_options[]."
-          },
-          "response": {
-            "$ref": "/schemas/media-buy/list-creative-formats-response.json",
-            "deprecated": true,
-            "description": "Deprecated 3.x compatibility response for legacy named formats. Not a sales-agent deliverability contract."
-          }
-        },
-        "create-media-buy": {
-          "request": {
-            "$ref": "/schemas/media-buy/create-media-buy-request.json",
-            "deprecated": true,
-            "description": "AdCP 3.x compatibility request. New 3.2 callers use buy_products or accept_proposal."
-          },
-          "response": {
-            "$ref": "/schemas/media-buy/create-media-buy-response.json",
-            "deprecated": true,
-            "description": "AdCP 3.x compatibility response for create_media_buy"
-          }
-        },
-        "update-media-buy": {
-          "request": {
-            "$ref": "/schemas/media-buy/update-media-buy-request.json",
-            "deprecated": true,
-            "description": "AdCP 3.x compatibility request. New 3.2 callers use control_media_buy or refine_proposals."
-          },
-          "response": {
-            "$ref": "/schemas/media-buy/update-media-buy-response.json",
-            "deprecated": true,
-            "description": "AdCP 3.x compatibility response for update_media_buy"
           }
         },
         "get-media-buys": {
@@ -2411,18 +2318,6 @@
           "response": {
             "$ref": "/schemas/creative/preview-creative-response.json",
             "description": "Response payload for preview_creative task"
-          }
-        },
-        "list-creative-formats": {
-          "request": {
-            "$ref": "/schemas/creative/list-creative-formats-request.json",
-            "deprecated": true,
-            "description": "Deprecated 3.x compatibility request; use get_adcp_capabilities creative.supported_formats[]."
-          },
-          "response": {
-            "$ref": "/schemas/creative/list-creative-formats-response.json",
-            "deprecated": true,
-            "description": "Deprecated 3.x compatibility response for legacy named formats."
           }
         },
         "list-transformers": {

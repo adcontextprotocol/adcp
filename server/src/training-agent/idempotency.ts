@@ -75,7 +75,8 @@ const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9_.:-]{16,255}$/;
  * Tasks whose request schemas require `idempotency_key`.
  * Derived from static/schemas/source/**\/*-request.json — every schema whose
  * top-level `required` list includes `idempotency_key` maps to the
- * corresponding tool. The regression test in idempotency.test.ts re-derives
+ * corresponding tool, plus the request schemas of tasks 4.0 removed, which
+ * 3.x callers are still served. The regression test in idempotency.test.ts re-derives
  * this set from the schemas at test time and asserts equality, so drift
  * between this list and the schemas will fail CI.
  */

@@ -107,21 +107,26 @@ function seller(selectedRelease: string) {
   return { calls, supported, transport: { trustedFetchFn } };
 }
 
-// Register disposable source snapshots for both selected releases. This also
+// Register disposable snapshots for both selected releases. This also
 // exercises maintenance SDKs that predate the stable 3.2 bundled schemas.
-// Repository metadata and immutable released artifacts stay untouched.
+// The snapshots copy the last 3.x release, which keeps the tasks 4.0 removes
+// (adcp#8757). Repository metadata and released artifacts stay untouched.
 const schemaRoots: string[] = [];
 beforeAll(() => {
   for (const version of ['3.2.4', '3.3.0']) {
     const schemaRoot = mkdtempSync(path.join(tmpdir(), 'adcp-storyboard-version-'));
     schemaRoots.push(schemaRoot);
-    cpSync(path.resolve('static/schemas/source'), schemaRoot, { recursive: true });
+    const released = path.resolve('dist/schemas/3.3.7');
+    cpSync(released, schemaRoot, {
+      recursive: true,
+      filter: source => !['bundled', 'mcp'].includes(path.relative(released, source)),
+    });
     // External roots require a versioned or latest namespace. Normalize only
     // this disposable copy, as build:schemas does for development output.
     for (const file of readdirSync(schemaRoot, { recursive: true }) as string[]) {
       if (!file.endsWith('.json')) continue;
       const filename = path.join(schemaRoot, file);
-      writeFileSync(filename, readFileSync(filename, 'utf8').replaceAll('"/schemas/', '"/schemas/latest/'));
+      writeFileSync(filename, readFileSync(filename, 'utf8').replaceAll('https://adcontextprotocol.org/schemas/3.3.7/', '/schemas/latest/'));
     }
     const indexPath = path.join(schemaRoot, 'index.json');
     const index = JSON.parse(readFileSync(indexPath, 'utf8'));

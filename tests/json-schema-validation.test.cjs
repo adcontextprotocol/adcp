@@ -15,6 +15,7 @@ const path = require('path');
 const Ajv = require('ajv');
 const addFormats = require('ajv-formats');
 const { ensureBuiltSchemas, readBuiltSchema, builtSchemaFiles, builtSchemaPath } = require('../scripts/built-schemas.cjs');
+const { compileReleasedSchema, isRetiredTaskSchema } = require('./helpers/released-3x-schemas.cjs');
 
 ensureBuiltSchemas();
 
@@ -371,7 +372,10 @@ async function validateJsonBlock(ajv, block) {
 
   const simplifiedUri = schemaUri.replace(/\/latest\//, '/').replace(/\/v?\d+(?:\.\d+)*(?:-[^/]+)?\//, '/');
   try {
-    validate = ajv.getSchema(schemaUri);
+    // Examples of the 3.x-only tasks are checked against the last 3.x release.
+    validate = isRetiredTaskSchema(schemaUri)
+      ? await compileReleasedSchema(`/schemas/${schemaUri.replace(/^.*?((?:media-buy|creative)\/[^/]+)$/, '$1')}`)
+      : ajv.getSchema(schemaUri);
     if (!validate) {
       // Try without the latest or semantic-version release prefix.
       validate = ajv.getSchema(simplifiedUri);

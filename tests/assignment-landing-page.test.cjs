@@ -60,12 +60,10 @@ async function checkEnclosingSchemas(cases) {
 
 // create_media_buy and update_media_buy are deprecated tasks: 3.3 adds no assignment landing page
 // to their creative_assignments rows (adcp#8501). Only the live surfaces below keep it.
-test('the deprecated create/update creative assignment rows declare no landing page', () => {
+test('the package creative assignment row declares no landing page', () => {
   assert.equal(readSchema('core/creative-assignment.json').properties.landing_page_url, undefined);
-  for (const relativePath of ['media-buy/package-request.json', 'media-buy/package-update.json', 'core/package.json']) {
-    const assignment = readSchema(relativePath).properties.creative_assignments.items;
-    assert.equal(assignment.$ref, '/schemas/core/creative-assignment.json', relativePath);
-  }
+  const assignment = readSchema('core/package.json').properties.creative_assignments.items;
+  assert.equal(assignment.$ref, '/schemas/core/creative-assignment.json');
 });
 
 test('complete list/get responses validate effective assignment landing pages', async () => {

@@ -2,6 +2,7 @@
 
 'use strict';
 
+const { readReleasedSchema } = require('./helpers/released-3x-schemas.cjs');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -181,14 +182,9 @@ test('headings inside fenced examples do not terminate the guarded section', () 
 });
 
 test('media-buy brand guidance matches request schema requirements', () => {
-  const getProducts = JSON.parse(fs.readFileSync(
-    path.join(__dirname, '../static/schemas/source/media-buy/get-products-request.json'),
-    'utf8',
-  ));
-  const createMediaBuy = JSON.parse(fs.readFileSync(
-    path.join(__dirname, '../static/schemas/source/media-buy/create-media-buy-request.json'),
-    'utf8',
-  ));
+  // Both requests are 3.x only, so read them from the last 3.x release.
+  const getProducts = readReleasedSchema('/schemas/media-buy/get-products-request.json');
+  const createMediaBuy = readReleasedSchema('/schemas/media-buy/create-media-buy-request.json');
 
   assert.ok(getProducts.required.includes('buying_mode'));
   assert.ok(!getProducts.required.includes('brand'));

@@ -35,7 +35,7 @@ const CONNECTION = {
   connection: {
     connection_type: "advertiser_identity",
     scope: "identity",
-    required_for: ["create_media_buy"],
+    required_for: ["buy_products"],
   },
 };
 
@@ -438,13 +438,6 @@ test("the readiness map rides on a public-scope list_products response", async (
     schema.properties.execution_readiness["x-status"],
     "experimental",
   );
-});
-
-test("get_products no longer declares the readiness request flag or response map", () => {
-  const request = readJson("media-buy/get-products-request.json");
-  const response = readJson("media-buy/get-products-response.json");
-  assert.equal(request.properties.include_execution_readiness, undefined);
-  assert.equal(response.properties.execution_readiness, undefined);
 });
 
 test("the list_products request flag is optional, boolean, and experimental", async () => {

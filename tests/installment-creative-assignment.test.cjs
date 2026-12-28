@@ -197,11 +197,7 @@ test('installment_refs stays off the deprecated assignment rows', () => {
       : (node.properties && Object.hasOwn(node.properties, 'installment_refs')) || Object.values(node).some(declares));
   for (const file of [
     'core/creative-assignment.json',
-    'media-buy/package-request.json',
-    'media-buy/package-update.json',
-    'core/package.json',
-    'media-buy/create-media-buy-request.json',
-    'media-buy/update-media-buy-request.json'
+    'core/package.json'
   ]) {
     assert.equal(declares(readSchema(file)), false, `${file} declares installment_refs`);
   }

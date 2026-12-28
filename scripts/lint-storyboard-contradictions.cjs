@@ -58,6 +58,7 @@ const crypto = require('node:crypto');
 const yaml = require('js-yaml');
 
 const SOURCE_DIR = path.resolve(__dirname, '..', 'static', 'compliance', 'source');
+const { RETIRED_STATE_MUTATING_TASKS } = require('./retired-4-0-tasks.cjs');
 const SCHEMAS_DIR = path.resolve(__dirname, '..', 'static', 'schemas', 'source');
 
 /**
@@ -111,7 +112,7 @@ function loadMutatingTasksFromSchemas(schemasDir) {
     }
   }
   walk(schemasDir);
-  return new Set(origins.keys());
+  return new Set([...origins.keys(), ...RETIRED_STATE_MUTATING_TASKS]);
 }
 
 /**

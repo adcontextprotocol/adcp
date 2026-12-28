@@ -8,6 +8,8 @@ testable: true
 Discover available advertising products based on campaign requirements using natural language briefs or structured filters.
 
 <Warning>
+**AdCP 3.x only.** AdCP 4.0 removes `get_products`; see [4.0 equivalents](/docs/reference/migration/v4-compatibility#compatibility-tasks).
+
 `get_products` is deprecated for new integrations in AdCP 3.2, but remains fully supported throughout 3.x. Use [`list_products`](/docs/media-buy/task-reference/list_products), [`request_proposals`](/docs/media-buy/task-reference/request_proposals), [`refine_proposals`](/docs/media-buy/task-reference/refine_proposals), or [`decline_proposals`](/docs/media-buy/task-reference/decline_proposals). Its `idempotency_key` remains optional. Split-task retries keep the same tool name; they are not cross-name replays of this compatibility facade.
 </Warning>
 
@@ -45,8 +47,8 @@ The base request's open `ext` schema admits the namespace without validating the
 
 **Response Time**: ~60 seconds (AI inference with back-end systems)
 
-**Request Schema**: [`/schemas/v3/media-buy/get-products-request.json`](https://adcontextprotocol.org/schemas/v3/media-buy/get-products-request.json)
-**Response Schema**: [`/schemas/v3/media-buy/get-products-response.json`](https://adcontextprotocol.org/schemas/v3/media-buy/get-products-response.json)
+**Request Schema**: [`/schemas/v3.3/media-buy/get-products-request.json`](https://adcontextprotocol.org/schemas/v3.3/media-buy/get-products-request.json)
+**Response Schema**: [`/schemas/v3.3/media-buy/get-products-response.json`](https://adcontextprotocol.org/schemas/v3.3/media-buy/get-products-response.json)
 
 ## Quick Start
 
@@ -989,7 +991,7 @@ Sellers publish two notional layers: a **public layer** (the rate-card / structu
 
 See `specs/wholesale-feed-webhooks.md` §"Cache layering and event scoping" for the full webhook-side spec.
 
-**See schema for complete field list**: [`get-products-response.json`](https://adcontextprotocol.org/schemas/v3/media-buy/get-products-response.json)
+**See schema for complete field list**: [`get-products-response.json`](https://adcontextprotocol.org/schemas/v3.3/media-buy/get-products-response.json)
 
 ## Common Scenarios
 

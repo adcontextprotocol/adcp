@@ -73,6 +73,10 @@ test('every spend-committing operation in the closed list has a request schema',
   const dirs = ['media-buy', 'brand', 'signals'].flatMap((dir) =>
     fs.readdirSync(path.join(SCHEMA_ROOT, dir)).map((f) => f)
   );
+  // create_media_buy and update_media_buy are 3.x tasks the profile still
+  // covers; 4.0 removes their schemas from source (adcp#8757).
+  dirs.push(...['create-media-buy-request.json', 'update-media-buy-request.json']
+    .filter((f) => fs.existsSync(path.join(__dirname, '..', 'dist', 'schemas', '3.3.7', 'media-buy', f))));
   for (const op of ops) {
     assert.ok(dirs.includes(`${op.replace(/_/g, '-')}-request.json`), `${op} has no request schema`);
   }
