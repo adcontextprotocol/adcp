@@ -225,13 +225,14 @@ Shape (experimental feature `account.agent_onboarding`):
 ### R8. Relationship status (P4, `get_principal.mdx`)
 
 - `get_principal` adds `relationship: { status, expires_at, setup }` on the `unconfigured`, `recognized`, and `current` results.
-- `relationship` is **omitted** when the seller has no relationship with the caller and no application in progress (the identity-established state of R5 rule 1).
+- `relationship` is **omitted** when the seller has no relationship with the caller and no application in progress (the identity-established state of R5 rule 1), and the seller has not admitted the caller to sandbox access only (4.0, `sandbox` below).
 - Status values, when present:
   - `pending_approval`: an application or approval is in progress (the same word `sync_accounts` uses);
   - `active`;
   - `suspended`;
-  - `blocked`.
-- While `pending_approval`, an optional `setup { url, message, expires_at }` carries an applicant-specific next step, in the same shape as `sync_accounts` `setup`.
+  - `blocked`;
+  - `sandbox` (4.0): the seller admitted the caller to sandbox access only, under `account.agent_onboarding.sandbox` or an equivalent process. No commercial relationship exists.
+- While `pending_approval` or `sandbox`, an optional `setup { url, message, expires_at }` carries an applicant-specific next step, in the same shape as `sync_accounts` `setup`.
 - It is returned only to the authenticated caller. P4 opens the closed `unconfigured` schema (`get-principal-response.json`) for this one field.
 - `principal.changed` adds the reasons `relationship_changed` and `relationship_expiring`. The second fires at a seller-chosen lead time before `expires_at`.
 

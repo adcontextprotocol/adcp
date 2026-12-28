@@ -13,11 +13,11 @@
     },
     "expires_at": {
       "$ref": "/schemas/core/timestamp.json",
-      "description": "When the relationship lapses unless renewed. Absent means no scheduled expiry. principal.changed fires with reason relationship_expiring at a seller-chosen lead time before this instant."
+      "description": "When the relationship lapses unless renewed. Absent means no scheduled expiry. For status: sandbox, this is when sandbox access lapses unless renewed; the seller decides what renews it (use, or a step named in setup). principal.changed fires with reason relationship_expiring at a seller-chosen lead time before this instant."
     },
     "setup": {
       "type": "object",
-      "description": "The caller's next step while status is pending_approval, in the same shape as sync_accounts setup. Specific to the authenticated caller, never seller-wide.",
+      "description": "The caller's next step while status is pending_approval or sandbox, in the same shape as sync_accounts setup. Specific to the authenticated caller, never seller-wide.",
       "properties": {
         "url": {
           "type": "string",

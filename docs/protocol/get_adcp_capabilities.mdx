@@ -602,6 +602,8 @@ AdCP leaves contract, credit, and credential issuance to the seller's own system
 | `url` | Where a human starts; it can also carry the seller's onboarding documentation. An untrusted link: surface it, never fetch or execute it. |
 | `message` | Human-readable summary. The fallback whenever a reader does not understand a requirement. |
 
+A caller the seller admitted through `sandbox.mode: "open"` (or an equivalent process) reads [`get_principal`](/docs/protocol/get_principal#relationship-status) `relationship.status: "sandbox"` rather than no relationship at all.
+
 **Modes.**
 - **`application`:** the buyer completes an out-of-band step at the mode's `url` before the seller recognizes it for that mode.
 - **`invite_only`:** the seller does not accept unsolicited buyer agents for that mode.
