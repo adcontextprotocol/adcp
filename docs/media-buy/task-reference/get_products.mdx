@@ -289,10 +289,10 @@ legacy `daypart_targets: true`
 satisfies only `inventory_local`, whole-hour requirements; structured support is
 required for `iana`. The experimental `time_granularity` requirement is ordered
 (`hour` < `quarter_hour` < `minute`): product support matches when it is at least
-as fine as the requested value. For demographics, the boolean form is
-deprecated: `demographics: true` is the 3.2 shorthand for `{ "age": true }`, on
-both sides, and matches as that object. Only support with `gender: true`
-satisfies a `gender` requirement. Send the object form. For `geo_places` and `geo_places_exclude`,
+as fine as the requested value. For demographics, send the object form
+on both sides. 4.0 removes the boolean `demographics: true`, the 3.2 shorthand
+for `{ "age": true }`. Only support with `gender: true` satisfies a `gender`
+requirement. For `geo_places` and `geo_places_exclude`,
 every requested identifier system and country key must exist, and requested
 place-type and catalog-version arrays must be subsets of the corresponding
 product support arrays. Unrequested object fields and numeric seller limits do
@@ -422,7 +422,6 @@ targeting filter and the legacy top-level `property_list`.
 | `pricing_currencies` | string[] | Filter by ISO 4217 currencies the buyer can use for the media product transaction (e.g., `["USD"]`). Products match when they offer at least one product-level `pricing_options` entry in one of the requested currencies and any seller-applied or otherwise mandatory product-scoped signal charges are satisfiable in one of those currencies or have no incremental price. Sellers MUST return only matching product `pricing_options` so buyers can select deterministically from discovery. Optional signal or vendor add-on pricing is not pruned by this filter. |
 | `format_kinds` | string[] | Filter by canonical format kinds |
 | `format_option_refs` | FormatOptionRef[] | Filter by exact publisher- or product-scoped canonical format options |
-| `format_ids` | FormatID[] | Deprecated 3.x named-format compatibility filter |
 | `standard_formats_only` | boolean | Only return products accepting IAB standard formats |
 | `min_exposures` | integer | Minimum exposures needed for measurement validity |
 | `start_date` | string | Campaign start date in ISO 8601 format (YYYY-MM-DD) for availability checks |
@@ -721,7 +720,6 @@ result set. Otherwise confirmation remains a best practice.
 | `publisher_properties` | PublisherProperty[] | Array of publisher entries, each with `publisher_domain` and either `property_ids` or `property_tags`. A non-empty array is the complete roster; an empty array means the seller does not disclose it. A seller serving a release below 3.3 MUST NOT return a product with an empty array. See [Roster coverage](/docs/media-buy/product-discovery/media-products#roster-coverage) |
 | `channels` | MediaChannel[] | (Optional in 3.x) Buying contexts this product is sold as. Sellers SHOULD explicitly declare at least one channel on every product; existing 3.x property-based inheritance remains unchanged. Buyers should request `channels` in a `fields` projection before classification; omission from an unrequested projection does not establish an absent seller declaration. Creative formats and seller-wide capabilities do not independently declare product channels. See [Product channel declarations](/docs/media-buy/product-discovery/media-products#product-channel-declarations). |
 | `format_options` | ProductFormatDeclaration[] | Closed canonical creative contracts this product can deliver, including optional seller-enforced `locale_policy.accepted_language_ranges` that buyers use to preflight planned creative languages before purchase. |
-| `format_ids` | FormatID[] | Deprecated 3.x compatibility projection, when emitted. Locale-constrained options cannot be represented on this path. |
 | `delivery_type` | string | `"guaranteed"` or `"non_guaranteed"` |
 | `delivery_measurement` | DeliveryMeasurement | (Optional) How delivery is measured (impressions, views, etc.) |
 | `pricing_options` | PricingOption[] | Available pricing models (CPM, CPCV, etc.). Auction options may include `floor_price` and optional `price_guidance`. Bid-based auction models (CPM, vCPM, CPC, CPCV, CPV) may also include optional `max_bid` (boolean). |

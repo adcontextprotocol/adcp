@@ -7,7 +7,8 @@ import { legacyHmacFallbackForServedRelease } from '../../src/training-agent/web
 // #9463: 4.0 removes webhook_signing.legacy_hmac_fallback with the legacy
 // webhook authentication block (#8662). A 3.x caller, or one with no served
 // version, is still told the agent falls back to HMAC; a 4.x caller gets
-// false, because the released 4.0.0-beta.0 schema still requires the flag.
+// false, because the released 4.0.0-beta.0 and 4.0.0-beta.1 schemas still
+// require the flag.
 describe('webhook_signing.legacy_hmac_fallback at the served release', () => {
   beforeEach(() => clearSessions());
   afterEach(() => clearSessions());

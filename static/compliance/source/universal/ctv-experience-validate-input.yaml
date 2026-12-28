@@ -586,23 +586,23 @@ phases:
               format_option_id: "ctv_validate_menu_tile_option"
             assets:
               title:
-                asset_type: "text"
-                content: "Gear for every trail"
+                - asset_type: "text"
+                  content: "Gear for every trail"
               main_image:
-                asset_type: "image"
-                url: "https://cdn.acmeoutdoor.example/ctv/menu-tile-bg.png"
-                width: 1920
-                height: 1080
+                - asset_type: "image"
+                  url: "https://cdn.acmeoutdoor.example/ctv/menu-tile-bg.png"
+                  width: 1920
+                  height: 1080
               advertiser_name:
-                asset_type: "text"
-                content: "Acme Outdoor"
+                - asset_type: "text"
+                  content: "Acme Outdoor"
               landing_page_url:
-                asset_type: "url"
-                url: "https://acmeoutdoor.example/trails"
+                - asset_type: "url"
+                  url: "https://acmeoutdoor.example/trails"
               video:
-                asset_type: "vast"
-                delivery_type: "url"
-                url: "https://vast.acmeoutdoor.example/menu-hero.xml"
+                - asset_type: "vast"
+                  delivery_type: "url"
+                  url: "https://vast.acmeoutdoor.example/menu-hero.xml"
           targets:
             - kind: "product"
               id: "ctv_validate_menu_tile"
@@ -637,19 +637,19 @@ phases:
               format_option_id: "ctv_validate_menu_banner_option"
             assets:
               title:
-                asset_type: "text"
-                content: "Weekend packs, ready now"
+                - asset_type: "text"
+                  content: "Weekend packs, ready now"
               main_image:
-                asset_type: "image"
-                url: "https://cdn.acmeoutdoor.example/ctv/menu-banner-bg.png"
-                width: 1920
-                height: 260
+                - asset_type: "image"
+                  url: "https://cdn.acmeoutdoor.example/ctv/menu-banner-bg.png"
+                  width: 1920
+                  height: 260
               advertiser_name:
-                asset_type: "text"
-                content: "Acme Outdoor"
+                - asset_type: "text"
+                  content: "Acme Outdoor"
               landing_page_url:
-                asset_type: "url"
-                url: "https://acmeoutdoor.example/packs"
+                - asset_type: "url"
+                  url: "https://acmeoutdoor.example/packs"
           targets:
             - kind: "product"
               id: "ctv_validate_menu_banner"
@@ -682,10 +682,10 @@ phases:
               format_option_id: "ctv_validate_pause_image_option"
             assets:
               image_main:
-                asset_type: "image"
-                url: "https://cdn.acmeoutdoor.example/ctv/pause-frame.png"
-                width: 1920
-                height: 1080
+                - asset_type: "image"
+                  url: "https://cdn.acmeoutdoor.example/ctv/pause-frame.png"
+                  width: 1920
+                  height: 1080
           targets:
             - kind: "product"
               id: "ctv_validate_pause_image"
@@ -718,11 +718,11 @@ phases:
               format_option_id: "ctv_validate_screensaver_video_option"
             assets:
               video_main:
-                asset_type: "video"
-                url: "https://cdn.acmeoutdoor.example/ctv/screensaver-loop.mp4"
-                width: 1920
-                height: 1080
-                duration_ms: 20000
+                - asset_type: "video"
+                  url: "https://cdn.acmeoutdoor.example/ctv/screensaver-loop.mp4"
+                  width: 1920
+                  height: 1080
+                  duration_ms: 20000
           targets:
             - kind: "product"
               id: "ctv_validate_screensaver_video"
@@ -755,11 +755,11 @@ phases:
               format_option_id: "ctv_validate_overlay_vast_option"
             assets:
               vast_tag:
-                asset_type: "vast"
-                delivery_type: "url"
-                url: "https://vast.acmeoutdoor.example/overlay.xml"
-                vast_version: "4.2"
-                duration_ms: 20000
+                - asset_type: "vast"
+                  delivery_type: "url"
+                  url: "https://vast.acmeoutdoor.example/overlay.xml"
+                  vast_version: "4.2"
+                  duration_ms: 20000
           targets:
             - kind: "product"
               id: "ctv_validate_overlay_vast"
@@ -796,11 +796,11 @@ phases:
               format_option_id: "ctv_validate_squeezeback_option"
             assets:
               source_catalog:
-                asset_type: "catalog"
-                type: "product"
-                items:
-                  - sku: "ACME-TRAIL-001"
-                    name: "Trail jacket"
+                - asset_type: "catalog"
+                  type: "product"
+                  items:
+                    - sku: "ACME-TRAIL-001"
+                      name: "Trail jacket"
           targets:
             - kind: "product"
               id: "ctv_validate_squeezeback_sponsored"
@@ -847,10 +847,10 @@ phases:
               format_option_id: "ctv_invalid_menu_video_vast_option"
             assets:
               vast_tag:
-                asset_type: "vast"
-                delivery_type: "url"
-                url: "https://vast.acmeoutdoor.example/menu-invalid.xml"
-                vast_version: "4.2"
+                - asset_type: "vast"
+                  delivery_type: "url"
+                  url: "https://vast.acmeoutdoor.example/menu-invalid.xml"
+                  vast_version: "4.2"
           targets:
             - kind: "product"
               id: "ctv_invalid_menu_video_vast"
@@ -891,14 +891,14 @@ phases:
               format_option_id: "ctv_invalid_pause_native_option"
             assets:
               title:
-                asset_type: "text"
-                content: "Invalid pause native"
+                - asset_type: "text"
+                  content: "Invalid pause native"
               advertiser_name:
-                asset_type: "text"
-                content: "Acme Outdoor"
+                - asset_type: "text"
+                  content: "Acme Outdoor"
               landing_page_url:
-                asset_type: "url"
-                url: "https://acmeoutdoor.example/invalid"
+                - asset_type: "url"
+                  url: "https://acmeoutdoor.example/invalid"
           targets:
             - kind: "product"
               id: "ctv_invalid_pause_native"
@@ -939,11 +939,11 @@ phases:
               format_option_id: "ctv_invalid_overlay_linear_option"
             assets:
               vast_tag:
-                asset_type: "vast"
-                delivery_type: "url"
-                url: "https://vast.acmeoutdoor.example/overlay-linear-invalid.xml"
-                vast_version: "4.2"
-                duration_ms: 20000
+                - asset_type: "vast"
+                  delivery_type: "url"
+                  url: "https://vast.acmeoutdoor.example/overlay-linear-invalid.xml"
+                  vast_version: "4.2"
+                  duration_ms: 20000
           targets:
             - kind: "product"
               id: "ctv_invalid_overlay_linear"
@@ -984,10 +984,10 @@ phases:
               format_option_id: "ctv_invalid_overlay_short_duration_option"
             assets:
               vast_tag:
-                asset_type: "vast"
-                delivery_type: "url"
-                url: "https://vast.acmeoutdoor.example/overlay-short-invalid.xml"
-                vast_version: "4.2"
+                - asset_type: "vast"
+                  delivery_type: "url"
+                  url: "https://vast.acmeoutdoor.example/overlay-short-invalid.xml"
+                  vast_version: "4.2"
           targets:
             - kind: "product"
               id: "ctv_invalid_overlay_short_duration"
@@ -1028,11 +1028,11 @@ phases:
               format_option_id: "ctv_invalid_in_scene_simid_option"
             assets:
               vast_tag:
-                asset_type: "vast"
-                delivery_type: "url"
-                url: "https://vast.acmeoutdoor.example/in-scene-invalid.xml"
-                vast_version: "4.2"
-                duration_ms: 5000
+                - asset_type: "vast"
+                  delivery_type: "url"
+                  url: "https://vast.acmeoutdoor.example/in-scene-invalid.xml"
+                  vast_version: "4.2"
+                  duration_ms: 5000
           targets:
             - kind: "product"
               id: "ctv_invalid_in_scene_simid"
@@ -1073,10 +1073,10 @@ phases:
               format_option_id: "ctv_invalid_pause_full_motion_option"
             assets:
               image_main:
-                asset_type: "image"
-                url: "https://cdn.acmeoutdoor.example/ctv/pause-invalid.png"
-                width: 1920
-                height: 1080
+                - asset_type: "image"
+                  url: "https://cdn.acmeoutdoor.example/ctv/pause-invalid.png"
+                  width: 1920
+                  height: 1080
           targets:
             - kind: "product"
               id: "ctv_invalid_pause_full_motion"
@@ -1117,19 +1117,19 @@ phases:
               format_option_id: "ctv_invalid_menu_no_video_slot_option"
             assets:
               title:
-                asset_type: "text"
-                content: "Invalid autoplay tile"
+                - asset_type: "text"
+                  content: "Invalid autoplay tile"
               main_image:
-                asset_type: "image"
-                url: "https://cdn.acmeoutdoor.example/ctv/menu-invalid.png"
-                width: 1920
-                height: 1080
+                - asset_type: "image"
+                  url: "https://cdn.acmeoutdoor.example/ctv/menu-invalid.png"
+                  width: 1920
+                  height: 1080
               advertiser_name:
-                asset_type: "text"
-                content: "Acme Outdoor"
+                - asset_type: "text"
+                  content: "Acme Outdoor"
               landing_page_url:
-                asset_type: "url"
-                url: "https://acmeoutdoor.example/invalid"
+                - asset_type: "url"
+                  url: "https://acmeoutdoor.example/invalid"
           targets:
             - kind: "product"
               id: "ctv_invalid_menu_no_video_slot"
@@ -1170,8 +1170,8 @@ phases:
               format_option_id: "ctv_invalid_pause_html5_option"
             assets:
               html5_bundle:
-                asset_type: "zip"
-                url: "https://cdn.acmeoutdoor.example/ctv/pause-invalid.zip"
+                - asset_type: "zip"
+                  url: "https://cdn.acmeoutdoor.example/ctv/pause-invalid.zip"
           targets:
             - kind: "product"
               id: "ctv_invalid_pause_html5"

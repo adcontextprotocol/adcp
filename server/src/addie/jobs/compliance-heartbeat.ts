@@ -44,6 +44,7 @@ import {
   BADGE_DEGRADED_GRACE_HOURS,
   BADGE_LINE_REGRADE_AFTER_DAYS,
   BADGE_LINE_REGRADE_RETRY_HOURS,
+  BADGE_NOT_GRADED_DEGRADED_REASON,
   BADGE_NOT_RENEWED_REASON,
   expireStaleBadges,
   revokeUnsupportedPublicBadges,
@@ -242,13 +243,15 @@ async function notifyHeartbeatTimeout(agentUrl: string, runId: string): Promise<
 
 /**
  * Degrade badges no run renewed within the renewal window, and revoke them
- * after the degraded grace (expireStaleBadges). Runs after every heartbeat
- * batch, whether agents were due, the batch completed or it failed (only a
- * scheduler abort skips it), and never fails the batch. Owners hear about a
- * degrade so they can renew before revocation; a revocation is announced like
- * any other. Each notice is re-checked against the badge's current state just
- * before it is sent, so a run that renewed the badge in between is not
- * contradicted by a stale "lost" or "will be revoked" message.
+ * after the degraded grace, as well as badges a not-graded run degraded
+ * whose grace ended with the card still not graded (expireStaleBadges). Runs
+ * after every heartbeat batch, whether agents were due, the batch completed
+ * or it failed (only a scheduler abort skips it), and never fails the batch.
+ * Owners hear about a degrade so they can renew before revocation; a
+ * revocation is announced like any other. Each notice is re-checked against
+ * the badge's current state just before it is sent, so a run that renewed
+ * the badge in between is not contradicted by a stale "lost" or "will be
+ * revoked" message.
  */
 async function expireStaleBadgesBestEffort(): Promise<void> {
   let sweep: Awaited<ReturnType<typeof expireStaleBadges>>;
@@ -563,26 +566,35 @@ async function runComplianceHeartbeatBatch(
         });
       }
       assertExecutionFence();
-      const { run, statusTransition, storyboardStatuses, revokedBadges } = await complianceDb.recordComplianceRun(dbInput);
+      const { run, statusTransition, storyboardStatuses, degradedBadges } = await complianceDb.recordComplianceRun(dbInput);
       runsRecorded++;
       assertExecutionFence();
 
       // An anonymous run the agent refused is published as not graded and
       // backs off on the same path as the SDK's run-level auth_required.
+      // Its badges get a failing run's grace: active ones are degraded, and
+      // the stale badge sweep revokes them after BADGE_DEGRADED_GRACE_HOURS
+      // unless a passing credentialed run restores them first. Only the
+      // owners hear about it, as with any degrade, so they can act in time.
       if (dbInput.not_graded_reason === 'needs_credentials') {
         await complianceDb.deferComplianceCheckAfterInconclusiveTarget(
           agent.agent_url, 'needs_credentials', { exponentialBackoff: true },
         );
         result.skipped++;
         skipReasons.needs_credentials++;
-        logger.info({ agentUrl: agent.agent_url, runId: run.id, revokedBadges: revokedBadges?.length ?? 0 },
+        logger.info({ agentUrl: agent.agent_url, runId: run.id, degradedBadges: degradedBadges?.length ?? 0 },
           'Published compliance as not graded: the agent refused calls made without credentials');
-        if (revokedBadges?.length) {
+        if (degradedBadges?.length) {
           try {
             await notifyVerificationChange({
               agentUrl: agent.agent_url,
               issued: [],
-              revoked: revokedBadges.map(badge => ({ ...badge, reason: 'Not graded: needs credentials' })),
+              revoked: [],
+              degraded: degradedBadges.map(badge => ({
+                ...badge,
+                reason: BADGE_NOT_GRADED_DEGRADED_REASON,
+                graceHours: BADGE_DEGRADED_GRACE_HOURS,
+              })),
             });
           } catch (notifyError) {
             logger.error({ notifyError, agentUrl: agent.agent_url }, 'Failed to send verification notification');

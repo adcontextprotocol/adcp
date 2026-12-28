@@ -239,13 +239,13 @@ phases:
             format_kind: "image"
             assets:
               generated_image:
-                asset_type: "image"
-                url: "https://your-agent.example.com/generated/abc123.jpg"
-                width: 300
-                height: 250
+                - asset_type: "image"
+                  url: "https://your-agent.example.com/generated/abc123.jpg"
+                  width: 300
+                  height: 250
               headline:
-                asset_type: "text"
-                content: "Summer Sale — 40% Off All Gear"
+                - asset_type: "text"
+                  content: "Summer Sale — 40% Off All Gear"
           target_capability_id: "display_300x250_generative"
           account:
             brand:
@@ -311,16 +311,16 @@ phases:
             format_kind: "image"
             assets:
               generated_image:
-                asset_type: "image"
-                url: "https://your-agent.example.com/generated/abc123-refined.jpg"
-                width: 300
-                height: 250
+                - asset_type: "image"
+                  url: "https://your-agent.example.com/generated/abc123-refined.jpg"
+                  width: 300
+                  height: 250
               headline:
-                asset_type: "text"
-                content: "Summer Sale — 40% Off All Gear"
+                - asset_type: "text"
+                  content: "Summer Sale — 40% Off All Gear"
               cta:
-                asset_type: "text"
-                content: "Shop Now"
+                - asset_type: "text"
+                  content: "Shop Now"
           target_capability_ids:
             - "display_300x250_generative"
             - "display_728x90_generative"
@@ -383,16 +383,16 @@ phases:
             format_kind: "image"
             assets:
               generated_image:
-                asset_type: "image"
-                url: "https://your-agent.example.com/generated/abc123-refined.jpg"
-                width: 300
-                height: 250
+                - asset_type: "image"
+                  url: "https://your-agent.example.com/generated/abc123-refined.jpg"
+                  width: 300
+                  height: 250
               headline:
-                asset_type: "text"
-                content: "Summer Sale — 40% Off All Gear"
+                - asset_type: "text"
+                  content: "Summer Sale — 40% Off All Gear"
               cta:
-                asset_type: "text"
-                content: "Shop Now"
+                - asset_type: "text"
+                  content: "Shop Now"
           target_capability_id: "display_300x250_generative"
           account:
             brand:

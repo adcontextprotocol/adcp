@@ -124,12 +124,11 @@ When the seller can't honor a pin, `error.data` follows [`error-details/version-
   "adcp_version": "4.0",
   "adcp_major_version": 4,
   "supported_versions": ["3.0", "3.1"],
-  "supported_majors": [3],
   "build_version": "3.1.2+vendor.42"
 }
 ```
 
-`supported_versions` is authoritative — clients SHOULD pick a value from this list and retry.
+`supported_versions` is authoritative — clients SHOULD pick a value from this list and retry. 3.x sellers also send `supported_majors`, which 4.0 removes.
 
 ### Patches are not negotiated
 

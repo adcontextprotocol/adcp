@@ -75,6 +75,23 @@ export const BADGE_LINE_REGRADE_RETRY_HOURS = 72;
 export const BADGE_NOT_RENEWED_REASON =
   `Badge not renewed in ${BADGE_RENEWAL_WINDOW_DAYS} days: run a check with a saved credential to renew it`;
 
+/**
+ * Why a run published as not graded (the agent refused every call made
+ * without signing in) degraded a badge. Owners hear it with the grace, so it
+ * says what keeps the badge.
+ */
+export const BADGE_NOT_GRADED_DEGRADED_REASON =
+  'Not graded: the agent refused calls made without signing in. To keep the badge, save a credential ' +
+  'for this agent, or allow anonymous calls on sandbox accounts, so a passing check can restore it';
+
+/**
+ * Revocation reason for a badge a not-graded run degraded when no passing
+ * credentialed run restored it within the degraded grace.
+ */
+export const BADGE_NOT_GRADED_REVOCATION_REASON =
+  `Not graded for ${BADGE_DEGRADED_GRACE_HOURS}+ hours: the agent refused calls made without signing in. ` +
+  'Save a credential for this agent, or allow anonymous calls on sandbox accounts, to earn it again';
+
 function advertisesPublicBadgeVersion(
   supportedVersions: readonly string[] | undefined,
   adcpVersion: string,
@@ -785,6 +802,13 @@ export interface StaleBadgeSweepResult {
  * long, had long expired. A later renewing run restores a degraded badge
  * through upsertBadge, and re-issues a revoked one, as before.
  *
+ * The same sweep ends the grace a run published as not graded starts
+ * (ComplianceDatabase.publishNotGraded degrades every active badge): a badge
+ * degraded for BADGE_DEGRADED_GRACE_HOURS while the card is still not graded
+ * is revoked with BADGE_NOT_GRADED_REVOCATION_REASON, however recently it
+ * was renewed. No later run would revoke it: a not-graded run never reaches
+ * the badge fan-out, and a graded run replaces the card.
+ *
  * Idempotent and safe beside concurrent runs: each agent's badges are expired
  * under the shared per-agent badge lock with every predicate re-checked
  * there, and only rows a call actually changed are reported. One agent's
@@ -806,18 +830,17 @@ export async function expireStaleBadges(params: {
       const expired = await complianceDb.expireStaleBadges(agentUrl, {
         ...window,
         revocationReason: BADGE_NOT_RENEWED_REASON,
+        notGradedRevocationReason: BADGE_NOT_GRADED_REVOCATION_REASON,
       });
       if (expired.degraded.length === 0 && expired.revoked.length === 0) continue;
       result.changes.push({
         agentUrl,
         degraded: expired.degraded.map(({ role, adcp_version }) => ({ role, adcp_version })),
-        revoked: expired.revoked.map(({ role, adcp_version }) => ({
-          role, adcp_version, reason: BADGE_NOT_RENEWED_REASON,
-        })),
+        revoked: expired.revoked.map(({ role, adcp_version, reason }) => ({ role, adcp_version, reason })),
       });
       logger.info(
         { agentUrl, degraded: expired.degraded, revoked: expired.revoked },
-        'Expired badges no run renewed within the renewal window',
+        'Expired badges no run renewed or graded within the grace',
       );
     } catch (error) {
       result.failed += 1;

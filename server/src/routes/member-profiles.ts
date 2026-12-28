@@ -2019,7 +2019,7 @@ export function createMemberProfileRouter(config: MemberProfileRoutesConfig): Ro
               code: 'cross_org_ownership',
               message: escalation
                 ? `We filed a ticket so the team can review. If you actually control ${brandDomain}, you can prove it via the domain verification challenge — call POST ${selfServicePath} and follow the instructions.`
-                : 'We could not file a ticket automatically — please email support@agenticadvertising.org.',
+                : 'We could not file a ticket automatically — please email hello@agenticadvertising.org.',
               escalation_id: escalation?.id ?? null,
               brand_domain: brandDomain,
               self_service_path: selfServicePath,

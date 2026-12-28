@@ -5,9 +5,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Pool } from 'pg';
 import { closeDatabase, initializeDatabase } from '../../src/db/client.js';
 import { runMigrations } from '../../src/db/migrate.js';
-import { ComplianceDatabase } from '../../src/db/compliance-db.js';
+import { ComplianceDatabase, type RecordComplianceRunInput } from '../../src/db/compliance-db.js';
+import { NEEDS_CREDENTIALS_HEADLINE } from '../../src/compliance/auth-refusal.js';
 import {
   BADGE_DEGRADED_GRACE_HOURS,
+  BADGE_NOT_GRADED_REVOCATION_REASON,
   BADGE_NOT_RENEWED_REASON,
   BADGE_RENEWAL_WINDOW_DAYS,
   expireStaleBadges,
@@ -17,7 +19,29 @@ const SWEEP = {
   renewalWindowDays: BADGE_RENEWAL_WINDOW_DAYS,
   degradedGraceHours: BADGE_DEGRADED_GRACE_HOURS,
   revocationReason: BADGE_NOT_RENEWED_REASON,
+  notGradedRevocationReason: BADGE_NOT_GRADED_REVOCATION_REASON,
 };
+
+/** An anonymous run the agent refused, published as not graded. */
+function notGradedRun(agentUrl: string): RecordComplianceRunInput {
+  return {
+    agent_url: agentUrl, lifecycle_stage: 'production', overall_status: 'failing',
+    requested_compliance_target: '3.1', adcp_version: '3.1.20', headline: NEEDS_CREDENTIALS_HEADLINE,
+    tracks_json: [], tracks_passed: 0, tracks_failed: 0, tracks_skipped: 0, tracks_partial: 0,
+    dry_run: false, completeness: 'complete', is_authoritative: false, not_graded_reason: 'needs_credentials',
+    notices_json: [{ severity: 'warning', code: 'needs_credentials', message: NEEDS_CREDENTIALS_HEADLINE }],
+  };
+}
+
+/** A complete, authoritative graded run. */
+function gradedRun(agentUrl: string, overall_status: 'passing' | 'failing'): RecordComplianceRunInput {
+  return {
+    agent_url: agentUrl, lifecycle_stage: 'production', overall_status,
+    requested_compliance_target: '3.1', adcp_version: '3.1.20',
+    tracks_json: [], tracks_passed: 0, tracks_failed: 0, tracks_skipped: 0, tracks_partial: 0,
+    dry_run: false, completeness: 'complete', is_authoritative: true, notices_json: [],
+  };
+}
 
 describe.skipIf(!process.env.DATABASE_URL)('stale badge expiry', () => {
   let pool: Pool;
@@ -33,8 +57,11 @@ describe.skipIf(!process.env.DATABASE_URL)('stale badge expiry', () => {
 
   afterAll(async () => {
     if (agentUrls.length > 0) {
-      await pool.query('DELETE FROM agent_verification_badges WHERE agent_url = ANY($1::text[])', [agentUrls]);
-      await pool.query('DELETE FROM agent_registry_metadata WHERE agent_url = ANY($1::text[])', [agentUrls]);
+      for (const table of ['agent_storyboard_status', 'agent_verification_badges', 'agent_compliance_status',
+        'agent_compliance_runs', 'agent_registry_metadata']) {
+        // Table names are fixed test constants, never request data.
+        await pool.query(`DELETE FROM ${table} WHERE agent_url = ANY($1::text[])`, [agentUrls]);
+      }
     }
     await closeDatabase();
   });
@@ -154,7 +181,7 @@ describe.skipIf(!process.env.DATABASE_URL)('stale badge expiry', () => {
     expect(await db.listAgentsWithStaleBadges({ ...SWEEP, limit: 10_000 })).toContain(agentUrl);
     expect(await db.expireStaleBadges(agentUrl, SWEEP)).toEqual({
       degraded: [],
-      revoked: [{ role: 'media-buy', adcp_version: '3.1' }],
+      revoked: [{ role: 'media-buy', adcp_version: '3.1', reason: BADGE_NOT_RENEWED_REASON }],
     });
 
     const revoked = await badgeRow(agentUrl);
@@ -175,8 +202,154 @@ describe.skipIf(!process.env.DATABASE_URL)('stale badge expiry', () => {
 
     await setRenewedDaysAgo(agentUrl, 95);
     expect((await db.expireStaleBadges(agentUrl, SWEEP)).revoked).toEqual([
-      { role: 'media-buy', adcp_version: '3.1' },
+      { role: 'media-buy', adcp_version: '3.1', reason: BADGE_NOT_RENEWED_REASON },
     ]);
+  });
+
+  // A run published as not graded (the agent refused every call made without
+  // signing in) gets the same 48-hour grace as a failing run (follow-up to
+  // adcp#9701 and adcp#9738).
+  describe('a not-graded run', () => {
+    async function badgeRows(agentUrl: string) {
+      const result = await pool.query(
+        `SELECT adcp_version, status, degraded_at, revoked_at, revocation_reason, verification_token
+         FROM agent_verification_badges WHERE agent_url = $1 ORDER BY adcp_version`,
+        [agentUrl],
+      );
+      return result.rows as Array<{
+        adcp_version: string;
+        status: string;
+        degraded_at: Date | null;
+        revoked_at: Date | null;
+        revocation_reason: string | null;
+        verification_token: string | null;
+      }>;
+    }
+    const byLine = (rows: Array<{ adcp_version: string }>) =>
+      [...rows].sort((a, b) => a.adcp_version.localeCompare(b.adcp_version));
+
+    it('degrades every active badge on every line instead of revoking it', async () => {
+      const agentUrl = await agentWithBadge({ renewedDaysAgo: 1 });
+      await db.upsertBadge({
+        agent_url: agentUrl, role: 'media-buy', adcp_version: '3.0', verified_specialisms: ['sales-broadcast-tv'],
+      });
+
+      const { degradedBadges } = await db.recordComplianceRun(notGradedRun(agentUrl));
+
+      expect(byLine(degradedBadges ?? [])).toEqual([
+        { role: 'media-buy', adcp_version: '3.0' },
+        { role: 'media-buy', adcp_version: '3.1' },
+      ]);
+      const rows = await badgeRows(agentUrl);
+      expect(rows.map(row => [row.adcp_version, row.status])).toEqual([['3.0', 'degraded'], ['3.1', 'degraded']]);
+      for (const row of rows) {
+        expect(Date.now() - row.degraded_at!.getTime()).toBeLessThan(60_000);
+        expect(row.revoked_at).toBeNull();
+        expect(row.revocation_reason).toBeNull();
+        expect(row.verification_token).toBeNull();
+      }
+      // Still shown to buyers during the grace.
+      expect(await db.getActiveBadge(agentUrl, 'media-buy', '3.1')).toMatchObject({ status: 'degraded' });
+    });
+
+    it('never restarts the clock: a repeat, or a badge a failing run already degraded, keeps degraded_at', async () => {
+      const agentUrl = await agentWithBadge({ renewedDaysAgo: 1 });
+      await db.recordComplianceRun(notGradedRun(agentUrl));
+      await setDegradedHoursAgo(agentUrl, 20);
+      const firstDegradedAt = (await badgeRow(agentUrl)).degraded_at;
+
+      const repeat = await db.recordComplianceRun(notGradedRun(agentUrl));
+      expect(repeat.degradedBadges).toEqual([]);
+      expect((await badgeRow(agentUrl)).degraded_at).toEqual(firstDegradedAt);
+
+      // A badge a failing run degraded keeps that run's clock too.
+      const failingFirst = await agentWithBadge({ renewedDaysAgo: 1 });
+      expect(await db.degradeBadge(failingFirst, 'media-buy', '3.1')).toBe(true);
+      await setDegradedHoursAgo(failingFirst, 40);
+      const failingDegradedAt = (await badgeRow(failingFirst)).degraded_at;
+      expect((await db.recordComplianceRun(notGradedRun(failingFirst))).degradedBadges).toEqual([]);
+      expect((await badgeRow(failingFirst)).degraded_at).toEqual(failingDegradedAt);
+
+      // 9 more hours, not 48, end its grace: the sweep revokes it now.
+      await setDegradedHoursAgo(failingFirst, 49);
+      expect((await db.expireStaleBadges(failingFirst, SWEEP)).revoked).toEqual([
+        { role: 'media-buy', adcp_version: '3.1', reason: BADGE_NOT_GRADED_REVOCATION_REASON },
+      ]);
+    });
+
+    it('is revoked by the stale badge sweep after 48 hours, however recently it was renewed', async () => {
+      const agentUrl = await agentWithBadge({ renewedDaysAgo: 1 });
+      await db.recordComplianceRun(notGradedRun(agentUrl));
+
+      await setDegradedHoursAgo(agentUrl, 47);
+      expect(await db.listAgentsWithStaleBadges({ ...SWEEP, limit: 10_000 })).not.toContain(agentUrl);
+      expect(await db.expireStaleBadges(agentUrl, SWEEP)).toEqual({ degraded: [], revoked: [] });
+      expect((await badgeRow(agentUrl)).status).toBe('degraded');
+
+      // A second not-graded run inside the grace changes nothing either.
+      await db.recordComplianceRun(notGradedRun(agentUrl));
+      expect((await badgeRow(agentUrl)).status).toBe('degraded');
+
+      await setDegradedHoursAgo(agentUrl, 49);
+      expect(await db.listAgentsWithStaleBadges({ ...SWEEP, limit: 10_000 })).toContain(agentUrl);
+      const sweep = await expireStaleBadges({ complianceDb: db, limit: 10_000 });
+      expect(sweep.changes).toContainEqual({
+        agentUrl,
+        degraded: [],
+        revoked: [{ role: 'media-buy', adcp_version: '3.1', reason: BADGE_NOT_GRADED_REVOCATION_REASON }],
+      });
+
+      const revoked = await badgeRow(agentUrl);
+      expect(revoked.status).toBe('revoked');
+      expect(revoked.revocation_reason).toBe(BADGE_NOT_GRADED_REVOCATION_REASON);
+      expect(revoked.revocation_reason).toMatch(/^Not graded for 48\+ hours: /);
+      expect(await db.getActiveBadge(agentUrl, 'media-buy', '3.1')).toBeNull();
+      // Idempotent.
+      expect(await db.expireStaleBadges(agentUrl, SWEEP)).toEqual({ degraded: [], revoked: [] });
+    });
+
+    it('is restored by a passing credentialed run inside the grace, which ends the not-graded rule', async () => {
+      const agentUrl = await agentWithBadge({ renewedDaysAgo: 1 });
+      await db.recordComplianceRun(notGradedRun(agentUrl));
+      await setDegradedHoursAgo(agentUrl, 30);
+
+      // The passing run publishes its card, and its fan-out renews through
+      // upsertBadge, the one restore path.
+      await db.recordComplianceRun(gradedRun(agentUrl, 'passing'));
+      const restored = await db.upsertBadge({
+        agent_url: agentUrl, role: 'media-buy', adcp_version: '3.1', verified_specialisms: ['sales-broadcast-tv'],
+      });
+      expect(restored?.status).toBe('active');
+      expect((await badgeRow(agentUrl)).degraded_at).toBeNull();
+
+      await setDegradedHoursAgo(agentUrl, 49);
+      expect(await db.expireStaleBadges(agentUrl, SWEEP)).toEqual({ degraded: [], revoked: [] });
+      expect((await badgeRow(agentUrl)).status).toBe('active');
+    });
+
+    it('leaves a badge to the run-driven rule once a graded run replaces the card', async () => {
+      // A failing graded run after the not-graded one owns the badge again:
+      // its own fan-out revokes after the grace, as for any failing run, so
+      // the sweep does not apply the not-graded rule to a graded card.
+      const agentUrl = await agentWithBadge({ renewedDaysAgo: 1 });
+      await db.recordComplianceRun(notGradedRun(agentUrl));
+      await db.recordComplianceRun(gradedRun(agentUrl, 'failing'));
+      await setDegradedHoursAgo(agentUrl, 49);
+
+      expect(await db.listAgentsWithStaleBadges({ ...SWEEP, limit: 10_000 })).not.toContain(agentUrl);
+      expect(await db.expireStaleBadges(agentUrl, SWEEP)).toEqual({ degraded: [], revoked: [] });
+      expect((await badgeRow(agentUrl)).status).toBe('degraded');
+    });
+
+    it('leaves an opted-out agent to the opt-out flow', async () => {
+      const agentUrl = await agentWithBadge({ renewedDaysAgo: 1 });
+      await db.recordComplianceRun(notGradedRun(agentUrl));
+      await setDegradedHoursAgo(agentUrl, 49);
+      await pool.query('UPDATE agent_registry_metadata SET compliance_opt_out = TRUE WHERE agent_url = $1', [agentUrl]);
+
+      expect(await db.listAgentsWithStaleBadges({ ...SWEEP, limit: 10_000 })).not.toContain(agentUrl);
+      expect(await db.expireStaleBadges(agentUrl, SWEEP)).toEqual({ degraded: [], revoked: [] });
+    });
   });
 
   it('restores a degraded stale badge through the existing renewal path', async () => {

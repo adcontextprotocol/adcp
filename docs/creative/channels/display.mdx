@@ -30,14 +30,14 @@ Display inventory uses three canonical kinds: `image`, `html5`, and `display_tag
   "format_kind": "image",
   "format_option_ref": { "scope": "product", "format_option_id": "homepage_image_300x250" },
   "assets": {
-    "image_main": {
+    "image_main": [{
       "asset_type": "image",
       "url": "https://cdn.acmeoutdoor.example/trail-pro-300x250.png",
       "width": 300,
       "height": 250,
       "alt_text": "Trail Pro boot on a mountain path"
-    },
-    "landing_page_url": { "asset_type": "url", "url": "https://acmeoutdoor.example/trail-pro" }
+    }],
+    "landing_page_url": [{ "asset_type": "url", "url": "https://acmeoutdoor.example/trail-pro" }]
   }
 }
 ```
@@ -83,12 +83,12 @@ Use `width` and `height` together for a fixed size. Both are positive integers i
   "$schema": "https://adcontextprotocol.org/schemas/v3/core/creative-manifest.json",
   "format_kind": "html5",
   "assets": {
-    "html5_bundle": {
+    "html5_bundle": [{
       "asset_type": "zip",
       "url": "https://cdn.acme.example/creatives/spring-300x250.zip",
       "width": 300,
       "height": 250
-    }
+    }]
   }
 }
 ```
@@ -156,12 +156,12 @@ When projecting to size-specific legacy formats, use the main slot asset's `widt
     "format_option_id": "inline_iframe_javascript_300x250"
   },
   "assets": {
-    "serving_tag": {
+    "serving_tag": [{
       "asset_type": "display_tag",
       "delivery_type": "inline_markup",
       "markup_type": "iframe_javascript",
       "markup": "<iframe src=\"https://ads.acme-example.com/render?cb=%%CACHEBUSTER%%\"></iframe>"
-    }
+    }]
   }
 }
 ```
@@ -193,12 +193,12 @@ A two-URL internal redirect is represented portably as `paired_redirect`; the ca
     "format_option_id": "acme_internal_redirect_300x250"
   },
   "assets": {
-    "serving_tag": {
+    "serving_tag": [{
       "asset_type": "display_tag",
       "delivery_type": "paired_redirect",
       "ad_request_url": "https://ads.acme-example.com/ad?slot=42&cb=%%CACHEBUSTER%%",
       "clickthrough_url": "https://click.acme-example.com/redirect?dest=%%DEST_URL_ESC%%"
-    }
+    }]
   }
 }
 ```
