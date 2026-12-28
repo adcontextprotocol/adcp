@@ -59,7 +59,7 @@ import { packageReportingOfferingIds } from './package-reporting-offerings.js';
 import { installmentFlightEnd, plannedHoldExpiry } from './holds/context.js';
 import { loadHoldDocument, saveHoldDocument } from './holds/store.js';
 import { TRAINING_AGENT_PREVIEW_ADCP_VERSION } from './candidate-version.js';
-import { parseAdcpReleaseVersion, type ParsedAdcpReleaseVersion, servesReleaseBefore, supportsAccountSurfaces33, supportsBiddingPolicyCapability, TRAINING_BIDDING_POLICY_CAPABILITY, TRAINING_CONVERSION_TRACKING_SUPPORTED_TARGETS, supportsGetProductsRejected, supportsReliableReporting, supportsSalesFixedRate, supportsSellerGovernanceDiscovery, TRAINING_AGENT_CURRENT_ADCP_VERSION, TRAINING_AGENT_DEFAULT_ADCP_VERSION, TRAINING_AGENT_SUPPORTED_RELEASE_VERSIONS, type TrainingContext, type CatalogProduct, type MediaBuyState, type MediaBuyAvailableActionState, type MediaBuyProductAllowedActionState, type PackageState, type SignalActivationState, type CreativeState, type CreativeManifest, type ToolArgs, type ListReference, type PackageTargeting, type AccountRef, type SessionState, type SeededProductAvailability, type ComplyDatedDeliverySimulation, TERMINAL_MEDIA_BUY_STATUSES, type PackageFrequencyCapEligibility, supportsAccountChangeFeed, atLeastAdcpVersion } from './types.js';
+import { parseAdcpReleaseVersion, type ParsedAdcpReleaseVersion, servesReleaseBefore, supportsAccountSurfaces33, supportsBiddingPolicyCapability, TRAINING_BIDDING_POLICY_CAPABILITY, TRAINING_CONVERSION_TRACKING_SUPPORTED_TARGETS, supportsGetProductsRejected, supportsReliableReporting, supportsSalesFixedRate, supportsSellerGovernanceDiscovery, TRAINING_AGENT_CURRENT_ADCP_VERSION, TRAINING_AGENT_DEFAULT_ADCP_VERSION, TRAINING_AGENT_SUPPORTED_RELEASE_VERSIONS, type TrainingContext, type CatalogProduct, type Product, type MediaBuyState, type MediaBuyAvailableActionState, type MediaBuyProductAllowedActionState, type PackageState, type SignalActivationState, type CreativeState, type CreativeManifest, type ToolArgs, type ListReference, type PackageTargeting, type AccountRef, type SessionState, type SeededProductAvailability, type ComplyDatedDeliverySimulation, TERMINAL_MEDIA_BUY_STATUSES, type PackageFrequencyCapEligibility, supportsAccountChangeFeed, atLeastAdcpVersion } from './types.js';
 import { planAssignmentOperations, commitAssignmentPlan, assignmentReadbackFields, assignmentRow, isTrackerSlot, trackerAllocationProblem, TRAINING_ASSIGNMENT_OPERATIONS } from './assignment-operations.js';
 import { isOpenMediaBuy, classifyCreativeChange, decideLiveUpdate, livePackageIds, servingContent, stagedUpdateWire, liveUpdatesCapability, servedChangeKind, type CreativeChangeKind, type LiveUpdateServingMode, type StagedCreativeContent, type StagedCreativeUpdate } from './live-creative-updates.js';
 import {
@@ -105,7 +105,8 @@ import {
   upsertSharedAccountCreative,
 } from './shared-account-resources.js';
 import type {
-  LegacyProduct as Product,
+  Adcp3FormatIds,
+  Adcp3MaxResults,
   Proposal,
   LegacyFormatID as FormatID,
   LegacyCreateMediaBuyRequest as CreateMediaBuyRequest,
@@ -128,7 +129,14 @@ import type {
   ProposalPurchase,
   RefineProposalsRequest,
 } from '@adcp/sdk';
-import { CreativeAssetSchema, GetProductsRequestSchema } from '@adcp/sdk/schemas';
+import {
+  CreativeAssetSchema,
+  FormatReferenceStructuredObjectSchema,
+  GetProductsRequestSchema,
+  ProductFiltersSchema,
+  TargetingOverlayRequirementsSchema,
+} from '@adcp/sdk/schemas';
+import { z } from 'zod';
 import { complianceScenariosForServedVersion } from './compliance-scenarios.js';
 import { verifyGovernedServiceAuthorization } from './governance-verify.js';
 import { getGovernanceSigningPublicJwk } from './governance-signing.js';
@@ -146,6 +154,20 @@ import {
   type TrainingProposalPolicyContext,
 } from './proposal-negotiation-profiles.js';
 import { toolsForTenant } from './tenants/tool-catalog.js';
+
+/**
+ * The SDK's generated get_products parser follows AdCP 4.0, which dropped two
+ * forms every 3.x seller must still take: `filters.format_ids`, and `true` as
+ * the 3.2 shorthand for `required_overlay_support.demographics`.
+ */
+const TrainingGetProductsRequestSchema = GetProductsRequestSchema.extend({
+  filters: ProductFiltersSchema.extend({
+    format_ids: z.array(FormatReferenceStructuredObjectSchema).min(1).optional(),
+  }).optional(),
+  required_overlay_support: TargetingOverlayRequirementsSchema.extend({
+    demographics: z.union([z.literal(true), TargetingOverlayRequirementsSchema.shape.demographics]),
+  }).optional(),
+});
 
 /** Escape HTML special characters to prevent injection in generated HTML responses. */
 function escapeHtmlAttr(s: string): string {
@@ -6911,7 +6933,7 @@ async function enforceProvenancePolicy(
  */
 function overlaySeededProducts(
   session: import('./types.js').SessionState,
-  productMap: Map<string, import('@adcp/sdk').LegacyProduct>,
+  productMap: Map<string, Product>,
 ): void {
   const { seededProducts, seededPricingOptions } = session.complyExtensions;
   if (seededProducts.size === 0 && seededPricingOptions.size === 0) return;
@@ -12029,7 +12051,7 @@ async function handleGetProductsUnlocked(
   paginationOffset?: number,
   readDirectives?: GetProductsReadDirectives,
 ): Promise<GetProductsResponse | GetProductsRejectedResponse | GetProductsSubmittedResponse | { errors: TaskError[] }> {
-  const req = args as unknown as GetProductsRequest & ToolArgs;
+  const req = args as unknown as GetProductsRequest & ToolArgs & { filters?: Adcp3FormatIds };
   const buyingMode = req.buying_mode || 'brief';
   const brief = (req as unknown as Record<string, unknown>).brief;
   if (brief !== undefined && typeof brief !== 'string') {
@@ -13763,7 +13785,7 @@ async function handleGetProductsUnlocked(
 }
 
 export async function handleListCreativeFormats(args: ToolArgs, ctx: TrainingContext): Promise<object> {
-  const req = args as unknown as ListCreativeFormatsRequest & { channels?: string[] };
+  const req = args as unknown as ListCreativeFormatsRequest & Adcp3FormatIds & { channels?: string[] };
 
   // When comply_test_controller.seed_creative_format has pre-populated formats,
   // use the seeded catalog so pagination-integrity storyboards can pin
@@ -18987,7 +19009,7 @@ export async function handleGetMediaBuyDelivery(args: ToolArgs, ctx: TrainingCon
   };
 }
 
-function derivePricing(pkg: PackageState, productMap: Map<string, import('@adcp/sdk').LegacyProduct>): { model: string; rate: number } {
+function derivePricing(pkg: PackageState, productMap: Map<string, Product>): { model: string; rate: number } {
   const product = productMap.get(pkg.productId);
   const pricing = product?.pricing_options.find(po => po.pricing_option_id === pkg.pricingOptionId);
   const view = pricing as unknown as PricingOptionView | undefined;
@@ -22075,7 +22097,7 @@ export async function handleGetSignals(args: ToolArgs, ctx: TrainingContext) {
       }] as TaskError[],
     };
   }
-  const req = args as unknown as GetSignalsRequest & ToolArgs & {
+  const req = args as unknown as GetSignalsRequest & Adcp3MaxResults & ToolArgs & {
     brief?: string;
     discovery_mode?: ListingDiscoveryMode;
     if_wholesale_feed_version?: string;
@@ -26024,7 +26046,7 @@ function validateIdempotencyProtectedInput(
       delete parserDemographics.gender;
       if (Object.keys(parserDemographics).length === 0) delete parserOverlay.demographics;
     }
-    const parsed = GetProductsRequestSchema.safeParse(schemaArgs);
+    const parsed = TrainingGetProductsRequestSchema.safeParse(schemaArgs);
     if (!parsed.success) {
       const issue = parsed.error.issues[0];
       const field = issue?.path.map(segment => String(segment)).join('.');

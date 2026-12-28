@@ -192,8 +192,9 @@ The buyer then:
 4. finalizes it into a committed hold; and
 5. calls `accept_proposal` to apply the amendment atomically.
 
-A cancellation requiring counterparty agreement uses the same lifecycle with
-`change_kind: "cancellation"`. A cancellation right already granted in the
+Cancelling the whole buy, when it requires counterparty agreement, uses the same
+lifecycle with `change_kind: "cancellation"`. Cancelling one package, or a share
+of a purchase, is an amendment. A cancellation right already granted in the
 accepted terms can use `control_media_buy` directly.
 
 ## Read, reconcile, and report

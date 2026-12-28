@@ -12,7 +12,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import express from 'express';
 import http from 'node:http';
-import { ADCP_VERSION as SDK_ADCP_VERSION, SingleAgentClient, closeMCPConnections } from '@adcp/sdk';
+import { DEFAULT_ADCP_VERSION as SDK_DEFAULT_ADCP_VERSION, SingleAgentClient, closeMCPConnections } from '@adcp/sdk';
 
 process.env.PUBLIC_TEST_AGENT_TOKEN = 'preview-version-test-token';
 
@@ -217,9 +217,10 @@ describe('retained 3.3-rc.3 negotiation over MCP', () => {
   }, 120_000);
 
   it('is the release a default client on the installed @adcp/sdk negotiates', async () => {
-    // @adcp/sdk 17.0.0 negotiates the 3.3 GA bundle it ships. A release it does
-    // not bundle would leave every SDK buyer on an older line (candidate-version.ts).
-    expect(SDK_ADCP_VERSION).toBe('3.3.0');
+    // The SDK 18 betas generate their types from 4.0 (ADCP_VERSION) but keep a
+    // default client on the 3.3 bundle they ship. A release the SDK does not
+    // bundle would leave every SDK buyer on an older line (candidate-version.ts).
+    expect(SDK_DEFAULT_ADCP_VERSION).toMatch(/^3\.3\.\d+$/);
     const client = new SingleAgentClient({
       id: 'preview-sdk-buyer',
       name: 'Preview SDK buyer',
@@ -233,9 +234,10 @@ describe('retained 3.3-rc.3 negotiation over MCP', () => {
       expect(capabilities.data?.adcp?.supported_versions).toEqual(expect.arrayContaining([RETAINED, CURRENT, '3.2']));
       const accounts = await client.listAccounts({});
       expect(accounts.success, JSON.stringify(accounts.error)).toBe(true);
-      // Served at 3.3, with no downshift to an older release.
+      // Served at 3.3, with no downshift to an older release. A default client
+      // holds the SDK's 4.0 shapes, so it reports the release it converted to.
       expect(accounts.metadata.adcpVersion).toBe(CURRENT);
-      expect(accounts.metadata.negotiatedAdcpVersion).toBeUndefined();
+      expect(accounts.metadata.negotiatedAdcpVersion).toBe(CURRENT);
     } finally {
       await closeMCPConnections();
     }

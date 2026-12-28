@@ -782,7 +782,7 @@
       const toggleLabel = visibilityToggle.querySelector('.toggle-label');
       const toggleDesc = visibilityToggle.querySelector('.toggle-description');
       if (toggleLabel) toggleLabel.textContent = 'Show in directories';
-      if (toggleDesc) toggleDesc.innerHTML = 'Make your profile visible in the <a href="/community/people">community directory</a> and, with an active <a href="/organization#membership">membership</a>, the <a href="/members">member directory</a>.';
+      if (toggleDesc) toggleDesc.innerHTML = 'Show your profile to logged-in people in the <a href="/community/people">community directory</a> and on the pages of public groups you\'ve joined. With an active <a href="/organization#membership">membership</a>, it also appears in the public <a href="/members">member directory</a>.';
     }
 
     const statusEl = document.getElementById('member-directory-status');

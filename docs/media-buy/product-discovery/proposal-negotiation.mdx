@@ -441,7 +441,7 @@ Fork an accepted snapshot with `change_kind: "amendment"`:
 }
 ```
 
-When cancellation requires agreement, fork the accepted snapshot with `change_kind: "cancellation"`:
+To cancel only part of a buy, use an amendment: see [Cancellation terms](#cancellation-terms). When cancelling the whole buy requires agreement, fork the accepted snapshot with `change_kind: "cancellation"`:
 
 ```json
 {
@@ -500,7 +500,7 @@ Under this policy, a $4M purchase has a firm first quarter, can lose up to a qua
 - **A partial cancellation pays a partial fee.** A `percent_remaining` rate applies to the undelivered budget being cancelled. Cancelling $500,000 of Q3 with a week's notice costs $250,000, although $2.3M is still undelivered. With `full_commitment`, the part being cancelled is still owed in full. That is how to write an option that is free until its notice date and firm after it.
 - **Above a limit there is no right.** The seller refuses with [`NOT_CANCELLABLE`](/docs/building/verification/compliance-catalog#error-code-not-cancellable) when nothing may be cancelled, and with [`REQUOTE_REQUIRED`](/docs/building/verification/compliance-catalog#error-code-requote-required) when less would be within the limits. The buyer can still ask for more, and the seller can agree, through `refine_proposals`.
 
-No task cancels part of a purchase directly yet: `canceled: true` ends the whole buy or package. To cancel a share, ask for it with `refine_proposals`.
+No task cancels part of a purchase directly yet: `canceled: true` ends the whole buy or package. To cancel a share, ask for an amendment with `refine_proposals` and `change_kind: "amendment"`. Don't use `"cancellation"`, which ends the whole buy once it's accepted. If a fee is owed, the amended terms state it in `cancellation_terms`.
 
 **Where the policy comes from.** A direct purchase inherits the product's policy as published. A proposal can carry a negotiated one, and only a purchase can carry `dated_shares` and `canceled_amount`, because they depend on its budget. Either way the accepted snapshot keeps the resolved policy, `terms_digest` covers it, and a later change to the product doesn't alter it.
 
