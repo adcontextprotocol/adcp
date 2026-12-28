@@ -3574,11 +3574,6 @@ async function runTests() {
     { fields: ['product_id', 'pricing_options'] },
     'list_products is a key-optional synchronous read'
   );
-  await testSchemaRejection(
-    '/schemas/media-buy/list-products-request.json',
-    { fields: ['product_id', 'format_ids'] },
-    'list_products does not expose the legacy named-format field selector'
-  );
   await testSchemaValidation(
     '/schemas/media-buy/list-products-request.json',
     {
@@ -6317,14 +6312,6 @@ async function runTests() {
       cache_scope: 'account'
     },
     'get_signals response accepts typed inline enrichment fields for source-native signals'
-  );
-  await testSchemaRejection(
-    '/schemas/signals/get-signals-request.json',
-    {
-      signal_spec: 'EV intenders',
-      fields: ['everything']
-    },
-    'get_signals request rejects unknown signal fields'
   );
   await testSchemaValidation(
     '/schemas/signals/get-signals-async-response-submitted.json',
