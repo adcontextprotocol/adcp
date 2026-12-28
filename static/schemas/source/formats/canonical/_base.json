@@ -85,6 +85,12 @@
             "minimum": 1,
             "description": "Per-slot character limit. Valid only when `asset_type` is `text`, `markdown`, or `brief`. Mutually exclusive with `max_size_kb` (which applies to binary asset types). Schema enforces via if/then so a producer can't set both on the same slot."
           },
+          "recommended_chars": {
+            "type": "integer",
+            "minimum": 1,
+            "x-added-in": "4.0.0",
+            "description": "Advisory display length, shorter than `max_chars`. Some platforms accept more copy at the API than they reliably display: the API takes up to `max_chars`, but the platform's own UI warns that copy past `recommended_chars` may be truncated in some placements. Valid only where `max_chars` is valid (`asset_type` is `text`, `markdown`, or `brief`); same if/then gating as `max_chars`. SHOULD be at or below `max_chars` when both are set; JSON Schema draft-07 cannot express that cross-property bound generically, so producers and validators enforce it directly. Never a validation failure on its own: a longer value up to `max_chars` is still accepted."
+          },
           "max_size_kb": {
             "type": "integer",
             "minimum": 1,
@@ -135,7 +141,7 @@
         "additionalProperties": true,
         "allOf": [
           {
-            "$comment": "max_chars is valid only for text-shaped asset types; max_size_kb is valid only for binary asset types. A slot MUST NOT carry both; the type-appropriate one is enforced via if/then.",
+            "$comment": "max_chars and recommended_chars are valid only for text-shaped asset types; max_size_kb is valid only for binary asset types. A slot MUST NOT carry max_chars/recommended_chars alongside max_size_kb; the type-appropriate ones are enforced via if/then.",
             "if": {
               "properties": { "asset_type": { "enum": ["text", "markdown", "brief"] } },
               "required": ["asset_type"]
@@ -147,7 +153,7 @@
               "properties": { "asset_type": { "enum": ["image", "video", "audio", "zip"] } },
               "required": ["asset_type"]
             },
-            "then": { "not": { "required": ["max_chars"] } }
+            "then": { "not": { "anyOf": [{ "required": ["max_chars"] }, { "required": ["recommended_chars"] }] } }
           },
           {
             "$comment": "Logo slot narrowing is only meaningful on the canonical logo asset group.",
@@ -195,7 +201,8 @@
             "then": {
               "not": { "anyOf": [
                 { "required": ["max_chars"] },
-                { "required": ["max_size_kb"] }
+                { "required": ["max_size_kb"] },
+                { "required": ["recommended_chars"] }
               ] }
             }
           }
