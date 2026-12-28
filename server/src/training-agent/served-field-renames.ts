@@ -103,6 +103,29 @@ export const QUERY_SUMMARY_FIELDS_RENAMED_IN_4_0: Readonly<Record<string, string
   total_count: 'total_matching',
 });
 
+// ── Responses the SDK assembles (#8902) ──────────────────────────
+
+const QUERY_SUMMARY_RESPONSE: RenamedFields = Object.freeze({
+  nested: { query_summary: { fields: QUERY_SUMMARY_FIELDS_RENAMED_IN_4_0 } },
+});
+const TASK_PROGRESS_RESPONSE: RenamedFields = Object.freeze({
+  nested: { progress: { fields: { step_count: 'total_steps' } } },
+});
+
+/**
+ * Tool name → renamed fields in a response the SDK builds or amends with its
+ * 3.3 names (its task registry's list_tasks and task status, its seeded
+ * list_creatives merge). The tenant response enhancer serves them under the
+ * served release's names.
+ */
+export const SDK_RESPONSE_FIELDS_RENAMED_IN_4_0: Readonly<Record<string, RenamedFields>> = Object.freeze({
+  list_tasks: QUERY_SUMMARY_RESPONSE,
+  tasks_list: QUERY_SUMMARY_RESPONSE,
+  list_creatives: QUERY_SUMMARY_RESPONSE,
+  get_task_status: TASK_PROGRESS_RESPONSE,
+  tasks_get: TASK_PROGRESS_RESPONSE,
+});
+
 // ── Media buy (#8902) ────────────────────────────────────────────
 
 /** sla-window.json, escalation-sla.json and creative-review-sla.json. */

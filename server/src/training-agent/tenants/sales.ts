@@ -210,6 +210,19 @@ const SYNC_CATALOGS_SCHEMA = {
   ext: z.any().optional(),
 };
 
+// The SDK's sync_principal input shape is the 3.3 one: it requires
+// `configuration` and drops undeclared keys, so a 4.0 request's `config` and
+// `expected_config_version` would never reach the handler. Accept either
+// release's names here; the handler reads them as 4.0 and its source-schema
+// check requires the configuration (#8902).
+const SDK_SYNC_PRINCIPAL_SHAPE = TOOL_INPUT_SHAPES.sync_principal!;
+const SYNC_PRINCIPAL_SCHEMA = {
+  ...SDK_SYNC_PRINCIPAL_SHAPE,
+  configuration: SDK_SYNC_PRINCIPAL_SHAPE.configuration!.optional(),
+  config: SDK_SYNC_PRINCIPAL_SHAPE.configuration!.optional(),
+  expected_config_version: SDK_SYNC_PRINCIPAL_SHAPE.expected_configuration_version!,
+};
+
 // The SDK's get_principal input shape predates the experimental 3.3
 // reporting_subscription_page; MCP input parsing drops undeclared keys.
 const GET_PRINCIPAL_SCHEMA = {
@@ -357,7 +370,7 @@ export function buildSalesTenantConfig(
             sync_principal: customToolFor(
               'sync_principal',
               'Synchronize caller-scoped webhooks, reusable reporting destinations, and declarations with this seller agent.',
-              TOOL_INPUT_SHAPES.sync_principal!,
+              SYNC_PRINCIPAL_SCHEMA,
               syncPrincipalLegacy,
               {
                 annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
