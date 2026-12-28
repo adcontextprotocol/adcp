@@ -748,7 +748,7 @@ The four property-side `authorization_type` patterns above answer **which invent
 | `delegated` | Another company makes the sales decisions for the owner, and sells the inventory as the owner's. |
 | `ad_network` | Another company makes the sales decisions, and sells the inventory inside its own offer, together with inventory from other owners. |
 
-"Owner" means the publisher. When the entry is narrowed to a channel or show that another company owns, it means that company, as in [owner-sold channel carriage](#owner-sold-channel-carriage).
+"Owner" means the publisher. When the entry is narrowed to a channel or show that another company owns, it means that company, as in [owner-sold channel carriage](#owner-sold-channel-carriage). When the publisher sells its own share of the avails on that channel or show, the publisher is the owner of that share.
 
 To choose a label, take the first answer that fits:
 
@@ -791,7 +791,9 @@ To choose a label, take the first answer that fits:
 ]
 ```
 
-A `brand.json` property has no placement scope, so the network lists that property once for each `relationship` it sells under. A buyer first finds the publisher's entry that covers the placement, then looks for a `brand.json` entry for the property with the same label. The other label describes a different path and is not a mismatch.
+A `brand.json` property has no placement scope, so the network can list that property once for each `relationship` it sells under. A buyer can find the publisher's entry that covers the inventory, then look for a `brand.json` entry for the property with the same label, in any order. The other label describes a different path and is not a mismatch.
+
+A `trust.json` acknowledgement covers every entry for the agent URL, so leave `delegation_type` out of it when those entries carry different labels.
 
 These definitions replaced older text that used a different test in `brand.json`. See [which files need a new label](/docs/reference/migration/v4-compatibility#sales-path-labels-in-published-files).
 

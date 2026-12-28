@@ -94,12 +94,12 @@
     "not_declared_to_router_scope": "Modern routed Slack Bolt profiles only"
   },
   "prompt": {
-    "rules_bytes": 158422,
+    "rules_bytes": 158364,
     "tool_reference_bytes": 40541,
     "complete_offline_tool_reference_bytes": 42589,
     "response_style_bytes": 9513,
-    "system_prompt_bytes": 208490,
-    "system_prompt_sha256": "05dee014ab7876af66d52ec5d5e6b8d8485d70faa513fbbbc8c7511ce592fe31"
+    "system_prompt_bytes": 208432,
+    "system_prompt_sha256": "757c1918089c9aacc6cf0ba1813b048363a3e4a64ad7008720288191cc952a9e"
   },
   "catalog": {
     "missing_runtime_tool_count": 0,
@@ -39600,7 +39600,7 @@
       "prompt_catalog_tools_missing_runtime": -2,
       "always_available_tools": -13,
       "tool_reference_bytes": -3252,
-      "system_prompt_bytes": 6459,
+      "system_prompt_bytes": 6401,
       "maximum_slack_member_tools": -114,
       "maximum_slack_admin_tools": -181,
       "maximum_slack_public_tools": -3,

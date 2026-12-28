@@ -1273,7 +1273,7 @@ Properties default to `owned` — the brand operates the property directly. For 
 | `delegated` | The brand makes the sales decisions for the owner, and sells the inventory as the owner's | A rep firm that sells the publisher by name |
 | `ad_network` | The brand makes the sales decisions, and sells the inventory inside its own offer, together with inventory from other owners | A managed network that sells packages across its portfolio |
 
-The label does not say whether the path is exclusive, or whom the buyer contracts with or pays. A brand that sells the same property under two labels lists the property once for each.
+The label does not say whether the path is exclusive, or whom the buyer contracts with or pays. A brand that sells the same property under two labels can list the property once for each.
 
 This is the AdCP equivalent of `sellers.json` — the operator's public declaration of which publishers they work with. For direct, delegated, or network paths, the publisher confirms by setting the matching `delegation_type` on the agent's authorization in their [adagents.json](/docs/governance/property/adagents). For first-party inventory, `relationship: "owned"` is the operator's inline ownership declaration. Sell-side implementations need the operator's `brand.json` claim and, when inventory is publisher-authorized or delegated, the publisher's matching `adagents.json` authorization. See [seller setup](/docs/brand-protocol/seller-setup) for the step-by-step sell-side pattern and [ad networks](/docs/sponsored-intelligence/networks) for network-specific guidance.
 
