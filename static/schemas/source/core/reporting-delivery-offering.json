@@ -48,15 +48,13 @@
       "description": "Experimental (media_buy.reporting_subscriptions). The metro system, and the postal countries and systems, this offering reports in. Required when standard_dimensions includes metro or postal_area, so a buyer knows which codes the rows carry and a subscription selector can name them."
     },
     "available_from": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "x-status": "experimental",
       "x-added-in": "3.3.0",
       "description": "Experimental (media_buy.reporting_subscriptions). When this offering became, or becomes, available. Before it the offering is not a candidate for subscription resolution or configuration. Absent: available since before any retained obligation."
     },
     "withdrawn_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "x-status": "experimental",
       "x-added-in": "3.3.0",
       "description": "Experimental (media_buy.reporting_subscriptions). When the seller withdrew, or will withdraw, this offering. From it the offering is not a candidate, and subscriptions that resolved it move to their next candidate as a resolution change, a cutover at withdrawn_at, so periods that started before it stay owed under it in full. A withdrawn offering stays in offerings, with withdrawn_at, while any obligation that resolved it is retained, so buyers can still read its schedule. Sellers advertising media_buy.reporting_subscriptions MUST NOT remove an offering from offerings any other way while such an obligation is retained."

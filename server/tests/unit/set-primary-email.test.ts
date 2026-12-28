@@ -85,7 +85,7 @@ describe('Link email recovery UI', () => {
   });
 
   it('shows the recovery message safely with an actionable support link', () => {
-    expect(html).toContain('href="mailto:support@agenticadvertising.org"');
+    expect(html).toContain('href="mailto:hello@agenticadvertising.org"');
     expect(html).toMatch(/linkEmailWarningMessage'\)\.textContent = message/);
     expect(html).toMatch(/linkEmailWarning'\)\.style\.display = 'block'/);
   });

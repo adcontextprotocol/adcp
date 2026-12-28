@@ -7,8 +7,8 @@
 
 const MICROS_PER_DOLLAR = 1_000_000;
 
-export type Namespace = 'email' | 'slack' | 'slack_public' | 'mcp' | 'tavus' | 'anon' | 'workos' | 'unknown';
-export type DisplayTier = 'anonymous' | 'member_free' | 'member_paid' | 'public_community' | 'aao_team';
+export type Namespace = 'email' | 'slack' | 'slack_public' | 'mcp' | 'tavus' | 'event_session' | 'anon' | 'workos' | 'unknown';
+export type DisplayTier = 'anonymous' | 'member_free' | 'member_paid' | 'public_community' | 'event_session' | 'aao_team';
 
 /**
  * Fallback tier inference when we can't join to organizations (every
@@ -20,6 +20,7 @@ export const NAMESPACE_FALLBACK_TIER: Record<Namespace, Exclude<DisplayTier, 'aa
   email: 'anonymous',
   mcp: 'anonymous',
   tavus: 'anonymous',
+  event_session: 'event_session',
   anon: 'anonymous',
   slack: 'member_free',
   slack_public: 'public_community',
@@ -57,6 +58,7 @@ export function classifyScopeKey(key: string): Namespace {
   if (key.startsWith('slack:')) return 'slack';
   if (key.startsWith('mcp:')) return 'mcp';
   if (key.startsWith('tavus:ip:')) return 'tavus';
+  if (key.startsWith('event-session:')) return 'event_session';
   if (key.startsWith('anon:')) return 'anon';
   if (key.startsWith('user_')) return 'workos';
   return 'unknown';

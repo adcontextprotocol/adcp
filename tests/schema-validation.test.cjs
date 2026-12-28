@@ -105,6 +105,44 @@ function findDuplicateAgentUrls(manifest) {
   return [...duplicates];
 }
 
+const SUBSCHEMA_MAPS = ['properties', 'patternProperties', 'definitions', '$defs', 'dependencies'];
+const SUBSCHEMA_SINGLES = ['additionalProperties', 'additionalItems', 'items', 'contains', 'propertyNames', 'not', 'if', 'then', 'else'];
+const SUBSCHEMA_LISTS = ['allOf', 'anyOf', 'oneOf', 'items'];
+
+// Every schema position that carries an `examples` array, as a JSON pointer.
+function findExampleSites(node, pointer = '', sites = []) {
+  if (!node || typeof node !== 'object' || Array.isArray(node)) return sites;
+  if (Array.isArray(node.examples)) sites.push({ pointer, node });
+  const escape = (key) => key.replace(/~/g, '~0').replace(/\//g, '~1');
+  for (const keyword of SUBSCHEMA_MAPS) {
+    if (node[keyword] && typeof node[keyword] === 'object') {
+      for (const [key, child] of Object.entries(node[keyword])) {
+        findExampleSites(child, `${pointer}/${keyword}/${escape(key)}`, sites);
+      }
+    }
+  }
+  for (const keyword of SUBSCHEMA_SINGLES) {
+    if (node[keyword] && typeof node[keyword] === 'object' && !Array.isArray(node[keyword])) {
+      findExampleSites(node[keyword], `${pointer}/${keyword}`, sites);
+    }
+  }
+  for (const keyword of SUBSCHEMA_LISTS) {
+    if (Array.isArray(node[keyword])) {
+      node[keyword].forEach((child, i) => findExampleSites(child, `${pointer}/${keyword}/${i}`, sites));
+    }
+  }
+  return sites;
+}
+
+// A `{description, data}` object in `examples` of a schema that declares
+// neither property is a labelled wrapper, not an instance.
+function isExampleWrapper(example, schema) {
+  if (!example || typeof example !== 'object' || Array.isArray(example)) return false;
+  if (Object.keys(example).sort().join(',') !== 'data,description') return false;
+  const declared = schema.properties || {};
+  return !('data' in declared) && !('description' in declared);
+}
+
 function findAllSchemas(dir) {
   const schemas = [];
   
@@ -935,9 +973,9 @@ async function runTests() {
   await test('Core schemas have appropriate required fields', () => {
     const coreSchemas = schemas.filter(([path]) => path.includes('/core/'));
     const requiredFieldChecks = {
-      // product.json: format_ids OR format_options is required (v1 OR v2 path) — checked separately below
       // creative-asset.json: format_id OR format_kind is required (v1 OR v2 path) — checked separately below
-      'product.json': ['product_id', 'name', 'description', 'delivery_type'],
+      // product.json: 4.0 removes format_ids (#7629), so format_options is required outright
+      'product.json': ['product_id', 'name', 'description', 'format_options', 'delivery_type'],
       'media-buy.json': ['media_buy_id', 'status', 'confirmed_at', 'revision', 'total_budget', 'packages'],
       'package.json': ['package_id'],
       'creative-asset.json': ['creative_id', 'name', 'assets'],
@@ -958,23 +996,17 @@ async function runTests() {
       }
     }
 
-    // product.json: assert v1 (format_ids) OR v2 (format_options) is required via anyOf — at-least-one,
-    // BOTH allowed during the migration window (per RFC #3305 amendment #3765). The previous oneOf-with-not
-    // shape required exactly one and forbade dual emission, which broke the seller migration story.
+    // product.json: 4.0 removes format_ids and the named-format anyOf branch (#7629). A leftover
+    // anyOf that still offers a format_ids branch would let a product skip format_options again.
     const productEntry = coreSchemas.find(([p]) => path.basename(p) === 'product.json');
     if (productEntry) {
       const [, productSchema] = productEntry;
-      const anyOf = productSchema.anyOf || [];
-      const hasNamedFormatBranch = anyOf.some((branch) => (branch.required || []).includes('format_ids'));
-      const hasCanonicalFormatBranch = anyOf.some((branch) => (branch.required || []).includes('format_options'));
-      if (!hasNamedFormatBranch || !hasCanonicalFormatBranch) {
-        return `product.json: must have an anyOf with a named-format branch (required: ["format_ids"]) and canonical-format branch (required: ["format_options"]); found named-format=${hasNamedFormatBranch}, canonical-format=${hasCanonicalFormatBranch}`;
+      if (productSchema.properties?.format_ids) {
+        return 'product.json: format_ids is removed in 4.0 (#7629)';
       }
-      // No-not invariant: branches MUST NOT carry `not` clauses excluding the other branch — that would
-      // be the old oneOf behavior. anyOf with no negative constraints lets dual-emission products validate.
-      const hasForbiddenNotClause = anyOf.some((branch) => branch.not && branch.not.required);
-      if (hasForbiddenNotClause) {
-        return `product.json: anyOf branches must not carry 'not: required' clauses — dual emission of format_ids + format_options is legal during migration. See #3765.`;
+      const namedFormatBranch = (productSchema.anyOf || []).some((branch) => (branch.required || []).includes('format_ids'));
+      if (namedFormatBranch) {
+        return 'product.json: the named-format anyOf branch (required: ["format_ids"]) is removed in 4.0 (#7629)';
       }
     }
 
@@ -1013,8 +1045,8 @@ async function runTests() {
           creative_id: 'creative_1',
           name: 'Canonical image',
           status: 'approved',
-          created_date: '2026-07-27T00:00:00Z',
-          updated_date: '2026-07-27T00:00:00Z'
+          created_at: '2026-07-27T00:00:00Z',
+          updated_at: '2026-07-27T00:00:00Z'
         }
       ]
     };
@@ -1476,7 +1508,7 @@ async function runTests() {
     const customScenarioCapabilities = {
       status: 'completed',
       adcp: {
-        major_versions: [3],
+        supported_versions: ['4.0'],
         idempotency: {
           supported: false
         }
@@ -1516,7 +1548,7 @@ async function runTests() {
     const validateCapabilities = await testAjv.compileAsync(capabilitiesSchema);
     const base = {
       status: 'completed',
-      adcp: { major_versions: [3], idempotency: { supported: false } },
+      adcp: { supported_versions: ['4.0'], idempotency: { supported: false } },
       supported_protocols: ['media_buy', 'signals']
     };
 
@@ -1627,6 +1659,24 @@ async function runTests() {
     );
     if (result !== true) return result;
 
+    for (const [system, value] of [['pc4', '1012'], ['full', '1012 AB'], ['postal_code', '1012 AB']]) {
+      result = assertValid(
+        validateTargeting,
+        { geo_postal_areas: [{ country: 'NL', system, values: [value] }] },
+        `targeting overlay with NL ${system}`
+      );
+      if (result !== true) return result;
+    }
+
+    for (const [country, system] of [['NL', 'zip'], ['BE', 'pc4']]) {
+      result = assertInvalid(
+        validateTargeting,
+        { geo_postal_areas: [{ country, system, values: ['1012'] }] },
+        `targeting overlay with ${country} ${system}`
+      );
+      if (result !== true) return result;
+    }
+
     result = assertInvalid(
       validateTargeting,
       {
@@ -1699,7 +1749,7 @@ async function runTests() {
       {
         status: 'completed',
         adcp: {
-          major_versions: [3],
+          supported_versions: ['4.0'],
           idempotency: { supported: false }
         },
         supported_protocols: ['media_buy'],
@@ -1724,7 +1774,7 @@ async function runTests() {
       {
         status: 'completed',
         adcp: {
-          major_versions: [3],
+          supported_versions: ['4.0'],
           idempotency: { supported: false }
         },
         supported_protocols: ['media_buy'],
@@ -1745,7 +1795,7 @@ async function runTests() {
       {
         status: 'completed',
         adcp: {
-          major_versions: [3],
+          supported_versions: ['4.0'],
           idempotency: { supported: false }
         },
         supported_protocols: ['media_buy'],
@@ -1766,7 +1816,7 @@ async function runTests() {
       {
         status: 'completed',
         adcp: {
-          major_versions: [3],
+          supported_versions: ['4.0'],
           idempotency: { supported: false }
         },
         supported_protocols: ['media_buy'],
@@ -1787,7 +1837,7 @@ async function runTests() {
       {
         status: 'completed',
         adcp: {
-          major_versions: [3],
+          supported_versions: ['4.0'],
           idempotency: { supported: false }
         },
         supported_protocols: ['media_buy'],
@@ -1899,7 +1949,7 @@ async function runTests() {
       {
         status: 'completed',
         adcp: {
-          major_versions: [3],
+          supported_versions: ['4.0'],
           idempotency: { supported: false }
         },
         supported_protocols: ['media_buy'],
@@ -1920,7 +1970,7 @@ async function runTests() {
       {
         status: 'completed',
         adcp: {
-          major_versions: [3],
+          supported_versions: ['4.0'],
           idempotency: { supported: false }
         },
         supported_protocols: ['media_buy'],
@@ -1941,7 +1991,7 @@ async function runTests() {
       {
         status: 'completed',
         adcp: {
-          major_versions: [3],
+          supported_versions: ['4.0'],
           idempotency: { supported: false }
         },
         supported_protocols: ['media_buy'],
@@ -2042,7 +2092,7 @@ async function runTests() {
 
     const capabilityBase = {
       status: 'completed',
-      adcp: { major_versions: [3], idempotency: { supported: false } },
+      adcp: { supported_versions: ['4.0'], idempotency: { supported: false } },
       supported_protocols: ['media_buy'],
       media_buy: { execution: { targeting: {} } }
     };
@@ -2291,9 +2341,9 @@ async function runTests() {
   // Test 12: Validate ForecastPoint dimension and viewability compatibility gates
   await test('ForecastPoint dimension and viewability compatibility gates behave as intended', async () => {
     const dimensionsSchema = loadSchema(path.join(SCHEMA_BASE_DIR, 'core/forecast-point-dimensions.json'));
-    const uniqueProps = dimensionsSchema['x-adcp-validation']?.unique_item_properties || [];
-    if (!uniqueProps.includes('kind')) {
-      return 'forecast-point-dimensions.json must declare x-adcp-validation.unique_item_properties: ["kind"]';
+    const uniqueRules = dimensionsSchema['x-adcp-validation']?.unique_items || [];
+    if (!uniqueRules.some((rule) => !rule.arrays && rule.key.length === 1 && rule.key[0] === 'kind')) {
+      return 'forecast-point-dimensions.json must declare x-adcp-validation.unique_items: [{ "key": ["kind"] }]';
     }
 
     const testAjv = new Ajv({
@@ -2939,7 +2989,7 @@ async function runTests() {
     const manifest = {
       format_kind: 'image',
       assets: {
-        image_main: { asset_type: 'image', url: 'https://cdn.acme.example/banner.png', width: 300, height: 250 }
+        image_main: [{ asset_type: 'image', url: 'https://cdn.acme.example/banner.png', width: 300, height: 250 }]
       }
     };
 
@@ -3038,7 +3088,7 @@ async function runTests() {
     const validate = await testAjv.compileAsync(schema);
     const base = {
       status: 'completed',
-      adcp: { major_versions: [3], idempotency: { supported: false } },
+      adcp: { supported_versions: ['4.0'], idempotency: { supported: false } },
       supported_protocols: ['creative']
     };
 
@@ -3142,53 +3192,51 @@ async function runTests() {
     return true;
   });
 
-  // Test 13: Validate schema examples against their schemas
+  // Test 13: Every `examples` value is an instance of the schema that declares it.
+  // Draft-07 `examples` holds instances, so each one is validated as written,
+  // at the root and at every nested schema position, against the published
+  // composition. A `{description, data}` wrapper is not an instance.
   await test('Schema examples validate against their own schemas', async () => {
-    // Skip schemas that require format-aware validation (creative manifests need format context)
-    const FORMAT_AWARE_SCHEMAS = ['sync-creatives-request.json', 'list-creatives-response.json'];
-
-    const schemasWithExamples = schemas.filter(([schemaPath, schema]) => {
-      if (!schema.examples || schema.examples.length === 0) return false;
-      const filename = path.basename(schemaPath);
-      return !FORMAT_AWARE_SCHEMAS.includes(filename);
+    const exampleAjv = new Ajv({
+      allErrors: true,
+      strict: false,
+      discriminator: true,
+      loadSchema: loadExternalSchema
     });
+    addFormats(exampleAjv);
 
-    for (const [schemaPath, schema] of schemasWithExamples) {
-      const filename = path.basename(schemaPath);
+    const failures = [];
+    let checked = 0;
+    for (const [schemaPath] of schemas) {
+      const built = readBuiltSchema(schemaPath);
+      const sites = findExampleSites(built);
+      if (sites.length === 0) continue;
+      const relative = path.relative(SCHEMA_BASE_DIR, schemaPath);
 
-      // Compile the schema
-      const testAjv = new Ajv({
-        allErrors: true,
-        verbose: true,
-        strict: false,
-        discriminator: true,
-        loadSchema: loadExternalSchema
-      });
-      addFormats(testAjv);
-
-      let validate;
+      let root;
       try {
-        // Examples are wire payloads: validate them against the published composition.
-        validate = await testAjv.compileAsync(readBuiltSchema(schemaPath));
+        root = exampleAjv.getSchema(built.$id) || await exampleAjv.compileAsync(built);
       } catch (error) {
-        return `${filename}: Failed to compile schema for example validation: ${error.message}`;
+        failures.push(`${relative}: failed to compile for example validation: ${error.message}`);
+        continue;
       }
 
-      // Validate each example
-      for (let i = 0; i < schema.examples.length; i++) {
-        const example = schema.examples[i];
-        const exampleData = example.data || example;
-
-        const valid = validate(exampleData);
-        if (!valid) {
-          const errors = validate.errors.map(err =>
-            `${err.instancePath} ${err.message}`
-          ).join('; ');
-          return `${filename}: Example ${i + 1} ${example.description ? `"${example.description}" ` : ''}failed validation: ${errors}`;
-        }
+      for (const { pointer, node } of sites) {
+        const validate = pointer === '' ? root : exampleAjv.getSchema(`${built.$id}#${pointer}`);
+        node.examples.forEach((example, i) => {
+          checked++;
+          const location = `${relative}#${pointer}/examples/${i}`;
+          if (isExampleWrapper(example, node)) {
+            failures.push(`${location}: is a {description, data} wrapper; write the instance itself`);
+          } else if (!validate(example)) {
+            const errors = validate.errors.map(err => `${err.instancePath || '/'} ${err.message}`).join('; ');
+            failures.push(`${location}: ${errors}`);
+          }
+        });
       }
     }
-    return true;
+    if (checked === 0) return 'no schema examples found';
+    return failures.length === 0 || `${failures.length} of ${checked} examples fail:\n  ${failures.join('\n  ')}`;
   });
 
   // Print results

@@ -79,8 +79,32 @@ describe('CrawlerService durable publisher request worker', () => {
       claimedRequest().id,
       claimedRequest().lease_token,
       'completed',
+      { catalogAuthorizationsRetired: 0, legacyAuthorizationsRemoved: 0 },
     );
     expect(crawlRequestsDb.claimDue).toHaveBeenCalledWith('worker-1', 4, 120_000);
+  });
+
+  it('records the authorizations the crawl reconcile removed on the request', async () => {
+    const { ctx, crawlRequestsDb } = await makeContext();
+    const sweepRequest = { ...claimedRequest(), source: 'revalidation_sweep', requester_type: 'system' as const, requested_by_user_id: null };
+    crawlRequestsDb.claimDue.mockResolvedValue({ requests: [sweepRequest], terminalizedExpired: 0 });
+    ctx.crawlSingleDomain.mockImplementation(async (_domain: string, context: {
+      source?: string;
+      reconcileCounts?: { catalogAuthorizationsRetired: number; legacyAuthorizationsRemoved: number };
+    }) => {
+      expect(context.source).toBe('revalidation_sweep');
+      Object.assign(context.reconcileCounts!, { catalogAuthorizationsRetired: 3, legacyAuthorizationsRemoved: 2 });
+      return 'completed';
+    });
+
+    await ctx.processPublisherCrawlRequestQueue();
+
+    expect(crawlRequestsDb.markCompleted).toHaveBeenCalledWith(
+      sweepRequest.id,
+      sweepRequest.lease_token,
+      'completed',
+      { catalogAuthorizationsRetired: 3, legacyAuthorizationsRemoved: 2 },
+    );
   });
 
   it('records a publisher-invalid terminal outcome without retrying', async () => {
@@ -95,6 +119,7 @@ describe('CrawlerService durable publisher request worker', () => {
       claimedRequest().id,
       claimedRequest().lease_token,
       'invalid',
+      undefined,
     );
   });
 
@@ -168,6 +193,7 @@ describe('CrawlerService durable publisher request worker', () => {
       second.id,
       second.lease_token,
       'completed',
+      { catalogAuthorizationsRetired: 0, legacyAuthorizationsRemoved: 0 },
     );
     expect(ctx.publisherCrawlQueueProcessing).toBe(false);
   });

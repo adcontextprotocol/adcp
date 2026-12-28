@@ -9,7 +9,7 @@ import { TOOL_SETS } from './tool-sets.js';
 export const FAILED_LOOKUP_EVIDENCE_RESPONSE =
   "I couldn't verify that because every source lookup failed. I don't have enough evidence to answer or provide a link right now. Please try again.";
 
-const SOURCE_LOOKUP_TOOL_NAMES = new Set([
+export const SOURCE_LOOKUP_TOOL_NAMES: ReadonlySet<string> = new Set([
   ...TOOL_SETS.knowledge.tools,
   ...TOOL_SETS.community_research.tools,
   ...TOOL_SETS.schema_reference.tools.filter((name) => name !== 'validate_json'),

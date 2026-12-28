@@ -6,6 +6,7 @@
  * is data a simulator can write by hand, and a simulation state is data a
  * host can persist between calls.
  */
+import type { FaultDeliveryType } from './faults.js';
 
 /** Channels whose audience builds up after an installment is published. */
 export type InstallmentChannel = 'podcast' | 'newsletter' | 'creator_video';
@@ -30,7 +31,7 @@ export interface SeedRegion {
   /** ISO 3166-2 subdivision, when the region is one. */
   subdivision?: string;
   name: string;
-  /** Share of traffic. Region shares sum to 1. */
+  /** The region's share of each placement's base traffic: its `base_daily_impressions`, or an installment's `expected_audience`. Region shares need not sum to 1, so a region added to a season adds traffic. */
   share: number;
 }
 
@@ -63,6 +64,16 @@ export interface SeedProperty {
   publisher_id?: string;
 }
 
+/** What competes with an auction line on a placement: the clearing CPM of competing demand, lognormal around a median. */
+export interface SeedBidLandscape {
+  /** Median competing clearing CPM. Above 0. */
+  median_cpm: number;
+  /** Spread of ln(clearing price) across impressions. Above 0. */
+  sigma: number;
+  /** Spread of ln(median) day to day, seeded. 0 or more. */
+  daily_sigma: number;
+}
+
 export interface SeedPlacement {
   placement_id: string;
   name: string;
@@ -82,6 +93,8 @@ export interface SeedPlacement {
   /** Days after a day closes before its delivery is reported. 0 means the
    * next day. */
   reporting_lag_days: number;
+  /** Competing demand on this placement's auction. Absent: the placement has no price model. */
+  bid_landscape?: SeedBidLandscape;
 }
 
 export type SeedDeliveryType = 'guaranteed' | 'non_guaranteed';
@@ -280,6 +293,8 @@ export interface BookingDay extends DeliveryMetrics {
   date: string;
   /** Daily target for goal bookings. */
   target?: number;
+  /** An auction line's day against the season's bid landscape. Engine state only: never on an AdCP read. */
+  auction?: AuctionDay;
   /** Impressions per cell slot, as [slot index, impressions] pairs. */
   cells: Array<[number, number]>;
   /** Delivery the host injected (`InventorySimulation#injectDelivery`)
@@ -308,6 +323,11 @@ export interface Booking {
    * value, so daily rounding never drifts the total. Absent in states saved
    * before it existed; `delivered.spend` stands in. */
   spend_exact?: number;
+  /** Conversions a conversion cut has left unrecorded on this line: expected
+   * minus recorded over its faulted days, within about half a conversion
+   * either way. Absent until a cut first covers a day the line serves. Engine
+   * state only: no read or truth reply carries it. */
+  conversion_carry?: number;
   days: BookingDay[];
 }
 
@@ -341,6 +361,109 @@ export interface WinShareCut {
 /** What a caller supplies to set a cut. */
 export type WinShareCutInput = Omit<WinShareCut, 'withheld_impressions'>;
 
+/**
+ * A sandbox fault on the clearing prices of competing demand: on the cells in
+ * scope, for the dates `start_date` to `end_date` inclusive, the median
+ * clearing CPM of every placement with a bid landscape is multiplied by
+ * `1 + shift`. Omitted scope lists mean every placement, property or region.
+ */
+export interface ClearingPriceShift {
+  shift_id: string;
+  /** The fractional rise of the median clearing price: `0 < shift <= 1`. */
+  shift: number;
+  start_date: string;
+  end_date: string;
+  placement_ids?: string[];
+  property_ids?: string[];
+  region_ids?: string[];
+  /** Impressions the auction lines lost to this shift on the days that ran. */
+  lost_impressions: number;
+}
+
+/** What a caller supplies to set a shift. */
+export type ClearingPriceShiftInput = Omit<ClearingPriceShift, 'lost_impressions'>;
+
+/**
+ * One auction line's day against the bid landscape. The scalars summarise
+ * the line's landscape cells: `median_cpm_realised` and `win_rate` are exact
+ * for a line whose landscape cells share one realised median and sigma, and
+ * for a line that mixes them are summaries weighted by the supply each cell
+ * had left (`median_cpm_realised` the weighted geometric mean of the cells'
+ * medians, `win_rate` the share of `remaining` the cells could win, a cell
+ * without a landscape counting as won in full and a cell below the line's
+ * floor as lost in full).
+ */
+export interface AuctionDay {
+  bid_cpm: number;
+  /** The median competing clearing CPM the line faced: the placement's
+   * median that day, wobble and shifts applied. */
+  median_cpm_realised: number;
+  /** The share of `remaining` the bid could win before the budget bound, 0 to 1. */
+  win_rate: number;
+  /** Impressions still unsold on the line's cells when its turn came. */
+  remaining: number;
+  /** Impressions the line won at auction, before any `win_share_cut`. */
+  won: number;
+  /** What stopped the line winning more: its daily budget, or the win rate. */
+  limited_by: 'win_rate' | 'budget';
+}
+
+/**
+ * A sandbox fault on the conversions of the caller's lines whose product has a
+ * delivery type in `delivery_types`: for the dates `start_date` to `end_date`
+ * inclusive, each such line's conversions on a day are scaled by
+ * `conversion_factor`, as if a landing page had broken. Lines of other
+ * delivery types are not touched. Each line carries the rounding remainder
+ * from one faulted day to the next, so the conversions it records over the
+ * window stay within half a conversion of the scaled total. Impressions, spend
+ * and clicks are untouched. An omitted `end_date` runs to the season's last
+ * day.
+ */
+export interface ConversionCut {
+  cut_id: string;
+  /** The fraction of its conversions an affected line keeps: `0 < conversion_factor <= 1`. */
+  conversion_factor: number;
+  start_date: string;
+  end_date?: string;
+  /** The delivery types of the products whose lines the cut hits, as the caller gave them. */
+  delivery_types: FaultDeliveryType[];
+  /** Conversions this cut's step has removed from the lines on the days that
+   * ran, unrounded and summed to two decimals. Not an integer: overlapping cuts
+   * apply one after another, so their totals add up to the expected
+   * conversions without the cuts minus the expected conversions with them. */
+  lost_conversions: number;
+}
+
+/** What a caller supplies to set a conversion cut. */
+export type ConversionCutInput = Omit<ConversionCut, 'lost_conversions' | 'delivery_types'> & {
+  /** Checked by the engine; omitted means the default scope. */
+  delivery_types?: unknown;
+};
+
+/**
+ * A sandbox fault on a caller's delivery reports: for the sandbox days
+ * `start_date` to `end_date` inclusive, the report of each line whose product
+ * has a delivery type in `delivery_types` does not advance. Delivery itself
+ * carries on; the days the gap holds back are reported in full once it ends.
+ * Lines of other delivery types report as if the gap were not there.
+ * `start_date` must be after the sandbox day when the gap is set, so a gap
+ * never holds back a report that was already readable; a gap whose start is
+ * on or before the sandbox day can no longer be cleared.
+ */
+export interface ReportingGap {
+  gap_id: string;
+  start_date: string;
+  end_date: string;
+  /** The delivery types of the products whose reports the gap holds, as the caller gave them. */
+  delivery_types: FaultDeliveryType[];
+}
+
+/** What a caller supplies to set a reporting gap. */
+export type ReportingGapInput = Omit<ReportingGap, 'delivery_types'> & {
+  /** Checked by the engine; omitted means the default scope. */
+  delivery_types?: unknown;
+};
+
 /** Everything a host persists for one simulated market. */
 export interface SimulationState {
   seed_id: string;
@@ -350,4 +473,10 @@ export interface SimulationState {
   log: DayLog[];
   /** In `cut_id` order. Absent when the market has none. */
   win_share_cuts?: WinShareCut[];
+  /** In `shift_id` order. Absent when the market has none. */
+  clearing_price_shifts?: ClearingPriceShift[];
+  /** In `cut_id` order. Absent when the market has none. */
+  conversion_cuts?: ConversionCut[];
+  /** In `gap_id` order. Absent when the market has none. */
+  reporting_gaps?: ReportingGap[];
 }

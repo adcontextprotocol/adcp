@@ -7,8 +7,7 @@ import { respondToAdminAuthorizationError } from '../auth/admin-authorization-re
  */
 
 import { Router, Request, Response } from "express";
-import { WorkOS } from "@workos-inc/node";
-import { getPool, query } from "../db/client.js";
+import { getPool } from "../db/client.js";
 import { createLogger } from "../logger.js";
 import { isUuid } from "../utils/uuid.js";
 import {
@@ -25,7 +24,6 @@ import { invalidateWebAdminStatusCache } from "../addie/admin-status-cache.js";
 import { isAuthenticatedUserAAOAdmin } from "../addie/admin-status-lookup.js";
 import { syncWorkingGroupMembersFromSlack, syncAllWorkingGroupMembersFromSlack } from "../slack/sync.js";
 import { notifyPublishedPost } from "../notifications/slack.js";
-import { notifyUser } from "../notifications/notification-service.js";
 import { decodeHtmlEntities } from "../utils/html-entities.js";
 import { validateFetchUrl, validateRedirectTarget, sanitizeUrl } from "../utils/url-security.js";
 import { normalizePerspectiveExternalUrl } from "../utils/perspective-url.js";
@@ -33,9 +31,7 @@ import { reindexDocument } from "../addie/jobs/committee-document-indexer.js";
 import { refreshWorkingGroupDocs } from "../addie/mcp/docs-indexer.js";
 import { createChannel, setChannelPurpose, sendChannelMessage, inviteToChannel, isSlackConfigured } from "../slack/client.js";
 import { SlackDatabase } from "../db/slack-db.js";
-import { CommunityDatabase } from "../db/community-db.js";
 import multer from 'multer';
-import { sendWgWelcomeMessage } from "../addie/services/wg-welcome.js";
 import {
   joinWorkingGroup as joinWorkingGroupService,
   expressCommitteeInterest as expressCommitteeInterestService,
@@ -53,9 +49,35 @@ import {
   deleteCommitteeDocument as deleteCommitteeDocumentService,
   WorkingGroupContentError,
 } from "../services/working-group-content-service.js";
-import type { WorkingGroup } from "../types.js";
+import type {
+  WorkingGroup,
+  WorkingGroupLeader,
+  WorkingGroupMembership,
+  PublicWorkingGroupLeader,
+  PublicWorkingGroupMember,
+} from "../types.js";
 
 const logger = createLogger("committee-routes");
+
+/**
+ * Leader entries for callers who are neither a site admin nor a leader of the
+ * group: name and organization only. Account identifiers (WorkOS or Slack user
+ * IDs) are dropped, and a display name that is really an email address or the
+ * raw account ID (the lookup's last-resort fallbacks) is withheld.
+ */
+function toPublicLeaders(leaders: WorkingGroupLeader[] | undefined): PublicWorkingGroupLeader[] {
+  return (leaders ?? []).map(leader => {
+    const name = leader.name?.trim() || null;
+    const nameIsIdentifier = !!name && (
+      name.includes('@') || name === leader.user_id || name === leader.canonical_user_id
+    );
+    return {
+      name: nameIsIdentifier ? null : name,
+      org_name: leader.org_name ?? null,
+      created_at: leader.created_at,
+    };
+  });
+}
 
 // File upload config for working group documents (PDF/PPTX only, 50MB limit)
 const documentUpload = multer({
@@ -102,6 +124,13 @@ function checkReindexRateLimit(userId: string): boolean {
 // Valid committee types
 const VALID_COMMITTEE_TYPES = ['working_group', 'council', 'chapter', 'governance', 'industry_gathering'] as const;
 
+/** Thrown by WorkingGroupDatabase.setLeaders when a newly added leader cannot receive authority. */
+const INACTIVE_LEADER_CREDENTIAL_ERROR = 'Cannot assign leadership to an inactive credential';
+const INACTIVE_LEADER_RESPONSE = {
+  error: 'Inactive leader',
+  message: 'A newly added leader no longer has an active account. Remove them from the leaders list and save again.',
+};
+
 /**
  * Validate slug format based on committee type.
  * Industry gatherings use hierarchical slugs: industry-gatherings/YYYY/name
@@ -123,20 +152,6 @@ function isValidCommitteeSlug(slug: string, committeeType?: string): boolean {
   return /^[a-z0-9-]+$/.test(slug) && !slug.includes('--');
 }
 type CommitteeType = typeof VALID_COMMITTEE_TYPES[number];
-
-// Initialize WorkOS client only if authentication is enabled
-const AUTH_ENABLED = !!(
-  process.env.WORKOS_API_KEY &&
-  process.env.WORKOS_CLIENT_ID &&
-  process.env.WORKOS_COOKIE_PASSWORD &&
-  process.env.WORKOS_COOKIE_PASSWORD.length >= 32
-);
-
-const workos = AUTH_ENABLED
-  ? new WorkOS(process.env.WORKOS_API_KEY!, {
-      clientId: process.env.WORKOS_CLIENT_ID!,
-    })
-  : null;
 
 /**
  * Fetch and extract metadata from a URL (for link posts)
@@ -606,9 +621,13 @@ export function createCommitteeRouters(): {
       ) {
         return res.status(400).json({ error: 'Invalid hierarchy', message });
       }
+      if (message === INACTIVE_LEADER_CREDENTIAL_ERROR) {
+        return res.status(409).json(INACTIVE_LEADER_RESPONSE);
+      }
       logger.error({ err: error }, 'Update working group error:');
       res.status(500).json({
         error: 'Failed to update working group',
+        message: 'An internal error occurred while saving the working group.',
       });
     }
   });
@@ -934,7 +953,13 @@ export function createCommitteeRouters(): {
         });
       }
 
-      res.json({ working_groups: groups });
+      // Public listing: leaders are shown by name and organization only.
+      res.json({
+        working_groups: groups.map(group => ({
+          ...group,
+          leaders: toPublicLeaders(group.leaders),
+        })),
+      });
     } catch (error) {
       logger.error({ err: error }, 'List working groups error');
       res.status(500).json({
@@ -990,7 +1015,8 @@ export function createCommitteeRouters(): {
     try {
       const { orgId } = req.params;
       const groups = await workingGroupDb.getWorkingGroupsForOrganization(orgId);
-      res.json({ working_groups: groups });
+      // Shown on public organization profiles, so private groups stay out.
+      res.json({ working_groups: groups.filter(group => !group.is_private) });
     } catch (error) {
       logger.error({ err: error }, 'Get org working groups error');
       res.status(500).json({
@@ -1025,7 +1051,33 @@ export function createCommitteeRouters(): {
         ? user?.authWorkosUserId ?? user?.id
         : user?.id;
 
-      const memberships = await workingGroupDb.getMembershipsByWorkingGroup(group.id);
+      // Full membership detail (emails, account and organization IDs, who
+      // added each member, event interest) is for site admins and leaders of
+      // this group. Everyone else who is signed in, including ordinary members
+      // and leaders of other groups, gets the member count plus name and
+      // organization for members who have opted into a public community
+      // profile. That setting promises visibility to signed-in people only, so
+      // signed-out visitors get the count alone.
+      const isAAOAdmin = user?.id ? await isAuthenticatedUserAAOAdmin(user) : false;
+      const isGroupLeader = membershipUserId
+        ? await workingGroupDb.isLeader(group.id, membershipUserId)
+        : false;
+      const canViewMembershipDetail = isAAOAdmin || isGroupLeader;
+
+      let memberCount: number;
+      let memberships: WorkingGroupMembership[] | PublicWorkingGroupMember[];
+      if (canViewMembershipDetail) {
+        const fullMemberships = await workingGroupDb.getMembershipsByWorkingGroup(group.id);
+        memberCount = fullMemberships.length;
+        memberships = fullMemberships;
+      } else {
+        const [count, publicMembers] = await Promise.all([
+          workingGroupDb.countActiveMembers(group.id),
+          user ? workingGroupDb.getPublicMemberProfilesByWorkingGroup(group.id) : [],
+        ]);
+        memberCount = count;
+        memberships = publicMembers;
+      }
 
       let isMember = false;
       let isFamilyMember = false;
@@ -1043,7 +1095,6 @@ export function createCommitteeRouters(): {
       // Private subgroups show up only for people who are direct members of
       // that subgroup, or for AAO admins. Parent membership alone does not
       // unlock private subgroup visibility.
-      const isAAOAdmin = user?.id ? await isAuthenticatedUserAAOAdmin(user) : false;
       const allSubgroups = await workingGroupDb.listSubgroups(group.id);
       const visibleSubgroups: typeof allSubgroups = [];
       for (const sg of allSubgroups) {
@@ -1082,7 +1133,8 @@ export function createCommitteeRouters(): {
       res.json({
         working_group: {
           ...group,
-          member_count: memberships.length,
+          leaders: canViewMembershipDetail ? group.leaders : toPublicLeaders(group.leaders),
+          member_count: memberCount,
           memberships,
           parent: parent ? { id: parent.id, slug: parent.slug, name: parent.name } : null,
           subgroups: subgroupSummaries,
@@ -1090,6 +1142,7 @@ export function createCommitteeRouters(): {
         },
         is_member: isMember,
         is_family_member: isFamilyMember,
+        is_leader: isGroupLeader,
       });
     } catch (error) {
       if (respondToAdminAuthorizationError(error, res)) return;

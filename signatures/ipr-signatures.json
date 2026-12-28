@@ -639,6 +639,46 @@
       "pullRequestNo": 9142,
       "comment_id": 7049338345,
       "comment_url": "https://github.com/adcontextprotocol/adcp/pull/9142#issuecomment-7049338345"
+    },
+    {
+      "name": "aa71200",
+      "id": 289114463,
+      "created_at": "2026-12-12T23:23:01Z",
+      "method": "pr_comment",
+      "repo": "adcontextprotocol/adcp-client",
+      "pullRequestNo": 3907,
+      "comment_id": 7661920517,
+      "comment_url": "https://github.com/adcontextprotocol/adcp-client/pull/3907#issuecomment-7661920517"
+    },
+    {
+      "name": "dasilvaidm",
+      "id": 51078420,
+      "created_at": "2026-12-14T18:19:17Z",
+      "method": "pr_comment",
+      "repo": "adcontextprotocol/adcp-client",
+      "pullRequestNo": 3945,
+      "comment_id": 7709337775,
+      "comment_url": "https://github.com/adcontextprotocol/adcp-client/pull/3945#issuecomment-7709337775"
+    },
+    {
+      "name": "kkrlstrm",
+      "id": 206712803,
+      "created_at": "2026-12-21T11:03:51Z",
+      "method": "pr_comment",
+      "repo": "adcontextprotocol/adcp",
+      "pullRequestNo": 9335,
+      "comment_id": 7909940273,
+      "comment_url": "https://github.com/adcontextprotocol/adcp/pull/9335#issuecomment-7909940273"
+    },
+    {
+      "name": "hovhannisyan-code",
+      "id": 54835283,
+      "created_at": "2026-12-26T21:06:52Z",
+      "method": "pr_comment",
+      "repo": "adcontextprotocol/adcp",
+      "pullRequestNo": 9808,
+      "comment_id": 8103283511,
+      "comment_url": "https://github.com/adcontextprotocol/adcp/pull/9808#issuecomment-8103283511"
     }
   ]
 }

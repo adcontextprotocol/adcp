@@ -1134,17 +1134,6 @@
         </div>`;
     }
 
-    function renderTeamCertProgress(summary) {
-      if (!summary || !summary.total_members || summary.members_with_credentials == null) return '';
-      const pct = Math.round((summary.members_with_credentials / summary.total_members) * 100);
-      return `
-        <div style="border-left: 1px solid var(--color-border); padding-left: var(--space-6);">
-          <div style="font-size: var(--text-2xl); font-weight: var(--font-bold); color: var(--color-text-heading);">${pct}%</div>
-          <div style="font-size: var(--text-xs); color: var(--color-text-secondary);">Team certified</div>
-          <div style="font-size: 10px; color: var(--color-text-muted); margin-top: var(--space-1);">${Number(summary.members_with_credentials)} of ${Number(summary.total_members)} members</div>
-        </div>`;
-    }
-
     function renderHub(data, profile, orgId, certSummary, healthData, orgRole) {
       const {
         organization_name,
@@ -1181,15 +1170,12 @@
         } catch (_) { /* console may be unavailable */ }
       }
 
-      // Build team cert progress if available
-      const teamCertHtml = certSummary ? renderTeamCertProgress(certSummary) : '';
-
       // Membership card: simplified for free users, detailed for paid,
       // neutral for tier-unresolved (don't claim seat counts we don't know).
       const membershipCardContent = tierUnresolved ? `
         <div style="padding: var(--space-4); background: var(--color-bg-muted, var(--color-bg-subtle, #f6f6f6)); border-radius: var(--radius-lg); border-left: 3px solid var(--color-text-muted);">
           <div style="font-size: var(--text-lg); font-weight: var(--font-bold); color: var(--color-text-heading);">Active membership</div>
-          <div style="font-size: var(--text-xs); color: var(--color-text-secondary); margin-top: var(--space-1);">Your tier is pending a billing sync. <a href="mailto:support@agenticadvertising.org">Contact support</a> if this persists.</div>
+          <div style="font-size: var(--text-xs); color: var(--color-text-secondary); margin-top: var(--space-1);">Your tier is pending a billing sync. <a href="mailto:hello@agenticadvertising.org">Contact support</a> if this persists.</div>
         </div>
       ` : isFreeTier ? `
         <div style="padding: var(--space-4); background: var(--color-success-50); border-radius: var(--radius-lg);">

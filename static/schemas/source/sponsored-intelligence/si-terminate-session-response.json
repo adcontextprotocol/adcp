@@ -45,8 +45,7 @@
           "additionalProperties": true
         },
         "expires_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "When this handoff data expires. Hosts should initiate checkout before this time."
         }
       },

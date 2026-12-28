@@ -226,11 +226,11 @@
         "assigned_packages": [
           {
             "package_id": "pkg_1",
-            "assigned_date": "2026-08-01T00:00:00Z"
+            "assigned_at": "2026-08-01T00:00:00Z"
           },
           {
             "package_id": "pkg_2",
-            "assigned_date": "2026-08-01T00:00:00Z"
+            "assigned_at": "2026-08-01T00:00:00Z"
           }
         ]
       },
@@ -246,11 +246,11 @@
         "assigned_packages": [
           {
             "package_id": "pkg_1",
-            "assigned_date": "2026-08-01T00:00:00Z"
+            "assigned_at": "2026-08-01T00:00:00Z"
           },
           {
             "package_id": "pkg_2",
-            "assigned_date": "2026-08-01T00:00:00Z"
+            "assigned_at": "2026-08-01T00:00:00Z"
           }
         ]
       },
@@ -266,11 +266,11 @@
         "assigned_packages": [
           {
             "package_id": "pkg_1",
-            "assigned_date": "2026-08-01T00:00:00Z"
+            "assigned_at": "2026-08-01T00:00:00Z"
           },
           {
             "package_id": "pkg_2",
-            "assigned_date": "2026-08-01T00:00:00Z"
+            "assigned_at": "2026-08-01T00:00:00Z"
           }
         ]
       },
@@ -287,11 +287,11 @@
         "assigned_packages": [
           {
             "package_id": "pkg_1",
-            "assigned_date": "2026-08-01T00:00:00Z"
+            "assigned_at": "2026-08-01T00:00:00Z"
           },
           {
             "package_id": "pkg_2",
-            "assigned_date": "2026-08-01T00:00:00Z"
+            "assigned_at": "2026-08-01T00:00:00Z"
           }
         ]
       },
@@ -307,11 +307,11 @@
         "assigned_packages": [
           {
             "package_id": "pkg_1",
-            "assigned_date": "2026-08-01T00:00:00Z"
+            "assigned_at": "2026-08-01T00:00:00Z"
           },
           {
             "package_id": "pkg_2",
-            "assigned_date": "2026-08-01T00:00:00Z"
+            "assigned_at": "2026-08-01T00:00:00Z"
           }
         ]
       },
@@ -328,11 +328,11 @@
         "assigned_packages": [
           {
             "package_id": "pkg_1",
-            "assigned_date": "2026-08-01T00:00:00Z"
+            "assigned_at": "2026-08-01T00:00:00Z"
           },
           {
             "package_id": "pkg_2",
-            "assigned_date": "2026-08-01T00:00:00Z"
+            "assigned_at": "2026-08-01T00:00:00Z"
           }
         ]
       },

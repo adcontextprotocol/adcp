@@ -332,7 +332,7 @@ export class CommunityDatabase {
       LEFT JOIN organizations o ON o.workos_organization_id = u.primary_organization_id
       ${whereClause}
       ORDER BY COALESCE((SELECT SUM(points) FROM community_points cp WHERE cp.workos_user_id = u.workos_user_id), 0) DESC, u.first_name ASC
-      LIMIT $${paramIndex++} OFFSET $${paramIndex++}
+      LIMIT $${paramIndex++} OFFSET $${paramIndex}
     `;
 
     const result = await query<PersonListItem & { badges: Badge[] }>(sql, params);
@@ -387,6 +387,7 @@ export class CommunityDatabase {
     };
   }
 
+  /** Groups shown on a person's profile to other people. Private groups stay out. */
   private async getUserWorkingGroups(userId: string): Promise<{ id: string; name: string; slug: string }[]> {
     const result = await query<{ id: string; name: string; slug: string }>(
       `SELECT wg.id, wg.name, wg.slug
@@ -395,6 +396,7 @@ export class CommunityDatabase {
        WHERE wgm.workos_user_id = $1
          AND wgm.status = 'active'
          AND wg.status = 'active'
+         AND wg.is_private IS NOT TRUE
        ORDER BY wg.name`,
       [userId]
     );

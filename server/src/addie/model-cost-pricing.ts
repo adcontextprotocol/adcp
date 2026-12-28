@@ -12,6 +12,7 @@ import {
   resolveKnownClaudePricingModel,
 } from './claude-pricing.js';
 import {
+  GOOGLE_RESPONSE_CANARY_MODEL,
   GOOGLE_RESPONSE_MODEL,
   isGoogleRouterModelRevision,
 } from './model-providers/google-generate-content-provider.js';
@@ -24,6 +25,10 @@ export const GOOGLE_GEMINI_3_8_FLASH_PRICING_VERSION =
   'google-gemini-3.8-flash-through-2026-12-31' as const;
 export const GOOGLE_GEMINI_3_8_FLASH_2027_PRICING_VERSION =
   'google-gemini-3.8-flash-from-2027-01-01' as const;
+export const GOOGLE_GEMINI_4_HYDROGEN_PRICING_VERSION =
+  'google-gemini-4-hydrogen-from-2026-11-12' as const;
+/** First instant of Gemini 4 Hydrogen's reviewed Standard-tier rate. */
+export const GOOGLE_GEMINI_4_HYDROGEN_PRICE_START_ISO = '2026-11-12T00:00:00.000Z';
 
 /** Google's published Gemini 3.8 Flash Standard-tier price change. */
 export const GOOGLE_GEMINI_2027_PRICE_CHANGE_ISO = '2027-01-01T00:00:00.000Z';
@@ -97,6 +102,17 @@ const GOOGLE_FLASH_RATES_THROUGH_2026: GoogleFlashRates = {
 const GOOGLE_FLASH_RATES_FROM_2027: GoogleFlashRates = {
   inputPerMillion: 1.5,
   cachedInputPerMillion: 0.15,
+  outputPerMillion: 7.5,
+};
+
+// Gemini 4 Hydrogen, Standard paid tier from 2026-11-12, open-ended: $1.50/M
+// input, $0.075/M implicit-cache hit and $7.50/M output including thinking
+// tokens; no long-context tier. The same reviewed rate the 2026-12-09 Hydrogen
+// A/B used (server/src/addie/eval/dated-pricing-cohort.ts). Cached input is
+// half the 3.8 Flash 2027 cached rate; input and output match it.
+const GOOGLE_HYDROGEN_RATES: GoogleFlashRates = {
+  inputPerMillion: 1.5,
+  cachedInputPerMillion: 0.075,
   outputPerMillion: 7.5,
 };
 
@@ -212,6 +228,20 @@ export function resolveModelCostPricing(
           validBefore: null,
           estimateCostMicros: (usage) => googleFlashCostMicros(usage, GOOGLE_FLASH_RATES_FROM_2027),
         };
+  }
+  // Production response canary model, exact identity only. Without a reviewed
+  // price checkCostCap refuses every canary turn, which would be an outage for
+  // the canary arm. Open-ended like the 3.8 Flash 2027 window; the expiry guard
+  // in model-cost-pricing.test.ts walks it too.
+  if (provider === 'google' && model === GOOGLE_RESPONSE_CANARY_MODEL) {
+    return {
+      provider: 'google',
+      model,
+      version: GOOGLE_GEMINI_4_HYDROGEN_PRICING_VERSION,
+      validFrom: new Date(GOOGLE_GEMINI_4_HYDROGEN_PRICE_START_ISO),
+      validBefore: null,
+      estimateCostMicros: (usage) => googleFlashCostMicros(usage, GOOGLE_HYDROGEN_RATES),
+    };
   }
   return null;
 }

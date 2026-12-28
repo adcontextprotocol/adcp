@@ -34,7 +34,7 @@ The Signals Protocol provides 2 standardized tasks for discovering and activatin
 Discover signals based on natural language description, with deployment status across platforms.
 
 **Request:**
-```json
+```json schema=signals/get-signals-request.json
 {
   "signal_spec": "High-income households interested in luxury goods",
   "destinations": [
@@ -49,7 +49,7 @@ Discover signals based on natural language description, with deployment status a
     "max_cpm": 5.0,
     "catalog_types": ["marketplace"]
   },
-  "max_results": 5
+  "pagination": { "max_results": 5 }
 }
 ```
 
@@ -58,10 +58,10 @@ Discover signals based on natural language description, with deployment status a
 - `destinations` (array, optional): Filter signals to those activatable on specific agents/platforms. When omitted, returns all signals available on the current agent. Each item: `type`, `platform`/`agent_url`, optional `account`.
 - `countries` (array, optional): ISO 3166-1 alpha-2 country codes where signals will be used
 - `filters` (object, optional): Filter by `catalog_types`, `data_providers`, `max_cpm`, `min_coverage_percentage`
-- `max_results` (number, optional): Limit number of results
+- `pagination` (object, optional): `max_results` (max 100, default 50) sets the page size and `cursor` continues a walk. 4.0 removes the top-level `max_results`.
 
 **Deployment types:**
-```json
+```json test=false
 // DSP platform
 { "type": "platform", "platform": "the-trade-desk", "account": "agency-123" }
 
@@ -85,10 +85,11 @@ Discover signals based on natural language description, with deployment status a
 Activate a signal for use on a specific platform or agent.
 
 **Request:**
-```json
+```json schema=signals/activate-signal-request.json
 {
+  "idempotency_key": "550e8400-e29b-41d4-a716-446655440004",
   "signal_agent_segment_id": "luxury_auto_intenders",
-  "deployments": [
+  "destinations": [
     {
       "type": "platform",
       "platform": "the-trade-desk",
@@ -99,8 +100,9 @@ Activate a signal for use on a specific platform or agent.
 ```
 
 **Key fields:**
+- `idempotency_key` (string, required): Reuse the same key and payload on retry
 - `signal_agent_segment_id` (string, required): From `get_signals` response
-- `deployments` (array, required): Target deployment(s) with `type`, `platform`/`agent_url`, and optional `account`
+- `destinations` (array, required): Target destination(s) with `type`, `platform`/`agent_url`, and optional `account`
 
 **Response contains:**
 - `deployments`: Array with activation results per target
@@ -118,7 +120,7 @@ Activate a signal for use on a specific platform or agent.
 Signals can be activated on two types of targets:
 
 **DSP Platforms:**
-```json
+```json schema=core/destination.json
 {
   "type": "platform",
   "platform": "the-trade-desk",
@@ -127,7 +129,7 @@ Signals can be activated on two types of targets:
 ```
 
 **Sales Agents:**
-```json
+```json schema=core/destination.json
 {
   "type": "agent",
   "agent_url": "https://wonderstruck.salesagents.com"
@@ -139,7 +141,7 @@ Signals can be activated on two types of targets:
 When signals are live, the response includes an activation key for targeting:
 
 **Segment ID format (typical for DSPs):**
-```json
+```json schema=core/activation-key.json
 {
   "type": "segment_id",
   "segment_id": "ttd_segment_12345"
@@ -147,7 +149,7 @@ When signals are live, the response includes an activation key for targeting:
 ```
 
 **Key-Value format (typical for sales agents):**
-```json
+```json schema=core/activation-key.json
 {
   "type": "key_value",
   "key": "audience_segment",
@@ -190,7 +192,7 @@ Common error codes:
 - `AGENT_ACCESS_DENIED`: Not authorized for this signal agent
 
 Error responses include:
-```json
+```json test=false
 {
   "errors": [
     {

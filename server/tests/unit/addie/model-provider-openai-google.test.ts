@@ -109,6 +109,11 @@ describe('OpenAIResponsesProvider', () => {
     const provider = new OpenAIResponsesProvider('unused', {} as OpenAIResponsesTransport);
     expect(provider.prepare(request(OPENAI_ROUTER_MODEL)).providerRequest).toMatchObject({ model: OPENAI_ROUTER_MODEL });
     expect(() => provider.prepare(request('gpt-5.6-terra'))).toThrow('Unsupported OpenAI router model');
+    expect(() => provider.prepare(request('gpt-6.2-sol'))).toThrow('Unsupported OpenAI router model');
+  });
+
+  it('adds gpt-6.2-sol to the direct full-suite pool without dropping gpt-5.6-sol', () => {
+    expect(OPENAI_DIRECT_FULL_SUITE_MODELS).toEqual(['gpt-5.6-luna', 'gpt-5.6-terra', 'gpt-5.6-sol', 'gpt-6.2-sol']);
   });
 
   it.each(OPENAI_DIRECT_FULL_SUITE_MODELS)('allows only the reviewed exact direct full-suite OpenAI request ID %s', (model) => {
@@ -223,7 +228,7 @@ describe('OpenAIResponsesProvider', () => {
     expect(normalizeOpenAIResponse(openAIResponse({ model }))).toMatchObject({ model });
   });
 
-  it.each(['gpt-5.6-luna-latest', 'gpt-5.6-terra-20260901', 'gpt-5.6-sol-preview'])('rejects an OpenAI request alias %s', (model) => {
+  it.each(['gpt-5.6-luna-latest', 'gpt-5.6-terra-20260901', 'gpt-5.6-sol-preview', 'gpt-6.2-sol-latest'])('rejects an OpenAI request alias %s', (model) => {
     const provider = new OpenAIResponsesProvider('unused', {} as OpenAIResponsesTransport);
     expect(() => provider.prepare(request(model))).toThrow('Unsupported OpenAI router model');
   });
@@ -651,6 +656,7 @@ describe('GoogleGenerateContentProvider', () => {
       model: GOOGLE_ROUTER_MODEL,
       contents: [{ role: 'user', parts: [{ text: 'hello' }] }],
       config: {
+        store: false,
         systemInstruction: 'Route this request.',
         maxOutputTokens: 300,
         responseMimeType: 'application/json',
@@ -848,7 +854,9 @@ describe('GoogleGenerateContentProvider', () => {
     expect(() => normalizeGoogleResponse(googleResponse({ candidates: [{ finishReason: 'STOP', content: { parts: [{ functionCall: { name: 'x' } }] } }] }))).toThrow('Malformed Google function call');
     expect(() => normalizeGoogleResponse(googleResponse({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: 'hidden', functionCall: { id: 'x', name: 'search_docs', args: {} } }] } }] }))).toThrow('exactly one payload');
     expect(() => normalizeGoogleResponse(googleResponse({ candidates: [{ finishReason: 'STOP', content: { parts: [{ functionCall: { id: 'x', name: 'search_docs', args: [] } }] } }] }))).toThrow('Malformed Google function call');
-    expect(() => normalizeGoogleResponse(googleResponse({ candidates: [{ finishReason: 'MAX_TOKENS', content: { role: 'model', parts: [{ functionCall: { id: 'x', name: 'search_docs', args: {} }, thoughtSignature: 'sig' }] } }] }))).toThrow('incompatible finish reason');
+    // A call cut off by MAX_TOKENS is discarded, never executed: the receipt stays truncated.
+    expect(normalizeGoogleResponse(googleResponse({ candidates: [{ finishReason: 'MAX_TOKENS', content: { role: 'model', parts: [{ functionCall: { id: 'x', name: 'search_docs', args: {} }, thoughtSignature: 'sig' }] } }] })))
+      .toMatchObject({ finishReason: 'length', content: [] });
     expect(normalizeGoogleResponse(googleResponse({
       candidates: [{ finishReason: 'MAX_TOKENS', content: { role: 'model', parts: [] } }],
       usageMetadata: { promptTokenCount: 4, candidatesTokenCount: 32, totalTokenCount: 36 },
@@ -882,8 +890,12 @@ describe('GoogleGenerateContentProvider', () => {
     expect(() => normalizeGoogleResponse(googleResponse({
       candidates: [{ finishReason: 'SAFETY' }],
     }))).toThrow('Malformed Google response content');
-    expect(() => normalizeGoogleResponse(googleResponse({
+    // Gemini 3 reports a reasoning-exhausted cap as a role with no parts.
+    expect(normalizeGoogleResponse(googleResponse({
       candidates: [{ finishReason: 'MAX_TOKENS', content: { role: 'model' } }],
+    }))).toMatchObject({ finishReason: 'length', content: [] });
+    expect(() => normalizeGoogleResponse(googleResponse({
+      candidates: [{ finishReason: 'STOP', content: { role: 'model' } }],
     }))).toThrow('Malformed Google response content');
   });
 

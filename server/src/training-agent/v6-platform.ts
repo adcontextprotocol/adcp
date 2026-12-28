@@ -32,6 +32,7 @@ import { waitForForcedTaskCompletion } from './comply-test-controller.js';
 import { taskRegistryScopeFromContext } from './task-registry-scope.js';
 import { canonicalizeAccountRef, syntheticAccountIdFromRef } from './account-scope.js';
 import type { ToolArgs, TrainingContext } from './types.js';
+import { TRAINING_AGENT_CROSS_MAJOR_CANDIDATE_CAPABILITIES } from './types.js';
 
 export interface TrainingConfig {
   /** Strict route advertises request-signing requirements for mutating operations. */
@@ -186,6 +187,7 @@ export class TrainingPlatform implements DecisioningPlatform<TrainingConfig, Tra
   // checks that signal-marketplace + signal-owned ⇒ this.signals exists.
   get capabilities() {
     return {
+    ...TRAINING_AGENT_CROSS_MAJOR_CANDIDATE_CAPABILITIES,
     specialisms: ['signal-marketplace', 'signal-owned'] as const,
     creative_agents: [],
     channels: [] as const,

@@ -5,13 +5,33 @@
  * and never forecasts, so it reveals nothing about days still to come.
  */
 import type { InventorySimulation } from './simulation.js';
-import type { BookingKind, BookingStatus, BookingTargeting, CellRates, DeliveryMetrics, WinShareCut } from './types.js';
+import { seasonHasBidLandscape } from './bid-landscape.js';
+import { conversionFactorOn } from './conversion-cut.js';
+import { bookingDeliveryType } from './faults.js';
+import type { AuctionDay, Booking, BookingKind, BookingStatus, BookingTargeting, CellRates, ClearingPriceShift, ConversionCut, DeliveryMetrics, ReportingGap, WinShareCut } from './types.js';
 
 export interface SimulationTruthOptions {
   /** Only these bookings. Default: all of them. */
   bookingIds?: string[];
   /** Season day window `[startDay, endDay)` of actual impressions per cell. */
   dailyActuals?: { startDay: number; endDay: number };
+  /** Season day window `[startDay, endDay)` of each auction booking's daily auction record. */
+  auctionDays?: { startDay: number; endDay: number };
+}
+
+/** One auction booking's day against the bid landscape. `won` is the auction win before any win share cut. */
+export interface TruthAuctionDay extends AuctionDay {
+  date: string;
+}
+
+/** A placement's competing clearing prices as the simulation draws them. */
+export interface TruthBidLandscape {
+  placement_id: string;
+  distribution: 'lognormal';
+  median_cpm: number;
+  sigma: number;
+  daily_sigma: number;
+  floor_cpm: number;
 }
 
 export interface TruthCell {
@@ -41,13 +61,15 @@ export interface TruthBooking {
   impression_goal?: number;
   cpm: number;
   targeting: BookingTargeting;
-  /** Delivery reported so far, days still inside the reporting lag included: the cells' served delivery plus `simulated`. */
+  /** Delivery reported so far, days still inside the reporting lag and days a reporting gap holds back included: the cells' served delivery plus `simulated`. */
   delivered: DeliveryMetrics;
   /** Delivery the host injected on the booking. It is part of `delivered` but
    * has no cell. Absent when nothing was injected. */
   simulated?: DeliveryMetrics;
   /** Served days only. */
   cells: TruthCell[];
+  /** Per served day inside the requested window, oldest first. Only on an auction booking of a market with a bid landscape, and only when the window is asked for. */
+  auction_days?: TruthAuctionDay[];
 }
 
 export interface SimulationTruth {
@@ -61,6 +83,14 @@ export interface SimulationTruth {
   bookings: TruthBooking[];
   /** The market's win share cuts with what each has withheld. Absent when there are none. */
   win_share_cuts?: WinShareCut[];
+  /** The market's conversion cuts with what each has removed. Absent when there are none. */
+  conversion_cuts?: ConversionCut[];
+  /** The market's reporting gaps. Absent when there are none. */
+  reporting_gaps?: ReportingGap[];
+  /** The competing clearing prices of each placement that has a bid landscape, in season order. Absent when no placement has one. */
+  bid_landscape?: TruthBidLandscape[];
+  /** The market's clearing price shifts with what each has cost the auction lines. Absent when there are none. */
+  clearing_price_shifts?: ClearingPriceShift[];
   dailyActuals?: {
     cell_index: Array<{
       cell_id: number;
@@ -82,6 +112,13 @@ interface CellSums {
   conversions: number;
 }
 
+/** Whether any cell a booking can serve on belongs to a placement with a bid landscape: the only bookings that have auction days to report. */
+function hasLandscapeCell(traffic: InventorySimulation['traffic'], booking: Pick<Booking, 'product_id' | 'targeting'>): boolean {
+  return traffic
+    .eligibleCells(booking.product_id, booking.targeting)
+    .some(cell => traffic.placements.get(traffic.placementOf(cell))?.bid_landscape !== undefined);
+}
+
 export function simulationTruth(sim: InventorySimulation, options: SimulationTruthOptions = {}): SimulationTruth {
   const { traffic, state } = sim;
   const slotLabels = (cell: number) => {
@@ -89,11 +126,22 @@ export function simulationTruth(sim: InventorySimulation, options: SimulationTru
     return { region_id, property_id, placement_id, profile_id, ...(installment_id !== undefined && { installment_id }) };
   };
 
+  // A cut covering a day that has run can be neither added (a window opening before the
+  // sandbox day is refused) nor removed (a started cut is locked), so the cuts held now are
+  // the cuts that shaped every day already run.
+  const conversionCuts = state.conversion_cuts ?? [];
+  const auctionWindow = options.auctionDays && seasonHasBidLandscape(sim.seed)
+    ? {
+        first: Math.max(0, options.auctionDays.startDay),
+        last: Math.min(options.auctionDays.endDay, state.processed_through_day, traffic.calendar.days),
+      }
+    : undefined;
   const wanted = options.bookingIds ? new Set(options.bookingIds) : undefined;
   const bookings: TruthBooking[] = state.bookings
     .filter(booking => !wanted || wanted.has(booking.booking_id))
     .map(booking => {
       const sums = new Map<number, CellSums>();
+      const deliveryType = bookingDeliveryType(booking);
       let simulated: DeliveryMetrics | undefined;
       for (const day of booking.days) {
         if (day.simulated) {
@@ -106,6 +154,7 @@ export function simulationTruth(sim: InventorySimulation, options: SimulationTru
           simulated.conversions += day.conversions;
           continue;
         }
+        const conversionFactor = conversionCuts.length > 0 ? conversionFactorOn(traffic, conversionCuts, day.day, deliveryType) : 1;
         for (const [cell, count] of day.cells) {
           if (count <= 0) continue;
           const rates = traffic.rates(day.day, cell);
@@ -114,7 +163,8 @@ export function simulationTruth(sim: InventorySimulation, options: SimulationTru
           sum.clicks += count * rates.click_rate;
           sum.viewable += count * rates.viewability;
           sum.completed += count * rates.completion_rate;
-          sum.conversions += count * rates.click_rate * rates.conversion_rate;
+          const conversions = count * rates.click_rate * rates.conversion_rate;
+          sum.conversions += conversionCuts.length > 0 ? conversions * conversionFactor : conversions;
           sums.set(cell, sum);
         }
       }
@@ -147,6 +197,14 @@ export function simulationTruth(sim: InventorySimulation, options: SimulationTru
         delivered: { ...booking.delivered },
         ...(simulated && { simulated }),
         cells,
+        ...(auctionWindow && booking.kind === 'auction' && hasLandscapeCell(traffic, booking) && {
+          auction_days: booking.days
+            .filter(day => day.auction !== undefined && day.day >= auctionWindow.first && day.day < auctionWindow.last)
+            .map(({ date, auction }) => {
+              const { bid_cpm, median_cpm_realised, win_rate, remaining, won, limited_by } = auction!;
+              return { date, bid_cpm, median_cpm_realised, win_rate, remaining, won, limited_by };
+            }),
+        }),
       };
     });
 
@@ -166,6 +224,21 @@ export function simulationTruth(sim: InventorySimulation, options: SimulationTru
   };
 
   if (state.win_share_cuts?.length) truth.win_share_cuts = structuredClone(state.win_share_cuts);
+  if (conversionCuts.length > 0) truth.conversion_cuts = structuredClone(conversionCuts);
+  if (state.reporting_gaps?.length) truth.reporting_gaps = structuredClone(state.reporting_gaps);
+  if (seasonHasBidLandscape(sim.seed)) {
+    truth.bid_landscape = sim.seed.placements
+      .filter(placement => placement.bid_landscape !== undefined)
+      .map(({ placement_id, bid_landscape, floor_cpm }) => ({
+        placement_id,
+        distribution: 'lognormal',
+        median_cpm: bid_landscape!.median_cpm,
+        sigma: bid_landscape!.sigma,
+        daily_sigma: bid_landscape!.daily_sigma,
+        floor_cpm,
+      }));
+  }
+  if (state.clearing_price_shifts?.length) truth.clearing_price_shifts = structuredClone(state.clearing_price_shifts);
 
   if (options.dailyActuals) {
     const first = Math.max(0, options.dailyActuals.startDay);

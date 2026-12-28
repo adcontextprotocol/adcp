@@ -112,7 +112,7 @@ test('refinement request: finalize and extend_hold forbid installment_changes', 
 
 test('change set declares uniqueness by (product_id, installment_ref)', () => {
   const set = readSchema('core/installment-change-set.json');
-  assert.deepEqual(set['x-adcp-validation'].unique_by, ['product_id', 'installment_ref']);
+  assert.deepEqual(set['x-adcp-validation'].unique_items, [{ key: ['product_id', 'installment_ref'] }]);
   assert.equal(set.uniqueItems, true);
   assert.equal(set.minItems, 1);
   assert.equal(set.maxItems, 500);
@@ -146,7 +146,7 @@ test('capabilities: installment_changes dimension requires media_buy.installment
   const validate = await compile('/schemas/protocol/get-adcp-capabilities-response.json');
   const caps = (experimental) => ({
     status: 'completed',
-    adcp: { major_versions: [3], idempotency: { supported: false } },
+    adcp: { supported_versions: ['4.0'], idempotency: { supported: false } },
     supported_protocols: ['media_buy'],
     media_buy: { lifecycle_tools: ['request_proposals', 'refine_proposals'], proposal_refinement: { supported_dimensions: ['product_changes', 'installment_changes'] } },
     ...(experimental ? { experimental_features: experimental } : {}),

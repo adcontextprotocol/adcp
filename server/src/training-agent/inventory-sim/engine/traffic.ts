@@ -12,6 +12,7 @@
  * per cell are drawn on demand from the same keys.
  */
 import type { CellCounts } from './allocation.js';
+import { bidLandscapeProblems } from './bid-landscape.js';
 import { SeasonCalendar } from './calendar.js';
 import { audienceCurve } from './curves.js';
 import { EngineError } from './errors.js';
@@ -41,18 +42,26 @@ export function isInstallmentChannel(channel: string): channel is InstallmentCha
   return INSTALLMENT_CHANNELS.includes(channel);
 }
 
+/** An id list a scope names: a set is looked up in constant time, so a long list costs nothing per cell. */
+type IdList = readonly string[] | ReadonlySet<string>;
+
+function listCovers(list: IdList | undefined, id: string): boolean {
+  if (!list) return true;
+  return list instanceof Set ? list.has(id) : (list as readonly string[]).includes(id);
+}
+
 /** The cells a scope names: omitted lists name every placement, property or region. */
 export interface CellScope {
-  placement_ids?: readonly string[];
-  property_ids?: readonly string[];
-  region_ids?: readonly string[];
+  placement_ids?: IdList;
+  property_ids?: IdList;
+  region_ids?: IdList;
 }
 
 /** Whether a cell's slot falls inside every list the scope names. */
 export function coversCell(scope: CellScope, slot: CellSlot): boolean {
-  return (!scope.placement_ids || scope.placement_ids.includes(slot.placement_id))
-    && (!scope.property_ids || scope.property_ids.includes(slot.property_id))
-    && (!scope.region_ids || scope.region_ids.includes(slot.region_id));
+  return listCovers(scope.placement_ids, slot.placement_id)
+    && listCovers(scope.property_ids, slot.property_id)
+    && listCovers(scope.region_ids, slot.region_id);
 }
 
 export interface DayTables {
@@ -84,9 +93,14 @@ function indexBy<T, K extends keyof T>(items: readonly T[], key: K, label: strin
   return map;
 }
 
-function checkShares(items: ReadonlyArray<{ share: number }>, label: string): void {
+function checkPositiveShares(items: ReadonlyArray<{ share: number }>, label: string): void {
   if (items.length === 0) invalid(`A seed needs at least one ${label}`);
+  if (items.some(item => item.share === Number.POSITIVE_INFINITY)) invalid(`Every ${label} share must be finite`);
   if (items.some(item => !(item.share > 0))) invalid(`Every ${label} share must be positive`);
+}
+
+function checkSharesSumToOne(items: ReadonlyArray<{ share: number }>, label: string): void {
+  checkPositiveShares(items, label);
   const total = items.reduce((sum, item) => sum + item.share, 0);
   if (Math.abs(total - 1) > SHARE_TOLERANCE) invalid(`${label} shares sum to ${total}, not 1`);
 }
@@ -94,6 +108,19 @@ function checkShares(items: ReadonlyArray<{ share: number }>, label: string): vo
 /** The most draws a season's forecast error may need at build: for each publisher, one revision
  * draw per target day and horizon step, `(days + H) × (H + 1)` with `H` the lead-time horizon. */
 export const MAX_REVISION_DRAWS = 20_000_000;
+
+/** The revision draws a season's forecast error needs at build: for each publisher (a property's
+ * `publisher_id`, else the property itself), `(days + H) × (H + 1)` with `H` the lead-time horizon.
+ * Meaningful once `days` and `H` are whole numbers. */
+export function revisionDraws(seed: SeasonSeed): number {
+  const horizon = seed.forecast_error.lead_time_horizon_days;
+  return publisherCount(seed) * (seed.days + horizon) * (horizon + 1);
+}
+
+/** The publishers of a season: a property's `publisher_id`, else the property itself. */
+export function publisherCount(seed: SeasonSeed): number {
+  return new Set(seed.properties.map(p => p.publisher_id ?? p.property_id)).size;
+}
 
 /** The largest lead-time horizon, in days. */
 const MAX_LEAD_TIME_HORIZON_DAYS = 366;
@@ -224,11 +251,11 @@ export function forecastErrorProblems(seed: SeasonSeed): SeedProblem[] {
   }
   if (horizonUsable && whole(seed.days) && seed.days >= 1 && seed.days <= 1100) {
     const h = horizon as number;
-    const draws = publisherIds.size * (seed.days + h) * (h + 1);
+    const draws = revisionDraws(seed);
     if (draws > MAX_REVISION_DRAWS) {
       add(
         'forecast_error.lead_time_horizon_days',
-        `${publisherIds.size} publishers × (${seed.days} days + ${h}) × ${h + 1} = ${draws} draws, over the budget of ${MAX_REVISION_DRAWS}; lower the horizon, the days or the publishers`,
+        `${publisherCount(seed)} publishers × (${seed.days} days + ${h}) × ${h + 1} = ${draws} draws, over the budget of ${MAX_REVISION_DRAWS}; lower the horizon, the days or the publishers`,
       );
     }
   }
@@ -261,7 +288,7 @@ export class SeasonTraffic {
   private readonly installmentsById = new Map<string, Installment>();
   private readonly tables: DayTables[] = [];
   private readonly slotKeys: string[] = [];
-  private trafficEvents: Array<{ event: TrafficMultiplierEvent; first: number; last: number }> = [];
+  private trafficEvents: Array<{ event: TrafficMultiplierEvent; scope: CellScope; first: number; last: number }> = [];
   /** Unrounded expected impressions `B` per cell-day; a cell with none is absent. */
   private readonly expectedRaw: Array<Map<number, number>> = [];
   private readonly publisherIds: string[] = [];
@@ -287,11 +314,13 @@ export class SeasonTraffic {
     if (!seed.seed_id) invalid('seed_id is required');
     if (!Number.isInteger(seed.days) || seed.days <= 0 || seed.days > 1100) invalid('days must be an integer from 1 to 1100');
     this.calendar = new SeasonCalendar(seed.start_date, seed.days);
-    checkShares(seed.regions, 'region');
-    checkShares(seed.audience_profiles, 'audience profile');
+    checkPositiveShares(seed.regions, 'region');
+    checkSharesSumToOne(seed.audience_profiles, 'audience profile');
     if (seed.traffic.weekday_shape.length !== 7) invalid('traffic.weekday_shape needs seven values, Sunday first');
     const [forecastProblem] = forecastErrorProblems(seed);
     if (forecastProblem) invalid(`${forecastProblem.path}: ${forecastProblem.message}`);
+    const [landscapeProblem] = bidLandscapeProblems(seed);
+    if (landscapeProblem) invalid(`${landscapeProblem.path}: ${landscapeProblem.message}`);
     this.regions = indexBy(seed.regions, 'region_id', 'region');
     this.profiles = indexBy(seed.audience_profiles, 'profile_id', 'audience profile');
     const properties = indexBy(seed.properties, 'property_id', 'property');
@@ -352,7 +381,12 @@ export class SeasonTraffic {
         const first = this.calendar.dayOfDate(event.start_date);
         const last = this.calendar.dayOfDate(event.end_date);
         if (last < first) invalid(`Event ${event.event_id} ends before it starts`);
-        this.trafficEvents.push({ event, first, last });
+        const scope: CellScope = {
+          placement_ids: event.placement_ids && new Set(event.placement_ids),
+          property_ids: event.property_ids && new Set(event.property_ids),
+          region_ids: event.region_ids && new Set(event.region_ids),
+        };
+        this.trafficEvents.push({ event, scope, first, last });
         continue;
       }
       const installment = this.installmentsById.get(event.installment_id);
@@ -410,8 +444,8 @@ export class SeasonTraffic {
 
   private eventMultiplier(day: number, slot: CellSlot): number {
     let multiplier = 1;
-    for (const { event, first, last } of this.trafficEvents) {
-      if (day < first || day > last || !coversCell(event, slot)) continue;
+    for (const { event, scope, first, last } of this.trafficEvents) {
+      if (day < first || day > last || !coversCell(scope, slot)) continue;
       multiplier *= event.multiplier;
     }
     return multiplier;

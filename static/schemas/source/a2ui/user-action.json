@@ -31,8 +31,7 @@
       "additionalProperties": true
     },
     "timestamp": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "When the action occurred"
     }
   },

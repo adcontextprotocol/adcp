@@ -18,8 +18,8 @@
     "ReportingReliabilityMeasurementPeriod": {
       "type": "object",
       "properties": {
-        "start": { "type": "string", "format": "date-time" },
-        "end": { "type": "string", "format": "date-time" }
+        "start": { "$ref": "/schemas/core/timestamp.json" },
+        "end": { "$ref": "/schemas/core/timestamp.json" }
       },
       "required": ["start", "end"],
       "additionalProperties": true
@@ -56,7 +56,7 @@
       "type": "object",
       "properties": {
         "basis": { "type": "string", "enum": ["reporting_ledger", "third_party_attestation"] },
-        "generated_at": { "type": "string", "format": "date-time" },
+        "generated_at": { "$ref": "/schemas/core/timestamp.json" },
         "attestation_uri": { "type": "string", "format": "uri", "pattern": "^https://" },
         "attestation_sha256": { "type": "string", "pattern": "^[A-Fa-f0-9]{64}$" }
       },

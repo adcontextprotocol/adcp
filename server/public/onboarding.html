@@ -1085,7 +1085,7 @@
           '</div>' +
           '<div style="max-width: 220px; text-align: right; font-size: var(--text-xs); color: var(--color-text-secondary);">' +
             'Acceptance is temporarily unavailable. Ask an owner to complete access.<br>' +
-            '<a href="mailto:support@agenticadvertising.org?subject=Invitation%20acceptance%20help">Contact support</a>' +
+            '<a href="mailto:hello@agenticadvertising.org?subject=Invitation%20acceptance%20help">Contact support</a>' +
           '</div>' +
         '</div>';
       }).join('');
@@ -1183,7 +1183,7 @@
               '</div>' +
               '<div style="max-width: 220px; text-align: right; font-size: var(--text-xs); color: var(--color-text-secondary);">' +
                 'Acceptance is temporarily unavailable. Ask an owner to complete access.<br>' +
-                '<a href="mailto:support@agenticadvertising.org?subject=Invitation%20acceptance%20help">Contact support</a>' +
+                '<a href="mailto:hello@agenticadvertising.org?subject=Invitation%20acceptance%20help">Contact support</a>' +
               '</div>' +
             '</div>';
           }).join('');
@@ -1210,7 +1210,6 @@
         const userEmail = currentUser?.email;
         const personalEmailWarning = document.getElementById('personalEmailWarning');
         const createOrgForm = document.getElementById('createOrgForm');
-        const domainGroup = document.getElementById('domainGroup');
         const domainDisplay = document.getElementById('domainDisplay');
 
         if (isPersonalEmail(userEmail)) {
@@ -1306,7 +1305,7 @@
 
       const buttonHtml = '<div style="max-width: 210px; text-align: right; font-size: var(--text-xs); color: var(--color-text-secondary);">' +
         'Ask an owner to invite your signed-in email.<br>' +
-        '<a href="mailto:support@agenticadvertising.org?subject=Organization%20invitation%20help">Contact support</a>' +
+        '<a href="mailto:hello@agenticadvertising.org?subject=Organization%20invitation%20help">Contact support</a>' +
         '</div>';
 
       return '<div class="org-card" style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-3); border: var(--border-1) solid var(--color-border); border-radius: var(--radius-md); margin-bottom: var(--space-2);" data-org-id="' + escapeHtml(org.organization_id) + '">' +

@@ -17,8 +17,7 @@
       "description": "Full semver of the AdCP release this manifest describes."
     },
     "generated_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "ISO-8601 timestamp the manifest was generated. SDKs MAY use this for cache invalidation."
     },
     "tools": {

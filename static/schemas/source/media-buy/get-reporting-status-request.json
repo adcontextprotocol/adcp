@@ -44,8 +44,8 @@
       "type": "object",
       "description": "Half-open summary/periods horizon. Omit for the seller's documented operational default horizon; the response always echoes the evaluated scope.",
       "properties": {
-        "start": { "type": "string", "format": "date-time" },
-        "end": { "type": "string", "format": "date-time" }
+        "start": { "$ref": "/schemas/core/timestamp.json" },
+        "end": { "$ref": "/schemas/core/timestamp.json" }
       },
       "required": ["start", "end"],
       "additionalProperties": true

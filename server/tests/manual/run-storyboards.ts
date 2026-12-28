@@ -47,6 +47,7 @@ import {
 import { prereleaseDiscoveryEnvelope } from '../../src/compliance/prerelease-discovery-envelope.js';
 import { formatFailureDetailSnippet, formatFailedValidationSummary, formatStepFailureDetail, storyboardStepStatus, type StoryboardStepForSummary } from './storyboard-report-format.js';
 import { registerStoryboardCandidateSchemaRoot } from './storyboard-candidate-schema-root.js';
+import { CANDIDATE_RELEASE_MAJORS, candidateWireVersionForBundle } from '../../src/training-agent/candidate-wire-version.js';
 import { storyboardAcceptancePolicyOptions } from './local-acceptance-policy-registry.js';
 
 // Set auth env BEFORE loading the training-agent router. The router captures
@@ -133,16 +134,34 @@ if (candidateVersionMode) {
       'ADCP_STORYBOARD_CANDIDATE_VERSION_MODE=1 requires the compliance bundle version to match package.json',
     );
   }
+  const candidateWireVersion = candidateWireVersionForBundle(releasedComplianceVersion);
+  if (!candidateWireVersion) {
+    throw new Error(
+      `ADCP_STORYBOARD_CANDIDATE_VERSION_MODE=1 cannot serve compliance bundle ${releasedComplianceVersion}: `
+      + `candidate mode accepts ${CANDIDATE_RELEASE_MAJORS.map(major => `${major}.x`).join(' and ')} releases `
+      + '(server/src/training-agent/candidate-wire-version.ts)',
+    );
+  }
   registerStoryboardCandidateSchemaRoot(releasedComplianceVersion, complianceOptions.schemaRoot);
   // Set the trusted, process-local wire contract before importing runtime
-  // modules. Source 3.3 cannot be graded by aliasing it to released 3.2.
-  process.env.ADCP_TRAINING_CANDIDATE_VERSION = releasedComplianceVersion.replace(
-    /^(\d+\.\d+)\.\d+((?:-(?:beta|rc)\.\d+)?)$/,
-    '$1$2',
-  );
+  // modules. A source candidate (3.3, 4.0-beta.0) cannot be graded by
+  // aliasing it to a released stable line.
+  process.env.ADCP_TRAINING_CANDIDATE_VERSION = candidateWireVersion;
 }
 const { TRAINING_AGENT_CURRENT_ADCP_VERSION } = await import('../../src/training-agent/types.js');
 const { TRAINING_AGENT_CANDIDATE_ADCP_VERSION } = await import('../../src/training-agent/candidate-version.js');
+if (candidateVersionMode && TRAINING_AGENT_CANDIDATE_ADCP_VERSION !== process.env.ADCP_TRAINING_CANDIDATE_VERSION) {
+  // Without this, the agent silently falls back to its stable line and every
+  // storyboard fails later with an opaque "Compliance cache version ... is
+  // not supported by this seller".
+  throw new Error(
+    `Training agent did not adopt candidate ${process.env.ADCP_TRAINING_CANDIDATE_VERSION}; `
+    + 'check NODE_ENV=test and candidate-version.ts',
+  );
+}
+if (candidateVersionMode) {
+  console.log(`Candidate mode: serving AdCP ${TRAINING_AGENT_CANDIDATE_ADCP_VERSION} from compliance bundle ${releasedComplianceVersion}`);
+}
 const { createTrainingAgentRouter } = await import('../../src/training-agent/index.js');
 const { stopSessionCleanup, clearSessions } = await import('../../src/training-agent/state.js');
 const { clearAccountStore } = await import('../../src/training-agent/account-handlers.js');

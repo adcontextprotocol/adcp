@@ -110,8 +110,8 @@ describe('request-only targeting null-clear semantics', () => {
     assert.equal(validateInput({ collection_lists_exclude: null }), true);
     for (const field of ['collection_lists', 'collection_lists_exclude']) {
       assert.deepEqual(
-        readSchema('/schemas/core/targeting.json').properties[field]['x-adcp-validation'].unique_by,
-        ['agent_url', 'list_id'],
+        readSchema('/schemas/core/targeting.json').properties[field]['x-adcp-validation'].unique_items,
+        [{ key: ['agent_url', 'list_id'] }],
         `${field} must declare identity uniqueness by (agent_url, list_id)`
       );
     }
@@ -201,6 +201,8 @@ describe('request-only targeting null-clear semantics', () => {
     // would need its own acceptance-time reservation contract for a slot sold
     // between discovery and buy, which 3.3 does not define.
     'installments',
+    // A direct purchase inherits the product's policy and cannot change it (#9736).
+    'cancellation_policy',
   ]);
 
   test('codegen-safe product purchase input copies remain in strict-schema parity', () => {

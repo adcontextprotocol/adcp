@@ -26,13 +26,11 @@
       "description": "Time period for performance measurement",
       "properties": {
         "start": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "ISO 8601 start timestamp for measurement period"
         },
         "end": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "ISO 8601 end timestamp for measurement period"
         }
       },
@@ -158,13 +156,11 @@
       ]
     },
     "submitted_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "ISO 8601 timestamp when feedback was submitted"
     },
     "applied_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "ISO 8601 timestamp when feedback was applied to optimization algorithms"
     }
   },

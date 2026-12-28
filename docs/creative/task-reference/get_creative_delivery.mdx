@@ -176,8 +176,8 @@ period.
   "media_buy_id": "mb_12345",
   "currency": "USD",
   "reporting_period": {
-    "start": "2026-01-20T00:00:00-05:00",
-    "end": "2026-01-27T23:59:59-05:00",
+    "start": "2026-01-20T05:00:00Z",
+    "end": "2026-01-28T04:59:59Z",
     "timezone": "America/New_York"
   },
   "creatives": [
@@ -237,8 +237,8 @@ Buyer provides multiple asset alternatives using a format with `selection_mode: 
   "media_buy_id": "mb_12345",
   "currency": "USD",
   "reporting_period": {
-    "start": "2026-01-20T00:00:00-05:00",
-    "end": "2026-01-27T23:59:59-05:00",
+    "start": "2026-01-20T05:00:00Z",
+    "end": "2026-01-28T04:59:59Z",
     "timezone": "America/New_York"
   },
   "creatives": [
@@ -256,16 +256,16 @@ Buyer provides multiple asset alternatives using a format with `selection_mode: 
           "manifest": {
             "format_kind": "image",
             "assets": {
-              "headline_0_text": {
+              "headline_0_text": [{
                 "asset_type": "text",
                 "content": "Summer Sale - 50% Off"
-              },
-              "image_0_url": {
+              }],
+              "image_0_url": [{
                 "asset_type": "image",
                 "url": "https://cdn.brand.com/beach_hero.jpg",
                 "width": 300,
                 "height": 250
-              }
+              }]
             }
           },
           "impressions": 120000,
@@ -278,16 +278,16 @@ Buyer provides multiple asset alternatives using a format with `selection_mode: 
           "manifest": {
             "format_kind": "image",
             "assets": {
-              "headline_0_text": {
+              "headline_0_text": [{
                 "asset_type": "text",
                 "content": "Shop Summer Styles"
-              },
-              "image_0_url": {
+              }],
+              "image_0_url": [{
                 "asset_type": "image",
                 "url": "https://cdn.brand.com/sunset_hero.jpg",
                 "width": 300,
                 "height": 250
-              }
+              }]
             }
           },
           "impressions": 80000,
@@ -312,8 +312,8 @@ When the publisher uses AdCP content standards, `generation_context` can include
   "media_buy_id": "mb_12345",
   "currency": "USD",
   "reporting_period": {
-    "start": "2026-01-20T00:00:00-05:00",
-    "end": "2026-01-27T23:59:59-05:00",
+    "start": "2026-01-20T05:00:00Z",
+    "end": "2026-01-28T04:59:59Z",
     "timezone": "America/New_York"
   },
   "creatives": [
@@ -340,16 +340,16 @@ When the publisher uses AdCP content standards, `generation_context` can include
           "manifest": {
             "format_kind": "image",
             "assets": {
-              "hero_image": {
+              "hero_image": [{
                 "asset_type": "image",
                 "url": "https://cdn.creative.example.com/generated/mobile_morning_v1.jpg",
                 "width": 300,
                 "height": 250
-              },
-              "headline": {
+              }],
+              "headline": [{
                 "asset_type": "text",
                 "content": "Start Your Summer Right"
-              }
+              }]
             }
           },
           "impressions": 180000,
@@ -367,16 +367,16 @@ When the publisher uses AdCP content standards, `generation_context` can include
           "manifest": {
             "format_kind": "image",
             "assets": {
-              "hero_image": {
+              "hero_image": [{
                 "asset_type": "image",
                 "url": "https://cdn.creative.example.com/generated/desktop_evening_v1.jpg",
                 "width": 728,
                 "height": 90
-              },
-              "headline": {
+              }],
+              "headline": [{
                 "asset_type": "text",
                 "content": "Evening Deals Await"
-              }
+              }]
             }
           },
           "impressions": 120000,

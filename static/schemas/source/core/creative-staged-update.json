@@ -23,8 +23,7 @@
       "description": "Kinds of change the staged update makes relative to the serving version."
     },
     "staged_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "When the seller accepted the staged update."
     },
     "rejection_reason": {

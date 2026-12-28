@@ -24,13 +24,11 @@
       "description": "Confidence score for this value (0-1)"
     },
     "measured_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "When this specific value was measured"
     },
     "expires_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "When this certification/value expires (for time-limited certifications)"
     },
     "methodology_version": {

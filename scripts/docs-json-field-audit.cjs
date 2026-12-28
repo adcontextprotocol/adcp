@@ -568,4 +568,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { auditValue, collectObjectContract };
+module.exports = { auditValue, collectObjectContract, loadSchemas };

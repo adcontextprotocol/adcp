@@ -4,10 +4,15 @@ import {
   GOOGLE_GEMINI_2027_PRICE_CHANGE_ISO,
   GOOGLE_GEMINI_3_8_FLASH_2027_PRICING_VERSION,
   GOOGLE_GEMINI_3_8_FLASH_PRICING_VERSION,
+  GOOGLE_GEMINI_4_HYDROGEN_PRICE_START_ISO,
+  GOOGLE_GEMINI_4_HYDROGEN_PRICING_VERSION,
   isPricingValidAt,
   resolveModelCostPricing,
 } from '../../../src/addie/model-cost-pricing.js';
-import { GOOGLE_RESPONSE_MODEL } from '../../../src/addie/model-providers/google-generate-content-provider.js';
+import {
+  GOOGLE_RESPONSE_CANARY_MODEL,
+  GOOGLE_RESPONSE_MODEL,
+} from '../../../src/addie/model-providers/google-generate-content-provider.js';
 
 describe('live Luna router pricing', () => {
   const price = resolveModelCostPricing('openai', 'gpt-5.6-luna')!;
@@ -99,6 +104,41 @@ describe('production Gemini 3.8 Flash pricing (#9320)', () => {
   });
 });
 
+describe('production Gemini 4 Hydrogen canary pricing', () => {
+  it('prices the canary at the reviewed open-ended rate from 2026-11-12', () => {
+    expect(GOOGLE_RESPONSE_CANARY_MODEL).toBe('gemini-4-hydrogen');
+    for (const at of [DEC_2026, JAN_2027]) {
+      const price = resolveModelCostPricing('google', GOOGLE_RESPONSE_CANARY_MODEL, at)!;
+      expect(price.version).toBe(GOOGLE_GEMINI_4_HYDROGEN_PRICING_VERSION);
+      expect(price.validFrom?.toISOString()).toBe(GOOGLE_GEMINI_4_HYDROGEN_PRICE_START_ISO);
+      expect(price.validBefore).toBeNull();
+      expect(isPricingValidAt(price, at.getTime())).toBe(true);
+      // $1.50/M input, $7.50/M output (thinking included).
+      expect(price.estimateCostMicros({ inputTokens: 1_000_000, outputTokens: 1_000_000 })).toBe(9_000_000);
+      // $0.075/M implicit-cache hit: a subset of input, never charged twice.
+      expect(price.estimateCostMicros({ inputTokens: 1_000_000, outputTokens: 0, cacheReadTokens: 1_000_000 })).toBe(75_000);
+      expect(price.estimateCostMicros({
+        inputTokens: 1_000_000, outputTokens: 1_000_000, cacheReadTokens: 400_000, reasoningTokens: 600_000,
+      })).toBe(900_000 + 30_000 + 7_500_000);
+    }
+  });
+
+  it('is not valid before its start, so the canary cannot run on an unreviewed rate', () => {
+    const start = Date.parse(GOOGLE_GEMINI_4_HYDROGEN_PRICE_START_ISO);
+    const early = resolveModelCostPricing('google', GOOGLE_RESPONSE_CANARY_MODEL, new Date(start - 1));
+    expect(isPricingValidAt(early, start - 1)).toBe(false);
+    expect(isPricingValidAt(early, start)).toBe(true);
+  });
+
+  it.each(['gemini-4-hydrogen-20261201', 'gemini-4-helium', 'gemini-4'])('does not infer a price for %s', model => {
+    expect(resolveModelCostPricing('google', model, DEC_2026)).toBeNull();
+  });
+
+  it('is never borrowed by another provider', () => {
+    expect(resolveModelCostPricing('openai', GOOGLE_RESPONSE_CANARY_MODEL, DEC_2026)).toBeNull();
+  });
+});
+
 const EXPIRY_WARNING_DAYS = 21;
 const DAY_MS = 86_400_000;
 
@@ -131,6 +171,8 @@ describe('production response model pricing stays reviewed ahead of expiry', () 
   const productionResponseModels = [
     // Gemini policy: production requests and is returned exactly this model.
     { provider: 'google', model: GOOGLE_RESPONSE_MODEL, role: 'Gemini primary' },
+    // Response canary (ADDIE_GEMINI_RESPONSE_CANARY_MODEL), when enabled.
+    { provider: 'google', model: GOOGLE_RESPONSE_CANARY_MODEL, role: 'Gemini response canary' },
     // Sonnet policy and emergency fallback.
     { provider: 'anthropic', model: AddieModelConfig.chat, role: 'Sonnet policy / fallback' },
   ] as const;

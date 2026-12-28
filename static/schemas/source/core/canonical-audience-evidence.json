@@ -32,7 +32,7 @@
     "measurement_window": { "$ref": "/schemas/core/date-range.json" },
     "sample_size": { "type": "integer", "minimum": 1 },
     "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
-    "last_updated": { "type": "string", "format": "date-time" },
+    "last_updated": { "$ref": "/schemas/core/timestamp.json" },
     "methodology_url": { "type": "string", "format": "uri", "pattern": "^https://" },
     "attestation_digests": {
       "type": "array",

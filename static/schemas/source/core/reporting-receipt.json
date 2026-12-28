@@ -31,8 +31,8 @@
       "minItems": 1,
       "uniqueItems": true
     },
-    "observed_at": { "type": "string", "format": "date-time" },
-    "received_at": { "type": "string", "format": "date-time", "readOnly": true }
+    "observed_at": { "$ref": "/schemas/core/timestamp.json" },
+    "received_at": { "$ref": "/schemas/core/timestamp.json", "readOnly": true }
   },
   "required": ["reporting_receipt_id", "reporting_obligation_id", "reporting_revision_id", "reporting_materialization_id", "status", "verification_profile", "observed_row_count", "observed_control_totals", "observed_at"],
   "allOf": [

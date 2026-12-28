@@ -13,8 +13,7 @@
       "description": "The evidence artifact — photograph, scanned tearsheet, or evidence package"
     },
     "captured_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "When the artifact was captured"
     },
     "latitude": {

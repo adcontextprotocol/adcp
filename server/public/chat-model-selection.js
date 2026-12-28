@@ -7,6 +7,8 @@
 
   function modelName(model) {
     if (typeof model !== 'string' || !model) return 'Model not recorded';
+    // The response canary's model has a code name rather than a version.
+    if (model === 'gemini-4-hydrogen') return 'Gemini 4 Hydrogen';
     const gemini = model.match(/^gemini-(\d+\.\d+)/);
     if (gemini) return `Gemini ${gemini[1]}`;
     if (model.includes('sonnet')) return 'Sonnet';

@@ -268,8 +268,10 @@ When authorization is validated, each result includes an `authorization` field:
     "compliant_impressions": 153,
     "non_compliant_records": 0,
     "non_compliant_impressions": 0,
-    "unknown_records": 0,
-    "unknown_impressions": 0
+    "not_covered_records": 0,
+    "not_covered_impressions": 0,
+    "unidentified_records": 0,
+    "unidentified_impressions": 0
   },
   "authorization_summary": {
     "records_checked": 2,
@@ -379,11 +381,15 @@ def analyze_validation(response):
     """Analyze validation results with unknown handling."""
     summary = response.summary
 
-    # Core compliance metric
-    compliance_rate = summary.compliance_rate
+    # Unverifiable impressions: identifier recognized without data, or not resolvable
+    unknown_impressions = summary.not_covered_impressions + summary.unidentified_impressions
+
+    # Core compliance metric (exclude unverifiable from denominator)
+    verifiable = summary.total_impressions - unknown_impressions
+    compliance_rate = summary.compliant_impressions / verifiable if verifiable > 0 else None
 
     # Detection quality metric
-    unknown_rate = summary.unknown_impressions / summary.total_impressions
+    unknown_rate = unknown_impressions / summary.total_impressions
 
     if unknown_rate > 0.1:
         print(f"Warning: {unknown_rate:.1%} of impressions unresolvable")

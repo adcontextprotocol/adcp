@@ -25125,8 +25125,13 @@ describe('collection and property list webhook URL handling', () => {
     const updated = await simulateCallTool(server, updateTool, { list_id: listId, webhook_url: webhookUrl });
     expect(updated.result.list).toMatchObject({ webhook_url: webhookUrl });
 
-    const cleared = await simulateCallTool(server, updateTool, { list_id: listId, webhook_url: '' });
+    const cleared = await simulateCallTool(server, updateTool, { list_id: listId, webhook_url: null });
     expect((cleared.result.list as Record<string, unknown>).webhook_url).toBeUndefined();
+
+    // The empty string is the pre-4.0 removal form; 3.x callers still send it.
+    await simulateCallTool(server, updateTool, { list_id: listId, webhook_url: webhookUrl });
+    const legacyCleared = await simulateCallTool(server, updateTool, { list_id: listId, webhook_url: '' });
+    expect((legacyCleared.result.list as Record<string, unknown>).webhook_url).toBeUndefined();
   });
 });
 

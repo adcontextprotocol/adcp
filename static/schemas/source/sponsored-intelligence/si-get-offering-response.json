@@ -26,8 +26,7 @@
       "description": "How long this offering information is valid (seconds). Host should re-fetch after TTL expires."
     },
     "checked_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "When this offering information was retrieved"
     },
     "offering": {
@@ -56,8 +55,7 @@
           "description": "Short promotional tagline"
         },
         "expires_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "When this offering expires"
         },
         "availability_status": {

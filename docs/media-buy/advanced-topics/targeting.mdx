@@ -1185,7 +1185,7 @@ At create or update, unsupported dimensions, countries, or values outside Produc
 ### geo_postal_areas
 - **Description**: Restrict delivery to specific postal areas
 - **Format**: Array of objects, each with a `country`, `system`, and `values`
-- **Systems**: country-local values such as `zip`, `zip_plus_four`, `outward`, `full`, `fsa`, `plz`, `code_postal`, `postcode`, `pin`, and `postal_code`
+- **Systems**: country-local values such as `zip`, `zip_plus_four`, `outward`, `full`, `fsa`, `plz`, `code_postal`, `postcode`, `pin`, `pc4` (Netherlands, four-digit area), and `postal_code`
 - **Example**: `[{ "country": "US", "system": "zip", "values": ["10001", "10002"] }]`
 - **Use cases**: Hyper-local campaigns, postal-level restrictions
 - **Note**: Seller must declare supported systems in `get_adcp_capabilities`. During the 3.x migration, deprecated country-fused systems such as `us_zip` remain accepted for compatibility and SDK backfill.

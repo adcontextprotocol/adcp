@@ -68,12 +68,18 @@ what the buyer and seller already agreed the feed would contain. The closed
 
 | `mismatch_code` | The revision contradicts |
 |---|---|
-| `scope_media_buy_missing` | A media buy frozen in the obligation's `media_buy_ids` denominator has neither rows nor an explicit zero. |
-| `coverage_short` | Fewer packages are present than the obligation's frozen `coverage` claims. |
-| `metric_missing` | A metric the pinned `report_definition_id` promises is absent. |
+| `scope_media_buy_missing` | A media buy frozen in the obligation's `media_buy_ids` denominator has neither rows nor an explicit zero and is absent from the revision’s `coverage.not_owed_media_buy_ids`. |
+| `coverage_short` | An ID in the obligation’s `coverage.covered_package_ids` is in neither the revision’s `coverage.covered_package_ids` nor its `coverage.not_owed_package_ids`. |
+| `metric_missing` | A metric the pinned `report_definition_id` promises is absent where owed. A constituent outside its flight requires no metric row when validly classified as not owed. |
 | `schema_nonconformant` | Rows do not conform to the reporting profile's pinned schema URI and digest. |
 | `currency_mismatch` | A monetary value uses a currency the configuration generation did not select. |
 | `period_mismatch` | Row timestamps fall outside the obligation's half-open period. |
+
+Only IDs validly [classified as not owed](/docs/media-buy/task-reference/get_reporting_status#revision-coverage)
+for this period qualify for these two exemptions. Omitted arrays count as empty.
+Compare IDs individually. An extra package cannot make up for a missing one.
+If the other checks pass, report `received` even when every frozen constituent
+is outside its flight and the revision has no rows.
 
 Each of these is checkable against the accepted generation without either side
 consulting its own ad server. "Your impression count is 12% below mine" is not
@@ -82,7 +88,8 @@ one of them: that is a measurement disagreement, settled through
 [billing authority](/docs/media-buy/advanced-topics/billing-authority), not
 through this operational loop. Because the statement carries
 `observed_revision_content_sha256`, the seller knows exactly which bytes the
-buyer is describing.
+buyer is describing. The digest covers the revision ID, rows, row count and
+control totals. It cannot verify the coverage classification itself.
 
 Submitting `content_mismatch` requires having read the revision, so it uses the
 same recomputed binding as `received` and — like `received` — asserts nothing

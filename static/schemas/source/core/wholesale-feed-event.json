@@ -54,8 +54,7 @@
       "description": "Entity identifier. For product.* events, the product_id. For signal.* events, the signal_agent_segment_id. For collection_card.* events, an opaque seller-defined card id: receivers key the card mirror on the payload's (publisher_domain, collection_id), never on entity_id. For wholesale_feed.bulk_change and collection_catalog.bulk_change, an agent-defined operation id."
     },
     "created_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "ISO 8601 timestamp when the agent emitted the event. Advisory — consumers MUST order by event_id (UUID v7), not by created_at, to avoid clock-skew artifacts."
     },
     "payload": {
@@ -190,8 +189,7 @@
               "description": "Optional. Lets consumers detect which pricing_option_ids were retired."
             },
             "effective_at": {
-              "type": "string",
-              "format": "date-time",
+              "$ref": "/schemas/core/timestamp.json",
               "description": "When the price change takes effect. A value in the future is a pre-announcement: consumers MAY warm caches but MUST NOT bind decisions until the effective time has passed. See specs/wholesale-feed-webhooks.md §`effective_at` and pre-announce."
             },
             "retracts_event_id": {
@@ -370,8 +368,7 @@
               }
             },
             "effective_at": {
-              "type": "string",
-              "format": "date-time",
+              "$ref": "/schemas/core/timestamp.json",
               "description": "When the price change takes effect. A value in the future is a pre-announcement: consumers MAY warm caches but MUST NOT bind decisions until the effective time has passed. See specs/wholesale-feed-webhooks.md §`effective_at` and pre-announce."
             },
             "retracts_event_id": {

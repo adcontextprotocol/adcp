@@ -115,8 +115,7 @@
                 "additionalProperties": true
               },
               "expires_at": {
-                "type": "string",
-                "format": "date-time",
+                "$ref": "/schemas/core/timestamp.json",
                 "description": "Attestation validity horizon. Receivers MUST reject when past."
               }
             },

@@ -93,14 +93,6 @@ async function loadAndCompileSchema(schemaPath) {
   return validate;
 }
 
-// Schemas that should have ext field
-const EXTENSIBLE_SCHEMAS = [
-  'core/product.json',
-  'core/media-buy.json',
-  'core/creative-manifest.json',
-  'core/package.json'
-];
-
 // Helper to check if ext field is valid (either inline or $ref)
 function validateExtField(extProperty, expectedRef) {
   if (!extProperty) {
@@ -183,9 +175,9 @@ async function runTests() {
         publisher_domain: 'example.com',
         selection_type: 'all'
       }],
-      format_ids: [{
-        agent_url: 'https://creative.adcontextprotocol.org',
-        id: 'display_300x250'
+      format_options: [{
+        format_kind: 'image',
+        params: { width: 300, height: 250 }
       }],
       delivery_type: 'guaranteed',
       delivery_measurement: {
@@ -229,9 +221,9 @@ async function runTests() {
         publisher_domain: 'example.com',
         selection_type: 'all'
       }],
-      format_ids: [{
-        agent_url: 'https://creative.adcontextprotocol.org',
-        id: 'display_300x250'
+      format_options: [{
+        format_kind: 'image',
+        params: { width: 300, height: 250 }
       }],
       delivery_type: 'guaranteed',
       delivery_measurement: {
@@ -283,9 +275,9 @@ async function runTests() {
         publisher_domain: 'example.com',
         selection_type: 'all'
       }],
-      format_ids: [{
-        agent_url: 'https://creative.adcontextprotocol.org',
-        id: 'display_300x250'
+      format_options: [{
+        format_kind: 'image',
+        params: { width: 300, height: 250 }
       }],
       delivery_type: 'guaranteed',
       delivery_measurement: {
@@ -336,9 +328,9 @@ async function runTests() {
         publisher_domain: 'example.com',
         selection_type: 'all'
       }],
-      format_ids: [{
-        agent_url: 'https://creative.adcontextprotocol.org',
-        id: 'display_300x250'
+      format_options: [{
+        format_kind: 'image',
+        params: { width: 300, height: 250 }
       }],
       delivery_type: 'guaranteed',
       delivery_measurement: {
@@ -589,9 +581,9 @@ async function runTests() {
         publisher_domain: 'example.com',
         selection_type: 'all'
       }],
-      format_ids: [{
-        agent_url: 'https://creative.adcontextprotocol.org',
-        id: 'display_300x250'
+      format_options: [{
+        format_kind: 'image',
+        params: { width: 300, height: 250 }
       }],
       delivery_type: 'guaranteed',
       delivery_measurement: {

@@ -211,8 +211,7 @@
           ]
         },
         "last_updated": {
-          "type": "string",
-          "format": "date-time"
+          "$ref": "/schemas/core/timestamp.json"
         }
       },
       "required": [
@@ -270,13 +269,11 @@
           }
         },
         "valid_from": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "Consumers MUST ignore the grant before this time."
         },
         "valid_until": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "Consumers MUST treat the grant as inactive at or after this time, on every check."
         },
         "profiles": {
@@ -309,8 +306,7 @@
           ]
         },
         "last_updated": {
-          "type": "string",
-          "format": "date-time"
+          "$ref": "/schemas/core/timestamp.json"
         }
       },
       "required": [
@@ -363,8 +359,7 @@
           ]
         },
         "last_updated": {
-          "type": "string",
-          "format": "date-time"
+          "$ref": "/schemas/core/timestamp.json"
         }
       },
       "required": [
@@ -421,8 +416,7 @@
           "description": "HTTPS URL of the authoritative trust.json for this host."
         },
         "last_updated": {
-          "type": "string",
-          "format": "date-time"
+          "$ref": "/schemas/core/timestamp.json"
         }
       },
       "required": [
@@ -443,8 +437,7 @@
           "maxLength": 64
         },
         "last_updated": {
-          "type": "string",
-          "format": "date-time"
+          "$ref": "/schemas/core/timestamp.json"
         },
         "agents": {
           "type": "array",

@@ -66,8 +66,8 @@
       "description": "Registry policies that define the exact obligations behind this coarse rule."
     },
     "description": { "type": "string", "minLength": 1, "maxLength": 1000, "description": "Display-only explanation. Matchers MUST NOT interpret this text as executable instructions or use it to override typed fields." },
-    "effective_at": { "type": "string", "format": "date-time" },
-    "expires_at": { "type": "string", "format": "date-time" },
+    "effective_at": { "$ref": "/schemas/core/timestamp.json" },
+    "expires_at": { "$ref": "/schemas/core/timestamp.json" },
     "ext": { "$ref": "/schemas/core/ext.json" }
   },
   "required": ["rule_id", "subject_category", "applies_to", "disposition"],

@@ -4,6 +4,7 @@ import {
   buildDatedPricingCohort,
   cohortReturnedModelMatches,
   datedPricingCostMicros,
+  datedPricingProfileForFixedTraceAt,
   datedPricingProfilesForFixedTrace,
   officialDatedPricingRecordsForAudit,
   pricingProfileForCandidate,
@@ -53,9 +54,102 @@ describe('dated prospective evaluation pricing cohort', () => {
       'https://developers.openai.com/api/docs/models/gpt-5.6-luna',
       'https://developers.openai.com/api/docs/models/gpt-5.6-terra',
       'https://developers.openai.com/api/docs/models/gpt-5.6-sol',
+      'https://developers.openai.com/api/docs/models/gpt-5.6-sol',
+      'https://developers.openai.com/api/docs/models/gpt-6.2-sol',
       'https://ai.google.dev/gemini-api/docs/pricing',
       'https://ai.google.dev/gemini-api/docs/pricing',
+      'https://ai.google.dev/gemini-api/docs/pricing',
+      'https://ai.google.dev/gemini-api/docs/pricing',
+      'https://platform.claude.com/docs/en/about-claude/pricing',
     ]);
+  });
+
+  it('records Claude Sonnet 5.5 as an additive, open-ended direct full-suite window', () => {
+    const profiles = datedPricingProfilesForFixedTrace().filter((profile) => profile.model === 'claude-sonnet-5-5');
+    expect(profiles).toEqual([expect.objectContaining({
+      candidateId: 'anthropic-direct-full-suite-sonnet-5-5', provider: 'anthropic',
+      profileId: 'anthropic-standard-2026-12:claude-sonnet-5-5',
+      inputUsdPerMillionTokens: 2, outputUsdPerMillionTokens: 10,
+      cacheReadUsdPerMillionTokens: 0.1, cacheWriteUsdPerMillionTokens: 2.5,
+      cacheReadAccounting: 'additive', cacheWriteAccounting: 'additive',
+      effectiveFrom: '2026-12-08T00:00:00.000Z', effectiveBefore: null,
+      identityDependency: 'not_required',
+    })]);
+    const sonnet55 = profiles[0]!;
+    expect(cohortReturnedModelMatches(sonnet55, 'claude-sonnet-5-5')).toBe(true);
+    expect(cohortReturnedModelMatches(sonnet55, 'claude-sonnet-5')).toBe(false);
+    // Sonnet 5's own profile is untouched.
+    expect(datedPricingProfilesForFixedTrace().find((profile) => profile.model === 'claude-sonnet-5')).toMatchObject({ cacheReadUsdPerMillionTokens: 0.2 });
+    const resolved = resolveCurrentEvaluationPricingCohort(new Date('2026-12-09T00:00:00.000Z'), ['anthropic-direct-full-suite-sonnet-5-5']);
+    expect(resolved.status).toBe('available');
+    expect(resolveCurrentEvaluationPricingCohort(new Date('2026-12-07T23:59:59.999Z'), ['anthropic-direct-full-suite-sonnet-5-5']))
+      .toMatchObject({ status: 'unavailable', reasons: [{ candidateId: 'anthropic-direct-full-suite-sonnet-5-5', reason: 'pricing_outside_effective_interval' }] });
+  });
+
+  it('prices GPT-5.6 Sol at the promotional rate before 2026-12-01 and the standard rate from then', () => {
+    const profiles = datedPricingProfilesForFixedTrace().filter((profile) => profile.model === 'gpt-5.6-sol');
+    expect(profiles).toEqual([
+      expect.objectContaining({
+        candidateId: 'openai-direct-full-suite-sol', profileId: 'openai-gpt-5.6-sol-standard-2026-09-08',
+        inputUsdPerMillionTokens: 4, cacheReadUsdPerMillionTokens: 0.4, outputUsdPerMillionTokens: 20, cacheWriteUsdPerMillionTokens: 5,
+        effectiveFrom: '2026-09-08T09:00:00.000Z', effectiveBefore: '2026-12-01T00:00:00.000Z',
+      }),
+      expect.objectContaining({
+        candidateId: 'openai-direct-full-suite-sol-from-2026-12-01', profileId: 'openai-gpt-5.6-sol-standard-from-2026-12-01',
+        inputUsdPerMillionTokens: 5, cacheReadUsdPerMillionTokens: 0.5, outputUsdPerMillionTokens: 30, cacheWriteUsdPerMillionTokens: 6.25,
+        cacheReadAccounting: 'subset', cacheWriteAccounting: 'subset',
+        effectiveFrom: '2026-12-01T00:00:00.000Z', effectiveBefore: null,
+        identityDependency: 'exact_returned_model_identity_enforced',
+      }),
+    ]);
+    expect(profiles[1]!.sourceEvidence).toMatchObject({
+      url: 'https://developers.openai.com/api/docs/models/gpt-5.6-sol', retrievedAt: '2026-12-14T00:00:00.000Z',
+    });
+    const at = (instant: string) => datedPricingProfileForFixedTraceAt('openai', 'gpt-5.6-sol', new Date(instant))?.profileId;
+    // A run before 1 December keeps its original price, so past experiment costs do not move.
+    expect(at('2026-10-15T12:00:00.000Z')).toBe('openai-gpt-5.6-sol-standard-2026-09-08');
+    expect(at('2026-11-30T23:59:59.999Z')).toBe('openai-gpt-5.6-sol-standard-2026-09-08');
+    expect(at('2026-12-01T00:00:00.000Z')).toBe('openai-gpt-5.6-sol-standard-from-2026-12-01');
+    expect(at('2026-12-14T12:00:00.000Z')).toBe('openai-gpt-5.6-sol-standard-from-2026-12-01');
+    expect(at('2026-09-08T08:59:59.999Z')).toBeUndefined();
+    // 1M uncached input, 100K cached input, 50K cache write and 100K output.
+    const usage = { inputTokens: 1_150_000, outputTokens: 100_000, cacheReadTokens: 100_000, cacheWriteTokens: 50_000 };
+    expect(datedPricingCostMicros(profiles[0]!, usage)).toBe(6_290_000);
+    expect(datedPricingCostMicros(profiles[1]!, usage)).toBe(8_362_500);
+    expect(resolveCurrentEvaluationPricingCohort(new Date('2026-12-01T00:00:00.000Z'), ['openai-direct-full-suite-sol']))
+      .toMatchObject({ status: 'unavailable', reasons: [{ candidateId: 'openai-direct-full-suite-sol', reason: 'pricing_outside_effective_interval' }] });
+    expect(resolveCurrentEvaluationPricingCohort(new Date('2026-12-01T00:00:00.000Z'), ['openai-direct-full-suite-sol-from-2026-12-01']).status)
+      .toBe('available');
+    expect(resolveCurrentEvaluationPricingCohort(new Date('2026-11-30T23:59:59.999Z'), ['openai-direct-full-suite-sol-from-2026-12-01']))
+      .toMatchObject({ status: 'unavailable', reasons: [{ candidateId: 'openai-direct-full-suite-sol-from-2026-12-01', reason: 'pricing_outside_effective_interval' }] });
+  });
+
+  it('records GPT-6.2 Sol as an additive, open-ended direct full-suite window', () => {
+    const profiles = datedPricingProfilesForFixedTrace().filter((profile) => profile.model === 'gpt-6.2-sol');
+    expect(profiles).toEqual([expect.objectContaining({
+      candidateId: 'openai-direct-full-suite-sol-6-2', provider: 'openai',
+      profileId: 'openai-gpt-6.2-sol-standard-2026-12-14',
+      inputUsdPerMillionTokens: 2, outputUsdPerMillionTokens: 10,
+      cacheReadUsdPerMillionTokens: 0.1, cacheWriteUsdPerMillionTokens: 2.5,
+      cacheReadAccounting: 'subset', cacheWriteAccounting: 'subset',
+      effectiveFrom: '2026-12-14T00:00:00.000Z', effectiveBefore: null,
+      identityDependency: 'exact_returned_model_identity_enforced',
+    })]);
+    const sol62 = profiles[0]!;
+    expect(sol62.sourceEvidence).toMatchObject({
+      url: 'https://developers.openai.com/api/docs/models/gpt-6.2-sol', retrievedAt: '2026-12-14T00:00:00.000Z',
+    });
+    expect(cohortReturnedModelMatches(sol62, 'gpt-6.2-sol')).toBe(true);
+    expect(cohortReturnedModelMatches(sol62, 'gpt-5.6-sol')).toBe(false);
+    expect(cohortReturnedModelMatches(sol62, 'gpt-6.2-sol-2026-12-01')).toBe(false);
+    expect(datedPricingCostMicros(sol62, { inputTokens: 1_150_000, outputTokens: 100_000, cacheReadTokens: 100_000, cacheWriteTokens: 50_000 }))
+      .toBe(3_135_000);
+    expect(datedPricingProfileForFixedTraceAt('openai', 'gpt-6.2-sol', new Date('2026-12-14T00:00:00.000Z'))?.profileId)
+      .toBe('openai-gpt-6.2-sol-standard-2026-12-14');
+    expect(datedPricingProfileForFixedTraceAt('openai', 'gpt-6.2-sol', new Date('2026-12-13T23:59:59.999Z'))).toBeUndefined();
+    expect(resolveCurrentEvaluationPricingCohort(new Date('2026-12-14T00:00:00.000Z'), ['openai-direct-full-suite-sol-6-2']).status).toBe('available');
+    expect(resolveCurrentEvaluationPricingCohort(new Date('2026-12-13T23:59:59.999Z'), ['openai-direct-full-suite-sol-6-2']))
+      .toMatchObject({ status: 'unavailable', reasons: [{ candidateId: 'openai-direct-full-suite-sol-6-2', reason: 'pricing_outside_effective_interval' }] });
   });
 
   it('records the exact direct full-suite rates and identity boundaries', () => {
@@ -69,7 +163,9 @@ describe('dated prospective evaluation pricing cohort', () => {
       profile.model, profile.inputUsdPerMillionTokens, profile.cacheReadUsdPerMillionTokens,
       profile.outputUsdPerMillionTokens, profile.cacheWriteUsdPerMillionTokens,
     ])).toEqual([
+      // Promotional rate through 2026-11-30, then standard from 2026-12-01.
       ['gpt-5.6-sol', 4, 0.4, 20, 5],
+      ['gpt-5.6-sol', 5, 0.5, 30, 6.25],
       ['gpt-5.6-terra', 2, 0.2, 12, 2.5],
     ]);
     const google38 = profiles.find((profile) => profile.model === 'gemini-3.8-flash')!;
@@ -161,8 +257,14 @@ describe('dated prospective evaluation pricing cohort', () => {
 
   it('canonicalizes order, freezes snapshots, and domain-separates the digest', () => {
     const directSuiteAt = new Date('2026-09-08T09:00:00.000Z');
-    const first = buildDatedPricingCohort(records(), directSuiteAt);
-    const reordered = buildDatedPricingCohort(records().reverse(), directSuiteAt);
+    // Successor windows (3.8 from 2027, Hydrogen from 2026-11-12, Sonnet 5.5
+    // from 2026-12-08, GPT-5.6 Sol standard from 2026-12-01, GPT-6.2 Sol from
+    // 2026-12-14) are not effective at the registry date, so a cohort at that
+    // instant omits them.
+    const effective = () => records().filter((record) => Date.parse(record.effectiveFrom) <= directSuiteAt.getTime());
+    expect(records().length - effective().length).toBe(5);
+    const first = buildDatedPricingCohort(effective(), directSuiteAt);
+    const reordered = buildDatedPricingCohort(effective().reverse(), directSuiteAt);
     expect(first.status).toBe('available');
     expect(reordered.status).toBe('available');
     if (first.status !== 'available' || reordered.status !== 'available') return;
@@ -172,7 +274,7 @@ describe('dated prospective evaluation pricing cohort', () => {
     expect(() => { (first.cohort.profiles[0] as { model: string }).model = 'forged'; }).toThrow();
     const unseparated = `sha256:${createHash('sha256').update(JSON.stringify(first.cohort.profiles)).digest('hex')}`;
     expect(first.cohort.digest).not.toBe(unseparated);
-    const altered = records();
+    const altered = effective();
     altered[0]!.rates.inputUsdPerMillionTokens = 1.001;
     const changed = buildDatedPricingCohort(altered, directSuiteAt);
     expect(changed.status).toBe('available');

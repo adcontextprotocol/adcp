@@ -221,6 +221,11 @@ function buildDefaultServerOptions(
       defaultAdcpVersion: TRAINING_AGENT_CURRENT_ADCP_VERSION,
     }),
     ...(identity33 && { identity33 }),
+    // @adcp/sdk 17.1.0 serves a `3.3-rc.3` pin as 3.3 by default. The
+    // training agent keeps its own policy for that pin: the routes that list
+    // the retained preview serve it from its own bundle, and the other tenant
+    // registries refuse it (served-release-shape.test.ts).
+    wireVersionAliases: false,
     idempotency: withSellerManagedIdempotencyReplay(getSdkIdempotencyStore(), taskRegistry),
     webhooks: getWebhookSigningMaterial(),
     // Preserve terminal inline callbacks when supported by the SDK; actual

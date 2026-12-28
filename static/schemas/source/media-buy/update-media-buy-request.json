@@ -156,8 +156,7 @@
       "$ref": "/schemas/core/start-timing.json"
     },
     "end_time": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "New end date/time in ISO 8601 format"
     },
     "total_budget": {

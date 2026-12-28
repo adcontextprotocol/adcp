@@ -19,8 +19,7 @@
           "description": "Current human-readable installment name. Convenience metadata only."
         },
         "scheduled_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "Convenience echo of the installment's scheduled publication or air time."
         },
         "publisher_domain": {

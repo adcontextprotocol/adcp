@@ -23,8 +23,7 @@
       "uniqueItems": true
     },
     "indicators_as_of": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "When the seller completed this evaluation. Required whenever indicators is present, including an empty array. State changes require a strictly newer timestamp; equal-timestamp conflicts are invalid and buyers retain stored state."
     },
     "indicators_evaluated_scope": {

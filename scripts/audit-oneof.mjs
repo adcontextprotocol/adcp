@@ -117,6 +117,11 @@ function variantInfo(variant, sourceFile) {
     const resolved = resolveRef(variant.$ref, sourceFile);
     if (!resolved) return { properties: {}, required: [], refOnly: true, scalar: false, ref: variant.$ref };
     const target = resolved.schema;
+    // A $ref to a named scalar (core/timestamp.json) is that scalar.
+    if (target && typeof target.type === 'string' && target.type !== 'object' &&
+        !target.properties && !target.oneOf && !target.anyOf && !target.allOf && !target.$ref) {
+      return { properties: {}, required: [], refOnly: false, scalar: true, scalarType: target.type, ref: variant.$ref };
+    }
     if (target && (target.oneOf || target.anyOf)) {
       return {
         properties: target.properties || {},

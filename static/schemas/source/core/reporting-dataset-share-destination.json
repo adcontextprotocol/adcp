@@ -18,7 +18,7 @@
       "title": "Existing binding",
       "properties": {
         "mode": { "type": "string", "const": "existing" },
-        "destination_ref": { "type": "string", "minLength": 1, "maxLength": 255, "x-entity": "reporting_destination", "description": "Seller-issued immutable recipient/destination-generation reference returned by sync_agent_configuration, an earlier sync, or bilateral setup." }
+        "destination_ref": { "type": "string", "minLength": 1, "maxLength": 255, "x-entity": "reporting_destination", "description": "Seller-issued immutable recipient/destination-generation reference returned by sync_principal (reporting_destinations), an earlier sync, or bilateral setup." }
       },
       "required": ["mode", "destination_ref"],
       "additionalProperties": false

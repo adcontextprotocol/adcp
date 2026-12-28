@@ -1,5 +1,5 @@
 id: media_buy_seller/compact_product_lifecycle
-version: "1.3.0"
+version: "1.4.0"
 title: "Seller completes the compact product lifecycle"
 category: media_buy_seller
 summary: "Verifies product discovery, proposal creation, finalization, acceptance, operational control, and readback through the AdCP 3.2 compact lifecycle."
@@ -31,8 +31,14 @@ narrative: |
   decrease-only delivery control, and reads the resulting MediaBuy back. Every
   boundary uses the seller-issued identifiers and revision captured from the
   previous response. The advertised compact_product_lifecycle_probe controller
-  scenario makes each positive response arm deterministic for the seeded
+  scenario makes each positive response arm deterministic for the prepared
   product.
+
+  The product and its pricing option are run-scoped fixture handles. The
+  runner seeds them when the seller advertises seed_product and
+  seed_pricing_option; otherwise it discovers a sandbox product that carries
+  the change rights this storyboard asserts and a USD price. Product
+  identities are compared with the bound handle, never the authored literal.
 
 agent:
   interaction_model: media_buy_seller
@@ -107,12 +113,119 @@ fixtures:
       currency: "USD"
       fixed_price: 18
 
+# The fixture discovery sweep reads context.account; without it a runner
+# falls back to the test kit's default account, which this storyboard
+# never provisions. This is the same sandbox account fixtures.accounts seeds.
+context:
+  account:
+    brand:
+      domain: "acmeoutdoor.example"
+    operator: "pinnacle-agency.example"
+    operator_unit:
+      id: "compliance-media_buy_seller_compact_product_lif-eed9dcaa"
+    sandbox: true
+
+# Seed first, so a seller that implements seed_* sees no change. Discovery
+# matches only what the steps assert: the change-term values copied from the
+# product's allowed_actions and a USD price for the USD brief and budget. The
+# terms_ref literal is a placeholder no real catalog carries, so the match
+# requires one to exist and the change-term check does not compare it.
+fixture_resolution:
+  products:
+    - handle: "compact_lifecycle_video"
+      strategies: [seed, discover]
+      match:
+        - path: /allowed_actions
+          operator: any_match
+          where:
+            - path: /action
+              operator: equals
+              value: decrease_budget
+            - path: /modes
+              operator: equals
+              value: [self_serve]
+            - path: /constraints/kind
+              operator: equals
+              value: budget
+            - path: /constraints/max_delta_percent
+              operator: equals
+              value: 50
+        - path: /allowed_actions
+          operator: any_match
+          where:
+            - path: /action
+              operator: equals
+              value: increase_budget
+            - path: /modes
+              operator: equals
+              value: [seller_managed]
+            - path: /allowed_statuses
+              operator: contains_all
+              value: [active]
+            - path: /sla/response_max
+              operator: equals
+              value: "PT30M"
+            - path: /sla/completion_max
+              operator: equals
+              value: "PT24H"
+            - path: /constraints/kind
+              operator: equals
+              value: budget
+            - path: /constraints/max_delta_percent
+              operator: equals
+              value: 20
+            - path: /terms_ref
+              operator: present
+        - path: /allowed_actions
+          operator: any_match
+          where:
+            - path: /action
+              operator: equals
+              value: extend_flight
+            - path: /modes
+              operator: equals
+              value: [seller_managed]
+            - path: /constraints/kind
+              operator: equals
+              value: flight
+            - path: /constraints/max_change
+              operator: equals
+              value:
+                interval: 7
+                unit: "days"
+        - path: /allowed_actions
+          operator: any_match
+          where:
+            - path: /action
+              operator: equals
+              value: resume
+            - path: /allowed_statuses
+              operator: contains_all
+              value: [paused]
+        - path: /pricing_options
+          operator: any_match
+          where:
+            - path: /currency
+              operator: equals
+              value: USD
+      context_outputs:
+        - key: __adcp_fixture_compact_lifecycle_product_id
+          path: product_id
+  pricing_options:
+    - product_handle: "compact_lifecycle_video"
+      handle: "compact_video_cpm"
+      strategies: [seed, discover]
+      match:
+        - path: /currency
+          operator: equals
+          value: USD
+
 phases:
   - id: prepare_lifecycle
     title: "Prepare deterministic compact lifecycle behavior"
     steps:
       - id: prepare_compact_product
-        title: "Prepare the seeded product"
+        title: "Prepare the bound product"
         task: comply_test_controller
         schema_ref: "compliance/comply-test-controller-request.json"
         response_schema_ref: "compliance/comply-test-controller-response.json"
@@ -141,17 +254,20 @@ phases:
             path: "simulated.prepared"
             value: true
             description: "The product is prepared for lifecycle testing"
-          - check: field_value
+          - check: field_present
             path: "simulated.product_id"
-            value: "compact_lifecycle_video"
-            description: "The controller prepared the seeded product"
+            description: "The controller names the product it prepared"
+          - check: field_equals_context
+            path: "simulated.product_id"
+            context_key: "__adcp_fixture_compact_lifecycle_product_id"
+            description: "The controller prepared the bound product"
 
   - id: discover_product
     title: "Discover a published product"
     depends_on: [prepare_lifecycle]
     steps:
       - id: list_seeded_product
-        title: "List the seeded video offer"
+        title: "List the bound offer"
         task: list_products
         schema_ref: "media-buy/list-products-request.json"
         response_schema_ref: "media-buy/list-products-response.json"
@@ -180,9 +296,12 @@ phases:
             path: "outcome"
             value: "listed"
             description: "The response contains a product page"
-          - check: field_value
+          - check: field_present
             path: "products[0].product_id"
-            value: "compact_lifecycle_video"
+            description: "The listed product carries its product ID"
+          - check: field_equals_context
+            path: "products[0].product_id"
+            context_key: "__adcp_fixture_compact_lifecycle_product_id"
             description: "The requested published product is discoverable"
           - check: field_contains
             path: "products[0].allowed_actions[*]"
@@ -262,8 +381,7 @@ phases:
               constraints:
                 kind: "budget"
                 max_delta_percent: 20
-              terms_ref: "https://seller.example/terms/budget-increase"
-            description: "The proposal binds mode, status, SLA, portable bounds, and the contract reference"
+            description: "The proposal binds mode, status, SLA, and portable bounds"
           - check: field_contains
             path: "proposals[0].commercial_terms.change_terms[*]"
             value:

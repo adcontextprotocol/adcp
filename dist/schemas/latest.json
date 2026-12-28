@@ -1,7 +1,7 @@
 {
-  "latest": "3.3.4",
-  "latest_stable": "3.3.4",
+  "latest": "3.3.7",
+  "latest_stable": "3.3.7",
   "channel": "stable",
-  "path": "/schemas/3.3.4/",
-  "index": "/schemas/3.3.4/index.json"
+  "path": "/schemas/3.3.7/",
+  "index": "/schemas/3.3.7/index.json"
 }
