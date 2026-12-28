@@ -87,6 +87,42 @@
       },
       "additionalProperties": true
     },
+    "accepted_ad_servers": {
+      "type": "array",
+      "x-added-in": "4.0.0",
+      "description": "Third-party ad-serving or tag vendors this product accepts creative tags from. When present, the seller accepts a third-party tag on this product only from a listed vendor; a tag from any other vendor is rejected at `sync_creatives` or assignment with `AD_SERVER_NOT_ACCEPTED`. When absent, the product has declared no restriction — that is not a promise that any vendor is accepted, the same reading as other optional creative_policy members. Applies only to tags the buyer supplies; hosted creative the seller serves itself is unaffected. Buyers pre-flight against `get_products` / `list_products` and choose an approved vendor before booking.",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "properties": {
+          "vendor": {
+            "$ref": "/schemas/core/brand-ref.json",
+            "description": "The ad-serving or tag vendor, identified the same way as other vendor references in the spec (for example, Celtra as `{ \"domain\": \"celtra.com\" }`)."
+          },
+          "hosts": {
+            "type": "array",
+            "description": "Serving hostnames a tag from this vendor may load from, canonicalized per /docs/reference/url-canonicalization. This is what the seller or a pre-flight check actually matches. Omit when the vendor's domain alone is enough to identify it.",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$"
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "asset_types": {
+            "type": "array",
+            "description": "Which tag-bearing asset content types this entry applies to. Absent means every third-party tag.",
+            "items": {
+              "$ref": "/schemas/enums/asset-content-type.json"
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          }
+        },
+        "required": ["vendor"],
+        "additionalProperties": true
+      }
+    },
     "accepted_verifiers": {
       "type": "array",
       "description": "Governance agents the seller operates, has allowlisted, or otherwise trusts to verify provenance claims via `get_creative_features`. Buyers attaching a `verify_agent` pointer on `embedded_provenance[]` or `watermarks[]` MUST select an `agent_url` that appears in this list (canonicalized per /docs/reference/url-canonicalization: lowercase scheme and host, strip default port, normalize path dot-segments) - the buyer is *representing* that they used a verifier the seller will recognize, not asserting unilateral routing. Sellers MUST reject `sync_creatives` submissions whose `verify_agent.agent_url` does not match any entry here with `PROVENANCE_VERIFIER_NOT_ACCEPTED`. The seller is the verifier-of-record: it is the seller, not the buyer, that decides which agent it will call. Publishing the list lets buyers pre-flight their creative shape against `get_products` and lets multiple buyers converge on the same verifier without coordinating with each other.",
