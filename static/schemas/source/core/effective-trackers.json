@@ -1,0 +1,29 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/effective-trackers.json",
+  "title": "Effective Trackers",
+  "x-added-in": "4.0.0",
+  "description": "The complete, trafficking-ready tracker set for one creative-to-package assignment, with the sender's own identity macros filled in. Answers 'what do I put in the ad server for this placement?' for hand-trafficked placements (direct deals, connected TV, a publisher whose ad server doesn't speak AdCP). Returned only when the caller opts in (include_effective_trackers on the request). Scoped to trackers a person puts in an ad server by hand; hosted-media playback trackers (start, quartiles, complete) are out of scope. Adds no new tracker semantics: a read of the trafficking-ready form of data AdCP already carries, and it MUST match what the sender actually sends for this assignment. A sender that can't fill its identity macros for this assignment MUST omit this block rather than return templates with identity tokens still in them.",
+  "type": "object",
+  "properties": {
+    "trackers": {
+      "type": "array",
+      "maxItems": 100,
+      "items": { "$ref": "/schemas/core/assignment-tracker.json" },
+      "description": "The creative's own trackers and this assignment's trackers together, in firing order. Unlike assignment-tracker.json elsewhere (which excludes the creative's own trackers), these url values have the sender's own identity macros (MEDIA_BUY_ID, PACKAGE_ID, CREATIVE_ID, and any declared in macro_declarations) filled for this assignment. Serve-time macros (CACHEBUSTER, TIMESTAMP, DOMAIN, APP_BUNDLE, consent macros, and the like) MUST remain as tokens for the ad server to fill. A reader MAY treat any remaining identity token in this array as a defect."
+    },
+    "landing_page_url": {
+      "$ref": "/schemas/core/macro-bearing-url.json",
+      "description": "The effective click-through as it should be trafficked for this assignment, with identity macros filled the same way as trackers. Serve-time macros remain as tokens."
+    },
+    "tag": {
+      "oneOf": [
+        { "$ref": "/schemas/core/assets/vast-asset.json" },
+        { "$ref": "/schemas/core/assets/daast-asset.json" }
+      ],
+      "description": "For formats whose trackers live inside a VAST or DAAST wrapper rather than as discrete URLs. Omit when the assignment's trackers are plain tracking pixels/scripts and there is no wrapper tag to traffic."
+    }
+  },
+  "minProperties": 1,
+  "additionalProperties": true
+}

@@ -53,6 +53,12 @@
       "description": "When true, include a near-real-time delivery snapshot for each package. Snapshots reflect the latest available entity-level stats from the platform (e.g., updated every ~15 minutes on GAM, ~1 hour on batch-only platforms). The staleness_seconds field on each snapshot indicates data freshness. If a snapshot cannot be returned, package.snapshot_unavailable_reason explains why. Defaults to false.",
       "default": false
     },
+    "include_effective_trackers": {
+      "type": "boolean",
+      "x-added-in": "4.0.0",
+      "description": "When true, include effective_trackers on each package's creative_approvals row: the complete trafficking-ready tracker set for that creative-to-package assignment, with the sender's own identity macros filled in. For hand-trafficked placements (direct deals, connected TV, a publisher whose ad server doesn't speak AdCP). Defaults to false.",
+      "default": false
+    },
     "include_history": {
       "type": "integer",
       "description": "When present, include the last N revision history entries for each media buy (returns min(N, available entries)). Each entry contains revision number, timestamp, actor, and a summary of what changed. Omit or set to 0 to exclude history (default). Recommended: 5-10 for monitoring, 50+ for audit.",

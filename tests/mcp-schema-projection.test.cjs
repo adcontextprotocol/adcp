@@ -143,8 +143,11 @@ const ACTIVE_SURFACE_VERSION = semver.prerelease(PACKAGE_VERSION)
 // brand_kit_override.fonts (#9604) reaches 15 media-buy inputs through the brand
 // reference; the context measures 499,254 bytes / 487.55 KiB (487,104 without
 // fonts), so bound it at 488 KiB.
+// effective_trackers (#8950) on list_creatives/get_media_buys reaches the
+// media-buy model-context input through include_effective_trackers; the
+// context measures 499,721 bytes / 488.01 KiB, so bound it at 489 KiB.
 const MODEL_CONTEXT_BUDGET_KIB = {
-  'media-buy': 488,
+  'media-buy': 489,
   creative: 410,
 };
 // Keep parity compilation materially tighter than the 4 MiB protocol schema

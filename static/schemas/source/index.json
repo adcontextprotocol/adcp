@@ -457,6 +457,10 @@
           "$ref": "/schemas/core/assignment-tracker.json",
           "description": "Assignment-scoped measurement tracker fired in addition to creative trackers"
         },
+        "effective-trackers": {
+          "$ref": "/schemas/core/effective-trackers.json",
+          "description": "Complete trafficking-ready tracker set for one creative-to-package assignment, with identity macros filled in"
+        },
         "creative-assignment": {
           "$ref": "/schemas/core/creative-assignment.json",
           "description": "Assignment of a creative asset to a package"
