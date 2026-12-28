@@ -20,7 +20,7 @@
       "pricing_model": "cpv",
       "currency": "USD",
       "floor_price": 0.05,
-      "parameters": {
+      "params": {
         "view_threshold": {
           "duration_seconds": 30
         }

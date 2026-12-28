@@ -38,7 +38,7 @@ narrative: |
   This is the count-honesty half of the invariant: an agent that returns
   `total_count: 2` while three creatives are seeded is hiding inventory
   the way `has_more: false` would, just on a different field.
-  `query_summary.total_matching` is required by the response schema and
+  `query_summary.total_count` is required by the response schema and
   asserted unconditionally; `query_summary.returned` MUST equal the size
   of each page's slice (2 on the continuation page, 1 on the terminal
   page) — drift here flags an agent whose summary numbers don't match
@@ -176,9 +176,9 @@ phases:
             path: "pagination.cursor"
             description: "has_more=true requires a cursor — without one the caller cannot continue"
           - check: field_value
-            path: "query_summary.total_matching"
+            path: "query_summary.total_count"
             value: 3
-            description: "Three fixtures seeded — total_matching MUST reflect the full result set, not just this page"
+            description: "Three fixtures seeded — total_count MUST reflect the full result set, not just this page"
           - check: field_value
             path: "query_summary.returned"
             value: 2
@@ -252,9 +252,9 @@ phases:
             allowed_values: [null]
             description: "Terminal page MUST omit cursor (null also accepted for clients that explicitly clear the field)"
           - check: field_value
-            path: "query_summary.total_matching"
+            path: "query_summary.total_count"
             value: 3
-            description: "total_matching MUST stay stable across pages — drift between pages is a query-summary bug"
+            description: "total_count MUST stay stable across pages — drift between pages is a query-summary bug"
           - check: field_value
             path: "query_summary.returned"
             value: 1

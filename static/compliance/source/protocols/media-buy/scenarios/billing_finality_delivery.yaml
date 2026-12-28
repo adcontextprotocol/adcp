@@ -148,7 +148,7 @@ phases:
                   vendor:
                     domain: "measurementvendor.example"
                   measurement_window: "post_sivt"
-                  max_variance_percent: 5
+                  max_variance_percentage: 5
                 makegood_policy:
                   available_remedies: ["credit"]
           idempotency_key: "$generate:uuid_v4#billing_finality_delivery_create_media_buy"

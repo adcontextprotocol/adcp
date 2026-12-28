@@ -84,16 +84,16 @@ fixtures:
           allowed_statuses: ["pending_creatives", "pending_start", "active", "paused"]
           constraints:
             kind: "budget"
-            max_delta_percent: 50
+            max_delta_percentage: 50
         - action: "increase_budget"
           modes: ["seller_managed"]
           allowed_statuses: ["active"]
           sla:
-            response_max: "PT30M"
-            completion_max: "PT24H"
+            max_response_duration: "PT30M"
+            max_completion_duration: "PT24H"
           constraints:
             kind: "budget"
-            max_delta_percent: 20
+            max_delta_percentage: 20
           terms_ref: "https://seller.example/terms/budget-increase"
         - action: "extend_flight"
           modes: ["seller_managed"]
@@ -147,7 +147,7 @@ fixture_resolution:
             - path: /constraints/kind
               operator: equals
               value: budget
-            - path: /constraints/max_delta_percent
+            - path: /constraints/max_delta_percentage
               operator: equals
               value: 50
         - path: /allowed_actions
@@ -162,16 +162,16 @@ fixture_resolution:
             - path: /allowed_statuses
               operator: contains_all
               value: [active]
-            - path: /sla/response_max
+            - path: /sla/max_response_duration
               operator: equals
               value: "PT30M"
-            - path: /sla/completion_max
+            - path: /sla/max_completion_duration
               operator: equals
               value: "PT24H"
             - path: /constraints/kind
               operator: equals
               value: budget
-            - path: /constraints/max_delta_percent
+            - path: /constraints/max_delta_percentage
               operator: equals
               value: 20
             - path: /terms_ref
@@ -311,7 +311,7 @@ phases:
               allowed_statuses: ["active"]
               constraints:
                 kind: "budget"
-                max_delta_percent: 20
+                max_delta_percentage: 20
             description: "Product discovery exposes an advisory status-scoped budget bound"
 
   - id: request_draft
@@ -366,7 +366,7 @@ phases:
               service_mode: "self_serve"
               constraints:
                 kind: "budget"
-                max_delta_percent: 50
+                max_delta_percentage: 50
             description: "The proposal materializes the product template as a binding decrease right"
           - check: field_contains
             path: "proposals[0].commercial_terms.change_terms[*]"
@@ -376,11 +376,11 @@ phases:
               service_mode: "seller_managed"
               allowed_statuses: ["active"]
               processing_sla:
-                response_max: "PT30M"
-                completion_max: "PT24H"
+                max_response_duration: "PT30M"
+                max_completion_duration: "PT24H"
               constraints:
                 kind: "budget"
-                max_delta_percent: 20
+                max_delta_percentage: 20
             description: "The proposal binds mode, status, SLA, and portable bounds"
           - check: field_contains
             path: "proposals[0].commercial_terms.change_terms[*]"
@@ -588,7 +588,7 @@ phases:
               allowed_statuses: ["active"]
               constraints:
                 kind: "budget"
-                max_delta_percent: 20
+                max_delta_percentage: 20
             description: "Acceptance preserves status-scoped rights even when they are not currently available"
 
   - id: control_accepted_buy

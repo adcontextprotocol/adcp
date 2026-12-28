@@ -384,7 +384,7 @@
                   "required": [
                     "recorded_at",
                     "start_time",
-                    "stop_time"
+                    "end_time"
                   ],
                   "properties": {
                     "recorded_at": {
@@ -393,7 +393,7 @@
                     "start_time": {
                       "$ref": "#/definitions/instant"
                     },
-                    "stop_time": {
+                    "end_time": {
                       "$ref": "#/definitions/instant"
                     }
                   },

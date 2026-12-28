@@ -27,7 +27,8 @@
  *
  * Examples, defaults, const and enum values are never walked as schemas.
  * Properties declared inside if/then/else/not/dependencies refine a property
- * declared elsewhere, so only `casing` applies to them.
+ * declared elsewhere, and a property schema of `false` forbids a name, so
+ * only `casing` applies to them.
  *
  * lint-property-names-registry.json holds the reviewed choices: synonym
  * groups, permanent exemptions with a reason each (the A2UI mirror schemas,
@@ -260,7 +261,9 @@ function collectProperties(registry) {
           path: `${document.relativePath}#${childPointer}`,
           name,
           schema: child,
-          refinement: REFINEMENT_SEGMENT.test(childPointer),
+          // `false` forbids the name rather than declaring a value, so only
+          // casing applies, as for a refinement.
+          refinement: REFINEMENT_SEGMENT.test(childPointer) || child === false,
         });
       }
     }

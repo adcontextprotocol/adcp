@@ -390,7 +390,7 @@ function flightTimeline(buy) {
   const priors = (buy.flight_history ?? [])
     .map((entry, index) => ({
       until: instant(entry.recorded_at, `flight_history[${index}].recorded_at`),
-      flight: { start: instant(entry.start_time, `flight_history[${index}].start_time`), stop: instant(entry.stop_time, `flight_history[${index}].stop_time`) },
+      flight: { start: instant(entry.start_time, `flight_history[${index}].start_time`), stop: instant(entry.end_time, `flight_history[${index}].end_time`) },
     }))
     .sort((a, b) => a.until - b.until);
   const current = flightOf(buy, buy.media_buy_id);

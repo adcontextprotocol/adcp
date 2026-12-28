@@ -7,7 +7,7 @@
       "en": "Kiran Learning Trust"
     }
   ],
-  "last_updated": "2026-05-27T00:00:00Z",
+  "updated_at": "2026-05-27T00:00:00Z",
   "url": "https://kiran-learning.example",
   "description": "Fictional foundation brand focused on expanding access to education, skills, and community opportunity.",
   "industries": [
@@ -227,7 +227,7 @@
         "md": "16px",
         "lg": "24px",
         "xl": "40px",
-        "2xl": "64px"
+        "xxl": "64px"
       }
     },
     "logo_placement": {
@@ -271,7 +271,7 @@
           "partner_campaign",
           "program_material"
         ],
-        "minimum_size": {
+        "min_size": {
           "height": "24px"
         },
         "clear_space": "1x full mark height",

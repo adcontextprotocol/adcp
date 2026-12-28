@@ -46,7 +46,7 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 255,
-              "description": "Opaque version of the persisted configuration. Compare only for equality and return it as expected_configuration_version on a later guarded replacement."
+              "description": "Opaque version of the persisted configuration. Compare only for equality and return it as expected_config_version on a later guarded replacement."
             },
             "config": {
               "$ref": "/schemas/core/principal-state.json"
@@ -88,7 +88,7 @@
             }
           },
           "required": ["kind", "action", "dry_run"],
-          "not": { "anyOf": [{ "required": ["destination_ref"] }, { "required": ["configuration_version"] }] },
+          "not": { "anyOf": [{ "required": ["destination_ref"] }, { "required": ["config_version"] }] },
           "additionalProperties": true
         },
         {

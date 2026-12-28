@@ -256,7 +256,7 @@ phases:
             path: "products[0].forecast.generated_at"
             description: "Availability snapshot declares when it was computed"
           - check: field_present
-            path: "products[0].forecast.valid_until"
+            path: "products[0].forecast.expires_at"
             description: "Availability snapshot declares its freshness bound — it is never a hold"
           - check: field_value
             path: "products[0].forecast.points[0].dimensions[0].kind"

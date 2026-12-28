@@ -69,7 +69,7 @@
               {
                 "anyOf": [
                   {
-                    "required": ["progress_percent"]
+                    "required": ["progress_percentage"]
                   },
                   {
                     "required": ["progress_seconds"]

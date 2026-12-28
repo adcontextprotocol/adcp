@@ -43,7 +43,7 @@
             "field": "budget.total",
             "suggestion": "Increase budget to at least 500 USD",
             "details": {
-              "minimum_budget": 500,
+              "min_budget": 500,
               "currency": "USD"
             }
           }
@@ -56,7 +56,7 @@
         "field": "budget.total",
         "suggestion": "Increase budget to at least 500 USD",
         "details": {
-          "minimum_budget": 500,
+          "min_budget": 500,
           "currency": "USD"
         }
       },

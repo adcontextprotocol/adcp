@@ -106,19 +106,19 @@ fixtures:
         - action: "increase_budget"
           modes: ["self_serve"]
           sla:
-            response_max: "PT5M"
-            completion_max: "PT1H"
+            max_response_duration: "PT5M"
+            max_completion_duration: "PT1H"
         - action: "extend_flight"
           modes: ["requires_approval"]
           sla:
-            response_max: "PT4H"
-            completion_max: "P2D"
+            max_response_duration: "PT4H"
+            max_completion_duration: "P2D"
           terms_ref: "terms://available-actions/extension"
         - action: "cancel"
           modes: ["requires_approval"]
           sla:
-            response_max: "PT1H"
-            completion_max: "P1D"
+            max_response_duration: "PT1H"
+            max_completion_duration: "P1D"
         - action: "decrease_budget"
           modes: ["self_serve"]
           allowed_statuses: ["paused"]
@@ -180,8 +180,8 @@ phases:
               action: "increase_budget"
               modes: ["self_serve"]
               sla:
-                response_max: "PT5M"
-                completion_max: "PT1H"
+                max_response_duration: "PT5M"
+                max_completion_duration: "PT1H"
             description: "Product advertises the self-serve budget action"
           - check: field_contains
             path: "products[0].allowed_actions[*]"
@@ -189,8 +189,8 @@ phases:
               action: "extend_flight"
               modes: ["requires_approval"]
               sla:
-                response_max: "PT4H"
-                completion_max: "P2D"
+                max_response_duration: "PT4H"
+                max_completion_duration: "P2D"
               terms_ref: "terms://available-actions/extension"
             description: "Product advertises the approval-routed flight extension action"
           - check: field_contains
@@ -199,8 +199,8 @@ phases:
               action: "cancel"
               modes: ["requires_approval"]
               sla:
-                response_max: "PT1H"
-                completion_max: "P1D"
+                max_response_duration: "PT1H"
+                max_completion_duration: "P1D"
             description: "Product advertises the approval-routed cancellation action"
           - check: field_contains
             path: "products[0].allowed_actions[*]"
@@ -328,8 +328,8 @@ phases:
               action: "increase_budget"
               mode: "self_serve"
               sla:
-                response_max: "PT5M"
-                completion_max: "PT1H"
+                max_response_duration: "PT5M"
+                max_completion_duration: "PT1H"
             description: "Created buy carries the self-serve budget action from product allowed_actions"
           - check: field_contains
             path: "available_actions[*]"

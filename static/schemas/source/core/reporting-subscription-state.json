@@ -89,7 +89,7 @@
         "withheld_period_count": {
           "type": "integer",
           "minimum": 0,
-          "description": "Owed periods that ended at or before unauthorized_at but were not delivered by then. They are withheld, not missing, and never count as seller delay. If authority returns, they are owed again, due at the re-grant time plus the offering's delivery_sla."
+          "description": "Owed periods that ended at or before unauthorized_at but were not delivered by then. They are withheld, not missing, and never count as seller delay. If authority returns, they are owed again, due at the re-grant time plus the offering's delivery_sla_duration."
         },
         "withheld_reporting_obligation_ids": {
           "type": "array",

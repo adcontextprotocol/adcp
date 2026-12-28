@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/enums/availability-status.json",
   "title": "Availability Status",
-  "description": "Bookability of the inventory a forecast row describes, as of the forecast's generated_at. A snapshot, never a hold: valid_until bounds freshness, and proposal finalization or purchase remains the commitment boundary.",
+  "description": "Bookability of the inventory a forecast row describes, as of the forecast's generated_at. A snapshot, never a hold: expires_at bounds freshness, and proposal finalization or purchase remains the commitment boundary.",
   "type": "string",
   "enum": ["available", "unavailable"],
   "enumDescriptions": {

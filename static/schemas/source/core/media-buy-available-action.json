@@ -39,7 +39,7 @@
       "x-added-in": "4.0.0",
       "pattern": "^P(?!$)(\\d+Y)?(\\d+M)?(\\d+D)?(T(\\d+H)?(\\d+M)?(\\d+S)?)?$",
       "examples": ["PT24H", "P1D"],
-      "description": "ISO 8601 duration, in elapsed time, from seller receipt of a creative review submission to the approved or rejected decision that most submissions get, as the seller or its platform publishes it. Informational and never a commitment: a buyer MUST NOT treat a decision that takes longer as a breach. SHOULD NOT exceed review_sla.completion_max when both are present."
+      "description": "ISO 8601 duration, in elapsed time, from seller receipt of a creative review submission to the approved or rejected decision that most submissions get, as the seller or its platform publishes it. Informational and never a commitment: a buyer MUST NOT treat a decision that takes longer as a breach. SHOULD NOT exceed review_sla.max_completion_duration when both are present."
     },
     "change_term_id": {
       "$ref": "/schemas/core/media-buy-change-term-id.json"

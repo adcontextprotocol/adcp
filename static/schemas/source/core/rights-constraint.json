@@ -82,7 +82,7 @@
     "impression_cap": {
       "type": "integer",
       "minimum": 1,
-      "description": "Maximum total impressions allowed for the full validity period (valid_from to valid_until). This is the absolute cap across all creatives using this rights grant, not a per-creative or per-period limit."
+      "description": "Maximum total impressions allowed for the full validity period (valid_from to expires_at). This is the absolute cap across all creatives using this rights grant, not a per-creative or per-period limit."
     },
     "right_type": {
       "$ref": "/schemas/enums/right-type.json",

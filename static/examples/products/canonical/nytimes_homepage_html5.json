@@ -52,7 +52,7 @@
         "max_polite_load_kb": 500,
         "host_initiated_subload": true,
         "max_animation_duration_ms": 30000,
-        "max_cpu_load_percent": 30,
+        "max_cpu_load_percentage": 30,
         "om_sdk_required": true,
         "clicktag_macro": "clickTag",
         "backup_image_required": true,

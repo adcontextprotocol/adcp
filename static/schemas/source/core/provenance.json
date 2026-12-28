@@ -79,7 +79,7 @@
     },
     "declared_at": {
       "$ref": "/schemas/core/timestamp.json",
-      "description": "When this provenance claim was made (ISO 8601). Distinct from created_time, which records when the content itself was produced. A provenance claim may be attached well after content creation, for example when retroactively declaring AI involvement for regulatory compliance."
+      "description": "When this provenance claim was made (ISO 8601). Distinct from created_at, which records when the content itself was produced. A provenance claim may be attached well after content creation, for example when retroactively declaring AI involvement for regulatory compliance."
     },
     "created_time": {
       "deprecated": true,

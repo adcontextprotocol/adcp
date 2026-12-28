@@ -23,7 +23,7 @@
     "basis": {
       "type": "string",
       "enum": ["daily", "lifetime"],
-      "description": "Period of the constrained budget identified by budget_field, or by error.field when it unambiguously names a budget control. daily does not imply hard-cap or averaged semantics. lifetime applies to a package or media-buy lifetime budget. Omission means undeclared; buyers must not infer a period from minimum_budget alone.",
+      "description": "Period of the constrained budget identified by budget_field, or by error.field when it unambiguously names a budget control. daily does not imply hard-cap or averaged semantics. lifetime applies to a package or media-buy lifetime budget. Omission means undeclared; buyers must not infer a period from min_budget alone.",
       "x-added-in": "3.3.0"
     },
     "constraint": {

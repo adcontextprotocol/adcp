@@ -193,7 +193,7 @@ signals:
       pricing:
         - pricing_option_id: "po_prism_churn_pom"
           model: "percent_of_media"
-          percent: 12
+          percentage: 12
           max_cpm: 3.00
           currency: "USD"
 

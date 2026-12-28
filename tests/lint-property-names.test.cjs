@@ -145,3 +145,8 @@ test('baseline growth: without the rename, a moved site is growth', () => {
   const moved = { rule: 'suffix-type', site: 'core/a.json#/properties/params/properties/min_duration' };
   assert.deepEqual(baselineGrowth([moved], PREVIOUS, []), [moved]);
 });
+
+test('a property schema of false forbids the name and is judged only on casing', () => {
+  assert.deepEqual(run({ max_completion_duration: false }), []);
+  assert.deepEqual(run({ maxCompletion: false }), ['casing core/thing.json#/properties/maxCompletion']);
+});

@@ -18,6 +18,6 @@
   "dimensions": ["date", "media_buy_id"],
   "restatement_policy": { "source_requery_duration": "P7D", "emit_only_on_content_change": true, "official_correction_mode": "adjustments_only" },
   "finality_policies": [
-    { "finality_policy_id": "billing-close-v1", "basis": "contractual_cutoff", "duration_after_period_end": "PT4H" }
+    { "finality_policy_id": "billing-close-v1", "basis": "contractual_cutoff", "after_period_end_duration": "PT4H" }
   ]
 }

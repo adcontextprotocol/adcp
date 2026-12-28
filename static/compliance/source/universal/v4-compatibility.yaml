@@ -1468,13 +1468,6 @@ renames:
     vector: v4-renames/8902/protocol-sync-principal-response-result-oneof0
   - issue: 8902
     change: rename
-    site_3_3: "registries/v1-canonical-mapping.json#/properties/mappings/items/properties/v2"
-    site_4_0: "registries/v1-canonical-mapping.json#/properties/mappings/items/properties/v2"
-    properties:
-      parameters: params
-    vector: v4-renames/8902/registries-v1-canonical-mapping-mappings-v2
-  - issue: 8902
-    change: rename
     site_3_3: "signals/get-signals-async-response-working.json#"
     site_4_0: "signals/get-signals-async-response-working.json#"
     properties:
@@ -1544,6 +1537,7 @@ renames:
     site_4_0: "core/escalation-sla.json#"
     properties:
       response_max: max_response_duration
+      completion_max: max_completion_duration
     vector: v4-renames/8902/core-escalation-sla
   - issue: 8902
     change: rename
@@ -1588,3 +1582,10 @@ renames:
     properties:
       2xl: xxl
     vector: v4-renames/8902/brand-spacing-scale
+  - issue: 8902
+    change: rename
+    site_3_3: "signals/get-signals-request.json#/properties/fields/items"
+    site_4_0: "signals/get-signals-request.json#/properties/fields/items"
+    values:
+      last_updated: updated_at
+    vector: v4-renames/8902/signals-get-signals-request-fields

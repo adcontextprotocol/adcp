@@ -285,7 +285,7 @@ phases:
         stateful: true
         sample_request:
           idempotency_key: "$generate:uuid_v4#reporting_subscription_capacity_subscribe"
-          configuration:
+          config:
             reporting_subscriptions:
               - subscription_id: "capacity-feed"
                 subscription_version: 1
@@ -303,15 +303,15 @@ phases:
           - check: response_schema
             description: "The applied response matches sync-principal-response.json"
           - check: field_equals_context
-            path: "result.configuration.reporting_subscriptions[0].accounts_with_exceptions[0].account_id"
+            path: "result.config.reporting_subscriptions[0].accounts_with_exceptions[0].account_id"
             context_key: "capacity_d_id"
             description: "The account authorized last waits for capacity"
           - check: field_value
-            path: "result.configuration.reporting_subscriptions[0].accounts_with_exceptions[0].reasons[0]"
+            path: "result.config.reporting_subscriptions[0].accounts_with_exceptions[0].reasons[0]"
             value: "capacity"
             description: "The exception reason is capacity"
           - check: field_value
-            path: "result.configuration.reporting_subscriptions[0].accounts_with_exceptions_count"
+            path: "result.config.reporting_subscriptions[0].accounts_with_exceptions_count"
             value: 1
             description: "Only one account waits"
 
@@ -432,10 +432,10 @@ phases:
           - check: response_schema
             description: "The readback matches get-principal-response.json"
           - check: field_equals_context
-            path: "result.configuration.reporting_subscriptions[0].accounts_unauthorized[0].account_id"
+            path: "result.config.reporting_subscriptions[0].accounts_unauthorized[0].account_id"
             context_key: "capacity_a_id"
             description: "The revoked account is listed under accounts_unauthorized"
           - check: field_value
-            path: "result.configuration.reporting_subscriptions[0].accounts_with_exceptions_count"
+            path: "result.config.reporting_subscriptions[0].accounts_with_exceptions_count"
             value: 0
             description: "No account waits for capacity any more"

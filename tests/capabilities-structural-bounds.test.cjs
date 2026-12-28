@@ -27,7 +27,10 @@ const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
 const security = read('docs/building/by-layer/L1/security.mdx');
 
 // The documented worst case. Update security.mdx with this number.
-const DOCUMENTED_WORST_CASE_BYTES = 110_973_691;
+// #8902 moved it from 110,973,691: renamed 4.0 property names, and the old
+// names kept beside them (deprecated until 5.0.0) in schemas that documents
+// read without version negotiation also reach.
+const DOCUMENTED_WORST_CASE_BYTES = 110_989_013;
 const DOCUMENTED_OPEN_POSITIONS = 195;
 
 const rows = bounds.coverage();

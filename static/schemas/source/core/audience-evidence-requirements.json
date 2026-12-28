@@ -73,7 +73,7 @@
           }
         }
       ],
-      "description": "Maximum age at evaluation time measured from last_updated. Campaign-relative duration is not valid for evidence age."
+      "description": "Maximum age at evaluation time measured from updated_at. Campaign-relative duration is not valid for evidence age."
     },
     "methodology_documentation_required": {
       "type": "boolean",

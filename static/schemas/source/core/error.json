@@ -75,7 +75,7 @@
           },
           "schema_path": {
             "type": "string",
-            "description": "Optional. JSON Schema tree path of the rejecting keyword (e.g. '#/properties/packages/items/oneOf/1'). 3.1+ consumers SHOULD prefer `schema_id`; `schema_path` is retained for 3.0.x compatibility (renamed to `schema_path` in a future major). See error-handling.mdx for the validator-internals production-emit rules.",
+            "description": "Optional. JSON Schema tree path of the rejecting keyword (e.g. '#/properties/packages/items/oneOf/1'). 3.1+ consumers SHOULD prefer `schema_id`; `schema_path` is retained for 3.0.x compatibility (3.x releases name it `schemaPath`; 4.0 renamed it). See error-handling.mdx for the validator-internals production-emit rules.",
             "x-max-length-4.0": 256
           },
           "schema_id": {

@@ -96,7 +96,7 @@
             },
             "effective_rate": {
               "type": "number",
-              "description": "Actual collection rate achieved (total_collected / total_deliveries)"
+              "description": "Actual collection rate achieved (total_collected / delivery_count)"
             }
           }
         },
