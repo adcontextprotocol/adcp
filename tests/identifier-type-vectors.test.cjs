@@ -93,7 +93,8 @@ describe('every core type with a pattern has a valid and an invalid vector', () 
   it('cites a source for each pattern', () => {
     const identifier = readSchema('/schemas/core/identifier.json');
     for (const branch of identifier.allOf.filter((b) => !['domain', 'subdomain'].includes(b.if.properties.type.const))) {
-      assert.match(branch.$comment ?? '', /https:\/\/(web\.archive\.org\/web\/\d{14}\/|github\.com\/[^/]+\/[^/]+\/blob\/[0-9a-f]{40}\/|www\.rfc-editor\.org\/rfc\/)/,
+      const source = (branch.$comment ?? '').split(/\s+/).find((word) => word.startsWith('https://')) ?? '';
+      assert.match(source, /^https:\/\/(?:web\.archive\.org\/web\/\d{14}\/|github\.com\/[^/]+\/[^/]+\/blob\/[0-9a-f]{40}\/|www\.rfc-editor\.org\/rfc\/)/,
         `${JSON.stringify(branch.if.properties.type)} cites an archived or pinned source`);
     }
   });
