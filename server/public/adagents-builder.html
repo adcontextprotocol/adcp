@@ -1819,7 +1819,7 @@
       "tags": ["premium"]
     }
   ],
-  "last_updated": "2025-01-10T12:00:00Z"
+  "updated_at": "2025-01-10T12:00:00Z"
 }</pre
             >
 
@@ -2264,6 +2264,8 @@
           adagents = {
             $schema: 'https://adcontextprotocol.org/schemas/v3/adagents.json',
             authoritative_location: authLocation || 'https://cdn.example.com/adagents/v3/adagents.json',
+            // updated_at for 4.0 readers; last_updated for 3.x readers until 5.0 (#8902).
+            updated_at: new Date().toISOString(),
             last_updated: new Date().toISOString(),
           };
         } else {
@@ -2306,6 +2308,8 @@
 
               return agentObj;
             }),
+            // updated_at for 4.0 readers; last_updated for 3.x readers until 5.0 (#8902).
+            updated_at: new Date().toISOString(),
             last_updated: new Date().toISOString(),
           };
 
@@ -4841,6 +4845,8 @@
           data = {
             $schema: 'https://adcontextprotocol.org/schemas/v3/adagents.json',
             authoritative_location: authLocation,
+            // updated_at for 4.0 readers; last_updated for 3.x readers until 5.0 (#8902).
+            updated_at: new Date().toISOString(),
             last_updated: new Date().toISOString(),
           };
         } else {
@@ -4848,6 +4854,8 @@
           data = {
             $schema: 'https://adcontextprotocol.org/schemas/v3/adagents.json',
             authorized_agents: state.agents,
+            // updated_at for 4.0 readers; last_updated for 3.x readers until 5.0 (#8902).
+            updated_at: new Date().toISOString(),
             last_updated: new Date().toISOString(),
           };
 
@@ -5048,8 +5056,10 @@
             stripGeneratedAllTag(result.data.validation.raw_data);
             // File exists and is valid
             state.fileFound = true;
-            const lastUpdated = result.data.validation.raw_data.last_updated
-              ? new Date(result.data.validation.raw_data.last_updated).toLocaleDateString()
+            const updatedAt = result.data.validation.raw_data.updated_at
+              ?? result.data.validation.raw_data.last_updated;
+            const lastUpdated = updatedAt
+              ? new Date(updatedAt).toLocaleDateString()
               : 'Unknown';
             document.getElementById('file-status').innerHTML = `✅ Found • Last updated: ${lastUpdated}`;
 

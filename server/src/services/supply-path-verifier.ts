@@ -198,6 +198,7 @@ const UNDERSTOOD_GRANT_FIELDS = new Set([
   'exclusive',
   'signing_keys',
   'encryption_keys',
+  'updated_at',
   'last_updated',
 ]);
 function unsupportedConstraints(entry: Record<string, unknown>): string[] {

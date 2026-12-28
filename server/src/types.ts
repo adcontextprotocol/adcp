@@ -293,6 +293,8 @@ export interface AdAgentsJson {
   properties?: PropertyDefinition[];
   placements?: PlacementDefinition[];
   placement_tags?: Record<string, PlacementTagDefinition>;
+  updated_at?: string;
+  /** Deprecated in 4.0: use `updated_at`. Read beside it until 5.0. */
   last_updated?: string;
 }
 

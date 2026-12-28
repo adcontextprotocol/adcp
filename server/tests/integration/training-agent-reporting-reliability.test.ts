@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { createTrainingAgentRouter } from '../../src/training-agent/index.js';
 import { clearAccountStore } from '../../src/training-agent/account-handlers.js';
 import { validateSourceSchema } from '../../src/training-agent/source-schema.js';
+import { namesIn4_0, REPORTING_STATUS_FIELDS_RENAMED_IN_4_0 } from '../../src/training-agent/served-field-renames.js';
 
 /**
  * Validate the Reliable Reporting wire shape against the in-repo source
@@ -14,7 +15,12 @@ import { validateSourceSchema } from '../../src/training-agent/source-schema.js'
  * projection once the SDK is regenerated from RC.3 schemas.
  */
 function expectReliableReportingWireShape(response: unknown): void {
-  const validation = validateSourceSchema('media-buy/get-reporting-status-response.json', response);
+  // A 3.x response names the schedule SLA delivery_sla; read it with the 4.0
+  // names the source schemas use (#8902).
+  const validation = validateSourceSchema(
+    'media-buy/get-reporting-status-response.json',
+    namesIn4_0(response, REPORTING_STATUS_FIELDS_RENAMED_IN_4_0),
+  );
   expect(validation.errors, JSON.stringify(validation.errors)).toEqual([]);
   expect(validation.valid).toBe(true);
 }
@@ -314,7 +320,7 @@ describe('sales training-agent reporting Core exercise', () => {
         success: true,
         simulated: {
           account_id: configuredAccountId,
-          resolved_configuration: expect.objectContaining({ schedule: { period_duration: 'PT1H', alignment: 'utc', delivery_sla: 'PT1H' } }),
+          resolved_configuration: expect.objectContaining({ schedule: { period_duration: 'PT1H', alignment: 'utc', delivery_sla_duration: 'PT1H' } }),
           period: { start: '2026-08-01T00:00:00.000Z', end: '2026-08-01T01:00:00.000Z' },
           expected_at: '2026-08-01T02:00:00.000Z',
           recovery_deadline: '2026-08-01T04:00:00.000Z',

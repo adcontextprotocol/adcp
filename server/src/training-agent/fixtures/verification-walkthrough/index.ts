@@ -37,6 +37,7 @@ export const NORTHWIND_BRAND_JSON = {
         'Northwind Media sales agent — sells StreamHaus CTV inventory under delegated authority.',
     },
   ],
+  updated_at: '2026-04-12T10:00:00Z',
   last_updated: '2026-04-12T10:00:00Z',
 } as const;
 
@@ -61,6 +62,7 @@ export const STREAMHAUS_BRAND_JSON = {
         'StreamHaus internal sales agent — publisher-direct path. Most inventory routes through Northwind Media under delegated authority (see adagents.json).',
     },
   ],
+  updated_at: '2026-04-12T10:00:00Z',
   last_updated: '2026-04-12T10:00:00Z',
 } as const;
 
@@ -102,6 +104,7 @@ export const STREAMHAUS_ADAGENTS_JSON = {
       ],
     },
   ],
+  updated_at: '2026-04-12T10:00:00Z',
   last_updated: '2026-04-12T10:00:00Z',
 } as const;
 
@@ -133,6 +136,7 @@ export const SPORTSHAUS_HOLDINGS_BRAND_JSON = {
     name: 'Sportshaus Brand Operations',
     email: 'brands@sportshaus-holdings.example',
   },
+  updated_at: '2026-04-12T10:00:00Z',
   last_updated: '2026-04-12T10:00:00Z',
 } as const;
 

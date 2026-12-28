@@ -1441,6 +1441,9 @@ export class HTTPServer {
               "jwks_uri": "https://adcontextprotocol.org/.well-known/jwks.json"
             }
           ],
+          // brand.json is read without version negotiation: updated_at for
+          // 4.0 readers, last_updated for 3.x readers until 5.0 (#8902).
+          "updated_at": new Date().toISOString().slice(0, 19) + 'Z',
           "last_updated": new Date().toISOString().slice(0, 19) + 'Z'
         });
       }

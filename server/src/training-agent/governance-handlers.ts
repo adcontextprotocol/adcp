@@ -23,6 +23,7 @@ import type {
   SessionState,
 } from './types.js';
 import { servesReleaseBefore } from './types.js';
+import { namesForServedRelease, namesIn4_0, PLAN_AUDIT_LOG_FIELDS_RENAMED_IN_4_0, SYNC_PLANS_FIELDS_RENAMED_IN_4_0 } from './served-field-renames.js';
 import { canonicalize, type BrandReference } from '@adcp/sdk';
 import {
   getSession,
@@ -502,14 +503,14 @@ interface SyncPlanInput {
     currency: string;
     reallocation_threshold?: number;
     reallocation_unlimited?: boolean;
-    per_seller_max_pct?: number;
-    allocations?: Record<string, { amount?: number; max_pct?: number }>;
+    per_seller_max_percentage?: number;
+    allocations?: Record<string, { amount?: number; max_percentage?: number }>;
     periods?: unknown;
     accounting_mode?: 'gross_commitment' | 'verified_net_cost';
   };
   human_review_required?: boolean;
   flight: { start: string; end: string };
-  channels?: { required?: string[]; allowed?: string[]; mix_targets?: Record<string, { min_pct?: number; max_pct?: number }> };
+  channels?: { required?: string[]; allowed?: string[]; mix_targets?: Record<string, { min_percentage?: number; max_percentage?: number }> };
   countries?: string[];
   regions?: string[];
   delegations?: Array<{ agent_url: string; authority: string; budget_limit?: { amount: number; currency: string }; markets?: string[]; expires_at?: string }>;
@@ -782,7 +783,8 @@ export const GOVERNANCE_TOOLS = [
                   reallocation_threshold: { type: 'number', minimum: 0, description: 'Amount above which reallocations require human escalation. Denominated in currency.' },
                   reallocation_unlimited: { type: 'boolean', description: 'Set to true for deliberate full-autonomy declarations. Mutually exclusive with reallocation_threshold.' },
                   accounting_mode: { type: 'string', enum: ['gross_commitment', 'verified_net_cost'], default: 'gross_commitment' },
-                  per_seller_max_pct: { type: 'number' },
+                  per_seller_max_percentage: { type: 'number' },
+                  per_seller_max_pct: { type: 'number', description: '3.x name of per_seller_max_percentage.' },
                   allocations: {
                     type: 'object',
                     description: 'Optional budget partition across purchase types. Keys are purchase-type enum values.',
@@ -790,7 +792,8 @@ export const GOVERNANCE_TOOLS = [
                       type: 'object',
                       properties: {
                         amount: { type: 'number' },
-                        max_pct: { type: 'number' },
+                        max_percentage: { type: 'number' },
+                        max_pct: { type: 'number', description: '3.x name of max_percentage.' },
                       },
                     },
                   },
@@ -1189,7 +1192,8 @@ export async function handleSyncPlans(args: ToolArgs, ctx: TrainingContext) {
     return { errors: [{ code: 'PERMISSION_DENIED', message: 'sync_plans requires an authenticated buyer agent.' }] };
   }
   const session = await getSession(sessionKeyFromArgs(args, ctx.mode, ctx.userId, ctx.moduleId));
-  const input = args as SyncPlansInput;
+  // A 3.x plan names the budget shares *_pct (#8902).
+  const input = namesIn4_0(args, SYNC_PLANS_FIELDS_RENAMED_IN_4_0) as SyncPlansInput;
 
   if (!input.plans?.length) {
     return { errors: [{ code: 'VALIDATION_ERROR', message: 'plans array is required' }] };
@@ -1365,9 +1369,9 @@ export async function handleSyncPlans(args: ToolArgs, ctx: TrainingContext) {
         reallocationThreshold,
         reallocationUnlimited: hasUnlimited,
         accountingMode: plan.budget.accounting_mode ?? existing?.budget.accountingMode ?? 'gross_commitment',
-        perSellerMaxPct: plan.budget.per_seller_max_pct,
+        perSellerMaxPct: plan.budget.per_seller_max_percentage,
         allocations: plan.budget.allocations ? Object.fromEntries(
-          Object.entries(plan.budget.allocations).map(([k, v]) => [k, { amount: v.amount, maxPct: v.max_pct }]),
+          Object.entries(plan.budget.allocations).map(([k, v]) => [k, { amount: v.amount, maxPct: v.max_percentage }]),
         ) : undefined,
         periods: syncedPeriods.get(planIndex),
       },
@@ -2404,11 +2408,11 @@ export async function handleCheckGovernance(args: ToolArgs, ctx: TrainingContext
         const target = plan.channels.mixTargets[channel];
         if (target) {
           const channelPct = (payloadBudget / plan.budget.total) * 100;
-          if (target.max_pct !== undefined && channelPct > target.max_pct) {
+          if (target.max_percentage !== undefined && channelPct > target.max_percentage) {
             conditions.push({
               field: budgetFieldPath,
-              requiredValue: Math.floor(plan.budget.total * (target.max_pct / 100)),
-              reason: `${channel} allocation ${channelPct.toFixed(1)}% exceeds max ${target.max_pct}%.`,
+              requiredValue: Math.floor(plan.budget.total * (target.max_percentage / 100)),
+              reason: `${channel} allocation ${channelPct.toFixed(1)}% exceeds max ${target.max_percentage}%.`,
             });
           }
         }
@@ -4128,13 +4132,13 @@ export async function handleGetPlanAuditLogs(args: ToolArgs, ctx: TrainingContex
       // net obligation after verified headroom-restoring adjustments.
       committed: plan.committedBudget,
       remaining: plan.budget.total - plan.committedBudget,
-      utilization_pct: plan.budget.total > 0
+      utilization_percentage: plan.budget.total > 0
         ? Math.round((plan.committedBudget / plan.budget.total) * 10000) / 100
         : 0,
     };
 
     // Channel allocation from outcomes
-    const channelAllocation: Record<string, { committed: number; pct: number }> = {};
+    const channelAllocation: Record<string, { committed: number; percentage: number }> = {};
 
     // Governed actions are joined by the stable opaque action binding. Each
     // lifecycle check receives a freshly signed governance_context, so using
@@ -4291,7 +4295,7 @@ export async function handleGetPlanAuditLogs(args: ToolArgs, ctx: TrainingContex
       });
 
     const summary = {
-      checks_performed: totalChecks,
+      check_count: totalChecks,
       outcomes_reported: outcomes.length,
       adjustments_reported: adjustments.length,
       adjustments_verified: adjustments.filter(adjustment => adjustment.verificationState === 'verified').length,
@@ -4418,7 +4422,8 @@ export async function handleGetPlanAuditLogs(args: ToolArgs, ctx: TrainingContex
     });
   }
 
-  return { plans: results };
+  // 3.x names the budget share *_pct and the check count checks_performed (#8902).
+  return namesForServedRelease({ plans: results }, PLAN_AUDIT_LOG_FIELDS_RENAMED_IN_4_0, governanceServedVersion(ctx));
 }
 
 // ── Helpers ─────────────────────────────────────────────────────

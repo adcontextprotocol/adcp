@@ -1134,7 +1134,7 @@ describe('AdAgentsManager', () => {
       expect(result.warnings.some(w => w.field === '$schema')).toBe(true);
     });
 
-    it('warns about missing last_updated field', async () => {
+    it('warns about a missing updated_at field', async () => {
       mockedSafeFetch.mockResolvedValue({
         status: 200,
         data: buf({ authorized_agents: [{ url: 'https://agent.example.com', authorized_for: 'Test', authorization_type: 'property_ids', property_ids: ['p1'] }] }),
@@ -1144,7 +1144,7 @@ describe('AdAgentsManager', () => {
       const result = await manager.validateDomain('example.com');
 
       expect(result.valid).toBe(true);
-      expect(result.warnings.some(w => w.field === 'last_updated')).toBe(true);
+      expect(result.warnings.some(w => w.field === 'updated_at')).toBe(true);
     });
   });
 
@@ -1593,8 +1593,10 @@ describe('AdAgentsManager', () => {
 
       expect(parsed.$schema).toBe('https://adcontextprotocol.org/schemas/v3/adagents.json');
       expect(parsed.authorized_agents).toEqual(agents);
-      expect(parsed.last_updated).toBeDefined();
-      expect(new Date(parsed.last_updated).toISOString()).toBe(parsed.last_updated);
+      expect(parsed.updated_at).toBeDefined();
+      expect(new Date(parsed.updated_at).toISOString()).toBe(parsed.updated_at);
+      // Deprecated 3.x name, still emitted until 5.0 (#8902).
+      expect(parsed.last_updated).toBe(parsed.updated_at);
     });
 
     it('creates adagents.json without schema', () => {
@@ -1622,6 +1624,7 @@ describe('AdAgentsManager', () => {
       const json = manager.createAdAgentsJson(agents, true, false);
       const parsed = JSON.parse(json);
 
+      expect(parsed.updated_at).toBeUndefined();
       expect(parsed.last_updated).toBeUndefined();
     });
 
@@ -2697,6 +2700,7 @@ describe('AdAgentsManager', () => {
         const parsed = JSON.parse(json);
 
         expect(parsed.$schema).toBe('https://adcontextprotocol.org/schemas/v3/adagents.json');
+        expect(parsed.updated_at).toBeUndefined();
         expect(parsed.last_updated).toBeUndefined();
         expect(parsed.signals).toHaveLength(1);
         expect(parsed.signals[0].id).toBe('likely_ev_buyers');
@@ -2715,7 +2719,8 @@ describe('AdAgentsManager', () => {
         const parsed = JSON.parse(json);
 
         expect(parsed.$schema).toBe('https://adcontextprotocol.org/schemas/v3/adagents.json');
-        expect(parsed.last_updated).toBeDefined();
+        expect(parsed.updated_at).toBeDefined();
+        expect(parsed.last_updated).toBe(parsed.updated_at);
       });
 
       it('creates adagents.json with formats, placements, and placement tags', () => {

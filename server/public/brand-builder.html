@@ -3765,9 +3765,10 @@
 
       function finalizeJson() {
         const json = generateJson();
-        // Set last_updated at export time (not on every preview render)
+        // Set the timestamp at export time (not on every preview render):
+        // updated_at for 4.0 readers, last_updated for 3.x readers until 5.0 (#8902).
         if (currentVariant === 'single' || currentVariant === 'portfolio') {
-          json.last_updated = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
+          json.updated_at = json.last_updated = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
         }
 
         return json;

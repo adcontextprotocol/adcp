@@ -327,6 +327,8 @@ describe('durable training reporting ledger', () => {
       accounts: [{ account: { account_id: 'acc_durable' }, reporting_delivery_configs: [configuration] }],
     }, { mode: 'open', principal });
     expect(result).toMatchObject({ accounts: [{ account_id: 'acc_durable', action: 'updated' }] });
+    expect((result as { accounts: Array<{ reporting_delivery_configs: unknown[] }> }).accounts[0].reporting_delivery_configs[0])
+      .toMatchObject({ config: { delivery_config_id: 'private-source', schedule: { delivery_sla_duration: 'PT1H' } } });
     reporting.clearReportingReliabilityStore();
     accountHandlers.clearAccountStore();
     const unknown = await accountHandlers.handleSyncAccounts({
@@ -335,6 +337,31 @@ describe('durable training reporting ledger', () => {
       }] }],
     }, { mode: 'open', principal });
     expect(unknown).toMatchObject({ accounts: [{ action: 'failed', errors: [{ code: 'VALIDATION_ERROR' }] }] });
+  });
+
+  it('reads a 3.x configuration and echoes it with the 3.x names at a 3.x release (#8902)', async () => {
+    const principal = 'workos:release-names-owner';
+    const account = { brand: { domain: 'release-names.example' }, operator: 'buyer.example', sandbox: true };
+    await reporting.captureReportingMediaBuyCandidateDurably(principal, 'acc_release_names', account, {
+      mediaBuyId: 'mb_release_names',
+      startTime: '2026-08-01T00:00:00.000Z',
+      endTime: '2026-08-03T00:00:00.000Z',
+      knownAt: '2026-07-31T12:00:00.000Z',
+      packages: [{ packageId: 'pkg_release_names', offeringIds: ['pacing-hourly-core'] }],
+    });
+    const { delivery_sla_duration: sla, ...schedule } = reporting.TRAINING_REPORTING_CORE_CONFIGURATION.schedule;
+    const configuration = {
+      ...reporting.TRAINING_REPORTING_CORE_CONFIGURATION,
+      delivery_config_id: 'release-names',
+      schedule: { ...schedule, delivery_sla: sla },
+    };
+    const result = await accountHandlers.handleSyncAccounts({
+      accounts: [{ account: { account_id: 'acc_release_names' }, reporting_delivery_configs: [configuration] }],
+    }, { mode: 'open', principal, servedAdcpVersion: '3.3' }) as { accounts: Array<{ reporting_delivery_configs: Array<Record<string, unknown>> }> };
+    const [state] = result.accounts[0].reporting_delivery_configs;
+    expect(state).toMatchObject({ configuration: { delivery_config_id: 'release-names', schedule: { delivery_sla: sla } } });
+    expect(state).not.toHaveProperty('config');
+    expect((state.configuration as { schedule: object }).schedule).not.toHaveProperty('delivery_sla_duration');
   });
 
   it('keeps accepted scope checks bound to caller/account and excludes future amendments', async () => {

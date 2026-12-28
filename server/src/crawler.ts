@@ -177,7 +177,7 @@ function unknownClassificationProbeDue(
  * Compare a freshly-fetched adagents.json against the previously-cached
  * body for the same domain. Every semantic top-level section participates,
  * including formats and placements. Transport/version metadata (`$schema`
- * and `last_updated`) is ignored. Arrays compare positionally; nested object
+ * and the `updated_at` timestamp, with its deprecated 3.x name `last_updated`) is ignored. Arrays compare positionally; nested object
  * keys are sorted so two semantically identical manifests with different key
  * insertion order match.
  */

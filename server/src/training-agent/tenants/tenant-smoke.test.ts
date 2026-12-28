@@ -9,6 +9,7 @@ import http from 'node:http';
 import { createHash } from 'node:crypto';
 import { TRAINING_AGENT_CURRENT_ADCP_VERSION, TRAINING_AGENT_SUPPORTED_RELEASE_VERSIONS, type TrainingContext } from '../types.js';
 import { fieldsAddedAfterRelease } from '../served-release-fields.js';
+import { CAPABILITIES_FIELDS_RENAMED_IN_4_0, namesIn4_0 } from '../served-field-renames.js';
 import { validateSourceSchema } from '../source-schema.js';
 import { clearAccountStore, handleSyncGovernance } from '../account-handlers.js';
 import { clearIdempotencyCache } from '../idempotency.js';
@@ -2405,9 +2406,11 @@ describe('tenant routing smoke', () => {
         .toEqual(body.result?.structuredContent?.adcp?.supported_versions);
       expect(unpinned.result?.structuredContent?.media_buy?.vendor_metric_optimization)
         .toHaveProperty('supported_metrics');
+      // The source schema spells the 4.0 field names; this 3.2 response
+      // carries the 3.x ones (#8902), so grade its shape under the 4.0 names.
       const validation = validateSourceSchema(
         'protocol/get-adcp-capabilities-response.json',
-        body.result?.structuredContent,
+        namesIn4_0(body.result?.structuredContent, CAPABILITIES_FIELDS_RENAMED_IN_4_0),
       );
       expect(validation.valid, JSON.stringify(validation.errors)).toBe(true);
       expect(body.result?.content?.[0]?.text).toBe('Capabilities retrieved successfully.');

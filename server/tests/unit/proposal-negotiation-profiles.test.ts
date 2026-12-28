@@ -734,7 +734,7 @@ describe("MediaBuy frequency cap refinement", () => {
       frequency_cap: true,
       frequency_cap_constraints: {
         supported_per_units: ["individuals"],
-        max_impressions_constraints: { minimum: 1, maximum: 10 },
+        max_impressions_constraints: { min: 1, max: 10 },
         window_constraints: [{ unit: "campaign", allowed_intervals: [1] }],
       },
     },

@@ -166,6 +166,7 @@ function errorJson(message: string, hint?: string): string {
 const CANONICAL_DOC_TOP_LEVEL_KEYS = new Set([
   '$schema',
   'version',
+  'updated_at',
   'last_updated',
   'house_domain',
   // brand definition fields
@@ -250,7 +251,12 @@ function buildCanonicalDocument(args: PublishCanonicalArgs): {
   if (args.properties) doc.properties = args.properties;
   if (args.brand_agent) doc.brand_agent = args.brand_agent;
   if (args.rights_agent) doc.rights_agent = args.rights_agent;
-  if (args.last_updated) doc.last_updated = args.last_updated;
+  // brand.json is read without version negotiation: 4.0 readers take
+  // updated_at, 3.x readers last_updated until 5.0 (#8902).
+  if (args.last_updated) {
+    doc.updated_at = args.last_updated;
+    doc.last_updated = args.last_updated;
+  }
 
   // Allow advanced callers to slip in additional canonical-doc fields via
   // `extra`. Keys that don't belong on this variant (e.g. `house`,

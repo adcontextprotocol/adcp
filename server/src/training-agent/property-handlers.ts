@@ -13,6 +13,7 @@ import { ACCOUNT_REF_SCHEMA } from './account-handlers.js';
 import { encodeOffsetCursor, decodeOffsetCursor } from './pagination.js';
 import { isWebhookTestOrDevelopment, validateWebhookUrl } from './webhook-fetch.js';
 import { emitPropertyListChangedWebhook } from './webhooks.js';
+import { namesForServedRelease, PROPERTY_DELIVERY_FIELDS_RENAMED_IN_4_0, PROPERTY_LIST_CHANGE_FIELDS_RENAMED_IN_4_0, renameKeys, servesNamesBefore4_0 } from './served-field-renames.js';
 import {
   issuePropertyListReferenceToken,
   revokePropertyListReferenceToken,
@@ -430,8 +431,8 @@ export async function handleUpdatePropertyList(
     const changeSummary: {
       properties_added?: number;
       properties_removed?: number;
-      total_properties: number;
-    } = { total_properties: nextDomains.size };
+      property_count: number;
+    } = { property_count: nextDomains.size };
     if (req.base_properties !== undefined) {
       changeSummary.properties_added = [...nextDomains].filter(domain => !priorDomains.has(domain)).length;
       changeSummary.properties_removed = [...priorDomains].filter(domain => !nextDomains.has(domain)).length;
@@ -443,7 +444,11 @@ export async function handleUpdatePropertyList(
       operationId: `property_list_changed:${state.listId}:${req.idempotency_key ?? state.updatedAt}`,
       resolvedAt: state.updatedAt,
       cacheValidUntil: new Date(Date.now() + state.cacheDurationHours * 3600_000).toISOString(),
-      changeSummary,
+      // The release the list was updated at names the webhook's fields; 3.x
+      // names the count total_properties (#8902).
+      changeSummary: servesNamesBefore4_0(ctx.servedAdcpVersion)
+        ? renameKeys(changeSummary, PROPERTY_LIST_CHANGE_FIELDS_RENAMED_IN_4_0)
+        : changeSummary,
     });
   }
 
@@ -533,12 +538,13 @@ export async function handleValidatePropertyDelivery(
 
   const totalImpressions = compliantImpressions + nonCompliantImpressions;
 
-  return {
+  // 3.x names the summary counts total_records and total_impressions (#8902).
+  return namesForServedRelease({
     compliant: nonCompliantRecords === 0,
     list_id: req.list_id,
     summary: {
-      total_records: records.length,
-      total_impressions: totalImpressions,
+      record_count: records.length,
+      impression_count: totalImpressions,
       compliant_records: compliantRecords,
       compliant_impressions: compliantImpressions,
       non_compliant_records: nonCompliantRecords,
@@ -550,5 +556,5 @@ export async function handleValidatePropertyDelivery(
     },
     results,
     validated_at: new Date().toISOString(),
-  };
+  }, PROPERTY_DELIVERY_FIELDS_RENAMED_IN_4_0, ctx.servedAdcpVersion);
 }

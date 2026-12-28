@@ -156,7 +156,9 @@ interface RightsConstraint {
   rights_agent: { url: string; id: string };
   rights_holder: { domain: string; brand_id: string };
   valid_from: string;
-  valid_until: string;
+  /** 4.0 name; a response served at 3.x carries `valid_until` instead (#8902). */
+  expires_at?: string;
+  valid_until?: string;
   uses: string[];
   countries: string[];
   impression_cap?: number;
@@ -194,6 +196,8 @@ function buildRightsConstraint(input: {
   restrictions: string[];
   disclosure: { required: boolean; text: string };
   creativeApprovalRequired: boolean;
+  /** The release the response is served at names the end instant. */
+  servedAdcpVersion: string | undefined;
 }): RightsConstraint {
   const agentUrl = 'https://rights.lotientertainment.com/mcp';
   const rightsHolder = { domain: input.talent.house.domain, brand_id: input.talent.brand_id };
@@ -202,7 +206,9 @@ function buildRightsConstraint(input: {
     rights_agent: { url: agentUrl, id: 'loti_entertainment' },
     rights_holder: rightsHolder,
     valid_from: input.validFrom,
-    valid_until: input.validUntil,
+    // 3.x names the end instant valid_until (#8902). The digest covers the
+    // constraint as served, so the name is chosen before it is computed.
+    [servesNamesBefore4_0(input.servedAdcpVersion) ? 'valid_until' : 'expires_at']: input.validUntil,
     uses: input.uses,
     countries: input.countries,
     ...(input.impressionCap ? { impression_cap: input.impressionCap } : {}),
@@ -1253,7 +1259,7 @@ async function acquireRights(
 
   if (campaign.end_date) {
     // end_date is inclusive through the end of that UTC day — the success path
-    // sets valid_until to 23:59:59Z. Reject only once that whole day is past, so
+    // sets expires_at (3.x: valid_until) to 23:59:59Z. Reject only once that whole day is past, so
     // a campaign ending today (new Date('YYYY-MM-DD') parses to 00:00:00Z) stays
     // licensable rather than going spuriously "expired" the instant midnight UTC
     // ticks over.
@@ -1469,6 +1475,7 @@ async function acquireRights(
       restrictions,
       disclosure,
       creativeApprovalRequired: true,
+      servedAdcpVersion: ctx.servedAdcpVersion,
     }),
     approval_webhook: {
       url: `https://sandbox.lotientertainment.com/rights/${rightsId}/approve`,
@@ -1688,6 +1695,7 @@ export async function handleUpdateRights(
       restrictions,
       disclosure,
       creativeApprovalRequired: true,
+      servedAdcpVersion: ctx.servedAdcpVersion,
     }),
     // 3.x names it implementation_date (#9122).
     [servesNamesBefore4_0(ctx.servedAdcpVersion) ? 'implementation_date' : 'effective_at']: new Date().toISOString(),

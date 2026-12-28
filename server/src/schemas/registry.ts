@@ -111,7 +111,11 @@ export const AdagentsJsonSchema = z
       description:
         "HTTPS URL for the canonical successor adagents.json document. Clients should re-fetch the successor and update cached mirror references before retiring use of this mirror.",
     }),
-    last_updated: z.string().datetime().optional(),
+    updated_at: z.string().datetime().optional(),
+    last_updated: z.string().datetime().optional().openapi({
+      deprecated: true,
+      description: "Deprecated in 4.0: use `updated_at`, which carries the same value. Removed in 5.0.",
+    }),
   })
   .passthrough()
   .openapi("AdagentsJson");
@@ -135,7 +139,11 @@ export const CommunityMirrorAdagentsJsonSchema = z
       description:
         "HTTPS URL for the canonical successor adagents.json document. Clients should re-fetch the successor and update cached mirror references before retiring use of this mirror.",
     }),
-    last_updated: z.string().datetime().optional(),
+    updated_at: z.string().datetime().optional(),
+    last_updated: z.string().datetime().optional().openapi({
+      deprecated: true,
+      description: "Deprecated in 4.0: use `updated_at`, which carries the same value. Removed in 5.0.",
+    }),
   })
   .passthrough()
   .openapi("CommunityMirrorAdagentsJson");

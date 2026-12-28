@@ -355,7 +355,7 @@ describe('training-agent Core reporting reliability ledger', () => {
       finality: 'snapshot',
       expected_mismatch_severity: 'delayed',
     });
-    // The installed fixture schedule declares delivery_sla PT1H.
+    // The installed fixture schedule declares delivery_sla_duration PT1H.
     expect(Date.parse(restated.stale_received_grace_deadline) - Date.parse(restated.restated_at)).toBe(60 * 60 * 1000);
     expect(Date.parse(restated.simulated_now)).toBeLessThan(Date.parse(restated.stale_received_grace_deadline));
 

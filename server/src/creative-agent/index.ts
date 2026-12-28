@@ -193,6 +193,9 @@ export function createCreativeAgentRouter(): Router {
         type: 'creative',
         capabilities: ['get_adcp_capabilities', 'preview_creative'],
       }],
+      // adagents.json is read without version negotiation: updated_at for
+      // 4.0 readers, last_updated for 3.x readers until 5.0 (#8902).
+      updated_at: STARTUP_TIME,
       last_updated: STARTUP_TIME,
     });
   });

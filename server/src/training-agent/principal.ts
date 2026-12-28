@@ -48,6 +48,13 @@ import {
   type SubscriptionRecord,
 } from './reporting-subscriptions.js';
 import { subscriptionReadbackExtras } from './subscription-coverage-service.js';
+import {
+  namesBefore4_0,
+  namesIn4_0,
+  PRINCIPAL_RESPONSE_FIELDS_RENAMED_IN_4_0,
+  servesNamesBefore4_0,
+  SYNC_PRINCIPAL_REQUEST_FIELDS_RENAMED_IN_4_0,
+} from './served-field-renames.js';
 
 type Json = Record<string, unknown>;
 type PrincipalKind = 'buyer_agent' | 'operator';
@@ -333,7 +340,7 @@ function destinationState(record: DestinationRecord, now: number): Json {
     destination_id: record.destination_id,
     destination_ref: record.destination_ref,
     ...(record.prior_destination_refs.length > 0 && { prior_destination_refs: record.prior_destination_refs }),
-    configuration,
+    config: configuration,
   };
   if (configuration.active !== true) return { ...base, state: 'inactive' };
   const started = Date.parse(record.proof_started_at ?? '') || now;
@@ -459,12 +466,49 @@ async function subscriptionExtras(trainingCtx: TrainingContext): Promise<Map<str
   return subscriptionReadbackExtras(trainingCtx);
 }
 
+// ── Served release ──────────────────────────────────────────────────
+
+/** A 3.x request field path, as the 4.0 name a rejection reports it under. */
+function fieldBefore4_0(field: string): string {
+  if (field === 'expected_config_version') return 'expected_configuration_version';
+  return field === 'config' || field.startsWith('config.') ? `configuration${field.slice('config'.length)}` : field;
+}
+
+/**
+ * Shapes a principal response for the served release: 3.x names the
+ * configuration `configuration` and its version `configuration_version`, and
+ * a rejection names the request fields the same way (#8902).
+ */
+function principalResponseForServedRelease(response: Json, servedVersion: string | undefined): Json {
+  if (!servesNamesBefore4_0(servedVersion)) return response;
+  const renamed = namesBefore4_0(response, PRINCIPAL_RESPONSE_FIELDS_RENAMED_IN_4_0);
+  const withFields = (errors: unknown) => Array.isArray(errors)
+    ? errors.map(error => (typeof (error as PrincipalError).field === 'string'
+      ? { ...(error as PrincipalError), field: fieldBefore4_0((error as PrincipalError).field!) }
+      : error))
+    : errors;
+  const result = renamed.result as Json | undefined;
+  return {
+    ...renamed,
+    ...(renamed.errors !== undefined && { errors: withFields(renamed.errors) }),
+    ...(result?.errors !== undefined && { result: { ...result, errors: withFields(result.errors) } }),
+  };
+}
+
 // ── get_principal ───────────────────────────────────────────────────
 
 export async function getPrincipalLegacy(
   args: ToolArgs,
   trainingCtx: TrainingContext,
   now: () => number = Date.now,
+): Promise<Json> {
+  return principalResponseForServedRelease(await readPrincipal(args, trainingCtx, now), trainingCtx.servedAdcpVersion);
+}
+
+async function readPrincipal(
+  args: ToolArgs,
+  trainingCtx: TrainingContext,
+  now: () => number,
 ): Promise<Json> {
   const caller = resolveCaller(trainingCtx);
   if (!caller) return authRequired('get_principal');
@@ -518,8 +562,8 @@ export async function getPrincipalLegacy(
       kind: 'current',
       principal_id: caller.principalId,
       principal_kind: caller.kind,
-      configuration_version: configurationVersion(document),
-      configuration: principalState(document, await clockNow(trainingCtx, now), extras),
+      config_version: configurationVersion(document),
+      config: principalState(document, await clockNow(trainingCtx, now), extras),
       ...(page && { reporting_subscription_page: page }),
     },
   };
@@ -535,9 +579,9 @@ async function clockNow(trainingCtx: TrainingContext, now: () => number): Promis
 // ── sync_principal ──────────────────────────────────────────────────
 
 interface SyncRequest {
-  expected_configuration_version?: string;
+  expected_config_version?: string;
   expected_principal_kind?: string;
-  configuration: {
+  config: {
     notification_configs?: Json[];
     reporting_destinations?: Json[];
     declarations?: Json;
@@ -557,7 +601,7 @@ function requireSignableWebhooks(declared: Json, hasActiveSubscriber: boolean): 
     reject(
       'UNSUPPORTED_FEATURE',
       'declared webhook_signing_algorithms share no algorithm with this seller while a webhook subscriber is active',
-      'configuration.declarations.webhook_signing_algorithms',
+      'config.declarations.webhook_signing_algorithms',
     );
   }
 }
@@ -570,9 +614,9 @@ function validateRequest(request: SyncRequest, servedVersion: string | undefined
     reject('INVALID_REQUEST', `request does not match sync-principal-request.json: ${first?.message ?? 'invalid'}`, path || undefined);
   }
   const supported = sectionsFor(servedVersion);
-  const unsupported = Object.keys(request.configuration).filter(section => !supported.includes(section));
+  const unsupported = Object.keys(request.config).filter(section => !supported.includes(section));
   if (unsupported.length > 0) {
-    reject('UNSUPPORTED_FEATURE', `unsupported configuration section: ${unsupported.join(', ')}`, `configuration.${unsupported[0]}`);
+    reject('UNSUPPORTED_FEATURE', `unsupported configuration section: ${unsupported.join(', ')}`, `config.${unsupported[0]}`);
   }
 }
 
@@ -580,6 +624,14 @@ export async function syncPrincipalLegacy(
   args: ToolArgs,
   trainingCtx: TrainingContext,
   now: () => number = Date.now,
+): Promise<Json> {
+  return principalResponseForServedRelease(await applyPrincipal(args, trainingCtx, now), trainingCtx.servedAdcpVersion);
+}
+
+async function applyPrincipal(
+  args: ToolArgs,
+  trainingCtx: TrainingContext,
+  now: () => number,
 ): Promise<Json> {
   const caller = resolveCaller(trainingCtx);
   if (!caller) return authRequired('sync_principal');
@@ -590,7 +642,8 @@ export async function syncPrincipalLegacy(
       recovery: 'correctable',
     }]);
   }
-  const request = args as unknown as SyncRequest;
+  // A 3.x request names the sections `configuration` (#8902).
+  const request = namesIn4_0(args, SYNC_PRINCIPAL_REQUEST_FIELDS_RENAMED_IN_4_0) as unknown as SyncRequest;
   const loaded = await load(trainingCtx, caller);
   const prior = loaded.document ?? emptyDocument();
   const clock = await clockNow(trainingCtx, now);
@@ -604,19 +657,19 @@ export async function syncPrincipalLegacy(
       field: 'expected_principal_kind',
     }]);
   }
-  if (request.expected_configuration_version !== undefined
-    && (!loaded.document || request.expected_configuration_version !== configurationVersion(loaded.document))) {
+  if (request.expected_config_version !== undefined
+    && (!loaded.document || request.expected_config_version !== configurationVersion(loaded.document))) {
     return failed([{
       code: 'CONFLICT',
-      message: 'expected_configuration_version is stale; re-read with get_principal',
+      message: 'The expected configuration version is stale; re-read with get_principal',
       recovery: 'correctable',
-      field: 'expected_configuration_version',
+      field: 'expected_config_version',
     }]);
   }
 
   // Validate every section before anything is written, so a rejection leaves
   // all prior sections unchanged.
-  const submitted = request.configuration;
+  const submitted = request.config;
   let next: PrincipalDocument = structuredClone(prior);
   try {
     validateRequest(request, trainingCtx.servedAdcpVersion);
@@ -703,8 +756,8 @@ export async function syncPrincipalLegacy(
       dry_run: false,
       principal_id: caller.principalId,
       principal_kind: caller.kind,
-      configuration_version: configurationVersion(document),
-      configuration: principalState(document, clock, await subscriptionExtras(trainingCtx)),
+      config_version: configurationVersion(document),
+      config: principalState(document, clock, await subscriptionExtras(trainingCtx)),
     },
   };
 }

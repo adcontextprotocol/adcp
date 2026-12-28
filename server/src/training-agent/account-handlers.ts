@@ -61,6 +61,7 @@ import {
   replaceReportingConfigurationsDurably,
   resolveReportingAccountDurably,
   reportingConfigurationStatesForAccountDurably,
+  reportingConfigurationStatesForServedRelease,
   reportingMediaBuyCandidatesForAccountDurably,
   validateReportingConfigurationReplacementDurably,
   validateReportingConfigurationScopes,
@@ -2024,9 +2025,12 @@ export async function handleSyncAccounts(args: ToolArgs, ctx: TrainingContext) {
           nextAccountState as unknown as Record<string, unknown>,
         );
       }
-      const reportingDeliveryConfigs = req.dry_run && input.reporting_delivery_configs !== undefined
-        ? projectedReportingConfigurationStates(input.reporting_delivery_configs, now, reportingCandidates)
-        : await reportingConfigurationStatesForAccountDurably(ctx.principal, existing.accountId);
+      const reportingDeliveryConfigs = reportingConfigurationStatesForServedRelease(
+        req.dry_run && input.reporting_delivery_configs !== undefined
+          ? projectedReportingConfigurationStates(input.reporting_delivery_configs, now, reportingCandidates)
+          : await reportingConfigurationStatesForAccountDurably(ctx.principal, existing.accountId),
+        ctx.servedAdcpVersion,
+      );
       const changedPaths: string[] = [];
       if (input.payment_terms && input.payment_terms !== existing.paymentTerms) {
         changedPaths.push('/payment_terms');
@@ -2295,9 +2299,12 @@ export async function handleSyncAccounts(args: ToolArgs, ctx: TrainingContext) {
               ? { notification_configs: sanitizeNotificationConfigs(existing.notificationConfigs) }
               : {}
         ),
-        reporting_delivery_configs: input.reporting_delivery_configs !== undefined
-          ? projectedReportingConfigurationStates(input.reporting_delivery_configs, now, reportingCandidates)
-          : await reportingConfigurationStatesForAccountDurably(ctx.principal, accountId),
+        reporting_delivery_configs: reportingConfigurationStatesForServedRelease(
+          input.reporting_delivery_configs !== undefined
+            ? projectedReportingConfigurationStates(input.reporting_delivery_configs, now, reportingCandidates)
+            : await reportingConfigurationStatesForAccountDurably(ctx.principal, accountId),
+          ctx.servedAdcpVersion,
+        ),
       });
       continue;
     }
@@ -2373,7 +2380,10 @@ export async function handleSyncAccounts(args: ToolArgs, ctx: TrainingContext) {
     if (!existing && supportsAccountSurfaces33(ctx.servedAdcpVersion)) {
       await recordCallerAccountGrant(ctx.principal, accountId);
     }
-    const reportingDeliveryConfigs = await reportingConfigurationStatesForAccountDurably(ctx.principal, accountId);
+    const reportingDeliveryConfigs = reportingConfigurationStatesForServedRelease(
+      await reportingConfigurationStatesForAccountDurably(ctx.principal, accountId),
+      ctx.servedAdcpVersion,
+    );
     const currentWire = JSON.stringify(accountStateToWire(state));
     if (!existing || previousWire !== currentWire) {
       const change = recordAccountChange(ctx.principal, {
@@ -2582,7 +2592,10 @@ export async function handleListAccounts(args: ToolArgs, ctx: TrainingContext): 
   // consume a locked database transaction.
   const pageAccounts = await Promise.all(accounts.slice(offset, pageEnd).map(async account => ({
     ...account,
-    reporting_delivery_configs: await reportingConfigurationStatesForAccountDurably(ctx.principal, account.account_id),
+    reporting_delivery_configs: reportingConfigurationStatesForServedRelease(
+      await reportingConfigurationStatesForAccountDurably(ctx.principal, account.account_id),
+      ctx.servedAdcpVersion,
+    ),
   })));
   const hasMore = pageEnd < totalMatching;
 

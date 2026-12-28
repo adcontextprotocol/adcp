@@ -2,7 +2,7 @@
  * Regression tests for the four sub-bugs fixed in PR #7228 (branch mumbai-v6):
  *
  *   1A  recordsFor uses hardcoded HOUR_MS step regardless of period_duration;
- *       expected_at also hardcoded to +HOUR_MS instead of +delivery_sla.
+ *       expected_at also hardcoded to +HOUR_MS instead of +delivery_sla_duration.
  *   1B  health:'complete' set as soon as any revision receipt is accepted,
  *       without also checking adjustment receipts for consumer_receipt mode.
  *   2   Legacy getReportingStatus handler cast strips changes_after at the
@@ -434,7 +434,7 @@ describe('Reliable Reporting pipeline – PR #7228 regression suite', () => {
       coverage_requirement: 'full',
       required_finality: 'official',
       reconciliation_mode: 'delivery_only',
-      schedule: TRAINING_REPORTING_MANAGED_OFFERING.schedule,               // period_duration: 'P1D', delivery_sla: 'PT4H'
+      schedule: TRAINING_REPORTING_MANAGED_OFFERING.schedule,               // period_duration: 'P1D', delivery_sla_duration: 'PT4H'
       method: {
         pattern: TRAINING_REPORTING_MANAGED_OFFERING.method.pattern,        // 'dataset_share'
         transport: TRAINING_REPORTING_MANAGED_OFFERING.method.transport,    // 'training_dataset'
@@ -498,7 +498,7 @@ describe('Reliable Reporting pipeline – PR #7228 regression suite', () => {
   });
 
   it('derives daily next_expected_at from IANA civil time across DST changes', () => {
-    const schedule = { period_duration: 'P1D' as const, alignment: 'source_timezone' as const, period_timezone: 'America/New_York', delivery_sla: 'PT4H' as const };
+    const schedule = { period_duration: 'P1D' as const, alignment: 'source_timezone' as const, period_timezone: 'America/New_York', delivery_sla_duration: 'PT4H' as const };
     expect(nextExpectedAtForSchedule(schedule, '2026-03-08T07:30:00.000Z')).toBe('2026-03-08T08:00:00.000Z');
     expect(nextExpectedAtForSchedule(schedule, '2026-03-08T08:30:00.000Z')).toBe('2026-03-09T08:00:00.000Z');
     expect(nextExpectedAtForSchedule(schedule, '2026-11-01T08:30:00.000Z')).toBe('2026-11-01T09:00:00.000Z');

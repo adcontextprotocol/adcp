@@ -2114,7 +2114,13 @@ const AgentPublishersEntrySchema = z.object({
   discovery_method: z.enum(["direct", "authoritative_location", "ads_txt_managerdomain", "adagents_authoritative", "community_catalog"]),
   manager_domain: z.string().nullable(),
   properties_authorized: z.number().int().min(0),
-  properties_total: z.number().int().min(0),
+  property_count: z.number().int().min(0).openapi({
+    description: "Count of all properties under this publisher_domain. Scoped to this publisher only, never network-wide.",
+  }),
+  properties_total: z.number().int().min(0).openapi({
+    deprecated: true,
+    description: "Deprecated in 4.0: use `property_count`, which carries the same value. Removed in 5.0.",
+  }),
   property_ids: z.array(z.string()).optional().openapi({
     description: "Canonical list of property_id strings the agent is authorized for under this publisher. Present iff the request included `?include=properties`. Same population as `properties_authorized` but surfaced as IDs for set-diff comparison.",
   }),
@@ -2133,7 +2139,8 @@ const AgentPublishersOpenApi = {
   description:
     "Given a percent-encoded `agent_url`, returns the publishers whose adagents.json authorizes that agent, " +
     "with provenance (`discovery_method`, `manager_domain`), per-publisher property counts " +
-    "(`properties_authorized`, `properties_total`, scoped to this publisher only — never network-wide), " +
+    "(`properties_authorized`, `property_count`, scoped to this publisher only — never network-wide; " +
+    "`properties_total` repeats `property_count` for 3.x readers until 5.0), " +
     "signing-key pin status, and lifecycle state (`authorized` / `revoked`).\n\n" +
     "Spec: [docs/aao/directory-api.mdx](/docs/aao/directory-api) (adcp#4823). This endpoint is the spec-compliant " +
     "richer-shape replacement for the legacy `/api/registry/lookup/agent/{agentUrl}/domains`, which returns " +
@@ -3290,7 +3297,8 @@ const ComplianceStoryboardStatusSchema = z
     storyboard_id: z.string(),
     status: z.string(),
     steps_passed: z.number().int().nonnegative().optional(),
-    steps_total: z.number().int().nonnegative().optional(),
+    step_count: z.number().int().nonnegative().optional(),
+    steps_total: z.number().int().nonnegative().optional().openapi({ description: "Deprecated: use step_count, which carries the same value. Removed in 5.0." }),
   })
   .passthrough();
 
@@ -3322,7 +3330,8 @@ const AgentEventPayloadSchema = z
     headline: z.string().nullable().optional().openapi({ description: "On agent.compliance_changed: human-readable summary of the compliance transition." }),
     tracks: z.record(z.string(), ComplianceTrackStatusSchema).optional().openapi({ description: "On agent.compliance_changed: map of compliance track id to track status." }),
     storyboards_passing: z.number().int().nonnegative().optional(),
-    storyboards_total: z.number().int().nonnegative().optional(),
+    storyboard_count: z.number().int().nonnegative().optional(),
+    storyboards_total: z.number().int().nonnegative().optional().openapi({ description: "Deprecated: use storyboard_count, which carries the same value. Removed in 5.0." }),
     storyboards: z.array(ComplianceStoryboardStatusSchema).optional(),
     role: z.string().optional().openapi({ description: "On agent.verification_earned/lost: verified role affected by the badge transition." }),
     verified_specialisms: z.array(z.string()).optional().openapi({ description: "On agent.verification_earned: specialisms covered by the earned badge." }),
@@ -12115,6 +12124,7 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
         discovery_method: 'direct' | 'authoritative_location' | 'ads_txt_managerdomain' | 'adagents_authoritative' | 'community_catalog';
         manager_domain: string | null;
         properties_authorized: number;
+        property_count: number;
         properties_total: number;
         property_ids?: string[];
         signing_keys_pinned: boolean;
@@ -12155,6 +12165,10 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
           discovery_method: discoveryMethod,
           manager_domain: r.manager_domain,
           properties_authorized: r.properties_authorized,
+          // The directory is read without version negotiation: 4.0 names the
+          // count property_count, and 3.x readers keep properties_total until
+          // 5.0 (#8902).
+          property_count: r.properties_total,
           properties_total: r.properties_total,
           ...(includePropertyIds ? { property_ids: r.property_ids ?? [] } : {}),
           signing_keys_pinned: r.signing_keys_pinned,
@@ -12176,7 +12190,7 @@ export function createRegistryApiRouters(config: RegistryApiConfig): {
         status: Array.from(statusSet).sort().join(','),
         include: includePropertyIds ? 'properties' : '',
         limit,
-        rows: shaped.map(r => `${r.publisher_domain}|${r.status}|${r.last_verified_at}|${r.properties_authorized}|${r.properties_total}|${r.signing_keys_pinned}|${(r.property_ids ?? []).join(',')}`),
+        rows: shaped.map(r => `${r.publisher_domain}|${r.status}|${r.last_verified_at}|${r.properties_authorized}|${r.property_count}|${r.signing_keys_pinned}|${(r.property_ids ?? []).join(',')}`),
       });
       const etag = `"${createHash('sha256').update(etagInput).digest('hex').slice(0, 32)}"`;
 

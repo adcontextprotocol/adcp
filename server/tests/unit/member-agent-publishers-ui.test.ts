@@ -53,8 +53,8 @@ describe('member directory agent publishers', () => {
       json(200, {
         agent_url: AGENT,
         publishers: [
-          { publisher_domain: 'news.example', properties_authorized: 3, properties_total: 3, status: 'authorized' },
-          { publisher_domain: 'sports.example', properties_authorized: 0, properties_total: 0, status: 'authorized' },
+          { publisher_domain: 'news.example', properties_authorized: 3, property_count: 3, properties_total: 3, status: 'authorized' },
+          { publisher_domain: 'sports.example', properties_authorized: 0, property_count: 0, properties_total: 0, status: 'authorized' },
         ],
         next_cursor: null,
       }));

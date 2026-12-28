@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto';
 import { servesReleaseBefore, TRAINING_AGENT_CURRENT_ADCP_VERSION, type TrainingContext, type ToolArgs, type ContentStandardsState } from './types.js';
 import { getSession, sessionKeyFromArgs, MAX_CONTENT_STANDARDS_PER_SESSION } from './state.js';
 import { encodeOffsetCursor, decodeOffsetCursor } from './pagination.js';
+import { CONTENT_DELIVERY_FIELDS_RENAMED_IN_4_0, namesForServedRelease } from './served-field-renames.js';
 
 // ── Tool definitions ─────────────────────────────────────────────
 
@@ -471,12 +472,13 @@ export async function handleValidateContentDelivery(
     ],
   }));
 
-  return {
+  // 3.x names the record count total_records (#8902).
+  return namesForServedRelease({
     summary: {
-      total_records: records.length,
+      record_count: records.length,
       passed_records: records.length,
       failed_records: 0,
     },
     results,
-  };
+  }, CONTENT_DELIVERY_FIELDS_RENAMED_IN_4_0, ctx.servedAdcpVersion);
 }

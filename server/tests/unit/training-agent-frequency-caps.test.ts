@@ -29,7 +29,7 @@ const SHARED_CONSTRAINTS = {
   mutable_fields: ['max_impressions'],
   supported_control_modes: ['max_impressions'],
   supported_per_units: ['individuals'],
-  max_impressions_constraints: { minimum: 1, maximum: 10 },
+  max_impressions_constraints: { min: 1, max: 10 },
   window_constraints: [{ unit: 'campaign', allowed_intervals: [1] }],
 };
 
@@ -222,7 +222,7 @@ describe('training agent frequency caps', () => {
       expect(mediaBuyFrequencyCapError(cap(11), products(['fc_legacy_shared']), 'frequency_cap'))
         .toMatchObject({ field: 'frequency_cap.max_impressions' });
       expect(mediaBuyFrequencyCapError(
-        cap(TRAINING_AGGREGATE_FREQUENCY_CAPPING.max_impressions_constraints.maximum + 1),
+        cap(TRAINING_AGGREGATE_FREQUENCY_CAPPING.max_impressions_constraints.max + 1),
         products(['fc_legacy_shared']),
         'frequency_cap',
       )).toMatchObject({ field: 'frequency_cap.max_impressions' });
@@ -243,7 +243,11 @@ describe('training agent frequency caps', () => {
     const { result } = await callTool(server, 'get_adcp_capabilities', {});
     const mediaBuy = result.media_buy as Record<string, unknown>;
     expect(mediaBuy.frequency_capping).toEqual(TRAINING_PACKAGE_FREQUENCY_CAPPING);
-    expect(mediaBuy.aggregate_frequency_capping).toEqual(TRAINING_AGGREGATE_FREQUENCY_CAPPING);
+    // An unpinned call is served at 3.0, which names the bounds minimum/maximum (#8902).
+    expect(mediaBuy.aggregate_frequency_capping).toEqual({
+      ...TRAINING_AGGREGATE_FREQUENCY_CAPPING,
+      max_impressions_constraints: { minimum: 1, maximum: 50 },
+    });
   });
 
   it('matches structured package-cap requirements with seller-wide inheritance', async () => {

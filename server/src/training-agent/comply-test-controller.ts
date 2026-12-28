@@ -126,6 +126,7 @@ import {
   updateReliableReportingManagedDeliveryProbe,
   withDurableReportingLedger,
 } from './reporting-reliability.js';
+import { slaWindow } from './served-field-renames.js';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -639,8 +640,7 @@ function normalizeAvailableActions(actions: unknown): MediaBuyAvailableActionSta
       mode,
       ...(sla && {
         sla: {
-          ...(typeof sla.response_max === 'string' && { response_max: sla.response_max }),
-          ...(typeof sla.completion_max === 'string' && { completion_max: sla.completion_max }),
+          ...slaWindow(sla),
         },
       }),
       ...(typeof src.change_term_id === 'string' && { change_term_id: src.change_term_id }),
@@ -1575,7 +1575,9 @@ function createStore(
             ?? existing?.budget.accountingMode
             ?? 'gross_commitment',
           perSellerMaxPct:
-            (fxBudget.per_seller_max_pct as number | undefined) ?? existing?.budget.perSellerMaxPct,
+            (fxBudget.per_seller_max_percentage as number | undefined)
+            ?? (fxBudget.per_seller_max_pct as number | undefined)
+            ?? existing?.budget.perSellerMaxPct,
           allocations:
             (fxBudget.allocations as GovernancePlanState['budget']['allocations'])
             ?? existing?.budget.allocations,

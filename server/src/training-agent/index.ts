@@ -789,6 +789,9 @@ export function createTrainingAgentRouter(options: {
         name: 'AdCP Training Agent',
         email: 'hello@agenticadvertising.org',
       },
+      // brand.json is read without version negotiation: 4.0 names the
+      // timestamp updated_at and 3.x readers keep last_updated (#8902).
+      updated_at: STARTUP_TIME,
       last_updated: STARTUP_TIME,
     });
   });
@@ -922,6 +925,8 @@ export function createTrainingAgentRouter(options: {
         specialisms: TENANT_SPECIALISMS[tenantId],
         tools: toolsForTenant(tenantId, { storyboardCompat: options.storyboardCompat }),
       })),
+      // Read without version negotiation: both names until 5.0 (#8902).
+      updated_at: STARTUP_TIME,
       last_updated: STARTUP_TIME,
     });
   });

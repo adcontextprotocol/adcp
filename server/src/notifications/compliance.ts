@@ -311,11 +311,16 @@ export async function notifyComplianceChange(input: ComplianceChangeInput): Prom
         headline: headline || null,
         tracks: Object.fromEntries(tracksJson.map(t => [t.track, t.status])),
         storyboards_passing: passingCount,
+        // The feed is read without version negotiation: 4.0 names the counts
+        // storyboard_count and step_count, and 3.x readers keep the old names
+        // until 5.0 (#8902).
+        storyboard_count: totalCount,
         storyboards_total: totalCount,
         storyboards: (storyboardStatuses ?? []).map(s => ({
           storyboard_id: s.storyboard_id,
           status: s.status,
           steps_passed: s.steps_passed,
+          step_count: s.steps_total,
           steps_total: s.steps_total,
         })),
       },

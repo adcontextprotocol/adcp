@@ -59,10 +59,18 @@ type BrandJsonVariant =
   | 'house_portfolio'
   | 'brand_canonical';
 
+/** brand.json's timestamp under its 4.0 name and its deprecated 3.x name (#8902). */
+function timestampFields(): { updated_at: string; last_updated: string } {
+  const now = new Date().toISOString();
+  return { updated_at: now, last_updated: now };
+}
+
 // brand.json variant types
 export interface AuthoritativeLocationVariant {
   $schema?: string;
   authoritative_location: string;
+  updated_at?: string;
+  /** Deprecated in 4.0: use `updated_at`. Emitted beside it until 5.0. */
   last_updated?: string;
 }
 
@@ -71,6 +79,8 @@ export interface HouseRedirectVariant {
   house: string;  // Domain string
   region?: string;
   note?: string;
+  updated_at?: string;
+  /** Deprecated in 4.0: use `updated_at`. Emitted beside it until 5.0. */
   last_updated?: string;
 }
 
@@ -91,6 +101,8 @@ export interface BrandAgentVariant {
     email?: string;
     domain?: string;
   };
+  updated_at?: string;
+  /** Deprecated in 4.0: use `updated_at`. Emitted beside it until 5.0. */
   last_updated?: string;
 }
 
@@ -115,6 +127,8 @@ export interface HousePortfolioVariant {
     number: string;
     mark: string;
   }>;
+  updated_at?: string;
+  /** Deprecated in 4.0: use `updated_at`. Emitted beside it until 5.0. */
   last_updated?: string;
 }
 
@@ -122,6 +136,8 @@ export type BrandCanonicalDocument = BrandDefinition & {
   $schema?: string;
   version?: string;
   house_domain?: string;
+  updated_at?: string;
+  /** Deprecated in 4.0: use `updated_at`. Emitted beside it until 5.0. */
   last_updated?: string;
 };
 
@@ -1887,6 +1903,7 @@ export class BrandManager {
     const {
       $schema: _schema,
       version: _version,
+      updated_at: _updatedAt,
       last_updated: _lastUpdated,
       house_domain: _houseDomain,
       id: _id,
@@ -2054,7 +2071,9 @@ export class BrandManager {
       brandJson.note = options.note;
     }
 
-    brandJson.last_updated = new Date().toISOString();
+    // brand.json is read without version negotiation: 4.0 readers take
+    // updated_at, 3.x readers last_updated until 5.0 (#8902).
+    brandJson.updated_at = brandJson.last_updated = new Date().toISOString();
 
     return JSON.stringify(brandJson, null, 2);
   }
@@ -2066,7 +2085,7 @@ export class BrandManager {
     const brandJson: AuthoritativeLocationVariant = {
       $schema: 'https://adcontextprotocol.org/schemas/latest/brand.json',
       authoritative_location: authoritativeUrl,
-      last_updated: new Date().toISOString(),
+      ...timestampFields(),
     };
 
     return JSON.stringify(brandJson, null, 2);
@@ -2089,7 +2108,7 @@ export class BrandManager {
         id: agentId,
         capabilities: capabilities || [],
       },
-      last_updated: new Date().toISOString(),
+      ...timestampFields(),
     };
 
     if (auth) {
@@ -2112,7 +2131,7 @@ export class BrandManager {
       version: '1.0',
       house,
       brands,
-      last_updated: new Date().toISOString(),
+      ...timestampFields(),
     };
 
     if (options?.contact) {

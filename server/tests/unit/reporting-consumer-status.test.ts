@@ -114,7 +114,7 @@ describe('training-agent Reliable Reporting consumer status', () => {
     expect(TRAINING_REPORTING_OPERATIONS_CONTACT.url).not.toMatch(/@|localhost|\/\/\d+\./);
     expect(TRAINING_REPORTING_OPERATIONS_CONTACT.email).toMatch(/^[^@]+@example\.org$/);
     // The escalation window must be shorter than the configuration's
-    // delivery_sla, or it could never precede the stale-received grace window.
+    // delivery_sla_duration, or it could never precede the stale-received grace window.
     expect(advertised.consumer_mismatch_escalation_seconds * 1_000).toBeLessThan(60 * 60 * 1_000);
   });
 

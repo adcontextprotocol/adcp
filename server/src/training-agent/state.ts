@@ -483,7 +483,7 @@ export function getComplianceMediaBuys(): MediaBuyState[] {
       billing_measurement: {
         vendor: { domain: 'summit-measurement.example' },
         measurement_window: 'c7',
-        max_variance_percent: 10,
+        max_variance_percentage: 10,
       },
     },
   };
