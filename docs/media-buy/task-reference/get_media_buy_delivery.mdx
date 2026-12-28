@@ -94,6 +94,10 @@ midnight Eastern Daylight Time, written `2026-04-15T04:00:00Z`. Sellers SHOULD e
 monthly, and quarterly `windows[]` use the same timezone. A reporting-timezone day can be 23
 or 25 hours long across a DST change.
 
+`pacing_index`, like `projection`, is not a period aggregate: it is independent of the requested
+`reporting_period`, always measuring flight-to-date delivery against the current budget, goal
+and flight as of its own `pacing_as_of`.
+
 A date-bounded request covers one reporting timezone. When its in-scope packages
 span products with different reporting timezones, the seller MUST reject it with
 [`VALIDATION_ERROR`](/docs/building/verification/compliance-catalog#error-code-validation-error)
@@ -728,7 +732,8 @@ The `by_package` array provides per-package delivery details with these key fiel
   - `goal_met` - Package achieved its impression/conversion goal
 
 **Performance**:
-- **`pacing_index`**: Delivery pace (1.0 = on track, below 1.0 = behind, above 1.0 = ahead)
+- **`pacing_index`**: Flight-to-date delivery as of `pacing_as_of`, divided by expected delivery under the package's current budget, goal and flight (1.0 = on track, below 1.0 = behind, above 1.0 = ahead). Independent of any requested `reporting_period` — see the note above. Absent when expected delivery is zero or the seller cannot determine it.
+- **`pacing_as_of`**: The latest delivery `pacing_index` was computed from; may lag the response time when reporting is delayed
 - **`projection`**: Optional seller projection of where the package is headed by flight end; see [Delivery projection](#delivery-projection)
 - **`rate`**: Effective pricing rate (e.g., CPM)
 - **`pricing_model`**: How the package is billed (cpm, cpcv, cpp, revenue_share, etc.)
