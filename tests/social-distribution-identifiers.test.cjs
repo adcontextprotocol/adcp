@@ -7,7 +7,8 @@ const { ensureBuiltSchemas, readBuiltSchema } = require('../scripts/built-schema
 ensureBuiltSchemas();
 
 const read = (name) => readBuiltSchema(`/schemas/${name}`);
-const typeSchema = read('enums/distribution-identifier-type.json');
+const typeSchema = read('enums/identifier-types.json');
+const coreTypes = typeSchema.enum;
 let compiled;
 function compile() {
   if (!compiled) {
@@ -37,15 +38,16 @@ const HANDLE_TYPES = [
   ['x_handle', 'x.com', '@example'],
 ];
 const NEW_VALUES = [...ID_TYPES, ...HANDLE_TYPES];
-const NEW_ORDER = [
-  'instagram_account_id', 'instagram_handle', 'facebook_page_id', 'facebook_page_handle',
-  'snapchat_profile_id', 'snapchat_handle', 'x_user_id', 'x_handle',
-];
-const EXISTING_ORDER = [
+// The 3.3 distribution identifier types, all in the merged 4.0 list except
+// platform_channel_id, which stays valid only in a distribution entry.
+const DISTRIBUTION_3_3 = [
   'apple_podcast_id', 'spotify_collection_id', 'rss_url', 'podcast_guid', 'amazon_music_id', 'iheart_id',
   'podcast_index_id', 'youtube_channel_id', 'youtube_channel_handle', 'youtube_channel_url',
-  'youtube_playlist_id', 'amazon_title_id', 'platform_channel_id', 'roku_channel_id', 'pluto_channel_id',
+  'youtube_playlist_id', 'amazon_title_id', 'roku_channel_id', 'pluto_channel_id',
   'tubi_id', 'peacock_id', 'tiktok_id', 'twitch_channel',
+  'instagram_account_id', 'instagram_handle', 'facebook_page_id', 'facebook_page_handle',
+  'snapchat_profile_id', 'snapchat_handle', 'x_user_id', 'x_handle',
+  'imdb_id', 'gracenote_id', 'eidr_id', 'domain', 'substack_id',
 ];
 
 for (const [type, publisher_domain, value] of NEW_VALUES) {
@@ -56,14 +58,20 @@ for (const [type, publisher_domain, value] of NEW_VALUES) {
   });
 }
 
-test('distribution rejects an identifier type outside the enum', async () => {
+test('distribution rejects an identifier type outside the core list that is not an extension term', async () => {
   const validate = await compile();
   assert.equal(validate({ publisher_domain: 'myspace.com', identifiers: [{ type: 'myspace_id', value: '1' }] }), false);
 });
 
+test('distribution accepts an extension term as the identifier type', async () => {
+  const validate = await compile();
+  const entry = { publisher_domain: 'myspace.com', identifiers: [{ type: 'myspace.com:PROFILE_ID', value: '1' }] };
+  assert.equal(validate(entry), true, JSON.stringify(validate.errors, null, 2));
+});
+
 test('every enum value has an enumDescriptions entry', () => {
-  assert.deepEqual(Object.keys(typeSchema.enumDescriptions).sort(), [...typeSchema.enum].sort());
-  for (const v of typeSchema.enum) assert.ok(typeSchema.enumDescriptions[v].length > 0, v);
+  assert.deepEqual(Object.keys(typeSchema.enumDescriptions).sort(), [...coreTypes].sort());
+  for (const v of coreTypes) assert.ok(typeSchema.enumDescriptions[v].length > 0, v);
 });
 
 test('ID descriptions say they are the preferred canonical identifier', () => {
@@ -80,11 +88,7 @@ test('handle descriptions say the ID is preferred for canonical matching', () =>
   }
 });
 
-test('new values sit together after twitch_channel without reordering existing ones', () => {
-  const e = typeSchema.enum;
-  const tail = EXISTING_ORDER.length + NEW_ORDER.length;
-  assert.deepEqual(e.slice(0, EXISTING_ORDER.length), EXISTING_ORDER);
-  assert.deepEqual(e.slice(EXISTING_ORDER.length, tail), NEW_ORDER);
-  // Later additions may be appended; only the values that followed twitch_channel before 3.3 are pinned.
-  assert.deepEqual(e.slice(tail, tail + 5), ['imdb_id', 'gracenote_id', 'eidr_id', 'domain', 'substack_id']);
+test('the merged list holds every 3.3 distribution identifier type except platform_channel_id', () => {
+  for (const v of DISTRIBUTION_3_3) assert.ok(coreTypes.includes(v), v);
+  assert.equal(coreTypes.includes('platform_channel_id'), false);
 });

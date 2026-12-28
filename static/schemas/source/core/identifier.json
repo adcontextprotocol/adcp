@@ -2,12 +2,19 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/core/identifier.json",
   "title": "Identifier",
-  "description": "A property identifier with type and value. Used to identify properties across platforms (domains, app store IDs, etc.).",
+  "description": "A typed identifier: a value and the namespace it belongs to. It identifies a website, app, venue, station, show, channel, platform account (a Page, profile, channel, organization or creator account) or content title, wherever one appears. Where the identifier appears sets the role of the thing it names: a property's or placement's inventory, a collection's distribution, the identity a downstream connection is for, the author of a published post, or an attestation's subject. Each value is checked against its type wherever it appears, whatever role the thing plays.",
   "type": "object",
   "properties": {
     "type": {
-      "$ref": "/schemas/enums/identifier-types.json",
-      "description": "Type of identifier"
+      "description": "Namespace of the value: a core identifier type, or an extension term written {domain}:{KEY} on a domain its definer controls. Identifiers match on exact type and value, so an extension term matches only the same term.",
+      "anyOf": [
+        {
+          "$ref": "/schemas/enums/identifier-types.json"
+        },
+        {
+          "$ref": "/schemas/core/extension-term.json"
+        }
+      ]
     },
     "value": {
       "type": "string",

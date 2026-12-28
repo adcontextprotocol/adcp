@@ -77,7 +77,13 @@ Use `connection_type` to distinguish the platform grants:
 | `advertiser_identity` | Identity the ads run as: the creator, page, channel, organization, or profile, usually the one that owns the published posts. Named `publisher_identity` before 4.0. |
 | `post_authorization` | Post-scoped grant when the platform authorizes individual posts instead of, or in addition to, the owning identity. |
 
-If a call cannot proceed because one of those downstream grants is missing, expired, or revoked, return `AUTHORIZATION_REQUIRED` with `error.details.missing_connections[]`. Each blocked entry must include either `provider` or `authorization_url` so a buyer can route the human to the correct provider-specific connection flow. Entries can also carry `authorization_instructions` and a safe `resource_ref` hint such as the post URL or profile URL.
+If a call cannot proceed because one of those downstream grants is missing, expired, or revoked, return `AUTHORIZATION_REQUIRED` with `error.details.missing_connections[]`. Each blocked entry must include either `provider` or `authorization_url` so a buyer can route the human to the correct provider-specific connection flow. Entries can also carry `authorization_instructions` and a safe `resource_ref` hint, such as the post URL or the account the connection is for.
+
+### Naming the account
+
+A downstream connection's account and a published post's author are both platform accounts, so both are typed identifiers `{type, value}` (`core/identifier.json`), the same identifiers that name properties and collection distributions: `resource_ref.identity` on the connection and `identity_ref` on the `published_post` asset. Where the identifier appears says what the account does: the connection's `connection_type` gives its role, and the post asset names its author. The identifier's `type` says how to check the value, whatever role the account plays. Use the platform's stable ID type when it's known; a handle or URL type is a discovery alias. A platform without a core identifier type uses an extension term written `{domain}:{KEY}`, such as `social.example:HANDLE`.
+
+In 4.0, `resource_ref.identity` replaces the 3.x `identity_id`, `handle` and `profile_url` keys, and `identity_ref` is a typed identifier instead of an object with `handle`, `profile_url` and `platform_identity_id`.
 
 `required_for` carries concrete AdCP operation names, not broad categories. Prefer values such as `list_creatives`, `sync_creatives`, `create_media_buy`, `get_media_buy_delivery`, or `get_creative_delivery` so buyer agents can route connection prompts to the operation they are about to perform.
 
@@ -132,6 +138,7 @@ If the seller can resolve the post but needs creator/page authorization before p
             "scope": "identity",
             "status": "missing",
             "resource_ref": {
+              "identity": { "type": "social.example:HANDLE", "value": "@acme" },
               "post_url": "https://social.example/@acme/post/12345"
             },
             "authorization_url": "https://seller.example/connections/social/authorize?post=12345",

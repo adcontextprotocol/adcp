@@ -471,7 +471,6 @@
     {"rule":"title-not-name","site":"enums/canonical-media-buy-action.json#/title"},
     {"rule":"title-not-name","site":"enums/channels.json#/title"},
     {"rule":"title-not-name","site":"enums/geo-level.json#/title"},
-    {"rule":"title-not-name","site":"enums/identifier-types.json#/title"},
     {"rule":"title-not-name","site":"enums/legacy-postal-system.json#/title"},
     {"rule":"title-not-name","site":"enums/macro-dialect.json#/title"},
     {"rule":"title-not-name","site":"enums/macro-resolver.json#/title"},

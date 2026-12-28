@@ -109,18 +109,6 @@ const ENUM_VALUE_ALLOWLIST = [
   // name, same as tvos, fire_os, tizen, webos.
   { value: 'roku_os', pathContains: 'enums/device-platform.json' },
 
-  // enums/distribution-identifier-type.json — canonical platform ID namespaces.
-  { value: 'apple_podcast_id', pathContains: 'enums/distribution-identifier-type.json' },
-  { value: 'amazon_music_id',  pathContains: 'enums/distribution-identifier-type.json' },
-  { value: 'amazon_title_id',  pathContains: 'enums/distribution-identifier-type.json' },
-  { value: 'roku_channel_id',  pathContains: 'enums/distribution-identifier-type.json' },
-  // Social platform account and Page identifiers are each platform's own ID
-  // namespace for a creator's channel, as roku_channel_id is for Roku (#8992).
-  { value: 'instagram_account_id', pathContains: 'enums/distribution-identifier-type.json' },
-  { value: 'instagram_handle',     pathContains: 'enums/distribution-identifier-type.json' },
-  { value: 'facebook_page_id',     pathContains: 'enums/distribution-identifier-type.json' },
-  { value: 'facebook_page_handle', pathContains: 'enums/distribution-identifier-type.json' },
-
   // enums/feed-format.json — widely-adopted open interchange formats.
   { value: 'google_merchant_center', pathContains: 'enums/feed-format.json' },
   { value: 'facebook_catalog',       pathContains: 'enums/feed-format.json' },
@@ -142,11 +130,21 @@ const ENUM_VALUE_ALLOWLIST = [
   { value: 'roku',          pathContains: 'enums/genre-taxonomy.json' },
 
   // enums/identifier-types.json — canonical app-store and platform ID namespaces.
+  // It holds the 3.x distribution identifier types too, merged in 4.0.
   { value: 'apple_app_store_id', pathContains: 'enums/identifier-types.json' },
   { value: 'google_play_id',     pathContains: 'enums/identifier-types.json' },
   { value: 'roku_store_id',      pathContains: 'enums/identifier-types.json' },
   { value: 'apple_tv_bundle',    pathContains: 'enums/identifier-types.json' },
   { value: 'apple_podcast_id',   pathContains: 'enums/identifier-types.json' },
+  { value: 'amazon_music_id',    pathContains: 'enums/identifier-types.json' },
+  { value: 'amazon_title_id',    pathContains: 'enums/identifier-types.json' },
+  { value: 'roku_channel_id',    pathContains: 'enums/identifier-types.json' },
+  // Social platform account and Page identifiers are each platform's own ID
+  // namespace for a creator's channel, as roku_channel_id is for Roku (#8992).
+  { value: 'instagram_account_id', pathContains: 'enums/identifier-types.json' },
+  { value: 'instagram_handle',     pathContains: 'enums/identifier-types.json' },
+  { value: 'facebook_page_id',     pathContains: 'enums/identifier-types.json' },
+  { value: 'facebook_page_handle', pathContains: 'enums/identifier-types.json' },
 
   // enums/metro-system.json — Nielsen DMA is the industry-standard geographic
   // division (same justification as FIELD_ALLOWLIST entry).

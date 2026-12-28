@@ -185,6 +185,9 @@ entry: it MUST NOT appear in bare `{type, value}` identifier lists
 value like `1005` would silently collide across hosts. Use the platform's
 stable catalog identifier, not an EPG position number — hosts renumber
 lineups. Use a more specific identifier type when one exists.
+`platform_channel_id` is deprecated in 4.0 and removed in 5.0: a channel
+without a core identifier type uses an extension term written
+`{domain}:{KEY}`, which carries its own namespace.
 
 A distribution entry carries `property_ids`, `identifiers`, or both.
 Distributions SHOULD include `identifiers` whenever the host assigns one, and
@@ -1229,7 +1232,7 @@ Collections SHOULD include at least one platform-independent identifier when ava
 
 </CodeGroup>
 
-Available podcast types: `apple_podcast_id`, `spotify_collection_id`, `rss_url`, `podcast_guid`, `amazon_music_id`, `iheart_id`, `podcast_index_id`. Available video/CTV types: `youtube_channel_id`, `youtube_channel_handle`, `youtube_channel_url`, `youtube_playlist_id`, `amazon_title_id`, `platform_channel_id`, `roku_channel_id`, `pluto_channel_id`, `tubi_id`, `peacock_id`, `tiktok_id`, `twitch_channel`. Available social types: `instagram_account_id`, `instagram_handle`, `facebook_page_id`, `facebook_page_handle`, `snapchat_profile_id`, `snapchat_handle`, `x_user_id`, `x_handle`. Other: `domain`, `substack_id`. For YouTube channels, `youtube_channel_id` is the preferred canonical identifier; handles and URLs are aliases for discovery and matching when the channel ID is not yet resolved. The social types follow the same rule: the account, Page, profile or user ID is canonical, and the handle is a discovery alias. Registries compare handles case-insensitively, as `@` plus the lowercased name.
+Distribution identifiers draw from the same identifier list as property identifiers (`enums/identifier-types.json`): any core type, or an extension term written `{domain}:{KEY}` on a domain its definer controls. Available podcast types: `apple_podcast_id`, `spotify_collection_id`, `rss_url`, `podcast_guid`, `amazon_music_id`, `iheart_id`, `podcast_index_id`. Available video/CTV types: `youtube_channel_id`, `youtube_channel_handle`, `youtube_channel_url`, `youtube_playlist_id`, `amazon_title_id`, `roku_channel_id`, `pluto_channel_id`, `tubi_id`, `peacock_id`, `tiktok_id`, `twitch_channel`. Available social types: `instagram_account_id`, `instagram_handle`, `facebook_page_id`, `facebook_page_handle`, `snapchat_profile_id`, `snapchat_handle`, `x_user_id`, `x_handle`. Other: `domain`, `substack_id`. `platform_channel_id` (deprecated) is valid only in a distribution entry. For YouTube channels, `youtube_channel_id` is the preferred canonical identifier; handles and URLs are aliases for discovery and matching when the channel ID is not yet resolved. The social types follow the same rule: the account, Page, profile or user ID is canonical, and the handle is a discovery alias. Registries compare handles case-insensitively, as `@` plus the lowercased name.
 
 ## Creator and show cards (experimental)
 

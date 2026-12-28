@@ -153,7 +153,7 @@ test("every requirement state has a valid shape", async () => {
     UNKNOWN_CATALOG,
     { ...UNKNOWN_CATALOG, unknown_reason: "not_evaluated" },
     connection("connected", {
-      resource_ref: { identity_id: "pg_1", handle: "Brand FR" },
+      resource_ref: { identity: { type: "facebook_page_id", value: "100064000000001" } },
     }),
     connection("missing", {
       authorization_url: "https://social.example/connect",
