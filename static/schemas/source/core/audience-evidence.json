@@ -134,16 +134,21 @@
   "required": ["evidence_id", "snapshot_id", "version", "content_digest", "audience", "relationship", "value", "unit", "baseline", "evidence_type", "methodology", "subject_type", "provider", "measurement_window", "last_updated"],
   "allOf": [
     {
-      "if": { "properties": { "relationship": { "const": "composition" } }, "required": ["relationship"] },
-      "then": { "properties": { "unit": { "const": "fraction" }, "value": { "maximum": 1 } } }
-    },
-    {
-      "if": { "properties": { "relationship": { "const": "index" } }, "required": ["relationship"] },
-      "then": { "properties": { "unit": { "const": "ratio" } } }
-    },
-    {
-      "if": { "properties": { "relationship": { "const": "reach_estimate" } }, "required": ["relationship"] },
-      "then": { "properties": { "unit": { "const": "count" }, "value": { "type": "integer" } } }
+      "$comment": "Discriminated union on relationship, in place of three allOf if/then conditionals (#8610): OpenAI's and Anthropic's strict tool-calling modes refuse if/then, so a tool that accepts audience evidence couldn't be offered in strict mode. Acceptance-preserving: the three branches state exactly what the if/then blocks stated.",
+      "oneOf": [
+        {
+          "properties": { "relationship": { "const": "composition" }, "unit": { "const": "fraction" }, "value": { "maximum": 1 } },
+          "required": ["relationship"]
+        },
+        {
+          "properties": { "relationship": { "const": "index" }, "unit": { "const": "ratio" } },
+          "required": ["relationship"]
+        },
+        {
+          "properties": { "relationship": { "const": "reach_estimate" }, "unit": { "const": "count" }, "value": { "type": "integer" } },
+          "required": ["relationship"]
+        }
+      ]
     }
   ],
   "additionalProperties": true
