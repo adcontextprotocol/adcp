@@ -136,8 +136,8 @@
                 },
                 {
                   "anyOf": [
-                    { "required": ["height"], "not": { "anyOf": [{ "required": ["height_range"] }, { "required": ["viewport_height_percent"] }, { "required": ["viewport_height_percentage"] }] } },
-                    { "required": ["height_range"], "not": { "anyOf": [{ "required": ["height"] }, { "required": ["viewport_height_percent"] }, { "required": ["viewport_height_percentage"] }] } },
+                    { "required": ["height"], "not": { "anyOf": [{ "required": ["height_range"] }, { "required": ["viewport_height_percentage"] }] } },
+                    { "required": ["height_range"], "not": { "anyOf": [{ "required": ["height"] }, { "required": ["viewport_height_percentage"] }] } },
                     { "required": ["viewport_height_percentage"], "not": { "anyOf": [{ "required": ["height"] }, { "required": ["height_range"] }] } }
                   ]
                 }
@@ -286,7 +286,7 @@
               "transition_mode": { "type": "string", "enum": ["instant", "animated"] }
             },
             "required": ["trigger", "delay_ms"],
-            "not": { "anyOf": [{ "required": ["input"] }, { "required": ["media_event"] }, { "required": ["scroll_reference"] }, { "required": ["scroll_threshold_percent"] }, { "required": ["scroll_threshold_percentage"] }, { "required": ["scroll_start_percent"] }, { "required": ["scroll_start_percentage"] }, { "required": ["scroll_end_percent"] }, { "required": ["scroll_end_percentage"] }] }
+            "not": { "anyOf": [{ "required": ["input"] }, { "required": ["media_event"] }, { "required": ["scroll_reference"] }, { "required": ["scroll_threshold_percentage"] }, { "required": ["scroll_start_percentage"] }, { "required": ["scroll_end_percentage"] }] }
           },
           {
             "properties": {
@@ -294,7 +294,7 @@
               "transition_mode": { "type": "string", "enum": ["instant", "animated"] }
             },
             "required": ["trigger", "delay_ms"],
-            "not": { "anyOf": [{ "required": ["input"] }, { "required": ["media_event"] }, { "required": ["scroll_reference"] }, { "required": ["scroll_threshold_percent"] }, { "required": ["scroll_threshold_percentage"] }, { "required": ["scroll_start_percent"] }, { "required": ["scroll_start_percentage"] }, { "required": ["scroll_end_percent"] }, { "required": ["scroll_end_percentage"] }] }
+            "not": { "anyOf": [{ "required": ["input"] }, { "required": ["media_event"] }, { "required": ["scroll_reference"] }, { "required": ["scroll_threshold_percentage"] }, { "required": ["scroll_start_percentage"] }, { "required": ["scroll_end_percentage"] }] }
           },
           {
             "properties": {
@@ -303,7 +303,7 @@
               "transition_mode": { "type": "string", "enum": ["instant", "animated"] }
             },
             "required": ["trigger", "input", "scroll_reference", "scroll_threshold_percentage"],
-            "not": { "anyOf": [{ "required": ["delay_ms"] }, { "required": ["media_event"] }, { "required": ["scroll_start_percent"] }, { "required": ["scroll_start_percentage"] }, { "required": ["scroll_end_percent"] }, { "required": ["scroll_end_percentage"] }] }
+            "not": { "anyOf": [{ "required": ["delay_ms"] }, { "required": ["media_event"] }, { "required": ["scroll_start_percentage"] }, { "required": ["scroll_end_percentage"] }] }
           },
           {
             "properties": {
@@ -312,7 +312,7 @@
               "transition_mode": { "type": "string", "const": "scroll_linked" }
             },
             "required": ["trigger", "input", "scroll_reference", "scroll_start_percentage", "scroll_end_percentage"],
-            "not": { "anyOf": [{ "required": ["delay_ms"] }, { "required": ["media_event"] }, { "required": ["scroll_threshold_percent"] }, { "required": ["scroll_threshold_percentage"] }, { "required": ["direction"] }] }
+            "not": { "anyOf": [{ "required": ["delay_ms"] }, { "required": ["media_event"] }, { "required": ["scroll_threshold_percentage"] }, { "required": ["direction"] }] }
           },
           {
             "properties": {
@@ -320,7 +320,7 @@
               "transition_mode": { "type": "string", "enum": ["instant", "animated"] }
             },
             "required": ["trigger", "input"],
-            "not": { "anyOf": [{ "required": ["delay_ms"] }, { "required": ["media_event"] }, { "required": ["scroll_reference"] }, { "required": ["scroll_threshold_percent"] }, { "required": ["scroll_threshold_percentage"] }, { "required": ["scroll_start_percent"] }, { "required": ["scroll_start_percentage"] }, { "required": ["scroll_end_percent"] }, { "required": ["scroll_end_percentage"] }, { "required": ["direction"] }] }
+            "not": { "anyOf": [{ "required": ["delay_ms"] }, { "required": ["media_event"] }, { "required": ["scroll_reference"] }, { "required": ["scroll_threshold_percentage"] }, { "required": ["scroll_start_percentage"] }, { "required": ["scroll_end_percentage"] }, { "required": ["direction"] }] }
           },
           {
             "properties": {
@@ -328,7 +328,7 @@
               "transition_mode": { "type": "string", "enum": ["instant", "animated"] }
             },
             "required": ["trigger", "media_event"],
-            "not": { "anyOf": [{ "required": ["input"] }, { "required": ["delay_ms"] }, { "required": ["scroll_reference"] }, { "required": ["scroll_threshold_percent"] }, { "required": ["scroll_threshold_percentage"] }, { "required": ["scroll_start_percent"] }, { "required": ["scroll_start_percentage"] }, { "required": ["scroll_end_percent"] }, { "required": ["scroll_end_percentage"] }, { "required": ["direction"] }] }
+            "not": { "anyOf": [{ "required": ["input"] }, { "required": ["delay_ms"] }, { "required": ["scroll_reference"] }, { "required": ["scroll_threshold_percentage"] }, { "required": ["scroll_start_percentage"] }, { "required": ["scroll_end_percentage"] }, { "required": ["direction"] }] }
           }
         ],
         "additionalProperties": true
