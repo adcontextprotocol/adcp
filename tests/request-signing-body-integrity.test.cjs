@@ -230,7 +230,7 @@ describe('AdCP 3.2 request-signing body-integrity policy', () => {
 
     assert.equal(vector.signing_profile_version, '3.2');
     assert.match(signature, /[-_]/, 'negative must exercise the legacy Base64URL alphabet');
-    assert.equal(vector.expected_outcome.error_code, 'request_signature_header_malformed');
+    assert.equal(vector.expected_outcome.error_code, 'REQUEST_SIGNATURE_HEADER_MALFORMED');
     assert.equal(
       crypto.verify(null, Buffer.from(vector.expected_signature_base), publicKey, Buffer.from(signature, 'base64url')),
       true,

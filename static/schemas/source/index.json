@@ -1456,7 +1456,7 @@
         },
         "media-buy-lineage-reason": {
           "$ref": "/schemas/enums/media-buy-lineage-reason.json",
-          "description": "Why a media buy succeeds an earlier buy of the same seller (renewal, terms_change, migration, sunset)"
+          "description": "Why a media buy succeeds an earlier buy of the same seller (renewal, TERMS_CHANGE, migration, sunset)"
         },
         "creative-merge-rejection-reason": {
           "$ref": "/schemas/enums/creative-merge-rejection-reason.json",
@@ -2954,7 +2954,7 @@
         "si-terminate-session": {
           "request": {
             "$ref": "/schemas/sponsored-intelligence/si-terminate-session-request.json",
-            "description": "Terminate an SI session with reason (handoff_transaction, handoff_complete, user_exit, session_timeout, host_terminated)"
+            "description": "Terminate an SI session with reason (HANDOFF_TRANSACTION, HANDOFF_COMPLETE, USER_EXIT, SESSION_TIMEOUT, HOST_TERMINATED)"
           },
           "response": {
             "$ref": "/schemas/sponsored-intelligence/si-terminate-session-response.json",

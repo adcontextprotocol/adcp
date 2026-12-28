@@ -1036,7 +1036,7 @@ stub when E isn't an incoming boundary.
 - **New version.** A new `subscription_version` gets its own `accepted_at`, which is T.
   Changing the scope kind or `operator_domains` counts. Membership edits don't: adding
   or removing `account_ids`, or changing `exclude_account_ids`, applies in place and is
-  recorded per account as an `excluded_by_buyer` interval (see below). For an account in
+  recorded per account as an `EXCLUDED_BY_BUYER` interval (see below). For an account in
   both versions the old version is outgoing and the new one incoming. An account that
   is new in the new version follows the ordinary start rule. Earlier versions stay
   in the readback as `prior_versions`, each with its `accepted_at`, `superseded_at`,
@@ -1047,7 +1047,7 @@ stub when E isn't an incoming boundary.
 - **Overrides and `replace_account_configs`.** When the principal's own account-level
   configuration takes over, the subscription is outgoing and the configuration
   incoming. When `replace_account_configs` ends a configuration, the configuration is
-  outgoing and the subscription incoming. The `overridden` exception's `from` and
+  outgoing and the subscription incoming. The `OVERRIDDEN` exception's `from` and
   `until` are the E instants.
 - **Resolution change.** Resolution is per package and fixed for a (buy, version) pair
   from when the pair first resolves, at the later of the version's `accepted_at` and the
@@ -1058,13 +1058,13 @@ stub when E isn't an incoming boundary.
   is outgoing and the new one incoming, so the change never touches a period already
   started.
 - **Membership edit.** Removing an account from `account_ids`, or adding it to
-  `exclude_account_ids`, opens an `excluded_by_buyer` entry from E. Adding it back
+  `exclude_account_ids`, opens an `EXCLUDED_BY_BUYER` entry from E. Adding it back
   closes the entry at the first boundary at or after the edit. An account that joins
   after `accepted_at` with no open entry gets a closed entry from the version's first
   boundary to the first boundary at or after it joined, so earlier periods aren't owed.
   The readback `configuration` already shows the edited membership, so it no longer
   names a removed account. When you compute coverage, keep an account that has an
-  `excluded_by_buyer` entry in the scope of the versions the entry spans, and let the
+  `EXCLUDED_BY_BUYER` entry in the scope of the versions the entry spans, and let the
   entry remove periods from E: periods that started before the removal stay owed.
 - **Different offerings on each side.** With `match: all`, or a resolution change, the
   outgoing and incoming sides can resolve different offerings. E is then computed per
@@ -1097,7 +1097,7 @@ subscription whose scope includes the account. A deactivated subscription stays 
 only while it still has retained obligations for the account, with `status: "inactive"`
 and its `deactivated_at`: periods that started before then stay owed, and no later ones
 are. After that its entry is omitted. A subscription the account was removed from in place
-stays listed, `status: "excluded"`, while its `excluded_by_buyer` entry is retained. The revision view never carries it. When the account's
+stays listed, `status: "excluded"`, while its `EXCLUDED_BY_BUYER` entry is retained. The revision view never carries it. When the account's
 offerings have different period boundaries, `excluded[]`, `gaps[]`, and
 `timezone_cutovers[]` entries can carry an `offering_id`, each with that offering's
 cutover instants; an entry without one applies to every offering.
@@ -1110,8 +1110,8 @@ cutover instants; an entry without one applies to every offering.
       "subscription_version": 1,
       "status": "active",
       "excluded": [
-        { "media_buy_id": "mb_dooh_test", "reason": "offering_unsupported", "from": "2026-11-03T05:00:00Z" },
-        { "reason": "capacity", "from": "2026-11-03T05:00:00Z", "until": "2026-11-10T05:00:00Z" }
+        { "media_buy_id": "mb_dooh_test", "reason": "OFFERING_UNSUPPORTED", "from": "2026-11-03T05:00:00Z" },
+        { "reason": "CAPACITY", "from": "2026-11-03T05:00:00Z", "until": "2026-11-10T05:00:00Z" }
       ]
     },
     {
@@ -1119,7 +1119,7 @@ cutover instants; an entry without one applies to every offering.
       "subscription_version": 2,
       "status": "excluded",
       "excluded": [
-        { "reason": "overridden", "from": "2026-11-05T00:00:00Z", "overridden_by": { "delivery_config_id": "acme-pacing" } }
+        { "reason": "OVERRIDDEN", "from": "2026-11-05T00:00:00Z", "overridden_by": { "delivery_config_id": "acme-pacing" } }
       ]
     }
   ]
@@ -1128,8 +1128,8 @@ cutover instants; an entry without one applies to every offering.
 
 Each `excluded[]` entry removes the periods whose start falls in `[from, until)`.
 Both values are cutover instants (E above), and an entry without `until` is still in
-effect. `action_required` entries are account-level only. An entry without `media_buy_id` applies to the whole account.
-An entry with `package_ids` (reason `offering_unsupported` or `overridden`) removes only
+effect. `ACTION_REQUIRED` entries are account-level only. An entry without `media_buy_id` applies to the whole account.
+An entry with `package_ids` (reason `OFFERING_UNSUPPORTED` or `OVERRIDDEN`) removes only
 those packages from the buy's coverage: the buy stays covered for its other packages.
 When the entry names every package of the buy that resolves an offering (with
 `offering_id`, that offering) and is owed the period, nothing keeps the buy covered for
@@ -1141,17 +1141,17 @@ it takes it out.
 
 | `reason` | Removes periods because |
 |---|---|
-| `offering_unsupported` | No offering matching the selector is available on this account's products, or this buy's. |
-| `capacity` | The seller refused for a limit such as `subscriptions.max_accounts`. |
-| `overridden` | The principal's own more specific registration takes this account and feed purpose; `overridden_by` names that `delivery_config_id` or `subscription_id`, never another principal's. At buy level with `package_ids`, another of its pacing or analytics subscriptions with a lower `subscription_id` resolved the same offering for those packages. |
-| `excluded_by_buyer` | The buyer took the account out in place, through `exclude_account_ids` or by removing it from `account_ids`, or the account joined `account_ids` after `accepted_at`. |
-| `action_required` | The seller serves the account only after `pending_action` completes. |
+| `OFFERING_UNSUPPORTED` | No offering matching the selector is available on this account's products, or this buy's. |
+| `CAPACITY` | The seller refused for a limit such as `subscriptions.max_accounts`. |
+| `OVERRIDDEN` | The principal's own more specific registration takes this account and feed purpose; `overridden_by` names that `delivery_config_id` or `subscription_id`, never another principal's. At buy level with `package_ids`, another of its pacing or analytics subscriptions with a lower `subscription_id` resolved the same offering for those packages. |
+| `EXCLUDED_BY_BUYER` | The buyer took the account out in place, through `exclude_account_ids` or by removing it from `account_ids`, or the account joined `account_ids` after `accepted_at`. |
+| `ACTION_REQUIRED` | The seller serves the account only after `pending_action` completes. |
 
 `status` summarizes what is in effect now. It is `action_required` (with
-`pending_action`) when an open account-level `action_required` entry exists, `excluded`
+`pending_action`) when an open account-level `ACTION_REQUIRED` entry exists, `excluded`
 when another open account-level entry exists, and otherwise `active`. Entries are
 retained for `status_retention_days` after `until`. Opening or closing an exception
-fires `principal.changed` with reason `reporting_subscription_changed`.
+fires `principal.changed` with reason `REPORTING_SUBSCRIPTION_CHANGED`.
 [`get_principal`](/docs/protocol/get_principal) lists the accounts with open exceptions
 per subscription in `accounts_with_exceptions[]`, so a caller doesn't have to poll each
 account.
@@ -1163,7 +1163,7 @@ entry replaces every one of its subscriptions for that account and purpose, whet
 all-accounts or `account_ids`. Otherwise its `account_ids` subscription replaces its
 all-accounts one. Another principal's registrations never affect it. Only the winner
 creates obligations for that account and purpose; a replaced subscription records an
-`overridden` exception from the cutover.
+`OVERRIDDEN` exception from the cutover.
 
 ### When authorization ends
 
@@ -1219,7 +1219,7 @@ data.
   `delivery_sla` rather than their original `expected_at`. With
   `subscriptions.backfill_on_regrant: true`, no gap is recorded and every period in
   the revoked interval is owed, on the same re-grant deadline. Otherwise the interval
-  is recorded in `gaps[]` with reason `unauthorized`, `from` the last boundary at or
+  is recorded in `gaps[]` with reason `UNAUTHORIZED`, `from` the last boundary at or
   before `unauthorized_at` `until` the first boundary at or after the re-grant, and its
   periods are not owed. Boundaries differ between offerings, so when the account's
   offerings have different boundaries the seller records one gap per `offering_id`,

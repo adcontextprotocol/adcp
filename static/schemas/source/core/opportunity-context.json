@@ -39,16 +39,16 @@
     "close_reason": {
       "type": "string",
       "enum": [
-        "accepted_with_seller",
-        "purchased_elsewhere",
-        "selected_alternative",
-        "not_pursued",
-        "budget_changed",
-        "timing_changed",
-        "response_deadline_passed",
-        "other"
+        "ACCEPTED_WITH_SELLER",
+        "PURCHASED_ELSEWHERE",
+        "SELECTED_ALTERNATIVE",
+        "NOT_PURSUED",
+        "BUDGET_CHANGED",
+        "TIMING_CHANGED",
+        "RESPONSE_DEADLINE_PASSED",
+        "OTHER"
       ],
-      "description": "Why the opportunity closed. Required when status is closed. response_deadline_passed (added in 4.0) means the buyer closed the opportunity for this seller because no answer arrived by response_deadline. Earlier releases reject this value, so send it only to a seller that negotiates a release defining it."
+      "description": "Why the opportunity closed. Required when status is closed. RESPONSE_DEADLINE_PASSED (added in 4.0) means the buyer closed the opportunity for this seller because no answer arrived by response_deadline. Earlier releases reject this value, so send it only to a seller that negotiates a release defining it."
     },
     "close_detail": {
       "type": "string",
@@ -105,7 +105,7 @@
     },
     {
       "if": {
-        "properties": { "close_reason": { "const": "other" } },
+        "properties": { "close_reason": { "const": "OTHER" } },
         "required": ["close_reason"]
       },
       "then": { "required": ["close_detail"] }

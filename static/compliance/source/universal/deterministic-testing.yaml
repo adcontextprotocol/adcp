@@ -1193,7 +1193,7 @@ phases:
         requires_tool: si_initiate_session
         narrative: |
           Use the controller to force the session into terminated state with
-          termination_reason: session_timeout.
+          termination_reason: SESSION_TIMEOUT.
         task: comply_test_controller
         comply_scenario: deterministic_session
         stateful: true
@@ -1207,7 +1207,7 @@ phases:
           params:
             session_id: '$context.session_id'
             status: 'terminated'
-            termination_reason: 'session_timeout'
+            termination_reason: 'SESSION_TIMEOUT'
 
           context:
             correlation_id: "deterministic_testing--force_session_terminated"

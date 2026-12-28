@@ -82,10 +82,15 @@ test('error codes the profile page cites exist in the published enums', () => {
   const errorCodes = JSON.parse(fs.readFileSync(path.join(SCHEMA_ROOT, 'enums/error-code.json'), 'utf8')).enum;
   const signingCodes = JSON.parse(fs.readFileSync(path.join(SCHEMA_ROOT, 'enums/request-signing-error-code.json'), 'utf8')).enum;
   const cited = [...DOC.matchAll(/`([A-Za-z_]+)`/g)].map((m) => m[1]);
-  const adcpCodes = cited.filter((c) => /^[A-Z][A-Z_]+$/.test(c) && c.includes('_'));
-  const signing = cited.filter((c) => c.startsWith('request_signature_'));
+  // Both vocabularies are UPPER_SNAKE_CASE (#8885); the request-signing codes start with REQUEST_.
+  const signing = cited.filter((c) => /^REQUEST_[A-Z_]+$/.test(c));
+  const adcpCodes = cited.filter((c) => /^[A-Z][A-Z_]+$/.test(c) && c.includes('_') && !signing.includes(c));
   assert.ok(adcpCodes.length > 0 && signing.length > 0);
-  for (const code of adcpCodes) assert.ok(errorCodes.includes(code), `${code} is not an AdCP error code`);
+  // A permission denial names its reason in error.details (`GRANT_ABSENT`), a code since #8885.
+  const denialReasons = JSON.parse(fs.readFileSync(path.join(SCHEMA_ROOT, 'error-details/agent-permission-denied.json'), 'utf8')).properties.reason.enum;
+  for (const code of adcpCodes) {
+    assert.ok(errorCodes.includes(code) || denialReasons.includes(code), `${code} is not an AdCP error code or permission-denial reason`);
+  }
   for (const code of signing) assert.ok(signingCodes.includes(code), `${code} is not a request-signing error code`);
 });
 

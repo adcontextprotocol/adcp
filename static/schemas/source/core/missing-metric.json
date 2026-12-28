@@ -10,7 +10,7 @@
       "minLength": 1,
       "maxLength": 100,
       "pattern": "^[a-z][a-z0-9_]*$",
-      "description": "Why the metric is absent, as an open snake_case code. provider_limitation (as in reporting-coverage limitations): the platform cannot give this metric, for example for the requested window. Readers accept codes they do not recognize. Informative only: it does not change what a missing_metrics entry means for accountability."
+      "description": "Why the metric is absent, as an open snake_case code. PROVIDER_LIMITATION (as in reporting-coverage limitations): the platform cannot give this metric, for example for the requested window. Readers accept codes they do not recognize. Informative only: it does not change what a missing_metrics entry means for accountability."
     }
   },
   "discriminator": {

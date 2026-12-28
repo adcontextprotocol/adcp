@@ -695,7 +695,7 @@ describe('sync_principal contract', () => {
       subscriber_id: 'buyer-events',
       agent_url: 'https://sales.streamhaus.example/adcp',
       changed_at: '2026-08-29T12:00:03Z',
-      reason: 'declarations_intersection_changed',
+      reason: 'DECLARATIONS_INTERSECTION_CHANGED',
     }), true, JSON.stringify(validateWebhook.errors));
 
     const request = readSchema('/schemas/protocol/sync-principal-request.json');

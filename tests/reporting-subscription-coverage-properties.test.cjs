@@ -172,11 +172,11 @@ forAll('exceptions only remove periods', r => {
   const before = new Set(owedKeys(run(input)));
   const from = Date.parse(input.versions[0].accepted_at) + r.int(-48, 20 * 24) * HOUR;
   const entry = r.pick([
-    { reason: 'capacity', from: iso(from), ...(r.bool() ? { until: iso(from + r.int(1, 5 * 24) * HOUR) } : {}) },
-    { reason: 'offering_unsupported', media_buy_id: 'mb_0', from: iso(from) },
-    { reason: 'capacity', offering_id: 'off_b_local', from: iso(from), until: iso(from + r.int(1, 5 * 24) * HOUR) },
+    { reason: 'CAPACITY', from: iso(from), ...(r.bool() ? { until: iso(from + r.int(1, 5 * 24) * HOUR) } : {}) },
+    { reason: 'OFFERING_UNSUPPORTED', media_buy_id: 'mb_0', from: iso(from) },
+    { reason: 'CAPACITY', offering_id: 'off_b_local', from: iso(from), until: iso(from + r.int(1, 5 * 24) * HOUR) },
   ]);
-  const withException = { ...input, coverage: r.bool() ? { excluded: [entry] } : { gaps: [{ from: entry.from, until: iso(from + DAY), reason: 'unauthorized' }] } };
+  const withException = { ...input, coverage: r.bool() ? { excluded: [entry] } : { gaps: [{ from: entry.from, until: iso(from + DAY), reason: 'UNAUTHORIZED' }] } };
   for (const key of owedKeys(run(withException))) assert.ok(before.has(key), `an exception added ${key}`);
 });
 

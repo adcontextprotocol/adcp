@@ -11,8 +11,8 @@
       "title": "Reporting Subscription Exclusion Reason",
       "x-adcp-model-context-inline": true,
       "type": "string",
-      "enum": ["offering_unsupported", "capacity", "overridden", "excluded_by_buyer", "action_required"],
-      "description": "offering_unsupported: no offering matching the selector is available on this account's or buy's products. capacity: refused for a seller limit such as max_accounts. overridden: the caller's own sync_accounts delivery config, or its own account_ids subscription replacing an all-accounts one, takes this account and feed_purpose; or, at buy level with package_ids, another of its pacing or analytics subscriptions with a lower subscription_id resolved the same offering for those packages. excluded_by_buyer: the buyer took the account out, in place, by listing it in exclude_account_ids or removing it from account_ids, or it joined account_ids after the version's accepted_at (reporting-subscription.json membership). action_required: the account is not served until pending_action completes; account-level only."
+      "enum": ["OFFERING_UNSUPPORTED", "CAPACITY", "OVERRIDDEN", "EXCLUDED_BY_BUYER", "ACTION_REQUIRED"],
+      "description": "OFFERING_UNSUPPORTED: no offering matching the selector is available on this account's or buy's products. capacity: refused for a seller limit such as max_accounts. overridden: the caller's own sync_accounts delivery config, or its own account_ids subscription replacing an all-accounts one, takes this account and feed_purpose; or, at buy level with package_ids, another of its pacing or analytics subscriptions with a lower subscription_id resolved the same offering for those packages. EXCLUDED_BY_BUYER: the buyer took the account out, in place, by listing it in exclude_account_ids or removing it from account_ids, or it joined account_ids after the version's accepted_at (reporting-subscription.json membership). action_required: the account is not served until pending_action completes; account-level only."
     }
   },
   "properties": {
@@ -37,7 +37,7 @@
     "excluded": {
       "type": "array",
       "maxItems": 100,
-      "description": "Exceptions that remove periods. An entry without media_buy_id applies to the whole account. Opening or closing one fires principal.changed with reason reporting_subscription_changed. Retained for status_retention_days after until. When the account's covered offerings have different period boundaries, the seller lists one entry per offering_id, each with that offering's cutover instants, as for gaps and timezone_cutovers.",
+      "description": "Exceptions that remove periods. An entry without media_buy_id applies to the whole account. Opening or closing one fires principal.changed with reason REPORTING_SUBSCRIPTION_CHANGED. Retained for status_retention_days after until. When the account's covered offerings have different period boundaries, the seller lists one entry per offering_id, each with that offering's cutover instants, as for gaps and timezone_cutovers.",
       "items": {
         "type": "object",
         "properties": {
@@ -51,7 +51,7 @@
             "items": { "$ref": "/schemas/core/reporting-coverage.json#/definitions/ReportingPackageId" },
             "minItems": 1,
             "uniqueItems": true,
-            "description": "With media_buy_id and reason offering_unsupported: only these packages lack a matching offering. With reason overridden: only these packages resolved an offering another subscription of the caller owes. The buy stays covered for its other packages; these are removed from its coverage rather than its periods. When the entry names every package of the buy that resolves an offering (with offering_id, that offering) and is owed the period, nothing keeps the buy covered for it, so the buy's periods for that offering that start in [from, until) are not owed. A package added after the buy's confirmed_at is owed only the periods that end after its added_at, so it does not keep the buy covered for earlier periods."
+            "description": "With media_buy_id and reason OFFERING_UNSUPPORTED: only these packages lack a matching offering. With reason overridden: only these packages resolved an offering another subscription of the caller owes. The buy stays covered for its other packages; these are removed from its coverage rather than its periods. When the entry names every package of the buy that resolves an offering (with offering_id, that offering) and is owed the period, nothing keeps the buy covered for it, so the buy's periods for that offering that start in [from, until) are not owed. A package added after the buy's confirmed_at is owed only the periods that end after its added_at, so it does not keep the buy covered for earlier periods."
           },
           "overridden_by": {
             "type": "object",
@@ -68,17 +68,17 @@
         "required": ["reason", "from"],
         "allOf": [
           {
-            "if": { "properties": { "reason": { "const": "overridden" } }, "required": ["reason"] },
+            "if": { "properties": { "reason": { "const": "OVERRIDDEN" } }, "required": ["reason"] },
             "then": { "required": ["overridden_by"] },
             "else": { "not": { "required": ["overridden_by"] } }
           },
           {
-            "if": { "properties": { "reason": { "const": "action_required" } }, "required": ["reason"] },
+            "if": { "properties": { "reason": { "const": "ACTION_REQUIRED" } }, "required": ["reason"] },
             "then": { "not": { "required": ["media_buy_id"] } }
           },
           {
             "if": { "required": ["package_ids"] },
-            "then": { "required": ["media_buy_id"], "properties": { "reason": { "enum": ["offering_unsupported", "overridden"] } } }
+            "then": { "required": ["media_buy_id"], "properties": { "reason": { "enum": ["OFFERING_UNSUPPORTED", "OVERRIDDEN"] } } }
           }
         ],
         "additionalProperties": true
@@ -110,7 +110,7 @@
           "offering_id": { "type": "string", "minLength": 1, "maxLength": 255, "description": "The offering whose boundaries from and until use, when covered offerings have different boundaries. Absent: the gap applies to every offering on the account." },
           "from": { "$ref": "/schemas/core/timestamp.json", "description": "Last period boundary at or before unauthorized_at." },
           "until": { "$ref": "/schemas/core/timestamp.json", "description": "First period boundary at or after the re-grant, authorization.regranted_at." },
-          "reason": { "type": "string", "enum": ["unauthorized"] }
+          "reason": { "type": "string", "enum": ["UNAUTHORIZED"] }
         },
         "required": ["from", "until", "reason"],
         "additionalProperties": true
@@ -123,7 +123,7 @@
       "if": { "properties": { "status": { "const": "action_required" } }, "required": ["status"] },
       "then": {
         "required": ["pending_action"],
-        "properties": { "excluded": { "contains": { "properties": { "reason": { "const": "action_required" } }, "not": { "anyOf": [{ "required": ["media_buy_id"] }, { "required": ["until"] }] } } } }
+        "properties": { "excluded": { "contains": { "properties": { "reason": { "const": "ACTION_REQUIRED" } }, "not": { "anyOf": [{ "required": ["media_buy_id"] }, { "required": ["until"] }] } } } }
       },
       "else": { "not": { "required": ["pending_action"] } }
     },
@@ -133,7 +133,7 @@
         "properties": {
           "excluded": {
             "contains": { "not": { "anyOf": [{ "required": ["media_buy_id"] }, { "required": ["until"] }] } },
-            "not": { "contains": { "properties": { "reason": { "const": "action_required" } }, "not": { "anyOf": [{ "required": ["media_buy_id"] }, { "required": ["until"] }] } } }
+            "not": { "contains": { "properties": { "reason": { "const": "ACTION_REQUIRED" } }, "not": { "anyOf": [{ "required": ["media_buy_id"] }, { "required": ["until"] }] } } }
           }
         }
       }
@@ -151,8 +151,8 @@
       "subscription_version": 1,
       "status": "active",
       "excluded": [
-        { "media_buy_id": "mb_dooh_test", "reason": "offering_unsupported", "from": "2026-11-03T05:00:00Z" },
-        { "reason": "capacity", "from": "2026-11-03T05:00:00Z", "until": "2026-11-10T05:00:00Z" }
+        { "media_buy_id": "mb_dooh_test", "reason": "OFFERING_UNSUPPORTED", "from": "2026-11-03T05:00:00Z" },
+        { "reason": "CAPACITY", "from": "2026-11-03T05:00:00Z", "until": "2026-11-10T05:00:00Z" }
       ]
     },
     {
@@ -160,7 +160,7 @@
       "subscription_version": 2,
       "status": "excluded",
       "excluded": [
-        { "reason": "overridden", "from": "2026-11-05T00:00:00Z", "overridden_by": { "delivery_config_id": "acme-pacing" } }
+        { "reason": "OVERRIDDEN", "from": "2026-11-05T00:00:00Z", "overridden_by": { "delivery_config_id": "acme-pacing" } }
       ]
     }
   ]

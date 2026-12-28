@@ -34,7 +34,7 @@
         "unknown_package_ids": [],
         "limitations": [
           {
-            "reason": "offering_unsupported",
+            "reason": "OFFERING_UNSUPPORTED",
             "media_buy_id": "mb_mixed_support"
           }
         ]

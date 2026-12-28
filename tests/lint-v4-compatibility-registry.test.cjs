@@ -57,6 +57,9 @@ function makeFixture({
   anchors = ['widget_ids_removed_in_4_0'],
   notChecked,
   removalBaseline,
+  renames,
+  renameBaseline,
+  vectors,
 } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lint-v4-compat-'));
   const sourceDir = path.join(root, 'source');
@@ -72,8 +75,15 @@ function makeFixture({
       ...(removalBaseline && { removal_baseline: removalBaseline }),
       checks,
       ...(notChecked && { schema_removals_not_checked: notChecked }),
+      ...(renameBaseline && { rename_baseline: renameBaseline }),
+      ...(renames && { renames }),
     }),
   );
+  for (const [rel, value] of Object.entries(vectors || {})) {
+    const file = path.join(sourceDir, 'test-vectors', rel);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify(value));
+  }
   fs.writeFileSync(
     path.join(sourceDir, 'universal/demo.yaml'),
     yaml.dump({
@@ -104,6 +114,9 @@ function run(options = {}) {
   writeSchemas(schemaDir, options.schemas);
   if (options.removalBaseline) {
     writeSchemas(path.join(fixture.repoRoot, 'dist/schemas', options.removalBaseline), options.baselineSchemas);
+  }
+  if (options.renameBaseline) {
+    writeSchemas(path.join(fixture.repoRoot, 'dist/schemas', options.renameBaseline), options.renameBaselineSchemas);
   }
   try {
     return lint({ sourceDir: fixture.sourceDir, repoRoot: fixture.repoRoot, schemaDir });
@@ -317,4 +330,119 @@ test('registry_shape: a not-checked group needs at least one site', () => {
   const checks = [validCheck({ schema_sites: ['core/widget.json#/properties/widget_ids'] })];
   const empty = [{ change: 'Gadget', issue: 2, reason: 'Buyer-sent.', sites: [], removed_sites: [] }];
   assertRule(run({ checks, schemas: WIDGET_SCHEMA, notChecked: empty }), 'registry_shape');
+});
+
+// ---------------------------------------------------------------------------
+// Renames
+// ---------------------------------------------------------------------------
+
+const GADGET_3_3 = {
+  'core/gadget.json': {
+    type: 'object',
+    properties: { last_updated: { type: 'string' }, total_steps: { type: 'integer' }, part: { $ref: 'part.json' } },
+  },
+  'core/part.json': { type: 'object', properties: { minimum: { type: 'integer' } } },
+  'enums/color.json': { type: 'string', enum: ['dark-red', 'blue'] },
+};
+const GADGET_4_0 = {
+  'core/gadget.json': {
+    type: 'object',
+    properties: { updated_at: { type: 'string' }, step_count: { type: 'integer' }, part: { $ref: 'part.json' } },
+  },
+  'core/part.json': { type: 'object', properties: { min: { type: 'integer' } } },
+  'enums/color.json': { type: 'string', enum: ['DARK_RED', 'blue'] },
+};
+const gadgetRename = (overrides = {}) => ({
+  issue: 8902,
+  change: 'rename',
+  site_3_3: 'core/gadget.json#',
+  site_4_0: 'core/gadget.json#',
+  properties: { last_updated: 'updated_at', total_steps: 'step_count' },
+  vector: 'v4-renames/8902/core-gadget',
+  ...overrides,
+});
+const partRename = {
+  issue: 8902,
+  change: 'rename',
+  site_3_3: 'core/part.json#',
+  site_4_0: 'core/part.json#',
+  properties: { minimum: 'min' },
+  vector: 'v4-renames/8902/core-part',
+};
+const GADGET_VECTORS = {
+  'v4-renames/8902/core-gadget.3.3.json': [{ last_updated: '2026-03-01T00:00:00Z', total_steps: 3, part: { minimum: 1 } }],
+  'v4-renames/8902/core-gadget.4.0.json': [{ updated_at: '2026-03-01T00:00:00Z', step_count: 3, part: { min: 1 } }],
+  'v4-renames/8902/core-part.3.3.json': [{ minimum: 1 }],
+  'v4-renames/8902/core-part.4.0.json': [{ min: 1 }],
+};
+
+function runRenames({ renames = [gadgetRename(), partRename], schemas = GADGET_4_0, vectors = GADGET_VECTORS, renameBaseline = '3.3.9' } = {}) {
+  return run({ renames, schemas, vectors, renameBaseline, renameBaselineSchemas: GADGET_3_3 });
+}
+
+function assertOnly(errors, rule) {
+  assert.deepEqual(errors.map(e => e.split(':')[0]), [rule], `expected exactly one ${rule} error, got:\n  ${errors.join('\n  ') || '(none)'}`);
+}
+
+test('renames: consistent entries, vectors and nested renames are clean', () => {
+  assert.deepEqual(runRenames(), []);
+});
+
+test('renames: a value respelling is clean', () => {
+  const renames = [{ issue: 8885, change: 'rename', site_3_3: 'enums/color.json#', site_4_0: 'enums/color.json#', values: { 'dark-red': 'DARK_RED' }, vector: 'v4-renames/8885/color' }];
+  const vectors = { 'v4-renames/8885/color.3.3.json': ['dark-red'], 'v4-renames/8885/color.4.0.json': ['DARK_RED'] };
+  assert.deepEqual(runRenames({ renames, vectors }), []);
+});
+
+test('renames: an old name kept deprecated until 5.0.0 is clean', () => {
+  const schemas = structuredClone(GADGET_4_0);
+  schemas['core/gadget.json'].properties.last_updated = { type: 'string', deprecated: true, 'x-deprecated-in': '4.0.0', 'x-removed-in': '5.0.0' };
+  assert.deepEqual(runRenames({ schemas }), []);
+});
+
+test('rename_shape: a rename needs a 3.3 bundle', () => {
+  assertOnly(runRenames({ renameBaseline: null }), 'rename_shape');
+});
+
+test('rename_shape: the vector id names the entry issue', () => {
+  const vectors = {
+    ...GADGET_VECTORS,
+    'v4-renames/1/core-gadget.3.3.json': GADGET_VECTORS['v4-renames/8902/core-gadget.3.3.json'],
+    'v4-renames/1/core-gadget.4.0.json': GADGET_VECTORS['v4-renames/8902/core-gadget.4.0.json'],
+  };
+  assertOnly(runRenames({ renames: [gadgetRename({ vector: 'v4-renames/1/core-gadget' }), partRename], vectors }), 'rename_shape');
+});
+
+test('rename_site_3_3_invalid: the 3.3 site does not declare the old name', () => {
+  const renames = [gadgetRename({ properties: { last_updated: 'updated_at', total_steps: 'step_count', nope: 'gone' } }), partRename];
+  const errors = runRenames({ renames });
+  assert.ok(errors.some(e => e.startsWith('rename_site_3_3_invalid:') && e.includes('nope')), errors.join('\n'));
+});
+
+test('rename_site_4_0_invalid: the old name is still declared without a 5.0.0 removal', () => {
+  const schemas = structuredClone(GADGET_4_0);
+  schemas['core/gadget.json'].properties.last_updated = { type: 'string' };
+  assertOnly(runRenames({ schemas }), 'rename_site_4_0_invalid');
+});
+
+test('rename_site_4_0_invalid: the 4.0 site does not declare the new name', () => {
+  const schemas = structuredClone(GADGET_4_0);
+  delete schemas['core/part.json'].properties.min;
+  assertOnly(runRenames({ schemas }), 'rename_site_4_0_invalid');
+});
+
+test('rename_duplicate: one old name at one site in two entries', () => {
+  const again = { ...partRename, vector: 'v4-renames/8902/core-part' };
+  assert.deepEqual(runRenames({ renames: [gadgetRename(), partRename, again] }).map(e => e.split(':')[0]), ['rename_duplicate', 'rename_duplicate']);
+});
+
+test('rename_vector_missing: the 4.0 vector file is absent', () => {
+  const vectors = { ...GADGET_VECTORS };
+  delete vectors['v4-renames/8902/core-part.4.0.json'];
+  assertOnly(runRenames({ vectors }), 'rename_vector_missing');
+});
+
+test('rename_vector_mismatch: the 4.0 vector is not the renamed 3.3 vector', () => {
+  const vectors = { ...GADGET_VECTORS, 'v4-renames/8902/core-part.4.0.json': [{ min: 2 }] };
+  assertOnly(runRenames({ vectors }), 'rename_vector_mismatch');
 });

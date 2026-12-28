@@ -48,17 +48,17 @@
     "reason": {
       "type": "string",
       "enum": [
-        "destination_state_changed",
-        "setup_expiring",
-        "setup_expired",
-        "proof_invalidated",
-        "declarations_intersection_changed",
-        "relationship_changed",
-        "relationship_expiring",
-        "reporting_subscription_changed",
-        "other"
+        "DESTINATION_STATE_CHANGED",
+        "SETUP_EXPIRING",
+        "SETUP_EXPIRED",
+        "PROOF_INVALIDATED",
+        "DECLARATIONS_INTERSECTION_CHANGED",
+        "RELATIONSHIP_CHANGED",
+        "RELATIONSHIP_EXPIRING",
+        "REPORTING_SUBSCRIPTION_CHANGED",
+        "OTHER"
       ],
-      "description": "Coarse reason for the invalidation. Advisory routing/debug metadata; receivers MUST re-read get_principal rather than inferring the new state from the reason. relationship_changed and relationship_expiring were added in 3.3 (experimental, with get_principal relationship). reporting_subscription_changed was added in 3.3 (experimental, media_buy.reporting_subscriptions): a subscription's accounts_unauthorized changed (an account added on revocation, removed on re-grant or retention expiry), an account's coverage exception opened or closed, or the subscription moved to action_required."
+      "description": "Coarse reason for the invalidation. Advisory routing/debug metadata; receivers MUST re-read get_principal rather than inferring the new state from the reason. RELATIONSHIP_CHANGED and RELATIONSHIP_EXPIRING were added in 3.3 (experimental, with get_principal relationship). REPORTING_SUBSCRIPTION_CHANGED was added in 3.3 (experimental, media_buy.reporting_subscriptions): a subscription's accounts_unauthorized changed (an account added on revocation, removed on re-grant or retention expiry), an account's coverage exception opened or closed, or the subscription moved to action_required."
     },
     "destination_id": {
       "type": "string",
@@ -82,7 +82,7 @@
       "subscriber_id": "buyer-events",
       "agent_url": "https://sales.streamhaus.example/adcp",
       "changed_at": "2026-08-29T12:00:03Z",
-      "reason": "destination_state_changed",
+      "reason": "DESTINATION_STATE_CHANGED",
       "destination_id": "daily-share"
     }
   ]

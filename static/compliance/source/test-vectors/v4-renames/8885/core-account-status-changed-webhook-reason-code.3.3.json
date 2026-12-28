@@ -1,0 +1,15 @@
+[
+  "seller_approved",
+  "seller_rejected",
+  "payment_required",
+  "credit_limit_reached",
+  "funds_depleted",
+  "setup_required",
+  "policy_review",
+  "policy_violation",
+  "compliance_hold",
+  "buyer_requested",
+  "seller_closed",
+  "manual_update",
+  "other"
+]

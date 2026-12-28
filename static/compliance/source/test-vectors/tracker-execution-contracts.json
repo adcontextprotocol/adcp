@@ -89,7 +89,7 @@
       "execution_version": "4.2",
       "expected": {
         "status": "rejected",
-        "rejection_code": "tracker_contract_mismatch"
+        "rejection_code": "TRACKER_CONTRACT_MISMATCH"
       }
     },
     {
@@ -167,7 +167,7 @@
       },
       "expected": {
         "status": "rejected",
-        "rejection_code": "tracker_contract_mismatch"
+        "rejection_code": "TRACKER_CONTRACT_MISMATCH"
       }
     }
   ],

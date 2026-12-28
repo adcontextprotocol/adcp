@@ -861,7 +861,7 @@
           "purge": {
             "kind": "soft",
             "at": "2026-05-18T02:59:48Z",
-            "reason_code": "retention_expired"
+            "reason_code": "RETENTION_EXPIRED"
           },
           "webhook_activity": [
             {

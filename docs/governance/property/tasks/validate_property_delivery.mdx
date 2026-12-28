@@ -293,7 +293,7 @@ When authorization is validated, each result includes an `authorization` field:
         "publisher_domain": "nytimes.com",
         "sales_agent_url": "https://unauthorized-reseller.example.com",
         "violation": {
-          "code": "agent_not_authorized",
+          "code": "AGENT_NOT_AUTHORIZED",
           "message": "Sales agent not listed in nytimes.com/.well-known/adagents.json"
         }
       }
@@ -315,7 +315,7 @@ When authorization is validated, each result includes an `authorization` field:
 
 | Code | Description |
 |------|-------------|
-| `agent_not_authorized` | Sales agent URL not found in publisher's authorized_agents list |
+| `AGENT_NOT_AUTHORIZED` | Sales agent URL not found in publisher's authorized_agents list |
 | `adagents_not_found` | Publisher's adagents.json could not be fetched (404, timeout, etc.) |
 | `adagents_invalid` | Publisher's adagents.json exists but is malformed |
 | `property_not_declared` | Property identifier not declared in publisher's adagents.json |

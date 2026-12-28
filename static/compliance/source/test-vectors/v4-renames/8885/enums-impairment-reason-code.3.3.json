@@ -1,0 +1,13 @@
+[
+  "policy_violation",
+  "consent_expired",
+  "ttl_expired",
+  "pii_audit_failed",
+  "seller_removed",
+  "content_rejected",
+  "identity_authorization_revoked",
+  "identity_authorization_expired",
+  "source_private",
+  "source_offline",
+  "property_depublished"
+]

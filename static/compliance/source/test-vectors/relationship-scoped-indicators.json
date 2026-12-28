@@ -194,7 +194,7 @@
   "warning_capability_cases": [
     {
       "name": "inventory-warning-with-readback-capability",
-      "warning_code": "inventory_shortfall_forecast",
+      "warning_code": "INVENTORY_SHORTFALL_FORECAST",
       "supported_indicator_types": [
         "inventory_shortfall_forecast"
       ],
@@ -202,7 +202,7 @@
     },
     {
       "name": "inventory-warning-without-readback-capability",
-      "warning_code": "inventory_shortfall_forecast",
+      "warning_code": "INVENTORY_SHORTFALL_FORECAST",
       "supported_indicator_types": [
         "budget_constrained"
       ],
@@ -210,7 +210,7 @@
     },
     {
       "name": "operation-local-warning-needs-no-indicator",
-      "warning_code": "fields_ignored_due_to_precedence",
+      "warning_code": "FIELDS_IGNORED_DUE_TO_PRECEDENCE",
       "supported_indicator_types": [],
       "valid": true
     }

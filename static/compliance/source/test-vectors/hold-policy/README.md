@@ -52,16 +52,16 @@ violations.
 | Case | What it checks |
 |---|---|
 | `hold_bounds` | `expires_at` is no earlier than `hold_placed_at` + `min_duration` and no later than `hold_placed_at` + `max_duration`, and `hold_placed_at` lies between request receipt and response (or completion). Includes the 24-hour day across a DST change, synchronous and submitted finalizes, a missing `hold_placed_at`, and window grading for 3.2 callers. The committed proposal carries `hold_policy` forward unchanged, its `terms_digest` recomputes, its terms match the draft, and the seller declares the feature. |
-| `hold_unavailable` | A minimum the seller cannot honor gives `hold_unavailable` with `batch_aborted` siblings. Finalize stays all-or-none. |
-| `installment_deadline` | A hold never outlives the earliest `booking_deadline` or `change_cutoff` of the installments of the products its draft allocates, even when the draft's `max_duration` would allow it. When `hold_placed_at` + `min_duration` falls after that instant, the entry returns `hold_unavailable` and its siblings `batch_aborted` (the grader does not judge whether a `hold_unavailable` was warranted); committing anyway breaks either `min_duration` or the deadline cap. A deadline on a product the draft does not allocate is ignored. |
+| `HOLD_UNAVAILABLE` | A minimum the seller cannot honor gives `HOLD_UNAVAILABLE` with `BATCH_ABORTED` siblings. Finalize stays all-or-none. |
+| `installment_deadline` | A hold never outlives the earliest `booking_deadline` or `change_cutoff` of the installments of the products its draft allocates, even when the draft's `max_duration` would allow it. When `hold_placed_at` + `min_duration` falls after that instant, the entry returns `HOLD_UNAVAILABLE` and its siblings `BATCH_ABORTED` (the grader does not judge whether a `HOLD_UNAVAILABLE` was warranted); committing anyway breaks either `min_duration` or the deadline cap. A deadline on a product the draft does not allocate is ignored. |
 | `replay` | An exact retry under the same idempotency key replays the original response: the same committed proposal with its original `hold_placed_at` and `expires_at` (a retry never restarts the clock), and the same `unable` results for a failed finalize. The retry response is flagged `replayed: true`, and `results` (in order) and `products` are compared. A completed result, including an all-`unable` one, is replayed as cached under the [idempotency rules](/docs/building/by-layer/L1/security). |
-| `terms_only_resolution` | A draft with `available: false` commits terms only and never returns `hold_unavailable`. A terms-only entry beside a holdable sibling that returns `hold_unavailable` returns `batch_aborted`. |
+| `terms_only_resolution` | A draft with `available: false` commits terms only and never returns `HOLD_UNAVAILABLE`. A terms-only entry beside a holdable sibling that returns `HOLD_UNAVAILABLE` returns `BATCH_ABORTED`. |
 | `agent_default` | A draft without `hold_policy` takes the seller's `hold_semantics` when the seller does not list `media_buy.hold_policy`. A seller that lists it states the policy on every 3.3 draft and committed proposal. A `terms_only` agent can hold a product that declares `available: true`. |
 | `version_gate` | A no-hold committed proposal is never returned to a caller below 3.3. `UNSUPPORTED_FEATURE` is the refusal, and only when the gate applies. A holdable finalize for a caller below 3.3 omits `hold_policy` and `hold_placed_at`. |
 | `draft_consistency` | A feature-listing seller's draft includes `hold_policy`, declares `available: false` when any allocated product's effective policy is non-holdable, and otherwise promises no more than its products (durations and `extendable`). Durations are ordered after normalizing, and `max_total_duration` needs `extendable: true`. |
 | `ranking` | A rankable policy finalizes into a hold that reports `hold_rank`, which the schema requires there and forbids under an exclusive policy. A seller emitting `rankable` or `hold_rank` lists `media_buy.hold_ranking`. A draft allocating a rankable product declares `rankable: true`. An `extend_hold` successor never reports a worse position than its source. |
 | `installment_holds` | `holds` lists each installment once, names only allocated products, carries no per-entry `expires_at`, and, under a rankable policy, gives every entry a `hold_rank` no better than the proposal's. A seller emitting `holds` lists `media_buy.installment_holds`. An `extend_hold` successor lists the same entries (or none, when its source lists none), each at a position no worse than in its source. |
-| `extension` | An `extend_hold` successor carries `commercial_terms`, `terms_digest`, `hold_policy`, and `hold_placed_at` forward unchanged, has a later `expires_at`, and stays within the original `hold_placed_at` + `max_total_duration` across the chain. `extendable` absent means false. A source that holds no inventory fails with `INVALID_STATE`, never `hold_unavailable`. A batch of several sources is graded entry by entry against each entry's own source, and stays all-or-none: a declined entry returns `hold_unavailable`, its siblings `batch_aborted`, and a terms-only source fails the whole request with `INVALID_STATE`. |
+| `extension` | An `extend_hold` successor carries `commercial_terms`, `terms_digest`, `hold_policy`, and `hold_placed_at` forward unchanged, has a later `expires_at`, and stays within the original `hold_placed_at` + `max_total_duration` across the chain. `extendable` absent means false. A source that holds no inventory fails with `INVALID_STATE`, never `HOLD_UNAVAILABLE`. A batch of several sources is graded entry by entry against each entry's own source, and stays all-or-none: a declined entry returns `HOLD_UNAVAILABLE`, its siblings `BATCH_ABORTED`, and a terms-only source fails the whole request with `INVALID_STATE`. |
 
 ## Grading
 
@@ -82,8 +82,8 @@ violations.
    window. If it is holdable, check that `expires_at` is no later than the
    earliest `booking_deadline` or `change_cutoff` in `installments` for the
    products the draft allocates.
-5. For each unable entry, reject `hold_unavailable` on a non-holdable entry and
-   `batch_aborted` with no failing sibling.
+5. For each unable entry, reject `HOLD_UNAVAILABLE` on a non-holdable entry and
+   `BATCH_ABORTED` with no failing sibling.
 6. For a draft vector, also check that a holdable draft promises no more than
    any allocated product's effective policy, including an exclusive hold
    (`rankable` absent) over a rankable product.
@@ -94,7 +94,7 @@ violations.
 8. For an extend vector, check each successor against its source: unchanged
    terms, `hold_policy`, and `hold_placed_at`; a later `expires_at`; a source
    whose `extendable` is `true`; and `expires_at` no later than the source's
-   `hold_placed_at` + `max_total_duration`. Reject `hold_unavailable` for a
+   `hold_placed_at` + `max_total_duration`. Reject `HOLD_UNAVAILABLE` for a
    source that holds no inventory. Under a rankable policy, reject a successor
    whose `hold_rank` is worse than the source's, and, when the source lists
    `holds`, a successor whose entries differ or whose entry positions worsen.

@@ -38,8 +38,8 @@
         "properties": {
           "code": {
             "enum": [
-              "inventory_shortfall_forecast",
-              "flight_change_creates_pacing_risk"
+              "INVENTORY_SHORTFALL_FORECAST",
+              "FLIGHT_CHANGE_CREATES_PACING_RISK"
             ]
           }
         },
@@ -58,7 +58,7 @@
     {
       "if": {
         "properties": {
-          "code": { "const": "fields_ignored_due_to_precedence" }
+          "code": { "const": "FIELDS_IGNORED_DUE_TO_PRECEDENCE" }
         },
         "required": ["code"]
       },
@@ -78,13 +78,13 @@
   "x-adcp-validation": {
     "verifier_constraints": {
       "warning_capability_requirements": {
-        "inventory_shortfall_forecast": {
+        "INVENTORY_SHORTFALL_FORECAST": {
           "supported_indicator_type": "inventory_shortfall_forecast"
         },
-        "flight_change_creates_pacing_risk": {
+        "FLIGHT_CHANGE_CREATES_PACING_RISK": {
           "supported_indicator_type": "pacing_risk"
         },
-        "fields_ignored_due_to_precedence": null
+        "FIELDS_IGNORED_DUE_TO_PRECEDENCE": null
       }
     },
     "spec": "specs/relationship-scoped-indicators.md#warning-contract"

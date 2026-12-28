@@ -13,14 +13,14 @@
     "reason": {
       "type": "string",
       "enum": [
-        "brand_json_unavailable",
-        "agent_not_authorized",
-        "agent_authorization_ambiguous",
-        "jwks_unavailable",
-        "kid_not_authorized",
-        "kid_authorization_ambiguous",
-        "key_material_mismatch",
-        "key_purpose_invalid"
+        "BRAND_JSON_UNAVAILABLE",
+        "AGENT_NOT_AUTHORIZED",
+        "AGENT_AUTHORIZATION_AMBIGUOUS",
+        "JWKS_UNAVAILABLE",
+        "KID_NOT_AUTHORIZED",
+        "KID_AUTHORIZATION_AMBIGUOUS",
+        "KEY_MATERIAL_MISMATCH",
+        "KEY_PURPOSE_INVALID"
       ],
       "description": "Machine-readable reason for an untrusted result."
     },

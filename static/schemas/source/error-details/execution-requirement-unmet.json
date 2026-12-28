@@ -24,8 +24,8 @@
           },
           "reason": {
             "type": "string",
-            "enum": ["not_bound", "not_found", "ineligible"],
-            "description": "`not_bound`: the package does not reference a resource of this kind. `not_found`: the referenced resource is not available to the account (for example an `event_source_id` that was never registered through `sync_event_sources`); register or sync it, then retry. `ineligible`: the referenced resource exists but does not satisfy the requirement (for example an event type or catalog type the requirement does not list)."
+            "enum": ["NOT_BOUND", "NOT_FOUND", "INELIGIBLE"],
+            "description": "`NOT_BOUND`: the package does not reference a resource of this kind. `NOT_FOUND`: the referenced resource is not available to the account (for example an `event_source_id` that was never registered through `sync_event_sources`); register or sync it, then retry. `INELIGIBLE`: the referenced resource exists but does not satisfy the requirement (for example an event type or catalog type the requirement does not list)."
           },
           "requirement": {
             "$ref": "/schemas/core/product-execution-requirement.json",
@@ -45,7 +45,7 @@
         {
           "product_id": "social_conversions_feed",
           "field": "packages[0].optimization_goals",
-          "reason": "not_bound",
+          "reason": "NOT_BOUND",
           "requirement": {
             "kind": "event_source",
             "event_types": ["purchase"]

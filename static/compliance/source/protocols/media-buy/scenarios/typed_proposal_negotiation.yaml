@@ -33,7 +33,7 @@ narrative: |
   1. Capability discovery — the seller declares proposal_refinement with
      supported_dimensions and optional max_alternatives.
   2. Typed budget constraint — satisfied (revised) and unsatisfied (partial
-     with constraint_unsatisfiable and unsatisfied_constraints).
+     with CONSTRAINT_UNSATISFIABLE and unsatisfied_constraints).
   3. Product changes — include/omit actions checked against purchases.
   4. Alternatives — exact count with unique terms_digest values.
   5. Partial invariant — drafts on a partial satisfy every constraint absent
@@ -315,7 +315,7 @@ phases:
     narrative: |
       Send a revise request with a total_budget constraint the seller cannot
       fully satisfy. The seller must return partial or unable with
-      reason_code constraint_unsatisfiable and total_budget echoed in
+      reason_code CONSTRAINT_UNSATISFIABLE and total_budget echoed in
       unsatisfied_constraints. A partial result may still carry honest drafts
       that satisfy every other constraint absent from unsatisfied_constraints.
 
@@ -329,7 +329,7 @@ phases:
         stateful: true
         expected: |
           Return outcome partial or unable. reason_code must be
-          constraint_unsatisfiable. unsatisfied_constraints must include
+          CONSTRAINT_UNSATISFIABLE. unsatisfied_constraints must include
           total_budget. If partial, returned drafts must satisfy every
           constraint not listed in unsatisfied_constraints.
         sample_request:
@@ -352,8 +352,8 @@ phases:
             description: "Outcome is partial or unable when budget is unsatisfiable"
           - check: field_value
             path: "results[0].reason_code"
-            value: "constraint_unsatisfiable"
-            description: "reason_code is constraint_unsatisfiable for a typed failure"
+            value: "CONSTRAINT_UNSATISFIABLE"
+            description: "reason_code is CONSTRAINT_UNSATISFIABLE for a typed failure"
           - check: field_contains
             path: "results[0].unsatisfied_constraints[*]"
             value: "total_budget"
@@ -415,7 +415,7 @@ phases:
       Request multiple alternative drafts. Revised requires exactly the
       requested count with unique terms_digest on each. Fewer alternatives
       or commercially duplicate digests require partial with
-      alternatives_unavailable.
+      ALTERNATIVES_UNAVAILABLE.
 
     steps:
       - id: revise_with_alternatives
@@ -428,7 +428,7 @@ phases:
         expected: |
           Return outcome revised with exactly the requested number of drafts,
           each with a unique terms_digest. Or partial with
-          alternatives_unavailable if fewer distinct drafts are possible.
+          ALTERNATIVES_UNAVAILABLE if fewer distinct drafts are possible.
         sample_request:
           idempotency_key: "$generate:uuid_v4#typed_negotiation_alternatives"
           refinements:

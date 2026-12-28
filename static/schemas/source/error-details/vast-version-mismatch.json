@@ -7,7 +7,7 @@
   "properties": {
     "mismatch_reason": {
       "type": "string",
-      "enum": ["asset_outside_acceptance", "document_version_mismatch"],
+      "enum": ["ASSET_OUTSIDE_ACCEPTANCE", "DOCUMENT_VERSION_MISMATCH"],
       "description": "Machine-readable modern mismatch branch."
     },
     "asset_vast_version": {
@@ -57,12 +57,12 @@
   "anyOf": [
     {
       "title": "Asset outside accepted version intersection",
-      "properties": { "mismatch_reason": { "const": "asset_outside_acceptance" } },
+      "properties": { "mismatch_reason": { "const": "ASSET_OUTSIDE_ACCEPTANCE" } },
       "required": ["mismatch_reason", "asset_vast_version", "product_vast_versions", "seller_vast_versions"]
     },
     {
       "title": "Inspected document version mismatch",
-      "properties": { "mismatch_reason": { "const": "document_version_mismatch" } },
+      "properties": { "mismatch_reason": { "const": "DOCUMENT_VERSION_MISMATCH" } },
       "required": ["mismatch_reason", "asset_vast_version", "observed_document_vast_version", "document_role"],
       "allOf": [
         {

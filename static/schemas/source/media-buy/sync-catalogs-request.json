@@ -186,7 +186,7 @@
           "item_id": "SKU-12345",
           "expected_overlay_revision": 0,
           "action": "suppress",
-          "reason": "out_of_stock"
+          "reason": "OUT_OF_STOCK"
         },
         {
           "catalog_id": "product-feed",
@@ -194,7 +194,7 @@
           "item_id": "SKU-67890",
           "expected_overlay_revision": 3,
           "action": "restore",
-          "reason": "back_in_stock"
+          "reason": "BACK_IN_STOCK"
         }
       ]
     }

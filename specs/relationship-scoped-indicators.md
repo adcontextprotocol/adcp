@@ -129,15 +129,15 @@ Add `core/warning.json` (`code`, `message`, `affected_resource`, optional seller
 
 Initial codes:
 
-- `inventory_shortfall_forecast`;
-- `flight_change_creates_pacing_risk`; and
-- `fields_ignored_due_to_precedence`.
+- `INVENTORY_SHORTFALL_FORECAST`;
+- `FLIGHT_CHANGE_CREATES_PACING_RISK`; and
+- `FIELDS_IGNORED_DUE_TO_PRECEDENCE`.
 
 Terminal error and submitted arms reject `warnings`. `sync_creatives` does not receive the new root warning surface in this proposal: the suggested creative-format warning has no durable creative-root readback until the defect contract is standardized. Existing per-item `sync_creatives.creatives[].warnings: string[]` remains a legacy item-local surface and is not expanded here. `sync-creatives-response.json` enforces this exclusion via `not.anyOf` additions on all three response arms; this formally forbids a key that `additionalProperties: true` previously permitted silently — same tightening class as a conditional-required addition, contained to a surface where the key was never defined.
 
 Every warning carries typed `affected_resource` identity. The initial codes target media buys or packages; package warnings include both `media_buy_id` and `package_id`, with compact commitment package IDs coming from `purchase_bindings[]`. Buyers never parse `message` or seller-defined diagnostic values to find the durable readback target. AdCP 3.2 does not standardize portable keys inside `details`.
 
-Durable linkage is capability-gated: `inventory_shortfall_forecast` requires that supported indicator type; `flight_change_creates_pacing_risk` requires `pacing_risk`. `fields_ignored_due_to_precedence` is transaction-relative and requires no durable indicator capability.
+Durable linkage is capability-gated: `INVENTORY_SHORTFALL_FORECAST` requires that supported indicator type; `FLIGHT_CHANGE_CREATES_PACING_RISK` requires `pacing_risk`. `FIELDS_IGNORED_DUE_TO_PRECEDENCE` is transaction-relative and requires no durable indicator capability.
 
 ## Indicators versus actions
 

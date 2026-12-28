@@ -22,7 +22,7 @@
  *   inactive       deactivation and reactivation
  *   availability   available_from / withdrawn_at on offerings
  *   tz_cutover     account timezone change (timezone_cutovers)
- *   membership     in-place account_ids / exclude_account_ids edits (excluded_by_buyer)
+ *   membership     in-place account_ids / exclude_account_ids edits (EXCLUDED_BY_BUYER)
  *   added_package  a package added after (or before) the buy's confirmed_at (added_at)
  *   invalid        an input an SDK must refuse (bad duration, zone, missing field)
  *
@@ -413,7 +413,7 @@ function generateScenario(seed) {
     if (has('capacity')) {
       for (let i = 0; i < r.int(1, 2); i += 1) {
         const from = at(-0.6, 0.6);
-        const entry = { reason: 'capacity', from: iso(from) };
+        const entry = { reason: 'CAPACITY', from: iso(from) };
         if (r.bool(0.5)) entry.offering_id = r.pick(offerings).offering_id;
         if (r.bool(0.6)) entry.until = iso(from + r.int(1, 7 * 24) * HOUR);
         excluded.push(entry);
@@ -422,12 +422,12 @@ function generateScenario(seed) {
     if (has('exceptions')) {
       for (let i = 0; i < r.int(1, 3); i += 1) {
         const from = at(-0.6, 0.6);
-        // excluded_by_buyer records membership edits; the membership flavor writes those consistently with scope.
-        const reason = r.pick(['offering_unsupported', 'overridden', 'capacity']);
+        // EXCLUDED_BY_BUYER records membership edits; the membership flavor writes those consistently with scope.
+        const reason = r.pick(['OFFERING_UNSUPPORTED', 'OVERRIDDEN', 'CAPACITY']);
         const entry = { reason, from: iso(from) };
-        if (reason === 'offering_unsupported' || (reason === 'overridden' && r.bool(0.3))) entry.media_buy_id = r.pick(buys).media_buy_id;
+        if (reason === 'OFFERING_UNSUPPORTED' || (reason === 'OVERRIDDEN' && r.bool(0.3))) entry.media_buy_id = r.pick(buys).media_buy_id;
         if (entry.media_buy_id && r.bool(0.3)) entry.package_ids = [r.pick(['pkg_1', 'pkg_2', 'pkg_9'])];
-        if (reason === 'overridden') entry.overridden_by = { delivery_config_id: 'acme-analytics' };
+        if (reason === 'OVERRIDDEN') entry.overridden_by = { delivery_config_id: 'acme-analytics' };
         if (r.bool(0.3)) entry.offering_id = r.pick(offerings).offering_id;
         if (r.bool(0.6)) entry.until = iso(from + r.int(1, 5 * 24) * HOUR);
         excluded.push(entry);
@@ -437,7 +437,7 @@ function generateScenario(seed) {
       for (const grant of account.grants.slice(0, -1)) {
         if (r.bool(0.6)) {
           const from = Date.parse(grant.unauthorized_at);
-          const gap = { from: iso(from), until: iso(from + r.int(1, 72) * HOUR), reason: 'unauthorized' };
+          const gap = { from: iso(from), until: iso(from + r.int(1, 72) * HOUR), reason: 'UNAUTHORIZED' };
           if (r.bool(0.2)) gap.offering_id = r.pick(offerings).offering_id;
           gaps.push(gap);
         }
@@ -478,7 +478,7 @@ function generateScenario(seed) {
   }
   if (has('membership')) {
     // reporting-subscription.json membership: edits apply in place to the current version and are recorded
-    // per account as excluded_by_buyer intervals.
+    // per account as EXCLUDED_BY_BUYER intervals.
     const last = versions[versions.length - 1];
     const accepted = Date.parse(last.accepted_at);
     // An edit the readback reports has already happened: before now.
@@ -495,15 +495,15 @@ function generateScenario(seed) {
         last.configuration.scope = { all_authorized_accounts: true };
         last.configuration.exclude_account_ids = ['acct_1'];
       }
-      excluded.push({ reason: 'excluded_by_buyer', from: iso(edit) });
+      excluded.push({ reason: 'EXCLUDED_BY_BUYER', from: iso(edit) });
     } else if (kind === 'readded') {
       if (last.configuration.scope.account_ids) last.configuration.scope = { account_ids: ['acct_1'] };
       delete last.configuration.exclude_account_ids;
-      excluded.push({ reason: 'excluded_by_buyer', from: iso(edit), until: iso(edit + r.int(1, 6 * 24) * HOUR) });
+      excluded.push({ reason: 'EXCLUDED_BY_BUYER', from: iso(edit), until: iso(edit + r.int(1, 6 * 24) * HOUR) });
     } else {
       last.configuration.scope = { account_ids: ['acct_1'] };
       delete last.configuration.exclude_account_ids;
-      excluded.push({ reason: 'excluded_by_buyer', from: iso(accepted), until: iso(edit) });
+      excluded.push({ reason: 'EXCLUDED_BY_BUYER', from: iso(accepted), until: iso(edit) });
     }
   }
   if (Object.keys(coverage).length) input.coverage = coverage;

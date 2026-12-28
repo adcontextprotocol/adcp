@@ -1,0 +1,13 @@
+[
+  "price",
+  "inventory_fit",
+  "audience_fit",
+  "creative_unsupported",
+  "measurement_unsupported",
+  "policy",
+  "timing",
+  "budget_changed",
+  "selected_alternative",
+  "unrecognized_terms",
+  "other"
+]

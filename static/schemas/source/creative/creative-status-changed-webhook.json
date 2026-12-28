@@ -194,7 +194,7 @@
         "to": "rejected",
         "observed_at": "2026-05-18T14:18:42Z"
       },
-      "reason_code": "policy_revocation",
+      "reason_code": "POLICY_REVOCATION",
       "reason_detail": "Landing page now references competitor brand; violates seller content policy.",
       "initiator": "seller"
     },
@@ -211,7 +211,7 @@
         "to": "pending_review",
         "observed_at": "2026-05-18T14:55:10Z"
       },
-      "reason_code": "seller_rereview",
+      "reason_code": "SELLER_REREVIEW",
       "initiator": "seller"
     },
     {
@@ -227,7 +227,7 @@
         "to": "rejected",
         "observed_at": "2026-05-18T15:02:09Z"
       },
-      "reason_code": "processing_failure",
+      "reason_code": "PROCESSING_FAILURE",
       "reason_detail": "Video transcode failed: unsupported codec 'av1' for VAST 4.2.",
       "initiator": "system"
     }

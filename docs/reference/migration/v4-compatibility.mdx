@@ -431,6 +431,16 @@ None yet.
 
 A 3.x peer may still send each of these. The capabilities `adcp` object and the error details are open, so a 4.0 receiver ignores `major_versions` and `supported_majors`, and rejects a single-string `envelope_field` or the scope `global`. The request field `adcp_major_version` (`core/version-envelope.json` and the two Trusted Match match requests) stays for now: `@adcp/sdk` sends it on every request, and the request schemas that redeclare it are closed, so removing it first would reject every SDK request.
 
+## Renamed in 4.0
+
+A rename gives a 3.3 name its 4.0 spelling with no 3.x alias, so there is nothing to adopt before 4.0. The registry's `renames` list records each one: the 3.3 site, the 4.0 site, the names it maps, and a test vector that holds one payload in its 3.3 and its 4.0 form. Applying the list to a 3.3 payload gives the 4.0 payload. An agent that serves both lines keeps the 3.3 spelling for callers on a 3.x release.
+
+### Codes in UPPER_SNAKE_CASE
+
+Every error, reason and outcome code is UPPER_SNAKE_CASE in 4.0 ([#8885](https://github.com/adcontextprotocol/adcp/issues/8885)). The 235 code values that were lowercase in 3.3 take their upper-case form at 57 registry sites: `back_in_stock` becomes `BACK_IN_STOCK`, and the request-signing code in `WWW-Authenticate: Signature error="..."` becomes, for example, `REQUEST_SIGNATURE_REQUIRED`. Codes that were already UPPER_SNAKE_CASE keep their names.
+
+`brand.json` `redirect_reason` and the `adagents.json` revocation `reason` keep the lowercase values as deprecated through 4.x, because readers fetch those documents without version negotiation. Publishers send the upper-case value.
+
 ## Adding a check
 
 Every 4.0 issue that removes or tightens something an agent relies on declares a stable check id and a one-line detection rule. When the change is accepted, the same PR:

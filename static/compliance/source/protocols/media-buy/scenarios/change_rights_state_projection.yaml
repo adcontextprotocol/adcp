@@ -224,7 +224,7 @@ phases:
             description: "The reference seller fails closed while the negotiated condition remains opaque"
           - check: field_value
             path: "errors[0].details.reason"
-            value: "condition_unresolved"
+            value: "CONDITION_UNRESOLVED"
             description: "An unevaluated condition is distinct from a lifecycle-status mismatch"
 
       - id: pause_with_negotiated_right
@@ -340,7 +340,7 @@ phases:
             description: "The seller rejects an otherwise negotiated right in the wrong status"
           - check: field_value
             path: "errors[0].details.reason"
-            value: "wrong_status"
+            value: "WRONG_STATUS"
             description: "The buyer can distinguish latent rights from unnegotiated rights"
           - check: field_contains
             path: "errors[0].details.currently_available_actions[*]"

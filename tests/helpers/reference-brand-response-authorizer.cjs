@@ -144,13 +144,13 @@ function applicableBrandRefAgents(brandJson, brandRef) {
 function assessBrandAgentAuthorization(input, policy) {
   const { agent_url: agentUrl, agent_id: agentId, kid } = input.envelope || {};
   if (!input.brand_json) {
-    return { trust: 'untrusted', reason: 'brand_json_unavailable' };
+    return { trust: 'untrusted', reason: 'BRAND_JSON_UNAVAILABLE' };
   }
 
   const canonicalAgentUrl = canonicalizeFixtureUrl(agentUrl);
   const resolution = applicableBrandRefAgents(input.brand_json, input.brand_ref);
   if (resolution.ambiguous) {
-    return { trust: 'untrusted', reason: 'agent_authorization_ambiguous' };
+    return { trust: 'untrusted', reason: 'AGENT_AUTHORIZATION_AMBIGUOUS' };
   }
   const matches = resolution.agents.filter((agent) => (
     agent?.type === policy.agent_type
@@ -160,27 +160,27 @@ function assessBrandAgentAuthorization(input, policy) {
   ));
 
   if (matches.length === 0) {
-    return { trust: 'untrusted', reason: 'agent_not_authorized' };
+    return { trust: 'untrusted', reason: 'AGENT_NOT_AUTHORIZED' };
   }
   if (matches.length > 1) {
-    return { trust: 'untrusted', reason: 'agent_authorization_ambiguous' };
+    return { trust: 'untrusted', reason: 'AGENT_AUTHORIZATION_AMBIGUOUS' };
   }
 
   const jwksUri = canonicalizeFixtureUrl(matches[0].jwks_uri || defaultJwksUri(matches[0].url));
   if (jwksUri === null || !jwksUri.startsWith('https://')) {
-    return { trust: 'untrusted', reason: 'jwks_unavailable', kid };
+    return { trust: 'untrusted', reason: 'JWKS_UNAVAILABLE', kid };
   }
   const jwks = input.jwks_by_uri?.[jwksUri];
   if (!jwks || !Array.isArray(jwks.keys)) {
-    return { trust: 'untrusted', reason: 'jwks_unavailable', kid, jwks_uri: jwksUri };
+    return { trust: 'untrusted', reason: 'JWKS_UNAVAILABLE', kid, jwks_uri: jwksUri };
   }
 
   const keys = jwks.keys.filter((candidate) => candidate?.kid === kid);
   if (keys.length === 0) {
-    return { trust: 'untrusted', reason: 'kid_not_authorized', kid, jwks_uri: jwksUri };
+    return { trust: 'untrusted', reason: 'KID_NOT_AUTHORIZED', kid, jwks_uri: jwksUri };
   }
   if (keys.length > 1) {
-    return { trust: 'untrusted', reason: 'kid_authorization_ambiguous', kid, jwks_uri: jwksUri };
+    return { trust: 'untrusted', reason: 'KID_AUTHORIZATION_AMBIGUOUS', kid, jwks_uri: jwksUri };
   }
 
   const [key] = keys;
@@ -190,7 +190,7 @@ function assessBrandAgentAuthorization(input, policy) {
     || !Array.isArray(key.key_ops)
     || !key.key_ops.includes('verify')
   ) {
-    return { trust: 'untrusted', reason: 'key_purpose_invalid', kid, jwks_uri: jwksUri };
+    return { trust: 'untrusted', reason: 'KEY_PURPOSE_INVALID', kid, jwks_uri: jwksUri };
   }
 
   const verifiedThumbprint = jwkThumbprint(input.verified_jwk);
@@ -201,7 +201,7 @@ function assessBrandAgentAuthorization(input, policy) {
     || authorizedThumbprint === null
     || verifiedThumbprint !== authorizedThumbprint
   ) {
-    return { trust: 'untrusted', reason: 'key_material_mismatch', kid, jwks_uri: jwksUri };
+    return { trust: 'untrusted', reason: 'KEY_MATERIAL_MISMATCH', kid, jwks_uri: jwksUri };
   }
 
   return { trust: 'trusted', kid, jwks_uri: jwksUri };
@@ -210,13 +210,13 @@ function assessBrandAgentAuthorization(input, policy) {
 function assessBrandResponseAuthorization(input) {
   const { agent_url: agentUrl, brand_domain: brandDomain, kid } = input.envelope || {};
   if (!input.brand_json) {
-    return { trust: 'untrusted', reason: 'brand_json_unavailable' };
+    return { trust: 'untrusted', reason: 'BRAND_JSON_UNAVAILABLE' };
   }
 
   const canonicalAgentUrl = canonicalizeFixtureUrl(agentUrl);
   const resolution = applicableBrandAgents(input.brand_json, brandDomain);
   if (resolution.ambiguous) {
-    return { trust: 'untrusted', reason: 'agent_authorization_ambiguous' };
+    return { trust: 'untrusted', reason: 'AGENT_AUTHORIZATION_AMBIGUOUS' };
   }
   const { agents } = resolution;
   const matches = agents.filter((agent) =>
@@ -226,27 +226,27 @@ function assessBrandResponseAuthorization(input) {
   );
 
   if (matches.length === 0) {
-    return { trust: 'untrusted', reason: 'agent_not_authorized' };
+    return { trust: 'untrusted', reason: 'AGENT_NOT_AUTHORIZED' };
   }
   if (matches.length > 1) {
-    return { trust: 'untrusted', reason: 'agent_authorization_ambiguous' };
+    return { trust: 'untrusted', reason: 'AGENT_AUTHORIZATION_AMBIGUOUS' };
   }
 
   const jwksUri = canonicalizeFixtureUrl(matches[0].jwks_uri || defaultJwksUri(matches[0].url));
   if (jwksUri === null || !jwksUri.startsWith('https://')) {
-    return { trust: 'untrusted', reason: 'jwks_unavailable', kid };
+    return { trust: 'untrusted', reason: 'JWKS_UNAVAILABLE', kid };
   }
   const jwks = input.jwks_by_uri?.[jwksUri];
   if (!jwks || !Array.isArray(jwks.keys)) {
-    return { trust: 'untrusted', reason: 'jwks_unavailable', kid, jwks_uri: jwksUri };
+    return { trust: 'untrusted', reason: 'JWKS_UNAVAILABLE', kid, jwks_uri: jwksUri };
   }
 
   const keys = jwks.keys.filter((candidate) => candidate?.kid === kid);
   if (keys.length === 0) {
-    return { trust: 'untrusted', reason: 'kid_not_authorized', kid, jwks_uri: jwksUri };
+    return { trust: 'untrusted', reason: 'KID_NOT_AUTHORIZED', kid, jwks_uri: jwksUri };
   }
   if (keys.length > 1) {
-    return { trust: 'untrusted', reason: 'kid_authorization_ambiguous', kid, jwks_uri: jwksUri };
+    return { trust: 'untrusted', reason: 'KID_AUTHORIZATION_AMBIGUOUS', kid, jwks_uri: jwksUri };
   }
 
   const [key] = keys;
@@ -256,7 +256,7 @@ function assessBrandResponseAuthorization(input) {
     || !Array.isArray(key.key_ops)
     || !key.key_ops.includes('verify')
   ) {
-    return { trust: 'untrusted', reason: 'key_purpose_invalid', kid, jwks_uri: jwksUri };
+    return { trust: 'untrusted', reason: 'KEY_PURPOSE_INVALID', kid, jwks_uri: jwksUri };
   }
 
   const verifiedThumbprint = jwkThumbprint(input.verified_jwk);
@@ -267,7 +267,7 @@ function assessBrandResponseAuthorization(input) {
     || authorizedThumbprint === null
     || verifiedThumbprint !== authorizedThumbprint
   ) {
-    return { trust: 'untrusted', reason: 'key_material_mismatch', kid, jwks_uri: jwksUri };
+    return { trust: 'untrusted', reason: 'KEY_MATERIAL_MISMATCH', kid, jwks_uri: jwksUri };
   }
 
   return { trust: 'trusted', kid, jwks_uri: jwksUri };

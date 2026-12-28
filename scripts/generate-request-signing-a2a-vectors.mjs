@@ -212,7 +212,7 @@ const DEFINITIONS = [
     headers: HEADERS_1_0,
     unsigned: true,
     capability: CAPABILITY,
-    outcome: { success: false, error_code: 'request_signature_required', failed_step: 0, resolved_operation: 'create_media_buy' },
+    outcome: { success: false, error_code: 'REQUEST_SIGNATURE_REQUIRED', failed_step: 0, resolved_operation: 'create_media_buy' },
     comment: 'The bypass in adcp#7820: the JSON-RPC method is SendMessage, not tools/call, so a verifier following the superseded cross-namespace rule never enters the required_for check and the unsigned create_media_buy proceeds.',
   },
   {
@@ -222,7 +222,7 @@ const DEFINITIONS = [
     headers: HEADERS_0_3,
     unsigned: true,
     capability: CAPABILITY,
-    outcome: { success: false, error_code: 'request_signature_required', failed_step: 0, resolved_operation: 'create_media_buy' },
+    outcome: { success: false, error_code: 'REQUEST_SIGNATURE_REQUIRED', failed_step: 0, resolved_operation: 'create_media_buy' },
   },
   {
     out: 'negative/003-unsigned-sendstreamingmessage-required.json',
@@ -231,7 +231,7 @@ const DEFINITIONS = [
     headers: HEADERS_1_0,
     unsigned: true,
     capability: CAPABILITY,
-    outcome: { success: false, error_code: 'request_signature_required', failed_step: 0, resolved_operation: 'create_media_buy' },
+    outcome: { success: false, error_code: 'REQUEST_SIGNATURE_REQUIRED', failed_step: 0, resolved_operation: 'create_media_buy' },
     comment: 'Streaming invocation methods resolve the operation exactly like SendMessage.',
   },
   {
@@ -245,7 +245,7 @@ const DEFINITIONS = [
     headers: HEADERS_1_0,
     unsigned: true,
     capability: CAPABILITY,
-    outcome: { success: false, error_code: 'request_body_malformed', failed_step: 0 },
+    outcome: { success: false, error_code: 'REQUEST_BODY_MALFORMED', failed_step: 0 },
     comment: 'Fail closed. First-wins resolves get_products (not required) while last-wins would dispatch create_media_buy. The verifier rejects before consulting required_for and never treats an unresolvable invocation as "not in required_for".',
   },
   {
@@ -259,7 +259,7 @@ const DEFINITIONS = [
     headers: HEADERS_1_0,
     nonce: 'QTJBLW5lZy0wMDUtZHVwcw',
     capability: CAPABILITY,
-    outcome: { success: false, error_code: 'request_body_malformed', failed_step: 0 },
+    outcome: { success: false, error_code: 'REQUEST_BODY_MALFORMED', failed_step: 0 },
     comment: `${SIGNED_NOTE} The signature is valid over the body, but the body does not resolve to exactly one operation, so the verifier rejects before handler entry. Same class as step 14: a valid signature does not make an ambiguous body safe.`,
   },
   {
@@ -269,7 +269,7 @@ const DEFINITIONS = [
     headers: HEADERS_1_0,
     unsigned: true,
     capability: CAPABILITY,
-    outcome: { success: false, error_code: 'request_body_malformed', failed_step: 0 },
+    outcome: { success: false, error_code: 'REQUEST_BODY_MALFORMED', failed_step: 0 },
     comment: 'No resolvable operation. The verifier MUST NOT fall through to "not in required_for" and let a dispatcher guess the operation from the input shape.',
   },
   {
@@ -287,7 +287,7 @@ const DEFINITIONS = [
       protocol_methods_required_for: ['SendMessage'],
       operation_sources: ['mcp_tools_call', 'a2a_invocation_skill'],
     },
-    outcome: { success: false, error_code: 'request_signature_required', failed_step: 0, resolved_operation: 'get_products' },
+    outcome: { success: false, error_code: 'REQUEST_SIGNATURE_REQUIRED', failed_step: 0, resolved_operation: 'get_products' },
     comment: 'Namespaces stay disjoint and independent. protocol_methods_required_for matches the JSON-RPC method only, so listing SendMessage demands a signature on every A2A 1.0 message, including get_products. This is the over-covering interim mitigation for operators who cannot adopt the operation-resolution rule yet; it is unchanged by the operation-resolution rule.',
   },
   {
@@ -297,7 +297,7 @@ const DEFINITIONS = [
     headers: HEADERS_1_0_NO_EXTENSION,
     unsigned: true,
     capability: CAPABILITY,
-    outcome: { success: false, error_code: 'request_signature_required', failed_step: 0, resolved_operation: 'create_media_buy' },
+    outcome: { success: false, error_code: 'REQUEST_SIGNATURE_REQUIRED', failed_step: 0, resolved_operation: 'create_media_buy' },
     comment: 'Resolution keys on the JSON-RPC method, not on extension activation. Omitting A2A-Extensions MUST NOT move a create_media_buy out of required_for.',
   },
   {
@@ -307,7 +307,7 @@ const DEFINITIONS = [
     headers: HEADERS_1_0,
     unsigned: true,
     capability: CAPABILITY,
-    outcome: { success: false, error_code: 'request_body_malformed', failed_step: 0 },
+    outcome: { success: false, error_code: 'REQUEST_BODY_MALFORMED', failed_step: 0 },
     comment: 'A Message carries exactly one DataPart. A gate that counts only DataParts shaped like an invocation and a dispatcher that counts every DataPart can disagree about which Part is authoritative.',
   },
   {
@@ -317,7 +317,7 @@ const DEFINITIONS = [
     headers: HEADERS_1_0,
     unsigned: true,
     capability: CAPABILITY,
-    outcome: { success: false, error_code: 'request_body_malformed', failed_step: 0 },
+    outcome: { success: false, error_code: 'REQUEST_BODY_MALFORMED', failed_step: 0 },
     comment: 'FileParts are outside the AdCP A2A invocation profile; a Message that carries one does not resolve to exactly one operation.',
   },
   {
@@ -327,7 +327,7 @@ const DEFINITIONS = [
     headers: HEADERS_1_0,
     unsigned: true,
     capability: CAPABILITY,
-    outcome: { success: false, error_code: 'request_body_malformed', failed_step: 0 },
+    outcome: { success: false, error_code: 'REQUEST_BODY_MALFORMED', failed_step: 0 },
     comment: 'A 1.0 Part is a oneof by member presence. A lenient parser can read it as the TextPart while another reads it as the DataPart, so a Part with more than one content member is rejected.',
   },
   {
@@ -337,7 +337,7 @@ const DEFINITIONS = [
     headers: HEADERS_1_0,
     unsigned: true,
     capability: CAPABILITY,
-    outcome: { success: false, error_code: 'request_body_malformed', failed_step: 0 },
+    outcome: { success: false, error_code: 'REQUEST_BODY_MALFORMED', failed_step: 0 },
     comment: 'A2A 1.0 models data as a protobuf Value, so an array, string, or number is representable on the wire. Only a JSON object with a string skill resolves.',
   },
   {
@@ -347,7 +347,7 @@ const DEFINITIONS = [
     headers: HEADERS_0_3,
     unsigned: true,
     capability: CAPABILITY,
-    outcome: { success: false, error_code: 'request_body_malformed', failed_step: 0 },
+    outcome: { success: false, error_code: 'REQUEST_BODY_MALFORMED', failed_step: 0 },
     comment: 'A 0.3 kind that disagrees with the member present is ambiguous. A 0.3-to-1.0 compatibility translator and the gate could otherwise pick different Parts.',
   },
   {
@@ -357,7 +357,7 @@ const DEFINITIONS = [
     headers: HEADERS_1_0,
     unsigned: true,
     capability: CAPABILITY,
-    outcome: { success: false, error_code: 'request_body_malformed', failed_step: 0 },
+    outcome: { success: false, error_code: 'REQUEST_BODY_MALFORMED', failed_step: 0 },
     comment: 'Parser differential: first-wins reads get_products, last-wins reads create_media_buy. The resolver MUST use a duplicate-key-rejecting parser on the unsigned path too, not only at checklist step 14.',
   },
   {
@@ -367,7 +367,7 @@ const DEFINITIONS = [
     headers: HEADERS_1_0,
     unsigned: true,
     capability: CAPABILITY,
-    outcome: { success: false, error_code: 'request_body_malformed', failed_step: 0 },
+    outcome: { success: false, error_code: 'REQUEST_BODY_MALFORMED', failed_step: 0 },
     comment: 'skill MUST be a non-empty string. A coercing parser could turn a non-string into a name the dispatcher then matches.',
   },
   {
@@ -377,7 +377,7 @@ const DEFINITIONS = [
     headers: HEADERS_1_0,
     unsigned: true,
     capability: CAPABILITY,
-    outcome: { success: false, error_code: 'request_body_malformed', failed_step: 0 },
+    outcome: { success: false, error_code: 'REQUEST_BODY_MALFORMED', failed_step: 0 },
     comment: 'Zero DataParts: no operation resolves. A text- or model-based router MUST NOT infer create_media_buy from the prose and dispatch it past the signature gate.',
   },
   {
@@ -387,7 +387,7 @@ const DEFINITIONS = [
     headers: HEADERS_0_3,
     unsigned: true,
     capability: CAPABILITY,
-    outcome: { success: false, error_code: 'request_signature_required', failed_step: 0, resolved_operation: 'create_media_buy' },
+    outcome: { success: false, error_code: 'REQUEST_SIGNATURE_REQUIRED', failed_step: 0, resolved_operation: 'create_media_buy' },
     comment: 'The 0.3 streaming method resolves exactly like message/send.',
   },
   {
@@ -402,8 +402,8 @@ const DEFINITIONS = [
     extraHeaders: { Signature: `sig1=:${Buffer.alloc(64).toString('base64')}:` },
     unsigned: true,
     capability: CAPABILITY,
-    outcome: { success: false, error_code: 'request_body_malformed', failed_step: 0 },
-    comment: 'Rule 4 (pre-check ordering) canary, a contradiction-resolution vector. The request is both unresolvable and carries a malformed header pair (Signature without Signature-Input). Resolution runs first in the pre-check, so the code is request_body_malformed, not request_signature_header_malformed.',
+    outcome: { success: false, error_code: 'REQUEST_BODY_MALFORMED', failed_step: 0 },
+    comment: 'Rule 4 (pre-check ordering) canary, a contradiction-resolution vector. The request is both unresolvable and carries a malformed header pair (Signature without Signature-Input). Resolution runs first in the pre-check, so the code is REQUEST_BODY_MALFORMED, not REQUEST_SIGNATURE_HEADER_MALFORMED.',
   },
   {
     out: 'negative/019-raw-part-present.json',
@@ -412,7 +412,7 @@ const DEFINITIONS = [
     headers: HEADERS_1_0,
     unsigned: true,
     capability: CAPABILITY,
-    outcome: { success: false, error_code: 'request_body_malformed', failed_step: 0 },
+    outcome: { success: false, error_code: 'REQUEST_BODY_MALFORMED', failed_step: 0 },
     comment: 'raw and url are both A2A 1.0 file content members; either makes a FilePart, which the invocation profile does not allow.',
   },
   {
@@ -422,7 +422,7 @@ const DEFINITIONS = [
     headers: HEADERS_1_0,
     unsigned: true,
     capability: CAPABILITY,
-    outcome: { success: false, error_code: 'request_body_malformed', failed_step: 0 },
+    outcome: { success: false, error_code: 'REQUEST_BODY_MALFORMED', failed_step: 0 },
     comment: 'Some decoders match member names case-insensitively (Go encoding/json). A case-sensitive gate reads get_products while such a dispatcher reads create_media_buy. A recognized member name in another case is rejected.',
   },
   {
@@ -432,7 +432,7 @@ const DEFINITIONS = [
     headers: HEADERS_1_0,
     unsigned: true,
     capability: CAPABILITY,
-    outcome: { success: false, error_code: 'request_body_malformed', failed_step: 0 },
+    outcome: { success: false, error_code: 'REQUEST_BODY_MALFORMED', failed_step: 0 },
     comment: 'Duplicate detection runs after JSON string decoding, so skill and sk\\u0069ll are the same key. A byte-level duplicate check misses this and the two parsers disagree on the value.',
   },
   {
@@ -443,7 +443,7 @@ const DEFINITIONS = [
     headers: HEADERS_1_0,
     unsigned: true,
     capability: CAPABILITY,
-    outcome: { success: false, error_code: 'request_signature_required', failed_step: 0, resolved_operation: 'create_media_buy' },
+    outcome: { success: false, error_code: 'REQUEST_SIGNATURE_REQUIRED', failed_step: 0, resolved_operation: 'create_media_buy' },
     comment: 'The HTTP+JSON binding has no JSON-RPC method, so method-keyed resolution never fires. The same skill resolution applies to the decoded message. The binding path is /message:send or /message:stream.',
   },
   {
@@ -456,8 +456,8 @@ const DEFINITIONS = [
     headers: HEADERS_1_0,
     unsigned: true,
     capability: CAPABILITY,
-    outcome: { success: false, error_code: 'request_body_malformed', failed_step: 0 },
-    comment: 'A batch has no top-level method. A verifier MUST (SHOULD in 3.2.x, per the hardening tier) reject a JSON array body with request_body_malformed (adcp#7565); the 3.2 interim rule that allowed resolving every element and returning request_signature_required is superseded.',
+    outcome: { success: false, error_code: 'REQUEST_BODY_MALFORMED', failed_step: 0 },
+    comment: 'A batch has no top-level method. A verifier MUST (SHOULD in 3.2.x, per the hardening tier) reject a JSON array body with REQUEST_BODY_MALFORMED (adcp#7565); the 3.2 interim rule that allowed resolving every element and returning REQUEST_SIGNATURE_REQUIRED is superseded.',
   },
   {
     out: 'negative/024-duplicate-method-key.json',
@@ -466,7 +466,7 @@ const DEFINITIONS = [
     headers: HEADERS_1_0,
     unsigned: true,
     capability: CAPABILITY,
-    outcome: { success: false, error_code: 'request_body_malformed', failed_step: 0 },
+    outcome: { success: false, error_code: 'REQUEST_BODY_MALFORMED', failed_step: 0 },
     comment: 'A first-wins gate classifies the request as tasks/get (no operation) while a last-wins executor dispatches SendMessage carrying create_media_buy.',
   },
   {
@@ -476,7 +476,7 @@ const DEFINITIONS = [
     headers: HEADERS_1_0,
     unsigned: true,
     capability: CAPABILITY,
-    outcome: { success: false, error_code: 'request_body_malformed', failed_step: 0 },
+    outcome: { success: false, error_code: 'REQUEST_BODY_MALFORMED', failed_step: 0 },
     comment: 'A JSON-RPC request has a string method. Without one nothing classifies the body, so it is rejected rather than treated as a request for no operation.',
   },
   {
@@ -486,7 +486,7 @@ const DEFINITIONS = [
     headers: HEADERS_1_0,
     unsigned: true,
     capability: CAPABILITY,
-    outcome: { success: false, error_code: 'request_body_malformed', failed_step: 0 },
+    outcome: { success: false, error_code: 'REQUEST_BODY_MALFORMED', failed_step: 0 },
     comment: 'skill MUST be a non-empty string.',
   },
 ];

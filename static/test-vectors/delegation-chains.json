@@ -2,7 +2,7 @@
   "version": 1,
   "name": "Delegation chains for demand-side grants",
   "specification": "https://adcontextprotocol.org/docs/building/by-layer/L2/accounts-and-agents#grants-in-trust-records-experimental",
-  "description": "Cross-SDK vectors for the delegation-chain rule in L2 Grants in trust records, which is experimental in 3.3 (adcontextprotocol/adcp#8118, P7). Each vector gives an acts-for claim and the trust records that each registrable domain publishes, and the seller's expected outcome. `input.brand` is `account.brand`. `input.parent_organization` is the parent organization that brand.json resolves, or null for a standalone brand. `input.signer.operator` is the signer's operator, and `input.signer.origin` is the signer's canonical origin. `input.trust_records` maps each registrable domain to the `grants` and `exclusive_grants` of its trust.json; a domain that is absent publishes no grants. All domains are registrable domains already, so no Public Suffix List lookup is needed, and every record is fetched. `expected.outcome` is one of `implicit`, `authorized`, `grant_absent`, or `seller_discretion`. When no delegation chain covers the claim, the outcome is `grant_absent` if the parent organization's record sets `exclusive_grants: true`, and `seller_discretion` otherwise: the seller's own onboarding records decide. `expected` holds the outcome only. Each vector tests one premise: every other premise of the claim holds, so an implementation fails a vector only when it gets that premise wrong, whatever order it checks the premises in. Look up vectors by `id`; `description` prose may change.",
+  "description": "Cross-SDK vectors for the delegation-chain rule in L2 Grants in trust records, which is experimental in 3.3 (adcontextprotocol/adcp#8118, P7). Each vector gives an acts-for claim and the trust records that each registrable domain publishes, and the seller's expected outcome. `input.brand` is `account.brand`. `input.parent_organization` is the parent organization that brand.json resolves, or null for a standalone brand. `input.signer.operator` is the signer's operator, and `input.signer.origin` is the signer's canonical origin. `input.trust_records` maps each registrable domain to the `grants` and `exclusive_grants` of its trust.json; a domain that is absent publishes no grants. All domains are registrable domains already, so no Public Suffix List lookup is needed, and every record is fetched. `expected.outcome` is one of `implicit`, `authorized`, `GRANT_ABSENT`, or `seller_discretion`. When no delegation chain covers the claim, the outcome is `GRANT_ABSENT` if the parent organization's record sets `exclusive_grants: true`, and `seller_discretion` otherwise: the seller's own onboarding records decide. `expected` holds the outcome only. Each vector tests one premise: every other premise of the claim holds, so an implementation fails a vector only when it gets that premise wrong, whatever order it checks the premises in. Look up vectors by `id`; `description` prose may change.",
   "vectors": [
     {
       "id": "parent-grants-signer-operator",
@@ -721,7 +721,7 @@
         "scope": "adcp:media_buying"
       },
       "expected": {
-        "outcome": "grant_absent"
+        "outcome": "GRANT_ABSENT"
       }
     },
     {
@@ -811,7 +811,7 @@
         "scope": "adcp:media_buying"
       },
       "expected": {
-        "outcome": "grant_absent"
+        "outcome": "GRANT_ABSENT"
       }
     },
     {
@@ -892,7 +892,7 @@
         "scope": "adcp:media_buying"
       },
       "expected": {
-        "outcome": "grant_absent"
+        "outcome": "GRANT_ABSENT"
       }
     },
     {
@@ -973,7 +973,7 @@
         "scope": "adcp:media_buying"
       },
       "expected": {
-        "outcome": "grant_absent"
+        "outcome": "GRANT_ABSENT"
       }
     },
     {
@@ -1018,7 +1018,7 @@
         "scope": "adcp:media_buying"
       },
       "expected": {
-        "outcome": "grant_absent"
+        "outcome": "GRANT_ABSENT"
       }
     },
     {
@@ -1081,7 +1081,7 @@
         "scope": "adcp:media_buying"
       },
       "expected": {
-        "outcome": "grant_absent"
+        "outcome": "GRANT_ABSENT"
       }
     },
     {
@@ -1149,7 +1149,7 @@
         "scope": "adcp:media_buying"
       },
       "expected": {
-        "outcome": "grant_absent"
+        "outcome": "GRANT_ABSENT"
       }
     },
     {
@@ -1217,7 +1217,7 @@
         "scope": "adcp:media_buying"
       },
       "expected": {
-        "outcome": "grant_absent"
+        "outcome": "GRANT_ABSENT"
       }
     },
     {
@@ -1288,7 +1288,7 @@
         "scope": "adcp:media_buying"
       },
       "expected": {
-        "outcome": "grant_absent"
+        "outcome": "GRANT_ABSENT"
       }
     },
     {
@@ -1357,7 +1357,7 @@
         "scope": "adcp:media_buying"
       },
       "expected": {
-        "outcome": "grant_absent"
+        "outcome": "GRANT_ABSENT"
       }
     },
     {
@@ -1420,7 +1420,7 @@
         "scope": "adcp:media_buying"
       },
       "expected": {
-        "outcome": "grant_absent"
+        "outcome": "GRANT_ABSENT"
       }
     },
     {
@@ -1493,7 +1493,7 @@
         "scope": "adcp:media_buying"
       },
       "expected": {
-        "outcome": "grant_absent"
+        "outcome": "GRANT_ABSENT"
       }
     },
     {
@@ -1561,7 +1561,7 @@
         "scope": "adcp:media_buying"
       },
       "expected": {
-        "outcome": "grant_absent"
+        "outcome": "GRANT_ABSENT"
       }
     },
     {
@@ -1629,7 +1629,7 @@
         "scope": "adcp:media_buying"
       },
       "expected": {
-        "outcome": "grant_absent"
+        "outcome": "GRANT_ABSENT"
       }
     },
     {
@@ -1697,7 +1697,7 @@
         "scope": "adcp:media_buying"
       },
       "expected": {
-        "outcome": "grant_absent"
+        "outcome": "GRANT_ABSENT"
       }
     },
     {
@@ -1761,7 +1761,7 @@
         "scope": "adcp:media_buying"
       },
       "expected": {
-        "outcome": "grant_absent"
+        "outcome": "GRANT_ABSENT"
       }
     },
     {
@@ -1829,7 +1829,7 @@
         "scope": "adcp:media_buying"
       },
       "expected": {
-        "outcome": "grant_absent"
+        "outcome": "GRANT_ABSENT"
       }
     },
     {
@@ -1897,7 +1897,7 @@
         "scope": "adcp:media_buying"
       },
       "expected": {
-        "outcome": "grant_absent"
+        "outcome": "GRANT_ABSENT"
       }
     },
     {
@@ -1947,7 +1947,7 @@
         "scope": "adcp:media_buying"
       },
       "expected": {
-        "outcome": "grant_absent"
+        "outcome": "GRANT_ABSENT"
       }
     },
     {
@@ -1992,7 +1992,7 @@
         "scope": "adcp:media_buying"
       },
       "expected": {
-        "outcome": "grant_absent"
+        "outcome": "GRANT_ABSENT"
       }
     },
     {
@@ -2083,7 +2083,7 @@
         "scope": "adcp:media_buying"
       },
       "expected": {
-        "outcome": "grant_absent"
+        "outcome": "GRANT_ABSENT"
       }
     },
     {
@@ -2127,7 +2127,7 @@
         "scope": "adcp:media_buying"
       },
       "expected": {
-        "outcome": "grant_absent"
+        "outcome": "GRANT_ABSENT"
       }
     },
     {
@@ -2172,7 +2172,7 @@
         "scope": "adcp:media_buying"
       },
       "expected": {
-        "outcome": "grant_absent"
+        "outcome": "GRANT_ABSENT"
       }
     },
     {
@@ -2262,7 +2262,7 @@
         "scope": "adcp:media_buying"
       },
       "expected": {
-        "outcome": "grant_absent"
+        "outcome": "GRANT_ABSENT"
       }
     },
     {
@@ -2370,7 +2370,7 @@
         "scope": "adcp:media_buying"
       },
       "expected": {
-        "outcome": "grant_absent"
+        "outcome": "GRANT_ABSENT"
       }
     },
     {
@@ -2532,7 +2532,7 @@
         "scope": "adcp:media_buying"
       },
       "expected": {
-        "outcome": "grant_absent"
+        "outcome": "GRANT_ABSENT"
       }
     },
     {

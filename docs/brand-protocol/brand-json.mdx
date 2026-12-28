@@ -61,7 +61,7 @@ Use this when:
 Resolvers MUST fetch the exact HTTPS `authoritative_location` URL and MUST NOT follow an HTTP redirect from it. A service may publish a CDN URL directly, but that URL must return the document with a `200` response; any canonical-host or versioned-path redirect must be resolved before publication.
 
 Optional fields (shared with House Redirect — see [Redirect ergonomics](#redirect-ergonomics)):
-- `redirect_reason`: structured signal for cache handling (`acquisition`, `rebrand`, `regional`, `legacy`, `consolidation`, `other`)
+- `redirect_reason`: structured signal for cache handling (`ACQUISITION`, `REBRAND`, `REGIONAL`, `LEGACY`, `CONSOLIDATION`, `OTHER`)
 - `redirect_effective_at`: ISO timestamp when the redirect became effective
 - `note`: free-text rationale
 
@@ -96,13 +96,13 @@ Both redirect variants accept optional `redirect_reason` and `redirect_effective
 
 | Value | Meaning | Caching guidance |
 |---|---|---|
-| `acquisition` | The owning entity was acquired (e.g., one holdco buys another) | Shorten cache TTL until stable; many fields may move |
-| `divestiture` | The owning entity spun out or sold off | Shorten cache TTL until stable; new ownership chain |
-| `rebrand` | The brand or house renamed/repositioned | Shorten cache TTL until stable |
-| `consolidation` | Sub-brands consolidated into the target | Shorten cache TTL until stable |
-| `regional` | Regional/localized domain points to main house | Stable; standard caching |
-| `legacy` | Old domain that redirects to canonical | Stable; standard caching |
-| `other` | Reason not captured by the above | Free-text rationale belongs in `note` |
+| `ACQUISITION` | The owning entity was acquired (e.g., one holdco buys another) | Shorten cache TTL until stable; many fields may move |
+| `DIVESTITURE` | The owning entity spun out or sold off | Shorten cache TTL until stable; new ownership chain |
+| `REBRAND` | The brand or house renamed/repositioned | Shorten cache TTL until stable |
+| `CONSOLIDATION` | Sub-brands consolidated into the target | Shorten cache TTL until stable |
+| `REGIONAL` | Regional/localized domain points to main house | Stable; standard caching |
+| `LEGACY` | Old domain that redirects to canonical | Stable; standard caching |
+| `OTHER` | Reason not captured by the above | Free-text rationale belongs in `note` |
 
 `redirect_effective_at` (ISO 8601 timestamp) is the hard cache invariant: caches **MUST** treat any entry cached before this timestamp as stale and re-fetch through the redirect. The TTL-shortening guidance above is a SHOULD; this timestamp is a MUST and is the load-bearing fix for cache poisoning during M&A and other transitions.
 
@@ -114,7 +114,7 @@ Example — acquisition redirect:
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/brand.json",
   "house": "wpp.com",
-  "redirect_reason": "acquisition",
+  "redirect_reason": "ACQUISITION",
   "redirect_effective_at": "2026-04-15T00:00:00Z",
   "note": "Acquired by WPP April 2026"
 }

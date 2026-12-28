@@ -1,0 +1,10 @@
+[
+  "dialect_unsupported",
+  "namespace_mismatch",
+  "revision_mismatch",
+  "semantic_unsupported",
+  "operation_unsupported",
+  "resolver_mismatch",
+  "context_unsupported",
+  "encoding_unsupported"
+]

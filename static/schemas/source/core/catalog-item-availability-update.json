@@ -39,16 +39,16 @@
     "reason": {
       "type": "string",
       "enum": [
-        "out_of_stock",
-        "back_in_stock",
-        "content_unavailable",
-        "content_available",
-        "promotion_start",
-        "promotion_end",
-        "time_window_started",
-        "time_window_expired",
-        "buyer_request",
-        "other"
+        "OUT_OF_STOCK",
+        "BACK_IN_STOCK",
+        "CONTENT_UNAVAILABLE",
+        "CONTENT_AVAILABLE",
+        "PROMOTION_START",
+        "PROMOTION_END",
+        "TIME_WINDOW_STARTED",
+        "TIME_WINDOW_EXPIRED",
+        "BUYER_REQUEST",
+        "OTHER"
       ],
       "description": "Machine-readable reason for the transition. Use other only when no standard reason applies and explain the condition in reason_detail."
     },
@@ -69,7 +69,7 @@
   "required": ["catalog_id", "catalog_generation", "item_id", "expected_overlay_revision", "action", "reason"],
   "if": {
     "properties": {
-      "reason": { "const": "other" }
+      "reason": { "const": "OTHER" }
     },
     "required": ["reason"]
   },
@@ -88,12 +88,12 @@
         "properties": {
           "reason": {
             "enum": [
-              "out_of_stock",
-              "content_unavailable",
-              "promotion_end",
-              "time_window_expired",
-              "buyer_request",
-              "other"
+              "OUT_OF_STOCK",
+              "CONTENT_UNAVAILABLE",
+              "PROMOTION_END",
+              "TIME_WINDOW_EXPIRED",
+              "BUYER_REQUEST",
+              "OTHER"
             ]
           }
         }
@@ -102,12 +102,12 @@
         "properties": {
           "reason": {
             "enum": [
-              "back_in_stock",
-              "content_available",
-              "promotion_start",
-              "time_window_started",
-              "buyer_request",
-              "other"
+              "BACK_IN_STOCK",
+              "CONTENT_AVAILABLE",
+              "PROMOTION_START",
+              "TIME_WINDOW_STARTED",
+              "BUYER_REQUEST",
+              "OTHER"
             ]
           }
         }

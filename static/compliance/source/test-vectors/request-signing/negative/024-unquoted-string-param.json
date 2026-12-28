@@ -25,7 +25,7 @@
   ],
   "expected_outcome": {
     "success": false,
-    "error_code": "request_signature_header_malformed",
+    "error_code": "REQUEST_SIGNATURE_HEADER_MALFORMED",
     "failed_step": 1
   },
   "$comment": "Per RFC 8941 §3.3.3, Structured-Field string values MUST be wrapped in ASCII double-quotes. RFC 9421 §2.3 defines keyid, nonce, and tag as string-typed sig-params, so 'keyid=foo' (bare token) is not a valid string — it would parse as a token-typed value if the grammar allowed tokens there, which it does not. A verifier that tolerantly accepts bare tokens (common bug in hand-rolled parsers) introduces a parser-differential attack: one implementation sees keyid='foo', another sees keyid=undefined, and they disagree on which JWKS entry to resolve. Verifier MUST reject at parse."

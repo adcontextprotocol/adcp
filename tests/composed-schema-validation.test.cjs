@@ -2423,7 +2423,7 @@ async function runTests() {
       subscriber_id: 'registry-cache',
       agent_url: 'https://seller.example/adcp',
       changed_at: '2026-07-02T09:14:55Z',
-      reason: 'capability_enabled',
+      reason: 'CAPABILITY_ENABLED',
       capabilities_version: 'rev_20260702_091455',
       changed_paths: ['/account/sandbox']
     },
@@ -2440,7 +2440,7 @@ async function runTests() {
       subscriber_id: 'registry-cache',
       agent_url: 'https://seller.example/adcp',
       changed_at: '2026-07-02T09:14:55Z',
-      reason: 'capability_enabled'
+      reason: 'CAPABILITY_ENABLED'
     },
     'capabilities-changed-webhook rejects missing capabilities_version'
   );
@@ -2518,7 +2518,7 @@ async function runTests() {
       previous_status: 'pending_approval',
       status: 'payment_required',
       observed_at: '2026-07-19T10:07:12Z',
-      reason_code: 'setup_required',
+      reason_code: 'SETUP_REQUIRED',
       setup: {
         message: 'Complete advertiser billing setup.',
         expires_at: '2026-07-30T00:00:00Z'
@@ -2539,7 +2539,7 @@ async function runTests() {
       previous_status: 'pending_approval',
       status: 'payment_required',
       observed_at: '2026-07-19T10:07:12Z',
-      reason_code: 'setup_required',
+      reason_code: 'SETUP_REQUIRED',
       setup: {
         url: 'https://seller.example/onboard?token=secret',
         message: 'Complete advertiser billing setup.'
@@ -4622,8 +4622,8 @@ async function runTests() {
     '/schemas/error-details/creative-merge-rejected.json',
     {
       rejections: [
-        { operation_index: 0, creative_id: 'creative-buyer', package_id: 'package-1', merged_creative_id: 'slr_1234', reason: 'content_mismatch' },
-        { operation_index: 2, creative_id: 'creative-buyer-2', package_id: 'package-2', merged_creative_id: 'slr_9999', reason: 'not_on_package' }
+        { operation_index: 0, creative_id: 'creative-buyer', package_id: 'package-1', merged_creative_id: 'slr_1234', reason: 'CONTENT_MISMATCH' },
+        { operation_index: 2, creative_id: 'creative-buyer-2', package_id: 'package-2', merged_creative_id: 'slr_9999', reason: 'NOT_ON_PACKAGE' }
       ]
     },
     'CREATIVE_MERGE_REJECTED details list every rejected merge with a reason'
@@ -4759,7 +4759,7 @@ async function runTests() {
       opportunity: {
         opportunity_id: 'opp-rome-audio-closed',
         status: 'closed',
-        close_reason: 'not_pursued'
+        close_reason: 'NOT_PURSUED'
       }
     },
     'request_proposals rejects a closed opportunity'
@@ -4768,11 +4768,11 @@ async function runTests() {
     '/schemas/media-buy/decline-proposals-request.json',
     {
       idempotency_key: 'decline-proposals-0001',
-      declines: [{ proposal_id: 'proposal-1', reason: 'inventory_fit' }],
+      declines: [{ proposal_id: 'proposal-1', reason: 'INVENTORY_FIT' }],
       opportunity: {
         opportunity_id: 'opp-rome-audio-2027',
         status: 'closed',
-        close_reason: 'not_pursued'
+        close_reason: 'NOT_PURSUED'
       }
     },
     'decline_proposals accepts terminal proposal and opportunity feedback'
@@ -4781,7 +4781,7 @@ async function runTests() {
     '/schemas/media-buy/decline-proposals-request.json',
     {
       idempotency_key: 'decline-proposals-0002',
-      declines: [{ proposal_id: 'proposal-1', reason: 'other' }]
+      declines: [{ proposal_id: 'proposal-1', reason: 'OTHER' }]
     },
     'decline_proposals requires detail for an other reason'
   );
@@ -4789,10 +4789,10 @@ async function runTests() {
     '/schemas/media-buy/decline-proposals-request.json',
     {
       idempotency_key: 'decline-proposals-0003',
-      declines: [{ proposal_id: 'proposal-1', reason: 'price' }],
+      declines: [{ proposal_id: 'proposal-1', reason: 'PRICE' }],
       opportunity: {
         opportunity_id: 'opp-rome-audio-2027',
-        close_reason: 'not_pursued'
+        close_reason: 'NOT_PURSUED'
       }
     },
     'opportunity close fields require closed status'
@@ -4874,7 +4874,7 @@ async function runTests() {
       account: { account_id: 'acc_nova_za' },
       proposal_id: 'proposal-committed-1',
       proposal_terms_digest: `sha256:${'A'.repeat(43)}`,
-      opportunity: { opportunity_id: 'opp_nova_za_q4', status: 'closed', close_reason: 'not_pursued' }
+      opportunity: { opportunity_id: 'opp_nova_za_q4', status: 'closed', close_reason: 'NOT_PURSUED' }
     },
     'accept_proposal still rejects non-winning explicit closure'
   );
@@ -4885,7 +4885,7 @@ async function runTests() {
   );
   await testSchemaRejection(
     '/schemas/media-buy/buy-products-request.json',
-    { ...cleanPurchase, opportunity: { opportunity_id: 'opp_nova_za_q4', status: 'open', close_reason: 'accepted_with_seller' } },
+    { ...cleanPurchase, opportunity: { opportunity_id: 'opp_nova_za_q4', status: 'open', close_reason: 'ACCEPTED_WITH_SELLER' } },
     'buy_products rejects a close reason on an open opportunity'
   );
   await testSchemaRejection(
@@ -4976,7 +4976,7 @@ async function runTests() {
     {
       status: 'completed',
       outcome: 'listed',
-      proposals: [{ proposal: laterDraft, disposition: 'available', disposition_changed_at: '2026-10-23T09:14:04Z', origin: 'later', later_reason: 'event_package' }],
+      proposals: [{ proposal: laterDraft, disposition: 'available', disposition_changed_at: '2026-10-23T09:14:04Z', origin: 'later', later_reason: 'EVENT_PACKAGE' }],
       opportunities: [{ opportunity_id: 'opp_nova_za_q4', status: 'open', later_proposals: laterState }]
     },
     'list_proposals returns the unchanged snapshot beside its disposition and the opportunity consent'
@@ -4996,7 +4996,7 @@ async function runTests() {
     {
       status: 'completed',
       outcome: 'listed',
-      proposals: [{ proposal: { ...laterDraft, proposal_status: 'committed' }, disposition: 'available', disposition_changed_at: '2026-10-23T09:14:04Z', origin: 'later', later_reason: 'new_inventory' }],
+      proposals: [{ proposal: { ...laterDraft, proposal_status: 'committed' }, disposition: 'available', disposition_changed_at: '2026-10-23T09:14:04Z', origin: 'later', later_reason: 'NEW_INVENTORY' }],
       opportunities: []
     },
     'list_proposals rejects a committed later proposal'
@@ -5024,7 +5024,7 @@ async function runTests() {
     commercial_terms: laterDraft.commercial_terms,
     terms_digest: `sha256:${'A'.repeat(43)}`
   };
-  const offerEntry = { proposal: sellerOffer, disposition: 'available', disposition_changed_at: '2026-10-23T09:14:04Z', origin: 'seller_offer', offer_reason: 'installment_postponed' };
+  const offerEntry = { proposal: sellerOffer, disposition: 'available', disposition_changed_at: '2026-10-23T09:14:04Z', origin: 'seller_offer', offer_reason: 'INSTALLMENT_POSTPONED' };
   await testSchemaValidation(
     '/schemas/media-buy/list-proposals-response.json',
     { status: 'completed', outcome: 'listed', proposals: [offerEntry], opportunities: [] },
@@ -5046,7 +5046,7 @@ async function runTests() {
   );
   await testSchemaRejection(
     '/schemas/media-buy/list-proposals-response.json',
-    { status: 'completed', outcome: 'listed', proposals: [{ ...offerEntry, later_reason: 'new_inventory' }], opportunities: [] },
+    { status: 'completed', outcome: 'listed', proposals: [{ ...offerEntry, later_reason: 'NEW_INVENTORY' }], opportunities: [] },
     'list_proposals forbids later_reason on a seller offer'
   );
   await testSchemaRejection(
@@ -5074,7 +5074,7 @@ async function runTests() {
     {
       status: 'completed',
       outcome: 'listed',
-      proposals: [{ proposal: { ...laterDraft, proposal_initiator: 'seller', proposal_kind: 'media_buy_update' }, disposition: 'available', disposition_changed_at: '2026-10-23T09:14:04Z', origin: 'later', later_reason: 'new_inventory' }],
+      proposals: [{ proposal: { ...laterDraft, proposal_initiator: 'seller', proposal_kind: 'media_buy_update' }, disposition: 'available', disposition_changed_at: '2026-10-23T09:14:04Z', origin: 'later', later_reason: 'NEW_INVENTORY' }],
       opportunities: []
     },
     'list_proposals keeps later proposals draft new_media_buy, so a seller offer cannot be listed as later'
@@ -5120,7 +5120,7 @@ async function runTests() {
       account_id: 'acc_nova_za',
       proposal_id: 'prop_nova_za_evt_07',
       opportunity_id: 'opp_nova_za_q4',
-      later_reason: 'event_package',
+      later_reason: 'EVENT_PACKAGE',
       expires_at: '2026-10-30T23:59:59Z'
     },
     'proposal.created carries identifiers only'
@@ -5136,7 +5136,7 @@ async function runTests() {
       account_id: 'acc_nova_za',
       proposal_id: 'prop_nova_za_evt_07',
       opportunity_id: 'opp_nova_za_q4',
-      later_reason: 'event_package',
+      later_reason: 'EVENT_PACKAGE',
       expires_at: '2026-10-30T23:59:59Z',
       proposal: laterDraft
     },
@@ -5166,7 +5166,7 @@ async function runTests() {
       opportunity: {
         opportunity_id: 'opp-rome-audio-2027',
         status: 'closed',
-        close_reason: 'accepted_with_seller'
+        close_reason: 'ACCEPTED_WITH_SELLER'
       }
     },
     'create_media_buy accepts explicit accepted-with-seller closure'
@@ -5178,7 +5178,7 @@ async function runTests() {
       opportunity: {
         opportunity_id: 'opp-rome-audio-2027',
         status: 'closed',
-        close_reason: 'not_pursued'
+        close_reason: 'NOT_PURSUED'
       }
     },
     'create_media_buy rejects non-winning explicit opportunity closure'
@@ -5222,9 +5222,9 @@ async function runTests() {
     for (const [label, opportunity] of [
       ['open status', { ...correlationOpportunity, status: 'open' }],
       ['closed status without reason', { ...correlationOpportunity, status: 'closed' }],
-      ['winning closure', { ...correlationOpportunity, status: 'closed', close_reason: 'accepted_with_seller' }],
-      ['other closure', { ...correlationOpportunity, status: 'closed', close_reason: 'not_pursued' }],
-      ['close reason alone', { ...correlationOpportunity, close_reason: 'accepted_with_seller' }],
+      ['winning closure', { ...correlationOpportunity, status: 'closed', close_reason: 'ACCEPTED_WITH_SELLER' }],
+      ['other closure', { ...correlationOpportunity, status: 'closed', close_reason: 'NOT_PURSUED' }],
+      ['close reason alone', { ...correlationOpportunity, close_reason: 'ACCEPTED_WITH_SELLER' }],
       ['close detail alone', { ...correlationOpportunity, close_detail: 'Campaign complete.' }],
       ['consent grant', { ...correlationOpportunity, later_proposals: { accepted: true } }],
       ['consent withdrawal', { ...correlationOpportunity, later_proposals: { accepted: false } }],
@@ -5514,7 +5514,7 @@ async function runTests() {
         source_proposal_id: 'proposal-1',
         outcome: 'partial',
         proposals: [canonicalDraftRevision],
-        reason_code: 'constraint_unsatisfiable',
+        reason_code: 'CONSTRAINT_UNSATISFIABLE',
         reason: 'The requested budget floor could not be met.',
         unsatisfied_constraints: ['total_budget', 'cpm']
       }],
@@ -5529,7 +5529,7 @@ async function runTests() {
       results: [{
         source_proposal_id: 'proposal-1',
         outcome: 'unable',
-        reason_code: 'constraint_unsatisfiable',
+        reason_code: 'CONSTRAINT_UNSATISFIABLE',
         reason: 'The required product cannot be included.',
         unsatisfied_product_changes: { 'premium-video': 'include' }
       }],
@@ -5545,7 +5545,7 @@ async function runTests() {
         source_proposal_id: 'proposal-1',
         outcome: 'partial',
         proposals: [canonicalDraftRevision],
-        reason_code: 'constraint_unsatisfiable',
+        reason_code: 'CONSTRAINT_UNSATISFIABLE',
         reason: 'A structured request was not satisfied.'
       }],
       products: []
@@ -5659,7 +5659,7 @@ async function runTests() {
       }, {
         source_proposal_id: 'proposal-draft-2',
         outcome: 'unable',
-        reason_code: 'source_unavailable',
+        reason_code: 'SOURCE_UNAVAILABLE',
         reason: 'Inventory could not be held.'
       }],
       products: []
@@ -8062,7 +8062,7 @@ async function runTests() {
       adcp_version: '3.2',
       adcp_major_version: 3,
       idempotency_key: 'decline-proposals-envelope-0001',
-      declines: [{ proposal_id: 'proposal-1', reason: 'inventory_fit' }]
+      declines: [{ proposal_id: 'proposal-1', reason: 'INVENTORY_FIT' }]
     },
     'Strict compact request accepts envelope fields alongside allOf composition'
   );
@@ -8071,7 +8071,7 @@ async function runTests() {
     {
       adcp_version: '03.2',
       idempotency_key: 'decline-proposals-envelope-0001',
-      declines: [{ proposal_id: 'proposal-1', reason: 'inventory_fit' }]
+      declines: [{ proposal_id: 'proposal-1', reason: 'INVENTORY_FIT' }]
     },
     'Strict compact request still rejects a malformed adcp_version'
   );

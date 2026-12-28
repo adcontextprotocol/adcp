@@ -155,22 +155,22 @@ End an SI session.
 ```json schema=sponsored-intelligence/si-terminate-session-request.json
 {
   "session_id": "sess_abc123",
-  "reason": "user_exit"
+  "reason": "USER_EXIT"
 }
 ```
 
 **Key fields:**
 - `session_id` (string, required): Session ID to terminate
-- `reason` (string, required): Why the session is ending — `handoff_transaction`, `handoff_complete`, `user_exit`, `session_timeout`, `host_terminated`
+- `reason` (string, required): Why the session is ending — `HANDOFF_TRANSACTION`, `HANDOFF_COMPLETE`, `USER_EXIT`, `SESSION_TIMEOUT`, `HOST_TERMINATED`
 - `termination_context` (object, optional): Conversation summary, transaction intent, and cause for the termination
 - `context` (object, optional): Opaque correlation data echoed unchanged in the response — never parsed by the brand agent
 
 **Reason values:**
-- `handoff_transaction`: User is being redirected to complete a transaction
-- `handoff_complete`: Transaction completed within the session
-- `user_exit`: User chose to leave
-- `session_timeout`: Session timed out
-- `host_terminated`: Host platform ended the session
+- `HANDOFF_TRANSACTION`: User is being redirected to complete a transaction
+- `HANDOFF_COMPLETE`: Transaction completed within the session
+- `USER_EXIT`: User chose to leave
+- `SESSION_TIMEOUT`: Session timed out
+- `HOST_TERMINATED`: Host platform ended the session
 
 ---
 

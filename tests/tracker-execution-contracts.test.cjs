@@ -96,14 +96,14 @@ function selectorMatches(selector, tracker, executionVersion) {
 
 function evaluateTracker(contract, tracker, executionVersion, formatSlots) {
   if (Array.isArray(formatSlots) && !formatSlots.some(slot => slot.asset_type === tracker.asset_type)) {
-    return { status: 'rejected', rejection_code: 'tracker_contract_mismatch' };
+    return { status: 'rejected', rejection_code: 'TRACKER_CONTRACT_MISMATCH' };
   }
   const selector = contract.honored.find(candidate =>
     selectorMatches(candidate, tracker, executionVersion)
   );
   if (selector) return { status: 'matched', selector_id: selector.selector_id };
   if (contract.complete) {
-    return { status: 'rejected', rejection_code: 'tracker_contract_mismatch' };
+    return { status: 'rejected', rejection_code: 'TRACKER_CONTRACT_MISMATCH' };
   }
   return { status: 'undeclared' };
 }
@@ -225,7 +225,7 @@ test('pixel selector rejects invalid method, custom shape, actor, and path', () 
   const customSemantics = pixelAsset.properties.custom_event_name.description;
   assert.match(customSemantics, /complete:true/,
     'complete contracts must override the legacy unknown-custom no-op behavior');
-  assert.match(customSemantics, /tracker_contract_mismatch/);
+  assert.match(customSemantics, /TRACKER_CONTRACT_MISMATCH/);
   const eventSemantics = pixelAsset.properties.event.description;
   assert.match(eventSemantics, /audible_video_complete` \(AdCP-defined\)/);
   assert.match(eventSemantics, /reserves event types 500\+ for exchange-specific use/);
@@ -745,12 +745,12 @@ test('representation resolution carries exact tracker execution versions and dis
   const rejection = ajv.getSchema('/schemas/core/representation-rejection.json');
   assert.equal(rejection({
     representation_id: 'source-vast',
-    code: 'tracker_contract_mismatch',
+    code: 'TRACKER_CONTRACT_MISMATCH',
     message: 'The normalized tracker selector is not honored'
   }), true, JSON.stringify(rejection.errors));
   assert.equal(rejection({
     representation_id: 'source-vast',
-    code: 'macro_unsupported',
+    code: 'MACRO_UNSUPPORTED',
     message: 'The tracker macro cannot be processed'
   }), true, JSON.stringify(rejection.errors));
 });

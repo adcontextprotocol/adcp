@@ -1,0 +1,1027 @@
+title: 'UPPER_SNAKE_CASE error, reason and outcome codes (#8885): each lowercase code value becomes its upper-case form; brand.json and adagents.json keep the lowercase values as deprecated beside the new ones'
+changes:
+  - location: core/account-change.json#/properties/repair/properties/unavailable_reason
+    keyword: enum
+    old:
+      - access_revoked
+      - deleted
+      - legal_erasure
+      - other
+      - purged
+    new:
+      - ACCESS_REVOKED
+      - DELETED
+      - LEGAL_ERASURE
+      - OTHER
+      - PURGED
+    direction: both
+    side: response
+  - location: core/reporting-coverage.json#/properties/limitations/items/properties/reason
+    keyword: enum
+    old:
+      - account_entitlement_unavailable
+      - capability_unknown
+      - credential_scope_insufficient
+      - offering_unsupported
+      - provider_limitation
+    new:
+      - ACCOUNT_ENTITLEMENT_UNAVAILABLE
+      - CAPABILITY_UNKNOWN
+      - CREDENTIAL_SCOPE_INSUFFICIENT
+      - OFFERING_UNSUPPORTED
+      - PROVIDER_LIMITATION
+    direction: both
+    side: both
+  - location: adagents.json#/oneOf/1/properties/revoked_publisher_domains/items/properties/reason
+    keyword: enum
+    old:
+      - compliance_violation
+      - other
+      - publisher_request
+      - relationship_ended
+    new:
+      - COMPLIANCE_VIOLATION
+      - OTHER
+      - PUBLISHER_REQUEST
+      - RELATIONSHIP_ENDED
+      - compliance_violation
+      - other
+      - publisher_request
+      - relationship_ended
+    direction: loosen
+    side: none
+  - location: brand.json#/oneOf/1/properties/redirect_reason
+    keyword: enum
+    old:
+      - acquisition
+      - consolidation
+      - divestiture
+      - legacy
+      - other
+      - rebrand
+      - regional
+    new:
+      - ACQUISITION
+      - CONSOLIDATION
+      - DIVESTITURE
+      - LEGACY
+      - OTHER
+      - REBRAND
+      - REGIONAL
+      - acquisition
+      - consolidation
+      - divestiture
+      - legacy
+      - other
+      - rebrand
+      - regional
+    direction: loosen
+    side: none
+  - location: brand.json#/oneOf/0/properties/redirect_reason
+    keyword: enum
+    old:
+      - acquisition
+      - consolidation
+      - divestiture
+      - legacy
+      - other
+      - rebrand
+      - regional
+    new:
+      - ACQUISITION
+      - CONSOLIDATION
+      - DIVESTITURE
+      - LEGACY
+      - OTHER
+      - REBRAND
+      - REGIONAL
+      - acquisition
+      - consolidation
+      - divestiture
+      - legacy
+      - other
+      - rebrand
+      - regional
+    direction: loosen
+    side: none
+  - location: enums/creative-event-reason-code.json#
+    keyword: enum
+    old:
+      - account_closed
+      - account_suspended
+      - advertiser_request
+      - content_drift
+      - identity_authorization_expired
+      - identity_authorization_revoked
+      - legal_erasure
+      - policy_revocation
+      - processing_failure
+      - retention_expired
+      - review_failure
+      - review_passed
+      - seller_archive
+      - seller_rereview
+      - source_deleted
+      - source_private
+      - takedown_request
+    new:
+      - ACCOUNT_CLOSED
+      - ACCOUNT_SUSPENDED
+      - ADVERTISER_REQUEST
+      - CONTENT_DRIFT
+      - IDENTITY_AUTHORIZATION_EXPIRED
+      - IDENTITY_AUTHORIZATION_REVOKED
+      - LEGAL_ERASURE
+      - POLICY_REVOCATION
+      - PROCESSING_FAILURE
+      - RETENTION_EXPIRED
+      - REVIEW_FAILURE
+      - REVIEW_PASSED
+      - SELLER_ARCHIVE
+      - SELLER_REREVIEW
+      - SOURCE_DELETED
+      - SOURCE_PRIVATE
+      - TAKEDOWN_REQUEST
+    direction: both
+    side: both
+  - location: enums/warning-code.json#
+    keyword: enum
+    old:
+      - fields_ignored_due_to_precedence
+      - flight_change_creates_pacing_risk
+      - inventory_shortfall_forecast
+    new:
+      - FIELDS_IGNORED_DUE_TO_PRECEDENCE
+      - FLIGHT_CHANGE_CREATES_PACING_RISK
+      - INVENTORY_SHORTFALL_FORECAST
+    direction: both
+    side: both
+  - location: core/warning.json#/allOf/0/if/properties/code
+    keyword: enum
+    old:
+      - flight_change_creates_pacing_risk
+      - inventory_shortfall_forecast
+    new:
+      - FLIGHT_CHANGE_CREATES_PACING_RISK
+      - INVENTORY_SHORTFALL_FORECAST
+    direction: both
+    side: both
+  - location: core/warning.json#/allOf/1/if/properties/code
+    keyword: const
+    old: fields_ignored_due_to_precedence
+    new: FIELDS_IGNORED_DUE_TO_PRECEDENCE
+    direction: both
+    side: both
+  - location: core/account-status-changed-webhook.json#/properties/reason_code
+    keyword: enum
+    old:
+      - buyer_requested
+      - compliance_hold
+      - credit_limit_reached
+      - funds_depleted
+      - manual_update
+      - other
+      - payment_required
+      - policy_review
+      - policy_violation
+      - seller_approved
+      - seller_closed
+      - seller_rejected
+      - setup_required
+    new:
+      - BUYER_REQUESTED
+      - COMPLIANCE_HOLD
+      - CREDIT_LIMIT_REACHED
+      - FUNDS_DEPLETED
+      - MANUAL_UPDATE
+      - OTHER
+      - PAYMENT_REQUIRED
+      - POLICY_REVIEW
+      - POLICY_VIOLATION
+      - SELLER_APPROVED
+      - SELLER_CLOSED
+      - SELLER_REJECTED
+      - SETUP_REQUIRED
+    direction: both
+    side: none
+  - location: enums/macro-resolution-reason.json#
+    keyword: enum
+    old:
+      - ambiguous_mapping
+      - capability_match
+      - context_unsupported
+      - dialect_unsupported
+      - encoding_unsupported
+      - namespace_mismatch
+      - operation_unsupported
+      - preserved_for_downstream
+      - preserved_unknown
+      - resolver_mismatch
+      - revision_mismatch
+      - semantic_unsupported
+    new:
+      - AMBIGUOUS_MAPPING
+      - CAPABILITY_MATCH
+      - CONTEXT_UNSUPPORTED
+      - DIALECT_UNSUPPORTED
+      - ENCODING_UNSUPPORTED
+      - NAMESPACE_MISMATCH
+      - OPERATION_UNSUPPORTED
+      - PRESERVED_FOR_DOWNSTREAM
+      - PRESERVED_UNKNOWN
+      - RESOLVER_MISMATCH
+      - REVISION_MISMATCH
+      - SEMANTIC_UNSUPPORTED
+    direction: both
+    side: response
+  - location: core/macro-resolution-result.json#/allOf/6/then/properties/reason
+    keyword: const
+    old: preserved_unknown
+    new: PRESERVED_UNKNOWN
+    direction: both
+    side: response
+  - location: core/macro-resolution-result.json#/allOf/9/then/properties/reason
+    keyword: const
+    old: capability_match
+    new: CAPABILITY_MATCH
+    direction: both
+    side: response
+  - location: core/macro-resolution-result.json#/allOf/10/then/properties/reason
+    keyword: enum
+    old:
+      - preserved_for_downstream
+      - preserved_unknown
+    new:
+      - PRESERVED_FOR_DOWNSTREAM
+      - PRESERVED_UNKNOWN
+    direction: both
+    side: response
+  - location: core/macro-resolution-result.json#/allOf/11/then/properties/reason
+    keyword: enum
+    old:
+      - context_unsupported
+      - dialect_unsupported
+      - encoding_unsupported
+      - namespace_mismatch
+      - operation_unsupported
+      - resolver_mismatch
+      - revision_mismatch
+      - semantic_unsupported
+    new:
+      - CONTEXT_UNSUPPORTED
+      - DIALECT_UNSUPPORTED
+      - ENCODING_UNSUPPORTED
+      - NAMESPACE_MISMATCH
+      - OPERATION_UNSUPPORTED
+      - RESOLVER_MISMATCH
+      - REVISION_MISMATCH
+      - SEMANTIC_UNSUPPORTED
+    direction: both
+    side: response
+  - location: core/macro-resolution-result.json#/allOf/12/then/properties/reason
+    keyword: const
+    old: ambiguous_mapping
+    new: AMBIGUOUS_MAPPING
+    direction: both
+    side: response
+  - location: enums/proposal-refinement-reason.json#
+    keyword: enum
+    old:
+      - alternatives_unavailable
+      - batch_aborted
+      - commercially_declined
+      - constraint_unsatisfiable
+      - hold_unavailable
+      - source_unavailable
+      - uninterpreted
+      - unsupported_dimension
+    new:
+      - ALTERNATIVES_UNAVAILABLE
+      - BATCH_ABORTED
+      - COMMERCIALLY_DECLINED
+      - CONSTRAINT_UNSATISFIABLE
+      - HOLD_UNAVAILABLE
+      - SOURCE_UNAVAILABLE
+      - UNINTERPRETED
+      - UNSUPPORTED_DIMENSION
+    direction: both
+    side: response
+  - location: media-buy/refine-proposals-response.json#/properties/results/items/allOf/0/if/properties/reason_code
+    keyword: const
+    old: constraint_unsatisfiable
+    new: CONSTRAINT_UNSATISFIABLE
+    direction: both
+    side: response
+  - location: media-buy/media-buy-commitment-response.json#/oneOf/0/properties/warnings/items/allOf/1/properties/code
+    keyword: enum
+    old:
+      - flight_change_creates_pacing_risk
+      - inventory_shortfall_forecast
+    new:
+      - FLIGHT_CHANGE_CREATES_PACING_RISK
+      - INVENTORY_SHORTFALL_FORECAST
+    direction: both
+    side: response
+  - location: media-buy/control-media-buy-response.json#/oneOf/0/properties/warnings/items/allOf/1/properties/code
+    keyword: const
+    old: inventory_shortfall_forecast
+    new: INVENTORY_SHORTFALL_FORECAST
+    direction: both
+    side: response
+  - location: core/brand-response-authorization-result.json#/properties/reason
+    keyword: enum
+    old:
+      - agent_authorization_ambiguous
+      - agent_not_authorized
+      - brand_json_unavailable
+      - jwks_unavailable
+      - key_material_mismatch
+      - key_purpose_invalid
+      - kid_authorization_ambiguous
+      - kid_not_authorized
+    new:
+      - AGENT_AUTHORIZATION_AMBIGUOUS
+      - AGENT_NOT_AUTHORIZED
+      - BRAND_JSON_UNAVAILABLE
+      - JWKS_UNAVAILABLE
+      - KEY_MATERIAL_MISMATCH
+      - KEY_PURPOSE_INVALID
+      - KID_AUTHORIZATION_AMBIGUOUS
+      - KID_NOT_AUTHORIZED
+    direction: both
+    side: response
+  - location: core/capabilities-changed-webhook.json#/properties/reason
+    keyword: enum
+    old:
+      - capability_disabled
+      - capability_enabled
+      - configuration_changed
+      - deployment_changed
+      - manual_refresh
+      - other
+      - protocol_versions_changed
+    new:
+      - CAPABILITY_DISABLED
+      - CAPABILITY_ENABLED
+      - CONFIGURATION_CHANGED
+      - DEPLOYMENT_CHANGED
+      - MANUAL_REFRESH
+      - OTHER
+      - PROTOCOL_VERSIONS_CHANGED
+    direction: both
+    side: none
+  - location: core/catalog-item-availability-update.json#/properties/reason
+    keyword: enum
+    old:
+      - back_in_stock
+      - buyer_request
+      - content_available
+      - content_unavailable
+      - other
+      - out_of_stock
+      - promotion_end
+      - promotion_start
+      - time_window_expired
+      - time_window_started
+    new:
+      - BACK_IN_STOCK
+      - BUYER_REQUEST
+      - CONTENT_AVAILABLE
+      - CONTENT_UNAVAILABLE
+      - OTHER
+      - OUT_OF_STOCK
+      - PROMOTION_END
+      - PROMOTION_START
+      - TIME_WINDOW_EXPIRED
+      - TIME_WINDOW_STARTED
+    direction: both
+    side: request
+  - location: core/catalog-item-availability-update.json#/allOf/0/else/properties/reason
+    keyword: enum
+    old:
+      - back_in_stock
+      - buyer_request
+      - content_available
+      - other
+      - promotion_start
+      - time_window_started
+    new:
+      - BACK_IN_STOCK
+      - BUYER_REQUEST
+      - CONTENT_AVAILABLE
+      - OTHER
+      - PROMOTION_START
+      - TIME_WINDOW_STARTED
+    direction: both
+    side: request
+  - location: core/catalog-item-availability-update.json#/allOf/0/then/properties/reason
+    keyword: enum
+    old:
+      - buyer_request
+      - content_unavailable
+      - other
+      - out_of_stock
+      - promotion_end
+      - time_window_expired
+    new:
+      - BUYER_REQUEST
+      - CONTENT_UNAVAILABLE
+      - OTHER
+      - OUT_OF_STOCK
+      - PROMOTION_END
+      - TIME_WINDOW_EXPIRED
+    direction: both
+    side: request
+  - location: core/catalog-item-availability-update.json#/if/properties/reason
+    keyword: const
+    old: other
+    new: OTHER
+    direction: both
+    side: request
+  - location: core/execution-requirement-readiness.json#/properties/unknown_reason
+    keyword: enum
+    old:
+      - not_evaluated
+      - permission_denied
+      - platform_unavailable
+    new:
+      - NOT_EVALUATED
+      - PERMISSION_DENIED
+      - PLATFORM_UNAVAILABLE
+    direction: both
+    side: response
+  - location: enums/impairment-reason-code.json#
+    keyword: enum
+    old:
+      - consent_expired
+      - content_rejected
+      - identity_authorization_expired
+      - identity_authorization_revoked
+      - pii_audit_failed
+      - policy_violation
+      - property_depublished
+      - seller_removed
+      - source_offline
+      - source_private
+      - ttl_expired
+    new:
+      - CONSENT_EXPIRED
+      - CONTENT_REJECTED
+      - IDENTITY_AUTHORIZATION_EXPIRED
+      - IDENTITY_AUTHORIZATION_REVOKED
+      - PII_AUDIT_FAILED
+      - POLICY_VIOLATION
+      - PROPERTY_DEPUBLISHED
+      - SELLER_REMOVED
+      - SOURCE_OFFLINE
+      - SOURCE_PRIVATE
+      - TTL_EXPIRED
+    direction: both
+    side: response
+  - location: enums/media-buy-lineage-reason.json#
+    keyword: enum
+    old:
+      - migration
+      - renewal
+      - replacement
+      - sunset
+      - terms_change
+    new:
+      - MIGRATION
+      - RENEWAL
+      - REPLACEMENT
+      - SUNSET
+      - TERMS_CHANGE
+    direction: both
+    side: both
+  - location: core/opportunity-context.json#/properties/close_reason
+    keyword: enum
+    old:
+      - accepted_with_seller
+      - budget_changed
+      - not_pursued
+      - other
+      - purchased_elsewhere
+      - response_deadline_passed
+      - selected_alternative
+      - timing_changed
+    new:
+      - ACCEPTED_WITH_SELLER
+      - BUDGET_CHANGED
+      - NOT_PURSUED
+      - OTHER
+      - PURCHASED_ELSEWHERE
+      - RESPONSE_DEADLINE_PASSED
+      - SELECTED_ALTERNATIVE
+      - TIMING_CHANGED
+    direction: both
+    side: request
+  - location: core/opportunity-context.json#/allOf/1/if/properties/close_reason
+    keyword: const
+    old: other
+    new: OTHER
+    direction: both
+    side: request
+  - location: core/principal-changed-webhook.json#/properties/reason
+    keyword: enum
+    old:
+      - declarations_intersection_changed
+      - destination_state_changed
+      - other
+      - proof_invalidated
+      - relationship_changed
+      - relationship_expiring
+      - reporting_subscription_changed
+      - setup_expired
+      - setup_expiring
+    new:
+      - DECLARATIONS_INTERSECTION_CHANGED
+      - DESTINATION_STATE_CHANGED
+      - OTHER
+      - PROOF_INVALIDATED
+      - RELATIONSHIP_CHANGED
+      - RELATIONSHIP_EXPIRING
+      - REPORTING_SUBSCRIPTION_CHANGED
+      - SETUP_EXPIRED
+      - SETUP_EXPIRING
+    direction: both
+    side: none
+  - location: >-
+      core/reporting-subscription-state.json#/definitions/ReportingSubscriptionAccountExceptions/properties/reasons/items
+    keyword: enum
+    old:
+      - action_required
+      - capacity
+      - excluded_by_buyer
+      - offering_unsupported
+      - overridden
+    new:
+      - ACTION_REQUIRED
+      - CAPACITY
+      - EXCLUDED_BY_BUYER
+      - OFFERING_UNSUPPORTED
+      - OVERRIDDEN
+    direction: both
+    side: response
+  - location: enums/later-proposal-reason.json#
+    keyword: enum
+    old:
+      - delayed_response
+      - event_package
+      - new_inventory
+      - other
+      - revised_terms
+    new:
+      - DELAYED_RESPONSE
+      - EVENT_PACKAGE
+      - NEW_INVENTORY
+      - OTHER
+      - REVISED_TERMS
+    direction: both
+    side: response
+  - location: core/proposal-offered-webhook.json#/allOf/0/properties/offer_reason
+    keyword: enum
+    old:
+      - installment_cancelled
+      - installment_postponed
+      - preemption
+      - seller_request
+      - under_delivery
+    new:
+      - INSTALLMENT_CANCELLED
+      - INSTALLMENT_POSTPONED
+      - PREEMPTION
+      - SELLER_REQUEST
+      - UNDER_DELIVERY
+    direction: both
+    side: none
+  - location: core/reporting-adjustment.json#/properties/reason_code
+    keyword: enum
+    old:
+      - commercial_adjustment
+      - invalid_traffic
+      - late_attribution
+      - mapping_correction
+      - other
+      - source_correction
+    new:
+      - COMMERCIAL_ADJUSTMENT
+      - INVALID_TRAFFIC
+      - LATE_ATTRIBUTION
+      - MAPPING_CORRECTION
+      - OTHER
+      - SOURCE_CORRECTION
+    direction: both
+    side: response
+  - location: core/reporting-consumer-status.json#/properties/failure_code
+    keyword: enum
+    old:
+      - access_denied
+      - integrity_mismatch
+      - reader_incompatible
+      - resource_not_found
+      - transport_failed
+    new:
+      - ACCESS_DENIED
+      - INTEGRITY_MISMATCH
+      - READER_INCOMPATIBLE
+      - RESOURCE_NOT_FOUND
+      - TRANSPORT_FAILED
+    direction: both
+    side: both
+  - location: core/reporting-consumer-status.json#/properties/mismatch_code
+    keyword: enum
+    old:
+      - coverage_short
+      - currency_mismatch
+      - metric_missing
+      - period_mismatch
+      - schema_nonconformant
+      - scope_media_buy_missing
+    new:
+      - COVERAGE_SHORT
+      - CURRENCY_MISMATCH
+      - METRIC_MISSING
+      - PERIOD_MISMATCH
+      - SCHEMA_NONCONFORMANT
+      - SCOPE_MEDIA_BUY_MISSING
+    direction: both
+    side: both
+  - location: core/reporting-subscription-coverage.json#/definitions/ReportingSubscriptionExclusionReason
+    keyword: enum
+    old:
+      - action_required
+      - capacity
+      - excluded_by_buyer
+      - offering_unsupported
+      - overridden
+    new:
+      - ACTION_REQUIRED
+      - CAPACITY
+      - EXCLUDED_BY_BUYER
+      - OFFERING_UNSUPPORTED
+      - OVERRIDDEN
+    direction: both
+    side: response
+  - location: core/reporting-subscription-coverage.json#/properties/excluded/items/allOf/0/if/properties/reason
+    keyword: const
+    old: overridden
+    new: OVERRIDDEN
+    direction: both
+    side: response
+  - location: core/reporting-subscription-coverage.json#/properties/excluded/items/allOf/1/if/properties/reason
+    keyword: const
+    old: action_required
+    new: ACTION_REQUIRED
+    direction: both
+    side: response
+  - location: core/reporting-subscription-coverage.json#/properties/excluded/items/allOf/2/then/properties/reason
+    keyword: enum
+    old:
+      - offering_unsupported
+      - overridden
+    new:
+      - OFFERING_UNSUPPORTED
+      - OVERRIDDEN
+    direction: both
+    side: response
+  - location: core/reporting-subscription-coverage.json#/properties/gaps/items/properties/reason
+    keyword: const
+    old: unauthorized
+    new: UNAUTHORIZED
+    direction: both
+    side: response
+  - location: core/reporting-subscription-coverage.json#/allOf/0/then/properties/excluded/contains/properties/reason
+    keyword: const
+    old: action_required
+    new: ACTION_REQUIRED
+    direction: both
+    side: response
+  - location: core/reporting-subscription-coverage.json#/allOf/1/then/properties/excluded/not/contains/properties/reason
+    keyword: const
+    old: action_required
+    new: ACTION_REQUIRED
+    direction: both
+    side: response
+  - location: core/representation-rejection.json#/properties/code
+    keyword: enum
+    old:
+      - asset_requirement_failed
+      - format_option_mismatch
+      - incompatible_format_kind
+      - macro_unsupported
+      - other
+      - tracker_contract_mismatch
+      - unsupported_delivery_type
+      - vast_version_mismatch
+    new:
+      - ASSET_REQUIREMENT_FAILED
+      - FORMAT_OPTION_MISMATCH
+      - INCOMPATIBLE_FORMAT_KIND
+      - MACRO_UNSUPPORTED
+      - OTHER
+      - TRACKER_CONTRACT_MISMATCH
+      - UNSUPPORTED_DELIVERY_TYPE
+      - VAST_VERSION_MISMATCH
+    direction: both
+    side: none
+  - location: core/wholesale-feed-event.json#/$defs/removalReason
+    keyword: enum
+    old:
+      - cancellation
+      - depublication
+      - expired
+      - policy_takedown
+      - withdrawn
+    new:
+      - CANCELLATION
+      - DEPUBLICATION
+      - EXPIRED
+      - POLICY_TAKEDOWN
+      - WITHDRAWN
+    direction: both
+    side: none
+  - location: enums/action-not-allowed-reason.json#
+    keyword: enum
+    old:
+      - condition_unresolved
+      - mode_mismatch
+      - not_supported_on_buy
+      - not_supported_on_product
+      - wrong_status
+    new:
+      - CONDITION_UNRESOLVED
+      - MODE_MISMATCH
+      - NOT_SUPPORTED_ON_BUY
+      - NOT_SUPPORTED_ON_PRODUCT
+      - WRONG_STATUS
+    direction: both
+    side: none
+  - location: enums/creative-merge-rejection-reason.json#
+    keyword: enum
+    old:
+      - content_mismatch
+      - format_mismatch
+      - not_on_package
+      - not_supported
+    new:
+      - CONTENT_MISMATCH
+      - FORMAT_MISMATCH
+      - NOT_ON_PACKAGE
+      - NOT_SUPPORTED
+    direction: both
+    side: none
+  - location: enums/offer-reason.json#
+    keyword: enum
+    old:
+      - installment_cancelled
+      - installment_postponed
+      - preemption
+      - seller_request
+      - under_delivery
+    new:
+      - INSTALLMENT_CANCELLED
+      - INSTALLMENT_POSTPONED
+      - PREEMPTION
+      - SELLER_REQUEST
+      - UNDER_DELIVERY
+    direction: both
+    side: response
+  - location: enums/proposal-decline-reason.json#
+    keyword: enum
+    old:
+      - audience_fit
+      - budget_changed
+      - creative_unsupported
+      - inventory_fit
+      - measurement_unsupported
+      - other
+      - policy
+      - price
+      - selected_alternative
+      - timing
+      - unrecognized_terms
+    new:
+      - AUDIENCE_FIT
+      - BUDGET_CHANGED
+      - CREATIVE_UNSUPPORTED
+      - INVENTORY_FIT
+      - MEASUREMENT_UNSUPPORTED
+      - OTHER
+      - POLICY
+      - PRICE
+      - SELECTED_ALTERNATIVE
+      - TIMING
+      - UNRECOGNIZED_TERMS
+    direction: both
+    side: request
+  - location: enums/request-signing-error-code.json#
+    keyword: enum
+    old:
+      - request_body_malformed
+      - request_signature_agent_not_in_brand_json
+      - request_signature_alg_not_allowed
+      - request_signature_brand_json_ambiguous
+      - request_signature_brand_json_malformed
+      - request_signature_brand_json_unreachable
+      - request_signature_brand_json_url_missing
+      - request_signature_brand_origin_mismatch
+      - request_signature_capabilities_unreachable
+      - request_signature_components_incomplete
+      - request_signature_components_unexpected
+      - request_signature_digest_mismatch
+      - request_signature_header_malformed
+      - request_signature_invalid
+      - request_signature_jwks_unavailable
+      - request_signature_jwks_untrusted
+      - request_signature_key_origin_mismatch
+      - request_signature_key_origin_missing
+      - request_signature_key_purpose_invalid
+      - request_signature_key_revoked
+      - request_signature_key_unknown
+      - request_signature_params_incomplete
+      - request_signature_rate_abuse
+      - request_signature_replayed
+      - request_signature_required
+      - request_signature_revocation_stale
+      - request_signature_tag_invalid
+      - request_signature_window_invalid
+      - request_target_uri_malformed
+    new:
+      - REQUEST_BODY_MALFORMED
+      - REQUEST_SIGNATURE_AGENT_NOT_IN_BRAND_JSON
+      - REQUEST_SIGNATURE_ALG_NOT_ALLOWED
+      - REQUEST_SIGNATURE_BRAND_JSON_AMBIGUOUS
+      - REQUEST_SIGNATURE_BRAND_JSON_MALFORMED
+      - REQUEST_SIGNATURE_BRAND_JSON_UNREACHABLE
+      - REQUEST_SIGNATURE_BRAND_JSON_URL_MISSING
+      - REQUEST_SIGNATURE_BRAND_ORIGIN_MISMATCH
+      - REQUEST_SIGNATURE_CAPABILITIES_UNREACHABLE
+      - REQUEST_SIGNATURE_COMPONENTS_INCOMPLETE
+      - REQUEST_SIGNATURE_COMPONENTS_UNEXPECTED
+      - REQUEST_SIGNATURE_DIGEST_MISMATCH
+      - REQUEST_SIGNATURE_HEADER_MALFORMED
+      - REQUEST_SIGNATURE_INVALID
+      - REQUEST_SIGNATURE_JWKS_UNAVAILABLE
+      - REQUEST_SIGNATURE_JWKS_UNTRUSTED
+      - REQUEST_SIGNATURE_KEY_ORIGIN_MISMATCH
+      - REQUEST_SIGNATURE_KEY_ORIGIN_MISSING
+      - REQUEST_SIGNATURE_KEY_PURPOSE_INVALID
+      - REQUEST_SIGNATURE_KEY_REVOKED
+      - REQUEST_SIGNATURE_KEY_UNKNOWN
+      - REQUEST_SIGNATURE_PARAMS_INCOMPLETE
+      - REQUEST_SIGNATURE_RATE_ABUSE
+      - REQUEST_SIGNATURE_REPLAYED
+      - REQUEST_SIGNATURE_REQUIRED
+      - REQUEST_SIGNATURE_REVOCATION_STALE
+      - REQUEST_SIGNATURE_TAG_INVALID
+      - REQUEST_SIGNATURE_WINDOW_INVALID
+      - REQUEST_TARGET_URI_MALFORMED
+    direction: both
+    side: none
+  - location: enums/seller-policy-decline-reason.json#
+    keyword: enum
+    old:
+      - contract_terms
+      - frequency_cap
+      - inventory
+      - minimum_commitment
+      - notice_period
+      - other
+      - share_of_voice
+    new:
+      - CONTRACT_TERMS
+      - FREQUENCY_CAP
+      - INVENTORY
+      - MINIMUM_COMMITMENT
+      - NOTICE_PERIOD
+      - OTHER
+      - SHARE_OF_VOICE
+    direction: both
+    side: none
+  - location: error-details/agent-permission-denied.json#/properties/reason
+    keyword: enum
+    old:
+      - grant_absent
+      - sandbox_only
+    new:
+      - GRANT_ABSENT
+      - SANDBOX_ONLY
+    direction: both
+    side: none
+  - location: error-details/execution-requirement-unmet.json#/properties/unmet_requirements/items/properties/reason
+    keyword: enum
+    old:
+      - ineligible
+      - not_bound
+      - not_found
+    new:
+      - INELIGIBLE
+      - NOT_BOUND
+      - NOT_FOUND
+    direction: both
+    side: none
+  - location: error-details/vast-version-mismatch.json#/anyOf/1/properties/mismatch_reason
+    keyword: const
+    old: document_version_mismatch
+    new: DOCUMENT_VERSION_MISMATCH
+    direction: both
+    side: none
+  - location: error-details/vast-version-mismatch.json#/anyOf/0/properties/mismatch_reason
+    keyword: const
+    old: asset_outside_acceptance
+    new: ASSET_OUTSIDE_ACCEPTANCE
+    direction: both
+    side: none
+  - location: error-details/vast-version-mismatch.json#/properties/mismatch_reason
+    keyword: enum
+    old:
+      - asset_outside_acceptance
+      - document_version_mismatch
+    new:
+      - ASSET_OUTSIDE_ACCEPTANCE
+      - DOCUMENT_VERSION_MISMATCH
+    direction: both
+    side: none
+  - location: media-buy/accept-proposal-request.json#/properties/opportunity/allOf/1/then/properties/close_reason
+    keyword: const
+    old: accepted_with_seller
+    new: ACCEPTED_WITH_SELLER
+    direction: both
+    side: request
+  - location: media-buy/buy-products-request.json#/properties/opportunity/allOf/1/then/properties/close_reason
+    keyword: const
+    old: accepted_with_seller
+    new: ACCEPTED_WITH_SELLER
+    direction: both
+    side: request
+  - location: media-buy/create-media-buy-request.json#/anyOf/2/properties/opportunity/then/properties/close_reason
+    keyword: const
+    old: accepted_with_seller
+    new: ACCEPTED_WITH_SELLER
+    direction: both
+    side: request
+  - location: media-buy/proposal-decline.json#/allOf/0/if/properties/reason
+    keyword: const
+    old: other
+    new: OTHER
+    direction: both
+    side: request
+  - location: media-buy/list-proposals-response.json#/properties/opportunities/items/properties/close_reason
+    keyword: enum
+    old:
+      - accepted_with_seller
+      - budget_changed
+      - not_pursued
+      - other
+      - purchased_elsewhere
+      - response_deadline_passed
+      - selected_alternative
+      - timing_changed
+    new:
+      - ACCEPTED_WITH_SELLER
+      - BUDGET_CHANGED
+      - NOT_PURSUED
+      - OTHER
+      - PURCHASED_ELSEWHERE
+      - RESPONSE_DEADLINE_PASSED
+      - SELECTED_ALTERNATIVE
+      - TIMING_CHANGED
+    direction: both
+    side: response
+  - location: sponsored-intelligence/si-terminate-session-request.json#/properties/reason
+    keyword: enum
+    old:
+      - handoff_complete
+      - handoff_transaction
+      - host_terminated
+      - session_timeout
+      - user_exit
+    new:
+      - HANDOFF_COMPLETE
+      - HANDOFF_TRANSACTION
+      - HOST_TERMINATED
+      - SESSION_TIMEOUT
+      - USER_EXIT
+    direction: both
+    side: request
+  - location: trusted-match/error.json#/properties/code
+    keyword: enum
+    old:
+      - internal_error
+      - invalid_request
+      - provider_unavailable
+      - rate_limited
+      - seller_not_authorized
+      - timeout
+      - unknown_package
+    new:
+      - INTERNAL_ERROR
+      - INVALID_REQUEST
+      - PROVIDER_UNAVAILABLE
+      - RATE_LIMITED
+      - SELLER_NOT_AUTHORIZED
+      - TIMEOUT
+      - UNKNOWN_PACKAGE
+    direction: both
+    side: none

@@ -845,7 +845,7 @@ describe('relationship-scoped indicators', () => {
 
   it('returns structured warnings only on completed media-buy success arms and aligned submitted arms', () => {
     const warning = {
-      code: 'inventory_shortfall_forecast',
+      code: 'INVENTORY_SHORTFALL_FORECAST',
       message: 'Forecast delivery is below the requested goal.',
       affected_resource: {
         resource_type: 'package',
@@ -869,7 +869,7 @@ describe('relationship-scoped indicators', () => {
       media_buy_id: 'mb_1',
       revision: 2,
       warnings: [{
-        code: 'flight_change_creates_pacing_risk',
+        code: 'FLIGHT_CHANGE_CREATES_PACING_RISK',
         message: 'The shortened flight creates under-delivery risk.',
         affected_resource: {
           resource_type: 'package',
@@ -925,7 +925,7 @@ describe('relationship-scoped indicators', () => {
     assert.equal(validateCommitmentResponse({
       ...commitment,
       warnings: [{
-        code: 'fields_ignored_due_to_precedence',
+        code: 'FIELDS_IGNORED_DUE_TO_PRECEDENCE',
         message: 'Legacy precedence was applied.',
         affected_resource: { resource_type: 'media_buy', media_buy_id: 'mb_1' }
       }]
@@ -935,7 +935,7 @@ describe('relationship-scoped indicators', () => {
       media_buy_id: 'mb_1',
       revision: 2,
       warnings: [{
-        code: 'flight_change_creates_pacing_risk',
+        code: 'FLIGHT_CHANGE_CREATES_PACING_RISK',
         message: 'A flight change created risk.',
         affected_resource: {
           resource_type: 'package',

@@ -1714,8 +1714,19 @@
         },
         "redirect_reason": {
           "type": "string",
-          "enum": ["acquisition", "divestiture", "rebrand", "regional", "legacy", "consolidation", "other"],
-          "description": "Optional structured signal indicating why this redirect was put in place. Consumers SHOULD use this to inform cache TTL decisions: 'acquisition' / 'divestiture' / 'rebrand' / 'consolidation' suggest the resolved target is in transition and consumers SHOULD shorten cache TTL until stable. 'regional' / 'legacy' suggest a stable redirect with no special cache handling needed. Free-text rationale belongs in 'note'."
+          "enum": ["acquisition", "divestiture", "rebrand", "regional", "legacy", "consolidation", "other", "ACQUISITION", "DIVESTITURE", "REBRAND", "REGIONAL", "LEGACY", "CONSOLIDATION", "OTHER"],
+          "x-deprecated-enum-values": ["acquisition", "divestiture", "rebrand", "regional", "legacy", "consolidation", "other"],
+          "x-deprecated-enum-values-doc": "Lowercase 3.x spellings. Readers fetch this document without version negotiation, so 4.x keeps them beside the UPPER_SNAKE_CASE values (#8885) until 5.0.0; publishers send the uppercase value.",
+          "enumMetadata": {
+            "acquisition": { "deprecated": true, "x-removed-in": "5.0.0" },
+            "divestiture": { "deprecated": true, "x-removed-in": "5.0.0" },
+            "rebrand": { "deprecated": true, "x-removed-in": "5.0.0" },
+            "regional": { "deprecated": true, "x-removed-in": "5.0.0" },
+            "legacy": { "deprecated": true, "x-removed-in": "5.0.0" },
+            "consolidation": { "deprecated": true, "x-removed-in": "5.0.0" },
+            "other": { "deprecated": true, "x-removed-in": "5.0.0" }
+          },
+          "description": "Optional structured signal indicating why this redirect was put in place. Consumers SHOULD use this to inform cache TTL decisions: 'ACQUISITION' / 'DIVESTITURE' / 'REBRAND' / 'CONSOLIDATION' suggest the resolved target is in transition and consumers SHOULD shorten cache TTL until stable. 'REGIONAL' / 'LEGACY' suggest a stable redirect with no special cache handling needed. Free-text rationale belongs in 'note'."
         },
         "redirect_effective_at": {
           "$ref": "/schemas/core/timestamp.json",
@@ -1747,8 +1758,19 @@
         },
         "redirect_reason": {
           "type": "string",
-          "enum": ["acquisition", "divestiture", "rebrand", "regional", "legacy", "consolidation", "other"],
-          "description": "Optional structured signal indicating why this redirect was put in place. Consumers SHOULD use this to inform cache TTL decisions: 'acquisition' / 'divestiture' / 'rebrand' / 'consolidation' suggest the resolved target is in transition and consumers SHOULD shorten cache TTL until stable. 'regional' / 'legacy' suggest a stable redirect with no special cache handling needed. Free-text rationale belongs in 'note'."
+          "enum": ["acquisition", "divestiture", "rebrand", "regional", "legacy", "consolidation", "other", "ACQUISITION", "DIVESTITURE", "REBRAND", "REGIONAL", "LEGACY", "CONSOLIDATION", "OTHER"],
+          "x-deprecated-enum-values": ["acquisition", "divestiture", "rebrand", "regional", "legacy", "consolidation", "other"],
+          "x-deprecated-enum-values-doc": "Lowercase 3.x spellings. Readers fetch this document without version negotiation, so 4.x keeps them beside the UPPER_SNAKE_CASE values (#8885) until 5.0.0; publishers send the uppercase value.",
+          "enumMetadata": {
+            "acquisition": { "deprecated": true, "x-removed-in": "5.0.0" },
+            "divestiture": { "deprecated": true, "x-removed-in": "5.0.0" },
+            "rebrand": { "deprecated": true, "x-removed-in": "5.0.0" },
+            "regional": { "deprecated": true, "x-removed-in": "5.0.0" },
+            "legacy": { "deprecated": true, "x-removed-in": "5.0.0" },
+            "consolidation": { "deprecated": true, "x-removed-in": "5.0.0" },
+            "other": { "deprecated": true, "x-removed-in": "5.0.0" }
+          },
+          "description": "Optional structured signal indicating why this redirect was put in place. Consumers SHOULD use this to inform cache TTL decisions: 'ACQUISITION' / 'DIVESTITURE' / 'REBRAND' / 'CONSOLIDATION' suggest the resolved target is in transition and consumers SHOULD shorten cache TTL until stable. 'REGIONAL' / 'LEGACY' suggest a stable redirect with no special cache handling needed. Free-text rationale belongs in 'note'."
         },
         "redirect_effective_at": {
           "$ref": "/schemas/core/timestamp.json",

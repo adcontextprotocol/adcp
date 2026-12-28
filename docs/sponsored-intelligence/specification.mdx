@@ -198,15 +198,15 @@ si_initiate_session ──▶ active
                          ├── si_send_message ──▶ pending_handoff
                          │                           │
                          │                           └── si_terminate_session ──▶ complete (terminal)
-                         │                               (handoff_transaction
-                         │                                or handoff_complete)
+                         │                               (HANDOFF_TRANSACTION
+                         │                                or HANDOFF_COMPLETE)
                          │
                          ├── si_send_message ──▶ complete (terminal)
                          │   (conversation concluded)
                          │
                          └── si_terminate_session ──▶ terminated (terminal)
-                             (user_exit, session_timeout,
-                              or host_terminated)
+                             (USER_EXIT, SESSION_TIMEOUT,
+                              or HOST_TERMINATED)
 
 Any non-terminal ── si_terminate_session(user_exit/timeout/host) ──▶ terminated
 ```
@@ -317,15 +317,15 @@ Hosts MUST include:
 
 | Reason | Resulting State | Description |
 |--------|----------------|-------------|
-| `handoff_transaction` | `complete` | User proceeding to purchase; brand agent SHOULD return `acp_handoff` data |
-| `handoff_complete` | `complete` | Conversation completed successfully |
-| `user_exit` | `terminated` | User ended the session |
-| `session_timeout` | `terminated` | Session timed out due to inactivity |
-| `host_terminated` | `terminated` | Host ended the session (policy/error) |
+| `HANDOFF_TRANSACTION` | `complete` | User proceeding to purchase; brand agent SHOULD return `acp_handoff` data |
+| `HANDOFF_COMPLETE` | `complete` | Conversation completed successfully |
+| `USER_EXIT` | `terminated` | User ended the session |
+| `SESSION_TIMEOUT` | `terminated` | Session timed out due to inactivity |
+| `HOST_TERMINATED` | `terminated` | Host ended the session (policy/error) |
 
 #### Handoff Data
 
-When `reason` is `handoff_transaction`, the brand agent SHOULD return an `acp_handoff` object in the termination response:
+When `reason` is `HANDOFF_TRANSACTION`, the brand agent SHOULD return an `acp_handoff` object in the termination response:
 
 | Field | Type | Description |
 |-------|------|-------------|

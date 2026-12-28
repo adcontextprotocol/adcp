@@ -2457,7 +2457,7 @@
           "payload": {
             "publisher_domain": "pinnaclepods.example",
             "collection_id": "founders_hour",
-            "removal_reason": "withdrawn",
+            "removal_reason": "WITHDRAWN",
             "applies_to": {"scope": "public"}
           }
         }
@@ -2630,7 +2630,7 @@
           "payload": {
             "publisher_domain": "pinnaclepods.example",
             "collection_id": "founders_hour",
-            "removal_reason": "withdrawn",
+            "removal_reason": "WITHDRAWN",
             "applies_to": {"scope": "public"},
             "collection": {
               "publisher_domain": "pinnaclepods.example",
@@ -3417,7 +3417,7 @@
           "payload": {
             "publisher_domain": "pinnaclepods.example",
             "collection_id": "founders_hour",
-            "removal_reason": "withdrawn",
+            "removal_reason": "WITHDRAWN",
             "applies_to": {"scope": "public"}
           }
         }
@@ -3900,7 +3900,7 @@
               "payload": {
                 "publisher_domain": "pinnaclepods.example",
                 "collection_id": "founders_hour",
-                "removal_reason": "withdrawn",
+                "removal_reason": "WITHDRAWN",
                 "applies_to": {"scope": "public"}
               }
             }
@@ -4823,7 +4823,7 @@
               "payload": {
                 "publisher_domain": "novacreators.example",
                 "collection_id": "garden_hour",
-                "removal_reason": "withdrawn",
+                "removal_reason": "WITHDRAWN",
                 "applies_to": {"scope": "public"}
               }
             }

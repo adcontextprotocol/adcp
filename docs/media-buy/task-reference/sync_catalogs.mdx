@@ -162,7 +162,7 @@ underdelivery reporting.
       "item_id": "SKU-12345",
       "expected_overlay_revision": 0,
       "action": "suppress",
-      "reason": "out_of_stock",
+      "reason": "OUT_OF_STOCK",
       "expires_at": "2027-12-31T23:59:59Z"
     },
     {
@@ -171,7 +171,7 @@ underdelivery reporting.
       "item_id": "SKU-67890",
       "expected_overlay_revision": 3,
       "action": "restore",
-      "reason": "back_in_stock"
+      "reason": "BACK_IN_STOCK"
     }
   ]
 }
@@ -193,7 +193,7 @@ Read current state before writing (and after any replay whose snapshot may be st
 }
 ```
 
-Standard reasons are `out_of_stock`, `back_in_stock`, `content_unavailable`, `content_available`, `promotion_start`, `promotion_end`, `time_window_started`, `time_window_expired`, `buyer_request`, and `other`. When using `other`, include `reason_detail`.
+Standard reasons are `OUT_OF_STOCK`, `BACK_IN_STOCK`, `CONTENT_UNAVAILABLE`, `CONTENT_AVAILABLE`, `PROMOTION_START`, `PROMOTION_END`, `TIME_WINDOW_STARTED`, `TIME_WINDOW_EXPIRED`, `BUYER_REQUEST`, and `other`. When using `other`, include `reason_detail`.
 
 Price, copy, and asset changes are catalog content updates, not availability transitions; send those through the ordinary `catalogs` upsert path.
 

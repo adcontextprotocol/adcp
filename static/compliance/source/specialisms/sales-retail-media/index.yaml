@@ -462,7 +462,7 @@ phases:
               item_id: "SF-HNY-500"
               expected_overlay_revision: 0
               action: "suppress"
-              reason: "out_of_stock"
+              reason: "OUT_OF_STOCK"
           idempotency_key: "$generate:uuid_v4#sales_retail_media_item_availability_suppress_item"
           context:
             correlation_id: "sales_retail_media--suppress_item"
@@ -503,7 +503,7 @@ phases:
               item_id: "SF-HNY-500"
               expected_overlay_revision: 1
               action: "restore"
-              reason: "back_in_stock"
+              reason: "BACK_IN_STOCK"
           idempotency_key: "$generate:uuid_v4#sales_retail_media_item_availability_restore_item"
           context:
             correlation_id: "sales_retail_media--restore_item"

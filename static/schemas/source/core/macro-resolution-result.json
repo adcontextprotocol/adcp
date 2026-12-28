@@ -104,7 +104,7 @@
           "required": { "const": false },
           "unavailable_behavior": { "const": "preserve" },
           "status": { "const": "preserved_for_downstream" },
-          "reason": { "const": "preserved_unknown" }
+          "reason": { "const": "PRESERVED_UNKNOWN" }
         },
         "not": { "anyOf": [{ "required": ["performed_by"] }, { "required": ["universal_semantic"] }] }
       }
@@ -127,14 +127,14 @@
     },
     {
       "if": { "properties": { "status": { "const": "resolvable" } }, "required": ["status"] },
-      "then": { "properties": { "reason": { "const": "capability_match" } } }
+      "then": { "properties": { "reason": { "const": "CAPABILITY_MATCH" } } }
     },
     {
       "if": { "properties": { "status": { "const": "preserved_for_downstream" } }, "required": ["status"] },
       "then": {
         "properties": {
           "operation": { "const": "preserve" },
-          "reason": { "enum": ["preserved_unknown", "preserved_for_downstream"] }
+          "reason": { "enum": ["PRESERVED_UNKNOWN", "PRESERVED_FOR_DOWNSTREAM"] }
         },
         "not": { "required": ["performed_by"] }
       }
@@ -144,14 +144,14 @@
       "then": {
         "properties": {
           "reason": {
-            "enum": ["dialect_unsupported", "namespace_mismatch", "revision_mismatch", "semantic_unsupported", "operation_unsupported", "resolver_mismatch", "context_unsupported", "encoding_unsupported"]
+            "enum": ["DIALECT_UNSUPPORTED", "NAMESPACE_MISMATCH", "REVISION_MISMATCH", "SEMANTIC_UNSUPPORTED", "OPERATION_UNSUPPORTED", "RESOLVER_MISMATCH", "CONTEXT_UNSUPPORTED", "ENCODING_UNSUPPORTED"]
           }
         }
       }
     },
     {
       "if": { "properties": { "status": { "const": "ambiguous" } }, "required": ["status"] },
-      "then": { "properties": { "reason": { "const": "ambiguous_mapping" } } }
+      "then": { "properties": { "reason": { "const": "AMBIGUOUS_MAPPING" } } }
     }
   ]
 }

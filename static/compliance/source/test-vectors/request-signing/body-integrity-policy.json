@@ -11,7 +11,7 @@
       "signature_present": true,
       "covers_content_digest": false,
       "fallback_auth_valid": false,
-      "expected": { "action": "reject", "error_code": "request_signature_components_incomplete", "verified_signer_identity": false }
+      "expected": { "action": "reject", "error_code": "REQUEST_SIGNATURE_COMPONENTS_INCOMPLETE", "verified_signer_identity": false }
     },
     {
       "id": "create-to-update-media-buy-substitution",
@@ -21,7 +21,7 @@
       "signature_present": true,
       "covers_content_digest": false,
       "fallback_auth_valid": false,
-      "expected": { "action": "reject", "error_code": "request_signature_components_incomplete", "verified_signer_identity": false }
+      "expected": { "action": "reject", "error_code": "REQUEST_SIGNATURE_COMPONENTS_INCOMPLETE", "verified_signer_identity": false }
     },
     {
       "id": "tools-call-to-tasks-cancel-substitution",
@@ -31,7 +31,7 @@
       "signature_present": true,
       "covers_content_digest": false,
       "fallback_auth_valid": false,
-      "expected": { "action": "reject", "error_code": "request_signature_components_incomplete", "verified_signer_identity": false }
+      "expected": { "action": "reject", "error_code": "REQUEST_SIGNATURE_COMPONENTS_INCOMPLETE", "verified_signer_identity": false }
     },
     {
       "id": "tasks-cancel-parameter-substitution",
@@ -41,7 +41,7 @@
       "signature_present": true,
       "covers_content_digest": false,
       "fallback_auth_valid": false,
-      "expected": { "action": "reject", "error_code": "request_signature_components_incomplete", "verified_signer_identity": false }
+      "expected": { "action": "reject", "error_code": "REQUEST_SIGNATURE_COMPONENTS_INCOMPLETE", "verified_signer_identity": false }
     },
     {
       "id": "body-only-substitution",
@@ -53,7 +53,7 @@
       "digest_matches_body": false,
       "cryptographic_signature_valid": true,
       "fallback_auth_valid": false,
-      "expected": { "action": "reject", "error_code": "request_signature_digest_mismatch", "verified_signer_identity": false }
+      "expected": { "action": "reject", "error_code": "REQUEST_SIGNATURE_DIGEST_MISMATCH", "verified_signer_identity": false }
     },
     {
       "id": "body-and-digest-rewritten",
@@ -65,7 +65,7 @@
       "digest_matches_body": true,
       "cryptographic_signature_valid": false,
       "fallback_auth_valid": false,
-      "expected": { "action": "reject", "error_code": "request_signature_invalid", "verified_signer_identity": false }
+      "expected": { "action": "reject", "error_code": "REQUEST_SIGNATURE_INVALID", "verified_signer_identity": false }
     },
     {
       "id": "body-and-digest-rewritten-with-stale-signature",
@@ -77,7 +77,7 @@
       "digest_matches_body": false,
       "cryptographic_signature_valid": false,
       "fallback_auth_valid": false,
-      "expected": { "action": "reject", "error_code": "request_signature_invalid", "verified_signer_identity": false }
+      "expected": { "action": "reject", "error_code": "REQUEST_SIGNATURE_INVALID", "verified_signer_identity": false }
     },
     {
       "id": "warn-for-missing-binding-with-fallback",
@@ -131,7 +131,7 @@
       "has_body": true,
       "signature_present": true,
       "fallback_auth_valid": true,
-      "expected": { "action": "reject", "error_code": "request_signature_header_malformed", "verified_signer_identity": false }
+      "expected": { "action": "reject", "error_code": "REQUEST_SIGNATURE_HEADER_MALFORMED", "verified_signer_identity": false }
     },
     {
       "id": "signature-stripped-with-valid-bearer-fallback",
@@ -149,7 +149,7 @@
       "has_body": true,
       "signature_present": false,
       "fallback_auth_valid": false,
-      "expected": { "action": "reject", "error_code": "request_signature_required", "verified_signer_identity": false }
+      "expected": { "action": "reject", "error_code": "REQUEST_SIGNATURE_REQUIRED", "verified_signer_identity": false }
     },
     {
       "id": "no-body-signature-needs-no-digest",
@@ -171,7 +171,7 @@
       "signature_present": true,
       "covers_content_digest": false,
       "fallback_auth_valid": false,
-      "expected": { "action": "reject", "error_code": "request_signature_components_incomplete", "verified_signer_identity": false }
+      "expected": { "action": "reject", "error_code": "REQUEST_SIGNATURE_COMPONENTS_INCOMPLETE", "verified_signer_identity": false }
     },
     {
       "id": "legacy-either-remains-compatible",

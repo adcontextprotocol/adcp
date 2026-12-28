@@ -40,7 +40,7 @@ narrative: |
   When a refinement includes a product that does not declare
   media_buy_support.frequency_cap and the resulting proposal would still
   carry a root cap, the seller MUST return outcome unable with
-  reason_code constraint_unsatisfiable and the failing product echoed in
+  reason_code CONSTRAINT_UNSATISFIABLE and the failing product echoed in
   unsatisfied_product_changes. When a replacement cap exceeds a
   participating product's frequency_cap_constraints, the seller MUST
   return outcome unable; the normative reporting detail for
@@ -363,7 +363,7 @@ phases:
       media_buy_support.frequency_cap while the source proposal carries a
       root cap. Because the inherited cap requires every product in the mix
       to participate in the shared counter, the seller must return outcome
-      unable with reason_code constraint_unsatisfiable and the failing
+      unable with reason_code CONSTRAINT_UNSATISFIABLE and the failing
       product echoed in unsatisfied_product_changes.
 
     steps:
@@ -375,7 +375,7 @@ phases:
         doc_ref: "/media-buy/task-reference/refine_proposals"
         stateful: true
         expected: |
-          Return outcome unable with reason_code constraint_unsatisfiable.
+          Return outcome unable with reason_code CONSTRAINT_UNSATISFIABLE.
           The product_changes request triggers the failure, so the
           machine-readable detail is unsatisfied_product_changes echoing the
           non-participating product. No proposals are returned for a fully
@@ -398,7 +398,7 @@ phases:
             description: "Outcome is unable when product mix is incompatible with the inherited cap"
           - check: field_value
             path: "results[0].reason_code"
-            value: "constraint_unsatisfiable"
+            value: "CONSTRAINT_UNSATISFIABLE"
             description: "reason_code identifies the product-change failure"
           - check: field_present
             path: "results[0].unsatisfied_product_changes"

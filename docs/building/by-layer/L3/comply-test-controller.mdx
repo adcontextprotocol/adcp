@@ -138,7 +138,7 @@ Transitions a creative to the specified status. The seller MUST enforce valid tr
   "params": {
     "creative_id": "cr-123",
     "status": "rejected",
-    "reason_code": "policy_revocation",
+    "reason_code": "POLICY_REVOCATION",
     "rejection_reason": "Brand safety policy violation"
   }
 }
@@ -241,7 +241,7 @@ ordinary lifecycle call deterministic:
 - `request_proposals` returns a synchronous `outcome: "proposed"` draft rather
   than `submitted` or `rejected`;
 - `refine_proposals(action: "finalize")` returns a synchronous `finalized`
-  committed hold rather than `submitted`, `hold_unavailable`, or `batch_aborted`;
+  committed hold rather than `submitted`, `HOLD_UNAVAILABLE`, or `BATCH_ABORTED`;
 - `decline_proposals` returns `declined`;
 - `accept_proposal` returns synchronous `status: "completed"` unless the exact
   proposal has since been declined or expired. A successful acceptance returns
@@ -953,13 +953,13 @@ A successful registration uses the same `ForcedDirectiveSuccess` response shape 
 
 The directive applies to the next finalize from the same sandbox account (account + principal pair) whose batch includes that proposal and that reaches hold placement. For that batch the seller MUST:
 
-- return the named entry `unable` with `reason_code: "hold_unavailable"`;
-- return every otherwise-eligible sibling entry `unable` with `reason_code: "batch_aborted"`, including terms-only siblings, because a holdable sibling failed (a sibling that fails for its own reason keeps that code);
+- return the named entry `unable` with `reason_code: "HOLD_UNAVAILABLE"`;
+- return every otherwise-eligible sibling entry `unable` with `reason_code: "BATCH_ABORTED"`, including terms-only siblings, because a holdable sibling failed (a sibling that fails for its own reason keeps that code);
 - return no `finalized` result, create no committed proposal, and place no hold, as for any failed finalize.
 
-The directive is then consumed. If the finalize completes as a `submitted` task, the failure surfaces in the completed task result and the directive is consumed when the task completes. If one batch names several proposals that each carry a directive, all of them are consumed, since each returns `hold_unavailable`. A later finalize of the same draft proceeds as it would have without the directive, and the draft is still a draft in between. An exact retry of the failed finalize under its original `idempotency_key` replays the original response and does not consume a directive registered after the failure. These do not consume the directive, because no hold is attempted: a finalize that does not include the proposal, any task-level rejection before hold placement (validation, the version gate, `INVALID_STATE`, [`PROPOSAL_EXPIRED`](/docs/building/verification/compliance-catalog#error-code-proposal-expired)), and `extend_hold`. A second `force_hold_unavailable` for the same proposal before consumption leaves a single directive, so the call is naturally idempotent.
+The directive is then consumed. If the finalize completes as a `submitted` task, the failure surfaces in the completed task result and the directive is consumed when the task completes. If one batch names several proposals that each carry a directive, all of them are consumed, since each returns `HOLD_UNAVAILABLE`. A later finalize of the same draft proceeds as it would have without the directive, and the draft is still a draft in between. An exact retry of the failed finalize under its original `idempotency_key` replays the original response and does not consume a directive registered after the failure. These do not consume the directive, because no hold is attempted: a finalize that does not include the proposal, any task-level rejection before hold placement (validation, the version gate, `INVALID_STATE`, [`PROPOSAL_EXPIRED`](/docs/building/verification/compliance-catalog#error-code-proposal-expired)), and `extend_hold`. A second `force_hold_unavailable` for the same proposal before consumption leaves a single directive, so the call is naturally idempotent.
 
-**Errors.** The seller returns `NOT_FOUND` when the proposal does not exist or does not belong to the calling sandbox account, and `INVALID_STATE` when it is not a draft or its effective policy is terms-only: `hold_unavailable` is never valid for such an entry, so the seller MUST NOT register a directive that would force it. A seller that does not support the scenario returns [`UNKNOWN_SCENARIO`](/docs/building/by-layer/L3/comply-test-controller#error-codes).
+**Errors.** The seller returns `NOT_FOUND` when the proposal does not exist or does not belong to the calling sandbox account, and `INVALID_STATE` when it is not a draft or its effective policy is terms-only: `HOLD_UNAVAILABLE` is never valid for such an entry, so the seller MUST NOT register a directive that would force it. A seller that does not support the scenario returns [`UNKNOWN_SCENARIO`](/docs/building/by-layer/L3/comply-test-controller#error-codes).
 
 ### `force_task_completion`
 
@@ -1024,7 +1024,7 @@ Transitions an SI session to a terminal status. Enables testing timeout and term
 |-------|------|----------|-------------|
 | `session_id` | string | Yes | Session to transition |
 | `status` | `complete` \| `terminated` | Yes | Target terminal status |
-| `termination_reason` | string | When `status` = `terminated` | Reason for termination (e.g., `session_timeout`, `host_terminated`, `policy_violation`) |
+| `termination_reason` | string | When `status` = `terminated` | Reason for termination (e.g., `SESSION_TIMEOUT`, `HOST_TERMINATED`, [`POLICY_VIOLATION`](/docs/building/verification/compliance-catalog#error-code-policy-violation)) |
 
 **Example:**
 
@@ -1034,7 +1034,7 @@ Transitions an SI session to a terminal status. Enables testing timeout and term
   "params": {
     "session_id": "sess-abc",
     "status": "terminated",
-    "termination_reason": "session_timeout"
+    "termination_reason": "SESSION_TIMEOUT"
   }
 }
 ```

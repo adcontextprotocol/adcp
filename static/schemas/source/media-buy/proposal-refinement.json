@@ -23,7 +23,7 @@
     },
     "constraints": {
       "type": "object",
-      "description": "Hard requirements for every revised proposal. Keys are echoed in unsatisfied_constraints on partial or unable results. A draft that fails any present constraint MUST NOT be returned as revised: the result is partial or unable with reason_code constraint_unsatisfiable — which takes precedence over every other reason code — and the failing keys in unsatisfied_constraints.",
+      "description": "Hard requirements for every revised proposal. Keys are echoed in unsatisfied_constraints on partial or unable results. A draft that fails any present constraint MUST NOT be returned as revised: the result is partial or unable with reason_code CONSTRAINT_UNSATISFIABLE — which takes precedence over every other reason code — and the failing keys in unsatisfied_constraints.",
       "properties": {
         "total_budget": {
           "$ref": "/schemas/media-buy/proposal-budget-constraint.json",

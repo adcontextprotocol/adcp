@@ -58,7 +58,7 @@
     },
     "offer_reason": {
       "$ref": "/schemas/enums/offer-reason.json",
-      "description": "Why the seller made this offer. One of installment_postponed, installment_cancelled, preemption, under_delivery, or seller_request."
+      "description": "Why the seller made this offer. One of INSTALLMENT_POSTPONED, INSTALLMENT_CANCELLED, preemption, under_delivery, or SELLER_REQUEST."
     },
     "ext": {
       "$ref": "/schemas/core/ext.json"
@@ -89,7 +89,7 @@
       "media_buy_id": "mb_a",
       "proposal_id": "prop_offer_mb_a_0007",
       "expires_at": "2026-10-24T17:00:00Z",
-      "offer_reason": "installment_postponed"
+      "offer_reason": "INSTALLMENT_POSTPONED"
     }
   ],
   "allOf": [
@@ -97,11 +97,11 @@
       "properties": {
         "offer_reason": {
           "enum": [
-            "installment_postponed",
-            "installment_cancelled",
-            "preemption",
-            "under_delivery",
-            "seller_request"
+            "INSTALLMENT_POSTPONED",
+            "INSTALLMENT_CANCELLED",
+            "PREEMPTION",
+            "UNDER_DELIVERY",
+            "SELLER_REQUEST"
           ]
         }
       }

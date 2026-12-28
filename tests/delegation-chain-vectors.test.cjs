@@ -26,7 +26,7 @@ const covers = (grant, input) => Object.values(CONDITIONS).every((holds) => hold
 
 /**
  * The one rule: at most two grants from the parent organization to the signer's operator.
- * An uncovered claim is `grant_absent` under an exclusive parent record, and `seller_discretion` otherwise.
+ * An uncovered claim is `GRANT_ABSENT` under an exclusive parent record, and `seller_discretion` otherwise.
  */
 function evaluate(input) {
   const { brand, account_operator: operator, signer } = input;
@@ -40,7 +40,7 @@ function evaluate(input) {
     const second = record(first.grantee).grants.find((g) => g.grantee === signer.operator && covers(g, input));
     if (first.grantee === signer.operator || second) return { outcome: 'authorized' };
   }
-  return { outcome: record(parent).exclusive_grants === true ? 'grant_absent' : 'seller_discretion' };
+  return { outcome: record(parent).exclusive_grants === true ? 'GRANT_ABSENT' : 'seller_discretion' };
 }
 
 test('vector ids are unique', () => {
@@ -237,15 +237,15 @@ for (const v of fixture.vectors) {
       assert.equal(evaluate(repaired).outcome, to);
       assert.equal(coveringChains(repaired).length, to === 'authorized' ? 1 : 0);
       const flipped = variant(v.input, (i) => { i.trust_records[parentOf(i)].exclusive_grants = outcome === 'seller_discretion'; });
-      assert.equal(evaluate(flipped).outcome, outcome === 'grant_absent' ? 'seller_discretion' : 'grant_absent');
+      assert.equal(evaluate(flipped).outcome, outcome === 'GRANT_ABSENT' ? 'seller_discretion' : 'GRANT_ABSENT');
       if (outcome === 'seller_discretion') {
         const twin = fixture.vectors.find((t) => t.id === proof.twin);
-        assert.equal(twin?.expected.outcome, 'grant_absent', 'a grant_absent twin for the same uncovered claim');
+        assert.equal(twin?.expected.outcome, 'GRANT_ABSENT', 'a GRANT_ABSENT twin for the same uncovered claim');
         assert.deepEqual(withoutExclusivity(v.input), withoutExclusivity(twin.input), 'the twin differs only in exclusive_grants');
       }
       if (proof.cell) {
         const [condition, position] = proof.cell;
-        assert.equal(outcome, 'grant_absent', 'a grid vector has an exclusive parent organization record');
+        assert.equal(outcome, 'GRANT_ABSENT', 'a grid vector has an exclusive parent organization record');
         const [chain] = coveringChains(repaired);
         assert.equal(chain.length, 2, 'a grid vector is a two-grant chain');
         const field = `$.trust_records.${chain[position - 1].domain}.grants.${chain[position - 1].n}.${FIELDS[condition]}`;

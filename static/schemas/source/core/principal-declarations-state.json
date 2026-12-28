@@ -12,7 +12,7 @@
     },
     "accepted": {
       "$ref": "/schemas/core/principal-declarations.json",
-      "description": "The intersection of the declared set with the seller's objective support. Sellers select asynchronous payload versions, signing algorithms, and experimental behavior only from this set. A change to this set caused by seller-side evolution fires principal.changed with reason declarations_intersection_changed."
+      "description": "The intersection of the declared set with the seller's objective support. Sellers select asynchronous payload versions, signing algorithms, and experimental behavior only from this set. A change to this set caused by seller-side evolution fires principal.changed with reason DECLARATIONS_INTERSECTION_CHANGED."
     },
     "selected_async_adcp_version": {
       "type": "string",

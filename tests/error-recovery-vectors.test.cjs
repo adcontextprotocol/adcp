@@ -82,7 +82,7 @@ test('error-code prose recovery tags agree with the machine-readable authority',
 
 test('request-signing prose codes have one machine-readable recovery authority', () => {
   const documentedCodes = new Set(
-    [...securityGuide.matchAll(/`(request_(?:signature|body|target)_[a-z_]+)`/g)]
+    [...securityGuide.matchAll(/`(REQUEST_(?:SIGNATURE|BODY|TARGET)_[A-Z_]+)`/g)]
       .map(match => match[1]),
   );
   const schemaCodes = new Set(requestSigningErrorCodes.enum);
@@ -91,7 +91,7 @@ test('request-signing prose codes have one machine-readable recovery authority',
   for (const code of schemaCodes) {
     const description = requestSigningErrorCodes.enumDescriptions[code];
     const metadata = requestSigningErrorCodes.enumMetadata[code];
-    assert.match(code, /^request_(?:signature|body|target)_[a-z_]+$/);
+    assert.match(code, /^REQUEST_(?:SIGNATURE|BODY|TARGET)_[A-Z_]+$/);
     assert.equal(typeof description, 'string');
     assert.ok(RECOVERY_VALUES.has(metadata?.recovery));
     assert.equal(typeof metadata?.suggestion, 'string');
@@ -103,11 +103,11 @@ test('request-signing prose codes have one machine-readable recovery authority',
   }
 
   assert.equal(
-    requestSigningErrorCodes.enumMetadata.request_signature_brand_json_malformed.recovery,
+    requestSigningErrorCodes.enumMetadata.REQUEST_SIGNATURE_BRAND_JSON_MALFORMED.recovery,
     'terminal',
   );
   assert.equal(
-    requestSigningErrorCodes.enumMetadata.request_signature_jwks_unavailable.recovery,
+    requestSigningErrorCodes.enumMetadata.REQUEST_SIGNATURE_JWKS_UNAVAILABLE.recovery,
     'transient',
   );
   assert.match(

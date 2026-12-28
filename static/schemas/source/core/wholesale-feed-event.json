@@ -652,13 +652,13 @@
     "removalReason": {
       "type": "string",
       "enum": [
-        "withdrawn",
-        "cancellation",
-        "expired",
-        "depublication",
-        "policy_takedown"
+        "WITHDRAWN",
+        "CANCELLATION",
+        "EXPIRED",
+        "DEPUBLICATION",
+        "POLICY_TAKEDOWN"
       ],
-      "description": "Why the entity was removed. For collection_card.removed the reason describes why this seller stopped offering the card, not a change to the publisher's declaration. 'withdrawn': seller-initiated, no resubmit path. 'cancellation': resource cancelled, may return. 'expired': time-bounded availability ended (flight ended, seasonal product retired). 'depublication': underlying property depublished (see publisher.adagents_changed in the registry feed). 'policy_takedown': governance-driven removal (AdCP governance agent OR external regulator/legal takedown). In-flight buys honor existing cancellation policy regardless of reason; storefront UX differs."
+      "description": "Why the entity was removed. For collection_card.removed the reason describes why this seller stopped offering the card, not a change to the publisher's declaration. 'WITHDRAWN': seller-initiated, no resubmit path. 'CANCELLATION': resource cancelled, may return. 'EXPIRED': time-bounded availability ended (flight ended, seasonal product retired). 'DEPUBLICATION': underlying property depublished (see publisher.adagents_changed in the registry feed). 'POLICY_TAKEDOWN': governance-driven removal (AdCP governance agent OR external regulator/legal takedown). In-flight buys honor existing cancellation policy regardless of reason; storefront UX differs."
     },
     "signal": {
       "type": "object",

@@ -226,12 +226,12 @@ function gradeFinalize(vector) {
         }
         checkHolds(committed, violations);
       } else if (result.outcome === 'unable') {
-        if (result.reason_code === 'hold_unavailable' && !policy.available) {
+        if (result.reason_code === 'HOLD_UNAVAILABLE' && !policy.available) {
           violations.add('hold_unavailable_without_hold');
         }
-        if (result.reason_code === 'batch_aborted') {
+        if (result.reason_code === 'BATCH_ABORTED') {
           const cause = response.results.some(
-            (other, j) => j !== i && other.outcome === 'unable' && other.reason_code !== 'batch_aborted',
+            (other, j) => j !== i && other.outcome === 'unable' && other.reason_code !== 'BATCH_ABORTED',
           );
           if (!cause) violations.add('batch_aborted_without_cause');
         }
@@ -349,10 +349,10 @@ function gradeExtend(vector) {
         if (instant(successor.expires_at) > ceiling) violations.add('max_total_duration_exceeded');
       }
     } else if (result.outcome === 'unable') {
-      if (result.reason_code === 'hold_unavailable' && !policy.available) violations.add('hold_unavailable_without_hold');
-      if (result.reason_code === 'batch_aborted') {
+      if (result.reason_code === 'HOLD_UNAVAILABLE' && !policy.available) violations.add('hold_unavailable_without_hold');
+      if (result.reason_code === 'BATCH_ABORTED') {
         const cause = response.results.some(
-          (other, j) => j !== i && other.outcome === 'unable' && other.reason_code !== 'batch_aborted',
+          (other, j) => j !== i && other.outcome === 'unable' && other.reason_code !== 'BATCH_ABORTED',
         );
         if (!cause) violations.add('batch_aborted_without_cause');
       }

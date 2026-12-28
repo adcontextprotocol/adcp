@@ -115,7 +115,7 @@ test('recoveries name replace only where the seller lists it', () => {
     assert.doesNotMatch(text, /new package or media buy/);
   }
   const reasons = schema('enums/creative-merge-rejection-reason.json').enumDescriptions;
-  for (const reason of ['content_mismatch', 'not_supported']) {
+  for (const reason of ['CONTENT_MISMATCH', 'NOT_SUPPORTED']) {
     assert.match(reasons[reason], /use replace where the seller lists replace in creative\.assignment_operations/i, reason);
   }
   assert.match(

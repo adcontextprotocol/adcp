@@ -275,7 +275,7 @@ phases:
           idempotency_key: "$generate:uuid_v4#hold_ranking_decline_first"
           declines:
             - proposal_id: "$context.first_buyer_committed_id"
-              reason: "inventory_fit"
+              reason: "INVENTORY_FIT"
               detail: "The campaign moved to a different market."
         validations:
           - check: field_value

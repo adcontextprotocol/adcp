@@ -104,8 +104,8 @@
                 "properties": {
                   "code": {
                     "enum": [
-                      "inventory_shortfall_forecast",
-                      "flight_change_creates_pacing_risk"
+                      "INVENTORY_SHORTFALL_FORECAST",
+                      "FLIGHT_CHANGE_CREATES_PACING_RISK"
                     ]
                   }
                 }

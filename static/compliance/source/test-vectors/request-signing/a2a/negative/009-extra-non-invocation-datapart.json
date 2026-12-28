@@ -34,7 +34,7 @@
   ],
   "expected_outcome": {
     "success": false,
-    "error_code": "request_body_malformed",
+    "error_code": "REQUEST_BODY_MALFORMED",
     "failed_step": 0
   },
   "$comment": "A Message carries exactly one DataPart. A gate that counts only DataParts shaped like an invocation and a dispatcher that counts every DataPart can disagree about which Part is authoritative."

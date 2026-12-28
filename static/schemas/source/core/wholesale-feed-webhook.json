@@ -158,7 +158,7 @@
         "payload": {
           "publisher_domain": "pinnaclepods.example",
           "collection_id": "founders_hour",
-          "removal_reason": "withdrawn",
+          "removal_reason": "WITHDRAWN",
           "applies_to": {
             "scope": "public"
           }

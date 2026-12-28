@@ -75,7 +75,7 @@ const partial = (extra = {}) => ({
   source_proposal_id: 'prop_1',
   outcome: 'partial',
   proposals: [DRAFT],
-  reason_code: 'constraint_unsatisfiable',
+  reason_code: 'CONSTRAINT_UNSATISFIABLE',
   reason: 'One requested installment is unavailable.',
   unsatisfied_installment_changes: [unsatisfied],
   ...extra,
@@ -118,13 +118,13 @@ test('change set declares uniqueness by (product_id, installment_ref)', () => {
   assert.equal(set.maxItems, 500);
 });
 
-test('result row: partial with only unsatisfied_installment_changes satisfies constraint_unsatisfiable', async () => {
+test('result row: partial with only unsatisfied_installment_changes satisfies CONSTRAINT_UNSATISFIABLE', async () => {
   const validate = await compile('/schemas/media-buy/refine-proposals-response.json');
   assert.equal(validate(response(partial())), true, errors(validate));
   assert.equal(
     validate(response(partial({ unsatisfied_installment_changes: undefined }))),
     false,
-    'constraint_unsatisfiable needs at least one unsatisfied list'
+    'CONSTRAINT_UNSATISFIABLE needs at least one unsatisfied list'
   );
 });
 

@@ -146,9 +146,9 @@ The policy ID is the durable code; the pinned URL identifies the exact registry 
 
 The policy ID explains **which rule failed**. Creative lifecycle webhooks separately explain **when and why the status changed**:
 
-- `review_failure` — the policy failed during initial review.
-- `policy_revocation` — an approved creative later failed because the seller's policy changed or an earlier violation was discovered.
-- `content_drift` — the creative or destination changed after approval.
+- `REVIEW_FAILURE` — the policy failed during initial review.
+- `POLICY_REVOCATION` — an approved creative later failed because the seller's policy changed or an earlier violation was discovered.
+- `CONTENT_DRIFT` — the creative or destination changed after approval.
 
 A scanner or verification company is detection provenance, not a rejection reason. The same automatic redirect must resolve to `creative_security_auto_redirect` regardless of which trusted governance agent detected it.
 

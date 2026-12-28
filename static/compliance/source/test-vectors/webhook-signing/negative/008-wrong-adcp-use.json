@@ -1,6 +1,6 @@
 {
   "name": "Signing key has adcp_use=response-signing instead of a webhook-valid purpose",
-  "spec_reference": "#webhook-callbacks (key_purpose_invalid at step 8)",
+  "spec_reference": "#webhook-callbacks (KEY_PURPOSE_INVALID at step 8)",
   "reference_now": 1776520800,
   "request": {
     "method": "POST",

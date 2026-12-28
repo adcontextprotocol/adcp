@@ -1,0 +1,10 @@
+[
+  "brand_json_unavailable",
+  "agent_not_authorized",
+  "agent_authorization_ambiguous",
+  "jwks_unavailable",
+  "kid_not_authorized",
+  "kid_authorization_ambiguous",
+  "key_material_mismatch",
+  "key_purpose_invalid"
+]

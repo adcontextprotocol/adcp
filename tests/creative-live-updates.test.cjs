@@ -112,7 +112,7 @@ test('status webhook keeps its closed contract: no approved → approved, no sta
     account_id: 'acc_acme',
     creative_id: 'acme_hero',
     transition: { from: 'approved', to: 'rejected', observed_at: '2026-11-02T15:59:00Z' },
-    reason_code: 'policy_revocation',
+    reason_code: 'POLICY_REVOCATION',
     initiator: 'seller'
   };
   assert.equal(validate(base), true, JSON.stringify(validate.errors));

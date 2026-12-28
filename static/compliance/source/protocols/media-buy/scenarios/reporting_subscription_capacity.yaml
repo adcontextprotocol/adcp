@@ -31,7 +31,7 @@ narrative: |
   candidates are the in-scope authorized accounts, including accounts with no
   buys, ordered by `authorization.authorized_at` and then `account_id`. An
   admitted account keeps its place until it leaves coverage, and a waiting
-  account carries an account-level `capacity` exception until it is admitted.
+  account carries an account-level `CAPACITY` exception until it is admitted.
 
   This storyboard runs only for a seller that declares `max_accounts: 3`. It
   opens four accounts an hour apart on the sandbox clock under one
@@ -308,7 +308,7 @@ phases:
             description: "The account authorized last waits for capacity"
           - check: field_value
             path: "result.configuration.reporting_subscriptions[0].accounts_with_exceptions[0].reasons[0]"
-            value: "capacity"
+            value: "CAPACITY"
             description: "The exception reason is capacity"
           - check: field_value
             path: "result.configuration.reporting_subscriptions[0].accounts_with_exceptions_count"
@@ -335,7 +335,7 @@ phases:
             description: "An open account-level exception excludes the account"
           - check: field_value
             path: "subscription_coverage[0].excluded[0].reason"
-            value: "capacity"
+            value: "CAPACITY"
             description: "The seller refused for its account limit"
           - check: field_absent
             path: "subscription_coverage[0].excluded[0].until"

@@ -170,7 +170,7 @@ test("unmet-requirement details require the binding field, reason, and echoed re
   const entry = {
     product_id: "social_app_installs",
     field: "packages[0].catalogs",
-    reason: "ineligible",
+    reason: "INELIGIBLE",
     requirement: { kind: "catalog", catalog_types: ["app"] },
   };
   assert.equal(

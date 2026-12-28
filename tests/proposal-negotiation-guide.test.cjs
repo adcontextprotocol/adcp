@@ -74,9 +74,9 @@ test('guide stays aligned with the shared scenario and conformance surface', () 
     'Pinnacle Agency',
     'StreamHaus',
     'media_buy_seller/typed_proposal_negotiation',
-    'constraint_unsatisfiable',
-    'hold_unavailable',
-    'batch_aborted',
+    'CONSTRAINT_UNSATISFIABLE',
+    'HOLD_UNAVAILABLE',
+    'BATCH_ABORTED',
     'change_kind: "amendment"',
     'change_kind: "cancellation"',
   ]) {

@@ -120,7 +120,7 @@ stateful_vector_contract:
     # The runner provokes the replay rejection by sending the same signed
     # request twice in sequence. The agent MUST accept the first submission
     # (standard positive path) and reject the second with
-    # request_signature_replayed at checklist step 12.
+    # REQUEST_SIGNATURE_REPLAYED at checklist step 12.
     #
     # The agent's replay-cache TTL for this test counterparty MUST be at least
     # `min_replay_ttl_seconds`, which is strictly greater than
@@ -145,7 +145,7 @@ stateful_vector_contract:
     # The runner cannot revoke a key on the agent's side. The agent MUST
     # pre-configure its revocation list with `test-revoked-2026` before the
     # negative phase runs. The runner signs vector 017 with this keyid and
-    # expects request_signature_key_revoked at checklist step 9.
+    # expects REQUEST_SIGNATURE_KEY_REVOKED at checklist step 9.
     #
     # A dedicated revoked keypair (rather than reusing a runner signing key)
     # keeps positive vectors and vector 017 independent: the positive phase
@@ -158,7 +158,7 @@ stateful_vector_contract:
     #
     # The runner sends N+1 distinct-nonce requests signed by the same keyid
     # within the window. The agent MUST reject the (N+1)th with
-    # request_signature_rate_abuse once the per-keyid cap is hit. Vector 020
+    # REQUEST_SIGNATURE_RATE_ABUSE once the per-keyid cap is hit. Vector 020
     # signs with `test-ed25519-2026`.
     #
     # `grading_target_per_keyid_cap_requests` is the cap the runner will
@@ -168,7 +168,7 @@ stateful_vector_contract:
     # finishes in a reasonable time, and MUST NOT apply the lowered cap to
     # `functional_dispatch.signing_keyid` or the other runner signing keys:
     # ordinary functional traffic would otherwise exhaust it and fail with
-    # request_signature_rate_abuse. A replay store that takes one cap for
+    # REQUEST_SIGNATURE_RATE_ABUSE. A replay store that takes one cap for
     # every keyid (as the SDK reference stores do) needs a keyid-aware
     # wrapper for this, for example one that routes the vector 020 keyid to a
     # separately capped store.

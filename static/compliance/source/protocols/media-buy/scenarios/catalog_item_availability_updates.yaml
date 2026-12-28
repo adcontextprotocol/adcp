@@ -260,13 +260,13 @@ phases:
               item_id: "probe_item_1"
               expected_overlay_revision: "$context.availability_revision_0"
               action: "suppress"
-              reason: "out_of_stock"
+              reason: "OUT_OF_STOCK"
             - catalog_id: "availability_probe_v1"
               catalog_generation: "$context.availability_catalog_generation"
               item_id: "probe_item_1"
               expected_overlay_revision: "$context.availability_revision_0"
               action: "suppress"
-              reason: "out_of_stock"
+              reason: "OUT_OF_STOCK"
         expected: |
           Reject with INVALID_REQUEST before applying either transition.
         validations:
@@ -297,7 +297,7 @@ phases:
               item_id: "probe_item_1"
               expected_overlay_revision: "$context.availability_revision_0"
               action: "suppress"
-              reason: "out_of_stock"
+              reason: "OUT_OF_STOCK"
         expected: |
           Return a synchronous applied acknowledgement. Applied rather than
           unchanged proves the rejected duplicate request did not mutate state.
@@ -392,7 +392,7 @@ phases:
               item_id: "probe_item_1"
               expected_overlay_revision: "$context.availability_revision_0"
               action: "suppress"
-              reason: "out_of_stock"
+              reason: "OUT_OF_STOCK"
         validations:
           - check: response_schema
             description: "Idempotent replay retains the original response shape"
@@ -490,13 +490,13 @@ phases:
               item_id: "probe_item_1"
               expected_overlay_revision: "$context.availability_revision_1"
               action: "restore"
-              reason: "back_in_stock"
+              reason: "BACK_IN_STOCK"
             - catalog_id: "availability_probe_v1"
               catalog_generation: "$context.availability_catalog_generation"
               item_id: "not_visible_or_missing"
               expected_overlay_revision: 0
               action: "restore"
-              reason: "back_in_stock"
+              reason: "BACK_IN_STOCK"
         validations:
           - check: response_schema
             description: "Lenient mixed response matches the canonical schema"
@@ -569,7 +569,7 @@ phases:
               item_id: "probe_item_1"
               expected_overlay_revision: "$context.availability_revision_2"
               action: "suppress"
-              reason: "time_window_expired"
+              reason: "TIME_WINDOW_EXPIRED"
               expires_at: "2099-01-01T00:00:00Z"
         validations:
           - check: response_schema
@@ -678,7 +678,7 @@ phases:
               item_id: "probe_item_1"
               expected_overlay_revision: "$context.availability_revision_1"
               action: "suppress"
-              reason: "buyer_request"
+              reason: "BUYER_REQUEST"
         validations:
           - check: error_code
             value: "CONFLICT"
@@ -708,7 +708,7 @@ phases:
               item_id: "probe_item_1"
               expected_overlay_revision: "$context.availability_revision_4"
               action: "suppress"
-              reason: "buyer_request"
+              reason: "BUYER_REQUEST"
               expires_at: "2020-01-01T00:00:00Z"
         validations:
           - check: error_code
@@ -750,7 +750,7 @@ phases:
               item_id: "probe_item_1"
               expected_overlay_revision: "$context.availability_revision_4"
               action: "suppress"
-              reason: "buyer_request"
+              reason: "BUYER_REQUEST"
         validations:
           - check: error_code
             value: "REFERENCE_NOT_FOUND"
@@ -888,7 +888,7 @@ phases:
               item_id: "probe_item_1"
               expected_overlay_revision: "$context.availability_revision_4"
               action: "suppress"
-              reason: "buyer_request"
+              reason: "BUYER_REQUEST"
         validations:
           - check: error_code
             value: "REFERENCE_NOT_FOUND"

@@ -222,7 +222,7 @@ Your agent's `get_adcp_capabilities` response carries `identity.brand_json_url`,
 ```
 
 <Note>
-**Buyers that only call sellers still answer `get_adcp_capabilities`.** A verifier starts from your agent URL, so a buyer that signs requests must answer `get_adcp_capabilities` there, over MCP or A2A, even if it hosts no other tools. A seller's onboarding record doesn't remove this. The record must be re-confirmed against your `identity.brand_json_url` within the brand.json cache lifetime (see [Agent resolution](/docs/building/by-layer/L1/security#agent-resolution)). A buyer that serves nothing at its agent URL fails verification with `request_signature_capabilities_unreachable`.
+**Buyers that only call sellers still answer `get_adcp_capabilities`.** A verifier starts from your agent URL, so a buyer that signs requests must answer `get_adcp_capabilities` there, over MCP or A2A, even if it hosts no other tools. A seller's onboarding record doesn't remove this. The record must be re-confirmed against your `identity.brand_json_url` within the brand.json cache lifetime (see [Agent resolution](/docs/building/by-layer/L1/security#agent-resolution)). A buyer that serves nothing at its agent URL fails verification with `REQUEST_SIGNATURE_CAPABILITIES_UNREACHABLE`.
 
 Verifiers read only `identity` from this response. The response schema still requires `adcp` and a non-empty `supported_protocols`, whose values commit the agent to the matching seller-side storyboards, and there is no buyer-only value yet. Signers with no capabilities endpoint have a path in 3.3: under the experimental [Web Bot Auth profile](#web-bot-auth-profile-33-experimental), a verifier finds keys through the signer's key directory and never fetches `get_adcp_capabilities` ([#6105](https://github.com/adcontextprotocol/adcp/issues/6105) closed with that answer). A response shape for buyers that serve nothing else is proposed in [#9286](https://github.com/adcontextprotocol/adcp/issues/9286).
 </Note>
@@ -349,7 +349,7 @@ const signingFetch = buildAgentSigningFetch({
 
 This avoids sending signatures to agents that don't expect them and caches capability lookups.
 
-Sign only for a seller whose `get_adcp_capabilities` advertises `request_signing.supported: true`. A seller without it ignores the signature, and some sellers advertising AdCP 3.0–3.2 answer a signed request with `request_signature_required` anyway, which looks like a missing signature. That answer is non-conformant; see [Signed requests to a seller that doesn't verify signatures](/docs/building/by-layer/L1/security#signed-requests-to-a-seller-that-doesnt-verify-signatures).
+Sign only for a seller whose `get_adcp_capabilities` advertises `request_signing.supported: true`. A seller without it ignores the signature, and some sellers advertising AdCP 3.0–3.2 answer a signed request with `REQUEST_SIGNATURE_REQUIRED` anyway, which looks like a missing signature. That answer is non-conformant; see [Signed requests to a seller that doesn't verify signatures](/docs/building/by-layer/L1/security#signed-requests-to-a-seller-that-doesnt-verify-signatures).
 
 ## Step 4: Verify inbound signatures (seller)
 
@@ -425,7 +425,7 @@ CAPABILITY = VerifierCapability(
     required_for=frozenset({"create_media_buy", "update_media_buy"}),
 )
 REPLAY_STORE = InMemoryReplayStore()  # one per process; use a shared store across replicas
-NO_KEYS = StaticJwksResolver({"keys": []})  # unknown keyid -> request_signature_key_unknown
+NO_KEYS = StaticJwksResolver({"keys": []})  # unknown keyid -> REQUEST_SIGNATURE_KEY_UNKNOWN
 AGENT_INDEX: dict[str, tuple[str, StaticJwksResolver]] = {}  # kid -> (agent URL, its keys)
 
 
@@ -498,8 +498,8 @@ async def mcp(request: Request):
         if principal is None and operation in CAPABILITY.required_for:
             raise HTTPException(
                 status_code=401,
-                detail="request_signature_required",
-                headers={"WWW-Authenticate": 'Signature error="request_signature_required"'},
+                detail="REQUEST_SIGNATURE_REQUIRED",
+                headers={"WWW-Authenticate": 'Signature error="REQUEST_SIGNATURE_REQUIRED"'},
             )
         if principal is None:
             return auth_error(request)  # AUTH_MISSING, or AUTH_INVALID for a rejected credential
@@ -520,7 +520,7 @@ async def mcp(request: Request):
         signer = await verify_starlette_request(request, options=options)
         if envelope is None:
             # Verified first so step 13 burned the nonce; now reject the ambiguous body.
-            raise SignatureVerificationError("request_body_malformed", step=14)
+            raise SignatureVerificationError("REQUEST_BODY_MALFORMED", step=14)
     except SignatureVerificationError as exc:
         raise HTTPException(
             status_code=401,
@@ -533,9 +533,9 @@ async def mcp(request: Request):
 
 `authenticate_fallback`, `auth_error`, and `handle_mcp` stand for your own code, which is why the block is marked `test=false`. Some points the example depends on:
 
-- **Unsigned requests.** `authenticate_fallback` returns `None` for a credential you don't accept. It also has to refuse an operation where signing must be unconditional (the strict posture), and, while `legacy_hmac_fallback` is `true` (deprecated in 3.x), a payload that carries a webhook `authentication` block when you support signing. Those cases get `request_signature_required` too. A seller with `legacy_hmac_fallback: false` passes that payload through, and its task handler rejects the block with `UNSUPPORTED_FEATURE` ([Composition with fallback authenticators](/docs/building/by-layer/L1/security#composition-with-fallback-authenticators)).
+- **Unsigned requests.** `authenticate_fallback` returns `None` for a credential you don't accept. It also has to refuse an operation where signing must be unconditional (the strict posture), and, while `legacy_hmac_fallback` is `true` (deprecated in 3.x), a payload that carries a webhook `authentication` block when you support signing. Those cases get `REQUEST_SIGNATURE_REQUIRED` too. A seller with `legacy_hmac_fallback: false` passes that payload through, and its task handler rejects the block with `UNSUPPORTED_FEATURE` ([Composition with fallback authenticators](/docs/building/by-layer/L1/security#composition-with-fallback-authenticators)).
 - **One strict parse.** The SDK verifier doesn't run the step-14 duplicate-key check, so the example parses the body once with duplicate keys rejected and hands `envelope` to `handle_mcp`. Business logic never parses the body again.
-- **Key rotation.** A `kid` published between rebuilds fails with `request_signature_key_unknown` until the next rebuild, so rebuild at least as often as your JWKS cache TTL. Never fall back to trying every agent's keys.
+- **Key rotation.** A `kid` published between rebuilds fails with `REQUEST_SIGNATURE_KEY_UNKNOWN` until the next rebuild, so rebuild at least as often as your JWKS cache TTL. Never fall back to trying every agent's keys.
 - **Blocking fetches.** `StaticJwksResolver` never fetches, which keeps the request path off the network. `CachingJwksResolver(jwks_uri=...)` refetches on a `kid` miss, but it fetches synchronously. If you use it in an async handler, prime it at startup or call `verify_request_signature` through `run_in_threadpool`.
 
 The SDK doesn't derive `signer.agent_url` from the request. It copies the `agent_url` you pass in `VerifyOptions`, and it's `None` when you pass none. `await verify_from_agent_url(request, agent_url, agent_type="buying", operation=..., capability=CAPABILITY)` runs the full discovery chain and fills `agent_url` from the matched `agents[]` entry. It fetches on every call, so pass an agent URL from your onboarding record, never one taken from the request. Always pass `capability`: the default is `VerifierCapability(supported=True)`, which accepts signatures without `content-digest`, and the helper can't set `signing_profile_version`, so it verifies under the 3.1 profile. Pass `revocation_checker` (for example, `CachingRevocationChecker`) if you track revoked keys.
@@ -583,7 +583,7 @@ For MCP servers: replace `signing.DefaultOperationResolver` with a custom resolv
 
 ### Composing signature + bearer auth with `requireAuthenticatedOrSigned`
 
-`requireAuthenticatedOrSigned` bundles the full composition: presence-gated routing (signature auth when headers present, fallback otherwise) plus `requiredFor` enforcement — unauthenticated requests for signing-required operations get `401 request_signature_required` even when no credentials at all are supplied.
+`requireAuthenticatedOrSigned` bundles the full composition: presence-gated routing (signature auth when headers present, fallback otherwise) plus `requiredFor` enforcement — unauthenticated requests for signing-required operations get `401 REQUEST_SIGNATURE_REQUIRED` even when no credentials at all are supplied.
 
 ```typescript
 import {

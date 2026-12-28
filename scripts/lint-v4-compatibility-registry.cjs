@@ -49,6 +49,35 @@
  *                           `x-removed-in: "4.0.0"` in the source schemas.
  *   stray_migration_anchor  the migration guide has a check-shaped anchor
  *                           (`*_in_4_0`) that is not a registry id.
+ *   rename_shape            a `renames` entry is missing a field or has a bad
+ *                           value, or `rename_baseline` names no bundle.
+ *   rename_site_3_3_invalid site_3_3 does not resolve in the 3.3 bundle
+ *                           (`dist/schemas/<rename_baseline>/`), or an old
+ *                           name is not declared there.
+ *   rename_site_4_0_invalid site_4_0 does not resolve in the source schemas,
+ *                           a new name is not declared there, or an old name
+ *                           is still declared there without `deprecated`
+ *                           and `x-removed-in: "5.0.0"` (kept only in
+ *                           documents read without version negotiation).
+ *   rename_duplicate        an old name at one 3.3 site, or a new name at one
+ *                           4.0 site, appears in more than one entry.
+ *   rename_vector_missing   a vector file is missing or is not a non-empty
+ *                           JSON array, or no instance in the 3.3 file
+ *                           carries an old name.
+ *   rename_vector_mismatch  the 4.0 vector is not the 3.3 vector with the
+ *                           entry's map applied (below the top level, the
+ *                           issue's other unambiguous property renames).
+ *
+ * Renames
+ * -------
+ * A `renames` entry records one 4.0 rename group with no 3.x alias:
+ * `{ issue, change: rename, site_3_3, site_4_0, properties | values: {old:
+ * new}, vector }`. `properties` renames property names declared at the site;
+ * `values` respells values of the enum at the site. `vector` is
+ * `v4-renames/<issue>/<id>` under test-vectors/, naming `<id>.3.3.json` and
+ * `<id>.4.0.json`: each a JSON array of instances of the site's schema in
+ * that release. tests/v4-rename-vectors.test.cjs validates each file against
+ * its own release.
  */
 
 'use strict';
@@ -69,6 +98,9 @@ const REMOVAL_VERSION = '4.0.0';
 const ID_PATTERN = /^[a-z][a-z0-9_]*$/;
 const CHECK_SHAPED_ID = /_in_4_0$/;
 const CHANGES = new Set(['removal', 'new_requirement']);
+const VECTORS_REL = 'test-vectors';
+const VECTOR_ID = /^v4-renames\/[0-9]+\/[a-z0-9][a-z0-9-]*$/;
+const RENAME_KEEP_UNTIL = '5.0.0';
 
 function walkYaml(dir) {
   if (!fs.existsSync(dir)) return [];
@@ -290,6 +322,169 @@ function checkSchemaSites(registry, schemaDir, baselineDir, errors) {
   }
 }
 
+// Names a rename map refers to at a site: declared property names, or enum
+// values (an enum or a const).
+function siteNames(node, kind) {
+  if (!node || typeof node !== 'object') return new Set();
+  if (kind === 'properties') {
+    return new Set(node.properties && typeof node.properties === 'object' ? Object.keys(node.properties) : []);
+  }
+  const values = Array.isArray(node.enum) ? node.enum : node.const !== undefined ? [node.const] : [];
+  return new Set(values.filter(v => typeof v === 'string'));
+}
+
+// An old name a 4.0 site still carries is allowed only as a deprecated name
+// kept for readers that fetch the document without version negotiation.
+function keptForUnnegotiatedReaders(node, kind, name) {
+  const marker = kind === 'properties'
+    ? node.properties && node.properties[name]
+    : node.enumMetadata && node.enumMetadata[name];
+  return Boolean(marker && marker.deprecated === true && marker['x-removed-in'] === RENAME_KEEP_UNTIL);
+}
+
+// One instance in its 4.0 form: property names renamed on the instance
+// object, or a value respelled. `nested` renames property names below the
+// top level: the issue's other property renames whose old name has a single
+// new name, so a vector can carry an object another entry renames.
+function applyRename(instance, kind, map, nested = {}) {
+  if (kind === 'values') return typeof instance === 'string' && Object.hasOwn(map, instance) ? map[instance] : instance;
+  const deep = value => {
+    if (Array.isArray(value)) return value.map(deep);
+    if (!value || typeof value !== 'object') return value;
+    const out = {};
+    for (const [key, child] of Object.entries(value)) out[Object.hasOwn(nested, key) ? nested[key] : key] = deep(child);
+    return out;
+  };
+  if (!instance || typeof instance !== 'object' || Array.isArray(instance)) return instance;
+  const out = {};
+  for (const [key, value] of Object.entries(instance)) out[Object.hasOwn(map, key) ? map[key] : key] = deep(value);
+  return out;
+}
+
+// Per issue, the property renames whose old name maps to one new name.
+function nestedRenames(renames) {
+  const byIssue = new Map();
+  for (const entry of renames) {
+    if (!entry || !entry.properties || typeof entry.properties !== 'object') continue;
+    if (!byIssue.has(entry.issue)) byIssue.set(entry.issue, new Map());
+    const names = byIssue.get(entry.issue);
+    for (const [oldName, newName] of Object.entries(entry.properties)) {
+      if (!names.has(oldName)) names.set(oldName, new Set());
+      names.get(oldName).add(newName);
+    }
+  }
+  const out = new Map();
+  for (const [issue, names] of byIssue) {
+    out.set(issue, Object.fromEntries([...names].filter(([, news]) => news.size === 1).map(([o, news]) => [o, [...news][0]])));
+  }
+  return out;
+}
+
+function readVector(file) {
+  if (!fs.existsSync(file)) return undefined;
+  try {
+    const value = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return Array.isArray(value) && value.length > 0 ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function checkRenames(registry, { schemaDir, repoRoot, sourceDir, renameBaselineDir }, errors) {
+  const renames = registry.renames;
+  if (renames === undefined) return;
+  if (!Array.isArray(renames)) {
+    errors.push('rename_shape: renames must be a list');
+    return;
+  }
+  const bundle = renameBaselineDir ||
+    (nonEmptyString(registry.rename_baseline) ? path.join(repoRoot, BASELINE_REL, registry.rename_baseline) : undefined);
+  if (renames.length > 0 && (!bundle || !fs.existsSync(bundle))) {
+    errors.push('rename_shape: rename_baseline must name a released 3.3 bundle under dist/schemas/');
+    return;
+  }
+  const seenOld = new Map();
+  const seenNew = new Map();
+  const nestedByIssue = nestedRenames(renames);
+  renames.forEach((entry, i) => {
+    const where = `renames[${i}]`;
+    const fail = msg => errors.push(`rename_shape: ${where}: ${msg}`);
+    if (!entry || typeof entry !== 'object') return fail('entry must be a mapping');
+    if (!Number.isInteger(entry.issue) || entry.issue <= 0) fail('issue must be a positive issue number');
+    if (entry.change !== 'rename') fail('change must be rename');
+    if (!nonEmptyString(entry.site_3_3) || !entry.site_3_3.includes('#')) fail('site_3_3 must be a schema site');
+    if (!nonEmptyString(entry.site_4_0) || !entry.site_4_0.includes('#')) fail('site_4_0 must be a schema site');
+    const kinds = ['properties', 'values'].filter(k => entry[k] !== undefined);
+    if (kinds.length !== 1) return fail('exactly one of properties or values is required');
+    const kind = kinds[0];
+    const map = entry[kind];
+    const pairs = map && typeof map === 'object' && !Array.isArray(map) ? Object.entries(map) : [];
+    if (pairs.length === 0 || !pairs.every(([o, n]) => nonEmptyString(o) && nonEmptyString(n) && o !== n)) {
+      return fail(`${kind} must map each old name to a different new name`);
+    }
+    if (new Set(pairs.map(([, n]) => n)).size !== pairs.length) fail(`${kind} maps two old names to one new name`);
+    if (!nonEmptyString(entry.vector) || !VECTOR_ID.test(entry.vector)) {
+      return fail('vector must be v4-renames/<issue>/<id>');
+    }
+    if (!entry.vector.startsWith(`v4-renames/${entry.issue}/`)) fail('vector must sit under the entry issue');
+    if (!nonEmptyString(entry.site_3_3) || !nonEmptyString(entry.site_4_0)) return;
+
+    for (const [oldName, newName] of pairs) {
+      const oldKey = `${entry.site_3_3} ${kind}:${oldName}`;
+      const newKey = `${entry.site_4_0} ${kind}:${newName}`;
+      if (seenOld.has(oldKey)) errors.push(`rename_duplicate: ${where} and ${seenOld.get(oldKey)} both rename ${oldName} at ${entry.site_3_3}`);
+      if (seenNew.has(newKey)) errors.push(`rename_duplicate: ${where} and ${seenNew.get(newKey)} both rename to ${newName} at ${entry.site_4_0}`);
+      seenOld.set(oldKey, where);
+      seenNew.set(newKey, where);
+    }
+
+    const before = resolveSite(bundle, entry.site_3_3);
+    const after = resolveSite(schemaDir, entry.site_4_0);
+    if (before === undefined) {
+      errors.push(`rename_site_3_3_invalid: ${where}: ${entry.site_3_3} does not resolve in ${path.relative(repoRoot, bundle)}`);
+    } else {
+      const names = siteNames(before, kind);
+      for (const [oldName] of pairs) {
+        if (!names.has(oldName)) errors.push(`rename_site_3_3_invalid: ${where}: ${entry.site_3_3} declares no ${oldName}`);
+      }
+    }
+    if (after === undefined) {
+      errors.push(`rename_site_4_0_invalid: ${where}: ${entry.site_4_0} does not resolve in the source schemas`);
+    } else {
+      const names = siteNames(after, kind);
+      for (const [oldName, newName] of pairs) {
+        if (!names.has(newName)) errors.push(`rename_site_4_0_invalid: ${where}: ${entry.site_4_0} declares no ${newName}`);
+        if (names.has(oldName) && !keptForUnnegotiatedReaders(after, kind, oldName)) {
+          errors.push(
+            `rename_site_4_0_invalid: ${where}: ${entry.site_4_0} still declares ${oldName} without deprecated and x-removed-in "${RENAME_KEEP_UNTIL}"`,
+          );
+        }
+      }
+    }
+
+    const base = path.join(sourceDir, VECTORS_REL, entry.vector);
+    const v33 = readVector(`${base}.3.3.json`);
+    const v40 = readVector(`${base}.4.0.json`);
+    if (!v33 || !v40) {
+      errors.push(`rename_vector_missing: ${where}: ${entry.vector}.3.3.json and .4.0.json must each be a non-empty JSON array`);
+      return;
+    }
+    const carried = new Set();
+    for (const instance of v33) {
+      if (kind === 'values' && typeof instance === 'string') carried.add(instance);
+      if (kind === 'properties' && instance && typeof instance === 'object') Object.keys(instance).forEach(k => carried.add(k));
+    }
+    if (!pairs.some(([oldName]) => carried.has(oldName))) {
+      errors.push(`rename_vector_missing: ${where}: no instance in ${entry.vector}.3.3.json carries an old name`);
+    }
+    const nested = kind === 'properties' ? nestedByIssue.get(entry.issue) || {} : {};
+    const expected = JSON.stringify(v33.map(instance => applyRename(instance, kind, map, nested)));
+    if (expected !== JSON.stringify(v40)) {
+      errors.push(`rename_vector_mismatch: ${where}: ${entry.vector}.4.0.json is not ${entry.vector}.3.3.json with the rename applied`);
+    }
+  });
+}
+
 function migrationAnchors(content) {
   const anchors = new Set();
   for (const m of content.matchAll(/<a\s+id="([^"]+)"\s*(?:\/>|><\/a>)/g)) anchors.add(m[1]);
@@ -305,6 +500,7 @@ function lint({
   repoRoot = REPO_ROOT,
   schemaDir = path.join(repoRoot, SCHEMA_REL),
   baselineDir,
+  renameBaselineDir,
 } = {}) {
   const errors = [];
   const registryPath = path.join(sourceDir, REGISTRY_REL);
@@ -399,6 +595,7 @@ function lint({
     baselineDir ||
     (nonEmptyString(registry.removal_baseline) ? path.join(repoRoot, BASELINE_REL, registry.removal_baseline) : undefined);
   checkSchemaSites(registry, schemaDir, baseline, errors);
+  checkRenames(registry, { schemaDir, repoRoot, sourceDir, renameBaselineDir }, errors);
 
   // Migration guide anchors.
   const guideRel = registry.migration_guide;
@@ -429,4 +626,4 @@ if (require.main === module) {
   console.log('✓ v4 compatibility registry lint: registry, storyboards, notices, and migration guide agree');
 }
 
-module.exports = { lint, loadStoryboards, migrationAnchors, findRemovalSites, resolveSite };
+module.exports = { lint, loadStoryboards, migrationAnchors, findRemovalSites, resolveSite, applyRename, nestedRenames };

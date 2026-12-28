@@ -217,11 +217,11 @@ test('coverage readback lists exceptions only, each with its interval', () => {
   const review = { waiting_on: 'seller', kind: 'review', message: 'Capacity review.' };
   const ok = [
     { ...coverageBase, status: 'active' },
-    { ...coverageBase, status: 'active', excluded: [{ media_buy_id: 'mb_1', reason: 'offering_unsupported', from }, { reason: 'capacity', from, until: '2026-11-10T05:00:00Z' }] },
-    { ...coverageBase, status: 'excluded', excluded: [{ reason: 'capacity', from }] },
-    { ...coverageBase, status: 'excluded', excluded: [{ reason: 'overridden', from, overridden_by: { delivery_config_id: 'acct-analytics' } }] },
-    { ...coverageBase, status: 'action_required', pending_action: review, excluded: [{ reason: 'action_required', from }] },
-    { ...coverageBase, status: 'active', gaps: [{ from: '2026-11-20T05:00:00Z', until: '2026-11-25T05:00:00Z', reason: 'unauthorized' }] },
+    { ...coverageBase, status: 'active', excluded: [{ media_buy_id: 'mb_1', reason: 'OFFERING_UNSUPPORTED', from }, { reason: 'CAPACITY', from, until: '2026-11-10T05:00:00Z' }] },
+    { ...coverageBase, status: 'excluded', excluded: [{ reason: 'CAPACITY', from }] },
+    { ...coverageBase, status: 'excluded', excluded: [{ reason: 'OVERRIDDEN', from, overridden_by: { delivery_config_id: 'acct-analytics' } }] },
+    { ...coverageBase, status: 'action_required', pending_action: review, excluded: [{ reason: 'ACTION_REQUIRED', from }] },
+    { ...coverageBase, status: 'active', gaps: [{ from: '2026-11-20T05:00:00Z', until: '2026-11-25T05:00:00Z', reason: 'UNAUTHORIZED' }] },
   ];
   for (const doc of ok) assert.ok(v(doc), `${doc.status}: ${JSON.stringify(v.errors)}`);
 
@@ -230,19 +230,19 @@ test('coverage readback lists exceptions only, each with its interval', () => {
 
   const bad = [
     ['unauthorized is not an account status here', { ...coverageBase, status: 'unauthorized' }],
-    ['an exception without from', { ...coverageBase, status: 'excluded', excluded: [{ reason: 'capacity' }] }],
-    ['a gap without until', { ...coverageBase, status: 'active', gaps: [{ from, reason: 'unauthorized' }] }],
-    ['action_required without pending_action', { ...coverageBase, status: 'action_required', excluded: [{ reason: 'action_required', from }] }],
+    ['an exception without from', { ...coverageBase, status: 'excluded', excluded: [{ reason: 'CAPACITY' }] }],
+    ['a gap without until', { ...coverageBase, status: 'active', gaps: [{ from, reason: 'UNAUTHORIZED' }] }],
+    ['action_required without pending_action', { ...coverageBase, status: 'action_required', excluded: [{ reason: 'ACTION_REQUIRED', from }] }],
     ['action_required without an open account-level entry', { ...coverageBase, status: 'action_required', pending_action: review }],
     ['pending_action on an active account', { ...coverageBase, status: 'active', pending_action: review }],
-    ['active with an open account-level exclusion', { ...coverageBase, status: 'active', excluded: [{ reason: 'capacity', from }] }],
-    ['excluded with only an ended account-level entry', { ...coverageBase, status: 'excluded', excluded: [{ reason: 'capacity', from, until: '2026-11-10T05:00:00Z' }] }],
-    ['excluded with only a buy-level entry', { ...coverageBase, status: 'excluded', excluded: [{ media_buy_id: 'mb_1', reason: 'capacity', from }] }],
-    ['overridden without the overriding id', { ...coverageBase, status: 'excluded', excluded: [{ reason: 'overridden', from }] }],
-    ['overridden_by on another reason', { ...coverageBase, status: 'excluded', excluded: [{ reason: 'capacity', from, overridden_by: { subscription_id: 's' } }] }],
-    ['overridden by two things', { ...coverageBase, status: 'excluded', excluded: [{ reason: 'overridden', from, overridden_by: { subscription_id: 's', delivery_config_id: 'd' } }] }],
-    ['unauthorized is not an exclusion reason', { ...coverageBase, status: 'excluded', excluded: [{ reason: 'unauthorized', from }] }],
-    ['action_required on one buy', { ...coverageBase, status: 'active', excluded: [{ media_buy_id: 'mb_1', reason: 'action_required', from }] }],
+    ['active with an open account-level exclusion', { ...coverageBase, status: 'active', excluded: [{ reason: 'CAPACITY', from }] }],
+    ['excluded with only an ended account-level entry', { ...coverageBase, status: 'excluded', excluded: [{ reason: 'CAPACITY', from, until: '2026-11-10T05:00:00Z' }] }],
+    ['excluded with only a buy-level entry', { ...coverageBase, status: 'excluded', excluded: [{ media_buy_id: 'mb_1', reason: 'CAPACITY', from }] }],
+    ['overridden without the overriding id', { ...coverageBase, status: 'excluded', excluded: [{ reason: 'OVERRIDDEN', from }] }],
+    ['overridden_by on another reason', { ...coverageBase, status: 'excluded', excluded: [{ reason: 'CAPACITY', from, overridden_by: { subscription_id: 's' } }] }],
+    ['overridden by two things', { ...coverageBase, status: 'excluded', excluded: [{ reason: 'OVERRIDDEN', from, overridden_by: { subscription_id: 's', delivery_config_id: 'd' } }] }],
+    ['unauthorized is not an exclusion reason', { ...coverageBase, status: 'excluded', excluded: [{ reason: 'UNAUTHORIZED', from }] }],
+    ['action_required on one buy', { ...coverageBase, status: 'active', excluded: [{ media_buy_id: 'mb_1', reason: 'ACTION_REQUIRED', from }] }],
   ];
   for (const [name, doc] of bad) assert.equal(v(doc), false, `${name} is rejected`);
 });
@@ -370,7 +370,7 @@ test('match exact is the default with dimensions and resolves only an equal brea
   assert.deepEqual(resolve(offerings, { dimensions: ['package'] }), ['pkg'], 'default exact picks package only');
   assert.deepEqual(resolve(offerings, { dimensions: ['package'], match: 'finest' }), ['pkg_country'], 'finest: most dimensions, lowest offering_id');
   assert.deepEqual(resolve(offerings, { dimensions: ['package'], match: 'all' }), ['pkg', 'pkg_creative', 'pkg_country']);
-  assert.deepEqual(resolve(offerings, { dimensions: ['creative'] }), [], 'exact with no equal offering resolves nothing: offering_unsupported');
+  assert.deepEqual(resolve(offerings, { dimensions: ['creative'] }), [], 'exact with no equal offering resolves nothing: OFFERING_UNSUPPORTED');
   assert.deepEqual(resolve(offerings, {}), ['pkg_country'], 'no dimensions defaults to finest');
   assert.deepEqual(resolve([{ offering_id: 'pkg_device', dimensions: ['package'], unmapped: 1 }], { dimensions: ['package'] }), [], 'package by device does not equal package under exact');
   assert.deepEqual(resolve([{ offering_id: 'b', dimensions: ['package'] }, { offering_id: 'a', dimensions: ['package'] }], { dimensions: ['package'] }), ['a'], 'exact ties go to the lowest offering_id');
@@ -422,17 +422,17 @@ test('scope versions, operator filter, alignment, and path safety', () => {
 test('coverage readback: per-package exceptions, timezone cutovers, discoverable exceptions', () => {
   const v = validate('/schemas/core/reporting-subscription-coverage.json');
   const base = { subscription_id: 's', subscription_version: 1, status: 'active' };
-  assert.ok(v({ ...base, excluded: [{ media_buy_id: 'mb_1', reason: 'offering_unsupported', from: '2026-11-03T05:00:00Z', package_ids: ['pkg_dooh'] }] }), JSON.stringify(v.errors));
-  assert.equal(v({ ...base, excluded: [{ media_buy_id: 'mb_1', reason: 'capacity', from: '2026-11-03T05:00:00Z', package_ids: ['pkg_dooh'] }] }), false, 'package_ids only with offering_unsupported');
-  assert.equal(v({ ...base, status: 'excluded', excluded: [{ reason: 'offering_unsupported', from: '2026-11-03T05:00:00Z', package_ids: ['pkg_dooh'] }] }), false, 'package_ids need a media_buy_id');
+  assert.ok(v({ ...base, excluded: [{ media_buy_id: 'mb_1', reason: 'OFFERING_UNSUPPORTED', from: '2026-11-03T05:00:00Z', package_ids: ['pkg_dooh'] }] }), JSON.stringify(v.errors));
+  assert.equal(v({ ...base, excluded: [{ media_buy_id: 'mb_1', reason: 'CAPACITY', from: '2026-11-03T05:00:00Z', package_ids: ['pkg_dooh'] }] }), false, 'package_ids only with OFFERING_UNSUPPORTED');
+  assert.equal(v({ ...base, status: 'excluded', excluded: [{ reason: 'OFFERING_UNSUPPORTED', from: '2026-11-03T05:00:00Z', package_ids: ['pkg_dooh'] }] }), false, 'package_ids need a media_buy_id');
   assert.ok(v({ ...base, excluded: [], timezone_cutovers: [{ effective_at: '2026-11-10T05:00:00Z', timezone: 'America/Los_Angeles' }] }), JSON.stringify(v.errors));
   const review = { waiting_on: 'seller', kind: 'review', message: 'x' };
-  assert.equal(v({ ...base, status: 'excluded', excluded: [{ reason: 'capacity', from: '2026-11-03T05:00:00Z' }, { reason: 'action_required', from: '2026-11-03T05:00:00Z' }] }), false, 'excluded with an open action_required entry');
-  assert.ok(v({ ...base, status: 'action_required', pending_action: review, excluded: [{ reason: 'capacity', from: '2026-11-03T05:00:00Z' }, { reason: 'action_required', from: '2026-11-03T05:00:00Z' }] }), JSON.stringify(v.errors));
+  assert.equal(v({ ...base, status: 'excluded', excluded: [{ reason: 'CAPACITY', from: '2026-11-03T05:00:00Z' }, { reason: 'ACTION_REQUIRED', from: '2026-11-03T05:00:00Z' }] }), false, 'excluded with an open action_required entry');
+  assert.ok(v({ ...base, status: 'action_required', pending_action: review, excluded: [{ reason: 'CAPACITY', from: '2026-11-03T05:00:00Z' }, { reason: 'ACTION_REQUIRED', from: '2026-11-03T05:00:00Z' }] }), JSON.stringify(v.errors));
 
   const state = validate('/schemas/core/reporting-subscription-state.json');
   const current = { subscription_id: 'analytics-daily', subscription_version: 2, state: 'active', accepted_at: '2026-11-01T00:00:00Z', configuration: allAccounts };
-  assert.ok(state({ ...current, accounts_with_exceptions: [{ account_id: 'acc_1', reasons: ['capacity', 'offering_unsupported'] }], accounts_with_exceptions_count: 1 }), JSON.stringify(state.errors));
+  assert.ok(state({ ...current, accounts_with_exceptions: [{ account_id: 'acc_1', reasons: ['CAPACITY', 'OFFERING_UNSUPPORTED'] }], accounts_with_exceptions_count: 1 }), JSON.stringify(state.errors));
   assert.equal(state({ ...current, accounts_with_exceptions: [{ account_id: 'acc_1', reasons: [] }], accounts_with_exceptions_count: 1 }), false, 'reasons required');
   const prior = Array.from({ length: 40 }, (_, i) => ({ subscription_version: i + 1, accepted_at: '2026-10-01T00:00:00Z', superseded_at: '2026-10-02T00:00:00Z' }));
   assert.equal(state({ ...current, prior_versions: prior, prior_versions_count: 40 }), false, 'prior_versions is bounded inline');
@@ -447,10 +447,10 @@ test('obligation offering_id is authoritative for timing', () => {
 
 test('principal.changed announces reporting subscription changes', () => {
   const webhook = read('core/principal-changed-webhook.json');
-  assert.ok(webhook.properties.reason.enum.includes('reporting_subscription_changed'));
-  assert.match(read('core/reporting-subscription-state.json').properties.accounts_unauthorized.description, /reporting_subscription_changed/);
+  assert.ok(webhook.properties.reason.enum.includes('REPORTING_SUBSCRIPTION_CHANGED'));
+  assert.match(read('core/reporting-subscription-state.json').properties.accounts_unauthorized.description, /REPORTING_SUBSCRIPTION_CHANGED/);
   const hook = validate('/schemas/core/principal-changed-webhook.json');
-  const doc = { ...webhook.examples[0], reason: 'reporting_subscription_changed' };
+  const doc = { ...webhook.examples[0], reason: 'REPORTING_SUBSCRIPTION_CHANGED' };
   delete doc.destination_id;
   assert.ok(hook(doc), JSON.stringify(hook.errors));
 });
@@ -492,7 +492,7 @@ test('get_reporting_status carries subscription_coverage in summary but not revi
     data_through: null,
     obligation_counts: { total: 0, waiting: 0, healthy: 0, delayed: 0, action_required: 0, complete: 0 },
     issues: [],
-    subscription_coverage: [{ ...coverageBase, status: 'excluded', excluded: [{ reason: 'overridden', from, overridden_by: { delivery_config_id: 'acct-analytics' } }] }],
+    subscription_coverage: [{ ...coverageBase, status: 'excluded', excluded: [{ reason: 'OVERRIDDEN', from, overridden_by: { delivery_config_id: 'acct-analytics' } }] }],
   };
   assert.ok(v(summary), JSON.stringify(v.errors));
   const schema = read('media-buy/get-reporting-status-response.json');
@@ -860,7 +860,7 @@ test('destination_overrides route accounts inside one subscription', () => {
   assert.match(read('protocol/sync-principal-request.json')['x-adcp-validation'].reporting_subscriptions, /destination_overrides destination_id is absent/);
 });
 
-test('membership edits apply in place as excluded_by_buyer intervals', () => {
+test('membership edits apply in place as EXCLUDED_BY_BUYER intervals', () => {
   const schema = read('core/reporting-subscription.json');
   assert.match(schema.properties.subscription_version.description, /Membership edits, adding or removing account_ids and changing exclude_account_ids, apply in place/);
   assert.match(schema['x-adcp-validation'].membership, /never as a new version/);
@@ -869,9 +869,9 @@ test('membership edits apply in place as excluded_by_buyer intervals', () => {
   assert.match(read('media-buy/get-reporting-status-response.json').properties.subscription_coverage.description, /removed from in place/);
   const v = validate('/schemas/core/reporting-subscription-coverage.json');
   // Removed at T = Nov 10 12:00Z on a UTC-5 daily feed: the entry opens at E = Nov 11 05:00Z.
-  assert.ok(v({ subscription_id: 's', subscription_version: 3, status: 'excluded', excluded: [{ reason: 'excluded_by_buyer', from: '2026-11-11T05:00:00Z' }] }), JSON.stringify(v.errors));
+  assert.ok(v({ subscription_id: 's', subscription_version: 3, status: 'excluded', excluded: [{ reason: 'EXCLUDED_BY_BUYER', from: '2026-11-11T05:00:00Z' }] }), JSON.stringify(v.errors));
   // Added at T = Nov 10 12:00Z to a version accepted Nov 1: closed entry for the time before it joined.
-  assert.ok(v({ subscription_id: 's', subscription_version: 3, status: 'active', excluded: [{ reason: 'excluded_by_buyer', from: '2026-11-01T05:00:00Z', until: '2026-11-11T05:00:00Z' }] }), JSON.stringify(v.errors));
+  assert.ok(v({ subscription_id: 's', subscription_version: 3, status: 'active', excluded: [{ reason: 'EXCLUDED_BY_BUYER', from: '2026-11-01T05:00:00Z', until: '2026-11-11T05:00:00Z' }] }), JSON.stringify(v.errors));
 });
 
 test('several pacing or analytics subscriptions per purpose; one billing', () => {
@@ -881,7 +881,7 @@ test('several pacing or analytics subscriptions per purpose; one billing', () =>
   assert.match(precedence, /the one with the lowest subscription_id in byte order owes it/);
   assert.match(read('protocol/sync-principal-request.json')['x-adcp-validation'].reporting_subscriptions, /two active billing subscriptions at the same scope level/);
   const v = validate('/schemas/core/reporting-subscription-coverage.json');
-  const entry = { media_buy_id: 'mb_1', reason: 'overridden', from: '2026-11-03T05:00:00Z', package_ids: ['pkg_1'], overridden_by: { subscription_id: 'pacing-a' } };
+  const entry = { media_buy_id: 'mb_1', reason: 'OVERRIDDEN', from: '2026-11-03T05:00:00Z', package_ids: ['pkg_1'], overridden_by: { subscription_id: 'pacing-a' } };
   assert.ok(v({ subscription_id: 'pacing-b', subscription_version: 1, status: 'active', excluded: [entry] }), JSON.stringify(v.errors));
 });
 

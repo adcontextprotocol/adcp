@@ -66,7 +66,7 @@ Canonicalization is for matching, not safe reflection. A disclosed governance-ag
 The [request-signing profile](/docs/building/by-layer/L1/security#signed-requests-transport-layer) layers transport-specific rules on top of this algorithm:
 
 - `@authority` is derived from the canonicalized authority and compared against the HTTP/2 `:authority` pseudo-header (or the as-received HTTP/1.1 `Host` header) after the same canonicalization. Non-signing callers derive `@authority` from the URL alone.
-- Malformed authorities are rejected with `request_target_uri_malformed` on the signing path; non-signing callers use their own authorization-failure code (e.g., `seller_not_authorized` for TMP).
+- Malformed authorities are rejected with `REQUEST_TARGET_URI_MALFORMED` on the signing path; non-signing callers use their own authorization-failure code (e.g., `SELLER_NOT_AUTHORIZED` for TMP).
 - When both `:authority` and `Host` are present on an as-received HTTP/2 request, the signing profile requires byte-equality after canonicalization; this is a signing-specific gate because HTTP/1.1 `Host` can be rewritten in transit.
 
 ## Conformance vectors

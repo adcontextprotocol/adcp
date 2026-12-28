@@ -1,6 +1,6 @@
 {
   "name": "Host header carries an unbracketed IPv6 literal (malformed authority) while the URL is clean",
-  "spec_reference": "#adcp-rfc-9421-profile (@authority derived from the as-received Host header and canonicalized by the URL canonicalization algorithm; malformed authority → request_target_uri_malformed)",
+  "spec_reference": "#adcp-rfc-9421-profile (@authority derived from the as-received Host header and canonicalized by the URL canonicalization algorithm; malformed authority → REQUEST_TARGET_URI_MALFORMED)",
   "signing_profile_version": "3.1",
   "reference_now": 1776520800,
   "request": {
@@ -27,8 +27,8 @@
   "expected_signature_base": "\"@method\": POST\n\"@target-uri\": https://[::1]/adcp/create_media_buy\n\"@authority\": [::1]\n\"content-type\": application/json\n\"@signature-params\": (\"@method\" \"@target-uri\" \"@authority\" \"content-type\");created=1776520800;expires=1776521100;nonce=\"KXYnfEfJ0PBRZXQyVXfVQA\";keyid=\"test-ed25519-2026\";alg=\"ed25519\";tag=\"adcp/request-signing/v1\"",
   "expected_outcome": {
     "success": false,
-    "error_code": "request_target_uri_malformed",
+    "error_code": "REQUEST_TARGET_URI_MALFORMED",
     "failed_step": 10
   },
-  "$comment": "The URL is the valid bracketed form https://[::1]/..., and the Signature is a real Ed25519 signature by test-ed25519-2026 over the base computed from the URL authority '[::1]', so the Host header is the only fault. The profile derives @authority from the as-received Host header and canonicalizes it by the same algorithm as @target-uri; an IPv6 literal outside brackets ('::1') is ambiguous with a port and is malformed (canonicalization.json case malformed-bare-ipv6), so the verifier MUST reject with request_target_uri_malformed at step 10. A verifier that derives @authority from the URL alone never judges the header, computes the signed base, verifies the signature, and wrongly accepts. failed_step is informational: step 10 is where @authority derivation happens; grading is on the error code."
+  "$comment": "The URL is the valid bracketed form https://[::1]/..., and the Signature is a real Ed25519 signature by test-ed25519-2026 over the base computed from the URL authority '[::1]', so the Host header is the only fault. The profile derives @authority from the as-received Host header and canonicalizes it by the same algorithm as @target-uri; an IPv6 literal outside brackets ('::1') is ambiguous with a port and is malformed (canonicalization.json case malformed-bare-ipv6), so the verifier MUST reject with REQUEST_TARGET_URI_MALFORMED at step 10. A verifier that derives @authority from the URL alone never judges the header, computes the signed base, verifies the signature, and wrongly accepts. failed_step is informational: step 10 is where @authority derivation happens; grading is on the error code."
 }

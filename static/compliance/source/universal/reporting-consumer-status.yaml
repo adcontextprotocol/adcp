@@ -1213,7 +1213,7 @@ phases:
               reporting_revision_id: "$context.consumer_content_revision_id"
               observed_revision_content_sha256: "$context.consumer_content_digest"
               consumer_status: "content_mismatch"
-              mismatch_code: "scope_media_buy_missing"
+              mismatch_code: "SCOPE_MEDIA_BUY_MISSING"
               status_as_of: "2026-08-01T04:05:00.000Z"
         validations:
           - check: response_schema
@@ -1221,7 +1221,7 @@ phases:
           - check: field_value
             path: "results[0].result"
             value: "recorded"
-            description: "scope_media_buy_missing is a decidable contract fact"
+            description: "SCOPE_MEDIA_BUY_MISSING is a decidable contract fact"
 
       - id: sync_content_mismatch_coverage_short
         title: "Dispute short coverage"
@@ -1248,7 +1248,7 @@ phases:
               reporting_revision_id: "$context.consumer_content_revision_id"
               observed_revision_content_sha256: "$context.consumer_content_digest"
               consumer_status: "content_mismatch"
-              mismatch_code: "coverage_short"
+              mismatch_code: "COVERAGE_SHORT"
               status_as_of: "2026-08-01T04:05:00.000Z"
         validations:
           - check: response_schema
@@ -1256,7 +1256,7 @@ phases:
           - check: field_value
             path: "results[0].result"
             value: "recorded"
-            description: "coverage_short supersedes the prior leaf on the same chain"
+            description: "COVERAGE_SHORT supersedes the prior leaf on the same chain"
 
       - id: sync_content_mismatch_metric_missing
         title: "Dispute a promised metric that is absent"
@@ -1283,7 +1283,7 @@ phases:
               reporting_revision_id: "$context.consumer_content_revision_id"
               observed_revision_content_sha256: "$context.consumer_content_digest"
               consumer_status: "content_mismatch"
-              mismatch_code: "metric_missing"
+              mismatch_code: "METRIC_MISSING"
               status_as_of: "2026-08-01T04:05:00.000Z"
         validations:
           - check: response_schema
@@ -1291,7 +1291,7 @@ phases:
           - check: field_value
             path: "results[0].result"
             value: "recorded"
-            description: "metric_missing names a metric the pinned report definition promised"
+            description: "METRIC_MISSING names a metric the pinned report definition promised"
 
       - id: sync_content_mismatch_schema_nonconformant
         title: "Dispute rows that fail the pinned schema"
@@ -1318,7 +1318,7 @@ phases:
               reporting_revision_id: "$context.consumer_content_revision_id"
               observed_revision_content_sha256: "$context.consumer_content_digest"
               consumer_status: "content_mismatch"
-              mismatch_code: "schema_nonconformant"
+              mismatch_code: "SCHEMA_NONCONFORMANT"
               status_as_of: "2026-08-01T04:05:00.000Z"
         validations:
           - check: response_schema
@@ -1326,7 +1326,7 @@ phases:
           - check: field_value
             path: "results[0].result"
             value: "recorded"
-            description: "schema_nonconformant is structural validation against the pinned schema"
+            description: "SCHEMA_NONCONFORMANT is structural validation against the pinned schema"
 
       - id: sync_content_mismatch_currency_mismatch
         title: "Dispute a unit the generation did not fix"
@@ -1353,7 +1353,7 @@ phases:
               reporting_revision_id: "$context.consumer_content_revision_id"
               observed_revision_content_sha256: "$context.consumer_content_digest"
               consumer_status: "content_mismatch"
-              mismatch_code: "currency_mismatch"
+              mismatch_code: "CURRENCY_MISMATCH"
               status_as_of: "2026-08-01T04:05:00.000Z"
         validations:
           - check: response_schema
@@ -1361,7 +1361,7 @@ phases:
           - check: field_value
             path: "results[0].result"
             value: "recorded"
-            description: "currency_mismatch disputes a pinned unit, never a count"
+            description: "CURRENCY_MISMATCH disputes a pinned unit, never a count"
 
       - id: sync_content_mismatch_period_mismatch
         title: "Dispute rows outside the half-open period"
@@ -1388,7 +1388,7 @@ phases:
               reporting_revision_id: "$context.consumer_content_revision_id"
               observed_revision_content_sha256: "$context.consumer_content_digest"
               consumer_status: "content_mismatch"
-              mismatch_code: "period_mismatch"
+              mismatch_code: "PERIOD_MISMATCH"
               status_as_of: "2026-08-01T04:05:00.000Z"
         validations:
           - check: response_schema

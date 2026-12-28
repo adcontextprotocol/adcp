@@ -26,7 +26,7 @@
       },
       "expected": {
         "trust": "untrusted",
-        "reason": "agent_not_authorized"
+        "reason": "AGENT_NOT_AUTHORIZED"
       }
     },
     {
@@ -51,7 +51,7 @@
       },
       "expected": {
         "trust": "untrusted",
-        "reason": "agent_not_authorized"
+        "reason": "AGENT_NOT_AUTHORIZED"
       }
     },
     {
@@ -294,7 +294,7 @@
       },
       "expected": {
         "trust": "untrusted",
-        "reason": "agent_not_authorized"
+        "reason": "AGENT_NOT_AUTHORIZED"
       }
     },
     {
@@ -325,7 +325,7 @@
       },
       "expected": {
         "trust": "untrusted",
-        "reason": "agent_authorization_ambiguous"
+        "reason": "AGENT_AUTHORIZATION_AMBIGUOUS"
       }
     },
     {
@@ -371,7 +371,7 @@
       },
       "expected": {
         "trust": "untrusted",
-        "reason": "kid_not_authorized",
+        "reason": "KID_NOT_AUTHORIZED",
         "kid": "attacker-response-key",
         "jwks_uri": "https://brand.novabrands.example/.well-known/jwks.json"
       }
@@ -389,7 +389,7 @@
       },
       "expected": {
         "trust": "untrusted",
-        "reason": "brand_json_unavailable"
+        "reason": "BRAND_JSON_UNAVAILABLE"
       }
     },
     {
@@ -417,7 +417,7 @@
       },
       "expected": {
         "trust": "untrusted",
-        "reason": "agent_not_authorized"
+        "reason": "AGENT_NOT_AUTHORIZED"
       }
     },
     {
@@ -465,7 +465,7 @@
       },
       "expected": {
         "trust": "untrusted",
-        "reason": "key_material_mismatch",
+        "reason": "KEY_MATERIAL_MISMATCH",
         "kid": "shared-response-key",
         "jwks_uri": "https://brand.novabrands.example/.well-known/jwks.json"
       }
@@ -524,7 +524,7 @@
       },
       "expected": {
         "trust": "untrusted",
-        "reason": "kid_authorization_ambiguous",
+        "reason": "KID_AUTHORIZATION_AMBIGUOUS",
         "kid": "duplicate-response-key",
         "jwks_uri": "https://brand.novabrands.example/.well-known/jwks.json"
       }
@@ -622,7 +622,7 @@
       },
       "expected": {
         "trust": "untrusted",
-        "reason": "key_purpose_invalid",
+        "reason": "KEY_PURPOSE_INVALID",
         "kid": "brand-response-key-1",
         "jwks_uri": "https://brand.novabrands.example/.well-known/jwks.json"
       }

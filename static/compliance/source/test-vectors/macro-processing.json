@@ -20,7 +20,7 @@
       "product_capabilities": [],
       "expected": {
         "status": "preserved_for_downstream",
-        "reason": "preserved_unknown",
+        "reason": "PRESERVED_UNKNOWN",
         "output": "https://track.acme-example.com/pixel?x=%%UNIDENTIFIED%%"
       }
     },
@@ -45,7 +45,7 @@
       "product_capabilities": [],
       "expected": {
         "status": "preserved_for_downstream",
-        "reason": "preserved_for_downstream",
+        "reason": "PRESERVED_FOR_DOWNSTREAM",
         "output": "https://track.acme-example.com/pixel?x=%%ACME_OPAQUE%%"
       }
     },
@@ -80,7 +80,7 @@
       "product_capabilities": [],
       "expected": {
         "status": "unsupported",
-        "reason": "dialect_unsupported",
+        "reason": "DIALECT_UNSUPPORTED",
         "output": "https://track.acme-example.com/click?redirect=%%ACME_CLICK%%"
       }
     },
@@ -116,7 +116,7 @@
       "product_capabilities": [],
       "expected": {
         "status": "unsupported",
-        "reason": "namespace_mismatch",
+        "reason": "NAMESPACE_MISMATCH",
         "output": "https://track.acme-example.com/click?redirect=%%ACME_CLICK%%"
       }
     },
@@ -152,7 +152,7 @@
       "product_capabilities": [],
       "expected": {
         "status": "unsupported",
-        "reason": "revision_mismatch",
+        "reason": "REVISION_MISMATCH",
         "output": "https://track.acme-example.com/click?redirect=%%ACME_CLICK%%"
       }
     },
@@ -188,7 +188,7 @@
       "product_capabilities": [],
       "expected": {
         "status": "unsupported",
-        "reason": "semantic_unsupported",
+        "reason": "SEMANTIC_UNSUPPORTED",
         "output": "https://track.acme-example.com/click?redirect=%%ACME_CLICK%%"
       }
     },
@@ -234,7 +234,7 @@
       "product_capabilities": [],
       "expected": {
         "status": "unsupported",
-        "reason": "operation_unsupported",
+        "reason": "OPERATION_UNSUPPORTED",
         "output": "https://track.acme-example.com/click?redirect=%%ACME_CLICK%%"
       }
     },
@@ -270,7 +270,7 @@
       "product_capabilities": [],
       "expected": {
         "status": "unsupported",
-        "reason": "context_unsupported",
+        "reason": "CONTEXT_UNSUPPORTED",
         "output": "https://track.acme-example.com/click?redirect=%%ACME_CLICK%%"
       }
     },
@@ -376,7 +376,7 @@
       ],
       "expected": {
         "status": "resolvable",
-        "reason": "capability_match",
+        "reason": "CAPABILITY_MATCH",
         "output": "https://video.acme-example.com/event?cb=[CACHEBUSTING]",
         "emitted_declaration": {
           "declaration_id": "cachebuster-translation",
@@ -447,7 +447,7 @@
       ],
       "expected": {
         "status": "resolvable",
-        "reason": "capability_match",
+        "reason": "CAPABILITY_MATCH",
         "output": "https://track.acme-example.com/click?redirect=https%253A%252F%252Fbrand.example%252Flanding%253Fitem%253Done%2520two"
       }
     },
@@ -501,7 +501,7 @@
       ],
       "expected": {
         "status": "unsupported",
-        "reason": "encoding_unsupported",
+        "reason": "ENCODING_UNSUPPORTED",
         "output": "https://track.acme-example.com/click?redirect=%%ACME_CLICK_ESC2%%"
       }
     },
@@ -551,7 +551,7 @@
       ],
       "expected": {
         "status": "unsupported",
-        "reason": "resolver_mismatch",
+        "reason": "RESOLVER_MISMATCH",
         "output": "https://video.acme-example.com/event?state=%%ACME_RENDER_STATE%%"
       }
     }

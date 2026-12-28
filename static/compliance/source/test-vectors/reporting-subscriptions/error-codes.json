@@ -65,7 +65,7 @@
       "raised_by": "buyer",
       "dispatched": "false",
       "recovery": "correctable",
-      "raised_when": "No offering in the seller's advertised reporting_delivery offerings is a candidate for the selector (feed_purpose, period_duration, reconciliation_mode, required_finality, alignment, destination method, period_timezone) with a matching dimension set, so the subscription could only ever record offering_unsupported.",
+      "raised_when": "No offering in the seller's advertised reporting_delivery offerings is a candidate for the selector (feed_purpose, period_duration, reconciliation_mode, required_finality, alignment, destination method, period_timezone) with a matching dimension set, so the subscription could only ever record OFFERING_UNSUPPORTED.",
       "message_fix": "Change the selector; the message lists the nearest offerings and the attribute each one failed.",
       "context": { "nearest": "Offerings that fail on the fewest attributes, each with the attributes it fails." },
       "sdk_classes": { "typescript": "ReportingSubscriptionError", "python": "ReportingSubscriptionError" },

@@ -44,7 +44,7 @@
         "not_owed_package_ids": ["pkg-1"],
         "covered_package_ids": ["pkg-2"],
         "unsupported_package_ids": ["pkg-3"],
-        "limitations": [{ "reason": "offering_unsupported", "media_buy_id": "buy-2", "package_ids": ["pkg-3"] }]
+        "limitations": [{ "reason": "OFFERING_UNSUPPORTED", "media_buy_id": "buy-2", "package_ids": ["pkg-3"] }]
       },
       "expected_status": "partial"
     },
@@ -55,7 +55,7 @@
         "unsupported_media_buy_ids": ["buy-2"],
         "not_owed_package_ids": ["pkg-1"],
         "unsupported_package_ids": ["pkg-2", "pkg-3"],
-        "limitations": [{ "reason": "offering_unsupported", "media_buy_id": "buy-2" }]
+        "limitations": [{ "reason": "OFFERING_UNSUPPORTED", "media_buy_id": "buy-2" }]
       },
       "expected_status": "none"
     },
@@ -66,7 +66,7 @@
         "unknown_media_buy_ids": ["buy-2"],
         "not_owed_package_ids": ["pkg-1"],
         "unknown_package_ids": ["pkg-2", "pkg-3"],
-        "limitations": [{ "reason": "capability_unknown", "media_buy_id": "buy-2" }]
+        "limitations": [{ "reason": "CAPABILITY_UNKNOWN", "media_buy_id": "buy-2" }]
       },
       "expected_status": "unknown"
     },
@@ -101,7 +101,7 @@
         { "date": "2026-08-26", "media_buy_id": "buy-2", "package_id": "pkg-2", "impressions": "2", "spend": "3.50" },
         { "date": "2026-08-26", "media_buy_id": "buy-2", "package_id": "pkg-3", "impressions": "0", "spend": "0.00" }
       ],
-      "expected": { "consumer_status": "content_mismatch", "mismatch_code": "scope_media_buy_missing" }
+      "expected": { "consumer_status": "content_mismatch", "mismatch_code": "SCOPE_MEDIA_BUY_MISSING" }
     },
     {
       "id": "one_exemption_cannot_hide_an_owed_package",
@@ -109,7 +109,7 @@
       "reporting_rows": [
         { "date": "2026-08-26", "media_buy_id": "buy-2", "package_id": "pkg-2", "impressions": "2", "spend": "3.50" }
       ],
-      "expected": { "consumer_status": "content_mismatch", "mismatch_code": "coverage_short" }
+      "expected": { "consumer_status": "content_mismatch", "mismatch_code": "COVERAGE_SHORT" }
     }
   ]
 }

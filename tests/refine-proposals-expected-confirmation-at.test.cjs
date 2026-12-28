@@ -35,7 +35,7 @@ test("refine_proposals completed response must not carry expected_confirmation_a
   const validate = await compile("/schemas/media-buy/refine-proposals-response.json");
   const completed = {
     status: "completed",
-    results: [{ source_proposal_id: "prop_1", outcome: "unable", reason_code: "hold_unavailable", reason: "No inventory." }],
+    results: [{ source_proposal_id: "prop_1", outcome: "unable", reason_code: "HOLD_UNAVAILABLE", reason: "No inventory." }],
     products: [],
   };
   assert.equal(validate(completed), true, JSON.stringify(validate.errors));

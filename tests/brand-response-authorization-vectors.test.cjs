@@ -104,7 +104,7 @@ describe('brand response authorization cross-check vectors', () => {
     assert.equal(rootDotNegativeVector.signing_profile_version, '3.2');
     assert.equal(
       rootDotNegativeVector.expected_outcome.error_code,
-      'request_target_uri_malformed',
+      'REQUEST_TARGET_URI_MALFORMED',
     );
     assert.equal(canonicalizeFixtureUrl(rootDotNegativeVector.request.url), null);
     // This vector has its own operation-valid body/idempotency key, so its
@@ -134,7 +134,8 @@ describe('brand response authorization cross-check vectors', () => {
     const verified = await verify({ ...rootDotNegativeVector.request, url: canonicalUrl });
     assert.equal(verified.status, 'verified', 'the vector must be valid apart from its extra root dot');
     await assert.rejects(verify(rootDotNegativeVector.request), error => {
-      assert.equal(error.code, rootDotNegativeVector.expected_outcome.error_code);
+      // The SDK verifier speaks the 3.x code vocabulary; the 4.0 code is the same in upper case (#8885).
+      assert.equal(error.code.toUpperCase(), rootDotNegativeVector.expected_outcome.error_code);
       return true;
     });
   });
@@ -144,7 +145,7 @@ describe('brand response authorization cross-check vectors', () => {
     const input = JSON.parse(JSON.stringify(trusted.input));
     const [jwks] = Object.values(input.jwks_by_uri);
     jwks.keys[0].key_ops = 'verify';
-    assert.equal(assessBrandResponseAuthorization(input).reason, 'key_purpose_invalid');
+    assert.equal(assessBrandResponseAuthorization(input).reason, 'KEY_PURPOSE_INVALID');
   });
 
   it('uses house agents only when the matched inline brand has no override', () => {
@@ -167,7 +168,7 @@ describe('brand response authorization cross-check vectors', () => {
     assert.equal(validateBrandJson(input.brand_json), true, JSON.stringify(validateBrandJson.errors));
     assert.equal(
       assessBrandResponseAuthorization(input).reason,
-      'agent_authorization_ambiguous',
+      'AGENT_AUTHORIZATION_AMBIGUOUS',
     );
   });
 

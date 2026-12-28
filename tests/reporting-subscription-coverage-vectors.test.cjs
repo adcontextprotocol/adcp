@@ -198,7 +198,8 @@ test('reason-codes.json is well formed: unique codes, known rules, one owed defa
   const seen = new Set();
   assert.deepEqual(sorted(Object.keys(reasonCodes.rules)), sorted(reasonCodes.rule_order));
   for (const reason of reasonCodes.reasons) {
-    assert.match(reason.code, /^[a-z][a-z_]*(?::[a-z][a-z_]*)?$/, reason.code);
+    // excluded: and gap: carry the wire reason after the colon, UPPER_SNAKE_CASE since #8885.
+    assert.match(reason.code, /^[a-z][a-z_]*(?::(?:[a-z][a-z_]*|[A-Z][A-Z_]*))?$/, reason.code);
     assert.ok(!seen.has(reason.code), `duplicate ${reason.code}`);
     seen.add(reason.code);
     assert.ok(['owed', 'not_owed'].includes(reason.verdict), `${reason.code}: verdict`);
