@@ -647,7 +647,7 @@ async function runTests() {
         {
           "event_id": "evt_purchase_12345",
           "event_type": "purchase",
-          "event_time": "2026-01-15T14:30:00Z",
+          "occurred_at": "2026-01-15T14:30:00Z",
           "action_source": "website",
           "event_source_url": "https://www.example.com/checkout/confirm",
           "user_match": {
@@ -659,7 +659,7 @@ async function runTests() {
             "value": 149.99,
             "currency": "USD",
             "order_id": "order_98765",
-            "num_items": 3,
+            "item_count": 3,
             "contents": [
               { "id": "SKU-1234", "quantity": 2, "price": 49.99 },
               { "id": "SKU-5678", "quantity": 1, "price": 50.01 }
@@ -669,7 +669,7 @@ async function runTests() {
         {
           "event_id": "evt_lead_67890",
           "event_type": "lead",
-          "event_time": "2026-01-15T15:00:00Z",
+          "occurred_at": "2026-01-15T15:00:00Z",
           "action_source": "website",
           "user_match": {
             "uids": [{ "type": "uid2", "value": "AbC123XyZ..." }]
@@ -678,7 +678,7 @@ async function runTests() {
         {
           "event_id": "evt_refund_001",
           "event_type": "refund",
-          "event_time": "2026-01-16T10:00:00Z",
+          "occurred_at": "2026-01-16T10:00:00Z",
           "action_source": "system_generated",
           "user_match": {
             "hashed_phone": "b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3"
@@ -692,7 +692,7 @@ async function runTests() {
         {
           "event_id": "evt_follow_001",
           "event_type": "follow",
-          "event_time": "2026-01-16T11:00:00Z",
+          "occurred_at": "2026-01-16T11:00:00Z",
           "action_source": "system_generated",
           "surface": {
             "category": "owned_property",
@@ -707,7 +707,7 @@ async function runTests() {
         {
           "event_id": "evt_watch_001",
           "event_type": "watch_milestone",
-          "event_time": "2026-01-16T11:05:00Z",
+          "occurred_at": "2026-01-16T11:05:00Z",
           "action_source": "system_generated",
           "surface": {
             "category": "owned_property",
@@ -720,7 +720,7 @@ async function runTests() {
           },
           "custom_data": {
             "content_ids": ["episode_001"],
-            "progress_percent": 75
+            "progress_percentage": 75
           }
         }
       ]
@@ -733,7 +733,7 @@ async function runTests() {
     {
       "event_id": "evt_watch_missing_threshold",
       "event_type": "watch_milestone",
-      "event_time": "2026-01-16T11:05:00Z"
+      "occurred_at": "2026-01-16T11:05:00Z"
     },
     '/schemas/core/event.json',
     'watch_milestone requires custom_data with a progress threshold',
@@ -744,14 +744,14 @@ async function runTests() {
     {
       "event_id": "evt_watch_missing_progress",
       "event_type": "watch_milestone",
-      "event_time": "2026-01-16T11:05:00Z",
+      "occurred_at": "2026-01-16T11:05:00Z",
       "custom_data": {
         "content_ids": ["episode_001"]
       }
     },
     '/schemas/core/event.json',
-    'watch_milestone custom_data requires progress_percent or progress_seconds',
-    ['progress_percent', 'progress_seconds']
+    'watch_milestone custom_data requires progress_percentage or progress_seconds',
+    ['progress_percentage', 'progress_seconds']
   );
 
   await validateExample(
@@ -881,7 +881,7 @@ async function runTests() {
         "role": "agency"
       },
       "declared_at": "2026-02-15T14:35:00Z",
-      "created_time": "2026-02-15T14:30:00Z",
+      "created_at": "2026-02-15T14:30:00Z",
       "disclosure": {
         "required": true,
         "jurisdictions": [

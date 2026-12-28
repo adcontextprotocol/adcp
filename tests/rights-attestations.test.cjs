@@ -73,7 +73,7 @@ function readbackMatchesGrant(readback, constraints, evaluationTime, evaluator, 
     && candidate.attestation_refs?.some(reference => canonicalize(reference) === canonicalize(readback.reference))
   ));
   const { action_binding: actionBinding } = readback.evaluation;
-  const validUntil = finiteTime(readback.evaluation.valid_until);
+  const validUntil = finiteTime(readback.evaluation.expires_at);
   const locallyStored = evaluationStore.get(evaluationStoreKey(evaluator, readback.evaluation.reference_digest));
   return Boolean(
     constraint
@@ -325,7 +325,7 @@ function evaluateRights(input) {
   const credentialStart = finiteTime(credential.valid_from);
   const credentialEnd = finiteTime(credential.valid_until);
   const constraintStart = finiteTime(constraint.valid_from);
-  const constraintEnd = finiteTime(constraint.valid_until);
+  const constraintEnd = finiteTime(constraint.expires_at);
   const checkedAt = finiteTime(revocation.checked_at);
   const statusEnd = finiteTime(revocation.valid_until);
   if ([now, credentialStart, credentialEnd, constraintStart, constraintEnd, checkedAt, statusEnd].includes(null)) {
@@ -509,7 +509,7 @@ describe('rights attestation domain vectors', () => {
             evaluated_at: fixture.evaluation_time,
             evaluated_by: 'https://seller.example/adcp',
             ...(actual.revocationCheckedAt ? { revocation_checked_at: actual.revocationCheckedAt } : {}),
-            ...(actual.evaluationValidUntil ? { valid_until: actual.evaluationValidUntil } : {}),
+            ...(actual.evaluationValidUntil ? { expires_at: actual.evaluationValidUntil } : {}),
             action_binding: {
               action_type: fixture.action_type,
               action_id: input.constraint.rights_id,
@@ -557,7 +557,7 @@ describe('rights attestation domain vectors', () => {
         evaluated_at: fixture.evaluation_time,
         evaluated_by: 'https://seller.example/adcp',
         revocation_checked_at: actual.revocationCheckedAt,
-        valid_until: actual.evaluationValidUntil,
+        expires_at: actual.evaluationValidUntil,
         action_binding: {
           action_type: fixture.action_type,
           action_id: 'rgt_other',
@@ -576,7 +576,7 @@ describe('rights attestation domain vectors', () => {
     ), false);
 
     readback.evaluation.action_binding.action_id = readback.rights_id;
-    readback.evaluation.valid_until = '2026-08-06T11:59:59Z';
+    readback.evaluation.expires_at = '2026-08-06T11:59:59Z';
     store = localEvaluationStore(readback);
     assert.equal(readbackMatchesGrant(
       readback,
@@ -586,7 +586,7 @@ describe('rights attestation domain vectors', () => {
       store,
     ), false);
 
-    readback.evaluation.valid_until = actual.evaluationValidUntil;
+    readback.evaluation.expires_at = actual.evaluationValidUntil;
     assert.equal(readbackMatchesGrant(
       readback,
       [input.constraint],

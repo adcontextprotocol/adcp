@@ -154,14 +154,14 @@ test('billing subscriptions are official and receipt-reconciled', () => {
 
 test('sync_principal accepts the section and get_principal reads it back', () => {
   const request = validate('/schemas/protocol/sync-principal-request.json');
-  assert.ok(request({ idempotency_key: 'c6a0f1e2-1d0b-4d8e-9a65-0f9b3c2e7a11', configuration: { reporting_subscriptions: [allAccounts] } }), JSON.stringify(request.errors));
-  assert.ok(request({ idempotency_key: 'c6a0f1e2-1d0b-4d8e-9a65-0f9b3c2e7a12', configuration: { reporting_subscriptions: [] } }), '[] deactivates all');
+  assert.ok(request({ idempotency_key: 'c6a0f1e2-1d0b-4d8e-9a65-0f9b3c2e7a11', config: { reporting_subscriptions: [allAccounts] } }), JSON.stringify(request.errors));
+  assert.ok(request({ idempotency_key: 'c6a0f1e2-1d0b-4d8e-9a65-0f9b3c2e7a12', config: { reporting_subscriptions: [] } }), '[] deactivates all');
   const schema = read('protocol/sync-principal-request.json');
   for (const keyword of ['oneOf', 'anyOf', 'if', 'not']) assert.equal(schema[keyword], undefined, `no top-level ${keyword}`);
   assert.match(schema['x-adcp-validation'].reporting_subscriptions, /delivery_config_id/);
 
   const state = validate('/schemas/core/principal-state.json');
-  const current = { subscription_id: 'analytics-daily', subscription_version: 1, state: 'active', accepted_at: '2026-11-01T00:00:00Z', destination_ref: 'dest_01', configuration: allAccounts };
+  const current = { subscription_id: 'analytics-daily', subscription_version: 1, state: 'active', accepted_at: '2026-11-01T00:00:00Z', destination_ref: 'dest_01', config: allAccounts };
   assert.ok(state({ reporting_subscriptions: [current] }), JSON.stringify(state.errors));
   assert.equal(state({ reporting_subscriptions: [{ ...current, state: 'action_required' }] }), false, 'action_required needs issues');
   assert.equal(state({ reporting_subscriptions: [{ ...current, state: 'inactive' }] }), false, 'inactive needs deactivated_at');
@@ -173,7 +173,7 @@ test('sync_principal accepts the section and get_principal reads it back', () =>
 
 test('lost authority is reported in the caller\'s own subscription state', () => {
   const state = validate('/schemas/core/reporting-subscription-state.json');
-  const current = { subscription_id: 'analytics-daily', subscription_version: 1, state: 'active', accepted_at: '2026-11-01T00:00:00Z', configuration: allAccounts };
+  const current = { subscription_id: 'analytics-daily', subscription_version: 1, state: 'active', accepted_at: '2026-11-01T00:00:00Z', config: allAccounts };
   const revoked = { account_id: 'acc_7', unauthorized_at: '2026-11-20T09:00:00Z', last_owed_period_end: '2026-11-20T05:00:00Z', withheld_period_count: 1, withheld_reporting_obligation_ids: ['obl_1'] };
   assert.ok(state({ ...current, accounts_unauthorized: [revoked], accounts_unauthorized_count: 1 }), JSON.stringify(state.errors));
   const { withheld_period_count: _w, ...noCount } = revoked;
@@ -431,7 +431,7 @@ test('coverage readback: per-package exceptions, timezone cutovers, discoverable
   assert.ok(v({ ...base, status: 'action_required', pending_action: review, excluded: [{ reason: 'capacity', from: '2026-11-03T05:00:00Z' }, { reason: 'action_required', from: '2026-11-03T05:00:00Z' }] }), JSON.stringify(v.errors));
 
   const state = validate('/schemas/core/reporting-subscription-state.json');
-  const current = { subscription_id: 'analytics-daily', subscription_version: 2, state: 'active', accepted_at: '2026-11-01T00:00:00Z', configuration: allAccounts };
+  const current = { subscription_id: 'analytics-daily', subscription_version: 2, state: 'active', accepted_at: '2026-11-01T00:00:00Z', config: allAccounts };
   assert.ok(state({ ...current, accounts_with_exceptions: [{ account_id: 'acc_1', reasons: ['capacity', 'offering_unsupported'] }], accounts_with_exceptions_count: 1 }), JSON.stringify(state.errors));
   assert.equal(state({ ...current, accounts_with_exceptions: [{ account_id: 'acc_1', reasons: [] }], accounts_with_exceptions_count: 1 }), false, 'reasons required');
   const prior = Array.from({ length: 40 }, (_, i) => ({ subscription_version: i + 1, accepted_at: '2026-10-01T00:00:00Z', superseded_at: '2026-10-02T00:00:00Z' }));
@@ -524,14 +524,14 @@ function capabilities({ subscriptions = true, section = true, feature = true, ta
         grain: 'media_buy-day',
         primary_keys: ['account_id', 'media_buy_id', 'period_start'],
       },
-      schedule: { period_duration: 'P1D', alignment: 'account_timezone', delivery_sla: 'PT4H' },
+      schedule: { period_duration: 'P1D', alignment: 'account_timezone', delivery_sla_duration: 'PT4H' },
       supported_finality: ['official'],
       reconciliation_mode: 'delivery_only',
     }],
     automated_recovery_window_seconds: 3600,
     status_retention_days: 30,
   };
-  if (tasks) reportingDelivery.configuration_tasks = tasks;
+  if (tasks) reportingDelivery.config_tasks = tasks;
   const withLegacy = legacyTask === undefined ? !tasks || tasks.includes('sync_accounts') : legacyTask;
   if (withLegacy) reportingDelivery.configuration_task = 'sync_accounts';
   if (subscriptions) reportingDelivery.subscriptions = { supported: true, max_accounts: 500, backfill_on_regrant: false, dimensions: ['package', 'creative'] };
@@ -556,7 +556,7 @@ function capabilities({ subscriptions = true, section = true, feature = true, ta
   return doc;
 }
 
-test('advertising subscriptions requires the feature id, the section, and sync_principal in configuration_tasks', () => {
+test('advertising subscriptions requires the feature id, the section, and sync_principal in config_tasks', () => {
   const v = validate('/schemas/protocol/get-adcp-capabilities-response.json');
   assert.ok(v(capabilities()), JSON.stringify(v.errors));
   assert.ok(v(capabilities({ subscriptions: false, section: false, feature: false, tasks: null })), `pre-3.3 shape still validates: ${JSON.stringify(v.errors)}`);
@@ -565,11 +565,11 @@ test('advertising subscriptions requires the feature id, the section, and sync_p
   assert.equal(v(capabilities({ feature: false })), false, 'subscriptions without media_buy.reporting_subscriptions');
   assert.equal(v(capabilities({ section: false })), false, 'subscriptions without the sync_principal section');
   assert.equal(v(capabilities({ subscriptions: false })), false, 'section without the subscriptions block');
-  assert.equal(v(capabilities({ tasks: null })), false, 'subscriptions without configuration_tasks');
+  assert.equal(v(capabilities({ tasks: null })), false, 'subscriptions without config_tasks');
   assert.equal(v(capabilities({ tasks: ['sync_accounts'] })), false, 'subscriptions without sync_principal listed');
   assert.equal(v(capabilities({ subscriptions: false, section: false, tasks: ['sync_principal', 'sync_accounts'] })), false, 'sync_principal listed without subscriptions');
   assert.ok(v(capabilities({ tasks: ['sync_principal'] })), `a seller may list sync_principal alone: ${JSON.stringify(v.errors)}`);
-  assert.equal(v(capabilities({ tasks: ['sync_principal'], legacyTask: true })), false, 'configuration_task without sync_accounts in configuration_tasks');
+  assert.equal(v(capabilities({ tasks: ['sync_principal'], legacyTask: true })), false, 'configuration_task without sync_accounts in config_tasks');
   assert.equal(v(capabilities({ tasks: ['sync_principal', 'sync_accounts'], legacyTask: false })), false, 'sync_accounts listed without configuration_task');
   assert.equal(v(capabilities({ subscriptions: false, section: false, feature: false, tasks: null, legacyTask: false })), false, 'pre-3.3 shape still needs configuration_task');
 });
@@ -581,7 +581,7 @@ test('configuration_task stays the unchanged sync_accounts constant', () => {
   assert.equal(caps.required.includes('configuration_task'), false, 'relaxed: present iff sync_accounts is served');
   assert.match(caps.properties.configuration_task.description, /MUST serve sync_accounts registration to them/);
   assert.match(read('core/account.json').properties.revision.description, /do not increment it/);
-  assert.deepEqual(caps.properties.configuration_tasks.items.enum, ['sync_principal', 'sync_accounts']);
+  assert.deepEqual(caps.properties.config_tasks.items.enum, ['sync_principal', 'sync_accounts']);
   assert.equal(caps.properties.subscriptions['x-status'], 'experimental');
 });
 
@@ -667,8 +667,8 @@ test('prior_versions carry the configuration each version had', () => {
   const state = read('core/reporting-subscription-state.json');
   assert.equal(state.properties.prior_versions.items.$ref, '#/definitions/ReportingSubscriptionPriorVersion');
   const item = state.definitions.ReportingSubscriptionPriorVersion;
-  assert.equal(item.properties.configuration.$ref, '/schemas/core/reporting-subscription.json');
-  assert.match(item.properties.configuration.description, /Sellers MUST include it/);
+  assert.equal(item.properties.config.$ref, '/schemas/core/reporting-subscription.json');
+  assert.match(item.properties.config.description, /Sellers MUST include it/);
 });
 
 test('sub-daily local periods restart at each local midnight, not at 1970 offsets', () => {
@@ -705,10 +705,10 @@ test('period arithmetic and cutover edge cases are pinned (3.3.0-beta.3)', () =>
   assert.match(v.coverage, /the later of the reactivation instant listed in inactive_intervals and the end of the last period owed before the deactivation/);
   assert.match(read('core/reporting-delivery-capabilities.json').properties.status_retention_days.description, /exact 24-hour days/);
   const schedule = validate('/schemas/core/reporting-schedule.json');
-  const cycle = { alignment: 'billing_cycle', period_anchor: '2026-01-01T05:00:00Z', period_timezone: 'America/New_York', delivery_sla: 'P1D' };
+  const cycle = { alignment: 'billing_cycle', period_anchor: '2026-01-01T05:00:00Z', period_timezone: 'America/New_York', delivery_sla_duration: 'P1D' };
   assert.ok(schedule({ ...cycle, period_duration: 'P1M' }), JSON.stringify(schedule.errors));
   for (const d of ['PT1H', 'P0DT6H']) assert.equal(schedule({ ...cycle, period_duration: d }), false, `billing_cycle ${d}`);
-  assert.ok(schedule({ alignment: 'account_timezone', period_duration: 'PT1H', delivery_sla: 'PT1H' }), 'sub-daily stays valid for local alignments');
+  assert.ok(schedule({ alignment: 'account_timezone', period_duration: 'PT1H', delivery_sla_duration: 'PT1H' }), 'sub-daily stays valid for local alignments');
 });
 
 // Billing cutovers (3.3.0-beta.3): a billing feed owes the sub-period stretch as a stub.
@@ -893,7 +893,7 @@ test('per-account state is bounded inline and paged through get_principal', () =
   for (const keyword of ['oneOf', 'anyOf', 'if', 'not']) assert.equal(schema.properties[keyword], undefined);
 
   const res = validate('/schemas/protocol/get-principal-response.json');
-  const current = { kind: 'current', principal_id: 'pr_1', principal_kind: 'buyer_agent', configuration_version: 'v1', configuration: { reporting_subscriptions: [] } };
+  const current = { kind: 'current', principal_id: 'pr_1', principal_kind: 'buyer_agent', config_version: 'v1', config: { reporting_subscriptions: [] } };
   const page = { subscription_id: 'analytics-daily', list: 'accounts_unauthorized', accounts_unauthorized: [{ account_id: 'acc_7', unauthorized_at: '2026-11-20T09:00:00Z', withheld_period_count: 0 }], pagination: { has_more: false } };
   assert.ok(res({ status: 'completed', result: { ...current, reporting_subscription_page: page } }), JSON.stringify(res.errors));
   assert.equal(res({ status: 'completed', result: { ...current, reporting_subscription_page: { ...page, list: 'prior_versions' } } }), false, 'the property named by list is present');
@@ -925,7 +925,7 @@ test('managed-delivery row schemas declare account_id for subscription delivery'
 // Flight in force at instant X: the earliest flight_history entry recorded after X, else the current flight.
 function flightAt(current, history, when) {
   const later = history.filter(h => Date.parse(h.recorded_at) > when).sort((a, b) => Date.parse(a.recorded_at) - Date.parse(b.recorded_at));
-  return later.length ? { start: later[0].start_time, stop: later[0].stop_time } : current;
+  return later.length ? { start: later[0].start_time, stop: later[0].end_time } : current;
 }
 
 test('flight_history lets a buyer recompute past periods after a retroactive edit', () => {
@@ -937,7 +937,7 @@ test('flight_history lets a buyer recompute past periods after a retroactive edi
     assert.equal(field['x-status'], 'experimental', file);
     assert.equal(field['x-added-in'], '3.3.0', file);
     assert.equal(field.maxItems, 64, file);
-    assert.deepEqual(field.items.required, ['recorded_at', 'start_time', 'stop_time'], file);
+    assert.deepEqual(field.items.required, ['recorded_at', 'start_time', 'end_time'], file);
     assert.match(field.description, /MUST list every retroactive edit recorded within the last status_retention_days/, file);
     assert.match(field.description, /a seller MUST refuse a retroactive edit that would exceed that with INVALID_STATE/, file);
     assert.match(field.description, /The flight in force at an instant X is the one in the earliest entry recorded after X/, file);
@@ -946,7 +946,7 @@ test('flight_history lets a buyer recompute past periods after a retroactive edi
 
   // Daily periods at UTC-5. Flight Nov 2 - Nov 10. On Nov 6 at 12:00Z the seller shortens end_time to Nov 4 (retroactive).
   const current = { start: '2026-11-02T05:00:00Z', stop: '2026-11-04T05:00:00Z' };
-  const history = [{ recorded_at: '2026-11-06T12:00:00Z', start_time: '2026-11-02T05:00:00Z', stop_time: '2026-11-10T05:00:00Z' }];
+  const history = [{ recorded_at: '2026-11-06T12:00:00Z', start_time: '2026-11-02T05:00:00Z', end_time: '2026-11-10T05:00:00Z' }];
   const owed = [];
   for (let start = Date.parse('2026-11-02T05:00:00Z'); start < Date.parse('2026-11-12T05:00:00Z'); start += DAY) {
     const f = flightAt(current, history, start + DAY);
@@ -1069,13 +1069,13 @@ test('the schema refuses exactly the mixed durations the period rule refuses und
         assert.equal(error.detail, 'invalid_period_duration', duration);
         modelAccepts = false;
       }
-      const base = { period_duration: duration, alignment, delivery_sla: 'PT6H' };
+      const base = { period_duration: duration, alignment, delivery_sla_duration: 'PT6H' };
       assert.equal(schedule({ ...base, ...installed }), modelAccepts, `reporting-schedule ${alignment} ${duration}: ${JSON.stringify(schedule.errors)}`);
       assert.equal(offering({ ...base, ...advertised }), modelAccepts, `reporting-schedule-offering ${alignment} ${duration}: ${JSON.stringify(offering.errors)}`);
     }
   }
   // utc keeps mixed durations: "With those alignments" names only the local ones.
-  assert.ok(schedule({ period_duration: 'P1DT12H', alignment: 'utc', delivery_sla: 'PT6H' }));
+  assert.ok(schedule({ period_duration: 'P1DT12H', alignment: 'utc', delivery_sla_duration: 'PT6H' }));
   assert.match(read('core/reporting-schedule.json')['x-adcp-validation'].period_generation, /cannot mix non-zero date and time components \(P1DT12H; P1DT0H is a date duration\)/);
 });
 

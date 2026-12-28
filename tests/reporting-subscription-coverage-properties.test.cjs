@@ -82,7 +82,7 @@ function offering(id, duration, alignment, dims = ['package']) {
   return {
     offering_id: id, feed_purpose: 'analytics', report_definition_id: `rd_${id}`,
     report_definition_uri: `https://seller.example/report-definitions/${id}.json`, report_definition_sha256: 'b'.repeat(64),
-    reporting_profile: PROFILE, schedule: { period_duration: duration, alignment, delivery_sla: 'PT6H' },
+    reporting_profile: PROFILE, schedule: { period_duration: duration, alignment, delivery_sla_duration: 'PT6H' },
     supported_finality: ['official'], reconciliation_mode: 'delivery_only', standard_dimensions: dims,
   };
 }
@@ -233,7 +233,7 @@ forAll('an extension never makes an elapsed period owed', r => {
   extended.buys[0] = {
     ...buy,
     end_time: iso(Date.parse(buy.end_time) + r.int(1, 6 * 24) * HOUR),
-    flight_history: [{ recorded_at: iso(replacedAt), start_time: buy.start_time, stop_time: buy.canceled_at && Date.parse(buy.canceled_at) < Date.parse(buy.end_time) ? buy.canceled_at : buy.end_time }],
+    flight_history: [{ recorded_at: iso(replacedAt), start_time: buy.start_time, end_time: buy.canceled_at && Date.parse(buy.canceled_at) < Date.parse(buy.end_time) ? buy.canceled_at : buy.end_time }],
   };
   delete extended.buys[0].canceled_at;
   const resolvedBefore = rows => rows.filter(row => Date.parse(row.period_end) < replacedAt).map(row => JSON.stringify(row));

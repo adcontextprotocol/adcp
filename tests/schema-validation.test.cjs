@@ -1038,7 +1038,7 @@ async function runTests() {
     const validate = await testAjv.compileAsync(responseSchema);
     const baseResponse = {
       status: 'completed',
-      query_summary: { total_matching: 1, returned: 1 },
+      query_summary: { total_count: 1, returned: 1 },
       pagination: { has_more: false },
       creatives: [
         {
@@ -1217,8 +1217,8 @@ async function runTests() {
           action: 'increase_budget',
           mode: 'self_serve',
           sla: {
-            response_max: 'PT5M',
-            completion_max: 'PT1H'
+            max_response_duration: 'PT5M',
+            max_completion_duration: 'PT1H'
           }
         }]
       }],

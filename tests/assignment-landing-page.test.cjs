@@ -74,7 +74,7 @@ test('complete list/get responses validate effective assignment landing pages', 
       schema: 'creative/list-creatives-response.json',
       data: {
         status: 'completed',
-        query_summary: { total_matching: 1, returned: 1 },
+        query_summary: { total_count: 1, returned: 1 },
         pagination: { has_more: false },
         creatives: [{
           creative_id: 'hero', name: 'Hero', format_kind: 'image', status: 'approved',

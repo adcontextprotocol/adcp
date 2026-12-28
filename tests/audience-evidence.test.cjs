@@ -84,10 +84,10 @@ function admissible(evidence, requirements, attestationPairs = []) {
   if (requirements.excluded_providers?.some(provider => brandKey(provider) === brandKey(evidence.provider))) return false;
   if (requirements.accepted_subject_types && !requirements.accepted_subject_types.includes(evidence.subject_type)) return false;
   if (requirements.accepted_resolution_methods && !requirements.accepted_resolution_methods.includes(evidence.resolution_method)) return false;
-  if (requirements.minimum_confidence !== undefined && (evidence.confidence ?? -1) < requirements.minimum_confidence) return false;
-  if (requirements.maximum_age) {
-    const allowedAge = durationMs(requirements.maximum_age);
-    if (!allowedAge || Date.parse(fixture.evaluation_time) - Date.parse(evidence.last_updated) > allowedAge) return false;
+  if (requirements.min_confidence !== undefined && (evidence.confidence ?? -1) < requirements.min_confidence) return false;
+  if (requirements.max_age) {
+    const allowedAge = durationMs(requirements.max_age);
+    if (!allowedAge || Date.parse(fixture.evaluation_time) - Date.parse(evidence.updated_at) > allowedAge) return false;
   }
   if (requirements.methodology_documentation_required && !evidence.methodology_url) return false;
   if (requirements.independent_attestation_required) {
@@ -227,7 +227,7 @@ describe('audience evidence vectors', () => {
     assert.equal(validateRequirements({
       requirement_mode: 'required',
       evidence_presence: 'required',
-      maximum_age: { interval: 1, unit: 'campaign' },
+      max_age: { interval: 1, unit: 'campaign' },
     }), false);
 
     assert.equal(validateRequirements({

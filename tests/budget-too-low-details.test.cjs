@@ -18,7 +18,7 @@ function documentationExamples() {
 }
 
 test('legacy budget details keep undeclared periods and seller-specific context', () => {
-  for (const details of [{}, { minimum_budget: 500, currency: 'GBP' }, { seller_floor: 'campaign' }]) {
+  for (const details of [{}, { min_budget: 500, currency: 'GBP' }, { seller_floor: 'campaign' }]) {
     assert.equal(validate(details), true, JSON.stringify(validate.errors));
     assert.equal(Object.hasOwn(details, 'basis'), false);
   }
@@ -26,7 +26,7 @@ test('legacy budget details keep undeclared periods and seller-specific context'
 
 test('daily bid floors distinguish the constrained amount from the contributing bid', () => {
   const details = {
-    minimum_budget: 30,
+    min_budget: 30,
     currency: 'GBP',
     budget_field: 'packages[0].daily_budget_cap',
     basis: 'daily',
@@ -37,18 +37,18 @@ test('daily bid floors distinguish the constrained amount from the contributing 
   const withoutRequestField = { ...details };
   delete withoutRequestField.related_field;
   assert.equal(validate(withoutRequestField), true, JSON.stringify(validate.errors));
-  assert.equal(validate({ minimum_budget: 500, currency: 'GBP', basis: 'lifetime', constraint: 'product_minimum' }), true);
+  assert.equal(validate({ min_budget: 500, currency: 'GBP', basis: 'lifetime', constraint: 'product_minimum' }), true);
 });
 
 test('bid is a constraint cause, not a budget period', () => {
-  assert.equal(validate({ minimum_budget: 30, currency: 'GBP', basis: 'bid' }), false);
+  assert.equal(validate({ min_budget: 30, currency: 'GBP', basis: 'bid' }), false);
   assert.ok(validate.errors.some(error => error.instancePath === '/basis'));
   assert.equal(validate({ basis: 'daily', constraint: 'seller_campaign_floor' }), true);
 });
 
 test('typed recovery fields reject malformed values', () => {
   for (const details of [
-    { minimum_budget: '30' },
+    { min_budget: '30' },
     { basis: null },
     { basis: 7 },
     { constraint: '' },
@@ -90,7 +90,7 @@ test('documented bid-only update keeps its issue pointer separate from the retai
   assert.equal(error.details.related_field, error.field);
   assert.equal(error.details.budget_field, 'packages[0].daily_budget_cap');
   assert.notEqual(error.details.budget_field, error.field);
-  assert.equal(error.details.minimum_budget, row.bidding.bid_amount);
+  assert.equal(error.details.min_budget, row.bidding.bid_amount);
 
   const diagnostic = { ...error.details };
   delete diagnostic.budget_field;

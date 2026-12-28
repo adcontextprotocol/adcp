@@ -32,7 +32,7 @@ test('flat-rate DOOH parameters express seller-packaged slot contiguity', async 
     pricing_model: 'flat_rate',
     currency: 'USD',
     fixed_price: 5000,
-    parameters: {
+    params: {
       type: 'dooh',
       sov_percentage: 25,
       slot_span: 2,
@@ -43,13 +43,13 @@ test('flat-rate DOOH parameters express seller-packaged slot contiguity', async 
   assert.equal(validate(option), true, JSON.stringify(validate.errors));
   assert.equal(validate({
     ...option,
-    parameters: { ...option.parameters, slot_span: 0 },
+    params: { ...option.params, slot_span: 0 },
   }), false);
-  assert.match(schema.properties.parameters.properties.sov_percentage.description, /divide sov_percentage by 100/);
-  assert.match(schema.properties.parameters.properties.sov_percentage.description, /time-weighted/);
-  assert.match(schema.properties.parameters.properties.loop_position.description, /open string/);
-  assert.equal(schema.properties.parameters.properties.slot_span['x-added-in'], '3.2.0');
-  assert.equal(schema.properties.parameters.properties.loop_position['x-added-in'], '3.2.0');
+  assert.match(schema.properties.params.properties.sov_percentage.description, /divide sov_percentage by 100/);
+  assert.match(schema.properties.params.properties.sov_percentage.description, /time-weighted/);
+  assert.match(schema.properties.params.properties.loop_position.description, /open string/);
+  assert.equal(schema.properties.params.properties.slot_span['x-added-in'], '3.2.0');
+  assert.equal(schema.properties.params.properties.loop_position['x-added-in'], '3.2.0');
 });
 
 test('delivery SOV descriptions align scales and duration weighting', () => {
@@ -75,7 +75,7 @@ test('sales-dooh storyboard anchors unequal-segment time share', () => {
     .find(phase => phase.id === 'delivery')
     .steps.find(step => step.id === 'simulate_delivery');
 
-  assert.deepEqual(option.parameters, {
+  assert.deepEqual(option.params, {
     type: 'dooh',
     sov_percentage: 25,
     slot_span: 2,
@@ -112,8 +112,8 @@ test('sales-dooh selects the flat-rate offer by its bound handle, seed first', (
   assert.equal(clause(product, '/format_options/0/format_kind').value, 'image');
   assert.equal(clause(flatRate, '/pricing_model').value, 'flat_rate');
   assert.equal(clause(flatRate, '/currency').value, 'USD');
-  assert.equal(clause(flatRate, '/parameters/type').value, 'dooh');
-  for (const pointer of ['/parameters/sov_percentage', '/parameters/slot_span']) {
+  assert.equal(clause(flatRate, '/params/type').value, 'dooh');
+  for (const pointer of ['/params/sov_percentage', '/params/slot_span']) {
     assert.equal(clause(flatRate, pointer).operator, 'present');
   }
 

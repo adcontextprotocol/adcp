@@ -1,7 +1,7 @@
 /**
  * audience_targeting without inline member push (#8936).
  *
- * supported_identifier_types and minimum_audience_size describe matching of
+ * supported_identifier_types and min_audience_size describe matching of
  * pushed members, so they are required only when the seller accepts inline
  * member push: supported_activation_methods is absent (the 3.2 meaning) or
  * includes the sync_audiences pattern. A seller that declares
@@ -32,7 +32,7 @@ function newAjv() {
 const SYNC_AUDIENCES = { pattern: 'sync_audiences' };
 const DATASET_QUERY = { pattern: 'dataset_query', vendor: { domain: 'data-cloud.example' } };
 const PLATFORM_DISTRIBUTION = { pattern: 'platform_distribution', vendor: { domain: 'activation-hub.example' } };
-const MATCHING = { supported_identifier_types: ['hashed_email'], minimum_audience_size: 100 };
+const MATCHING = { supported_identifier_types: ['hashed_email'], min_audience_size: 100 };
 
 function capabilities(audienceTargeting) {
   return {
@@ -87,26 +87,26 @@ describe('audience_targeting member-push requirements', () => {
 
     it('accepts a seller without inline push that still declares matching fields', () => {
       accepts({ ...MATCHING, supported_activation_methods: [DATASET_QUERY] }, 'no push, both fields');
-      accepts({ minimum_audience_size: 1000, supported_activation_methods: [DATASET_QUERY] }, 'no push, size only');
+      accepts({ min_audience_size: 1000, supported_activation_methods: [DATASET_QUERY] }, 'no push, size only');
     });
   });
 
   describe('negative vectors', () => {
     it('still requires both matching fields when supported_activation_methods is absent', () => {
       rejects({}, 'empty object keeps 3.2 required fields');
-      rejects({ supported_identifier_types: ['hashed_email'] }, 'missing minimum_audience_size');
-      rejects({ minimum_audience_size: 100 }, 'missing supported_identifier_types');
+      rejects({ supported_identifier_types: ['hashed_email'] }, 'missing min_audience_size');
+      rejects({ min_audience_size: 100 }, 'missing supported_identifier_types');
     });
 
     it('requires both matching fields when the sync_audiences pattern is declared', () => {
       rejects({ supported_activation_methods: [SYNC_AUDIENCES] }, 'push declared, no matching fields');
       rejects(
-        { minimum_audience_size: 100, supported_activation_methods: [DATASET_QUERY, SYNC_AUDIENCES] },
+        { min_audience_size: 100, supported_activation_methods: [DATASET_QUERY, SYNC_AUDIENCES] },
         'push declared, missing supported_identifier_types'
       );
       rejects(
         { supported_identifier_types: ['hashed_phone'], supported_activation_methods: [SYNC_AUDIENCES] },
-        'push declared, missing minimum_audience_size'
+        'push declared, missing min_audience_size'
       );
     });
 
@@ -117,9 +117,9 @@ describe('audience_targeting member-push requirements', () => {
         'supported_identifier_types keeps minItems'
       );
       assert.equal(
-        validateAudienceTargeting({ minimum_audience_size: 0, supported_activation_methods: [DATASET_QUERY] }),
+        validateAudienceTargeting({ min_audience_size: 0, supported_activation_methods: [DATASET_QUERY] }),
         false,
-        'minimum_audience_size keeps minimum'
+        'min_audience_size keeps minimum'
       );
       assert.equal(
         validateAudienceTargeting({ supported_activation_methods: [] }),
@@ -142,7 +142,7 @@ describe('audience_targeting member-push requirements', () => {
     assert.match(audienceTargeting.description, /does not promise inline member push/);
     assert.match(audienceTargeting.description, /UNSUPPORTED_FEATURE/);
     assert.equal(audienceTargeting.required, undefined, 'matching fields are required only through if/then');
-    assert.deepEqual(audienceTargeting.then.required, ['supported_identifier_types', 'minimum_audience_size']);
+    assert.deepEqual(audienceTargeting.then.required, ['supported_identifier_types', 'min_audience_size']);
 
     const request = readSchema('/schemas/media-buy/sync-audiences-request.json');
     assert.match(request.properties.audiences.description, /UNSUPPORTED_FEATURE/);

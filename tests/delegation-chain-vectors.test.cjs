@@ -18,7 +18,7 @@ const CONDITIONS = {
   },
   countries: (grant, { brand }) => !grant.countries || (brand.countries !== undefined && brand.countries.every((c) => grant.countries.includes(c))),
   valid_from: (grant, { check_time: now }) => !grant.valid_from || Date.parse(grant.valid_from) <= Date.parse(now),
-  valid_until: (grant, { check_time: now }) => !grant.valid_until || Date.parse(now) < Date.parse(grant.valid_until),
+  expires_at: (grant, { check_time: now }) => !grant.expires_at || Date.parse(now) < Date.parse(grant.expires_at),
   agents: (grant, { signer }) => !grant.agents || grant.agents.some((agent) => new URL(agent.url).origin === signer.origin),
 };
 /** A grant covers the claim when its scope, brands, countries, window, and agents[] all cover it. */
@@ -117,16 +117,16 @@ const PROOFS = {
   'first-grant-brands-denied': { cell: ['brands', 1], repair: coverBrand },
   'first-grant-countries-denied': { cell: ['countries', 1], repair: (i) => { first(i).countries = ['CA', 'US']; } },
   'first-grant-valid-from-denied': { cell: ['valid_from', 1], repair: (i) => { first(i).valid_from = '2026-09-01T00:00:00Z'; } },
-  'first-grant-valid-until-denied': { cell: ['valid_until', 1], repair: (i) => { first(i).valid_until = '2027-12-31T00:00:00Z'; } },
+  'first-grant-expires-at-denied': { cell: ['expires_at', 1], repair: (i) => { first(i).expires_at = '2027-12-31T00:00:00Z'; } },
   'first-grant-agents-denied': { cell: ['agents', 1], repair: (i) => { delete first(i).agents; } },
   'second-grant-scope-denied': { cell: ['scope', 2], repair: (i) => { second(i).scopes = ['adcp:media_buying']; } },
   'second-grant-brands-denied': { cell: ['brands', 2], repair: (i) => { second(i).profiles.adcp.brands = ['nova_motors']; } },
   'second-grant-countries-denied': { cell: ['countries', 2], repair: (i) => { second(i).countries.push('GB'); } },
   'second-grant-valid-from-denied': { cell: ['valid_from', 2], repair: (i) => { delete second(i).valid_from; } },
-  'second-grant-valid-until-denied': { cell: ['valid_until', 2], repair: (i) => { second(i).valid_until = '2027-06-30T00:00:00Z'; } },
+  'second-grant-expires-at-denied': { cell: ['expires_at', 2], repair: (i) => { second(i).expires_at = '2027-06-30T00:00:00Z'; } },
   'second-grant-agents-denied': { cell: ['agents', 2], repair: (i) => { second(i).agents[0].url = 'https://agents.orbit-platform.example/mcp'; } },
   'agents-origin-port-mismatch-denied': { repair: (i) => { first(i).agents[0].url = 'https://agents.orbit-platform.example/mcp'; } },
-  'valid-until-at-check-time-denied': { repair: (i) => { first(i).valid_until = '2027-06-30T00:00:00Z'; } },
+  'valid-until-at-check-time-denied': { repair: (i) => { first(i).expires_at = '2027-06-30T00:00:00Z'; } },
   'valid-from-at-check-time-authorizes': { chain: 'nova-holdings > pinnacle-agency' },
   'brand-without-countries-needs-global-grant-denied': { repair: (i) => { delete first(i).countries; } },
   'brand-without-brand-id-denied': { repair: (i) => { first(i).profiles.adcp.brands = ['*']; } },
@@ -150,11 +150,11 @@ const BREAKS = {
   brands: (g) => { g.profiles = { adcp: { brands: ['another_brand'] } }; },
   countries: (g) => { g.countries = ['AQ']; },
   valid_from: (g, i) => { g.valid_from = new Date(Date.parse(i.check_time) + 1000).toISOString(); },
-  valid_until: (g, i) => { g.valid_until = i.check_time; },
+  expires_at: (g, i) => { g.expires_at = i.check_time; },
   agents: (g) => { g.agents = [{ url: 'https://elsewhere.example/mcp' }]; },
 };
 /** The grant field each covering condition reads. */
-const FIELDS = { scope: 'scopes', brands: 'profiles.adcp.brands', countries: 'countries', valid_from: 'valid_from', valid_until: 'valid_until', agents: 'agents' };
+const FIELDS = { scope: 'scopes', brands: 'profiles.adcp.brands', countries: 'countries', valid_from: 'valid_from', expires_at: 'expires_at', agents: 'agents' };
 const POSITIONS = ['first', 'second'];
 
 const variant = (input, change) => { const copy = structuredClone(input); change(copy); return copy; };

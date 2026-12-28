@@ -286,14 +286,14 @@ test('proposal change terms expose seller-managed elapsed-time commitments', asy
     action: 'decrease_budget',
     service_mode: 'seller_managed',
     processing_sla: {
-      response_max: 'PT15M',
-      completion_max: 'PT24H',
+      max_response_duration: 'PT15M',
+      max_completion_duration: 'PT24H',
     },
     conditions: ['account_in_good_standing'],
     allowed_statuses: ['active', 'paused'],
     constraints: {
       kind: 'budget',
-      max_delta_percent: 20,
+      max_delta_percentage: 20,
       max_result_amount: { amount: 120000, currency: 'USD' },
     },
     terms_ref: 'change-policy-v2',
@@ -366,7 +366,7 @@ test('action projections use change_term_id; 4.0 removes the 3.1 terms_ref alias
     allowed_statuses: ['active', 'paused'],
     constraints: {
       kind: 'budget',
-      max_delta_percent: 25,
+      max_delta_percentage: 25,
     },
     terms_ref: 'https://seller.example/terms/change-rights',
   }), true, JSON.stringify(validateProductAction.errors));

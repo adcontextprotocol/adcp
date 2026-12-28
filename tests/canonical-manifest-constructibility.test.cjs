@@ -126,7 +126,7 @@ test('all supported slot names validate asset shapes, including arrays and nonca
     syncCreative,
     assets => ajv.getSchema('/schemas/creative/list-creatives-response.json')({
       status: 'completed',
-      query_summary: { total_matching: 1, returned: 1 },
+      query_summary: { total_count: 1, returned: 1 },
       pagination: { has_more: false },
       creatives: [{ creative_id: 'acme-banner', name: 'Acme', format_kind: 'html5', status: 'approved',
         created_at: '2026-10-18T00:00:00Z', updated_at: '2026-10-18T00:00:00Z', assets }]

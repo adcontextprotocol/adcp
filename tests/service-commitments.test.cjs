@@ -4,6 +4,7 @@ const path = require('node:path');
 const test = require('node:test');
 const Ajv = require('ajv');
 const addFormats = require('ajv-formats');
+const yaml = require('js-yaml');
 const { ensureBuiltSchemas, readBuiltSchema } = require('../scripts/built-schemas.cjs');
 
 ensureBuiltSchemas();
@@ -32,8 +33,8 @@ function accepts(validate, value) {
 function rejects(validate, value) {
   assert.equal(validate(value), false, `unexpectedly accepted ${JSON.stringify(value)}`);
 }
-const business = { clock: 'business', business_calendar_id: 'review_team_2027_q1', completion_max: 'P1D' };
-const escalation = { response_max: 'PT15M' };
+const business = { clock: 'business', business_calendar_id: 'review_team_2027_q1', max_completion_duration: 'P1D' };
+const escalation = { max_response_duration: 'PT15M' };
 const policy = { co_branding: 'none', landing_page: 'any', templates_available: false, review_sla: business };
 const report = {
   idempotency_key: 'critical-tracker-20270111-001',
@@ -55,22 +56,33 @@ const calendar = {
 
 const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
 
-test('SLA windows keep their 3.2.8 elapsed-time shape (#8501)', async () => {
+// 4.0 renames properties at listed sites (#8902). The v4 compatibility registry
+// records each rename; applying it to a released schema gives the 4.0 shape.
+function applyRegistryRenames(schema, site) {
+  const registry = yaml.load(fs.readFileSync(path.join(ROOT, 'static/compliance/source/universal/v4-compatibility.yaml'), 'utf8'));
+  const map = Object.assign({}, ...(registry.renames ?? [])
+    .filter((entry) => entry.site_3_3 === site && entry.properties)
+    .map((entry) => entry.properties));
+  const properties = Object.fromEntries(Object.entries(schema.properties).map(([name, value]) => [map[name] ?? name, value]));
+  return { ...schema, properties };
+}
+
+test('SLA windows keep their 3.2.8 elapsed-time shape under the 4.0 names (#8501, #8902)', async () => {
   const source = readJson(path.join(SOURCE, 'core/sla-window.json'));
   const released = readJson(path.join(ROOT, 'dist/schemas/3.2.8/core/sla-window.json'));
   const { $id: sourceId, ...sourceRest } = source;
-  const { $id: releasedId, ...releasedRest } = released;
+  const { $id: releasedId, ...releasedRest } = applyRegistryRenames(released, 'core/sla-window.json#');
   assert.equal(sourceId, '/schemas/core/sla-window.json');
   assert.match(releasedId, /\/3\.2\.8\/core\/sla-window\.json$/);
-  assert.deepEqual(sourceRest, releasedRest, 'core/sla-window.json must match its 3.2.8 publication');
+  assert.deepEqual(sourceRest, releasedRest, 'core/sla-window.json must match its 3.2.8 publication with the 4.0 renames applied');
 
   const validate = await compile('core/sla-window.json');
-  for (const value of [{}, escalation, { completion_max: 'PT24H' }, { response_max: 'PT4H', completion_max: 'PT2H' }]) accepts(validate, value);
+  for (const value of [{}, escalation, { max_completion_duration: 'PT24H' }, { max_response_duration: 'PT4H', max_completion_duration: 'PT2H' }]) accepts(validate, value);
   rejects(validate, { response_time_minutes: 15 });
   for (const value of [
-    { clock: 'elapsed', completion_max: 'P1D' },
+    { clock: 'elapsed', max_completion_duration: 'P1D' },
     business,
-    { business_calendar_id: 'review_team_2027_q1', completion_max: 'P1D' },
+    { business_calendar_id: 'review_team_2027_q1', max_completion_duration: 'P1D' },
   ]) rejects(validate, value);
 });
 
@@ -80,23 +92,23 @@ test('only creative review carries a business clock, which defaults to elapsed',
   assert.equal(schema.additionalProperties, true, 'a new 3.3 schema defaults to open (DR-0009, DR-0036)');
   assert.ok(!JSON.stringify(schema).includes('sla-window.json'), 'creative review must not compose the closed sla-window');
   const validate = await compile('core/creative-review-sla.json');
-  for (const value of [{ completion_max: 'PT24H' }, { clock: 'elapsed', completion_max: 'P1D' }, { response_max: 'PT4H', completion_max: 'PT2H' }]) accepts(validate, value);
-  accepts(validate, { completion_max: 'PT24H', later_minor_field: true });
+  for (const value of [{ max_completion_duration: 'PT24H' }, { clock: 'elapsed', max_completion_duration: 'P1D' }, { max_response_duration: 'PT4H', max_completion_duration: 'PT2H' }]) accepts(validate, value);
+  accepts(validate, { max_completion_duration: 'PT24H', later_minor_field: true });
   rejects(validate, {});
-  rejects(validate, { response_max: 'PT4H' });
-  rejects(validate, { clock: 'business_days', completion_max: 'P1D' });
+  rejects(validate, { max_response_duration: 'PT4H' });
+  rejects(validate, { clock: 'business_days', max_completion_duration: 'P1D' });
 });
 
 test('business review SLAs require a calendar and calendar references require an explicit business clock', async () => {
   const validate = await compile('core/creative-review-sla.json');
   accepts(validate, business);
-  accepts(validate, { ...business, response_max: 'PT4H', completion_max: 'P1DT2H30M15S' });
-  rejects(validate, { clock: 'business', completion_max: 'P1D' });
+  accepts(validate, { ...business, max_response_duration: 'PT4H', max_completion_duration: 'P1DT2H30M15S' });
+  rejects(validate, { clock: 'business', max_completion_duration: 'P1D' });
   rejects(validate, { ...business, business_calendar_id: '' });
-  rejects(validate, { business_calendar_id: 'review_team_2027_q1', completion_max: 'P1D' });
+  rejects(validate, { business_calendar_id: 'review_team_2027_q1', max_completion_duration: 'P1D' });
   rejects(validate, { ...business, clock: 'elapsed' });
   for (const duration of ['P1M', 'P1Y', 'P1W', 'PT', 'P1DT', 'P', 'PT1.5H', 'P-1D']) {
-    rejects(validate, { ...business, completion_max: duration });
+    rejects(validate, { ...business, max_completion_duration: duration });
   }
 });
 
@@ -124,9 +136,9 @@ test('calendars carry an explicit working day, weekly schedule, coverage, and co
 test('creative review requires a completion commitment and is available through both product profiles', async () => {
   const validatePolicy = await compile('core/creative-policy.json');
   accepts(validatePolicy, policy);
-  accepts(validatePolicy, { ...policy, review_sla: { completion_max: 'PT4H' } });
-  rejects(validatePolicy, { ...policy, review_sla: { response_max: 'PT5M' } });
-  rejects(validatePolicy, { ...policy, review_sla: { clock: 'business', completion_max: 'P1D' } });
+  accepts(validatePolicy, { ...policy, review_sla: { max_completion_duration: 'PT4H' } });
+  rejects(validatePolicy, { ...policy, review_sla: { max_response_duration: 'PT5M' } });
+  rejects(validatePolicy, { ...policy, review_sla: { clock: 'business', max_completion_duration: 'P1D' } });
   accepts(validatePolicy, { ...policy, review_sla: undefined, typical_review_duration: 'PT24H' });
   rejects(validatePolicy, { ...policy, typical_review_duration: 'P' });
   const validateProduct = await compile('core/canonical-product.json');
@@ -145,7 +157,7 @@ test('creative review is distinct from action ingestion and restricted to review
   }
   for (const name of ['core/media-buy-available-action.json', 'core/canonical-media-buy-action.json']) {
     const validate = await compile(name);
-    accepts(validate, { action: 'replace_creative', task: 'sync_creatives', mode: 'seller_managed', sla: { completion_max: 'PT5M' }, review_sla: business, applicable_package_ids: ['package_video'] });
+    accepts(validate, { action: 'replace_creative', task: 'sync_creatives', mode: 'seller_managed', sla: { max_completion_duration: 'PT5M' }, review_sla: business, applicable_package_ids: ['package_video'] });
     rejects(validate, { action: 'pause', task: 'control_media_buy', mode: 'self_serve', review_sla: business });
     accepts(validate, { action: 'replace_creative', task: 'sync_creatives', mode: 'seller_managed', typical_review_duration: 'PT24H' });
     rejects(validate, { action: 'pause', task: 'control_media_buy', mode: 'self_serve', typical_review_duration: 'PT24H' });
@@ -153,7 +165,7 @@ test('creative review is distinct from action ingestion and restricted to review
 });
 
 test('action SLAs are elapsed time on product and buy actions', async () => {
-  const elapsed = { response_max: 'PT4H', completion_max: 'P1D' };
+  const elapsed = { max_response_duration: 'PT4H', max_completion_duration: 'P1D' };
   for (const name of ['core/product-allowed-action.json', 'core/canonical-product-action.json']) {
     const validate = await compile(name);
     const value = { action: 'pause', modes: ['seller_managed'] };
@@ -174,12 +186,12 @@ test('escalation commitments require human response timing and prohibit business
   const validate = await compile('core/escalation-sla.json');
   accepts(validate, escalation);
   assert.equal(read('core/escalation-sla.json').properties.clock, undefined);
-  rejects(validate, { clock: 'elapsed', response_max: 'PT15M' });
+  rejects(validate, { clock: 'elapsed', max_response_duration: 'PT15M' });
   rejects(validate, {});
-  rejects(validate, { completion_max: 'PT2H' });
-  rejects(validate, { ...escalation, completion_max: 'PT2H' });
+  rejects(validate, { max_completion_duration: 'PT2H' });
+  rejects(validate, { ...escalation, max_completion_duration: 'PT2H' });
   rejects(validate, { ...escalation, clock: 'business', business_calendar_id: calendar.calendar_id });
-  for (const duration of ['P1Y', 'P1M', 'PT', 'P1DT']) rejects(validate, { response_max: duration });
+  for (const duration of ['P1Y', 'P1M', 'PT', 'P1DT']) rejects(validate, { max_response_duration: duration });
 });
 
 test('report actions resolve through product and buy projections with elapsed critical commitments', async () => {
@@ -228,7 +240,7 @@ test('report requests require replay identity, authorized resource context, seve
 
 test('review declarations and operational reports do not add negotiated change rights', async () => {
   const validate = await compile('media-buy/change-term.json');
-  const term = { term_id: 'creative_change', action: 'replace_creative', service_mode: 'seller_managed', processing_sla: { completion_max: 'P2D' } };
+  const term = { term_id: 'creative_change', action: 'replace_creative', service_mode: 'seller_managed', processing_sla: { max_completion_duration: 'P2D' } };
   accepts(validate, term);
   rejects(validate, { ...term, review_sla: business });
   rejects(validate, { ...term, action: 'report_media_buy_issue' });
@@ -236,7 +248,7 @@ test('review declarations and operational reports do not add negotiated change r
 
 test('signed change terms keep elapsed-time processing SLAs', async () => {
   const validate = await compile('media-buy/change-term.json');
-  const term = { term_id: 'pause_right', action: 'pause', service_mode: 'seller_managed', processing_sla: { response_max: 'PT4H', completion_max: 'P1D' } };
+  const term = { term_id: 'pause_right', action: 'pause', service_mode: 'seller_managed', processing_sla: { max_response_duration: 'PT4H', max_completion_duration: 'P1D' } };
   accepts(validate, term);
   rejects(validate, { ...term, processing_sla: business });
   rejects(validate, { ...term, processing_sla: { ...term.processing_sla, clock: 'elapsed' } });

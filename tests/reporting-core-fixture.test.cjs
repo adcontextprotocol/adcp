@@ -52,7 +52,7 @@ const coreOffering = {
   schedule: {
     period_duration: 'P1D',
     alignment: 'utc',
-    delivery_sla: 'PT4H',
+    delivery_sla_duration: 'PT4H',
   },
   supported_finality: ['official'],
   reconciliation_mode: 'delivery_only',
@@ -339,7 +339,7 @@ describe('reporting.core fixture: a polling-only seller implements Core', () => 
         source_timezone: 'UTC',
       },
       expected_at: '2026-08-27T04:00:00Z',
-      schedule: { period_duration: 'P1D', alignment: 'utc', delivery_sla: 'PT4H' },
+      schedule: { period_duration: 'P1D', alignment: 'utc', delivery_sla_duration: 'PT4H' },
       required_finality: 'official',
       reconciliation_mode: 'delivery_only',
       reconciliation_status: 'not_required',
@@ -372,7 +372,7 @@ describe('reporting.core fixture: a polling-only seller implements Core', () => 
 
   it('reaches configuration ready without any destination for a Core offering', () => {
     assert.equal(validateConfigState({
-      configuration: {
+      config: {
         delivery_config_id: 'analytics-daily',
         delivery_config_version: 1,
         offering_id: 'analytics-daily-core',
@@ -384,7 +384,7 @@ describe('reporting.core fixture: a polling-only seller implements Core', () => 
         coverage_requirement: 'full',
         required_finality: 'official',
         reconciliation_mode: 'delivery_only',
-        schedule: { period_duration: 'P1D', alignment: 'utc', delivery_sla: 'PT4H' },
+        schedule: { period_duration: 'P1D', alignment: 'utc', delivery_sla_duration: 'PT4H' },
       },
       state: 'ready',
       validated_at: '2026-08-25T00:00:00Z',
