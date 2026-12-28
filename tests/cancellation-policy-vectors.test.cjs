@@ -34,7 +34,6 @@ before(async () => {
     '/schemas/core/cancellation-policy.json',
     '/schemas/core/canonical-product.json',
     '/schemas/media-buy/commercial-terms.json',
-    '/schemas/media-buy/product-fields.json',
   ]) {
     validators[uri] = await ajv.compileAsync({ $ref: uri });
   }
@@ -114,12 +113,6 @@ describe('schema', () => {
 
   it('keeps notice_period and cancellation_fee required beside the shares', () => {
     assert.equal(valid({ max_share: 0.25 }), false);
-  });
-
-  it('lets list_products request the policy', () => {
-    const fields = (value) => check('/schemas/media-buy/product-fields.json', value);
-    assert.ok(fields(['cancellation_policy']).valid, fields(['cancellation_policy']).errors);
-    assert.ok(!fields(['cancellation_policies']).valid);
   });
 
   it('gives percent_remaining one definition', () => {

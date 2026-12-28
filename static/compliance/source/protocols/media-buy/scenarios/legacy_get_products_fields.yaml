@@ -3,8 +3,8 @@
 #   "Return the requested legacy projection, including legacy-only members
 #   when available, plus fields the served contract makes mandatory. Do not
 #   substitute the intersection with compact `product-fields`."
-# `delivery_measurement` is a released 3.1 `fields` member that compact
-# `media-buy/product-fields.json` does not carry. When the seller cannot honor
+# `delivery_measurement` is a released 3.1 `fields` member that the compact
+# product (`core/canonical-product.json`) does not declare. When the seller cannot honor
 # the projection, the preflight rejection rule applies (same section, and
 # #legacy-request-preservation-on-a-32-seller). Issue #7403.
 id: media_buy_seller/legacy_get_products_fields
@@ -26,8 +26,8 @@ required_tools: [get_products, comply_test_controller]
 
 narrative: |
   A 3.1 buyer can ask retained get_products for a sparse projection. Some
-  legacy fields members, such as delivery_measurement, have no member in the
-  compact product-fields enum. A compact facade that projects only the
+  legacy fields members, such as delivery_measurement, name no property of the
+  compact product. A compact facade that projects only the
   intersection silently drops them.
 
   The controller seeds one product with a delivery_measurement vendor that no

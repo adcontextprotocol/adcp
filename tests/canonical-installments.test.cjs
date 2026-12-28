@@ -184,15 +184,12 @@ test('absence of installments is run-of-collection, and is documented as such', 
   assert.match(description, /not 'no installments known'/);
 });
 
-test('installments are requestable through the canonical fields projection', () => {
+test('a canonical projection of installments also returns collections', () => {
   const fields = readSchema('media-buy/product-fields.json');
-  assert.equal(fields.items.$ref, '/schemas/media-buy/product-field.json');
-  const field = readSchema('media-buy/product-field.json');
-  assert.ok(field.enum.includes('installments'), 'buyers can project installments');
-  assert.ok(field.enum.includes('collections'));
-  assert.match(fields.description, /requesting installments also returns collections/);
-  // The same enum is shared with legacy get_products, where that rule is false.
-  assert.match(fields.description, /Legacy get_products shares this enum but not that rule/);
+  assert.match(fields.description, /Requesting installments also returns collections/);
+  // Legacy get_products does not have that rule.
+  const legacy = readSchema('media-buy/get-products-request.json').properties.fields;
+  assert.match(legacy.description, /requesting installments does not also return collections/);
 });
 
 test('references covered by a digest or sent by a buyer use the closed canonical shape', async () => {

@@ -446,6 +446,16 @@ None yet.
 
 A 3.x peer may still send each of these. The capabilities `adcp` object and the error details are open, so a 4.0 receiver ignores `major_versions` and `supported_majors`, and rejects a single-string `envelope_field` or the scope `global`. The request field `adcp_major_version` (`core/version-envelope.json` and the two Trusted Match match requests) stays for now: `@adcp/sdk` sends it on every request, and the request schemas that redeclare it are closed, so removing it first would reject every SDK request.
 
+### Field selection
+
+In 4.0, `fields` on `list_products`, `get_products`, `list_creatives`, `get_signals` and `get_brand_identity` is an open list of property names: each name is a property of the schema the task names, and a receiver ignores a name it doesn't recognize instead of rejecting the request ([Field selection](/docs/building/concepts/managing-response-size#field-selection), [#9820](https://github.com/adcontextprotocol/adcp/issues/9820)). 3.x closes each list, so a 3.x receiver rejects a name its release doesn't list.
+
+| Removed | Use instead | Issue |
+|---|---|---|
+| The `concept` value of `list_creatives` `fields`, which returned `concept_id` and `concept_name`. 3.x did not mark it `x-removed-in`, so the registry does not list it. | `concept_id` and `concept_name` | [#9820](https://github.com/adcontextprotocol/adcp/issues/9820) |
+
+A 3.x buyer may still send `concept`. A 4.0 receiver ignores it as an unknown name, so the buyer gets neither concept property unless it also names them.
+
 ## Adding a check
 
 Every 4.0 issue that removes or tightens something an agent relies on declares a stable check id and a one-line detection rule. When the change is accepted, the same PR:

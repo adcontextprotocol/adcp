@@ -116,9 +116,10 @@ describe('product discovery MCP schema parity', () => {
     expect(openness(brand)).toBe(true);
     const fields = resolveLocalRef(list, list.properties.fields);
     expect(fields).toMatchObject({ minItems: 1, uniqueItems: true });
-    // The field names are media-buy/product-field.json, bundled as its own definition.
+    // Each item names a property, core/property-name.json, bundled as its own definition.
     expect(resolveLocalRef(list, fields.items)).toMatchObject({
-      enum: expect.arrayContaining(['product_id', 'format_options', 'pricing_options']),
+      type: 'string',
+      pattern: '^[a-z][a-z0-9_]*$',
     });
     expect(openness(resolveLocalRef(list, list.properties.criteria)))
       .toBe(openness(sourceSchema('product-discovery-criteria')));

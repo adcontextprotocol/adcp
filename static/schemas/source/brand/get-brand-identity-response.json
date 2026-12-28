@@ -169,9 +169,9 @@
         },
         "available_fields": {
           "type": "array",
-          "description": "Fields available but not returned in this response due to authorization level. Tells the caller what they would gain by linking their account via sync_accounts. Values match the request fields enum.",
+          "description": "Names of properties of this response, /schemas/brand/get-brand-identity-response.json, that are available but not returned due to authorization level. Tells the caller what they would gain by linking their account via sync_accounts.",
           "items": {
-            "$ref": "/schemas/enums/brand-identity-field.json"
+            "$ref": "/schemas/core/property-name.json"
           }
         },
         "context": {

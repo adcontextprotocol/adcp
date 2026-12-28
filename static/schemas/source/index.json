@@ -2677,6 +2677,10 @@
           "$ref": "/schemas/core/tool-name.json",
           "description": "Name of a tool in the protocol manifest, including tools that are not AdCP tasks."
         },
+        "property-name": {
+          "$ref": "/schemas/core/property-name.json",
+          "description": "Name of a property that a schema declares, such as a field a caller selects in a fields list."
+        },
         "accepted-proposal": {
           "$ref": "/schemas/core/accepted-proposal.json",
           "description": "An accepted proposal: a canonical proposal with its media buy ID, acceptance time, commercial terms, and terms digest."
@@ -4620,10 +4624,6 @@
           "$ref": "/schemas/enums/reporting-status-view.json",
           "description": "View that a reporting status request selects: summary, periods, or revision."
         },
-        "brand-identity-field": {
-          "$ref": "/schemas/enums/brand-identity-field.json",
-          "description": "Field of a brand identity that a caller can request."
-        },
         "app-store": {
           "$ref": "/schemas/enums/app-store.json",
           "description": "Application store that lists an app."
@@ -5120,10 +5120,6 @@
         "create-media-buy-success": {
           "$ref": "/schemas/media-buy/create-media-buy-success.json",
           "description": "Success response - media buy created successfully"
-        },
-        "product-field": {
-          "$ref": "/schemas/media-buy/product-field.json",
-          "description": "One canonical product field that a buyer can request from list_products."
         }
       },
       "tasks": {

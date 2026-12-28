@@ -487,21 +487,6 @@ test('governance-agent acceptance is an any-of matcher with a typed rejection', 
     rule.key.length === 1 && rule.key[0] === 'profile_id' &&
     rule.arrays.includes('profiles') && rule.arrays.includes('registry_profiles')));
 
-  const productFields = readSchema('/schemas/media-buy/product-fields.json');
-  assert.equal(productFields.items.$ref, '/schemas/media-buy/product-field.json');
-  assert.ok(readSchema('/schemas/media-buy/product-field.json').enum.includes('acceptance_policy_profile_ids'));
-  const legacyProductRequest = readSchema('/schemas/media-buy/get-products-request.json');
-  assert.equal(
-    legacyProductRequest.properties.fields.items.anyOf[0].$ref,
-    '/schemas/media-buy/product-field.json',
-  );
-  const validateLegacyProductRequest = await validator('/schemas/media-buy/get-products-request.json');
-  assert.equal(validateLegacyProductRequest({
-    buying_mode: 'brief',
-    brief: 'political advertising inventory',
-    fields: ['acceptance_policy_profile_ids'],
-  }), true, JSON.stringify(validateLegacyProductRequest.errors));
-
   const errors = readSchema('/schemas/enums/error-code.json');
   assert.ok(errors.enum.includes('GOVERNANCE_AGENT_NOT_ACCEPTED'));
   assert.match(errors.enumDescriptions.PERMISSION_DENIED, /POLICY_VIOLATION/);

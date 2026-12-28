@@ -5,11 +5,8 @@
     {"rule":"enum-protocol-name","site":"core/brand-color-ref.json#/oneOf/1/properties/kind/const (value)"},
     {"rule":"enum-protocol-name","site":"core/brand-color-ref.json#/properties/kind/enum (name)"},
     {"rule":"enum-protocol-name","site":"core/brand-color-ref.json#/properties/kind/enum (value)"},
-    {"rule":"enum-protocol-name","site":"creative/list-creatives-request.json#/properties/fields/items/enum (name)"},
     {"rule":"enum-protocol-name","site":"enums/creative-sort-field.json#/enum (name)"},
     {"rule":"enum-protocol-name","site":"enums/right-use.json#/enum (name)"},
-    {"rule":"enum-protocol-name","site":"media-buy/product-field.json#/enum (name)"},
-    {"rule":"enum-protocol-name","site":"signals/get-signals-request.json#/properties/fields/items/enum (name)"},
     {"rule":"enum-protocol-name","site":"sponsored-intelligence/si-identity.json#/properties/consent_scope/items/enum (name)"},
     {"rule":"fold-collision","site":"formats/canonical/html5.json#/properties/clicktag_macro/enum (clickTAG|clickTag)"},
     {"rule":"reserved-word","site":"account/get-account-financials-response.json#/oneOf/0/properties/invoices/items/properties/status/enum (void)"},
@@ -47,7 +44,6 @@
     {"rule":"reserved-word","site":"enums/reporting-dimension.json#/enum (package)"},
     {"rule":"reserved-word","site":"formats/canonical/image.json#/allOf/3/properties/motion_level/enum (static)"},
     {"rule":"reserved-word","site":"formats/canonical/seller_rendered_stateful_display.json#/properties/states/items/properties/motion/enum (static)"},
-    {"rule":"reserved-word","site":"protocol/get-adcp-capabilities-response.json#/properties/adcp/properties/principal/properties/caller_event_types/items/allOf/1/not/enum (final)"},
-    {"rule":"reserved-word","site":"signals/get-signals-request.json#/properties/fields/items/enum (range)"}
+    {"rule":"reserved-word","site":"protocol/get-adcp-capabilities-response.json#/properties/adcp/properties/principal/properties/caller_event_types/items/allOf/1/not/enum (final)"}
   ]
 }

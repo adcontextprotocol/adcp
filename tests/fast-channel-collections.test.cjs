@@ -327,10 +327,8 @@ test('get_brand_identity links a person to their collections', async () => {
   };
   assert.equal(response(identity), true, JSON.stringify(response.errors, null, 2));
   assert.equal(response({ ...identity, collections: [{ ...identity.collections[0], publisher_domain: 'Not A Domain' }] }), false);
-  assert.equal(response({ ...identity, available_fields: ['avatar'] }), false, 'avatar is not a get_brand_identity field');
   const request = await compile('/schemas/brand/get-brand-identity-request.json');
   assert.equal(request({ brand_id: 'jordan_vega', fields: ['logos', 'collections'] }), true, JSON.stringify(request.errors, null, 2));
-  assert.equal(request({ brand_id: 'jordan_vega', fields: ['avatar'] }), false);
 });
 
 test('response collection fields are experimental and added in 3.3.0', () => {

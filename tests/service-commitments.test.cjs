@@ -149,8 +149,6 @@ test('creative review requires a completion commitment and is available through 
   rejects(validatePolicy, { ...policy, typical_review_duration: 'P' });
   const validateProduct = await compile('core/canonical-product.json');
   accepts(validateProduct, { product_id: 'streamhaus_display', name: 'Display', creative_policy: policy });
-  const validateFields = await compile('media-buy/product-fields.json');
-  accepts(validateFields, ['product_id', 'name', 'creative_policy', 'allowed_actions']);
   assert.equal(read('core/product.json').properties.creative_policy.$ref, '/schemas/core/creative-policy.json');
 });
 

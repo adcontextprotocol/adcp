@@ -99,7 +99,35 @@ Use `list_products` instead when the buyer wants published offers or maintains
 a wholesale mirror. A mirror is a feed-synchronization topology, not a cheaper
 proposal mode.
 
-## `fields` selector for lightweight discovery
+## Field selection
+
+Five read tasks take `fields`, a list of property names that selects what the
+response returns. One rule covers all of them:
+
+- Each name is a property of the schema the task names below.
+- Properties that schema requires are always returned.
+- Each task's own inclusion rules still apply. For example, `list_products`
+  returns `collections` with `installments`, and `list_creatives` returns
+  `rights` with `rights_attestation_evaluations`.
+- A receiver ignores a name it doesn't recognize, and never rejects the request
+  for it. Each name is a lowercase `snake_case` string; anything else is
+  invalid.
+- `get_signals` keeps its default projection: without `fields`, it returns the
+  agent's default discovery projection, and the other tasks return their full
+  response.
+
+| Task | `fields` names properties of |
+|---|---|
+| [`list_products`](/docs/media-buy/task-reference/list_products) | `core/canonical-product.json` |
+| [`get_products`](/docs/media-buy/task-reference/get_products) | `core/product.json` |
+| [`list_creatives`](/docs/creative/task-reference/list_creatives) | each `creatives` item of `creative/list-creatives-response.json` |
+| [`get_signals`](/docs/signals/tasks/get_signals) | `core/signal-catalog-entry.json` |
+| [`get_brand_identity`](/docs/brand-protocol/tasks/get_brand_identity) | the success response of `brand/get-brand-identity-response.json`, whose `available_fields` uses the same names |
+
+Because an unknown name is ignored, a buyer can ask any 4.x receiver for a
+property that a later release adds, and a receiver on an earlier release returns
+the response without it. Releases before 4.0 close each list, so a 3.x receiver
+rejects a name its release doesn't list.
 
 When you only need a subset of published product data, pass `fields` to
 `list_products`:

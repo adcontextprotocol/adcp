@@ -419,9 +419,6 @@ describe('portable demographic targeting', () => {
     assert.equal(validateEnrichment({ restricted_attributes: ['age'], age_determination_bases: ['verified'] }), false, 'bases without demographic_predicate.age');
     const { age_determination_bases: _b, ...enrichmentWithoutBases } = enrichment;
     assert.equal(validateEnrichment(enrichmentWithoutBases), true);
-
-    const request = readSchema('/schemas/signals/get-signals-request.json');
-    assert.ok(request.properties.fields.items.enum.includes('age_determination_bases'), 'fields can project the basis');
   });
 
   it('validates lossless exact readback for every execution mode', () => {
