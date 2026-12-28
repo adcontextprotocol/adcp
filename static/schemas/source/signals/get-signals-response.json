@@ -58,23 +58,7 @@
             }
           },
           "range": {
-            "type": "object",
-            "description": "Valid range for numeric signals. Present when value_type is 'numeric'.",
-            "properties": {
-              "min": {
-                "type": "number",
-                "description": "Minimum value (inclusive)"
-              },
-              "max": {
-                "type": "number",
-                "description": "Maximum value (inclusive)"
-              }
-            },
-            "required": [
-              "min",
-              "max"
-            ],
-            "additionalProperties": true
+            "$ref": "/schemas/core/signal-range.json"
           },
           "signal_type": {
             "$ref": "/schemas/enums/signal-catalog-type.json",

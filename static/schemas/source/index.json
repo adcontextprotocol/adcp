@@ -1170,6 +1170,10 @@
           "$ref": "/schemas/core/signal-listing.json",
           "description": "Shared signal_ref plus optional definition metadata used by get_signals and media products"
         },
+        "signal-range": {
+          "$ref": "/schemas/core/signal-range.json",
+          "description": "Valid min/max range for a numeric signal"
+        },
         "product-signal-targeting-option": {
           "$ref": "/schemas/core/product-signal-targeting-option.json",
           "description": "Product-scoped signal option available for package-level signal_targeting_groups"
