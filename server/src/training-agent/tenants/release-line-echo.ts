@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { CreateAdcpServerFromPlatformOptions } from '@adcp/sdk/server';
 import { resolveServedAdcpVersionForTool } from '../task-handlers.js';
+import { codesForServedRelease } from '../served-code-spelling.js';
 import {
   supportsAccountSurfaces33,
   TRAINING_AGENT_CURRENT_ADCP_RELEASE,
@@ -77,3 +78,26 @@ function echoServedRelease(
   record.adcp_version = served;
   if (textMirrorsStructured && first) first.text = JSON.stringify(record);
 }
+
+/**
+ * Spell a tenant response's codes for the release it is served at
+ * (served-code-spelling.ts). Platform handlers return the 3.x spelling; a
+ * response served at 4.x carries the codes upper-cased, in the structured
+ * result and its JSON text mirror alike.
+ */
+export const servedCodeSpellingEnhancer: ResponseEnhancer = (response, context) => {
+  const structured = (response as { structuredContent?: unknown }).structuredContent;
+  if (!structured || typeof structured !== 'object' || Array.isArray(structured)) return;
+  const spelled = codesForServedRelease(structured as Record<string, unknown>, context?.servedAdcpVersion);
+  if (spelled === structured) return;
+  const first = Array.isArray(response.content) ? response.content[0] as { type?: unknown; text?: unknown } | undefined : undefined;
+  const textMirrorsStructured = first?.type === 'text' && first.text === JSON.stringify(structured);
+  (response as { structuredContent?: unknown }).structuredContent = spelled;
+  if (textMirrorsStructured && first) first.text = JSON.stringify(spelled);
+};
+
+/** The training agent's response enhancers, in order. */
+export const trainingResponseEnhancer: ResponseEnhancer = (response, context) => {
+  releaseLineEchoEnhancer(response, context);
+  servedCodeSpellingEnhancer(response, context);
+};

@@ -54,7 +54,7 @@ import { INVENTORY_TENANT_IDS, buildInventoryTenantConfig } from './inventory.js
 import { createLogger } from '../../logger.js';
 import { TRAINING_AGENT_CURRENT_ADCP_VERSION, type TrainingContext } from '../types.js';
 import { TRAINING_AGENT_CANDIDATE_ADCP_VERSION, TRAINING_AGENT_HOSTED_PREVIEW } from '../candidate-version.js';
-import { releaseLineEchoEnhancer } from './release-line-echo.js';
+import { trainingResponseEnhancer } from './release-line-echo.js';
 import { getCanonicalBase } from '../canonical-base.js';
 import { creativeProjectionAdapters } from '../task-handlers.js';
 import { sharedTrainingTaskStore } from '../mcp-task-store.js';
@@ -242,7 +242,8 @@ function buildDefaultServerOptions(
     canonicalFormatLegacyResolver: projectionAdapters.canonicalFormatLegacyResolver,
     exposeToolSchemas: true,
     // Echo the negotiated `3.2` release line instead of the SDK bundle label.
-    responseEnhancer: releaseLineEchoEnhancer,
+    // Also spells codes for the served release (served-code-spelling.ts).
+    responseEnhancer: trainingResponseEnhancer,
     validation: storyboardCompat?.version === '3.0'
       ? { requests: 'off', responses: 'off' }
       // @adcp/sdk 17.0.0's identity33 validator compiles the 3.3.0 GA tool

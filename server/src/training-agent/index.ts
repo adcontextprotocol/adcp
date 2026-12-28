@@ -37,7 +37,8 @@ import { mountTenantRoutes } from './tenants/router.js';
 import { INVENTORY_TENANT_IDS } from './tenants/inventory.js';
 import { mountCreative33Sandbox } from './creative33/router.js';
 import { toolsForTenant } from './tenants/tool-catalog.js';
-import { createTrainingAgentServer } from './task-handlers.js';
+import { createTrainingAgentServer, resolveServedAdcpVersionForTool } from './task-handlers.js';
+import { servesUpperSnakeCodes } from './served-code-spelling.js';
 import { runWithSessionContext, flushDirtySessions, startSessionCleanup } from './state.js';
 import type { TrainingContext } from './types.js';
 import { PUBLISHERS } from './publishers.js';
@@ -219,6 +220,27 @@ const strictRequiredLegacyAuthenticator = buildStrictAuthenticator(
 );
 const strictForbiddenAuthenticator = buildStrictAuthenticator(lazySigningAuth(buildStrictForbiddenRequestSigningAuthenticator));
 
+/**
+ * A request-signing error code spelled for the release the request pins: 4.0
+ * spells it UPPER_SNAKE_CASE (#8885), 3.x lowercase. The verifier runs before
+ * the call is dispatched, so only an explicit pin in an MCP `tools/call`
+ * selects 4.x; an unpinned request gets the agent's default release.
+ */
+function signatureErrorForServedRelease<C extends string>(code: C, body: unknown): C {
+  const call = body as { method?: unknown; params?: { name?: unknown; arguments?: unknown } } | undefined;
+  const args = call?.method === 'tools/call' ? call.params?.arguments : undefined;
+  if (typeof call?.params?.name !== 'string' || !args || typeof args !== 'object' || Array.isArray(args)) return code;
+  const pinned = args as Record<string, unknown>;
+  if (pinned.adcp_version === undefined && pinned.adcp_major_version === undefined) return code;
+  const resolution = resolveServedAdcpVersionForTool(call.params.name, pinned);
+  // A pin this route can't serve still names the release the caller reads.
+  const release = resolution.ok
+    ? resolution.servedVersion
+    : typeof pinned.adcp_version === 'string' ? pinned.adcp_version : undefined;
+  // The SDK types the code as its 3.x spelling; the 4.0 spelling is the same code.
+  return release !== undefined && servesUpperSnakeCodes(release) ? code.toUpperCase() as C : code;
+}
+
 function buildRequireToken(authenticator: Authenticator | null) {
   return async function requireToken(req: Request, res: Response, next: NextFunction): Promise<void> {
     if (!authenticator) {
@@ -234,7 +256,7 @@ function buildRequireToken(authenticator: Authenticator | null) {
       const signatureError = signatureErrorCodeFromCause(err);
       if (signatureError) {
         respondUnauthorized(req, res, {
-          signatureError,
+          signatureError: signatureErrorForServedRelease(signatureError, req.body),
           errorDescription: err instanceof AuthError ? err.publicMessage : 'Signature rejected.',
         });
         return;

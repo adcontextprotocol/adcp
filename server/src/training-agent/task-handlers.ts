@@ -133,6 +133,7 @@ import { getGovernanceSigningPublicJwk } from './governance-signing.js';
 import { getCanonicalBase, getTrainingGovernanceIssuer } from './canonical-base.js';
 import { validateProtocolSchema } from '../services/protocol-schema-validator.js';
 import { projectTaskOutcomeForRelease } from './served-outcome-status.js';
+import { codesAsReceived, codesForServedRelease, runWithServedCodeRelease } from './served-code-spelling.js';
 import { ASSIGNMENT_FIELDS_RENAMED_IN_4_0, CREATIVE_FIELDS_RENAMED_IN_4_0, fieldNameIn4_0, renameKeys, servesNamesBefore4_0 } from './served-field-renames.js';
 import { assetMapsForServedRelease, manifestPathAsSent, servesArrayAssetSlots, slotAssets, withArrayAssetSlots } from './served-asset-maps.js';
 import { getPromotedFormatShapes } from '../services/format-shape-promotion-registry.js';
@@ -152,7 +153,7 @@ function escapeHtmlAttr(s: string): string {
 
 /** Build a structured MCP error response for tool calls (L3 error compliance). */
 export function adcpError(code: string, opts: { message: string; details?: unknown; recovery?: string; field?: string; retry_after?: number }, context?: unknown, adcpVersion?: string) {
-  const errorObj = { code, ...opts };
+  const errorObj = codesForServedRelease({ code, ...opts }, adcpVersion);
   const body = context !== undefined
     ? { adcp_error: errorObj, context }
     : { adcp_error: errorObj };
@@ -11018,7 +11019,9 @@ function idempotencyPayloadForServedVersion(
  */
 export const PROPOSAL_DECLINE_REASONS: ReadonlySet<string> = new Set(
   (loadSourceSchema('enums/proposal-decline-reason.json').enum as unknown[])
-    .filter((reason): reason is string => typeof reason === 'string'),
+    .filter((reason): reason is string => typeof reason === 'string')
+    // Handlers match codes in their 3.x spelling (served-code-spelling.ts).
+    .map(reason => reason.toLowerCase()),
 );
 
 export function validateProductDiscoveryAliasInput(
@@ -26147,7 +26150,8 @@ async function executeTrainingAgentToolInContext(
   // never passed into domain handlers, and echoed from the current attempt.
   // Keeping it out of the cached inner response prevents a replay from
   // returning the original caller's correlation data.
-  const rawArgs = args as unknown as Record<string, unknown>;
+  // Codes are matched in their 3.x spelling (served-code-spelling.ts).
+  const rawArgs = codesAsReceived(args as unknown as Record<string, unknown>);
   const { context: callerContext, ...initialHandlerArgs } = rawArgs;
   const versionResolution = resolveServedAdcpVersionForTool(toolName, initialHandlerArgs, signingCompatibleReleaseVersions(ctx));
   if (!versionResolution.ok) {
@@ -26368,11 +26372,13 @@ export function createTrainingAgentServer(ctx: TrainingContext): Server {
     // at the end (solves cross-Fly-machine persistence). Flush only on clean
     // return from the handler — if the handler threw, discard any in-progress
     // session state rather than persisting half-mutated data.
-    return runWithSessionContext(async () => {
+    const { context: _context, ...versionArgs } = (request.params.arguments as Record<string, unknown> | undefined) ?? {};
+    const served = resolveServedAdcpVersionForTool(request.params.name, versionArgs, signingCompatibleReleaseVersions(ctx));
+    return runWithServedCodeRelease(served.ok ? served.servedVersion : undefined, () => runWithSessionContext(async () => {
       const { result, flushable } = await dispatchCallTool(request, extra);
       if (flushable) await flushDirtySessions();
       return result;
-    });
+    }));
   });
   installTaskProtocolVersionNegotiation(server, signingCompatibleReleaseVersions(ctx));
 
@@ -26384,7 +26390,8 @@ export function createTrainingAgentServer(ctx: TrainingContext): Server {
 
     // Extract and strip context before passing args to handlers (AdCP requirement:
     // echo caller's context object back unchanged in every response).
-    const rawArgs = (args as Record<string, unknown> | undefined) ?? {};
+    // Codes are matched in their 3.x spelling (served-code-spelling.ts).
+    const rawArgs = codesAsReceived((args as Record<string, unknown> | undefined) ?? {});
     const { context: callerContext, ...initialHandlerArgs } = rawArgs;
     const routeSupportedVersions = signingCompatibleReleaseVersions(ctx);
     const versionResolution = resolveServedAdcpVersionForTool(name, initialHandlerArgs, routeSupportedVersions);
