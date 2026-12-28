@@ -1330,6 +1330,7 @@ Subdivision inclusion and exclusion are declared independently through `geo_regi
 | `uk_itl1`        | UK ITL Level 1 regions                             |
 | `uk_itl2`        | UK ITL Level 2 regions                             |
 | `eurostat_nuts2` | Eurostat NUTS Level 2 regions (EU)                 |
+| `comscore_market` | Comscore market codes (US market), as Comscore publishes them. Not a mapping onto `nielsen_dma`. |
 
 **geo_postal_areas** specifies which country-local postal code systems are supported. The preferred shape is keyed by ISO 3166-1 alpha-2 country, with each country listing supported systems:
 
@@ -2561,6 +2562,7 @@ When `supported_protocols` includes `"creative"`, inspect the `creative` capabil
 | Metro (US)  | `nielsen_dma`          | `501` (NYC), `803` (LA), `602` (Chicago) |
 | Metro (UK)  | `uk_itl2`              | `UKI` (London), `UKD` (North West)       |
 | Metro (EU)  | `eurostat_nuts2`       | `DE30` (Berlin), `FR10` (Île-de-France)  |
+| Metro (US, Comscore) | `comscore_market` | Comscore-published codes, not mappable onto `nielsen_dma` |
 | Postal (US) | `US` / `zip`           | `10001`, `90210`                         |
 | Postal (US) | `US` / `zip_plus_four` | `10001-1234`                             |
 | Postal (UK) | `GB` / `outward`       | `SW1`, `EC1`, `M1`                       |

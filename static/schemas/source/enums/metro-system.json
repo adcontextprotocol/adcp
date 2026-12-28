@@ -9,6 +9,7 @@
     "uk_itl1",
     "uk_itl2",
     "eurostat_nuts2",
+    "comscore_market",
     "custom"
   ]
 }

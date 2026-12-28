@@ -2271,6 +2271,11 @@
                     },
                     "eurostat_nuts2": {
                       "type": "boolean"
+                    },
+                    "comscore_market": {
+                      "type": "boolean",
+                      "x-added-in": "4.0.0",
+                      "description": "Comscore market codes, as Comscore publishes them. Not a mapping onto nielsen_dma."
                     }
                   },
                   "additionalProperties": true
