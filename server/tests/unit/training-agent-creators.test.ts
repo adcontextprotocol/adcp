@@ -314,3 +314,20 @@ describe('CreatorLoop proposal round trip', () => {
     });
   });
 });
+
+describe('creator audience evidence at a 3.x release (#8902)', () => {
+  it('names last_updated and digests the 3.x form', async () => {
+    const { namesForServedRelease, PRODUCT_FIELDS_RENAMED_IN_4_0 } = await import('../../src/training-agent/served-field-renames.js');
+    const { withContentDigest } = await import('../../src/training-agent/creators.js');
+    const current = withContentDigest({ evidence_id: 'e1', value: 0.4, updated_at: '2026-09-15T00:00:00Z' });
+    const product = { product_id: 'p1', audience_evidence: [current] };
+    const served = namesForServedRelease(product, PRODUCT_FIELDS_RENAMED_IN_4_0, '3.3') as typeof product;
+    const [previous] = served.audience_evidence as Array<Record<string, unknown>>;
+    expect(previous).not.toHaveProperty('updated_at');
+    expect(previous.last_updated).toBe('2026-09-15T00:00:00Z');
+    const { content_digest: digest, ...core } = previous;
+    expect(digest).toBe(`sha256:${createHash('sha256').update(canonicalize(core)!).digest('hex')}`);
+    expect(digest).not.toBe(current.content_digest);
+    expect(namesForServedRelease(product, PRODUCT_FIELDS_RENAMED_IN_4_0, '4.0-beta.1')).toBe(product);
+  });
+});

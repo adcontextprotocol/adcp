@@ -10,6 +10,7 @@
 
 import { TRAINING_AGENT_CANDIDATE_ADCP_VERSION } from './candidate-version.js';
 import { servesReleaseBefore } from './types.js';
+import { withContentDigest } from './creators.js';
 
 /** list_creatives creative rows: 4.0 name → 3.x name. */
 export const CREATIVE_FIELDS_RENAMED_IN_4_0: Readonly<Record<string, string>> = Object.freeze({
@@ -150,6 +151,7 @@ export const PRODUCT_FIELDS_RENAMED_IN_4_0: RenamedFields = Object.freeze({
     pricing_options: { fields: { params: 'parameters' } },
     measurement_terms: MEASUREMENT_TERMS_FIELDS_RENAMED_IN_4_0,
     forecast: { fields: { expires_at: 'valid_until' } },
+    audience_evidence: { fields: { updated_at: 'last_updated' }, after: withContentDigest },
     installments: { fields: { expires_at: 'valid_until' } },
     overlay_support: { nested: { frequency_cap_support: FREQUENCY_CAP_CONSTRAINTS_RENAMED_IN_4_0 } },
     media_buy_support: { nested: { frequency_cap_constraints: FREQUENCY_CAP_CONSTRAINTS_RENAMED_IN_4_0 } },
@@ -305,6 +307,8 @@ export interface RenamedFields {
   readonly fields?: Readonly<Record<string, string>>;
   readonly nested?: Readonly<Record<string, RenamedFields>>;
   readonly each?: RenamedFields;
+  /** Rebuilds a renamed object, such as a content digest over its own names. */
+  readonly after?: (record: Record<string, unknown>) => Record<string, unknown>;
 }
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
@@ -336,7 +340,8 @@ function renameIn(value: unknown, shape: RenamedFields, toPrevious: boolean): un
   };
   for (const [key, inner] of Object.entries(shape.nested ?? {})) descend(key, inner);
   if (shape.each) for (const key of Object.keys(record)) descend(key, shape.each);
-  return toPrevious && shape.fields ? renameKeys(record, shape.fields) : record;
+  const out = toPrevious && shape.fields ? renameKeys(record, shape.fields) : record;
+  return shape.after && out !== value ? shape.after(out) : out;
 }
 
 /** `value` with every field `shape` names spelled the 3.x way. */
