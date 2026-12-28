@@ -21,8 +21,8 @@
       "x-entity": "signal"
     },
     "signal_value": {
-      "type": ["string", "number", "boolean", "null"],
-      "description": "Signal value bucket represented by this point. Use null with presence 'absent' to represent inventory where the signal is not present. Omit when the row describes any present value rather than one specific value."
+      "type": ["string", "null"],
+      "description": "Signal value bucket represented by this point, as a string label. Use null with presence 'absent' to represent inventory where the signal is not present. Omit when the row describes any present value rather than one specific value."
     },
     "presence": {
       "type": "string",
@@ -74,7 +74,7 @@
       "then": {
         "properties": {
           "signal_value": {
-            "type": ["string", "number", "boolean"]
+            "type": "string"
           }
         }
       }

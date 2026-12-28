@@ -10,11 +10,11 @@
       "description": "Identifier of the conflicting resource"
     },
     "expected_version": {
-      "type": ["number", "string"],
+      "allOf": [{ "$ref": "/schemas/core/revision-token.json" }],
       "description": "Version or ETag the client was operating against"
     },
     "current_version": {
-      "type": ["number", "string"],
+      "allOf": [{ "$ref": "/schemas/core/revision-token.json" }],
       "description": "Current version or ETag on the server"
     }
   },

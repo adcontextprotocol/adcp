@@ -95,8 +95,8 @@
                   "x-max-length-4.0": 128
                 },
                 "value": {
-                  "type": ["string", "number", "boolean", "null"],
-                  "description": "Value the caller sent at `property_name`. Typically a string for const-discriminated unions; numeric/boolean/null permitted. Object and array values are forbidden — const discriminators are scalars, and emitting a structured value would conflate 'caller sent a complex shape' with 'validator inferred from a structural match'.",
+                  "type": "string",
+                  "description": "Value the caller sent at `property_name`, as a string. Const discriminators the bundle uses are scalars matched by const equality, so this covers every variant the bundle discriminates on; a caller who sent a non-scalar at a const-discriminated property is already in error.",
                   "x-max-length-4.0": 128
                 }
               },

@@ -1,0 +1,5 @@
+---
+"adcontextprotocol": minor
+---
+
+Narrow 7 fields that declared a JSON Schema `type` list with more than one non-null type, where one type carries the actual meaning: `core/account-change.json` `resource_revision`, `error-details/conflict.json` `current_version`/`expected_version` (now the shared `core/revision-token.json`), `core/error.json`'s discriminator `value`, `core/forecast-dimension-signal.json`'s `signal_value` (also fixed: the `presence: present` conditional branch previously allowed `number`/`boolean` where the base property only ever meant a string label), and `creative/audit-observation.json`'s `observed_value`. None of these multi-type forms appears in any published example, so narrowing invalidates nothing the bundle publishes. `core/attestation-reference.json`'s `embedded_credential.value` (`object`/`string`, genuinely two-form, discriminated by its sibling `format`) is unchanged — expressing that discrimination needs a `format` vocabulary that doesn't exist yet. Closes #8423.

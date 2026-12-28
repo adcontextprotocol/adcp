@@ -66,8 +66,8 @@
           "additionalProperties": true
         },
         "observed_value": {
-          "description": "Verifier observation relevant to the claim, when applicable.",
-          "type": ["boolean", "number", "string", "null"]
+          "description": "Verifier observation relevant to the claim, as a string. Omit when not applicable.",
+          "type": "string"
         },
         "confidence": {
           "type": "number",

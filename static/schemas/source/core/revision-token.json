@@ -1,0 +1,7 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/revision-token.json",
+  "title": "Revision Token",
+  "description": "Opaque revision or ETag-like token identifying a resource's state. Always a string: a numeric-looking revision (e.g. \"12\") is still a string on the wire, since callers compare it for equality or ordering rather than performing arithmetic on it.",
+  "type": "string"
+}
