@@ -413,7 +413,7 @@ export const CATALOG_EVENT_TOOLS = [
   {
     name: 'sync_event_sources',
     description: 'Configure event sources for conversion tracking (website pixels, mobile SDKs, server-to-server). Returns setup snippets and integration instructions. Omit event_sources to discover existing sources.',
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
     execution: { taskSupport: 'forbidden' as const },
     inputSchema: {
       type: 'object' as const,

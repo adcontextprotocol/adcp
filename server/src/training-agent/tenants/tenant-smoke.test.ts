@@ -25,6 +25,7 @@ import {
 import { handleControlMediaBuy } from '../task-handlers.js';
 import { clearSiSessions } from '../si-handlers.js';
 import { CATALOG_EVENT_TOOLS } from '../catalog-event-handlers.js';
+import { AUDIENCE_TOOLS } from '../audience-handlers.js';
 import { clearForcedTaskCompletions } from '../comply-test-controller.js';
 import { getAgentUrl } from '../config.js';
 import { getCanonicalBase } from '../canonical-base.js';
@@ -400,7 +401,19 @@ describe('tenant routing smoke', () => {
         const tool = listed.result?.tools?.find(t => t.name === name);
         expect(tool?.annotations, name).toMatchObject({ destructiveHint: true });
       }
-      expect(CATALOG_EVENT_TOOLS.find(t => t.name === 'sync_catalogs')?.annotations.destructiveHint).toBe(true);
+      // Framework-registered on the tenant: an unset destructiveHint means true in MCP.
+      for (const name of ['sync_audiences', 'sync_event_sources']) {
+        const tool = listed.result?.tools?.find(t => t.name === name);
+        expect(tool, name).toBeDefined();
+        expect(tool?.annotations?.destructiveHint, name).not.toBe(false);
+      }
+      for (const [definitions, name] of [
+        [CATALOG_EVENT_TOOLS, 'sync_catalogs'],
+        [CATALOG_EVENT_TOOLS, 'sync_event_sources'],
+        [AUDIENCE_TOOLS, 'sync_audiences'],
+      ] as const) {
+        expect(definitions.find(t => t.name === name)?.annotations.destructiveHint, name).toBe(true);
+      }
     } finally {
       await close();
     }
