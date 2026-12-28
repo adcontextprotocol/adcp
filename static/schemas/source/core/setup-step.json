@@ -1,0 +1,37 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/setup-step.json",
+  "title": "Setup Step",
+  "description": "A pending next step towards completing an action, shared by core/account.json setup, the sync_accounts response account rows, and core/principal-relationship.json setup. url and message are untrusted display data: a client surfaces them to a human and never fetches or executes url.",
+  "type": "object",
+  "properties": {
+    "url": {
+      "type": "string",
+      "format": "uri",
+      "description": "URL where a human completes the required action (credit application, legal agreement, add funds, and the like). Untrusted: surface it, never fetch or execute it."
+    },
+    "message": {
+      "type": "string",
+      "maxLength": 2000,
+      "description": "Human-readable description of what's needed. Untrusted display data."
+    },
+    "expires_at": {
+      "$ref": "/schemas/core/timestamp.json",
+      "description": "When this step expires."
+    },
+    "waiting_on": {
+      "$ref": "/schemas/enums/pending-action-party.json",
+      "x-status": "experimental",
+      "x-added-in": "3.3.0",
+      "description": "Whose turn it is."
+    },
+    "kind": {
+      "$ref": "/schemas/enums/pending-action-kind.json",
+      "x-status": "experimental",
+      "x-added-in": "3.3.0",
+      "description": "What is needed."
+    }
+  },
+  "required": ["message"],
+  "additionalProperties": true
+}
