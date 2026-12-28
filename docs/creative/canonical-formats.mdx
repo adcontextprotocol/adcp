@@ -95,6 +95,21 @@ Each canonical lives at `/schemas/formats/canonical/<name>.json`. Tracking model
 | `seller_rendered_stateful_display` | Seller-rendered web or mobile/app unit with buyer-known states, explicit bounded transitions, and state × breakpoint canvases. No buyer code or tag. | One unit impression; transition/state interactions are engagements, not additional impressions |
 | `coordinated_placements` | One manifest atomically supplies several declared product placements, using inline or sibling-referenced component formats and shared assets. | One coordinated-unit impression plus separately scoped component delivery; the two are not additive |
 
+### VAST/DAAST sizes are player hints by default
+
+A VAST or DAAST tag is a manifest of renditions — the player picks a `<MediaFile>`, and the tag itself carries no width or height. A `video_vast` or `audio_vast` declaration's `min_width`, `max_width`, `min_height`, and `max_height` describe the player the seller expects to render the tag, not a property of the creative. Treating them as a hard requirement — rejecting a tag whose actual MediaFile renditions differ from the stated size — breaks a common real case: one VAST tag holding many renditions, assigned across several products that each state a different player size.
+
+`dimension_semantics` on a [format declaration](/schemas/core/product-format-declaration.json) (`required` or `player_hint`) says which this is:
+
+- **`player_hint`** — the stated width/height-shaped fields describe the player only. A creative, MediaFile reference, or `create_media_buy` request MUST NOT be rejected for differing from or omitting them. This is the **default for `video_vast` and `audio_vast`** when the field is absent, so sellers already on the 3.0/3.1 wire get correct behavior with no new field to set.
+- **`required`** — the stated fields are a hard creative requirement, same as every other dimension-bearing field on every other canonical. This is the **default for every other format_kind**, unchanged from pre-4.0 behavior.
+
+A seller whose player genuinely needs a rendition of a specific size states that on `media_file_requirements` (`min_width`/`max_width`/`min_height`/`max_height` there constrain the actual `<MediaFile>` renditions a resolved InLine creative must offer — see [`/schemas/core/vast-media-file-requirements.json`](/schemas/core/vast-media-file-requirements.json)), not on the tag-level player size.
+
+`dimension_semantics` governs dimensions only. Duration is never a hint — `duration_ms_exact` versus `duration_ms_range` already says whether a product wants an exact spot length or accepts a span, and that distinction is enforced the same way regardless of `dimension_semantics`.
+
+**Legacy wire (3.0/3.1).** The shared v1 `format_id` has always allowed a `video_vast` entry with no `width`/`height` — sellers whose player accepts any rendition size should declare it that way (`{id: "video_vast", duration_ms: 30000}`, no width/height) so one creative can be shared across every product/package it's assigned to, regardless of each one's stated player size. This works today and needs no schema change; it's the 3.0/3.1-compatible expression of a `player_hint` declaration. A buyer syncing one multi-rendition VAST tag across several `video_vast` products that each declare a different player size should expect the seller to omit size from the shared `format_id` rather than pick one product's size arbitrarily.
+
 ### Premium display in 3.2
 
 Both premium-display canonicals are `experimental: true` in 3.2. They describe buyer asset contracts, not device families: mobile is a device context within display inventory, not a separate canonical.
