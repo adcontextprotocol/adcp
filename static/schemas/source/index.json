@@ -97,6 +97,10 @@
           "$ref": "/schemas/core/canonical-proposal.json",
           "description": "Compact immutable proposal with a typed commercial envelope"
         },
+        "estimate-unavailable": {
+          "$ref": "/schemas/core/estimate-unavailable.json",
+          "description": "Why a seller omitted forecast and/or total_budget_guidance from an otherwise valid, bookable proposal"
+        },
         "canonical-account-ref": {
           "$ref": "/schemas/core/canonical-account-ref.json",
           "description": "Compact account reference without inline brand documents"

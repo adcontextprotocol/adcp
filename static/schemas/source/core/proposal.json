@@ -91,6 +91,11 @@
       "$ref": "/schemas/core/delivery-forecast.json",
       "description": "Aggregate forecasted delivery metrics for the entire proposal. When both proposal-level and allocation-level forecasts are present, the proposal-level forecast is authoritative for total delivery estimation."
     },
+    "estimate_unavailable": {
+      "$ref": "/schemas/core/estimate-unavailable.json",
+      "x-added-in": "4.0.0",
+      "description": "Present when the seller omits forecast and/or total_budget_guidance from this proposal, to say which and why. A seller MUST NOT name a field here that this proposal carries."
+    },
     "ext": {
       "$ref": "/schemas/core/ext.json"
     }
@@ -101,6 +106,26 @@
     "allocations"
   ],
   "allOf": [
+    {
+      "description": "estimate_unavailable must not name forecast when the proposal carries it.",
+      "if": {
+        "required": ["forecast", "estimate_unavailable"],
+        "properties": {
+          "estimate_unavailable": { "properties": { "fields": { "contains": { "const": "forecast" } } }, "required": ["fields"] }
+        }
+      },
+      "then": { "not": {} }
+    },
+    {
+      "description": "estimate_unavailable must not name total_budget_guidance when the proposal carries it.",
+      "if": {
+        "required": ["total_budget_guidance", "estimate_unavailable"],
+        "properties": {
+          "estimate_unavailable": { "properties": { "fields": { "contains": { "const": "total_budget_guidance" } } }, "required": ["fields"] }
+        }
+      },
+      "then": { "not": {} }
+    },
     {
       "if": {
         "properties": {

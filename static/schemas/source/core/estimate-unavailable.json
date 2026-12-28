@@ -1,0 +1,36 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/estimate-unavailable.json",
+  "title": "Estimate Unavailable",
+  "description": "Why a seller omitted forecast and/or total_budget_guidance from an otherwise valid, bookable proposal. A seller sets this only when it omits at least one of those fields, to say which and why, rather than leaving the buyer unable to tell \"chose not to estimate\" from \"could not, because of X\". The proposal is still bookable; this is informational and carries no refusal. A proposal that carries no estimate_unavailable and omits forecast or total_budget_guidance means the reason is not stated, so adding this field changes nothing for a seller that does not use it.",
+  "type": "object",
+  "properties": {
+    "fields": {
+      "type": "array",
+      "description": "Which estimates are missing.",
+      "items": {
+        "type": "string",
+        "enum": ["forecast", "total_budget_guidance"]
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "reason": {
+      "type": "string",
+      "enum": ["pricing_not_forecastable", "inventory_unknown", "currency_mismatch", "no_availability", "other"],
+      "description": "pricing_not_forecastable: no product in the proposal has a rate the seller can forecast against. inventory_unknown: the seller does not know how much inventory is available. currency_mismatch: the budget range's currency differs from the pricing currency. no_availability: nothing is available during the requested dates. other: anything else, explained in message."
+    },
+    "message": {
+      "type": "string",
+      "maxLength": 2000,
+      "description": "One human-readable sentence, for display."
+    },
+    "pricing_currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$",
+      "description": "ISO 4217 currency the proposal's products are priced in, so the buyer can ask again in it. Meaningful only with reason: currency_mismatch."
+    }
+  },
+  "required": ["fields", "reason"],
+  "additionalProperties": true
+}
