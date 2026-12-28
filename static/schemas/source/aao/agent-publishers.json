@@ -78,7 +78,7 @@
           "x-removed-in": "5.0.0",
           "type": "integer",
           "minimum": 0,
-          "description": "Count of properties under THIS `publisher_domain` only — total inventory the publisher's file declares. Never a network-wide count. On managed-network-shape parent files (per adcp#4825 inline resolution), this is the count of inline `properties[]` entries whose `publisher_domain` field matches this row's domain."
+          "description": "Deprecated in 4.0.0: use `property_count`, which carries the same value. This document is read without version negotiation, so the old name stays until 5.0.0 for readers on 3.x."
         },
         "property_count": {
           "type": "integer",

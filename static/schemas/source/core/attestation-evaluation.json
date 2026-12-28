@@ -147,7 +147,7 @@
       "outcome": "verified",
       "evaluated_at": "2026-08-04T12:00:00Z",
       "evaluated_by": "https://governance.example/adcp",
-      "valid_until": "2026-08-04T13:00:00Z",
+      "expires_at": "2026-08-04T13:00:00Z",
       "action_binding": {
         "action_type": "https://adcontextprotocol.org/actions/governance-check",
         "action_id": "check_01JATT8F"

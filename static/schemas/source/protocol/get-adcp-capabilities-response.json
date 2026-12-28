@@ -1165,7 +1165,7 @@
             },
             "updated_at": {
               "$ref": "/schemas/core/timestamp.json",
-              "description": "ISO 8601 timestamp when the seller last changed the advertised capability document. This is the scoped replacement for legacy top-level `last_updated` when buyers need cache validation semantics."
+              "description": "ISO 8601 timestamp when the seller last changed the advertised capability document. This is the scoped replacement for legacy top-level `updated_at` when buyers need cache validation semantics."
             },
             "cache_ttl_seconds": {
               "type": "integer",

@@ -281,7 +281,7 @@
       "credit": {
         "credit_limit": 100000,
         "available_credit": 54770,
-        "utilization_percent": 45.23
+        "utilization_percentage": 45.23
       },
       "payment_status": "current",
       "payment_terms": "net_30",

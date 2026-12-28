@@ -154,7 +154,7 @@
   "examples": [
     {
       "idempotency_key": "528f1f06-e2a7-49b9-bd13-c953f35a1c49",
-      "configuration": {
+      "config": {
         "notification_configs": [
           {
             "subscriber_id": "buyer-events",

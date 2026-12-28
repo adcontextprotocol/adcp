@@ -214,6 +214,7 @@
           "deprecated": true,
           "x-deprecated-in": "4.0.0",
           "x-removed-in": "5.0.0",
+          "description": "Deprecated in 4.0.0: use `updated_at`, which carries the same value. This document is read without version negotiation, so the old name stays until 5.0.0 for readers on 3.x.",
           "$ref": "/schemas/core/timestamp.json"
         },
         "updated_at": {
@@ -283,7 +284,7 @@
           "x-deprecated-in": "4.0.0",
           "x-removed-in": "5.0.0",
           "$ref": "/schemas/core/timestamp.json",
-          "description": "Consumers MUST treat the grant as inactive at or after this time, on every check."
+          "description": "Deprecated in 4.0.0: use `expires_at`, which carries the same value. This document is read without version negotiation, so the old name stays until 5.0.0 for readers on 3.x."
         },
         "expires_at": {
           "$ref": "/schemas/core/timestamp.json",
@@ -322,6 +323,7 @@
           "deprecated": true,
           "x-deprecated-in": "4.0.0",
           "x-removed-in": "5.0.0",
+          "description": "Deprecated in 4.0.0: use `updated_at`, which carries the same value. This document is read without version negotiation, so the old name stays until 5.0.0 for readers on 3.x.",
           "$ref": "/schemas/core/timestamp.json"
         },
         "updated_at": {
@@ -381,6 +383,7 @@
           "deprecated": true,
           "x-deprecated-in": "4.0.0",
           "x-removed-in": "5.0.0",
+          "description": "Deprecated in 4.0.0: use `updated_at`, which carries the same value. This document is read without version negotiation, so the old name stays until 5.0.0 for readers on 3.x.",
           "$ref": "/schemas/core/timestamp.json"
         },
         "updated_at": {
@@ -444,6 +447,7 @@
           "deprecated": true,
           "x-deprecated-in": "4.0.0",
           "x-removed-in": "5.0.0",
+          "description": "Deprecated in 4.0.0: use `updated_at`, which carries the same value. This document is read without version negotiation, so the old name stays until 5.0.0 for readers on 3.x.",
           "$ref": "/schemas/core/timestamp.json"
         },
         "updated_at": {
@@ -471,6 +475,7 @@
           "deprecated": true,
           "x-deprecated-in": "4.0.0",
           "x-removed-in": "5.0.0",
+          "description": "Deprecated in 4.0.0: use `updated_at`, which carries the same value. This document is read without version negotiation, so the old name stays until 5.0.0 for readers on 3.x.",
           "$ref": "/schemas/core/timestamp.json"
         },
         "updated_at": {

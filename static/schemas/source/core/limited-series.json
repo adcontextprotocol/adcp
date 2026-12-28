@@ -11,7 +11,7 @@
       "x-removed-in": "5.0.0",
       "type": "integer",
       "minimum": 1,
-      "description": "Planned number of installments in the series"
+      "description": "Deprecated in 4.0.0: use `installment_count`, which carries the same value. This document is read without version negotiation, so the old name stays until 5.0.0 for readers on 3.x."
     },
     "installment_count": {
       "type": "integer",
@@ -23,7 +23,7 @@
       "x-deprecated-in": "4.0.0",
       "x-removed-in": "5.0.0",
       "$ref": "/schemas/core/timestamp.json",
-      "description": "When the series begins (ISO 8601)"
+      "description": "Deprecated in 4.0.0: use `start_time`, which carries the same value. This document is read without version negotiation, so the old name stays until 5.0.0 for readers on 3.x."
     },
     "start_time": {
       "$ref": "/schemas/core/timestamp.json",
@@ -34,7 +34,7 @@
       "x-deprecated-in": "4.0.0",
       "x-removed-in": "5.0.0",
       "$ref": "/schemas/core/timestamp.json",
-      "description": "When the series ends (ISO 8601)"
+      "description": "Deprecated in 4.0.0: use `end_time`, which carries the same value. This document is read without version negotiation, so the old name stays until 5.0.0 for readers on 3.x."
     },
     "end_time": {
       "$ref": "/schemas/core/timestamp.json",

@@ -86,7 +86,7 @@
                 "x-deprecated-in": "4.0.0",
                 "x-removed-in": "5.0.0",
                 "type": "object",
-                "description": "Optional parameters that narrow the canonical (e.g., width/height, vast_version). When present, become the params on the projected v2 ProductFormatDeclaration. The shape MUST be valid params for the named canonical.",
+                "description": "Deprecated in 4.0.0: use `params`, which carries the same value. This document is read without version negotiation, so the old name stays until 5.0.0 for readers on 3.x.",
                 "additionalProperties": true
               },
               "params": {

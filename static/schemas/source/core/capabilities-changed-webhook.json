@@ -42,7 +42,7 @@
     },
     "changed_at": {
       "$ref": "/schemas/core/timestamp.json",
-      "description": "ISO 8601 timestamp when the seller recorded the material capability change. SHOULD match or precede `adcp.capability_changes.last_modified` on the next `get_adcp_capabilities` response."
+      "description": "ISO 8601 timestamp when the seller recorded the material capability change. SHOULD match or precede `adcp.capability_changes.updated_at` on the next `get_adcp_capabilities` response."
     },
     "reason": {
       "type": "string",

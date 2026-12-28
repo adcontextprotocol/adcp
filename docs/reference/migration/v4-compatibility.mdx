@@ -431,6 +431,93 @@ None yet.
 
 A 3.x peer may still send each of these. The capabilities `adcp` object and the error details are open, so a 4.0 receiver ignores `major_versions` and `supported_majors`, and rejects a single-string `envelope_field` or the scope `global`. The request field `adcp_major_version` (`core/version-envelope.json` and the two Trusted Match match requests) stays for now: `@adcp/sdk` sends it on every request, and the request schemas that redeclare it are closed, so removing it first would reject every SDK request.
 
+## Renamed in 4.0
+
+4.0 renames these schema positions with no 3.x alias: the old name is gone from the 4.0 schemas, and a 3.x peer still sends and reads it. An agent that serves both lines sends the 4.0 name to callers on a 4.0 release and the 3.x name to callers on a 3.x release. Each rename group is an entry in the registry's `renames` list, with its 3.3 site, its 4.0 site and a vector that holds one payload in both forms (`static/compliance/source/test-vectors/v4-renames/`). The list is the mechanical 3.3-to-4.0 mapping: applying it to a valid 3.3 payload gives the 4.0 payload.
+
+Documents that readers fetch without version negotiation keep the old name beside the new one until 5.0, marked `deprecated` with `x-removed-in: "5.0.0"`: `brand.json`, `adagents.json`, `trust.json`, the registry change feed (`core/registry-event.json`), the AAO publisher directory (`aao/agent-publishers.json`), the v1 canonical format mapping, and the schemas they reach. Publishers send both names there. The new name carries any requirement the old one had.
+
+### Property names
+
+One spelling per concept, a suffix that names its type (`_duration` for an ISO 8601 duration), and lower_snake_case ([#8902](https://github.com/adcontextprotocol/adcp/issues/8902)). `scripts/lint-property-names.cjs` checks the convention; its baseline only shrinks.
+
+| 3.x name | 4.0 name | Sites | Schemas |
+|---|---|---|---|
+| `accepts_parameters` | `accepts_params` | 1 | `core/format.json` |
+| `duration_after_period_end` | `after_period_end_duration` | 1 | `core/reporting-report-definition.json` |
+| `total_artifacts` | `artifact_count` | 1 | `content-standards/artifact-webhook-payload.json` |
+| `total_batches` | `batch_count` | 1 | `content-standards/artifact-webhook-payload.json` |
+| `total_candidates` | `candidate_count` | 1 | `media-buy/get-products-response.json` |
+| `catalogs_total` | `catalog_count` | 1 | `media-buy/sync-catalogs-async-response-working.json` |
+| `checks_performed` | `check_count` | 1 | `governance/get-plan-audit-logs-response.json` |
+| `total_collections` | `collection_count` | 1 | `collection/collection-list-changed-webhook.json` |
+| `conditions_total` | `condition_count` | 1 | `media-buy/build-creative-response.json` |
+| `configuration` | `config` | 7 | `core/agent-reporting-destination-state.json`, `core/reporting-delivery-config-state.json`, `core/reporting-subscription-state.json`, `protocol/get-principal-response.json` and 2 more |
+| `configuration_tasks` | `config_tasks` | 1 | `core/reporting-delivery-capabilities.json` |
+| `configuration_version` | `config_version` | 2 | `protocol/get-principal-response.json`, `protocol/sync-principal-response.json` |
+| `created_time` | `created_at` (both names until 5.0) | 1 | `core/provenance.json` |
+| `creatives_total` | `creative_count` | 1 | `creative/sync-creatives-async-response-working.json` |
+| `total_deliveries` | `delivery_count` | 1 | `content-standards/get-media-buy-artifacts-response.json` |
+| `delivery_sla` | `delivery_sla_duration` | 2 | `core/reporting-schedule-offering.json`, `core/reporting-schedule.json` |
+| `ends` | `end_time` (both names until 5.0) | 2 | `core/limited-series.json`, `core/special.json` |
+| `ends_at` | `end_time` | 1 | `media-buy/acceptance-policy-requirement.json` |
+| `stop_time` | `end_time` | 2 | `core/media-buy.json`, `media-buy/get-media-buys-response.json` |
+| `expected_configuration_version` | `expected_config_version` | 1 | `protocol/sync-principal-request.json` |
+| `valid_to` | `expires_at` | 1 | `core/offering.json` |
+| `valid_until` | `expires_at` (both names until 5.0) | 10 | `brand.json`, `core/attestation-evaluation.json`, `core/canonical-delivery-forecast.json`, `core/canonical-installment.json` and 6 more |
+| `total_impressions` | `impression_count` | 1 | `property/validate-property-delivery-response.json` |
+| `total_installments` | `installment_count` (both names until 5.0) | 1 | `core/limited-series.json` |
+| `items_total` | `item_count` | 3 | `media-buy/build-creative-response.json`, `media-buy/sync-catalogs-async-response-working.json` |
+| `num_items` | `item_count` | 1 | `core/event-custom-data.json` |
+| `leaves_total` | `leaf_count` | 2 | `media-buy/build-creative-response.json` |
+| `maximum` | `max` | 2 | `core/frequency-cap-impression-constraints.json`, `core/transformer-param.json` |
+| `maximum_age` | `max_age` | 2 | `core/audience-evidence-requirements.json`, `core/product-audience-evidence-requirements.json` |
+| `max_length` | `max_chars` | 4 | `core/requirements/markdown-asset-requirements.json`, `core/requirements/text-asset-requirements.json`, `core/requirements/url-asset-requirements.json`, `core/transformer-param.json` |
+| `completion_max` | `max_completion_duration` | 2 | `core/creative-review-sla.json`, `core/sla-window.json` |
+| `max_cpu_load_percent` | `max_cpu_load_percentage` (both names until 5.0) | 1 | `formats/canonical/html5.json` |
+| `max_delta_percent` | `max_delta_percentage` | 1 | `media-buy/change-term-constraints.json` |
+| `max_pct` | `max_percentage` | 2 | `governance/sync-plans-request.json` |
+| `max_percent` | `max_percentage` | 1 | `core/signal-filters.json` |
+| `response_max` | `max_response_duration` | 3 | `core/creative-review-sla.json`, `core/escalation-sla.json`, `core/sla-window.json` |
+| `max_variance_percent` | `max_variance_percentage` | 2 | `core/canonical-measurement-terms.json`, `core/measurement-terms.json` |
+| `minimum` | `min` | 2 | `core/frequency-cap-impression-constraints.json`, `core/transformer-param.json` |
+| `minimum_age` | `min_age_duration` | 1 | `core/reporting-report-definition.json` |
+| `minimum_audience_size` | `min_audience_size` | 1 | `protocol/get-adcp-capabilities-response.json` |
+| `minimum_budget` | `min_budget` | 1 | `error-details/budget-too-low.json` |
+| `minimum_confidence` | `min_confidence` | 2 | `core/audience-evidence-requirements.json`, `core/product-audience-evidence-requirements.json` |
+| `minimum_notice` | `min_notice` | 2 | `media-buy/change-term-constraints.json` |
+| `min_pct` | `min_percentage` | 1 | `governance/sync-plans-request.json` |
+| `minimum_size` | `min_size` (both names until 5.0) | 3 | `brand.json`, `error-details/audience-too-small.json`, `media-buy/sync-audiences-response.json` |
+| `event_time` | `occurred_at` | 1 | `core/event.json` |
+| `parameters` | `params` (both names until 5.0) | 6 | `core/canonical-pricing-option.json`, `pricing-options/cpp-option.json`, `pricing-options/cpv-option.json`, `pricing-options/flat-rate-option.json` and 2 more |
+| `parameters_from_format_id` | `params_from_format_id` | 3 | `core/format.json`, `core/requirements/image-asset-requirements.json` |
+| `per_seller_max_pct` | `per_seller_max_percentage` | 1 | `governance/sync-plans-request.json` |
+| `pct` | `percentage` | 1 | `governance/get-plan-audit-logs-response.json` |
+| `percent` | `percentage` | 1 | `core/signal-pricing.json` |
+| `progress_percent` | `progress_percentage` | 1 | `core/event-custom-data.json` |
+| `properties_total` | `property_count` (both names until 5.0) | 1 | `aao/agent-publishers.json` |
+| `total_properties` | `property_count` | 1 | `property/property-list-changed-webhook.json` |
+| `total_records` | `record_count` | 2 | `content-standards/validate-content-delivery-response.json`, `property/validate-property-delivery-response.json` |
+| `schemaPath` | `schema_path` | 1 | `core/error.json` |
+| `scroll_end_percent` | `scroll_end_percentage` (both names until 5.0) | 1 | `formats/canonical/seller_rendered_stateful_display.json` |
+| `scroll_start_percent` | `scroll_start_percentage` (both names until 5.0) | 1 | `formats/canonical/seller_rendered_stateful_display.json` |
+| `scroll_threshold_percent` | `scroll_threshold_percentage` (both names until 5.0) | 1 | `formats/canonical/seller_rendered_stateful_display.json` |
+| `starts` | `start_time` (both names until 5.0) | 2 | `core/limited-series.json`, `core/special.json` |
+| `starts_at` | `start_time` | 1 | `media-buy/acceptance-policy-requirement.json` |
+| `steps_total` | `step_count` (both names until 5.0) | 1 | `core/registry-event.json` |
+| `total_steps` | `step_count` | 10 | `core/compact-task-working.json`, `core/tasks-get-response.json`, `creative/sync-creatives-async-response-working.json`, `media-buy/build-creative-async-response-working.json` and 6 more |
+| `storyboards_total` | `storyboard_count` (both names until 5.0) | 1 | `core/registry-event.json` |
+| `line1` | `street` (both names until 5.0) | 3 | `core/canonical-placement.json`, `core/placement-definition.json`, `core/placement.json` |
+| `total_matching` | `total_count` | 4 | `core/tasks-list-response.json`, `creative/list-creatives-response.json`, `protocol/list-tasks-response.json`, `sponsored-intelligence/si-get-offering-response.json` |
+| `unchanged_for` | `unchanged_for_duration` | 1 | `core/reporting-report-definition.json` |
+| `last_modified` | `updated_at` | 1 | `protocol/get-adcp-capabilities-response.json` |
+| `last_update_time` | `updated_at` | 1 | `content-standards/artifact.json` |
+| `last_updated` | `updated_at` (both names until 5.0) | 21 | `adagents.json`, `brand.json`, `core/audience-evidence.json`, `core/authorized-agent-base.json` and 7 more |
+| `utilization_pct` | `utilization_percentage` | 1 | `governance/get-plan-audit-logs-response.json` |
+| `utilization_percent` | `utilization_percentage` | 1 | `account/get-account-financials-response.json` |
+| `viewport_height_percent` | `viewport_height_percentage` (both names until 5.0) | 1 | `formats/canonical/seller_rendered_stateful_display.json` |
+| `2xl` | `xxl` (both names until 5.0) | 1 | `brand.json` |
+
 ## Adding a check
 
 Every 4.0 issue that removes or tightens something an agent relies on declares a stable check id and a one-line detection rule. When the change is accepted, the same PR:
@@ -438,6 +525,8 @@ Every 4.0 issue that removes or tightens something an agent relies on declares a
 1. Adds the observation. Prefer an advisory validation on a step that already makes the needed call, with `id` set to the check id, `severity: advisory`, and `permanent_advisory`. Don't use `expires_after_version`, which promotes the check on runner version rather than on the spec version the agent is graded against. A check the runner already reports as a canonical notice with `effective_version: "4.0"` uses the notice code as its id.
 2. Adds the entry to `universal/v4-compatibility.yaml`, with the removed schema nodes in `schema_sites`.
 3. Adds a section here with an `<a id>` anchor that matches the check id.
+
+A 4.0 rename adds an entry to the registry's `renames` list and its two vector files in the same PR, and a row under [Renamed in 4.0](#renamed-in-40).
 
 When 4.0 removes a marked node from the source schemas, the same PR moves its site from `schema_sites` to `removed_schema_sites`, or from `sites` to `removed_sites`, and lists the node under [Removed in 4.0](#removed-in-40) with its replacement.
 

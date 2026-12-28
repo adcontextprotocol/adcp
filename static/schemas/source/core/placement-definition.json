@@ -21,7 +21,7 @@
       "type": "object",
       "description": "Structured street address for a DOOH/OOH placement, for display and geocoding fallback when coordinates are absent or imprecise.",
       "properties": {
-        "line1": { "deprecated": true, "x-deprecated-in": "4.0.0", "x-removed-in": "5.0.0", "type": "string", "maxLength": 200, "description": "Street address line (e.g., '89 E 42nd St')." },
+        "line1": { "deprecated": true, "x-deprecated-in": "4.0.0", "x-removed-in": "5.0.0", "type": "string", "maxLength": 200, "description": "Deprecated in 4.0.0: use `street`, which carries the same value. This document is read without version negotiation, so the old name stays until 5.0.0 for readers on 3.x." },
         "street": { "type": "string", "maxLength": 200, "description": "Street address line (e.g., '89 E 42nd St')." },
         "city": { "type": "string", "maxLength": 100, "description": "City name." },
         "region": { "type": "string", "maxLength": 64, "description": "State, province, or region. ISO 3166-2 subdivision code preferred (e.g., 'US-NY')." },

@@ -183,7 +183,7 @@
         "properties": [
           "percentage",
           "current_step",
-          "total_steps",
+          "step_count",
           "step_number"
         ]
       },
@@ -1029,10 +1029,6 @@
     {
       "name": "valid_from",
       "reason": "A calendar date where a business calendar's validity or a seasonal availability or rate window starts on a whole day, and a timestamp everywhere else."
-    },
-    {
-      "name": "valid_to",
-      "reason": "A calendar date where a seasonal availability or rate window ends on a whole day, and a timestamp everywhere else."
     },
     {
       "name": "valid_until",
